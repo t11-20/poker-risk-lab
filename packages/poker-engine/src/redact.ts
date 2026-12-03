@@ -119,7 +119,8 @@ function viewerFor(state: HandState, options: RedactOptions): SeatState | null {
  * called yet shows as a side pot; this street's bets join the top layer, which every bettor has matched.
  */
 function livePots(state: HandState): readonly Pot[] {
-  const contesting = state.seats.filter((seat) => seat.status !== 'folded');
+  // A seat sitting out was never dealt in, so like settlement it cannot win anything.
+  const contesting = state.seats.filter((seat) => seat.status === 'active' || seat.status === 'allIn');
   const isSettled = state.street === 'complete';
   // Not `stack === 0`: by now the winnings are paid, and an all-in seat that won has chips again.
   if (isSettled && contesting.some((seat) => seat.isAllInThisHand)) return buildPots(state.seats);
