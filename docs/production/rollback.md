@@ -117,12 +117,12 @@ Every file in `db/migrations`, classified against the two tables below. `apps/ap
 | `0001_initial.sql` | not applicable: there is no earlier release |
 | `0002_indexes_and_constraints.sql` | yes: new indexes |
 | `0003_bot_seat_recovery.sql` | **no**: a narrowed CHECK and data rewritten in place. The worked example below |
-| `0004_account_deletion.sql` | yes: a loosened referential action |
+| `0004_account_deletion.sql` | yes: loosened referential actions, and `rooms.owner_user_id` drops `NOT NULL` |
 | `0005_room_ownership.sql` | yes: a new table, `prl.room_ownership` |
 | `0006_cohort_enrolments.sql` | yes: new tables, `prl.cohorts` and `prl.enrolments` |
 | `0007_audit_forbidden_keys.sql` | yes: a new `NOT VALID` CHECK refusing card keys in `audit_log.detail`, which no write path has ever carried (its header has the measurement) |
-| `0008_room_members_first_seated.sql` | yes: a new nullable column, with a CHECK on that column only |
-| `0009_hand_actions_automatic_reason.sql` | yes: a new nullable column, with CHECKs on that column only |
+| `0008_room_members_first_seated.sql` | yes: a new nullable column, with a CHECK that passes while it is NULL |
+| `0009_hand_actions_automatic_reason.sql` | yes: a new nullable column, with CHECKs that pass while it is NULL |
 | `0010_schema_migrations_readable.sql` | yes: a `GRANT SELECT` the old code never uses. A build with `apps/api/src/schema-guard.ts` serves a ledger that is ahead of it |
 
 ### Changes the previous release tolerates
@@ -134,6 +134,8 @@ Every file in `db/migrations`, classified against the two tables below. `apps/ap
 | A **loosened referential action** | `0004` changed `rooms.owner_user_id` from `ON DELETE RESTRICT` to `ON DELETE SET NULL`. The old code never depended on the restriction firing; it depended on it *not* firing |
 | A **new function or a new table** | nothing old calls it |
 | A **widened CHECK** — a constraint that admits strictly more values | every value the old code writes is still admitted |
+| A **new CHECK no old write path reaches** (`0007`) | measured, not assumed: its header lists every key in use on the development database, and none is refused |
+| A **new grant** (`0010`) | the old code never uses it |
 
 ### Changes the previous release does not tolerate
 
