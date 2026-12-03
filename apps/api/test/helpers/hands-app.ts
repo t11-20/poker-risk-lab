@@ -170,7 +170,7 @@ export async function insertHand(sql: Db, fixture: PersistedHand): Promise<void>
 }
 
 /**
- * Rooms go on the owner connection (`DATABASE_URL_ADMIN`, else `DATABASE_URL`), because `prl_app`
+ * Rooms go on the owner connection (`adminDatabaseUrl`), because `prl_app`
  * has no DELETE on `prl.rooms` (OPS-008). The users delete stays on the app connection on purpose,
  * so a missing grant on the runtime role still fails the suite.
  */

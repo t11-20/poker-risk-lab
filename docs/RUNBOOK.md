@@ -41,6 +41,11 @@ pnpm run dev                       # builds the packages, then api on :3001, web
 
 Open <http://localhost:3000>. No sign-in is needed — the app is guest-first.
 
+`pnpm run test` writes its fixtures into the database `DATABASE_URL` names and deletes them by id
+afterwards. `prl_app` cannot delete a room, so teardown connects through `DATABASE_URL_ADMIN` if it
+is set, else `DATABASE_MIGRATION_URL`, else `DATABASE_URL` itself. Whichever it uses must name the same database as
+`DATABASE_URL`, or the tests refuse to run.
+
 **A second checkout on the same machine shares the first one's database.** `docker-compose.yml`
 sets `name: poker-risk-lab`, so the project — and with it the `poker-risk-lab-postgres-1`
 container and its volume — is the same whichever directory `db:up` runs from. Measured on

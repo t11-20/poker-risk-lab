@@ -229,8 +229,11 @@ the arithmetic (`config.ts` collects problems and exits 78), not log and continu
 
 - **Never stop, restart or recreate a running staging container** without saying so first. Never run
   `staging down`, `clean`, `backup restore`, or `backup prune --apply` casually.
-- **Never modify or drop the live `poker_risk_lab` or staging databases** as a side effect. Tests
-  create a scratch database and drop it. A forward migration on the dev database is normal and fine.
+- **Never modify or drop the live `poker_risk_lab` or staging databases** as a side effect. A forward
+  migration on the dev database is normal and fine. Know what `pnpm test` does there: most API suites
+  write fixtures into the database `DATABASE_URL` names and delete them by id, and
+  `retention-sweep-database.test.ts` runs the real retention sweep on it. Only the migration-runner and
+  schema-gate suites create a scratch database and drop it. CI's `DATABASE_URL` is a throwaway database.
 - **Secrets are gitignored and asserted.** `.env`, `deploy/staging/.env.staging`,
   `deploy/backup/backup.env`, TLS keys, `metrics-token`, `deploy/signing/cosign.key` and
   `signing.env`. `scripts/supply-chain/secret-scan.mjs` asserts an ignore rule exists for every path
