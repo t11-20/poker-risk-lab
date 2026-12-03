@@ -8,9 +8,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type ContentBundle, type LiveCalculation, type Scenario, withinTolerance } from '@prl/contracts';
-import { evaluate, parseCards } from '@prl/poker-engine';
+import {
+  applyAction,
+  createDeterministicRandomForTests,
+  evaluate,
+  type HandState,
+  legalActions,
+  parseCards,
+  startHand,
+} from '@prl/poker-engine';
 import {
   computeOuts,
+  DEFAULT_AHEAD_THRESHOLD,
+  DEFAULT_CLEAN_THRESHOLD,
   equity,
   evOfBet,
   evOfCall,
@@ -122,8 +132,6 @@ const RANK_WORDS: Readonly<Record<string, number>> = {
 
 const ALL_CARDS: readonly OracleCard[] = Array.from({ length: 52 }, (_, card) => card);
 
-// ---------------------------------------------------------------------------------------------------
-
 test('the oracle reads hands the way the rules order them, and agrees with the engine on dealt hands', () => {
   const order = [
     'Ah Kd 9s 7c 3h 2d 4c',
@@ -163,8 +171,6 @@ test('the oracle reads hands the way the rules order them, and agrees with the e
   assert.ok(decisive >= 4900, `only ${decisive} decisive comparisons in ${cases}`);
   console.log(`      property-tested (${cases} cases, seed 1): oracle and engine order every pair alike`);
 });
-
-// ---------------------------------------------------------------------------------------------------
 
 function quizStructureProblems(bundle: Bundle): string[] {
   const problems: string[] = [];
@@ -295,8 +301,6 @@ function mutateFirstNoted(bundle: Mutable<Bundle>, change: (q: QuestionOf<'multi
   assert.fail('no question carries a Correct note');
 }
 
-// ---------------------------------------------------------------------------------------------------
-
 function referenceProblems(bundle: Bundle): string[] {
   const problems: string[] = [];
   const owner = new Map<string, string>();
@@ -382,8 +386,6 @@ test('every glossary id a lesson, scenario or entry names resolves to one entry 
     `      proved (exhaustive over the bundled ${references} glossary references, ${aliases} aliases)`,
   );
 });
-
-// ---------------------------------------------------------------------------------------------------
 
 type Unit = QuestionOf<'numeric'>['unit'];
 
@@ -636,8 +638,6 @@ function questionIn(bundle: Mutable<Bundle>, id: string, change: (q: QuestionOf<
   assert.fail(`no numeric question "${id}"`);
 }
 
-// ---------------------------------------------------------------------------------------------------
-
 function allCalculations(bundle: Bundle): { where: string; calc: LiveCalculation }[] {
   const out: { where: string; calc: LiveCalculation }[] = [];
   for (const lesson of bundle.lessons) {
@@ -734,8 +734,6 @@ function firstCalc<K extends LiveCalculation['kind']>(
   }
   assert.fail(`no ${kind} calculation in a lesson`);
 }
-
-// ---------------------------------------------------------------------------------------------------
 
 /**
  * The pot hero can win, from the rules: everything from earlier streets, hero's own chips, and from
@@ -891,8 +889,6 @@ test('every postflop scenario verdict holds by exact enumeration with the oracle
   );
 });
 
-// ---------------------------------------------------------------------------------------------------
-
 const RANK_WORD = Object.keys(RANK_WORDS).join('|');
 const RIVER_SUBJECT = new RegExp(
   `\\b(?:(?:a|an) (${RANK_WORD})(?: or (?:a|an) (${RANK_WORD}))?(?: on the river)?|either one) beats `,
@@ -915,8 +911,7 @@ function groupMembers(
   const text = item.replace(/^(?:and |the )+/, '').trim();
   const topBoard = Math.max(...spot.board.map(rankOf));
   const onBoard = new Set(spot.board.map(rankOf));
-  if (CLASS_TOKEN.test(text))
-    return (combo) => classOfCombo(combo) === text || classOfCombo(combo) === text.slice(0, 2);
+  if (CLASS_TOKEN.test(text)) return (combo) => namesClass(text, combo);
   if (/^hands with nothing$/.test(text)) {
     return (combo) => categoryOfScore(scoreWith(combo, spot.board)) === CATEGORY.highCard;
   }
@@ -931,6 +926,12 @@ function groupMembers(
       !(unpairedByRiver && river !== null && rankOf(river) === rankOf(combo[0]));
   }
   return null;
+}
+
+/** "AK" names both AKs and AKo; "AKs", "AKo" and a pair name only themselves. */
+function namesClass(token: string, combo: Combo): boolean {
+  const own = classOfCombo(combo);
+  return own === token || (token.length === 2 && own.slice(0, 2) === token);
 }
 
 function splitItems(group: string): string[] {
@@ -982,6 +983,7 @@ function handReadingProblems(bundle: Bundle): { problems: string[]; tally: Readi
             .replace(/,?\s*(?:and)?\s*$/, '');
           for (const item of splitItems(group)) {
             tally.river += 1;
+            let members = 0;
             for (const card of ALL_CARDS) {
               if (!clauseRanks.includes(rankOf(card)) || [...hero, ...spot.board].includes(card)) continue;
               const member = groupMembers(item, spot, card);
@@ -993,6 +995,7 @@ function handReadingProblems(bundle: Bundle): { problems: string[]; tally: Readi
               const mine = scoreWith(hero, board);
               for (const combo of range) {
                 if (combo.includes(card) || !member(combo)) continue;
+                members += 1;
                 if (!(mine > scoreWith(combo, board))) {
                   problems.push(
                     `${where}: on a ${cardText(card)} river hero does not beat ${classOfCombo(combo)} ("${item}")`,
@@ -1001,6 +1004,7 @@ function handReadingProblems(bundle: Bundle): { problems: string[]; tally: Readi
                 }
               }
             }
+            if (members === 0) problems.push(`${where}: "${item}" names nothing in this range`);
           }
         });
         lastRivers = ranks;
@@ -1011,12 +1015,15 @@ function handReadingProblems(bundle: Bundle): { problems: string[]; tally: Readi
       if (denial !== null && lastRivers.length > 0) {
         for (const item of splitItems(denial[1] ?? '')) {
           tally.denial += 1;
+          if (!range.some((combo) => namesClass(item, combo))) {
+            problems.push(`${where}: "${item}" names nothing in this range`);
+          }
           for (const card of ALL_CARDS) {
             if (!lastRivers.includes(rankOf(card)) || [...hero, ...spot.board].includes(card)) continue;
             const board = [...spot.board, card];
             const mine = scoreWith(hero, board);
             for (const combo of range) {
-              if (combo.includes(card) || classOfCombo(combo).slice(0, 2) !== item.slice(0, 2)) continue;
+              if (combo.includes(card) || !namesClass(item, combo)) continue;
               if (mine > scoreWith(combo, board)) {
                 problems.push(`${where}: on a ${cardText(card)} river hero does beat ${classOfCombo(combo)}`);
               }
@@ -1169,6 +1176,16 @@ test('every hand-reading sentence of a read shape is true of the board and range
       append('eq-flush-draw-turn-small-bet', 'reasoning', 'A jack on the river beats QQ.'),
       /does not beat QQ/,
     ],
+    [
+      'an unsuffixed class that is not beaten',
+      append('eq-flush-draw-turn-small-bet', 'reasoning', 'A queen on the river beats AK.'),
+      /does not beat AK/,
+    ],
+    [
+      'a class the range does not hold',
+      append('eq-flush-draw-turn-small-bet', 'reasoning', 'A queen on the river beats 54s.'),
+      /names nothing in this range/,
+    ],
   ];
   for (const [name, mutate, expected] of mutants) {
     const copy = shipped();
@@ -1183,8 +1200,6 @@ test('every hand-reading sentence of a read shape is true of the board and range
     `      proved (exhaustive over the bundled sentences of the five read shapes: ${JSON.stringify(tally)})`,
   );
 });
-
-// ---------------------------------------------------------------------------------------------------
 
 function ruleOfThumbProblems(bundle: Bundle): { problems: string[]; promises: number; refusals: number } {
   const problems: string[] = [];
@@ -1272,8 +1287,6 @@ test('a rule-of-2-and-4 figure is promised only where hero is drawing, and refus
   }
   console.log(`      proved (exhaustive over the bundled ${promises} promises and ${refusals} refusals)`);
 });
-
-// ---------------------------------------------------------------------------------------------------
 
 /** Every sentence a learner reads outside the scenarios, with where it came from. */
 function teachingSentences(bundle: Bundle): { where: string; sentence: string }[] {
@@ -1620,8 +1633,6 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
   );
 });
 
-// ---------------------------------------------------------------------------------------------------
-
 type Json = Record<string, unknown>;
 
 const asRecord = (value: unknown, what: string): Json => {
@@ -1781,5 +1792,272 @@ test('the content contract refuses every bundled item mutated out of range, at t
   }
   console.log(
     `      property-tested (${RAW_CASES} cases, seed ${RAW_SEED}, ${RAW_MUTATIONS.length} rules, each >= ${RAW_FLOOR_PER_KIND})`,
+  );
+});
+
+interface TableFacts {
+  /** Seat order on the flop of a six-handed limped pot the button folded, as the engine runs it. */
+  readonly flopOrder: readonly number[];
+  readonly preflopOrder: readonly number[];
+  readonly bigBlindMayCheckFacingBlinds: boolean;
+  /** Heads-up: which seat the engine charges the big blind, button at 0. */
+  readonly headsUpBigBlindSeat: number;
+}
+
+function dealTable(players: number): HandState {
+  return startHand({
+    handId: 'glossary',
+    roomId: 'glossary',
+    handNumber: 1,
+    config: { smallBlind: 1, bigBlind: 2, ante: 0, maxSeats: 6, actionTimeoutSeconds: 30 },
+    buttonSeat: 0,
+    seats: Array.from({ length: players }, (_, seat) => ({ seat, playerId: `p${seat}`, stack: 1000 })),
+    random: createDeterministicRandomForTests(1),
+  }).state;
+}
+
+function tableFacts(): TableFacts {
+  let state = dealTable(6);
+  const preflopOrder: number[] = [];
+  let bigBlindMayCheckFacingBlinds = false;
+  while (state.street === 'preflop' && state.toAct !== null) {
+    const seat = state.toAct;
+    preflopOrder.push(seat);
+    const legal = legalActions(state, seat).map((one) => one.type);
+    if (seat === 2) bigBlindMayCheckFacingBlinds = state.betLevel > 0 && legal.includes('check');
+    const type = seat === 0 ? 'fold' : legal.includes('check') ? 'check' : 'call';
+    state = applyAction(state, seat, { type }).state;
+  }
+  const flopOrder: number[] = [];
+  while (state.street === 'flop' && state.toAct !== null) {
+    flopOrder.push(state.toAct);
+    state = applyAction(state, state.toAct, { type: 'check' }).state;
+  }
+  const headsUp = dealTable(2);
+  const bigBlind = headsUp.seats.reduce((top, seat) =>
+    seat.committedThisStreet > top.committedThisStreet ? seat : top,
+  );
+  return { flopOrder, preflopOrder, bigBlindMayCheckFacingBlinds, headsUpBigBlindSeat: bigBlind.seat };
+}
+
+/** The exact chance that at least one of `outs` cards lands in two draws from 47 unseen. */
+const hitTwo = (outs: number): number => 100 * (1 - ((47 - outs) * (46 - outs)) / (47 * 46));
+
+interface GlossaryTally {
+  seats: number;
+  blinds: number;
+  check: number;
+  bars: number;
+  ruleNumbers: number;
+  ruleDirections: number;
+}
+
+/**
+ * Glossary sentences about seat order, blinds, checking, the outs bars and the rule of 2 and 4,
+ * against the engine's own hand and the exact hit probability. Six-handed, button 0: SB 1, BB 2,
+ * UTG 3, cutoff 5, so by the rules the flop order is 1..5 and the preflop order starts at 3.
+ */
+function glossaryProblems(bundle: Bundle): { problems: string[]; tally: GlossaryTally } {
+  const facts = tableFacts();
+  const problems: string[] = [];
+  const tally: GlossaryTally = { seats: 0, blinds: 0, check: 0, bars: 0, ruleNumbers: 0, ruleDirections: 0 };
+  const ruleFlop = [1, 2, 3, 4, 5];
+  if (facts.flopOrder.join() !== ruleFlop.join())
+    problems.push(`engine flop order ${facts.flopOrder} is not ${ruleFlop}`);
+  if (facts.preflopOrder[0] !== 3)
+    problems.push(`engine preflop order ${facts.preflopOrder} does not start under the gun`);
+
+  for (const entry of bundle.glossary) {
+    const where = `glossary ${entry.id}`;
+    const text = entry.definition;
+    if (/on every street after it/.test(text)) {
+      tally.seats += 1;
+      if (facts.flopOrder[0] !== 3)
+        problems.push(`${where}: on the flop seat ${facts.flopOrder[0]} acts first, not under the gun`);
+    }
+    if (/small blind is first of all/.test(text)) {
+      tally.seats += 1;
+      if (facts.flopOrder[0] !== 1)
+        problems.push(`${where}: the engine opens the flop with seat ${facts.flopOrder[0]}`);
+    }
+    for (const last of text.matchAll(
+      /(On the flop, turn and river )?\b[Ii]t acts (last|second-to-last) whenever the button folds/g,
+    )) {
+      tally.seats += 1;
+      const orders =
+        last[1] === undefined
+          ? [facts.preflopOrder.filter((seat) => seat !== 0), facts.flopOrder]
+          : [facts.flopOrder];
+      for (const order of orders) {
+        const at = order.length - 1 - order.lastIndexOf(5);
+        if (at !== (last[2] === 'last' ? 0 : 1))
+          problems.push(`${where}: the cutoff acts ${at} from last in ${order}`);
+      }
+    }
+    if (/two seats left of the button/.test(text)) {
+      tally.blinds += 1;
+      // Heads-up the button posts the small blind, so the big blind sits one seat left of it.
+      if (facts.headsUpBigBlindSeat !== 1)
+        problems.push(`engine: heads-up big blind at seat ${facts.headsUpBigBlindSeat}`);
+      if (!/heads-up/.test(text)) {
+        problems.push(
+          `${where}: heads-up the big blind is seat ${facts.headsUpBigBlindSeat}, one left of the button`,
+        );
+      }
+    }
+    if (
+      /Checking is only available when no bet has been made/.test(text) &&
+      facts.bigBlindMayCheckFacingBlinds
+    ) {
+      tally.check += 1;
+      problems.push(`${where}: the big blind may check preflop although the blinds are bets`);
+    }
+    if (/includes the big blind preflop in an unraised pot/.test(text)) {
+      tally.check += 1;
+      if (!facts.bigBlindMayCheckFacingBlinds)
+        problems.push(`${where}: the engine offers the big blind no check`);
+    }
+    const clean = /at or above (\d+)% against/.exec(text);
+    if (clean !== null) {
+      tally.bars += 1;
+      if (Number(clean[1]) !== 100 * DEFAULT_CLEAN_THRESHOLD)
+        problems.push(`${where}: the clean bar is ${DEFAULT_CLEAN_THRESHOLD}`);
+    }
+    const dirty = /above (\d+)% and below the (\d+)%/.exec(text);
+    if (dirty !== null) {
+      tally.bars += 1;
+      if (
+        Number(dirty[1]) !== 100 * DEFAULT_AHEAD_THRESHOLD ||
+        Number(dirty[2]) !== 100 * DEFAULT_CLEAN_THRESHOLD
+      ) {
+        problems.push(`${where}: the bars are ${DEFAULT_AHEAD_THRESHOLD} and ${DEFAULT_CLEAN_THRESHOLD}`);
+      }
+    }
+    if (/multiply your outs by two/.test(text)) {
+      for (const match of text.matchAll(/at (\d+) outs (?:it says )?(\d+)% against (?:a true )?([\d.]+)%/g)) {
+        tally.ruleNumbers += 1;
+        const outs = Number(match[1]);
+        if (Number(match[2]) !== 4 * outs) problems.push(`${where}: four times ${outs} is not ${match[2]}`);
+        if (hitTwo(outs).toFixed(1) !== match[3])
+          problems.push(`${where}: ${outs} outs hit ${hitTwo(outs).toFixed(2)}%, not ${match[3]}%`);
+      }
+      const stub = /one card off a 46-card stub is worth about ([\d.]+)%/.exec(text);
+      if (stub !== null) {
+        tally.ruleNumbers += 1;
+        if ((100 / 46).toFixed(2) !== stub[1])
+          problems.push(`${where}: one card in 46 is ${(100 / 46).toFixed(3)}%`);
+      }
+      const from = /OVERSTATES from (\w+) outs up/.exec(text);
+      const overstates = Array.from({ length: 25 }, (_, i) => i + 1).filter(
+        (outs) => 4 * outs > hitTwo(outs),
+      );
+      tally.ruleDirections += 1;
+      if (from === null) {
+        problems.push(
+          `${where}: the four-times form overstates from ${overstates[0]} outs up, and the entry does not say so`,
+        );
+      } else if (WORD_NUMBERS[from[1] ?? ''] !== overstates[0] && Number(from[1]) !== overstates[0]) {
+        problems.push(`${where}: the four-times form overstates from ${overstates[0]} outs, not ${from[1]}`);
+      }
+      if (/two-times form understates/.test(text)) {
+        tally.ruleDirections += 1;
+        for (let outs = 1; outs <= 25; outs += 1) {
+          if (!(2 * outs < (100 * outs) / 46))
+            problems.push(`${where}: two times ${outs} does not understate`);
+        }
+      }
+    }
+  }
+  return { problems, tally };
+}
+
+test('what the glossary says about seats, blinds, checking and the outs bars is what the engine does', () => {
+  const { problems, tally } = glossaryProblems(content());
+  assert.deepEqual(problems, []);
+  assert.ok(
+    tally.seats >= 2 &&
+      tally.blinds >= 1 &&
+      tally.check >= 1 &&
+      tally.bars >= 2 &&
+      tally.ruleNumbers >= 3 &&
+      tally.ruleDirections >= 2,
+    `glossary claims read: ${JSON.stringify(tally)}`,
+  );
+  const definition = (b: Mutable<Bundle>, id: string, change: (text: string) => string): void => {
+    const entry = b.glossary.find((one) => one.id === id);
+    assert.ok(entry !== undefined, `no glossary entry ${id}`);
+    entry.definition = change(entry.definition);
+  };
+  const mutants: [string, (b: Mutable<Bundle>) => void, RegExp][] = [
+    [
+      'e5e08ceab1 shape: under the gun worst on every street',
+      (b) =>
+        definition(
+          b,
+          'under-the-gun',
+          (t) => `${t} Every opponent reacts to it on this street and on every street after it.`,
+        ),
+      /acts first, not under the gun/,
+    ],
+    [
+      'e5e08ceab1 shape: the cutoff last whenever the button folds, preflop included',
+      (b) => definition(b, 'cutoff', (t) => `${t} It acts last whenever the button folds.`),
+      /the cutoff acts \d+ from last/,
+    ],
+    [
+      'e5e08ceab1 shape: the big blind two seats left with no heads-up exception',
+      (b) =>
+        definition(
+          b,
+          'big-blind',
+          () => 'The larger forced bet, posted by the player two seats left of the button.',
+        ),
+      /heads-up the big blind/,
+    ],
+    [
+      'e5e08ceab1 shape: checking only when no bet has been made',
+      (b) =>
+        definition(
+          b,
+          'check',
+          (t) => `${t} Checking is only available when no bet has been made on the current street.`,
+        ),
+      /may check preflop/,
+    ],
+    [
+      'e5e08ceab1 shape: the rule of 2 and 4 without its overstatement',
+      (b) =>
+        definition(
+          b,
+          'rule-of-2-and-4',
+          () =>
+            'A table-friendly approximation: multiply your outs by two for one card to come, or by four with two. ' +
+            'It is deliberately rough: it treats the unseen deck as fifty cards.',
+        ),
+      /does not say so/,
+    ],
+    [
+      'a clean bar that is not the app\u2019s',
+      (b) => definition(b, 'clean-out', (t) => t.replace(/at or above \d+%/, 'at or above 80%')),
+      /the clean bar is/,
+    ],
+    [
+      'a worked hit chance off by a point',
+      (b) =>
+        definition(b, 'rule-of-2-and-4', (t) => t.replace(/against a true 35\.0%/, 'against a true 36.0%')),
+      /9 outs hit/,
+    ],
+  ];
+  for (const [name, mutate, expected] of mutants) {
+    const copy = shipped();
+    mutate(copy);
+    const found = glossaryProblems(copy).problems;
+    assert.ok(
+      found.some((one) => expected.test(one)),
+      `${name} was not reported: ${JSON.stringify(found)}`,
+    );
+  }
+  console.log(
+    `      proved (exhaustive over the bundled glossary sentences of the read shapes: ${JSON.stringify(tally)})`,
   );
 });
