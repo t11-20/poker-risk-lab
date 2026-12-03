@@ -5,10 +5,10 @@
   "type": "module",
   "description": "Poker Risk Lab — an educational play-money No-Limit Hold'em lab for probability, risk/reward, EV and variance. No real money, ever.",
   "license": "SEE LICENSE IN LICENSE",
-  "packageManager": "pnpm@11.10.0+sha256.620b6605ea4f62fc56a6d0a98733f479071d0321e03e486b522c7e9a74617431",
+  "packageManager": "pnpm@11.29.0+sha256.2910b640d6504f682a11b4b3bca9668ff812d41dd7a23cd1596944c44214db71",
   "engines": {
     "node": ">=24.18.0 <25",
-    "pnpm": ">=11.10.0 <12"
+    "pnpm": ">=11.29.0 <12"
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",

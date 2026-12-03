@@ -59,8 +59,8 @@ Pinned exactly; the lockfile is the authority and `--frozen-lockfile` is enforce
 
 | | |
 |---|---|
-| Node | 24.18.0 (native TypeScript type-stripping; `node --test` is the only test runner) |
-| pnpm | 11.10.0, pinned in `packageManager` with a sha256 integrity hash |
+| Node | 24.22.3 (native TypeScript type-stripping; `node --test` is the only test runner) |
+| pnpm | 11.29.0, pinned in `packageManager` with a sha256 integrity hash |
 | TypeScript | 7.0.2, strict, plus `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `verbatimModuleSyntax`, `isolatedModules`, `erasableSyntaxOnly` |
 | Next.js | 16.3.0 |
 | React | 19.2.8 |

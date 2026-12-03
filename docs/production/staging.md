@@ -81,7 +81,7 @@ docker compose --env-file deploy/staging/.env.staging -f docker-compose.staging.
 | `postgres` | `postgres:16-bookworm`, by digest | `127.0.0.1:55432` | uid 999 |
 | `api` | the release digest | nothing | uid 1000 (`node`) |
 | `web` | the release digest | nothing | uid 1000 (`node`) |
-| `proxy` | `nginxinc/nginx-unprivileged:1.29.8-alpine`, by digest | `127.0.0.1:8443` | uid 101 |
+| `proxy` | `nginxinc/nginx-unprivileged:1.30.6-alpine`, by digest | `127.0.0.1:8443` | uid 101 |
 
 Every container: `read_only: true` with explicit tmpfs mounts, `cap_drop: ALL`, `no-new-privileges:true`, `init: true`. The only bind mounts are the proxy's read-only configuration file and its read-only certificate directory. Nothing mounts a source tree and nothing installs a dependency at start.
 
@@ -96,7 +96,7 @@ The column that matters is the last one. "Rehearsed" means a running deployment 
 | Property | In staging | In production | Rehearsed? |
 | --- | --- | --- | --- |
 | Immutable OCI images, deployed **by digest** | `image: prl-api@sha256:…` from the release manifest; no `build:` anywhere in the file; `staging.mjs` re-reads `docker inspect` after `up` and fails if the running container is not that digest | same digest, pulled from a registry that vouches for it | **yes** — both containers matched the manifest on 2026-08-22 |
-| PostgreSQL at a production-compatible version, pinned by digest | `postgres:16-bookworm@sha256:60f4761b…`, the same digest CI and the development stack use | the same major version, ideally the same digest | **yes** |
+| PostgreSQL at a production-compatible version, pinned by digest | `postgres:16-bookworm@sha256:cd0e9518…`, the same digest CI and the development stack use | the same major version, ideally the same digest | **yes** |
 | TLS termination | nginx, TLS 1.2 floor, HTTP/2, session tickets off, chain from a locally generated CA | a real certificate from a real CA at the platform edge | shape only — the *chain verification* is real, the *issuer* is local |
 | Reverse proxy, one published origin | `deploy/staging/nginx.conf`, routing `/api/`, `/ws` and `/` | the same file, with `resolver 127.0.0.11` replaced by the platform's DNS | **yes** |
 | WebSocket upgrade for `/api/v1/ws` | `map $http_upgrade $connection_upgrade`, `proxy_read_timeout 3600s` | same | **yes** — the smoke test plays a hand over a real `wss://` socket |

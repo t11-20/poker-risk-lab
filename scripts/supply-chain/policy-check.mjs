@@ -11,9 +11,10 @@
  * self-suppressed key fails loudly with the variable named; add it to the list then.
  */
 
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { Gate, REPO_ROOT, runGate } from './lib.mjs';
 
 const gate = new Gate('policy-in-effect');
@@ -54,7 +55,7 @@ const REQUIRED = [
     why: 'never silently acquire an undeclared package',
   },
   { key: 'engineStrict', expect: (v) => v === true, why: 'pin the runtime the code was tested on' },
-  { key: 'packageManagerStrict', expect: (v) => v === true, why: 'enforce the packageManager pin' },
+  { key: 'pmOnFail', expect: (v) => v === 'error', why: 'refuse any pnpm but the packageManager pin' },
   {
     key: 'verifyDepsBeforeRun',
     expect: (v) => v === 'error' || v === true,
@@ -86,6 +87,8 @@ const INERT_IN_NPMRC = [
   'engine-strict',
   'enginestrict',
   'package-manager-strict',
+  'pm-on-fail',
+  'pmonfail',
   'verify-deps-before-run',
 ];
 
@@ -124,24 +127,25 @@ function sanitisedEnv(env) {
 await runGate(gate, () => {
   const { env: childEnv, stripped } = sanitisedEnv(process.env);
 
-  let effective;
-  try {
-    const raw = execFileSync('pnpm', ['config', 'list', '--json'], {
+  // stderr is kept because it is the only place pnpm says it ignored a setting.
+  const listConfig = (args) => {
+    const res = spawnSync('pnpm', ['config', 'list', ...args], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       env: childEnv,
     });
-    effective = JSON.parse(raw);
+    if (res.status !== 0) throw new Error(`pnpm config list ${args.join(' ')} exited ${res.status}`);
+    return { effective: JSON.parse(res.stdout), warnings: res.stderr ?? '' };
+  };
+  let listed;
+  try {
+    listed = listConfig(['--json']);
   } catch {
     // Fall back for a pnpm that rejects --json; pnpm 11's default output is JSON-shaped.
-    const raw = execFileSync('pnpm', ['config', 'list'], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      env: childEnv,
-    });
-    effective = JSON.parse(raw);
+    listed = listConfig([]);
   }
+  const { effective, warnings } = listed;
 
   if (stripped.length > 0) {
     gate.note(
@@ -167,6 +171,17 @@ await runGate(gate, () => {
     }
   }
   gate.note(`${REQUIRED.length} policy settings asserted against pnpm's effective config`);
+
+  // `config list` echoes back a key pnpm ignores, so the assertions above pass over an inert setting.
+  const ignored = /settings in pnpm-workspace\.yaml are not recognized[^:]*:\s*(.+)/.exec(
+    stripVTControlCharacters(warnings),
+  );
+  if (ignored !== null) {
+    gate.fail(
+      `pnpm ignores settings in pnpm-workspace.yaml: ${ignored[1]?.trim()}`,
+      'an ignored policy key reads as protection; replace it with the setting this pnpm reads',
+    );
+  }
 
   const registry = effective.registry;
   if (registry !== 'https://registry.npmjs.org/') {

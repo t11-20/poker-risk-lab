@@ -41,7 +41,7 @@
 # docker-compose.yml mounts at /app/apps/web/.next/cache. Without it, a read-only container serves
 # pages but logs EROFS on the first revalidation.
 
-FROM node:24.18.0-alpine3.24@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd AS base
+FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
 WORKDIR /app
 
 # Pinned ahead of the base for the same CVEs and on the same terms as Dockerfile.api.

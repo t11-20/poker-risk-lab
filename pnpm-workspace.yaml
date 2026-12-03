@@ -40,7 +40,9 @@ savePrefix: ''
 strictPeerDependencies: true
 autoInstallPeers: false
 engineStrict: true
-packageManagerStrict: true
+# A pnpm other than the packageManager pin refuses to run rather than fetching one itself, so the
+# only way to the pinned pnpm is Corepack, which checks the hash. pnpm 11 replaced packageManagerStrict.
+pmOnFail: error
 
 # No implicit access to undeclared dependencies.
 #
