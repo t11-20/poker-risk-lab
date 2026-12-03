@@ -25,10 +25,8 @@ function databaseOf(url: string): string {
 }
 
 /**
- * The DSN for statements the runtime role must never issue: `prl_app` cannot retract rooms or hands
- * (OPS-008). `.env.example` points `DATABASE_URL` at `prl_api` and names the owner only in
- * `DATABASE_MIGRATION_URL`, so a fresh clone needs that fallback; CI sets `DATABASE_URL_ADMIN`.
- * Refuses an owner URL for another database, where teardown by id would silently delete nothing.
+ * The owner DSN for teardown `prl_app` must never be able to issue (OPS-008); `.env.example` names the
+ * owner only in `DATABASE_MIGRATION_URL`. Another database is refused: teardown by id would delete nothing.
  */
 export function resolveAdminUrl(env: Readonly<Record<string, string | undefined>>): string | undefined {
   const runtime = present(env['DATABASE_URL']);
