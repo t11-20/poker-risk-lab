@@ -85,7 +85,7 @@ docker compose --env-file deploy/staging/.env.staging -f docker-compose.staging.
 
 Every container: `read_only: true` with explicit tmpfs mounts, `cap_drop: ALL`, `no-new-privileges:true`, `init: true`. The only bind mounts are the proxy's read-only configuration file and its read-only certificate directory. Nothing mounts a source tree and nothing installs a dependency at start.
 
-`deploy: replicas: 1` on the API is a **correctness constraint**, not a sizing choice: `apps/api/src/rooms/registry.ts` keeps authoritative hand state in process memory, so two processes serving one room deal two different hands and nothing detects it (ADR 0001, `docs/RUNBOOK.md` §11.1). Staging runs one replica because production must, and nothing here tests a second one because there must not be a second one.
+`deploy: replicas: 1` on the API is a **correctness constraint**, not a sizing choice: `apps/api/src/rooms/registry.ts` keeps authoritative hand state in process memory, so two processes serving one room would deal two different hands (ADR 0001, `docs/RUNBOOK.md` §11.1). The room lease from migration 0005 refuses or fences the second process and pages, which contains it and does not make it work. Staging runs one replica because production must, and nothing here tests a second one because there must not be a second one.
 
 ---
 

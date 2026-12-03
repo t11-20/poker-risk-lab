@@ -430,7 +430,8 @@ rehearsed is a provider accepting real credentials, and somebody being awake.
   itself.
 - **A second API replica.** There must not be one: `rooms/registry.ts` keeps
   authoritative hand state in process memory, so two processes serving one room
-  deal two different hands and nothing detects it (ADR 0001, RUNBOOK §11.1).
+  would deal two different hands (ADR 0001, RUNBOOK §11.1). The room lease
+  refuses or fences the second process and pages; it does not make it work.
   `deploy: replicas: 1` is a correctness constraint.
 - **A deploy identity, or a rollback.** See `.github/workflows/release.yml`, which
   is explicit about which of its steps cannot execute today and fails rather than
