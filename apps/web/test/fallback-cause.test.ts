@@ -45,7 +45,7 @@ describe('a fallback notice lets its transport message break, and only that', ()
     const component = read('src/components/FallbackText.tsx');
     assert.match(
       component,
-      /\{reason\.text\} <span className="prl-fallback-cause">\(\{reason\.cause\}\)<\/span>/u,
+      /\{reason\.text\}\{' '\}\s*<span className="prl-fallback-cause">\s*\(<BreakableText>\{reason\.cause\}<\/BreakableText>\)\s*<\/span>/u,
     );
     const css = read('src/app/globals.css');
     const rule = /\.prl-fallback-cause \{([^}]*)\}/u.exec(css)?.[1] ?? '';

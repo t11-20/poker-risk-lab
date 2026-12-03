@@ -8,8 +8,8 @@
  *
  * Findings: `collision` (glyphs of two independent in-flow elements intersect), `escapes` (glyphs
  * leave their own non-scrolling block), `clipped` (cut off by a non-scrolling ancestor without an
- * ellipsis), `squeezed` (a block narrower than its longest word), `broken` (a word torn one or two
- * characters a line, which `squeezed` cannot see because each piece fits), `spills` (glyphs cross
+ * ellipsis), `squeezed` (a block narrower than its longest word), `broken` (a word torn mid-word
+ * across lines, which `squeezed` cannot see because each piece fits), `spills` (glyphs cross
  * the left or right edge of the nearest box that draws one, with nothing clipping them), `page` (the
  * document scrolls sideways), and `unscaled` (the root font size is not the text size the reader
  * set, which `--text-scale` sets in Chrome itself). The page only measures. `findTextDefects()`
@@ -285,7 +285,7 @@ const COVERAGE = [
   ['clipTests', 'text blocks measured against a clipping ancestor'],
   ['frameTests', 'text blocks measured against the frame drawn around them'],
   ['pairs', 'pairs of text blocks compared for a collision'],
-  ['breakTests', 'words on two lines or more judged for a tear letter by letter'],
+  ['breakTests', 'words on two lines or more judged for a tear'],
 ];
 
 /**
@@ -321,6 +321,7 @@ const appliesAtScale = (rule, scale) => rule.aboveScale === undefined || (scale 
  * @property {string} [theme] default dark
  * @property {boolean} [unhyphenated] measured with `NO_HYPHENATION`, as the phone cell is; also measured
  *   without it for the log only, since a Chrome with no dictionary catches it either way
+ * @property {{word: string, pieces: string[]}} [tear] text and exact pieces the control must produce
  */
 
 const NARROW_COACH = '.prl-play .prl-play__coach { inline-size: 15rem; }';
@@ -412,6 +413,42 @@ const CONTROLS = [
     what: 'a paragraph in a column two characters wide, its words torn a letter or two a line',
     // Wider than any one letter, so every piece fits its column and `squeezed` stays silent.
     css: '.prl-learn-page__lead { inline-size: 2ch; overflow-wrap: anywhere; }',
+  },
+  {
+    id: 'word-halves',
+    route: '/learn',
+    width: 1024,
+    expect: 'broken',
+    what: 'a plain word torn into two long pieces with its full stop still attached',
+    css: '#prl-layout-word-halves { inline-size: 11.05ch; text-indent: 5ch; overflow-wrap: anywhere; }',
+    tear: { word: 'aggressive.', pieces: ['aggres', 'sive.'] },
+  },
+  {
+    id: 'compound-tear',
+    route: '/learn',
+    width: 1024,
+    expect: 'broken',
+    what: 'a two-hyphen compound torn inside a constituent word',
+    css: '#prl-layout-compound-tear { inline-size: 9.05ch; word-break: break-all; }',
+    tear: { word: 'winner-take-all', pieces: ['winner-ta', 'ke-all'] },
+  },
+  {
+    id: 'digit-word-tear',
+    route: '/learn',
+    width: 1024,
+    expect: 'broken',
+    what: 'a word containing a digit torn inside its letters',
+    css: '#prl-layout-digit-word-tear { inline-size: 8.05ch; text-indent: 2ch; word-break: break-all; }',
+    tear: { word: '3-betting', pieces: ['3-bett', 'ing'] },
+  },
+  {
+    id: 'slash-compound-tear',
+    route: '/learn',
+    width: 1024,
+    expect: 'broken',
+    what: 'a slash compound split inside a segment that fits the column',
+    css: '#prl-layout-slash-compound-tear { inline-size: 8.05ch; overflow-wrap: break-word; }',
+    tear: { word: 'bet/check-raise', pieces: ['bet/chec', 'k-raise'] },
   },
   {
     id: 'root-in-px',
@@ -532,6 +569,24 @@ export function parseTextIndent(raw, width) {
   return { px: length.endsWith('%') ? (n * width) / 100 : n, keywords };
 }
 
+/** Offsets are in code units so they can be used directly in a Range. */
+export function segmentsCrossingBreaks(pieces, hyphenated) {
+  const breaks = [];
+  let offset = 0;
+  for (let i = 0; i < pieces.length - 1; i += 1) {
+    offset += pieces[i].length;
+    if (!hyphenated[i]) breaks.push(offset);
+  }
+  const segments = pieces
+    .join('')
+    .matchAll(
+      /[\p{Script=Latin}0-9][\p{Script=Latin}\p{M}0-9\u00AD]*(?:['’][\p{Script=Latin}\p{M}0-9\u00AD]+)*/gu,
+    );
+  return Array.from(segments, (segment) => [segment.index, segment.index + segment[0].length]).filter(
+    ([start, end]) => breaks.some((point) => point > start && point < end),
+  );
+}
+
 // The walker measures and decides nothing. Comments inside it are part of the page script.
 
 const WALKER = String.raw`(() => {
@@ -541,6 +596,7 @@ const WALKER = String.raw`(() => {
   const foldWord = FOLD_WORD_ARGUMENT;
   const PIECES_SENT = PIECES_SENT_ARGUMENT;
   const parseTextIndent = PARSE_TEXT_INDENT_ARGUMENT;
+  const segmentsCrossingBreaks = SEGMENTS_CROSSING_BREAKS_ARGUMENT;
 
   const skipped = { ariaHidden: 0, visuallyHidden: 0, invisible: 0, offscreen: 0, inert: 0 };
 
@@ -766,27 +822,62 @@ const WALKER = String.raw`(() => {
     return lines;
   };
 
+  // A second unwrapped Range keeps the page's font shaping, which may change at a line break.
+  const narrowestUnwrappedWidth = (el, word, segments) => {
+    const probe = document.createElement('span');
+    probe.style.cssText =
+      'all:inherit;position:absolute;display:block;visibility:hidden;white-space:nowrap;' +
+      'inset:0 auto auto 0;inline-size:max-content;text-indent:0;transform:none';
+    probe.textContent = word;
+    el.append(probe);
+    try {
+      const range = document.createRange();
+      return Math.min(...segments.map(([start, end]) => {
+        range.setStart(probe.firstChild, start);
+        range.setEnd(probe.firstChild, end);
+        return Math.round(range.getBoundingClientRect().width * 100) / 100;
+      }));
+    } finally {
+      probe.remove();
+    }
+  };
+
   /** A word's characters grouped by the line each was painted on. Only run for a word that broke. */
-  const piecesOf = (node, start, word) => {
+  const piecesOf = (node, start, word, el, style) => {
     const pieces = [];
+    const hyphens = [];
+    const c = document.createRange();
     let piece = '';
     let at = null;
+    let drawnHyphen = false;
     let k = start;
     for (const ch of word) {
-      const c = document.createRange();
       c.setStart(node, k);
       c.setEnd(node, k + ch.length);
       k += ch.length;
-      const r = [...c.getClientRects()].find((x) => x.height > 0.5);
+      const glyphs = [...c.getClientRects()].filter((x) => x.height > 0.5);
+      // A Range starting after a soft hyphen can include that hyphen on the previous line.
+      const r = glyphs.findLast((g) => g.width > 0.5) ?? glyphs[0];
       if (r !== undefined && at !== null && Math.abs(r.top - at) > r.height / 2 && piece !== '') {
         pieces.push(piece);
+        hyphens.push(drawnHyphen);
         piece = '';
       }
-      if (r !== undefined) at = r.top;
+      if (r !== undefined) {
+        at = r.top;
+        // Chrome gives a drawn discretionary hyphen its own rectangle on the line of the letter.
+        drawnHyphen = style.hyphens !== 'none' && (
+          (ch === '\u00AD' && r.width > 0.5) ||
+          glyphs.some((g) => g !== r && g.width > 0.5 && Math.abs(g.top - r.top) < 0.5)
+        );
+      }
       piece += ch;
     }
     pieces.push(piece);
-    return { text: word.slice(0, 40), pieces: pieces.slice(0, PIECES_SENT) };
+    const measured = { text: word.slice(0, 40), pieces: pieces.slice(0, PIECES_SENT) };
+    const segments = segmentsCrossingBreaks(pieces, hyphens);
+    if (segments.length > 0) measured.segmentWidth = narrowestUnwrappedWidth(el, word, segments);
+    return measured;
   };
 
   const boxes = [];
@@ -828,7 +919,7 @@ const WALKER = String.raw`(() => {
       }
     }
 
-    // Own text nodes only. A container's text is its children's business.
+    // Own text nodes keep explicit <wbr> boundaries out of a measured word.
     const own = [];
     for (const node of el.childNodes) {
       if (node.nodeType === 3 && /\S/u.test(node.nodeValue)) own.push(node);
@@ -843,8 +934,7 @@ const WALKER = String.raw`(() => {
       skipped.invisible += 1;
       continue;
     }
-    // Hidden from a screen reader, not from the eye: such text is measured, and Node judges it only
-    // for a word broken letter by letter, since its overlaps are often decorative by design.
+    // Aria-hidden text is still read by sight, even when it overlaps other text decoratively.
     const silent = el.closest('[aria-hidden="true"]') !== null;
     if (el.closest('[hidden], [inert], details:not([open]) > *:not(summary), dialog:not([open])') !== null) {
       skipped.inert += 1;
@@ -871,6 +961,7 @@ const WALKER = String.raw`(() => {
     // Which lines hanging or each-line indents is not measured, so no piece is placed on a line.
     const firstTop = indent.px === 0 || indent.keywords ? null : firstLineTop(block);
     const preserved = preservesSpaces(style);
+    const fill = style.wordBreak === 'break-all' || style.lineBreak === 'anywhere';
 
     // Glyph rectangles, and the widest word, from the text nodes themselves.
     const rects = [];
@@ -900,7 +991,7 @@ const WALKER = String.raw`(() => {
         foldWord(widest, match[0].slice(0, 40), pieces, firstTop);
         const shown = pieces.filter((r) => r.width > 0.5 && r.height > 0.5);
         if (preserved) for (const r of shown) addInk(ink, r);
-        if (lineCount(shown) > 1) broken.push(piecesOf(node, match.index, match[0]));
+        if (lineCount(shown) > 1) broken.push(piecesOf(node, match.index, match[0], el, style));
         match = pattern.exec(value);
       }
     }
@@ -945,7 +1036,13 @@ const WALKER = String.raw`(() => {
       blockScrolls: scrollsHorizontally(blockStyle),
       ellipsis: style.textOverflow === 'ellipsis' || blockStyle.textOverflow === 'ellipsis',
       broken,
-      fills: style.wordBreak === 'break-all' || style.lineBreak === 'anywhere' || style.hyphens === 'auto',
+      fills: fill || style.hyphens === 'auto',
+      wrapStyle: broken.length === 0 ? undefined : {
+        overflowWrap: style.overflowWrap,
+        wordBreak: style.wordBreak,
+        lineBreak: style.lineBreak,
+        hyphens: style.hyphens,
+      },
       exempt,
     };
     if (preserved && ink.length > 0) measured.ink = ink.map(asRect);
@@ -1060,7 +1157,7 @@ export function clippedRects(rects, clips) {
 const glyphsOf = (box) => box.ink ?? box.rects;
 
 /** A break after one of these is the text's own break opportunity, not a word torn apart. */
-const BREAK_AFTER = /[-\u00AD\u2010\u2013\u2014/]$/u;
+const BREAK_AFTER = /[-\u00AD\u2010\u2013\u2014/._:?&=@\u200B]$/u;
 
 /**
  * Two short pieces, or most of three or more, so one longer piece cannot clear "Br|illi|an|t" while
@@ -1087,6 +1184,13 @@ export function letterByLetter(pieces, fills = false) {
   }
   if (run.length > 0) runs.push(run);
   return runs.find((r) => isTorn(r, fills)) ?? null;
+}
+
+function hasTear(word, box) {
+  return (
+    (word.segmentWidth !== undefined && word.segmentWidth <= box.content.w) ||
+    letterByLetter(word.pieces, box.fills === true) !== null
+  );
 }
 
 /** The widest piece on the first line or a later one, whichever is shortest of its own line's room. */
@@ -1150,7 +1254,7 @@ export function findTextDefects(measurement, context = {}, exemptions = EXEMPTIO
     for (const word of box.broken ?? []) {
       if (!Array.isArray(word.pieces) || word.pieces.length < 2) continue;
       counts.breakTests += 1;
-      if (reported || letterByLetter(word.pieces, box.fills === true) === null) continue;
+      if (reported || !hasTear(word, box)) continue;
       reported = true;
       if (exemptFor(box, 'broken') !== null) continue;
       add('broken', {
@@ -1158,6 +1262,7 @@ export function findTextDefects(measurement, context = {}, exemptions = EXEMPTIO
         text: box.text,
         word: word.text,
         pieces: word.pieces,
+        wrapStyle: box.wrapStyle,
         ariaHidden: ariaHidden.includes(box),
       });
     }
@@ -1328,10 +1433,16 @@ export function formatFinding(finding) {
     case 'broken': {
       const count = String(finding.pieces.length);
       const lines = finding.pieces.length >= PIECES_SENT ? `at least ${count}` : count;
+      const style = finding.wrapStyle;
+      const wrapping =
+        style === undefined
+          ? ''
+          : `\n      overflow-wrap: ${style.overflowWrap}; word-break: ${style.wordBreak}; ` +
+            `line-break: ${style.lineBreak}; hyphens: ${style.hyphens}`;
       return (
         `${where}\n      BROKEN     ${finding.sel}${quote}${finding.ariaHidden ? ' (aria-hidden)' : ''}\n` +
         `      the word "${finding.word}" is torn over ${lines} lines: ` +
-        `${finding.pieces.slice(0, 12).join(' | ')}`
+        `${finding.pieces.slice(0, 12).join(' | ')}${wrapping}`
       );
     }
     case 'escapes':
@@ -1438,7 +1549,7 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     -h, --help            this text
 
   Exits 0 when nothing collided, escaped, was clipped, spilled past a drawn frame,
-  was squeezed or was broken letter by letter, every negative control was caught and
+  was squeezed or was torn mid-word, every negative control was caught and
   every exemption a full pass could reach was used. Each exemption is printed with
   its reason on every run.
 `;
@@ -1959,7 +2070,8 @@ const walkerSource = () =>
     .replace('FRAME_SIDES_ARGUMENT', () => String(frameSides))
     .replace('FOLD_WORD_ARGUMENT', () => String(foldWord))
     .replace('PIECES_SENT_ARGUMENT', String(PIECES_SENT))
-    .replace('PARSE_TEXT_INDENT_ARGUMENT', () => String(parseTextIndent));
+    .replace('PARSE_TEXT_INDENT_ARGUMENT', () => String(parseTextIndent))
+    .replace('SEGMENTS_CROSSING_BREAKS_ARGUMENT', () => String(segmentsCrossingBreaks));
 
 let dumpCount = 0;
 
@@ -2031,12 +2143,35 @@ async function controlFindings(page, baseUrl, control, scale, unhyphenated = con
       return { findings: [], measurement: { counts: { textBoxes: 0 } }, wrongState: marker.expect };
     }
   }
+  if (control.tear !== undefined) {
+    await page.evaluate(
+      `(() => {
+        const fixture = document.createElement('p');
+        fixture.id = ${JSON.stringify(`prl-layout-${control.id}`)};
+        fixture.className = 'prl-layout-tear-fixture';
+        fixture.textContent = ${JSON.stringify(control.tear.word)};
+        document.querySelector('main').prepend(fixture);
+      })()`,
+    );
+    await injectSheet(
+      page,
+      '.prl-layout-tear-fixture { font: 1rem/1.5 monospace; font-variant-ligatures: none; ' +
+        'white-space: normal; hyphens: manual; overflow-wrap: normal; word-break: normal; }',
+    );
+  }
   await injectSheet(page, control.css);
   const theme = control.theme ?? 'dark';
   const { measurement, context } = await measure(page, control.route, theme, control.width, unhyphenated);
   if (control.state !== undefined) context.state = control.state;
   const { findings } = findTextDefects(measurement, context);
-  return { findings: findings.filter((f) => f.check === control.expect), measurement };
+  return {
+    findings: findings.filter(
+      (f) =>
+        f.check === control.expect &&
+        (control.tear === undefined || f.sel.includes(`p#prl-layout-${control.id}.`)),
+    ),
+    measurement,
+  };
 }
 
 /**
@@ -2044,7 +2179,15 @@ async function controlFindings(page, baseUrl, control, scale, unhyphenated = con
  * or it is catching an ordinary defect and no longer proves the larger text was measured.
  */
 export function judgeControl(control, atScale, atDefaultSize) {
-  if (atScale.length === 0) return { caught: false, why: 'missed' };
+  const tear = control.tear;
+  const hit = atScale.some(
+    (f) =>
+      tear === undefined ||
+      (f.word === tear.word &&
+        f.pieces?.length === tear.pieces.length &&
+        tear.pieces.every((piece, i) => piece === f.pieces[i])),
+  );
+  if (!hit) return { caught: false, why: 'missed' };
   if (control.scale !== undefined && !(atDefaultSize?.length === 0)) {
     return { caught: false, why: 'fires at 100% text' };
   }
@@ -2292,6 +2435,7 @@ function printControl(result, failures) {
       `negative control "${result.id}" was NOT caught: ${result.what} produced no ` +
         `${result.expect} finding on ${where}`,
     );
+    for (const finding of result.evidence.slice(0, 1)) console.log(dim(formatFinding(finding)));
   } else {
     failures.push(
       `negative control "${result.id}" fires at 100% text too, so it no longer proves the larger ` +
