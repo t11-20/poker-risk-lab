@@ -15,15 +15,37 @@ export const TEST_DATABASE_URL = ((): string | undefined => {
   return raw === undefined || raw.trim() === '' ? undefined : raw;
 })();
 
+function present(raw: string | undefined): string | undefined {
+  return raw === undefined || raw.trim() === '' ? undefined : raw;
+}
+
+function databaseOf(url: string): string {
+  const parsed = new URL(url);
+  return `port ${parsed.port || '5432'}, database ${parsed.pathname.replace(/^\//u, '')}`;
+}
+
 /**
- * The DSN for teardown statements the runtime role must never issue, read lazily. `prl_app` cannot
- * retract rooms or hands, and teardown through the application connection would force CI onto a
- * superuser (OPS-008). Falls back to `DATABASE_URL`.
+ * The DSN for statements the runtime role must never issue: `prl_app` cannot retract rooms or hands
+ * (OPS-008). `.env.example` points `DATABASE_URL` at `prl_api` and names the owner only in
+ * `DATABASE_MIGRATION_URL`, so a fresh clone needs that fallback; CI sets `DATABASE_URL_ADMIN`.
+ * Refuses an owner URL for another database, where teardown by id would silently delete nothing.
  */
+export function resolveAdminUrl(env: Readonly<Record<string, string | undefined>>): string | undefined {
+  const runtime = present(env['DATABASE_URL']);
+  const admin = present(env['DATABASE_URL_ADMIN']) ?? present(env['DATABASE_MIGRATION_URL']);
+  if (admin === undefined || runtime === undefined) return admin ?? runtime;
+  if (databaseOf(admin) !== databaseOf(runtime)) {
+    throw new Error(
+      `the teardown identity (DATABASE_URL_ADMIN, else DATABASE_MIGRATION_URL) names ${databaseOf(admin)}, ` +
+        `but DATABASE_URL names ${databaseOf(runtime)}. Point both at the database the tests write to.`,
+    );
+  }
+  return admin;
+}
+
+/** Read lazily, so a suite can change the environment before teardown. */
 export function adminDatabaseUrl(): string | undefined {
-  const raw = process.env['DATABASE_URL_ADMIN'];
-  if (raw !== undefined && raw.trim() !== '') return raw;
-  return TEST_DATABASE_URL;
+  return resolveAdminUrl(process.env);
 }
 
 /** Set from a checked-in env file so it works under whatever shell pnpm spawns. */
@@ -72,8 +94,8 @@ export async function withAdminSql<T>(use: (sql: Sql) => Promise<T>): Promise<T>
   const url = adminDatabaseUrl();
   if (url === undefined) {
     throw new Error(
-      'no DSN for the schema-owning identity: set DATABASE_URL_ADMIN (or DATABASE_URL, which it ' +
-        'falls back to). Fixture teardown removes rows from the append-only tables, which the ' +
+      'no DSN for the schema-owning identity: set DATABASE_URL_ADMIN, DATABASE_MIGRATION_URL or ' +
+        'DATABASE_URL, tried in that order. Fixture teardown removes rows from the append-only tables, which the ' +
         'runtime role prl_app cannot and must not be able to do.',
     );
   }
