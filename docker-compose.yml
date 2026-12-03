@@ -112,7 +112,7 @@ services:
   postgres:
     # postgres:16-bookworm, multi-arch index digest. Refresh with the registry command in the
     # Dockerfile.api header, substituting library/postgres and 16-bookworm.
-    image: postgres:16-bookworm@sha256:60f4761b9035e0b8d5218f701a8c3382f641bf12b1604822574cf5be3baeb537
+    image: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
     # `unless-stopped` restarts a crash but respects a deliberate `docker compose stop`.
     restart: unless-stopped
     init: true

@@ -59,7 +59,7 @@ services:
   postgres:
     # postgres:16-bookworm, the same digest docker-compose.yml and ci.yml use: the same bytes, so no
     # planner or collation difference production would not have.
-    image: postgres:16-bookworm@sha256:60f4761b9035e0b8d5218f701a8c3382f641bf12b1604822574cf5be3baeb537
+    image: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
     restart: unless-stopped
     init: true
     # uid/gid 999 is `postgres` in the official image. Without it the entrypoint starts as root and
