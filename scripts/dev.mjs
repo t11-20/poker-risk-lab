@@ -20,7 +20,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ROOT_ENV_FILE = join(ROOT, '.env');
 
 // Every @prl package but ui resolves to its `dist/`, so without this a pull serves the previous build.
-// The build is incremental: under a second on a warm tree.
+// The build is incremental, so it costs seconds on a warm tree.
 export const BUILD = { command: 'pnpm', args: ['run', 'build:packages'] };
 
 const EXIT_CONFIG_INVALID = 78;
