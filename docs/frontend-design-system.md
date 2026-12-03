@@ -103,7 +103,6 @@ stylesheets alone; the third composites real pages in Chrome (§7.3).
 | `--prl-series-e` | `#6b645a` | `#a8a092` | stone |
 | `--prl-series-f` | `#7d6739` | `#c7ae7a` | tan |
 | `--prl-mark-heart` | `#a5332a` | `#f08a8a` | a heart or diamond named in prose (`CardText`) |
-| `--prl-scrim` | `rgb(36 33 29 / 44%)` | `rgb(10 9 8 / 72%)` | behind a modal |
 
 The light value of each is declared twice (the `prefers-color-scheme` block and
 `[data-theme="light"]`), and the contrast gate fails if the two disagree.
@@ -409,7 +408,6 @@ of `components.css` and spent by section 6 as well:
 |---|---|
 | `--prl-control-h` | `--prl-target-min` (44px) — buttons, inputs, selects |
 | `--prl-control-radius` | `--prl-radius-pill` — every single-line control |
-| `--prl-control-radius-block` | `--prl-radius-3` — the textarea, which cannot be a capsule |
 | `--prl-control-pad-x` | `--prl-space-8` — a button's label is centred and short |
 | `--prl-control-pad-field` | `--prl-space-6` — a field's content is start-aligned and can be the longest `<option>` in a `<select>` |
 
@@ -433,7 +431,6 @@ everywhere else.
 ```css
 --prl-ease-standard: cubic-bezier(0.62, 0.14, 0.12, 1);   /* signature: fast out, long settle */
 --prl-ease-enter:    cubic-bezier(0.16, 0.84, 0.30, 1);
---prl-ease-exit:     cubic-bezier(0.40, 0.00, 0.80, 0.30);
 --prl-ease-hover:    cubic-bezier(0.62, 0.14, 0.12, 1);
 
 --prl-dur-instant: 90ms;    /* hover, active */
@@ -659,9 +656,6 @@ up. What separates them is **material, not shape**: a field is the recessed memb
 field and you press a button, and that reading is also what stops a row of eight controls looking
 like eight buttons.
 
-* The **textarea** is the one control that cannot be a capsule — its second line runs straight
-  through the end cap — so it takes `--prl-control-radius-block`, the same radius the material
-  ladder gives a floating pane.
 * The **select** keeps the platform's own arrow and gets one step more end padding than start
   padding, because the engine draws that arrow flush to the padding edge and on a capsule it
   otherwise lands inside the end cap's curve.

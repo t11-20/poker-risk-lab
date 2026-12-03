@@ -25,8 +25,6 @@
   --prl-surface-hover: #2d2924;
   --prl-surface-active: #36312b;
 
-  --prl-scrim: rgb(10 9 8 / 72%);
-
   /* TEXT */
   --prl-text: #f3efe7;
   --prl-text-secondary: #d5cfc4;
@@ -97,7 +95,6 @@
   --prl-font-mono:
     ui-monospace, SFMono-Regular, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 
-  --prl-weight-light: 300;
   --prl-weight-regular: 400;
   --prl-weight-medium: 500;
   --prl-weight-semibold: 600;
@@ -186,7 +183,6 @@
   --prl-gutter: clamp(1rem, 4vw, 2.5rem);
   /* 78rem is a 1248px shell holding two 560px columns with a 128px gutter, the widest layout here. */
   --prl-container: min(100% - 2 * var(--prl-gutter), 78rem);
-  --prl-container-narrow: min(100% - 2 * var(--prl-gutter), 52rem);
   /* `ch` is the advance of "0" (0.60em here), so 68ch ran 86 characters a line. 60ch is about 76. */
   --prl-measure: 60ch;
 
@@ -196,15 +192,11 @@
   --prl-radius-2: 6px;
   --prl-radius-3: 10px;
   --prl-radius-pill: 999px;
-  /* Only on `.prl-seat`, where six seats repeat it as a legible bevel. Never on a control.
-     Delete the token if seats stop using it. */
-  --prl-chamfer: 10px;
 
   /* MOTION. `in` (420ms) is slower than `out` (300ms). Every animation must say what changed, where
      it came from, whose turn it is, or what is new. */
   --prl-ease-standard: cubic-bezier(0.62, 0.14, 0.12, 1);
   --prl-ease-enter: cubic-bezier(0.16, 0.84, 0.3, 1);
-  --prl-ease-exit: cubic-bezier(0.4, 0, 0.8, 0.3);
   --prl-ease-hover: cubic-bezier(0.62, 0.14, 0.12, 1);
 
   --prl-dur-instant: 90ms;
@@ -227,12 +219,10 @@
   /* WCAG 2.2 asks 24x24. These controls are used one-handed on a phone, so the floor is 44px. */
   --prl-target-min: 44px;
 
-  --prl-z-table: 1;
   --prl-z-raised: 10;
   --prl-z-sticky: 100;
   --prl-z-nav: 200;
   --prl-z-sheet: 300;
-  --prl-z-modal: 400;
   --prl-z-toast: 500;
 }
 
@@ -259,8 +249,6 @@
     --prl-surface-inset: #eeeae2;
     --prl-surface-hover: #e9e4db;
     --prl-surface-active: #dfd9ce;
-
-    --prl-scrim: rgb(36 33 29 / 44%);
 
     --prl-text: #24211d;
     --prl-text-secondary: #45403a;
@@ -306,8 +294,6 @@
   --prl-surface-inset: #eeeae2;
   --prl-surface-hover: #e9e4db;
   --prl-surface-active: #dfd9ce;
-
-  --prl-scrim: rgb(36 33 29 / 44%);
 
   --prl-text: #24211d;
   --prl-text-secondary: #45403a;
