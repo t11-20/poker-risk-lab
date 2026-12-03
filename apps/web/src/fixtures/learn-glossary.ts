@@ -247,7 +247,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     id: 'dominated-hand',
     term: 'Dominated hand',
     definition:
-      "A hand that shares a card's rank with a stronger version of itself, so the cards that improve it usually improve the other hand more — a weaker kicker alongside the same high card is the standard case. Domination is about which hands you beat when you both connect, not about raw equity.",
+      "A hand that shares a card's rank with a stronger version of itself, so the cards that improve it usually improve the other hand more — a weaker kicker alongside the same high card is the standard case. A-9 is dominated by A-K: pairing the ace improves both hands and leaves you behind. Domination is about which hands you beat when you both connect, not about raw equity.",
     topics: ['ranges', 'hand-reading-and-outs', 'probability-and-equity'],
     seeAlso: ['kicker', 'dirty-out', 'reverse-implied-odds', 'range', 'top-pair'],
     aliases: ['domination'],
