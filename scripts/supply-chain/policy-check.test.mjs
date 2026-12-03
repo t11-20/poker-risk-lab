@@ -123,6 +123,15 @@ describe('policy-in-effect gate', () => {
     assert.doesNotMatch(res.out, /comes from the environment variable/);
   });
 
+  it('fails on a workspace setting pnpm ignores, though `config list` echoes it back', () => {
+    // packageManagerStrict is the real case: pnpm 11 removed it and still listed it as true.
+    const original = readFileSync(join(REPO_ROOT, 'pnpm-workspace.yaml'), 'utf8');
+    const { root, gate } = sandbox({ workspaceYaml: `${original}packageManagerStrict: true\n` });
+    const res = runGate({ cwd: root, gate, env: bareEnv(PNPM_RUN_ENV) });
+    assert.equal(res.status, 1, `expected the ignored setting to be caught:\n${res.out}`);
+    assert.match(res.out, /pnpm ignores settings in pnpm-workspace\.yaml: "packageManagerStrict"/);
+  });
+
   it('fails when a policy key is moved into .npmrc, where pnpm 11 ignores it', () => {
     const npmrc = `${readFileSync(join(REPO_ROOT, '.npmrc'), 'utf8')}ignore-scripts=true\nverify-deps-before-run=error\n`;
     const { root, gate } = sandbox({ npmrc });
@@ -145,7 +154,7 @@ describe('policy-in-effect gate', () => {
       'strictPeerDependencies',
       'autoInstallPeers',
       'engineStrict',
-      'packageManagerStrict',
+      'pmOnFail',
     ]) {
       assert.match(source, new RegExp(`key: '${key}'`), `gate no longer asserts ${key}`);
     }
