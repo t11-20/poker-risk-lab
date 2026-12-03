@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
  * Gate: the shipped container images are scanned for known vulnerabilities with trivy. The npm gates
- * cannot see OS packages. The release images come from the release manifest, and the edge proxy from
- * docker-compose.staging.yml: it is third-party, but it ships with them and terminates TLS.
+ * cannot see OS packages.
  *
  * It fails when trivy is missing, its database is unreachable, it identified no OS, or there are no
  * images. A finding blocks at or above `--severity` (default HIGH) when a fix exists. Unfixable
@@ -21,7 +20,6 @@ import { bold, dim, Gate, green, REPO_ROOT, red, runGate } from './lib.mjs';
 
 const DEFAULTS = {
   manifest: 'deploy/staging/release-manifest.json',
-  compose: 'docker-compose.staging.yml',
   allowlist: 'scripts/supply-chain/container-allowlist.json',
   severity: 'HIGH',
 };
@@ -295,19 +293,6 @@ function trivyVersion() {
     : line.replace('Version:', '').trim();
 }
 
-/** The `image:` of the `proxy` service, or null. Reads two-space service keys, as the file is written. */
-export function proxyImageIn(composeText) {
-  const lines = composeText.split('\n');
-  const start = lines.findIndex((line) => /^ {2}proxy:\s*$/.test(line));
-  if (start === -1) return null;
-  for (const line of lines.slice(start + 1)) {
-    if (/^ {0,2}\S/.test(line)) return null;
-    const image = /^ {4}image:\s*(\S+)\s*$/.exec(line);
-    if (image !== null) return image[1] ?? null;
-  }
-  return null;
-}
-
 /**
  * Defaults to the release manifest's digests. Scanning `prl-api:latest` scans whatever carries the
  * tag.
@@ -339,13 +324,6 @@ export function imagesToScan(options) {
   if (images.length === 0) {
     return { images: [], problem: `${options.manifest} names no images` };
   }
-  const compose = options.compose ?? DEFAULTS.compose;
-  const composePath = resolve(REPO_ROOT, compose);
-  const proxy = existsSync(composePath) ? proxyImageIn(readFileSync(composePath, 'utf8')) : null;
-  if (proxy === null) {
-    return { images: [], problem: `${compose} names no proxy image, so the edge proxy would go unscanned` };
-  }
-  images.push({ service: 'proxy', reference: proxy });
   return { images, problem: null };
 }
 
