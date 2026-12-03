@@ -11,7 +11,7 @@ import { applyAction, startHand } from '../src/machine.ts';
 import { redactFor } from '../src/redact.ts';
 import { createDeterministicRandomForTests } from '../src/rng.ts';
 import type { HandState, Pot } from '../src/types.ts';
-import { bet, call, check, deal, fold, play, raise } from './helpers.ts';
+import { bet, call, check, config, deal, fold, play, raise } from './helpers.ts';
 
 /** Calls when there is a price and checks when there is not, from the engine's own legal set. */
 function continueOnce(state: HandState): HandState {
@@ -196,5 +196,29 @@ test('a finished hand keeps its side pot whoever won it, the all-in seat include
       [400, [1, 2]],
     ]);
     assert.deepEqual(layers(redactFor(state, { viewerSeat: 1 }).pots), layers(state.result?.pots ?? []));
+  }
+});
+
+test('a seat sitting out is not eligible for the live pot (REGRESSION)', () => {
+  const started = startHand({
+    handId: 'h1',
+    roomId: 'r1',
+    handNumber: 1,
+    config: config({ maxSeats: 4 }),
+    buttonSeat: 0,
+    seats: [
+      { seat: 0, playerId: 'p0', stack: 100 },
+      { seat: 1, playerId: 'p1', stack: 100 },
+      { seat: 2, playerId: 'p2', stack: 100 },
+      { seat: 3, playerId: 'p3', stack: 100, sittingOut: true },
+    ],
+    random: createDeterministicRandomForTests(1),
+  });
+  const { state } = started;
+  assert.equal(state.seats.find((seat) => seat.seat === 3)?.status, 'sittingOut');
+  for (const live of [state, play(state, [call(0)])]) {
+    const pots = redactFor(live, { viewerSeat: 0 }).pots;
+    assert.equal(pots.length, 1);
+    assert.deepEqual([...(pots[0]?.eligibleSeats ?? [])], [0, 1, 2]);
   }
 });
