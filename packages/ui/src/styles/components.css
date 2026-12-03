@@ -1762,6 +1762,17 @@ p.prl-seat__status {
 
 /* CardText */
 
+.prl-text-keep {
+  white-space: nowrap;
+}
+
+/* An inline block moves a name whole when it fits a line, and breaks at its <wbr>s only when it cannot. */
+.prl-text-identifier {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: normal;
+}
+
 /** Page-surface inks, red and black as on the faces, because the card ones put navy on a dark page. */
 .prl-card-text {
   white-space: nowrap;
