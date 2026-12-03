@@ -1,6 +1,6 @@
 /**
- * One concept, one glossary entry. Four concepts had two entries with different wording, and lessons and
- * Lab spots linked different copies. A merged entry keeps the retired id as an alias for old links.
+ * One concept, one glossary entry, so every link to it opens the same definition. A merged entry keeps
+ * the retired id as an alias for links made before the merge.
  */
 
 import assert from 'node:assert/strict';

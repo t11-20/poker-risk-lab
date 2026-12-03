@@ -1,6 +1,6 @@
 /**
- * Options are shown in stored order, so where the answers sit is itself a hint. With 39 of 54 at the
- * second option, always picking it matched the lesson about 72% of the time.
+ * Options are shown in stored order, so the answer's position is a hint unless the answers are spread
+ * across every position.
  */
 
 import assert from 'node:assert/strict';

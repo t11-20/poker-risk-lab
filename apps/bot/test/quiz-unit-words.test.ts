@@ -1,5 +1,5 @@
 // The prompt, the band and the verdict name the question's unit, and the working names the figure's.
-// variance-q3 asked in big blinds, graded a big-blind figure, and told the reader to type units.
+// Two different units for one answer leave the reader guessing which to type.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

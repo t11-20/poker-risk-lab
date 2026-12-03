@@ -1,5 +1,5 @@
 // The answer label, the band and the verdict name the question's unit, and the working beside them names
-// the figure's. variance-q3 asked in big blinds, graded a big-blind figure, and labelled it "units".
+// the figure's. Two different units on one screen leave the reader guessing which to answer in.
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
