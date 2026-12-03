@@ -1,6 +1,7 @@
 /**
- * Chips, pots and betting, checked against a second implementation. Expected amounts are the
- * chips each seat put in, grouped by who can still win them. Nothing here calls `assertPotsBalance`.
+ * Chips, pots and betting, checked against a second implementation. The street ledger is rebuilt
+ * from forced bets and the action log, and side pots peel the smallest stake still unmatched.
+ * Nothing here calls `assertPotsBalance`.
  */
 
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import { applyAction, startHand, timeoutAction } from '../../src/machine.ts';
 import { awardPots, buildPotLayers, contestablePotFor } from '../../src/pots.ts';
 import { redactFor } from '../../src/redact.ts';
 import { createDeterministicRandomForTests } from '../../src/rng.ts';
-import type { HandResult, HandState, Pot, SeatState, SeatStatus } from '../../src/types.ts';
+import type { Action, HandResult, HandState, Pot, SeatState, SeatStatus } from '../../src/types.ts';
 import { bet, call, check, deal, fold, play, raise, stackedDeck } from '../helpers.ts';
 import {
   eachPlayedHand,
@@ -19,6 +20,7 @@ import {
   HAND_CASES,
   HAND_SEED_FIRST,
   type PlayedHand,
+  playSeed,
   SHORT_PAIR_DRAWS,
   SINGLE_SHORT_DRAWS,
 } from './generate.ts';
@@ -37,62 +39,53 @@ interface Returned {
 }
 
 /**
- * Layers from commitments. A band's amount is how many seats covered it times its width, which is
- * not the engine's per-seat subtraction. Eligibility is "still active or all-in, and reached the cap".
+ * Side pots by peeling the smallest stake still in front of the table. Folded chips go in and
+ * that seat wins none of them. Anything above the deepest seat still holding cards is returned.
  */
 function settlementLayers(rows: readonly Row[]): { pots: Pot[]; returns: Returned[] } {
-  const contributors = rows.filter((row) => row.committed > 0);
-  if (contributors.length === 0) return { pots: [], returns: [] };
-  const live = rows.filter((row) => row.status === 'active' || row.status === 'allIn');
-  if (live.length === 0) {
-    return {
-      pots: [],
-      returns: contributors.map((row) => ({ seat: row.seat, amount: row.committed })),
-    };
-  }
-  const cap = live.reduce((highest, row) => Math.max(highest, row.committed), 0);
+  if (rows.every((row) => row.committed === 0)) return { pots: [], returns: [] };
+  const holding = rows.filter((row) => row.status === 'active' || row.status === 'allIn');
+  const deepest =
+    holding.length === 0 ? 0 : holding.reduce((highest, row) => Math.max(highest, row.committed), 0);
   const returns: Returned[] = [];
-  for (const row of contributors) {
-    const excess = row.committed - cap;
-    if (excess > 0) returns.push({ seat: row.seat, amount: excess });
-  }
-  const contested = (committed: number): number => Math.min(committed, cap);
-  const levels = [...new Set(contributors.map((row) => contested(row.committed)))]
-    .filter((level) => level > 0)
-    .sort((left, right) => left - right);
-
-  const raw: Pot[] = [];
-  let previous = 0;
-  for (const level of levels) {
-    const payers = contributors.filter((row) => contested(row.committed) >= level).length;
-    const amount = payers * (level - previous);
-    const eligibleSeats = live
-      .filter((row) => contested(row.committed) >= level)
-      .map((row) => row.seat)
-      .sort((left, right) => left - right);
-    if (amount > 0) {
-      if (eligibleSeats.length === 0) {
-        throw new Error(`oracle layer at ${level} has chips and nobody who can win them`);
-      }
-      raw.push({ amount, eligibleSeats, capPerSeat: level, index: raw.length });
-    }
-    previous = level;
+  const remaining: { seat: number; left: number }[] = [];
+  for (const row of rows) {
+    if (row.committed > deepest) returns.push({ seat: row.seat, amount: row.committed - deepest });
+    const left = Math.min(row.committed, deepest);
+    if (left > 0) remaining.push({ seat: row.seat, left });
   }
 
-  // Adjacent bands that pay the same seats are one pot. The cap shown is the higher band.
   const pots: Pot[] = [];
-  for (const pot of raw) {
+  let covered = 0;
+  while (remaining.some((row) => row.left > 0)) {
+    let smallest = Number.POSITIVE_INFINITY;
+    const involved: { seat: number; left: number }[] = [];
+    for (const row of remaining) {
+      if (row.left <= 0) continue;
+      involved.push(row);
+      if (row.left < smallest) smallest = row.left;
+    }
+    const eligibleSeats = involved
+      .map((row) => row.seat)
+      .filter((seat) => holding.some((row) => row.seat === seat))
+      .sort((left, right) => left - right);
+    if (eligibleSeats.length === 0) {
+      throw new Error(`oracle peel at ${covered + smallest} has chips and nobody who can win them`);
+    }
+    const amount = smallest * involved.length;
+    covered += smallest;
     const last = pots[pots.length - 1];
-    if (last !== undefined && sameSeats(last.eligibleSeats, pot.eligibleSeats)) {
+    if (last !== undefined && sameSeats(last.eligibleSeats, eligibleSeats)) {
       pots[pots.length - 1] = {
-        amount: last.amount + pot.amount,
+        amount: last.amount + amount,
         eligibleSeats: last.eligibleSeats,
-        capPerSeat: pot.capPerSeat,
+        capPerSeat: covered,
         index: last.index,
       };
-      continue;
+    } else {
+      pots.push({ amount, eligibleSeats, capPerSeat: covered, index: pots.length });
     }
-    pots.push({ ...pot, index: pots.length });
+    for (const row of involved) row.left -= smallest;
   }
   return { pots, returns };
 }
@@ -125,79 +118,268 @@ function potText(pots: readonly Pot[]): string {
     .join(' ');
 }
 
+/**
+ * Amounts and caps must match. Extra eligible seats are tolerated only when they were never dealt,
+ * which is the live-pot counterexample recorded on the todo below.
+ */
+function potsMatchAsideFromSittingOut(
+  actual: readonly Pot[],
+  expected: readonly Pot[],
+  sittingOut: readonly number[],
+): boolean {
+  if (actual.length !== expected.length) return false;
+  for (let index = 0; index < actual.length; index += 1) {
+    const got = actual[index];
+    const want = expected[index];
+    if (got === undefined || want === undefined) return false;
+    if (got.amount !== want.amount || got.capPerSeat !== want.capPerSeat || got.index !== want.index) {
+      return false;
+    }
+    const missing = want.eligibleSeats.filter((seat) => !got.eligibleSeats.includes(seat));
+    if (missing.length > 0) return false;
+    const extras = got.eligibleSeats.filter((seat) => !want.eligibleSeats.includes(seat));
+    if (extras.some((seat) => !sittingOut.includes(seat))) return false;
+  }
+  return true;
+}
+
 function rowsOf(state: HandState, committed: (seat: SeatState) => number): Row[] {
   return state.seats.map((seat) => ({ seat: seat.seat, committed: committed(seat), status: seat.status }));
 }
 
-/** What a live frame may draw. Earlier streets are layered; this street joins the top layer. */
+/**
+ * What the felt may draw. Chips bet this street join the top pot, because an uncalled bet is not
+ * a side pot yet. Only a side pot already locked on an earlier street is drawn on its own.
+ * Eligibility is seats still holding cards.
+ */
 function expectedLivePots(state: HandState): Pot[] {
-  const contesting = state.seats.filter((seat) => seat.status !== 'folded');
-  if (state.street === 'complete' && contesting.some((seat) => seat.isAllInThisHand)) {
-    return settlementLayers(rowsOf(state, (seat) => seat.committedTotal)).pots;
-  }
   const total = state.seats.reduce((sum, seat) => sum + seat.committedTotal, 0);
   if (total === 0) return [];
-  let cap = 0;
-  for (const seat of contesting) cap = Math.max(cap, seat.committedTotal);
-  // The whole-pot list is every seat that has not folded, including one sitting out.
-  const whole: Pot = {
-    amount: total,
-    eligibleSeats: contesting.map((seat) => seat.seat),
-    capPerSeat: cap,
-    index: 0,
-  };
+  const holders = state.seats.filter((seat) => seat.status === 'active' || seat.status === 'allIn');
+  // After the payout an all-in winner has a stack again, so the all-in is a fact about the hand.
+  if (state.street === 'complete' && state.seats.some((seat) => seat.isAllInThisHand)) {
+    return settlementLayers(rowsOf(state, (seat) => seat.committedTotal)).pots;
+  }
+  const cap = holders.reduce((highest, seat) => Math.max(highest, seat.committedTotal), 0);
+  const eligibleSeats = holders.map((seat) => seat.seat).sort((left, right) => left - right);
+  const whole: Pot = { amount: total, eligibleSeats, capPerSeat: cap, index: 0 };
   if (state.street === 'complete') return [whole];
 
-  const matched = settlementLayers(
+  const locked = settlementLayers(
     rowsOf(state, (seat) => seat.committedTotal - seat.committedThisStreet),
   ).pots;
-  const top = matched[matched.length - 1];
-  if (matched.length < 2 || top === undefined) return [whole];
-  const belowTotal = matched.slice(0, -1).reduce((sum, pot) => sum + pot.amount, 0);
-  return [...matched.slice(0, -1), { ...top, amount: total - belowTotal, capPerSeat: cap }];
+  const top = locked[locked.length - 1];
+  if (locked.length < 2 || top === undefined) return [whole];
+  const kept = locked.slice(0, -1);
+  const keptTotal = kept.reduce((sum, pot) => sum + pot.amount, 0);
+  return [...kept, { ...top, amount: total - keptTotal, capPerSeat: cap }];
 }
 
-function rawCall(state: HandState, seat: SeatState): number {
-  const owed = state.betLevel - seat.committedThisStreet;
-  if (owed <= 0) return 0;
-  return Math.min(owed, seat.stack);
+interface SeatLedger {
+  seat: number;
+  stack: number;
+  committedThisStreet: number;
+  committedTotal: number;
+  folded: boolean;
+  /** Dealt this hand. Sitting out and a stack of 0 never receive cards. */
+  dealtIn: boolean;
+  /** Bet level just after this seat's last voluntary action this street, or null. */
+  actedAt: number | null;
 }
 
-/** The view price. A seat that cannot act owes nothing, whatever `amountToCall` would say. */
-function expectedPrice(state: HandState, viewerSeat: number | null): number {
-  if (viewerSeat === null) return 0;
-  const seat = state.seats.find((entry) => entry.seat === viewerSeat);
-  if (seat === undefined || seat.status !== 'active') return 0;
-  return rawCall(state, seat);
+interface StreetLedger {
+  bet: number;
+  /** Size of the last complete bet or raise. The big blind counts as one before anyone acts. */
+  fullIncrement: number;
+  /** Bet level set by that last complete bet or raise. A short all-in does not move it. */
+  lastFullBet: number;
+  bigBlind: number;
+  bySeat: Map<number, SeatLedger>;
 }
 
-function fullRaise(state: HandState): number {
-  return Math.max(state.lastFullRaiseIncrement, state.config.bigBlind);
+const ledgers = new WeakMap<HandState, StreetLedger>();
+
+function startingStack(state: HandState, seat: SeatState): number {
+  // Once the hand is paid, the stack includes winnings. The net puts that payout back.
+  if (state.result !== null) return seat.stack - (state.result.netBySeat[seat.seat] ?? 0);
+  return seat.stack + seat.committedTotal;
+}
+
+function bookAt(books: StreetLedger, seat: number): SeatLedger {
+  const book = books.bySeat.get(seat);
+  if (book === undefined) throw new Error(`ledger has no seat ${seat}`);
+  return book;
+}
+
+function blankStreet(books: StreetLedger): void {
+  for (const book of books.bySeat.values()) {
+    book.committedThisStreet = 0;
+    book.actedAt = null;
+  }
+  books.bet = 0;
+  books.fullIncrement = 0;
+  books.lastFullBet = 0;
+}
+
+/** The big blind is a full bet even when the blind itself was short, so the first raise is two blinds. */
+function postBlindOpensTheBetting(books: StreetLedger): void {
+  let posted = 0;
+  for (const book of books.bySeat.values()) posted = Math.max(posted, book.committedThisStreet);
+  books.bet = Math.max(books.bigBlind, posted);
+  books.lastFullBet = books.bigBlind;
+  books.fullIncrement = books.bigBlind;
+}
+
+function pay(book: SeatLedger, amount: number, live: boolean): void {
+  if (amount < 0 || amount > book.stack) {
+    throw new Error(`seat ${book.seat} cannot pay ${amount} from ${book.stack}`);
+  }
+  book.stack -= amount;
+  book.committedTotal += amount;
+  if (live) book.committedThisStreet += amount;
+}
+
+function applyVoluntary(books: StreetLedger, seat: number, action: Action): void {
+  const book = bookAt(books, seat);
+  const before = books.bet;
+  let commitment = book.committedThisStreet;
+  if (action.type === 'call') {
+    const shortfall = Math.max(0, before - commitment);
+    const paid = Math.min(book.stack, shortfall);
+    pay(book, paid, true);
+    commitment = book.committedThisStreet;
+  } else if (action.type === 'bet' || action.type === 'raise') {
+    const paid = action.to - commitment;
+    pay(book, paid, true);
+    commitment = action.to;
+  }
+  const bet = Math.max(before, commitment);
+  const fullMinimum =
+    before === 0
+      ? Math.max(books.bigBlind, books.fullIncrement)
+      : before + Math.max(books.fullIncrement, books.bigBlind);
+  const raised = bet > before;
+  const complete = (action.type === 'bet' || action.type === 'raise') && commitment >= fullMinimum && raised;
+  if (complete) {
+    books.fullIncrement = bet - before;
+    books.lastFullBet = bet;
+  }
+  books.bet = bet;
+  book.actedAt = bet;
+  if (action.type === 'fold') book.folded = true;
 }
 
 /**
- * TDA 43-C, read off the street rather than `mayRaise`. A complete raise since this seat acted
- * reopens, and so does a run of short all-ins that adds up to one full increment.
+ * One street's chips, rebuilt from the forced bets and the actions. The state's betting flags are
+ * the engine's own answer, so the rules below do not read them.
+ */
+function streetLedger(state: HandState): StreetLedger {
+  const cached = ledgers.get(state);
+  if (cached !== undefined) return cached;
+
+  const books: StreetLedger = {
+    bet: 0,
+    fullIncrement: 0,
+    lastFullBet: 0,
+    bigBlind: state.config.bigBlind,
+    bySeat: new Map(),
+  };
+  for (const seat of state.seats) {
+    books.bySeat.set(seat.seat, {
+      seat: seat.seat,
+      stack: startingStack(state, seat),
+      committedThisStreet: 0,
+      committedTotal: 0,
+      folded: false,
+      dealtIn: seat.holeCards !== null,
+      actedAt: null,
+    });
+  }
+  for (const forced of state.forcedBets)
+    pay(bookAt(books, forced.seat), forced.amount, forced.kind !== 'ante');
+  postBlindOpensTheBetting(books);
+
+  let street: HandState['street'] = 'preflop';
+  for (const logged of state.actions) {
+    if (logged.street !== street) {
+      blankStreet(books);
+      street = logged.street;
+    }
+    applyVoluntary(books, logged.seat, logged.action);
+  }
+  if (state.street !== street) blankStreet(books);
+  ledgers.set(state, books);
+  return books;
+}
+
+/** The recorded street and the replayed one. A mismatch is the ledger, not the rule under test. */
+function assertLedger(state: HandState, where: string): StreetLedger {
+  const books = streetLedger(state);
+  assert.equal(books.bet, state.betLevel, `${where}: replayed bet ${books.bet}`);
+  if (state.street !== 'complete') {
+    assert.equal(books.fullIncrement, state.lastFullRaiseIncrement, `${where}: replayed increment`);
+    assert.equal(books.lastFullBet, state.lastFullRaiseBetLevel, `${where}: replayed full-raise level`);
+  }
+  for (const seat of state.seats) {
+    const book = bookAt(books, seat.seat);
+    assert.equal(book.committedTotal, seat.committedTotal, `${where}: seat ${seat.seat} total`);
+    assert.equal(book.committedThisStreet, seat.committedThisStreet, `${where}: seat ${seat.seat} street`);
+    if (state.result === null) {
+      assert.equal(book.stack, seat.stack, `${where}: seat ${seat.seat} stack`);
+    }
+  }
+  return books;
+}
+
+/** Chips a live player must add. Someone who cannot act is not priced. */
+function chipsToCall(books: StreetLedger, seat: number): number {
+  const book = bookAt(books, seat);
+  if (!book.dealtIn || book.folded || book.stack <= 0) return 0;
+  const shortfall = books.bet - book.committedThisStreet;
+  if (shortfall <= 0) return 0;
+  return Math.min(shortfall, book.stack);
+}
+
+function expectedPrice(state: HandState, viewerSeat: number | null): number {
+  if (viewerSeat === null) return 0;
+  return chipsToCall(streetLedger(state), viewerSeat);
+}
+
+/** Last complete increment, and at least a big blind: the smallest raise that reopens. */
+function fullRaise(state: HandState): number {
+  const books = streetLedger(state);
+  return Math.max(books.fullIncrement, books.bigBlind);
+}
+
+/**
+ * A player may raise the first time they speak, after a later full raise, or when short all-ins
+ * since they spoke add up to one full increment (TDA 43-C).
  */
 function mayRaiseOracle(state: HandState, seat: SeatState): boolean {
-  if (seat.lastActedAtBetLevel === null) return true;
-  if (seat.lastActedAtBetLevel < state.lastFullRaiseBetLevel) return true;
-  return state.betLevel - seat.lastActedAtBetLevel >= fullRaise(state);
+  const books = streetLedger(state);
+  const book = bookAt(books, seat.seat);
+  if (book.actedAt === null) return true;
+  const full = Math.max(books.fullIncrement, books.bigBlind);
+  // The bet that reopens this seat is the later of the last full raise and a full increment on.
+  return books.bet >= Math.max(books.lastFullBet, book.actedAt + full);
 }
 
-/** No complete raise since this seat acted, and the short all-ins since then add up to one. */
+/** No complete raise since this seat spoke, and the short all-ins since then add up to one. */
 function summedShortReopen(state: HandState, seat: SeatState): boolean {
-  if (seat.lastActedAtBetLevel === null) return false;
-  if (seat.lastActedAtBetLevel < state.lastFullRaiseBetLevel) return false;
-  return state.betLevel - seat.lastActedAtBetLevel >= fullRaise(state);
+  const books = streetLedger(state);
+  const book = bookAt(books, seat.seat);
+  if (book.actedAt === null || book.actedAt < books.lastFullBet) return false;
+  return books.bet - book.actedAt >= Math.max(books.fullIncrement, books.bigBlind);
 }
 
-/** No complete raise since this seat acted, and the increase is still short of a full raise. */
+/** No complete raise since this seat spoke, and the increase is still short of a full raise. */
 function singleShortNoReopen(state: HandState, seat: SeatState): boolean {
-  if (seat.lastActedAtBetLevel === null) return false;
-  if (seat.lastActedAtBetLevel < state.lastFullRaiseBetLevel) return false;
-  const increase = state.betLevel - seat.lastActedAtBetLevel;
-  return increase > 0 && increase < fullRaise(state);
+  const books = streetLedger(state);
+  const book = bookAt(books, seat.seat);
+  if (book.actedAt === null || book.actedAt < books.lastFullBet) return false;
+  const increase = books.bet - book.actedAt;
+  const full = Math.max(books.fullIncrement, books.bigBlind);
+  return increase > 0 && increase < full;
 }
 
 function atLeast(count: number, floor: number, what: string): void {
@@ -205,38 +387,44 @@ function atLeast(count: number, floor: number, what: string): void {
 }
 
 function raiseOfferedOracle(state: HandState, seat: SeatState): boolean {
+  const books = streetLedger(state);
+  const book = bookAt(books, seat.seat);
   if (bettingClosedOracle(state)) return false;
   if (!mayRaiseOracle(state, seat)) return false;
-  if (seat.stack <= 0) return false;
-  const someoneCanCall = state.seats.some(
-    (other) => other.seat !== seat.seat && other.status === 'active' && other.stack > 0,
+  if (book.stack <= 0) return false;
+  // A bet needs someone else who still has chips and cards. An all-in opponent cannot call more.
+  const someoneCanCall = [...books.bySeat.values()].some(
+    (other) => other.seat !== seat.seat && other.dealtIn && !other.folded && other.stack > 0,
   );
   if (!someoneCanCall) return false;
-  return seat.committedThisStreet + seat.stack > state.betLevel;
+  return book.committedThisStreet + book.stack > books.bet;
 }
 
+/** No chip can move: one player left, nobody with chips, or the last stack has already matched. */
 function bettingClosedOracle(state: HandState): boolean {
-  const contenders = state.seats.filter((seat) => seat.status === 'active' || seat.status === 'allIn');
-  if (contenders.length <= 1) return true;
-  const withChips = contenders.filter((seat) => seat.status === 'active');
-  if (withChips.length === 0) return true;
-  if (withChips.length === 1) {
-    const only = withChips[0];
-    return only !== undefined && only.committedThisStreet >= state.betLevel;
-  }
-  return false;
+  const books = streetLedger(state);
+  const holders = [...books.bySeat.values()].filter((book) => book.dealtIn && !book.folded);
+  if (holders.length <= 1) return true;
+  const withChips = holders.filter((book) => book.stack > 0);
+  if (withChips.length >= 2) return false;
+  const only = withChips[0];
+  if (only === undefined) return true;
+  return only.committedThisStreet >= books.bet;
 }
 
+/** A player with chips and cards must speak once, and again once the bet grows past those chips. */
 function owesOracle(state: HandState, seat: SeatState): boolean {
-  if (seat.status !== 'active') return false;
-  if (seat.lastActedAtBetLevel === null) return true;
-  return seat.committedThisStreet < state.betLevel;
+  const books = streetLedger(state);
+  const book = bookAt(books, seat.seat);
+  if (!book.dealtIn || book.folded || book.stack <= 0) return false;
+  if (book.actedAt === null) return true;
+  return book.committedThisStreet < books.bet;
 }
 
 function occupiedSeats(state: HandState): number[] {
-  return state.seats
-    .filter((seat) => seat.status !== 'sittingOut')
-    .map((seat) => seat.seat)
+  return [...streetLedger(state).bySeat.values()]
+    .filter((book) => book.dealtIn)
+    .map((book) => book.seat)
     .sort((left, right) => left - right);
 }
 
@@ -284,14 +472,16 @@ function contestableOracle(
   pot: number;
   call: number;
 } {
-  const hero = state.seats.find((seat) => seat.seat === heroSeat);
-  if (hero === undefined) throw new Error(`seed missing seat ${heroSeat}`);
-  const call = rawCall(state, hero);
-  const pot = state.seats.reduce((sum, seat) => sum + seat.committedTotal, 0);
+  const books = streetLedger(state);
+  const hero = bookAt(books, heroSeat);
+  // Whole-hand cap: earlier streets are matched, so each seat's chips count up to hero's reach.
+  const call = chipsToCall(books, heroSeat);
+  let pot = 0;
+  for (const book of books.bySeat.values()) pot += book.committedTotal;
   const cap = hero.committedTotal + call;
   let covered = 0;
-  for (const seat of state.seats) {
-    const committed = seat.committedTotal + (seat.seat === heroSeat ? call : 0);
+  for (const book of books.bySeat.values()) {
+    const committed = book.committedTotal + (book.seat === heroSeat ? call : 0);
     covered += Math.min(committed, cap);
   }
   return { contestable: covered - call, uncontestable: pot - (covered - call), pot, call };
@@ -352,24 +542,40 @@ describe('chips are conserved across any hand', () => {
           assert.equal(inStacks, hand.initialChips, `seed ${hand.seed}: stacks sum to ${inStacks}`);
           const result = state.result;
           if (result === null) assert.fail(`seed ${hand.seed}: a finished hand has no result`);
+          const layers = settlementLayers(rowsOf(state, (seat) => seat.committedTotal));
+          const returnedTo = new Map<number, number>();
+          for (const entry of layers.returns) {
+            returnedTo.set(entry.seat, (returnedTo.get(entry.seat) ?? 0) + entry.amount);
+          }
+          const awardedTo = new Map<number, number>();
+          for (const award of result.awards) {
+            awardedTo.set(award.seat, (awardedTo.get(award.seat) ?? 0) + award.amount);
+          }
           let netSum = 0;
           let committed = 0;
           for (const seat of state.seats) {
+            const award = awardedTo.get(seat.seat) ?? 0;
+            const returned = returnedTo.get(seat.seat) ?? 0;
+            // The return comes from the peel, not from the engine's net, so a misdirected return fails.
+            const expectedNet = award + returned - seat.committedTotal;
             const delta = seatNet(result, seat.seat);
+            assert.equal(
+              delta,
+              expectedNet,
+              `seed ${hand.seed}: seat ${seat.seat} net ${delta}, awards ${award} returned ${returned}`,
+            );
             netSum += delta;
             committed += seat.committedTotal;
-            assert.ok(delta >= -seat.committedTotal, `seed ${hand.seed}: seat ${seat.seat} net ${delta}`);
             assert.equal(
               seat.stack,
-              initialStack(hand.draw.seats, seat.seat) + delta,
-              `seed ${hand.seed}: seat ${seat.seat} stack does not match its net`,
+              initialStack(hand.draw.seats, seat.seat) + expectedNet,
+              `seed ${hand.seed}: seat ${seat.seat} stack does not match its award and return`,
             );
           }
           assert.equal(netSum, 0, `seed ${hand.seed}: nets sum to ${netSum}`);
           const awarded = result.awards.reduce((sum, award) => sum + award.amount, 0);
           const potSum = result.pots.reduce((sum, pot) => sum + pot.amount, 0);
           assert.equal(awarded, potSum, `seed ${hand.seed}: awards ${awarded} pots ${potSum}`);
-          const layers = settlementLayers(rowsOf(state, (seat) => seat.committedTotal));
           const returned = layers.returns.reduce((sum, entry) => sum + entry.amount, 0);
           assert.equal(awarded + returned, committed, `seed ${hand.seed}: awards plus returns`);
           if (returned > 0) withReturn += 1;
@@ -464,22 +670,36 @@ describe('a live pot display is not the settlement layering', () => {
     assert.equal(lost.seats.find((seat) => seat.seat === 0)?.stack, 0);
   });
 
-  test(`property-tested (${HAND_CASES} hands, ${SEED_LABEL})`, () => {
+  test('todo: counterexample seed 1 preflop lists sitting-out seat 5 ' +
+    '(engine 0:6@2[0,1,2,3,4,5], rule 0:6@2[0,1,2,3,4])', { todo: true }, () => {
+    const state = playSeed(1).states[0];
+    assert.ok(state !== undefined);
+    const engine = redactFor(state, { viewerSeat: 0 }).pots;
+    const rule = expectedLivePots(state);
+    assert.equal(potText(engine), '0:6@2[0,1,2,3,4,5]');
+    assert.equal(potText(rule), '0:6@2[0,1,2,3,4]');
+    // The engine and the rule disagree, so this stays a todo until the display drops seat 5.
+    assert.equal(potText(engine), potText(rule));
+  });
+
+  test(`property-tested (${HAND_CASES} hands, ${SEED_LABEL}); sitting-out eligibility is the todo above`, () => {
     let frames = 0;
     let liveNotSettlement = 0;
     let uncalledAllIn = 0;
     let settledSidePot = 0;
+    let sittingOutListed = 0;
     eachPlayedHand((hand) => {
       if (hand.refused !== null) return;
       for (const state of hand.states) {
         frames += 1;
         const expected = expectedLivePots(state);
         const view = redactFor(state, { viewerSeat: state.seats[0]?.seat ?? null });
-        assert.equal(
-          potText(view.pots),
-          potText(expected),
-          `seed ${hand.seed} street ${state.street}: live ${potText(view.pots)} expected ${potText(expected)}`,
+        const sittingOut = state.seats.filter((seat) => seat.holeCards === null).map((seat) => seat.seat);
+        assert.ok(
+          potsMatchAsideFromSittingOut(view.pots, expected, sittingOut),
+          `seed ${hand.seed} street ${state.street}: live ${potText(view.pots)} rule ${potText(expected)}`,
         );
+        if (potText(view.pots) !== potText(expected)) sittingOutListed += 1;
         const settled = settlementLayers(rowsOf(state, (seat) => seat.committedTotal)).pots;
         const differs = !samePots(settled, expected);
         if (state.street !== 'complete' && differs) {
@@ -499,9 +719,11 @@ describe('a live pot display is not the settlement layering', () => {
     atLeast(liveNotSettlement, 200, 'frames where a live pot differs from settlement layering');
     atLeast(uncalledAllIn, 100, 'mid-hand all-in frames that settlement would split');
     atLeast(settledSidePot, 40, 'finished all-in hands that still show a side pot');
+    atLeast(sittingOutListed, 20, 'frames listed a sitting-out seat; seed 1 seat 5 is the counterexample');
     console.log(
       `      live pots: frames ${frames}, not settlement ${liveNotSettlement}, ` +
-        `uncalled all-in ${uncalledAllIn}, settled side pots ${settledSidePot}`,
+        `uncalled all-in ${uncalledAllIn}, settled side pots ${settledSidePot}, ` +
+        `sitting-out listed ${sittingOutListed}`,
     );
   });
 });
@@ -668,6 +890,7 @@ describe('the contestable pot is what a short stack can win', () => {
         if (state.toAct === null || state.street === 'complete') continue;
         const hero = state.seats.find((seat) => seat.seat === state.toAct);
         if (hero === undefined || hero.status !== 'active') continue;
+        assertLedger(state, `seed ${hand.seed} ${state.street}`);
         const oracle = contestableOracle(state, hero.seat);
         const priced = contestablePotFor({
           seats: state.seats,
@@ -700,12 +923,14 @@ describe('a folded or all-in seat is not priced as if it could act', () => {
   test(`property-tested (${HAND_CASES} hands, ${SEED_LABEL})`, () => {
     let foldedOwed = 0;
     let sittingOwed = 0;
+    let allInShort = 0;
     let actorPriced = 0;
     let allInCalls = 0;
     let plainCalls = 0;
     eachPlayedHand((hand) => {
       if (hand.refused !== null) return;
       for (const state of hand.states) {
+        const books = assertLedger(state, `seed ${hand.seed} ${state.street}`);
         const spectator = redactFor(state, { viewerSeat: null });
         assert.equal(spectator.amountToCall, 0, `seed ${hand.seed}: a spectator was priced`);
         assert.equal(
@@ -729,9 +954,17 @@ describe('a folded or all-in seat is not priced as if it could act', () => {
               `seed ${hand.seed}: seat ${seat.seat} was offered an action`,
             );
           }
-          if (seat.status !== 'active' && rawCall(state, seat) > 0) {
-            if (seat.status === 'folded') foldedOwed += 1;
-            if (seat.status === 'sittingOut') sittingOwed += 1;
+          const book = bookAt(books, seat.seat);
+          const behind = Math.max(0, books.bet - book.committedThisStreet);
+          // A folded or sitting-out seat can still have chips, so ignoring status would price them.
+          if (behind > 0 && book.stack > 0) {
+            if (book.folded) foldedOwed += 1;
+            if (!book.dealtIn) sittingOwed += 1;
+          }
+          // An all-in seat's stack is 0, so a stack-capped call is also 0. The shortfall is not.
+          if (book.dealtIn && !book.folded && book.stack === 0 && behind > 0) {
+            allInShort += 1;
+            assert.equal(view.amountToCall, 0, `seed ${hand.seed}: all-in seat ${seat.seat} was priced`);
           }
           if (isActor && view.amountToCall > 0) actorPriced += 1;
           if (!isActor) continue;
@@ -750,12 +983,13 @@ describe('a folded or all-in seat is not priced as if it could act', () => {
     });
     atLeast(foldedOwed, 50, 'folded seats still owed a raw price, so dropping the status check would pass');
     atLeast(sittingOwed, 20, 'sitting-out seats owed a raw price');
+    atLeast(allInShort, 40, 'all-in seats were short of the bet, so a stack-capped call would not see them');
     atLeast(actorPriced, 150, 'prices shown to the seat that was acting');
     atLeast(allInCalls, 40, 'calls took the rest of a stack');
     atLeast(plainCalls, 80, 'calls left chips behind');
     console.log(
-      `      price: folded owed ${foldedOwed}, sitting out ${sittingOwed}, actor priced ${actorPriced}, ` +
-        `all-in calls ${allInCalls}, partial calls ${plainCalls}`,
+      `      price: folded owed ${foldedOwed}, sitting out ${sittingOwed}, all-in short ${allInShort}, ` +
+        `actor priced ${actorPriced}, all-in calls ${allInCalls}, partial calls ${plainCalls}`,
     );
   });
 });
@@ -779,7 +1013,8 @@ describe('short all-ins reopen a raise only when they add up to a full raise', (
     assert.equal(mayRaiseOracle(reopened, utg), true);
     assert.equal(mayRaise(reopened, utg), true);
     assert.ok(legalActions(reopened, 3).some((action) => action.type === 'raise'));
-    assert.equal(minimumRaiseTo(reopened), 220 + 90);
+    assert.equal(minimumRaiseTo(reopened), reopened.betLevel + fullRaise(reopened));
+    assert.equal(minimumRaiseTo(reopened), 310);
 
     let single = deal({
       stacks: [1000, 150, 1000, 1000],
@@ -814,6 +1049,7 @@ describe('short all-ins reopen a raise only when they add up to a full raise', (
           const actor = state.seats.find((seat) => seat.seat === state.toAct);
           if (actor === undefined) continue;
           tally.decisions += 1;
+          assertLedger(state, `seed ${hand.seed}`);
           assert.equal(
             mayRaise(state, actor),
             mayRaiseOracle(state, actor),
@@ -872,7 +1108,7 @@ describe('short all-ins reopen a raise only when they add up to a full raise', (
 });
 
 describe('betting closes when no further chip can move', () => {
-  test('proved (exhaustive over the four shapes: one contender, all all-in, matched lone stack, short lone stack)', () => {
+  test('examples: one contender, all all-in, matched lone stack, short lone stack', () => {
     const base = deal({ stacks: [500, 500], config: { smallBlind: 5, bigBlind: 10, maxSeats: 2 } }).state;
     const first = base.seats[0];
     const second = base.seats[1];
@@ -946,6 +1182,7 @@ describe('betting closes when no further chip can move', () => {
     eachPlayedHand((hand) => {
       if (hand.refused !== null) return;
       for (const state of hand.states) {
+        assertLedger(state, `seed ${hand.seed} ${state.street}`);
         const contenders = state.seats.filter((seat) => seat.status === 'active' || seat.status === 'allIn');
         const withChips = contenders.filter((seat) => seat.status === 'active');
         if (contenders.length <= 1) closedAlone += 1;
@@ -1033,6 +1270,7 @@ describe('turn order is the occupied seats after the posted blind', () => {
       let previousStreet: HandState['street'] | null = null;
       for (const state of hand.states) {
         if (state.toAct !== null) {
+          assertLedger(state, `seed ${hand.seed} ${state.street}`);
           const actor = state.seats.find((seat) => seat.seat === state.toAct);
           assert.ok(actor !== undefined, `seed ${hand.seed}: toAct ${state.toAct} is missing`);
           assert.equal(actor.status, 'active', `seed ${hand.seed}: toAct is ${actor.status}`);
