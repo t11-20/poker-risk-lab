@@ -11,10 +11,10 @@
 #     curl -sI -H "Authorization: Bearer $TOKEN" \
 #       -H 'Accept: application/vnd.oci.image.index.v1+json' \
 #       -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' \
-#       https://registry-1.docker.io/v2/library/node/manifests/24.18.0-alpine3.24 \
+#       https://registry-1.docker.io/v2/library/node/manifests/24.22.3-alpine3.24 \
 #       | grep -i docker-content-digest
 #
-# With the daemon: `docker buildx imagetools inspect node:24.18.0-alpine3.24`. Keep the tag in the
+# With the daemon: `docker buildx imagetools inspect node:24.22.3-alpine3.24`. Keep the tag in the
 # reference beside the digest, so a reader can see the version without resolving the hash.
 #
 # ## Why Alpine
@@ -97,7 +97,7 @@
 # No dumb-init or tini: `docker run --init` / `init: true` in docker-compose.yml supplies Docker's own
 # PID 1, which reaps zombies and forwards SIGTERM.
 
-FROM node:24.18.0-alpine3.24@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd AS base
+FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
 WORKDIR /app
 
 # Pinned ahead of the base, whose digest still ships the vulnerable versions: CVE-2026-14456 (HIGH,
