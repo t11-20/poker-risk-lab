@@ -784,6 +784,48 @@ test(`P06: every row is worth what the chips it can win pay out, against hero fo
   assert.ok(reach.capped >= 300 && reach.layered >= 300, `capped ${reach.capped}, layered ${reach.layered}`);
 });
 
+test(`P06: a call is priced as the chips it puts in, into the pot it can win, all in for less or not — property-tested (${SPOTS.length} spots, ${SPOT_LABEL})`, (t) => {
+  let priced = 0;
+  let short = 0;
+  const failures: string[] = [];
+  for (const { spot, report, label } of SPOTS) {
+    const owed = toCallOf(spot);
+    if (owed === 0) continue;
+    // A stack of 0 would make the truth 0 / 0, which no comparison below can fail.
+    assert.ok(spot.hero.behind > 0, `${label}: a hero with nothing behind has no call to price`);
+    priced += 1;
+    if (owed > spot.hero.behind) short += 1;
+    const call = owed > spot.hero.behind ? spot.hero.behind : owed;
+    const need = call / (winnablePotOf(spot) + call);
+    const { toCall, breakEvenEquity } = report.potOdds;
+    if (toCall !== call || Math.abs(breakEvenEquity - need) > 1e-12) {
+      failures.push(`${label}: toCall ${toCall} needs ${breakEvenEquity}, truth ${call} needs ${need}`);
+    }
+  }
+  t.diagnostic(`priced calls: ${priced}; short: ${short}; mispriced: ${failures.length}`);
+  assert.ok(short >= 200 && priced - short >= 200, `${short} short calls, ${priced - short} covered`);
+  assert.deepEqual(failures.slice(0, 3), []);
+});
+
+test('P06 example: heads-up river, 1 behind facing a 2-chip bet into nothing else', () => {
+  const report = buildCoachReport({
+    heroCards: parseCards('Ac Ad'),
+    board: parseCards(RIVER_BOARD),
+    street: 'river',
+    opponents: [{ label: 'villain', range: exactRange(parseCards('3c 3d')) }],
+    pot: 2,
+    contestablePot: 1,
+    toCall: 2,
+    heroCommittedThisStreet: 0,
+    heroStack: 1,
+    opponentStacks: [{ behind: 0, committedThisStreet: 2 }],
+    bigBlind: 2,
+  });
+  // Calling 1 into the 1 hero can win: 1 / (1 + 1).
+  assert.equal(report.potOdds.toCall, 1);
+  assert.equal(report.potOdds.breakEvenEquity, 0.5);
+});
+
 const AT_MOST = /at most ([\d.]+) can change hands/g;
 
 test(`P06: the stack panel never says fewer chips can change hands than the call it prices — property-tested (${SPOTS.length} spots, ${SPOT_LABEL})`, (t) => {
