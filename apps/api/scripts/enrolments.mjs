@@ -251,6 +251,27 @@ export function describeWindow(from, until) {
   return `from ${from.toISOString()} ${end} (UTC)`;
 }
 
+// An end that is not strictly later fails a check constraint, or the row is stored and the
+// intersection never entitles anyone. Either way the write must not happen.
+function refuseClosedWindow(from, until, bounds) {
+  if (until === null || until > from) return;
+  const named = bounds === '' ? 'the end' : bounds;
+  const verb = named.includes(' and ') ? 'are' : 'is';
+  throw new OperatorError(
+    `${named} ${verb} at or before ${from.toISOString()}, so the window would run until ` +
+      `${until.toISOString()} (UTC), which is not later. Nothing was written.`,
+  );
+}
+
+// Name every end already at or before the open. A past --expires and a cohort that has ended
+// are different mistakes, and both can be true at once.
+function closingBounds(expiresAt, cohort, from) {
+  const bounds = [];
+  if (expiresAt !== null && expiresAt <= from) bounds.push('--expires');
+  if (cohort.endsAt !== null && cohort.endsAt <= from) bounds.push(`the end of cohort "${cohort.key}"`);
+  return bounds.join(' and ');
+}
+
 async function identifiersFor(options) {
   const collected = [...options.users];
   const file = options.values.get('file');
@@ -389,6 +410,7 @@ async function commandCohortCreate(sql, options) {
   const name = required(options, 'name', 'what a human calls this class');
   const { startsAt, endsAt } = cohortPeriod(options);
   note(`period ${describeWindow(startsAt, endsAt)}`);
+  refuseClosedWindow(startsAt, endsAt, '--ends');
 
   const cohort = await sql.begin((tx) => enrolments.createCohort(tx, { key, name, startsAt, endsAt }));
   ok(`created ${cohort.key} (${cohort.id})`);
@@ -417,6 +439,7 @@ async function commandGrant(sql, options) {
   );
   const effective = effectiveWindow({ startsAt, expiresAt }, cohort, new Date());
   note(`each new enrolment entitled ${describeWindow(effective.from, effective.until)}`);
+  refuseClosedWindow(effective.from, effective.until, closingBounds(expiresAt, cohort, effective.from));
   if (options.flags.has('dry-run')) {
     for (const { user } of resolution.resolved) note(`would enrol ${user.display_name} (${user.id})`);
     warn('--dry-run: nothing was written');
@@ -567,6 +590,7 @@ function usage() {
   line();
   line('  Dates: 2026-06-26 (UTC), or 2026-06-26T17:00:00+02:00. Offsets run from -12:00 to +14:00.');
   line('  A plain --ends or --expires includes that whole day: access stops at the next UTC midnight.');
+  line('  A window that would end before it opens is refused, and nothing is written.');
   line();
   line('  Who to act on, for grant/revoke/show:');
   line('    --user ID          an account id (usr_...) or an OIDC subject. Repeatable');

@@ -129,6 +129,38 @@ describe('the enrolment CLI cannot write before it has refused', () => {
     assert.equal(dryRunReturnIndex(withoutGuard), -1);
   });
 
+  it('a closed window is refused before the write, and before --dry-run returns (REGRESSION)', () => {
+    for (const name of ['commandCohortCreate', 'commandGrant']) {
+      const body = functionBody(SOURCE, name);
+      assert.ok(body !== null, `${name} is no longer a top-level async function; this guard is stale`);
+      const refuse = body.indexOf('refuseClosedWindow(');
+      const write = firstWriteIndex(body);
+      assert.notEqual(refuse, -1, `${name} no longer refuses a window that ends before it opens`);
+      assert.ok(
+        refuse < write,
+        `${name} writes a window that ends before it opens, so the operator meets the constraint ` +
+          'or stores a row that never entitles anyone',
+      );
+      const dry = dryRunReturnIndex(body);
+      if (dry !== -1) {
+        assert.ok(refuse < dry, `${name} --dry-run returns without refusing a closed window`);
+      }
+    }
+  });
+
+  it('NEGATIVE CONTROL — a closed-window refusal placed after the write is caught', () => {
+    const body = functionBody(SOURCE, 'commandGrant');
+    assert.ok(body !== null);
+    const hoisted = body.replace('refuseClosedWindow(', 'sql.begin(async () => {}); refuseClosedWindow(');
+    assert.notEqual(hoisted, body, 'the closed-window refusal moved; this control is stale');
+    assert.ok(hoisted.indexOf('refuseClosedWindow(') > firstWriteIndex(hoisted));
+    const afterDry = body.replace(
+      'refuseClosedWindow(',
+      "if (options.flags.has('dry-run')) return; refuseClosedWindow(",
+    );
+    assert.ok(dryRunReturnIndex(afterDry) < afterDry.indexOf('refuseClosedWindow('));
+  });
+
   it('NEGATIVE CONTROL — a body it cannot parse is refused, not passed', () => {
     assert.equal(functionBody(SOURCE, 'commandThatDoesNotExist'), null);
     assert.equal(firstWriteIndex('const x = 1;'), -1);

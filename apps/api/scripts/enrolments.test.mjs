@@ -1,11 +1,15 @@
 /**
- * The enrolments.mjs argument and date parsers, whose failures are silent. No database.
- * Database behaviour is covered in `apps/api/test/enrolments-database.test.ts`.
+ * The enrolments.mjs argument and date parsers, whose failures are silent, and the windows the CLI
+ * refuses before it writes. Those cases use the dev database and remove their own rows.
  */
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import postgres from 'postgres';
 import {
   cohortPeriod,
   describeWindow,
@@ -14,6 +18,37 @@ import {
   parseArgs,
   parseInstant,
 } from './enrolments.mjs';
+
+const CLI = fileURLToPath(new URL('./enrolments.mjs', import.meta.url));
+
+function present(name) {
+  const value = process.env[name];
+  return value === undefined || value.trim() === '' ? undefined : value.trim();
+}
+
+// The CLI writes as the migrating identity. CI names that role on DATABASE_URL_ADMIN.
+const WRITE_URL =
+  present('DATABASE_URL_ADMIN') ?? present('DATABASE_MIGRATION_URL') ?? present('DATABASE_URL');
+const CI = (() => {
+  const raw = process.env.CI;
+  return raw !== undefined && raw !== '' && raw !== 'false' && raw !== '0';
+})();
+const CLI_SKIP = WRITE_URL
+  ? false
+  : CI
+    ? false
+    : 'no DATABASE_URL_ADMIN, DATABASE_MIGRATION_URL or DATABASE_URL, so the enrolment CLI was not run';
+
+function runCli(args) {
+  const result = spawnSync(process.execPath, [CLI, ...args], {
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH ?? '', NO_COLOR: '1', DATABASE_MIGRATION_URL: WRITE_URL },
+  });
+  return { code: result.status ?? 1, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
+}
+
+const CLOSED_WINDOW =
+  /(--ends|--expires and the end of cohort "[^"]+"|the end of cohort "[^"]+"|--expires) (is|are) at or before (\S+), so the window would run until (\S+) \(UTC\), which is not later\. Nothing was written\./u;
 
 describe('the enrolment CLI argument parser', () => {
   it('reads a command, values in both forms, flags and repeated --user', () => {
@@ -223,5 +258,315 @@ describe('the window the enrolment CLI prints before it writes', () => {
       'from 2026-03-02T00:00:00.000Z until 2026-06-27T00:00:00.000Z, exclusive (UTC)',
     );
     assert.equal(describeWindow(cohort.startsAt, null), 'from 2026-03-02T00:00:00.000Z with no end (UTC)');
+  });
+});
+
+describe('the enrolment CLI refuses a window that ends before it opens', {
+  skip: CLI_SKIP,
+  concurrency: 1,
+}, () => {
+  let sql;
+  const created = { keys: [], users: [] };
+  const key = () => {
+    const value = `nit-${randomBytes(4).toString('hex')}`;
+    created.keys.push(value);
+    return value;
+  };
+
+  before(() => {
+    if (WRITE_URL === undefined) {
+      throw new Error('CI has no database URL, so the enrolment CLI cannot be run');
+    }
+    sql = postgres(WRITE_URL, {
+      max: 1,
+      connect_timeout: 15,
+      onnotice: () => {
+        // Notices are the server's. This suite asserts on the CLI's own lines.
+      },
+    });
+  });
+
+  after(async () => {
+    if (sql === undefined) return;
+    try {
+      if (created.users.length > 0) {
+        await sql`delete from prl.users where id in ${sql(created.users)}`;
+      }
+      if (created.keys.length > 0) {
+        const keys = created.keys;
+        await sql`
+          delete from prl.audit_log
+           where detail->>'cohortKey' in ${sql(keys)}
+              or detail->>'cohortId' in (select id from prl.cohorts where key in ${sql(keys)})
+        `;
+        await sql`delete from prl.enrolments where cohort_id in (select id from prl.cohorts where key in ${sql(keys)})`;
+        await sql`delete from prl.cohorts where key in ${sql(keys)}`;
+      }
+    } finally {
+      await sql.end({ timeout: 5 });
+    }
+  });
+
+  async function makeUser() {
+    const id = `usr_nit${randomBytes(6).toString('hex')}`;
+    await sql`insert into prl.users (id, display_name, kind) values (${id}, ${'Nit probe'}, ${'guest'})`;
+    created.users.push(id);
+    return id;
+  }
+
+  async function cohortRow(cohortKey) {
+    const rows = await sql`select starts_at, ends_at from prl.cohorts where key = ${cohortKey}`;
+    return rows[0] ?? null;
+  }
+
+  function enrolmentRows(cohortKey) {
+    return sql`
+      select e.starts_at, e.expires_at
+        from prl.enrolments e
+        join prl.cohorts c on c.id = e.cohort_id
+       where c.key = ${cohortKey}
+    `;
+  }
+
+  function refusal(output) {
+    const match = CLOSED_WINDOW.exec(output);
+    assert.ok(match, output);
+    const [, bounds, verb, from, until] = match;
+    assert.equal(verb, bounds.includes(' and ') ? 'are' : 'is');
+    assert.ok(new Date(until) <= new Date(from), `${until} is after ${from}`);
+    return { bounds, from, until };
+  }
+
+  it('still writes a plain end as the next UTC midnight, and a later expiry inside it', async () => {
+    const cohortKey = key();
+    const createdCohort = runCli([
+      'cohort-create',
+      '--key',
+      cohortKey,
+      '--name',
+      'Nit probe',
+      '--starts',
+      '2099-03-01',
+      '--ends',
+      '2099-06-25',
+    ]);
+    assert.equal(createdCohort.code, 0, createdCohort.output);
+    assert.match(
+      createdCohort.output,
+      /from 2099-03-01T00:00:00\.000Z until 2099-06-26T00:00:00\.000Z, exclusive \(UTC\)/u,
+    );
+    const cohort = await cohortRow(cohortKey);
+    assert.equal(cohort?.ends_at.toISOString(), '2099-06-26T00:00:00.000Z');
+
+    const user = await makeUser();
+    const dry = runCli([
+      'grant',
+      '--cohort',
+      cohortKey,
+      '--by',
+      'N. Probe',
+      '--reference',
+      'PO-nit',
+      '--expires',
+      '2099-04-01',
+      '--user',
+      user,
+      '--dry-run',
+    ]);
+    assert.equal(dry.code, 0, dry.output);
+    assert.match(dry.output, /until 2099-04-02T00:00:00\.000Z, exclusive \(UTC\)/u);
+    assert.match(dry.output, /--dry-run: nothing was written/u);
+    assert.equal((await enrolmentRows(cohortKey)).length, 0);
+
+    const granted = runCli([
+      'grant',
+      '--cohort',
+      cohortKey,
+      '--by',
+      'N. Probe',
+      '--reference',
+      'PO-nit',
+      '--expires',
+      '2099-04-01',
+      '--user',
+      user,
+    ]);
+    assert.equal(granted.code, 0, granted.output);
+    const rows = await enrolmentRows(cohortKey);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].expires_at.toISOString(), '2099-04-02T00:00:00.000Z');
+  });
+
+  it('refuses an --ends that is not after --starts, and writes no cohort (NEGATIVE CONTROL)', async () => {
+    const cohortKey = key();
+    const run = runCli([
+      'cohort-create',
+      '--key',
+      cohortKey,
+      '--name',
+      'Nit probe',
+      '--starts',
+      '2099-06-26T12:00:00Z',
+      '--ends',
+      '2099-06-26T11:00:00Z',
+    ]);
+    assert.equal(run.code, 1, run.output);
+    const window = refusal(run.output);
+    assert.equal(window.bounds, '--ends');
+    assert.equal(window.from, '2099-06-26T12:00:00.000Z');
+    assert.equal(window.until, '2099-06-26T11:00:00.000Z');
+    assert.equal(await cohortRow(cohortKey), null);
+  });
+
+  it('refuses a grant whose --expires is already past, including --dry-run (NEGATIVE CONTROL)', async () => {
+    const cohortKey = key();
+    const createdCohort = runCli([
+      'cohort-create',
+      '--key',
+      cohortKey,
+      '--name',
+      'Nit probe',
+      '--starts',
+      '2099-03-01T00:00:00Z',
+      '--ends',
+      '2099-06-26T00:00:00Z',
+    ]);
+    assert.equal(createdCohort.code, 0, createdCohort.output);
+    const user = await makeUser();
+    const args = [
+      'grant',
+      '--cohort',
+      cohortKey,
+      '--by',
+      'N. Probe',
+      '--reference',
+      'PO-nit',
+      '--expires',
+      '2020-01-02T00:00:00Z',
+      '--user',
+      user,
+    ];
+
+    for (const extra of [['--dry-run'], []]) {
+      const run = runCli([...args, ...extra]);
+      assert.equal(run.code, 1, run.output);
+      const window = refusal(run.output);
+      assert.equal(window.bounds, '--expires');
+      assert.equal(window.from, '2099-03-01T00:00:00.000Z');
+      assert.equal(window.until, '2020-01-02T00:00:00.000Z');
+      assert.doesNotMatch(run.output, /--dry-run: nothing was written/u);
+      assert.equal((await enrolmentRows(cohortKey)).length, 0);
+    }
+  });
+
+  it('refuses a grant into a cohort that has already ended, including --dry-run (NEGATIVE CONTROL)', async () => {
+    const cohortKey = key();
+    const createdCohort = runCli([
+      'cohort-create',
+      '--key',
+      cohortKey,
+      '--name',
+      'Nit probe',
+      '--starts',
+      '2020-01-01T00:00:00Z',
+      '--ends',
+      '2020-01-03T00:00:00Z',
+    ]);
+    assert.equal(createdCohort.code, 0, createdCohort.output);
+    const user = await makeUser();
+    const args = [
+      'grant',
+      '--cohort',
+      cohortKey,
+      '--by',
+      'N. Probe',
+      '--reference',
+      'PO-nit',
+      '--user',
+      user,
+    ];
+
+    for (const extra of [['--dry-run'], []]) {
+      const run = runCli([...args, ...extra]);
+      assert.equal(run.code, 1, run.output);
+      const window = refusal(run.output);
+      assert.equal(window.bounds, `the end of cohort "${cohortKey}"`);
+      assert.equal(window.until, '2020-01-03T00:00:00.000Z');
+      assert.doesNotMatch(run.output, /--dry-run: nothing was written/u);
+      assert.equal((await enrolmentRows(cohortKey)).length, 0);
+    }
+  });
+
+  it('names both ends when --expires and the cohort end are the same past instant', async () => {
+    const cohortKey = key();
+    const createdCohort = runCli([
+      'cohort-create',
+      '--key',
+      cohortKey,
+      '--name',
+      'Nit probe',
+      '--starts',
+      '2020-01-01T00:00:00Z',
+      '--ends',
+      '2020-01-03T00:00:00Z',
+    ]);
+    assert.equal(createdCohort.code, 0, createdCohort.output);
+    const user = await makeUser();
+    const run = runCli([
+      'grant',
+      '--cohort',
+      cohortKey,
+      '--by',
+      'N. Probe',
+      '--reference',
+      'PO-nit',
+      '--expires',
+      '2020-01-03T00:00:00Z',
+      '--user',
+      user,
+      '--dry-run',
+    ]);
+    assert.equal(run.code, 1, run.output);
+    const window = refusal(run.output);
+    assert.equal(window.bounds, `--expires and the end of cohort "${cohortKey}"`);
+    assert.equal(window.until, '2020-01-03T00:00:00.000Z');
+    assert.equal((await enrolmentRows(cohortKey)).length, 0);
+  });
+
+  it('still writes an ordered window that is entirely in the past', async () => {
+    const cohortKey = key();
+    const createdCohort = runCli([
+      'cohort-create',
+      '--key',
+      cohortKey,
+      '--name',
+      'Nit probe',
+      '--starts',
+      '2020-01-01T00:00:00Z',
+      '--ends',
+      '2099-01-01T00:00:00Z',
+    ]);
+    assert.equal(createdCohort.code, 0, createdCohort.output);
+    const user = await makeUser();
+    const run = runCli([
+      'grant',
+      '--cohort',
+      cohortKey,
+      '--by',
+      'N. Probe',
+      '--reference',
+      'PO-nit',
+      '--starts',
+      '2020-02-01T00:00:00Z',
+      '--expires',
+      '2020-06-01T00:00:00Z',
+      '--user',
+      user,
+    ]);
+    assert.equal(run.code, 0, run.output);
+    const rows = await enrolmentRows(cohortKey);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].starts_at.toISOString(), '2020-02-01T00:00:00.000Z');
+    assert.equal(rows[0].expires_at.toISOString(), '2020-06-01T00:00:00.000Z');
   });
 });

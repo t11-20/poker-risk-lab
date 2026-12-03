@@ -680,7 +680,11 @@ includes that whole day, so the cohort above seats people all of Friday 26 June 
 `2026-06-26T18:00:00-04:00`. The offset has to be a real one, from -12:00 to +14:00.
 Anything else is refused. `cohort-create` and `grant` print the
 window they will write, as UTC instants, before writing it, and `grant --dry-run` prints it too.
-`grant` leaves an existing live enrolment alone, so it cannot change an end already written.
+A window whose end is not after its start is refused before anything is written, `--dry-run`
+included: an `--ends` that is not after `--starts`, an `--expires` already at or before the
+enrolment would open, or a cohort that has already ended. The refusal names which bound it is
+and both instants in UTC. `grant` leaves an existing live enrolment alone, so it cannot change
+an end already written.
 
 Between step 2 and step 1 — that is, if they are done the other way round — every learner is
 refused a seat. Nothing is lost and no row is written; they are simply all turned away until the
