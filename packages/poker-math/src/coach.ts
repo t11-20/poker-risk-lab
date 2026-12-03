@@ -1944,10 +1944,12 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   const behind = callIfTheyCall(input, hero.equity, split);
   const cappedCall = Math.min(input.toCall, input.heroStack);
   const outOfReach = outOfReachOf(input);
+  // Priced as the call row is, at what the stack can put in. A stack of 0 facing a bet has no call to
+  // price (0 / 0), so it keeps the bet faced rather than reading as a free check.
   const potOddsSummary = buildPotOddsSummary(
     input.pot,
     input.contestablePot,
-    input.toCall,
+    cappedCall > 0 ? cappedCall : input.toCall,
     hero.equity,
     input.toCall > 0 && layeredShowdown('call', split, input, cappedCall) !== null,
     behind,
