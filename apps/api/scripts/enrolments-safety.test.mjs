@@ -148,6 +148,19 @@ describe('the enrolment CLI cannot write before it has refused', () => {
     }
   });
 
+  it('cohort-create --dry-run returns before createCohort (REGRESSION)', () => {
+    const body = functionBody(SOURCE, 'commandCohortCreate');
+    assert.ok(
+      body !== null,
+      'commandCohortCreate is no longer a top-level async function; this guard is stale',
+    );
+    const dry = dryRunReturnIndex(body);
+    const write = firstWriteIndex(body);
+    assert.notEqual(dry, -1, 'commandCohortCreate no longer has a --dry-run early return');
+    assert.notEqual(write, -1, 'commandCohortCreate contains no write this guard recognises');
+    assert.ok(dry < write, 'commandCohortCreate writes on --dry-run, so a rehearsal creates the cohort');
+  });
+
   it('a grant whose effective end is already past is refused before the write (REGRESSION)', () => {
     const body = functionBody(SOURCE, 'commandGrant');
     assert.ok(body !== null);

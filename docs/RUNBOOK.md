@@ -679,7 +679,8 @@ includes that whole day, so the cohort above seats people all of Friday 26 June 
 `2026-06-27T00:00:00Z`. For a cut-off in local time, give an instant with its offset, such as
 `2026-06-26T18:00:00-04:00`. The offset has to be a real one, from -12:00 to +14:00.
 Anything else is refused. `cohort-create` and `grant` print the
-window they will write, as UTC instants, before writing it, and `grant --dry-run` prints it too.
+window they will write, as UTC instants, before writing it. `--dry-run` prints that window
+and writes nothing, for `cohort-create` as well as `grant`.
 A window whose end is not after its start is refused before anything is written, `--dry-run`
 included: an `--ends` that is not after `--starts`, an `--expires` already at or before the
 enrolment would open, a `--starts` that is at or after the cohort's end, or the end of a cohort

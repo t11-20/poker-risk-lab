@@ -440,6 +440,11 @@ async function commandCohortCreate(sql, options) {
   if (endsAt !== null && endsAt <= new Date()) {
     warn(`this cohort has already ended at ${endsAt.toISOString()} (UTC).`);
   }
+  if (options.flags.has('dry-run')) {
+    note(`would create cohort "${key}" (${name})`);
+    warn('--dry-run: nothing was written');
+    return;
+  }
 
   const cohort = await sql.begin((tx) => enrolments.createCohort(tx, { key, name, startsAt, endsAt }));
   ok(`created ${cohort.key} (${cohort.id})`);

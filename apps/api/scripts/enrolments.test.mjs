@@ -300,6 +300,47 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     return { bounds, until, now };
   }
 
+  it('cohort-create --dry-run writes no cohort (NEGATIVE CONTROL)', async () => {
+    const cohortKey = key();
+    const run = runCli([
+      'cohort-create',
+      '--key',
+      cohortKey,
+      '--name',
+      'Nit probe',
+      '--starts',
+      '2099-03-01',
+      '--ends',
+      '2099-06-25',
+      '--dry-run',
+    ]);
+    assert.equal(run.code, 0, run.output);
+    assert.match(
+      run.output,
+      /from 2099-03-01T00:00:00\.000Z until 2099-06-26T00:00:00\.000Z, exclusive \(UTC\)/u,
+    );
+    assert.equal(await cohortRow(cohortKey), null);
+    assert.match(run.output, new RegExp(`would create cohort "${cohortKey}" \\(Nit probe\\)`, 'u'));
+    assert.match(run.output, /--dry-run: nothing was written/u);
+
+    const pastKey = key();
+    const past = runCli([
+      'cohort-create',
+      '--key',
+      pastKey,
+      '--name',
+      'Nit probe',
+      '--starts',
+      '2020-01-01T00:00:00Z',
+      '--ends',
+      '2020-01-03T00:00:00Z',
+      '--dry-run',
+    ]);
+    assert.equal(past.code, 0, past.output);
+    assert.match(past.output, /this cohort has already ended at 2020-01-03T00:00:00\.000Z \(UTC\)/u);
+    assert.equal(await cohortRow(pastKey), null);
+  });
+
   it('still writes a plain end as the next UTC midnight, and a later expiry inside it', async () => {
     const cohortKey = key();
     const createdCohort = runCli([
