@@ -293,7 +293,8 @@ export default function PrivacyPage(): ReactElement {
             <code>prl.play.roomId</code> in session storage), so that reloading the page takes you back to
             that table instead of opening another. It is the table&rsquo;s identifier, which the server
             issued, and reconnecting to the table sends it back. It is replaced when this tab moves to another
-            table, removed when the table can no longer be reached, and gone when you close the tab.
+            table, may be removed sooner once that table can no longer be reached, and is gone when you close
+            the tab.
           </p>
         </section>
 
