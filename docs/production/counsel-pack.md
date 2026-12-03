@@ -411,7 +411,7 @@ a deployment that charges and one that does not, because the code cannot disting
 | The real control is the boundary redactor, which **removes** forbidden keys at every depth and records the dropped names | `apps/api/src/repositories/audit.ts:70-75,120-142` |
 | **Erasure exists and verifies itself**: the tables naming the learner are counted before and again after, inside the same transaction, and anything surviving rolls the erasure back rather than reporting a deletion that did not happen. Nine subqueries, including `prl.enrolments` | `apps/api/src/repositories/users.ts:226-238,344` |
 | **Access and portability do not exist as a product feature.** The route inventory contains no export endpoint. `GET /me/progress` returns progress only — not the account row, sessions, memberships, hand history in a portable form, or audit entries | `apps/api/src/routes/progress.ts:49` |
-| **Rectification does not exist as a product feature either — corrected here.** The register says a display name can be renamed. A repository function `rename` exists and is written to be called, but **nothing calls it**: no route, no socket frame, no operator command, and no test. A learner's display name is fixed at the moment the account is created and cannot be changed by anybody through this application | `apps/api/src/repositories/users.ts:170-184`, and a repository-wide search for a caller returns only that definition |
+| **Rectification does not exist as a product feature either — corrected here.** The register says a display name can be renamed. A repository function `rename` exists and is written to be called, but **nothing in the product calls it**: no route, no socket frame and no operator command; only a test does. A learner's display name is fixed at the moment the account is created and cannot be changed by anybody through this application | `apps/api/src/repositories/users.ts:170-184`; its only caller is `apps/api/test/repositories.test.ts` |
 | **Objection has no mechanism**, and there is no consent mechanism anywhere in this product | schema and routes: no consent, preference or objection table or column |
 | A paying student is far likelier to exercise a right than an anonymous visitor, and an operator's only tool today is manual SQL | — |
 
@@ -606,7 +606,7 @@ in front of them.
 | A named region | One environment variable and a redeploy | **Configuration** |
 | A transfer mechanism or disclosure is required | Prose replacing the §7 marker, plus whatever the hosting arrangement itself requires | **Page wording** + operator work |
 | A sub-processor disclosure list is required | A new `/privacy` section. Its contents depend on operator choices this repository cannot know | **Page wording** (register E14) |
-| The identity provider must be minimised | Request `openid` alone plus a generated display name the learner can change. **The register says the rename path already exists; it does not** — the repository function has no caller, so this needs the route B3 also needs | **Code**, one line plus the missing rename route (register E4, and see §4) |
+| The identity provider must be minimised | Request `openid` alone plus a generated display name the learner can change. **The register says the rename path already exists; it does not** — the repository function has no caller outside a test, so this needs the route B3 also needs | **Code**, one line plus the missing rename route (register E4, and see §4) |
 
 ---
 
@@ -699,8 +699,9 @@ these changes an answer; several change what an answer costs.
    them involves a screen reader is unchanged, and so is the UNVERIFIED status.
 4. **`legal-register.md` L4(b): "Rectification of a display name exists (rename)", and E4: "the
    rename path already exists."** **It does not.** `apps/api/src/repositories/users.ts:170-184`
-   defines `rename` and a repository-wide search finds **no caller at all** — no route, no socket
-   frame, no operator command, and no test. A display name is fixed when the account is created.
+   defines `rename` and nothing in the product calls it — no route, no socket frame and no operator
+   command; only `apps/api/test/repositories.test.ts` does. A display name is fixed when the account
+   is created.
    This changes **B3**: access, portability **and** rectification are all absent, not two of three.
    It also weakens E4's proposal, which was to narrow the identity-provider scope to `openid` and
    let the learner rename themselves afterwards — that second half has to be built first.
