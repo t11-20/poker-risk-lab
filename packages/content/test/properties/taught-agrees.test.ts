@@ -172,6 +172,41 @@ test('the oracle reads hands the way the rules order them, and agrees with the e
   console.log(`      property-tested (${cases} cases, seed 1): oracle and engine order every pair alike`);
 });
 
+test('the ICM oracle puts a stack with no chips behind every stack with chips, and never returns NaN', () => {
+  assert.deepEqual(icmShares([100, 0], [70, 30]), [70, 30]);
+  assert.deepEqual(icmShares([100, 0, 0], [50, 30, 20]), [50, 25, 25]);
+  assert.deepEqual(icmShares([0, 0], [60, 40]), [50, 50]);
+  const sum = (values: readonly number[]): number => values.reduce((total, one) => total + one, 0);
+  const steps = [0, 10, 50, 200];
+  const ladders = [[100], [70, 30], [50, 30, 20], [40, 30, 20, 10]];
+  let withZero = 0;
+  for (const players of [2, 3, 4]) {
+    for (let code = 0; code < steps.length ** players; code += 1) {
+      const stacks = Array.from(
+        { length: players },
+        (_, i) => steps[Math.floor(code / steps.length ** i) % steps.length] ?? 0,
+      );
+      const busted = stacks.filter((one) => one === 0).length;
+      if (busted > 0) withZero += 1;
+      for (const ladder of ladders) {
+        const paid = ladder.slice(0, players);
+        const shares = icmShares(stacks, paid);
+        const at = `${stacks} at ${paid}`;
+        assert.ok(shares.every(Number.isFinite), `${at}: ${shares}`);
+        assert.ok(near(sum(shares), sum(paid)), `${at}: shares ${sum(shares)} of a ${sum(paid)} pool`);
+        const bottom = Array.from({ length: busted }, (_, k) => paid[players - busted + k] ?? 0);
+        for (const [seat, stack] of stacks.entries()) {
+          if (stack === 0 && busted < players) assert.ok(near(shares[seat] ?? 0, sum(bottom) / busted), at);
+        }
+      }
+    }
+  }
+  assert.ok(withZero >= 100, `${withZero} stack lists hold a zero stack`);
+  console.log(
+    `      proved (exhaustive over ${steps.length}^2..4 stack lists from ${steps}, ${withZero} with a zero)`,
+  );
+});
+
 function quizStructureProblems(bundle: Bundle): string[] {
   const problems: string[] = [];
   const scenarioIds = new Set(bundle.scenarios.map((one) => one.id));

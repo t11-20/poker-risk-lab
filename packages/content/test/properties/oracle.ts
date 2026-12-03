@@ -307,7 +307,10 @@ export function exactEquity(
   return { equity: share / range.length, deals };
 }
 
-/** Malmuth–Harville by listing every finishing order and multiplying the chance of each place. */
+/**
+ * Malmuth–Harville by listing every finishing order and multiplying the chance of each place. A stack
+ * with no chips cannot finish ahead of one with chips, and stacks with none are equally likely in any order.
+ */
 export function icmShares(stacks: readonly number[], payouts: readonly number[]): number[] {
   const n = stacks.length;
   const value = Array.from({ length: n }, () => 0);
@@ -315,7 +318,7 @@ export function icmShares(stacks: readonly number[], payouts: readonly number[])
     if (left.length === 0 || place >= payouts.length) return;
     const total = left.reduce((sum, seat) => sum + (stacks[seat] ?? 0), 0);
     for (const seat of left) {
-      const p = chance * ((stacks[seat] ?? 0) / total);
+      const p = chance * (total > 0 ? (stacks[seat] ?? 0) / total : 1 / left.length);
       value[seat] = (value[seat] ?? 0) + p * (payouts[place] ?? 0);
       walk(
         left.filter((one) => one !== seat),
