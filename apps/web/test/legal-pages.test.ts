@@ -267,32 +267,6 @@ describe('the required disclosures are on the pages', () => {
     );
   });
 
-  it('the privacy page describes the browser storage this product actually uses', () => {
-    // A key renamed in the source but not on the page leaves the page describing storage that is gone.
-    const privacy = read(...PAGES.privacy);
-    const timer = read('lib', 'session-sitting.ts');
-    const theme = read('lib', 'theme.ts');
-    const onboarding = read('components', 'Onboarding.tsx');
-    const spots = read('lib', 'spot-storage.ts');
-    const tour = read('lib', 'tour.ts');
-    const keys = [
-      'prl.session.startedAt',
-      'prl.session.reminderMinutes',
-      'prl.session.hidden',
-      'prl.session.acknowledgedAt',
-      'prl-theme',
-      'prl.learn.onboarding.dismissed',
-      'prl.lab.spots',
-      'prl.tour.dismissed',
-    ];
-    assert.ok(keys.length > 5);
-    const sources = `${timer}\n${theme}\n${onboarding}\n${spots}\n${tour}`;
-    for (const key of keys) {
-      assert.ok(sources.includes(key), `${key} must still exist in the source`);
-      assert.ok(privacy.includes(key), `/privacy must name ${key}`);
-    }
-  });
-
   it('the privacy page names every field a saved spot keeps', () => {
     // Read off what storage writes, so a field added to a saved spot fails here until the page says so.
     const words: Readonly<Record<string, string>> = {

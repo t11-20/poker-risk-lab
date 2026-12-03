@@ -283,6 +283,13 @@ export default function PrivacyPage(): ReactElement {
               these is sent anywhere, attached to your account, or recorded.
             </li>
             <li>
+              <strong>Which table this tab is at</strong> (<code>prl.play.roomId</code> in session storage),
+              so that reloading the page takes you back to that table instead of opening another. It is the
+              table&rsquo;s identifier, which the server issued, and it is sent back to the server when the
+              page rejoins. It is replaced when this tab moves to another table, removed when you start a
+              fresh one or the table can no longer be reached, and gone when you close the tab.
+            </li>
+            <li>
               <strong>An age declaration</strong>, if this deployment asks for one. It records the threshold
               you declared against and nothing else — no date of birth, because none is asked for and there is
               nowhere to keep one.

@@ -408,6 +408,22 @@ document exists to avoid, so it is written down as two separate answers.
 | `prl.audit_log` | until you delete your account | Correct — but rows survive deletion with `user_id` NULL, and nothing ever removes them | `0001_initial.sql:855-856,953` |
 | `prl.enrolments` / `prl.cohorts` | until you delete your account | **No sweep exists and none is planned.** An expired or revoked enrolment is kept deliberately — a withdrawal an operator cannot evidence is worth nothing. Account deletion removes the enrolment by CASCADE; the audit rows about it survive detached | §2.9, `0006:269-270`, `retention-sweep.ts` |
 
+### 2.13 What the browser keeps
+
+The web app keeps these in the reader's own browser storage. None is written to the database.
+`/privacy` §3 names every key, and `apps/web/test/privacy-storage-keys.test.ts` fails the build when a
+key in the source is missing from that section. Cookies are not in this table.
+
+| Key | Storage | Holds | Defined by |
+|---|---|---|---|
+| `prl-theme` | local | The reader's theme choice | `THEME_STORAGE_KEY`, `apps/web/src/lib/theme.ts` |
+| `prl.learn.onboarding.dismissed` | local | That the curriculum's first-run explainer was dismissed | `DISMISSED_KEY`, `apps/web/src/components/Onboarding.tsx` |
+| `prl.lab.spots` | local | **Spots saved in the Lab, including names the reader types for a spot and for each opponent.** Free text, so it can hold anything | `SPOTS_STORAGE_KEY`, `apps/web/src/lib/spot-storage.ts` |
+| `prl.tour.dismissed` | local | That the Lab's guide was skipped or closed | `TOUR_DISMISSED_KEY`, `apps/web/src/lib/tour.ts` |
+| `prl.session.startedAt`, `prl.session.acknowledgedAt`, `prl.session.hidden` | session | The footer's sitting timer: when the tab opened, when a reminder was last acknowledged, whether the timer is hidden | `STARTED_KEY`, `ACKNOWLEDGED_KEY`, `HIDDEN_KEY`, `apps/web/src/lib/session-sitting.ts` |
+| `prl.session.reminderMinutes` | local | The reminder interval the reader chose | `REMINDER_KEY`, `apps/web/src/lib/session-sitting.ts` |
+| `prl.play.roomId` | session | The id of the table this tab is at, so a reload rejoins it. **Sent back to the server on rejoin**, which issued it | `ROOM_STORAGE_KEY`, `apps/web/src/lib/use-live-table.ts` |
+
 ---
 
 ## 3. Erasure and export
