@@ -110,7 +110,7 @@ function runBuild(build, out, err) {
       err(`${label(target, 'stderr')} failed to start: ${error.message}\n`);
       resolve(1);
     });
-    child.on('close', (code, signal) => resolve(code ?? (signal ? 1 : 0)));
+    child.on('close', (code) => resolve(code ?? 1));
   });
 }
 
@@ -219,7 +219,8 @@ export async function runDev({
   const built = await runBuild(build, out, err);
   if (built !== 0) {
     err(
-      `package build failed (code ${built}), so no server was started. \`pnpm run build:packages\` repeats it\n`,
+      `package build failed (code ${built}), so no server was started. ` +
+        '`pnpm run build:packages` repeats it\n',
     );
     return built;
   }

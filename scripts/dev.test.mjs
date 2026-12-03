@@ -69,8 +69,17 @@ async function settle(run, ms) {
   return first;
 }
 
+// The runner's own environment and a checkout's real .env stay out, so every case sees only what it sets.
+function cleanEnv() {
+  return { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', NO_COLOR: '1' };
+}
+
 function stubTargets(overrides) {
-  return devTargets().map((target) => ({ ...target, ...stubServer(), ...overrides[target.label] }));
+  return devTargets({ base: cleanEnv(), envFile: join(work, 'absent.env') }).map((target) => ({
+    ...target,
+    ...stubServer(),
+    ...overrides[target.label],
+  }));
 }
 
 describe('dev builds the packages before it starts a server', () => {
@@ -167,7 +176,8 @@ describe('an API that refuses to start stops dev', () => {
           command: process.execPath,
           args: [
             '-e',
-            `require('node:fs').writeFileSync(${JSON.stringify(webPid)}, String(process.pid)); setInterval(() => {}, 1000);`,
+            `require('node:fs').writeFileSync(${JSON.stringify(webPid)}, String(process.pid));
+             setInterval(() => {}, 1000);`,
           ],
         },
       }),
@@ -208,7 +218,7 @@ describe('the root .env reaches next dev', () => {
 
   it('gives the web every variable in the file, the shell winning (REGRESSION)', async () => {
     const seen = scratch('web-env');
-    const [web] = devTargets({ base: { ...process.env, PRL_API_ORIGIN: 'http://from-shell:3001' }, envFile })
+    const [web] = devTargets({ base: { ...cleanEnv(), PRL_API_ORIGIN: 'http://from-shell:3001' }, envFile })
       .filter((target) => target.label === 'web')
       .map((target) => ({
         ...target,
