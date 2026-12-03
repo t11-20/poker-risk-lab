@@ -464,7 +464,7 @@ test('P08 / 14: call EV, pot odds, bet price and MDF are one formula (proved (ex
   );
 });
 
-test('P08 / 14: probabilityOfHitting counts disjoint draws and the rule of 2 and 4 is 2 points per out per card (proved (exhaustive over legal out counts on 44..47 unseen cards, one or two draws))', () => {
+test('P08 / 14: probabilityOfHitting counts disjoint draws and the rule of 2 and 4 is 2 points per out per card (proved (exhaustive over 44..47 unseen cards: 0..unseen outs for one draw, 0..25 for two, the ruleOf24 cap))', () => {
   let reach = 0;
   for (const draws of [1, 2] as const) {
     for (let unseen = 44; unseen <= 47; unseen += 1) {
