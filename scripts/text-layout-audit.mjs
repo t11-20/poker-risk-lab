@@ -2198,6 +2198,15 @@ function printControl(result, failures) {
   }
 }
 
+const WEB_BUSY =
+  '--start measures a web app this run started, so it will not score one it did not. Stop it, ' +
+  'pass another --base-url, or leave out --start to measure that server on purpose.';
+
+/** The gated server's refusal names its own variable. The web app's sentence is pinned separately. */
+const gatedBusy = (envName) =>
+  '--start measures a web app this run started, so it will not score one it did not. Stop it, ' +
+  `pass another ${envName}, or leave out --start to measure that server on purpose.`;
+
 async function main() {
   let options;
   let target;
@@ -2236,9 +2245,6 @@ async function main() {
 
   try {
     if (options.start) {
-      const occupied =
-        '--start measures web apps this run started, so it will not score one it did not. Stop it, ' +
-        'pass another origin, or leave out --start to measure that server on purpose.';
       const portOf = (url) => {
         const port = new URL(url).port;
         return port === '' ? '3000' : port;
@@ -2247,6 +2253,7 @@ async function main() {
         {
           label: 'web',
           url: options.baseUrl,
+          advice: WEB_BUSY,
           env: { NODE_ENV: 'production', PORT: portOf(options.baseUrl) },
         },
       ];
@@ -2254,6 +2261,7 @@ async function main() {
         specs.push({
           label: 'web (age gate on)',
           url: options.ageGateUrl,
+          advice: gatedBusy('PRL_LAYOUT_AGE_GATE_ORIGIN'),
           env: ageGateServerEnv(portOf(options.ageGateUrl), false),
         });
       }
@@ -2261,10 +2269,11 @@ async function main() {
         specs.push({
           label: 'web (age gate misconfigured)',
           url: options.ageGateErrorUrl,
+          advice: gatedBusy('PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN'),
           env: ageGateServerEnv(portOf(options.ageGateErrorUrl), true),
         });
       }
-      for (const spec of specs) await refuseOccupiedPort(spec.url, occupied);
+      for (const spec of specs) await refuseOccupiedPort(spec.url, spec.advice);
       for (const spec of specs) {
         const server = new ManagedServer(spec.label, ['--filter', '@prl/web', 'start'], spec.url, spec.env);
         servers.push(server);

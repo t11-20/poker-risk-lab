@@ -197,6 +197,57 @@ describe('refuseOccupiedPort, as each gate words it', () => {
   }
 });
 
+describe('text-layout-audit.mjs refuses each gated server in its own words', () => {
+  const ageGate =
+    '--start measures a web app this run started, so it will not score one it did not. Stop it, ' +
+    'pass another PRL_LAYOUT_AGE_GATE_ORIGIN, or leave out --start to measure that server on purpose.';
+  const ageGateError =
+    '--start measures a web app this run started, so it will not score one it did not. Stop it, ' +
+    'pass another PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN, or leave out --start to measure that server on purpose.';
+
+  async function occupied(flag, advice, envName) {
+    const { port, close } = await listener();
+    const web = await freePort();
+    const other = await freePort();
+    try {
+      const urls = {
+        '--base-url': `http://127.0.0.1:${web}`,
+        '--age-gate-url': `http://127.0.0.1:${other}`,
+        '--age-gate-error-url': `http://127.0.0.1:${other}`,
+      };
+      urls[flag] = `http://127.0.0.1:${port}`;
+      const run = await runGate('text-layout-audit.mjs', [
+        '--start',
+        '--base-url',
+        urls['--base-url'],
+        '--age-gate-url',
+        urls['--age-gate-url'],
+        '--age-gate-error-url',
+        urls['--age-gate-error-url'],
+        '--ready-timeout',
+        '1',
+      ]);
+      assert.ok(
+        run.output.includes(`something is already listening on 127.0.0.1:${port}. ${advice}`),
+        run.output,
+      );
+      const otherAdvice = envName === 'PRL_LAYOUT_AGE_GATE_ORIGIN' ? ageGateError : ageGate;
+      assert.equal(run.output.includes(otherAdvice), false, run.output);
+      assert.equal(run.code, 1, run.output);
+    } finally {
+      await close();
+    }
+  }
+
+  it('an occupied gated age check names PRL_LAYOUT_AGE_GATE_ORIGIN and exits 1', async () => {
+    await occupied('--age-gate-url', ageGate, 'PRL_LAYOUT_AGE_GATE_ORIGIN');
+  });
+
+  it('an occupied misread setting names PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN and exits 1', async () => {
+    await occupied('--age-gate-error-url', ageGateError, 'PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN');
+  });
+});
+
 describe('chromePath', () => {
   const INSTALLED = [
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
