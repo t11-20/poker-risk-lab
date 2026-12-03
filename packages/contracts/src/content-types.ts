@@ -176,7 +176,7 @@ export type QuizQuestion =
       readonly calculation: LiveCalculation;
       /** Which field of the calculation result is being asked for. */
       readonly field: string;
-      readonly unit: 'percent' | 'chips' | 'ratio' | 'count' | 'hands';
+      readonly unit: 'percent' | 'chips' | 'bigBlinds' | 'ratio' | 'count' | 'hands';
       readonly tolerance: number;
       readonly explanation: string;
     }

@@ -1208,7 +1208,7 @@
           "hands": 100000
         },
         "field": "standardDeviationBb",
-        "unit": "chips",
+        "unit": "bigBlinds",
         "tolerance": 60,
         "explanation": "The sample is a thousand blocks of 100 hands, and the deviation per block is given. Deviations do not add across blocks - variances do - so the total spread grows with the square root of the number of blocks rather than with the number itself. Work that multiplier out before you compute anything. Then hold the answer next to the expected result over the same stretch and notice which of the two is larger: that comparison, and not either figure on its own, is why a graph covering this many hands can still be read several different ways. An ordinary upswing flatters a modest edge just as thoroughly as a downswing buries it."
       },

@@ -611,7 +611,7 @@ function validateLesson(problems: Problems, path: string, raw: unknown): Lesson 
 }
 
 const QUESTION_KINDS = ['multipleChoice', 'numeric', 'decision'] as const;
-const UNITS = ['percent', 'chips', 'ratio', 'count', 'hands'] as const;
+const UNITS = ['percent', 'chips', 'bigBlinds', 'ratio', 'count', 'hands'] as const;
 
 function validateQuizQuestion(problems: Problems, path: string, raw: unknown): QuizQuestion {
   if (!isRecord(raw)) {
