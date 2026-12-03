@@ -6,10 +6,11 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, it } from 'node:test';
-import { classifyReport, imagesToScan, parseAllowlist, parseArgs } from './container-scan.mjs';
+import { after, describe, it } from 'node:test';
+import { classifyReport, imagesToScan, parseAllowlist, parseArgs, proxyImageIn } from './container-scan.mjs';
 import { REPO_ROOT } from './lib.mjs';
 
 /** One of each case: fixable CRITICAL and HIGH, will-not-fix CRITICAL, deferred HIGH, MEDIUM. */
@@ -254,6 +255,41 @@ describe('choosing what to scan', () => {
     });
     assert.deepEqual(images, []);
     assert.match(problem ?? '', /a scan of nothing proves nothing/);
+  });
+
+  const scratch = mkdtempSync(join(tmpdir(), 'prl-container-scan-'));
+  after(() => rmSync(scratch, { recursive: true, force: true }));
+  const manifest = join(scratch, 'release-manifest.json');
+  writeFileSync(
+    manifest,
+    JSON.stringify({ images: { api: { reference: `prl-api@sha256:${'a'.repeat(64)}` } } }),
+  );
+
+  it('scans the committed edge proxy beside the release images', () => {
+    const { images, problem } = imagesToScan({ manifest, images: [] });
+    assert.equal(problem, null);
+    assert.deepEqual(
+      images.map((i) => i.service),
+      ['api', 'proxy'],
+    );
+    assert.match(images[1]?.reference ?? '', /^nginxinc\/nginx-unprivileged:[^@]+@sha256:[0-9a-f]{64}$/);
+  });
+
+  it('refuses when the compose file has no proxy image, rather than scanning one image fewer', () => {
+    const compose = join(scratch, 'compose.yml');
+    writeFileSync(compose, 'services:\n  edge:\n    image: nginx@sha256:0\n');
+    const { images, problem } = imagesToScan({ manifest, compose, images: [] });
+    assert.deepEqual(images, []);
+    assert.match(problem ?? '', /names no proxy image/);
+  });
+
+  it("reads only the proxy service's own image", () => {
+    const text = 'services:\n  proxy:\n    restart: always\n  web:\n    image: web@sha256:1\n';
+    assert.equal(proxyImageIn(text), null);
+    assert.equal(
+      proxyImageIn('services:\n  proxy:\n    # image: old\n    image: p@sha256:2\n'),
+      'p@sha256:2',
+    );
   });
 
   it('scans exactly the references given by --image', () => {
