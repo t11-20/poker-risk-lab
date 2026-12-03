@@ -405,7 +405,7 @@ async function commandGrant(sql, options) {
       `${dim(`by ${grantedBy}, reference ${reference}`)}`,
   );
   const effective = effectiveWindow({ startsAt, expiresAt }, cohort, new Date());
-  note(`each entitled ${describeWindow(effective.from, effective.until)}`);
+  note(`each new enrolment entitled ${describeWindow(effective.from, effective.until)}`);
   if (options.flags.has('dry-run')) {
     for (const { user } of resolution.resolved) note(`would enrol ${user.display_name} (${user.id})`);
     warn('--dry-run: nothing was written');

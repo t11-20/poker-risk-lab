@@ -85,19 +85,14 @@ describe('the enrolment CLI date parser', () => {
     assert.throws(() => parseInstant('next tuesday', '--expires'), /is not a date this can read/u);
   });
 
-  // Each of these is a date `new Date` reads without complaint, and would be written as one.
+  // `new Date` reads each of these as some date, so the old parser wrote it.
   const READ_WRONGLY_BY_DATE = {
     'a day February does not have': '2026-02-30',
     'a day June does not have': '2026-06-31',
     'a leap day outside a leap year': '2026-02-29',
     'a leap day in a century year': '2100-02-29',
-    'month 13': '2026-13-01',
-    'day zero': '2026-06-00',
     'an impossible day inside an instant': '2026-02-30T10:00:00Z',
     'hour 24': '2026-06-26T24:00:00Z',
-    'minute 60': '2026-06-26T17:60:00Z',
-    'second 60': '2026-06-26T17:00:60Z',
-    'an offset of 24 hours': '2026-06-26T17:00:00+24:00',
     'a time with no zone': '2026-06-26T17:00',
     'a time with seconds and no zone': '2026-06-26T17:00:00',
     'a space for the T, with no zone': '2026-06-26 17:00',
@@ -108,12 +103,21 @@ describe('the enrolment CLI date parser', () => {
     'a month name': 'June 26 2026',
     'a day and a month with no year': '26 June',
     'a bare number': '1',
-    'a two-digit year': '26-06-26',
     'an unpadded month': '2026-6-26',
+  };
+
+  // The old parser refused these as well; they stay so a looser rewrite cannot let them through.
+  const REFUSED_BY_DATE_AS_WELL = {
+    'month 13': '2026-13-01',
+    'day zero': '2026-06-00',
+    'minute 60': '2026-06-26T17:60:00Z',
+    'second 60': '2026-06-26T17:00:60Z',
+    'an offset of 24 hours': '2026-06-26T17:00:00+24:00',
+    'a two-digit year': '26-06-26',
     'an empty value': '',
   };
 
-  for (const [why, raw] of Object.entries(READ_WRONGLY_BY_DATE)) {
+  for (const [why, raw] of Object.entries({ ...READ_WRONGLY_BY_DATE, ...REFUSED_BY_DATE_AS_WELL })) {
     it(`refuses ${why}, "${raw}" (NEGATIVE CONTROL)`, () => {
       assert.throws(() => parseInstant(raw, '--expires'), /--expires ".*" is not a date this can read/u);
     });

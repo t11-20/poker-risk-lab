@@ -673,8 +673,9 @@ PRL_ENROLMENT_REQUIRED=enforced
 Dates are UTC. A plain `--starts` date begins at midnight. A plain `--ends` or `--expires` date
 includes that whole day, so the cohort above seats people all of Friday 26 June and stops at
 `2026-06-27T00:00:00Z`. For a cut-off in local time, give an instant with its offset, such as
-`2026-06-26T18:00:00-04:00`. Anything else is refused. Both writing commands print the window
-they will write, as UTC instants, before writing it, and `grant --dry-run` prints it too.
+`2026-06-26T18:00:00-04:00`. Anything else is refused. `cohort-create` and `grant` print the
+window they will write, as UTC instants, before writing it, and `grant --dry-run` prints it too.
+`grant` leaves an existing live enrolment alone, so it cannot change an end already written.
 
 Between step 2 and step 1 — that is, if they are done the other way round — every learner is
 refused a seat. Nothing is lost and no row is written; they are simply all turned away until the
