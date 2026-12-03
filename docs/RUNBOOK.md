@@ -9,14 +9,14 @@ Everything you need to run, verify, and operate Poker Risk Lab.
 | Tool | Version | Why pinned |
 | --- | --- | --- |
 | Node | **24.22.3** | `.nvmrc` and `.node-version` pin 24.22.3, which CI and the images use. `engines` accepts `>=24.18.0 <25` and `engineStrict` refuses anything outside that; the test runner relies on Node 24's native TypeScript execution |
-| pnpm | **11.10.0** | Pinned with an integrity hash in `packageManager`, verified by Corepack. `engines` accepts `>=11.10.0 <12` |
+| pnpm | **11.29.0** | Pinned with an integrity hash in `packageManager`, verified by Corepack. `engines` accepts `>=11.29.0 <12` |
 | Docker | any recent, **running** | PostgreSQL 16 for local development; `db:setup` starts it with `docker compose` |
 | Google Chrome or Chromium | any current | **Only for `verify`**, not for the first run: `design:contrast`, `test:ax`, `test:keyboard`, `test:layout`, `test:csp` and `test:age-gate` drive a real headless Chrome over the DevTools Protocol. Found at the usual install paths, or set `CHROME_PATH`; without one those gates stop with `no Chrome found` |
 
 ```bash
 corepack enable            # uses the packageManager field, so the hash is checked
 node --version             # v24.22.3 is what CI runs; engines accepts any v24 from 24.18.0
-pnpm --version             # must be 11.10.0
+pnpm --version             # must be 11.29.0
 ```
 
 pnpm may print `To update, run: corepack use pnpm@12.x`. **Do not follow it.** That rewrites

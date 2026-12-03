@@ -48,7 +48,7 @@ positions.
 ## Quick start
 
 ```bash
-corepack enable                      # Node 24 (>=24.18.0) and pnpm 11.10.0 required
+corepack enable                      # Node 24 (>=24.18.0) and pnpm 11.29.0 required
                                      # if pnpm suggests `corepack use pnpm@12.x`, don't:
                                      # engines is pnpm <12 and engineStrict refuses 12
 
@@ -240,7 +240,7 @@ Full list with severity and what would close each:
 
 ## Stack
 
-Node 24.22.3 · pnpm 11.10.0 · TypeScript 7.0.2 (strict, plus `exactOptionalPropertyTypes`,
+Node 24.22.3 · pnpm 11.29.0 · TypeScript 7.0.2 (strict, plus `exactOptionalPropertyTypes`,
 `noUncheckedIndexedAccess`, `erasableSyntaxOnly`) · Next.js 16.4.5 · React 19.3.0 ·
 Fastify 5.12.8 · PostgreSQL 16 · Biome 2.5.15 · native CSS · `node --test`
 
