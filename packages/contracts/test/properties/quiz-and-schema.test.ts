@@ -255,7 +255,7 @@ const NAME_CASES = 4000;
 const NAME_SEED = 11;
 const EDGE = [...'abcXYZ019'];
 const NAME_LIKE = [...'abcXYZ019', ' ', "'", '.', '_', '-'];
-const NAME_ALPHABET = [...'abcXYZ019', ' ', ' ', "'", '.', '_', '-', '\t', ' ', 'é', '\u{1F600}', '​'];
+const NAME_ALPHABET = [...'abcXYZ019', ' ', ' ', "'", '.', '_', '-', '\t', ' ', 'é', '\u{1F600}', '\u200B'];
 
 function roomNames(): string[] {
   const out: string[] = [];
