@@ -60,8 +60,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 # paste into SESSION_COOKIE_SECRET in .env
 
 pnpm run db:setup                    # Docker must be running: postgres up, wait, migrate, seed
-pnpm run build:packages
-pnpm run dev                         # web on :3000, api on :3001
+pnpm run dev                         # builds the packages, then web on :3000, api on :3001
 ```
 
 No sign-in needed — the app is guest-first. Full command reference in
