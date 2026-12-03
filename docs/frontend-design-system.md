@@ -610,7 +610,7 @@ hard limits on what may be hidden:
 
 ### 6.4 Buttons
 
-All four families are `--prl-control-radius` capsules on `--prl-control-h`; see the **Radii** block
+All three families are `--prl-control-radius` capsules on `--prl-control-h`; see the **Radii** block
 in §4 for why, and for the metric tokens they share with the form controls in §6.4a.
 
 * **Primary** — one flat accent fill on a `::before` plate, `--prl-text-on-accent` (§2.3 rule 1),
@@ -623,8 +623,6 @@ in §4 for why, and for the metric tokens they share with the form controls in �
 * **Secondary** — `--prl-surface-raised` with `--prl-line-strong` on all four edges, which is the
   component boundary WCAG 1.4.11 asks about. Accent border and accent text on hover.
 * **Ghost** — no fill, a `--prl-line-strong` edge, secondary text. Accent on hover.
-* **Danger** — the secondary with `--prl-adverse` for the border and the ink. Outline only, so red
-  stays a word's colour and never a fill.
 * **States.** Hover moves fill and border; press is a `translateY(1px)` and a darker fill. No state
   sets `box-shadow`, because it would delete the focus halo (§4.1).
 * **Disabled** — `--prl-surface-inset` with `--prl-text-disabled`, never `opacity`, which takes a

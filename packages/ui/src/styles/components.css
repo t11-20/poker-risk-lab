@@ -45,7 +45,7 @@
   margin: 0;
 }
 
-/** 600 to 899px. Two columns; a cell asking for more than half stays full width. */
+/** 600 to 899px. Two columns. */
 @media (min-width: 37.5em) {
   .prl-span-4 {
     grid-column: span 6;
