@@ -159,13 +159,41 @@ function required(options, name, why) {
   return value.trim();
 }
 
-// An `Invalid Date` would reach the database as NULL and grant an entitlement with no end.
+const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
+const ZONED_INSTANT =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-](\d{2}):(\d{2}))$/u;
+
+function isCalendarDay(year, month, day) {
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return days !== undefined && day >= 1 && day <= days;
+}
+
+const inRange = (text, max) => text === undefined || Number(text) <= max;
+
+/**
+ * `new Date` alone rolls 2026-02-30 into March, reads a zone-less time in the operator's own zone and
+ * accepts "1", each written as a real date. An `Invalid Date` reaches the column as NULL: no end.
+ */
 export function parseInstant(raw, what) {
-  const value = new Date(raw);
-  if (Number.isNaN(value.getTime())) {
+  const text = raw.trim();
+  const date = PLAIN_DATE.exec(text);
+  const instant = date === null ? ZONED_INSTANT.exec(text) : null;
+  const fields = date ?? instant;
+  const valid =
+    fields !== null &&
+    isCalendarDay(Number(fields[1]), Number(fields[2]), Number(fields[3])) &&
+    (instant === null ||
+      (inRange(instant[4], 23) &&
+        inRange(instant[5], 59) &&
+        inRange(instant[6], 59) &&
+        inRange(instant[7], 23) &&
+        inRange(instant[8], 59)));
+  const value = valid ? new Date(date === null ? text : `${text}T00:00:00Z`) : null;
+  if (value === null || Number.isNaN(value.getTime())) {
     throw new OperatorError(
-      `${what} "${raw}" is not a date this can read. Use an ISO instant (2026-06-26T17:00:00Z) or ` +
-        'a plain date (2026-06-26), which is read as UTC midnight.',
+      `${what} "${raw}" is not a date this can read. Use a plain date (2026-06-26), which is read as ` +
+        'UTC midnight, or an ISO instant with a zone (2026-06-26T17:00:00Z or 2026-06-26T17:00:00+02:00).',
     );
   }
   return value;
