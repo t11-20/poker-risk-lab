@@ -81,7 +81,7 @@ docker compose --env-file deploy/staging/.env.staging -f docker-compose.staging.
 | `postgres` | `postgres:16-bookworm`, by digest | `127.0.0.1:55432` | uid 999 |
 | `api` | the release digest | nothing | uid 1000 (`node`) |
 | `web` | the release digest | nothing | uid 1000 (`node`) |
-| `proxy` | `nginxinc/nginx-unprivileged:1.29.8-alpine`, by digest | `127.0.0.1:8443` | uid 101 |
+| `proxy` | `nginxinc/nginx-unprivileged:1.30.6-alpine`, by digest | `127.0.0.1:8443` | uid 101 |
 
 Every container: `read_only: true` with explicit tmpfs mounts, `cap_drop: ALL`, `no-new-privileges:true`, `init: true`. The only bind mounts are the proxy's read-only configuration file and its read-only certificate directory. Nothing mounts a source tree and nothing installs a dependency at start.
 

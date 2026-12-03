@@ -243,11 +243,11 @@ services:
   # proxy: TLS termination and the single published origin. Routing, TLS, WebSocket handling and
   # why nginx rather than Caddy are in deploy/staging/nginx.conf.
   proxy:
-    # nginxinc/nginx-unprivileged 1.29.8-alpine, the dev stack's digest. Uid 101, a high port and no
+    # nginxinc/nginx-unprivileged 1.30.6-alpine, the dev stack's digest. Uid 101, a high port and no
     # file capabilities, so it starts under `cap_drop: ALL`; the official nginx and caddy binaries
     # carry cap_net_bind_service, and Linux refuses to exec a file whose permitted capabilities are
     # outside the bounding set.
-    image: nginxinc/nginx-unprivileged:1.29.8-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6
+    image: nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
     restart: unless-stopped
     init: true
     depends_on:
