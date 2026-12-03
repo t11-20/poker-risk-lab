@@ -115,6 +115,22 @@ describe('Learn at 360px with 200% text', () => {
     assert.doesNotMatch(learn, /\bhyphens:\s*auto/u);
   });
 
+  // `overflow-wrap: anywhere` tore "overcards" inside a 115px leftover, so below 20em the chip sits on
+  // its own row and wraps at hyphens. The default size keeps anywhere and its layout.
+  it('gives a scenario id its own row below 20em and keeps anywhere at the default size', () => {
+    assert.equal(
+      declares(unconditional(learn), '.prl-learn-scenario__id', 'overflow-wrap', 'anywhere'),
+      true,
+    );
+    assert.ok(declares(phone(), '.prl-learn-scenario__id', 'overflow-wrap', 'normal'));
+    assert.ok(declares(phone(), '.prl-learn-scenario__id', 'margin-inline-start', '0'));
+    assert.ok(declares(phone(), '.prl-learn-scenario__id', 'min-width', '0'));
+    assert.ok(declares(phone(), '.prl-learn-scenario', 'padding-inline', 'var(--prl-space-3)'));
+    assert.ok(declares(phone(), '.prl-learn-scenario .prl-btn', 'flex-direction', 'column'));
+    assert.ok(declares(phone(), '.prl-learn-scenario .prl-btn', 'flex-wrap', 'nowrap'));
+    assert.ok(declares(phone(), '.prl-learn-scenario .prl-btn', 'padding-inline', 'var(--prl-space-4)'));
+  });
+
   // Beside the index, "consequences" (186px) and "commitment" (159px) had 142px.
   it('stacks a contents heading under its index', () => {
     assert.ok(declares(phone(), '.prl-learn-contents__link', 'grid-template-columns', 'minmax(0, 1fr)'));

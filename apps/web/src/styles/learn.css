@@ -674,7 +674,8 @@
   font-size: var(--prl-type-body-sm);
 }
 
-/* The id wraps under the label and breaks inside itself: the longest is wider than the card at 360px. */
+/* The id wraps under the label and breaks inside itself: the longest is wider than the card at 360px.
+   Below 20em it takes its own row instead, because anywhere tore "overcards" in a 115px gap. */
 .prl-learn-scenario .prl-btn {
   flex-wrap: wrap;
   row-gap: var(--prl-space-2);
@@ -1401,6 +1402,29 @@
      the row under the index, which is wide enough for the word to move whole. */
   .prl-learn-contents__link {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* "fl-overcards-dirty-outs" is 360px. In a row it was squeezed to 115px and "overcards" tore.
+     A column keeps the chip under the label. `flex-basis: 100%` is the block size here, so it
+     wrapped the chip into a second column and the page grew to 463px. `nowrap` stops that.
+     With the button's 32px inset the chip's text box was 144px, 13px under "overcards-" (157px);
+     16px inset leaves 176px, so the break stays after the hyphen. */
+  .prl-learn-scenario {
+    padding-inline: var(--prl-space-3);
+  }
+
+  .prl-learn-scenario .prl-btn {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    width: 100%;
+    padding-inline: var(--prl-space-4);
+  }
+
+  .prl-learn-scenario__id {
+    margin-inline-start: 0;
+    min-width: 0;
+    overflow-wrap: normal;
   }
 }
 
