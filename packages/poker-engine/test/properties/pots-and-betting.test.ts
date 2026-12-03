@@ -122,31 +122,6 @@ function potText(pots: readonly Pot[]): string {
     .join(' ');
 }
 
-/**
- * Amounts and caps must match. Extra eligible seats are tolerated only when they were never dealt,
- * which is the live-pot counterexample recorded on the todo below.
- */
-function potsMatchAsideFromSittingOut(
-  actual: readonly Pot[],
-  expected: readonly Pot[],
-  sittingOut: readonly number[],
-): boolean {
-  if (actual.length !== expected.length) return false;
-  for (let index = 0; index < actual.length; index += 1) {
-    const got = actual[index];
-    const want = expected[index];
-    if (got === undefined || want === undefined) return false;
-    if (got.amount !== want.amount || got.capPerSeat !== want.capPerSeat || got.index !== want.index) {
-      return false;
-    }
-    const missing = want.eligibleSeats.filter((seat) => !got.eligibleSeats.includes(seat));
-    if (missing.length > 0) return false;
-    const extras = got.eligibleSeats.filter((seat) => !want.eligibleSeats.includes(seat));
-    if (extras.some((seat) => !sittingOut.includes(seat))) return false;
-  }
-  return true;
-}
-
 /** Seats as the replayed chips describe them, so no oracle below reads the engine's status flags. */
 function ledgerRows(books: StreetLedger): Row[] {
   return [...books.bySeat.values()].map((book) => ({
@@ -823,7 +798,7 @@ describe('a live pot display is not the settlement layering', () => {
     assert.equal(lost.seats.find((seat) => seat.seat === 0)?.stack, 0);
   });
 
-  test('counterexample found (seed 1 preflop, sitting-out seat 5)', { todo: true }, () => {
+  test('a seat sitting out is not eligible (seed 1 preflop, sitting-out seat 5)', () => {
     const state = playSeed(1).states[0];
     assert.ok(state !== undefined);
     const engine = redactFor(state, { viewerSeat: 0 }).pots;
@@ -832,26 +807,24 @@ describe('a live pot display is not the settlement layering', () => {
     assert.equal(potText(engine), potText(rule));
   });
 
-  test(`property-tested (${HAND_CASES} hands, ${SEED_LABEL}); sitting-out eligibility is the todo above`, () => {
+  test(`property-tested (${HAND_CASES} hands, ${SEED_LABEL})`, () => {
     let frames = 0;
     let liveNotSettlement = 0;
     let uncalledAllIn = 0;
     let settledSidePot = 0;
     let sittingOutPresent = 0;
-    let sittingOutListed = 0;
     eachPlayedHand((hand) => {
       if (hand.refused !== null) return;
       for (const state of hand.states) {
         frames += 1;
         const expected = expectedLivePots(state);
         const view = redactFor(state, { viewerSeat: state.seats[0]?.seat ?? null });
-        const sittingOut = state.seats.filter((seat) => seat.holeCards === null).map((seat) => seat.seat);
-        if (sittingOut.length > 0) sittingOutPresent += 1;
-        assert.ok(
-          potsMatchAsideFromSittingOut(view.pots, expected, sittingOut),
-          `seed ${hand.seed} street ${state.street}: live ${potText(view.pots)} rule ${potText(expected)}`,
+        if (state.seats.some((seat) => seat.holeCards === null)) sittingOutPresent += 1;
+        assert.equal(
+          potText(view.pots),
+          potText(expected),
+          `seed ${hand.seed} street ${state.street}: live pots against the rule`,
         );
-        if (potText(view.pots) !== potText(expected)) sittingOutListed += 1;
         const settled = settlementLayers(ledgerRows(streetLedger(state))).pots;
         const differs = !samePots(settled, expected);
         if (state.street !== 'complete' && differs) {
@@ -875,7 +848,7 @@ describe('a live pot display is not the settlement layering', () => {
     console.log(
       `      live pots: frames ${frames}, not settlement ${liveNotSettlement}, ` +
         `uncalled all-in ${uncalledAllIn}, settled side pots ${settledSidePot}, ` +
-        `sitting-out present ${sittingOutPresent}, listed ${sittingOutListed}`,
+        `sitting-out present ${sittingOutPresent}`,
     );
   });
 });
