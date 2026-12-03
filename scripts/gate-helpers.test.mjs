@@ -381,6 +381,38 @@ describe('Chrome, as each gate launches it', () => {
       ]);
     });
   }
+
+  it('text-layout-audit.mjs without --start skips the gated servers and still launches Chrome', async () => {
+    rmSync(LOG, { force: true });
+    const run = await runGate('text-layout-audit.mjs', ['--base-url', await siteUrl()], {
+      CHROME_PATH: FAKE,
+      PRL_FAKE_CHROME_LOG: LOG,
+    });
+    assert.match(
+      run.output,
+      /not measured: gated \/age-check \(question, refused, error\) and control age-gate-overlap/u,
+    );
+    assert.match(
+      run.output,
+      /neither PRL_LAYOUT_AGE_GATE_ORIGIN nor PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN is set/u,
+    );
+    assert.match(run.output, /--start was not passed/u);
+    assert.equal(readFileSync(LOG, 'utf8').trim().split('\n').length, 1);
+    assert.equal(run.code, 1, run.output);
+  });
+
+  it('text-layout-audit.mjs without --start still requires an origin the caller named', async () => {
+    rmSync(LOG, { force: true });
+    const run = await runGate('text-layout-audit.mjs', ['--base-url', await siteUrl()], {
+      CHROME_PATH: FAKE,
+      PRL_FAKE_CHROME_LOG: LOG,
+      PRL_LAYOUT_AGE_GATE_ORIGIN: 'http://127.0.0.1:1',
+    });
+    assert.match(run.output, /http:\/\/127\.0\.0\.1:1 is not serving the gated age check/u);
+    assert.match(run.output, /gated \/age-check \(error\)/u);
+    assert.equal(existsSync(LOG), false, 'Chrome launched even though the named origin was down');
+    assert.equal(run.code, 1, run.output);
+  });
 });
 
 describe('ManagedServer', () => {

@@ -15,12 +15,14 @@
  * set, which `--text-scale` sets in Chrome itself). The page only measures. `findTextDefects()`
  * judges in Node, so tests can feed it the collapsed row's real numbers.
  *
- * Negative controls run on every invocation (`--controls-only` runs only them). Each injects CSS that
- * re-creates one defect shape and must be caught.
+ * Negative controls run on every invocation (`--controls-only` runs only them), except
+ * `age-gate-overlap`, which runs only when the gated question is part of the run. Each injects CSS
+ * that re-creates one defect shape and must be caught.
  *
- * `/age-check` on the server this starts by default is the gate left unset. The question, the refusal
+ * `/age-check` on the server `--start` brings up is the gate left unset. The question, the refusal
  * and a misread setting are served by two more processes, because the page has no `?state=` fixture
- * and the misread setting comes from the environment.
+ * and the misread setting comes from the environment. Without `--start` those processes are measured
+ * only when the caller names their origin; otherwise the summary says they were not measured.
  */
 
 import { writeFileSync } from 'node:fs';
@@ -242,6 +244,40 @@ const DEFAULT_RUN_FLOORS = {
     breakTests: 82,
   },
 };
+
+/**
+ * The same run before the gated age check was in it. A run told to leave those cells out is held
+ * here: the table above counts work they added, and using it would refuse a sweep that skipped them.
+ */
+const UNGATED_RUN_FLOORS = {
+  main: { textBoxes: 13150, ownBox: 13150, clipTests: 2000, frameTests: 9600, pairs: 11150, breakTests: 78 },
+  'large-text': {
+    textBoxes: 5050,
+    ownBox: 5050,
+    clipTests: 570,
+    frameTests: 3650,
+    pairs: 2150,
+    breakTests: 76,
+  },
+};
+
+/**
+ * Whole-run floors for how many gated states are in the matrix. All of them keep the measured
+ * table; none keeps the table from before they were added; a share is held to the same share of
+ * the difference. Narrowed runs do not come here — their floors scale by the per-measurement rate.
+ */
+export function runFloors(passId, gatedPages) {
+  const withGate = DEFAULT_RUN_FLOORS[passId];
+  const without = UNGATED_RUN_FLOORS[passId];
+  const all = AGE_GATE_PAGES.length;
+  if (gatedPages >= all) return withGate;
+  if (gatedPages <= 0) return without;
+  const scaled = {};
+  for (const key of Object.keys(withGate)) {
+    scaled[key] = Math.round(without[key] + ((withGate[key] - without[key]) * gatedPages) / all);
+  }
+  return scaled;
+}
 
 const COVERAGE = [
   ['textBoxes', 'text element(s) measured across the whole sweep'],
@@ -1374,7 +1410,10 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     --age-gate-url <url>  /age-check with the gate on      (default ${DEFAULTS.ageGateUrl})
     --age-gate-error-url <url>
                           /age-check with a misread setting (default ${DEFAULTS.ageGateErrorUrl})
-    --start               start the built web app rather than using one already running
+    --start               start the built web app, and the gated age-check servers, rather than
+                          using ones already running. Without it, a gated server is measured only
+                          when its flag or PRL_LAYOUT_AGE_GATE_ORIGIN /
+                          PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN is set; otherwise those cells are skipped
     --ready-timeout <s>   how long to wait for it          (default ${DEFAULTS.readyTimeoutSeconds})
 
   Scope
@@ -1404,8 +1443,22 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
   its reason on every run.
 `;
 
-export function parseArgs(argv) {
-  const options = { ...DEFAULTS, help: false };
+/** A non-empty origin is a caller asking for that gated server. Whitespace is not an origin. */
+const originAsked = (value) => typeof value === 'string' && value.trim() !== '';
+
+const namedOrigin = (value, fallback) => (originAsked(value) ? value.trim() : fallback);
+
+export function parseArgs(argv, env = process.env) {
+  const options = {
+    ...DEFAULTS,
+    baseUrl: namedOrigin(env.PRL_LAYOUT_ORIGIN, 'http://127.0.0.1:3463'),
+    ageGateUrl: namedOrigin(env.PRL_LAYOUT_AGE_GATE_ORIGIN, 'http://127.0.0.1:3466'),
+    ageGateErrorUrl: namedOrigin(env.PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN, 'http://127.0.0.1:3468'),
+    // Set only by an explicit origin. The defaults above are not a request to measure them.
+    ageGateOriginSet: originAsked(env.PRL_LAYOUT_AGE_GATE_ORIGIN),
+    ageGateErrorOriginSet: originAsked(env.PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN),
+    help: false,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--') continue;
@@ -1437,9 +1490,11 @@ export function parseArgs(argv) {
         break;
       case '--age-gate-url':
         options.ageGateUrl = need();
+        options.ageGateOriginSet = true;
         break;
       case '--age-gate-error-url':
         options.ageGateErrorUrl = need();
+        options.ageGateErrorOriginSet = true;
         break;
       case '--out':
         options.out = need();
@@ -1504,10 +1559,58 @@ export function fontSizesFor(scale) {
   return { standard: ROOT_FONT_SIZE * scale, fixed: Math.round(FIXED_FONT_SIZE * scale) };
 }
 
-/** Gated pages named by `--routes`, or every one of them when the run did not narrow the routes. */
+const AGE_GATE_ORIGIN_ENV = {
+  'age-gate': 'PRL_LAYOUT_AGE_GATE_ORIGIN',
+  'age-gate-error': 'PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN',
+};
+
+/**
+ * `--start` measures both gated servers, which is how verify runs. Otherwise only an origin the
+ * caller named, by flag or by its variable — the default ports are not a request for them.
+ */
+export function ageGateOrigins(options) {
+  if (options.start === true) return new Set(['age-gate', 'age-gate-error']);
+  const origins = new Set();
+  if (options.ageGateOriginSet === true) origins.add('age-gate');
+  if (options.ageGateErrorOriginSet === true) origins.add('age-gate-error');
+  return origins;
+}
+
+/** Gated pages whose server this run is measuring, narrowed by `--routes` when that was set. */
 export function ageGatePages(options) {
-  if (options.routes === null) return AGE_GATE_PAGES;
-  return AGE_GATE_PAGES.filter((page) => options.routes.includes(page.route));
+  const origins = ageGateOrigins(options);
+  const pages = AGE_GATE_PAGES.filter((page) => origins.has(page.origin));
+  if (options.routes === null) return pages;
+  return pages.filter((page) => options.routes.includes(page.route));
+}
+
+/** Controls that inject into a server this run is not measuring are left out, and the summary says so. */
+export function controlsFor(options) {
+  const origins = ageGateOrigins(options);
+  return CONTROLS.filter((control) => control.origin === undefined || origins.has(control.origin));
+}
+
+/**
+ * What a run left unmeasured, and why. Null when every gated state is in the run. A quiet skip
+ * would let a pass that never opened the gate look like one that measured it.
+ */
+export function ageGateSkipLine(options) {
+  const measured = ageGateOrigins(options);
+  const missing = AGE_GATE_PAGES.filter((page) => !measured.has(page.origin));
+  if (missing.length === 0) return null;
+  const states = missing.map((page) => page.state).join(', ');
+  const missingOrigins = [...new Set(missing.map((page) => page.origin))];
+  const controls =
+    options.selfTest === true
+      ? CONTROLS.filter((control) => missingOrigins.includes(control.origin)).map((control) => control.id)
+      : [];
+  const controlText = controls.length === 0 ? '' : ` and control ${controls.join(', ')}`;
+  const envs = missingOrigins.map((origin) => AGE_GATE_ORIGIN_ENV[origin]);
+  const why =
+    envs.length === 2
+      ? `neither ${envs[0]} nor ${envs[1]} is set, and --start was not passed`
+      : `${envs[0]} is not set, and --start was not passed`;
+  return `not measured: gated /age-check (${states})${controlText} — ${why}`;
 }
 
 /**
@@ -1550,7 +1653,7 @@ export function sweepPasses(options) {
     widths: mainWidths,
     also: ageGateBlocks(pages, mainThemes, mainWidths),
     narrowed: options.routes !== null || options.widths !== null || options.themes !== null,
-    floors: whole ? DEFAULT_RUN_FLOORS.main : null,
+    floors: whole ? runFloors('main', pages.length) : null,
   };
   if (asked) return [main];
   const phoneRoutes = LARGE_TEXT_PHONE_ROUTES.filter((route) => routes.includes(route));
@@ -1572,7 +1675,7 @@ export function sweepPasses(options) {
       ...ageGateBlocks(pages, LARGE_TEXT.themes, [LARGE_TEXT.phoneWidth], { unhyphenated: true }),
     ],
     narrowed: options.routes !== null,
-    floors: whole ? DEFAULT_RUN_FLOORS['large-text'] : null,
+    floors: whole ? runFloors('large-text', pages.length) : null,
   };
   return [main, large];
 }
@@ -1962,7 +2065,7 @@ function originsNeeded(options) {
     for (const page of ageGatePages(options)) origins.add(page.origin);
   }
   if (options.selfTest) {
-    for (const control of CONTROLS) {
+    for (const control of controlsFor(options)) {
       if (control.origin !== undefined) origins.add(control.origin);
     }
   }
@@ -1986,7 +2089,7 @@ function ageGateServerEnv(port, broken) {
 
 async function runControls(page, options, runScale) {
   const results = [];
-  for (const control of CONTROLS) {
+  for (const control of controlsFor(options)) {
     const scale = control.scale ?? runScale;
     const baseUrl = originUrl(options, control.origin);
     const { findings, measurement, wrongState } = await controlFindings(page, baseUrl, control, scale);
@@ -2292,8 +2395,8 @@ async function main() {
         const url = origins[origin];
         const gated = await fetch(url, { headers: { accept: 'text/html' } }).catch(() => null);
         if (gated === null || !gated.ok) {
-          console.error(red(`\n${url} is not serving the gated age check. Start it, or pass --start.`));
-          process.exit(1);
+          // Thrown, not an early exit, so the summary still names any gated state this run left out.
+          throw new Error(`${url} is not serving the gated age check. Start it, or pass --start.`);
         }
       }
     }
@@ -2333,6 +2436,8 @@ async function main() {
   }
 
   console.log(bold('\nSummary'));
+  const skippedGate = ageGateSkipLine(options);
+  if (skippedGate !== null) console.log(`  ${skippedGate}`);
   for (const [k, tally] of options.controlsOnly ? [] : tallies.entries()) {
     console.log(
       `  text size           ${textSizeLabel(tally.textSize.scale)} ` +
