@@ -93,8 +93,8 @@ export async function withAdminSql<T>(use: (sql: Sql) => Promise<T>): Promise<T>
   if (url === undefined) {
     throw new Error(
       'no DSN for the schema-owning identity: set DATABASE_URL_ADMIN, DATABASE_MIGRATION_URL or ' +
-        'DATABASE_URL, tried in that order. Fixture teardown removes rows from the append-only tables, which the ' +
-        'runtime role prl_app cannot and must not be able to do.',
+        'DATABASE_URL, tried in that order. Fixture teardown removes rows from the append-only ' +
+        'tables, which the runtime role prl_app cannot and must not be able to do.',
     );
   }
   const client = testClientFor(url);
