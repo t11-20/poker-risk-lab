@@ -210,6 +210,7 @@ export interface PotOddsSummary {
    * figure in this summary is against this pot, so the price and the pot it buys into agree.
    */
   readonly pot: number;
+  /** What the call costs: `CoachReport.toCall` capped at hero's stack, as the call row and the engine cap it. */
   readonly toCall: number;
   /** `toCall / (pot + toCall)`, the equity a call needs to break even against the winnable pot. */
   readonly breakEvenEquity: number;
