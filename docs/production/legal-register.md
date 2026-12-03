@@ -211,10 +211,10 @@ schema: it *"MUST only ever be SELECTed for the owning user, or for any user onc
 true"* (`:671-677`). That is enforced in SQL at `apps/api/src/repositories/hands.ts:543-546`, and a
 NULL viewer matches no seat. `hand_seats.user_id` is **SET NULL** (`db/migrations/0001_initial.sql:649-650`).
 
-**There is deliberately no column for the deck and none for the commitment salts** (`:4-5`), so a
+**There is deliberately no column for the deck and none for the commitment salts** (`:477-479`), so a
 database read cannot expose the undealt cards of a live hand or the unshown hole cards of a finished
 one. Only the Merkle root is stored, and `reveal` is constrained never to be complete and never to
-prove more than the 17 cards that can legitimately become public (`:463-482`).
+prove more than the 17 cards that can legitimately become public (`:574-610`).
 
 ### 2.6 Behavioural records
 
