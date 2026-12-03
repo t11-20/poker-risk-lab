@@ -377,7 +377,7 @@ retention sweep after 60 days, and their enrolment rows cascade away with them.
 
 `docker-compose.observability.yml` adds a Prometheus and an Alertmanager beside this
 stack, and `pnpm run alerts:verify` uses them to answer a question staging could not
-answer before: do the **thirty-five** rules in `docs/production/alerts.md` (this said twenty-nine until 2026-08-26; `grep -c '^\s*- alert:' observability/alert-rules.yml` is the reference) load, agree with
+answer before: do the rules in `docs/production/alerts.md` (`grep -c '^\s*- alert:' observability/alert-rules.yml` counts them) load, agree with
 that document, name series that exist, evaluate, and — for three of them, driven for
 real — fire, route by severity and arrive at a receiver.
 

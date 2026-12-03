@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -24,6 +24,8 @@ import {
   decryptFrames,
   deepVerifyResults,
   encryptFrames,
+  FRESHNESS_METRIC,
+  freshnessExposition,
   isPlainArchiveFileName,
   isSafeDatabaseName,
   manifestSignature,
@@ -32,11 +34,13 @@ import {
   parseArgs,
   readInventory,
   resolveDirectory,
+  resolveMetricsFile,
   selectForRetention,
   sourceDatabaseOf,
   sourceDatabases,
   unsafeArchiveFileNames,
   weekBucket,
+  writeFreshness,
 } from './backup.mjs';
 
 const MATERIAL = Buffer.alloc(32, 7);
@@ -575,6 +579,102 @@ describe('reading an archive directory', () => {
       assert.match(offences[0].name, /\.\./);
     } finally {
       await rm(join(dir, '..', `prl-victim-${process.pid}.txt`), { force: true });
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the freshness signal BackupStale reads', () => {
+  async function archive(dir, id, createdAt, database, damaged = false) {
+    const salt = Buffer.alloc(32, 5);
+    const payload = await seal(Buffer.from('pretend this is a dump', 'utf8'), { archive: id, salt });
+    await writeFile(join(dir, `${id}.dump.enc`), payload.bytes);
+    const body = {
+      format: 'prl-backup/1',
+      id,
+      createdAt,
+      source: { database },
+      encryption: { salt: salt.toString('base64') },
+      files: [
+        {
+          name: `${id}.dump.enc`,
+          payload: 'database',
+          // A truncated copy: the size no longer matches, so the archive is not good.
+          cipherBytes: payload.digest.cipherBytes + (damaged ? 1 : 0),
+          cipherSha256: payload.digest.cipherSha256,
+          plainBytes: payload.digest.plainBytes,
+          plainSha256: payload.digest.plainSha256,
+          frames: payload.digest.frames,
+        },
+      ],
+      rowCounts: {},
+    };
+    await writeFile(
+      join(dir, `${id}.manifest.json`),
+      JSON.stringify({ ...body, hmac: manifestSignature(MATERIAL, salt, body) }),
+    );
+  }
+
+  it('reports the newest GOOD archive of each database, not the newest archive', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'prl-backup-test-'));
+    try {
+      await archive(dir, 'prl-a-1', '2026-08-21T02:30:00.000Z', 'poker_risk_lab');
+      await archive(dir, 'prl-a-2', '2026-08-22T02:30:00.000Z', 'poker_risk_lab');
+      // Newer and damaged: if it counted, a run of corrupt nightly archives would look fresh.
+      await archive(dir, 'prl-a-3', '2026-08-23T02:30:00.000Z', 'poker_risk_lab', true);
+      await archive(dir, 'prl-b-1', '2026-08-20T02:30:00.000Z', 'other');
+
+      const text = freshnessExposition(await readInventory(dir, MATERIAL));
+      const samples = text.split('\n').filter((line) => line.startsWith(FRESHNESS_METRIC));
+      assert.deepEqual(samples, [
+        `${FRESHNESS_METRIC}{database="other"} ${Date.parse('2026-08-20T02:30:00.000Z') / 1000}`,
+        `${FRESHNESS_METRIC}{database="poker_risk_lab"} ${Date.parse('2026-08-22T02:30:00.000Z') / 1000}`,
+      ]);
+      assert.match(text, new RegExp(`^# TYPE ${FRESHNESS_METRIC} gauge$`, 'm'));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('writes no sample when no archive is good, so the rule sees absence rather than a stale zero', () => {
+    const text = freshnessExposition([{ good: false, createdAtMs: Date.now(), manifest: null }]);
+    assert.equal(text.split('\n').filter((line) => line.startsWith(FRESHNESS_METRIC)).length, 0);
+  });
+
+  it('escapes a label value the exposition format would otherwise misread', () => {
+    const text = freshnessExposition([
+      { good: true, createdAtMs: 1000, manifest: { source: { database: 'a"b\\c' } } },
+    ]);
+    assert.match(text, /database="a\\"b\\\\c"\} 1$/m);
+  });
+
+  it('accepts only an absolute *.prom path, and nothing when unset', () => {
+    assert.equal(resolveMetricsFile({}), null);
+    assert.equal(resolveMetricsFile({ PRL_BACKUP_METRICS_FILE: '' }), null);
+    assert.equal(
+      resolveMetricsFile({ PRL_BACKUP_METRICS_FILE: '/var/lib/prl-backup/prl-backup.prom' }),
+      '/var/lib/prl-backup/prl-backup.prom',
+    );
+    // The collector ignores any other suffix, so the gauge would never appear.
+    assert.throws(
+      () => resolveMetricsFile({ PRL_BACKUP_METRICS_FILE: '/var/lib/prl-backup/x.txt' }),
+      BackupError,
+    );
+    assert.throws(() => resolveMetricsFile({ PRL_BACKUP_METRICS_FILE: 'prl-backup.prom' }), BackupError);
+  });
+
+  it('replaces the file whole, readable by node_exporter under the unit umask, with no partial left', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'prl-backup-test-'));
+    const previous = process.umask(0o077);
+    try {
+      const path = join(dir, 'prl-backup.prom');
+      await writeFreshness(path, 'first\n');
+      await writeFreshness(path, 'second\n');
+      assert.equal(await readFile(path, 'utf8'), 'second\n');
+      assert.equal((await stat(path)).mode & 0o777, 0o644);
+      assert.deepEqual(await readdir(dir), ['prl-backup.prom']);
+    } finally {
+      process.umask(previous);
       await rm(dir, { recursive: true, force: true });
     }
   });

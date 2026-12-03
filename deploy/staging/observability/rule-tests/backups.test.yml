@@ -1,0 +1,120 @@
+# `BackupStale`: `absent(x) or time() - x > 93600`, `for: 15m`, where x is the creation time of the
+# newest good archive. promtool's clock starts at the epoch, so a value of 0 is an archive made at the
+# start of the test. The healthy shape is a step a day; the failures are a step that never comes and a
+# series that is not there at all.
+rule_files:
+  - ../alert-rules.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    name: two nights of backups on time raise nothing
+    input_series:
+      # 5,760 samples is a day at 15 s. Each nightly run moves the gauge to its own start time.
+      - series: 'prl_backup_newest_good_archive_timestamp_seconds{database="poker_risk_lab"}'
+        values: '0+0x5759 86400+0x5759 172800+0x240'
+    promql_expr_test:
+      # Just before each run, the oldest the newest archive gets on a healthy host.
+      - expr: 'ALERTS{alertname="BackupStale"}'
+        eval_time: 23h59m
+        exp_samples: []
+      - expr: 'ALERTS{alertname="BackupStale"}'
+        eval_time: 47h59m
+        exp_samples: []
+      - expr: 'ALERTS{alertname="BackupStale"}'
+        eval_time: 48h30m
+        exp_samples: []
+
+  - interval: 15s
+    name: a run an hour late, as Persistent=true catches up after a reboot, raises nothing
+    input_series:
+      - series: 'prl_backup_newest_good_archive_timestamp_seconds{database="poker_risk_lab"}'
+        values: '0+0x5999 90000+0x2000'
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="BackupStale"}'
+        eval_time: 25h59m
+        exp_samples: []
+
+  - interval: 15s
+    name: one missed night pages a little over two hours after the run that did not happen
+    input_series:
+      # The timer was disabled, or every run since failed: the gauge stays on the last good archive.
+      - series: 'prl_backup_newest_good_archive_timestamp_seconds{database="poker_risk_lab"}'
+        values: '0+0x7000'
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="BackupStale"}'
+        eval_time: 25h59m
+        exp_samples: []
+      - expr: 'ALERTS{alertname="BackupStale", alertstate="pending"}'
+        eval_time: 26h5m
+        exp_samples:
+          - labels: 'ALERTS{alertname="BackupStale", alertstate="pending", database="poker_risk_lab", severity="page"}'
+            value: 1
+      - expr: 'ALERTS{alertname="BackupStale", alertstate="firing"}'
+        eval_time: 26h20m
+        exp_samples:
+          - labels: 'ALERTS{alertname="BackupStale", alertstate="firing", database="poker_risk_lab", severity="page"}'
+            value: 1
+
+  - interval: 15s
+    name: one database that stops is not hidden by another that carries on
+    input_series:
+      - series: 'prl_backup_newest_good_archive_timestamp_seconds{database="poker_risk_lab"}'
+        values: '0+0x5759 86400+0x2000'
+      - series: 'prl_backup_newest_good_archive_timestamp_seconds{database="other"}'
+        values: '0+0x7760'
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="BackupStale", alertstate="firing"}'
+        eval_time: 26h20m
+        exp_samples:
+          - labels: 'ALERTS{alertname="BackupStale", alertstate="firing", database="other", severity="page"}'
+            value: 1
+
+  - interval: 15s
+    name: a backup host that goes dark pages, although nothing failed
+    input_series:
+      # Fresh for an hour, then no samples at all: the host or its exporter is down. The gauge's last
+      # value is recent, so only the absent() half can see this.
+      - series: 'prl_backup_newest_good_archive_timestamp_seconds{database="poker_risk_lab"}'
+        values: '0+0x240 _x400'
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="BackupStale"}'
+        eval_time: 1h4m
+        exp_samples: []
+      - expr: 'ALERTS{alertname="BackupStale", alertstate="firing"}'
+        eval_time: 1h25m
+        exp_samples:
+          - labels: 'ALERTS{alertname="BackupStale", alertstate="firing", severity="page"}'
+            value: 1
+
+  - interval: 15s
+    name: a backup host that was never installed or never scraped pages
+    input_series:
+      - series: 'up{job="prl-api"}'
+        values: '1+0x200'
+    promql_expr_test:
+      - expr: 'ALERTS{alertname="BackupStale", alertstate="firing"}'
+        eval_time: 16m
+        exp_samples:
+          - labels: 'ALERTS{alertname="BackupStale", alertstate="firing", severity="page"}'
+            value: 1
+
+  - interval: 15s
+    name: an exporter restart of a few minutes does not page
+    input_series:
+      # Ten minutes without samples, then back. absent() is true for about five of them, well inside
+      # the `for:`.
+      - series: 'prl_backup_newest_good_archive_timestamp_seconds{database="poker_risk_lab"}'
+        values: '0+0x240 _x40 0+0x200'
+    promql_expr_test:
+      # The deepest point of the gap: pending at most, never firing.
+      - expr: 'ALERTS{alertname="BackupStale", alertstate="firing"}'
+        eval_time: 1h9m
+        exp_samples: []
+      - expr: 'ALERTS{alertname="BackupStale"}'
+        eval_time: 1h12m
+        exp_samples: []
+      - expr: 'ALERTS{alertname="BackupStale"}'
+        eval_time: 1h40m
+        exp_samples: []

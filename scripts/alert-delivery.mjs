@@ -25,6 +25,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createServer as createSocketServer } from 'node:net';
 import { basename, join } from 'node:path';
+import { freshnessExposition } from './backup.mjs';
 import { bold, dim, green, measureUntil, REPO_ROOT, red, run, yellow } from './drills/harness.mjs';
 
 const STAGING_ENV = join(REPO_ROOT, 'deploy', 'staging', '.env.staging');
@@ -189,14 +190,30 @@ export function runbookNamingProblems(declared, readRunbook) {
 
 /**
  * Histogram suffixes are stripped so the name is checked against the scrape's `# TYPE` lines, not
- * by substring, which would accept a prefix of a real name.
+ * by substring, which would accept a prefix of a real name. `prl_backup_*` is left out: the backup
+ * host writes it, not the API.
  */
 export function seriesReferencedBy(expression) {
   const names = new Set();
   for (const match of expression.matchAll(/\bprl_[a-z0-9_]+/g)) {
+    if (match[0].startsWith('prl_backup_')) continue;
     names.add(match[0].replace(/_(?:bucket|sum|count)$/, ''));
   }
   return names;
+}
+
+/** Grounded against `scripts/backup.mjs`'s own exposition, since staging has no backup host to scrape. */
+export function backupSeriesReferencedBy(expression) {
+  return new Set([...expression.matchAll(/\bprl_backup_[a-z0-9_]+/g)].map((match) => match[0]));
+}
+
+export function backupSeriesWritten() {
+  return new Set(
+    freshnessExposition([])
+      .split('\n')
+      .filter((line) => line.startsWith('# TYPE '))
+      .map((line) => line.split(' ')[2]),
+  );
 }
 
 /** Separate from `seriesReferencedBy` because these are grounded against Alertmanager's own scrape. */
@@ -1063,6 +1080,22 @@ async function main() {
       } else {
         pass('every series exists', `${exported.size} metric families exported`);
       }
+    }
+
+    // The empty case fails: without a backup rule, a backup that stops is silent.
+    const backupSeries = new Map();
+    for (const [name, expression] of expressions) {
+      for (const series of backupSeriesReferencedBy(expression)) backupSeries.set(series, name);
+    }
+    const backupWritten = backupSeriesWritten();
+    const backupUnknown = [...backupSeries].filter(([series]) => !backupWritten.has(series));
+    const backupCheck = 'every prl_backup_* series is one scripts/backup.mjs writes';
+    if (backupSeries.size === 0) {
+      fail(backupCheck, 'no rule names a prl_backup_* series, so a backup that stops pages nobody');
+    } else if (backupUnknown.length > 0) {
+      fail(backupCheck, backupUnknown.map(([series, alert]) => `${series} (${alert})`).join(', '));
+    } else {
+      pass(backupCheck, `${backupSeries.size} series, from its exposition; staging scrapes no backup host`);
     }
 
     // Both the `/metrics` read and `up{job="prl-alertmanager"} == 1` are required. Without the second,

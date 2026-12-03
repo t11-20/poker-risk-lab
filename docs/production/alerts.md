@@ -2,7 +2,7 @@
 
 Every alert here names the metric it fires on, the threshold, **why that number and not another**, what a human should do first, and which runbook to open. An alert without those four things is a pager that trains people to ignore it.
 
-Most series named below are exported by `apps/api/src/observability/metrics.ts`, and for those the rule is wrong if the name does not appear in a live scrape of `GET /metrics` — not the other way round. Three families are not, and each is grounded differently by `alerts:verify` check 3: `alertmanager_*` comes from Alertmanager's own exposition, `up` is synthesised by Prometheus per scrape, and `probe_*` is manufactured per scrape by the blackbox exporter as the result of a request it makes through the front door. A `probe_*` name that appears in no query result is the same defect as a `prl_*` name that appears in no scrape.
+Most series named below are exported by `apps/api/src/observability/metrics.ts`, and for those the rule is wrong if the name does not appear in a live scrape of `GET /metrics` — not the other way round. Four families are not, and each is grounded differently by `alerts:verify` check 3: `alertmanager_*` comes from Alertmanager's own exposition, `up` is synthesised by Prometheus per scrape, `probe_*` is manufactured per scrape by the blackbox exporter as the result of a request it makes through the front door, and `prl_backup_*` is written on the backup host by `scripts/backup.mjs`, so it is checked against that script's own exposition. A `probe_*` name that appears in no query result is the same defect as a `prl_*` name that appears in no scrape.
 
 ---
 
@@ -532,6 +532,33 @@ max(prl_retention_sweep_age_seconds) > 27000
 
 ---
 
+## Backups — the failure found on the day it matters
+
+### `BackupStale` — page
+
+```
+absent(prl_backup_newest_good_archive_timestamp_seconds)
+or time() - prl_backup_newest_good_archive_timestamp_seconds > 93600
+```
+
+**For:** 15m.
+
+**Where the series comes from.** Not the API. `backup.mjs create` writes it after each successful backup, into a node_exporter textfile on the backup host (`PRL_BACKUP_METRICS_FILE`). It reads the archive directory back and reports the newest archive whose signature and sizes check out — the same "good" that `backup list` and `prune` use — one series per source database. So a run that writes a damaged archive leaves the gauge where it was.
+
+**Why 26 hours:** the timer fires at 02:30 UTC with up to five minutes of jitter, and the RPO is 24 hours. On a healthy host the newest good archive is never much more than a day old. Two hours of margin covers a slow run and a `Persistent=true` catch-up after a reboot. A missed run pages at about 04:50 UTC, some two hours after the run that did not happen and before the working day.
+
+**Why a timestamp and not an age:** `RetentionSweepStalled` uses an age, computed by the process on its own clock. This gauge is a file rewritten only when a backup runs, so an age would freeze at its last value. Clock skew between the backup host and Prometheus is minutes at worst, against a 26-hour threshold.
+
+**Why `absent()`:** a disabled timer, a backup host that is down, and a backup host nobody scrapes are the three failures where no run happens and nothing fails. `OnFailure=` cannot see them. The stale half cannot either, because a series that is not scraped has no value to compare. Absence is the only signal they leave. The `for: 15m` absorbs an exporter restart or a reboot.
+
+**Why a page:** hand history, progress and enrolments exist only in PostgreSQL. While this fires, losing the database loses more than the RPO promises, and the loss is found on the one day it cannot be fixed. Waiting for working hours adds up to a day to that exposure.
+
+**On the staging overlay it goes pending and would fire.** Staging takes no scheduled backups and its Prometheus scrapes no backup host. A run of `alerts:verify` is shorter than the `for:`, so it never fires there; `--keep-up` will.
+
+**First action:** → [`runbooks/backup-stale.md`](runbooks/backup-stale.md).
+
+---
+
 ## Meta — alerts about the telemetry itself
 
 ### `MetricsCardinalityOverflow` — ticket
@@ -619,7 +646,7 @@ vector(1)
 - **Anything derived from a metric label containing a user, session, room or hand id.** No such label exists, on purpose (`observability/metrics.ts`). Per-entity investigation happens in the logs, correlated by request id, where access and retention are governed.
 - **Host disk.** Nothing here exports it, and the reason it is a *decision* rather than an omission is that the consequences all have rules already: Postgres refusing writes surfaces as `ApiNotReady` and `DbPoolSaturated`, a full disk stopping the archive surfaces as `ArchiveFailing`, and a container that cannot start surfaces as `ApiDown` and `ProcessRestartLoop`. What a disk alert buys over those is **lead time**, and lead time is exactly what this deployment cannot get from inside a container: the figure that matters is free space on the Docker host's filesystem, which the API cannot see and which a bind-mounted `statfs` would report for whatever layer it happened to land on. Getting it right means a node exporter on the host, which is a component and a scrape target this stack does not have. Stated here so it is a known cost — this deployment learns about a full disk from a consequence, minutes later than a host metric would have said it.
 - **PostgreSQL itself.** There is no `postgres_exporter` and no rule on connection counts, replication lag, transaction age, autovacuum, bloat or checkpoint timing. The signal this deployment does have is `prl_db_probe_duration_seconds` — the readiness probe's `select 1` — and `DbPoolSaturated` reads it. That is deliberately an *inferred* signal and `alerts.md` says so above: it rises under pool exhaustion before anything fails, and it cannot distinguish pool wait from event-loop delay. What it cannot see at all is a database that is healthy for `select 1` and unhealthy for everything else: a table whose autovacuum has not run, a long-running transaction holding the xmin horizon, a replica that has fallen behind. Those are real production failures and this deployment would learn about them as latency. Adding the exporter is the fix; until then, `runbooks/db-saturation.md` is written to be read with `psql` open rather than with a dashboard.
-- **Backup success and age — and this one is a gap, not a decision.** `pnpm run backup` exists, `runbooks/backup-restore.md` documents restoring from it, and **nothing alerts on whether it ran.** That is the same shape as the retention sweep before `prl_retention_sweep_age_seconds` existed, and this document already names why that shape is dangerous: a backup that stopped running and a week with nothing to restore look identical from every dashboard here, and the failure is discovered at the one moment it cannot be fixed. The exposure is stated rather than implied: the RPO is **24 hours**, so the worst case is a day of hand history, progress and enrolments. The mechanism that fits is the one already in this file — a **second dead man's switch**: the backup job pings a snitch on success, and the snitch pages on the absence of a ping, which is the only report that cannot be swallowed by the thing it is about. `Watchdog` proves the pattern works here end to end. This is tracked, it is not done, and nothing above should be read as covering it.
+- **Whether the newest archive restores.** `BackupStale` reads integrity, not restorability. Only `verify --deep` proves an archive restores, and its weekly unit has no alert: its `OnFailure=` line is still commented out. That is a gap, not a decision.
 
 ---
 
@@ -879,10 +906,11 @@ A rule that has never fired is a rule that has never been tested. Each of the fo
 | `MetricsCardinalityOverflow` | covered by a unit test that pushes a metric past the cap |
 | `PublicOriginDown` | `docker compose ... stop proxy`, or point the probe at a target that is not there |
 | `SeatEntitlementRefused`, `SeatNotRestored` | `PRL_ENROLMENT_REQUIRED=enforced` and a seat request from an account with no live enrolment |
+| `BackupStale` | `systemctl disable --now prl-backup.timer` and wait a day, or stop the backup host's node_exporter for fifteen minutes |
 
 Provoking a rule and watching it fire is the only evidence that it is wired correctly.
 
-**And every one of the thirty-five rules now has that evidence without a deployment.**
+**And every one of the thirty-six rules now has that evidence without a deployment.**
 `pnpm run alerts:unit` runs `deploy/staging/observability/rule-tests/` through `promtool test
 rules` — Prometheus' own rule engine, on the digest the overlay pins — and asserts each rule in
 **both** directions: that it fires for the failure it is named after, at a stated evaluation point
@@ -908,10 +936,11 @@ claim.
 
 That has now been done, and what it proved is narrower than "these alerts work". `pnpm run
 alerts:verify` brings up a real Prometheus and a real Alertmanager beside the staging stack
-and establishes four things about **all thirty-five** rules — they load with no evaluation
+and establishes four things about **all thirty-six** rules — they load with no evaluation
 error, they agree with this document, every `prl_*` series they name appears in a live scrape
-of the API and every `alertmanager_*` series in a live scrape of Alertmanager, and every
-expression executes — and delivery for **three** of them, one per destination.
+of the API (`prl_backup_*` in `scripts/backup.mjs`'s exposition instead) and every
+`alertmanager_*` series in a live scrape of Alertmanager, and every expression executes — and
+delivery for **three** of them, one per destination.
 `ApiDown` is provoked by stopping the API container: it goes pending, fires, reaches
 Alertmanager, and is delivered to the paging tier and not the ticket tier, with the resolved
 notification following when the API comes back. `RateLimitBans` is provoked by flooding the
@@ -959,7 +988,7 @@ protocol, and handed over ten kilobytes of RFC822 with `alertname = ApiDown` in 
 
 ### The four limits, stated plainly
 
-1. **Thirty-two rules have not been provoked.** Three of the thirty-five are — `ApiDown`,
+1. **Thirty-three rules have not been provoked.** Three of the thirty-six are — `ApiDown`,
    `RateLimitBans` and `Watchdog`. For the rest, loaded, agreed, grounded and evaluable is a
    great deal more than a markdown file, and a great deal less than tested. The table above
    is how to provoke each of them by hand.

@@ -109,6 +109,14 @@ The last two are the room lease, and they are a pair rather than one metric with
 
 The sweep runs every six hours and removes expired sessions, expired sign-in attempts and abandoned guest accounts — the three `kind` values, all primed at zero. The counter is the evidence that a retention promise is being kept; the gauge is the one that gets alerted on, and the reason the pair exists is worth stating. **A counter cannot tell "removed nothing" from "did not run".** On a deployment of any ordinary size most six-hour windows genuinely have nothing to remove, so the flat line that means healthy and the flat line that means the timer died at the last deploy are the same line — and nothing else moves either: no request fails, no latency changes, no error is logged after the one that stopped it. So the sweep exports the age of its last **successful** run and `RetentionSweepStalled` reads that. The age starts from process start rather than from zero, because a process that has never swept is only as stale as it is old. That substitution means the gauge is reset by every restart, which is why the first sweep is sixty seconds after start and not six hours: at six hours, a deployment redeployed more often than the interval never reached a first sweep at all and the sawtooth never crossed the threshold. See `apps/api/src/maintenance/retention-sweep.ts`. See [`runbooks/retention-sweep-stalled.md`](runbooks/retention-sweep-stalled.md).
 
+**Backups**
+
+| Series | Type | Labels |
+| --- | --- | --- |
+| `prl_backup_newest_good_archive_timestamp_seconds` | gauge | `database` |
+
+Not exported by the API. `scripts/backup.mjs create` writes it on the backup host, as a node_exporter textfile at `PRL_BACKUP_METRICS_FILE`, after each successful backup. The value is the creation time of the newest archive whose signature and sizes check out. `BackupStale` pages when it is more than 26 hours old or missing. See [`runbooks/backup-stale.md`](runbooks/backup-stale.md).
+
 **Analysis and the worker pool**
 
 | Series | Type | Labels |

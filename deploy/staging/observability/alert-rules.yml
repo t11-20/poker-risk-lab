@@ -535,6 +535,27 @@ groups:
             produce the same numbers.
           runbook: docs/production/runbooks/retention-sweep-stalled.md
 
+  # Written on the backup host by `backup.mjs create` into a node_exporter textfile, so it is a timestamp:
+  # an age would freeze between runs. `absent()` is the half for a disabled timer, a host that is down
+  # or a backup host nobody scrapes, where no run happens and nothing fails.
+  - name: backups
+    rules:
+      - alert: BackupStale
+        expr: >-
+          absent(prl_backup_newest_good_archive_timestamp_seconds)
+          or time() - prl_backup_newest_good_archive_timestamp_seconds > 93600
+        for: 15m
+        labels:
+          severity: page
+        annotations:
+          summary: No good backup in the last 26 hours, or nothing is reporting one
+          description: >-
+            The nightly backup runs at 02:30 UTC and the RPO is 24 hours, so the newest good archive
+            should never be older than about a day. Either the backups have stopped or failed, or the
+            backup host's report of them has stopped reaching Prometheus. Until it is fixed, a lost
+            database loses more than the RPO promises.
+          runbook: docs/production/runbooks/backup-stale.md
+
   - name: telemetry
     rules:
       - alert: MetricsCardinalityOverflow

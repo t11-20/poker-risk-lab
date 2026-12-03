@@ -13,8 +13,8 @@ Documentation=file:///opt/poker-risk-lab/docs/production/backup-restore.md
 # backups.
 After=network-online.target
 Wants=network-online.target
-# Point this at a unit that tells a human. Without it, a backup that has been failing for
-# six weeks looks exactly like one that has been succeeding: silence.
+# BackupStale pages about two hours after a missed run, from the gauge this unit writes. A unit
+# here that tells a human is optional and faster, but it cannot see a timer that never fires.
 # OnFailure=prl-backup-alert.service
 
 [Service]
@@ -64,9 +64,13 @@ RestrictNamespaces=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
-# ProtectSystem=strict makes the whole filesystem read-only; this is the one hole, and it
-# must match PRL_BACKUP_DIR in backup.env.
+# ProtectSystem=strict makes the whole filesystem read-only; this is the hole for the archives,
+# and it must match PRL_BACKUP_DIR in backup.env.
 ReadWritePaths=/var/backups/poker-risk-lab
+# /var/lib/prl-backup, owned by prl-backup and 0755 so node_exporter can read the gauge that
+# PRL_BACKUP_METRICS_FILE names. systemd creates it and makes it writable under ProtectSystem.
+StateDirectory=prl-backup
+StateDirectoryMode=0755
 # DELIBERATELY ABSENT: MemoryDenyWriteExecute=yes. It is a good hardening directive and it
 # is incompatible with V8, which allocates writable-then-executable pages for JIT code.
 # Setting it makes node fail at startup with a SIGSEGV or a bus error and no explanation,

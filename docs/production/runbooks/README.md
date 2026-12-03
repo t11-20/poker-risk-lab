@@ -37,6 +37,7 @@ That order is the point. Containment comes before diagnosis because during an in
 | [failed-migration.md](failed-migration.md) | a migration step that did not exit 0 |
 | [failed-deployment.md](failed-deployment.md) | a deploy that did not reach a healthy state |
 | [rollback.md](rollback.md) | the decision to go back to the previous digest |
+| [backup-stale.md](backup-stale.md) | `BackupStale` — no good backup in 26 hours, or nothing reporting one |
 | [backup-restore.md](backup-restore.md) | data loss, corruption, or a restore rehearsal |
 | [account-deletion-failure.md](account-deletion-failure.md) | a learner's erasure request did not complete |
 | [hidden-card-incident.md](hidden-card-incident.md) | `AuthzFailureSpike`, and any suspicion that hidden state reached a client. **Not** a hand that failed — see api-unhealthy.md |

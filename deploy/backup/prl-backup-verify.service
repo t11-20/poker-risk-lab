@@ -29,7 +29,8 @@ Description=Poker Risk Lab backup verification and retention prune
 Documentation=file:///opt/poker-risk-lab/docs/production/backup-restore.md
 After=network-online.target
 Wants=network-online.target
-# A failure here means the backups cannot be trusted. That is an alert, not a log line.
+# A failure here means the backups cannot be trusted. That is an alert, not a log line, and
+# BackupStale does not see it: it reads the nightly archive, not this verification.
 # OnFailure=prl-backup-alert.service
 
 [Service]

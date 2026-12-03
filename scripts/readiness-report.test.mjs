@@ -298,6 +298,9 @@ const CAPTURED_RULE_CLAIMS = [
   '29 rules over 3 severities all resolving to receivers',
   'They read 26 checks, 28 rules and 2 severities',
   'takes those to 29 rules over 3 severities and adds check 7',
+  '**35 rules — 16 page, 18 ticket, 1 heartbeat**',
+  '35 rules over 3 severities all resolving to receivers',
+  'take those to 35 rules over 3 severities and add checks 7-9',
 ];
 
 // Only "N alert rules" or a total followed by its breakdown. A bare `\d+ rules` also matches
