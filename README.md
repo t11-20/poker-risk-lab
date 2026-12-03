@@ -69,8 +69,8 @@ No sign-in needed — the app is guest-first. Full command reference in
 Skip the paste and the API still starts in development, with a `configuration warning` at boot
 saying its sessions are signed with a public development secret; under `NODE_ENV=production` the
 same value refuses to boot. After a pull that adds a migration, the API refuses to start — exit 78,
-`Refusing to start: the database schema does not match this build`, naming the files — until you
-run `pnpm run db:migrate`.
+`Refusing to start: the database schema does not match this build`, naming the files — and
+`pnpm run dev` stops with it. Run `pnpm run db:migrate`, then start `pnpm run dev` again.
 
 ---
 

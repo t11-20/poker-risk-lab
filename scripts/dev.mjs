@@ -5,7 +5,8 @@
  *
  * Each child gets its own process group (`detached: true`) and shutdown signals the group, because
  * killing only the pnpm wrapper leaves `node --watch` holding port 3001. The first non-zero exit,
- * including a failed build or a failed spawn, stops the other server and becomes this script's exit code.
+ * including a failed build, a failed spawn or the API's refusal to start (78), stops the other server
+ * and becomes this script's exit code. Any other API crash waits for an edit, as `node --watch` does.
  */
 
 import { spawn } from 'node:child_process';
@@ -17,6 +18,16 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 // Every @prl package but ui resolves to its `dist/`, so without this a pull serves the previous build.
 // The build is incremental: under a second on a warm tree.
 export const BUILD = { command: 'pnpm', args: ['run', 'build:packages'] };
+
+const EXIT_CONFIG_INVALID = 78;
+const REFUSAL_HOOK = new URL('./dev-refusal-hook.mjs', import.meta.url).href;
+const REFUSAL_SIGNAL = 'SIGUSR2';
+
+/** The API's environment: preloads the hook that reports exit 78 to `pid` (see dev-refusal-hook.mjs). */
+export function apiEnv(base, pid = process.pid) {
+  const options = [base.NODE_OPTIONS, `--import=${REFUSAL_HOOK}`].filter(Boolean).join(' ');
+  return { ...base, NODE_OPTIONS: options, PRL_DEV_REFUSAL_PID: String(pid) };
+}
 
 // NO_COLOR is honoured and colour is dropped when stdout is not a TTY.
 const NO_COLOR = process.env.NO_COLOR !== undefined || !process.stdout.isTTY;
@@ -32,7 +43,7 @@ export function devTargets({ base = process.env } = {}) {
       url: 'http://127.0.0.1:3001',
       command: 'pnpm',
       args: ['--filter', '@prl/api', 'dev'],
-      env: base,
+      env: apiEnv(base),
     },
     {
       label: 'web',
@@ -121,11 +132,22 @@ function supervise(targets, out, err) {
     process.on('SIGINT', onStop);
     process.on('SIGTERM', onStop);
 
+    const onRefusal = () => {
+      if (shuttingDown) return;
+      err(
+        `the API refused to start (exit ${EXIT_CONFIG_INVALID}). Fix what it printed, then run dev again\n`,
+      );
+      firstFailure = EXIT_CONFIG_INVALID;
+      stopAll('SIGTERM');
+    };
+    process.on(REFUSAL_SIGNAL, onRefusal);
+
     function finish() {
       if (finished) return;
       finished = true;
       process.off('SIGINT', onStop);
       process.off('SIGTERM', onStop);
+      process.off(REFUSAL_SIGNAL, onRefusal);
       resolve(firstFailure ?? 0);
     }
 

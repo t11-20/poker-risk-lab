@@ -7,13 +7,13 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { BUILD, devTargets, runDev } from './dev.mjs';
+import { apiEnv, BUILD, devTargets, runDev } from './dev.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const work = mkdtempSync(join(tmpdir(), 'prl-dev-'));
@@ -130,5 +130,71 @@ describe('dev builds the packages before it starts a server', () => {
     assert.equal(result.status, 64);
     assert.match(result.stderr, /unknown server: nope/);
     assert.doesNotMatch(result.stdout, /build/);
+  });
+});
+
+/** An API stub run the way the real one is, under `node --watch`, that exits with `code` once it is up. */
+function watchedApi(code, marker) {
+  const script = scratch(`api-${code}.mjs`);
+  writeFileSync(
+    script,
+    `import { writeFileSync } from 'node:fs';
+     writeFileSync(${JSON.stringify(marker)}, String(process.pid));
+     setTimeout(() => process.exit(${code}), 100);`,
+  );
+  return { command: process.execPath, args: ['--watch', script] };
+}
+
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe('an API that refuses to start stops dev', () => {
+  it('stops the web and exits 78 when the API exits 78 under node --watch (REGRESSION)', async () => {
+    const apiUp = scratch('api-up');
+    const webPid = scratch('web-pid');
+    const err = collector();
+    const run = runDev({
+      build: nodeBuild(''),
+      targets: stubTargets({
+        api: watchedApi(78, apiUp),
+        web: {
+          command: process.execPath,
+          args: [
+            '-e',
+            `require('node:fs').writeFileSync(${JSON.stringify(webPid)}, String(process.pid)); setInterval(() => {}, 1000);`,
+          ],
+        },
+      }),
+      out: quiet,
+      err: err.write,
+    });
+    assert.equal(await settle(run, 8_000), 78, `dev did not stop on the refusal:\n${err.text()}`);
+    assert.match(err.text(), /the API refused to start \(exit 78\)/);
+    const pid = Number(readFileSync(webPid, 'utf8'));
+    await waitFor(() => !alive(pid), 'the web stub to exit', 3_000);
+  });
+
+  it('leaves any other API crash waiting for an edit, as node --watch does', async () => {
+    const apiUp = scratch('api-up');
+    const run = runDev({
+      build: nodeBuild(''),
+      targets: stubTargets({ api: watchedApi(1, apiUp) }),
+      out: quiet,
+      err: quiet,
+    });
+    await waitFor(() => existsSync(apiUp), 'the API stub');
+    assert.equal(await settle(run, 1_500), 'still running');
+  });
+
+  it('keeps an existing NODE_OPTIONS when it adds the hook', () => {
+    const env = apiEnv({ NODE_OPTIONS: '--max-old-space-size=512' }, 4242);
+    assert.match(env.NODE_OPTIONS, /^--max-old-space-size=512 --import=file:\S+\/dev-refusal-hook\.mjs$/);
+    assert.equal(env.PRL_DEV_REFUSAL_PID, '4242');
   });
 });
