@@ -486,7 +486,7 @@ under a real network partition.
 
 ## Residual — what is still open, in order of how much it matters
 
-1. **Screen-reader certification is UNVERIFIED — 70 of 72 machine-verified, 2 still need a person
+1. **Screen-reader certification is UNVERIFIED — 71 of 72 machine-verified, 1 still needs a person
    listening.** **This is the only item that keeps this candidate from a PASS string.**
 
    The reason previously recorded for it — `osascript` error `-1743` — is accurate about what the
@@ -813,8 +813,10 @@ under a real network partition.
    threshold, retention *periods*, and whether erasure must delete hand history rather than detach
    it. The engineering follow-ups it depended on are done — the sweeps run, `.env.example` carries
    every variable, and the audit harnesses refuse an age-gated route rather than passing it.
-6. **The age gate has no browser-level test.** Its pure decisions are covered; that a redirect and a
-   `Set-Cookie` reach a real browser is not. The shipped default leaves the gate off.
+6. **The age gate's browser test covers the gate switched on, in Chrome, over plain HTTP.**
+   `pnpm run test:age-gate`, in `verify`, proves its refusals and the declaration cookie in a
+   production build. It does not cover the shipped default, which leaves the gate off, `__Host-`
+   cookies over TLS, other browsers or `x-forwarded-proto`.
 7. **`slow-simulation` is sensitive to a busy host** — it fails under contention and passes
    isolated, which is a property of the drill rather than of the system.
 8. **The secret scanner's stated blind spots**: a credential split across two literals, a

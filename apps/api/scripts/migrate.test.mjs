@@ -409,3 +409,12 @@ test('an irreversible migration declares itself with a reason, not a bare marker
     true,
   );
 });
+
+// An app rollback is judged from this table, so a migration missing from it is one nobody has judged.
+test('rollback.md §5 classifies every migration in db/migrations, and names no other', async () => {
+  const files = (await readdir(MIGRATIONS_DIR)).filter((name) => name.endsWith('.sql')).sort();
+  assert.ok(files.length > 0, `no .sql file in ${MIGRATIONS_DIR}`);
+  const doc = await readFile(resolve(HERE, '..', '..', '..', 'docs', 'production', 'rollback.md'), 'utf8');
+  const rows = [...doc.matchAll(/^\| `(\d{4}_[a-z0-9_]+\.sql)` \|/gmu)].map((match) => match[1]).sort();
+  assert.deepEqual(rows, files);
+});
