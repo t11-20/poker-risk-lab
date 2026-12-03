@@ -4,7 +4,7 @@
  *
  * An entitlement is live when unrevoked and inside both windows, from
  * `greatest(enrolment.starts_at, cohort.starts_at)` until `least(enrolment.expires_at, cohort.ends_at)`.
- * `least`/`greatest` ignore NULLs in PostgreSQL, so NULL means unbounded.
+ * The end is exclusive. `least`/`greatest` ignore NULLs in PostgreSQL, so NULL means unbounded.
  *
  * Writes require a transaction so the row and its `prl.audit_log` entry land together or not at all.
  * `prl_app` holds SELECT only on both tables, so `grant`/`revoke` fail with `permission denied` on a

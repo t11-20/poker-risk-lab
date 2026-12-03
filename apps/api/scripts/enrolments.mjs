@@ -159,16 +159,85 @@ function required(options, name, why) {
   return value.trim();
 }
 
-// An `Invalid Date` would reach the database as NULL and grant an entitlement with no end.
-export function parseInstant(raw, what) {
-  const value = new Date(raw);
-  if (Number.isNaN(value.getTime())) {
+const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
+const ZONED_INSTANT =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-](\d{2}):(\d{2}))$/u;
+
+function isCalendarDay(year, month, day) {
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return days !== undefined && day >= 1 && day <= days;
+}
+
+const inRange = (text, max) => text === undefined || Number(text) <= max;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * `new Date` alone rolls 2026-02-30 into March, reads a zone-less time in the operator's own zone and
+ * accepts "1", each written as a real date. An `Invalid Date` reaches the column as NULL: no end.
+ *
+ * An end is exclusive, so a plain date given as one means the whole of that UTC day: `--ends
+ * 2026-06-26` for a class whose last day is Friday 26 June must still seat people on that Friday.
+ */
+export function parseInstant(raw, what, { endOfDay = false } = {}) {
+  const text = raw.trim();
+  const date = PLAIN_DATE.exec(text);
+  const instant = date === null ? ZONED_INSTANT.exec(text) : null;
+  const fields = date ?? instant;
+  const valid =
+    fields !== null &&
+    isCalendarDay(Number(fields[1]), Number(fields[2]), Number(fields[3])) &&
+    (instant === null ||
+      (inRange(instant[4], 23) &&
+        inRange(instant[5], 59) &&
+        inRange(instant[6], 59) &&
+        inRange(instant[7], 23) &&
+        inRange(instant[8], 59)));
+  const value = valid ? new Date(date === null ? text : `${text}T00:00:00Z`) : null;
+  if (value === null || Number.isNaN(value.getTime())) {
+    const plain = endOfDay
+      ? 'which includes the whole of that UTC day, so it ends at the next UTC midnight'
+      : 'which starts at UTC midnight';
     throw new OperatorError(
-      `${what} "${raw}" is not a date this can read. Use an ISO instant (2026-06-26T17:00:00Z) or ` +
-        'a plain date (2026-06-26), which is read as UTC midnight.',
+      `${what} "${raw}" is not a date this can read. Use a plain date (2026-06-26), ${plain}, or an ` +
+        'ISO instant with a zone (2026-06-26T17:00:00Z or 2026-06-26T17:00:00+02:00).',
     );
   }
-  return value;
+  return date !== null && endOfDay ? new Date(value.getTime() + DAY_MS) : value;
+}
+
+const optionalInstant = (options, name, edge) => {
+  const raw = options.values.get(name);
+  return raw === undefined ? null : parseInstant(raw, `--${name}`, edge);
+};
+
+export function cohortPeriod(options) {
+  return {
+    startsAt: parseInstant(required(options, 'starts', 'when the class begins'), '--starts'),
+    endsAt: optionalInstant(options, 'ends', { endOfDay: true }),
+  };
+}
+
+export function grantWindow(options) {
+  return {
+    startsAt: optionalInstant(options, 'starts'),
+    expiresAt: optionalInstant(options, 'expires', { endOfDay: true }),
+  };
+}
+
+// Mirrors `greatest`/`least` in `repositories/enrolments.ts`, where NULL means unbounded.
+export function effectiveWindow({ startsAt, expiresAt }, cohort, now) {
+  const from = startsAt ?? now;
+  const ends = [expiresAt, cohort.endsAt].filter((end) => end !== null);
+  return {
+    from: from > cohort.startsAt ? from : cohort.startsAt,
+    until: ends.length === 0 ? null : new Date(Math.min(...ends.map((end) => end.getTime()))),
+  };
+}
+
+export function describeWindow(from, until) {
+  const end = until === null ? 'with no end' : `until ${until.toISOString()}, exclusive`;
+  return `from ${from.toISOString()} ${end} (UTC)`;
 }
 
 async function identifiersFor(options) {
@@ -307,9 +376,8 @@ async function commandCohorts(sql) {
 async function commandCohortCreate(sql, options) {
   const key = required(options, 'key', 'the stable handle operators will type, e.g. spring-2026');
   const name = required(options, 'name', 'what a human calls this class');
-  const startsAt = parseInstant(required(options, 'starts', 'when the class begins'), '--starts');
-  const endsRaw = options.values.get('ends');
-  const endsAt = endsRaw === undefined ? null : parseInstant(endsRaw, '--ends');
+  const { startsAt, endsAt } = cohortPeriod(options);
+  note(`period ${describeWindow(startsAt, endsAt)}`);
 
   const cohort = await sql.begin((tx) => enrolments.createCohort(tx, { key, name, startsAt, endsAt }));
   ok(`created ${cohort.key} (${cohort.id})`);
@@ -326,10 +394,7 @@ async function commandGrant(sql, options) {
   const cohort = await requireCohort(sql, options);
   const grantedBy = required(options, 'by', 'on whose authority this is granted');
   const reference = required(options, 'reference', 'the external reference this grant rests on');
-  const startsRaw = options.values.get('starts');
-  const expiresRaw = options.values.get('expires');
-  const startsAt = startsRaw === undefined ? null : parseInstant(startsRaw, '--starts');
-  const expiresAt = expiresRaw === undefined ? null : parseInstant(expiresRaw, '--expires');
+  const { startsAt, expiresAt } = grantWindow(options);
 
   const identifiers = await identifiersFor(options);
   const resolution = await resolveIdentifiers(sql, identifiers);
@@ -339,6 +404,8 @@ async function commandGrant(sql, options) {
     `${bold('Granting')} ${resolution.resolved.length} enrolment(s) in ${cohort.key} ` +
       `${dim(`by ${grantedBy}, reference ${reference}`)}`,
   );
+  const effective = effectiveWindow({ startsAt, expiresAt }, cohort, new Date());
+  note(`each new enrolment entitled ${describeWindow(effective.from, effective.until)}`);
   if (options.flags.has('dry-run')) {
     for (const { user } of resolution.resolved) note(`would enrol ${user.display_name} (${user.id})`);
     warn('--dry-run: nothing was written');
@@ -486,6 +553,9 @@ function usage() {
   line('  revoke --cohort K --by WHO --reason WHY       withdraw entitlements');
   line('  list   --cohort K [--all]                     who is in a cohort; --all shows revoked');
   line('  show   --user ID                              one person: entitled now, and every record');
+  line();
+  line('  Dates: 2026-06-26 (UTC), or an instant with a zone, 2026-06-26T17:00:00+02:00. A plain');
+  line('  --ends or --expires includes that whole day: access stops at the next UTC midnight.');
   line();
   line('  Who to act on, for grant/revoke/show:');
   line('    --user ID          an account id (usr_...) or an OIDC subject. Repeatable');

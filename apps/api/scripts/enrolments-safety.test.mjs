@@ -135,3 +135,20 @@ describe('the enrolment CLI cannot write before it has refused', () => {
     assert.equal(dryRunReturnIndex('const x = 1;'), -1);
   });
 });
+
+describe('the enrolment CLI prints the instants it will write before it writes them', () => {
+  // A plain end date now means the next UTC midnight, so the operator must see that instant first.
+  for (const name of ['commandCohortCreate', 'commandGrant']) {
+    it(`${name} prints the window before its first write and before --dry-run returns (REGRESSION)`, () => {
+      const body = functionBody(SOURCE, name);
+      assert.ok(body !== null, `${name} is no longer a top-level async function; this guard is stale`);
+      const printed = body.indexOf('describeWindow(');
+      const write = firstWriteIndex(body);
+      assert.notEqual(printed, -1, `${name} no longer prints the window it writes`);
+      assert.notEqual(write, -1, `${name} contains no write this guard recognises`);
+      assert.ok(printed < write, `${name} prints the window only after writing it`);
+      const dry = dryRunReturnIndex(body);
+      if (dry !== -1) assert.ok(printed < dry, `${name} --dry-run returns without printing the window`);
+    });
+  }
+});
