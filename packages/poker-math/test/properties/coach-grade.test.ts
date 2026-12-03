@@ -595,7 +595,7 @@ function gatesOf(priced: Priced): Gates {
   };
 }
 
-test(`P09: the reading is never a line ahead only on the assumed fold rate or past the pot — proved (exhaustive over the bundled scenarios); property-tested (${GENERATED_LABEL})`, (t) => {
+test(`P09: the reading is never a line ahead only on the assumed fold rate or past the pot — proved (exhaustive over the bundled scenarios, given the Coach's own heroEquity and potShareIfCalled); property-tested (${GENERATED_LABEL})`, (t) => {
   let foldRate = 0;
   let pastPot = 0;
   let ambiguous = 0;
@@ -687,7 +687,7 @@ test(`P09: the size range is the unbroken run of eligible sizes within a big bli
       `runs with a gap: ${brokenRun}`,
   );
   assert.ok(
-    multiSize >= 50 && sharedCost >= 50 && brokenRun >= 10,
+    multiSize >= 375 && sharedCost >= 50 && brokenRun >= 10,
     `${multiSize}, ${sharedCost}, ${brokenRun}`,
   );
 });
@@ -719,7 +719,7 @@ test(`P09: confidence is the gap to the next action, not the next row — proved
   t.diagnostic(
     `confidences checked: ${checked}; where the next row would have said otherwise: ${nextRowMisleads}`,
   );
-  assert.ok(checked >= 1_000 && nextRowMisleads >= 20, `${checked}, ${nextRowMisleads}`);
+  assert.ok(checked >= 1_000 && nextRowMisleads >= 420, `${checked}, ${nextRowMisleads}`);
 });
 
 test(`P06: every row is worth what the chips it can win pay out, against hero folding — property-tested (${SPOTS.length} spots, ${SPOT_LABEL})`, (t) => {
@@ -778,7 +778,7 @@ test(`P06: every row is worth what the chips it can win pay out, against hero fo
   assert.ok(reach.outOfReach >= 200, `hero short with chips out of reach: ${reach.outOfReach}`);
   assert.ok(reach.sidePot >= 50, `chips out of reach that two opponents contest: ${reach.sidePot}`);
   assert.ok(
-    reach.allInAggression >= 200,
+    reach.allInAggression >= 669,
     `bets against an all-in seat that cannot fold: ${reach.allInAggression}`,
   );
   assert.ok(reach.capped >= 300 && reach.layered >= 300, `capped ${reach.capped}, layered ${reach.layered}`);
