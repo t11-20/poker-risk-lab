@@ -161,7 +161,11 @@ function required(options, name, why) {
 
 const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const ZONED_INSTANT =
-  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-](\d{2}):(\d{2}))$/u;
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|([+-])(\d{2}):(\d{2}))$/u;
+// `new Date` accepts +23:59. That is not a civil offset (-12:00 through +14:00) and it shifts
+// the stored instant by nearly a day.
+const OFFSET_MINUTES_MIN = -12 * 60;
+const OFFSET_MINUTES_MAX = 14 * 60;
 
 function isCalendarDay(year, month, day) {
   const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -170,6 +174,14 @@ function isCalendarDay(year, month, day) {
 }
 
 const inRange = (text, max) => text === undefined || Number(text) <= max;
+
+function offsetAllowed(sign, hours, minutes) {
+  if (sign === undefined) return true;
+  const magnitude = Number(hours) * 60 + Number(minutes);
+  const signed = sign === '-' ? -magnitude : magnitude;
+  return signed >= OFFSET_MINUTES_MIN && signed <= OFFSET_MINUTES_MAX;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -191,8 +203,7 @@ export function parseInstant(raw, what, { endOfDay = false } = {}) {
       (inRange(instant[4], 23) &&
         inRange(instant[5], 59) &&
         inRange(instant[6], 59) &&
-        inRange(instant[7], 23) &&
-        inRange(instant[8], 59)));
+        offsetAllowed(instant[7], instant[8], instant[9])));
   const value = valid ? new Date(date === null ? text : `${text}T00:00:00Z`) : null;
   if (value === null || Number.isNaN(value.getTime())) {
     const plain = endOfDay
@@ -554,8 +565,8 @@ function usage() {
   line('  list   --cohort K [--all]                     who is in a cohort; --all shows revoked');
   line('  show   --user ID                              one person: entitled now, and every record');
   line();
-  line('  Dates: 2026-06-26 (UTC), or an instant with a zone, 2026-06-26T17:00:00+02:00. A plain');
-  line('  --ends or --expires includes that whole day: access stops at the next UTC midnight.');
+  line('  Dates: 2026-06-26 (UTC), or 2026-06-26T17:00:00+02:00. Offsets run from -12:00 to +14:00.');
+  line('  A plain --ends or --expires includes that whole day: access stops at the next UTC midnight.');
   line();
   line('  Who to act on, for grant/revoke/show:');
   line('    --user ID          an account id (usr_...) or an OIDC subject. Repeatable');

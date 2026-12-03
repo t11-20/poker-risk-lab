@@ -73,6 +73,23 @@ describe('the enrolment CLI date parser', () => {
     assert.equal(read('2026-06-26T17:00:00+02:00'), '2026-06-26T15:00:00.000Z');
     assert.equal(read('2026-06-26T17:00:00-04:00'), '2026-06-26T21:00:00.000Z');
     assert.equal(read('2026-12-31T23:59:59+00:00'), '2026-12-31T23:59:59.000Z');
+    assert.equal(read('2026-06-26T17:00:00-00:00'), '2026-06-26T17:00:00.000Z');
+    // +14:00 and -12:00 are the edges of a civil offset. One minute past either is refused below.
+    assert.equal(read('2026-06-26T17:00:00+14:00'), '2026-06-26T03:00:00.000Z');
+    assert.equal(read('2026-06-26T17:00:00-12:00'), '2026-06-27T05:00:00.000Z');
+    assert.equal(read('2026-06-26T00:00:00+14:00'), '2026-06-25T10:00:00.000Z');
+  });
+
+  it('refuses an offset outside -12:00 to +14:00 (NEGATIVE CONTROL)', () => {
+    for (const raw of [
+      '2026-06-26T17:00:00+23:59',
+      '2026-06-26T17:00:00+14:01',
+      '2026-06-26T17:00:00-12:01',
+      '2026-06-26T17:00:00+15:00',
+      '2026-06-26T17:00:00-13:00',
+    ]) {
+      assert.throws(() => parseInstant(raw, '--expires'), /--expires ".*" is not a date this can read/u);
+    }
   });
 
   it('ignores whitespace around the value, as --starts always has', () => {
