@@ -81,7 +81,9 @@ prints. A narrowed run is held to floors scaled to its size, never zero.
 `/record`, `/legends/hand-review` and `/review/[handId]`, which need one and a learner's own data,
 are not on it. Nor are the lessons, scenarios and profiles beyond the one or two of each it names,
 or `/legends/compare`, which has a bundled fixture and simply is not listed. `design:contrast`'s
-`PAINTED_ROUTES` leaves out those pages too.
+`PAINTED_ROUTES` leaves out those pages too. It does measure `/age-check` with the gate on (the question,
+the refusal and a misread setting) on two more servers, 3466 and 3468, so a run without `--start` needs
+those listening as well.
 
 `test:layout` exists because `.prl-play .prl-coach__section .prl-stat__pair` shipped as
 `grid-template-columns: minmax(0, 1fr) auto`. A bare `auto` track is floored at max-content, so a
