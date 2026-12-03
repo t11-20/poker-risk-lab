@@ -11,6 +11,7 @@
 import { Button } from '@prl/ui';
 import Link from 'next/link';
 import { type ReactElement, useEffect, useId, useRef } from 'react';
+import { BreakableText } from '@/components/BreakableText.tsx';
 import {
   AGE_GATE_DECLARE_PARAM,
   AGE_GATE_DECLINED_PARAM,
@@ -69,7 +70,10 @@ export function AgeGate(props: AgeGateProps): ReactElement {
             That is a decision they have to take with a lawyer rather than one this software makes for them:
             whether a free simulator with no stake, no purchase and no prize needs an age check at all depends
             on where it is offered. It is recorded as an open question in{' '}
-            <code>docs/production/legal-review-requirements.md</code>.
+            <code>
+              <BreakableText>docs/production/legal-review-requirements.md</BreakableText>
+            </code>
+            .
           </p>
           <p className="prl-btn-row">
             <Link className="prl-gate__link" href={LEGAL_PATHS.responsibleUse}>
@@ -162,7 +166,9 @@ export function AgeGate(props: AgeGateProps): ReactElement {
           <p className="prl-label">This deployment’s age-check settings could not be read</p>
           <ul className="prl-prose">
             {config.problems.map((problem) => (
-              <li key={problem}>{problem}</li>
+              <li key={problem}>
+                <BreakableText breakOnPhone>{problem}</BreakableText>
+              </li>
             ))}
           </ul>
           <p className="prl-note">
