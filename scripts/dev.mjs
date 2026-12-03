@@ -10,6 +10,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -24,12 +25,11 @@ export const BUILD = { command: 'pnpm', args: ['run', 'build:packages'] };
 
 const EXIT_CONFIG_INVALID = 78;
 const REFUSAL_HOOK = new URL('./dev-refusal-hook.mjs', import.meta.url).href;
-const REFUSAL_SIGNAL = 'SIGUSR2';
 
-/** The API's environment: preloads the hook that reports exit 78 to `pid` (see dev-refusal-hook.mjs). */
-export function apiEnv(base, pid = process.pid) {
+/** The API's environment: preloads the hook that prints `token` on exit 78 (see dev-refusal-hook.mjs). */
+export function apiEnv(base, token) {
   const options = [base.NODE_OPTIONS, `--import=${REFUSAL_HOOK}`].filter(Boolean).join(' ');
-  return { ...base, NODE_OPTIONS: options, PRL_DEV_REFUSAL_PID: String(pid) };
+  return { ...base, NODE_OPTIONS: options, PRL_DEV_REFUSAL_TOKEN: token };
 }
 
 // NO_COLOR is honoured and colour is dropped when stdout is not a TTY.
@@ -56,6 +56,7 @@ export function readEnvFile(path) {
  * would override.
  */
 export function devTargets({ base = process.env, envFile = ROOT_ENV_FILE } = {}) {
+  const refusalToken = `prl-dev-refusal-${randomUUID()}`;
   return [
     {
       label: 'api',
@@ -63,7 +64,8 @@ export function devTargets({ base = process.env, envFile = ROOT_ENV_FILE } = {})
       url: 'http://127.0.0.1:3001',
       command: 'pnpm',
       args: ['--filter', '@prl/api', 'dev'],
-      env: apiEnv(base),
+      env: apiEnv(base, refusalToken),
+      refusalToken,
     },
     {
       label: 'web',
@@ -82,14 +84,23 @@ function label(target, stream) {
   return stream === 'stderr' ? `${name} ${dim('!')}` : `${name} ${dim('|')}`;
 }
 
-function pipeLines(readable, prefix, write) {
+/** Prefixes each line. A line carrying `marker` calls `onMarker` and is printed without it. */
+function pipeLines(readable, prefix, write, marker = undefined, onMarker = undefined) {
   let remainder = '';
   readable.setEncoding('utf8');
   readable.on('data', (chunk) => {
     const text = remainder + chunk;
     const lines = text.split('\n');
     remainder = lines.pop() ?? '';
-    for (const line of lines) write(`${prefix} ${line}\n`);
+    for (const line of lines) {
+      const at = marker === undefined ? -1 : line.indexOf(marker);
+      if (at === -1) {
+        write(`${prefix} ${line}\n`);
+        continue;
+      }
+      if (at > 0) write(`${prefix} ${line.slice(0, at)}\n`);
+      onMarker?.();
+    }
   });
   readable.on('end', () => {
     if (remainder.length > 0) {
@@ -160,14 +171,12 @@ function supervise(targets, out, err) {
       firstFailure = EXIT_CONFIG_INVALID;
       stopAll('SIGTERM');
     };
-    process.on(REFUSAL_SIGNAL, onRefusal);
 
     function finish() {
       if (finished) return;
       finished = true;
       process.off('SIGINT', onStop);
       process.off('SIGTERM', onStop);
-      process.off(REFUSAL_SIGNAL, onRefusal);
       resolve(firstFailure ?? 0);
     }
 
@@ -181,7 +190,7 @@ function supervise(targets, out, err) {
       children.set(target.label, child);
 
       pipeLines(child.stdout, label(target, 'stdout'), out);
-      pipeLines(child.stderr, label(target, 'stderr'), err);
+      pipeLines(child.stderr, label(target, 'stderr'), err, target.refusalToken, onRefusal);
 
       child.on('error', (error) => {
         err(`${label(target, 'stderr')} failed to start: ${error.message}\n`);

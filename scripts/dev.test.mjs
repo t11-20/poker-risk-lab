@@ -186,6 +186,7 @@ describe('an API that refuses to start stops dev', () => {
     });
     assert.equal(await settle(run, 8_000), 78, `dev did not stop on the refusal:\n${err.text()}`);
     assert.match(err.text(), /the API refused to start \(exit 78\)/);
+    assert.doesNotMatch(err.text(), /prl-dev-refusal-/, 'the token was printed');
     const pid = Number(readFileSync(webPid, 'utf8'));
     await waitFor(() => !alive(pid), 'the web stub to exit', 3_000);
   });
@@ -203,9 +204,9 @@ describe('an API that refuses to start stops dev', () => {
   });
 
   it('keeps an existing NODE_OPTIONS when it adds the hook', () => {
-    const env = apiEnv({ NODE_OPTIONS: '--max-old-space-size=512' }, 4242);
+    const env = apiEnv({ NODE_OPTIONS: '--max-old-space-size=512' }, 'token');
     assert.match(env.NODE_OPTIONS, /^--max-old-space-size=512 --import=file:\S+\/dev-refusal-hook\.mjs$/);
-    assert.equal(env.PRL_DEV_REFUSAL_PID, '4242');
+    assert.equal(env.PRL_DEV_REFUSAL_TOKEN, 'token');
   });
 });
 
