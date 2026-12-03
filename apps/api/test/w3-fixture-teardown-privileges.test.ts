@@ -2,14 +2,21 @@
  * The hand-route fixtures, written and torn down as a throwaway role holding only `prl_app` (OPS-008).
  * The role is proved bounded first. It is not a superuser, cannot create objects, cannot delete a room.
  * If a migration granted DELETE on `prl.rooms` to `prl_app`, that third assertion fails. The role is
- * created here, not in CI, so the check runs anywhere. Without CREATEROLE the file skips loudly.
+ * created through the teardown identity (`adminDatabaseUrl`). If that cannot create roles, the file
+ * skips loudly, and in CI it fails, because a guard CI never runs is not a guard.
  */
 
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { Sql } from '../src/db.ts';
 import { generateOpaqueSecret, newHandId, newRoomId, newUserId } from '../src/repositories/ids.ts';
-import { databaseSkip, TEST_DATABASE_URL, testClientFor } from './helpers/database.ts';
+import {
+  adminDatabaseUrl,
+  databaseSkip,
+  RUNNING_IN_CI,
+  TEST_DATABASE_URL,
+  testClientFor,
+} from './helpers/database.ts';
 import { persistHand } from './helpers/hand-rows.ts';
 import { deleteFixtures, insertGuest, insertHand, insertRoom } from './helpers/hands-app.ts';
 
@@ -24,8 +31,6 @@ const ROLE = `prl_w3_app_${generateOpaqueSecret()
 let appSql: Sql | null = null;
 let adminSql: Sql | null = null;
 let setupProblem: string | null = null;
-/** Restored in `after`, because `withAdminSql` reads it at call time. */
-let previousAdminUrl: string | undefined;
 
 function asUser(url: string, user: string, password: string): string {
   const parsed = new URL(url);
@@ -44,7 +49,9 @@ before(async () => {
     console.info(`skipping the least-privilege teardown suite: ${String(DB_SKIP)}`);
     return;
   }
-  adminSql = testClientFor(TEST_DATABASE_URL);
+  const adminUrl = adminDatabaseUrl();
+  assert.ok(adminUrl !== undefined, 'adminDatabaseUrl falls back to DATABASE_URL, which is set');
+  adminSql = testClientFor(adminUrl);
   const password = generateOpaqueSecret();
   try {
     // `adminSql(...)` is the driver's identifier escape. Identifiers cannot be parameters.
@@ -56,19 +63,16 @@ before(async () => {
     setupProblem =
       `could not create the least-privilege role ${ROLE} ` +
       `(${error instanceof Error ? error.message : String(error)}). ` +
-      'This suite needs an identity with CREATEROLE — the same identity CI uses to run migrations.';
-    console.info(`skipping the least-privilege teardown suite: ${setupProblem}`);
+      'Set DATABASE_URL_ADMIN or DATABASE_MIGRATION_URL to an identity with CREATEROLE.';
+    console.info(
+      `${RUNNING_IN_CI ? 'failing' : 'skipping'} the least-privilege teardown suite: ${setupProblem}`,
+    );
     return;
   }
   appSql = testClientFor(asUser(TEST_DATABASE_URL, ROLE, password));
-  // Set here, so this file states the CI shape instead of relying on configuration.
-  previousAdminUrl = process.env['DATABASE_URL_ADMIN'];
-  process.env['DATABASE_URL_ADMIN'] = TEST_DATABASE_URL;
 });
 
 after(async () => {
-  if (previousAdminUrl === undefined) delete process.env['DATABASE_URL_ADMIN'];
-  else process.env['DATABASE_URL_ADMIN'] = previousAdminUrl;
   await appSql?.end({ timeout: 5 }).catch(() => undefined);
   if (adminSql !== null && setupProblem === null && DB_SKIP === false) {
     // A role that holds a grant cannot be dropped, so the grants go first.
@@ -86,7 +90,11 @@ after(async () => {
 
 function skipReason(): string | false {
   if (DB_SKIP !== false) return DB_SKIP;
-  if (setupProblem !== null) return setupProblem;
+  if (setupProblem !== null) {
+    // CI has a database and an owner, so a refused role there means this guard silently stopped running.
+    if (RUNNING_IN_CI) assert.fail(setupProblem);
+    return setupProblem;
+  }
   return false;
 }
 
