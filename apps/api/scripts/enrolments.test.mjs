@@ -496,6 +496,48 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     assert.equal((await enrolmentRows(cohortKey)).length, 0);
   });
 
+  it('names --starts when it is after the cohort end (NEGATIVE CONTROL)', async () => {
+    const cohortKey = key();
+    const createdCohort = runCli([
+      'cohort-create',
+      '--key',
+      cohortKey,
+      '--name',
+      'Nit probe',
+      '--starts',
+      '2099-03-01T00:00:00Z',
+      '--ends',
+      '2099-06-26T00:00:00Z',
+    ]);
+    assert.equal(createdCohort.code, 0, createdCohort.output);
+    assert.doesNotMatch(createdCohort.output, /already ended/u);
+    const user = await makeUser();
+    const args = [
+      'grant',
+      '--cohort',
+      cohortKey,
+      '--by',
+      'N. Probe',
+      '--reference',
+      'PO-nit',
+      '--starts',
+      '2099-07-01T00:00:00Z',
+      '--user',
+      user,
+    ];
+
+    for (const extra of [['--dry-run'], []]) {
+      const run = runCli([...args, ...extra]);
+      assert.equal(run.code, 1, run.output);
+      const window = refusal(run.output);
+      assert.equal(window.bounds, '--starts');
+      assert.equal(window.from, '2099-07-01T00:00:00.000Z');
+      assert.equal(window.until, '2099-06-26T00:00:00.000Z');
+      assert.doesNotMatch(run.output, /already ended|the end of cohort/u);
+      assert.equal((await enrolmentRows(cohortKey)).length, 0);
+    }
+  });
+
   it('refuses an ordered window whose end is already past, including --dry-run (NEGATIVE CONTROL)', async () => {
     const cohortKey = key();
     const createdCohort = runCli([

@@ -263,12 +263,15 @@ function refuseClosedWindow(from, until, bounds) {
   );
 }
 
-// Name every end already at or before the open. A past --expires and a cohort that has ended
-// are different mistakes, and both can be true at once.
-function closingBounds(expiresAt, cohort, from) {
+// Name every end already at or before the open. A --starts at or after the cohort end is
+// that bound: naming the cohort end instead reads as a class that has already finished.
+function closingBounds(startsAt, expiresAt, cohort, from) {
   const bounds = [];
   if (expiresAt !== null && expiresAt <= from) bounds.push('--expires');
-  if (cohort.endsAt !== null && cohort.endsAt <= from) bounds.push(`the end of cohort "${cohort.key}"`);
+  if (cohort.endsAt !== null && cohort.endsAt <= from) {
+    if (startsAt !== null && startsAt >= cohort.endsAt) bounds.push('--starts');
+    else bounds.push(`the end of cohort "${cohort.key}"`);
+  }
   return bounds.join(' and ');
 }
 
@@ -466,7 +469,11 @@ async function commandGrant(sql, options) {
   const now = new Date();
   const effective = effectiveWindow({ startsAt, expiresAt }, cohort, now);
   note(`each new enrolment entitled ${describeWindow(effective.from, effective.until)}`);
-  refuseClosedWindow(effective.from, effective.until, closingBounds(expiresAt, cohort, effective.from));
+  refuseClosedWindow(
+    effective.from,
+    effective.until,
+    closingBounds(startsAt, expiresAt, cohort, effective.from),
+  );
   refuseWindowAlreadyOver(effective.until, now, endedBounds(expiresAt, cohort, effective.until, now));
   if (options.flags.has('dry-run')) {
     for (const { user } of resolution.resolved) note(`would enrol ${user.display_name} (${user.id})`);

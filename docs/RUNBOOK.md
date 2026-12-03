@@ -682,7 +682,9 @@ Anything else is refused. `cohort-create` and `grant` print the
 window they will write, as UTC instants, before writing it, and `grant --dry-run` prints it too.
 A window whose end is not after its start is refused before anything is written, `--dry-run`
 included: an `--ends` that is not after `--starts`, an `--expires` already at or before the
-enrolment would open, or a cohort that has already ended. The refusal names which bound it is
+enrolment would open, a `--starts` that is at or after the cohort's end, or the end of a cohort
+already at or before the enrolment would open. A `--starts` past the cohort end names `--starts`;
+it is not described as a cohort that has already ended. The refusal names which bound it is
 and both instants in UTC. A grant whose effective end is at or before now is refused too,
 `--dry-run` included, and the refusal names that end in UTC. `cohort-create` still records a
 cohort that has already ended, and says so. `grant` leaves an existing live enrolment alone, so
