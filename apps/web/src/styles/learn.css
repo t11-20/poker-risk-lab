@@ -1404,11 +1404,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* "fl-overcards-dirty-outs" is 360px. In a row it was squeezed to 115px and "overcards" tore.
-     A column keeps the chip under the label. `flex-basis: 100%` is the block size here, so it
-     wrapped the chip into a second column and the page grew to 463px. `nowrap` stops that.
-     With the button's 32px inset the chip's text box was 144px, 13px under "overcards-" (157px);
-     16px inset leaves 176px, so the break stays after the hyphen. */
+  /* In a row the 360px id was squeezed to 115px and "overcards" tore; in a column with a 16px inset
+     "overcards-" (157px) fits its 176px box. `nowrap` stops the column wrapping into a second one. */
   .prl-learn-scenario {
     padding-inline: var(--prl-space-3);
   }
