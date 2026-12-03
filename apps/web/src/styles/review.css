@@ -994,60 +994,6 @@ span.prl-review-table__cell-label {
   gap: var(--prl-space-2);
 }
 
-/* Loading skeletons, each the height of what it stands in for, so nothing reflows. */
-
-.prl-review-skeleton {
-  display: grid;
-  gap: var(--prl-space-8);
-  margin-block: var(--prl-space-8);
-}
-
-.prl-review-skeleton__eyebrow {
-  display: block;
-  --prl-skeleton-h: var(--prl-space-6);
-
-  max-width: var(--prl-space-15);
-}
-
-.prl-review-skeleton__title {
-  display: block;
-  --prl-skeleton-h: var(--prl-space-11);
-
-  max-width: var(--prl-space-16);
-}
-
-.prl-review-skeleton__summary {
-  display: block;
-  --prl-skeleton-h: var(--prl-space-9);
-}
-
-.prl-review-skeleton__timeline {
-  display: block;
-  --prl-skeleton-h: var(--prl-space-15);
-}
-
-.prl-review-skeleton__metrics {
-  display: grid;
-  gap: var(--prl-space-7);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-space-15)), 1fr));
-}
-
-/* The table's oval-layout reserve, `--prl-space-15` (8rem) x 4.5 = 36rem. */
-.prl-review-skeleton__table {
-  display: block;
-  --prl-skeleton-h: calc(4.5 * var(--prl-space-15));
-}
-
-.prl-review-skeleton__panel {
-  display: block;
-  --prl-skeleton-h: calc(2 * var(--prl-space-15));
-}
-
-.prl-review-skeleton__verifier {
-  display: block;
-  --prl-skeleton-h: var(--prl-space-16);
-}
-
 /* Forced colors. These discard background colours, so the active marker and sort link restate
    their state as a border width and an underline. */
 
