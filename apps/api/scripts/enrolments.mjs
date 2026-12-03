@@ -177,6 +177,9 @@ const inRange = (text, max) => text === undefined || Number(text) <= max;
 
 function offsetAllowed(sign, hours, minutes) {
   if (sign === undefined) return true;
+  // Sixty minutes is still inside ±14 hours, so the total below would allow it. Date rejects
+  // that field today; an engine that folded it into the hour would store a different instant.
+  if (!inRange(minutes, 59)) return false;
   const magnitude = Number(hours) * 60 + Number(minutes);
   const signed = sign === '-' ? -magnitude : magnitude;
   return signed >= OFFSET_MINUTES_MIN && signed <= OFFSET_MINUTES_MAX;
@@ -628,7 +631,8 @@ function usage() {
   line('  list   --cohort K [--all]                     who is in a cohort; --all shows revoked');
   line('  show   --user ID                              one person: entitled now, and every record');
   line();
-  line('  Dates: 2026-06-26 (UTC), or 2026-06-26T17:00:00+02:00. Offsets run from -12:00 to +14:00.');
+  line('  Dates: 2026-06-26 (UTC), or 2026-06-26T17:00:00+02:00.');
+  line('  Offsets run from -12:00 to +14:00, and the minutes of an offset run from 00 to 59.');
   line('  A plain --ends or --expires includes that whole day: access stops at the next UTC midnight.');
   line('  A window that would end before it opens is refused, and nothing is written.');
   line('  A grant whose effective end is already at or before now is refused the same way.');

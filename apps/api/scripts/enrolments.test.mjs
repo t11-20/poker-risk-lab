@@ -113,6 +113,42 @@ describe('the enrolment CLI date parser', () => {
     assert.equal(read('2026-06-26T17:00:00+14:00'), '2026-06-26T03:00:00.000Z');
     assert.equal(read('2026-06-26T17:00:00-12:00'), '2026-06-27T05:00:00.000Z');
     assert.equal(read('2026-06-26T00:00:00+14:00'), '2026-06-25T10:00:00.000Z');
+    assert.equal(read('2026-06-26T17:00:00+05:30'), '2026-06-26T11:30:00.000Z');
+    assert.equal(read('2026-06-26T17:00:00+00:59'), '2026-06-26T16:01:00.000Z');
+  });
+
+  it('refuses an offset whose minutes are over 59 even when Date accepts it (NEGATIVE CONTROL)', () => {
+    // +13:60 totals fourteen hours, so the ±14:00 check allows it. This stub folds those
+    // minutes into the hour; the parser has to refuse before it asks Date.
+    const realDate = globalThis.Date;
+    function lenientDate(...args) {
+      if (args.length === 1 && typeof args[0] === 'string') {
+        const rolled = args[0].replace(/([+-])(\d{2}):(\d{2})$/u, (_, sign, hours, minutes) => {
+          const total = Number(hours) * 60 + Number(minutes);
+          const rolledHours = String(Math.floor(total / 60)).padStart(2, '0');
+          const rolledMinutes = String(total % 60).padStart(2, '0');
+          return `${sign}${rolledHours}:${rolledMinutes}`;
+        });
+        return new realDate(rolled);
+      }
+      return new realDate(...args);
+    }
+    lenientDate.now = realDate.now.bind(realDate);
+    lenientDate.parse = realDate.parse.bind(realDate);
+    lenientDate.UTC = realDate.UTC.bind(realDate);
+    lenientDate.prototype = realDate.prototype;
+    globalThis.Date = lenientDate;
+    try {
+      for (const raw of [
+        '2026-06-26T17:00:00+00:60',
+        '2026-06-26T17:00:00-00:60',
+        '2026-06-26T17:00:00+13:60',
+      ]) {
+        assert.throws(() => parseInstant(raw, '--expires'), /--expires ".*" is not a date this can read/u);
+      }
+    } finally {
+      globalThis.Date = realDate;
+    }
   });
 
   it('refuses an offset outside -12:00 to +14:00 (NEGATIVE CONTROL)', () => {
