@@ -674,7 +674,8 @@
   font-size: var(--prl-type-body-sm);
 }
 
-/* The id wraps under the label and breaks inside itself: the longest is wider than the card at 360px. */
+/* The id wraps under the label and breaks inside itself: the longest is wider than the card at 360px.
+   Below 20em it takes its own row instead, because anywhere tore "overcards" in a 115px gap. */
 .prl-learn-scenario .prl-btn {
   flex-wrap: wrap;
   row-gap: var(--prl-space-2);
@@ -1395,6 +1396,32 @@
   /* The radio is above the answer now, so the note starts where the answer does. */
   .prl-learn-quiz__option-feedback {
     padding-inline-start: var(--prl-space-6);
+  }
+
+  /* Beside the index, "consequences" (186px) and "commitment" (159px) had 142px. The heading takes
+     the row under the index, which is wide enough for the word to move whole. */
+  .prl-learn-contents__link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* In a row the 360px id was squeezed to 115px and "overcards" tore; in a column with a 16px inset
+     "overcards-" (157px) fits its 176px box. `nowrap` stops the column wrapping into a second one. */
+  .prl-learn-scenario {
+    padding-inline: var(--prl-space-3);
+  }
+
+  .prl-learn-scenario .prl-btn {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    width: 100%;
+    padding-inline: var(--prl-space-4);
+  }
+
+  .prl-learn-scenario__id {
+    margin-inline-start: 0;
+    min-width: 0;
+    overflow-wrap: normal;
   }
 }
 
