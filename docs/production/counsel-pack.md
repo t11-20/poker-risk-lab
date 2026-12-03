@@ -716,8 +716,8 @@ these changes an answer; several change what an answer costs.
 
 ### Citations that no longer land where they say
 
-7. On 2026-08-27 seven of the register's citations had drifted: the rule that the newest good backup
-   is never deleted, the accessibility certification status, the three enrolment audit writes, the
+7. On 2026-08-27 the register's citations had drifted for the rule that the newest good backup is
+   never deleted, the accessibility certification status, the three enrolment audit writes, the
    unit-reset and erasure routes, `deleteAccount` and `accountFootprint`, the hole-card viewer rule,
    and the age threshold clamp. The November 2026 comment sweep moved most of the others. Every
    file and line citation in this pack and in the register was re-derived on 2026-12-03, and
