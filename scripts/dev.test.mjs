@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { apiEnv, BUILD, devTargets, runDev } from './dev.mjs';
+import { apiEnv, BUILD, devTargets, readEnvFile, runDev } from './dev.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const work = mkdtempSync(join(tmpdir(), 'prl-dev-'));
@@ -196,5 +196,47 @@ describe('an API that refuses to start stops dev', () => {
     const env = apiEnv({ NODE_OPTIONS: '--max-old-space-size=512' }, 4242);
     assert.match(env.NODE_OPTIONS, /^--max-old-space-size=512 --import=file:\S+\/dev-refusal-hook\.mjs$/);
     assert.equal(env.PRL_DEV_REFUSAL_PID, '4242');
+  });
+});
+
+describe('the root .env reaches next dev', () => {
+  const envFile = scratch('.env');
+  writeFileSync(
+    envFile,
+    'PRL_AGE_GATE=on\nPRL_API_ORIGIN=http://from-file:3001\nPRL_LEGAL_OPERATOR="A Lab"\n',
+  );
+
+  it('gives the web every variable in the file, the shell winning (REGRESSION)', async () => {
+    const seen = scratch('web-env');
+    const [web] = devTargets({ base: { ...process.env, PRL_API_ORIGIN: 'http://from-shell:3001' }, envFile })
+      .filter((target) => target.label === 'web')
+      .map((target) => ({
+        ...target,
+        command: process.execPath,
+        args: [
+          '-e',
+          `const { PRL_AGE_GATE, PRL_API_ORIGIN, PRL_LEGAL_OPERATOR } = process.env;
+           require('node:fs').writeFileSync(${JSON.stringify(seen)},
+             JSON.stringify({ PRL_AGE_GATE, PRL_API_ORIGIN, PRL_LEGAL_OPERATOR }));
+           setInterval(() => {}, 1000);`,
+        ],
+      }));
+    const run = runDev({ build: nodeBuild(''), targets: [web], out: quiet, err: quiet });
+    await waitFor(() => existsSync(seen), 'the web stub');
+    assert.equal(await settle(run, 0), 'still running');
+    assert.deepEqual(JSON.parse(readFileSync(seen, 'utf8')), {
+      PRL_AGE_GATE: 'on',
+      PRL_API_ORIGIN: 'http://from-shell:3001',
+      PRL_LEGAL_OPERATOR: 'A Lab',
+    });
+  });
+
+  it('leaves the API to read the file itself, so --watch picks up an edit', () => {
+    const [api] = devTargets({ base: {}, envFile }).filter((target) => target.label === 'api');
+    assert.equal(api.env.PRL_AGE_GATE, undefined);
+  });
+
+  it('reads no variables when there is no file', () => {
+    assert.deepEqual(readEnvFile(join(work, 'absent.env')), {});
   });
 });

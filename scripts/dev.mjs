@@ -10,10 +10,13 @@
  */
 
 import { spawn } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseEnv } from 'node:util';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const ROOT_ENV_FILE = join(ROOT, '.env');
 
 // Every @prl package but ui resolves to its `dist/`, so without this a pull serves the previous build.
 // The build is incremental: under a second on a warm tree.
@@ -34,8 +37,25 @@ const NO_COLOR = process.env.NO_COLOR !== undefined || !process.stdout.isTTY;
 const paint = (code, s) => (NO_COLOR ? s : `\u001b[${code}m${s}\u001b[0m`);
 const dim = (s) => paint('2', s);
 
-/** The two servers. Cyan and magenta stay readable on both light and dark terminals. */
-export function devTargets({ base = process.env } = {}) {
+/** The variables in an env file, or none when there is no file. */
+export function readEnvFile(path) {
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return {};
+    throw error;
+  }
+  return parseEnv(text);
+}
+
+/**
+ * The two servers. Cyan and magenta stay readable on both light and dark terminals.
+ * `next dev` reads `.env` only from apps/web, so the web is handed the root one, the shell winning as
+ * with `--env-file`. The API reads the file itself: `--watch` reloads it on edit, which a copy made here
+ * would override.
+ */
+export function devTargets({ base = process.env, envFile = ROOT_ENV_FILE } = {}) {
   return [
     {
       label: 'api',
@@ -52,7 +72,7 @@ export function devTargets({ base = process.env } = {}) {
       url: 'http://localhost:3000',
       command: 'pnpm',
       args: ['--filter', '@prl/web', 'dev'],
-      env: base,
+      env: { ...readEnvFile(envFile), ...base },
     },
   ];
 }
