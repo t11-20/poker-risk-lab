@@ -7,7 +7,7 @@ Steps are ordered so that a failure costs the least possible rework. The machine
 because they are free and repeatable. The human steps come last because they cost somebody's
 attention and cannot be re-run cheaply.
 
-**The four items marked PERSON cannot be closed by running anything.** They are not gaps in the
+**The items marked PERSON cannot be closed by running anything.** They are not gaps in the
 engineering; they are the parts of "ready to charge for this" that are, irreducibly, somebody's
 judgement or somebody's account. A deployment that skips them is not ready, however green the
 gates are.
@@ -134,7 +134,7 @@ armed and attached to a phone is a fact about an account this repository does no
 
 | Step | Command | Pass looks like |
 | --- | --- | --- |
-| 5.1 | `pnpm run test:ax` | 117 checks, 0 failed — **71 of the 72** certification assertions |
+| 5.1 | `pnpm run test:ax` | `checks failed` at 0 and `PASS`, covering **71 of the 72** certification assertions |
 | 5.2 **PERSON** | `pnpm run certify:screen-reader` | the remaining **1**, with VoiceOver or NVDA, ~2 min |
 
 **The 1 is "no honest fixture reaches this state", not "a machine cannot judge it":** the root-layout
@@ -158,7 +158,7 @@ proves the board cards that were dealt, so a hand that ends before the flop has 
 flip. Over seven consecutive runs one failed, correctly refusing three preflop hands in a row. The
 fix is not a retry: the fixture now plays a hand in which **the hero never folds**, which reaches a
 flop by the rules rather than by luck, and skips hands whose board is empty by reading the length off
-the hand list. Re-measured: **twelve consecutive runs, 117 checks, 0 failures, every one of them
+the hand list. Re-measured: **twelve consecutive runs, 0 failures, every one of them
 finding a hand with 3 to 11 proved positions.**
 
 **Two rows that used to be here were product defects, and were fixed rather than certified around**
@@ -263,7 +263,7 @@ land — nothing is lost, but the first morning of a course is the wrong time to
 
   The rate limits had to be raised for the run, which is itself the finding worth carrying:
   `RATE_LIMIT_GUEST_MAX` defaults to 10 and refused the eleventh of thirty guest sessions. That is
-  correct behaviour for a public address and exactly what `COHORT_SIZE` exists to catch — see 6.5.
+  correct behaviour for a public address and exactly what `COHORT_SIZE` exists to catch — see `docs/RUNBOOK.md` §7.1.
 - **Nothing here takes money.** There is no processor, no checkout and no column that could hold an
   amount. Enrolment records who holds a place and on whose authority; whatever took the payment is
   somebody else's system, and the `reference` column is the only link back to it.
