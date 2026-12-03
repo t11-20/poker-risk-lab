@@ -1396,6 +1396,12 @@
   .prl-learn-quiz__option-feedback {
     padding-inline-start: var(--prl-space-6);
   }
+
+  /* Beside the index, "consequences" (186px) and "commitment" (159px) had 142px. The heading takes
+     the row under the index, which is wide enough for the word to move whole. */
+  .prl-learn-contents__link {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (min-width: 37.5em) {

@@ -114,6 +114,11 @@ describe('Learn at 360px with 200% text', () => {
   it('hyphenates nothing', () => {
     assert.doesNotMatch(learn, /\bhyphens:\s*auto/u);
   });
+
+  // Beside the index, "consequences" (186px) and "commitment" (159px) had 142px.
+  it('stacks a contents heading under its index', () => {
+    assert.ok(declares(phone(), '.prl-learn-contents__link', 'grid-template-columns', 'minmax(0, 1fr)'));
+  });
 });
 
 describe('the home hand example at 360px with 200% text', () => {
