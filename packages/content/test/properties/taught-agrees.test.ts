@@ -111,7 +111,8 @@ interface ReadSentence {
 
 /**
  * A shape regex matches a sentence by its topic, so "is not a loss" still matches "is a loss". Every sentence
- * a checker read must carry no negation outside the phrases it names, each of which the checker reads itself.
+ * a checker read must carry no negation outside the phrases it names; a hedge with no negation word ("only in
+ * theory", "it is a myth that") is invisible to this lexical guard.
  */
 function negationProblems(read: readonly ReadSentence[], owned: readonly RegExp[]): string[] {
   const problems: string[] = [];
