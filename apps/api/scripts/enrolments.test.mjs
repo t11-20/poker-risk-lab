@@ -4,8 +4,16 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { parseArgs, parseInstant } from './enrolments.mjs';
+import {
+  cohortPeriod,
+  describeWindow,
+  effectiveWindow,
+  grantWindow,
+  parseArgs,
+  parseInstant,
+} from './enrolments.mjs';
 
 describe('the enrolment CLI argument parser', () => {
   it('reads a command, values in both forms, flags and repeated --user', () => {
@@ -110,4 +118,89 @@ describe('the enrolment CLI date parser', () => {
       assert.throws(() => parseInstant(raw, '--expires'), /--expires ".*" is not a date this can read/u);
     });
   }
+});
+
+describe('the enrolment CLI reads a plain end date as the whole of that UTC day', () => {
+  const cohortCreate = (...rest) => cohortPeriod(parseArgs(['cohort-create', ...rest]));
+  const grant = (...rest) => grantWindow(parseArgs(['grant', ...rest]));
+
+  it('ends a cohort at the UTC midnight after its last day, and starts it at its first (REGRESSION)', () => {
+    const period = cohortCreate('--starts', '2026-03-02', '--ends', '2026-06-26');
+    assert.equal(period.startsAt.toISOString(), '2026-03-02T00:00:00.000Z');
+    assert.equal(period.endsAt?.toISOString(), '2026-06-27T00:00:00.000Z');
+  });
+
+  it('expires a grant at the UTC midnight after the day named (REGRESSION)', () => {
+    const window = grant('--starts', '2026-03-02', '--expires=2026-06-26');
+    assert.equal(window.startsAt?.toISOString(), '2026-03-02T00:00:00.000Z');
+    assert.equal(window.expiresAt?.toISOString(), '2026-06-27T00:00:00.000Z');
+  });
+
+  it('takes an instant at its word, at either end', () => {
+    const period = cohortCreate('--starts', '2026-03-02T09:00:00+01:00', '--ends', '2026-06-26T17:00:00Z');
+    assert.equal(period.startsAt.toISOString(), '2026-03-02T08:00:00.000Z');
+    assert.equal(period.endsAt?.toISOString(), '2026-06-26T17:00:00.000Z');
+    assert.equal(
+      grant('--expires', '2026-06-26T17:00:00Z').expiresAt?.toISOString(),
+      '2026-06-26T17:00:00.000Z',
+    );
+  });
+
+  it('leaves an absent end absent, and trims an end as it trims a start', () => {
+    assert.equal(cohortCreate('--starts', '2026-03-02').endsAt, null);
+    assert.deepEqual(grant(), { startsAt: null, expiresAt: null });
+    assert.equal(grant('--expires', ' 2026-06-26 ').expiresAt?.toISOString(), '2026-06-27T00:00:00.000Z');
+  });
+
+  it('refuses a bad end date with the meaning a good one would have had (NEGATIVE CONTROL)', () => {
+    assert.throws(
+      () => cohortCreate('--starts', '2026-03-02', '--ends', '2026-06-31'),
+      /--ends "2026-06-31" is not a date this can read.*next UTC midnight/u,
+    );
+    assert.throws(() => grant('--starts', '2026-02-30'), /--starts "2026-02-30" .*starts at UTC midnight/u);
+  });
+
+  it("seats the RUNBOOK example's class on its last day and not the day after (REGRESSION)", () => {
+    // The worked example in §7.2 is what an operator copies, so it is read from the page itself.
+    const runbook = readFileSync(new URL('../../../docs/RUNBOOK.md', import.meta.url), 'utf8');
+    const example = /cohort-create [^\n]*\\\n\s*(--starts \S+ --ends \S+)/u.exec(runbook);
+    assert.ok(example !== null, 'RUNBOOK.md no longer has a cohort-create example with --starts and --ends');
+    const args = example[1].split(' ');
+    const lastDay = args[3];
+    const { endsAt } = cohortCreate(...args);
+    assert.ok(endsAt !== null, 'the example names an end');
+    assert.ok(new Date(`${lastDay}T23:59:59.999Z`) < endsAt, `nobody is seated on the last day, ${lastDay}`);
+    assert.equal(endsAt.getTime() - new Date(`${lastDay}T00:00:00Z`).getTime(), 24 * 60 * 60 * 1000);
+  });
+});
+
+describe('the window the enrolment CLI prints before it writes', () => {
+  const at = (text) => new Date(text);
+  const cohort = { startsAt: at('2026-03-02T00:00:00Z'), endsAt: at('2026-06-27T00:00:00Z') };
+
+  it('mirrors greatest(starts) and least(ends), where an absent bound is unbounded', () => {
+    const early = at('2026-01-10T12:00:00Z');
+    assert.deepEqual(effectiveWindow({ startsAt: null, expiresAt: null }, cohort, early), {
+      from: cohort.startsAt,
+      until: cohort.endsAt,
+    });
+    const now = at('2026-04-01T12:00:00Z');
+    const expiresAt = at('2026-05-01T00:00:00Z');
+    assert.deepEqual(effectiveWindow({ startsAt: null, expiresAt }, cohort, now), {
+      from: now,
+      until: expiresAt,
+    });
+    const later = at('2026-09-01T00:00:00Z');
+    assert.deepEqual(effectiveWindow({ startsAt: null, expiresAt: later }, cohort, now).until, cohort.endsAt);
+    const open = { startsAt: cohort.startsAt, endsAt: null };
+    assert.equal(effectiveWindow({ startsAt: null, expiresAt: null }, open, now).until, null);
+  });
+
+  it('names both instants in UTC and says the end is exclusive', () => {
+    assert.equal(
+      describeWindow(cohort.startsAt, cohort.endsAt),
+      'from 2026-03-02T00:00:00.000Z until 2026-06-27T00:00:00.000Z, exclusive (UTC)',
+    );
+    assert.equal(describeWindow(cohort.startsAt, null), 'from 2026-03-02T00:00:00.000Z with no end (UTC)');
+  });
 });
