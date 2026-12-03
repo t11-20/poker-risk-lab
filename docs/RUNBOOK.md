@@ -677,9 +677,19 @@ PRL_ENROLMENT_REQUIRED=enforced
 Dates are UTC. A plain `--starts` date begins at midnight. A plain `--ends` or `--expires` date
 includes that whole day, so the cohort above seats people all of Friday 26 June and stops at
 `2026-06-27T00:00:00Z`. For a cut-off in local time, give an instant with its offset, such as
-`2026-06-26T18:00:00-04:00`. Anything else is refused. `cohort-create` and `grant` print the
-window they will write, as UTC instants, before writing it, and `grant --dry-run` prints it too.
-`grant` leaves an existing live enrolment alone, so it cannot change an end already written.
+`2026-06-26T18:00:00-04:00`. The offset has to be a real one, from -12:00 to +14:00,
+and its minutes have to be 00 to 59. Anything else is refused. `cohort-create` and `grant` print the
+window they will write, as UTC instants, before writing it. `--dry-run` prints that window
+and writes nothing, for `cohort-create` as well as `grant`.
+A window whose end is not after its start is refused before anything is written, `--dry-run`
+included: an `--ends` that is not after `--starts`, an `--expires` already at or before the
+enrolment would open, a `--starts` that is at or after the cohort's end, or the end of a cohort
+already at or before the enrolment would open. A `--starts` past the cohort end names `--starts`;
+it is not described as a cohort that has already ended. The refusal names which bound it is
+and both instants in UTC. A grant whose effective end is at or before now is refused too,
+`--dry-run` included, and the refusal names that end in UTC. `cohort-create` still records a
+cohort that has already ended, and says so. `grant` leaves an existing live enrolment alone, so
+it cannot change an end already written.
 
 Between step 2 and step 1 — that is, if they are done the other way round — every learner is
 refused a seat. Nothing is lost and no row is written; they are simply all turned away until the
