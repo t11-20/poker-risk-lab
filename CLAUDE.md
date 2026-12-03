@@ -64,9 +64,9 @@ construction**: `package.json`, `.github/workflows/ci.yml`, `.github/workflows/r
 each route in `ROUTES`, in both themes, at 360/768/1024/1440/1920, and reports eight shapes of one
 failure: glyphs of two independent in-flow elements overlapping, glyphs painted outside their own box,
 glyphs cut off by a non-scrolling ancestor, glyphs painted across the border or fill of the nearest
-box that draws one, a block narrower than its own longest word, a word torn one or two characters
-a line (each piece fits its column, so the previous shape cannot see it), a page that scrolls
-sideways, and a root font size that ignores the reader's text size (`--text-scale`). Unless
+box that draws one, a block narrower than its own longest word, a word stacked one or two characters
+a line or a Latin-script word split inside a segment whose unwrapped width fits its column, a page
+that scrolls sideways, and a root font size that ignores the reader's text size (`--text-scale`). Unless
 `--widths`, `--themes` or `--text-scale` names another matrix, it then measures them all again at
 200% text, light, at 768, 1024 and 1440: with em breakpoints those are the 384, 512 and 720px
 layouts with doubled text. Those windows still hold content up to 768px wide, so the same pass also
@@ -81,7 +81,12 @@ prints. A narrowed run is held to floors scaled to its size, never zero.
 `/record`, `/legends/hand-review` and `/review/[handId]`, which need one and a learner's own data,
 are not on it. Nor are the lessons, scenarios and profiles beyond the one or two of each it names,
 or `/legends/compare`, which has a bundled fixture and simply is not listed. `design:contrast`'s
-`PAINTED_ROUTES` leaves out those pages too.
+`PAINTED_ROUTES` leaves out those pages too. With `--start` (how `verify` runs it) it also measures
+`/age-check` with the gate on — the question, the refusal and a misread setting — on two more servers,
+3466 and 3468. A run without `--start` measures those servers only when `PRL_LAYOUT_AGE_GATE_ORIGIN`
+or `PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN` names them; otherwise it skips the gated cells and the
+`age-gate-overlap` control, says so in the summary, and holds the coverage floors to the cells it
+asked for.
 
 `test:layout` exists because `.prl-play .prl-coach__section .prl-stat__pair` shipped as
 `grid-template-columns: minmax(0, 1fr) auto`. A bare `auto` track is floored at max-content, so a

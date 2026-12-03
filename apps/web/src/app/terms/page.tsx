@@ -9,6 +9,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
+import { BreakableText } from '@/components/BreakableText.tsx';
 import { AGE_GATE_PATH, readAgeGateConfig } from '@/lib/age-gate.ts';
 import {
   COUNSEL_CLAUSES,
@@ -42,7 +43,7 @@ function CounselFlag(props: { readonly clause: CounselClause }): ReactElement {
     <div className="prl-legal-flag">
       <p className="prl-legal-flag__mark prl-label">{COUNSEL_MARKER}</p>
       <p>
-        <strong>{clause.subject}.</strong> {clause.question}
+        <strong>{clause.subject}.</strong> <BreakableText>{clause.question}</BreakableText>
       </p>
     </div>
   );
@@ -67,7 +68,9 @@ export default function TermsPage(): ReactElement {
       <div className="prl-legal">
         <div className="prl-legal__banner">
           <p className="prl-legal__banner-mark prl-label">Not a reviewed document</p>
-          <p>{COUNSEL_MARKER_EXPLANATION}</p>
+          <p>
+            <BreakableText>{COUNSEL_MARKER_EXPLANATION}</BreakableText>
+          </p>
         </div>
 
         <dl className="prl-legal__meta">

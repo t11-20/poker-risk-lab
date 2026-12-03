@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { breakEnds } from '../src/lib/break-ends.ts';
+
+function pieces(text: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  for (const end of breakEnds(text)) {
+    out.push(text.slice(start, end));
+    start = end;
+  }
+  out.push(text.slice(start));
+  return out;
+}
+
+describe('breakEnds', () => {
+  it('offers a break after a mark between two letters or digits', () => {
+    assert.deepEqual(pieces('prl.tour.dismissed'), ['prl.', 'tour.', 'dismissed']);
+    assert.deepEqual(pieces('docs/production/legal-review-requirements.md'), [
+      'docs/',
+      'production/',
+      'legal-',
+      'review-',
+      'requirements.',
+      'md',
+    ]);
+    assert.deepEqual(pieces('localhost:3001'), ['localhost:', '3001']);
+  });
+
+  it('keeps a run of marks whole, so a flag or a scheme is not split (NEGATIVE CONTROL)', () => {
+    assert.deepEqual(pieces('--filter'), ['--filter']);
+    assert.deepEqual(pieces('http://127.0.0.1'), ['http://127.', '0.', '0.', '1']);
+    assert.deepEqual(pieces('@prl/content'), ['@prl/', 'content']);
+  });
+});

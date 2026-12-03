@@ -161,7 +161,11 @@ function required(options, name, why) {
 
 const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const ZONED_INSTANT =
-  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-](\d{2}):(\d{2}))$/u;
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|([+-])(\d{2}):(\d{2}))$/u;
+// `new Date` accepts +23:59. That is not a civil offset (-12:00 through +14:00) and it shifts
+// the stored instant by nearly a day.
+const OFFSET_MINUTES_MIN = -12 * 60;
+const OFFSET_MINUTES_MAX = 14 * 60;
 
 function isCalendarDay(year, month, day) {
   const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -170,6 +174,17 @@ function isCalendarDay(year, month, day) {
 }
 
 const inRange = (text, max) => text === undefined || Number(text) <= max;
+
+function offsetAllowed(sign, hours, minutes) {
+  if (sign === undefined) return true;
+  // Sixty minutes is still inside ±14 hours, so the total below would allow it. Date rejects
+  // that field today; an engine that folded it into the hour would store a different instant.
+  if (!inRange(minutes, 59)) return false;
+  const magnitude = Number(hours) * 60 + Number(minutes);
+  const signed = sign === '-' ? -magnitude : magnitude;
+  return signed >= OFFSET_MINUTES_MIN && signed <= OFFSET_MINUTES_MAX;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -191,8 +206,7 @@ export function parseInstant(raw, what, { endOfDay = false } = {}) {
       (inRange(instant[4], 23) &&
         inRange(instant[5], 59) &&
         inRange(instant[6], 59) &&
-        inRange(instant[7], 23) &&
-        inRange(instant[8], 59)));
+        offsetAllowed(instant[7], instant[8], instant[9])));
   const value = valid ? new Date(date === null ? text : `${text}T00:00:00Z`) : null;
   if (value === null || Number.isNaN(value.getTime())) {
     const plain = endOfDay
@@ -211,14 +225,14 @@ const optionalInstant = (options, name, edge) => {
   return raw === undefined ? null : parseInstant(raw, `--${name}`, edge);
 };
 
-export function cohortPeriod(options) {
+function cohortPeriod(options) {
   return {
     startsAt: parseInstant(required(options, 'starts', 'when the class begins'), '--starts'),
     endsAt: optionalInstant(options, 'ends', { endOfDay: true }),
   };
 }
 
-export function grantWindow(options) {
+function grantWindow(options) {
   return {
     startsAt: optionalInstant(options, 'starts'),
     expiresAt: optionalInstant(options, 'expires', { endOfDay: true }),
@@ -226,7 +240,7 @@ export function grantWindow(options) {
 }
 
 // Mirrors `greatest`/`least` in `repositories/enrolments.ts`, where NULL means unbounded.
-export function effectiveWindow({ startsAt, expiresAt }, cohort, now) {
+function effectiveWindow({ startsAt, expiresAt }, cohort, now) {
   const from = startsAt ?? now;
   const ends = [expiresAt, cohort.endsAt].filter((end) => end !== null);
   return {
@@ -235,9 +249,56 @@ export function effectiveWindow({ startsAt, expiresAt }, cohort, now) {
   };
 }
 
-export function describeWindow(from, until) {
+function describeWindow(from, until) {
   const end = until === null ? 'with no end' : `until ${until.toISOString()}, exclusive`;
   return `from ${from.toISOString()} ${end} (UTC)`;
+}
+
+// An end that is not strictly later fails a check constraint, or the row is stored and the
+// intersection never entitles anyone. Either way the write must not happen.
+function refuseClosedWindow(from, until, bounds) {
+  if (until === null || until > from) return;
+  const named = bounds === '' ? 'the end' : bounds;
+  const verb = named.includes(' and ') ? 'are' : 'is';
+  throw new OperatorError(
+    `${named} ${verb} at or before ${from.toISOString()}, so the window would run until ` +
+      `${until.toISOString()} (UTC), which is not later. Nothing was written.`,
+  );
+}
+
+// Name every end already at or before the open. A --starts at or after the cohort end is
+// that bound: naming the cohort end instead reads as a class that has already finished.
+function closingBounds(startsAt, expiresAt, cohort, from) {
+  const bounds = [];
+  if (expiresAt !== null && expiresAt <= from) bounds.push('--expires');
+  if (cohort.endsAt !== null && cohort.endsAt <= from) {
+    if (startsAt !== null && startsAt >= cohort.endsAt) bounds.push('--starts');
+    else bounds.push(`the end of cohort "${cohort.key}"`);
+  }
+  return bounds.join(' and ');
+}
+
+// An ordered window that already ended never entitles anyone, and grant would still
+// report success. The refusal names that end so the operator can see which instant.
+function refuseWindowAlreadyOver(until, now, bounds) {
+  if (until === null || until > now) return;
+  const named = bounds === '' ? 'the window' : bounds;
+  const verb = named.includes(' and ') ? 'end' : 'ends';
+  throw new OperatorError(
+    `${named} ${verb} at ${until.toISOString()} (UTC), which is not after ${now.toISOString()}. ` +
+      'Nothing was written.',
+  );
+}
+
+function endedBounds(expiresAt, cohort, until, now) {
+  const bounds = [];
+  if (expiresAt !== null && expiresAt <= now && expiresAt.getTime() === until.getTime()) {
+    bounds.push('--expires');
+  }
+  if (cohort.endsAt !== null && cohort.endsAt <= now && cohort.endsAt.getTime() === until.getTime()) {
+    bounds.push(`the end of cohort "${cohort.key}"`);
+  }
+  return bounds.join(' and ');
 }
 
 async function identifiersFor(options) {
@@ -352,6 +413,12 @@ function describeCohort(cohort) {
   return `  ${bold(cohort.key)}  ${cohort.name}\n      ${dim(`starts ${iso(cohort.startsAt)}, ${ends}`)}`;
 }
 
+/** The database stamps a grant's start with its own now(), so "already over" is judged on that clock. */
+async function databaseNow(sql) {
+  const [row] = await sql`select now() as now`;
+  return row.now;
+}
+
 async function requireCohort(sql, options) {
   const key = required(options, 'cohort', 'which cohort this is about, by its key');
   const cohort = await enrolments.cohortByKey(sql, key);
@@ -378,6 +445,19 @@ async function commandCohortCreate(sql, options) {
   const name = required(options, 'name', 'what a human calls this class');
   const { startsAt, endsAt } = cohortPeriod(options);
   note(`period ${describeWindow(startsAt, endsAt)}`);
+  refuseClosedWindow(startsAt, endsAt, '--ends');
+  // Checked here as well as by the unique key, so a dry run does not promise a cohort the real run refuses.
+  if ((await enrolments.cohortByKey(sql, key)) !== null) {
+    throw new OperatorError(`A cohort with key "${key}" already exists. Choose another --key.`);
+  }
+  if (endsAt !== null && endsAt <= (await databaseNow(sql))) {
+    warn(`this cohort has already ended at ${endsAt.toISOString()} (UTC).`);
+  }
+  if (options.flags.has('dry-run')) {
+    note(`would create cohort "${key}" (${name})`);
+    warn('--dry-run: nothing was written');
+    return;
+  }
 
   const cohort = await sql.begin((tx) => enrolments.createCohort(tx, { key, name, startsAt, endsAt }));
   ok(`created ${cohort.key} (${cohort.id})`);
@@ -404,8 +484,15 @@ async function commandGrant(sql, options) {
     `${bold('Granting')} ${resolution.resolved.length} enrolment(s) in ${cohort.key} ` +
       `${dim(`by ${grantedBy}, reference ${reference}`)}`,
   );
-  const effective = effectiveWindow({ startsAt, expiresAt }, cohort, new Date());
+  const now = await databaseNow(sql);
+  const effective = effectiveWindow({ startsAt, expiresAt }, cohort, now);
   note(`each new enrolment entitled ${describeWindow(effective.from, effective.until)}`);
+  refuseClosedWindow(
+    effective.from,
+    effective.until,
+    closingBounds(startsAt, expiresAt, cohort, effective.from),
+  );
+  refuseWindowAlreadyOver(effective.until, now, endedBounds(expiresAt, cohort, effective.until, now));
   if (options.flags.has('dry-run')) {
     for (const { user } of resolution.resolved) note(`would enrol ${user.display_name} (${user.id})`);
     warn('--dry-run: nothing was written');
@@ -554,8 +641,11 @@ function usage() {
   line('  list   --cohort K [--all]                     who is in a cohort; --all shows revoked');
   line('  show   --user ID                              one person: entitled now, and every record');
   line();
-  line('  Dates: 2026-06-26 (UTC), or an instant with a zone, 2026-06-26T17:00:00+02:00. A plain');
-  line('  --ends or --expires includes that whole day: access stops at the next UTC midnight.');
+  line('  Dates: 2026-06-26 (UTC), or 2026-06-26T17:00:00+02:00.');
+  line('  Offsets run from -12:00 to +14:00, and the minutes of an offset run from 00 to 59.');
+  line('  A plain --ends or --expires includes that whole day: access stops at the next UTC midnight.');
+  line('  A window that would end before it opens is refused, and nothing is written.');
+  line('  A grant whose effective end is already at or before now is refused the same way.');
   line();
   line('  Who to act on, for grant/revoke/show:');
   line('    --user ID          an account id (usr_...) or an OIDC subject. Repeatable');

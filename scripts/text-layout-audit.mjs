@@ -8,15 +8,21 @@
  *
  * Findings: `collision` (glyphs of two independent in-flow elements intersect), `escapes` (glyphs
  * leave their own non-scrolling block), `clipped` (cut off by a non-scrolling ancestor without an
- * ellipsis), `squeezed` (a block narrower than its longest word), `broken` (a word torn one or two
- * characters a line, which `squeezed` cannot see because each piece fits), `spills` (glyphs cross
+ * ellipsis), `squeezed` (a block narrower than its longest word), `broken` (a word torn mid-word
+ * across lines, which `squeezed` cannot see because each piece fits), `spills` (glyphs cross
  * the left or right edge of the nearest box that draws one, with nothing clipping them), `page` (the
  * document scrolls sideways), and `unscaled` (the root font size is not the text size the reader
  * set, which `--text-scale` sets in Chrome itself). The page only measures. `findTextDefects()`
  * judges in Node, so tests can feed it the collapsed row's real numbers.
  *
- * Negative controls run on every invocation (`--controls-only` runs only them). Each injects CSS that
- * re-creates one defect shape and must be caught.
+ * Negative controls run on every invocation (`--controls-only` runs only them), except
+ * `age-gate-overlap`, which runs only when the gated question is part of the run. Each injects CSS
+ * that re-creates one defect shape and must be caught.
+ *
+ * `/age-check` on the server `--start` brings up is the gate left unset. The question, the refusal
+ * and a misread setting are served by two more processes, because the page has no `?state=` fixture
+ * and the misread setting comes from the environment. Without `--start` those processes are measured
+ * only when the caller names their origin; otherwise the summary says they were not measured.
  */
 
 import { writeFileSync } from 'node:fs';
@@ -119,6 +125,45 @@ const LARGE_TEXT_PHONE_ROUTES = [
 const LARGE_TEXT_PHONE_WHY =
   'content wider than 360px fits a 768px window, so only a phone at 200% text shows it';
 
+/**
+ * Not the module's default of 18: a server that ignored `PRL_AGE_GATE_MINIMUM_AGE` would still render
+ * a question, and the expect string below would not match it.
+ */
+const AGE_GATE_ON_MINIMUM = 21;
+
+/**
+ * `/age-check` in `ROUTES` is the gate left unset. These are the states a visitor reaches only while
+ * it is on. The page already chooses the refusal with `declined`. A `declare` value that is not the
+ * threshold is ignored and the question renders again, so it is not a separate state. The misread
+ * setting is the error a visitor is shown, and it comes from the environment, not a query string.
+ * This route has no `?state=` fixture, so that panel is its own process.
+ */
+export const AGE_GATE_PAGES = [
+  {
+    route: '/age-check?next=/play',
+    state: 'question',
+    origin: 'age-gate',
+    expect: `are you ${String(AGE_GATE_ON_MINIMUM)} or older`,
+  },
+  {
+    route: '/age-check?next=/play&declined=yes',
+    state: 'refused',
+    origin: 'age-gate',
+    expect: 'The tables are not for you yet',
+  },
+  {
+    route: '/age-check?next=/play',
+    state: 'error',
+    origin: 'age-gate-error',
+    expect: 'could not be read',
+  },
+];
+
+const AGE_GATE_ROUTE_SET = new Set(AGE_GATE_PAGES.map((page) => page.route));
+
+const AGE_GATE_WHY =
+  'the age gate is on for these pages; the default server leaves it unset, which is a different screen';
+
 /** An error boundary returns 200 with good markup, so it counts as a failed render. */
 const ERROR_BOUNDARY_HEADINGS = [
   'this screen did not load',
@@ -177,10 +222,34 @@ const FLOOR_PER_MEASUREMENT = {
 };
 
 /**
- * The default run's own floors, since the rates above held its 100% pass to 1,680 pairs of 33,528:
- * about a third of each pass on 2026-11-26 (clip tests from `/` and two Legends routes only).
+ * About a third of each detector on the default run, which also measures the gated age check.
+ * Clip tests at 100% stay at 2,000: a third of that pass is lower, and only `/` and two Legends
+ * routes produce any.
  */
 const DEFAULT_RUN_FLOORS = {
+  main: {
+    textBoxes: 13585,
+    ownBox: 13585,
+    clipTests: 2000,
+    frameTests: 9665,
+    pairs: 11651,
+    breakTests: 84,
+  },
+  'large-text': {
+    textBoxes: 5247,
+    ownBox: 5247,
+    clipTests: 571,
+    frameTests: 3700,
+    pairs: 2170,
+    breakTests: 82,
+  },
+};
+
+/**
+ * The same run before the gated age check was in it. A run told to leave those cells out is held
+ * here: the table above counts work they added, and using it would refuse a sweep that skipped them.
+ */
+const UNGATED_RUN_FLOORS = {
   main: { textBoxes: 13150, ownBox: 13150, clipTests: 2000, frameTests: 9600, pairs: 11150, breakTests: 78 },
   'large-text': {
     textBoxes: 5050,
@@ -192,13 +261,31 @@ const DEFAULT_RUN_FLOORS = {
   },
 };
 
+/**
+ * Whole-run floors for how many gated states are in the matrix. All of them keep the measured
+ * table; none keeps the table from before they were added; a share is held to the same share of
+ * the difference. Narrowed runs do not come here — their floors scale by the per-measurement rate.
+ */
+export function runFloors(passId, gatedPages) {
+  const withGate = DEFAULT_RUN_FLOORS[passId];
+  const without = UNGATED_RUN_FLOORS[passId];
+  const all = AGE_GATE_PAGES.length;
+  if (gatedPages >= all) return withGate;
+  if (gatedPages <= 0) return without;
+  const scaled = {};
+  for (const key of Object.keys(withGate)) {
+    scaled[key] = Math.round(without[key] + ((withGate[key] - without[key]) * gatedPages) / all);
+  }
+  return scaled;
+}
+
 const COVERAGE = [
   ['textBoxes', 'text element(s) measured across the whole sweep'],
   ['ownBox', 'text blocks measured against their own box'],
   ['clipTests', 'text blocks measured against a clipping ancestor'],
   ['frameTests', 'text blocks measured against the frame drawn around them'],
   ['pairs', 'pairs of text blocks compared for a collision'],
-  ['breakTests', 'words on two lines or more judged for a tear letter by letter'],
+  ['breakTests', 'words on two lines or more judged for a tear'],
 ];
 
 /**
@@ -234,6 +321,7 @@ const appliesAtScale = (rule, scale) => rule.aboveScale === undefined || (scale 
  * @property {string} [theme] default dark
  * @property {boolean} [unhyphenated] measured with `NO_HYPHENATION`, as the phone cell is; also measured
  *   without it for the log only, since a Chrome with no dictionary catches it either way
+ * @property {{word: string, pieces: string[]}} [tear] text and exact pieces the control must produce
  */
 
 const NARROW_COACH = '.prl-play .prl-play__coach { inline-size: 15rem; }';
@@ -327,6 +415,42 @@ const CONTROLS = [
     css: '.prl-learn-page__lead { inline-size: 2ch; overflow-wrap: anywhere; }',
   },
   {
+    id: 'word-halves',
+    route: '/learn',
+    width: 1024,
+    expect: 'broken',
+    what: 'a plain word torn into two long pieces with its full stop still attached',
+    css: '#prl-layout-word-halves { inline-size: 11.05ch; text-indent: 5ch; overflow-wrap: anywhere; }',
+    tear: { word: 'aggressive.', pieces: ['aggres', 'sive.'] },
+  },
+  {
+    id: 'compound-tear',
+    route: '/learn',
+    width: 1024,
+    expect: 'broken',
+    what: 'a two-hyphen compound torn inside a constituent word',
+    css: '#prl-layout-compound-tear { inline-size: 9.05ch; word-break: break-all; }',
+    tear: { word: 'winner-take-all', pieces: ['winner-ta', 'ke-all'] },
+  },
+  {
+    id: 'digit-word-tear',
+    route: '/learn',
+    width: 1024,
+    expect: 'broken',
+    what: 'a word containing a digit torn inside its letters',
+    css: '#prl-layout-digit-word-tear { inline-size: 8.05ch; text-indent: 2ch; word-break: break-all; }',
+    tear: { word: '3-betting', pieces: ['3-bett', 'ing'] },
+  },
+  {
+    id: 'slash-compound-tear',
+    route: '/learn',
+    width: 1024,
+    expect: 'broken',
+    what: 'a slash compound split inside a segment that fits the column',
+    css: '#prl-layout-slash-compound-tear { inline-size: 8.05ch; overflow-wrap: break-word; }',
+    tear: { word: 'bet/check-raise', pieces: ['bet/chec', 'k-raise'] },
+  },
+  {
     id: 'root-in-px',
     route: '/learn',
     width: 1024,
@@ -375,6 +499,17 @@ const CONTROLS = [
     css:
       '.prl-home__way:first-child .prl-home__way-link ' +
       '{ inline-size: 120px; hyphens: auto; overflow-wrap: normal; }',
+  },
+  {
+    id: 'age-gate-overlap',
+    route: '/age-check?next=/play',
+    origin: 'age-gate',
+    state: 'question',
+    width: 1024,
+    expect: 'collision',
+    what: 'two in-flow blocks on the gated age check pulled over each other',
+    // The form sits under the caveats. A negative margin paints its label across the caveat's text.
+    css: '.prl-gate__form { margin-block-start: -6rem; }',
   },
 ];
 
@@ -434,6 +569,24 @@ export function parseTextIndent(raw, width) {
   return { px: length.endsWith('%') ? (n * width) / 100 : n, keywords };
 }
 
+/** Offsets are in code units so they can be used directly in a Range. */
+export function segmentsCrossingBreaks(pieces, hyphenated) {
+  const breaks = [];
+  let offset = 0;
+  for (let i = 0; i < pieces.length - 1; i += 1) {
+    offset += pieces[i].length;
+    if (!hyphenated[i]) breaks.push(offset);
+  }
+  const segments = pieces
+    .join('')
+    .matchAll(
+      /[\p{Script=Latin}0-9][\p{Script=Latin}\p{M}0-9\u00AD]*(?:['’][\p{Script=Latin}\p{M}0-9\u00AD]+)*/gu,
+    );
+  return Array.from(segments, (segment) => [segment.index, segment.index + segment[0].length]).filter(
+    ([start, end]) => breaks.some((point) => point > start && point < end),
+  );
+}
+
 // The walker measures and decides nothing. Comments inside it are part of the page script.
 
 const WALKER = String.raw`(() => {
@@ -443,6 +596,7 @@ const WALKER = String.raw`(() => {
   const foldWord = FOLD_WORD_ARGUMENT;
   const PIECES_SENT = PIECES_SENT_ARGUMENT;
   const parseTextIndent = PARSE_TEXT_INDENT_ARGUMENT;
+  const segmentsCrossingBreaks = SEGMENTS_CROSSING_BREAKS_ARGUMENT;
 
   const skipped = { ariaHidden: 0, visuallyHidden: 0, invisible: 0, offscreen: 0, inert: 0 };
 
@@ -668,27 +822,62 @@ const WALKER = String.raw`(() => {
     return lines;
   };
 
+  // A second unwrapped Range keeps the page's font shaping, which may change at a line break.
+  const narrowestUnwrappedWidth = (el, word, segments) => {
+    const probe = document.createElement('span');
+    probe.style.cssText =
+      'all:inherit;position:absolute;display:block;visibility:hidden;white-space:nowrap;' +
+      'inset:0 auto auto 0;inline-size:max-content;text-indent:0;transform:none';
+    probe.textContent = word;
+    el.append(probe);
+    try {
+      const range = document.createRange();
+      return Math.min(...segments.map(([start, end]) => {
+        range.setStart(probe.firstChild, start);
+        range.setEnd(probe.firstChild, end);
+        return Math.round(range.getBoundingClientRect().width * 100) / 100;
+      }));
+    } finally {
+      probe.remove();
+    }
+  };
+
   /** A word's characters grouped by the line each was painted on. Only run for a word that broke. */
-  const piecesOf = (node, start, word) => {
+  const piecesOf = (node, start, word, el, style) => {
     const pieces = [];
+    const hyphens = [];
+    const c = document.createRange();
     let piece = '';
     let at = null;
+    let drawnHyphen = false;
     let k = start;
     for (const ch of word) {
-      const c = document.createRange();
       c.setStart(node, k);
       c.setEnd(node, k + ch.length);
       k += ch.length;
-      const r = [...c.getClientRects()].find((x) => x.height > 0.5);
+      const glyphs = [...c.getClientRects()].filter((x) => x.height > 0.5);
+      // A Range starting after a soft hyphen can include that hyphen on the previous line.
+      const r = glyphs.findLast((g) => g.width > 0.5) ?? glyphs[0];
       if (r !== undefined && at !== null && Math.abs(r.top - at) > r.height / 2 && piece !== '') {
         pieces.push(piece);
+        hyphens.push(drawnHyphen);
         piece = '';
       }
-      if (r !== undefined) at = r.top;
+      if (r !== undefined) {
+        at = r.top;
+        // Chrome gives a drawn discretionary hyphen its own rectangle on the line of the letter.
+        drawnHyphen = style.hyphens !== 'none' && (
+          (ch === '\u00AD' && r.width > 0.5) ||
+          glyphs.some((g) => g !== r && g.width > 0.5 && Math.abs(g.top - r.top) < 0.5)
+        );
+      }
       piece += ch;
     }
     pieces.push(piece);
-    return { text: word.slice(0, 40), pieces: pieces.slice(0, PIECES_SENT) };
+    const measured = { text: word.slice(0, 40), pieces: pieces.slice(0, PIECES_SENT) };
+    const segments = segmentsCrossingBreaks(pieces, hyphens);
+    if (segments.length > 0) measured.segmentWidth = narrowestUnwrappedWidth(el, word, segments);
+    return measured;
   };
 
   const boxes = [];
@@ -730,7 +919,7 @@ const WALKER = String.raw`(() => {
       }
     }
 
-    // Own text nodes only. A container's text is its children's business.
+    // Own text nodes keep explicit <wbr> boundaries out of a measured word.
     const own = [];
     for (const node of el.childNodes) {
       if (node.nodeType === 3 && /\S/u.test(node.nodeValue)) own.push(node);
@@ -745,8 +934,7 @@ const WALKER = String.raw`(() => {
       skipped.invisible += 1;
       continue;
     }
-    // Hidden from a screen reader, not from the eye: such text is measured, and Node judges it only
-    // for a word broken letter by letter, since its overlaps are often decorative by design.
+    // Aria-hidden text is still read by sight, even when it overlaps other text decoratively.
     const silent = el.closest('[aria-hidden="true"]') !== null;
     if (el.closest('[hidden], [inert], details:not([open]) > *:not(summary), dialog:not([open])') !== null) {
       skipped.inert += 1;
@@ -773,6 +961,7 @@ const WALKER = String.raw`(() => {
     // Which lines hanging or each-line indents is not measured, so no piece is placed on a line.
     const firstTop = indent.px === 0 || indent.keywords ? null : firstLineTop(block);
     const preserved = preservesSpaces(style);
+    const fill = style.wordBreak === 'break-all' || style.lineBreak === 'anywhere';
 
     // Glyph rectangles, and the widest word, from the text nodes themselves.
     const rects = [];
@@ -802,7 +991,7 @@ const WALKER = String.raw`(() => {
         foldWord(widest, match[0].slice(0, 40), pieces, firstTop);
         const shown = pieces.filter((r) => r.width > 0.5 && r.height > 0.5);
         if (preserved) for (const r of shown) addInk(ink, r);
-        if (lineCount(shown) > 1) broken.push(piecesOf(node, match.index, match[0]));
+        if (lineCount(shown) > 1) broken.push(piecesOf(node, match.index, match[0], el, style));
         match = pattern.exec(value);
       }
     }
@@ -847,7 +1036,13 @@ const WALKER = String.raw`(() => {
       blockScrolls: scrollsHorizontally(blockStyle),
       ellipsis: style.textOverflow === 'ellipsis' || blockStyle.textOverflow === 'ellipsis',
       broken,
-      fills: style.wordBreak === 'break-all' || style.lineBreak === 'anywhere' || style.hyphens === 'auto',
+      fills: fill || style.hyphens === 'auto',
+      wrapStyle: broken.length === 0 ? undefined : {
+        overflowWrap: style.overflowWrap,
+        wordBreak: style.wordBreak,
+        lineBreak: style.lineBreak,
+        hyphens: style.hyphens,
+      },
       exempt,
     };
     if (preserved && ink.length > 0) measured.ink = ink.map(asRect);
@@ -962,7 +1157,7 @@ export function clippedRects(rects, clips) {
 const glyphsOf = (box) => box.ink ?? box.rects;
 
 /** A break after one of these is the text's own break opportunity, not a word torn apart. */
-const BREAK_AFTER = /[-\u00AD\u2010\u2013\u2014/]$/u;
+const BREAK_AFTER = /[-\u00AD\u2010\u2013\u2014/._:?&=@\u200B]$/u;
 
 /**
  * Two short pieces, or most of three or more, so one longer piece cannot clear "Br|illi|an|t" while
@@ -989,6 +1184,13 @@ export function letterByLetter(pieces, fills = false) {
   }
   if (run.length > 0) runs.push(run);
   return runs.find((r) => isTorn(r, fills)) ?? null;
+}
+
+function hasTear(word, box) {
+  return (
+    (word.segmentWidth !== undefined && word.segmentWidth <= box.content.w) ||
+    letterByLetter(word.pieces, box.fills === true) !== null
+  );
 }
 
 /** The widest piece on the first line or a later one, whichever is shortest of its own line's room. */
@@ -1052,7 +1254,7 @@ export function findTextDefects(measurement, context = {}, exemptions = EXEMPTIO
     for (const word of box.broken ?? []) {
       if (!Array.isArray(word.pieces) || word.pieces.length < 2) continue;
       counts.breakTests += 1;
-      if (reported || letterByLetter(word.pieces, box.fills === true) === null) continue;
+      if (reported || !hasTear(word, box)) continue;
       reported = true;
       if (exemptFor(box, 'broken') !== null) continue;
       add('broken', {
@@ -1060,6 +1262,7 @@ export function findTextDefects(measurement, context = {}, exemptions = EXEMPTIO
         text: box.text,
         word: word.text,
         pieces: word.pieces,
+        wrapStyle: box.wrapStyle,
         ariaHidden: ariaHidden.includes(box),
       });
     }
@@ -1217,7 +1420,8 @@ export function findTextDefects(measurement, context = {}, exemptions = EXEMPTIO
 export function formatFinding(finding) {
   const scale =
     finding.scale === undefined || finding.scale === 1 ? '' : `  ${String(finding.scale * 100)}% text`;
-  const where = `${finding.route}  ${finding.theme}  ${String(finding.width)}px${scale}`;
+  const state = finding.state === undefined ? '' : `  ${finding.state}`;
+  const where = `${finding.route}${state}  ${finding.theme}  ${String(finding.width)}px${scale}`;
   const quote = finding.text === '' ? '' : `  "${finding.text}"`;
   switch (finding.check) {
     case 'squeezed':
@@ -1229,10 +1433,16 @@ export function formatFinding(finding) {
     case 'broken': {
       const count = String(finding.pieces.length);
       const lines = finding.pieces.length >= PIECES_SENT ? `at least ${count}` : count;
+      const style = finding.wrapStyle;
+      const wrapping =
+        style === undefined
+          ? ''
+          : `\n      overflow-wrap: ${style.overflowWrap}; word-break: ${style.wordBreak}; ` +
+            `line-break: ${style.lineBreak}; hyphens: ${style.hyphens}`;
       return (
         `${where}\n      BROKEN     ${finding.sel}${quote}${finding.ariaHidden ? ' (aria-hidden)' : ''}\n` +
         `      the word "${finding.word}" is torn over ${lines} lines: ` +
-        `${finding.pieces.slice(0, 12).join(' | ')}`
+        `${finding.pieces.slice(0, 12).join(' | ')}${wrapping}`
       );
     }
     case 'escapes':
@@ -1273,8 +1483,10 @@ export function formatFinding(finding) {
 
 const DEFAULTS = {
   // 3463 is free. 3000/3001 app and API, 3456/3465/3467 test:ax, 3457 test:csp, 3458/3459 age gate,
-  // 3462 contrast, 3464 test:keyboard.
+  // 3462 contrast, 3464 test:keyboard. 3466 and 3468 serve /age-check with the gate on.
   baseUrl: process.env.PRL_LAYOUT_ORIGIN ?? 'http://127.0.0.1:3463',
+  ageGateUrl: process.env.PRL_LAYOUT_AGE_GATE_ORIGIN ?? 'http://127.0.0.1:3466',
+  ageGateErrorUrl: process.env.PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN ?? 'http://127.0.0.1:3468',
   start: false,
   headful: false,
   readyTimeoutSeconds: 120,
@@ -1306,7 +1518,13 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
 
   Server
     --base-url <url>      web app origin                   (default ${DEFAULTS.baseUrl})
-    --start               start the built web app rather than using one already running
+    --age-gate-url <url>  /age-check with the gate on      (default ${DEFAULTS.ageGateUrl})
+    --age-gate-error-url <url>
+                          /age-check with a misread setting (default ${DEFAULTS.ageGateErrorUrl})
+    --start               start the built web app, and the gated age-check servers, rather than
+                          using ones already running. Without it, a gated server is measured only
+                          when its flag or PRL_LAYOUT_AGE_GATE_ORIGIN /
+                          PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN is set; otherwise those cells are skipped
     --ready-timeout <s>   how long to wait for it          (default ${DEFAULTS.readyTimeoutSeconds})
 
   Scope
@@ -1331,13 +1549,27 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     -h, --help            this text
 
   Exits 0 when nothing collided, escaped, was clipped, spilled past a drawn frame,
-  was squeezed or was broken letter by letter, every negative control was caught and
+  was squeezed or was torn mid-word, every negative control was caught and
   every exemption a full pass could reach was used. Each exemption is printed with
   its reason on every run.
 `;
 
-export function parseArgs(argv) {
-  const options = { ...DEFAULTS, help: false };
+/** A non-empty origin is a caller asking for that gated server. Whitespace is not an origin. */
+const originAsked = (value) => typeof value === 'string' && value.trim() !== '';
+
+const namedOrigin = (value, fallback) => (originAsked(value) ? value.trim() : fallback);
+
+export function parseArgs(argv, env = process.env) {
+  const options = {
+    ...DEFAULTS,
+    baseUrl: namedOrigin(env.PRL_LAYOUT_ORIGIN, 'http://127.0.0.1:3463'),
+    ageGateUrl: namedOrigin(env.PRL_LAYOUT_AGE_GATE_ORIGIN, 'http://127.0.0.1:3466'),
+    ageGateErrorUrl: namedOrigin(env.PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN, 'http://127.0.0.1:3468'),
+    // Set only by an explicit origin. The defaults above are not a request to measure them.
+    ageGateOriginSet: originAsked(env.PRL_LAYOUT_AGE_GATE_ORIGIN),
+    ageGateErrorOriginSet: originAsked(env.PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN),
+    help: false,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--') continue;
@@ -1366,6 +1598,14 @@ export function parseArgs(argv) {
         break;
       case '--base-url':
         options.baseUrl = need();
+        break;
+      case '--age-gate-url':
+        options.ageGateUrl = need();
+        options.ageGateOriginSet = true;
+        break;
+      case '--age-gate-error-url':
+        options.ageGateErrorUrl = need();
+        options.ageGateErrorOriginSet = true;
         break;
       case '--out':
         options.out = need();
@@ -1430,24 +1670,101 @@ export function fontSizesFor(scale) {
   return { standard: ROOT_FONT_SIZE * scale, fixed: Math.round(FIXED_FONT_SIZE * scale) };
 }
 
+const AGE_GATE_ORIGIN_ENV = {
+  'age-gate': 'PRL_LAYOUT_AGE_GATE_ORIGIN',
+  'age-gate-error': 'PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN',
+};
+
+/**
+ * `--start` measures both gated servers, which is how verify runs. Otherwise only an origin the
+ * caller named, by flag or by its variable — the default ports are not a request for them.
+ */
+export function ageGateOrigins(options) {
+  if (options.start === true) return new Set(['age-gate', 'age-gate-error']);
+  const origins = new Set();
+  if (options.ageGateOriginSet === true) origins.add('age-gate');
+  if (options.ageGateErrorOriginSet === true) origins.add('age-gate-error');
+  return origins;
+}
+
+/** Gated pages whose server this run is measuring, narrowed by `--routes` when that was set. */
+export function ageGatePages(options) {
+  const origins = ageGateOrigins(options);
+  const pages = AGE_GATE_PAGES.filter((page) => origins.has(page.origin));
+  if (options.routes === null) return pages;
+  return pages.filter((page) => options.routes.includes(page.route));
+}
+
+/** Controls that inject into a server this run is not measuring are left out, and the summary says so. */
+export function controlsFor(options) {
+  const origins = ageGateOrigins(options);
+  return CONTROLS.filter((control) => control.origin === undefined || origins.has(control.origin));
+}
+
+/**
+ * What a run left unmeasured, and why. Null when every gated state is in the run. A quiet skip
+ * would let a pass that never opened the gate look like one that measured it.
+ */
+export function ageGateSkipLine(options) {
+  const measured = ageGateOrigins(options);
+  const missing = AGE_GATE_PAGES.filter((page) => !measured.has(page.origin));
+  if (missing.length === 0) return null;
+  const states = missing.map((page) => page.state).join(', ');
+  const missingOrigins = [...new Set(missing.map((page) => page.origin))];
+  const controls =
+    options.selfTest === true
+      ? CONTROLS.filter((control) => missingOrigins.includes(control.origin)).map((control) => control.id)
+      : [];
+  const controlText = controls.length === 0 ? '' : ` and control ${controls.join(', ')}`;
+  const envs = missingOrigins.map((origin) => AGE_GATE_ORIGIN_ENV[origin]);
+  const why =
+    envs.length === 2
+      ? `neither ${envs[0]} nor ${envs[1]} is set, and --start was not passed`
+      : `${envs[0]} is not set, and --start was not passed`;
+  return `not measured: gated /age-check (${states})${controlText} — ${why}`;
+}
+
+/**
+ * One block per origin. Question and refusal share a server; the misread setting cannot, because
+ * `problems` is read from the environment.
+ */
+function ageGateBlocks(pages, themes, widths, extra = {}) {
+  if (pages.length === 0) return [];
+  const why = extra.unhyphenated === true ? `${AGE_GATE_WHY} ${LARGE_TEXT_PHONE_WHY}` : AGE_GATE_WHY;
+  const origins = [...new Set(pages.map((page) => page.origin))];
+  return origins.map((origin) => ({
+    pages: pages.filter((page) => page.origin === origin),
+    themes,
+    widths,
+    origin,
+    why,
+    ...(extra.unhyphenated === true ? { unhyphenated: true } : {}),
+  }));
+}
+
 /**
  * The passes a run measures. `narrowed` marks a pass that left out part of its own matrix, which
  * cannot prove an exemption stale.
  */
 export function sweepPasses(options) {
-  const routes = options.routes ?? ROUTES;
+  const requested = options.routes ?? ROUTES;
+  // A gated path on the default server is the gate-off page, already swept as `/age-check`.
+  const routes = requested.filter((route) => !AGE_GATE_ROUTE_SET.has(route));
   const asked = options.widths !== null || options.themes !== null || options.textScaleGiven === true;
   // Only the run with none of the four scope flags is held to DEFAULT_RUN_FLOORS.
   const whole = !asked && options.routes === null;
+  const pages = ageGatePages(options);
+  const mainThemes = options.themes ?? THEMES;
+  const mainWidths = options.widths ?? WIDTHS;
   const main = {
     id: 'main',
     scale: options.textScale,
     routes,
-    themes: options.themes ?? THEMES,
-    widths: options.widths ?? WIDTHS,
-    also: [],
+    themes: mainThemes,
+    widths: mainWidths,
+    also: ageGateBlocks(pages, mainThemes, mainWidths),
     narrowed: options.routes !== null || options.widths !== null || options.themes !== null,
-    floors: whole ? DEFAULT_RUN_FLOORS.main : null,
+    floors: whole ? runFloors('main', pages.length) : null,
   };
   if (asked) return [main];
   const phoneRoutes = LARGE_TEXT_PHONE_ROUTES.filter((route) => routes.includes(route));
@@ -1463,27 +1780,44 @@ export function sweepPasses(options) {
     routes,
     themes: LARGE_TEXT.themes,
     widths: LARGE_TEXT.widths,
-    also: phoneRoutes.length === 0 ? [] : [{ ...phone, why: LARGE_TEXT_PHONE_WHY }],
+    also: [
+      ...(phoneRoutes.length === 0 ? [] : [{ ...phone, why: LARGE_TEXT_PHONE_WHY }]),
+      ...ageGateBlocks(pages, LARGE_TEXT.themes, LARGE_TEXT.widths),
+      ...ageGateBlocks(pages, LARGE_TEXT.themes, [LARGE_TEXT.phoneWidth], { unhyphenated: true }),
+    ],
     narrowed: options.routes !== null,
-    floors: whole ? DEFAULT_RUN_FLOORS['large-text'] : null,
+    floors: whole ? runFloors('large-text', pages.length) : null,
   };
   return [main, large];
 }
 
 /** A pass's own matrix, then each further block of cells it measures at the same text size. */
 export function passBlocks(pass) {
-  return [{ routes: pass.routes, themes: pass.themes, widths: pass.widths }, ...(pass.also ?? [])];
+  // A run that names only gated paths has nothing to load from the default server.
+  const head =
+    pass.routes.length === 0 ? [] : [{ routes: pass.routes, themes: pass.themes, widths: pass.widths }];
+  return [...head, ...(pass.also ?? [])];
 }
 
-const blockCells = (block) => block.routes.length * block.themes.length * block.widths.length;
+/** Route strings, or the gated pages a block names when it is served by another origin. */
+export function blockPages(block) {
+  if (block.pages !== undefined) return block.pages;
+  return block.routes.map((route) => ({ route }));
+}
+
+const blockCells = (block) => blockPages(block).length * block.themes.length * block.widths.length;
 
 export function sweepMatrix(options) {
   const out = [];
   for (const pass of sweepPasses(options)) {
     for (const block of passBlocks(pass)) {
-      for (const route of block.routes) {
+      for (const spec of blockPages(block)) {
         for (const theme of block.themes) {
-          for (const width of block.widths) out.push({ route, theme, width, scale: pass.scale });
+          for (const width of block.widths) {
+            const cell = { route: spec.route, theme, width, scale: pass.scale };
+            if (spec.state !== undefined) cell.state = spec.state;
+            out.push(cell);
+          }
         }
       }
     }
@@ -1736,7 +2070,8 @@ const walkerSource = () =>
     .replace('FRAME_SIDES_ARGUMENT', () => String(frameSides))
     .replace('FOLD_WORD_ARGUMENT', () => String(foldWord))
     .replace('PIECES_SENT_ARGUMENT', String(PIECES_SENT))
-    .replace('PARSE_TEXT_INDENT_ARGUMENT', () => String(parseTextIndent));
+    .replace('PARSE_TEXT_INDENT_ARGUMENT', () => String(parseTextIndent))
+    .replace('SEGMENTS_CROSSING_BREAKS_ARGUMENT', () => String(segmentsCrossingBreaks));
 
 let dumpCount = 0;
 
@@ -1797,11 +2132,46 @@ async function refuseHyphenation(page, route) {
 async function controlFindings(page, baseUrl, control, scale, unhyphenated = control.unhyphenated === true) {
   await page.setTextScale(scale);
   await openPage(page, `${baseUrl}${control.route}`, unhyphenated);
+  const marker = AGE_GATE_PAGES.find(
+    (entry) =>
+      entry.route === control.route && entry.origin === control.origin && entry.state === control.state,
+  );
+  // A gate-off page has no form to pull over the caveat, so a miss would not prove the detector.
+  if (marker !== undefined) {
+    const text = await page.evaluate('document.body.innerText');
+    if (!text.includes(marker.expect)) {
+      return { findings: [], measurement: { counts: { textBoxes: 0 } }, wrongState: marker.expect };
+    }
+  }
+  if (control.tear !== undefined) {
+    await page.evaluate(
+      `(() => {
+        const fixture = document.createElement('p');
+        fixture.id = ${JSON.stringify(`prl-layout-${control.id}`)};
+        fixture.className = 'prl-layout-tear-fixture';
+        fixture.textContent = ${JSON.stringify(control.tear.word)};
+        document.querySelector('main').prepend(fixture);
+      })()`,
+    );
+    await injectSheet(
+      page,
+      '.prl-layout-tear-fixture { font: 1rem/1.5 monospace; font-variant-ligatures: none; ' +
+        'white-space: normal; hyphens: manual; overflow-wrap: normal; word-break: normal; }',
+    );
+  }
   await injectSheet(page, control.css);
   const theme = control.theme ?? 'dark';
   const { measurement, context } = await measure(page, control.route, theme, control.width, unhyphenated);
+  if (control.state !== undefined) context.state = control.state;
   const { findings } = findTextDefects(measurement, context);
-  return { findings: findings.filter((f) => f.check === control.expect), measurement };
+  return {
+    findings: findings.filter(
+      (f) =>
+        f.check === control.expect &&
+        (control.tear === undefined || f.sel.includes(`p#prl-layout-${control.id}.`)),
+    ),
+    measurement,
+  };
 }
 
 /**
@@ -1809,19 +2179,63 @@ async function controlFindings(page, baseUrl, control, scale, unhyphenated = con
  * or it is catching an ordinary defect and no longer proves the larger text was measured.
  */
 export function judgeControl(control, atScale, atDefaultSize) {
-  if (atScale.length === 0) return { caught: false, why: 'missed' };
+  const tear = control.tear;
+  const hit = atScale.some(
+    (f) =>
+      tear === undefined ||
+      (f.word === tear.word &&
+        f.pieces?.length === tear.pieces.length &&
+        tear.pieces.every((piece, i) => piece === f.pieces[i])),
+  );
+  if (!hit) return { caught: false, why: 'missed' };
   if (control.scale !== undefined && !(atDefaultSize?.length === 0)) {
     return { caught: false, why: 'fires at 100% text' };
   }
   return { caught: true, why: '' };
 }
 
-/** Each control returns whether it was caught and the measurement, so a pass prints its evidence. */
-async function runControls(page, baseUrl, runScale) {
+/** The server a block or a control is measured against. Unset means the default, gate-off, server. */
+function originUrl(options, origin) {
+  if (origin === 'age-gate') return options.ageGateUrl;
+  if (origin === 'age-gate-error') return options.ageGateErrorUrl;
+  return options.baseUrl;
+}
+
+/** Which gated servers this run has to reach: the sweep's pages, and a control that injects into one. */
+function originsNeeded(options) {
+  const origins = new Set();
+  if (!options.controlsOnly) {
+    for (const page of ageGatePages(options)) origins.add(page.origin);
+  }
+  if (options.selfTest) {
+    for (const control of controlsFor(options)) {
+      if (control.origin !== undefined) origins.add(control.origin);
+    }
+  }
+  return origins;
+}
+
+/**
+ * Every gate variable is set, so a stray value in the environment cannot change the page. A minimum
+ * that is not a whole number still shows the gate and renders the problems panel.
+ */
+function ageGateServerEnv(port, broken) {
+  return {
+    NODE_ENV: 'production',
+    PORT: String(port),
+    PRL_AGE_GATE: 'on',
+    PRL_AGE_GATE_MINIMUM_AGE: broken ? 'nope' : String(AGE_GATE_ON_MINIMUM),
+    PRL_AGE_GATE_SCOPE: 'play',
+    PRL_AGE_GATE_JURISDICTION: '',
+  };
+}
+
+async function runControls(page, options, runScale) {
   const results = [];
-  for (const control of CONTROLS) {
+  for (const control of controlsFor(options)) {
     const scale = control.scale ?? runScale;
-    const { findings, measurement } = await controlFindings(page, baseUrl, control, scale);
+    const baseUrl = originUrl(options, control.origin);
+    const { findings, measurement, wrongState } = await controlFindings(page, baseUrl, control, scale);
     const result = {
       id: control.id,
       what: control.what,
@@ -1832,6 +2246,13 @@ async function runControls(page, baseUrl, runScale) {
       evidence: findings.slice(0, 2),
       textBoxes: measurement.counts.textBoxes,
     };
+    if (wrongState !== undefined) {
+      result.caught = false;
+      result.why = 'wrong state';
+      result.wrongState = wrongState;
+      results.push(result);
+      continue;
+    }
     let atOne;
     if (control.scale !== undefined) {
       atOne = (await controlFindings(page, baseUrl, control, 1)).findings;
@@ -1870,18 +2291,21 @@ function newTally(pass) {
     },
     measurementsWanted: passBlocks(pass).reduce((sum, block) => sum + blockCells(block), 0),
     routesLoaded: 0,
-    routesWanted: passBlocks(pass).reduce((sum, block) => sum + block.routes.length * block.themes.length, 0),
+    routesWanted: passBlocks(pass).reduce(
+      (sum, block) => sum + blockPages(block).length * block.themes.length,
+      0,
+    ),
     textSize: { scale: pass.scale, method: 'not applied' },
   };
 }
 
-async function sweepPass(page, baseUrl, pass, tally, findings, failures, suppressed) {
+async function sweepPass(page, baseUrl, origins, pass, tally, findings, failures, suppressed) {
   const label = textSizeLabel(pass.scale);
   await page.setTextScale(pass.scale);
   tally.textSize.method = page.textSizeMethod;
   const size = (block) =>
     [
-      `${String(block.routes.length)} route(s)`,
+      `${String(blockPages(block).length)} route(s)`,
       `${String(block.themes.length)} theme(s)`,
       `${String(block.widths.length)} width(s)`,
     ].join(' x ');
@@ -1892,28 +2316,50 @@ async function sweepPass(page, baseUrl, pass, tally, findings, failures, suppres
       const widths = block.widths.map((w) => `${String(w)}px`).join(', ');
       const hyphens = block.unhyphenated === true ? ', hyphenation off' : '';
       console.log(`  then at ${widths}, ${block.themes.join(', ')}${hyphens}`);
-      console.log(dim(`  on ${block.routes.join(', ')}`));
+      const names = blockPages(block).map((spec) =>
+        spec.state === undefined ? spec.route : `${spec.route} [${spec.state}]`,
+      );
+      console.log(dim(`  on ${names.join(', ')}`));
       console.log(dim(`  because ${block.why}`));
     }
-    await sweepBlock(page, baseUrl, label, block, tally, findings, failures, suppressed);
+    await sweepBlock(page, baseUrl, origins, label, block, tally, findings, failures, suppressed);
   }
 }
 
-async function sweepBlock(page, baseUrl, label, block, tally, findings, failures, suppressed) {
-  for (const route of block.routes) {
+async function sweepBlock(page, baseUrl, origins, label, block, tally, findings, failures, suppressed) {
+  const origin = block.origin === undefined ? baseUrl : origins[block.origin];
+  for (const spec of blockPages(block)) {
     const perRoute = [];
+    const name = spec.state === undefined ? spec.route : `${spec.route} [${spec.state}]`;
     for (const theme of block.themes) {
       try {
-        await openPage(page, `${baseUrl}${route}`, block.unhyphenated === true);
+        await openPage(page, `${origin}${spec.route}`, block.unhyphenated === true);
       } catch (error) {
         const why = error instanceof Error ? error.message : String(error);
-        failures.push(`${route} (${theme}, ${label}) did not load: ${why}`);
+        failures.push(`${name} (${theme}, ${label}) did not load: ${why}`);
         continue;
+      }
+      if (spec.expect !== undefined) {
+        const text = await page.evaluate('document.body.innerText');
+        if (!text.includes(spec.expect)) {
+          failures.push(
+            `${name} (${theme}, ${label}) is not the ${spec.state} state: the page did not contain ` +
+              `"${spec.expect}"`,
+          );
+          continue;
+        }
       }
       let loaded = true;
       for (const width of block.widths) {
-        const { measurement, context } = await measure(page, route, theme, width, block.unhyphenated);
-        const where = `${route} (${theme}, ${String(width)}px, ${label})`;
+        const context = {
+          route: spec.route,
+          theme,
+          width,
+          scale: page.textScale,
+          ...(spec.state === undefined ? {} : { state: spec.state }),
+        };
+        const { measurement } = await measure(page, spec.route, theme, width, block.unhyphenated);
+        const where = `${name} (${theme}, ${String(width)}px, ${label})`;
         const heading = measurement.heading;
         if (ERROR_BOUNDARY_HEADINGS.some((boundary) => heading.startsWith(boundary))) {
           failures.push(`${where} rendered an error boundary ("${heading}") — nothing on it was measured`);
@@ -1949,7 +2395,7 @@ async function sweepBlock(page, baseUrl, label, block, tally, findings, failures
     const hits = perRoute.reduce((sum, entry) => sum + entry.findings, 0);
     const mark = hits === 0 ? green('ok  ') : red('FAIL');
     console.log(
-      `  ${mark} ${route.padEnd(36)} ${dim(`${String(perRoute.length)} measurement(s), ${String(hits)} finding(s)`)}`,
+      `  ${mark} ${name.padEnd(36)} ${dim(`${String(perRoute.length)} measurement(s), ${String(hits)} finding(s)`)}`,
     );
   }
 }
@@ -1980,11 +2426,16 @@ function printControl(result, failures) {
     return;
   }
   const where = `${result.route} at ${String(result.width)}px${size}`;
-  if (result.why === 'missed') {
+  if (result.why === 'wrong state') {
+    failures.push(
+      `negative control "${result.id}" did not open the gated page: expected "${result.wrongState}" on ${where}`,
+    );
+  } else if (result.why === 'missed') {
     failures.push(
       `negative control "${result.id}" was NOT caught: ${result.what} produced no ` +
         `${result.expect} finding on ${where}`,
     );
+    for (const finding of result.evidence.slice(0, 1)) console.log(dim(formatFinding(finding)));
   } else {
     failures.push(
       `negative control "${result.id}" fires at 100% text too, so it no longer proves the larger ` +
@@ -1993,6 +2444,15 @@ function printControl(result, failures) {
     );
   }
 }
+
+const WEB_BUSY =
+  '--start measures a web app this run started, so it will not score one it did not. Stop it, ' +
+  'pass another --base-url, or leave out --start to measure that server on purpose.';
+
+/** The gated server's refusal names its own variable. The web app's sentence is pinned separately. */
+const gatedBusy = (envName) =>
+  '--start measures a web app this run started, so it will not score one it did not. Stop it, ' +
+  `pass another ${envName}, or leave out --start to measure that server on purpose.`;
 
 async function main() {
   let options;
@@ -2013,7 +2473,13 @@ async function main() {
   console.log(bold('\nPoker Risk Lab painted-text audit'));
   console.log(yellow('  Where the GLYPHS landed, from Range.getClientRects() — not where the'));
   console.log(yellow('  boxes are. A collapsed grid track does not overlap anything; its text does.'));
-  console.log(dim(`  ${options.baseUrl}\n`));
+  console.log(dim(`  ${options.baseUrl}`));
+  const origins = {
+    'age-gate': options.ageGateUrl,
+    'age-gate-error': options.ageGateErrorUrl,
+  };
+  for (const origin of originsNeeded(options)) console.log(dim(`  ${origin}: ${origins[origin]}`));
+  console.log('');
 
   const passes = sweepPasses(options);
   const tallies = passes.map(newTally);
@@ -2026,19 +2492,42 @@ async function main() {
 
   try {
     if (options.start) {
-      await refuseOccupiedPort(
-        options.baseUrl,
-        '--start measures a web app this run started, so it will not score one it did not. Stop it, ' +
-          'pass another --base-url, or leave out --start to measure that server on purpose.',
-      );
-      const web = new ManagedServer('web', ['--filter', '@prl/web', 'start'], options.baseUrl, {
-        NODE_ENV: 'production',
-        PORT: new URL(options.baseUrl).port === '' ? '3000' : new URL(options.baseUrl).port,
-      });
-      servers.push(web);
-      console.log(dim(`  starting the built web app on ${options.baseUrl} ...`));
-      web.start();
-      await web.waitUntilReady(options.readyTimeoutSeconds);
+      const portOf = (url) => {
+        const port = new URL(url).port;
+        return port === '' ? '3000' : port;
+      };
+      const specs = [
+        {
+          label: 'web',
+          url: options.baseUrl,
+          advice: WEB_BUSY,
+          env: { NODE_ENV: 'production', PORT: portOf(options.baseUrl) },
+        },
+      ];
+      if (originsNeeded(options).has('age-gate')) {
+        specs.push({
+          label: 'web (age gate on)',
+          url: options.ageGateUrl,
+          advice: gatedBusy('PRL_LAYOUT_AGE_GATE_ORIGIN'),
+          env: ageGateServerEnv(portOf(options.ageGateUrl), false),
+        });
+      }
+      if (originsNeeded(options).has('age-gate-error')) {
+        specs.push({
+          label: 'web (age gate misconfigured)',
+          url: options.ageGateErrorUrl,
+          advice: gatedBusy('PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN'),
+          env: ageGateServerEnv(portOf(options.ageGateErrorUrl), true),
+        });
+      }
+      for (const spec of specs) await refuseOccupiedPort(spec.url, spec.advice);
+      for (const spec of specs) {
+        const server = new ManagedServer(spec.label, ['--filter', '@prl/web', 'start'], spec.url, spec.env);
+        servers.push(server);
+        console.log(dim(`  starting ${spec.label} on ${spec.url} ...`));
+        server.start();
+      }
+      await Promise.all(servers.map((server) => server.waitUntilReady(options.readyTimeoutSeconds)));
     } else {
       const probe = await fetch(options.baseUrl, { headers: { accept: 'text/html' } }).catch(() => null);
       if (probe === null || !probe.ok) {
@@ -2046,12 +2535,20 @@ async function main() {
         console.error(dim('  pnpm --filter @prl/web build && pnpm --filter @prl/web start\n'));
         process.exit(1);
       }
+      for (const origin of originsNeeded(options)) {
+        const url = origins[origin];
+        const gated = await fetch(url, { headers: { accept: 'text/html' } }).catch(() => null);
+        if (gated === null || !gated.ok) {
+          // Thrown, not an early exit, so the summary still names any gated state this run left out.
+          throw new Error(`${url} is not serving the gated age check. Start it, or pass --start.`);
+        }
+      }
     }
 
     await withPage(options.headful, target, passes[0].scale, async (page) => {
       if (options.selfTest) {
         console.log(bold('\nNegative controls — a defect of each shape, put back into a real page'));
-        for (const result of await runControls(page, options.baseUrl, passes[0].scale)) {
+        for (const result of await runControls(page, options, passes[0].scale)) {
           controlResults.push(result);
           printControl(result, failures);
         }
@@ -2060,7 +2557,7 @@ async function main() {
       if (options.controlsOnly) return;
 
       for (const [k, pass] of passes.entries()) {
-        await sweepPass(page, options.baseUrl, pass, tallies[k], findings, failures, suppressed);
+        await sweepPass(page, options.baseUrl, origins, pass, tallies[k], findings, failures, suppressed);
       }
     });
   } catch (error) {
@@ -2083,6 +2580,8 @@ async function main() {
   }
 
   console.log(bold('\nSummary'));
+  const skippedGate = ageGateSkipLine(options);
+  if (skippedGate !== null) console.log(`  ${skippedGate}`);
   for (const [k, tally] of options.controlsOnly ? [] : tallies.entries()) {
     console.log(
       `  text size           ${textSizeLabel(tally.textSize.scale)} ` +

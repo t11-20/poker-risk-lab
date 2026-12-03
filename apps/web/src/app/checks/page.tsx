@@ -2,6 +2,7 @@
 
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
+import { BreakableText } from '@/components/BreakableText.tsx';
 import { PROOF } from '@/lib/checks.ts';
 import '@/styles/page.css';
 import '@/styles/checks.css';
@@ -31,7 +32,9 @@ export default function ChecksPage(): ReactElement {
             <dt className="prl-checks__claim">{entry.claim}</dt>
             <dd className="prl-checks__detail">
               {entry.detail}
-              <code className="prl-checks__command">{entry.check}</code>
+              <code className="prl-checks__command">
+                <BreakableText>{entry.check}</BreakableText>
+              </code>
             </dd>
           </div>
         ))}
