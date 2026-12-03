@@ -234,6 +234,24 @@ describe('the counts the product prints about itself', () => {
     assert.equal(counted, stats.quizQuestions, 'contentStats must agree with the bundle it counted');
     assert.ok(counted > 0, 'a sweep of nothing is not a pass');
   });
+
+  it('matches the content line the verification record quotes from the scenarios test', () => {
+    // Nothing else reads that line, so it would drift silently whenever the content changes.
+    const record = readFileSync(join(SRC, '..', '..', '..', 'docs', 'VERIFICATION.md'), 'utf8');
+    const line =
+      /(\d+) lessons · (\d+) quizzes \((\d+) questions\) · (\d+) scenarios · (\d+) glossary terms · (\d+) topics/u.exec(
+        record,
+      );
+    assert.ok(line !== null, 'docs/VERIFICATION.md no longer quotes the content line; this check went blind');
+    assert.deepEqual(line.slice(1).map(Number), [
+      stats.lessons,
+      stats.quizzes,
+      stats.quizQuestions,
+      stats.scenarios,
+      stats.glossaryTerms,
+      stats.topicsCovered,
+    ]);
+  });
 });
 
 describe('/record says how many counts and lists it shows', () => {
