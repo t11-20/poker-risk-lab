@@ -28,13 +28,13 @@
         "kind": "multipleChoice",
         "id": "hand-flow-q2",
         "prompt": "How many betting rounds are there in a hand that runs all the way to showdown?",
-        "options": ["Three", "Four", "Five", "Two"],
-        "correctIndex": 1,
+        "options": ["Three", "Five", "Four", "Two"],
+        "correctIndex": 2,
         "explanation": "There is a betting round before the flop, one after the flop, one after the turn and one after the river: four in total. The pattern is that every time new information arrives, the players get to act on it.",
         "optionNotes": [
           "Three counts the postflop streets and forgets that the preflop round is a betting round too.",
-          "Correct: preflop, flop, turn and river.",
           "Five would require a fifth street. There are only three community-card deals and one preflop round.",
+          "Correct: preflop, flop, turn and river.",
           "Two undercounts badly; each of the three community-card deals is followed by its own round of betting."
         ]
       },
@@ -44,17 +44,17 @@
         "prompt": "Preflop, the action starts to the left of the big blind. Who acts first on the flop?",
         "options": [
           "The player who bet last on the previous street",
-          "The first player still in the hand to the left of the button",
+          "Whoever was dealt in first",
           "The player on the button",
-          "Whoever was dealt in first"
+          "The first player still in the hand to the left of the button"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "From the flop onwards, action begins with the first remaining player to the left of the button and ends with the button, which is why the button acts last on every postflop street. Preflop is the exception, because the blinds have already put money in and act at the end of that round instead.",
         "optionNotes": [
           "Who bet last does not set the order. Order is fixed by seat relative to the button, not by what happened before.",
-          "Correct: the button always acts last after the flop, so action starts with the nearest active player on its left.",
+          "Deal order has no effect on betting order at all.",
           "The button acts last postflop, not first. This is worth remembering precisely because it is the seat everyone wants.",
-          "Deal order has no effect on betting order at all."
+          "Correct: the button always acts last after the flop, so action starts with the nearest active player on its left."
         ]
       },
       {
@@ -108,13 +108,13 @@
         "kind": "multipleChoice",
         "id": "betting-actions-q2",
         "prompt": "The pot is 30 and your opponent bets 20. Ignoring any all-in situation, what is the smallest legal raise you can make?",
-        "options": ["A total of 30", "A total of 40", "A total of 50", "Any amount above 20"],
-        "correctIndex": 1,
+        "options": ["A total of 30", "A total of 50", "A total of 40", "Any amount above 20"],
+        "correctIndex": 2,
         "explanation": "A raise has to increase the bet by at least as much as the last increment. The last increment was 20 (from nothing to 20), so the smallest raise adds another 20, making your total 40. Note that this rule refers to the size of the previous bet, not to the size of the pot.",
         "optionNotes": [
           "A total of 30 raises by only 10, which is less than the previous increment.",
-          "Correct: match the 20 and increase by at least another 20.",
           "A total of 50 is legal but not the smallest legal raise; it increases by 30.",
+          "Correct: match the 20 and increase by at least another 20.",
           "Any amount above 20 would allow a raise of a single chip, which the minimum-raise rule exists to prevent."
         ]
       },
@@ -162,17 +162,17 @@
         "prompt": "Three players go all in on the same hand. Their stacks were 20, 100 and 100. How are the chips organised before the showdown?",
         "options": [
           "One pot of 220 that all three can win",
-          "A main pot of 60 that all three can win, plus a side pot of 160 that only the two larger stacks can win",
+          "Three separate pots, one for each player's contribution",
           "A main pot of 20 for the short stack and a side pot of 200 for the others",
-          "Three separate pots, one for each player's contribution"
+          "A main pot of 60 that all three can win, plus a side pot of 160 that only the two larger stacks can win"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "Each player can only win as much as they risked, from each opponent. The short stack put in 20, so 20 from each of the three forms a main pot of 60 that all three are eligible for. The extra 80 from each of the larger stacks forms a side pot of 160, contested only by them. The two pots add back to the total that went in.",
         "optionNotes": [
           "A single pot would let the short stack win chips they never risked, which table stakes does not allow.",
-          "Correct: a main pot capped at the short stack's contribution from every player, plus a side pot between the players who put in more.",
+          "Pots are formed by matched contribution levels, not one per player; three all-ins at two distinct levels make two pots.",
           "The main pot collects the matched amount from everyone, not just the short stack's own chips.",
-          "Pots are formed by matched contribution levels, not one per player; three all-ins at two distinct levels make two pots."
+          "Correct: a main pot capped at the short stack's contribution from every player, plus a side pot between the players who put in more."
         ]
       },
       {
@@ -200,17 +200,17 @@
         "prompt": "At showdown, the all-in short stack has the best hand of the three players. Who wins what?",
         "options": [
           "The short stack wins everything, because they have the best hand",
-          "The short stack wins the main pot, and the better of the remaining two hands wins the side pot",
+          "The short stack wins the main pot and the side pot is returned to whoever bet it",
           "The side pot is split between the two larger stacks",
-          "The short stack wins the main pot and the side pot is returned to whoever bet it"
+          "The short stack wins the main pot, and the better of the remaining two hands wins the side pot"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "Each pot is awarded to the best hand among the players eligible for that pot. The short stack is eligible only for the main pot and wins it. The side pot is contested between the two larger stacks, and the better of their two hands takes it, whether or not that hand would have beaten the short stack.",
         "optionNotes": [
           "Best hand does not override eligibility; you cannot win chips you never risked.",
-          "Correct: each pot goes to the best eligible hand, evaluated pot by pot.",
+          "Returning chips happens for a genuinely uncalled bet, not for a side pot that two players both contested.",
           "Splitting only happens when eligible hands actually tie.",
-          "Returning chips happens for a genuinely uncalled bet, not for a side pot that two players both contested."
+          "Correct: each pot goes to the best eligible hand, evaluated pot by pot."
         ]
       },
       {
@@ -280,17 +280,17 @@
         "prompt": "Which statement about position is stated carefully enough to be defensible?",
         "options": [
           "Position means you win the hand more often",
-          "Position lets you make the same decisions with more information, which tends to convert more of your equity into chips",
+          "Position matters only when you have a strong hand",
           "Position means you should always bet when checked to",
-          "Position matters only when you have a strong hand"
+          "Position lets you make the same decisions with more information, which tends to convert more of your equity into chips"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "The defensible claim is about information and equity realisation, not about outcomes. Sitting in position does not change your cards or guarantee a result; it changes how much of what your cards are worth you actually collect, because you are choosing between options later than everyone else.",
         "optionNotes": [
           "Winning more often is an outcome claim, and position does not touch the deal.",
-          "Correct: it is an information advantage that improves how much equity you realise.",
+          "Position helps most with marginal and drawing hands, because those are the ones where extra information changes your decision.",
           "Always is the problem. A default of betting when checked to is a habit, and habits are exploitable.",
-          "Position helps most with marginal and drawing hands, because those are the ones where extra information changes your decision."
+          "Correct: it is an information advantage that improves how much equity you realise."
         ]
       },
       {
@@ -299,17 +299,17 @@
         "prompt": "You are out of position with a marginal hand on the flop. Which consequence of that follows directly from the acting order?",
         "options": [
           "Your equity is lower than it would be in position",
-          "You must decide whether to bet before knowing whether they wanted to bet",
+          "You can no longer bluff",
           "You will be dealt worse cards next hand",
-          "You can no longer bluff"
+          "You must decide whether to bet before knowing whether they wanted to bet"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "The acting order is the mechanism, so the consequence has to be about what you know when you act. Out of position, every decision is made first and can be responded to. Your raw equity, the number your two cards are worth against their range, is unchanged; what changes is how easily you turn it into chips.",
         "optionNotes": [
           "Equity comes from the cards. Position affects how much of it you keep, which is a different quantity.",
-          "Correct: you act without their action, and they act knowing yours.",
+          "Bluffing out of position is harder to get right but perfectly possible, and sometimes better because it is unexpected.",
           "Future deals are unrelated to this hand in every way.",
-          "Bluffing out of position is harder to get right but perfectly possible, and sometimes better because it is unexpected."
+          "Correct: you act without their action, and they act knowing yours."
         ]
       }
     ],
@@ -327,16 +327,16 @@
         "prompt": "Why does hold'em use forced blind bets at all?",
         "options": [
           "To make the game faster to deal",
-          "To put something in the pot worth competing for, so that folding every hand is not free",
           "To decide who acts first",
+          "To put something in the pot worth competing for, so that folding every hand is not free",
           "To make sure the best hand wins more often"
         ],
-        "correctIndex": 1,
+        "correctIndex": 2,
         "explanation": "Without money in the middle, the correct strategy would be to wait for a perfect hand for ever, and nobody would ever have a reason to enter a pot. Blinds create a small prize that makes contesting pots worthwhile, which is what generates the whole game.",
         "optionNotes": [
           "Dealing speed is unaffected by whether blinds are posted.",
-          "Correct: forced bets create something to play for and give waiting a cost.",
           "Acting order comes from the button's position, not from the blinds themselves, though the two rotate together.",
+          "Correct: forced bets create something to play for and give waiting a cost.",
           "Blinds have no effect on which hand wins; they change what is at stake."
         ]
       },
@@ -364,16 +364,16 @@
         "id": "blinds-q3",
         "prompt": "Facing a preflop raise, why is the price to continue better for the big blind than for anyone else?",
         "options": [
-          "The big blind is allowed to call for less than the raise",
           "Part of what the big blind owes is already in the pot, so the extra amount needed is smaller",
+          "The big blind is allowed to call for less than the raise",
           "The big blind acts last preflop",
           "The big blind can raise more cheaply than others"
         ],
-        "correctIndex": 1,
+        "correctIndex": 0,
         "explanation": "The blind is already posted, so continuing costs only the difference between the raise and what is already in front of them. That smaller cost against a pot that also contains their own blind and the small blind is a better price than a player from another seat is getting. Acting last preflop is a separate, real advantage that arrives at the same time.",
         "optionNotes": [
-          "There is no discount on the amount required; the total is the same, and part of it is simply already paid.",
           "Correct: the posted blind reduces what is left to pay, which improves the price.",
+          "There is no discount on the amount required; the total is the same, and part of it is simply already paid.",
           "Acting last preflop is true and useful, but the question is about price, and the price comes from the posted blind.",
           "Raise sizes are identical for every seat."
         ]
@@ -403,16 +403,16 @@
         "prompt": "You hold Ah Kh and the flop is Qh 7h 2c. What do you have right now?",
         "options": [
           "A pair of aces",
-          "Ace high, with a flush draw",
           "A flush",
+          "Ace high, with a flush draw",
           "An open-ended straight draw"
         ],
-        "correctIndex": 1,
+        "correctIndex": 2,
         "explanation": "Nothing in your hand matches anything on the board, so you have no pair: your hand is ace high. Two of your suit are on the board alongside your two, giving four hearts in total, which is a draw and not yet a made flush.",
         "optionNotes": [
           "An ace in your hand is not a pair unless another ace appears. Holding the highest card is easy to confuse with holding a pair of them.",
-          "Correct: ace high plus a four-card flush draw, with two overcards to the queen as well.",
           "A flush needs five cards of one suit. Four is a draw, and the difference between four and five is the whole lesson.",
+          "Correct: ace high plus a four-card flush draw, with two overcards to the queen as well.",
           "A straight draw would need four cards to a run; ace-king with a lone queen is two cards short."
         ]
       },
@@ -441,16 +441,16 @@
         "prompt": "You hold Ah Ad and the flop is 6c 7c 8d. What should you notice about this board?",
         "options": [
           "Nothing yet: a pair of aces is the best possible hand here",
-          "Straights are already possible, and both straight and flush draws can arrive",
           "Only a flush is a threat, because two clubs are showing",
+          "Straights are already possible, and both straight and flush draws can arrive",
           "Only a set is a threat, because the board is low"
         ],
-        "correctIndex": 1,
+        "correctIndex": 2,
         "explanation": "Three connected cards mean several two-card combinations already make a straight, and plenty more are one card away. Two clubs also mean a flush draw exists. Your pair is strong in isolation and this is one of the worst possible textures for it, which is a fact about the board rather than about your cards.",
         "optionNotes": [
           "Aces are not the best possible hand: made straights beat them, and they exist on this board already.",
-          "Correct: made straights, straight draws and a flush draw are all live here.",
           "The flush is only one of the threats, and on this texture it is not even the most immediate one.",
+          "Correct: made straights, straight draws and a flush draw are all live here.",
           "Sets are a threat on every board. What makes this one dangerous is the connectedness."
         ]
       },
@@ -524,17 +524,17 @@
         "prompt": "Some of the cards that improve your hand would leave you with the second-best hand against the holdings your opponent is most likely to have. What should you do with those cards?",
         "options": [
           "Count them fully; an improvement is an improvement",
-          "Discount them, and be explicit that you are doing so and why",
+          "Count them twice, because they also make your opponent's hand less likely",
           "Ignore all outs unless they make the best possible hand",
-          "Count them twice, because they also make your opponent's hand less likely"
+          "Discount them, and be explicit that you are doing so and why"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "An out is only useful if it wins. A card that improves you into second place costs you money rather than saving you, because you will happily pay off the rest of the hand with it. Discounting is unavoidably a judgement call, which is exactly why you should say the judgement out loud: 'I am counting these as two-thirds, because I think a third of their range has me beaten even when this card comes'.",
         "optionNotes": [
           "Counting every improvement is how a drawing hand ends up looking far better than it is.",
-          "Correct: discount them, and state the assumption you are discounting on.",
+          "Cards that help you do not make their hand less likely; that is a different idea called blockers, and it applies to cards you already hold.",
           "Requiring the best possible hand is too strict and throws away plenty of genuine outs.",
-          "Cards that help you do not make their hand less likely; that is a different idea called blockers, and it applies to cards you already hold."
+          "Correct: discount them, and state the assumption you are discounting on."
         ]
       },
       {
@@ -612,16 +612,16 @@
         "id": "rule24-q4",
         "prompt": "When is the times-four version of the rule most likely to mislead you?",
         "options": [
-          "When you have very few outs",
           "When you have many outs, or when you will probably face another bet on the turn",
+          "When you have very few outs",
           "When your opponent is bluffing",
           "When the pot is small"
         ],
-        "correctIndex": 1,
+        "correctIndex": 0,
         "explanation": "Two separate problems appear together. Arithmetically, multiplying by four drifts upwards as the out count rises, so with a large draw the estimate is too generous. Strategically, times four assumes you get to see both cards, which is only true if you are all in or the betting stops - and if another bet is coming on the turn, you are paying now for one card, not two.",
         "optionNotes": [
-          "With few outs the estimate is quite close, which is where the rule is at its most reliable.",
           "Correct: large out counts overstate, and unpaid streets are not guaranteed.",
+          "With few outs the estimate is quite close, which is where the rule is at its most reliable.",
           "Whether they are bluffing changes what you are drawing against, not the accuracy of an arithmetic shortcut.",
           "Pot size changes the price you are comparing against, not the estimate itself."
         ]
@@ -772,17 +772,17 @@
         "prompt": "You made a call your arithmetic said gained chips, and you lost the pot. What does that tell you about the call?",
         "options": [
           "It was a mistake, since it lost",
-          "Almost nothing on its own; a call that gains chips on average can lose most of the individual times you make it",
+          "That your equity estimate was too high",
           "It was correct, because you did the arithmetic",
-          "That your equity estimate was too high"
+          "Almost nothing on its own; a call that gains chips on average can lose most of the individual times you make it"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "One result carries almost no information about a decision. A call needing a quarter and delivering a third loses two times in three and still gains chips on average each time it is made. What can be reviewed is the input: was the price computed correctly, and was the range you assumed defensible? Those you can check. The outcome you cannot.",
         "optionNotes": [
           "This is the single most expensive habit of thought in poker: grading decisions by their results.",
-          "Correct: the result is nearly uninformative, and the inputs are what can be reviewed.",
+          "It might have been, but a single loss is no evidence either way. Test the estimate against the range, not against the river card.",
           "Doing arithmetic is not the same as doing correct arithmetic on defensible assumptions, so this is too comfortable a conclusion.",
-          "It might have been, but a single loss is no evidence either way. Test the estimate against the range, not against the river card."
+          "Correct: the result is nearly uninformative, and the inputs are what can be reviewed."
         ]
       },
       {
@@ -819,17 +819,17 @@
         "prompt": "What makes betting a semi-bluff different from calling with the same drawing hand?",
         "options": [
           "The bet builds a bigger pot for when you hit",
-          "The bet can win immediately when they fold, and can still win at showdown when they call",
+          "The bet gives you better odds on your draw",
           "The bet tells you where you stand",
-          "The bet gives you better odds on your draw"
+          "The bet can win immediately when they fold, and can still win at showdown when they call"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "Calling has one way to win: the better hand at the end. Betting has two, and they add together. That is why the same hand at the same price can be a poor call and a good bet.",
         "optionNotes": [
           "A bigger pot is a real consequence and it cuts both ways, since you have put more in to build it.",
-          "Correct: folds now plus equity later, which is a sum that calling can never collect.",
+          "Betting does not improve the odds on your draw; the deck is unaffected by what you wager.",
           "Information from a bet is expensive and often false, so it is a weak justification on its own.",
-          "Betting does not improve the odds on your draw; the deck is unaffected by what you wager."
+          "Correct: folds now plus equity later, which is a sum that calling can never collect."
         ]
       },
       {
@@ -975,17 +975,17 @@
         "prompt": "You intend to have your whole stack in by the river. How should that affect your flop size?",
         "options": [
           "It should not; each street is a separate decision",
-          "Work backwards from the river, since flop and turn sizes determine whether the stacks arrive smoothly or awkwardly",
+          "Bet small on the flop so that you have more chips left later",
           "Always bet the maximum on the flop to get it over with",
-          "Bet small on the flop so that you have more chips left later"
+          "Work backwards from the river, since flop and turn sizes determine whether the stacks arrive smoothly or awkwardly"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "Bets are measured against the pot, so they compound: today's size sets tomorrow's pot. If you know where you want to end up, you can pick sizes that get there without a final bet that is either a fraction of the pot or more than anyone has left. Planning this on the flop is far easier than discovering it on the river.",
         "optionNotes": [
           "Streets are connected by the pot, which carries your last decision into the next one.",
-          "Correct: plan the sizes as a sequence, because the pot compounds.",
+          "Chips left over are not the goal; arriving at the river with a workable relationship between pot and stack is.",
           "Betting the maximum immediately throws away the streets on which they could have called more in total.",
-          "Chips left over are not the goal; arriving at the river with a workable relationship between pot and stack is."
+          "Correct: plan the sizes as a sequence, because the pot compounds."
         ]
       }
     ],
@@ -1001,13 +1001,13 @@
         "kind": "multipleChoice",
         "id": "spr-q1",
         "prompt": "You have 500 behind and your opponent has 120 behind. Which figure belongs in the stack-to-pot ratio?",
-        "options": ["500", "120", "620", "The average of the two"],
-        "correctIndex": 1,
+        "options": ["500", "620", "120", "The average of the two"],
+        "correctIndex": 2,
         "explanation": "The effective stack is the smaller of the two, because neither player can win or lose more than the shorter stack holds. Your extra chips are not in play in this hand, however comforting they look.",
         "optionNotes": [
           "Your own stack only matters up to what your opponent can match.",
-          "Correct: the smaller stack is the effective one and the only one that can change hands.",
           "The total of both stacks is never at risk; each of you can only lose what you have.",
+          "Correct: the smaller stack is the effective one and the only one that can change hands.",
           "Averaging has no basis. The binding constraint is the smaller number."
         ]
       },
@@ -1037,17 +1037,17 @@
         "prompt": "Assuming the stacks can realistically all go in, which type of hand gains the most as the stack-to-pot ratio rises?",
         "options": [
           "Top pair with a weak kicker",
-          "A hand that rarely makes something, but makes something enormous when it does",
+          "Hands that are already the best hand on the flop",
           "Any two high cards",
-          "Hands that are already the best hand on the flop"
+          "A hand that rarely makes something, but makes something enormous when it does"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "Deeper stacks mean a larger payoff when a hand does arrive, which is exactly what a hand with big implied odds needs: it must lose small most of the time and win large occasionally, and only a deep stack makes the large win possible. The stated assumption matters, though - if the money will never actually go in, the implied odds are imaginary.",
         "optionNotes": [
           "Top pair with a weak kicker gets worse as depth rises, since it must survive more streets against a range that includes better versions of itself.",
-          "Correct: a big payoff needs chips behind to be paid from.",
+          "Being best on the flop is worth most when the hand is nearly over, which is a low ratio, not a high one.",
           "High cards without connectivity often make second-best hands, which is what deep stacks punish.",
-          "Being best on the flop is worth most when the hand is nearly over, which is a low ratio, not a high one."
+          "Correct: a big payoff needs chips behind to be paid from."
         ]
       },
       {
@@ -1055,16 +1055,16 @@
         "id": "spr-q5",
         "prompt": "What mainly determines the stack-to-pot ratio you will play the flop with?",
         "options": [
-          "The board texture",
           "How large the preflop pot became relative to the stacks, which comes from raise sizes and the number of callers",
+          "The board texture",
           "Who has position",
           "Whether anyone has a made hand"
         ],
-        "correctIndex": 1,
+        "correctIndex": 0,
         "explanation": "The ratio is arithmetic on the preflop pot and the remaining stacks, so it is decided by preflop raise sizing and by how many players came along. That makes it a choice rather than an accident: raise more and you are choosing a simpler, more committed postflop game, and keep the pot small and you are choosing one with more decisions left in it.",
         "optionNotes": [
-          "Texture changes how much your hand is worth on the flop, not how much money is behind.",
           "Correct: preflop pot size against stack size, which you influence directly.",
+          "Texture changes how much your hand is worth on the flop, not how much money is behind.",
           "Position changes how you use the ratio, not what the ratio is.",
           "Made hands are unrelated to the arithmetic of chips behind versus chips in the middle."
         ]
@@ -1169,17 +1169,17 @@
         "prompt": "You have lost with the same profitable call nine times out of ten. What follows?",
         "options": [
           "The call was wrong",
-          "Nothing about the call; a call needing a quarter and delivering a third loses most of the time by design",
+          "You should stop making that call",
           "You are due for it to hold up soon",
-          "You should stop making that call"
+          "Nothing about the call; a call needing a quarter and delivering a third loses most of the time by design"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "Most profitable calls lose more often than they win. They only have to win more often than the price demands, and ten repetitions is far too few to tell those two things apart. What can be reviewed is whether the price and the range assumption were right, and nine losses tell you nothing about either.",
         "optionNotes": [
           "This grades a decision by its results, which is the habit variance exists to break.",
-          "Correct: losing most of the time is compatible with gaining chips every time you call.",
+          "Stopping would mean abandoning a decision because of noise, which is how a small sample turns into a permanent leak.",
           "Being 'due' is false. The deck keeps no account of what it has dealt you.",
-          "Stopping would mean abandoning a decision because of noise, which is how a small sample turns into a permanent leak."
+          "Correct: losing most of the time is compatible with gaining chips every time you call."
         ]
       },
       {
@@ -1208,7 +1208,7 @@
           "hands": 100000
         },
         "field": "standardDeviationBb",
-        "unit": "chips",
+        "unit": "bigBlinds",
         "tolerance": 60,
         "explanation": "The sample is a thousand blocks of 100 hands, and the deviation per block is given. Deviations do not add across blocks - variances do - so the total spread grows with the square root of the number of blocks rather than with the number itself. Work that multiplier out before you compute anything. Then hold the answer next to the expected result over the same stretch and notice which of the two is larger: that comparison, and not either figure on its own, is why a graph covering this many hands can still be read several different ways. An ordinary upswing flatters a modest edge just as thoroughly as a downswing buries it."
       },
@@ -1237,16 +1237,16 @@
         "prompt": "You have just had an excellent week. What is the appropriate response?",
         "options": [
           "Conclude that your recent adjustments are working",
-          "Review your decisions with the same scepticism you would use after a bad week, since variance flatters as easily as it punishes",
           "Increase your stakes to take advantage of the run",
+          "Review your decisions with the same scepticism you would use after a bad week, since variance flatters as easily as it punishes",
           "Nothing: good results need no explanation"
         ],
-        "correctIndex": 1,
+        "correctIndex": 2,
         "explanation": "Variance is symmetric, and an upswing is exactly as uninformative as a downswing of the same length. Reviewing after good results is rarer and more valuable precisely because nothing is prompting you to do it, and it is when a genuine leak is most likely to be mistaken for a strength.",
         "optionNotes": [
           "A week is far too short to attribute to an adjustment, however satisfying the story is.",
-          "Correct: review with the same scepticism in both directions.",
           "Treating a short run as evidence of an edge is the same error as treating a bad run as evidence of a leak, in the direction that costs more.",
+          "Correct: review with the same scepticism in both directions.",
           "Good results need explanation just as much as bad ones, and are far less likely to receive it."
         ]
       }
@@ -1263,13 +1263,13 @@
         "kind": "multipleChoice",
         "id": "ror-q1",
         "prompt": "You want to halve the uncertainty around your measured win rate. Roughly how many more hands does that take?",
-        "options": ["Twice as many", "Four times as many", "Ten times as many", "It cannot be reduced"],
-        "correctIndex": 1,
+        "options": ["Twice as many", "Ten times as many", "Four times as many", "It cannot be reduced"],
+        "correctIndex": 2,
         "explanation": "Uncertainty shrinks with the square root of the sample, so cutting it in half requires four times the hands, and dividing it by ten requires a hundred times as many. This is the arithmetic behind every honest statement about sample size, and it is why the answer to 'am I a winning player' is so often 'not enough hands yet'.",
         "optionNotes": [
           "Twice the hands reduces uncertainty by a factor of about 1.4, not 2.",
-          "Correct: the square root means halving the uncertainty costs a fourfold sample.",
           "Ten times the hands divides uncertainty by a bit over three, which is much better than halving and much more expensive.",
+          "Correct: the square root means halving the uncertainty costs a fourfold sample.",
           "It does reduce, just slowly, which is a different and more frustrating problem than being impossible."
         ]
       },
@@ -1323,17 +1323,17 @@
         "prompt": "Which statement about the risk-of-ruin model is honest?",
         "options": [
           "It gives the probability that you will go broke",
-          "It gives a probability under strong assumptions - fixed edge, normally distributed results, no change of stakes, no tilt, and playing for ever - which do not all push the real risk the same way",
+          "It applies only to tournaments",
           "It proves that bankroll management is unnecessary with a big enough edge",
-          "It applies only to tournaments"
+          "It gives a probability under strong assumptions - fixed edge, normally distributed results, no change of stakes, no tilt, and playing for ever - which do not all push the real risk the same way"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "The model's value is in its shape rather than its decimals: risk falls exponentially with bankroll and edge, and rises with the standard deviation, which enters the exponent squared. Its assumptions pull both ways: fat tails and tilt make the real risk higher, while moving down when the bankroll shrinks and playing a finite stretch make it lower. So treat the output as a way of comparing scenarios, not as a forecast about you.",
         "optionNotes": [
           "It gives a probability inside a model, which is a narrower and more useful claim.",
-          "Correct: strong assumptions, and they do not all err in the same direction.",
+          "The same arithmetic applies to any repeated wager with an edge and a spread, cards or otherwise.",
           "The formula says the opposite - the buffer is one of only two levers, and the more available one.",
-          "The same arithmetic applies to any repeated wager with an edge and a spread, cards or otherwise."
+          "Correct: strong assumptions, and they do not all err in the same direction."
         ]
       }
     ],
@@ -1350,16 +1350,16 @@
         "id": "icm-q1",
         "prompt": "Why do tournament chips stop converting to value at a fixed rate once a payout schedule exists?",
         "options": [
-          "Because chips are worth less when there are fewer players left",
           "Because your stack converts to an expected share of a fixed prize pool, and that conversion flattens as the stack grows",
+          "Because chips are worth less when there are fewer players left",
           "Because the blinds go up",
           "Because tournament chips cannot be won back once lost"
         ],
-        "correctIndex": 1,
+        "correctIndex": 0,
         "explanation": "Doubling a very short stack helps a great deal, because being nearly out is very bad. Doubling an already large stack helps much less, because you cannot finish better than first and first place does not pay more when you have more chips. That downward-bending curve is the origin of every other tournament adjustment.",
         "optionNotes": [
-          "The number of players left changes the shape of the curve but is not why the curve is curved.",
           "Correct: a fixed prize pool means the value of extra chips flattens as the stack grows.",
+          "The number of players left changes the shape of the curve but is not why the curve is curved.",
           "Rising blinds make stacks shallower, which is a separate effect and would happen even in a winner-take-all format.",
           "Chips can be won back; what cannot be recovered is elimination, which is a consequence of the curve rather than the cause."
         ]
@@ -1380,17 +1380,17 @@
         "prompt": "In a tournament that pays several places, how does the equity you actually need to call an all-in compare with the chip break-even figure you just computed?",
         "options": [
           "It is the same, because chips are chips",
-          "You need more, because losing eliminates you and elimination costs more in prize terms than the chips you stand to win are worth",
+          "It cannot be compared at all",
           "You need less, because winning the pot is worth extra",
-          "It cannot be compared at all"
+          "You need more, because losing eliminates you and elimination costs more in prize terms than the chips you stand to win are worth"
         ],
-        "correctIndex": 1,
+        "correctIndex": 3,
         "explanation": "The chips you can win are worth less each than the chips you can lose, so a call that is exactly break-even in chips loses prize equity when your tournament life is at stake. How much more you need depends on the payout schedule and on the other stacks, which is why it is a shape rather than a fixed markup you can memorise. In the special case of a winner-take-all structure, the two figures coincide, because then chips really are linear.",
         "optionNotes": [
           "Chips are chips in a cash game. A payout schedule is exactly what breaks that.",
-          "Correct: you need more than the chip figure, by an amount the schedule and stacks decide.",
+          "They compare perfectly well; the chip figure is the floor and the prize requirement sits above it.",
           "Winning is worth less per chip than losing costs, not more, which is the whole asymmetry.",
-          "They compare perfectly well; the chip figure is the floor and the prize requirement sits above it."
+          "Correct: you need more than the chip figure, by an amount the schedule and stacks decide."
         ]
       },
       {
@@ -1428,16 +1428,16 @@
         "prompt": "What does the independent chip model leave out?",
         "options": [
           "The size of the prize pool",
-          "Position, blind levels, skill differences and how the next few hands will actually be played",
           "The number of players remaining",
+          "Position, blind levels, skill differences and how the next few hands will actually be played",
           "The stack sizes"
         ],
-        "correctIndex": 1,
+        "correctIndex": 2,
         "explanation": "ICM estimates finishing chances from stack sizes and the prize schedule alone. Everything about how the chips will actually be contested is absent: who has position on whom, how large the blinds are relative to the stacks, and the fact that some players are better than others. That makes it a useful first approximation whose direction you can trust further than its decimals.",
         "optionNotes": [
           "The prize pool is a direct input; the model cannot function without it.",
-          "Correct: it uses stacks and prizes, and nothing about how the game is played.",
           "The number of players left is part of the calculation.",
+          "Correct: it uses stacks and prizes, and nothing about how the game is played.",
           "Stack sizes are the model's main input."
         ]
       }

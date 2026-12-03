@@ -50,7 +50,7 @@ const MODULES: readonly CapabilityModule[] = [
     summary: 'Lessons ordered one concept at a time, ending with worked reasoning quizzes.',
     points: [
       '17 lessons across 10 topics',
-      'A glossary of 106 terms linked inline',
+      'A glossary of 102 terms linked inline',
       'Every worked figure recomputed live, so no example can drift out of date',
     ],
     href: FOUNDATIONS_HREF,

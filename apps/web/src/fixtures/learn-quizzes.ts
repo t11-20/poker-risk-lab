@@ -38,14 +38,14 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'multipleChoice',
         id: 'hand-flow-q2',
         prompt: 'How many betting rounds are there in a hand that runs all the way to showdown?',
-        options: ['Three', 'Four', 'Five', 'Two'],
-        correctIndex: 1,
+        options: ['Three', 'Five', 'Four', 'Two'],
+        correctIndex: 2,
         explanation:
           'There is a betting round before the flop, one after the flop, one after the turn and one after the river: four in total. The pattern is that every time new information arrives, the players get to act on it.',
         optionNotes: [
           'Three counts the postflop streets and forgets that the preflop round is a betting round too.',
-          'Correct: preflop, flop, turn and river.',
           'Five would require a fifth street. There are only three community-card deals and one preflop round.',
+          'Correct: preflop, flop, turn and river.',
           'Two undercounts badly; each of the three community-card deals is followed by its own round of betting.',
         ],
       },
@@ -55,18 +55,18 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         prompt: 'Preflop, the action starts to the left of the big blind. Who acts first on the flop?',
         options: [
           'The player who bet last on the previous street',
-          'The first player still in the hand to the left of the button',
-          'The player on the button',
           'Whoever was dealt in first',
+          'The player on the button',
+          'The first player still in the hand to the left of the button',
         ],
-        correctIndex: 1,
+        correctIndex: 3,
         explanation:
           'From the flop onwards, action begins with the first remaining player to the left of the button and ends with the button, which is why the button acts last on every postflop street. Preflop is the exception, because the blinds have already put money in and act at the end of that round instead.',
         optionNotes: [
           'Who bet last does not set the order. Order is fixed by seat relative to the button, not by what happened before.',
-          'Correct: the button always acts last after the flop, so action starts with the nearest active player on its left.',
-          'The button acts last postflop, not first. This is worth remembering precisely because it is the seat everyone wants.',
           'Deal order has no effect on betting order at all.',
+          'The button acts last postflop, not first. This is worth remembering precisely because it is the seat everyone wants.',
+          'Correct: the button always acts last after the flop, so action starts with the nearest active player on its left.',
         ],
       },
       {
@@ -143,18 +143,18 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
           'Some of the cards that improve your hand would leave you with the second-best hand against the holdings your opponent is most likely to have. What should you do with those cards?',
         options: [
           'Count them fully; an improvement is an improvement',
-          'Discount them, and be explicit that you are doing so and why',
-          'Ignore all outs unless they make the best possible hand',
           "Count them twice, because they also make your opponent's hand less likely",
+          'Ignore all outs unless they make the best possible hand',
+          'Discount them, and be explicit that you are doing so and why',
         ],
-        correctIndex: 1,
+        correctIndex: 3,
         explanation:
           "An out is only useful if it wins. A card that improves you into second place costs you money rather than saving you, because you will happily pay off the rest of the hand with it. Discounting is unavoidably a judgement call, which is exactly why you should say the judgement out loud: 'I am counting these as two-thirds, because I think a third of their range has me beaten even when this card comes'.",
         optionNotes: [
           'Counting every improvement is how a drawing hand ends up looking far better than it is.',
-          'Correct: discount them, and state the assumption you are discounting on.',
-          'Requiring the best possible hand is too strict and throws away plenty of genuine outs.',
           'Cards that help you do not make their hand less likely; that is a different idea called blockers, and it applies to cards you already hold.',
+          'Requiring the best possible hand is too strict and throws away plenty of genuine outs.',
+          'Correct: discount them, and state the assumption you are discounting on.',
         ],
       },
       {
@@ -250,17 +250,17 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         id: 'rule24-q4',
         prompt: 'When is the times-four version of the rule most likely to mislead you?',
         options: [
-          'When you have very few outs',
           'When you have many outs, or when you will probably face another bet on the turn',
+          'When you have very few outs',
           'When your opponent is bluffing',
           'When the pot is small',
         ],
-        correctIndex: 1,
+        correctIndex: 0,
         explanation:
           'Two separate problems appear together. Arithmetically, multiplying by four drifts upwards as the out count rises, so with a large draw the estimate is too generous. Strategically, times four assumes you get to see both cards, which is only true if you are all in or the betting stops - and if another bet is coming on the turn, you are paying now for one card, not two.',
         optionNotes: [
-          'With few outs the estimate is quite close, which is where the rule is at its most reliable.',
           'Correct: large out counts overstate, and unpaid streets are not guaranteed.',
+          'With few outs the estimate is quite close, which is where the rule is at its most reliable.',
           'Whether they are bluffing changes what you are drawing against, not the accuracy of an arithmetic shortcut.',
           'Pot size changes the price you are comparing against, not the estimate itself.',
         ],
@@ -452,18 +452,18 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
           'You made a call your arithmetic said gained chips, and you lost the pot. What does that tell you about the call?',
         options: [
           'It was a mistake, since it lost',
-          'Almost nothing on its own; a call that gains chips on average can lose most of the individual times you make it',
-          'It was correct, because you did the arithmetic',
           'That your equity estimate was too high',
+          'It was correct, because you did the arithmetic',
+          'Almost nothing on its own; a call that gains chips on average can lose most of the individual times you make it',
         ],
-        correctIndex: 1,
+        correctIndex: 3,
         explanation:
           'One result carries almost no information about a decision. A call needing a quarter and delivering a third loses two times in three and still gains chips on average each time it is made. What can be reviewed is the input: was the price computed correctly, and was the range you assumed defensible? Those you can check. The outcome you cannot.',
         optionNotes: [
           'This is the single most expensive habit of thought in poker: grading decisions by their results.',
-          'Correct: the result is nearly uninformative, and the inputs are what can be reviewed.',
-          'Doing arithmetic is not the same as doing correct arithmetic on defensible assumptions, so this is too comfortable a conclusion.',
           'It might have been, but a single loss is no evidence either way. Test the estimate against the range, not against the river card.',
+          'Doing arithmetic is not the same as doing correct arithmetic on defensible assumptions, so this is too comfortable a conclusion.',
+          'Correct: the result is nearly uninformative, and the inputs are what can be reviewed.',
         ],
       },
       {
@@ -503,18 +503,18 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         prompt: 'What makes betting a semi-bluff different from calling with the same drawing hand?',
         options: [
           'The bet builds a bigger pot for when you hit',
-          'The bet can win immediately when they fold, and can still win at showdown when they call',
-          'The bet tells you where you stand',
           'The bet gives you better odds on your draw',
+          'The bet tells you where you stand',
+          'The bet can win immediately when they fold, and can still win at showdown when they call',
         ],
-        correctIndex: 1,
+        correctIndex: 3,
         explanation:
           'Calling has one way to win: the better hand at the end. Betting has two, and they add together. That is why the same hand at the same price can be a poor call and a good bet.',
         optionNotes: [
           'A bigger pot is a real consequence and it cuts both ways, since you have put more in to build it.',
-          'Correct: folds now plus equity later, which is a sum that calling can never collect.',
-          'Information from a bet is expensive and often false, so it is a weak justification on its own.',
           'Betting does not improve the odds on your draw; the deck is unaffected by what you wager.',
+          'Information from a bet is expensive and often false, so it is a weak justification on its own.',
+          'Correct: folds now plus equity later, which is a sum that calling can never collect.',
         ],
       },
       {
@@ -609,14 +609,14 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         id: 'spr-q1',
         prompt:
           'You have 500 behind and your opponent has 120 behind. Which figure belongs in the stack-to-pot ratio?',
-        options: ['500', '120', '620', 'The average of the two'],
-        correctIndex: 1,
+        options: ['500', '620', '120', 'The average of the two'],
+        correctIndex: 2,
         explanation:
           'The effective stack is the smaller of the two, because neither player can win or lose more than the shorter stack holds. Your extra chips are not in play in this hand, however comforting they look.',
         optionNotes: [
           'Your own stack only matters up to what your opponent can match.',
-          'Correct: the smaller stack is the effective one and the only one that can change hands.',
           'The total of both stacks is never at risk; each of you can only lose what you have.',
+          'Correct: the smaller stack is the effective one and the only one that can change hands.',
           'Averaging has no basis. The binding constraint is the smaller number.',
         ],
       },
@@ -659,18 +659,18 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
           'Assuming the stacks can realistically all go in, which type of hand gains the most as the stack-to-pot ratio rises?',
         options: [
           'Top pair with a weak kicker',
-          'A hand that rarely makes something, but makes something enormous when it does',
-          'Any two high cards',
           'Hands that are already the best hand on the flop',
+          'Any two high cards',
+          'A hand that rarely makes something, but makes something enormous when it does',
         ],
-        correctIndex: 1,
+        correctIndex: 3,
         explanation:
           'Deeper stacks mean a larger payoff when a hand does arrive, which is exactly what a hand with big implied odds needs: it must lose small most of the time and win large occasionally, and only a deep stack makes the large win possible. The stated assumption matters, though - if the money will never actually go in, the implied odds are imaginary.',
         optionNotes: [
           'Top pair with a weak kicker gets worse as depth rises, since it must survive more streets against a range that includes better versions of itself.',
-          'Correct: a big payoff needs chips behind to be paid from.',
-          'High cards without connectivity often make second-best hands, which is what deep stacks punish.',
           'Being best on the flop is worth most when the hand is nearly over, which is a low ratio, not a high one.',
+          'High cards without connectivity often make second-best hands, which is what deep stacks punish.',
+          'Correct: a big payoff needs chips behind to be paid from.',
         ],
       },
       {
@@ -678,17 +678,17 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         id: 'spr-q5',
         prompt: 'What mainly determines the stack-to-pot ratio you will play the flop with?',
         options: [
-          'The board texture',
           'How large the preflop pot became relative to the stacks, which comes from raise sizes and the number of callers',
+          'The board texture',
           'Who has position',
           'Whether anyone has a made hand',
         ],
-        correctIndex: 1,
+        correctIndex: 0,
         explanation:
           'The ratio is arithmetic on the preflop pot and the remaining stacks, so it is decided by preflop raise sizing and by how many players came along. That makes it a choice rather than an accident: raise more and you are choosing a simpler, more committed postflop game, and keep the pot small and you are choosing one with more decisions left in it.',
         optionNotes: [
-          'Texture changes how much your hand is worth on the flop, not how much money is behind.',
           'Correct: preflop pot size against stack size, which you influence directly.',
+          'Texture changes how much your hand is worth on the flop, not how much money is behind.',
           'Position changes how you use the ratio, not what the ratio is.',
           'Made hands are unrelated to the arithmetic of chips behind versus chips in the middle.',
         ],
@@ -708,14 +708,14 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         id: 'ror-q1',
         prompt:
           'You want to halve the uncertainty around your measured win rate. Roughly how many more hands does that take?',
-        options: ['Twice as many', 'Four times as many', 'Ten times as many', 'It cannot be reduced'],
-        correctIndex: 1,
+        options: ['Twice as many', 'Ten times as many', 'Four times as many', 'It cannot be reduced'],
+        correctIndex: 2,
         explanation:
           "Uncertainty shrinks with the square root of the sample, so cutting it in half requires four times the hands, and dividing it by ten requires a hundred times as many. This is the arithmetic behind every honest statement about sample size, and it is why the answer to 'am I a winning player' is so often 'not enough hands yet'.",
         optionNotes: [
           'Twice the hands reduces uncertainty by a factor of about 1.4, not 2.',
-          'Correct: the square root means halving the uncertainty costs a fourfold sample.',
           'Ten times the hands divides uncertainty by a bit over three, which is much better than halving and much more expensive.',
+          'Correct: the square root means halving the uncertainty costs a fourfold sample.',
           'It does reduce, just slowly, which is a different and more frustrating problem than being impossible.',
         ],
       },
@@ -775,18 +775,18 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         prompt: 'Which statement about the risk-of-ruin model is honest?',
         options: [
           'It gives the probability that you will go broke',
-          'It gives a probability under strong assumptions - fixed edge, normally distributed results, no change of stakes, no tilt, and playing for ever - which do not all push the real risk the same way',
-          'It proves that bankroll management is unnecessary with a big enough edge',
           'It applies only to tournaments',
+          'It proves that bankroll management is unnecessary with a big enough edge',
+          'It gives a probability under strong assumptions - fixed edge, normally distributed results, no change of stakes, no tilt, and playing for ever - which do not all push the real risk the same way',
         ],
-        correctIndex: 1,
+        correctIndex: 3,
         explanation:
           "The model's value is in its shape rather than its decimals: risk falls exponentially with bankroll and edge, and rises with the standard deviation, which enters the exponent squared. Its assumptions pull both ways: fat tails and tilt make the real risk higher, while moving down when the bankroll shrinks and playing a finite stretch make it lower. So treat the output as a way of comparing scenarios, not as a forecast about you.",
         optionNotes: [
           'It gives a probability inside a model, which is a narrower and more useful claim.',
-          'Correct: strong assumptions, and they do not all err in the same direction.',
-          'The formula says the opposite - the buffer is one of only two levers, and the more available one.',
           'The same arithmetic applies to any repeated wager with an edge and a spread, cards or otherwise.',
+          'The formula says the opposite - the buffer is one of only two levers, and the more available one.',
+          'Correct: strong assumptions, and they do not all err in the same direction.',
         ],
       },
     ],

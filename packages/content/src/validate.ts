@@ -298,6 +298,13 @@ function validateGlossaryEntry(problems: Problems, path: string, raw: unknown): 
           ),
         }
       : {}),
+    ...(Array.isArray(raw['aliases'])
+      ? {
+          aliases: raw['aliases'].map((id, index) =>
+            requireContentId(problems, `${path}.aliases[${index}]`, id),
+          ),
+        }
+      : {}),
   };
   if (!Array.isArray(raw['topics'])) problems.add(`${path}.topics`, 'expected an array of topics');
   return entry;
@@ -611,7 +618,7 @@ function validateLesson(problems: Problems, path: string, raw: unknown): Lesson 
 }
 
 const QUESTION_KINDS = ['multipleChoice', 'numeric', 'decision'] as const;
-const UNITS = ['percent', 'chips', 'ratio', 'count', 'hands'] as const;
+const UNITS = ['percent', 'chips', 'bigBlinds', 'ratio', 'count', 'hands'] as const;
 
 function validateQuizQuestion(problems: Problems, path: string, raw: unknown): QuizQuestion {
   if (!isRecord(raw)) {
@@ -1523,6 +1530,11 @@ export function validateContent(raw: RawContent): ContentBundle {
   );
 
   assertUniqueIds(problems, 'glossary', glossary);
+  // An alias that is also an id, or two entries' alias, would send an old link to the wrong entry.
+  assertUniqueIds(problems, 'glossary ids and aliases', [
+    ...glossary,
+    ...glossary.flatMap((entry) => (entry.aliases ?? []).map((id) => ({ id }))),
+  ]);
   assertUniqueIds(problems, 'lessons', lessons);
   assertUniqueIds(problems, 'quizzes', quizzes);
   assertUniqueIds(problems, 'scenarios', scenarios);
@@ -1536,6 +1548,9 @@ export function validateContent(raw: RawContent): ContentBundle {
 
   const known: KnownIds = {
     glossary: new Set(glossary.map((entry) => entry.id)),
+    glossaryAliases: new Map(
+      glossary.flatMap((entry) => (entry.aliases ?? []).map((alias) => [alias, entry.id] as const)),
+    ),
     lessons: new Set(lessons.map((lesson) => lesson.id)),
     quizzes: new Set(quizzes.map((quiz) => quiz.id)),
     scenarios: new Set(scenarios.map((scenario) => scenario.id)),
@@ -1553,6 +1568,8 @@ export function validateContent(raw: RawContent): ContentBundle {
 
 interface KnownIds {
   readonly glossary: ReadonlySet<ContentId>;
+  /** Retired id to the entry it was merged into. Only links from outside the content may use one. */
+  readonly glossaryAliases: ReadonlyMap<ContentId, ContentId>;
   readonly lessons: ReadonlySet<ContentId>;
   readonly quizzes: ReadonlySet<ContentId>;
   readonly scenarios: ReadonlySet<ContentId>;
@@ -1565,10 +1582,16 @@ function checkGlossaryTerms(
   ids: readonly ContentId[],
 ): void {
   for (const id of ids) {
-    if (!known.glossary.has(id)) {
-      problems.add(where, `references glossary term "${id}", which does not exist`);
-    }
+    const problem = glossaryReferenceProblem(known, id);
+    if (problem !== null) problems.add(where, problem);
   }
+}
+
+function glossaryReferenceProblem(known: KnownIds, id: ContentId): string | null {
+  if (known.glossary.has(id)) return null;
+  const merged = known.glossaryAliases.get(id);
+  if (merged !== undefined) return `references "${id}", which was merged into "${merged}"; use that id`;
+  return `references glossary term "${id}", which does not exist`;
 }
 
 function checkLessonReferences(problems: Problems, lessons: readonly Lesson[], known: KnownIds): void {
@@ -1626,9 +1649,8 @@ function checkGlossaryReferences(
   }
   for (const entry of glossary) {
     for (const id of entry.seeAlso ?? []) {
-      if (!known.glossary.has(id)) {
-        problems.add(`glossary "${entry.id}".seeAlso`, `references "${id}", which does not exist`);
-      }
+      const problem = glossaryReferenceProblem(known, id);
+      if (problem !== null) problems.add(`glossary "${entry.id}".seeAlso`, problem);
     }
   }
 }

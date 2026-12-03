@@ -398,8 +398,8 @@ function varianceFields(calculation: Extract<LiveCalculation, { kind: 'variance'
     working: projection.explanation,
     fields: {
       probabilityOfLoss: { value: asPercent(projection.probabilityOfLoss), unit: 'percent' },
-      standardDeviationBb: { value: projection.standardDeviationBb, unit: 'chips' },
-      expectedBb: { value: projection.expectedBb, unit: 'chips' },
+      standardDeviationBb: { value: projection.standardDeviationBb, unit: 'bigBlinds' },
+      expectedBb: { value: projection.expectedBb, unit: 'bigBlinds' },
     },
   };
 }

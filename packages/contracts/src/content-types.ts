@@ -53,6 +53,8 @@ export interface GlossaryEntry {
   readonly formula?: string;
   readonly topics: readonly Topic[];
   readonly seeAlso?: readonly ContentId[];
+  /** Ids of entries merged into this one, so an old `/learn/glossary#<id>` link still lands here. */
+  readonly aliases?: readonly ContentId[];
 }
 
 /** A block of lesson prose or an interactive element. */
@@ -176,7 +178,7 @@ export type QuizQuestion =
       readonly calculation: LiveCalculation;
       /** Which field of the calculation result is being asked for. */
       readonly field: string;
-      readonly unit: 'percent' | 'chips' | 'ratio' | 'count' | 'hands';
+      readonly unit: 'percent' | 'chips' | 'bigBlinds' | 'ratio' | 'count' | 'hands';
       readonly tolerance: number;
       readonly explanation: string;
     }

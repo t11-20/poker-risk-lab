@@ -66,7 +66,12 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
       const topics: readonly string[] = entry.topics;
       if (topic !== '' && !topics.includes(topic)) return false;
       if (needle === '') return true;
-      return entry.term.toLowerCase().includes(needle) || entry.definition.toLowerCase().includes(needle);
+      // A merged entry's old id is still a name a reader may search for.
+      const names = [entry.term, ...(entry.aliases ?? []).map((alias) => alias.replace(/-/g, ' '))];
+      return (
+        names.some((name) => name.toLowerCase().includes(needle)) ||
+        entry.definition.toLowerCase().includes(needle)
+      );
     });
   }, [entries, query, topic]);
 
@@ -151,6 +156,9 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
               <div className="prl-learn-glossary__entries">
                 {group.entries.map((entry) => (
                   <article className="prl-learn-glossary__entry" id={entry.id} key={entry.id}>
+                    {(entry.aliases ?? []).map((alias) => (
+                      <span className="prl-learn-glossary__alias" id={alias} key={alias} />
+                    ))}
                     <h3
                       className="prl-learn-glossary__term"
                       tabIndex={-1}

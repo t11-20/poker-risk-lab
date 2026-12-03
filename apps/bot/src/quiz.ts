@@ -162,6 +162,8 @@ function unitPrompt(question: NumericQuestion): string {
       return 'percent';
     case 'chips':
       return 'units';
+    case 'bigBlinds':
+      return 'big blinds';
     case 'ratio':
       return 'the first number of "X to 1"';
     case 'count':

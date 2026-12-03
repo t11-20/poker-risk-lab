@@ -1278,8 +1278,15 @@
 }
 
 .prl-learn-glossary__entry:target,
+.prl-learn-glossary__entry:has(> .prl-learn-glossary__alias:target),
 .prl-learn-glossary__entry:focus-within {
   border-color: var(--prl-accent-edge);
+}
+
+/* The anchor for a merged entry's old id. Out of flow, so it takes no grid row or gap in the card. */
+.prl-learn-glossary__alias {
+  position: absolute;
+  scroll-margin-block-start: var(--prl-learn-sticky-top);
 }
 
 .prl-learn-glossary__term {

@@ -36,13 +36,14 @@ import {
 } from './quiz-tolerance.ts';
 
 /** What unit a computed figure is natively in. See the module comment. */
-export type CalculationScale = 'fraction' | 'points' | 'chips' | 'ratio' | 'count' | 'hands';
+export type CalculationScale = 'fraction' | 'points' | 'chips' | 'bigBlinds' | 'ratio' | 'count' | 'hands';
 
 /** How a scale renders when nothing overrides it. One table, so no call site guesses. */
 const SCALE_FORMAT: Readonly<Record<CalculationScale, MetricFormat>> = {
   fraction: 'percent',
   points: 'percent',
   chips: 'units',
+  bigBlinds: 'units',
   ratio: 'number',
   count: 'number',
   hands: 'number',
@@ -483,7 +484,7 @@ function resolveVariance(calculation: Extract<LiveCalculation, { kind: 'variance
         key: 'expectedBb',
         label: 'Expected result',
         value: projection.expectedBb,
-        scale: 'chips',
+        scale: 'bigBlinds',
         unit: 'big blinds',
         emphasis: 'support',
       },
@@ -491,7 +492,7 @@ function resolveVariance(calculation: Extract<LiveCalculation, { kind: 'variance
         key: 'standardDeviationBb',
         label: 'Standard deviation over the sample',
         value: projection.standardDeviationBb,
-        scale: 'chips',
+        scale: 'bigBlinds',
         unit: 'big blinds',
         emphasis: 'support',
       },
@@ -736,6 +737,7 @@ function toQuizUnit(value: number, scale: CalculationScale, unit: QuizUnit): num
     return null;
   }
   if (unit === 'chips') return scale === 'chips' ? value : null;
+  if (unit === 'bigBlinds') return scale === 'bigBlinds' ? value : null;
   if (unit === 'ratio') return scale === 'ratio' ? value : null;
   if (unit === 'count') return scale === 'count' ? value : null;
   return scale === 'hands' ? value : null;

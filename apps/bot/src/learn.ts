@@ -61,10 +61,7 @@ export interface Figure {
   readonly value: number;
   /** The unit a numeric question asking for this field must declare. Grading only. */
   readonly unit: QuizUnit;
-  /**
-   * Display word when the grading unit's word would be false, such as big blinds graded as `chips`.
-   * Empty for a bare number.
-   */
+  /** Empty for a bare number, where the grading unit's word would be false. */
   readonly words?: string;
   /** A parameter the content stated rather than a result. The caption already says it. */
   readonly input?: true;
@@ -234,7 +231,6 @@ function compute(calculation: LiveCalculation): Calculation {
         winRateBbPer100: calculation.winRateBbPer100,
         standardDeviationBbPer100: calculation.standardDeviationBbPer100,
       });
-      const bb = 'big blinds';
       return {
         method: 'Normal approximation: a sum of many independent hands is close to normally distributed.',
         working: projection.explanation,
@@ -244,24 +240,21 @@ function compute(calculation: LiveCalculation): Calculation {
             value: asPercent(projection.probabilityOfLoss),
             unit: 'percent',
           },
-          expectedBb: { label: 'Expected result', value: projection.expectedBb, unit: 'chips', words: bb },
+          expectedBb: { label: 'Expected result', value: projection.expectedBb, unit: 'bigBlinds' },
           standardDeviationBb: {
             label: 'Standard deviation over the sample',
             value: projection.standardDeviationBb,
-            unit: 'chips',
-            words: bb,
+            unit: 'bigBlinds',
           },
           lowerBb: {
             label: 'Middle 95% of outcomes, low end',
             value: projection.interval95.lowerBb,
-            unit: 'chips',
-            words: bb,
+            unit: 'bigBlinds',
           },
           upperBb: {
             label: 'Middle 95% of outcomes, high end',
             value: projection.interval95.upperBb,
-            unit: 'chips',
-            words: bb,
+            unit: 'bigBlinds',
           },
         },
       };
@@ -409,6 +402,7 @@ export function figureLine(figure: Figure): string {
 const UNIT_WORDS: Readonly<Record<QuizUnit, string>> = {
   percent: '%',
   chips: 'units',
+  bigBlinds: 'big blinds',
   ratio: 'to 1',
   count: 'cards',
   hands: 'hands',
@@ -418,6 +412,7 @@ const UNIT_WORDS: Readonly<Record<QuizUnit, string>> = {
 const UNIT_DECIMALS: Readonly<Record<QuizUnit, number>> = {
   percent: 1,
   chips: 1,
+  bigBlinds: 1,
   ratio: 1,
   count: 0,
   hands: 0,
@@ -470,7 +465,7 @@ export function verdictDecimals(answer: number, expected: Expected, accepted: bo
  */
 export function parseNumber(text: string): number | null {
   const match =
-    /^\s*([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|[+-]?\.\d+)\s*(?:%|units?|to 1|:1|cards?|hands?|bb)?\s*$/i.exec(
+    /^\s*([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|[+-]?\.\d+)\s*(?:%|units?|big blinds?|to 1|:1|cards?|hands?|bb)?\s*$/i.exec(
       // The bot prints a negative figure with U+2212, so a reader copying it back types one.
       text.replace(/[\u2212\u2013]/gu, '-'),
     );

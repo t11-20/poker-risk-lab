@@ -11,6 +11,7 @@ export type QuizUnit = Extract<QuizQuestion, { kind: 'numeric' }>['unit'];
 export const QUIZ_UNIT_WORDS: Readonly<Record<QuizUnit, string>> = {
   percent: '%',
   chips: 'units',
+  bigBlinds: 'big blinds',
   ratio: 'to 1',
   count: 'cards',
   hands: 'hands',
@@ -30,6 +31,7 @@ export function quizBandWords(unit: QuizUnit): string {
 export const QUIZ_UNIT_DECIMALS: Readonly<Record<QuizUnit, number>> = {
   percent: 1,
   chips: 1,
+  bigBlinds: 1,
   ratio: 1,
   count: 0,
   hands: 0,
