@@ -127,11 +127,6 @@ export function resolveProfile(name: string): StrategyProfile {
   return profile;
 }
 
-/** The full disclosure for a profile, disclaimers included. Never a name on its own. */
-export function disclosureFor(profileId: string, mode: NamingMode): ProfileDisclosureDto {
-  return profileDisclosure(requireProfile(profileId).naming, mode);
-}
-
 /** `users_display_name_shape` allows 2..24 characters. */
 const MAX_BOT_NAME = 24;
 
