@@ -222,8 +222,8 @@ describe('the enrolment CLI date parser', () => {
 });
 
 describe('the enrolment CLI reads a plain end date as the whole of that UTC day', () => {
-  // parseInstant is what the previous CLI already exported. Passing the end-of-day flag here fails
-  // on that parser's result, rather than on a function it did not export.
+  // A plain end includes that UTC day only when the flag moves it to the next midnight.
+  // Asserting that on parseInstant fails a parser that stores the midnight it was given.
   const start = (raw) => parseInstant(raw, '--starts');
   const end = (raw, what = '--ends') => parseInstant(raw, what, { endOfDay: true });
 
