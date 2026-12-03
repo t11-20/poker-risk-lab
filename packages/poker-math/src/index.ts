@@ -54,7 +54,6 @@ export {
 export {
   bestMeasuredCandidate,
   CONSISTENCY_MARGIN_BIG_BLINDS,
-  type ConsistencyAction,
   ConsistencyError,
   type ConsistencyInput,
   type ConsistencyPricing,

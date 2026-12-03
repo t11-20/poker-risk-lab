@@ -770,10 +770,6 @@ export function profileCard(profile: StrategyProfile, mode: NamingMode): Profile
   };
 }
 
-export function allProfileCards(mode: NamingMode): readonly ProfileCard[] {
-  return PROFILES.map((profile) => profileCard(profile, mode));
-}
-
 /** Muting pulls each trait towards the baseline, not 0.5, so a muted profile still leans its own way. */
 export function expressTraits(profile: StrategyProfile, difficulty: Difficulty): Traits {
   const settings = DIFFICULTY_SETTINGS[difficulty];

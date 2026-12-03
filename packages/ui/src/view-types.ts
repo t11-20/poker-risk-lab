@@ -24,6 +24,3 @@ export type SeatStatus = SeatView['status'];
 
 /** `to` is a total street commitment ("raise to 300"), not an increment. `ActionBar` shows both. */
 export type TableAction = WsAction['action'];
-
-/** In the order they are offered. */
-export type ActionName = TableAction['type'];
