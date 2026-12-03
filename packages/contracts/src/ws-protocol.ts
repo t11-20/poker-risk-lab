@@ -191,8 +191,6 @@ export interface WsPong {
 
 export type WsServerMessage = WsWelcome | WsState | WsEvent | WsCoach | WsAck | WsErrorMessage | WsPong;
 
-export type WsServerMessageType = WsServerMessage['type'];
-
 export const WS_LIMITS = {
   /** Bytes. Anything larger is dropped and the socket closed. */
   maxMessageBytes: 8 * 1024,

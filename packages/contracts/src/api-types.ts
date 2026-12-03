@@ -4,7 +4,7 @@
  * Every response body is an object, never a bare array, so it can grow without breaking clients.
  */
 
-import type { ContentBundle, ContentId, GlossaryEntry, Lesson, Quiz, Scenario } from './content-types.ts';
+import type { ContentId, GlossaryEntry, Lesson, Quiz, Scenario } from './content-types.ts';
 import type { LegendDifficulty } from './legends.ts';
 
 /** Bumped when a breaking change lands. Clients send it; the server rejects mismatches. */
@@ -27,11 +27,6 @@ export interface SessionResponse {
   readonly csrfToken: string | null;
   readonly protocolVersion: number;
   readonly oidcEnabled: boolean;
-}
-
-export interface CreateGuestRequest {
-  /** 2–24 characters. Sanitised and length-checked server-side. */
-  readonly displayName?: string;
 }
 
 export interface LessonListResponse {
@@ -79,10 +74,6 @@ export interface ScenarioResponse {
 
 export interface GlossaryResponse {
   readonly entries: readonly GlossaryEntry[];
-}
-
-export interface ContentBundleResponse {
-  readonly bundle: ContentBundle;
 }
 
 export interface QuizAttemptRequest {
@@ -487,11 +478,6 @@ export interface ResetUnitsResponse {
  * client or a replay cannot erase an account. Lower case so the client can compare case-folded.
  */
 export const ACCOUNT_DELETE_CONFIRMATION = 'delete my account';
-
-export interface DeleteAccountRequest {
-  /** Must equal `ACCOUNT_DELETE_CONFIRMATION`. Anything else is `invalid_request`. */
-  readonly confirm: string;
-}
 
 /**
  * What the erasure did, counted table by table and verified inside the deleting transaction.
