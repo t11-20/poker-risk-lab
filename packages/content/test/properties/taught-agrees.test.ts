@@ -75,11 +75,68 @@ function scenarioIn(bundle: Mutable<Bundle>, id: string): Mutable<Scenario> {
   return found;
 }
 
+/** Replaces `from` in the one string of the bundle that says it, so a mutant edits one shipped sentence. */
+const rewriteOnce =
+  (from: string, to: string) =>
+  (bundle: Mutable<Bundle>): void => {
+    let found = 0;
+    const walk = (node: unknown): void => {
+      if (typeof node !== 'object' || node === null) return;
+      const record = node as Record<string, unknown>;
+      for (const [key, value] of Object.entries(record)) {
+        if (typeof value === 'string' && value.includes(from)) {
+          found += value.split(from).length - 1;
+          record[key] = value.split(from).join(to);
+        } else walk(value);
+      }
+    };
+    walk(bundle);
+    assert.equal(found, 1, `the bundle says "${from}" ${found} times`);
+  };
+
 const sentencesOf = (text: string): string[] =>
   text
     .split(/(?<=[.!?])\s+/)
     .map((one) => one.trim())
     .filter((one) => one !== '');
+
+/** Words that reverse what a sentence asserts; "hardly" and its kin turn a claim into its opposite too. */
+const NEGATION =
+  /\b(?:not|never|no|nor|neither|none|nowhere|cannot|hardly|rarely|seldom|barely|scarcely)\b|n't\b/i;
+
+interface ReadSentence {
+  readonly where: string;
+  readonly sentence: string;
+}
+
+/**
+ * A shape regex matches a sentence by its topic, so "is not a loss" still matches "is a loss". Every sentence
+ * a checker read must carry no negation outside the phrases it names, each of which the checker reads itself.
+ */
+function negationProblems(read: readonly ReadSentence[], owned: readonly RegExp[]): string[] {
+  const problems: string[] = [];
+  for (const { where, sentence } of read) {
+    const rest = owned.reduce((text, phrase) => text.split(phrase).join(' '), sentence);
+    const found = NEGATION.exec(rest);
+    if (found !== null)
+      problems.push(`${where}: "${sentence.slice(0, 90)}" says "${found[0]}" outside its claim`);
+  }
+  return problems;
+}
+
+/** The sentences of `text` that `shape` matches. */
+const sentencesWith = (text: string, shape: RegExp): string[] =>
+  sentencesOf(text).filter((sentence) =>
+    new RegExp(shape.source, shape.flags.replace('g', '')).test(sentence),
+  );
+
+/** Shortfalls against the counts a checker must read: a sentence that drops out of its shape. */
+function floorProblems<T extends object>(tally: T, floors: T): string[] {
+  return Object.entries(floors).flatMap(([key, floor]) => {
+    const read = (tally as Record<string, number>)[key] ?? 0;
+    return read >= floor ? [] : [`read ${read} ${key} claims, floor ${floor}`];
+  });
+}
 
 function scenarioSentences(scenario: Scenario): string[] {
   const label = 'label' in scenario.opponentRange ? [scenario.opponentRange.label] : [];
@@ -985,6 +1042,20 @@ interface ReadingTally {
   sets: number;
 }
 
+/** What the bundle holds today; content is fixed, so one sentence falling out of its shape is a shortfall. */
+const READING_FLOORS: ReadingTally = { river: 6, denial: 3, quantified: 1, share: 1, sets: 8 };
+
+/** Negations that are part of a read claim: the denial, the share question, the counterexample, the set. */
+const READING_OWNED = [
+  /^It does not beat\b/,
+  /\bdoes not contain\b/,
+  /\bthough not all of them\b/,
+  /, not an underpair\b/,
+  /\byou did not pay for\b/,
+  /^With no flush or straight to worry about\b/,
+  /\bwhere the shallow version did not\b/,
+];
+
 /**
  * Hand-reading sentences of five shapes, each re-derived on the scenario's own board and range:
  * "a queen on the river beats X", "it does not beat X", "loses to any ace and beats any/most
@@ -994,6 +1065,7 @@ interface ReadingTally {
 function handReadingProblems(bundle: Bundle): { problems: string[]; tally: ReadingTally } {
   const problems: string[] = [];
   const tally: ReadingTally = { river: 0, denial: 0, quantified: 0, share: 0, sets: 0 };
+  const read: ReadSentence[] = [];
   for (const scenario of bundle.scenarios) {
     const spot = spotOf(scenario);
     if (spot.range === null || spot.board.length < 3) continue;
@@ -1002,6 +1074,11 @@ function handReadingProblems(bundle: Bundle): { problems: string[]; tally: Readi
     let lastRivers: number[] = [];
     for (const sentence of scenarioSentences(scenario)) {
       const where = `${scenario.id}: "${sentence.slice(0, 90)}"`;
+      const before = Object.values(tally).reduce((sum, one) => sum + one, 0);
+      const noteIfRead = (): void => {
+        if (Object.values(tally).reduce((sum, one) => sum + one, 0) > before)
+          read.push({ where: scenario.id, sentence });
+      };
 
       const subjects = [...sentence.matchAll(RIVER_SUBJECT)];
       if (subjects.length > 0 && spot.board.length === 4) {
@@ -1043,6 +1120,7 @@ function handReadingProblems(bundle: Bundle): { problems: string[]; tally: Readi
           }
         });
         lastRivers = ranks;
+        noteIfRead();
         continue;
       }
 
@@ -1156,18 +1234,16 @@ function handReadingProblems(bundle: Bundle): { problems: string[]; tally: Readi
           }
         }
       }
+      noteIfRead();
     }
   }
+  problems.push(...negationProblems(read, READING_OWNED), ...floorProblems(tally, READING_FLOORS));
   return { problems, tally };
 }
 
 test('every hand-reading sentence of a read shape is true of the board and range it describes', () => {
   const { problems, tally } = handReadingProblems(content());
   assert.deepEqual(problems, []);
-  assert.ok(
-    tally.river >= 4 && tally.denial >= 3 && tally.quantified >= 1 && tally.share >= 1 && tally.sets >= 6,
-    `sentences read: ${JSON.stringify(tally)}`,
-  );
 
   const append = (id: string, field: 'reasoning', text: string) => (b: Mutable<Bundle>) => {
     const scenario = scenarioIn(b, id);
@@ -1221,6 +1297,32 @@ test('every hand-reading sentence of a read shape is true of the board and range
       append('eq-flush-draw-turn-small-bet', 'reasoning', 'A queen on the river beats 54s.'),
       /names nothing in this range/,
     ],
+    [
+      'a river group negated',
+      rewriteOnce('a jack beats TT', 'a jack does not beat TT'),
+      /says "not" outside its claim/,
+    ],
+    [
+      'the denial turned round',
+      rewriteOnce('It does not beat 77', 'It does beat 77'),
+      /read 0 denial claims/,
+    ],
+    [
+      'the losing rank negated',
+      rewriteOnce('loses to any ace', 'never loses to any ace'),
+      /says "never" outside its claim/,
+    ],
+    [
+      'the unpaired quantifier reversed',
+      rewriteOnce('beats most unpaired', 'beats hardly any unpaired'),
+      /says "hardly" outside its claim/,
+    ],
+    [
+      'the share question turned round',
+      rewriteOnce('does not contain an ace', 'does contain an ace'),
+      /read 0 share claims/,
+    ],
+    ['a set denied', rewriteOnce('33 here is a set', '33 here is not a set'), /read 7 sets claims/],
   ];
   for (const [name, mutate, expected] of mutants) {
     const copy = shipped();
@@ -1240,12 +1342,14 @@ function ruleOfThumbProblems(bundle: Bundle): { problems: string[]; promises: nu
   const problems: string[] = [];
   let promises = 0;
   let refusals = 0;
+  const read: ReadSentence[] = [];
   for (const scenario of bundle.scenarios) {
     const spot = spotOf(scenario);
     for (const sentence of scenarioSentences(scenario)) {
       const refuses = /\bdeclines to print\b|\brefuses to (?:print|show)\b/.test(sentence);
       const promises2 = /\bshow you both figures\b|\bside by side\b/.test(sentence) && !refuses;
       if (!refuses && !promises2) continue;
+      read.push({ where: scenario.id, sentence });
       assert.ok(
         spot.range !== null && spot.board.length >= 3 && spot.board.length <= 4,
         `${scenario.id} cannot be priced`,
@@ -1272,19 +1376,24 @@ function ruleOfThumbProblems(bundle: Bundle): { problems: string[]; promises: nu
     for (const block of lesson.blocks) {
       if (block.kind !== 'liveCalculation' || !/\bside by side\b/.test(block.caption)) continue;
       promises += 1;
+      for (const sentence of sentencesWith(block.caption, /\bside by side\b/))
+        read.push({ where: lesson.id, sentence });
       const calc = block.calculation;
       if (calc.kind !== 'ruleOf24' || calc.outs < 1 || calc.outs * (calc.cardsToCome === 2 ? 4 : 2) > 100) {
         problems.push(`${lesson.id}: a caption promises two figures its calculation cannot print`);
       }
     }
   }
+  problems.push(
+    ...negationProblems(read, []),
+    ...floorProblems({ promises, refusals }, { promises: 1, refusals: 1 }),
+  );
   return { problems, promises, refusals };
 }
 
 test('a rule-of-2-and-4 figure is promised only where hero is drawing, and refused only where hero is ahead', () => {
   const { problems, promises, refusals } = ruleOfThumbProblems(content());
   assert.deepEqual(problems, []);
-  assert.ok(promises >= 1 && refusals >= 1, `${promises} promises and ${refusals} refusals read`);
   const mutants: [string, (b: Mutable<Bundle>) => void, RegExp][] = [
     [
       '4afe9ea1cdcc shape: a favourite promised both figures',
@@ -1309,6 +1418,11 @@ test('a rule-of-2-and-4 figure is promised only where hero is drawing, and refus
       'a lesson promise on a count over the ceiling',
       (b) => firstCalc(b, 'ruleOf24', (c) => (c.outs = 60)),
       /cannot print/,
+    ],
+    [
+      'a refusal negated',
+      rewriteOnce('the app declines', 'the app never declines'),
+      /says "never" outside its claim/,
     ],
   ];
   for (const [name, mutate, expected] of mutants) {
@@ -1359,13 +1473,62 @@ type RuinInput = { bankrollBb: number; winRateBbPer100: number; standardDeviatio
 interface ModelTally {
   widthDirection: number;
   widthRatio: number;
+  widthRoot: number;
   exponentSquared: number;
+  ruinDirection: number;
+  exponentLinear: number;
   sameExponent: number;
   finiteLower: number;
   threeHanded: number;
+  markupVaries: number;
   headsUpLinear: number;
+  winnerTakeAll: number;
   icmFigures: number;
+  icmDirection: number;
 }
+
+/** What the bundle holds today; content is fixed, so one sentence falling out of its shape is a shortfall. */
+const MODEL_FLOORS: ModelTally = {
+  widthDirection: 1,
+  widthRatio: 2,
+  widthRoot: 1,
+  exponentSquared: 5,
+  ruinDirection: 10,
+  exponentLinear: 3,
+  sameExponent: 2,
+  finiteLower: 2,
+  threeHanded: 1,
+  markupVaries: 2,
+  headsUpLinear: 3,
+  winnerTakeAll: 1,
+  icmFigures: 5,
+  icmDirection: 1,
+};
+
+/** Negations that are part of a read claim: heads-up is not a loss, tripling does not divide by three. */
+const MODEL_OWNED = [
+  /^Heads-up it is not:/,
+  /\btripling it does not divide the risk by three\b/,
+  /\bso it is not a fixed markup you can memorise\b/,
+  /\bwhich is powerful but not the largest effect here\b/,
+];
+
+/** Each phrase is one heads-up claim, counted on its own so that losing one of them is a shortfall. */
+const HEADS_UP_CLAIMS = [
+  /\bwith two players the model is exactly linear in stack size\b/,
+  /\ba chip-neutral flip is prize-neutral\b/,
+  /\bheads-up, where the model is linear, it understates by nothing\b/,
+];
+
+const RUIN_FIELDS = {
+  bankroll: 'bankrollBb',
+  edge: 'winRateBbPer100',
+  'standard deviation': 'standardDeviationBbPer100',
+} as const;
+
+/** "falls exponentially as the bankroll grows", "rises with the standard deviation". */
+const RUIN_DIRECTION =
+  /\b(rises|falls) (?:exponentially )?(?:with|as) (?:the )?(bankroll|edge|standard deviation)(?: grows)?(?:,? and (?:with )?(?:the )?(bankroll|edge)(?: grows)?)?/g;
 
 const near = (a: number, b: number, relative = 1e-9): boolean =>
   Math.abs(a - b) <= relative * Math.max(1, Math.abs(b));
@@ -1397,19 +1560,14 @@ function flipGain(stacks: readonly number[], payouts: readonly number[]): number
  */
 function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelTally } {
   const problems: string[] = [];
-  const tally: ModelTally = {
-    widthDirection: 0,
-    widthRatio: 0,
-    exponentSquared: 0,
-    sameExponent: 0,
-    finiteLower: 0,
-    threeHanded: 0,
-    headsUpLinear: 0,
-    icmFigures: 0,
-  };
+  const tally = Object.fromEntries(Object.keys(MODEL_FLOORS).map((key) => [key, 0])) as unknown as ModelTally;
+  const read: ReadSentence[] = [];
   const ruinCalcs: RuinInput[] = allCalculations(bundle).flatMap(({ calc }) =>
     calc.kind === 'riskOfRuin' ? [calc] : [],
   );
+  const scaled = (calc: RuinInput, what: keyof typeof RUIN_FIELDS, by: number): number =>
+    ruinForever({ ...calc, [RUIN_FIELDS[what]]: by * calc[RUIN_FIELDS[what]] });
+  const ICM_FIGURE = /Chip share is|Prize equity is|-point gap between chip share and prize share/;
 
   for (const lesson of bundle.lessons) {
     let previous: Extract<LiveCalculation, { kind: 'variance' }> | null = null;
@@ -1435,6 +1593,16 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
             );
           }
         }
+        const short = /\bthe short stack is worth (more|less) than its chips\b/.exec(block.caption);
+        if (short !== null) {
+          tally.icmDirection += 1;
+          const seat = calc.stacks.indexOf(Math.min(...calc.stacks));
+          const more = (shares[seat] ?? 0) / pool > (calc.stacks[seat] ?? 0) / chips;
+          if (more !== (short[1] === 'more'))
+            problems.push(`${lesson.id}: the short stack is not worth ${short[1]}`);
+        }
+        for (const sentence of sentencesWith(block.caption, ICM_FIGURE))
+          read.push({ where: lesson.id, sentence });
       }
       if (calc.kind !== 'variance') continue;
       if (previous !== null) {
@@ -1446,12 +1614,17 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
           const widens = /\b(?:widens|wider|as wide|grows)\b/.test(sentence);
           if (!narrows && !widens) continue;
           tally.widthDirection += 1;
+          read.push({ where: lesson.id, sentence });
           if (narrows === ratio > 1) {
             problems.push(
               `${lesson.id}: "${sentence.slice(0, 80)}" but the spread goes ${previous.hands} -> ${calc.hands} hands by x${ratio}`,
             );
           }
-          const times = [...sentence.matchAll(/\b([\w-]+) times (the hands|as wide)\b/g)];
+          const times = [
+            ...sentence.matchAll(
+              /(?:\b(?:spread|interval|width) is |: )([\w-]+) times (the hands|as wide)\b/g,
+            ),
+          ];
           for (const [, word, what] of times) {
             tally.widthRatio += 1;
             const stated = WORD_NUMBERS[word ?? ''];
@@ -1459,6 +1632,11 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
             if (stated === undefined || !near(stated, actual)) {
               problems.push(`${lesson.id}: "${word} times ${what}" but the model gives x${actual}`);
             }
+          }
+          if (/\bgrows with the square root of the hands\b/.test(sentence)) {
+            tally.widthRoot += 1;
+            if (!near(ratio, Math.sqrt(handsRatio)))
+              problems.push(`${lesson.id}: the spread grows by x${ratio}, not the root of x${handsRatio}`);
           }
         }
       }
@@ -1468,39 +1646,101 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
 
   for (const { where, sentence } of [...teachingSentences(bundle)]) {
     const at = `${where}: "${sentence.slice(0, 90)}"`;
+    const before = Object.values(tally).reduce((sum, one) => sum + one, 0);
     if (/rises with the square of the standard deviation/.test(sentence)) {
       for (const calc of ruinCalcs) {
-        const ratio =
-          ruinForever({ ...calc, standardDeviationBbPer100: 2 * calc.standardDeviationBbPer100 }) /
-          ruinForever(calc);
+        const ratio = scaled(calc, 'standard deviation', 2) / ruinForever(calc);
         problems.push(`${at}: doubling the deviation multiplies the risk by ${ratio.toFixed(3)}, not 4`);
       }
     }
     if (/enters the exponent squared|(?:moves|changes) the exponent by a factor of four/.test(sentence)) {
       tally.exponentSquared += 1;
       for (const calc of ruinCalcs) {
-        const doubled = Math.log(
-          ruinForever({ ...calc, standardDeviationBbPer100: 2 * calc.standardDeviationBbPer100 }),
-        );
+        const doubled = Math.log(scaled(calc, 'standard deviation', 2));
         if (!near(Math.log(ruinForever(calc)) / doubled, 4))
           problems.push(`${at}: the exponent does not move by four`);
       }
     }
+    const directions: [string, keyof typeof RUIN_FIELDS][] = [
+      ...[...sentence.matchAll(RUIN_DIRECTION)].flatMap(([, verb, first, second]) =>
+        [first, second].flatMap((what) =>
+          what === undefined
+            ? []
+            : [[verb ?? '', what as keyof typeof RUIN_FIELDS] as [string, keyof typeof RUIN_FIELDS]],
+        ),
+      ),
+      ...[...sentence.matchAll(/\bby a factor of four - and in the (harmful|helpful) direction\b/g)].map(
+        ([, way]): [string, keyof typeof RUIN_FIELDS] => [
+          way === 'harmful' ? 'rises' : 'falls',
+          'standard deviation',
+        ],
+      ),
+    ];
+    for (const [verb, what] of directions) {
+      tally.ruinDirection += 1;
+      for (const calc of ruinCalcs) {
+        const rises = scaled(calc, what, 2) > ruinForever(calc);
+        if (rises !== (verb === 'rises'))
+          problems.push(`${at}: risk does not ${verb.slice(0, -1)} with the ${what}`);
+      }
+    }
+    if (/\bdoubling either has the same effect and both reduce risk\b/.test(sentence)) {
+      tally.exponentLinear += 1;
+      for (const calc of ruinCalcs) {
+        const bank = scaled(calc, 'bankroll', 2);
+        if (!near(bank, scaled(calc, 'edge', 2)) || !(bank < ruinForever(calc)))
+          problems.push(`${at}: doubling the bankroll gives ${bank}, the edge ${scaled(calc, 'edge', 2)}`);
+      }
+    }
+    const magnitude =
+      /\bDoubling the bankroll doubles the exponent's magnitude in the (helpful|harmful) direction(, which is powerful but not the largest effect here)?/.exec(
+        sentence,
+      );
+    if (magnitude !== null) {
+      tally.exponentLinear += 1;
+      for (const calc of ruinCalcs) {
+        const bank = scaled(calc, 'bankroll', 2);
+        if (
+          !near(Math.log(bank) / Math.log(ruinForever(calc)), 2) ||
+          bank < ruinForever(calc) !== (magnitude[1] === 'helpful')
+        )
+          problems.push(`${at}: doubling the bankroll moves the exponent to ${Math.log(bank)}`);
+        const deviation = Math.log(ruinForever(calc)) / Math.log(scaled(calc, 'standard deviation', 2));
+        if (magnitude[2] !== undefined && !(deviation > 2))
+          problems.push(`${at}: doubling the deviation moves the exponent by ${deviation}, not more than 2`);
+      }
+    }
     if (
-      /enter the exponent in (?:exactly|precisely) the same way|tripling the win rate instead would have produced exactly the same/.test(
+      /\btripling it does not divide the risk by three - it does something considerably more dramatic\b/.test(
+        sentence,
+      )
+    ) {
+      tally.exponentLinear += 1;
+      for (const calc of ruinCalcs) {
+        if (!(scaled(calc, 'bankroll', 3) < ruinForever(calc) / 3))
+          problems.push(
+            `${at}: tripling the bankroll gives ${scaled(calc, 'bankroll', 3)}, not below a third`,
+          );
+      }
+    }
+    if (
+      /\bbankroll and win rate enter the exponent in (?:exactly|precisely) the same way|tripling the win rate instead would have produced exactly the same/.test(
         sentence,
       )
     ) {
       tally.sameExponent += 1;
       for (const calc of ruinCalcs) {
-        const moreBank = ruinForever({ ...calc, bankrollBb: 3 * calc.bankrollBb });
-        const moreEdge = ruinForever({ ...calc, winRateBbPer100: 3 * calc.winRateBbPer100 });
+        const moreBank = scaled(calc, 'bankroll', 3);
+        const moreEdge = scaled(calc, 'edge', 3);
         if (!near(moreBank, moreEdge))
           problems.push(`${at}: ${moreBank} for the bankroll, ${moreEdge} for the edge`);
       }
     }
     const allHigher = /every one of those assumptions makes the real risk higher/.test(sentence);
-    if (allHigher || /finite stretch[^.]*\blower\b/.test(sentence)) {
+    if (
+      allHigher ||
+      /\bplaying a finite stretch(?: rather than for ever,)? (?:both )?make it lower\b/.test(sentence)
+    ) {
       if (!allHigher) tally.finiteLower += 1;
       for (const calc of ruinCalcs) {
         const within = ruinWithin(calc, 100_000);
@@ -1514,7 +1754,11 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
           problems.push(`${at}: a finite stretch gives ${within}, not below ${forever}`);
       }
     }
-    if (/three or more players[^.]*coin flip[^.]*\bloss\b/.test(sentence)) {
+    if (
+      /\bthree or more players left, an all-in that is an exact coin flip in chips is a loss in prize terms\b/.test(
+        sentence,
+      )
+    ) {
       tally.threeHanded += 1;
       for (const ladder of LADDERS3) {
         for (const h of STACK_STEPS) {
@@ -1527,8 +1771,14 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
         }
       }
     }
+    if (/\bdepends on the payout schedule and on the other stacks\b/.test(sentence)) {
+      tally.markupVaries += 1;
+      const byLadder = new Set(LADDERS3.map((ladder) => flipGain([100, 100, 100], ladder).toFixed(9)));
+      const byStack = new Set(STACK_STEPS.map((x) => flipGain([100, 100, x], [50, 30, 20]).toFixed(9)));
+      if (byLadder.size < 2 || byStack.size < 2) problems.push(`${at}: the cost of a flip does not vary`);
+    }
     if (/(?:heads-up|two players)[^.]*(?:\blinear\b|prize-neutral|understates by nothing)/i.test(sentence)) {
-      tally.headsUpLinear += 1;
+      tally.headsUpLinear += HEADS_UP_CLAIMS.filter((claim) => claim.test(sentence)).length;
       for (const [first, second] of [
         [70, 30],
         [65, 35],
@@ -1546,6 +1796,17 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
         }
       }
     }
+    if (/\bwinner-take-all structure, the two figures coincide\b/.test(sentence)) {
+      tally.winnerTakeAll += 1;
+      for (const h of STACK_STEPS) {
+        for (const o of STACK_STEPS) {
+          const stacks = [h, o, 100];
+          const share = icmShares(stacks, [100, 0, 0])[0] ?? 0;
+          if (!near(share, (100 * h) / (h + o + 100))) problems.push(`${at}: ${stacks} gives ${share}`);
+        }
+      }
+    }
+    if (Object.values(tally).reduce((sum, one) => sum + one, 0) > before) read.push({ where, sentence });
   }
 
   for (const quiz of bundle.quizzes) {
@@ -1554,6 +1815,7 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
       const calc = question.calculation;
       const chip = /Chip share is (\d+)%/.exec(question.explanation);
       const prize = /Prize equity is (\d+)%/.exec(question.explanation);
+      const gap = /\bThe (\d+)-point gap between chip share and prize share\b/.exec(question.explanation);
       const leader = calc.stacks.indexOf(Math.max(...calc.stacks));
       const chips = (100 * (calc.stacks[leader] ?? 0)) / calc.stacks.reduce((sum, one) => sum + one, 0);
       const prizeShare =
@@ -1562,36 +1824,24 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
       for (const [match, expected] of [
         [chip, chips],
         [prize, prizeShare],
+        [gap, chips - prizeShare],
       ] as const) {
         if (match === null) continue;
         tally.icmFigures += 1;
         if (Math.round(expected) !== Number(match[1]))
           problems.push(`${question.id}: "${match[0]}" but the model gives ${expected}`);
       }
+      for (const sentence of sentencesWith(question.explanation, ICM_FIGURE))
+        read.push({ where: question.id, sentence });
     }
   }
+  problems.push(...negationProblems(read, MODEL_OWNED), ...floorProblems(tally, MODEL_FLOORS));
   return { problems, tally };
 }
 
 test('what the lessons say about the variance, ruin and ICM models is what the closed forms give', () => {
   const { problems, tally } = modelClaimProblems(content());
-  const floors: ModelTally = {
-    widthDirection: 1,
-    widthRatio: 2,
-    exponentSquared: 3,
-    sameExponent: 2,
-    finiteLower: 2,
-    threeHanded: 1,
-    headsUpLinear: 2,
-    icmFigures: 4,
-  };
   assert.deepEqual(problems, []);
-  for (const [key, floor] of Object.entries(floors)) {
-    assert.ok(
-      (tally[key as keyof ModelTally] ?? 0) >= floor,
-      `read ${tally[key as keyof ModelTally]} ${key} claims, floor ${floor}`,
-    );
-  }
 
   const lessonWith = (b: Mutable<Bundle>, id: string) => {
     const lesson = b.lessons.find((one) => one.id === id);
@@ -1652,6 +1902,80 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
           q.explanation = q.explanation.replace(/Prize equity is \d+%/, 'Prize equity is 75%');
         }),
       /Prize equity is 75%/,
+    ],
+    [
+      'M4: heads-up said not to be linear',
+      rewriteOnce('the model is exactly linear in stack size', 'the model is still not linear in stack size'),
+      /says "not" outside its claim/,
+    ],
+    [
+      'M5: the three-handed flip said never to lose',
+      rewriteOnce('is a loss in prize terms', 'is never a loss in prize terms'),
+      /read 0 threeHanded claims/,
+    ],
+    [
+      'risk said to fall with the deviation',
+      rewriteOnce(
+        'and rises with the standard deviation, which enters the exponent squared and makes',
+        'and falls with the standard deviation, which enters the exponent squared and makes',
+      ),
+      /risk does not fall with the standard deviation/,
+    ],
+    [
+      'a finite stretch said not to lower the risk',
+      rewriteOnce('for ever, both make it lower', 'for ever, both do not make it lower'),
+      /read 1 finiteLower claims/,
+    ],
+    [
+      'bankroll and edge said not to enter alike',
+      rewriteOnce('win rate enter the exponent in exactly', 'win rate do not enter the exponent in exactly'),
+      /read 1 sameExponent claims/,
+    ],
+    [
+      'the spread multiple negated',
+      rewriteOnce('the spread is five times as wide', 'the spread is not five times as wide'),
+      /read 1 widthRatio claims/,
+    ],
+    [
+      'the short stack said to be worth less',
+      rewriteOnce('short stack is worth more than its chips', 'short stack is worth less than its chips'),
+      /short stack is not worth less/,
+    ],
+    ['a gap that is not the gap', rewriteOnce('The 15-point gap', 'The 25-point gap'), /25-point gap/],
+    [
+      'winner-take-all said never to coincide',
+      rewriteOnce('the two figures coincide', 'the two figures never coincide'),
+      /read 0 winnerTakeAll claims/,
+    ],
+    [
+      'doubling said to raise the risk',
+      rewriteOnce('and both reduce risk', 'and both raise risk'),
+      /read 2 exponentLinear claims/,
+    ],
+    [
+      'the three-handed flip said to gain',
+      rewriteOnce('is a loss in prize terms', 'is a gain rather than a loss in prize terms'),
+      /read 0 threeHanded claims/,
+    ],
+    [
+      'a finite stretch said to raise the risk',
+      rewriteOnce('for ever, both make it lower', 'for ever, both make it higher rather than lower'),
+      /read 1 finiteLower claims/,
+    ],
+    [
+      'bankroll and edge said to fail to enter alike',
+      rewriteOnce('win rate enter the exponent in exactly', 'win rate fail to enter the exponent in exactly'),
+      /read 1 sameExponent claims/,
+    ],
+    [
+      'the spread multiple hedged',
+      rewriteOnce('the spread is five times as wide', 'the spread is nowhere near five times as wide'),
+      /read 1 widthRatio claims/,
+    ],
+    [
+      'the spread said to grow with the hands',
+      rewriteOnce('grows with the square root of the hands', 'grows with the square of the hands'),
+      /read 0 widthRoot claims/,
     ],
   ];
   for (const [name, mutate, expected] of mutants) {
@@ -1878,6 +2202,35 @@ function tableFacts(): TableFacts {
 /** The exact chance that at least one of `outs` cards lands in two draws from 47 unseen. */
 const hitTwo = (outs: number): number => 100 * (1 - ((47 - outs) * (46 - outs)) / (47 * 46));
 
+/** Every shape the glossary checker reads; the negation guard runs over the sentences these match. */
+const GLOSSARY = {
+  everyStreet: /on every street after it/,
+  smallBlindFirst: /small blind is first of all/,
+  bigBlindTwoLeft: /two seats left of the button/,
+  checkOnlyNoBet: /Checking is only available when no bet has been made/,
+  checkBigBlind: /includes the big blind preflop in an unraised pot/,
+  cleanBar: /at or above (\d+)% against/,
+  dirtyBars: /above (\d+)% and below the (\d+)%/,
+  ruleOfTwo: /multiply your outs by two/,
+  stub: /one card off a 46-card stub is worth about ([\d.]+)%/,
+  overstates: /OVERSTATES from (\w+) outs up/,
+  understates: /two-times form understates/,
+  cutoffLast: /(On the flop, turn and river )?\b[Ii]t acts (last|second-to-last) whenever the button folds/g,
+  worked: /at (\d+) outs (?:it says )?(\d+)% against (?:a true )?([\d.]+)%/g,
+};
+
+const GLOSSARY_FLOORS: GlossaryTally = {
+  seats: 2,
+  blinds: 1,
+  check: 1,
+  bars: 2,
+  ruleNumbers: 3,
+  ruleDirections: 2,
+};
+
+/** Negations that are part of a read claim: a clean out does not merely put you in front. */
+const GLOSSARY_OWNED = [/\bdoes not merely put you in front\b/];
+
 interface GlossaryTally {
   seats: number;
   blinds: number;
@@ -1905,19 +2258,17 @@ function glossaryProblems(bundle: Bundle): { problems: string[]; tally: Glossary
   for (const entry of bundle.glossary) {
     const where = `glossary ${entry.id}`;
     const text = entry.definition;
-    if (/on every street after it/.test(text)) {
+    if (GLOSSARY.everyStreet.test(text)) {
       tally.seats += 1;
       if (facts.flopOrder[0] !== 3)
         problems.push(`${where}: on the flop seat ${facts.flopOrder[0]} acts first, not under the gun`);
     }
-    if (/small blind is first of all/.test(text)) {
+    if (GLOSSARY.smallBlindFirst.test(text)) {
       tally.seats += 1;
       if (facts.flopOrder[0] !== 1)
         problems.push(`${where}: the engine opens the flop with seat ${facts.flopOrder[0]}`);
     }
-    for (const last of text.matchAll(
-      /(On the flop, turn and river )?\b[Ii]t acts (last|second-to-last) whenever the button folds/g,
-    )) {
+    for (const last of text.matchAll(GLOSSARY.cutoffLast)) {
       tally.seats += 1;
       const orders =
         last[1] === undefined
@@ -1929,7 +2280,7 @@ function glossaryProblems(bundle: Bundle): { problems: string[]; tally: Glossary
           problems.push(`${where}: the cutoff acts ${at} from last in ${order}`);
       }
     }
-    if (/two seats left of the button/.test(text)) {
+    if (GLOSSARY.bigBlindTwoLeft.test(text)) {
       tally.blinds += 1;
       // Heads-up the button posts the small blind, so the big blind sits one seat left of it.
       if (facts.headsUpBigBlindSeat !== 1)
@@ -1940,25 +2291,22 @@ function glossaryProblems(bundle: Bundle): { problems: string[]; tally: Glossary
         );
       }
     }
-    if (
-      /Checking is only available when no bet has been made/.test(text) &&
-      facts.bigBlindMayCheckFacingBlinds
-    ) {
+    if (GLOSSARY.checkOnlyNoBet.test(text) && facts.bigBlindMayCheckFacingBlinds) {
       tally.check += 1;
       problems.push(`${where}: the big blind may check preflop although the blinds are bets`);
     }
-    if (/includes the big blind preflop in an unraised pot/.test(text)) {
+    if (GLOSSARY.checkBigBlind.test(text)) {
       tally.check += 1;
       if (!facts.bigBlindMayCheckFacingBlinds)
         problems.push(`${where}: the engine offers the big blind no check`);
     }
-    const clean = /at or above (\d+)% against/.exec(text);
+    const clean = GLOSSARY.cleanBar.exec(text);
     if (clean !== null) {
       tally.bars += 1;
       if (Number(clean[1]) !== 100 * DEFAULT_CLEAN_THRESHOLD)
         problems.push(`${where}: the clean bar is ${DEFAULT_CLEAN_THRESHOLD}`);
     }
-    const dirty = /above (\d+)% and below the (\d+)%/.exec(text);
+    const dirty = GLOSSARY.dirtyBars.exec(text);
     if (dirty !== null) {
       tally.bars += 1;
       if (
@@ -1968,21 +2316,21 @@ function glossaryProblems(bundle: Bundle): { problems: string[]; tally: Glossary
         problems.push(`${where}: the bars are ${DEFAULT_AHEAD_THRESHOLD} and ${DEFAULT_CLEAN_THRESHOLD}`);
       }
     }
-    if (/multiply your outs by two/.test(text)) {
-      for (const match of text.matchAll(/at (\d+) outs (?:it says )?(\d+)% against (?:a true )?([\d.]+)%/g)) {
+    if (GLOSSARY.ruleOfTwo.test(text)) {
+      for (const match of text.matchAll(GLOSSARY.worked)) {
         tally.ruleNumbers += 1;
         const outs = Number(match[1]);
         if (Number(match[2]) !== 4 * outs) problems.push(`${where}: four times ${outs} is not ${match[2]}`);
         if (hitTwo(outs).toFixed(1) !== match[3])
           problems.push(`${where}: ${outs} outs hit ${hitTwo(outs).toFixed(2)}%, not ${match[3]}%`);
       }
-      const stub = /one card off a 46-card stub is worth about ([\d.]+)%/.exec(text);
+      const stub = GLOSSARY.stub.exec(text);
       if (stub !== null) {
         tally.ruleNumbers += 1;
         if ((100 / 46).toFixed(2) !== stub[1])
           problems.push(`${where}: one card in 46 is ${(100 / 46).toFixed(3)}%`);
       }
-      const from = /OVERSTATES from (\w+) outs up/.exec(text);
+      const from = GLOSSARY.overstates.exec(text);
       const overstates = Array.from({ length: 25 }, (_, i) => i + 1).filter(
         (outs) => 4 * outs > hitTwo(outs),
       );
@@ -1994,7 +2342,7 @@ function glossaryProblems(bundle: Bundle): { problems: string[]; tally: Glossary
       } else if (WORD_NUMBERS[from[1] ?? ''] !== overstates[0] && Number(from[1]) !== overstates[0]) {
         problems.push(`${where}: the four-times form overstates from ${overstates[0]} outs, not ${from[1]}`);
       }
-      if (/two-times form understates/.test(text)) {
+      if (GLOSSARY.understates.test(text)) {
         tally.ruleDirections += 1;
         for (let outs = 1; outs <= 25; outs += 1) {
           if (!(2 * outs < (100 * outs) / 46))
@@ -2003,21 +2351,18 @@ function glossaryProblems(bundle: Bundle): { problems: string[]; tally: Glossary
       }
     }
   }
+  const read = bundle.glossary.flatMap((entry) =>
+    Object.values(GLOSSARY).flatMap((shape) =>
+      sentencesWith(entry.definition, shape).map((sentence) => ({ where: `glossary ${entry.id}`, sentence })),
+    ),
+  );
+  problems.push(...negationProblems(read, GLOSSARY_OWNED), ...floorProblems(tally, GLOSSARY_FLOORS));
   return { problems, tally };
 }
 
 test('what the glossary says about seats, blinds, checking and the outs bars is what the engine does', () => {
   const { problems, tally } = glossaryProblems(content());
   assert.deepEqual(problems, []);
-  assert.ok(
-    tally.seats >= 2 &&
-      tally.blinds >= 1 &&
-      tally.check >= 1 &&
-      tally.bars >= 2 &&
-      tally.ruleNumbers >= 3 &&
-      tally.ruleDirections >= 2,
-    `glossary claims read: ${JSON.stringify(tally)}`,
-  );
   const definition = (b: Mutable<Bundle>, id: string, change: (text: string) => string): void => {
     const entry = b.glossary.find((one) => one.id === id);
     assert.ok(entry !== undefined, `no glossary entry ${id}`);
@@ -2081,6 +2426,21 @@ test('what the glossary says about seats, blinds, checking and the outs bars is 
       (b) =>
         definition(b, 'rule-of-2-and-4', (t) => t.replace(/against a true 35\.0%/, 'against a true 36.0%')),
       /9 outs hit/,
+    ],
+    [
+      'the big blind check negated',
+      rewriteOnce('which includes the big blind preflop', 'which never includes the big blind preflop'),
+      /says "never" outside its claim/,
+    ],
+    [
+      'the clean bar negated',
+      rewriteOnce('you are at or above 90%', 'you are not at or above 90%'),
+      /says "not" outside its claim/,
+    ],
+    [
+      'the two-times form said never to understate',
+      rewriteOnce('The two-times form understates', 'The two-times form never understates'),
+      /read 1 ruleDirections claims/,
     ],
   ];
   for (const [name, mutate, expected] of mutants) {
