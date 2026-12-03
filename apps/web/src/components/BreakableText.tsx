@@ -2,6 +2,8 @@
 
 import { type ReactNode, useSyncExternalStore } from 'react';
 
+import { breakEnds } from '../lib/break-ends.ts';
+
 function mediaQuery(query: string) {
   return {
     subscribe(onChange: () => void) {
@@ -33,10 +35,7 @@ export function BreakableText({
   const needsBreaks = useSyncExternalStore(subscribe, matches, serverMatches);
   if (!needsBreaks) return children;
 
-  const ends = Array.from(
-    children.matchAll(/[/._:?&=@-](?=[\p{L}\p{N}/._:?&=@-])/gu),
-    (mark) => mark.index + 1,
-  );
+  const ends = breakEnds(children);
   // A nearly full line may take an emergency break inside the token to fit the following space.
   if (breakAtEnd) ends.push(children.length);
 

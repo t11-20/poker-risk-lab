@@ -290,7 +290,7 @@ export default function PrivacyPage(): ReactElement {
             <li>
               <strong>The sitting timer in the footer</strong>: when this tab was opened (
               {codeKey('prl.session.startedAt')} in session storage), the reminder interval you chose if you
-              chose one (<code>prl.session.reminderMinutes</code> in local storage), when you last
+              chose one ({codeKey('prl.session.reminderMinutes')} in local storage), when you last
               acknowledged a reminder in this tab ({codeKey('prl.session.acknowledgedAt')} in session
               storage), and whether you hid it ({codeKey('prl.session.hidden')} in session storage). None of
               these is sent anywhere, attached to your account, or recorded.
