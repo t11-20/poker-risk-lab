@@ -121,3 +121,22 @@ describe('Coach prose under 20em', () => {
     assert.doesNotMatch(css, /hyphens\s*:\s*auto/);
   });
 });
+
+describe('a formula at 360px with 200% text', () => {
+  const narrow = mediaBody(css, '(width < 20em)');
+
+  // `word-break: break-word` is how main wraps a formula. It tore "dimensionless" (206px) into
+  // "dimensionle" / "ss" inside a 223px line, so only the 20em query turns it off.
+  it('breaks inside a formula word only at the default size', () => {
+    assert.equal(cascaded(everySize, '.prl-formula__expression').get('word-break'), 'break-word');
+    assert.equal(cascaded(narrow, '.prl-formula__expression').get('word-break'), 'normal');
+  });
+
+  // The 2ch hang left the continuation at 188px, under "dimensionless" (206px) and "Substituting"
+  // (190px). Below 20em both lines are the full column, so a word that fits moves whole.
+  it('drops the hanging indent under 20em', () => {
+    const line = cascaded(narrow, '.prl-formula__line');
+    assert.equal(line.get('padding-inline-start'), '0');
+    assert.equal(line.get('text-indent'), '0');
+  });
+});
