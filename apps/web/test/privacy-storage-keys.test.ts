@@ -52,18 +52,26 @@ function browserStorageSection(page: string): string {
   return page.slice(start, end);
 }
 
+function namedKeys(page: string): readonly string[] {
+  const code = /<code>(prl[^<]*)<\/code>|\{codeKey\('(prl[^']*)'\)\}/gu;
+  return [...browserStorageSection(page).matchAll(code)].map((match) => match[1] ?? match[2] ?? '');
+}
+
 function unnamedKeys(page: string, keys: readonly string[]): readonly string[] {
-  const section = browserStorageSection(page);
-  return keys.filter((key) => !section.includes(`<code>${key}</code>`));
+  const named = new Set(namedKeys(page));
+  return keys.filter((key) => !named.has(key));
 }
 
 describe('/privacy names every browser-storage key', () => {
   const files = walk(SRC);
   const page = readFileSync(join(SRC, 'app', 'privacy', 'page.tsx'), 'utf8');
-  const section = browserStorageSection(page);
 
   it('every *_KEY constant under src appears in a <code> in section 3', () => {
     assert.ok(files.length > 100, `read only ${String(files.length)} files under ${SRC}`);
+    assert.match(
+      page,
+      /function codeKey\(key: string\): ReactElement \{\s*return \(\s*<code>\s*<BreakableText breakAtEnd>\{key\}<\/BreakableText>\s*<\/code>/u,
+    );
     const keys = files.flatMap((file) =>
       storageKeysIn(readFileSync(file, 'utf8')).map((key) => ({ key, file: relative(SRC, file) })),
     );
@@ -79,7 +87,7 @@ describe('/privacy names every browser-storage key', () => {
 
   it('every prl key section 3 names is still a key in the source', () => {
     const stored = new Set(files.flatMap((file) => storageKeysIn(readFileSync(file, 'utf8'))));
-    const named = [...section.matchAll(/<code>(prl[^<]*)<\/code>/gu)].map((match) => match[1] ?? '');
+    const named = namedKeys(page);
     assert.ok(named.length > 5, `section 3 names only ${String(named.length)} keys`);
     assert.deepEqual(
       named.filter((key) => !stored.has(key)),
@@ -110,8 +118,8 @@ describe('/privacy names every browser-storage key', () => {
   });
 
   it('a key counts only in a <code> inside section 3', () => {
-    const named = `${SECTION_3}<code>prl.a</code> prl.b<h2>4. Next</h2><code>prl.c</code>`;
-    assert.deepEqual(unnamedKeys(named, ['prl.a', 'prl.b', 'prl.c']), ['prl.b', 'prl.c']);
+    const named = `${SECTION_3}<code>prl.a</code> prl.b{codeKey('prl.c')}<h2>4. Next</h2><code>prl.d</code>`;
+    assert.deepEqual(unnamedKeys(named, ['prl.a', 'prl.b', 'prl.c', 'prl.d']), ['prl.b', 'prl.d']);
     assert.throws(() => unnamedKeys('<h2>2. Other</h2><code>prl.a</code>', ['prl.a']), /no section 3/u);
   });
 });

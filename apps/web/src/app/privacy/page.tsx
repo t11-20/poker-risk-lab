@@ -8,6 +8,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
+import { BreakableText } from '@/components/BreakableText.tsx';
 import {
   COUNSEL_CLAUSES,
   COUNSEL_MARKER,
@@ -36,9 +37,17 @@ function CounselFlag(props: { readonly clause: CounselClause }): ReactElement {
     <div className="prl-legal-flag">
       <p className="prl-legal-flag__mark prl-label">{COUNSEL_MARKER}</p>
       <p>
-        <strong>{clause.subject}.</strong> {clause.question}
+        <strong>{clause.subject}.</strong> <BreakableText>{clause.question}</BreakableText>
       </p>
     </div>
+  );
+}
+
+function codeKey(key: string): ReactElement {
+  return (
+    <code>
+      <BreakableText breakAtEnd>{key}</BreakableText>
+    </code>
   );
 }
 
@@ -186,7 +195,9 @@ export default function PrivacyPage(): ReactElement {
       <div className="prl-legal">
         <div className="prl-legal__banner">
           <p className="prl-legal__banner-mark prl-label">Not a reviewed document</p>
-          <p>{COUNSEL_MARKER_EXPLANATION}</p>
+          <p>
+            <BreakableText>{COUNSEL_MARKER_EXPLANATION}</BreakableText>
+          </p>
         </div>
 
         <dl className="prl-legal__meta">
@@ -227,7 +238,9 @@ export default function PrivacyPage(): ReactElement {
           <dl className="prl-legal__inventory">
             {INVENTORY.map((entry) => (
               <div key={entry.table}>
-                <dt>{entry.table}</dt>
+                <dt>
+                  <BreakableText>{entry.table}</BreakableText>
+                </dt>
                 <dd>{entry.what}</dd>
               </div>
             ))}
@@ -255,10 +268,10 @@ export default function PrivacyPage(): ReactElement {
             </li>
             <li>
               <strong>Whether you dismissed the first-run explainer</strong> on the curriculum page (
-              <code>prl.learn.onboarding.dismissed</code> in local storage).
+              {codeKey('prl.learn.onboarding.dismissed')} in local storage).
             </li>
             <li>
-              <strong>Spots you save in the Lab&rsquo;s spot editor</strong> (<code>prl.lab.spots</code> in
+              <strong>Spots you save in the Lab&rsquo;s spot editor</strong> ({codeKey('prl.lab.spots')} in
               local storage), with a version number for the format. For each spot: the name you give it; your
               cards and the board&rsquo;s cards; your stack, what you have put in, the pot before bets and the
               big blind; for each opponent, the name you give them, their stack and their bet, whether you set
@@ -271,15 +284,15 @@ export default function PrivacyPage(): ReactElement {
             </li>
             <li>
               <strong>Whether you closed the “How to use” guide</strong> on the Scenario Lab (
-              <code>prl.tour.dismissed</code> in local storage). Until you press Skip or Close in it, the
+              {codeKey('prl.tour.dismissed')} in local storage). Until you press Skip or Close in it, the
               guide can open by itself again whenever you load the Scenario Lab page, not just the first time.
             </li>
             <li>
               <strong>The sitting timer in the footer</strong>: when this tab was opened (
-              <code>prl.session.startedAt</code> in session storage), the reminder interval you chose if you
-              chose one (<code>prl.session.reminderMinutes</code> in local storage), when you last
-              acknowledged a reminder in this tab (<code>prl.session.acknowledgedAt</code> in session
-              storage), and whether you hid it (<code>prl.session.hidden</code> in session storage). None of
+              {codeKey('prl.session.startedAt')} in session storage), the reminder interval you chose if you
+              chose one ({codeKey('prl.session.reminderMinutes')} in local storage), when you last
+              acknowledged a reminder in this tab ({codeKey('prl.session.acknowledgedAt')} in session
+              storage), and whether you hid it ({codeKey('prl.session.hidden')} in session storage). None of
               these is sent anywhere, attached to your account, or recorded.
             </li>
             <li>
@@ -290,7 +303,7 @@ export default function PrivacyPage(): ReactElement {
           </ul>
           <p>
             One more key holds something the server already has: <strong>which table this tab is at</strong> (
-            <code>prl.play.roomId</code> in session storage), so that reloading the page takes you back to
+            {codeKey('prl.play.roomId')} in session storage), so that reloading the page takes you back to
             that table instead of opening another. It is the table&rsquo;s identifier, which the server
             issued, and reconnecting to the table sends it back. It is replaced when this tab moves to another
             table, may be removed sooner once that table can no longer be reached, and is gone when you close

@@ -45,6 +45,7 @@ import {
   passCoverageFailures,
   ROUTES,
   runFloors,
+  segmentsCrossingBreaks,
   sweepMatrix,
   sweepPasses,
   THEMES,
@@ -973,7 +974,7 @@ describe('a word broken letter by letter', () => {
     assert.notEqual(letterByLetter(['abcd', 'ef', 'gh', 'i', 'jklm'], true), null);
   });
 
-  it('leaves an emergency break of a long word alone', () => {
+  it('keeps a one-character tail out of the short-piece rule', () => {
     // `/learn/sample-size-and-risk-of-ruin` at 360px, 200%.
     assert.equal(letterByLetter(['reachin', 'g']), null);
     assert.equal(letterByLetter(['sensible', '.']), null);
@@ -984,6 +985,7 @@ describe('a word broken letter by letter', () => {
     assert.equal(letterByLetter(['a-', 'b']), null);
     assert.deepEqual(letterByLetter(['br', 'ea', 'k-', 'ev', 'en']), ['br', 'ea', 'k-']);
     assert.deepEqual(letterByLetter(['d', 'o', 'c', 's', '/', 'T', 'H']), ['d', 'o', 'c', 's', '/']);
+    assert.equal(letterByLetter(['a\u200b', 'b']), null);
   });
 
   it('needs three pieces where the browser itself splits words to fill a line', () => {
@@ -1021,6 +1023,85 @@ describe('a word broken letter by letter', () => {
     const result = findTextDefects(exempted, {}, rules);
     assert.deepEqual(result.findings, []);
     assert.deepEqual(result.usedExemptions, [0]);
+  });
+});
+
+describe('mid-word tears', () => {
+  it('finds the segment crossing the break even when punctuation or other word parts are on its line', () => {
+    assert.deepEqual(segmentsCrossingBreaks(['aggres', 'sive.'], []), [[0, 10]]);
+    assert.deepEqual(segmentsCrossingBreaks(['3-bett', 'ing'], []), [[2, 9]]);
+    assert.deepEqual(segmentsCrossingBreaks(['no-', 'furt', 'her-', 'bett', 'ing'], []), [
+      [3, 10],
+      [11, 18],
+    ]);
+    assert.deepEqual(segmentsCrossingBreaks(['Cafe\u0301', 'teria'], []), [[0, 10]]);
+    assert.deepEqual(segmentsCrossingBreaks(['10', '0BB'], []), [[0, 5]]);
+  });
+
+  it('leaves authored breaks and a drawn automatic hyphen alone', () => {
+    for (const mark of '/._-:?&=@\u200b') {
+      assert.deepEqual(segmentsCrossingBreaks([`a${mark}`, 'b'], []), [], mark);
+      assert.equal(letterByLetter([`a${mark}`, 'b']), null, mark);
+    }
+    assert.deepEqual(segmentsCrossingBreaks(['sensible', '.'], []), []);
+    assert.deepEqual(segmentsCrossingBreaks(['aggres\u00ad', 'sive.'], [true]), []);
+    assert.deepEqual(segmentsCrossingBreaks(['aggres\u00ad', 'sive.'], [false]), [[0, 11]]);
+    assert.deepEqual(segmentsCrossingBreaks(['foundat', 'ions'], [true]), []);
+    assert.deepEqual(segmentsCrossingBreaks(['found', 'at', 'ions'], [false, true]), [[0, 11]]);
+  });
+
+  it('measures split segments in prose, links, paths and identifiers with the same offsets', () => {
+    assert.deepEqual(segmentsCrossingBreaks(['bet/chec', 'k-raise'], []), [[4, 9]]);
+    assert.deepEqual(segmentsCrossingBreaks(['risk/rew', 'ard/vari', 'ance'], []), [
+      [5, 11],
+      [12, 20],
+    ]);
+    assert.deepEqual(segmentsCrossingBreaks(['stac', 'k-', 'to-', 'pot'], []), [[0, 5]]);
+    assert.deepEqual(segmentsCrossingBreaks(['someone', '@exampl', 'e.com'], []), [[8, 15]]);
+    assert.deepEqual(segmentsCrossingBreaks(['a.k.a.aggres', 'sive'], []), [[6, 16]]);
+  });
+
+  const reports = (pieces, segmentWidth, fills = false) => {
+    const word = { text: pieces.join(''), pieces, segmentWidth };
+    const page = measurement([box({ broken: [word], fills })]);
+    return findTextDefects(page, {}).findings.some((finding) => finding.check === 'broken');
+  };
+
+  it('reports torn prose where neither piece overflows its box (REGRESSION)', () => {
+    assert.equal(reports(['aggres', 'sive.'], 96), true, 'aggressive. was torn into two long pieces');
+    assert.equal(reports(['Fundamen', 'talist'], 98), true);
+    assert.equal(reports(['reachin', 'g'], 78), true);
+    assert.equal(reports(['abcdef', 'ghijkl', 'mn'], 98), true);
+    assert.equal(reports(['winner-ta', 'ke-all'], 40, true), true);
+    assert.equal(reports(['3-bett', 'ing'], 80, true), true);
+    assert.equal(reports(['stack-to-p', 'ot'], 30, true), true);
+  });
+
+  it('reports only when a split segment can fit on an unindented line', () => {
+    for (const pieces of [
+      ['bet/chec', 'k-raise'],
+      ['prl.tour.dism', 'issed'],
+      ['aggres', 'sive.'],
+    ]) {
+      assert.equal(reports(pieces, 100), true, pieces.join('|'));
+      assert.equal(reports(pieces, 100.01), false, pieces.join('|'));
+    }
+    assert.equal(reports(['bet/', 'check-', 'raise'], undefined), false);
+  });
+
+  it('requires each browser control to reproduce the advertised tear', () => {
+    for (const id of ['word-halves', 'compound-tear', 'digit-word-tear', 'slash-compound-tear']) {
+      const control = CONTROLS.find((entry) => entry.id === id);
+      assert.ok(control?.tear, id);
+      const { word, pieces } = control.tear;
+      assert.equal(pieces.join(''), word);
+      assert.ok(pieces.every((piece) => piece.length > 2));
+      assert.equal(letterByLetter(pieces), null);
+      assert.equal(letterByLetter(pieces, true), null);
+      assert.equal(judgeControl(control, [{ word, pieces }]).caught, true);
+      assert.equal(judgeControl(control, [{ word, pieces: ['a', 'b'] }]).caught, false);
+      assert.equal(judgeControl(control, [{ word: 'elsewhere', pieces }]).caught, false);
+    }
   });
 });
 
