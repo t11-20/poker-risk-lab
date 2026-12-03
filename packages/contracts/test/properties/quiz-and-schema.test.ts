@@ -81,8 +81,6 @@ describe('the schema checker', () => {
   });
 });
 
-// ---------------------------------------------------------------------------------------------------
-
 const SCALE = 1000n;
 
 /** A decimal with at most three places, kept exact, and the double a client would send for it. */
@@ -155,7 +153,7 @@ function toleranceProblems(grade: Grader, cases: readonly ToleranceCase[]): stri
   return problems;
 }
 
-test('withinTolerance accepts exactly the answers within the stated tolerance, edges included', () => {
+test('withinTolerance accepts every answer within the stated tolerance, edges included, and refuses one 0.001 beyond', () => {
   const cases = toleranceCases();
   const plainDisagrees = cases.filter(
     (one) => one.onEdge && !(Math.abs(one.answer.double - one.value.double) <= one.tolerance.double),
@@ -192,8 +190,6 @@ test('withinTolerance accepts exactly the answers within the stated tolerance, e
       `${mutants.length} mutants caught`,
   );
 });
-
-// ---------------------------------------------------------------------------------------------------
 
 const MIGRATION = new URL('../../../../db/migrations/0001_initial.sql', import.meta.url);
 
@@ -354,8 +350,6 @@ test('every room the contract accepts satisfies the rooms table it is written to
   );
 });
 
-// ---------------------------------------------------------------------------------------------------
-
 /** The answer a learner sends for each question kind, and the one field each kind needs. */
 const ANSWER_FIELDS = { choice: 'index', number: 'value', action: 'action' } as const;
 const ACTIONS = ['fold', 'check', 'call', 'bet', 'raise'] as const;
@@ -487,8 +481,6 @@ test('a quiz attempt carries exactly the field its kind needs, or it is refused 
       `${mutants.length} mutants caught`,
   );
 });
-
-// ---------------------------------------------------------------------------------------------------
 
 const CONTENT_DATA = new URL('../../../content/data/', import.meta.url);
 
