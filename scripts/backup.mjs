@@ -112,6 +112,10 @@ ${bold('pnpm run backup')} — encrypted PostgreSQL backups, and a restore you c
                         verifiers, which is why it is encrypted and why skipping it is a
                         flag rather than the default: without it a full-cluster rebuild
                         cannot restore the roles the API logs in as.
+    PRL_BACKUP_METRICS_FILE
+                        an absolute *.prom path in node_exporter's textfile directory.
+                        On success, create writes the newest good archive's time there,
+                        which is what the BackupStale alert reads.
 
   ${bold('verify')}
     --deep              additionally restore into a scratch database and compare the row
@@ -278,6 +282,20 @@ export function resolveDirectory(env, flag) {
   const fromEnv = env['PRL_BACKUP_DIR'];
   if (fromEnv !== undefined && fromEnv !== '') return { path: resolve(fromEnv), source: 'PRL_BACKUP_DIR' };
   return { path: DEFAULTS.dir, source: 'default' };
+}
+
+// node_exporter's textfile collector reads only `*.prom`, so another name would be ignored in silence.
+// Absolute, because the unit's working directory is the read-only checkout.
+export function resolveMetricsFile(env) {
+  const raw = env['PRL_BACKUP_METRICS_FILE'];
+  if (raw === undefined || raw === '') return null;
+  if (!isAbsolute(raw) || !raw.endsWith('.prom')) {
+    throw new BackupError(
+      `PRL_BACKUP_METRICS_FILE must be an absolute path ending in .prom, not ${raw}`,
+      "node_exporter's textfile collector reads only *.prom files, so BackupStale would page on a good backup",
+    );
+  }
+  return raw;
 }
 
 // The password reaches tools only through PGPASSWORD, never argv, a log or a manifest.
@@ -862,6 +880,45 @@ export async function readInventory(directory, material) {
   return backups;
 }
 
+export const FRESHNESS_METRIC = 'prl_backup_newest_good_archive_timestamp_seconds';
+
+const labelValue = (value) => value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/"/g, '\\"');
+
+/**
+ * A timestamp rather than an age, because the file is rewritten only when a backup runs and an age
+ * would freeze at its last value. One series per source database, so one that stops is not hidden by
+ * another that continues.
+ */
+export function freshnessExposition(inventory) {
+  const newest = new Map();
+  for (const backup of inventory) {
+    if (!backup.good || Number.isNaN(backup.createdAtMs)) continue;
+    const database = sourceDatabaseOf(backup) ?? '';
+    if ((newest.get(database) ?? -1) < backup.createdAtMs) newest.set(database, backup.createdAtMs);
+  }
+  const lines = [
+    `# HELP ${FRESHNESS_METRIC} Creation time of the newest archive whose signature and sizes verify.`,
+    `# TYPE ${FRESHNESS_METRIC} gauge`,
+  ];
+  for (const [database, ms] of [...newest].sort(([a], [b]) => a.localeCompare(b))) {
+    lines.push(`${FRESHNESS_METRIC}{database="${labelValue(database)}"} ${ms / 1000}`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+// Renamed into place so the collector never reads half a file, and 0644 because UMask=0077 in the
+// unit would leave it unreadable to node_exporter.
+export async function writeFreshness(path, text) {
+  const partial = `${path}.${process.pid}.partial`;
+  try {
+    await writeFile(partial, text, { mode: 0o644 });
+    await chmod(partial, 0o644);
+    await rename(partial, path);
+  } finally {
+    await rm(partial, { force: true });
+  }
+}
+
 // From the HMAC-covered manifest body, not the id, which is cheap for an attacker to control.
 export const sourceDatabaseOf = (backup) => backup?.manifest?.source?.database ?? null;
 
@@ -1095,6 +1152,8 @@ async function commandCreate(options, ctx, material, directory) {
   say(dim(`  directory ${directory.path}  (from ${directory.source})`));
   say(dim(`  tools     ${ctx.container === null ? 'from PATH' : `inside container ${ctx.container}`}\n`));
 
+  // Before the dump, so a bad path refuses rather than costing a backup.
+  const metricsFile = resolveMetricsFile(process.env);
   await ensureDirectory(directory.path);
 
   const serverVersion = await psqlScalar(ctx, ctx.connection.database, 'show server_version;\n');
@@ -1204,6 +1263,15 @@ async function commandCreate(options, ctx, material, directory) {
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: FILE_MODE });
   await chmod(manifestPath, FILE_MODE);
   tick('manifest written and signed', `${manifestPath}`);
+
+  // Read back from the directory rather than taken from this run, so an archive that does not read
+  // back as good leaves the gauge where it was and BackupStale sees it.
+  if (metricsFile === null) {
+    bang('freshness not recorded', 'PRL_BACKUP_METRICS_FILE is unset, so BackupStale cannot see this backup');
+  } else {
+    await writeFreshness(metricsFile, freshnessExposition(await readInventory(directory.path, material)));
+    tick('freshness recorded for BackupStale', metricsFile);
+  }
 
   say(bold('\n  Summary'));
   say(`    archive     ${id}`);

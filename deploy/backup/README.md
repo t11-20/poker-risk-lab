@@ -8,7 +8,7 @@ decision tree is in
 
 | File | What it is |
 | --- | --- |
-| `prl-backup.service` | one-shot unit: `backup.mjs create` |
+| `prl-backup.service` | one-shot unit: `backup.mjs create`, which also writes the gauge `BackupStale` reads |
 | `prl-backup.timer` | nightly at 02:30 UTC, with catch-up |
 | `prl-backup-verify.service` | one-shot unit: `verify --all`, then `verify --deep`, then `prune --apply` |
 | `prl-backup-verify.timer` | Sunday 04:00 UTC, with catch-up |
@@ -87,6 +87,9 @@ sudo -u prl-backup env $(sudo cat /etc/poker-risk-lab/backup.env | grep -v '^#' 
   node /opt/poker-risk-lab/scripts/backup.mjs verify --deep
 ```
 
+Step 4's run also writes `/var/lib/prl-backup/prl-backup.prom`. See
+[The alert](#the-alert) for what reads it.
+
 The units assume the checkout is at `/opt/poker-risk-lab`. If it is somewhere else, change
 `WorkingDirectory=` in both `.service` files; there is no other path baked in.
 
@@ -98,6 +101,8 @@ Only for a host with no systemd. Steps 1 and 2 of the install above are unchange
 
 ```bash
 sudo install -o root -g root -m 0644 deploy/backup/crontab.example /etc/cron.d/prl-backup
+# What the unit's StateDirectory= would create: where `create` writes the BackupStale gauge.
+sudo install -d -o prl-backup -g prl-backup -m 0755 /var/lib/prl-backup
 
 # 4. Prove it works NOW, exactly as cron will run it — as root, sourcing the env as root.
 sudo flock --nonblock /var/lock/prl-backup.lock sh -c \
@@ -145,9 +150,23 @@ actually matters.
 is present at the recorded size. That is not the same as restorable — `verify --deep` is what
 proves that, and the weekly timer is what makes it happen without being asked.
 
-## The one thing to set up that is not in this directory
+## The alert
 
-**An alert on failure.** Both `.service` files carry a commented-out `OnFailure=` line. Until
-something is wired to it, a backup that has been failing for six weeks is indistinguishable
-from one that has been succeeding, because both are silent. Point it at whatever this
-deployment already uses to page a human; the units are the wrong place to invent one.
+`create` ends by writing the creation time of the newest good archive to
+`PRL_BACKUP_METRICS_FILE`, as a node_exporter textfile. `BackupStale` in
+`deploy/staging/observability/alert-rules.yml` pages when that time is more than 26 hours old, or
+when the series is missing. The second half is what catches a disabled timer, a host that is down,
+and a backup host nobody scrapes: in each of those no run happens and nothing fails.
+
+So the deployment needs two things this directory cannot ship:
+
+1. node_exporter on the backup host, with `--collector.textfile.directory=/var/lib/prl-backup`.
+2. A scrape of that exporter in the Prometheus that loads `alert-rules.yml`.
+
+Until both exist, `BackupStale` pages. That is the intended state of a deployment whose backups
+nobody is watching. The runbook is
+[`docs/production/runbooks/backup-stale.md`](../../docs/production/runbooks/backup-stale.md).
+
+`OnFailure=` in both `.service` files is still commented out. For `create` it would only be
+faster than `BackupStale`. For the weekly verification it is the only signal: `BackupStale` reads
+the nightly archive, not whether it restores.

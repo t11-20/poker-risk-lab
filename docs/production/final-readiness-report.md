@@ -801,10 +801,10 @@ under a real network partition.
    [`deploy/signing/README.md`](../../deploy/signing/README.md) is the long form, custody, rotation
    and the keyless policy included; [`runbooks/unverified-image.md`](runbooks/unverified-image.md) is
    what to do when verification fails.
-4. **32 of the 35 alert rules are loaded, agreed, grounded and evaluable, but
+4. **33 of the 36 alert rules are loaded, agreed, grounded and evaluable, but
    have not been provoked.** (Corrected 2026-08-26: this read "Twenty-six of the twenty-nine" and
-   was written when the file held 29. `deploy/staging/observability/alert-rules.yml` holds **35 —
-   16 page, 18 ticket, 1 heartbeat**; `node scripts/alert-preflight.mjs` prints the same count.
+   was written when the file held 29. `deploy/staging/observability/alert-rules.yml` holds **36 —
+   17 page, 18 ticket, 1 heartbeat**; `node scripts/alert-preflight.mjs` prints the same count.
    `scripts/readiness-report.test.mjs` now joins this sentence to that file.) Three are driven end to end — `ApiDown` for the paging tier,
    `RateLimitBans` for the ticket tier, and `Watchdog` for the heartbeat — which is what makes the
    two-tier rule, and the third destination beside it, tested properties rather than configuration.

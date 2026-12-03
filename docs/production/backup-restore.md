@@ -774,5 +774,8 @@ that now means:
 - [ ] a restore has been rehearsed to §7's standard: `db:verify` exit 0, ownership checked by
       hand, the API answering `/ready`, and the authorisation check in §7.8 — not merely
       `pg_restore` exiting 0
-- [ ] `OnFailure=` wired to something that tells a human, in both `.service` files
+- [ ] node_exporter on the backup host reads `/var/lib/prl-backup`, the Prometheus that loads
+      `alert-rules.yml` scrapes it, and `BackupStale` is not firing
+- [ ] `OnFailure=` on `prl-backup-verify.service` wired to something that tells a human:
+      `BackupStale` does not see a failed verification
 - [ ] the RPO and RTO in §5 are agreed by whoever will be woken up, not just written here

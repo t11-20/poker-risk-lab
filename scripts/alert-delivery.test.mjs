@@ -21,6 +21,8 @@ import {
   alertmanagerValues,
   alertsInDocument,
   alertsInRulesFile,
+  backupSeriesReferencedBy,
+  backupSeriesWritten,
   decodeQuotedPrintable,
   destinationProblems,
   durationMs,
@@ -208,6 +210,29 @@ describe('seriesReferencedBy', () => {
       'absent(up{job="prl-api"}) or max_over_time(up{job="prl-api"}[2m]) == 0',
     );
     assert.deepEqual([...found], []);
+  });
+});
+
+describe('backup series', () => {
+  it('are kept out of the API grounding and grounded against scripts/backup.mjs instead', () => {
+    const expression = 'absent(prl_backup_newest_good_archive_timestamp_seconds) or prl_readiness_state == 0';
+    assert.deepEqual([...seriesReferencedBy(expression)], ['prl_readiness_state']);
+    assert.deepEqual(
+      [...backupSeriesReferencedBy(expression)],
+      ['prl_backup_newest_good_archive_timestamp_seconds'],
+    );
+  });
+
+  it('named by the rules are all written by scripts/backup.mjs, and there is at least one', () => {
+    const named = new Set();
+    for (const expression of expressionsInRulesFile(RULES).values()) {
+      for (const series of backupSeriesReferencedBy(expression)) named.add(series);
+    }
+    // A sweep of nothing is not a pass: with no backup rule, a backup that stops pages nobody.
+    assert.ok(named.size > 0, 'no rule names a prl_backup_* series');
+    const written = backupSeriesWritten();
+    const unknown = [...named].filter((series) => !written.has(series));
+    assert.deepEqual(unknown, [], `rules name backup series backup.mjs never writes: ${unknown.join(', ')}`);
   });
 });
 
