@@ -225,14 +225,14 @@ const optionalInstant = (options, name, edge) => {
   return raw === undefined ? null : parseInstant(raw, `--${name}`, edge);
 };
 
-export function cohortPeriod(options) {
+function cohortPeriod(options) {
   return {
     startsAt: parseInstant(required(options, 'starts', 'when the class begins'), '--starts'),
     endsAt: optionalInstant(options, 'ends', { endOfDay: true }),
   };
 }
 
-export function grantWindow(options) {
+function grantWindow(options) {
   return {
     startsAt: optionalInstant(options, 'starts'),
     expiresAt: optionalInstant(options, 'expires', { endOfDay: true }),
@@ -240,7 +240,7 @@ export function grantWindow(options) {
 }
 
 // Mirrors `greatest`/`least` in `repositories/enrolments.ts`, where NULL means unbounded.
-export function effectiveWindow({ startsAt, expiresAt }, cohort, now) {
+function effectiveWindow({ startsAt, expiresAt }, cohort, now) {
   const from = startsAt ?? now;
   const ends = [expiresAt, cohort.endsAt].filter((end) => end !== null);
   return {
@@ -249,7 +249,7 @@ export function effectiveWindow({ startsAt, expiresAt }, cohort, now) {
   };
 }
 
-export function describeWindow(from, until) {
+function describeWindow(from, until) {
   const end = until === null ? 'with no end' : `until ${until.toISOString()}, exclusive`;
   return `from ${from.toISOString()} ${end} (UTC)`;
 }

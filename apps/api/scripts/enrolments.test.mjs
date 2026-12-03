@@ -50,6 +50,15 @@ const PAST_WINDOW = new RegExp(
   'u',
 );
 
+describe('the enrolment CLI window helpers', () => {
+  it('does not export helpers nothing else imports (NEGATIVE CONTROL)', async () => {
+    const cli = await import('./enrolments.mjs');
+    for (const name of ['cohortPeriod', 'grantWindow', 'effectiveWindow', 'describeWindow']) {
+      assert.equal(Object.hasOwn(cli, name), false, name);
+    }
+  });
+});
+
 describe('the enrolment CLI argument parser', () => {
   it('reads a command, values in both forms, flags and repeated --user', () => {
     const options = parseArgs([
