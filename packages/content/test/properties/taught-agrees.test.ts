@@ -215,8 +215,8 @@ test('every multiple-choice question has exactly one correct option and its note
       if (question.kind === 'multipleChoice' && question.optionNotes !== undefined) noted += 1;
     }
   }
-  assert.ok(read >= 70 && noted >= 30, `read ${read} questions (${noted} with notes); a sweep of nothing`);
   assert.deepEqual(quizStructureProblems(bundle), []);
+  assert.ok(read >= 70 && noted >= 30, `read ${read} questions (${noted} with notes); a sweep of nothing`);
 
   const mutants: [string, (b: Mutable<Bundle>) => void, RegExp][] = [
     [
@@ -349,8 +349,8 @@ test('every glossary id a lesson, scenario or entry names resolves to one entry 
     bundle.scenarios.reduce((sum, one) => sum + one.glossaryTerms.length, 0) +
     bundle.glossary.reduce((sum, one) => sum + (one.seeAlso?.length ?? 0), 0);
   const aliases = bundle.glossary.reduce((sum, one) => sum + (one.aliases?.length ?? 0), 0);
-  assert.ok(references >= 200 && aliases >= 1, `${references} references and ${aliases} aliases read`);
   assert.deepEqual(referenceProblems(bundle), []);
+  assert.ok(references >= 200 && aliases >= 1, `${references} references and ${aliases} aliases read`);
 
   const aliasHolder = bundle.glossary.find((one) => (one.aliases?.length ?? 0) > 0);
   assert.ok(aliasHolder?.aliases?.[0] !== undefined);
@@ -585,8 +585,8 @@ function numericAnswerProblems(bundle: Bundle): { problems: string[]; graded: nu
 
 test('every numeric quiz answer is the figure the oracle computes, in its unit, inside an inclusive band', () => {
   const { problems, graded, named } = numericAnswerProblems(content());
-  assert.ok(graded >= 25 && named >= 6, `${graded} numeric questions graded, ${named} naming a unit`);
   assert.deepEqual(problems, []);
+  assert.ok(graded >= 25 && named >= 6, `${graded} numeric questions graded, ${named} naming a unit`);
 
   const mutants: [string, (b: Mutable<Bundle>) => void, RegExp][] = [
     [
@@ -697,8 +697,8 @@ function holdingProblems(bundle: Bundle): string[] {
 test('every outs and equity calculation names exactly two opponent cards, and no card twice', () => {
   const bundle = content();
   const swept = allCalculations(bundle).filter(({ calc }) => calc.kind === 'outs' || calc.kind === 'equity');
-  assert.ok(swept.length >= 14, `${swept.length} outs and equity calculations read`);
   assert.deepEqual(holdingProblems(bundle), []);
+  assert.ok(swept.length >= 14, `${swept.length} outs and equity calculations read`);
   const mutants: [string, (b: Mutable<Bundle>) => void][] = [
     [
       '3c48f0e7f470: an outs count without opponent cards',
@@ -841,9 +841,9 @@ function verdictProblems(bundle: Bundle): {
 
 test('every postflop scenario verdict holds by exact enumeration with the oracle', () => {
   const { problems, checked, claims, skipped } = verdictProblems(content());
+  assert.deepEqual(problems, []);
   assert.ok(checked >= 28 && claims >= 60, `${checked} scenarios, ${claims} claims checked`);
   assert.ok(skipped.length <= 6, `${skipped.length} scenarios not enumerated: ${skipped.join(', ')}`);
-  assert.deepEqual(problems, []);
 
   const mutants: [string, (b: Mutable<Bundle>) => void, RegExp][] = [
     [
@@ -1121,11 +1121,11 @@ function handReadingProblems(bundle: Bundle): { problems: string[]; tally: Readi
 
 test('every hand-reading sentence of a read shape is true of the board and range it describes', () => {
   const { problems, tally } = handReadingProblems(content());
+  assert.deepEqual(problems, []);
   assert.ok(
     tally.river >= 4 && tally.denial >= 3 && tally.quantified >= 1 && tally.share >= 1 && tally.sets >= 6,
     `sentences read: ${JSON.stringify(tally)}`,
   );
-  assert.deepEqual(problems, []);
 
   const append = (id: string, field: 'reasoning', text: string) => (b: Mutable<Bundle>) => {
     const scenario = scenarioIn(b, id);
@@ -1233,8 +1233,8 @@ function ruleOfThumbProblems(bundle: Bundle): { problems: string[]; promises: nu
 
 test('a rule-of-2-and-4 figure is promised only where hero is drawing, and refused only where hero is ahead', () => {
   const { problems, promises, refusals } = ruleOfThumbProblems(content());
-  assert.ok(promises >= 1 && refusals >= 1, `${promises} promises and ${refusals} refusals read`);
   assert.deepEqual(problems, []);
+  assert.ok(promises >= 1 && refusals >= 1, `${promises} promises and ${refusals} refusals read`);
   const mutants: [string, (b: Mutable<Bundle>) => void, RegExp][] = [
     [
       '4afe9ea1cdcc shape: a favourite promised both figures',
@@ -1537,13 +1537,13 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
     headsUpLinear: 2,
     icmFigures: 4,
   };
+  assert.deepEqual(problems, []);
   for (const [key, floor] of Object.entries(floors)) {
     assert.ok(
       (tally[key as keyof ModelTally] ?? 0) >= floor,
       `read ${tally[key as keyof ModelTally]} ${key} claims, floor ${floor}`,
     );
   }
-  assert.deepEqual(problems, []);
 
   const lessonWith = (b: Mutable<Bundle>, id: string) => {
     const lesson = b.lessons.find((one) => one.id === id);
