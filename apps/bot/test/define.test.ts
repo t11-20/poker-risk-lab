@@ -51,16 +51,26 @@ describe('/define', () => {
     const dirty = lookup('dirty out');
     const dirtier = lookup('dirty outs');
     assert.ok(dirty.kind === 'found' && dirtier.kind === 'found');
-    assert.notEqual(
-      dirty.entry.id,
-      dirtier.entry.id,
-      'two entries whose names differ by an s each answer to their own',
-    );
+    assert.equal(dirty.entry.id, dirtier.entry.id, 'one concept, one entry, whichever number is typed');
   });
 
-  test('every one of the 106 terms is reachable by its own name, and by a button', () => {
+  test('a merged entry still answers to its old id, by name and by a button sent before the merge', () => {
+    let aliases = 0;
+    for (const entry of entries()) {
+      for (const alias of entry.aliases ?? []) {
+        const found = lookup(alias.replace(/-/g, ' '));
+        assert.ok(found.kind === 'found' && found.entry.id === entry.id, `"${alias}" finds ${entry.id}`);
+        const pressed = step(NEW_SESSION, { kind: 'button', data: `g:${alias}` }, deps);
+        assert.ok(message(pressed).text.includes(entry.definition), `the ${alias} button shows ${entry.id}`);
+        aliases += 1;
+      }
+    }
+    assert.ok(aliases >= 4, `only ${aliases} alias(es) read; a sweep of nothing is not a pass`);
+  });
+
+  test('every one of the 102 terms is reachable by its own name, and by a button', () => {
     const all = entries();
-    assert.equal(all.length, 106, 'the shipped glossary has 106 entries');
+    assert.equal(all.length, 102, 'the shipped glossary has 102 entries');
     for (const entry of all) {
       const found = lookup(entry.term);
       assert.ok(found.kind === 'found' && found.entry.id === entry.id, `"${entry.term}" finds ${entry.id}`);

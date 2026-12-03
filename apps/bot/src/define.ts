@@ -22,7 +22,7 @@ export function normalise(text: string): string {
 }
 
 function namesOf(entry: GlossaryEntry): string[] {
-  const names = [entry.term, entry.id.replace(/-/g, ' ')];
+  const names = [entry.term, ...[entry.id, ...(entry.aliases ?? [])].map((id) => id.replace(/-/g, ' '))];
   const bracketed = /^(.*?)\s*\((.+)\)\s*$/.exec(entry.term);
   if (bracketed !== null) names.push(bracketed[1] ?? '', bracketed[2] ?? '');
   return [...new Set(names.map(normalise).filter((name) => name !== ''))];
@@ -42,8 +42,9 @@ function names(): ReadonlyMap<string, GlossaryEntry> {
   return built;
 }
 
+/** A merged entry's old id still opens it, so a button sent before the merge keeps working. */
 export function entryById(id: string): GlossaryEntry | null {
-  return glossary().find((entry) => entry.id === id) ?? null;
+  return glossary().find((entry) => entry.id === id || (entry.aliases ?? []).includes(id)) ?? null;
 }
 
 const MAX_SUGGESTIONS = 3;

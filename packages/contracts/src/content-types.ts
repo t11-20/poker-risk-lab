@@ -53,6 +53,8 @@ export interface GlossaryEntry {
   readonly formula?: string;
   readonly topics: readonly Topic[];
   readonly seeAlso?: readonly ContentId[];
+  /** Ids of entries merged into this one, so an old `/learn/glossary#<id>` link still lands here. */
+  readonly aliases?: readonly ContentId[];
 }
 
 /** A block of lesson prose or an interactive element. */

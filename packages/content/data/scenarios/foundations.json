@@ -76,7 +76,7 @@
       "Ranking three of a kind above a straight because trips 'feels' stronger than five unmatched-looking cards.",
       "Deciding based on the size of the bet rather than on which five-card hand is better once the board is complete."
     ],
-    "glossaryTerms": ["hand-rankings", "straight", "showdown", "board", "pot-odds"]
+    "glossaryTerms": ["hand-ranking", "straight", "showdown", "board", "pot-odds"]
   },
   {
     "id": "fl-top-pair-weak-kicker-river",
@@ -113,7 +113,7 @@
       "Thinking a cheap price can rescue a call against a hand you cannot beat; when the board is complete, a hand that is behind cannot improve.",
       "Concluding from this hand that top pair is always a fold, rather than that this specific kicker loses to this specific holding."
     ],
-    "glossaryTerms": ["kicker", "top-pair", "hand-rankings", "showdown", "break-even-equity"]
+    "glossaryTerms": ["kicker", "top-pair", "hand-ranking", "showdown", "break-even-equity"]
   },
   {
     "id": "fl-same-cards-under-the-gun",
@@ -157,7 +157,7 @@
       "Assuming an ace is a reason to play from any seat, when a dominated ace is exactly the hand that loses large pots rather than small ones.",
       "Reading this as 'ace-jack is a fold', rather than 'from this seat, against this range, at this price, entering does not pay'."
     ],
-    "glossaryTerms": ["position", "under-the-gun", "domination", "range", "break-even-equity"]
+    "glossaryTerms": ["position", "under-the-gun", "dominated-hand", "range", "break-even-equity"]
   },
   {
     "id": "fl-same-cards-on-the-button",
@@ -201,7 +201,7 @@
       "Believing position only matters after the flop, when most of its value is already in the shape of the range you face before the flop.",
       "Concluding that any two cards can be played from the button because 'position fixes everything'; the range advantage here is measurable and finite."
     ],
-    "glossaryTerms": ["position", "button", "blind-defence", "range", "domination", "break-even-equity"]
+    "glossaryTerms": ["position", "button", "blind-defence", "range", "dominated-hand", "break-even-equity"]
   },
   {
     "id": "fl-big-blind-option-limped-pot",
@@ -246,7 +246,7 @@
       "Assuming the big blind is a good seat because it acts last before the flop, and forgetting it acts first on every street after it.",
       "Raising purely because the hand looks pretty, without a reason tied to how the limper is expected to respond."
     ],
-    "glossaryTerms": ["big-blind", "option", "limp", "position", "pot-odds"]
+    "glossaryTerms": ["big-blind", "big-blind-option", "limp", "position", "pot-odds"]
   },
   {
     "id": "fl-heads-up-blind-reversal",
@@ -442,7 +442,7 @@
       "Forgetting that the opponent's own cards are already removed from the deck, which shrinks the number of each rank still available.",
       "Concluding that overcards are always worthless, rather than that their value depends entirely on what the opponent holds."
     ],
-    "glossaryTerms": ["outs", "dirty-outs", "overcard", "kicker", "break-even-equity"]
+    "glossaryTerms": ["outs", "dirty-out", "overcard", "kicker", "break-even-equity"]
   },
   {
     "id": "fl-combo-draw-already-ahead",

@@ -67,7 +67,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     definition:
       'The larger of the two forced bets posted before any cards are dealt, by the player two seats left of the button, or one seat left heads-up, where the button posts the small blind. It also sets the size of the smallest legal opening bet, and is the unit stack depths are usually quoted in.',
     topics: ['positions-and-blinds', 'rules-and-flow'],
-    seeAlso: ['small-blind', 'option', 'blinds'],
+    seeAlso: ['small-blind', 'big-blind-option', 'blinds'],
   },
   {
     id: 'big-blind-option',
@@ -75,7 +75,8 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     definition:
       "The big blind's right to act at the end of the preflop round even when nobody has raised. Having matched the bet is not the same as having acted: the big blind may check and see the flop, or raise.",
     topics: ['positions-and-blinds', 'rules-and-flow'],
-    seeAlso: ['blinds', 'check', 'raise', 'heads-up'],
+    seeAlso: ['blinds', 'check', 'raise', 'heads-up', 'big-blind', 'limp'],
+    aliases: ['option'],
   },
   {
     id: 'blind-defence',
@@ -115,7 +116,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     definition:
       'The community cards dealt face up and shared by everyone: three on the flop, one on the turn, one on the river. Every player makes their best five cards from their own two plus the board, so the board is public information that changes what every range is capable of.',
     topics: ['rules-and-flow', 'hand-reading-and-outs'],
-    seeAlso: ['board-texture', 'hand-rankings'],
+    seeAlso: ['board-texture', 'hand-ranking'],
   },
   {
     id: 'board-texture',
@@ -237,33 +238,19 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     term: 'Dirty out',
     definition:
       'A card that leaves you in front but beatable — above 50% and below the 90% a clean out has to clear, usually because there is another card to come for your opponent to draw out. A card that lands you below 50% is not counted as an out at all. Counting dirty outs as though they were clean is the most common way an outs count becomes optimistic.',
-    topics: ['hand-reading-and-outs'],
-    seeAlso: ['outs', 'clean-out', 'dominated-hand', 'reverse-implied-odds'],
-  },
-  {
-    id: 'dirty-outs',
-    term: 'Dirty outs',
-    definition:
-      'Cards that leave you in front but beatable — above 50% and short of the 90% a clean out has to clear, usually because your opponent can still draw out on you afterwards. A card that leaves you behind is not counted in either column. Counting a dirty out as a clean one is one of the most common ways players talk themselves into a call the price does not justify.',
     formula: 'total outs = clean outs + dirty outs',
     topics: ['hand-reading-and-outs', 'probability-and-equity'],
-    seeAlso: ['outs', 'redraw', 'combo-draw'],
+    seeAlso: ['outs', 'clean-out', 'dominated-hand', 'reverse-implied-odds', 'redraw', 'combo-draw'],
+    aliases: ['dirty-outs'],
   },
   {
     id: 'dominated-hand',
     term: 'Dominated hand',
     definition:
       "A hand that shares a card's rank with a stronger version of itself, so the cards that improve it usually improve the other hand more — a weaker kicker alongside the same high card is the standard case. Domination is about which hands you beat when you both connect, not about raw equity.",
-    topics: ['ranges', 'hand-reading-and-outs'],
-    seeAlso: ['kicker', 'dirty-out', 'reverse-implied-odds', 'range'],
-  },
-  {
-    id: 'domination',
-    term: 'Domination',
-    definition:
-      'Holding a hand that shares a card with a better one, so the shared card cannot help you win. A-9 is dominated by A-K: pairing the ace improves both hands and leaves you behind, which is why the gap between two hands is often much wider than their raw card ranks suggest.',
-    topics: ['ranges', 'probability-and-equity'],
-    seeAlso: ['dominated-hand', 'kicker', 'top-pair'],
+    topics: ['ranges', 'hand-reading-and-outs', 'probability-and-equity'],
+    seeAlso: ['kicker', 'dirty-out', 'reverse-implied-odds', 'range', 'top-pair'],
+    aliases: ['domination'],
   },
   {
     id: 'downswing',
@@ -363,15 +350,8 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     definition:
       'The fixed order of five-card hand categories, strongest to weakest: straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, one pair, high card. Within a category the ranks decide, and kickers break what is left.',
     topics: ['hand-reading-and-outs', 'rules-and-flow'],
-    seeAlso: ['kicker', 'nuts', 'playing-the-board', 'split-pot'],
-  },
-  {
-    id: 'hand-rankings',
-    term: 'Hand rankings',
-    definition:
-      'The fixed order of five-card hand categories, from high card up through pair, two pair, three of a kind, straight, flush, full house, four of a kind, to straight flush. Category always decides first; only within the same category do individual card ranks and kickers matter.',
-    topics: ['rules-and-flow', 'hand-reading-and-outs'],
-    seeAlso: ['kicker', 'straight', 'board'],
+    seeAlso: ['kicker', 'nuts', 'playing-the-board', 'split-pot', 'straight', 'board'],
+    aliases: ['hand-rankings'],
   },
   {
     id: 'heads-up',
@@ -387,7 +367,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     definition:
       'The two cards dealt face down to each player and seen only by their owner. Your hand is the best five cards you can make from your two hole cards and the five on the board, using both, one or neither of them.',
     topics: ['rules-and-flow'],
-    seeAlso: ['board', 'playing-the-board', 'hand-rankings'],
+    seeAlso: ['board', 'playing-the-board', 'hand-ranking'],
   },
   {
     id: 'icm',
@@ -492,14 +472,6 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
       'Four consecutive ranks that can be completed at either end, so two different ranks make the straight. Compare a gutshot, which is missing a middle rank and can only be completed one way.',
     topics: ['hand-reading-and-outs'],
     seeAlso: ['gutshot', 'outs', 'semi-bluff', 'board-texture'],
-  },
-  {
-    id: 'option',
-    term: 'Option',
-    definition:
-      'The big blind’s right to raise even when everyone has merely called, because posting the blind was forced rather than chosen. If nobody raised, the big blind may check to end the betting or raise as if opening.',
-    topics: ['positions-and-blinds', 'rules-and-flow'],
-    seeAlso: ['big-blind', 'limp'],
   },
   {
     id: 'orbit',
@@ -620,7 +592,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     definition:
       'The chance that an opponent who is currently behind improves again on a later street. A redraw is why being ahead on the turn is not the same as winning, and it is the reason an out that puts you in front is not automatically a clean one.',
     topics: ['hand-reading-and-outs', 'probability-and-equity', 'variance-and-bankroll'],
-    seeAlso: ['dirty-outs', 'reverse-implied-odds'],
+    seeAlso: ['dirty-out', 'reverse-implied-odds'],
   },
   {
     id: 'reverse-implied-odds',
@@ -772,7 +744,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     definition:
       'Five cards of consecutive rank, not all the same suit. The ace plays at either end, so A-2-3-4-5 (the wheel) is a legal straight and is the weakest one; the ace does not wrap around, so K-A-2-3-4 is not a straight.',
     topics: ['rules-and-flow', 'hand-reading-and-outs'],
-    seeAlso: ['hand-rankings', 'open-ended-straight-draw', 'gutshot'],
+    seeAlso: ['hand-ranking', 'open-ended-straight-draw', 'gutshot'],
   },
   {
     id: 'street',
@@ -836,7 +808,7 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
     definition:
       'Three of a kind made with one hole card and a pair on the board. Everyone can see the board pair, so trips are easier to suspect than a set, and between two players holding the same trips the kicker usually decides.',
     topics: ['hand-reading-and-outs'],
-    seeAlso: ['set', 'kicker', 'hand-rankings'],
+    seeAlso: ['set', 'kicker', 'hand-ranking'],
   },
   {
     id: 'turn',
