@@ -92,8 +92,8 @@ const DEAD_API_ORIGIN = 'http://127.0.0.1:1';
 /**
  * A third web app behind `scripts/review-proxy.mjs`, which flips one hex digit of one salt in the
  * real review response. It is 6.7's fixture. Other ports in use are 3000/3001 app and API, 3456 this
- * gate, 3457 test:csp, 3458/3459 age gate and 8.2, 3462 design:contrast, 3463 test:layout, 3464
- * test:keyboard.
+ * gate, 3457 test:csp, 3458/3459 age gate and 8.2, 3462 design:contrast, 3463 test:layout (3466/3468
+ * its gated age check), 3464 test:keyboard.
  */
 const PROXIED_WEB_ORIGIN = process.env.PRL_WEB_PROXIED_ORIGIN ?? 'http://127.0.0.1:3465';
 const REVIEW_PROXY_ORIGIN = process.env.PRL_REVIEW_PROXY_ORIGIN ?? 'http://127.0.0.1:3467';

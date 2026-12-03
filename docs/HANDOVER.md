@@ -56,8 +56,9 @@ tool rather than a defect and that is a confusing first impression:
 | `security:audit` | Docker, for the container CVE scan; and network access, for OSV and the GitHub Actions advisory corpus | `--offline` skips the network gates and **exits 2** — deliberately not a valid release audit |
 
 The browser gates start their own servers. Ports they take: 3456, 3457, 3458/3459, 3462, 3463,
-3464, 3465/3467, and 3000/3001 for the API and web app. A gate that binds a port another process
-holds fails for a reason that has nothing to do with what it measures.
+3464, 3465/3467, 3466/3468 for the gated age check in `test:layout`, and 3000/3001 for the API and
+web app. A gate that binds a port another process holds fails for a reason that has nothing to do
+with what it measures.
 
 ```bash
 pnpm run verify          # 16 gates, ~50 min. Expect: "=== verify: every gate passed ==="
