@@ -1,22 +1,25 @@
 /**
  * Deck, commitment and hidden information, checked against a second implementation. Merkle proofs are
- * rebuilt here with node:crypto from ADR 0004, and who may see a card is derived from the deal order and
- * how the hand ended, never from `redactFor` or `cardsHiddenFrom`. Nothing here calls `verifyDeckReveal`
- * as an oracle; it is only ever the thing under test.
+ * rebuilt here with node:crypto, and who may see a card is derived from the deal order and how the hand
+ * ended, never from `redactFor` or `cardsHiddenFrom`. Views and events are an allowlist of keys and value
+ * shapes, and a twin deck that differs only in unseen cards must reach every recipient unchanged.
+ * Nothing here calls `verifyDeckReveal` as an oracle; it is only ever the thing under test.
  */
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
+  COMMITMENT_VERSION,
   commitToDeckOrder,
+  type DeckCommitment,
   type DeckReveal,
   type RevealedCard,
   revealEverything,
   verifyDeckReveal,
 } from '../../src/commitment.ts';
-import { HandStateError, startHand } from '../../src/machine.ts';
-import { type RedactOptions, redactFor } from '../../src/redact.ts';
+import { HandStateError, type StartHandOptions, startHand } from '../../src/machine.ts';
+import { type PlayerView, type RedactOptions, redactFor, type SeatView } from '../../src/redact.ts';
 import {
   createDeterministicRandomForTests,
   createSamplingRandom,
@@ -25,8 +28,21 @@ import {
   shuffledDeck,
   shuffleInPlace,
 } from '../../src/rng.ts';
-import type { HandEvent, HandResult, SeatIndex } from '../../src/types.ts';
-import { ENDINGS, HAND_SEEDS, handOptions, pivotFor, playHand } from './deck-generate.ts';
+import {
+  type Action,
+  BETTING_STREETS,
+  type ForcedBet,
+  type HandEvent,
+  type HandResult,
+  type LegalAction,
+  type LoggedAction,
+  type Pot,
+  type PotAward,
+  type SeatIndex,
+  type SeatShowdown,
+  type TableConfig,
+} from '../../src/types.ts';
+import { ENDINGS, HAND_SEEDS, handOptions, type PrivacyFrame, pivotFor, playHand } from './deck-generate.ts';
 
 const DECK_IDS = Array.from({ length: 52 }, (_, index) => index);
 const DECK_SEED_COUNT = 52;
@@ -106,20 +122,33 @@ test(`shuffles preserve the 52 card IDs and commitments reject invalid decks —
     const expectedBounds = DECK_IDS.slice(1)
       .map((id) => id + 1)
       .reverse();
-    const bounds: number[] = [];
+    const draws: (readonly [bound: number, choice: number])[] = [];
     const random = createDeterministicRandomForTests(seed);
     const deck = shuffledDeck({
       ...random,
       nextInt(bound) {
-        bounds.push(bound);
-        return random.nextInt(bound);
+        const choice = random.nextInt(bound);
+        draws.push([bound, choice]);
+        return choice;
       },
     });
     assert.ok(isPermutationOfDeck(deck), `seed ${seed}: deck is not a permutation`);
     assert.deepEqual(
-      bounds,
+      draws.map(([bound]) => bound),
       expectedBounds,
-      `seed ${seed}: 52 cards were not shuffled by the proved shuffle`,
+      `seed ${seed}: 52 cards were not drawn like the proved shuffle`,
+    );
+    // Same bounds are not the same shuffle: undo each swap, last first, to find where every card began.
+    const traced = DECK_IDS.map((position) =>
+      draws.reduceRight((at, [bound, choice]) => {
+        if (at === bound - 1) return choice;
+        return at === choice ? bound - 1 : at;
+      }, position),
+    );
+    assert.deepEqual(
+      deck,
+      traced,
+      `seed ${seed}: the deck is not the one its draws swap the sorted deck into`,
     );
     orders.add(deck.join(','));
 
@@ -191,9 +220,10 @@ function sha256(...parts: readonly Buffer[]): Buffer {
 }
 
 /**
- * ADR 0004: leaf(i) = SHA-256(0x00 ‖ domain ‖ len(ctx) ‖ ctx ‖ i ‖ salt_i ‖ card_i). The ADR gives no
- * field widths; UTF-8 context, big-endian uint32 length and position, and a one-byte card are the wire
- * format a browser verifier must match. Padding leaves are never needed: a proof carries them as siblings.
+ * ADR 0004: leaf(i) = SHA-256(0x00 ‖ domain ‖ len(ctx) ‖ ctx ‖ i ‖ salt_i ‖ card_i). The ADR names neither
+ * the domain nor any field width: 'prl-deck-v2', UTF-8 context, big-endian uint32 length and position and a
+ * one-byte card are read from src/commitment.ts and pinned here, because a browser verifier must match them
+ * byte for byte. Padding leaves are never needed: a proof carries them as siblings.
  */
 function leaf(context: string, index: number, salt: Buffer, card: number): Buffer {
   const utf8 = Buffer.from(context);
@@ -370,53 +400,296 @@ test(`Merkle reveals bind the card, position, salt, path and hand — property-t
 const BOARD_SIZE = { preflop: 0, flop: 3, turn: 4, river: 5, showdown: 5 } as const;
 
 /**
- * Every place a card, deck, salt or position may legitimately appear, with array indices erased. Any
- * other key that spells one of them, in any case or separator, is a leak.
+ * What a view or event may carry. `card` and `salt` are the only leaves that may hold secret material and
+ * are checked against the recipient's entitlement; `digest` is a Merkle hash. Every other leaf is checked
+ * by the twin-deck test, which changes only the cards and salts the recipient may not see and demands the
+ * same bytes.
  */
-const CARD_PATHS = new Set([
-  'board',
-  'newCards',
-  'seats[].holeCards',
-  'result.showdowns[].holeCards',
-  'result.reveal',
-  'result.reveal.cards',
-  'result.reveal.cards[].card',
-  'result.reveal.cards[].saltHex',
-]);
-const CARD_WORD = /card|deck|salt|hole|board|reveal|cursor/;
+type Leaf = 'int' | 'seat' | 'card' | 'string' | 'boolean' | 'salt' | 'digest';
+type Shape =
+  | Leaf
+  | { readonly oneOf: readonly (string | number)[] }
+  | { readonly nullable: Shape }
+  | { readonly array: Shape }
+  | { readonly bySeat: Shape }
+  | { readonly fields: Readonly<Record<string, Shape>>; readonly optional?: readonly string[] };
+type AllKeys<T> = T extends unknown ? keyof T : never;
+type Fields<T> = Record<AllKeys<T>, Shape>;
+
+const nullable = (shape: Shape): Shape => ({ nullable: shape });
+const arrayOf = (shape: Shape): Shape => ({ array: shape });
+const oneOf = (...values: readonly (string | number)[]): Shape => ({ oneOf: values });
+
+const ACTION = {
+  fields: {
+    type: oneOf('fold', 'check', 'call', 'bet', 'raise'),
+    to: 'int',
+  } satisfies Fields<Action>,
+  optional: ['to'],
+};
+const LOGGED_ACTION = {
+  fields: {
+    sequence: 'int',
+    street: oneOf(...BETTING_STREETS),
+    seat: 'seat',
+    playerId: 'string',
+    action: ACTION,
+    amountPaid: 'int',
+    betLevelAfter: 'int',
+    potAfter: 'int',
+    wasAutomatic: 'boolean',
+    actionId: nullable('string'),
+  } satisfies Fields<LoggedAction>,
+};
+const FORCED_BET = {
+  fields: {
+    kind: oneOf('ante', 'smallBlind', 'bigBlind'),
+    seat: 'seat',
+    amount: 'int',
+    wasShort: 'boolean',
+  } satisfies Fields<ForcedBet>,
+};
+const POT = {
+  fields: {
+    amount: 'int',
+    eligibleSeats: arrayOf('seat'),
+    capPerSeat: 'int',
+    index: 'int',
+  } satisfies Fields<Pot>,
+};
+const PAIR = arrayOf('card');
+const RESULT = {
+  fields: {
+    showdowns: arrayOf({
+      fields: {
+        seat: 'seat',
+        playerId: 'string',
+        holeCards: PAIR,
+        score: 'int',
+        description: 'string',
+        bestFive: arrayOf('card'),
+      } satisfies Fields<SeatShowdown>,
+    }),
+    pots: arrayOf(POT),
+    awards: arrayOf({
+      fields: {
+        potIndex: 'int',
+        amount: 'int',
+        seat: 'seat',
+        playerId: 'string',
+        wasSplit: 'boolean',
+        oddChips: 'int',
+      } satisfies Fields<PotAward>,
+    }),
+    netBySeat: { bySeat: 'int' },
+    endedByFold: 'boolean',
+    reveal: {
+      fields: {
+        commitment: {
+          fields: {
+            algorithm: oneOf('sha256'),
+            version: oneOf(COMMITMENT_VERSION),
+            root: 'digest',
+            context: 'string',
+          } satisfies Fields<DeckCommitment>,
+        },
+        cards: arrayOf({
+          fields: {
+            index: 'int',
+            card: 'card',
+            saltHex: 'salt',
+            proof: arrayOf('digest'),
+          } satisfies Fields<RevealedCard>,
+        }),
+        complete: 'boolean',
+      } satisfies Fields<DeckReveal>,
+    },
+  } satisfies Fields<HandResult>,
+};
+const SEAT_VIEW = {
+  fields: {
+    seat: 'seat',
+    playerId: 'string',
+    stack: 'int',
+    committedThisStreet: 'int',
+    committedTotal: 'int',
+    status: oneOf('active', 'folded', 'allIn', 'sittingOut'),
+    position: nullable(oneOf('BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'HJ', 'CO', 'BTN/SB')),
+    holeCards: nullable(PAIR),
+    isSelf: 'boolean',
+    isButton: 'boolean',
+    isToAct: 'boolean',
+  } satisfies Fields<SeatView>,
+};
+const PLAYER_VIEW: Shape = {
+  fields: {
+    handId: 'string',
+    roomId: 'string',
+    handNumber: 'int',
+    config: {
+      fields: {
+        smallBlind: 'int',
+        bigBlind: 'int',
+        ante: 'int',
+        maxSeats: 'int',
+        actionTimeoutSeconds: 'int',
+      } satisfies Fields<TableConfig>,
+    },
+    street: oneOf('preflop', 'flop', 'turn', 'river', 'showdown', 'complete'),
+    board: arrayOf('card'),
+    buttonSeat: 'seat',
+    seats: arrayOf(SEAT_VIEW),
+    toAct: nullable('seat'),
+    betLevel: 'int',
+    minimumRaiseTo: 'int',
+    potTotal: 'int',
+    pots: arrayOf(POT),
+    forcedBets: arrayOf(FORCED_BET),
+    actions: arrayOf(LOGGED_ACTION),
+    actionSequence: 'int',
+    legalActions: arrayOf({
+      fields: {
+        type: oneOf('fold', 'check', 'call', 'bet', 'raise'),
+        minTo: 'int',
+        maxTo: 'int',
+        costAtMin: 'int',
+        allInAtMax: 'boolean',
+        note: 'string',
+      } satisfies Fields<LegalAction>,
+      optional: ['minTo', 'maxTo', 'costAtMin', 'allInAtMax', 'note'],
+    }),
+    amountToCall: 'int',
+    commitmentRoot: 'digest',
+    commitmentContext: 'string',
+    result: nullable(RESULT),
+    viewerSeat: nullable('seat'),
+    randomSourceKind: oneOf('csprng', 'deterministic-test-only', 'fixed-deck-scenario'),
+  } satisfies Fields<PlayerView>,
+};
+const EVENT_FIELDS = {
+  handStarted: { handId: 'string', commitment: 'digest' },
+  forcedBetsPosted: { forcedBets: arrayOf(FORCED_BET) },
+  holeCardsDealt: { seats: arrayOf('seat') },
+  actionApplied: { action: LOGGED_ACTION },
+  streetAdvanced: { street: oneOf('flop', 'turn', 'river'), newCards: arrayOf('card') },
+  potsFormed: { pots: arrayOf(POT) },
+  handComplete: { result: RESULT },
+} satisfies { [K in HandEvent['type']]: Fields<Omit<Extract<HandEvent, { type: K }>, 'type'>> };
+
+function eventShape(type: HandEvent['type']): Shape {
+  return { fields: { type: oneOf(type), ...EVENT_FIELDS[type] } };
+}
 
 interface Entitlement {
-  /** Pairs this recipient may see, as JSON. */
-  readonly pairs: ReadonlySet<string>;
-  /** Salts of positions that never became public to anyone. */
+  /** Every card this recipient may see right now: the board, shown pairs, and its own pair. */
+  readonly cards: ReadonlySet<number>;
+  /** Salts of positions that are not public. */
   readonly sealedSalts: ReadonlySet<string>;
 }
 
-function assertNoSealedMaterial(value: unknown, entitled: Entitlement, label: string): void {
-  function scan(node: unknown, path: string): void {
-    assert.ok(!ArrayBuffer.isView(node), `${label}: raw bytes at ${path}`);
-    if (typeof node === 'string') {
-      assert.ok(!entitled.sealedSalts.has(node), `${label}: sealed salt at ${path}`);
-    } else if (Array.isArray(node)) {
-      assert.ok(!(node.length === 52 && isPermutationOfDeck(node)), `${label}: full deck at ${path}`);
-      node.forEach((entry, index) => {
-        scan(entry, `${path}[${index}]`);
-      });
-    } else if (node !== null && typeof node === 'object') {
-      for (const [key, entry] of Object.entries(node)) {
-        const field = path === '' ? key : `${path}.${key}`;
-        const normalized = key.toLowerCase().replace(/[^a-z]/g, '');
-        if (CARD_WORD.test(normalized)) {
-          assert.ok(CARD_PATHS.has(field.replace(/\[\d+\]/g, '[]')), `${label}: card field at ${field}`);
-          if (normalized === 'holecards' && entry !== null) {
-            assert.ok(entitled.pairs.has(JSON.stringify(entry)), `${label}: unentitled pair at ${field}`);
-          }
-        }
-        scan(entry, field);
-      }
+/**
+ * Fails on any key, value type or seat outside `shape`; nothing is allowed by default. With `entitled`,
+ * also fails on a card or salt this recipient may not see. Returns the value with every card leaf and
+ * digest replaced by a marker, for comparing twins.
+ */
+function conform(
+  value: unknown,
+  shape: Shape,
+  label: string,
+  maxSeats: number,
+  entitled?: Entitlement,
+): unknown {
+  const hex = /^[0-9a-f]{64}$/;
+  const isInt = (node: unknown, low: number, high: number) =>
+    typeof node === 'number' && Number.isSafeInteger(node) && node >= low && node < high;
+  const leafOk = (node: unknown, leaf: Leaf): boolean => {
+    switch (leaf) {
+      case 'int':
+        return isInt(node, Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
+      case 'seat':
+        return isInt(node, 0, maxSeats);
+      case 'card':
+        return isInt(node, 0, 52);
+      case 'string':
+        return typeof node === 'string';
+      case 'boolean':
+        return typeof node === 'boolean';
+      case 'salt':
+      case 'digest':
+        return typeof node === 'string' && hex.test(node);
     }
+  };
+  // The path is kept as a stack and spelled out only on failure: this walk runs over every view of
+  // every frame of every twin.
+  const trail: (string | number)[] = [];
+  const fail = (why: () => string): never => {
+    const path = trail.map((step) => (typeof step === 'number' ? `[${step}]` : `.${step}`)).join('');
+    assert.fail(`${label}: ${path === '' ? 'the value' : path.replace(/^\./, '')} ${why()}`);
+  };
+  const check = (ok: boolean, why: () => string): void => {
+    if (!ok) fail(why);
+  };
+  const enter = <T>(step: string | number, run: () => T): T => {
+    trail.push(step);
+    const result = run();
+    trail.pop();
+    return result;
+  };
+  function walk(node: unknown, at: Shape): unknown {
+    if (typeof at === 'string') {
+      check(leafOk(node, at), () => `is not a ${at}: ${JSON.stringify(node)}`);
+      if (at === 'card') {
+        check(entitled?.cards.has(node as number) ?? true, () => `holds card ${node}, not visible here`);
+        return '<card>';
+      }
+      if (at === 'string' || at === 'salt') {
+        check(!entitled?.sealedSalts.has(node as string), () => 'holds a sealed salt');
+      }
+      return at === 'digest' ? '<digest>' : node;
+    }
+    if ('oneOf' in at) {
+      check(at.oneOf.includes(node as string), () => `is not one of ${at.oneOf}: ${JSON.stringify(node)}`);
+      return node;
+    }
+    if ('nullable' in at) return node === null ? null : walk(node, at.nullable);
+    if ('array' in at) {
+      if (!Array.isArray(node)) return fail(() => 'is not an array');
+      return node.map((entry, index) => enter(index, () => walk(entry, at.array)));
+    }
+    if (node === null || typeof node !== 'object' || Object.getPrototypeOf(node) !== Object.prototype) {
+      return fail(() => 'is not a plain object');
+    }
+    const entries = Object.entries(node);
+    if ('bySeat' in at) {
+      for (const [key] of entries) {
+        check(/^\d+$/.test(key) && Number(key) < maxSeats, () => `is keyed by ${key}, not a seat`);
+      }
+      return Object.fromEntries(
+        entries.map(([key, entry]) => [key, enter(key, () => walk(entry, at.bySeat))]),
+      );
+    }
+    const optional = at.optional ?? [];
+    for (const key of Object.keys(at.fields)) {
+      check(key in node || optional.includes(key), () => `is missing ${key}`);
+    }
+    return Object.fromEntries(
+      entries.map(([key, entry]) => {
+        const fieldShape = at.fields[key];
+        if (fieldShape === undefined) return fail(() => `carries ${key}, which no rule allows`);
+        return [key, enter(key, () => walk(entry, fieldShape))];
+      }),
+    );
   }
-  scan(value, '');
+  return walk(value, shape);
+}
+
+/** Dealing starts left of the button and goes round twice, one card at a time; the board follows. */
+function dealOrder({ buttonSeat, config, seats }: StartHandOptions) {
+  const clockwise = ({ seat }: (typeof seats)[number]) =>
+    (seat - buttonSeat + config.maxSeats - 1) % config.maxSeats;
+  const dealt = seats.filter(({ sittingOut }) => !sittingOut).toSorted((a, b) => clockwise(a) - clockwise(b));
+  const positions = new Map(dealt.map(({ seat }, index) => [seat, [index, index + dealt.length]]));
+  return { dealt, positions, boardStart: dealt.length * 2 };
 }
 
 interface PlayedViewer {
@@ -424,6 +697,27 @@ interface PlayedViewer {
   /** The seat the rule says this recipient owns, or null for a spectator. */
   readonly owner: SeatIndex | null;
   readonly name: string;
+}
+
+/** Every seated player by id, three spectators by id, and every chair (occupied or not) by index. */
+function viewersOf({ seats, config }: StartHandOptions): PlayedViewer[] {
+  return [
+    ...seats.map(({ playerId, seat }) => ({
+      options: { viewerPlayerId: playerId },
+      owner: seat,
+      name: playerId,
+    })),
+    ...[null, 'visitor', ''].map((viewerPlayerId) => ({
+      options: { viewerPlayerId },
+      owner: null,
+      name: `player ${JSON.stringify(viewerPlayerId)}`,
+    })),
+    ...[null, ...Array.from({ length: config.maxSeats }, (_, seat) => seat)].map((viewerSeat) => ({
+      options: { viewerSeat },
+      owner: seats.some(({ seat }) => seat === viewerSeat) ? viewerSeat : null,
+      name: `chair ${viewerSeat}`,
+    })),
+  ];
 }
 
 test(`hole cards reach only their owner or a showdown, and only public cards are proved — property-tested (${HAND_CASES} cases, ${HAND_SEED_LABEL})`, (t) => {
@@ -456,15 +750,8 @@ test(`hole cards reach only their owner or a showdown, and only public cards are
       const frames = playHand(seed, ending);
       const initial = frames[0]?.state;
       assert.ok(initial);
-      const { buttonSeat, config, seats } = options;
-      // Dealing starts left of the button and goes round twice, one card at a time.
-      const clockwise = ({ seat }: (typeof seats)[number]) =>
-        (seat - buttonSeat + config.maxSeats - 1) % config.maxSeats;
-      const dealt = seats
-        .filter(({ sittingOut }) => !sittingOut)
-        .toSorted((a, b) => clockwise(a) - clockwise(b));
-      const positions = new Map(dealt.map(({ seat }, index) => [seat, [index, index + dealt.length]]));
-      const boardStart = dealt.length * 2;
+      const { config, seats } = options;
+      const { dealt, positions, boardStart } = dealOrder(options);
       const deckCard = (index: number) => {
         const card = initial.deck[index];
         assert.ok(card !== undefined);
@@ -488,23 +775,7 @@ test(`hole cards reach only their owner or a showdown, and only public cards are
         assert.equal(rootFromProof(context, entry), root, `${hand}: committed proof at ${entry.index}`);
       }
 
-      const viewers: PlayedViewer[] = [
-        ...seats.map(({ playerId, seat }) => ({
-          options: { viewerPlayerId: playerId },
-          owner: seat,
-          name: playerId,
-        })),
-        ...[null, 'visitor', ''].map((viewerPlayerId) => ({
-          options: { viewerPlayerId },
-          owner: null,
-          name: `player ${JSON.stringify(viewerPlayerId)}`,
-        })),
-        ...[null, ...Array.from({ length: config.maxSeats }, (_, seat) => seat)].map((viewerSeat) => ({
-          options: { viewerSeat },
-          owner: seats.some(({ seat }) => seat === viewerSeat) ? viewerSeat : null,
-          name: `chair ${viewerSeat}`,
-        })),
-      ];
+      const viewers = viewersOf(options);
 
       let boardDealt = 0;
       let finalBoardSize = -1;
@@ -533,7 +804,7 @@ test(`hole cards reach only their owner or a showdown, and only public cards are
             saltHexAt(initial.deckSalts, index),
           ),
         );
-        const shownPairs = new Set([...shownSeats].map((seat) => JSON.stringify(pairOf(seat))));
+        const publicCards = new Set([...board, ...[...shownSeats].flatMap((seat) => pairOf(seat) ?? [])]);
 
         if (complete) {
           finalBoardSize = boardSize;
@@ -615,7 +886,7 @@ test(`hole cards reach only their owner or a showdown, and only public cards are
           } else if (event.type === 'handComplete') {
             checkResult(event.result, where);
           }
-          assertNoSealedMaterial(event, { pairs: shownPairs, sealedSalts }, where);
+          conform(event, eventShape(event.type), where, config.maxSeats, { cards: publicCards, sealedSalts });
         }
 
         for (const viewer of viewers) {
@@ -663,16 +934,26 @@ test(`hole cards reach only their owner or a showdown, and only public cards are
           } else {
             assert.equal(view.result, null, `${who}: result before settlement`);
           }
-          const pairs = new Set(shownPairs);
-          if (owner !== null && pairOf(owner) !== undefined) pairs.add(JSON.stringify(pairOf(owner)));
-          assertNoSealedMaterial(view, { pairs, sealedSalts }, who);
+          const cards = new Set([...publicCards, ...(owner === null ? [] : (pairOf(owner) ?? []))]);
+          conform(view, PLAYER_VIEW, who, config.maxSeats, { cards, sealedSalts });
         }
       }
       assert.equal(boardDealt, finalBoardSize, `${hand}: street events dealt a different board`);
     }
   }
   for (const ending of ENDINGS) reach(completed[ending], HAND_SEEDS.length, `completed ${ending}`);
-  for (const [type, count] of Object.entries(eventCounts)) reach(count, HAND_CASES, `${type} events`);
+  const eventFloors: Record<HandEvent['type'], number> = {
+    handStarted: HAND_CASES,
+    forcedBetsPosted: HAND_CASES,
+    holeCardsDealt: HAND_CASES,
+    actionApplied: 802,
+    streetAdvanced: 168,
+    potsFormed: HAND_CASES,
+    handComplete: HAND_CASES,
+  };
+  for (const [type, count] of Object.entries(eventCounts)) {
+    reach(count, eventFloors[type as HandEvent['type']], `${type} events`);
+  }
   for (const [street, count] of Object.entries(foldOutsByStreet))
     reach(count, 4, `fold-outs on the ${street}`);
   reach(headsUpFoldOuts, 2, 'heads-up fold-outs');
@@ -693,6 +974,125 @@ test(`hole cards reach only their owner or a showdown, and only public cards are
       `empty chair ${emptyChairViews}, fold-out spectator ${foldOutSpectatorViews}, ` +
       `fold-out winner denied ${foldOutWinnerDenied}, showdown folder withheld ${showdownFolderWithheld}, ` +
       `pairs own/public/sealed ${ownerPairs}/${publicPairs}/${sealedPairs}`,
+  );
+});
+
+/** `base` with the cards at `positions` rotated `shift` places among themselves; nothing else moves. */
+function rotateAt(base: readonly number[], positions: readonly number[], shift: number): number[] {
+  const deck = [...base];
+  positions.forEach((position, at) => {
+    const from = positions[(at + shift) % positions.length];
+    assert.ok(from !== undefined);
+    deck[position] = base[from] ?? -1;
+  });
+  return deck;
+}
+
+/**
+ * Non-interference: a twin hand whose cards and salts differ only where the recipient may not look must
+ * reach it as the same bytes, cards and Merkle hashes aside (those are pinned per recipient above). This is
+ * what catches a hidden card or salt under an allowed key: a count, a string, a seat list, a raise size.
+ */
+test(`changing cards and salts nobody may see changes nothing anybody receives — property-tested (${HAND_CASES} cases × 2 twins × 2 families, ${HAND_SEED_LABEL})`, (t) => {
+  const compared = { live: 0, settled: 0 };
+  const viewsCompared = { live: 0, settled: 0 };
+  let sealedMoved = 0;
+  for (const ending of ENDINGS) {
+    for (const seed of HAND_SEEDS) {
+      const hand = `seed ${seed}, ${ending}`;
+      const options = handOptions(seed, ending);
+      const shuffled = playHand(seed, ending)[0]?.state.deck;
+      assert.ok(shuffled);
+      // Base and twins deal a fixed deck from one seed, so only the salts a twin inverts can differ.
+      const base = playHand(seed, ending, { deck: shuffled, resalted: [] });
+      const played = base.at(-1)?.played ?? [];
+      assert.equal(base.at(-1)?.state.street, 'complete', `${hand}: base hand did not settle`);
+      // Public at the end: the board dealt, and every unfolded pair unless the hand was folded out.
+      const { dealt, positions, boardStart } = dealOrder(options);
+      const foldOut = ending === 'folded-out';
+      const folded = new Set(played.filter(({ action }) => action.type === 'fold').map(({ seat }) => seat));
+      const boardSize = foldOut ? BOARD_SIZE[played.at(-1)?.street ?? 'preflop'] : 5;
+      const publicPositions = new Set([
+        ...Array.from({ length: boardSize }, (_, index) => boardStart + index),
+        ...(foldOut
+          ? []
+          : dealt.filter(({ seat }) => !folded.has(seat)).flatMap(({ seat }) => positions.get(seat) ?? [])),
+      ]);
+      const sealed = DECK_IDS.filter((index) => !publicPositions.has(index));
+      const viewers = viewersOf(options);
+      // Compared as JSON: the masked walk keeps each object's own key order, so equal means equal bytes.
+      const received = (frame: PrivacyFrame, where: string): { events: string; views: string[] } => ({
+        events: JSON.stringify(
+          frame.events.map((event) => conform(event, eventShape(event.type), where, options.config.maxSeats)),
+        ),
+        views: viewers.map((viewer) =>
+          JSON.stringify(
+            conform(redactFor(frame.state, viewer.options), PLAYER_VIEW, where, options.config.maxSeats),
+          ),
+        ),
+      });
+      const baseReceived = base.map((frame, index) => received(frame, `${hand}, base frame ${index}`));
+      const families = {
+        // Every card moves, so only frames before any card is shown can agree.
+        live: [1, 27].map((shift) => rotateAt(shuffled, DECK_IDS, shift)),
+        // The public cards stay; every other position takes another sealed card.
+        settled: [1, Math.floor(sealed.length / 2)].map((shift) => rotateAt(shuffled, sealed, shift)),
+      };
+      for (const [family, decks] of Object.entries(families) as [keyof typeof families, number[][]][]) {
+        for (const [twinIndex, deck] of decks.entries()) {
+          const label = `${hand}, ${family} twin ${twinIndex}`;
+          const moved = family === 'live' ? DECK_IDS : sealed;
+          for (const index of moved) {
+            assert.notEqual(deck[index], shuffled[index], `${label}: position ${index} did not change`);
+            sealedMoved++;
+          }
+          const twin = playHand(seed, ending, { deck, resalted: moved });
+          assert.equal(twin.length, base.length, `${label}: the twin played a different number of actions`);
+          const [twinSalts, baseSalts] = [twin[0]?.state.deckSalts, base[0]?.state.deckSalts];
+          assert.ok(twinSalts && baseSalts);
+          for (const index of DECK_IDS) {
+            assert.equal(
+              saltHexAt(twinSalts, index) === saltHexAt(baseSalts, index),
+              !moved.includes(index),
+              `${label}: salt at ${index} must change exactly when its card does`,
+            );
+          }
+          for (const [frameIndex, frame] of base.entries()) {
+            const other = twin[frameIndex];
+            assert.ok(other);
+            if (family === 'live' && frame.state.street === 'complete') continue;
+            const where = `${label}, ${frame.state.street}, action ${frame.played.length}`;
+            assert.deepEqual(other.played, frame.played, `${where}: actions`);
+            const expected = baseReceived[frameIndex];
+            const actual = received(other, where);
+            assert.ok(expected);
+            assert.deepEqual(
+              actual.events,
+              expected.events,
+              `${where}: events depend on cards nobody may see`,
+            );
+            for (const [viewerIndex, viewer] of viewers.entries()) {
+              assert.deepEqual(
+                actual.views[viewerIndex],
+                expected.views[viewerIndex],
+                `${where}, viewer ${viewer.name}: view depends on cards it may not see`,
+              );
+              viewsCompared[family]++;
+            }
+            compared[family]++;
+          }
+        }
+      }
+    }
+  }
+  reach(compared.live, 2 * 802, 'live frames compared with an every-card twin');
+  reach(compared.settled, 2 * (802 + HAND_CASES), 'frames compared with a sealed-card twin');
+  reach(viewsCompared.live, 24432, 'live views compared');
+  reach(viewsCompared.settled, 26336, 'views compared with a sealed-card twin');
+  reach(sealedMoved, 12008, 'twin positions changed');
+  t.diagnostic(
+    `frames live/settled ${compared.live}/${compared.settled}, views ${viewsCompared.live}/${viewsCompared.settled}, ` +
+      `positions changed ${sealedMoved}`,
   );
 });
 
@@ -782,7 +1182,7 @@ test(`the engine action journal and action events carry only betting data — pr
       }
     }
   }
-  reach(entries, 780, 'action journal entries and events');
-  reach(folds, 50, 'fold entries and events');
+  reach(entries, 802, 'action journal entries and events');
+  reach(folds, 63, 'fold entries and events');
   t.diagnostic(`action entries and events ${entries}, folds ${folds}`);
 });

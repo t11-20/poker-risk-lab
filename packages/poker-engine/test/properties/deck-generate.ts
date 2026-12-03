@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { applyAction, type StartHandOptions, startHand } from '../../src/machine.ts';
-import { createDeterministicRandomForTests } from '../../src/rng.ts';
+import { createDeterministicRandomForTests, type RandomSource } from '../../src/rng.ts';
 import type { Action, BettingStreet, HandEvent, HandState, SeatIndex } from '../../src/types.ts';
 
 export const ENDINGS = ['checked-down', 'folded-out', 'one-folded', 'all-in-runout'] as const;
@@ -19,7 +19,14 @@ export interface PrivacyFrame {
   readonly events: readonly HandEvent[];
 }
 
-export function handOptions(seed: number, ending: Ending): StartHandOptions {
+/** A deck order to deal, and the positions whose 32-byte salts are inverted from the seed's stream. */
+export interface Twin {
+  readonly deck: readonly number[];
+  readonly resalted: readonly number[];
+}
+
+/** A twin deals its own order with the same seat plan, actions and salt stream as any other deck. */
+export function handOptions(seed: number, ending: Ending, twin?: Twin): StartHandOptions {
   let word = seed;
   const next = (): number => {
     word ^= word << 13;
@@ -27,6 +34,7 @@ export function handOptions(seed: number, ending: Ending): StartHandOptions {
     word ^= word << 5;
     return word >>> 0;
   };
+  const random = createDeterministicRandomForTests(seed);
   const maxSeats = 6;
   const minPlayers = ending === 'one-folded' ? 3 : 2;
   const playerCount = minPlayers + (seed % (maxSeats - minPlayers + 1));
@@ -48,7 +56,23 @@ export function handOptions(seed: number, ending: Ending): StartHandOptions {
     config: { maxSeats, smallBlind: 5, bigBlind: 10, ante: 0, actionTimeoutSeconds: 30 },
     buttonSeat: button.seat,
     seats,
-    random: createDeterministicRandomForTests(seed),
+    random: twin === undefined ? random : resalting(random, twin.resalted),
+    ...(twin === undefined ? {} : { fixedDeck: twin.deck }),
+  };
+}
+
+/** A fixed deck draws nothing but its 52 salts, so the one 1,664-byte draw is the salt block. */
+function resalting(random: RandomSource, positions: readonly number[]): RandomSource {
+  return {
+    ...random,
+    bytes(count) {
+      const bytes = random.bytes(count);
+      assert.equal(count, 52 * 32, 'a fixed deck drew something other than its salts');
+      for (const position of positions) {
+        for (let at = position * 32; at < (position + 1) * 32; at++) bytes[at] = (bytes[at] ?? 0) ^ 0xff;
+      }
+      return bytes;
+    },
   };
 }
 
@@ -85,8 +109,8 @@ export function pivotFor(seed: number): BettingStreet {
 
 const PIVOTS: readonly BettingStreet[] = ['preflop', 'flop', 'turn', 'river'];
 
-export function playHand(seed: number, ending: Ending): readonly PrivacyFrame[] {
-  const { state, events } = startHand(handOptions(seed, ending));
+export function playHand(seed: number, ending: Ending, twin?: Twin): readonly PrivacyFrame[] {
+  const { state, events } = startHand(handOptions(seed, ending, twin));
   const frames: PrivacyFrame[] = [{ state, played: [], events }];
   let current = state;
   let played: readonly PlayedAction[] = [];
