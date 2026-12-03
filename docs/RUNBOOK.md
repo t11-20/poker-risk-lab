@@ -36,8 +36,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 # paste that into SESSION_COOKIE_SECRET in .env
 
 pnpm run db:setup                  # Docker must be running: up + wait + migrate + seed
-pnpm run build:packages
-pnpm run dev                       # api on :3001, web on :3000
+pnpm run dev                       # builds the packages, then api on :3001, web on :3000
 ```
 
 Open <http://localhost:3000>. No sign-in is needed — the app is guest-first.
@@ -87,9 +86,9 @@ The container stack has no such split: there is exactly one published origin (§
 
 | Command | What it does |
 | --- | --- |
-| `pnpm run dev` | API and web dev servers together, output prefixed per process |
-| `pnpm run dev:api` | API only |
-| `pnpm run dev:web` | Web only |
+| `pnpm run dev` | Builds the packages, then the API and web dev servers together, output prefixed per process. Restart it after a pull: the build runs only at start |
+| `pnpm run dev:api` | The same, API only |
+| `pnpm run dev:web` | The same, web only |
 | `pnpm run build` | Build packages, then apps |
 | `pnpm run build:packages` | Packages only — **required before running tests** |
 | `pnpm run clean` | Remove `dist/`, `.next/`, `*.tsbuildinfo`, `coverage/` |

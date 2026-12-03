@@ -12,8 +12,8 @@
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "dev:api": "pnpm --filter @prl/api dev",
-    "dev:web": "pnpm --filter @prl/web dev",
+    "dev:api": "node scripts/dev.mjs api",
+    "dev:web": "node scripts/dev.mjs web",
     "build": "pnpm -r --filter \"./packages/**\" build && pnpm -r --filter \"./apps/**\" build && pnpm run test:bundle",
     "build:packages": "pnpm -r --filter \"./packages/**\" build",
     "clean": "node scripts/clean.mjs",
