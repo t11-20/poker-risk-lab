@@ -300,7 +300,7 @@ async function main(): Promise<void> {
     // After `configureDatabase`, because the session store needs the pool.
     await registerApiRoutes(app);
     // Warmed before `listen`, or a request arriving during the table build could spend its whole
-    // budget queued. About 3.3 s for four threads on the reference host.
+    // budget queued. A busy machine delays this but cannot fail it (`WARMUP_CPU_BUDGET_MS`).
     await beginSharedPoolWarmup(config, {
       onWarn: (warning) => {
         app.log.warn({ poolEvent: warning.event, poolDetail: warning.detail }, 'calculation pool');

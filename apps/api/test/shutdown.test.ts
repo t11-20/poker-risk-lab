@@ -34,6 +34,12 @@ const GRACE_MS = 4_500;
 const COMPUTE_GRACE_MS = 25_000;
 const WEB_ORIGIN = 'http://localhost:3000';
 
+/**
+ * Only a backstop for a boot that hangs: the server bounds its own warmup by CPU spent, and the
+ * warmup alone took 44 s with 40 busy loops on ten cores. Matches `keyboard-audit.mjs`'s `--ready-timeout`.
+ */
+const LISTEN_BACKSTOP_MS = 120_000;
+
 /** `ChildProcessWithoutNullStreams` would claim a `stdin` this child does not have. */
 type PipedChild = ChildProcessByStdio<null, Readable, Readable>;
 
@@ -102,8 +108,12 @@ async function startServer(
 
   const port = await new Promise<number>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error(`the server did not report a listening address in 20s. Output:\n${text}`));
-    }, 20_000);
+      reject(
+        new Error(
+          `the server did not report a listening address in ${LISTEN_BACKSTOP_MS / 1_000}s. Output:\n${text}`,
+        ),
+      );
+    }, LISTEN_BACKSTOP_MS);
     timer.unref();
     const check = (): void => {
       const match = /"address":"http:\/\/127\.0\.0\.1:(\d+)"/.exec(text);

@@ -1,6 +1,7 @@
 /**
- * Shared-pool lifecycle covering close/restart, crash, warmup, and `/ready` staying 503 until the threads
- * have built their strength table. `calc.test.ts` covers sharding, the queue bound and the deadline.
+ * Shared-pool lifecycle covering close/restart, crash, the warmup's CPU deadline, and `/ready` staying
+ * 503 until the threads have built their strength table. `calc.test.ts` covers sharding, the queue
+ * bound and the deadline.
  */
 
 import assert from 'node:assert/strict';
@@ -168,6 +169,91 @@ describe('a worker that dies mid-task', () => {
     } finally {
       await pool.close();
       assert.equal(pool.stats().workers, 0);
+    }
+  });
+});
+
+function warmupFixture(mode: 'spin' | 'silent' | 'starved'): URL {
+  return new URL(`./helpers/warmup-${mode}-worker.mjs`, import.meta.url);
+}
+
+/** A guard that stopped working would leave the warmup pending for ever, so it must fail, not hang. */
+function settlesWithin<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const pending = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`warmup still pending after ${ms} ms`)), ms);
+  });
+  return Promise.race([promise, pending]).finally(() => clearTimeout(timer));
+}
+
+function rejectsAsTimeout(pattern: RegExp): (error: unknown) => true {
+  return (error) => {
+    assert.ok(isAppError(error), `expected an AppError, got ${String(error)}`);
+    assert.equal(error.code, 'computation_timeout');
+    assert.match(error.message, pattern);
+    return true;
+  };
+}
+
+describe('warmup is bounded by CPU spent, not by wall time', () => {
+  it('waits out a thread that is slow only because the machine is busy', async () => {
+    const pool = new WorkerPool({ size: 2, timeoutMs: 1_000, workerUrl: warmupFixture('starved') });
+    const started = performance.now();
+    try {
+      await pool.warm({ cpuMs: 1_500, checkIntervalMs: 500, minProgressMs: 5 });
+      const elapsed = performance.now() - started;
+      assert.ok(
+        elapsed > 1_500,
+        `the fixture must outlast the budget in wall time; took ${Math.round(elapsed)} ms`,
+      );
+      assert.equal(pool.stats().timedOut, 0);
+      assert.equal(pool.stats().workers, 2, 'a slow warmup must keep its threads');
+    } finally {
+      await pool.close();
+    }
+  });
+
+  it('charges a reused thread only for the CPU of this warmup', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('starved') });
+    try {
+      // Each warmup uses at most 0.5 s of CPU, so two on one thread exceed 0.8 s together.
+      await pool.warm({ cpuMs: 800, checkIntervalMs: 500, minProgressMs: 5 });
+      await pool.warm({ cpuMs: 800, checkIntervalMs: 500, minProgressMs: 5 });
+      assert.equal(pool.stats().timedOut, 0);
+    } finally {
+      await pool.close();
+    }
+  });
+
+  it('fails a thread that spins past its CPU budget', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('spin') });
+    try {
+      await assert.rejects(
+        () => settlesWithin(pool.warm({ cpuMs: 300, checkIntervalMs: 200, minProgressMs: 2 }), 20_000),
+        rejectsAsTimeout(/\(warmup\) used \d+ ms of CPU, over its 300 ms budget/),
+      );
+      assert.equal(pool.stats().workers, 0, 'the spinning thread must be terminated');
+    } finally {
+      await pool.close();
+    }
+  });
+
+  it('fails a thread that never answers and uses no CPU', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('silent') });
+    const started = performance.now();
+    try {
+      await assert.rejects(
+        () => settlesWithin(pool.warm({ cpuMs: 15_000, checkIntervalMs: 200, minProgressMs: 5 }), 20_000),
+        rejectsAsTimeout(/\(warmup\) gained \d+ ms of CPU in 200 ms, so it is blocked/),
+      );
+      const elapsed = performance.now() - started;
+      assert.ok(
+        elapsed < 5_000,
+        `a blocked thread must be caught within a few checks; took ${Math.round(elapsed)} ms`,
+      );
+      assert.equal(pool.stats().workers, 0, 'the blocked thread must be terminated');
+    } finally {
+      await pool.close();
     }
   });
 });

@@ -1,7 +1,7 @@
 /**
  * A bounded, cancellable pool of calculator threads. Fixed thread count, bounded queue, a
  * wall-clock deadline per request, and `terminate()` for a thread that overruns it.
- * Threads are reused because each builds a preflop strength table (about 3 s). Production warms
+ * Threads are reused because each builds a preflop strength table (about 5 CPU-s). Production warms
  * every thread at boot and `/ready` stays 503 until done.
  * The deadline starts at submission, so queue time counts against the caller.
  * One pool per process, so two pools never compete for the same cores. The first caller's sizing wins.
@@ -33,10 +33,32 @@ const QUEUE_SLOTS_PER_WORKER = 3;
 const WORKER_HEAP_MB = 256;
 
 /**
- * The table build is about 3 s and live Coach requests get 12 s (`STRENGTH_TABLE_ALLOWANCE_MS`).
- * 15 s stays under the 20 s request timeout.
+ * Warmup is bounded by the CPU its thread burns, not by wall time: a warmup costs 4.5 to 5.2 CPU-s per
+ * thread at any load, while its wall time ran from 6 s to 44 s as the machine got busier. Three times
+ * the worst measurement catches a thread that spins without finishing.
  */
-const WARMUP_TIMEOUT_MS = 15_000;
+const WARMUP_CPU_BUDGET_MS = 15_000;
+
+/** How often a warmup's thread is checked. */
+const WARMUP_CHECK_INTERVAL_MS = 5_000;
+
+/**
+ * A thread that gains less CPU than this between checks is blocked, not slow. 1% of a core; with 40
+ * busy loops on ten cores each warming thread still got about 12%.
+ */
+const WARMUP_MIN_PROGRESS_MS = 50;
+
+export interface WarmupBudget {
+  readonly cpuMs: number;
+  readonly checkIntervalMs: number;
+  readonly minProgressMs: number;
+}
+
+const DEFAULT_WARMUP_BUDGET: WarmupBudget = {
+  cpuMs: WARMUP_CPU_BUDGET_MS,
+  checkIntervalMs: WARMUP_CHECK_INTERVAL_MS,
+  minProgressMs: WARMUP_MIN_PROGRESS_MS,
+};
 
 type SuccessResponse = Extract<WorkerResponse, { ok: true }>;
 
@@ -49,6 +71,12 @@ interface Job {
   worker: Worker | null;
   timer: ReturnType<typeof setTimeout> | null;
   settled: boolean;
+  /** Set for warmups, whose deadline is CPU spent rather than wall time. */
+  readonly cpuBudget: WarmupBudget | null;
+  /** The thread's CPU time when this job reached it; null until read, since a thread is reused. */
+  cpuMsAtStart: number | null;
+  /** The thread's CPU time at the last check. */
+  cpuMsSeen: number;
 }
 
 export interface PoolStats {
@@ -162,10 +190,13 @@ export class WorkerPool {
     };
   }
 
-  /** One warmup per slot, submitted together, so the table builds in parallel. */
-  async warm(timeoutMs?: number): Promise<void> {
+  /**
+   * One warmup per slot, submitted together, so the table builds in parallel. A slow machine only
+   * delays it; a thread that spins past its CPU budget or stops making progress fails it.
+   */
+  async warm(budget: Partial<WarmupBudget> = {}): Promise<void> {
     const tasks: WarmupTask[] = Array.from({ length: this.size }, () => ({ kind: 'warmup' }));
-    const responses = await this.runBatch(tasks, timeoutMs ?? WARMUP_TIMEOUT_MS);
+    const responses = await this.runBatch(tasks, undefined, { ...DEFAULT_WARMUP_BUDGET, ...budget });
     for (const response of responses) {
       if (response.kind !== 'warmup') {
         throw new AppError('internal_error', {
@@ -214,7 +245,11 @@ export class WorkerPool {
    * All or nothing under one deadline. Capacity is checked for the whole set first, so no thread is
    * spent on shards that can never be combined.
    */
-  private async runBatch(tasks: readonly WorkerTask[], timeoutMs?: number): Promise<SuccessResponse[]> {
+  private async runBatch(
+    tasks: readonly WorkerTask[],
+    timeoutMs?: number,
+    cpuBudget: WarmupBudget | null = null,
+  ): Promise<SuccessResponse[]> {
     if (this.closed) {
       this.rejectedCount += 1;
       throw new AppError('service_unavailable', { logDetail: 'calculation pool is shutting down' });
@@ -229,7 +264,7 @@ export class WorkerPool {
     }
 
     const budget = Math.max(1, Math.floor(timeoutMs ?? this.timeoutMs));
-    const jobs = tasks.map((task) => this.submit(task, budget));
+    const jobs = tasks.map((task) => this.submit(task, budget, cpuBudget));
     try {
       return await Promise.all(jobs.map((entry) => entry.promise));
     } catch (error) {
@@ -242,16 +277,32 @@ export class WorkerPool {
   private submit(
     task: WorkerTask,
     budget: number,
+    cpuBudget: WarmupBudget | null,
   ): { readonly job: Job; readonly promise: Promise<SuccessResponse> } {
     this.submittedCount += 1;
     const id = this.nextJobId;
     this.nextJobId += 1;
 
     const { promise, resolve, reject } = Promise.withResolvers<SuccessResponse>();
-    const job: Job = { id, task, resolve, reject, worker: null, timer: null, settled: false };
-    job.timer = setTimeout(() => {
-      this.expire(job);
-    }, budget);
+    const job: Job = {
+      id,
+      task,
+      resolve,
+      reject,
+      worker: null,
+      timer: null,
+      settled: false,
+      cpuBudget,
+      cpuMsAtStart: null,
+      cpuMsSeen: 0,
+    };
+    if (cpuBudget === null) {
+      job.timer = setTimeout(() => {
+        this.expire(job);
+      }, budget);
+    } else {
+      this.scheduleCpuCheck(job, cpuBudget);
+    }
     this.queue.push(job);
     this.pump();
     return { job, promise };
@@ -301,6 +352,13 @@ export class WorkerPool {
     job.worker = worker;
     this.busy.set(worker, job);
     worker.ref();
+    if (job.cpuBudget !== null) {
+      // A thread that has not started yet rejects, and has used nothing.
+      void worker.cpuUsage().then(
+        (usage) => this.setCpuBaseline(job, worker, cpuMillis(usage)),
+        () => this.setCpuBaseline(job, worker, 0),
+      );
+    }
     const request: WorkerRequest = { id: job.id, task: job.task };
     worker.postMessage(request);
   }
@@ -382,13 +440,64 @@ export class WorkerPool {
     job.reject(error);
   }
 
-  private expire(job: Job): void {
+  private setCpuBaseline(job: Job, worker: Worker, cpuMs: number): void {
+    if (job.worker !== worker || job.cpuMsAtStart !== null) return;
+    job.cpuMsAtStart = cpuMs;
+    job.cpuMsSeen = cpuMs;
+  }
+
+  private scheduleCpuCheck(job: Job, budget: WarmupBudget): void {
+    job.timer = setTimeout(() => {
+      job.timer = null;
+      void this.checkCpu(job, budget);
+    }, budget.checkIntervalMs);
+  }
+
+  /**
+   * A queued warmup is not judged, since the job ahead of it has its own deadline. `cpuUsage()`
+   * rejects for a thread that is not running, which counts as no progress.
+   */
+  private async checkCpu(job: Job, budget: WarmupBudget): Promise<void> {
+    const worker = job.worker;
+    if (worker === null) {
+      if (!job.settled) this.scheduleCpuCheck(job, budget);
+      return;
+    }
+    let cpuMs = job.cpuMsSeen;
+    try {
+      cpuMs = cpuMillis(await worker.cpuUsage());
+    } catch {
+      // Not running: no progress this interval.
+    }
+    if (job.settled || job.worker !== worker) return;
+    if (job.cpuMsAtStart === null) {
+      // Assigned too recently to have a baseline, so this reading becomes it.
+      this.setCpuBaseline(job, worker, cpuMs);
+      this.scheduleCpuCheck(job, budget);
+      return;
+    }
+    const used = cpuMs - job.cpuMsAtStart;
+    const gained = cpuMs - job.cpuMsSeen;
+    job.cpuMsSeen = cpuMs;
+    if (used > budget.cpuMs) {
+      this.expire(job, `used ${Math.round(used)} ms of CPU, over its ${budget.cpuMs} ms budget`);
+    } else if (gained < budget.minProgressMs) {
+      this.expire(
+        job,
+        `gained ${Math.round(gained)} ms of CPU in ${budget.checkIntervalMs} ms, so it is blocked`,
+      );
+    } else {
+      this.scheduleCpuCheck(job, budget);
+    }
+  }
+
+  private expire(job: Job, reason?: string): void {
     if (job.settled) return;
     this.timedOutCount += 1;
     const detail =
       job.worker === null
         ? `job ${job.id} (${job.task.kind}) timed out while still queued`
-        : `job ${job.id} (${job.task.kind}) timed out; terminating its thread`;
+        : `job ${job.id} (${job.task.kind}) ${reason ?? 'timed out'}; terminating its thread`;
     this.onWarn({ event: 'task-timeout', detail });
     this.cancel(job);
     job.reject(new AppError('computation_timeout', { logDetail: detail }));
@@ -486,6 +595,10 @@ export function shardTasks(request: ShardedEquityRequest): EquityTask[] {
     });
   }
   return tasks;
+}
+
+function cpuMillis(usage: { readonly user: number; readonly system: number }): number {
+  return (usage.user + usage.system) / 1_000;
 }
 
 /**
