@@ -589,8 +589,8 @@ interface Entitlement {
 
 /**
  * Fails on any key, value type or seat outside `shape`; nothing is allowed by default. With `entitled`,
- * also fails on a card or salt this recipient may not see. Returns the value with every card leaf and
- * digest replaced by a marker, for comparing twins.
+ * also fails on a card or salt this recipient may not see. Returns the value with every digest, and every
+ * card not in `keep`, replaced by a marker, for comparing twins.
  */
 function conform(
   value: unknown,
@@ -598,6 +598,7 @@ function conform(
   label: string,
   maxSeats: number,
   entitled?: Entitlement,
+  keep?: ReadonlySet<number>,
 ): unknown {
   const hex = /^[0-9a-f]{64}$/;
   const isInt = (node: unknown, low: number, high: number) =>
@@ -640,7 +641,7 @@ function conform(
       check(leafOk(node, at), () => `is not a ${at}: ${JSON.stringify(node)}`);
       if (at === 'card') {
         check(entitled?.cards.has(node as number) ?? true, () => `holds card ${node}, not visible here`);
-        return '<card>';
+        return keep?.has(node as number) ? node : '<card>';
       }
       if (at === 'string' || at === 'salt') {
         check(!entitled?.sealedSalts.has(node as string), () => 'holds a sealed salt');
@@ -1021,17 +1022,35 @@ test(`changing cards and salts nobody may see changes nothing anybody receives â
       const sealed = DECK_IDS.filter((index) => !publicPositions.has(index));
       const viewers = viewersOf(options);
       // Compared as JSON: the masked walk keeps each object's own key order, so equal means equal bytes.
-      const received = (frame: PrivacyFrame, where: string): { events: string; views: string[] } => ({
+      // Public cards are the same in a settled twin, so they are compared exactly: their order and which
+      // tied five are chosen could otherwise carry a sealed card.
+      const keepByFamily = {
+        live: new Set<number>(),
+        settled: new Set([...publicPositions].map((index) => shuffled[index] as number)),
+      };
+      const received = (
+        frame: PrivacyFrame,
+        where: string,
+        keep: ReadonlySet<number>,
+      ): { events: string; views: string[] } => ({
         events: JSON.stringify(
-          frame.events.map((event) => conform(event, eventShape(event.type), where, options.config.maxSeats)),
+          frame.events.map((event) =>
+            conform(event, eventShape(event.type), where, options.config.maxSeats, undefined, keep),
+          ),
         ),
         views: viewers.map((viewer) =>
           JSON.stringify(
-            conform(redactFor(frame.state, viewer.options), PLAYER_VIEW, where, options.config.maxSeats),
+            conform(
+              redactFor(frame.state, viewer.options),
+              PLAYER_VIEW,
+              where,
+              options.config.maxSeats,
+              undefined,
+              keep,
+            ),
           ),
         ),
       });
-      const baseReceived = base.map((frame, index) => received(frame, `${hand}, base frame ${index}`));
       const families = {
         // Every card moves, so only frames before any card is shown can agree.
         live: [1, 27].map((shift) => rotateAt(shuffled, DECK_IDS, shift)),
@@ -1039,6 +1058,10 @@ test(`changing cards and salts nobody may see changes nothing anybody receives â
         settled: [1, Math.floor(sealed.length / 2)].map((shift) => rotateAt(shuffled, sealed, shift)),
       };
       for (const [family, decks] of Object.entries(families) as [keyof typeof families, number[][]][]) {
+        const keep = keepByFamily[family];
+        const baseReceived = base.map((frame, index) =>
+          received(frame, `${hand}, base frame ${index}`, keep),
+        );
         for (const [twinIndex, deck] of decks.entries()) {
           const label = `${hand}, ${family} twin ${twinIndex}`;
           const moved = family === 'live' ? DECK_IDS : sealed;
@@ -1064,7 +1087,7 @@ test(`changing cards and salts nobody may see changes nothing anybody receives â
             const where = `${label}, ${frame.state.street}, action ${frame.played.length}`;
             assert.deepEqual(other.played, frame.played, `${where}: actions`);
             const expected = baseReceived[frameIndex];
-            const actual = received(other, where);
+            const actual = received(other, where, keep);
             assert.ok(expected);
             assert.deepEqual(
               actual.events,
