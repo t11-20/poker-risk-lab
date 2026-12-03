@@ -12,7 +12,16 @@ import { redactFor } from '../../src/redact.ts';
 import { createDeterministicRandomForTests } from '../../src/rng.ts';
 import type { HandResult, HandState, Pot, SeatState, SeatStatus } from '../../src/types.ts';
 import { bet, call, check, deal, fold, play, raise, stackedDeck } from '../helpers.ts';
-import { eachPlayedHand, HAND_CASES, HAND_SEED_FIRST } from './generate.ts';
+import {
+  eachPlayedHand,
+  eachShortAllInPair,
+  eachSingleShort,
+  HAND_CASES,
+  HAND_SEED_FIRST,
+  type PlayedHand,
+  SHORT_PAIR_DRAWS,
+  SINGLE_SHORT_DRAWS,
+} from './generate.ts';
 
 const SEED_LABEL = `seeds ${HAND_SEED_FIRST}..${HAND_SEED_FIRST + HAND_CASES - 1}`;
 
@@ -174,6 +183,25 @@ function mayRaiseOracle(state: HandState, seat: SeatState): boolean {
   if (seat.lastActedAtBetLevel === null) return true;
   if (seat.lastActedAtBetLevel < state.lastFullRaiseBetLevel) return true;
   return state.betLevel - seat.lastActedAtBetLevel >= fullRaise(state);
+}
+
+/** No complete raise since this seat acted, and the short all-ins since then add up to one. */
+function summedShortReopen(state: HandState, seat: SeatState): boolean {
+  if (seat.lastActedAtBetLevel === null) return false;
+  if (seat.lastActedAtBetLevel < state.lastFullRaiseBetLevel) return false;
+  return state.betLevel - seat.lastActedAtBetLevel >= fullRaise(state);
+}
+
+/** No complete raise since this seat acted, and the increase is still short of a full raise. */
+function singleShortNoReopen(state: HandState, seat: SeatState): boolean {
+  if (seat.lastActedAtBetLevel === null) return false;
+  if (seat.lastActedAtBetLevel < state.lastFullRaiseBetLevel) return false;
+  const increase = state.betLevel - seat.lastActedAtBetLevel;
+  return increase > 0 && increase < fullRaise(state);
+}
+
+function atLeast(count: number, floor: number, what: string): void {
+  assert.ok(count >= floor, `only ${count} ${what}; floor ${floor}`);
 }
 
 function raiseOfferedOracle(state: HandState, seat: SeatState): boolean {
@@ -357,10 +385,13 @@ describe('chips are conserved across any hand', () => {
         }
       }
     });
-    assert.ok(played > HAND_CASES * 0.7, `only ${played} of ${HAND_CASES} hands were dealt`);
-    assert.ok(withReturn > 0, 'no hand returned an uncalled chip, so a dropped return would pass');
-    assert.ok(showdowns > 0, 'no hand reached showdown');
+    atLeast(played, HAND_CASES * 0.7 + 1, `of ${HAND_CASES} hands dealt`);
+    atLeast(withReturn, 4, 'hands returned an uncalled chip, so a dropped return would pass');
+    atLeast(showdowns, 80, 'hands reached showdown');
     assert.ok(refused < HAND_CASES, 'every draw was refused');
+    console.log(
+      `      chips: dealt ${played}, returns ${withReturn}, showdowns ${showdowns}, refused ${refused}`,
+    );
   });
 
   test('a table of 7, 8 or 9 is refused before a chip moves', () => {
@@ -435,6 +466,9 @@ describe('a live pot display is not the settlement layering', () => {
 
   test(`property-tested (${HAND_CASES} hands, ${SEED_LABEL})`, () => {
     let frames = 0;
+    let liveNotSettlement = 0;
+    let uncalledAllIn = 0;
+    let settledSidePot = 0;
     eachPlayedHand((hand) => {
       if (hand.refused !== null) return;
       for (const state of hand.states) {
@@ -446,9 +480,29 @@ describe('a live pot display is not the settlement layering', () => {
           potText(expected),
           `seed ${hand.seed} street ${state.street}: live ${potText(view.pots)} expected ${potText(expected)}`,
         );
+        const settled = settlementLayers(rowsOf(state, (seat) => seat.committedTotal)).pots;
+        const differs = !samePots(settled, expected);
+        if (state.street !== 'complete' && differs) {
+          liveNotSettlement += 1;
+          if (state.seats.some((seat) => seat.status === 'allIn')) uncalledAllIn += 1;
+        }
+        if (
+          state.street === 'complete' &&
+          state.seats.some((seat) => seat.isAllInThisHand && seat.stack > 0) &&
+          expected.length > 1
+        ) {
+          settledSidePot += 1;
+        }
       }
     });
-    assert.ok(frames > HAND_CASES, `only ${frames} frames were checked`);
+    atLeast(frames, HAND_CASES + 1, 'frames were checked');
+    atLeast(liveNotSettlement, 200, 'frames where a live pot differs from settlement layering');
+    atLeast(uncalledAllIn, 100, 'mid-hand all-in frames that settlement would split');
+    atLeast(settledSidePot, 40, 'finished all-in hands that still show a side pot');
+    console.log(
+      `      live pots: frames ${frames}, not settlement ${liveNotSettlement}, ` +
+        `uncalled all-in ${uncalledAllIn}, settled side pots ${settledSidePot}`,
+    );
   });
 });
 
@@ -483,8 +537,9 @@ describe('side-pot eligibility is still holding cards, and reached this cap', ()
       if (actual.pots.length > 1) sidePots += 1;
       if (rows.some((row) => row.status === 'folded' && row.committed > 0)) foldedMoney += 1;
     }
-    assert.equal(sidePots > 0, true, 'the domain produced no side pot');
-    assert.equal(foldedMoney > 0, true, 'the domain produced no folded contribution');
+    atLeast(sidePots, 100_000, 'assignments produced a side pot');
+    atLeast(foldedMoney, 100_000, 'assignments had a folded contribution');
+    console.log(`      eligibility: side pots ${sidePots}, folded contributions ${foldedMoney}`);
   });
 
   test('proved (exhaustive over pot amounts 1..17, every non-empty subset of 6 seats, buttons 0..5)', () => {
@@ -635,8 +690,9 @@ describe('the contestable pot is what a short stack can win', () => {
         }
       }
     });
-    assert.ok(capped > 0, 'no capped call left chips beyond the stack');
-    assert.ok(covered > 0, 'no covering seat was checked');
+    atLeast(capped, 40, 'capped calls left chips beyond the stack');
+    atLeast(covered, 150, 'covering seats were checked');
+    console.log(`      contestable: capped ${capped}, covering ${covered}`);
   });
 });
 
@@ -692,14 +748,15 @@ describe('a folded or all-in seat is not priced as if it could act', () => {
         }
       }
     });
-    assert.ok(
-      foldedOwed > 0,
-      'no folded seat still owed a raw price, so dropping the status check would pass',
+    atLeast(foldedOwed, 50, 'folded seats still owed a raw price, so dropping the status check would pass');
+    atLeast(sittingOwed, 20, 'sitting-out seats owed a raw price');
+    atLeast(actorPriced, 150, 'prices shown to the seat that was acting');
+    atLeast(allInCalls, 40, 'calls took the rest of a stack');
+    atLeast(plainCalls, 80, 'calls left chips behind');
+    console.log(
+      `      price: folded owed ${foldedOwed}, sitting out ${sittingOwed}, actor priced ${actorPriced}, ` +
+        `all-in calls ${allInCalls}, partial calls ${plainCalls}`,
     );
-    assert.ok(sittingOwed > 0, 'no sitting-out seat owed a raw price');
-    assert.ok(actorPriced > 0, 'the seat to act was never priced, so a blanket zero would pass');
-    assert.ok(allInCalls > 0, 'no call took the rest of a stack');
-    assert.ok(plainCalls > 0, 'no call left chips behind');
   });
 });
 
@@ -743,29 +800,75 @@ describe('short all-ins reopen a raise only when they add up to a full raise', (
     );
   });
 
-  test(`property-tested (${HAND_CASES} hands, ${SEED_LABEL})`, () => {
-    let decisions = 0;
-    eachPlayedHand((hand) => {
-      if (hand.refused !== null) return;
-      for (const state of hand.states) {
-        if (state.toAct === null) continue;
-        const actor = state.seats.find((seat) => seat.seat === state.toAct);
-        if (actor === undefined) continue;
-        decisions += 1;
-        assert.equal(
-          mayRaise(state, actor),
-          mayRaiseOracle(state, actor),
-          `seed ${hand.seed}: mayRaise disagreed at bet ${state.betLevel}`,
+  test(
+    `property-tested (${HAND_CASES + SHORT_PAIR_DRAWS.length + SINGLE_SHORT_DRAWS.length} hands, ` +
+      `${SEED_LABEL} plus short-all-in draws)`,
+    () => {
+      const tally = { decisions: 0, summedRandom: 0, summedTargeted: 0, singleRandom: 0, singleTargeted: 0 };
+      const inspect = (hand: PlayedHand, targeted: boolean): { summed: number; single: number } => {
+        let summed = 0;
+        let single = 0;
+        if (hand.refused !== null) return { summed, single };
+        for (const state of hand.states) {
+          if (state.toAct === null) continue;
+          const actor = state.seats.find((seat) => seat.seat === state.toAct);
+          if (actor === undefined) continue;
+          tally.decisions += 1;
+          assert.equal(
+            mayRaise(state, actor),
+            mayRaiseOracle(state, actor),
+            `seed ${hand.seed}: mayRaise disagreed at bet ${state.betLevel}`,
+          );
+          assert.equal(
+            minimumRaiseTo(state),
+            state.betLevel + fullRaise(state),
+            `seed ${hand.seed}: minimum`,
+          );
+          const offered = legalActions(state, actor.seat).some(
+            (action) => action.type === 'bet' || action.type === 'raise',
+          );
+          assert.equal(offered, raiseOfferedOracle(state, actor), `seed ${hand.seed}: raise offer`);
+          if (summedShortReopen(state, actor)) {
+            summed += 1;
+            if (targeted) tally.summedTargeted += 1;
+            else tally.summedRandom += 1;
+          } else if (singleShortNoReopen(state, actor)) {
+            single += 1;
+            if (targeted) tally.singleTargeted += 1;
+            else tally.singleRandom += 1;
+          }
+        }
+        return { summed, single };
+      };
+
+      eachPlayedHand((hand) => inspect(hand, false));
+      eachShortAllInPair((hand) => {
+        const hit = inspect(hand, true);
+        // The opener and the caller both acted at the open, so both face the two shorts.
+        assert.ok(
+          hit.summed >= 2,
+          `short pair ${hand.seed} reached the summed-short clause ${hit.summed} times`,
         );
-        assert.equal(minimumRaiseTo(state), state.betLevel + fullRaise(state), `seed ${hand.seed}: minimum`);
-        const offered = legalActions(state, actor.seat).some(
-          (action) => action.type === 'bet' || action.type === 'raise',
-        );
-        assert.equal(offered, raiseOfferedOracle(state, actor), `seed ${hand.seed}: raise offer`);
-      }
-    });
-    assert.ok(decisions > 0, 'no decision was checked');
-  });
+      });
+      eachSingleShort((hand) => {
+        const hit = inspect(hand, true);
+        assert.ok(hit.single >= 2, `single short ${hand.seed} reached the closed clause ${hit.single} times`);
+      });
+
+      // Seeds 1..200 reached the summed-short clause 0 times. The floor is the targeted grid, twice per draw.
+      atLeast(tally.decisions, 1, 'decisions were checked');
+      atLeast(SHORT_PAIR_DRAWS.length, 53, 'targeted short pairs');
+      atLeast(SINGLE_SHORT_DRAWS.length, 27, 'targeted single shorts');
+      atLeast(tally.summedTargeted, 106, 'decisions reopened because short all-ins added to a full raise');
+      atLeast(tally.singleTargeted, 54, 'decisions faced one short all-in and stayed closed');
+      atLeast(tally.singleRandom, 3, 'random decisions faced one short all-in and stayed closed');
+      console.log(
+        `      raises: decisions ${tally.decisions}, summed shorts random ${tally.summedRandom} ` +
+          `targeted ${tally.summedTargeted}, single shorts random ${tally.singleRandom} ` +
+          `targeted ${tally.singleTargeted}`,
+      );
+    },
+  );
 });
 
 describe('betting closes when no further chip can move', () => {
@@ -836,9 +939,22 @@ describe('betting closes when no further chip can move', () => {
     let timeouts = 0;
     let checks = 0;
     let folds = 0;
+    let closedAlone = 0;
+    let closedAllIn = 0;
+    let closedMatched = 0;
+    let openShort = 0;
     eachPlayedHand((hand) => {
       if (hand.refused !== null) return;
       for (const state of hand.states) {
+        const contenders = state.seats.filter((seat) => seat.status === 'active' || seat.status === 'allIn');
+        const withChips = contenders.filter((seat) => seat.status === 'active');
+        if (contenders.length <= 1) closedAlone += 1;
+        else if (withChips.length === 0) closedAllIn += 1;
+        else if (withChips.length === 1) {
+          const only = withChips[0];
+          if (only !== undefined && only.committedThisStreet >= state.betLevel) closedMatched += 1;
+          else openShort += 1;
+        }
         assert.equal(
           isBettingClosedForHand(state),
           bettingClosedOracle(state),
@@ -871,9 +987,17 @@ describe('betting closes when no further chip can move', () => {
         }
       }
     });
-    assert.ok(checks > 0, 'no free timeout was a check');
-    assert.ok(folds > 0, 'no priced timeout was a fold');
-    assert.ok(timeouts > 0, 'no timeout was considered');
+    atLeast(checks, 40, 'free timeouts were checks');
+    atLeast(folds, 150, 'priced timeouts were folds');
+    atLeast(timeouts, 200, 'timeouts were considered');
+    atLeast(closedAlone, 8, 'frames had one contender, so the hand is closed');
+    atLeast(closedAllIn, 20, 'frames had everyone all-in');
+    atLeast(closedMatched, 40, 'frames had one matched stack against all-ins');
+    atLeast(openShort, 30, 'frames had one stack still short of the bet');
+    console.log(
+      `      close: timeouts ${timeouts} (check ${checks}, fold ${folds}), alone ${closedAlone}, ` +
+        `all-in ${closedAllIn}, matched ${closedMatched}, short ${openShort}`,
+    );
   });
 });
 
@@ -903,6 +1027,7 @@ describe('turn order is the occupied seats after the posted blind', () => {
   test(`property-tested (${HAND_CASES} hands, ${SEED_LABEL})`, () => {
     let headsUpOpener = 0;
     let streetsOpened = 0;
+    let openerNotNaive = 0;
     eachPlayedHand((hand) => {
       if (hand.refused !== null) return;
       let previousStreet: HandState['street'] | null = null;
@@ -925,6 +1050,8 @@ describe('turn order is the occupied seats after the posted blind', () => {
         if (state.street !== previousStreet && state.street !== 'complete' && state.street !== 'showdown') {
           streetsOpened += 1;
           assert.equal(state.toAct, openerOracle(state), `seed ${hand.seed}: opener on ${state.street}`);
+          const naive = (state.buttonSeat + 2) % state.config.maxSeats;
+          if (state.toAct !== null && state.toAct !== naive) openerNotNaive += 1;
           if (state.street === 'preflop' && occupiedSeats(state).length === 2 && state.toAct !== null) {
             headsUpOpener += 1;
             assert.equal(
@@ -937,8 +1064,12 @@ describe('turn order is the occupied seats after the posted blind', () => {
         previousStreet = state.street;
       }
     });
-    assert.ok(headsUpOpener > 0, 'no heads-up hand was dealt');
-    assert.ok(streetsOpened > HAND_CASES / 2, `only ${streetsOpened} streets opened`);
+    atLeast(headsUpOpener, 8, 'heads-up hands were dealt');
+    atLeast(streetsOpened, HAND_CASES / 2 + 1, 'streets opened');
+    atLeast(openerNotNaive, 80, 'streets opened on a seat other than button-plus-two');
+    console.log(
+      `      order: streets ${streetsOpened}, heads-up ${headsUpOpener}, not button+2 ${openerNotNaive}`,
+    );
   });
 });
 

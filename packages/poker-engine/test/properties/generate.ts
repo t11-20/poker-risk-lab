@@ -177,3 +177,172 @@ export function playSeed(seed: number): PlayedHand {
 export function eachPlayedHand(check: (hand: PlayedHand) => void): void {
   for (let offset = 0; offset < HAND_CASES; offset += 1) check(playSeed(HAND_SEED_FIRST + offset));
 }
+
+export interface ShortAllInDraw {
+  readonly seed: number;
+  readonly smallBlind: number;
+  readonly bigBlind: number;
+  readonly openTo: number;
+  /** All-in total of the first short raise. Above the open, short of a full raise. */
+  readonly firstShortTo: number;
+  /** Second short all-in. Absent when the draw stops after one short raise. */
+  readonly secondShortTo: number | null;
+}
+
+const SHORT_BLINDS = [
+  { smallBlind: 1, bigBlind: 2 },
+  { smallBlind: 5, bigBlind: 10 },
+  { smallBlind: 10, bigBlind: 20 },
+] as const;
+
+const OPEN_IN_BIG_BLINDS = [4, 8, 10] as const;
+/** Share of the full increment the first shove takes. Each is strictly inside (0, 1). */
+const FIRST_SHORT_EIGHTHS = [2, 4, 6] as const;
+
+/**
+ * Stacks and an opening size that force short all-ins. A random stack almost never puts two
+ * incomplete raises in a row whose increments add to one full raise, so that clause stayed at zero.
+ */
+function buildShortAllInDraws(pairs: boolean, seedFirst: number): readonly ShortAllInDraw[] {
+  const draws: ShortAllInDraw[] = [];
+  let seed = seedFirst;
+  for (const blinds of SHORT_BLINDS) {
+    for (const openBlinds of OPEN_IN_BIG_BLINDS) {
+      const openTo = openBlinds * blinds.bigBlind;
+      const fullIncrement = openTo - blinds.bigBlind;
+      for (const eighth of FIRST_SHORT_EIGHTHS) {
+        const firstExtra = Math.max(1, Math.floor((fullIncrement * eighth) / 8));
+        if (firstExtra >= fullIncrement) continue;
+        const firstShortTo = openTo + firstExtra;
+        if (!pairs) {
+          draws.push({ seed, ...blinds, openTo, firstShortTo, secondShortTo: null });
+          seed += 1;
+          continue;
+        }
+        // The low end equals one full raise since the open. The high end is still one chip short
+        // of reopening on its own. Both ends are the same integer when the first shove added 1.
+        const lowSecond = openTo + fullIncrement;
+        const highSecond = firstShortTo + fullIncrement - 1;
+        const seconds = lowSecond === highSecond ? [lowSecond] : [lowSecond, highSecond];
+        for (const secondShortTo of seconds) {
+          draws.push({ seed, ...blinds, openTo, firstShortTo, secondShortTo });
+          seed += 1;
+        }
+      }
+    }
+  }
+  return draws;
+}
+
+/** Two consecutive short all-ins. Seeds start clear of the random hands. */
+export const SHORT_PAIR_DRAWS = buildShortAllInDraws(true, 10_001);
+/** One short all-in, which must not reopen. Same grid, without the second shove. */
+export const SINGLE_SHORT_DRAWS = buildShortAllInDraws(false, 20_001);
+
+const shortPlayed = new Map<number, PlayedHand>();
+
+function applyStep(
+  state: HandState,
+  seat: number,
+  action: Action,
+  label: string,
+  states: HandState[],
+): HandState {
+  if (state.toAct !== seat) {
+    throw new Error(
+      `${label}: expected seat ${seat} to act, got ${String(state.toAct)} ` +
+        `(street ${state.street}, bet ${state.betLevel})`,
+    );
+  }
+  const next = applyAction(state, seat, action, { actionId: `${label}-a${states.length}` }).state;
+  states.push(next);
+  return next;
+}
+
+/**
+ * Four-handed, button on seat 0: the under-the-gun seat opens, the button calls, then the blinds
+ * shove short. A second shove is omitted when `secondShortTo` is null and that blind calls instead.
+ */
+function playShortAllIn(draw: ShortAllInDraw): PlayedHand {
+  const cached = shortPlayed.get(draw.seed);
+  if (cached !== undefined) return cached;
+
+  const label = `short_${draw.seed}`;
+  const cover = (draw.secondShortTo ?? draw.firstShortTo) + draw.openTo;
+  const blindStack = draw.secondShortTo ?? cover;
+  const seats: SeatSetup[] = [
+    { seat: 0, playerId: 'p0', stack: cover },
+    { seat: 1, playerId: 'p1', stack: draw.firstShortTo },
+    { seat: 2, playerId: 'p2', stack: blindStack },
+    { seat: 3, playerId: 'p3', stack: cover },
+  ];
+  let state = startHand({
+    handId: label,
+    roomId: 'properties',
+    handNumber: draw.seed,
+    config: {
+      smallBlind: draw.smallBlind,
+      bigBlind: draw.bigBlind,
+      ante: 0,
+      maxSeats: 4,
+      actionTimeoutSeconds: 30,
+    },
+    buttonSeat: 0,
+    seats,
+    random: createDeterministicRandomForTests(draw.seed),
+  }).state;
+
+  const states: HandState[] = [state];
+  state = applyStep(state, 3, { type: 'raise', to: draw.openTo }, label, states);
+  state = applyStep(state, 0, { type: 'call' }, label, states);
+  state = applyStep(state, 1, { type: 'raise', to: draw.firstShortTo }, label, states);
+  if (draw.secondShortTo === null) {
+    state = applyStep(state, 2, { type: 'call' }, label, states);
+  } else {
+    state = applyStep(state, 2, { type: 'raise', to: draw.secondShortTo }, label, states);
+  }
+
+  let guard = 0;
+  while (state.street !== 'complete') {
+    const seat = state.toAct;
+    if (seat === null) throw new Error(`${label} stalled on ${state.street} with nobody to act`);
+    const legal = legalActions(state, seat);
+    const call = legal.find((entry) => entry.type === 'call');
+    const check = legal.find((entry) => entry.type === 'check');
+    const chosen = call ?? check;
+    if (chosen === undefined) {
+      const offered = legal.map((entry) => entry.type).join(',');
+      throw new Error(`${label}: seat ${seat} cannot call or check (${offered})`);
+    }
+    const action: Action = chosen.type === 'call' ? { type: 'call' } : { type: 'check' };
+    state = applyStep(state, seat, action, label, states);
+    guard += 1;
+    if (guard > 40) throw new Error(`${label} did not finish after the short all-ins`);
+  }
+
+  const result: PlayedHand = {
+    seed: draw.seed,
+    draw: {
+      seed: draw.seed,
+      seats,
+      buttonSeat: 0,
+      smallBlind: draw.smallBlind,
+      bigBlind: draw.bigBlind,
+      ante: 0,
+      maxSeats: 4,
+    },
+    initialChips: cover * 2 + draw.firstShortTo + blindStack,
+    states,
+    refused: null,
+  };
+  shortPlayed.set(draw.seed, result);
+  return result;
+}
+
+export function eachShortAllInPair(check: (hand: PlayedHand) => void): void {
+  for (const draw of SHORT_PAIR_DRAWS) check(playShortAllIn(draw));
+}
+
+export function eachSingleShort(check: (hand: PlayedHand) => void): void {
+  for (const draw of SINGLE_SHORT_DRAWS) check(playShortAllIn(draw));
+}
