@@ -1354,19 +1354,6 @@ const REVIEWS_BY_ID: ReadonlyMap<string, HandReviewResponse> = new Map([
   [REVIEW_HAND_FOLDED.hand.id, REVIEW_HAND_FOLDED],
 ]);
 
-/**
- * One page of history, in the shape `GET /api/hands` returns. The cursor is the id of the first row of
- * the NEXT page, the keyset shape, which survives rows being inserted while the reader pages.
- */
-export function handListFixture(cursor?: string | null): HandListResponse {
-  const rows = REVIEW_HAND_SUMMARIES;
-  const start = cursor === undefined || cursor === null ? 0 : rows.findIndex((row) => row.id === cursor);
-  const from = start < 0 ? 0 : start;
-  const page = rows.slice(from, from + HAND_PAGE_SIZE);
-  const next = rows[from + HAND_PAGE_SIZE];
-  return { hands: page, nextCursor: next === undefined ? null : next.id };
-}
-
 /** The empty state a reader with no hands yet would get. Not an error, and it must not look like one. */
 export function emptyHandListFixture(): HandListResponse {
   return { hands: [], nextCursor: null };

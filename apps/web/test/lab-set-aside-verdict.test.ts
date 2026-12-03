@@ -48,15 +48,10 @@ describe('a set-aside action on the Lab screen', () => {
     assert.notEqual(control.reading, null, 'control: a reading that is not set aside is offered');
   });
 
-  it('is passed by the screen and by the bundled attempt', () => {
+  it('is passed by the screen', () => {
     const stage = readFileSync(join(SRC, 'components', 'ScenarioStage.tsx'), 'utf8');
     assert.match(stage, /bigBlind,\s*scenario\.actionsSetAside,\s*\)/);
     assert.match(stage, /this scenario does not evaluate that action/);
     assert.match(stage, /judgement\.setAside \? 'not evaluated in this scenario'/);
-    const fixtures = readFileSync(join(SRC, 'fixtures', 'scenarios.ts'), 'utf8');
-    assert.match(
-      fixtures,
-      /judgeConsistency\(analysis, action, to, scenario\.bigBlind, scenario\.actionsSetAside\)/,
-    );
   });
 });

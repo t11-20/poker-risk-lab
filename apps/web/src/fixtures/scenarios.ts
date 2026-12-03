@@ -14,12 +14,10 @@ import type {
   ContentId,
   GlossaryEntry,
   Scenario,
-  ScenarioAttemptResponse,
   ScenarioListResponse,
   ScenarioResponse,
   ScenarioSummary,
 } from '@prl/contracts';
-import { judgeConsistency, type ScenarioAction } from '../lib/consistency.ts';
 import { LEARN_GLOSSARY } from './learn-glossary.ts';
 
 /**
@@ -1476,28 +1474,4 @@ export function scenarioFixture(id: ContentId): ScenarioResponse | null {
   const analysis = LAB_SCENARIO_ANALYSIS[id];
   if (scenario === undefined || analysis === undefined) return null;
   return { scenario, analysis, glossary: glossaryFor(scenario.glossaryTerms) };
-}
-
-/**
- * The attempt response, computed rather than stored. `judgeConsistency` is a thin shape over the one
- * rule in `@prl/poker-math` that `apps/api` grades with, so a fixture-backed reveal, an API-backed one
- * and the `scenario_attempts` row cannot disagree; the big blind is passed because the margin is in it.
- * `reasoning` is the same whichever action was chosen, so the explanation never becomes a verdict.
- */
-export function scenarioAttemptFixture(
-  id: ContentId,
-  action: ScenarioAction,
-  to?: number,
-): ScenarioAttemptResponse | null {
-  const scenario = SCENARIOS_BY_ID.get(id);
-  const analysis = LAB_SCENARIO_ANALYSIS[id];
-  if (scenario === undefined || analysis === undefined) return null;
-  const judgement = judgeConsistency(analysis, action, to, scenario.bigBlind, scenario.actionsSetAside);
-  return {
-    consistentWithAnalysis: judgement.consistent,
-    recorded: false,
-    reasoning: scenario.reasoning,
-    analysis,
-    commonMistakes: scenario.commonMistakes,
-  };
 }
