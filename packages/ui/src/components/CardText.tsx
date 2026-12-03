@@ -8,6 +8,7 @@
 import type { ReactElement } from 'react';
 import { type CardValue, cardTextSegments, describeCard } from '../cards.ts';
 import { withKeys } from '../keys.ts';
+import { WrappingText } from './WrappingText.tsx';
 
 /** Cards already known by value, such as an outs label, drawn the same way with no notation to parse. */
 export function CardRun({ cards }: { readonly cards: readonly CardValue[] }): ReactElement {
@@ -34,7 +35,11 @@ export function CardText({ text }: { readonly text: string }): ReactElement {
   return (
     <>
       {segments.map(({ key, value }) =>
-        typeof value === 'string' ? value : <CardRun cards={value} key={key} />,
+        typeof value === 'string' ? (
+          <WrappingText key={key} text={value} />
+        ) : (
+          <CardRun cards={value} key={key} />
+        ),
       )}
     </>
   );

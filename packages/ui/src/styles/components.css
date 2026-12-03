@@ -1762,6 +1762,17 @@ p.prl-seat__status {
 
 /* CardText */
 
+.prl-text-keep {
+  white-space: nowrap;
+}
+
+/* An inline block moves a name whole when it fits a line, and breaks at its <wbr>s only when it cannot. */
+.prl-text-identifier {
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: normal;
+}
+
 /** Page-surface inks, red and black as on the faces, because the card ones put navy on a dark page. */
 .prl-card-text {
   white-space: nowrap;
@@ -3497,6 +3508,18 @@ td.prl-candidates__ev,
   display: block;
   padding-inline-start: 2ch;
   text-indent: -2ch;
+}
+
+/* The hanging indent tore words that fit the full column at 360px and 200% text. */
+@media (width < 20em) {
+  .prl-formula__expression {
+    word-break: normal;
+  }
+
+  .prl-formula__line {
+    padding-inline-start: 0;
+    text-indent: 0;
+  }
 }
 
 .prl-formula__explanation {
