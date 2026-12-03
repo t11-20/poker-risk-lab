@@ -83,7 +83,7 @@ are not on it. Nor are the lessons, scenarios and profiles beyond the one or two
 or `/legends/compare`, which has a bundled fixture and simply is not listed. `design:contrast`'s
 `PAINTED_ROUTES` leaves out those pages too.
 
-It exists because `.prl-play .prl-coach__section .prl-stat__pair` shipped as
+`test:layout` exists because `.prl-play .prl-coach__section .prl-stat__pair` shipped as
 `grid-template-columns: minmax(0, 1fr) auto`. A bare `auto` track is floored at max-content, so a
 value that was a sentence took the whole row and the `1fr` label collapsed to nothing with the
 sentence painted across it. **Every gate was green** — `design:contrast` composites in real Chrome,
