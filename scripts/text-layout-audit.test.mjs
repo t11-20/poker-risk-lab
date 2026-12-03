@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
+  AGE_GATE_PAGES,
   CONTROLS,
   chromeTarget,
   clippedRects,
@@ -1217,7 +1218,7 @@ describe('a sweep of nothing is not a pass', () => {
     ]);
     assert.equal(problems.length, 6, problems.join('\n'));
     assert.match(problems[0], /^100% text pass: only 856 text blocks .*clipping ancestor \(floor 2000 /u);
-    assert.match(problems.join('\n'), /100% text pass: only 1676 pairs .*\(floor 11150 /u);
+    assert.match(problems.join('\n'), /100% text pass: only 1676 pairs .*\(floor 11651 /u);
     // main's fixed floors for the full 100% sweep, before they were scaled.
     const main = { textBoxes: 5000, ownBox: 8000, clipTests: 2000, frameTests: 8000, pairs: 8000 };
     for (const [key, floor] of Object.entries(main)) {
@@ -1232,6 +1233,7 @@ describe('a sweep of nothing is not a pass', () => {
   it('a narrowed run is held to floors scaled to its size, never the default run floors', () => {
     for (const argv of [
       ['--routes', '/legends'],
+      ['--routes', '/age-check?next=/play'],
       ['--widths', '360'],
       ['--themes', 'dark'],
       ['--text-scale', '2'],
@@ -1369,7 +1371,10 @@ describe('the scope of the sweep', () => {
 
   it('the matrix is every combination, and a narrowed one is smaller', () => {
     const full = sweepMatrix(parseArgs([])).filter((cell) => cell.scale === 1);
-    assert.equal(full.length, ROUTES.length * THEMES.length * WIDTHS.length);
+    const plain = full.filter((cell) => cell.state === undefined);
+    assert.equal(plain.length, ROUTES.length * THEMES.length * WIDTHS.length);
+    const gated = full.filter((cell) => cell.state !== undefined);
+    assert.equal(gated.length, AGE_GATE_PAGES.length * THEMES.length * WIDTHS.length);
     assert.ok(full.length >= 100, `${String(full.length)} measurements is not a sweep`);
     const narrow = sweepMatrix(parseArgs(['--routes', '/learn', '--widths', '360', '--themes', 'dark']));
     assert.deepEqual(narrow, [{ route: '/learn', theme: 'dark', width: 360, scale: 1 }]);
@@ -1381,12 +1386,70 @@ describe('the scope of the sweep', () => {
       assert.ok(covered.has(check), `${check} has no negative control, so nobody has seen it fire`);
     }
     for (const control of CONTROLS) {
-      assert.ok(ROUTES.includes(control.route), `${control.id} runs on a route the gate does not sweep`);
+      const swept =
+        ROUTES.includes(control.route) ||
+        AGE_GATE_PAGES.some((page) => page.route === control.route && page.state === control.state);
+      assert.ok(swept, `${control.id} runs on a route the gate does not sweep`);
       assert.ok(WIDTHS.includes(control.width));
       assert.match(control.css, /\{/u);
     }
     assert.match(CONTROLS[0].css, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*auto/u);
     assert.equal(CONTROLS[0].route, '/play?state=decision');
+  });
+});
+
+describe('the age check with the gate on', () => {
+  const cells = (argv) => sweepMatrix(parseArgs(argv));
+
+  it('measures the question, the refusal and a misread setting, and leaves the unset page in place', () => {
+    assert.ok(ROUTES.includes('/age-check'));
+    assert.deepEqual(
+      AGE_GATE_PAGES.map((page) => page.state),
+      ['question', 'refused', 'error'],
+    );
+    assert.equal(
+      AGE_GATE_PAGES.find((page) => page.state === 'refused').route.includes('declined=yes'),
+      true,
+    );
+    assert.notEqual(
+      AGE_GATE_PAGES.find((page) => page.state === 'question').origin,
+      AGE_GATE_PAGES.find((page) => page.state === 'error').origin,
+    );
+    const gated = cells([]).filter((cell) => cell.state !== undefined);
+    assert.ok(gated.length > 0);
+    assert.ok(gated.every((cell) => cell.route.startsWith('/age-check?')));
+    assert.deepEqual(
+      cells(['--routes', '/age-check']).map((cell) => cell.route),
+      Array.from({ length: cells(['--routes', '/age-check']).length }, () => '/age-check'),
+    );
+    assert.deepEqual(
+      [...new Set(cells(['--routes', '/age-check?next=/play']).map((cell) => cell.state))],
+      ['question', 'error'],
+    );
+  });
+
+  it('has a negative control that overlaps text on the gated question', () => {
+    const control = CONTROLS.find((entry) => entry.id === 'age-gate-overlap');
+    assert.ok(control);
+    assert.equal(control.expect, 'collision');
+    assert.equal(control.origin, 'age-gate');
+    assert.equal(control.state, 'question');
+    assert.equal(control.route, AGE_GATE_PAGES.find((page) => page.state === 'question').route);
+    const finding = {
+      check: 'collision',
+      route: control.route,
+      state: 'question',
+      theme: 'dark',
+      width: 1024,
+      sel: 'form.prl-gate__form',
+      text: 'I am 21 or older',
+      other: 'p.prl-gate__caveat',
+      otherText: 'self-declaration',
+      area: 40,
+      dx: 20,
+      dy: 8,
+    };
+    assert.match(formatFinding(finding), /\/age-check\?next=\/play {2}question {2}dark {2}1024px/u);
   });
 });
 
@@ -1406,22 +1469,32 @@ describe('the large-text pass', () => {
   const large = (argv) => cells(argv).filter((cell) => cell.scale !== 1);
 
   it('the default run also measures every route at 200% text, light, at 768, 1024 and 1440', () => {
-    const extra = large([]).filter((cell) => cell.width !== 360);
+    const extra = large([]).filter((cell) => cell.width !== 360 && cell.state === undefined);
     assert.equal(extra.length, ROUTES.length * 3, 'the default run has no large-text pass');
     assert.deepEqual([...new Set(extra.map((cell) => cell.scale))], [2]);
     assert.deepEqual([...new Set(extra.map((cell) => cell.theme))], ['light']);
     assert.deepEqual([...new Set(extra.map((cell) => cell.width))], [768, 1024, 1440]);
     assert.deepEqual([...new Set(extra.map((cell) => cell.route))], ROUTES);
-    const total = ROUTES.length * (THEMES.length * WIDTHS.length + 3) + LARGE_TEXT_PHONE_ROUTES.length;
+    const gatedWide = large([]).filter((cell) => cell.width !== 360 && cell.state !== undefined);
+    assert.equal(gatedWide.length, AGE_GATE_PAGES.length * 3);
+    const total =
+      (ROUTES.length + AGE_GATE_PAGES.length) * (THEMES.length * WIDTHS.length + 3) +
+      LARGE_TEXT_PHONE_ROUTES.length +
+      AGE_GATE_PAGES.length;
     assert.equal(cells([]).length, total);
   });
 
   it('and the routes clean there at 360px, where content wider than a phone fits 768 (REGRESSION)', () => {
     // The twelve-track grid below 600px puts 560px of /lab in the window: 768 and 1024 hold it.
-    const phone = large([]).filter((cell) => cell.width === 360);
+    const phone = large([]).filter((cell) => cell.width === 360 && cell.state === undefined);
     assert.deepEqual(
       phone.map((cell) => cell.route),
       LARGE_TEXT_PHONE_ROUTES,
+    );
+    const gatedPhone = large([]).filter((cell) => cell.width === 360 && cell.state !== undefined);
+    assert.deepEqual(
+      gatedPhone.map((cell) => cell.state),
+      AGE_GATE_PAGES.map((page) => page.state),
     );
     assert.ok(phone.every((cell) => cell.theme === 'light' && cell.scale === 2));
     // Every route clean at 360px and 200% text with hyphenation off, the API down, on 2026-11-26.
@@ -1459,11 +1532,21 @@ describe('the large-text pass', () => {
     // CI's Linux Chrome may have no dictionary, so a word that fits only hyphenated passes only locally.
     assert.equal(NO_HYPHENATION, '* { hyphens: manual !important; }');
     const [main, pass] = sweepPasses(parseArgs([]));
+    const hyphenOff = pass.also.filter((block) => block.unhyphenated === true);
+    assert.ok(hyphenOff.length >= 1);
+    for (const block of hyphenOff) assert.deepEqual(block.widths, [LARGE_TEXT.phoneWidth]);
+    const routePhone = hyphenOff.find((block) => block.origin === undefined);
+    assert.deepEqual(routePhone.routes, LARGE_TEXT_PHONE_ROUTES);
+    const gatedPhone = hyphenOff.filter((block) => block.origin !== undefined);
     assert.deepEqual(
-      pass.also.map((block) => [block.widths, block.unhyphenated]),
-      [[[LARGE_TEXT.phoneWidth], true]],
+      gatedPhone.flatMap((block) => block.pages.map((page) => page.state)),
+      AGE_GATE_PAGES.map((page) => page.state),
     );
     for (const block of [...passBlocks(main), passBlocks(pass)[0]]) assert.notEqual(block.unhyphenated, true);
+    for (const block of pass.also) {
+      if (block.unhyphenated === true) continue;
+      assert.notEqual(block.widths[0], LARGE_TEXT.phoneWidth);
+    }
   });
 
   it('has a negative control measured as that cell is: a word that fits only hyphenated', () => {
@@ -1502,7 +1585,8 @@ describe('the large-text pass', () => {
 
   it('is replaced by exactly the matrix --text-scale, --widths or --themes names', () => {
     const asked = cells(['--text-scale', '2', '--themes', 'light', '--widths', '768,1024']);
-    assert.equal(asked.length, ROUTES.length * 2, 'the cells a --text-scale run named, and no more');
+    const named = (ROUTES.length + AGE_GATE_PAGES.length) * 2;
+    assert.equal(asked.length, named, 'the cells a --text-scale run named, and no more');
     assert.ok(asked.every((cell) => cell.scale === 2));
     assert.ok(cells(['--text-scale', '1']).every((cell) => cell.scale === 1));
     assert.ok(cells(['--text-scale', '1.5']).every((cell) => cell.scale === 1.5));
@@ -1519,7 +1603,7 @@ describe('the large-text pass', () => {
     const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 0 } };
     const problems = passCoverageFailures(passes, [FULL_DEFAULT_RUN, unclipped]);
     assert.equal(problems.length, 1, '4,280 clip tests at 100% must not cover a pass with none');
-    assert.match(problems[0], /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 570 for 83 /u);
+    assert.match(problems[0], /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 571 for 83 /u);
     assert.deepEqual(passCoverageFailures(passes, [FULL_DEFAULT_RUN, LARGE_TEXT_RUN]), []);
   });
 
@@ -1536,7 +1620,7 @@ describe('the large-text pass', () => {
     const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 100 } };
     assert.match(
       coverageFailures(unclipped, floors)[0],
-      /only 100 text blocks .*clipping ancestor \(floor 570 for 83 /u,
+      /only 100 text blocks .*clipping ancestor \(floor 571 for 83 /u,
     );
     assert.match(coverageFailures(unclipped)[0], /\(floor 332 for 83 /u, 'the same cells, narrowed');
   });
