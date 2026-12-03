@@ -272,6 +272,29 @@ function closingBounds(expiresAt, cohort, from) {
   return bounds.join(' and ');
 }
 
+// An ordered window that already ended never entitles anyone, and grant would still
+// report success. The refusal names that end so the operator can see which instant.
+function refuseWindowAlreadyOver(until, now, bounds) {
+  if (until === null || until > now) return;
+  const named = bounds === '' ? 'the window' : bounds;
+  const verb = named.includes(' and ') ? 'end' : 'ends';
+  throw new OperatorError(
+    `${named} ${verb} at ${until.toISOString()} (UTC), which is not after ${now.toISOString()}. ` +
+      'Nothing was written.',
+  );
+}
+
+function endedBounds(expiresAt, cohort, until, now) {
+  const bounds = [];
+  if (expiresAt !== null && expiresAt <= now && expiresAt.getTime() === until.getTime()) {
+    bounds.push('--expires');
+  }
+  if (cohort.endsAt !== null && cohort.endsAt <= now && cohort.endsAt.getTime() === until.getTime()) {
+    bounds.push(`the end of cohort "${cohort.key}"`);
+  }
+  return bounds.join(' and ');
+}
+
 async function identifiersFor(options) {
   const collected = [...options.users];
   const file = options.values.get('file');
@@ -411,6 +434,9 @@ async function commandCohortCreate(sql, options) {
   const { startsAt, endsAt } = cohortPeriod(options);
   note(`period ${describeWindow(startsAt, endsAt)}`);
   refuseClosedWindow(startsAt, endsAt, '--ends');
+  if (endsAt !== null && endsAt <= new Date()) {
+    warn(`this cohort has already ended at ${endsAt.toISOString()} (UTC).`);
+  }
 
   const cohort = await sql.begin((tx) => enrolments.createCohort(tx, { key, name, startsAt, endsAt }));
   ok(`created ${cohort.key} (${cohort.id})`);
@@ -437,9 +463,11 @@ async function commandGrant(sql, options) {
     `${bold('Granting')} ${resolution.resolved.length} enrolment(s) in ${cohort.key} ` +
       `${dim(`by ${grantedBy}, reference ${reference}`)}`,
   );
-  const effective = effectiveWindow({ startsAt, expiresAt }, cohort, new Date());
+  const now = new Date();
+  const effective = effectiveWindow({ startsAt, expiresAt }, cohort, now);
   note(`each new enrolment entitled ${describeWindow(effective.from, effective.until)}`);
   refuseClosedWindow(effective.from, effective.until, closingBounds(expiresAt, cohort, effective.from));
+  refuseWindowAlreadyOver(effective.until, now, endedBounds(expiresAt, cohort, effective.until, now));
   if (options.flags.has('dry-run')) {
     for (const { user } of resolution.resolved) note(`would enrol ${user.display_name} (${user.id})`);
     warn('--dry-run: nothing was written');
@@ -591,6 +619,7 @@ function usage() {
   line('  Dates: 2026-06-26 (UTC), or 2026-06-26T17:00:00+02:00. Offsets run from -12:00 to +14:00.');
   line('  A plain --ends or --expires includes that whole day: access stops at the next UTC midnight.');
   line('  A window that would end before it opens is refused, and nothing is written.');
+  line('  A grant whose effective end is already at or before now is refused the same way.');
   line();
   line('  Who to act on, for grant/revoke/show:');
   line('    --user ID          an account id (usr_...) or an OIDC subject. Repeatable');

@@ -148,6 +148,30 @@ describe('the enrolment CLI cannot write before it has refused', () => {
     }
   });
 
+  it('a grant whose effective end is already past is refused before the write (REGRESSION)', () => {
+    const body = functionBody(SOURCE, 'commandGrant');
+    assert.ok(body !== null);
+    const refuse = body.indexOf('refuseWindowAlreadyOver(');
+    const write = firstWriteIndex(body);
+    const dry = dryRunReturnIndex(body);
+    assert.notEqual(refuse, -1, 'commandGrant no longer refuses a window that has already ended');
+    assert.ok(
+      refuse < write,
+      'commandGrant writes an enrolment whose effective end is already at or before now',
+    );
+    assert.ok(
+      refuse < dry,
+      'commandGrant --dry-run returns without refusing a window that has already ended',
+    );
+    const create = functionBody(SOURCE, 'commandCohortCreate');
+    assert.ok(create !== null);
+    assert.equal(
+      create.indexOf('refuseWindowAlreadyOver('),
+      -1,
+      'commandCohortCreate refuses a historical cohort, so the record the operator asked to keep is not written',
+    );
+  });
+
   it('NEGATIVE CONTROL — a closed-window refusal placed after the write is caught', () => {
     const body = functionBody(SOURCE, 'commandGrant');
     assert.ok(body !== null);

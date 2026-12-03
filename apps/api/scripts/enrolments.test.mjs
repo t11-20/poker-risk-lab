@@ -40,8 +40,15 @@ function runCli(args) {
   return { code: result.status ?? 1, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
 }
 
-const CLOSED_WINDOW =
-  /(--ends|--expires and the end of cohort "[^"]+"|the end of cohort "[^"]+"|--expires) (is|are) at or before (\S+), so the window would run until (\S+) \(UTC\), which is not later\. Nothing was written\./u;
+const BOUND = '(?:--(?:ends|starts|expires)|the end of cohort "[^"]+")';
+const CLOSED_WINDOW = new RegExp(
+  `(${BOUND}(?: and ${BOUND})?) (is|are) at or before (\\S+), so the window would run until (\\S+) \\(UTC\\), which is not later\\. Nothing was written\\.`,
+  'u',
+);
+const PAST_WINDOW = new RegExp(
+  `(${BOUND}(?: and ${BOUND})?) (ends|end) at (\\S+) \\(UTC\\), which is not after (\\S+)\\. Nothing was written\\.`,
+  'u',
+);
 
 describe('the enrolment CLI argument parser', () => {
   it('reads a command, values in both forms, flags and repeated --user', () => {
@@ -284,6 +291,15 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     return { bounds, from, until };
   }
 
+  function pastRefusal(output) {
+    const match = PAST_WINDOW.exec(output);
+    assert.ok(match, output);
+    const [, bounds, verb, until, now] = match;
+    assert.equal(verb, bounds.includes(' and ') ? 'end' : 'ends');
+    assert.ok(new Date(until) <= new Date(now), `${until} is after ${now}`);
+    return { bounds, until, now };
+  }
+
   it('still writes a plain end as the next UTC midnight, and a later expiry inside it', async () => {
     const cohortKey = key();
     const createdCohort = runCli([
@@ -480,7 +496,7 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     assert.equal((await enrolmentRows(cohortKey)).length, 0);
   });
 
-  it('still writes an ordered window that is entirely in the past', async () => {
+  it('refuses an ordered window whose end is already past, including --dry-run (NEGATIVE CONTROL)', async () => {
     const cohortKey = key();
     const createdCohort = runCli([
       'cohort-create',
@@ -495,7 +511,7 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     ]);
     assert.equal(createdCohort.code, 0, createdCohort.output);
     const user = await makeUser();
-    const run = runCli([
+    const args = [
       'grant',
       '--cohort',
       cohortKey,
@@ -509,12 +525,58 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
       '2020-06-01T00:00:00Z',
       '--user',
       user,
+    ];
+
+    for (const extra of [['--dry-run'], []]) {
+      const run = runCli([...args, ...extra]);
+      assert.equal(run.code, 1, run.output);
+      const window = pastRefusal(run.output);
+      assert.equal(window.bounds, '--expires');
+      assert.equal(window.until, '2020-06-01T00:00:00.000Z');
+      assert.doesNotMatch(run.output, /--dry-run: nothing was written/u);
+      assert.equal((await enrolmentRows(cohortKey)).length, 0);
+    }
+  });
+
+  it('refuses a past --starts into a cohort that has already ended (NEGATIVE CONTROL)', async () => {
+    const cohortKey = key();
+    const createdCohort = runCli([
+      'cohort-create',
+      '--key',
+      cohortKey,
+      '--name',
+      'Nit probe',
+      '--starts',
+      '2020-01-01T00:00:00Z',
+      '--ends',
+      '2020-01-03T00:00:00Z',
     ]);
-    assert.equal(run.code, 0, run.output);
-    const rows = await enrolmentRows(cohortKey);
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0].starts_at.toISOString(), '2020-02-01T00:00:00.000Z');
-    assert.equal(rows[0].expires_at.toISOString(), '2020-06-01T00:00:00.000Z');
+    assert.equal(createdCohort.code, 0, createdCohort.output);
+    assert.match(createdCohort.output, /this cohort has already ended at 2020-01-03T00:00:00\.000Z \(UTC\)/u);
+    const user = await makeUser();
+    const args = [
+      'grant',
+      '--cohort',
+      cohortKey,
+      '--by',
+      'N. Probe',
+      '--reference',
+      'PO-nit',
+      '--starts',
+      '2020-01-01T00:00:00Z',
+      '--user',
+      user,
+    ];
+
+    for (const extra of [['--dry-run'], []]) {
+      const run = runCli([...args, ...extra]);
+      assert.equal(run.code, 1, run.output);
+      const window = pastRefusal(run.output);
+      assert.equal(window.bounds, `the end of cohort "${cohortKey}"`);
+      assert.equal(window.until, '2020-01-03T00:00:00.000Z');
+      assert.doesNotMatch(run.output, /--dry-run: nothing was written/u);
+      assert.equal((await enrolmentRows(cohortKey)).length, 0);
+    }
   });
 
   it('stores an instant at the instant named, and leaves an absent end absent (REGRESSION)', async () => {

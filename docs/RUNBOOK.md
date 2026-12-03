@@ -683,8 +683,10 @@ window they will write, as UTC instants, before writing it, and `grant --dry-run
 A window whose end is not after its start is refused before anything is written, `--dry-run`
 included: an `--ends` that is not after `--starts`, an `--expires` already at or before the
 enrolment would open, or a cohort that has already ended. The refusal names which bound it is
-and both instants in UTC. `grant` leaves an existing live enrolment alone, so it cannot change
-an end already written.
+and both instants in UTC. A grant whose effective end is at or before now is refused too,
+`--dry-run` included, and the refusal names that end in UTC. `cohort-create` still records a
+cohort that has already ended, and says so. `grant` leaves an existing live enrolment alone, so
+it cannot change an end already written.
 
 Between step 2 and step 1 — that is, if they are done the other way round — every learner is
 refused a seat. Nothing is lost and no row is written; they are simply all turned away until the
