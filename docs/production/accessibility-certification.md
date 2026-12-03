@@ -657,9 +657,9 @@ This is the largest surface and the one with the most live-region traffic. Run i
 the reader's verbosity at its default, and once with live regions at their most verbose.
 
 Set up: load `/play` and activate **"Deal me in"**. That one control opens the bot table, takes
-your seat and deals the first hand; until 2026-11-10 they were three separate presses ("Open the
-table", "Take seat 1", "Deal the next hand"), and those controls remain for later hands and for
-invite-code rooms.
+your seat and deals the first hand. Two controls remain for later: **"Take seat N"**, shown when
+you are at the table without a seat (after "Stand up", or at an invite-code room, where seat 1 is
+the owner's), and **"Deal the next hand"**, shown while you are seated and usable between hands.
 
 | # | Checked by | Step (keys) | Assertion | Result |
 |---|---|---|---|---|
@@ -673,7 +673,7 @@ invite-code rooms.
 | 3.8 | auto | Read an opponent's seat plate | Their cards announce as **"face-down card"**. **If any rank or suit is announced for a card the server has not revealed, STOP the certification and file it as a hidden-information leak, not an accessibility defect.** | |
 | 3.9 | auto | Read the board | The community cards announce as a group ("community cards: queen of hearts, seven of hearts and two of clubs") before the individual cards. | |
 | 3.10 | auto | Read the pot | It announces with its label ("Pot, 100 units"), as a settled figure. Hearing a run of intermediate numbers counting up is a FAIL. | |
-| 3.11 | auto | Wait for the Coach analysis to arrive | **"The analysis of this decision is ready in the Coach panel, below the table on a narrow screen."** is announced politely, and **carries no figure**. | |
+| 3.11 | auto | Wait for the Coach analysis to arrive | **"The analysis of this decision is ready in the Coach panel. On a phone it opens from “Show the analysis”."** is announced politely, and **carries no figure**. | |
 | 3.12 | auto | Navigate into the Coach panel | Equity, the price, the outs and the stack context each announce as headings with their figures, and the assumptions block is reachable and is **not** collapsed away. | |
 | 3.13 | auto | Tab to the bet sizer | The slider announces a name, its minimum, its maximum and its current value. The number field beside it announces its own label. | |
 | 3.14 | auto | Tab to the action buttons | Each announces the action **and its cost** as a sentence — "fold, costs 0 units and gives up the hand"; "call 35 units"; "raise to 70 units". A button that announces a run-together string of the word and a number is a FAIL. | |
