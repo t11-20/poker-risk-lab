@@ -78,6 +78,7 @@ describe('the schema checker', () => {
     );
     assert.equal(accepts({ type: 'number' }, Number.NaN), false);
     assert.throws(() => schemaErrors({ format: 'email' }, 'x'), /not implemented/);
+    assert.throws(() => schemaErrors({ type: ['integer', 'null'] }, null), /not implemented/);
   });
 });
 
@@ -435,7 +436,11 @@ function attemptProblems(schema: Schema): { problems: string[]; reached: Map<str
   return { problems, reached };
 }
 
-test('a quiz attempt carries exactly the field its kind needs, or it is refused before grading', () => {
+/**
+ * What the schema admits read strictly. The API coerces first ("1" and true become 1, null becomes 0),
+ * so what it refuses before grading is checked through its own Ajv in `apps/api/test/properties/`.
+ */
+test('read strictly, the quiz attempt schema admits exactly the field each kind needs', () => {
   const { problems, reached } = attemptProblems(quizAttemptBodySchema);
   for (const mutation of ATTEMPT_MUTATIONS) {
     assert.ok(
@@ -494,7 +499,10 @@ function readArrays(relative: string): Json[] {
   return files.flatMap((file) => JSON.parse(readFileSync(file, 'utf8')) as Json[]);
 }
 
-/** Everything a learner's browser sends about bundled content: ids in paths, quiz answers, scenario attempts. */
+/**
+ * Everything a learner's browser sends about bundled content: ids in paths, quiz answers, scenario attempts.
+ * Numeric answers are sent as 0 here; their real values go through the API's own validator in `apps/api`.
+ */
 function bundledRequestProblems(schemas: { ids: Schema; attempt: Schema; scenario: Schema }): {
   problems: string[];
   requests: number;
@@ -599,6 +607,7 @@ test('every request a learner can make about the bundled content passes its sche
     assert.notDeepEqual(bundledRequestProblems(build()).problems, [], `${name} was not caught`);
   }
   console.log(
-    `      proved (exhaustive over the ${requests} requests the bundled content allows); ${mutants.length} mutants caught`,
+    '      proved (exhaustive over bundled ids, options and actions, read strictly; numeric answers sent as 0 only, ' +
+      `their real values are checked in apps/api): ${requests} requests; ${mutants.length} mutants caught`,
   );
 });

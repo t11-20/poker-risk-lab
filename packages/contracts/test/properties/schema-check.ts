@@ -1,8 +1,9 @@
 /**
  * A small JSON Schema checker for the keywords `schemas.ts` uses, because this package cannot depend
- * on Ajv. It is not Ajv: it follows Ajv's defaults where they matter here (patterns compiled with the
- * `u` flag, lengths counted in code points, numbers finite) and throws on any keyword it does not
- * implement, so a schema that grows a new keyword fails loudly instead of being half-checked.
+ * on Ajv. It reads a schema strictly, with no type coercion, so it says what a schema admits and not
+ * what the API accepts: the API's Ajv runs with `coerceTypes: 'array'`, and
+ * `apps/api/test/properties/quiz-attempt-validation.test.ts` checks bodies through it. It throws on any
+ * keyword or `type` form it does not implement, so a schema that grows one fails, not half-checked.
  */
 
 type Schema = Readonly<Record<string, unknown>>;
@@ -57,6 +58,8 @@ export function schemaErrors(schema: Schema, value: unknown, path = ''): string[
   }
   const errors: string[] = [];
   const at = path || '/';
+  if ('type' in schema && typeof schema['type'] !== 'string')
+    throw new Error(`schema-check: a type that is not one string at ${path || '/'} is not implemented`);
   if (typeof schema['type'] === 'string' && !typeHolds(schema['type'], value)) {
     return [`${at}: not ${schema['type']}`];
   }
