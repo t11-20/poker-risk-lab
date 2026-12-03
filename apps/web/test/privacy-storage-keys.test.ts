@@ -1,6 +1,7 @@
 /**
- * `/privacy` section 3 names every key this app keeps in browser storage. The keys are collected from the
- * source, so a key added without a line on the page fails here instead of going unmentioned.
+ * `/privacy` section 3 names every key this app keeps in browser storage. The keys are collected from
+ * `*_KEY` string constants, and a storage call that passes a literal key is refused, so a new key fails here
+ * instead of going unmentioned. A key in a differently named constant or built by a template is not seen.
  */
 
 import assert from 'node:assert/strict';
@@ -41,12 +42,19 @@ function literalKeyArguments(source: string): readonly string[] {
   return [...source.matchAll(LITERAL_KEY_ARGUMENT)].map((match) => match[0]);
 }
 
-/** Section 3's list only, so a key mentioned elsewhere on the page does not count as described. */
+const SECTION_3 = '<h2>3. What stays in your browser</h2>';
+
+/** Section 3 only, so a key mentioned elsewhere on the page does not count as described. */
 function browserStorageSection(page: string): string {
-  const start = page.indexOf('<h2>3. What stays in your browser</h2>');
+  const start = page.indexOf(SECTION_3);
   const end = page.indexOf('<h2>4. ', start);
   assert.ok(start >= 0 && end > start, '/privacy has no section 3 "What stays in your browser"');
   return page.slice(start, end);
+}
+
+function unnamedKeys(page: string, keys: readonly string[]): readonly string[] {
+  const section = browserStorageSection(page);
+  return keys.filter((key) => !section.includes(`<code>${key}</code>`));
 }
 
 describe('/privacy names every browser-storage key', () => {
@@ -60,9 +68,10 @@ describe('/privacy names every browser-storage key', () => {
       storageKeysIn(readFileSync(file, 'utf8')).map((key) => ({ key, file: relative(SRC, file) })),
     );
     assert.ok(keys.length > 5, `found only ${String(keys.length)} storage keys under ${SRC}`);
-    const missing = keys.filter(({ key }) => !section.includes(`<code>${key}</code>`));
+    const names = keys.map(({ key }) => key);
+    const missing = new Set(unnamedKeys(page, names));
     assert.deepEqual(
-      missing.map(({ key, file }) => `${key} (${file})`),
+      keys.filter(({ key }) => missing.has(key)).map(({ key, file }) => `${key} (${file})`),
       [],
       '/privacy section 3 must name each of these',
     );
@@ -98,5 +107,11 @@ describe('/privacy names every browser-storage key', () => {
     assert.equal(literalKeyArguments('window.sessionStorage.getItem(ROOM_STORAGE_KEY)').length, 0);
     const interpolated = `localStorage.getItem('${'$'}{THEME_STORAGE_KEY}')`;
     assert.equal(literalKeyArguments(interpolated).length, 0);
+  });
+
+  it('a key counts only in a <code> inside section 3', () => {
+    const named = `${SECTION_3}<code>prl.a</code> prl.b<h2>4. Next</h2><code>prl.c</code>`;
+    assert.deepEqual(unnamedKeys(named, ['prl.a', 'prl.b', 'prl.c']), ['prl.b', 'prl.c']);
+    assert.throws(() => unnamedKeys('<h2>2. Other</h2><code>prl.a</code>', ['prl.a']), /no section 3/u);
   });
 });
