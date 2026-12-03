@@ -386,6 +386,21 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     assert.equal(await cohortRow(pastKey), null);
   });
 
+  it('cohort-create refuses a key that exists, dry run included, and writes nothing (NEGATIVE CONTROL)', async () => {
+    const cohortKey = key();
+    const args = ['cohort-create', '--key', cohortKey, '--name', 'Nit probe', '--starts', '2099-03-01'];
+    const first = runCli(args);
+    assert.equal(first.code, 0, first.output);
+    const before = await cohortRow(cohortKey);
+    for (const extra of [['--dry-run'], []]) {
+      const again = runCli([...args.slice(0, 4), 'Nit probe renamed', ...args.slice(5), ...extra]);
+      assert.notEqual(again.code, 0, again.output);
+      assert.match(again.output, new RegExp(`A cohort with key "${cohortKey}" already exists`, 'u'));
+      assert.doesNotMatch(again.output, /would create cohort/u);
+    }
+    assert.deepEqual(await cohortRow(cohortKey), before);
+  });
+
   it('still writes a plain end as the next UTC midnight, and a later expiry inside it', async () => {
     const cohortKey = key();
     const createdCohort = runCli([

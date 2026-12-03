@@ -413,6 +413,12 @@ function describeCohort(cohort) {
   return `  ${bold(cohort.key)}  ${cohort.name}\n      ${dim(`starts ${iso(cohort.startsAt)}, ${ends}`)}`;
 }
 
+/** The database stamps a grant's start with its own now(), so "already over" is judged on that clock. */
+async function databaseNow(sql) {
+  const [row] = await sql`select now() as now`;
+  return row.now;
+}
+
 async function requireCohort(sql, options) {
   const key = required(options, 'cohort', 'which cohort this is about, by its key');
   const cohort = await enrolments.cohortByKey(sql, key);
@@ -440,7 +446,11 @@ async function commandCohortCreate(sql, options) {
   const { startsAt, endsAt } = cohortPeriod(options);
   note(`period ${describeWindow(startsAt, endsAt)}`);
   refuseClosedWindow(startsAt, endsAt, '--ends');
-  if (endsAt !== null && endsAt <= new Date()) {
+  // Checked here as well as by the unique key, so a dry run does not promise a cohort the real run refuses.
+  if ((await enrolments.cohortByKey(sql, key)) !== null) {
+    throw new OperatorError(`A cohort with key "${key}" already exists. Choose another --key.`);
+  }
+  if (endsAt !== null && endsAt <= (await databaseNow(sql))) {
     warn(`this cohort has already ended at ${endsAt.toISOString()} (UTC).`);
   }
   if (options.flags.has('dry-run')) {
@@ -474,7 +484,7 @@ async function commandGrant(sql, options) {
     `${bold('Granting')} ${resolution.resolved.length} enrolment(s) in ${cohort.key} ` +
       `${dim(`by ${grantedBy}, reference ${reference}`)}`,
   );
-  const now = new Date();
+  const now = await databaseNow(sql);
   const effective = effectiveWindow({ startsAt, expiresAt }, cohort, now);
   note(`each new enrolment entitled ${describeWindow(effective.from, effective.until)}`);
   refuseClosedWindow(
