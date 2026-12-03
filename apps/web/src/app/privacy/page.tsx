@@ -288,6 +288,14 @@ export default function PrivacyPage(): ReactElement {
               nowhere to keep one.
             </li>
           </ul>
+          <p>
+            One more key holds something the server already has: <strong>which table this tab is at</strong> (
+            <code>prl.play.roomId</code> in session storage), so that reloading the page takes you back to
+            that table instead of opening another. It is the table&rsquo;s identifier, which the server
+            issued, and reconnecting to the table sends it back. It is replaced when this tab moves to another
+            table, may be removed sooner once that table can no longer be reached, and is gone when you close
+            the tab.
+          </p>
         </section>
 
         <section className="prl-legal__section">
