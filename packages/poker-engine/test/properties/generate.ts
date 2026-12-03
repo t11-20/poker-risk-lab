@@ -8,6 +8,7 @@ import { legalActions } from '../../src/betting.ts';
 import { applyAction, type SeatSetup, startHand, timeoutAction } from '../../src/machine.ts';
 import { createDeterministicRandomForTests } from '../../src/rng.ts';
 import type { Action, HandState } from '../../src/types.ts';
+import { stackedDeck } from '../helpers.ts';
 
 /** 200 hands. The package suite stays well under the extra 20s budget at this count. */
 export const HAND_CASES = 200;
@@ -345,4 +346,120 @@ export function eachShortAllInPair(check: (hand: PlayedHand) => void): void {
 
 export function eachSingleShort(check: (hand: PlayedHand) => void): void {
   for (const draw of SINGLE_SHORT_DRAWS) check(playShortAllIn(draw));
+}
+
+export const ALL_IN_SEED_FIRST = 30_001;
+export const ALL_IN_CASES = 240;
+
+const RANK_CHARS = '23456789TJQKA';
+const SUIT_CHARS = 'cdhs';
+
+/**
+ * Hole cards drawn from one to three shared rank pairs, over a board whose suits run c d h s c. No
+ * suit can reach five, so seats holding the same ranks tie exactly and split whatever they both reach.
+ */
+function tieProneCards(
+  next: () => number,
+  seats: readonly number[],
+): { holes: Record<number, string>; board: string } {
+  const used = new Set<string>();
+  const takeRank = (rank: number, suit: number): string | null => {
+    const text = `${RANK_CHARS[rank]}${SUIT_CHARS[suit]}`;
+    if (used.has(text)) return null;
+    used.add(text);
+    return text;
+  };
+  const board: string[] = [];
+  for (const suit of [0, 1, 2, 3, 0]) {
+    let card: string | null = null;
+    while (card === null) card = takeRank(intBelow(next, 13), suit);
+    board.push(card);
+  }
+  const classes = 1 + intBelow(next, 3);
+  const pairs: (readonly [number, number])[] = [];
+  for (let index = 0; index < classes; index += 1) {
+    const high = intBelow(next, 13);
+    const other = intBelow(next, 12);
+    pairs.push([high, other >= high ? other + 1 : other]);
+  }
+  const holes: Record<number, string> = {};
+  const anySuit = (rank: number): string | null => {
+    const start = intBelow(next, 4);
+    for (let step = 0; step < 4; step += 1) {
+      const card = takeRank(rank, (start + step) % 4);
+      if (card !== null) return card;
+    }
+    return null;
+  };
+  for (const seat of seats) {
+    let pair = pairs[intBelow(next, classes)] ?? [12, 0];
+    let first = anySuit(pair[0]);
+    let second = first === null ? null : anySuit(pair[1]);
+    // A rank pair can run out of suits; a fresh pair keeps the deal valid.
+    while (first === null || second === null) {
+      const high = intBelow(next, 13);
+      const other = intBelow(next, 12);
+      pair = [high, other >= high ? other + 1 : other];
+      if (first !== null) used.delete(first);
+      first = anySuit(pair[0]);
+      second = first === null ? null : anySuit(pair[1]);
+    }
+    holes[seat] = `${first} ${second}`;
+  }
+  return { holes, board: board.join(' ') };
+}
+
+/**
+ * Three to six distinct stacks shoving into each other, so every depth is a pot boundary and a
+ * hand holds up to five pots. Sometimes a seat flats instead, and sometimes the small blind folds
+ * its blind in as dead money, which is what makes a split side pot odd.
+ */
+function playAllIn(seed: number): HandState {
+  const next = mulberry32(seed);
+  const seatCount = 3 + intBelow(next, 4);
+  const blinds = intBelow(next, 2) === 0 ? { smallBlind: 1, bigBlind: 2 } : { smallBlind: 5, bigBlind: 10 };
+  const ante = intBelow(next, 2);
+  const stacks: number[] = [];
+  while (stacks.length < seatCount) {
+    const stack = blinds.bigBlind + 1 + intBelow(next, blinds.bigBlind * 60);
+    if (!stacks.includes(stack)) stacks.push(stack);
+  }
+  const buttonSeat = intBelow(next, seatCount);
+  const dealOrder = stacks.map((_, seat) => (buttonSeat + 1 + seat) % seatCount);
+  const { holes, board } = tieProneCards(next, dealOrder);
+  let state = startHand({
+    handId: `allin_${seed}`,
+    roomId: 'properties',
+    handNumber: seed,
+    config: { ...blinds, ante, maxSeats: seatCount, actionTimeoutSeconds: 30 },
+    buttonSeat,
+    seats: stacks.map((stack, seat) => ({ seat, playerId: `p${seat}`, stack })),
+    random: createDeterministicRandomForTests(seed),
+    fixedDeck: stackedDeck(holes, dealOrder, board),
+  }).state;
+  const folder = intBelow(next, 3) === 0 ? state.smallBlindSeat : null;
+  let guard = 0;
+  while (state.street !== 'complete') {
+    const seat = state.toAct;
+    if (seat === null) throw new Error(`all-in seed ${seed} stalled on ${state.street}`);
+    const legal = legalActions(state, seat);
+    const aggressive = legal.find((entry) => entry.type === 'bet' || entry.type === 'raise');
+    let action: Action;
+    if (seat === folder) action = { type: 'fold' };
+    else if (aggressive !== undefined && intBelow(next, 3) !== 0) {
+      action = { type: aggressive.type === 'bet' ? 'bet' : 'raise', to: aggressive.maxTo ?? 0 };
+    } else if (legal.some((entry) => entry.type === 'call')) action = { type: 'call' };
+    else action = { type: 'check' };
+    state = applyAction(state, seat, action, { actionId: `allin_${seed}_a${guard}` }).state;
+    guard += 1;
+    if (guard > 60) throw new Error(`all-in seed ${seed} did not finish after 60 actions`);
+  }
+  return state;
+}
+
+export function eachMultiwayAllIn(inspect: (state: HandState, seed: number) => void): void {
+  for (let offset = 0; offset < ALL_IN_CASES; offset += 1) {
+    const seed = ALL_IN_SEED_FIRST + offset;
+    inspect(playAllIn(seed), seed);
+  }
 }
