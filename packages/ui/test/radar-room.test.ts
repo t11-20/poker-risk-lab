@@ -20,6 +20,7 @@ import {
   RADAR_WORD_WIDTH_EM,
   radarLabelRoom,
 } from '../src/radar.ts';
+import { argumentsOf, declarationsOf, evaluateCss } from './support/css-math.ts';
 import { findAll, hasClass, markupTree } from './support/markup-tree.ts';
 import { loadComponent } from './support/render-component.ts';
 
@@ -28,16 +29,8 @@ const stylesheet = (name: string): string =>
 
 const css = stylesheet('components.css');
 
-/** Later declarations win, as they do for one selector repeated. */
 function declarations(selector: string): Map<string, string> {
-  const found = new Map<string, string>();
-  for (const [, list = '', body = ''] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!list.split(',').some((part) => part.trim() === selector)) continue;
-    for (const declaration of body.split(';')) {
-      const [property = '', ...value] = declaration.split(':');
-      if (value.length > 0) found.set(property.trim(), value.join(':').replace(/\s+/g, ' ').trim());
-    }
-  }
+  const found = declarationsOf(css, selector);
   assert.ok(found.size > 0, `components.css has no ${selector} rule`);
   return found;
 }
@@ -66,77 +59,6 @@ function registrations(sheet: string): Map<string, Registration> {
   return found;
 }
 
-/**
- * The CSS math the radar rules use (`calc`, `min`, `max`, `sin`, `cos`, `atan2`, + - * /) with px read as
- * numbers, which inside the SVG they are: viewBox units. Anything else throws rather than guesses.
- */
-function evaluate(expression: string, vars: ReadonlyMap<string, string>): number {
-  let text = expression;
-  for (let pass = 0; text.includes('var('); pass += 1) {
-    assert.ok(pass < 20, `var() never resolves in ${expression}`);
-    text = text.replace(/var\((--[\w-]+)\)/g, (_, name: string) => {
-      const value = vars.get(name);
-      assert.ok(value !== undefined, `${name} has no value in this test`);
-      return `(${value})`;
-    });
-  }
-  const tokens = text.match(/\d*\.?\d+(?:px)?|[a-z0-9]+\(|[-+*/(),]/g) ?? [];
-  assert.equal(tokens.join(''), text.replace(/\s+/g, ''), `unparsed text in ${text}`);
-  let at = 0;
-  const next = (): string => tokens[at++] ?? '';
-  const expect = (token: string): void => assert.equal(next(), token, `expected ${token} in ${text}`);
-
-  const FUNCTIONS: Record<string, (args: number[]) => number> = {
-    'calc(': ([a = Number.NaN]) => a,
-    'min(': (args) => Math.min(...args),
-    'max(': (args) => Math.max(...args),
-    'sin(': ([a = Number.NaN]) => Math.sin(a),
-    'cos(': ([a = Number.NaN]) => Math.cos(a),
-    'atan2(': ([y = Number.NaN, x = Number.NaN]) => Math.atan2(y, x),
-  };
-  const primary = (): number => {
-    const token = next();
-    if (token === '(') {
-      const value = sum();
-      expect(')');
-      return value;
-    }
-    if (token === '-') return -primary();
-    const call = FUNCTIONS[token];
-    if (call !== undefined) {
-      const args = [sum()];
-      while (tokens[at] === ',') {
-        at += 1;
-        args.push(sum());
-      }
-      expect(')');
-      return call(args);
-    }
-    const number = Number.parseFloat(token);
-    assert.ok(Number.isFinite(number), `unexpected ${token} in ${text}`);
-    return number;
-  };
-  const product = (): number => {
-    let value = primary();
-    for (let op = tokens[at]; op === '*' || op === '/'; op = tokens[at]) {
-      at += 1;
-      value = op === '*' ? value * primary() : value / primary();
-    }
-    return value;
-  };
-  const sum = (): number => {
-    let value = product();
-    for (let op = tokens[at]; op === '+' || op === '-'; op = tokens[at]) {
-      at += 1;
-      value = op === '+' ? value + product() : value - product();
-    }
-    return value;
-  };
-  const result = sum();
-  assert.equal(at, tokens.length, `trailing tokens in ${text}`);
-  return result;
-}
-
 const svg = declarations('.prl-radar__svg');
 const plot = declarations('.prl-radar__plot');
 const label = declarations('.prl-radar__label');
@@ -150,25 +72,6 @@ function scope(labelSize: number, widthEm: number, gutter: number): Map<string, 
   ]);
   for (const [name, value] of [...svg, ...plot, ...label]) if (name.startsWith('--')) vars.set(name, value);
   return vars;
-}
-
-/** `scale(<expr>)` and `translate(<x>, <y>)`, split at their top-level comma. */
-function argumentsOf(value: string, fn: string): string[] {
-  assert.ok(value.startsWith(`${fn}(`) && value.endsWith(')'), `${value} is not a ${fn}()`);
-  const inner = value.slice(fn.length + 1, -1);
-  const parts: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let index = 0; index < inner.length; index += 1) {
-    if (inner[index] === '(') depth += 1;
-    if (inner[index] === ')') depth -= 1;
-    if (inner[index] === ',' && depth === 0) {
-      parts.push(inner.slice(start, index));
-      start = index + 1;
-    }
-  }
-  parts.push(inner.slice(start));
-  return parts.map((part) => part.trim());
 }
 
 const KINDS = [
@@ -191,7 +94,7 @@ describe('the radar stylesheet takes label room from the plot', () => {
   it('computes the same plot radius as radarLabelRoom() at every label size', () => {
     for (const kind of KINDS) {
       for (const size of LABEL_SIZES) {
-        const css = evaluate(
+        const css = evaluateCss(
           svg.get('--prl-radar-plot-radius') ?? '',
           scope(size, kind.widthEm, kind.gutter),
         );
@@ -206,7 +109,7 @@ describe('the radar stylesheet takes label room from the plot', () => {
     const [factor = ''] = argumentsOf(plot.get('transform') ?? '', 'scale');
     for (const kind of KINDS) {
       for (const size of LABEL_SIZES) {
-        const scale = evaluate(factor, scope(size, kind.widthEm, kind.gutter));
+        const scale = evaluateCss(factor, scope(size, kind.widthEm, kind.gutter));
         const want = radarLabelRoom(size, kind.widthEm, kind.gutter).plotRadius / RADAR_RADIUS;
         assert.ok(Math.abs(scale - want) < 1e-9, `${kind.name} at ${size}px: scale ${scale}, want ${want}`);
       }
@@ -220,8 +123,8 @@ describe('the radar stylesheet takes label room from the plot', () => {
       vars.set('--prl-radar-dx', '0.6');
       vars.set('--prl-radar-dy', '-0.8');
       const shift = radarLabelRoom(size, RADAR_MARKER_WIDTH_EM).labelRadius - RADAR_LABEL_RADIUS;
-      assert.ok(Math.abs(evaluate(x, vars) - 0.6 * shift) < 1e-9, `x at ${size}px`);
-      assert.ok(Math.abs(evaluate(y, vars) + 0.8 * shift) < 1e-9, `y at ${size}px`);
+      assert.ok(Math.abs(evaluateCss(x, vars) - 0.6 * shift) < 1e-9, `x at ${size}px`);
+      assert.ok(Math.abs(evaluateCss(y, vars) + 0.8 * shift) < 1e-9, `y at ${size}px`);
     }
   });
 
@@ -231,8 +134,8 @@ describe('the radar stylesheet takes label room from the plot', () => {
     for (const kind of KINDS) {
       const vars = scope(defaultLabel, kind.widthEm, kind.gutter);
       vars.set('--prl-radar-dx', '1');
-      assert.equal(evaluate(factor, vars), 1, kind.name);
-      assert.equal(evaluate(x, vars), 0, kind.name);
+      assert.equal(evaluateCss(factor, vars), 1, kind.name);
+      assert.equal(evaluateCss(x, vars), 0, kind.name);
     }
   });
 
@@ -265,8 +168,8 @@ describe('the radar stylesheet takes label room from the plot', () => {
           vars.set('--prl-radar-dx', '0.6');
           vars.set('--prl-radar-dy', '-0.8');
           const where: string = `${name} at ${initial}, ${kind.name} at ${size}px`;
-          assert.equal(evaluate(factor, vars), 1, `${where}: scale`);
-          assert.ok(evaluate(x, vars) === 0 && evaluate(y, vars) === 0, `${where}: the label slides`);
+          assert.equal(evaluateCss(factor, vars), 1, `${where}: scale`);
+          assert.ok(evaluateCss(x, vars) === 0 && evaluateCss(y, vars) === 0, `${where}: the label slides`);
         }
       }
     }
@@ -280,9 +183,12 @@ describe('the radar stylesheet takes label room from the plot', () => {
         const vars = scope(size, RADAR_MARKER_WIDTH_EM, 0);
         vars.set('--prl-radar-plot-shrink', wrong);
         vars.set('--prl-radar-dx', '1');
-        const scale = evaluate(factor, vars);
+        const scale = evaluateCss(factor, vars);
         assert.ok(scale >= 0.5 && scale <= 1, `shrink ${wrong} at ${size}px: scale ${scale}`);
-        assert.ok(evaluate(x, vars) <= 0.5, `shrink ${wrong} at ${size}px: slides out ${evaluate(x, vars)}`);
+        assert.ok(
+          evaluateCss(x, vars) <= 0.5,
+          `shrink ${wrong} at ${size}px: slides out ${evaluateCss(x, vars)}`,
+        );
       }
     }
   });
