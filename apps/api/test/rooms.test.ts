@@ -1064,6 +1064,48 @@ describe('the Legends endpoints', () => {
     await test.app.close();
   });
 
+  it('refuses a comparison on a stack of 0 facing a bet, naming both fields', async () => {
+    // It answered 200 with a Coach pricing a 40 call for a hero with nothing behind (REGRESSION).
+    const test = await harness();
+    const { token, cookie } = await csrfPair(test.app);
+    const compare = (toCall: number, heroStack: number) =>
+      test.app.inject({
+        method: 'POST',
+        url: '/api/v1/legends/compare',
+        payload: {
+          situation: {
+            heroCards: 'AhKh',
+            board: '2c7d9h',
+            pot: 140,
+            toCall,
+            heroStack,
+            opponentStack: 500,
+            bigBlind: 10,
+            street: 'flop',
+          },
+          profileIds: ['calling-station'],
+          difficulty: 'educational',
+          trials: 1,
+        },
+        cookies: { prl_csrf: cookie },
+        headers: { 'x-csrf-token': token, origin: ALLOWED_ORIGIN },
+      });
+    const refused = await compare(40, 0);
+    assert.equal(refused.statusCode, 400, refused.payload);
+    const error = (refused.json() as { error: { code: string; fields: Record<string, string> } }).error;
+    assert.equal(error.code, 'invalid_request');
+    assert.match(error.fields['heroStack'] ?? '', /with 0 behind you are all in/);
+    assert.match(error.fields['toCall'] ?? '', /no call to price/);
+    for (const [toCall, heroStack] of [
+      [0, 0],
+      [40, 1],
+    ] as const) {
+      const priced = await compare(toCall, heroStack);
+      assert.equal(priced.statusCode, 200, `toCall ${toCall}, heroStack ${heroStack}: ${priced.payload}`);
+    }
+    await test.app.close();
+  });
+
   it('compares two profiles on the same river spot', async () => {
     const test = await harness();
     const { token, cookie } = await csrfPair(test.app);

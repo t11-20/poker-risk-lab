@@ -202,8 +202,7 @@ export interface PotOddsSummary {
    */
   readonly pot: number;
   /**
-   * What the call costs: `CoachReport.toCall` capped at hero's stack, as the call row is. A stack of 0
-   * has no call to price, so it keeps the bet faced.
+   * What the call costs: `CoachReport.toCall` capped at hero's stack, as the call row is.
    */
   readonly toCall: number;
   /** `toCall / (pot + toCall)`, the equity a call needs to break even against the winnable pot. */

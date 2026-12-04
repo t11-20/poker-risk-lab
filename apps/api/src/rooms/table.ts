@@ -45,6 +45,7 @@ import type {
 } from '@prl/poker-engine';
 import {
   advanceBlindRotation,
+  amountToCall,
   applyAction,
   cardToString,
   startHand as dealHand,
@@ -958,7 +959,6 @@ export class LiveTable {
     action: Action,
   ): Omit<PublicActionEvent, 'amountPaid'> {
     const actor = state.seats.find((entry) => entry.seat === seat);
-    const committed = actor?.committedThisStreet ?? 0;
     const street = state.street;
     const observable = street === 'showdown' || street === 'complete' ? 'river' : street;
     const legal = legalActions(state, seat);
@@ -967,7 +967,8 @@ export class LiveTable {
       seat,
       street: observable,
       action: action.type,
-      toCall: Math.max(0, state.betLevel - committed),
+      // Capped at the stack, as the view's `amountToCall` the simulator and `apps/bot` build theirs from.
+      toCall: actor === undefined ? 0 : amountToCall(state, actor),
       // The floor only prevents a divide by zero in `amountPaid / potBefore`.
       potBefore: Math.max(1, totalPotOf(state)),
       facingPreflopRaise: street === 'preflop' && state.betLevel > state.config.bigBlind,
