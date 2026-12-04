@@ -156,10 +156,11 @@ export function mountPath(
   };
   const walk = (node: SwcNode, trail: readonly SwcNode[]): SwcNode[] | null => {
     const here = [...trail, node];
+    if (node.type === 'JSXElement' && carriesKey(node))
+      return refuse(node, `<${elementName(node)}> carries a key`);
     if (node === target) return here;
     if (node.type === 'JSXElement') {
       const name = elementName(node);
-      if (carriesKey(node)) return refuse(node, `<${name}> carries a key`);
       const component = components.get(name);
       if (component !== undefined) {
         if (entered.has(name)) return null;
