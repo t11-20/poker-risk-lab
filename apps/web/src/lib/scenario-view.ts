@@ -126,11 +126,15 @@ export function scenarioToPlayerView(scenario: Scenario): ScenarioTable | null {
     betLevel,
     minimumRaiseTo: raiseFloor(betLevel, heroCommitted, scenario.bigBlind),
     potTotal,
-    // One main pot. A scenario states no all-in, so no side pot can form.
+    // A scenario states no all-in, so there is one pot and no side pot. A folded seat's chips stay in it,
+    // but as in `buildPotLayers` the seat can win none of them.
     pots: [
       {
         amount: potTotal,
-        eligibleSeats: occupied,
+        eligibleSeats: seats
+          .filter((seat) => seat.status !== 'folded')
+          .map((seat) => seat.seat)
+          .sort((a, b) => a - b),
         capPerSeat: betLevel,
         index: 0,
       },
