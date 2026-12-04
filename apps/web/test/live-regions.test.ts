@@ -319,6 +319,22 @@ describe('the deal is announced with the blinds, in one write', () => {
       'putting the region back inside PokerTable puts it back inside a conditional',
     );
   });
+
+  it('mounts it as the first child of the table wrapper, outside every conditional', () => {
+    // Order alone passes a region moved into the `view === null ? null : (...)` branch just above
+    // `<PokerTable`, which is the same silent first hand.
+    const stage = withoutComments(read('components', 'TableStage.tsx'));
+    const wrapper = '<div className="prl-play__table">';
+    const start = stage.indexOf(wrapper);
+    const region = stage.indexOf('<div aria-atomic="true" aria-live="polite" className="prl-live-region"');
+    assert.ok(start >= 0 && region > start, 'TableStage no longer has the wrapper and the region');
+    assert.match(
+      stage.slice(start + wrapper.length, region),
+      /^[\s{}]*$/u,
+      'something stands between the table wrapper and the narration region, so it may not be mounted ' +
+        'on the first paint',
+    );
+  });
 });
 
 const FOLD: PendingDecision = {
