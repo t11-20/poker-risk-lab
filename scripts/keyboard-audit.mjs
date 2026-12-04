@@ -169,9 +169,25 @@ class Page {
     return result.result.value;
   }
 
+  async press(key, { shift = false } = {}) {
+    await this.dispatchKey(key, { shift });
+    // A hidden tab's renderer drops to background priority, and under load its worker starved for 30 s.
+    const visibility = await this.evaluate('document.visibilityState').catch(() => null);
+    if (visibility === 'hidden') {
+      const others = await this.send('Target.getTargets').catch(() => ({ targetInfos: [] }));
+      const front = others.targetInfos.filter((t) => t.type === 'page' && t.url.startsWith('chrome'));
+      bad(
+        'Audited tab hidden',
+        `pressing ${shift ? 'Shift+' : ''}${key} hid the audited tab` +
+          (front.length > 0 ? ` behind ${front.map((t) => t.url).join(', ')}` : ''),
+      );
+      await this.send('Page.bringToFront');
+    }
+  }
+
   // `Input.dispatchKeyEvent` with the Windows virtual key code. A page-script event is untrusted and
   // gets no default action.
-  async press(key, { shift = false } = {}) {
+  async dispatchKey(key, { shift = false } = {}) {
     const KEYS = {
       Tab: { windowsVirtualKeyCode: 9, text: '\t' },
       Enter: { windowsVirtualKeyCode: 13, text: '\r' },
@@ -189,8 +205,9 @@ class Page {
     const base = {
       key: spec.keyName ?? key,
       code: spec.code ?? key,
+      // No `nativeVirtualKeyCode`. On macOS an Escape, arrow or Home carrying the Windows code opened
+      // chrome://settings/help in front of the audited tab.
       windowsVirtualKeyCode: spec.windowsVirtualKeyCode,
-      nativeVirtualKeyCode: spec.windowsVirtualKeyCode,
       modifiers: shift ? 8 : 0,
     };
     // `keyDown` (carrying `text`), not `rawKeyDown`. With `rawKeyDown` Enter on a link fires `keydown`
@@ -962,12 +979,20 @@ async function auditNarrowViewport(page) {
     const note = await page.evaluate(
       `(() => {
         const toggle = document.querySelector('.prl-shell__header .prl-units__toggle');
-        if (toggle === null || toggle.getClientRects().length === 0) return null;
+        if (toggle === null || toggle.getClientRects().length === 0)
+          return document.querySelector('.prl-shell__header .prl-units__word')?.textContent ?? '';
         toggle.focus();
         return true;
       })()`,
     );
-    if (note === null) bad('Narrow viewport: units', 'no visible units disclosure in the bar to open');
+    // "units offline" has no disclosure by design, so name it: the cause is then the session read.
+    if (note !== true)
+      bad(
+        'Narrow viewport: units',
+        String(note).includes('offline')
+          ? 'no units disclosure, because the bar says "units offline": the session read failed'
+          : 'no visible units disclosure in the bar to open',
+      );
     else {
       await page.press('Enter');
       await delay(200);
