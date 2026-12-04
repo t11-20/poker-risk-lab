@@ -564,8 +564,9 @@ class Page {
     const base = {
       key,
       code: key,
+      // No `nativeVirtualKeyCode`: on macOS an Escape, arrow or Home carrying the Windows code opened
+      // chrome://settings/help in front of the audited tab (keyboard-audit.mjs).
       windowsVirtualKeyCode: spec.windowsVirtualKeyCode,
-      nativeVirtualKeyCode: spec.windowsVirtualKeyCode,
       modifiers,
     };
     await this.send('Input.dispatchKeyEvent', {
@@ -589,7 +590,6 @@ class Page {
         text: character,
         unmodifiedText: character,
         windowsVirtualKeyCode: code,
-        nativeVirtualKeyCode: code,
         modifiers: 0,
       };
       await this.send('Input.dispatchKeyEvent', { type: 'keyDown', ...base });
