@@ -118,8 +118,13 @@ const COERCED: readonly [Kind, unknown, unknown][] = [
   ['action', ['fold'], 'fold'],
 ];
 
-/** Refused before grading. Strings that coerce to Infinity are left out: see the report on this branch. */
+/** Spellings that coerce to a non-finite number, which only the field's bounds refuse. */
+const NON_FINITE = ['Infinity', '-Infinity', ' Infinity', ['Infinity'], '1e400', '-1e400'] as const;
+
+/** Refused before grading. */
 const REFUSED: readonly [Kind, unknown][] = [
+  ...NON_FINITE.map((sent): [Kind, unknown] => ['number', sent]),
+  ...NON_FINITE.map((sent): [Kind, unknown] => ['choice', sent]),
   ['choice', 0.5],
   ['choice', -1],
   ['choice', 10],

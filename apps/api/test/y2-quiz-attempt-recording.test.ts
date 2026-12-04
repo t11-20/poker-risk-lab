@@ -281,4 +281,62 @@ describe('the same answer from a caller with a session', () => {
       await sql`delete from prl.users where id = ${userId}`.catch(() => undefined);
     }
   });
+
+  // `JSON.stringify(Infinity)` is `null`, so an accepted one would be stored as `{"kind":"number","value":null}`.
+  it('refuses a numeric answer that is not finite, and records nothing', databaseTest, async () => {
+    database();
+    const sql = getSql();
+    const userId = newUserId();
+    await sql`insert into prl.users (id, kind, display_name) values (${userId}, 'guest', 'Test Learner')`;
+    const app = await contentApp({ userId });
+    try {
+      const { quizId, question } = firstQuestion('numeric');
+      const sent = ['Infinity', '-Infinity', ' Infinity', ['Infinity'], '1e400', '-1e400'];
+      const answers: string[] = [];
+      for (const value of sent) {
+        const response = await attempt(
+          app,
+          quizId,
+          { questionId: question.id, answer: { kind: 'number', value } },
+          await csrfPair(app),
+        );
+        const error = response.body['error'] as { readonly code?: string } | undefined;
+        answers.push(`${JSON.stringify(value)} ${response.status} ${error?.code ?? 'graded'}`);
+      }
+      const pair = await csrfPair(app);
+      const raw = await app.inject({
+        method: 'POST',
+        url: `/api/v1/content/quizzes/${quizId}/attempt`,
+        payload: `{"questionId":"${question.id}","answer":{"kind":"number","value":1e400}}`,
+        headers: {
+          'content-type': 'application/json',
+          'x-csrf-token': pair.token,
+          cookie: pair.cookie,
+        },
+      });
+      answers.push(`raw 1e400 ${raw.statusCode}`);
+      const finite = await attempt(
+        app,
+        quizId,
+        { questionId: question.id, answer: { kind: 'number', value: '0' } },
+        await csrfPair(app),
+      );
+      const rows = await sql<{ answer: unknown }[]>`
+        select answer from prl.quiz_attempts where user_id = ${userId}
+      `;
+      assert.deepEqual(
+        { answers, recorded: rows.map((row) => row.answer) },
+        {
+          answers: [...sent.map((value) => `${JSON.stringify(value)} 400 invalid_request`), 'raw 1e400 400'],
+          recorded: [{ kind: 'number', value: 0 }],
+        },
+        'the finite answer after them shows this learner can be recorded at all',
+      );
+      assert.equal(finite.body['recorded'], true);
+    } finally {
+      await app.close();
+      await sql`delete from prl.quiz_attempts where user_id = ${userId}`.catch(() => undefined);
+      await sql`delete from prl.users where id = ${userId}`.catch(() => undefined);
+    }
+  });
 });
