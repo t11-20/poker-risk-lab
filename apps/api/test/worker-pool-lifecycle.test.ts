@@ -180,7 +180,7 @@ describe('a worker that dies mid-task', () => {
   });
 });
 
-function warmupFixture(mode: 'spin' | 'silent' | 'starved' | 'trickle'): URL {
+function warmupFixture(mode: 'spin' | 'silent' | 'starved' | 'trickle' | 'unbuilt'): URL {
   return new URL(`./helpers/warmup-${mode}-worker.mjs`, import.meta.url);
 }
 
@@ -385,8 +385,8 @@ describe('warmup is bounded by CPU spent, not by wall time', () => {
 });
 
 describe('warmup gates /ready on every thread having built the strength table', () => {
-  // Warmup no longer saves measurable time: a cold first Coach took 57-63 ms here against 8 ms warm.
-  // What it still buys is that a thread which cannot start or load the table fails boot, not a learner.
+  // A cold first Coach takes 57-63 ms here against 8 ms warm, too close to assert. What warmup buys is
+  // that a thread which cannot start or load the table fails boot, not a learner's first request.
   it('answers 503 with the workers check while the threads are starting', async () => {
     await closeSharedPool();
     const app = await calcApp();
@@ -399,6 +399,11 @@ describe('warmup gates /ready on every thread having built the strength table', 
       let settled = false;
       const warming = beginSharedPoolWarmup(app.appConfig).finally(() => {
         settled = true;
+      });
+      assert.deepEqual(sharedPoolReadiness(), {
+        required: true,
+        ok: false,
+        detail: 'calculation workers are still starting',
       });
       // Starting a thread and loading the maths took about 45 ms here; this probe needs none of it.
       const probing = await app.inject({ method: 'GET', url: '/api/v1/ready' });
@@ -421,6 +426,24 @@ describe('warmup gates /ready on every thread having built the strength table', 
     } finally {
       await app.close();
       await closeSharedPool();
+    }
+  });
+
+  it('refuses a warmup reply that does not report building the table', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('unbuilt') });
+    try {
+      await assert.rejects(
+        () => settlesWithin(pool.warm(), 10_000),
+        (error: unknown) => {
+          assert.ok(isAppError(error), `expected an AppError, got ${String(error)}`);
+          assert.equal(error.code, 'internal_error');
+          return true;
+        },
+      );
+      assert.equal(pool.stats().workers, 1, 'the thread answered, so it is kept');
+      assert.equal(pool.stats().warmed, 0, 'a thread that did not build the table is not warmed');
+    } finally {
+      await pool.close();
     }
   });
 

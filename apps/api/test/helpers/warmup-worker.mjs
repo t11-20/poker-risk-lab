@@ -1,6 +1,7 @@
 // Warmup threads for worker-pool-lifecycle.test.ts, one entry file per behaviour: `spin` never
 // finishes and burns CPU, `silent` never answers and burns none, `starved` answers like a thread on a
-// busy machine, slow in wall time while using little CPU, and `trickle` is `starved` that never ends.
+// busy machine, slow in wall time while using little CPU, `trickle` is `starved` that never ends, and
+// `unbuilt` answers at once without reporting that it built the strength table.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parentPort } from 'node:worker_threads';
 
@@ -15,7 +16,7 @@ async function starved() {
   }
 }
 
-/** @param {'spin' | 'silent' | 'starved' | 'trickle'} mode */
+/** @param {'spin' | 'silent' | 'starved' | 'trickle' | 'unbuilt'} mode */
 export function serveWarmup(mode) {
   if (parentPort === null) throw new Error('warmup-worker.mjs must run as a worker thread');
   const port = parentPort;
@@ -26,6 +27,10 @@ export function serveWarmup(mode) {
       }
     }
     if (mode === 'silent') return;
+    if (mode === 'unbuilt') {
+      port.postMessage({ id: request.id, ok: true, kind: 'warmup' });
+      return;
+    }
     if (mode === 'trickle') {
       for (;;) await starved();
     }
