@@ -5,6 +5,8 @@
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
+import { parseCards } from '@prl/poker-engine';
+import { showdownScore } from './showdown-oracle.ts';
 
 /** mulberry32: small, seedable and stable across Node versions, so a failing seed replays exactly. */
 export function seeded(seed: number): () => number {
@@ -484,4 +486,106 @@ export function shareAgainstRange(spot: RangedSpot): number {
   const outcome = (villain: Holding) =>
     spot.hero.strength > villain.strength ? 1 : spot.hero.strength === villain.strength ? 0.5 : 0;
   return spot.range.reduce((sum, villain) => sum + outcome(villain), 0) / spot.range.length;
+}
+
+/**
+ * The opponent's big flush draws rank below every pair on this flop, so they fold first, yet they are
+ * ahead of hero's small draw. On a river the hands that call are never the ones hero does better against.
+ */
+export const DRAW_BOARD = 'Kh 9h 2c';
+const DRAW_HEROES = ['5h 4h', '6h 5h', '7h 6h', '8h 7h', '4h 3h', '6h 4h'] as const;
+const DRAW_PAIRS = ['3', '4', '5', '6', '7', '8', 'T', 'J', 'Q'] as const;
+const DRAW_FLUSHES = ['Ah Qh', 'Ah Jh', 'Ah Th', 'Qh Jh', 'Qh Th', 'Jh Th'] as const;
+const DRAW_OTHERS = ['Kc Qd', 'Kd Js', 'Ac Qd', 'Ad Js', 'Qc Jd'] as const;
+
+/** Heads-up on the flop against a known list of hands, with the opponent covering every size hero has. */
+export interface DrawSpot {
+  readonly bigBlind: number;
+  readonly prior: number;
+  readonly level: number;
+  readonly heroStack: number;
+  readonly villainBehind: number;
+  readonly hero: string;
+  readonly range: readonly string[];
+}
+
+function sample<T>(random: () => number, items: readonly T[], count: number): T[] {
+  const pool = [...items];
+  const out: T[] = [];
+  while (out.length < count && pool.length > 0)
+    out.push(...pool.splice(Math.floor(random() * pool.length), 1));
+  return out;
+}
+
+export function drawSpot(random: () => number): DrawSpot {
+  const bigBlind = pick(random, [2, 10, 20]);
+  const prior = intBetween(random, 4, 30) * bigBlind;
+  const level = random() < 0.6 ? 0 : intBetween(random, 1, Math.floor(prior / bigBlind / 2)) * bigBlind;
+  const heroStack = intBetween(random, level + 5 * bigBlind, level + 60 * bigBlind);
+  const range = [
+    ...sample(random, DRAW_PAIRS, intBetween(random, 1, 4)).map((rank) => `${rank}c ${rank}d`),
+    ...sample(random, DRAW_FLUSHES, intBetween(random, 1, 5)),
+    ...sample(random, DRAW_OTHERS, intBetween(random, 0, 2)),
+  ];
+  return {
+    bigBlind,
+    prior,
+    level,
+    heroStack,
+    villainBehind: heroStack + intBetween(random, 0, 40) * bigBlind,
+    hero: pick(random, DRAW_HEROES),
+    range,
+  };
+}
+
+const matchups = new Map<string, number>();
+const heroScores = new Map<string, number>();
+
+/**
+ * Hero's share against each hand over every turn and river: a win, half a tie, or nothing. Memoized,
+ * because 120 matchups recur across every spot and the second evaluator is slow.
+ */
+export function drawShares(spot: DrawSpot): readonly number[] {
+  const hero = parseCards(spot.hero);
+  const board = parseCards(DRAW_BOARD);
+  return spot.range.map((hand) => {
+    const key = `${spot.hero}|${hand}`;
+    const known = matchups.get(key);
+    if (known !== undefined) return known;
+    const villain = parseCards(hand);
+    const seen = new Set([...hero, ...board, ...villain]);
+    const deck = Array.from({ length: 52 }, (_, card) => card).filter((card) => !seen.has(card));
+    let share = 0;
+    let runouts = 0;
+    for (let i = 0; i < deck.length; i += 1) {
+      for (let j = i + 1; j < deck.length; j += 1) {
+        const runout = [...board, deck[i] as number, deck[j] as number];
+        const heroKey = `${spot.hero}|${deck[i]}|${deck[j]}`;
+        const mine = heroScores.get(heroKey) ?? showdownScore([...hero, ...runout]);
+        heroScores.set(heroKey, mine);
+        const theirs = showdownScore([...villain, ...runout]);
+        share += mine > theirs ? 1 : mine === theirs ? 0.5 : 0;
+        runouts += 1;
+      }
+    }
+    matchups.set(key, share / runouts);
+    return share / runouts;
+  });
+}
+
+/**
+ * Hero's share against the whole list and against the hands that call `risk` into `pot`. The opponent
+ * ranks hands by how they stand on the flop, and the part that calls is pot / (pot + risk / 2) of the
+ * list, rounded up, with every hand tied with the weakest caller calling too.
+ */
+export function drawSharesCalled(spot: DrawSpot, shares: readonly number[], pot: number, risk: number) {
+  const board = parseCards(DRAW_BOARD);
+  const standing = spot.range.map((hand) => showdownScore([...parseCards(hand), ...board]));
+  const order = standing.map((_, index) => index).sort((a, b) => (standing[b] ?? 0) - (standing[a] ?? 0));
+  const callers = Math.max(1, Math.ceil((pot / (pot + risk / 2)) * order.length - 1e-9));
+  const weakest = standing[order[callers - 1] ?? 0];
+  const calling = order.filter((index, rank) => rank < callers || standing[index] === weakest);
+  const mean = (indices: readonly number[]) =>
+    indices.reduce((sum, index) => sum + (shares[index] ?? 0), 0) / indices.length;
+  return { whole: mean(order), callers: mean(calling) };
 }

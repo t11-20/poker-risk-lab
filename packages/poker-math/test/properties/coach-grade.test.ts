@@ -1,13 +1,14 @@
 /**
  * The Coach prices the pot the stack can win (P06) and grades only the size that was offered (P09,
  * invariant 23). The bundled scenarios are enumerated completely; elsewhere river spots with every hand
- * known are generated, so each row can be paid out chip by chip by `coach-grade-oracle.ts`.
+ * known are generated, so each row can be paid out chip by chip by `coach-grade-oracle.ts`, and flop
+ * spots against a short list of hands, whose run-outs that file enumerates.
  */
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ActionCandidate, CoachReport } from '@prl/contracts';
-import { parseCards } from '@prl/poker-engine';
+import { contestablePotFor, parseCards } from '@prl/poker-engine';
 import {
   buildCoachReport,
   type CoachAction,
@@ -19,6 +20,11 @@ import { judgeConsistency, suggestedCandidate } from '../../src/consistency.ts';
 import { exactRange, type ParsedRange, parseRange } from '../../src/ranges.ts';
 import {
   bundledScenarios,
+  DRAW_BOARD,
+  type DrawSpot,
+  drawShares,
+  drawSharesCalled,
+  drawSpot,
   expectedVerdict,
   heroShareAgainstAll,
   intBetween,
@@ -56,6 +62,7 @@ const CHECKED_CASES = 400;
 const BEHIND_CASES = 600;
 const LEGAL_CASES = 400;
 const RANGED_CASES = 3_000;
+const DRAW_CASES = 160;
 
 const ACTIONS: readonly CoachAction[] = ['fold', 'check', 'call', 'bet', 'raise'];
 const RANK: Readonly<Record<string, number>> = { raise: 4, bet: 4, call: 3, check: 2, fold: 1 };
@@ -119,6 +126,27 @@ function winnableFor(spot: RiverSpot, seat: number): number {
   return spot.prior + street.reduce((sum, chips) => sum + Math.min(chips, own), 0);
 }
 
+/** The pot the engine says hero can win, which is what a seat-state caller hands the Coach. */
+function enginePotOf(spot: RiverSpot): number {
+  const seats = [spot.hero, ...spot.opponents].map((seat, index) => ({
+    seat: index,
+    committedThisStreet: seat.committed,
+    status: seat.behind === 0 && index > 0 ? ('allIn' as const) : ('active' as const),
+  }));
+  const callAmount = Math.min(toCallOf(spot), spot.hero.behind);
+  return contestablePotFor({ seats, heroSeat: 0, callAmount, potTotal: potOf(spot) }).contestable;
+}
+
+/** Paid out chip by chip: what hero holding the best hand collects after calling, less the call. */
+function potFromActions(spot: RiverSpot): number {
+  const call = Math.min(toCallOf(spot), spot.hero.behind);
+  const stakes = [
+    { street: spot.hero.committed + call, strength: Number.POSITIVE_INFINITY, folded: false },
+    ...spot.opponents.map((seat) => ({ street: seat.committed, strength: 0, folded: false })),
+  ];
+  return seatZeroCollects(stakes, spot.prior) - call;
+}
+
 function spotInput(spot: RiverSpot, options: { legal?: readonly CoachAction[]; winnable?: boolean } = {}) {
   const input: CoachInput = {
     heroCards: parseCards(spot.hero.holding.cards),
@@ -129,7 +157,7 @@ function spotInput(spot: RiverSpot, options: { legal?: readonly CoachAction[]; w
       range: exactRange(parseCards(seat.holding.cards)),
     })),
     pot: potOf(spot),
-    contestablePot: winnablePotOf(spot),
+    contestablePot: enginePotOf(spot),
     toCall: toCallOf(spot),
     heroCommittedThisStreet: spot.hero.committed,
     heroStack: spot.hero.behind,
@@ -550,6 +578,8 @@ interface Gates {
   readonly outside: boolean;
   readonly foldRateHid: boolean;
   readonly abovePotHid: boolean;
+  /** The top row is past the pot, whichever gate hid it. */
+  readonly topAbovePot: boolean;
 }
 
 /**
@@ -592,6 +622,7 @@ function gatesOf(priced: Priced): Gates {
     outside,
     foldRateHid: foldRateGated(top),
     abovePotHid: abovePot(top) && !foldRateGated(top),
+    topAbovePot: abovePot(top),
   };
 }
 
@@ -633,6 +664,74 @@ test(`P09: the reading is never a line ahead only on the assumed fold rate or pa
   );
   assert.ok(foldRate >= 100 && pastPot >= 30, `fold rate ${foldRate}, past pot ${pastPot}`);
   assert.ok(ambiguous <= 60, `${ambiguous} cases sat on a threshold`);
+});
+
+function drawCase(spot: DrawSpot, shares: readonly number[], label: string): Priced {
+  const ledger: Ledger = {
+    heroCommitted: 0,
+    heroStack: spot.heroStack,
+    toCall: spot.level,
+    bigBlind: spot.bigBlind,
+    winnablePot: spot.prior + spot.level,
+    opponents: [{ committed: spot.level, behind: spot.villainBehind }],
+  };
+  const range: ParsedRange = {
+    notation: 'pairs and flush draws',
+    classes: [],
+    combos: spot.range.map((hand) => exactRange(parseCards(hand)).combos[0] as ParsedRange['combos'][number]),
+    fractionOfAllHands: spot.range.length / 1326,
+  };
+  const report = buildCoachReport({
+    heroCards: parseCards(spot.hero),
+    board: parseCards(DRAW_BOARD),
+    street: 'flop',
+    opponents: [{ label: 'villain', range }],
+    pot: ledger.winnablePot,
+    contestablePot: ledger.winnablePot,
+    toCall: spot.level,
+    heroCommittedThisStreet: 0,
+    heroStack: spot.heroStack,
+    opponentStacks: [{ behind: spot.villainBehind, committedThisStreet: spot.level }],
+    bigBlind: spot.bigBlind,
+  });
+  const calledValue = (row: Row) => {
+    const final = ledger.winnablePot + spot.level + 2 * (row.cost - spot.level);
+    const { whole, callers } = drawSharesCalled(spot, shares, ledger.winnablePot, row.cost);
+    return Math.min(whole, callers) * final - row.cost;
+  };
+  return { label, report, ledger, setAside: [], calledValue, exact: true, enumerated: false };
+}
+
+test(`P09: a size ahead of the hands that call it but behind the whole range is still set aside — property-tested (${DRAW_CASES} flop spots, seeds ${SPOT_SEED + 500_000}..${SPOT_SEED + 500_000 + DRAW_CASES - 1})`, (t) => {
+  let checked = 0;
+  let onlyByCallers = 0;
+  for (let n = 0; n < DRAW_CASES; n += 1) {
+    const seed = SPOT_SEED + 500_000 + n;
+    const spot = drawSpot(seeded(seed));
+    const shares = drawShares(spot);
+    const priced = drawCase(spot, shares, `draw seed ${seed}`);
+    const pot = priced.ledger.winnablePot;
+    // The oracle's calling set is only worth trusting if it is the set the Coach priced against.
+    for (const row of priced.report.candidates.filter(aggressive)) {
+      const { callers } = drawSharesCalled(spot, shares, pot, row.cost);
+      near(row.potShareIfCalled ?? Number.NaN, callers, `${priced.label}: ${row.to} called by`);
+    }
+    const gates = gatesOf(priced);
+    if (gates.ambiguous) continue;
+    checked += 1;
+    assert.equal(priced.report.suggestion.action, gates.reading.action, `${priced.label}: the reading`);
+    const top = [...priced.report.candidates].sort((a, b) => b.ev - a.ev)[0];
+    // Past the pot the other gate sets the row aside too, so only a spot under it can tell the mutant apart.
+    if (top === undefined || !gates.foldRateHid || gates.topAbovePot) continue;
+    const final = pot + spot.level + 2 * (top.cost - spot.level);
+    if (drawSharesCalled(spot, shares, pot, top.cost).callers * final - top.cost >= gates.measuredBest) {
+      onlyByCallers += 1;
+    }
+  }
+  t.diagnostic(
+    `checked ${checked}; top row ahead called by the callers, behind called by all: ${onlyByCallers}`,
+  );
+  assert.ok(checked >= DRAW_CASES - 5 && onlyByCallers >= 8, `checked ${checked}, ${onlyByCallers}`);
 });
 
 test(`P09: the size range is the unbroken run of eligible sizes within a big blind, one per cost — proved (exhaustive over the bundled scenarios); property-tested (${GENERATED_LABEL})`, (t) => {
@@ -726,7 +825,8 @@ test(`P06: every row is worth what the chips it can win pay out, against hero fo
   const reach = { outOfReach: 0, sidePot: 0, allInAggression: 0, capped: 0, layered: 0, rows: 0 };
   for (const { spot, report, label } of SPOTS) {
     const toCall = toCallOf(spot);
-    const winnable = winnablePotOf(spot);
+    const winnable = potFromActions(spot);
+    assert.equal(winnablePotOf(spot), winnable, `${label}: the oracle's own pot`);
     assert.equal(report.potTotal, potOf(spot), `${label}: pot`);
     // Chips past hero's cap are a side pot only when two opponents can still put chips above it.
     const cap = spot.hero.committed + Math.min(toCall, spot.hero.behind);
@@ -796,7 +896,7 @@ test(`P06: a call is priced as the chips it puts in, into the pot it can win, al
     priced += 1;
     if (owed > spot.hero.behind) short += 1;
     const call = owed > spot.hero.behind ? spot.hero.behind : owed;
-    const need = call / (winnablePotOf(spot) + call);
+    const need = call / (potFromActions(spot) + call);
     const { toCall, breakEvenEquity } = report.potOdds;
     if (toCall !== call || Math.abs(breakEvenEquity - need) > 1e-12) {
       failures.push(`${label}: toCall ${toCall} needs ${breakEvenEquity}, truth ${call} needs ${need}`);
@@ -868,7 +968,7 @@ test(`P06: a call with seats still to match names their chips, only when each ca
     if (cannotPay && !allIn) reach.cannotPay += 1;
     if (match !== null) {
       reach.named += 1;
-      const pot = winnablePotOf(spot) + call + owing.reduce((sum, seat) => sum + level - seat.committed, 0);
+      const pot = potFromActions(spot) + call + owing.reduce((sum, seat) => sum + level - seat.committed, 0);
       assert.equal(Number(match[1] ?? 1), owing.length, `seed ${seed}: seats named`);
       near(Number(match[2]), pot, `seed ${seed}: pot if they call`);
       const need = (100 * call) / pot;
