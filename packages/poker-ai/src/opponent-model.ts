@@ -90,7 +90,7 @@ export interface PublicActionEvent {
   readonly seat: number;
   readonly street: ObservableStreet;
   readonly action: ObservableAction;
-  /** Chips needed to match, 0 when checking was free. Only the sign is used, so it may be uncapped. */
+  /** What the seat could put in to call, capped at its stack, as `PlayerView.amountToCall`. 0 when free. */
   readonly toCall: number;
   /** Total pot before the action, including this street's commitments. */
   readonly potBefore: number;
