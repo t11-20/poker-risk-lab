@@ -291,7 +291,7 @@ describe('the ledger: a chip nobody still holding cards matched goes back to who
 });
 
 const RETIRE_SEED = 2101;
-const RETIRE_CASES = 120;
+const RETIRE_CASES = 360;
 
 describe(
   'P01 / P16 / invariant 21: a retired practice table plays its hand out and settles it once',
@@ -335,6 +335,10 @@ describe(
               const toAct = view?.seats.find((seat) => seat.seat === view.toAct)?.playerId;
               if (!(await step(room.table, toAct === learner.userId ? forced : PASSIVE))) break;
               if (toAct === learner.userId) break;
+            }
+            // Every eighth case the learner stands at once, which the 1 in 8 stand below reaches too rarely.
+            if (index % 8 === 2 && room.table.handInProgress && room.table.seatOf(learner.userId) !== null) {
+              await test.registry.standFromTable(made.id, learner.userId);
             }
             for (let guard = 0; guard < 40 && rng.below(2) !== 0; guard += 1) {
               if (rng.below(8) === 0 && room.table.seatOf(learner.userId) !== null) {
@@ -439,20 +443,24 @@ describe(
           }
         }
         t.diagnostic(JSON.stringify(Object.fromEntries([...reach].sort())));
+        // Each floor is at most half the least that seeds 2101 to 2120 reached, so a change to the deal
+        // stream fails an invariant rather than a floor.
         const floors: [string, number][] = [
-          ['2-handed', 20],
-          ['3-handed', 40],
-          ['no hand in progress', 3],
-          ['a departed fold archived', 20],
-          ['contested showdown', 5],
+          ['2-handed', 60],
+          ['3-handed', 120],
+          ['no hand in progress', 60],
+          ['a departed fold archived', 36],
+          ['contested showdown', 70],
         ];
         for (const street of ['preflop', 'flop', 'turn', 'river']) {
           floors.push([`${street}: learner holding cards, to act`, 1]);
           floors.push([`${street}: learner holding cards, not to act`, 1]);
         }
-        floors.push(['any street: learner already folded', 4]);
-        floors.push(['any street: learner already stood', 4]);
-        floors.push(['any street: learner all-in, others still to act', 4]);
+        floors.push(['any street: learner holding cards, to act', 15]);
+        floors.push(['any street: learner holding cards, not to act', 17]);
+        floors.push(['any street: learner already folded', 16]);
+        floors.push(['any street: learner already stood', 12]);
+        floors.push(['any street: learner all-in, others still to act', 20]);
         floors.push(['2-handed, any street: learner holding cards, to act', 3]);
         for (const [key, floor] of floors) {
           assert.ok((reach.get(key) ?? 0) >= floor, `${key}: reached ${reach.get(key) ?? 0}, floor ${floor}`);
@@ -524,7 +532,7 @@ function dealable(table: LiveTable): boolean {
 }
 
 const UNITS_SEED = 2001;
-const UNITS_SEQUENCES = 60;
+const UNITS_SEQUENCES = 120;
 
 describe(
   'P16 / invariant 20: units are the stacks of tables the learner sat at, after hands are played',
@@ -786,15 +794,16 @@ describe(
           });
         }
         t.diagnostic(JSON.stringify(Object.fromEntries([...reach].sort())));
+        // At most half the least that seeds 2001 to 2020 reached; the rebuy keys are scripted.
         const floors: [string, number][] = [
-          ["a hand moved the learner's chips", 20],
-          ['units over moved chips', 30],
-          ['units summed over two tables with moved chips', 3],
-          ['reset with moved chips', 3],
-          ['reset during a hand', 3],
-          ['stood holding cards', 3],
-          ['retired with moved chips', 2],
-          ['bust', 2],
+          ["a hand moved the learner's chips", 96],
+          ['units over moved chips', 140],
+          ['units summed over two tables with moved chips', 18],
+          ['reset with moved chips', 10],
+          ['reset during a hand', 16],
+          ['stood holding cards', 15],
+          ['retired with moved chips', 3],
+          ['bust', 11],
           ['rebuy at 0', 1],
           ['rebuy refused: units short', 1],
           ['identity deferred: a rebuy not yet settled', 1],
