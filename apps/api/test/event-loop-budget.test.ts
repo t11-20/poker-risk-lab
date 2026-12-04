@@ -146,12 +146,13 @@ async function assertLoopStaysFree<T>(
     if (stalledMs <= LOOP_BUDGET_MS) return result;
     assert.ok(
       stalledMs <= OFF_CPU_CEILING_MS,
-      `${what}: the event loop stalled ${stalledMs.toFixed(1)}ms without computing, longer than the ` +
+      `${what}: the event loop stalled ${stalledMs.toFixed(1)}ms within the CPU budget, longer than the ` +
         `${OFF_CPU_CEILING_MS}ms any descheduling has reached (${described(probe)})`,
     );
     stalls.push(described(probe));
     note(
-      `${what}: attempt ${tried} of ${ATTEMPTS} stalled without computing, so it runs again: ${described(probe)}`,
+      `${what}: attempt ${tried} of ${ATTEMPTS} stalled within the CPU budget, so it runs again: ` +
+        described(probe),
     );
   }
   assert.fail(
@@ -703,7 +704,7 @@ describe('the loop probe tells computation and waiting apart from descheduling',
           });
         },
       ),
-      /stalled [\d.]+ms without computing, longer than the 250ms any descheduling has reached/u,
+      /stalled [\d.]+ms within the CPU budget, longer than the 250ms any descheduling has reached/u,
     );
     assert.equal(attempts, 1, 'a stall past the ceiling is never retried');
   });
@@ -743,6 +744,6 @@ describe('the loop probe tells computation and waiting apart from descheduling',
     );
     assert.equal(result, 2, 'the clean attempt supplies the result');
     assert.equal(notes.length, 1, 'the discarded attempt is reported');
-    assert.match(notes[0] ?? '', /attempt 1 of 3 stalled without computing/u);
+    assert.match(notes[0] ?? '', /attempt 1 of 3 stalled within the CPU budget/u);
   });
 });
