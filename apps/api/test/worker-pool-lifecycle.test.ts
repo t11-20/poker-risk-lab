@@ -1,10 +1,16 @@
 /**
- * Shared-pool lifecycle covering close/restart, crash, warmup, and `/ready` staying 503 until the threads
- * have built their strength table. `calc.test.ts` covers sharding, the queue bound and the deadline.
+ * Shared-pool lifecycle covering close/restart, crash, the warmup's CPU deadline, and `/ready` staying
+ * 503 until the threads have built their strength table. `calc.test.ts` covers sharding, the queue
+ * bound and the deadline.
  */
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { closeSync, constants, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { parseCards } from '@prl/poker-engine';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, registerRoutes } from '../src/app.ts';
@@ -19,6 +25,7 @@ import {
   getSharedPool,
   peekSharedPool,
   sharedPoolReadiness,
+  type WarmupProgress,
   WorkerPool,
 } from '../src/workers/pool.ts';
 
@@ -168,6 +175,189 @@ describe('a worker that dies mid-task', () => {
     } finally {
       await pool.close();
       assert.equal(pool.stats().workers, 0);
+    }
+  });
+});
+
+function warmupFixture(mode: 'spin' | 'silent' | 'starved' | 'trickle'): URL {
+  return new URL(`./helpers/warmup-${mode}-worker.mjs`, import.meta.url);
+}
+
+/**
+ * A thread blocked opening a FIFO with no writer. Node answers `cpuUsage()` on the thread itself, so
+ * this one never answers, and `terminate()` cannot stop it until `release` opens the other end.
+ */
+function blockedThreadFixture(): { readonly workerUrl: URL; readonly release: () => void } {
+  const dir = mkdtempSync(join(tmpdir(), 'prl-warmup-fifo-'));
+  const pipe = join(dir, 'pipe');
+  execFileSync('mkfifo', [pipe]);
+  const entry = join(dir, 'blocked-worker.mjs');
+  writeFileSync(
+    entry,
+    "import { readFileSync } from 'node:fs';\n" +
+      "import { parentPort } from 'node:worker_threads';\n" +
+      `parentPort.on('message', () => { readFileSync(${JSON.stringify(pipe)}); });\n`,
+  );
+  const release = (): void => {
+    try {
+      closeSync(openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK));
+    } catch (error) {
+      // ENXIO: no thread is waiting on the pipe, so there is nothing to release.
+      if ((error as NodeJS.ErrnoException).code !== 'ENXIO') throw error;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  };
+  return { workerUrl: pathToFileURL(entry), release };
+}
+
+/** A guard that stopped working would leave the warmup pending for ever, so it must fail, not hang. */
+function settlesWithin<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const pending = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`warmup still pending after ${ms} ms`)), ms);
+  });
+  return Promise.race([promise, pending]).finally(() => clearTimeout(timer));
+}
+
+function rejectsAsTimeout(pattern: RegExp): (error: unknown) => true {
+  return (error) => {
+    assert.ok(isAppError(error), `expected an AppError, got ${String(error)}`);
+    assert.equal(error.code, 'computation_timeout');
+    assert.match(error.message, pattern);
+    return true;
+  };
+}
+
+describe('warmup is bounded by CPU spent, not by wall time', () => {
+  it('waits out a thread that is slow only because the machine is busy', async () => {
+    const pool = new WorkerPool({ size: 2, timeoutMs: 1_000, workerUrl: warmupFixture('starved') });
+    const started = performance.now();
+    const progress: WarmupProgress[] = [];
+    try {
+      await pool.warm(
+        { cpuMs: 1_500, checkIntervalMs: 500, minProgressMs: 5 },
+        { onProgress: (report) => progress.push(report) },
+      );
+      const elapsed = performance.now() - started;
+      assert.ok(
+        elapsed > 1_500,
+        `the fixture must outlast the budget in wall time; took ${Math.round(elapsed)} ms`,
+      );
+      assert.equal(pool.stats().timedOut, 0);
+      assert.equal(pool.stats().workers, 2, 'a slow warmup must keep its threads');
+      // A slow boot must be visible in the log while it is slow, not only once it ends.
+      assert.ok(progress.length >= 2, `expected progress from each check; got ${progress.length}`);
+      for (const report of progress) {
+        assert.ok(report.cpuMs > 0 && report.cpuMs <= 1_500, `cpuMs out of range: ${report.cpuMs}`);
+        // Timers may fire a few ms early against `performance.now()`.
+        assert.ok(report.elapsedMs >= 450, `elapsedMs before the first check: ${report.elapsedMs}`);
+      }
+    } finally {
+      await pool.close();
+    }
+  });
+
+  it('keeps checking when the progress hook throws', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('starved') });
+    let calls = 0;
+    try {
+      await pool.warm(
+        { cpuMs: 1_500, checkIntervalMs: 500, minProgressMs: 5, wallMs: 60_000 },
+        {
+          onProgress: () => {
+            calls += 1;
+            throw new Error('a logger failed');
+          },
+        },
+      );
+      assert.ok(calls >= 2, `a throwing hook must not stop the checks; it was called ${calls} time(s)`);
+      assert.equal(pool.stats().timedOut, 0);
+    } finally {
+      await pool.close();
+    }
+  });
+
+  it('charges a reused thread only for the CPU of this warmup', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('starved') });
+    try {
+      // Each warmup uses at most 0.5 s of CPU, so two on one thread exceed 0.8 s together.
+      await pool.warm({ cpuMs: 800, checkIntervalMs: 500, minProgressMs: 5 });
+      await pool.warm({ cpuMs: 800, checkIntervalMs: 500, minProgressMs: 5 });
+      assert.equal(pool.stats().timedOut, 0);
+    } finally {
+      await pool.close();
+    }
+  });
+
+  it('fails a thread that spins past its CPU budget', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('spin') });
+    try {
+      await assert.rejects(
+        () => settlesWithin(pool.warm({ cpuMs: 300, checkIntervalMs: 200, minProgressMs: 2 }), 20_000),
+        rejectsAsTimeout(/\(warmup\) used \d+ ms of CPU, over its 300 ms budget/),
+      );
+      assert.equal(pool.stats().workers, 0, 'the spinning thread must be terminated');
+    } finally {
+      await pool.close();
+    }
+  });
+
+  it('fails a thread that never answers and uses no CPU', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('silent') });
+    const started = performance.now();
+    try {
+      await assert.rejects(
+        () => settlesWithin(pool.warm({ cpuMs: 15_000, checkIntervalMs: 200, minProgressMs: 5 }), 20_000),
+        rejectsAsTimeout(/\(warmup\) gained \d+ ms of CPU in 200 ms, so it is blocked/),
+      );
+      const elapsed = performance.now() - started;
+      assert.ok(
+        elapsed < 5_000,
+        `a blocked thread must be caught within a few checks; took ${Math.round(elapsed)} ms`,
+      );
+      assert.equal(pool.stats().workers, 0, 'the blocked thread must be terminated');
+    } finally {
+      await pool.close();
+    }
+  });
+  it('fails a thread blocked in a native call, which never answers a CPU check', async () => {
+    const blocked = blockedThreadFixture();
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: blocked.workerUrl });
+    const started = performance.now();
+    try {
+      await assert.rejects(
+        () => settlesWithin(pool.warm({ cpuMs: 15_000, checkIntervalMs: 200, minProgressMs: 5 }), 10_000),
+        rejectsAsTimeout(/\(warmup\) did not report its CPU time within 200 ms, so it is blocked/),
+      );
+      const elapsed = performance.now() - started;
+      assert.ok(
+        elapsed < 2_000,
+        `a thread that cannot answer must be caught within a few checks; took ${Math.round(elapsed)} ms`,
+      );
+    } finally {
+      // Before `close`, which waits for a thread that only a writer on the pipe can unblock.
+      blocked.release();
+      await settlesWithin(pool.close(), 5_000);
+    }
+  });
+
+  it('fails a thread that keeps gaining CPU but never finishes, at the wall-clock backstop', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('trickle') });
+    const started = performance.now();
+    try {
+      await assert.rejects(
+        () =>
+          settlesWithin(
+            pool.warm({ cpuMs: 60_000, checkIntervalMs: 500, minProgressMs: 5, wallMs: 1_500 }),
+            10_000,
+          ),
+        rejectsAsTimeout(/\(warmup\) was still running after 1500 ms of wall time/),
+      );
+      const elapsed = performance.now() - started;
+      assert.ok(elapsed >= 1_450, `the backstop fired early, after ${Math.round(elapsed)} ms`);
+      assert.equal(pool.stats().workers, 0, 'the thread must be terminated');
+    } finally {
+      await pool.close();
     }
   });
 });

@@ -34,6 +34,12 @@ const GRACE_MS = 4_500;
 const COMPUTE_GRACE_MS = 25_000;
 const WEB_ORIGIN = 'http://localhost:3000';
 
+/**
+ * Only a backstop for a boot that hangs: the server bounds its own warmup by CPU spent, and the
+ * warmup alone took 44 s with 40 busy loops on ten cores. Matches `keyboard-audit.mjs`'s `--ready-timeout`.
+ */
+const LISTEN_BACKSTOP_MS = 120_000;
+
 /** `ChildProcessWithoutNullStreams` would claim a `stdin` this child does not have. */
 type PipedChild = ChildProcessByStdio<null, Readable, Readable>;
 
@@ -102,8 +108,12 @@ async function startServer(
 
   const port = await new Promise<number>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error(`the server did not report a listening address in 20s. Output:\n${text}`));
-    }, 20_000);
+      reject(
+        new Error(
+          `the server did not report a listening address in ${LISTEN_BACKSTOP_MS / 1_000}s. Output:\n${text}`,
+        ),
+      );
+    }, LISTEN_BACKSTOP_MS);
     timer.unref();
     const check = (): void => {
       const match = /"address":"http:\/\/127\.0\.0\.1:(\d+)"/.exec(text);
@@ -206,7 +216,8 @@ function assertCleanExit(
 
 describe('SIGTERM with a request in flight on a keep-alive socket', () => {
   it('answers the request, exits 0, and does not wait out the grace', async () => {
-    const server = await startServer();
+    // The drain waits for the calculation, which took 1.0 to 1.5 s with 30 busy loops on ten cores.
+    const server = await startServer(COMPUTE_GRACE_MS);
     await waitUntilReady(server.port);
     const { cookie, token } = await csrfCredentials(server.port);
 
@@ -216,7 +227,9 @@ describe('SIGTERM with a request in flight on a keep-alive socket', () => {
     const socket = connect(server.port, '127.0.0.1');
     socket.setNoDelay(true);
     let received = '';
+    let answeredAt = Number.NaN;
     socket.on('data', (chunk: Buffer) => {
+      if (received === '') answeredAt = performance.now();
       received += chunk.toString('utf8');
     });
     await new Promise<void>((resolve, reject) => {
@@ -250,7 +263,13 @@ describe('SIGTERM with a request in flight on a keep-alive socket', () => {
       `the in-flight request must be answered: ${received.slice(0, 200)}`,
     );
     assert.match(received, /"heroEquity"/, 'and answered with the calculation, not an error body');
-    assertCleanExit(exit, server.output());
+    assertCleanExit(exit, server.output(), COMPUTE_GRACE_MS, COMPUTE_GRACE_MS);
+    const trailingMs = exit.at - answeredAt;
+    assert.ok(
+      trailingMs < GRACE_MS / 3,
+      `the process took ${trailingMs.toFixed(0)}ms to exit after answering; ` +
+        'the answered keep-alive socket must be dropped, not waited out',
+    );
   });
 
   it('exits 0 with a worker-thread calculation still running, and leaves no thread behind', async () => {
