@@ -148,6 +148,7 @@ export {
   unbiasedInt,
 } from './rng.ts';
 export { commitToDeck, commitToKnownDeck, createSecureRandom } from './secure-random.ts';
+export { STAKE_REFUSALS, type StakeField, type Stakes, stakeProblems } from './stakes.ts';
 
 export type {
   Action,

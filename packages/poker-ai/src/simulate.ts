@@ -25,6 +25,7 @@ import {
   type RandomSource,
   redactFor,
   seatAt,
+  stakeProblems,
   startHand,
   type TableConfig,
 } from '@prl/poker-engine';
@@ -160,18 +161,22 @@ function validateConfig(config: SimulationConfig): void {
       throw new SimulationError(`${name} must be a positive integer, received ${String(value)}`);
     }
   }
-  if (config.bigBlind < config.smallBlind) {
-    throw new SimulationError('bigBlind must be at least smallBlind');
+  const ante = config.ante ?? 0;
+  // The engine's own rule, checked here so a bad table is a SimulationError and not a failed deal.
+  const [problem] = Object.entries(
+    stakeProblems({ smallBlind: config.smallBlind, bigBlind: config.bigBlind, ante }),
+  );
+  if (problem !== undefined) {
+    const [field, refusal] = problem;
+    throw new SimulationError(
+      `${field} ${refusal}, received small blind ${config.smallBlind}, big blind ${config.bigBlind}, ante ${ante}`,
+    );
   }
   if (config.startingStack < config.bigBlind) {
     throw new SimulationError(
       `startingStack ${config.startingStack} is below one big blind, so every hand would be an ` +
         'all-in blind post and the run would measure the blind structure rather than the styles',
     );
-  }
-  const ante = config.ante ?? 0;
-  if (!Number.isInteger(ante) || ante < 0) {
-    throw new SimulationError(`ante must be a non-negative integer, received ${String(ante)}`);
   }
   const samples = config.equitySamples;
   if (samples !== undefined && (!Number.isInteger(samples) || samples < 1)) {
