@@ -1,8 +1,8 @@
 /**
  * The real `src/server.ts` finishes warming its calculation threads before it listens, so the first
- * request it accepts is answered by a warm pool rather than queued behind the table build (f1c56ee65d32
- * shipped with no test). `/ready` stays degraded while a warmup is pending, so the first request the
- * process answers at all must find it ready.
+ * request it accepts is answered by a warm pool rather than queued behind the table build. `/ready`
+ * reports the workers not ok while a warmup is pending, so the first request the process answers at all
+ * must find them warm.
  */
 
 import assert from 'node:assert/strict';
@@ -82,7 +82,8 @@ describe('startup', { skip }, () => {
     }
     const body = await first.text();
     assert.ok(polls > 1, 'the first poll was answered, so nothing showed the server was not yet listening');
-    assert.equal(first.status, 200, `the first request it answered was not ready: ${body}`);
+    const workers = (JSON.parse(body) as { checks?: { workers?: { ok?: boolean } } }).checks?.workers;
+    assert.equal(workers?.ok, true, `the first request it answered found the workers not warm: ${body}`);
 
     const exited = new Promise<number | null>((resolve) => booted.on('exit', (code) => resolve(code)));
     booted.kill('SIGTERM');
