@@ -1,6 +1,6 @@
 /**
- * Prices a spot off the main thread, because a first `top:NN` range builds a preflop ordering that
- * takes about three seconds and the page has to keep taking keystrokes meanwhile. Loaded same-origin,
+ * Prices a spot off the main thread, because an analysis samples or enumerates run-outs (a flop spot
+ * is about 40 ms in Node) and the page has to keep taking keystrokes meanwhile. Loaded same-origin,
  * which `worker-src 'self'` permits.
  */
 

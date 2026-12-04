@@ -3,8 +3,8 @@
  * The API and the chat bot both call this, so every figure-deciding question is answered once.
  * Seat labels count from one, as everywhere else a learner sees a seat number.
  *
- * Ranges come back described, not expanded. Expanding `top:NN` builds the preflop ordering (about
- * three seconds the first time on a thread), so `coachInputFor` does it on a calculator thread.
+ * Ranges come back described, not expanded, so the view can be read on the event loop and
+ * `coachInputFor` expands them on the calculator thread that runs the analysis.
  */
 
 import { type Card, contestablePotFor, type PlayerView, type SeatIndex } from '@prl/poker-engine';

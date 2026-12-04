@@ -554,7 +554,7 @@ test('a page with one wrong byte, width, tag or rule is caught (NEGATIVE CONTROL
       '| 3 | context length | 2 | the number of bytes in the UTF-8 context (',
     ],
     ['citation', '`LEAF_COUNT`, `commitment.ts:27`', '`LEAF_COUNT`, `commitment.ts:28`'],
-    ['wrapped citation', 'build-review.ts:314`', 'build-review.ts:315`'],
+    ['wrapped citation', 'build-review.ts:313`', 'build-review.ts:314`'],
     ['proof length', '| proof length | `6` |', '| proof length | `5` |'],
     ['pairing', '| `k` | `2k` | `2k + 1` |', '| `k` | `2k + 1` | `2k` |'],
     [

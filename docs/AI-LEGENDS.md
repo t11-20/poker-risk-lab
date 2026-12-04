@@ -641,7 +641,7 @@ Stated without hedging, in the manner of `docs/THREAT-MODEL.md` §9.
 | What is a legal action, and why? | `packages/poker-engine/src/betting.ts` |
 | Where does the injected randomness come from? | `packages/poker-engine/src/rng.ts` |
 | How is equity computed, exactly or sampled? | `packages/poker-math/src/equity.ts` |
-| Why is the hand-strength ordering computed rather than copied? | `packages/poker-math/src/hand-ranking.ts` |
+| Why is the hand-strength ordering computed rather than copied? | `packages/poker-math/src/strength-table.ts` |
 | Why styles rather than people? | [ADR 0011](adr/0011-strategy-profiles-not-celebrity-simulation.md) |
 | Why probabilistic, and why no LLM? | [ADR 0012](adr/0012-probabilistic-policies-and-no-llm-in-the-loop.md) |
 | What is *not* claimed? | §12 above, and `docs/THREAT-MODEL.md` §9 |
