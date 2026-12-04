@@ -8,10 +8,14 @@ outside the project could write their own verifier for a published reveal. The c
 `positions.ts` or `secure-random.ts` is in that same directory. Where this page and the code
 disagree, the code is right.
 
-`packages/poker-engine/test/commitment-format-doc.test.ts` reads this file. It builds its own tree
-from the tables and the example below, using SHA-256 and nothing from the engine, and checks that
-the engine produces the same values. If you change the format, that test fails until this page is
-changed to match.
+`packages/poker-engine/test/commitment-format-doc.test.ts` reads this file, but not all of it. It
+reads the constants table, the three byte tables, the pairing table under [Tree](#tree), the step and
+refusal tables under [Proof](#proof), the context template, the blocks of both position examples and
+of the worked example, and every citation written as a name followed by a file and line. From the
+tables alone, using SHA-256 and nothing from the engine, it builds the example tree and checks every
+one of its 52 proofs, and it checks that the engine gives the same values. If you change any of
+those, the test fails until this page matches. It does not read the other prose, so a sentence
+outside them can go out of date without the test noticing.
 
 ## Constants
 
@@ -89,29 +93,47 @@ off as a leaf, which is the classic Merkle second-preimage attack.
 
 ## Tree
 
-The 64 leaves are in position order. Each level pairs index `2k` (left) with `2k + 1` (right) to make
-index `k` on the level above, so the levels have 64, 32, 16, 8, 4, 2 and then 1 node. The last one
-is the root (`buildLevels`, `commitment.ts:146`). A level can never have an odd number of nodes,
-because the padding takes the 52 cards up to a power of two. The builder throws on an odd level
-rather than duplicating or promoting a node (`commitment.ts:154`).
+The 64 leaves are in position order. Each level pairs two nodes to make node `k` on the level above:
+
+| Node | Left child | Right child |
+| --- | --- | --- |
+| `k` | `2k` | `2k + 1` |
+
+So the levels have 64, 32, 16, 8, 4, 2 and then 1 node. The last one is the root (`buildLevels`,
+`commitment.ts:146`). A level can never have an odd number of nodes, because the padding takes the
+52 cards up to a power of two. The builder throws on an odd level rather than duplicating or
+promoting a node (`commitment.ts:154`).
 
 ## Proof
 
 A proof is the six sibling hashes from the leaf up to the root (`buildProof`, `commitment.ts:164`).
-To check one, start from the leaf hash at index `i`. For each sibling in turn, if `i` is even the
-next hash is `node(current, sibling)`, and if `i` is odd it is `node(sibling, current)`. Then halve
-`i`, rounding down. A proof is valid when the final hash equals the root (`commitment.ts:293`–`300`).
+To check one, start from the leaf hash at index `i`. For each sibling in turn, take the next hash
+from this table, then halve `i`, rounding down. A proof is valid when the final hash equals the root
+(`commitment.ts:293`–`300`).
 
-`verifyDeckReveal` (`commitment.ts:237`) first refuses a version other than `prl-deck-v2`, an
-algorithm other than `sha256`, and a root that is not 64 lowercase hex characters
+| `i` | Next hash |
+| --- | --- |
+| even | `node(current, sibling)` |
+| odd | `node(sibling, current)` |
+
+`verifyDeckReveal` (`commitment.ts:237`) checks the reveal's commitment first, in rows 1 to 3 below
 (`commitment.ts:239`–`247`). It then takes the cards in order. Each card is checked and then hashed
-before the next one is looked at, and a card is refused for any of these reasons:
+before the next one is looked at. These are all the refusals, in the order the engine checks them,
+with the reason it gives (`…` stands for a value):
 
-- a position outside 0 to 51, or a position already revealed
-- a card outside 0 to 51, or a card already revealed at another position
-- a salt that is not 64 lowercase hex characters
-- a proof that does not have exactly six siblings, or a sibling that is not 64 lowercase hex characters
-- a proof that does not lead to the root
+| # | Refused when | Reason |
+| --- | --- | --- |
+| 1 | the version is not `prl-deck-v2` | `unsupported commitment version …` |
+| 2 | the algorithm is not `sha256` | `unsupported algorithm …` |
+| 3 | the root is not 64 lowercase hex characters | `root is not a 32-byte hex hash` |
+| 4 | a position is not a whole number from 0 to 51 | `invalid deck position …` |
+| 5 | a position was already revealed | `deck position … revealed twice` |
+| 6 | a card is not a whole number from 0 to 51 | `invalid card id …` |
+| 7 | a card was already revealed at another position | `card … revealed at two positions` |
+| 8 | a salt is not 64 lowercase hex characters | `salt for position … is not 32 hex bytes` |
+| 9 | a proof does not have exactly six siblings | `proof for position … has … hashes, expected …` |
+| 10 | a sibling is not 64 lowercase hex characters | `proof for position … is malformed` |
+| 11 | the proof does not lead to the root | `position … does not prove against the published root` |
 
 The first refusal ends the check. Its `verifiedIndices` lists the positions that had already passed.
 A reveal with no cards passes, with `verifiedIndices` empty.
@@ -124,10 +146,16 @@ the published `commitmentRoot`, and `reveal.commitment.context` with the publish
 
 ## Which positions a hand deals and reveals
 
+- **Who is dealt in.** A seat is dealt in when its player is not sitting out and has chips
+  (`playing`, `machine.ts:115`). Any other seat, occupied or not, gets no cards and no positions.
 - **Hole cards.** Cards are dealt one at a time and the table goes round twice. The first card goes
-  to the first occupied seat after the button, and the button is dealt last (`machine.ts:251`–`268`,
-  `orderFrom` in `positions.ts:34`). With `n` players, position `p` goes to seat number `p mod n`
-  in that order, counting from 0, so positions `0` to `2n − 1` are the hole cards.
+  to the first seat dealt in clockwise after the button seat (`machine.ts:251`–`268`, `orderFrom` in
+  `positions.ts:34`). If the button seat is dealt in, it gets the last card of each round. Under the
+  dead-button rule the button can be a seat that is not dealt in, because the live table passes the
+  blinds in rather than deriving them from the button (`blinds`, `apps/api/src/rooms/table.ts:574`;
+  `resolveBlinds`, `machine.ts:126`). Then the order still starts after the button seat, and the
+  button gets nothing. With `n` seats dealt in, position `p` goes to seat number `p mod n` in that
+  order, counting from 0, so positions `0` to `2n − 1` are the hole cards.
 - **Board.** The board comes next, from positions `2n` (flop) to `2n + 4` (river): three cards for
   the flop, one for the turn and one for the river (`machine.ts:49`, `:474`).
 - **Burn cards.** There are none. No position is skipped, so no burn card is ever committed to or
@@ -146,11 +174,31 @@ board positions: 6, 7, 8, 9, 10
 revealed positions: 0, 1, 3, 4, 6, 7, 8, 9, 10
 ```
 
+Here is a dead button: seat 0 has the button but nobody in it, seat 4 is sitting out and seat 5 has
+no chips.
+
+```text
+dealt in: 1, 2, 3
+sitting out: 4
+no chips: 5
+button: 0
+blinds: 1, 2
+deal order: 1, 2, 3
+hole positions: seat 1 = 0, 3; seat 2 = 1, 4; seat 3 = 2, 5
+```
+
 ## Reveal on the wire
 
 The hand-review response carries `commitmentRoot`, `commitmentContext` and `reveal`
-(`packages/contracts/src/api-types.ts:404`). `reveal` is a `DeckReveal` (`commitment.ts:61`). Each
-card in it gives its `index` (the deck position), its `card` id, its `saltHex` and its `proof`.
+(`packages/contracts/src/api-types.ts:404`). `reveal` is a `DeckReveal` (`commitment.ts:61`) or
+`null`, and the contract types it as `unknown` (`reveal`, `packages/contracts/src/api-types.ts:409`).
+The server sends `null` (`checkReveal`, `apps/api/src/review/build-review.ts:364`) when the hand has
+no stored reveal, and when the stored one fails its own checks: the wrong shape, another hand's root
+or context, a complete reveal, or a malformed proof (`revealFromJson`,
+`apps/api/src/review/build-review.ts:314`). A `null` reveal proves nothing either way, and
+`verification.reason` says why it is missing. It is not the same as a reveal whose `cards` list is
+empty, which is what a hand that ends before the flop with no showdown publishes. Each card in a
+`DeckReveal` gives its `index` (the deck position), its `card` id, its `saltHex` and its `proof`.
 `complete` is true only when all 52 positions are revealed. The engine only does that in
 `revealEverything` (`commitment.ts:228`), which is an end-of-session audit and is never used to
 publish a hand.
@@ -164,14 +212,15 @@ come from the secure random source (`secure-random.ts:44`).
 context: room_1:42:hand_0042
 deck: deck[i] = (7 × i) mod 52
 salt: salt[i] = SHA-256(UTF-8("deck-format-example-salt-" ‖ decimal i))
+revealed positions: 1
 leaf 0 preimage: 0070726c2d6465636b2d763200000013726f6f6d5f313a34323a68616e645f3030343200000000d968f955a27f57ead1acee7574fe82197588fd863922808c6c7a4ee1916c548700
 leaf 0: dd1b9c0ad7c2ecc19b266a3609b300bc1b489f6493b0d0b4f0ecb958a512d13d
 padding leaf 52: c38c7af7b513cfa71c15fcb98bf8ebb2547e8d93ed34c92e37ec19a406dba102
 root: 2ac2deea7e0d7e9472efacd007c7cf239f6507be937af6d04ff52439143c5c1d
 ```
 
-Here is the reveal for position 1, which holds card 7 (`3s`). The position is odd, so the first
-sibling (leaf 0) goes on the left:
+Here is the reveal for position 1, which holds card 7 (`3s`). Its first sibling is leaf 0, and the
+step table under [Proof](#proof) gives the order in which to hash the two:
 
 ```json
 {
