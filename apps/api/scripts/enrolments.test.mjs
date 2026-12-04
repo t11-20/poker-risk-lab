@@ -789,7 +789,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     );
     assert.equal((await enrolmentRows(cohortKey)).length, 0);
 
-    const started = Date.now();
+    // The CLI stamps with the database now(), whose clock can run apart from this one (Postgres in a VM).
+    const dbNow = async () => (await sql`select clock_timestamp() as at`)[0].at.getTime();
+    const started = await dbNow();
     const openKey = key();
     const open = runCli([
       'cohort-create',
@@ -820,7 +822,8 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     const printed = /from (\S+) until 2099-06-01T00:00:00\.000Z, exclusive \(UTC\)/u.exec(fromNow.output);
     assert.ok(printed, fromNow.output);
     const from = new Date(printed[1]).getTime();
-    assert.ok(from >= started && from <= Date.now(), `${printed[1]} is not when the grant was read`);
+    const finished = await dbNow();
+    assert.ok(from >= started && from <= finished, `${printed[1]} is not when the grant was read`);
   });
 
   it("writes the RUNBOOK example's last day as the following UTC midnight (REGRESSION)", async () => {

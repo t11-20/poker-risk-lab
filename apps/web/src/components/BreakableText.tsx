@@ -1,23 +1,12 @@
 'use client';
 
-import { type ReactNode, useSyncExternalStore } from 'react';
+import { useMediaQuery } from '@prl/ui';
+import type { ReactNode } from 'react';
 
 import { breakEnds } from '../lib/break-ends.ts';
 
-function mediaQuery(query: string) {
-  return {
-    subscribe(onChange: () => void) {
-      const media = window.matchMedia(query);
-      media.addEventListener('change', onChange);
-      return () => media.removeEventListener('change', onChange);
-    },
-    matches: () => window.matchMedia(query).matches,
-  };
-}
-
-const compact = mediaQuery('(width < 22.5em)');
-const phone = mediaQuery('(width < 24em)');
-const serverMatches = () => false;
+const COMPACT_QUERY = '(width < 22.5em)';
+const PHONE_QUERY = '(width < 24em)';
 
 interface BreakableTextProps {
   readonly children: string;
@@ -31,8 +20,7 @@ export function BreakableText({
   breakOnPhone = false,
   breakAtEnd = false,
 }: BreakableTextProps): ReactNode {
-  const { subscribe, matches } = breakOnPhone ? phone : compact;
-  const needsBreaks = useSyncExternalStore(subscribe, matches, serverMatches);
+  const needsBreaks = useMediaQuery(breakOnPhone ? PHONE_QUERY : COMPACT_QUERY);
   if (!needsBreaks) return children;
 
   const ends = breakEnds(children);

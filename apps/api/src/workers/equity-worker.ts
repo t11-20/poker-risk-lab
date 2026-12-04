@@ -25,10 +25,7 @@ import {
   topPercentRange,
 } from '@prl/poker-math';
 
-/**
- * Descriptors, not expanded combos. `topPercent` needs the 3 s strength table, which must not run
- * on the main thread, and the other kinds expand deterministically from the string.
- */
+/** Descriptors, not expanded combos, because every kind expands deterministically on the thread. */
 export type WireRange =
   | { readonly kind: 'exact'; readonly label: string; readonly cards: readonly Card[] }
   | { readonly kind: 'notation'; readonly label: string; readonly notation: string }
@@ -80,7 +77,7 @@ export interface CoachTask {
   readonly seed: number;
 }
 
-/** Builds the strength table at boot, so `/ready` waits for it and the first learner does not. */
+/** Starts the thread and loads the maths at boot, so `/ready` waits for it and the first learner does not. */
 export interface WarmupTask {
   readonly kind: 'warmup';
 }
@@ -101,7 +98,13 @@ export interface WorkerFailure {
 export type WorkerResponse =
   | { readonly id: number; readonly ok: true; readonly kind: 'equity'; readonly result: EquityResult }
   | { readonly id: number; readonly ok: true; readonly kind: 'coach'; readonly report: CoachReport }
-  | { readonly id: number; readonly ok: true; readonly kind: 'warmup' }
+  | {
+      readonly id: number;
+      readonly ok: true;
+      readonly kind: 'warmup';
+      /** Combos in the live Coach default, so the pool can tell the table was built, not skipped. */
+      readonly topPercentCombos: number;
+    }
   | { readonly id: number; readonly ok: false; readonly failure: WorkerFailure };
 
 function blockersOf(spec: WireSpec): Card[] {
@@ -193,8 +196,12 @@ function respond(request: WorkerRequest, port: MessagePort): void {
       reply = { id: request.id, ok: true, kind: 'coach', report: runCoach(request.task) };
     } else {
       // The live Coach default.
-      topPercentRange(40);
-      reply = { id: request.id, ok: true, kind: 'warmup' };
+      reply = {
+        id: request.id,
+        ok: true,
+        kind: 'warmup',
+        topPercentCombos: topPercentRange(40).combos.length,
+      };
     }
     port.postMessage(reply);
   } catch (error) {

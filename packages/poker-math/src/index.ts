@@ -102,15 +102,7 @@ export {
   foldRateReaching,
   requiredFoldEquity,
 } from './ev.ts';
-export {
-  computeStrengthTable,
-  type HandClassStrength,
-  HandRankingError,
-  type StrengthTable,
-  strengthOf,
-  strengthTable,
-  topPercentRange,
-} from './hand-ranking.ts';
+export { strengthOf, strengthTable, topPercentRange } from './hand-ranking.ts';
 export {
   type IcmDecision,
   IcmError,
@@ -184,6 +176,14 @@ export {
   stackInBigBlinds,
   stackToPotRatio,
 } from './stacks.ts';
+export {
+  computeStrengthTable,
+  type HandClassStrength,
+  HandRankingError,
+  type StoredStrengthTable,
+  type StrengthTable,
+  strengthTableFromCopy,
+} from './strength-table.ts';
 export {
   type BetBounds,
   clampToBounds,

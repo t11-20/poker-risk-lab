@@ -453,10 +453,10 @@ describe('audit — redactDetail', () => {
     assert.equal(JSON.stringify(redacted).includes('secret'), false);
   });
 
-  it('covers the keys logging.ts does not, which is why there are two lists', () => {
-    // `logging.ts` keeps `ip` and `userAgent` out by serializer, not key name, so audit needs its own list.
-    assert.equal(isSensitiveKey('userAgent'), false, 'if this becomes true, say so in audit.ts');
-    assert.equal(isSensitiveKey('ip'), false);
+  it('shares one key rule with logging.ts, including the names no serializer would hide', () => {
+    // A key the audit log refuses is censored in a log line too, so `ip` and `userAgent` are both.
+    assert.equal(isSensitiveKey('userAgent'), true);
+    assert.equal(isSensitiveKey('ip'), true);
     assert.equal(audit.isForbiddenAuditKey('userAgent'), true);
     assert.equal(audit.isForbiddenAuditKey('ip'), true);
     // Case-insensitive here, unlike the CHECK's exact `?|` match.

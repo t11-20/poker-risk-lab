@@ -381,6 +381,16 @@ export function storeCoverage(resolvedPackages, installed, root = REPO_ROOT) {
   };
 }
 
+/** Refuses a pass over an empty resolved graph, which a real workspace never has: it resolves hundreds. */
+export function requireResolvedPackages(gate, packages, what) {
+  if (packages.size > 0) return true;
+  gate.fail(
+    `${what} examined nothing: \`pnpm list\` resolved 0 third-party package versions`,
+    'A scan of nothing proves nothing — run `pnpm install --frozen-lockfile` and re-run the audit.',
+  );
+  return false;
+}
+
 /**
  * Refuses a pass over an empty or unexplained-partial store. Without it the lifecycle-hook scan
  * passed with no `node_modules`, having examined zero packages. Platform-skipped optionals are named,

@@ -173,7 +173,7 @@ async function attemptedScenarioIds(userId: string): Promise<ReadonlySet<string>
   return new Set(rows.map((row) => row.scenario_id));
 }
 
-/** One-to-one, so the `topPercent` expansion and its strength table run on the worker thread. */
+/** One-to-one, so the `topPercent` expansion runs on the worker thread. */
 function wireRangeFor(scenario: Scenario): WireRange {
   const spec = scenario.opponentRange;
   if (spec.kind === 'exact') {

@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { after } from 'node:test';
-import { createSecureRandom } from '@prl/poker-engine';
+import { createSecureRandom, type RandomSource } from '@prl/poker-engine';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../../src/app.ts';
 import type { SessionAccount } from '../../src/auth/session.ts';
@@ -68,8 +68,8 @@ export async function inRollback(fn: (tx: TransactionSql) => Promise<void>): Pro
   if (handle === null) throw new Error('inRollback called without a database');
   try {
     await handle.begin(async (tx) => {
-      // A bot's first decision builds the preflop strength table on this thread (measured up to 10.2 s under
-      // load), which outlasted the 10 s idle-in-transaction limit and closed the connection mid-test.
+      // Bots decide on this thread with the transaction open, and a stall past the 10 s
+      // idle-in-transaction limit would close the connection mid-test.
       await tx`set local idle_in_transaction_session_timeout = 0`;
       await fn(tx);
       throw ROLLBACK;
@@ -180,8 +180,14 @@ export interface Harness {
   readonly close: () => Promise<void>;
 }
 
-/** Assembled as `routes/index.ts` does, with only the session lookup replaced. */
-export async function harness(rawTx: TransactionSql): Promise<Harness> {
+/**
+ * Assembled as `routes/index.ts` does, with only the session lookup replaced. `random` deals every
+ * table, so a seeded source replays a property's hands.
+ */
+export async function harness(
+  rawTx: TransactionSql,
+  options: { readonly random?: RandomSource } = {},
+): Promise<Harness> {
   const gaps = new Gaps();
   const tx = gappedSql(rawTx, gaps);
   const problems: { message: string; detail: ProblemDetail }[] = [];
@@ -190,7 +196,7 @@ export async function harness(rawTx: TransactionSql): Promise<Harness> {
   const registry = new RoomRegistry({
     clock,
     metrics,
-    random: createSecureRandom(),
+    random: options.random ?? createSecureRandom(),
     store: gappedStore(
       postgresRoomStore(() => tx),
       gaps,

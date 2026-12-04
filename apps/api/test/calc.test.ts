@@ -654,14 +654,15 @@ describe('POST /math/equity', () => {
   });
 
   it('answers computation_timeout when the budget runs out', async () => {
-    // Spawning a thread alone costs more than 100 ms, so the deadline must fire and answer 504.
-    const app = await calcApp({ COACH_TIMEOUT_MS: '100' });
+    // One thread runs the three shards back to back, 250 to 290 ms on a laptop, so the 100 ms deadline
+    // fires. Two opponents on four threads finished inside it.
+    const app = await calcApp({ COACH_TIMEOUT_MS: '100', MONTE_CARLO_WORKERS: '1' });
     try {
       const csrf = await csrfPair(app);
       const response = await post(
         app,
         '/api/v1/math/equity',
-        { heroCards: 'AhKh', opponents: ['100%', '100%'], samples: 150_000 },
+        { heroCards: 'AhKh', opponents: ['100%', '100%', '100%', '100%', '100%'], samples: 150_000 },
         csrf,
       );
       assert.equal(response.status, 504);

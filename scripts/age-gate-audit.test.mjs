@@ -150,7 +150,7 @@ test('buildVerdict passes a run that refused something, allowed something, and u
   assert.equal(verdict.browserChecks, 1);
 });
 
-test('buildVerdict refuses a run that never refused anything', () => {
+test('buildVerdict refuses a run that never refused anything [empty subject: verdict]', () => {
   // A gate switched off: everything answers 200 and nothing fails.
   const verdict = buildVerdict([pass('open', 'http'), pass('open', 'browser')]);
   assert.equal(verdict.passed, false);

@@ -3,7 +3,7 @@
  * Negative control for pass 3 of `scripts/check-contrast.mjs`. `#55606f` on `#f5f7f9` is 5.95:1, but
  * the card sits on `#e8edf1` under `opacity: 0.8`, which paints 3.86:1. Only compositing sees it.
  * These are the poker table's own tokens. At opacity 1 the gate must pass, at 0.8 it must fail.
- * Without a browser the file skips by name.
+ * Without a browser every test that drives one skips by name.
  */
 
 import assert from 'node:assert/strict';
@@ -101,8 +101,7 @@ function fixture(opacity, plate = null) {
 </html>`;
 }
 
-async function withFixtureServer(opacity, run, plate = null) {
-  const body = fixture(opacity, plate);
+async function withFixtureServer(opacity, run, plate = null, body = fixture(opacity, plate)) {
   const server = createServer((_request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(body);
@@ -183,4 +182,17 @@ test('PASS 3 still takes the ground under a plate that covers half the visible l
     /"Play this style".*#ffffff on #e8edf1 {2}\[1 gradient\/partial layer/,
     output.slice(-3000),
   );
+});
+
+// Skipped without Chrome, where the same refusal comes from a browser that never started, not the page.
+test('PASS 3 refuses a sweep that composited no text, rather than passing over nothing [empty subject: run]', {
+  skip: chromeSkip,
+  timeout: 240_000,
+}, async () => {
+  const empty = '<!doctype html><html lang="en"><head><title>empty</title></head><body></body></html>';
+  const { code, output } = await withFixtureServer(1, runGate, null, empty);
+  assert.equal(code, 1, output.slice(-3000));
+  assert.doesNotMatch(output, /the painted layer could not be measured/, output.slice(-3000));
+  assert.match(output, /[1-9]\d* page\(s\), 0 text element\(s\) composited/, output.slice(-3000));
+  assert.match(output, /no text was composited at all - the sweep found nothing/, output.slice(-3000));
 });

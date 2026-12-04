@@ -234,7 +234,7 @@ test('buildVerdict fails when the positive control never ran', () => {
   assert.match(verdict.reasons.join(' '), /a dead page would have passed/);
 });
 
-test('buildVerdict fails on an empty record with both reasons', () => {
+test('buildVerdict fails on an empty record with both reasons [empty subject: verdict]', () => {
   const verdict = buildVerdict([]);
   assert.equal(verdict.passed, false);
   assert.equal(verdict.exitCode, 1);

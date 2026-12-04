@@ -1,5 +1,5 @@
 /**
- * `AUDIT_FORBIDDEN_KEYS` in `repositories/audit.ts` must be at least as strict as the database's
+ * `isForbiddenAuditKey` in `repositories/audit.ts` must be at least as strict as the database's
  * `?|` CHECKs. Looser fails a live write, and stricter is the point of lower-casing because `?|` is
  * byte-exact. It reads `pg_get_constraintdef`, the constraint actually enforced after every
  * migration, not the migration files.
@@ -129,11 +129,11 @@ describe('the audit log forbids the same keys in both layers', { skip: SKIP }, (
   });
 
   it('is covered by TWO app-layer mechanisms, and the check spans both', () => {
-    // `isSensitiveKey` already catches `hole_cards` through `deck|salt|hole_?card`, so the control
-    // breaks `cards`, `board` and `reveal`, which only the audit set carries.
+    // The pattern already catches `hole_cards` through `deck|salt|hole_?card`, so the control
+    // breaks `cards`, `board` and `reveal`, which only the exact-name set carries.
     assert.ok(isForbiddenAuditKey('hole_cards'), 'the pattern half stopped covering the card names');
     for (const key of ['cards', 'board', 'reveal']) {
-      assert.ok(isForbiddenAuditKey(key), `"${key}" is carried by the audit set alone and is gone`);
+      assert.ok(isForbiddenAuditKey(key), `"${key}" is carried by the exact-name set alone and is gone`);
     }
   });
 

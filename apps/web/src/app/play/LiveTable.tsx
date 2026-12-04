@@ -62,21 +62,18 @@ const COACH_IN_FLIGHT_REASON =
   'server-side from your own redacted view, which takes a moment; nothing is estimated here while ' +
   'you wait.';
 
-function coachUnavailableProps(
-  live: LiveTableModel,
-): { readonly coachUnavailableReason: string } | Record<string, never> {
-  if (live.coachOff !== null) return { coachUnavailableReason: coachOffReason(live.coachOff) };
+function coachUnavailableReasonOf(live: LiveTableModel): string | undefined {
+  if (live.coachOff !== null) return coachOffReason(live.coachOff);
   if (live.coachProblem !== null) {
-    return {
-      coachUnavailableReason:
-        `The server sent an analysis this page could not read: ${live.coachProblem}. ` +
-        'It was refused rather than shown in part. The table itself is unaffected — it is drawn ' +
-        'from separate frames.',
-    };
+    return (
+      `The server sent an analysis this page could not read: ${live.coachProblem}. ` +
+      'It was refused rather than shown in part. The table itself is unaffected — it is drawn ' +
+      'from separate frames.'
+    );
   }
-  if (live.table.coachRequest !== null) return { coachUnavailableReason: COACH_IN_FLIGHT_REASON };
-  if (live.table.view !== null) return { coachUnavailableReason: noAnalysisReason(live.table.view) };
-  return {};
+  if (live.table.coachRequest !== null) return COACH_IN_FLIGHT_REASON;
+  if (live.table.view !== null) return noAnalysisReason(live.table.view);
+  return undefined;
 }
 
 /** One line, because the connection card above already says what "Deal me in" does. */
@@ -826,6 +823,7 @@ export function LiveTable({
   const { table } = live;
   const status = stageStatusOf(live);
   const highlighted = live.highlightedCards;
+  const coachUnavailableReason = coachUnavailableReasonOf(live);
 
   const act = (action: TableAction): void => live.act(action);
   const deal = dealNextOf(live);
@@ -851,7 +849,7 @@ export function LiveTable({
         {...(live.outOfUnits ? { decisionNotice: <OutOfUnitsAtTheTable /> } : {})}
         {...(deal === null ? {} : { dealNext: { onDeal: live.deal, disabled: deal.disabled } })}
         idleMessage={IDLE_TABLE_MESSAGE}
-        {...coachUnavailableProps(live)}
+        {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
         {...(status === 'complete' ? { reviewHref: reviewHrefFor(table.view) } : {})}
         {...(highlighted.length === 0
           ? {}

@@ -35,8 +35,7 @@ const COMPUTE_GRACE_MS = 25_000;
 const WEB_ORIGIN = 'http://localhost:3000';
 
 /**
- * Only a backstop for a boot that hangs: the server bounds its own warmup by CPU spent, and the
- * warmup alone took 44 s with 40 busy loops on ten cores. Matches `keyboard-audit.mjs`'s `--ready-timeout`.
+ * Only a backstop for a boot that hangs: the server bounds its own warmup by CPU spent. Matches `keyboard-audit.mjs`'s `--ready-timeout`.
  */
 const LISTEN_BACKSTOP_MS = 120_000;
 

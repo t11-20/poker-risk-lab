@@ -9,7 +9,8 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { identifierParts, type WrappingWord, wrappingWords } from '../src/identifier-breaks.ts';
-import { createNarrowTextStore, type NarrowTextQuery } from '../src/narrow-text.ts';
+import { createMediaQueryStore, type MediaQueryState } from '../src/media-query.ts';
+import { NARROW_TEXT_QUERY } from '../src/narrow-text.ts';
 import { loadComponent } from './support/render-component.ts';
 
 const WHOLE = [
@@ -101,7 +102,7 @@ test('the narrow render puts a <wbr> before each capital and spans the whole wor
 
 /** A query whose `matches` the test can change, and whose listener the store must drop. */
 function fakeQuery(initial: boolean): {
-  readonly host: { matchMedia(query: string): NarrowTextQuery };
+  readonly host: { matchMedia(query: string): MediaQueryState };
   readonly queries: string[];
   setMatches(next: boolean): void;
   listenerCount(): number;
@@ -112,7 +113,7 @@ function fakeQuery(initial: boolean): {
   return {
     queries,
     host: {
-      matchMedia(query: string): NarrowTextQuery {
+      matchMedia(query: string): MediaQueryState {
         queries.push(query);
         return {
           get matches() {
@@ -133,7 +134,7 @@ function fakeQuery(initial: boolean): {
 
 test('the store follows the 20em query and drops its listener', () => {
   const media = fakeQuery(true);
-  const store = createNarrowTextStore(media.host);
+  const store = createMediaQueryStore(media.host, NARROW_TEXT_QUERY);
   assert.equal(store.getSnapshot(), true);
   let notified = 0;
   const unsubscribe = store.subscribe(() => {
@@ -150,7 +151,7 @@ test('the store follows the 20em query and drops its listener', () => {
 });
 
 test('with no matchMedia the snapshot is false and subscribing is a no-op', () => {
-  const store = createNarrowTextStore(undefined);
+  const store = createMediaQueryStore(undefined, NARROW_TEXT_QUERY);
   assert.equal(store.getSnapshot(), false);
   assert.doesNotThrow(() => store.subscribe(() => undefined)());
 });

@@ -29,11 +29,5 @@ export {
   MIN_COUNT_UP_CHANGE,
 } from './tokens.ts';
 export { type CountUpOptions, useCountUp } from './useCountUp.ts';
-export {
-  createReducedMotionStore,
-  type MediaQueryHost,
-  type ReducedMotionQuery,
-  type ReducedMotionStore,
-  usePrefersReducedMotion,
-} from './usePrefersReducedMotion.ts';
+export { usePrefersReducedMotion } from './usePrefersReducedMotion.ts';
 export { type RevealOptions, type RevealState, useReveal } from './useReveal.ts';

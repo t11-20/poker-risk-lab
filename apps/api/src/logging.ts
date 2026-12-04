@@ -24,11 +24,37 @@ export const CENSOR = '[redacted]';
 export const SENSITIVE_KEY_PATTERN =
   /token|secret|password|passwd|cookie|authorization|invite|credential|bearer|assertion|signature|apikey|api_key|privatekey|private_key|databaseurl|database_url|connectionstring|connection_string|dsn|deck|salt|hole_?card/i;
 
-/** Names that give no hint. `boardPositions` is the one secret field the pattern misses. */
+/**
+ * Exact names compared after `normalizedKeyName`, including migrations 0001 and 0007's forbidden audit
+ * keys so a log line censors every name the audit log refuses. `cards`, `board` and `reveal` are exact
+ * because as substrings they would censor `dashboard` or `revealedAt`.
+ */
 export const EXPLICIT_SENSITIVE_KEYS: ReadonlySet<string> = new Set([
   'displayname',
-  'boardpositions',
   'csrf',
+  'token',
+  'sessiontoken',
+  'password',
+  'secret',
+  'authorization',
+  'cookie',
+  'ip',
+  'ipaddress',
+  'useragent',
+  'invitecode',
+  'deck',
+  'salt',
+  'salts',
+  'holecards',
+  'holecard',
+  'cards',
+  'holecardpositions',
+  'board',
+  'boardpositions',
+  'decksalts',
+  'deckcursor',
+  'deckorder',
+  'reveal',
 ]);
 
 /** Left for their serializers, so the scrub does not deep-copy a request or flatten an Error. */
@@ -42,9 +68,20 @@ const MAX_STACK_CHARACTERS = 4_000;
 const MAX_LOGGED_PATH_LENGTH = 200;
 const MAX_LOGGED_QUERY_KEYS = 8;
 
+/** So `hole-cards`, `HOLE_CARDS` and `holeCards` are one name. */
+export function normalizedKeyName(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** The one rule for log lines and audit details. The pattern also sees the separated form, as before. */
 export function isSensitiveKey(key: string): boolean {
   const lowered = key.toLowerCase();
-  return EXPLICIT_SENSITIVE_KEYS.has(lowered) || SENSITIVE_KEY_PATTERN.test(lowered);
+  const normalized = normalizedKeyName(key);
+  return (
+    EXPLICIT_SENSITIVE_KEYS.has(normalized) ||
+    SENSITIVE_KEY_PATTERN.test(lowered) ||
+    SENSITIVE_KEY_PATTERN.test(normalized)
+  );
 }
 
 /**

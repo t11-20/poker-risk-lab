@@ -162,7 +162,8 @@ a leak far worse than the problem it solved.
 The fix is a **per-card Merkle tree**: each deck position is a salted leaf, the published
 commitment is the root, and afterwards the server proves *only* the cards that legitimately
 became public — the board, and the hands that actually showed. Everything else stays sealed
-forever. Details and the reasoning: [ADR 0004](docs/adr/0004-merkle-deck-commitment.md).
+forever. Details and the reasoning: [ADR 0004](docs/adr/0004-merkle-deck-commitment.md). The exact
+byte format, for writing your own verifier: [`docs/production/deck-commitment-format.md`](docs/production/deck-commitment-format.md).
 
 The general lesson: an integrity mechanism can create a confidentiality hole, and the two
 have to be designed together.
