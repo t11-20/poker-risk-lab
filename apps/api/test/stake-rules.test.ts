@@ -190,6 +190,18 @@ describe('the stakes a table may hold', () => {
     }
   });
 
+  it('refuses a fraction of a chip in a blind or the ante, examples the integer grid cannot reach', () => {
+    const fractional: readonly Table[] = [
+      { smallBlind: 1.5, bigBlind: 4, ante: 0, maxSeats: 2, startingStack: 1_000 },
+      { smallBlind: 1, bigBlind: 2.5, ante: 0, maxSeats: 2, startingStack: 1_000 },
+      { smallBlind: 1, bigBlind: 2, ante: 0.5, maxSeats: 2, startingStack: 1_000 },
+    ];
+    for (const table of fractional) {
+      assert.equal(engineDeals(table), false, `engine, ${JSON.stringify(table)}`);
+      assert.notDeepEqual(apiFields(table), {}, `API, ${JSON.stringify(table)}`);
+    }
+  });
+
   it('the engine refuses an unplayable table in the words the API sends the learner', () => {
     const unplayable: readonly [Table, string][] = [
       [{ smallBlind: 5, bigBlind: 5, ante: 0, maxSeats: 2, startingStack: 1_000 }, 'bigBlind'],
