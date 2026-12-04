@@ -126,7 +126,7 @@ const beats = (left: Made, right: Made): boolean => {
   return at >= 0 && (a[at] as number) > (b[at] as number);
 };
 
-/** Five cards ranked as the rules of hold'em state them, counting ranks and suits; cards are rank × 4 + suit. */
+/** Five cards ranked by the rules of hold'em, counting ranks and suits; a card is rank × 4 + suit. */
 function rankFive(five: readonly number[]): Made {
   const ranks = five.map((card) => Math.floor(card / 4));
   const flush = new Set(five.map((card) => card % 4)).size === 1;
@@ -167,7 +167,11 @@ function bestHand(cards: readonly number[]): Made {
   return best;
 }
 
-/** Reads a description back into its category and the ranks it names, or null for text outside the grammar. */
+/** The score as `evaluate.ts` documents it: category in bits 20..23, a nibble per rank, unused 0. */
+const scoreOf = (hand: Made): number =>
+  [0, 1, 2, 3, 4].reduce((score, at) => score * 16 + (hand.ranks[at] ?? 0), hand.category);
+
+/** A description read back into its category and the ranks it names; null outside the grammar. */
 function readDescription(text: string): Made | null {
   const one = (word: string | undefined) => RANK_WORDS.indexOf(word ?? '');
   const many = (word: string | undefined) => RANKS_WORDS.indexOf(word ?? '');
@@ -868,6 +872,7 @@ interface Shown {
   readonly seat: number;
   readonly playerId: string;
   readonly holeCards: readonly number[];
+  readonly score: number;
   readonly description: string;
   readonly bestFive: readonly number[];
 }
@@ -1080,6 +1085,7 @@ test(`every frame each socket received is an allowed shape holding only cards th
                   shown.bestFive.every((card) => pair.includes(card) || hand.finalBoard.includes(card)),
                 `${where}: seat ${shown.seat}'s best five are not from its pair and the board`,
               );
+              assert.equal(shown.score, scoreOf(truth), `${where}: seat ${shown.seat}'s score`);
               assert.deepEqual(rankFive(shown.bestFive), truth, `${where}: seat ${shown.seat}'s best five`);
               counts.descriptionsTied += 1;
               categoriesDescribed.add(truth.category);
@@ -1227,6 +1233,12 @@ const DESCRIBED: readonly (readonly [string, readonly string[], readonly string[
   ['2c 2d 2h Ks Kd 7c 4h', ['full house, deuces full of kings'], ['full house, kings full of deuces']],
   ['Ah 9h Kh 7h 2h 3c 4d', ['flush, ace high', 'flush, ace-king-nine high'], ['flush, ace-king-eight high']],
   ['Ah Kh Qh Jh Th 2c 3d', ['royal flush'], ['flush, ace high', 'straight, ace high']],
+  ['5d 6d 7d 8d 9d Td 2c', ['straight flush, ten high'], ['straight flush, nine high', 'flush, ten high']],
+  [
+    '7c 7d 7h 7s Kd 2c 3h',
+    ['four of a kind, sevens', 'four of a kind, sevens, king kicker'],
+    ['four of a kind, sevens, three kicker', 'full house, sevens full of kings'],
+  ],
   ['Kh Qd 9c 7s 5h 3d 2c', ['high card king, queen nine kickers'], ['high card king, queen eight kickers']],
 ];
 
@@ -1238,6 +1250,8 @@ test(`a hand description is read back against the seven cards it was made from, 
     for (const text of truths)
       assert.match(text, new RegExp(`^(?:${HAND_DESCRIPTION})$`), `${text}: outside the grammar`);
   }
+  // The documented layout, read off one hand by hand: a pair of nines with ten, eight and four.
+  assert.equal(scoreOf(bestHand(parseCards('9h 9c Th 8d 4s 2c 3h'))), 0x178620);
 });
 
 /** Follows `fields`, `nullable` and `array` down to one leaf's shape, as `conform` would reach it. */
