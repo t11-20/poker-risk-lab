@@ -33,7 +33,7 @@ const ALLOWED_ORIGIN = 'http://localhost:3000';
 const CSRF_ROUTE = '/api/v1/test-csrf-rooms-lease-units';
 
 let client: Sql | null = null;
-let reason: string | false = databaseSkip('rooms, leases and units against the real schema');
+let reason: string | false = databaseSkip('rooms, leases and units');
 if (TEST_DATABASE_URL !== undefined) {
   try {
     const probe = createDatabaseClient(
