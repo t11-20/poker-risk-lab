@@ -50,9 +50,12 @@ const SPELLINGS: Readonly<Record<string, (words: readonly string[]) => string>> 
   UPPER_SNAKE: (words) => words.join('_').toUpperCase(),
   UPPERJOINED: (words) => words.join('').toUpperCase(),
   lowerjoined: (words) => words.join(''),
+  'dot.case': (words) => words.join('.'),
+  'space case': (words) => words.join(' '),
 };
 
-const DEPTHS = [1, 2, 3, 4, 5] as const;
+/** Depth 6 puts an object's key at scrub depth 5, the last one `MAX_SCRUB_DEPTH` (6) still reads. */
+const DEPTHS = [1, 2, 3, 4, 5, 6] as const;
 const CONTAINERS = ['object', 'array'] as const;
 type Container = (typeof CONTAINERS)[number];
 
@@ -107,7 +110,7 @@ const label = (c: Case): string => `${c.key} (${c.spelling}) at depth ${c.depth}
 describe('one secret-key rule for log lines and audit details', () => {
   it('enumerates the whole matrix, so a clean result is not an empty sweep', () => {
     assert.equal(SECRET_NAMES.length, 25);
-    assert.equal(CASES.length, 25 * 7 * DEPTHS.length * CONTAINERS.length);
+    assert.equal(CASES.length, 25 * 9 * DEPTHS.length * CONTAINERS.length);
   });
 
   it('the product names are exactly the oracle names, so a new name cannot arrive untested', () => {
@@ -137,8 +140,8 @@ describe('one secret-key rule for log lines and audit details', () => {
       censoredByKey += 1;
     }
     assert.deepEqual(failures, [], `${failures.length} of ${CASES.length} cases failed`);
-    // Objects reach every depth and arrays depths 1-3, which counts depth 1 twice: 8 shapes.
-    assert.equal(censoredByKey, 25 * 7 * 8);
+    // Objects reach every depth and arrays depths 1-3, which counts depth 1 twice: 9 shapes.
+    assert.equal(censoredByKey, 25 * 9 * 9);
   });
 
   it('PROVED — an audit detail drops every name, spelling, depth and container', () => {
@@ -169,7 +172,7 @@ describe('one secret-key rule for log lines and audit details', () => {
     }
     assert.deepEqual(failures, [], `${failures.length} of ${CASES.length} cases failed`);
     // Objects reach depths 1-4 and arrays 1-2, which counts depth 1 twice: 6 shapes.
-    assert.equal(droppedByKey, 25 * 7 * 6);
+    assert.equal(droppedByKey, 25 * 9 * 6);
   });
 
   it('the two layers answer every key the same way', () => {
@@ -232,6 +235,10 @@ describe('one secret-key rule for log lines and audit details', () => {
       'skipped',
       'tip',
       'board-game',
+      // Digits are part of a name, so these are not `ip`, `board` or `cards`.
+      'ip4',
+      'board1',
+      'cards2',
     ];
     const censored = readable.filter((key) => isSensitiveKey(key));
     assert.deepEqual(censored, []);
