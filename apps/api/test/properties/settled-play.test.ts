@@ -473,7 +473,8 @@ type UnitOp =
   | 'play a hand'
   | 'stand mid-hand'
   | 'reset units'
-  | 'reset mid-hand';
+  | 'reset mid-hand'
+  | 'shove a hand';
 
 const UNIT_OPS: readonly UnitOp[] = [
   'new practice table',
@@ -529,7 +530,7 @@ describe(
   'P16 / invariant 20: units are the stacks of tables the learner sat at, after hands are played',
   databaseOptions,
   () => {
-    it(`units, each table's row and each live seat follow the chips the tables settled on (property-tested, ${UNITS_SEQUENCES} sequences of 5 to 11 operations, seed ${UNITS_SEED})`, async (t) => {
+    it(`units, each table's row and each live seat follow the chips the tables settled on (property-tested, ${UNITS_SEQUENCES} sequences of 5 to 11 operations, seed ${UNITS_SEED}; plus 2 rebuy examples, a rebuy covered and one refused; units are not checked while a rebuy is unsettled, an open question)`, async (t) => {
       await inRollback(async (rawTx) => {
         const test = await harness(rawTx, { random: createDeterministicRandomForTests(UNITS_SEED) });
         const rng = stream(UNITS_SEED);
@@ -537,7 +538,11 @@ describe(
         const reached = (key: string): void => {
           reach.set(key, (reach.get(key) ?? 0) + 1);
         };
-        for (let sequence = 0; sequence < UNITS_SEQUENCES; sequence += 1) {
+        /** One sequence. `next` names each operation from the tables as they stand, or null to end it. */
+        const runSequence = async (
+          name: string,
+          next: (tables: readonly TableModel[], index: number) => UnitOp | null,
+        ): Promise<void> => {
           const learner = await test.learner('Learner');
           const principal = { userId: learner.userId, displayName: 'Learner' };
           const tables: TableModel[] = [];
@@ -552,6 +557,10 @@ describe(
               !(rebuy && unitsByTheRule(tables) < table.starting);
             const outcome = await attempt(() => test.registry.sitAtTable(table.id, principal, 0));
             assert.equal(outcome === 'ok', allowed, `${label}: ${outcome}`);
+            if (table.open && table.member && !table.seated && !allowed) {
+              assert.equal(outcome, 'insufficient_units', label);
+              reached('rebuy refused: units short');
+            }
             if (!allowed) return;
             table.seated = true;
             table.sat = true;
@@ -559,20 +568,15 @@ describe(
               table.stack = table.starting;
               table.rebuyUnsettled = true;
               reached('rebuy at 0');
+              const seated = seatStack(liveRoom(test, table.id).table, learner.userId);
+              assert.equal(seated, table.starting, `${label}: a rebuy seats the starting stack`);
             }
           };
-          const length = 5 + rng.below(7);
-          for (let index = 0; index < length; index += 1) {
-            // Each sequence opens a table first, so the rest of it has something to act on.
-            const op =
-              index === 0
-                ? rng.below(2) === 0
-                  ? 'new practice table'
-                  : 'new friends table'
-                : UNIT_OPS[rng.below(UNIT_OPS.length)];
-            assert.ok(op !== undefined);
+          for (let index = 0; ; index += 1) {
+            const op = next(tables, index);
+            if (op === null) break;
             trail.push(op);
-            const label = `sequence ${sequence}: ${trail.join(', ')}`;
+            const label = `${name}: ${trail.join(', ')}`;
             const latest = tables.at(-1);
             const live = latest === undefined ? null : test.registry.get(latest.id);
 
@@ -648,7 +652,7 @@ describe(
                 );
               }
             } else {
-              // 'play a hand', 'stand mid-hand' and 'reset mid-hand' deal at the latest table.
+              // 'play a hand', 'shove a hand', 'stand mid-hand' and 'reset mid-hand' deal at the latest table.
               if (!latest.seated && latest.member) await sitDown(latest, `${label} (sitting to deal)`);
               if (!latest.seated || !dealable(live.table)) {
                 reached(`${op}: not dealable`);
@@ -657,7 +661,7 @@ describe(
               const start = new Map(live.table.snapshot().seats.map((seat) => [seat.userId, seat.stack]));
               const settledBefore = latest.seen.settlements.length;
               await live.table.startHand();
-              const interrupt = op === 'play a hand' ? -1 : rng.below(4);
+              const interrupt = op === 'play a hand' || op === 'shove a hand' ? -1 : rng.below(4);
               let interrupted = false;
               const resetAll = async (): Promise<void> => {
                 const reset = await test.send(learner.token, 'POST', '/api/v1/me/units/reset');
@@ -674,7 +678,10 @@ describe(
                     reached('reset during a hand');
                   }
                 }
-                if (!(await step(live.table, rng))) break;
+                const view = anyView(live.table);
+                const toAct = view?.seats.find((seat) => seat.seat === view.toAct)?.playerId;
+                const policy = op !== 'shove a hand' ? rng : toAct === learner.userId ? SHOVE : PASSIVE;
+                if (!(await step(live.table, policy))) break;
               }
               await live.archiveSettled();
               assert.equal(latest.seen.settlements.length, settledBefore + 1, `${label}: one settlement`);
@@ -739,10 +746,44 @@ describe(
             table.seen.stop();
             // Whatever the table did after a hand ended, that hand was completed and settled once.
             for (const [handId, count] of table.seen.completions) {
-              assert.equal(count, 1, `sequence ${sequence}: ${handId} completed ${count} times`);
+              assert.equal(count, 1, `${name}: ${handId} completed ${count} times`);
             }
-            assert.equal(table.seen.settlements.length, table.seen.completions.size, `sequence ${sequence}`);
+            assert.equal(table.seen.settlements.length, table.seen.completions.size, name);
           }
+        };
+        for (let sequence = 0; sequence < UNITS_SEQUENCES; sequence += 1) {
+          const length = 5 + rng.below(7);
+          await runSequence(`sequence ${sequence}`, (_tables, index) => {
+            if (index >= length) return null;
+            // Each sequence opens a table first, so the rest of it has something to act on.
+            if (index === 0) return rng.below(2) === 0 ? 'new practice table' : 'new friends table';
+            const op = UNIT_OPS[rng.below(UNIT_OPS.length)];
+            assert.ok(op !== undefined);
+            return op;
+          });
+        }
+        // Random play busts the learner too rarely to then stand and sit again, so both sides of the
+        // rebuy rule are scripted: covered by a friends table's 700, and with nothing else counted.
+        for (const covered of [true, false]) {
+          const queued: UnitOp[] = covered ? ['new friends table', 'sit'] : [];
+          let busted = false;
+          await runSequence(`rebuy ${covered ? 'covered' : 'uncovered'}`, (tables, index) => {
+            const queuedOp = queued.shift();
+            if (queuedOp !== undefined) return queuedOp;
+            const latest = tables.at(-1);
+            if (busted || index > 60 || latest === undefined)
+              return busted || index > 60 ? null : 'new practice table';
+            if (latest.practice && latest.open && latest.stack === 0) {
+              busted = true;
+              queued.push('sit', ...(covered ? (['play a hand'] as const) : []));
+              return 'stand';
+            }
+            const room = latest.practice ? test.registry.get(latest.id) : null;
+            if (room !== null && dealable(room.table)) return 'shove a hand';
+            // The bot went bust instead, so a fresh practice table retires this one.
+            queued.push('sit');
+            return 'new practice table';
+          });
         }
         t.diagnostic(JSON.stringify(Object.fromEntries([...reach].sort())));
         const floors: [string, number][] = [
@@ -754,6 +795,9 @@ describe(
           ['stood holding cards', 3],
           ['retired with moved chips', 2],
           ['bust', 2],
+          ['rebuy at 0', 1],
+          ['rebuy refused: units short', 1],
+          ['identity deferred: a rebuy not yet settled', 1],
         ];
         for (const [key, floor] of floors) {
           assert.ok((reach.get(key) ?? 0) >= floor, `${key}: reached ${reach.get(key) ?? 0}, floor ${floor}`);
