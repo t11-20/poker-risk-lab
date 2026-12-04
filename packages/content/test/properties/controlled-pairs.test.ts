@@ -1,8 +1,9 @@
 /**
  * Property P12: a scenario that says its companion changes "only" one thing is compared with that
  * companion on every field. Companions are scenarios dealing hero the same cards on the same board. A claim
- * names a family of things that may move together (more chips behind also moves the price); anything
- * outside the family that differs makes the claim false. Every string in the scenario is read for claims.
+ * names a family of fields that may differ; anything outside it that differs makes the claim false. A bet
+ * moves its bettor's chips from behind into the street without changing what they started it with, so
+ * stacks are judged by street-start chips. Every string in the scenario is read for claims.
  * The prose, `topic`, `difficulty`, `expectedInsight` and `glossaryTerms` describe the lesson, not the spot,
  * and may differ under any claim. Seat claims are not read here (see the report).
  */
@@ -28,10 +29,10 @@ type Aspect =
   | 'actions evaluated'
   | 'players';
 
-/** What a claim of each family allows to differ. Depth and price move each other's chips. */
+/** What a claim of each family allows to differ. */
 const FAMILIES: readonly { family: string; words: RegExp; allows: readonly Aspect[] }[] = [
-  { family: 'depth', words: /\b(?:depth|money behind|stacks?)\b/u, allows: ['depth', 'price'] },
-  { family: 'price', words: /\b(?:price|size of the bet|bet size)\b/u, allows: ['price', 'depth'] },
+  { family: 'depth', words: /\b(?:depth|money behind|stacks?)\b/u, allows: ['depth'] },
+  { family: 'price', words: /\b(?:price|size of the bet|bet size)\b/u, allows: ['price'] },
   {
     family: 'range',
     words: /\b(?:range|knowledge of the opponent's hand)\b/u,
@@ -41,6 +42,9 @@ const FAMILIES: readonly { family: string; words: RegExp; allows: readonly Aspec
 
 const heroOf = (scenario: Scenario): string =>
   scenario.seats.find((seat) => seat.isHero === true)?.holeCards ?? '';
+
+const streetStart = (scenario: Scenario, seat: ScenarioSeat): number =>
+  seat.stack + (scenario.committedThisStreet?.[seat.seat] ?? 0);
 
 function combosOf(spec: RangeSpec): string {
   if (spec.kind === 'exact') return `exactly ${spec.cards}`;
@@ -85,12 +89,13 @@ const FIELD: { readonly [K in keyof Scenario]-?: Aspect | 'lesson' | 'seats' } =
 
 /** A seat field's aspect, which for the label and cards depends on whose seat it is. */
 const SEAT_FIELD: {
-  readonly [K in keyof ScenarioSeat]-?: Aspect | ((seat: ScenarioSeat) => Aspect);
+  readonly [K in keyof ScenarioSeat]-?: Aspect | 'chips' | ((seat: ScenarioSeat) => Aspect);
 } = {
   seat: 'players',
   isHero: 'seat',
   folded: 'players',
-  stack: 'depth',
+  // Depth when the seat started the street with different chips, otherwise only the bet moved them.
+  stack: 'chips',
   label: (seat) => (seat.isHero === true ? 'seat' : 'profile'),
   // Hero's cards are the same in both by construction, so a difference here means hero moved seat.
   holeCards: (seat) => (seat.isHero === true ? 'seat' : 'profile'),
@@ -125,10 +130,12 @@ function differences(a: Scenario, b: Scenario): Set<Aspect> {
     }
     for (const key of Object.keys(SEAT_FIELD) as (keyof ScenarioSeat)[]) {
       if (same(left[key], right[key])) continue;
-      for (const seat of [left, right]) {
-        const rule = SEAT_FIELD[key];
-        found.add(typeof rule === 'function' ? rule(seat) : rule);
+      const rule = SEAT_FIELD[key];
+      if (rule === 'chips') {
+        found.add(streetStart(a, left) === streetStart(b, right) ? 'price' : 'depth');
+        continue;
       }
+      for (const seat of [left, right]) found.add(typeof rule === 'function' ? rule(seat) : rule);
     }
   }
   return found;
@@ -235,7 +242,7 @@ function scenarioIn(bundle: Mutable<ContentBundle>, id: string): Mutable<Scenari
   return found;
 }
 
-test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere in a scenario, is true of every field of its companion that sets the spot, the lesson fields named in the header excepted (proved (exhaustive over every such sentence in every string of every shipped pair of scenarios dealing hero the same cards on the same board))', () => {
+test('P12: under a sentence of an "only <depth, price or range word>" shape, anywhere in a scenario, the only fields of the spot that may differ from its companion are, for a price claim, toCall, committedThisStreet and stacks whose street-start chips (stack + committedThisStreet) are equal; for a depth claim, potBeforeStreet and stacks; for a range claim, opponentRange, every profile and the opponents\' labels and hole cards; the lesson fields named in the header may differ under any claim (proved (exhaustive over every such sentence in every string of every shipped pair of scenarios dealing hero the same cards on the same board))', () => {
   const { problems, pairs, claims, fields } = isolationProblems(content());
   assert.deepEqual(problems, []);
   assert.ok(pairs >= 5, `companion pairs read: ${pairs}, floor 5`);
@@ -253,7 +260,7 @@ test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere 
         'rk-low-spr-commit-top-pair',
         'The next scenario keeps the hand and the board identical while changing only the depth.',
       ),
-      /rk-low-spr-commit-top-pair: says only the depth changes .* but the range differs/u,
+      /rk-low-spr-commit-top-pair: says only the depth changes .* but the price and range differ/u,
     ],
     [
       'b9ad2fd235a9: only the money behind it differs',
@@ -261,7 +268,7 @@ test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere 
         'rk-high-spr-same-top-pair',
         'Ace-king on this flop is the same hand at both depths; only the money behind it differs.',
       ),
-      /rk-high-spr-same-top-pair: says only the depth changes .* but the range differs/u,
+      /rk-high-spr-same-top-pair: says only the depth changes .* but the price and range differ/u,
     ],
     [
       'a range pair said to change only the price',
@@ -294,6 +301,27 @@ test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere 
       /says only the range changes .* but the opponent response differs/u,
     ],
     [
+      'hero ten times deeper on a pair that says only the price changes',
+      (bundle) => {
+        const hero = scenarioIn(bundle, 'eq-flush-draw-turn-overbet').seats.find((seat) => seat.isHero);
+        assert.ok(hero !== undefined);
+        hero.stack = 5000;
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the depth differs/u,
+    ],
+    [
+      'a bigger pot on a pair that says only the price changes',
+      (bundle) => {
+        scenarioIn(bundle, 'eq-flush-draw-turn-overbet').potBeforeStreet = 600;
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the depth differs/u,
+    ],
+    [
+      'a pair whose bet differs said to change only the depth',
+      appended('eq-flush-draw-turn-overbet', 'The two spots differ in only the depth.'),
+      /eq-flush-draw-turn-overbet: says only the depth changes .* but the price differs/u,
+    ],
+    [
       'a field no table places',
       (bundle) => {
         Object.assign(scenarioIn(bundle, 'eq-second-pair-vs-wide-range'), { timeBank: 30 });
@@ -303,6 +331,22 @@ test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere 
     [
       'control that must pass: a range pair said to change only the range',
       appended('eq-second-pair-vs-wide-range', 'The board is identical; only the range differs.'),
+      null,
+    ],
+    [
+      'control that must pass: a pair differing in stacks and pot alone said to change only the depth',
+      (bundle) => {
+        const shallow = structuredClone(scenarioIn(bundle, 'eq-flush-draw-turn-small-bet'));
+        for (const seat of shallow.seats) if (seat.isHero === true) seat.holeCards = 'QhTh';
+        const deep = structuredClone(shallow);
+        shallow.id = 'control-shallow';
+        deep.id = 'control-deep';
+        deep.potBeforeStreet *= 2;
+        for (const seat of deep.seats) seat.stack *= 2;
+        deep.reasoning = `${deep.reasoning} The two spots differ in only the depth.`;
+        assert.equal(claimsOf(deep, shallow).length, 1, 'the depth claim is read');
+        bundle.scenarios.push(shallow, deep);
+      },
       null,
     ],
     [
