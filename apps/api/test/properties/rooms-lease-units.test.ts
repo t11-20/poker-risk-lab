@@ -1,8 +1,9 @@
 /**
  * Properties of rooms, seats, leases and units (catalog groups P01 retire, P14, P15, P16, P17, P18, P21;
  * invariants 16-18, 20-22, 28). Each oracle restates the rule as a player or operator would, and each
- * race is a listed interleaving run in a fixed order, never a random schedule. The database half runs in
- * one rolled-back transaction per property, so it commits nothing.
+ * race is a listed interleaving run in a fixed order, except where a title says the scheduler chose. The
+ * database half runs on one connection in a rolled-back transaction, so it orders statements and does
+ * not contend for row locks, and it commits nothing.
  */
 
 import assert from 'node:assert/strict';
@@ -20,7 +21,7 @@ import {
 import type { TransactionSql } from '../../src/db.ts';
 import { AppError } from '../../src/errors.ts';
 import { AppMetrics } from '../../src/observability/metrics.ts';
-import { newRoomId } from '../../src/repositories/ids.ts';
+import { newHandActionId, newRoomId } from '../../src/repositories/ids.ts';
 import * as ownershipRepository from '../../src/repositories/room-ownership.ts';
 import * as roomsRepository from '../../src/repositories/rooms.ts';
 import { type CreateRoomInput, validateRoomConfig } from '../../src/repositories/rooms.ts';
@@ -39,6 +40,7 @@ import {
   databaseOptions,
   drain,
   Gaps,
+  gappedSql,
   type Harness,
   harness,
   inRollback,
@@ -169,6 +171,59 @@ describe('P21 / invariants 16 and 28: one table configuration rule', () => {
           }
     assert.equal(cases, 20 * 20 * 21 * 5);
     assert.ok(accepted > 10_000, `${accepted} accepted configurations dealt`);
+  });
+});
+
+describe('invariant 17: antes are dead, blinds are live, and a short forced bet is all-in', () => {
+  it('every seat posts what the rule says (proved, exhaustive over the hands posted among 4 antes x 8^3 stacks)', () => {
+    const stacks = [1, 4, 5, 6, 10, 11, 14, 1_000];
+    let cases = 0;
+    let shortBlinds = 0;
+    let preflop = 0;
+    for (const ante of [0, 1, 4, 10])
+      for (const a of stacks)
+        for (const b of stacks)
+          for (const c of stacks) {
+            cases += 1;
+            const seatStacks = [a, b, c];
+            const config = { smallBlind: 5, bigBlind: 10, ante, maxSeats: 3, actionTimeoutSeconds: 30 };
+            const { state } = startHand({
+              handId: 'hand_antes',
+              roomId: 'room_antes',
+              handNumber: 1,
+              config,
+              buttonSeat: 0,
+              seats: seatStacks.map((stack, seat) => ({
+                seat: seat as SeatIndex,
+                playerId: `usr_${seat}`,
+                stack,
+              })),
+              random: createSecureRandom(),
+            });
+            // A hand whose forced bets leave nobody to act runs out at once; its street fields are not the post.
+            if (state.street !== 'preflop') continue;
+            preflop += 1;
+            const label = `ante ${ante}, stacks ${seatStacks}`;
+            let antes = 0;
+            for (const seat of state.seats) {
+              const start = seatStacks[seat.seat] ?? 0;
+              // The ante first, dead; then the blind for the button's left (5) and the next seat (10), live.
+              const antePaid = Math.min(ante, start);
+              const blind = seat.seat === 1 ? 5 : seat.seat === 2 ? 10 : 0;
+              const blindPaid = Math.min(blind, start - antePaid);
+              if (blind > 0 && blindPaid < blind) shortBlinds += 1;
+              antes += antePaid;
+              assert.equal(seat.committedThisStreet, blindPaid, `${label}: seat ${seat.seat} live money`);
+              assert.equal(seat.committedTotal, antePaid + blindPaid, `${label}: seat ${seat.seat} total`);
+              assert.equal(seat.stack, start - antePaid - blindPaid, `${label}: seat ${seat.seat} behind`);
+              const allIn = start - antePaid - blindPaid === 0;
+              assert.equal(seat.status, allIn ? 'allIn' : 'active', `${label}: seat ${seat.seat} status`);
+            }
+            assert.equal(state.potFromPreviousStreets, antes, `${label}: antes are not in the dead pot`);
+            assert.equal(state.betLevel, 10, `${label}: the opening level is not the big blind`);
+          }
+    assert.equal(cases, 4 * 8 ** 3);
+    assert.ok(preflop > 1_000 && shortBlinds > 100, `${preflop} posted, ${shortBlinds} short blinds`);
   });
 });
 
@@ -482,7 +537,7 @@ describe('P18 / invariant 22: an automatic action records which automatic path m
       }
     }
     assert.equal(cases, 24);
-    assert.ok(reached >= 20, `${reached} of 24 cases reached the clause they name`);
+    assert.equal(reached, 24, 'every case reached the clause it names');
     assert.deepEqual([...seenReasons].sort(), ['departed', 'timeout']);
   });
 });
@@ -1017,6 +1072,8 @@ describe('P14 / P16 / invariants 18 and 20: a sit, raced by another tab', databa
         }
         test.gaps.clear();
         if (outcome !== 'ok') refused += 1;
+        if (plan.point === 'none') assert.equal(outcome, 'ok', label);
+        if (plan.point === 'held by a leaver mid-hand') assert.equal(outcome, 'seat_taken', label);
 
         // A player's view of what happened, read from the live table, never from the rows.
         const liveSeat = room.table.seatOf(learner.userId);
@@ -1039,9 +1096,29 @@ describe('P14 / P16 / invariants 18 and 20: a sit, raced by another tab', databa
       }
       t.diagnostic(`${cases} interleavings: ${refused} sits refused, ${counted} counted toward units`);
       assert.equal(cases, 1 + SIT_POINTS.length * OTHER_TAB.length + 1);
-      assert.ok(refused >= 8 && counted >= 8, 'refused and counted sits were both reached');
+      assert.ok(refused >= 14 && counted >= 17, 'refused and counted sits were both reached');
       assert.deepEqual(test.problems, [], 'nothing was reported as a failure to write');
       await test.close();
+    });
+  });
+});
+
+describe('P14: rooms.seatMember on its own', databaseOptions, () => {
+  it('a membership that leaves between the seat write and its read back is not seated (proved, the one listed gap)', async () => {
+    await inRollback(async (rawTx) => {
+      // `sitAtTable` re-checks the roster, which hides this gap, so the repository is held to it directly.
+      const gaps = new Gaps();
+      const tx = gappedSql(rawTx, gaps);
+      const owner = await usersRepository.createGuest(tx, { displayName: 'Owner' });
+      const learner = await usersRepository.createGuest(tx, { displayName: 'Learner' });
+      const { room } = await roomsRepository.create(tx, { ...FRIENDS_TABLE, ownerUserId: owner.id });
+      await roomsRepository.addMember(tx, { roomId: room.id, userId: learner.id });
+      gaps.arm('inside:seatMember', async () => {
+        await roomsRepository.removeMember(tx, room.id, learner.id);
+      });
+      const outcome = await attempt(() => roomsRepository.seatMember(tx, room.id, learner.id, 2));
+      assert.deepEqual(gaps.fired, ['inside:seatMember'], 'the leave never ran in the gap');
+      assert.equal(outcome, 'not_room_member', 'a membership that had left was handed back as seated');
     });
   });
 });
@@ -1164,6 +1241,37 @@ describe('P16 / invariant 20: units are the stacks of tables the learner sat at'
   });
 });
 
+/** Migration 0009's two CHECKs as the log reads them: a reason only on an automatic row, and one of two. */
+async function checkAutomaticReasonCheck(tx: TransactionSql, handId: string): Promise<void> {
+  let cases = 0;
+  for (const automatic of [false, true]) {
+    for (const reason of [null, 'timeout', 'departed', 'clock']) {
+      cases += 1;
+      const allowed = reason === null || (automatic && (reason === 'timeout' || reason === 'departed'));
+      let stored = true;
+      try {
+        await inSavepoint(tx, async (sp) => {
+          await sp`
+            insert into prl.hand_actions (
+              id, hand_id, sequence, street, seat, action_type, action_to,
+              amount_paid, bet_level_after, pot_after, was_automatic, automatic_reason, action_id
+            )
+            values (
+              ${newHandActionId()}, ${handId}, ${1_000 + cases}, 'river', 0, 'check', null,
+              0, 0, 0, ${automatic}, ${reason}, null
+            )
+          `;
+        });
+      } catch (error) {
+        if (!isCheckViolation(error)) throw error;
+        stored = false;
+      }
+      assert.equal(stored, allowed, `was_automatic ${automatic}, automatic_reason ${reason}`);
+    }
+  }
+  assert.equal(cases, 8);
+}
+
 /** The points of `retirePracticeTables` a friend's join or a re-open can land between. */
 const RETIRE_POINTS = [
   'before:listForUser',
@@ -1209,7 +1317,7 @@ describe('P16 / P01 / invariant 21: retiring a practice table', databaseOptions,
     });
   });
 
-  it('a re-open racing the retirement leaves no live table for a closed row (proved, exhaustive over 6 listed interleavings)', async () => {
+  it('a re-open racing the retirement leaves no live table for a closed row (proved over 3 listed interleavings, plus 3 examples raced by the scheduler)', async () => {
     await inRollback(async (rawTx) => {
       const test = await harness(rawTx);
       const points = ['before:listForUser', 'before:closePracticeTable', 'after:closePracticeTable'] as const;
@@ -1245,7 +1353,7 @@ describe('P16 / P01 / invariant 21: retiring a practice table', databaseOptions,
     });
   });
 
-  it('a hand in progress is played out, per seat, on every street it is retired at (examples, unseeded deals, each street reached)', async (t) => {
+  it('a hand in progress is played out on every street it is retired at, and the fold says why (examples, 4 streets, each reached by construction)', async () => {
     await inRollback(async (rawTx) => {
       const test = await harness(rawTx);
       const threeHanded = {
@@ -1254,93 +1362,83 @@ describe('P16 / P01 / invariant 21: retiring a practice table', databaseOptions,
         startingStack: 1_000,
         bots: [{ profile: 'calling-station', count: 2 }],
       };
-      const reached = new Map<string, number>();
-      let attempts = 0;
       for (const street of ['preflop', 'flop', 'turn', 'river'] as const) {
-        for (let tries = 0; tries < 4 && (reached.get(street) ?? 0) === 0; tries += 1) {
-          attempts += 1;
-          const learner = await test.learner('Learner');
-          const made = await createTable(test, learner.token, threeHanded);
-          const room = test.registry.get(made.id);
-          assert.ok(room !== null);
-          await test.registry.sitAtTable(made.id, { userId: learner.userId, displayName: 'Learner' }, 0);
-          await room.table.startHand();
-          // The bots act on their own clock; the learner calls or checks until the street is reached.
-          let atStreet = false;
-          for (let guard = 0; guard < 40 && room.table.handInProgress; guard += 1) {
-            const view = room.table.viewFor(learner.userId);
-            assert.ok(view !== null);
-            const self = view.seats.find((seat) => seat.isSelf);
-            if (view.toAct === self?.seat && self.status === 'active') {
-              if (view.street === street) {
-                atStreet = true;
-                break;
-              }
-              const passive = view.legalActions.some((legal) => legal.type === 'check') ? 'check' : 'call';
-              await room.table.submitAction(learner.userId, {
-                action: { type: passive },
-                actionId: `act_${view.handId}_${view.actionSequence}`,
-                expectedSequence: view.actionSequence,
-              });
-            } else {
-              test.clock.advance(10);
-              await new Promise((resolve) => setImmediate(resolve));
-            }
-          }
-          if (!atStreet) {
-            await drain(test);
-            await room.archiveSettled();
-            continue;
-          }
-          reached.set(street, (reached.get(street) ?? 0) + 1);
-          const before = room.table.viewFor(learner.userId);
-          assert.ok(before !== null);
-          const stackAtRetire = before.seats.find((seat) => seat.isSelf)?.stack;
-          const handId = before.handId;
-          const failedBefore = test.metrics.handsFailed.get({ reason: 'room_closed' });
-
-          await createTable(test, learner.token, PRACTICE_TABLE);
-          await drain(test);
-          await room.archiveSettled();
-
-          const label = `retired at the learner's turn on the ${street}`;
-          assert.equal(test.registry.get(made.id), null, `${label}: the live table outlived its hand`);
-          assert.equal(
-            test.metrics.handsFailed.get({ reason: 'room_closed' }),
-            failedBefore,
-            `${label}: paged`,
-          );
-          const hand = await test.tx<{ completed: boolean; abandoned: string | null; status: string }[]>`
-            select h.completed_at is not null as completed, h.result ->> 'abandoned' as abandoned, s.status
-              from prl.hands h
-              join prl.hand_seats s on s.hand_id = h.id and s.user_id = ${learner.userId}
-             where h.id = ${handId}
-          `;
-          assert.deepEqual(
-            hand.map((row) => ({ ...row })),
-            [{ completed: true, abandoned: null, status: 'folded' }],
-            label,
-          );
-          // A fold at the learner's turn moves nothing more: their stack is what it was when retired.
-          const stacks = await test.tx<{ user_id: string; stack: number }[]>`
-            select user_id, stack from prl.room_members where room_id = ${made.id}
-          `;
-          assert.equal(stacks.length, 3, label);
-          assert.equal(
-            stacks.find((row) => row.user_id === learner.userId)?.stack,
-            stackAtRetire,
-            `${label}: learner`,
-          );
-          assert.equal(
-            stacks.reduce((sum, row) => sum + row.stack, 0),
-            3 * threeHanded.startingStack,
-            `${label}: chips were made or lost`,
-          );
+        const learner = await test.learner('Learner');
+        const made = await createTable(test, learner.token, threeHanded);
+        const room = test.registry.get(made.id);
+        assert.ok(room !== null);
+        await test.registry.sitAtTable(made.id, { userId: learner.userId, displayName: 'Learner' }, 0);
+        await room.table.startHand();
+        // Every seat, bots included, checks or calls with the clock stopped, so the street is reached by
+        // construction rather than by a bot's choice. The bots play on their own after the retire.
+        for (let guard = 0; guard < 40; guard += 1) {
+          const view = actorView(room.table);
+          const acting = view.seats.find((seat) => seat.isSelf);
+          if (acting?.playerId === learner.userId && view.street === street) break;
+          const passive = view.legalActions.some((legal) => legal.type === 'check') ? 'check' : 'call';
+          assert.ok(acting !== undefined);
+          await room.table.submitAction(acting.playerId, {
+            action: { type: passive },
+            actionId: `act_${view.handId}_${view.actionSequence}`,
+            expectedSequence: view.actionSequence,
+          });
         }
-      }
-      t.diagnostic(`${attempts} hands for ${JSON.stringify(Object.fromEntries(reached))}`);
-      for (const street of ['preflop', 'flop', 'turn', 'river']) {
-        assert.ok((reached.get(street) ?? 0) >= 1, `no hand reached the learner's turn on the ${street}`);
+        const before = actorView(room.table);
+        const label = `retired at the learner's turn on the ${street}`;
+        assert.equal(before.street, street, `${label}: not reached`);
+        const stackAtRetire = before.seats.find((seat) => seat.isSelf)?.stack;
+        const handId = before.handId;
+        const failedBefore = test.metrics.handsFailed.get({ reason: 'room_closed' });
+
+        await createTable(test, learner.token, PRACTICE_TABLE);
+        await drain(test);
+        await room.archiveSettled();
+
+        assert.equal(test.registry.get(made.id), null, `${label}: the live table outlived its hand`);
+        assert.equal(
+          test.metrics.handsFailed.get({ reason: 'room_closed' }),
+          failedBefore,
+          `${label}: paged`,
+        );
+        const hand = await test.tx<{ completed: boolean; abandoned: string | null; status: string }[]>`
+          select h.completed_at is not null as completed, h.result ->> 'abandoned' as abandoned, s.status
+            from prl.hands h
+            join prl.hand_seats s on s.hand_id = h.id and s.user_id = ${learner.userId}
+           where h.id = ${handId}
+        `;
+        assert.deepEqual(
+          hand.map((row) => ({ ...row })),
+          [{ completed: true, abandoned: null, status: 'folded' }],
+          label,
+        );
+        // The learner stood up holding cards, so the server folded for them, and the row says why.
+        const folds = await test.tx<{ automatic: boolean; reason: string | null }[]>`
+          select a.was_automatic as automatic, a.automatic_reason as reason
+            from prl.hand_actions a
+            join prl.hand_seats s on s.hand_id = a.hand_id and s.seat = a.seat
+           where a.hand_id = ${handId} and s.user_id = ${learner.userId} and a.action_type = 'fold'
+        `;
+        assert.deepEqual(
+          folds.map((row) => ({ ...row })),
+          [{ automatic: true, reason: 'departed' }],
+          `${label}: the fold row`,
+        );
+        // A fold at the learner's turn moves nothing more, and the table neither makes nor loses chips.
+        const stacks = await test.tx<{ user_id: string; stack: number }[]>`
+          select user_id, stack from prl.room_members where room_id = ${made.id}
+        `;
+        assert.equal(stacks.length, 3, label);
+        assert.equal(
+          stacks.find((row) => row.user_id === learner.userId)?.stack,
+          stackAtRetire,
+          `${label}: learner`,
+        );
+        assert.equal(
+          stacks.reduce((sum, row) => sum + row.stack, 0),
+          3 * threeHanded.startingStack,
+          `${label}: chips were made or lost`,
+        );
+        if (street === 'river') await checkAutomaticReasonCheck(test.tx, handId);
       }
       assert.deepEqual(test.problems, []);
       await test.close();
