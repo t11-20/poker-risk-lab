@@ -21,6 +21,7 @@ const REPO_ROOT = join(API_DIR, '..', '..');
 const ENTRY = join(API_DIR, 'src', 'server.ts');
 const STUCK_PRELOAD = join(API_DIR, 'test', 'helpers', 'stuck-thread-preload.mjs');
 const CRASH_PRELOAD = join(API_DIR, 'test', 'helpers', 'crash-on-signal-preload.mjs');
+const UNSTARTABLE_WATCHDOG_PRELOAD = join(API_DIR, 'test', 'helpers', 'unstartable-watchdog-preload.mjs');
 const WEB_ORIGIN = 'http://localhost:3000';
 
 /** The server waits 1 s for its threads; the rest is headroom for a busy machine. */
@@ -417,4 +418,32 @@ describe('threads that stop when told to', () => {
       );
     });
   }
+
+  it('get a crashed process killed at once when no watchdog can be started', async (t) => {
+    const port = await freePort();
+    const server = start(
+      port,
+      { PRL_TEST_CRASH: 'uncaught', COACH_TIMEOUT_MS: '30000', MONTE_CARLO_WORKERS: '4' },
+      [CRASH_PRELOAD, UNSTARTABLE_WATCHDOG_PRELOAD],
+    );
+    await waitUntilReady(server, port);
+    await equityInFlight(server, port, {
+      heroCards: 'AhAd',
+      board: '2s7dQh',
+      opponents: ['top:40', 'top:40', 'top:40', 'top:40'],
+      samples: 200_000,
+    });
+
+    server.child.kill('SIGUSR2');
+    // Not pino's crash line: the kill lost it 2 runs in 3 here, which is why this line carries `err`.
+    const exit = await server.exitAfter(/no watchdog process could be started/);
+    t.diagnostic(`killed ${Math.round(exit.afterLineMs)} ms after its fatal line`);
+    assert.equal(exit.signal, 'SIGKILL', `expected a self-SIGKILL, got code ${String(exit.code)}`);
+    const fatal = JSON.parse(
+      server.output().match(/^.*no watchdog process could be started.*$/m)?.[0] ?? '{}',
+    );
+    assert.equal(fatal.level, 60, 'the reason for the kill must be logged at fatal');
+    assert.match(String(fatal.err?.message), /crash induced by exit-stuck-thread/, 'and carry the crash');
+    assert.ok(exit.afterLineMs < 1_000, `took ${Math.round(exit.afterLineMs)} ms to be killed`);
+  });
 });

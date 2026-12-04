@@ -262,7 +262,7 @@ function armCrashWatchdog(record: FatalRecord): boolean {
  * process. A watchdog thread does not work: `process.exit()` stopped it before the stuck one, 3 runs
  * in 3. An idle thread is never stuck, so most crashes start nothing.
  */
-function exitCrashed(): void {
+function exitCrashed(cause: unknown): void {
   const running = threadsThatMayBeStuck();
   if (running === 0) process.exit(EXIT_CRASHED);
   const fields = { threadsAtCrash: running, waitedMs: THREAD_EXIT_WAIT_MS, intendedExitCode: EXIT_CRASHED };
@@ -271,9 +271,12 @@ function exitCrashed(): void {
   if (process.pid !== 1 && armCrashWatchdog(fatalRecord(fields, STUCK_THREAD_MESSAGE))) {
     process.exit(EXIT_CRASHED);
   }
+  // Killed at once, so pino may never write the crash it was handed: the error goes in this line too.
+  const err =
+    cause instanceof Error ? { type: cause.name, message: cause.message, stack: cause.stack } : String(cause);
   killSelf(
     fatalRecord(
-      fields,
+      { ...fields, err },
       'a calculation thread was running at the crash and nothing could end the exit if it is stuck ' +
         `(${process.pid === 1 ? 'running as PID 1' : 'no watchdog process could be started'}); ` +
         `killing the process (exit code ${EXIT_STUCK_THREAD}, or an abort if it runs as PID 1)`,
@@ -334,12 +337,12 @@ function installProcessHandlers(
   process.on('uncaughtException', (error) => {
     app.log.fatal({ err: error }, 'uncaught exception; exiting');
     // No graceful shutdown. The process is in an unknown state.
-    exitCrashed();
+    exitCrashed(error);
   });
 
   process.on('unhandledRejection', (reason) => {
     app.log.fatal({ err: reason }, 'unhandled rejection; exiting');
-    exitCrashed();
+    exitCrashed(reason);
   });
 }
 
