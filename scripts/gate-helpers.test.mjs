@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { chromePath } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
+import { parseWorkflow } from './release-gate-coverage.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SCRATCH = mkdtempSync(join(tmpdir(), 'prl-gate-helpers-test-'));
@@ -543,5 +544,66 @@ describe('one copy of each helper', () => {
       );
       assert.doesNotMatch(source, /--remote-debugging-port/, `${script} launches Chrome itself`);
     }
+  });
+});
+
+// The a11y job once forced NODE_ENV=production on the API it started, which `loadConfig` refuses without
+// secrets that job does not set, so the job exited 78 on every run (fix f5c41437).
+describe('a11y-audit.mjs --with-api, in the environment of the ci.yml job that runs it', () => {
+  it('starts an API that loadConfig accepts', async () => {
+    const LOG = join(SCRATCH, 'pnpm-launches.jsonl');
+    const BIN = join(SCRATCH, 'fake-pnpm-bin');
+    mkdirSync(BIN, { recursive: true });
+    writeFileSync(
+      join(BIN, 'pnpm'),
+      `#!${process.execPath}\n` +
+        "require('node:fs').appendFileSync(process.env.PRL_FAKE_PNPM_LOG, " +
+        "JSON.stringify({ argv: process.argv.slice(2), env: process.env }) + '\\n');\nprocess.exit(3);\n",
+    );
+    chmodSync(join(BIN, 'pnpm'), 0o755);
+
+    const job = parseWorkflow(readFileSync(join(REPO, '.github', 'workflows', 'ci.yml'), 'utf8')).get('a11y');
+    assert.ok(job !== undefined, 'ci.yml has no `a11y` job');
+    const step = job.body.find((line) => /pnpm run test:a11y\b.*--with-api/u.test(line));
+    assert.ok(step !== undefined, 'the a11y job no longer runs test:a11y --with-api');
+    const jobEnv = {};
+    const at = job.body.findIndex((line) => /^ {4}env:\s*$/u.test(line));
+    for (const line of at < 0 ? [] : job.body.slice(at + 1)) {
+      const pair = /^ {6}([A-Z][A-Z0-9_]*):\s*(.*?)\s*$/u.exec(line);
+      if (pair === null) break;
+      jobEnv[pair[1]] = pair[2].replace(/^(['"])(.*)\1$/u, '$2');
+    }
+    assert.ok(
+      'DATABASE_URL' in jobEnv,
+      `read no DATABASE_URL from the a11y job's env: ${JSON.stringify(jobEnv)}`,
+    );
+
+    rmSync(LOG, { force: true });
+    const [web, api] = [await freePort(), await freePort()];
+    const child = spawn(
+      process.execPath,
+      [
+        join('scripts', 'a11y-audit.mjs'),
+        '--with-api',
+        '--base-url',
+        `http://127.0.0.1:${web}`,
+        '--api-url',
+        `http://127.0.0.1:${api}`,
+        '--ready-timeout',
+        '1',
+      ],
+      {
+        cwd: REPO,
+        env: { ...jobEnv, PATH: `${BIN}:${process.env.PATH}`, NO_COLOR: '1', PRL_FAKE_PNPM_LOG: LOG },
+        stdio: 'ignore',
+      },
+    );
+    await new Promise((done) => child.on('exit', done));
+
+    const launches = readFileSync(LOG, 'utf8').trim().split('\n').map(JSON.parse);
+    const launch = launches.find(({ argv }) => argv.join(' ') === '--filter @prl/api start');
+    assert.ok(launch !== undefined, `no API launch among ${JSON.stringify(launches.map((l) => l.argv))}`);
+    const { loadConfig } = await import('../apps/api/src/config.ts');
+    assert.doesNotThrow(() => loadConfig(launch.env));
   });
 });
