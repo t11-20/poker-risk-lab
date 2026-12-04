@@ -45,12 +45,10 @@ export {
   rankMaskOf,
   rankName,
   remainingDeck,
-  SUIT_NAMES,
   SUITS,
   type SuitIndex,
   suitChar,
   suitIndexOf,
-  suitName,
 } from './cards.ts';
 export {
   COMMITMENT_VERSION,
@@ -113,7 +111,6 @@ export {
   orderFrom,
   PositionError,
   type PositionLabel,
-  playersLeftToAct,
   positionLabels,
   seedBlindRotation,
 } from './positions.ts';

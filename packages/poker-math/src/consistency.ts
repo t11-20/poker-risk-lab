@@ -11,9 +11,6 @@ export class ConsistencyError extends Error {
   override readonly name = 'ConsistencyError';
 }
 
-/** The action names an analysis can price. Matches `ScenarioAttemptRequest.action`. */
-export type ConsistencyAction = ActionCandidate['action'];
-
 /**
  * How far from folding an action may sit and still count as indifferent, in big blinds. It matches
  * the one big blind at which `buildCoachReport` calls a gap close to indifferent.

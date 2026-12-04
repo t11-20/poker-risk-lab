@@ -38,17 +38,8 @@ export function isThemeChoice(value: unknown): value is ThemeChoice {
 
 /**
  * Storage access THROWS in Safari private mode and where site data is blocked, which would blank the
- * page. Every access in this file goes through these two helpers.
+ * page.
  */
-function readStorage(key: string): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
 function writeStorage(key: string, value: string): void {
   if (typeof window === 'undefined') return;
   try {
@@ -56,12 +47,6 @@ function writeStorage(key: string, value: string): void {
   } catch {
     // Losing the preference is the correct degradation. Throwing would lose the page.
   }
-}
-
-/** The stored choice, or `system` when there is none, it is unreadable, or it is not a choice. */
-export function readStoredTheme(): ThemeChoice {
-  const stored = readStorage(THEME_STORAGE_KEY);
-  return isThemeChoice(stored) ? stored : 'system';
 }
 
 export function storeTheme(choice: ThemeChoice): void {

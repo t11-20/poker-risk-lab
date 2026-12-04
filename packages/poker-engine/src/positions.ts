@@ -265,11 +265,3 @@ export function positionLabels(
   }
   return labels;
 }
-
-export function playersLeftToAct(
-  seat: SeatIndex,
-  maxSeats: number,
-  activeSeats: readonly SeatIndex[],
-): number {
-  return orderFrom(seat, maxSeats, activeSeats).filter((candidate) => candidate !== seat).length;
-}

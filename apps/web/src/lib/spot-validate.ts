@@ -234,10 +234,6 @@ export function dealSearch(hands: readonly (readonly Combo[])[]): DealSearch {
   return { answer, work: meter.work };
 }
 
-export function canDealAll(hands: readonly (readonly Combo[])[]): boolean | null {
-  return dealSearch(hands).answer;
-}
-
 /** A seat the dealability check reads: its name and number, for a sentence naming seats, and its hands. */
 export interface DealSeat {
   readonly name: string;

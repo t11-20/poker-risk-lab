@@ -22,7 +22,6 @@ import {
   type ScenarioClaim,
   type ScenarioSeat,
   TOPICS,
-  type Topic,
 } from '@prl/contracts';
 import { type Card, CardParseError, cardToString, parseCards } from '@prl/poker-engine';
 import { maximumOutsForRuleOf24, parseRange, RangeParseError, topPercentRange } from '@prl/poker-math';
@@ -1750,11 +1749,4 @@ export function collectContentProblems(raw: RawContent): readonly string[] {
     if (error instanceof ContentValidationError) return error.problems;
     throw error;
   }
-}
-
-export function topicsOf(bundle: ContentBundle): readonly Topic[] {
-  const seen = new Set<Topic>();
-  for (const lesson of bundle.lessons) seen.add(lesson.topic);
-  for (const scenario of bundle.scenarios) seen.add(scenario.topic);
-  return [...seen];
 }
