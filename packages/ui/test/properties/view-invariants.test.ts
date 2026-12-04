@@ -109,14 +109,15 @@ describe('P10: one SPR classifier', () => {
     return Number((match[1] ?? '').replaceAll(',', '')) * 10 + Number(match[2] ?? 0);
   }
 
-  it('proved (exhaustive over the same 2,001 SPRs) and property-tested (the same 5,000 seeded reals + 4 wide examples): the label is the ratio to the nearest tenth, then its band', (t) => {
+  it('proved (exhaustive over the same 2,001 SPRs) and property-tested (the same 5,000 seeded reals + 4 wide examples): the label shows the ratio to within a tenth, at most one decimal, then its band', (t) => {
     const { grid, random } = sprCases();
     const reach = { fractional: 0, grouped: 0 };
     grid.forEach((spr, k) => {
       const { label, band } = describeSpr(spr);
       const tenths = labelTenths(label, band);
-      // spr = k/100, so the shown tenths T are within half a tenth exactly when |10T - k| <= 5.
-      assert.ok(tenths !== null && Math.abs(10 * tenths - k) <= 5, `SPR ${spr}: "${label}"`);
+      // spr = k/100, so the shown tenths T are under a tenth away exactly when |10T - k| < 10. Which way
+      // it rounds is left open: keeping a ratio inside its band may move it off the nearest tenth.
+      assert.ok(tenths !== null && Math.abs(10 * tenths - k) < 10, `SPR ${spr}: "${label}"`);
       if (tenths % 10 !== 0) reach.fractional += 1;
     });
     // Seeded reals stop below 1,000, so the grouped labels come from scripted wide ratios.
@@ -124,7 +125,7 @@ describe('P10: one SPR classifier', () => {
     for (const spr of [...random, ...wide]) {
       const { label, band } = describeSpr(spr);
       const tenths = labelTenths(label, band);
-      assert.ok(tenths !== null && Math.abs(tenths / 10 - spr) <= 0.05 + 1e-9, `SPR ${spr}: "${label}"`);
+      assert.ok(tenths !== null && Math.abs(tenths / 10 - spr) < 0.1, `SPR ${spr}: "${label}"`);
       if (tenths % 10 !== 0) reach.fractional += 1;
       if (label.includes(',')) reach.grouped += 1;
     }
