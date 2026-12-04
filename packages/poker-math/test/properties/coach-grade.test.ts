@@ -578,6 +578,8 @@ interface Gates {
   readonly outside: boolean;
   readonly foldRateHid: boolean;
   readonly abovePotHid: boolean;
+  /** The top row is past the pot, whichever gate hid it. */
+  readonly topAbovePot: boolean;
 }
 
 /**
