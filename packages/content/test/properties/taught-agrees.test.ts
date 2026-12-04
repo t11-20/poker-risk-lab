@@ -1518,7 +1518,10 @@ const MODEL_OWNED = [
 ];
 
 /** Two equal stacks paid 70/30: linear, so a flip that is even in chips is even in prizes. */
-const HEADS_UP_FLIP: [number[], number[]] = [[200, 200], [70, 30]];
+const HEADS_UP_FLIP: [number[], number[]] = [
+  [200, 200],
+  [70, 30],
+];
 
 /** Each phrase is one heads-up claim, counted on its own so that losing one of them is a shortfall. */
 const HEADS_UP_CLAIMS = [
