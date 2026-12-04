@@ -549,61 +549,158 @@ describe('one copy of each helper', () => {
 
 // The a11y job once forced NODE_ENV=production on the API it started, which `loadConfig` refuses without
 // secrets that job does not set, so the job exited 78 on every run (fix f5c41437).
-describe('a11y-audit.mjs --with-api, in the environment of the ci.yml job that runs it', () => {
-  it('starts an API that loadConfig accepts', async () => {
-    const LOG = join(SCRATCH, 'pnpm-launches.jsonl');
-    const BIN = join(SCRATCH, 'fake-pnpm-bin');
-    mkdirSync(BIN, { recursive: true });
-    writeFileSync(
-      join(BIN, 'pnpm'),
-      `#!${process.execPath}\n` +
-        "require('node:fs').appendFileSync(process.env.PRL_FAKE_PNPM_LOG, " +
-        "JSON.stringify({ argv: process.argv.slice(2), env: process.env }) + '\\n');\nprocess.exit(3);\n",
-    );
-    chmodSync(join(BIN, 'pnpm'), 0o755);
+const indentOf = (line) => /^ */u.exec(line)[0].length;
 
-    const job = parseWorkflow(readFileSync(join(REPO, '.github', 'workflows', 'ci.yml'), 'utf8')).get('a11y');
-    assert.ok(job !== undefined, 'ci.yml has no `a11y` job');
-    const step = job.body.find((line) => /pnpm run test:a11y\b.*--with-api/u.test(line));
-    assert.ok(step !== undefined, 'the a11y job no longer runs test:a11y --with-api');
-    const jobEnv = {};
-    const at = job.body.findIndex((line) => /^ {4}env:\s*$/u.test(line));
-    for (const line of at < 0 ? [] : job.body.slice(at + 1)) {
-      const pair = /^ {6}([A-Z][A-Z0-9_]*):\s*(.*?)\s*$/u.exec(line);
-      if (pair === null) break;
-      jobEnv[pair[1]] = pair[2].replace(/^(['"])(.*)\1$/u, '$2');
-    }
+/** The `KEY: value` mapping under the `env:` line at `at`, through blank lines and comments. */
+function envMapping(lines, at) {
+  const indent = indentOf(lines[at]);
+  const env = {};
+  for (const line of lines.slice(at + 1)) {
+    if (line.trim() === '' || /^\s*#/u.test(line)) continue;
+    if (indentOf(line) <= indent) break;
+    const pair = /^ *([A-Za-z_][A-Za-z0-9_]*):\s*(.*?)\s*$/u.exec(line);
     assert.ok(
-      'DATABASE_URL' in jobEnv,
-      `read no DATABASE_URL from the a11y job's env: ${JSON.stringify(jobEnv)}`,
+      pair !== null && indentOf(line) === indent + 2,
+      `cannot read this env line, so it cannot vouch for it: ${line}`,
     );
+    env[pair[1]] = pair[2].replace(/^(['"])(.*)\1$/u, '$2');
+  }
+  return env;
+}
 
-    rmSync(LOG, { force: true });
-    const [web, api] = [await freePort(), await freePort()];
-    const child = spawn(
-      process.execPath,
-      [
-        join('scripts', 'a11y-audit.mjs'),
-        '--with-api',
-        '--base-url',
-        `http://127.0.0.1:${web}`,
-        '--api-url',
-        `http://127.0.0.1:${api}`,
-        '--ready-timeout',
-        '1',
-      ],
-      {
+/** Layers `next` onto `env` as Actions does, resolving `${{ env.X }}` against the layers below. */
+function layer(env, next) {
+  const merged = { ...env };
+  for (const [key, value] of Object.entries(next)) {
+    merged[key] = value.replace(/\$\{\{\s*([^}]*?)\s*\}\}/gu, (whole, expression) => {
+      const name = /^env\.([A-Za-z_][A-Za-z0-9_]*)$/u.exec(expression)?.[1];
+      assert.ok(name !== undefined && name in env, `cannot evaluate ${whole} in ${key}`);
+      return env[name];
+    });
+  }
+  return merged;
+}
+
+/** Leading `NAME=value` words of a shell command, and the words after them. */
+function assignments(command) {
+  const words = command.trim().split(/\s+/u);
+  const env = {};
+  while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/u.test(words[0])) {
+    const [name, ...value] = words.shift().split('=');
+    env[name] = value.join('=').replace(/^(['"])(.*)\1$/u, '$2');
+  }
+  return { env, words };
+}
+
+/** What a step running `pnpm run <script>` hands the script: its environment and its argv. */
+function launchOf(workflowText, jobId, script) {
+  const lines = workflowText.split('\n');
+  const topEnv = lines.findIndex((line) => /^env:\s*$/u.test(line));
+  const job = parseWorkflow(workflowText).get(jobId);
+  assert.ok(job !== undefined, `ci.yml has no \`${jobId}\` job`);
+  const jobEnv = job.body.findIndex((line) => /^ {4}env:\s*$/u.test(line));
+  const run = job.body.findIndex((line) => new RegExp(`^ {8}run: .*pnpm run ${script}( |$)`, 'u').test(line));
+  assert.ok(run >= 0, `the \`${jobId}\` job no longer runs \`pnpm run ${script}\` on one line`);
+  let stepAt = run;
+  while (stepAt > 0 && !/^ {6}- /u.test(job.body[stepAt])) stepAt -= 1;
+  const stepEnd = job.body.findIndex((line, i) => i > run && /^ {6}- /u.test(line));
+  const step = job.body.slice(stepAt, stepEnd < 0 ? undefined : stepEnd);
+  const stepEnv = step.findIndex((line) => /^ {8}env:\s*$/u.test(line));
+
+  // `$GITHUB_ENV` writes land in every later step; only the browser path, which no API reads, passes.
+  for (const line of job.body.filter((text) => text.includes('GITHUB_ENV'))) {
+    assert.match(
+      line,
+      /^\s*echo "CHROME_PATH=[^"]*" >> "\$GITHUB_ENV"$/u,
+      `${jobId} sets an env this cannot read`,
+    );
+  }
+
+  const command = assignments(job.body[run].replace(/^ {8}run: /u, ''));
+  assert.deepEqual(command.words.slice(0, 3), ['pnpm', 'run', script]);
+  const stepArgs = command.words.slice(3).filter((word) => word !== '--');
+
+  const scripts = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')).scripts;
+  const definition = assignments(scripts[script]);
+  assert.equal(definition.words[0], 'node', `${script} no longer runs node directly`);
+  const nodeFlags = definition.words
+    .slice(1)
+    .filter((word) => word.startsWith('--') && word.endsWith('.env'));
+  const [entry, ...scriptArgs] = definition.words.slice(1 + nodeFlags.length);
+  // CI has no `.env`, so `--env-file-if-exists` adds nothing there and is dropped here.
+  assert.ok(
+    nodeFlags.every((flag) => flag === '--env-file-if-exists=.env'),
+    `${script}: ${nodeFlags}`,
+  );
+
+  let env = topEnv < 0 ? {} : envMapping(lines, topEnv);
+  env = layer(env, jobEnv < 0 ? {} : envMapping(job.body, jobEnv));
+  env = layer(env, stepEnv < 0 ? {} : envMapping(step, stepEnv));
+  env = layer(env, command.env);
+  env = layer(env, definition.env);
+  return { env, entry, args: [...scriptArgs, ...stepArgs] };
+}
+
+describe('each gate that starts an API in CI, in the environment of the ci.yml step that runs it', () => {
+  const report = (word) => (['--out', '--json'].includes(word) ? word : null);
+  const cases = [
+    { job: 'a11y', script: 'test:a11y', ports: (u) => ['--base-url', u[0], '--api-url', u[1]] },
+    {
+      job: 'ax-tree',
+      script: 'test:ax',
+      ports: (u) =>
+        ['--base-url', u[0], '--api-url', u[1], '--offline-url', u[2]].concat([
+          '--proxied-url',
+          u[3],
+          '--proxy-url',
+          u[4],
+        ]),
+    },
+    { job: 'ax-tree', script: 'test:keyboard', ports: (u) => ['--web', u[0], '--api', u[1]] },
+  ];
+  for (const { job, script, ports } of cases) {
+    it(`${script} in the ${job} job starts an API that loadConfig accepts`, async () => {
+      const LOG = join(SCRATCH, `pnpm-launches-${script.replace(':', '-')}.jsonl`);
+      const BIN = join(SCRATCH, 'fake-pnpm-bin');
+      mkdirSync(BIN, { recursive: true });
+      writeFileSync(
+        join(BIN, 'pnpm'),
+        `#!${process.execPath}\n` +
+          "require('node:fs').appendFileSync(process.env.PRL_FAKE_PNPM_LOG, " +
+          "JSON.stringify({ argv: process.argv.slice(2), env: process.env }) + '\\n');\nprocess.exit(3);\n",
+      );
+      chmodSync(join(BIN, 'pnpm'), 0o755);
+
+      const launch = launchOf(
+        readFileSync(join(REPO, '.github', 'workflows', 'ci.yml'), 'utf8'),
+        job,
+        script,
+      );
+      assert.ok(
+        'DATABASE_URL' in launch.env,
+        `read no DATABASE_URL for ${script}: ${Object.keys(launch.env)}`,
+      );
+      assert.ok(launch.args.includes('--with-api'), `${script} in ${job} no longer starts an API`);
+      // Reports go to the scratch directory rather than the checkout.
+      const args = launch.args.map((word, i) =>
+        report(launch.args[i - 1]) === null ? word : join(SCRATCH, `${script.replace(':', '-')}-${word}`),
+      );
+
+      rmSync(LOG, { force: true });
+      const urls = [];
+      for (let i = 0; i < 5; i += 1) urls.push(`http://127.0.0.1:${await freePort()}`);
+      const child = spawn(process.execPath, [launch.entry, ...ports(urls), ...args, '--ready-timeout', '1'], {
         cwd: REPO,
-        env: { ...jobEnv, PATH: `${BIN}:${process.env.PATH}`, NO_COLOR: '1', PRL_FAKE_PNPM_LOG: LOG },
+        env: { ...launch.env, PATH: `${BIN}:${process.env.PATH}`, NO_COLOR: '1', PRL_FAKE_PNPM_LOG: LOG },
         stdio: 'ignore',
-      },
-    );
-    await new Promise((done) => child.on('exit', done));
+      });
+      await new Promise((done) => child.on('exit', done));
 
-    const launches = readFileSync(LOG, 'utf8').trim().split('\n').map(JSON.parse);
-    const launch = launches.find(({ argv }) => argv.join(' ') === '--filter @prl/api start');
-    assert.ok(launch !== undefined, `no API launch among ${JSON.stringify(launches.map((l) => l.argv))}`);
-    const { loadConfig } = await import('../apps/api/src/config.ts');
-    assert.doesNotThrow(() => loadConfig(launch.env));
-  });
+      const launches = existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').map(JSON.parse) : [];
+      const api = launches.find(({ argv }) => argv.join(' ') === '--filter @prl/api start');
+      assert.ok(api !== undefined, `no API launch among ${JSON.stringify(launches.map((l) => l.argv))}`);
+      const { loadConfig } = await import('../apps/api/src/config.ts');
+      assert.doesNotThrow(() => loadConfig(api.env));
+    });
+  }
 });
