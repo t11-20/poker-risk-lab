@@ -49,7 +49,7 @@ export function createMediaQueryStore(host: MediaQueryHost | undefined, query: s
   };
 }
 
-// One store per query, so `subscribe` keeps its identity across renders and N components share one listener.
+// One store per query: `subscribe` keeps its identity across renders, and callers share one MediaQueryList.
 const stores = new Map<string, MediaQueryStore>();
 
 function sharedStore(query: string): MediaQueryStore {
