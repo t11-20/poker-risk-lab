@@ -334,9 +334,12 @@ export class WorkerPool {
       }, budget);
     } else {
       this.scheduleCpuCheck(job, cpuBudget);
+      // Unref'd: the job's own thread keeps the process alive while it runs, so a backstop missed on settle
+      // must not hold a finished process open for ten minutes.
       job.backstop = setTimeout(() => {
         this.expire(job, `was still running after ${cpuBudget.wallMs} ms of wall time`);
       }, cpuBudget.wallMs);
+      job.backstop.unref();
     }
     this.queue.push(job);
     this.pump();
@@ -523,11 +526,15 @@ export class WorkerPool {
         `gained ${Math.round(gained)} ms of CPU in ${budget.checkIntervalMs} ms, so it is blocked`,
       );
     } else {
-      job.warmupHooks.onProgress?.({
-        jobId: job.id,
-        cpuMs: Math.round(used),
-        elapsedMs: Math.round(performance.now() - job.submittedAt),
-      });
+      try {
+        job.warmupHooks.onProgress?.({
+          jobId: job.id,
+          cpuMs: Math.round(used),
+          elapsedMs: Math.round(performance.now() - job.submittedAt),
+        });
+      } catch {
+        // A logging hook that throws must not end the checks: the warmup would then fall to the backstop.
+      }
       this.scheduleCpuCheck(job, budget);
     }
   }
@@ -651,6 +658,7 @@ async function readCpuMs(worker: Worker, waitMs: number): Promise<number | 'not-
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<'no-answer'>((resolve) => {
     timer = setTimeout(() => resolve('no-answer'), waitMs);
+    timer.unref();
   });
   try {
     return await Promise.race([worker.cpuUsage().then(cpuMillis, (): 'not-running' => 'not-running'), late]);

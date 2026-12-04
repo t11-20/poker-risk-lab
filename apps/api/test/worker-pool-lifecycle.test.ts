@@ -257,6 +257,26 @@ describe('warmup is bounded by CPU spent, not by wall time', () => {
     }
   });
 
+  it('keeps checking when the progress hook throws', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('starved') });
+    let calls = 0;
+    try {
+      await pool.warm(
+        { cpuMs: 1_500, checkIntervalMs: 500, minProgressMs: 5, wallMs: 60_000 },
+        {
+          onProgress: () => {
+            calls += 1;
+            throw new Error('a logger failed');
+          },
+        },
+      );
+      assert.ok(calls >= 2, `a throwing hook must not stop the checks; it was called ${calls} time(s)`);
+      assert.equal(pool.stats().timedOut, 0);
+    } finally {
+      await pool.close();
+    }
+  });
+
   it('charges a reused thread only for the CPU of this warmup', async () => {
     const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('starved') });
     try {
