@@ -61,9 +61,9 @@ const MIN_DEFAULT_SAMPLES = 20_000;
 const DEFAULT_SEED = 20_260_817;
 
 /**
- * Extra time for a `top:NN` request. The strength table takes 3.0 to 3.4s on a thread's first use
- * and is memoised. Without this the 3s budget kills the thread with the table half built, and every
- * retry starts cold. 12s stays inside the 20s `requestTimeoutMs`, and the rate limit still applies.
+ * Extra time for a `top:NN` request. Expanding one takes milliseconds now that the strength table is
+ * precomputed, so this is spare deadline, kept until a deadline change is reviewed on its own. 12s
+ * stays inside the 20s `requestTimeoutMs`, and the rate limit still applies.
  */
 export const STRENGTH_TABLE_ALLOWANCE_MS = 12_000;
 

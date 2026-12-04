@@ -224,7 +224,7 @@ test('strengthOf finds a class and returns null for anything else', () => {
   assert.equal(strengthOf('', table), null);
 });
 
-// topPercentRange uses the memoised default table. These tests share the cost of building it.
+// topPercentRange uses the memoised default table, loaded from its checked-in copy.
 
 test('the default table is memoised, and uses the documented defaults', () => {
   const first = strengthTable();
@@ -234,6 +234,11 @@ test('the default table is memoised, and uses the documented defaults', () => {
   assert.equal(first.seed, 20_260_817);
   assert.equal(first.entries.length, 169);
   assert.equal(first.entries[0]?.label, 'AA', 'AA still ranks first at the default sample count');
+});
+
+test('the checked-in default table is exactly what computeStrengthTable() measures', () => {
+  // `strengthTable()` loads `strength-table-data.ts`; `pnpm run strength-table:generate` rewrites it.
+  assert.deepStrictEqual(strengthTable(), computeStrengthTable());
 });
 
 test('topPercentRange(100) is every class, and topPercentRange(1) is a handful led by AA', () => {

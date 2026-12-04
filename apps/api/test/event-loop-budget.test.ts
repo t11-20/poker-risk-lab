@@ -1,7 +1,7 @@
 /**
  * Hand Review and Coach-over-socket must keep returning to the event loop while they run. They may
  * be slow, but not uninterruptible. Inline they stalled the loop 156 ms per review and 3,034 ms for
- * a cold socket Coach. Each budget test has a negative control that runs the same work in process
+ * a socket Coach that built the strength table. Each budget test has a negative control that runs the same work in process
  * and asserts the probe fires. The primary detector is a `setInterval` gap, because
  * `monitorEventLoopDelay` read 0.0 ms for a 180 ms stall. No database, and no throughput claims.
  */
@@ -31,6 +31,12 @@ import { seatingOnlyStore } from './helpers/live-room.ts';
  * is 133 ms. It matches `scripts/load-test.mjs --event-loop-p99-ms`.
  */
 const LOOP_BUDGET_MS = 50;
+
+/**
+ * The socket Coach's samples here. At the live policy's 2,000 an in-process preflop analysis costs about
+ * 15 ms, under the budget, so the control would not fire; 200,000 cost 220 ms on the same machine.
+ */
+const SOCKET_COACH_SAMPLES = 200_000;
 
 /** At 5 ms a 200 ms idle window gives 39 ticks and a worst gap of 0.3 ms. */
 const TICK_MS = 5;
@@ -228,7 +234,7 @@ function reviewInput(fixture: ReturnType<typeof persistHand>): Parameters<typeof
 function coachHere(view: PlayerView, names?: ReadonlyMap<number, string>): CoachReport {
   const reading = coachSpotForView(
     view,
-    LIVE_COACH_POLICY,
+    { ...LIVE_COACH_POLICY, samples: SOCKET_COACH_SAMPLES },
     names === undefined ? undefined : (seat) => names.get(seat),
   );
   assert.ok(reading.kind === 'spot', `no decision in this view: ${JSON.stringify(reading)}`);
@@ -382,6 +388,7 @@ async function socketHarness(options: { readonly analyseCoach?: CoachAnalyser })
     validate: compileFrameValidator(app),
     config: app.appConfig,
     nextRequestId: () => 'req-fixed',
+    coachSamples: SOCKET_COACH_SAMPLES,
     ...(options.analyseCoach === undefined ? {} : { analyseCoach: options.analyseCoach }),
   });
   return { app, router, registry, roomId };
@@ -474,9 +481,6 @@ describe('the Coach over a socket does not block the event loop', () => {
       const view = room.table.viewFor(actor.connection.principal.userId);
       assert.ok(view !== null, 'the seat that is to act must have a view');
 
-      // Most of the stall is the cold preflop strength table `top:40` needs (3,269 ms first call,
-      // 2.2 ms after). This is only a control while it is the first main-thread expansion in the
-      // file. If an edit warms it first, move this test above that edit.
       await assertProbeFires('an in-process socket Coach', async () => {
         const watched = await whileWatchingTheLoop(() => coachHere(view));
         assert.ok(

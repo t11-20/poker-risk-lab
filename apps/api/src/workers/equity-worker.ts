@@ -25,10 +25,7 @@ import {
   topPercentRange,
 } from '@prl/poker-math';
 
-/**
- * Descriptors, not expanded combos. `topPercent` needs the 3 s strength table, which must not run
- * on the main thread, and the other kinds expand deterministically from the string.
- */
+/** Descriptors, not expanded combos, because every kind expands deterministically on the thread. */
 export type WireRange =
   | { readonly kind: 'exact'; readonly label: string; readonly cards: readonly Card[] }
   | { readonly kind: 'notation'; readonly label: string; readonly notation: string }
@@ -80,7 +77,7 @@ export interface CoachTask {
   readonly seed: number;
 }
 
-/** Builds the strength table at boot, so `/ready` waits for it and the first learner does not. */
+/** Starts the thread and loads the maths at boot, so `/ready` waits for it and the first learner does not. */
 export interface WarmupTask {
   readonly kind: 'warmup';
 }

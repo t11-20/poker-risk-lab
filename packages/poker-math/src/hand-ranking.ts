@@ -10,6 +10,7 @@
 import type { Card } from '@prl/poker-engine';
 import { monteCarloEquity } from './equity.ts';
 import { allHandClasses, combosOfClass, exactRange, type ParsedRange, parseRange } from './ranges.ts';
+import { DEFAULT_STRENGTH_TABLE } from './strength-table-data.ts';
 
 export class HandRankingError extends Error {
   override readonly name = 'HandRankingError';
@@ -37,7 +38,7 @@ export interface StrengthTable {
 
 /**
  * 95% interval of ±0.49 points (AA) to ±0.68 points (near a coin flip), which resolves everything but
- * neighbours in the weak tail. The 169-class table takes a little over three seconds on a laptop.
+ * neighbours in the weak tail.
  */
 const DEFAULT_SAMPLES_PER_CLASS = 20_000;
 
@@ -79,7 +80,7 @@ export function computeStrengthTable(
     );
   }
 
-  const measured = classes.map((handClass, canonicalIndex) => {
+  const measured = classes.map((handClass) => {
     const representative = combosOfClass(handClass)[0];
     if (representative === undefined) {
       throw new HandRankingError(`class ${handClass.label} produced no combinations`);
@@ -98,7 +99,34 @@ export function computeStrengthTable(
     );
     const hero = result.players[0];
     if (hero === undefined) throw new HandRankingError('equity result carried no players');
-    return { handClass, canonicalIndex, equityVsRandom: hero.equity };
+    return [handClass.label, hero.equity] as const;
+  });
+  return assembleTable(samplesPerClass, seed, measured);
+}
+
+/**
+ * Ranks measured equities into a table. `strengthTable()` feeds it the checked-in copy of the default
+ * run, so both paths share every step after sampling and the staleness test can compare with `===`.
+ */
+function assembleTable(
+  samplesPerClass: number,
+  seed: number,
+  equities: readonly (readonly [label: string, equityVsRandom: number])[],
+): StrengthTable {
+  const classes = allHandClasses();
+  const byLabel = new Map(equities);
+  if (byLabel.size !== equities.length || byLabel.size !== classes.length) {
+    throw new HandRankingError(
+      `expected one equity for each of the ${classes.length} classes, received ${equities.length} ` +
+        `with ${byLabel.size} distinct labels`,
+    );
+  }
+  const measured = classes.map((handClass, canonicalIndex) => {
+    const equityVsRandom = byLabel.get(handClass.label);
+    if (equityVsRandom === undefined) {
+      throw new HandRankingError(`no measured equity for class ${handClass.label}`);
+    }
+    return { handClass, canonicalIndex, equityVsRandom };
   });
 
   // The canonical-index tie-break makes the order total when two classes sample to the same equity.
@@ -153,12 +181,25 @@ export function computeStrengthTable(
 
 /**
  * The package's only cached state. Safe because `strengthTable()` takes no arguments, so the memo
- * changes when the work happens, never the answer. The table costs a few seconds per build.
+ * changes when the work happens, never the answer.
  */
 let memoisedDefaultTable: StrengthTable | null = null;
 
+/**
+ * `computeStrengthTable()` at the defaults, read from its checked-in output: building it costs about
+ * 3.5 CPU-s in every process and thread that asks. `hand-ranking.test.ts` recomputes it and compares.
+ */
 export function strengthTable(): StrengthTable {
-  memoisedDefaultTable ??= computeStrengthTable();
+  if (memoisedDefaultTable !== null) return memoisedDefaultTable;
+  const stored = DEFAULT_STRENGTH_TABLE;
+  if (stored.samplesPerClass !== DEFAULT_SAMPLES_PER_CLASS || stored.seed !== DEFAULT_SEED) {
+    throw new HandRankingError(
+      `the checked-in strength table was measured at ${stored.samplesPerClass} samples and seed ` +
+        `${stored.seed}, but the defaults are ${DEFAULT_SAMPLES_PER_CLASS} and ${DEFAULT_SEED}; run ` +
+        '`pnpm run strength-table:generate`',
+    );
+  }
+  memoisedDefaultTable = assembleTable(stored.samplesPerClass, stored.seed, stored.equityVsRandom);
   return memoisedDefaultTable;
 }
 

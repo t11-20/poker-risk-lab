@@ -1,6 +1,6 @@
 /**
  * Shared-pool lifecycle covering close/restart, crash, the warmup's CPU deadline, and `/ready` staying
- * 503 until the threads have built their strength table. `calc.test.ts` covers sharding, the queue
+ * 503 until the threads have warmed. `calc.test.ts` covers sharding, the queue
  * bound and the deadline.
  */
 
