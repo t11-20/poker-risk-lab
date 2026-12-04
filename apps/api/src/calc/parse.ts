@@ -484,6 +484,19 @@ export function parseCoachRequest(body: CoachRequest, limits: WorkLimits = DEFAU
     );
   }
 
+  // The schema allows each alone; together they describe a hero already all in, with no decision.
+  if (body.heroStack === 0 && body.toCall > 0) {
+    throw fieldError(
+      {
+        heroStack:
+          `with 0 behind you are all in and cannot call the ${body.toCall} — ` +
+          'enter the chips you have left',
+        toCall: 'is more than you can put in with a stack of 0; there is no call to price',
+      },
+      `heroStack 0 facing toCall ${body.toCall}`,
+    );
+  }
+
   // Required by the TypeScript contract but optional in the JSON Schema, so it can be absent.
   const stacks: readonly number[] = Array.isArray(body.opponentStacks) ? body.opponentStacks : [];
   if (stacks.length > 0 && stacks.length !== situation.opponents.length) {

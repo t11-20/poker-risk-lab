@@ -279,6 +279,13 @@ function validate(input: CoachInput): void {
     }
   }
   if (input.bigBlind === 0) throw new CoachError('bigBlind must be positive');
+  // A seat with nothing behind is all in and is never asked to act, so a call it cannot make has no price.
+  if (input.heroStack === 0 && input.toCall > 0) {
+    throw new CoachError(
+      `heroStack is 0 while toCall is ${input.toCall}: a hero with no chips behind is all in and has no ` +
+        'decision to analyse',
+    );
+  }
   // Checked both ways, because a wrong caller publishes a wrong price rather than an error.
   if (input.contestablePot > input.pot) {
     throw new CoachError(
@@ -1944,12 +1951,11 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   const behind = callIfTheyCall(input, hero.equity, split);
   const cappedCall = Math.min(input.toCall, input.heroStack);
   const outOfReach = outOfReachOf(input);
-  // Priced as the call row is, at what the stack can put in. A stack of 0 facing a bet has no call to
-  // price (0 / 0), so it keeps the bet faced rather than reading as a free check.
+  // Priced as the call row is, at what the stack can put in.
   const potOddsSummary = buildPotOddsSummary(
     input.pot,
     input.contestablePot,
-    cappedCall > 0 ? cappedCall : input.toCall,
+    cappedCall,
     hero.equity,
     input.toCall > 0 && layeredShowdown('call', split, input, cappedCall) !== null,
     behind,
