@@ -97,6 +97,60 @@ describe('the room lease, against a real database', { skip: skipReason }, () => 
     `;
   }
 
+  interface RowLock {
+    readonly pid: number;
+    /** Commits the holding transaction. Safe to call twice. */
+    readonly release: () => Promise<void>;
+  }
+
+  /** Holds the lease row's lock in a transaction of its own until `release`. */
+  async function lockRow(roomId: string): Promise<RowLock> {
+    const taken = Promise.withResolvers<number>();
+    const released = Promise.withResolvers<void>();
+    const done = withAdminSql((admin) =>
+      admin.begin(async (tx) => {
+        const rows = await tx<{ pid: number }[]>`
+          select pg_backend_pid() as pid from prl.room_ownership where room_id = ${roomId} for update
+        `;
+        taken.resolve(rows[0]?.pid ?? assert.fail(`no lease row for ${roomId} to lock`));
+        await released.promise;
+      }),
+    ).then(() => undefined);
+    const pid = await Promise.race([
+      taken.promise,
+      done.then(() => assert.fail(`the lock on ${roomId} ended before it was taken`)),
+    ]);
+    return {
+      pid,
+      release: () => {
+        released.resolve();
+        return done;
+      },
+    };
+  }
+
+  /**
+   * The lock a backend is queued behind, from `pg_blocking_pids`. Only these locks count: on a shared
+   * database, any other session's wait would otherwise pass for ours.
+   */
+  function lockWaitedOn(locks: readonly RowLock[]): Promise<RowLock> {
+    const pids = locks.map((lock) => lock.pid);
+    return withAdminSql(async (watcher) => {
+      for (let attempt = 0; attempt < 250; attempt += 1) {
+        const rows = await watcher<{ blocker: number }[]>`
+          select distinct blocker
+            from pg_stat_activity, unnest(pg_blocking_pids(pid)) as blocker
+           where blocker = any(${pids}::int[])
+        `;
+        assert.ok(rows.length <= 1, 'a backend waited on both locks at once');
+        const waitedOn = locks.find((lock) => lock.pid === rows[0]?.blocker);
+        if (waitedOn !== undefined) return waitedOn;
+        await new Promise((wake) => setTimeout(wake, 20));
+      }
+      return assert.fail('the beat never blocked, so this case did not produce the state it is about');
+    });
+  }
+
   function record(roomId: string): RoomRecord {
     return {
       id: roomId,
@@ -405,57 +459,39 @@ describe('the room lease, against a real database', { skip: skipReason }, () => 
    * that waited on one row lock writes a heartbeat older than an `acquire` that committed meanwhile:
    * `23514 room_ownership_heartbeat_after_acquire` on PostgreSQL 16, and the single-statement beat
    * rolls back every other room's renewal with it.
-   * The contention is a real row lock, and the case refuses to proceed until a backend is blocked.
+   * The contention is a real row lock, and the case refuses to proceed until the beat is blocked.
+   * Both rows are locked, because a beat that scanned the free row first would hold it, and the re-take
+   * would then wait on the beat while the beat waited on this test: a cycle Postgres cannot see.
    */
   it('renews every room even when the beat has to wait for one of them', async () => {
     const first = await makeRoom();
     const second = await makeRoom();
     const ownerId = `api_beat_${randomBytes(8).toString('hex')}`;
     const ttlSeconds = LEASE_TTL_MS / 1_000;
+    const locks: RowLock[] = [];
     try {
       await ownershipRepository.acquire(sql(), { roomId: first, ownerId, ttlSeconds });
       await ownershipRepository.acquire(sql(), { roomId: second, ownerId, ttlSeconds });
+      const byRoom = new Map<string, RowLock>();
+      for (const roomId of [first, second]) {
+        const lock = await lockRow(roomId);
+        locks.push(lock);
+        byRoom.set(roomId, lock);
+      }
 
-      let lockTaken!: () => void;
-      const held = new Promise<void>((wake) => {
-        lockTaken = wake;
-      });
-      let releaseTheLock!: () => void;
-      const untilReleased = new Promise<void>((wake) => {
-        releaseTheLock = wake;
-      });
-
-      const blocker = withAdminSql((admin) =>
-        admin.begin(async (tx) => {
-          await tx`select room_id from prl.room_ownership where room_id = ${first} for update`;
-          lockTaken();
-          await untilReleased;
-        }),
-      );
-      await held;
-
-      // Dispatched now, so its transaction timestamp is taken now, and then it waits on `first`.
+      // Dispatched now, so its transaction timestamp is taken now, and then it waits on a lock.
       const beat = ownershipRepository.heartbeat(sql(), { ownerId, roomIds: [first, second] });
-      await withAdminSql(async (watcher) => {
-        for (let attempt = 0; attempt < 250; attempt += 1) {
-          const rows = await watcher<{ waiting: number }[]>`
-            select count(*)::int as waiting
-              from pg_locks
-             where not granted and pid <> pg_backend_pid()
-          `;
-          if ((rows[0]?.waiting ?? 0) > 0) return;
-          await new Promise((wake) => setTimeout(wake, 20));
-        }
-        assert.fail('the beat never blocked, so this case did not produce the state it is about');
-      });
+      beat.catch(() => undefined);
+      const waitedOn = await lockWaitedOn(locks);
+      const free = byRoom.get(first) === waitedOn ? second : first;
 
-      // Re-take the second room while the beat is queued behind the first, which moves acquired_at.
-      const retaken = await ownershipRepository.acquire(sql(), { roomId: second, ownerId, ttlSeconds });
+      // Re-take the room the beat has not reached while it is queued behind the other: acquired_at moves.
+      await byRoom.get(free)?.release();
+      const retaken = await ownershipRepository.acquire(sql(), { roomId: free, ownerId, ttlSeconds });
       assert.equal(retaken?.fence, 2, 'the re-acquire did not happen, so nothing moved acquired_at');
 
-      releaseTheLock();
+      await waitedOn.release();
       const renewed = await beat;
-      await blocker;
 
       assert.deepEqual(
         [...renewed].sort(),
@@ -473,6 +509,7 @@ describe('the room lease, against a real database', { skip: skipReason }, () => 
         assert.equal(row.ok, true, `${row.room_id} kept a heartbeat older than its acquisition`);
       }
     } finally {
+      for (const lock of locks) await lock.release().catch(() => undefined);
       await dropRoom(first);
       await dropRoom(second);
     }
