@@ -200,7 +200,7 @@ const TURN_HUNT_FIRST = 34001;
 /** What the hunts below find from these seeds; deterministic, so a change in it is a change in the library. */
 const HUNTED = 95;
 
-test(`P12: no string in a flop or turn report pairs a count of one with a plural, says "of your 1" or "0 clean", says "all" or "none" of two outs, promises a card after the river, or names the wrong multiplier (property-tested, ${FLOP_SEEDS.count} flop spots seeds ${FLOP_SEEDS.first}.., ${TURN_SEEDS.count} turn spots seeds ${TURN_SEEDS.first}.., plus ${HUNTED} hunted for counts of one and two)`, () => {
+test(`P12: no string in a flop or turn report pairs a count of one with a plural, says "of your 1" or "0 clean", says "all" or "none" of two outs, promises a card after the river, names the wrong multiplier, or rests on counts the oracle disagrees with (property-tested, ${FLOP_SEEDS.count} flop spots seeds ${FLOP_SEEDS.first}.., ${TURN_SEEDS.count} turn spots seeds ${TURN_SEEDS.first}.., plus ${HUNTED} hunted for counts of one and two)`, () => {
   const spots: { spot: Spot; context: string }[] = [];
   for (let seed = FLOP_SEEDS.first; seed < FLOP_SEEDS.first + FLOP_SEEDS.count; seed += 1) {
     spots.push({ spot: dealt(seed, true, 1), context: `flop seed ${seed}` });
@@ -238,7 +238,13 @@ test(`P12: no string in a flop or turn report pairs a count of one with a plural
   assert.equal(spots.length, FLOP_SEEDS.count + TURN_SEEDS.count + HUNTED, 'hunted spots found');
 
   const failures: Record<
-    keyof typeof CHECKS | 'laterCard' | 'turnClaimOnFlop' | 'dirtyRiverUnsaid' | 'multiplier' | 'outsOfTwo',
+    | keyof typeof CHECKS
+    | 'laterCard'
+    | 'turnClaimOnFlop'
+    | 'dirtyRiverUnsaid'
+    | 'multiplier'
+    | 'outsOfTwo'
+    | 'counts',
     string[]
   > = {
     oneWithPlural: [],
@@ -246,6 +252,7 @@ test(`P12: no string in a flop or turn report pairs a count of one with a plural
     zeroClean: [],
     danglingCard: [],
     outsOfTwo: [],
+    counts: [],
     laterCard: [],
     turnClaimOnFlop: [],
     dirtyRiverUnsaid: [],
@@ -299,6 +306,11 @@ test(`P12: no string in a flop or turn report pairs a count of one with a plural
 
     const truth = truthOf(spot);
     const prose = said.map(([, text]) => text).join('\n');
+    if (report.outs?.clean !== truth.clean || report.outs.dirty !== truth.dirty) {
+      failures.counts.push(
+        `${context}: report ${report.outs?.clean} clean ${report.outs?.dirty} dirty, oracle ${truth.clean} and ${truth.dirty}`,
+      );
+    }
     const wording = outsOfTwoWording(truth, prose);
     if (wording !== null) failures.outsOfTwo.push(`${context}: ${wording}`);
     if (!truth.ahead && truth.clean === 0 && truth.dirty === 2) reach.twoDirtyOfTwo += 1;
