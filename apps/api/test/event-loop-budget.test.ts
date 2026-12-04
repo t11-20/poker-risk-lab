@@ -1,7 +1,7 @@
 /**
  * Hand Review and Coach-over-socket must keep returning to the event loop while they run. They may
  * be slow, but not uninterruptible. Inline they stalled the loop 156 ms per review and 3,034 ms for
- * a socket Coach that built the strength table. Each budget test has a negative control that runs the same work in process
+ * a cold socket Coach. Each budget test has a negative control that runs the same work in process
  * and asserts the probe fires. The primary detector is a `setInterval` gap, because
  * `monitorEventLoopDelay` read 0.0 ms for a 180 ms stall. No database, and no throughput claims.
  */
@@ -39,10 +39,10 @@ const LOOP_BUDGET_MS = 50;
 const SOCKET_COACH_SAMPLES = 200_000;
 
 /**
- * The review's samples here. At the default 10,000 an in-process review measured 48 ms inside the full
- * suite, under the budget, so the control could stop firing; four times that keeps it well over.
+ * The review's samples here. At the default 10,000 an in-process review costs about 30 to 50 ms of
+ * CPU, under the budget; 300,000 cost 212 to 227 ms on the same machine.
  */
-const REVIEW_OPTIONS = { equitySamples: 40_000 } as const;
+const REVIEW_OPTIONS = { equitySamples: 300_000 } as const;
 
 /** At 5 ms a 200 ms idle window gives 39 ticks and a worst gap of 0.3 ms. */
 const TICK_MS = 5;
@@ -184,8 +184,7 @@ async function assertProbeFires(what: string, attempt: () => Promise<Watched<unk
 
 /**
  * A pool of this file's own because `getSharedPool` needs an `AppConfig`, which is absent in
- * `test:without-database`. 30 s because the first live Coach task builds the preflop strength
- * ordering in the thread, about three seconds.
+ * `test:without-database`. 30 s, far above any task here, so only a hang times out.
  */
 const pool = new WorkerPool({ size: 2, timeoutMs: 30_000 });
 
@@ -456,7 +455,7 @@ function requestCoach(
 }
 
 describe('the Coach over a socket does not block the event loop', () => {
-  it('answers from a calculator thread, cold strength table and all', async (t) => {
+  it('answers from a calculator thread', async (t) => {
     const result = await assertLoopStaysFree(
       'a pooled socket Coach',
       (line) => t.diagnostic(line),

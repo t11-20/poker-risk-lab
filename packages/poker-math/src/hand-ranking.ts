@@ -187,7 +187,7 @@ let memoisedDefaultTable: StrengthTable | null = null;
 
 /**
  * `computeStrengthTable()` at the defaults, read from its checked-in output: building it costs about
- * 3.5 CPU-s in every process and thread that asks. `hand-ranking.test.ts` recomputes it and compares.
+ * 3 CPU-s in every process and thread that asks. `hand-ranking.test.ts` recomputes it and compares.
  */
 export function strengthTable(): StrengthTable {
   if (memoisedDefaultTable !== null) return memoisedDefaultTable;

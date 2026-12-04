@@ -116,8 +116,7 @@ export interface HandActionRow {
 }
 
 /**
- * Written out, not a top percentage, because it is instant (no strength table) and the learner sees
- * the exact string. A middling, unadjusted range of about a fifth of all hands.
+ * Written out, not a top percentage, so the learner sees the exact string. A middling, unadjusted range of about a fifth of all hands.
  */
 export const REVIEW_OPPONENT_RANGE = '22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo';
 
