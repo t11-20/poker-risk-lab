@@ -9,13 +9,14 @@ outside the project could write their own verifier for a published reveal. The c
 disagree, the code is right.
 
 `packages/poker-engine/test/commitment-format-doc.test.ts` reads this file, but not all of it. It
-reads the constants table, the three byte tables, the pairing table under [Tree](#tree), the step and
-refusal tables under [Proof](#proof), the context template, the blocks of both position examples and
-of the worked example, and every citation written as a name followed by a file and line. From the
-tables alone, using SHA-256 and nothing from the engine, it builds the example tree and checks every
-one of its 52 proofs, and it checks that the engine gives the same values. If you change any of
-those, the test fails until this page matches. It does not read the other prose, so a sentence
-outside them can go out of date without the test noticing.
+reads the constants table, the three byte tables, the pairing table under [Tree](#tree), the step
+table under [Proof](#proof), the context template, the blocks of both position examples and of the
+worked example, and every citation written as a name followed by a file and line. From the tables
+alone, using SHA-256 and nothing from the engine, it builds the example tree and checks every one of
+its 52 proofs, and it checks that the engine gives the same values. Of the refusal table it reads
+only the number of rows, their order and the reason column, which must match the engine's. If you
+change any of those, the test fails until this page matches. It does not read the other prose,
+including the wording of each refusal, so a sentence can go out of date without the test noticing.
 
 ## Constants
 
