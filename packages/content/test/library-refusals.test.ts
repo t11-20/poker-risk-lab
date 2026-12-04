@@ -56,6 +56,46 @@ describe('a multiple-choice question', () => {
   });
 });
 
+describe('a rule-of-2-and-4 calculation', () => {
+  it('is refused above the out count the shortcut can price', () => {
+    const problems = withCalculation('rule24-q2', (calculation) => {
+      calculation['outs'] = 30;
+    });
+    exactlyOne(problems, /\.calculation\.outs: question "rule24-q2": .* 30 outs .* \(30 x 4 is 120%\)/);
+  });
+
+  it('is accepted at the ceiling for each street count', () => {
+    for (const [outs, cardsToCome] of [
+      [25, 2],
+      [47, 1],
+    ]) {
+      const problems = withCalculation('rule24-q2', (calculation) => {
+        calculation['outs'] = outs;
+        calculation['cardsToCome'] = cardsToCome;
+      });
+      assert.deepEqual(problems, [], `${outs} outs, ${cardsToCome} to come`);
+    }
+    exactlyOne(
+      withCalculation('rule24-q2', (calculation) => {
+        calculation['outs'] = 26;
+      }),
+      /question "rule24-q2": .* at most 25/,
+    );
+  });
+
+  it('names the lesson when the calculation is in a lesson block', () => {
+    const raw = structuredClone(readRawContent());
+    const blocks = byId(raw.lessons, 'rule-of-2-and-4')['blocks'] as Editable[];
+    const block = blocks.find(
+      (entry) => (entry['calculation'] as Editable | undefined)?.['kind'] === 'ruleOf24',
+    );
+    assert.ok(block !== undefined, 'the lesson has a rule-of-2-and-4 block');
+    (block['calculation'] as Editable)['outs'] = 40;
+    (block['calculation'] as Editable)['cardsToCome'] = 2;
+    exactlyOne(collectContentProblems(raw), /\.calculation\.outs: lesson "rule-of-2-and-4": .* 40 outs/);
+  });
+});
+
 describe('the other closed-form calculations', () => {
   it('refuse a fold-equity bet of 0', () => {
     exactlyOne(

@@ -25,7 +25,7 @@ import {
   type Topic,
 } from '@prl/contracts';
 import { type Card, CardParseError, cardToString, parseCards } from '@prl/poker-engine';
-import { parseRange, RangeParseError, topPercentRange } from '@prl/poker-math';
+import { maximumOutsForRuleOf24, parseRange, RangeParseError, topPercentRange } from '@prl/poker-math';
 
 export class ContentValidationError extends Error {
   override readonly name = 'ContentValidationError';
@@ -459,6 +459,16 @@ function validateLiveCalculation(
       const cardsToCome = raw['cardsToCome'] === 1 || raw['cardsToCome'] === 2 ? raw['cardsToCome'] : 2;
       if (raw['cardsToCome'] !== 1 && raw['cardsToCome'] !== 2) {
         problems.add(`${path}.cardsToCome`, `must be 1 or 2, got ${describe(raw['cardsToCome'])}`);
+      }
+      // `ruleOf24` throws above this rather than clamp: 30 outs x 4 is 120%, which is not a probability.
+      const ceiling = maximumOutsForRuleOf24(cardsToCome);
+      if (outs > ceiling) {
+        const multiplier = cardsToCome === 2 ? 4 : 2;
+        problems.add(
+          `${path}.outs`,
+          `${owner}: the rule of 2 and 4 has no figure for ${outs} outs with ${cardsToCome} card(s) to ` +
+            `come (${outs} x ${multiplier} is ${outs * multiplier}%); at most ${ceiling}`,
+        );
       }
       return { kind, outs, cardsToCome };
     }
