@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { createDeterministicRandomForTests, HandStateError, startHand } from '@prl/poker-engine';
 import { AppError } from '../src/errors.ts';
@@ -140,6 +140,25 @@ describe('the stakes a table may hold', () => {
       'rooms_stack_covers_blinds',
       'rooms_starting_stack_positive',
     ]);
+  });
+
+  it('no later migration alters or adds a stake CHECK, so 0001 is still the rule the database holds', () => {
+    const folder = new URL('../../../db/migrations/', import.meta.url);
+    const later = readdirSync(folder)
+      .filter((file) => file.endsWith('.sql') && file !== '0001_initial.sql')
+      .sort();
+    assert.ok(later.length > 0, 'expected migrations after 0001 to read');
+    const names = CHECKS.map((check) => check.name);
+    for (const file of later) {
+      const sql = readFileSync(new URL(file, folder), 'utf8');
+      for (const name of names) {
+        assert.ok(!sql.includes(name), `${file} names ${name}; read the effective rule, not only 0001`);
+      }
+      assert.ok(
+        !/ALTER TABLE (prl\.)?rooms\b[^;]*\bCHECK\b/is.test(sql),
+        `${file} adds a CHECK to prl.rooms; the stake oracle reads only 0001`,
+      );
+    }
   });
 
   it('the engine deals, and the API accepts, exactly what the database would hold', () => {
