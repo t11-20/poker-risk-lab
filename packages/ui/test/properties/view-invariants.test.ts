@@ -21,9 +21,9 @@ import {
   RADAR_WORD_WIDTH_EM,
   radarLabelRoom,
 } from '../../src/radar.ts';
-import { lastActionsThisStreet } from '../../src/seat-actions.ts';
 import type { LegalAction, PlayerView, TableAction } from '../../src/view-types.ts';
 import { argumentsOf, declarationsOf, evaluateCss } from '../support/css-math.ts';
+import { findAll, hasClass, markupTree } from '../support/markup-tree.ts';
 import { loadComponent } from '../support/render-component.ts';
 import { type Decision, intBelow, mulberry32, nextDown, nextUp, playHand } from './view-generate.ts';
 
@@ -162,6 +162,7 @@ interface ActionBarProps {
 
 interface PokerTableProps {
   readonly view: PlayerView;
+  readonly showLastActions?: boolean;
 }
 
 interface RenderedButton {
@@ -301,8 +302,23 @@ describe('P04: only the actor is offered actions, folded, all-in and finished se
     assert.ok(reach.barFacingBet >= 1500, `idle bars facing a bet reached ${reach.barFacingBet}, floor 1500`);
   });
 
-  it(`property-tested (${HAND_SEEDS.length} hands, seeds 7001-7300): a call's plate names what the seat matched, and all in when the stack ran out`, (t) => {
-    const reach = { short: 0, covered: 0 };
+  /** The status line drawn on the seat whose disc shows `seat + 1`, wherever the ring puts it. */
+  const plateOf = (view: PlayerView, seat: number): string | undefined => {
+    const table = markupTree(
+      renderToStaticMarkup(createElement(PokerTable, { view, showLastActions: true })),
+    );
+    const boxes = findAll(
+      table,
+      (element) =>
+        hasClass(element, 'prl-seat') &&
+        findAll(element, (inner) => hasClass(inner, 'prl-seat__avatar'))[0]?.inner === String(seat + 1),
+    );
+    assert.equal(boxes.length, 1, `seat ${seat} drawn ${boxes.length} times`);
+    return findAll(boxes[0] ?? table, (element) => hasClass(element, 'prl-seat__status'))[0]?.inner;
+  };
+
+  it(`property-tested (${HAND_SEEDS.length} hands, seeds 7001-7300, three viewers each): a call's plate names what the seat matched, and all in when the stack ran out`, (t) => {
+    const reach = { short: 0, covered: 0, ringMoved: 0 };
     for (const { seed, state, seat, action, after } of decisions) {
       if (action.type !== 'call' || after.street !== state.street) continue;
       const before = seatOf(state, seat);
@@ -310,19 +326,26 @@ describe('P04: only the actor is offered actions, folded, all-in and finished se
       // Chip by chip: the seat puts in what it is asked for or what it has, whichever runs out first.
       const matched = before.committedThisStreet + Math.min(price, before.stack);
       const allIn = before.stack <= price;
-      const spectator = redactFor(after, { viewerPlayerId: 'nobody' }) as unknown as PlayerView;
-      const plate = lastActionsThisStreet(spectator)[seat];
-      assert.equal(
-        plate,
-        `called ${grouped(matched)}${allIn ? ', all in' : ''}`,
-        `seed ${seed}, seat ${seat}`,
-      );
+      const order = after.seats.map((candidate) => candidate.seat);
+      const nextSeat = order[(order.indexOf(seat) + 1) % order.length] ?? seat;
+      // The caller and the seat after it each rotate the ring, so the plate's place differs from its seat.
+      const viewers = ['nobody', before.playerId, seatOf(after, nextSeat).playerId];
+      for (const viewerPlayerId of viewers) {
+        const view = redactFor(after, { viewerPlayerId }) as unknown as PlayerView;
+        assert.equal(
+          plateOf(view, seat),
+          `called ${grouped(matched)}${allIn ? ', all in' : ''}`,
+          `seed ${seed}, seat ${seat}, viewed by ${viewerPlayerId}`,
+        );
+        if (view.viewerSeat !== null && view.viewerSeat !== order[0]) reach.ringMoved += 1;
+      }
       if (allIn) reach.short += 1;
       else reach.covered += 1;
     }
     t.diagnostic(`reach ${JSON.stringify(reach)}`);
     assert.ok(reach.short >= 100, `all-in call plates reached ${reach.short}, floor 100`);
     assert.ok(reach.covered >= 300, `covered call plates reached ${reach.covered}, floor 300`);
+    assert.ok(reach.ringMoved >= 1000, `renders with a rotated ring reached ${reach.ringMoved}, floor 1000`);
   });
 });
 
