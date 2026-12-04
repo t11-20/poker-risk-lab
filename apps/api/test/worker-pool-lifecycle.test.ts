@@ -1,6 +1,6 @@
 /**
  * Shared-pool lifecycle covering close/restart, crash, the warmup's CPU deadline, and `/ready` staying
- * 503 until the threads have built their strength table. `calc.test.ts` covers sharding, the queue
+ * 503 until every thread has built the strength table. `calc.test.ts` covers sharding, the queue
  * bound and the deadline.
  */
 
@@ -180,7 +180,7 @@ describe('a worker that dies mid-task', () => {
   });
 });
 
-function warmupFixture(mode: 'spin' | 'silent' | 'starved' | 'trickle'): URL {
+function warmupFixture(mode: 'spin' | 'silent' | 'starved' | 'trickle' | 'unbuilt'): URL {
   return new URL(`./helpers/warmup-${mode}-worker.mjs`, import.meta.url);
 }
 
@@ -384,8 +384,10 @@ describe('warmup is bounded by CPU spent, not by wall time', () => {
   });
 });
 
-describe('pre-warm gates /ready and makes the first Coach warm', () => {
-  it('keeps /ready 503 until workers are usable, then a top:40 Coach is not the cold path', async () => {
+describe('warmup gates /ready on every thread having built the strength table', () => {
+  // A cold first Coach takes 57-63 ms here against 8 ms warm, too close to assert. What warmup buys is
+  // that a thread which cannot start or load the table fails boot, not a learner's first request.
+  it('answers 503 with the workers check while the threads are starting', async () => {
     await closeSharedPool();
     const app = await calcApp();
     try {
@@ -394,44 +396,79 @@ describe('pre-warm gates /ready and makes the first Coach warm', () => {
       assert.equal(before.statusCode, 200);
       assert.deepEqual(before.json(), { status: 'ready', checks: { database: { ok: true } } });
 
-      const warming = beginSharedPoolWarmup(app.appConfig);
-      const during = sharedPoolReadiness();
-      assert.equal(during.required, true);
-      assert.equal(during.ok, false);
-
+      let settled = false;
+      const warming = beginSharedPoolWarmup(app.appConfig).finally(() => {
+        settled = true;
+      });
+      assert.deepEqual(sharedPoolReadiness(), {
+        required: true,
+        ok: false,
+        detail: 'calculation workers are still starting',
+      });
+      // Starting a thread and loading the maths took about 45 ms here; this probe needs none of it.
       const probing = await app.inject({ method: 'GET', url: '/api/v1/ready' });
-      // Warmup is ~3s. A machine that finishes first still gets the body shape asserted.
-      if (probing.statusCode === 503) {
-        const body = probing.json() as {
-          status: string;
-          checks: { workers?: { ok: boolean; detail?: string } };
-        };
-        assert.equal(body.status, 'degraded');
-        assert.equal(body.checks.workers?.ok, false);
-        assert.match(body.checks.workers?.detail ?? '', /still starting/);
-      }
+      assert.equal(
+        probing.statusCode,
+        503,
+        `/ready must refuse while warmup is pending (warmup had ${settled ? '' : 'not '}settled)`,
+      );
+      assert.deepEqual(probing.json(), {
+        status: 'degraded',
+        checks: {
+          database: { ok: true },
+          workers: { ok: false, detail: 'calculation workers are still starting' },
+        },
+      });
 
       await warming;
-      assert.deepEqual(sharedPoolReadiness(), { required: true, ok: true });
       const ready = await app.inject({ method: 'GET', url: '/api/v1/ready' });
       assert.equal(ready.statusCode, 200);
+    } finally {
+      await app.close();
+      await closeSharedPool();
+    }
+  });
+
+  it('refuses a warmup reply that does not report building the table', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('unbuilt') });
+    try {
+      await assert.rejects(
+        () => settlesWithin(pool.warm(), 10_000),
+        (error: unknown) => {
+          assert.ok(isAppError(error), `expected an AppError, got ${String(error)}`);
+          assert.equal(error.code, 'internal_error');
+          return true;
+        },
+      );
+      assert.equal(pool.stats().workers, 1, 'the thread answered, so it is kept');
+      assert.equal(pool.stats().warmed, 0, 'a thread that did not build the table is not warmed');
+    } finally {
+      await pool.close();
+    }
+  });
+
+  it('turns ready only once every slot has a thread that built the table', async () => {
+    await closeSharedPool();
+    const app = await calcApp();
+    try {
+      const size = app.appConfig.monteCarloWorkers;
+      assert.equal(size, 2, 'the fixture configures two threads');
+      await beginSharedPoolWarmup(app.appConfig);
+      assert.deepEqual(sharedPoolReadiness(), { required: true, ok: true });
+      const ready = await app.inject({ method: 'GET', url: '/api/v1/ready' });
       assert.deepEqual(ready.json(), {
         status: 'ready',
         checks: { database: { ok: true }, workers: { ok: true } },
       });
 
       const pool = getSharedPool(app.appConfig);
-      assert.ok(pool.stats().workers >= 1, 'warmup must have spawned threads');
+      const warmed = pool.stats();
+      assert.equal(warmed.workers, size, 'warmup must start a thread for every slot');
+      assert.equal(warmed.warmed, size, 'every thread must have reported building the table');
 
-      const started = performance.now();
       const report = await pool.runCoach(topPercentCoach(), 8_000);
-      const elapsed = performance.now() - started;
       assert.ok(report.candidates.length > 0, 'the first Coach after ready must actually analyse');
-      // A cold first request took ~3.0-3.4s here. 2.5s is under cold and leaves room for loaded CI.
-      assert.ok(
-        elapsed < 2_500,
-        `first Coach after /ready took ${elapsed.toFixed(0)}ms; warmup did not keep the cold ~3s path off the first request`,
-      );
+      assert.equal(pool.stats().workers, size, 'the first Coach must run on a warmed thread');
     } finally {
       await app.close();
       await closeSharedPool();

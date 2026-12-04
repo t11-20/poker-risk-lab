@@ -32,6 +32,18 @@ import { seatingOnlyStore } from './helpers/live-room.ts';
  */
 const LOOP_BUDGET_MS = 50;
 
+/**
+ * The socket Coach's samples here. At the live policy's 2,000 an in-process preflop analysis costs about
+ * 15 ms, under the budget, so the control would not fire; 200,000 cost about 130 ms on the same machine.
+ */
+const SOCKET_COACH_SAMPLES = 200_000;
+
+/**
+ * The review's samples here. At the default 10,000 an in-process review costs about 30 to 50 ms of
+ * CPU, under the budget; 300,000 cost 212 to 227 ms on the same machine.
+ */
+const REVIEW_OPTIONS = { equitySamples: 300_000 } as const;
+
 /** At 5 ms a 200 ms idle window gives 39 ticks and a worst gap of 0.3 ms. */
 const TICK_MS = 5;
 
@@ -172,8 +184,7 @@ async function assertProbeFires(what: string, attempt: () => Promise<Watched<unk
 
 /**
  * A pool of this file's own because `getSharedPool` needs an `AppConfig`, which is absent in
- * `test:without-database`. 30 s because the first live Coach task builds the preflop strength
- * ordering in the thread, about three seconds.
+ * `test:without-database`. 30 s, far above any task here, so only a hang times out.
  */
 const pool = new WorkerPool({ size: 2, timeoutMs: 30_000 });
 
@@ -228,7 +239,7 @@ function reviewInput(fixture: ReturnType<typeof persistHand>): Parameters<typeof
 function coachHere(view: PlayerView, names?: ReadonlyMap<number, string>): CoachReport {
   const reading = coachSpotForView(
     view,
-    LIVE_COACH_POLICY,
+    { ...LIVE_COACH_POLICY, samples: SOCKET_COACH_SAMPLES },
     names === undefined ? undefined : (seat) => names.get(seat),
   );
   assert.ok(reading.kind === 'spot', `no decision in this view: ${JSON.stringify(reading)}`);
@@ -247,7 +258,7 @@ describe('a hand review does not block the event loop', () => {
       (line) => t.diagnostic(line),
       () =>
         whileWatchingTheLoop(() =>
-          buildHandReviewOn(reviewInput(fixture), {}, (task) => pool.runCoach(task, 30_000)),
+          buildHandReviewOn(reviewInput(fixture), REVIEW_OPTIONS, (task) => pool.runCoach(task, 30_000)),
         ),
     );
 
@@ -258,7 +269,7 @@ describe('a hand review does not block the event loop', () => {
   it('NEGATIVE CONTROL: the same review computed in this process blows the budget', async () => {
     const fixture = reviewableHand();
     await assertProbeFires('an in-process hand review', async () => {
-      const watched = await whileWatchingTheLoop(() => buildHandReview(reviewInput(fixture), {}));
+      const watched = await whileWatchingTheLoop(() => buildHandReview(reviewInput(fixture), REVIEW_OPTIONS));
       assert.equal(analysedCount(watched.result), 4, 'the control has to do the same work to be a control');
       return watched;
     });
@@ -268,8 +279,10 @@ describe('a hand review does not block the event loop', () => {
     const fixture = reviewableHand();
     // `analyse` and `equity-worker.ts` expand the range separately, so any drift in a seed, sample
     // count, label or blockers changes a number a learner sees.
-    const pooled = await buildHandReviewOn(reviewInput(fixture), {}, (task) => pool.runCoach(task, 30_000));
-    const local = buildHandReview(reviewInput(fixture), {});
+    const pooled = await buildHandReviewOn(reviewInput(fixture), REVIEW_OPTIONS, (task) =>
+      pool.runCoach(task, 30_000),
+    );
+    const local = buildHandReview(reviewInput(fixture), REVIEW_OPTIONS);
     assert.deepEqual(pooled, local);
   });
 });
@@ -382,6 +395,7 @@ async function socketHarness(options: { readonly analyseCoach?: CoachAnalyser })
     validate: compileFrameValidator(app),
     config: app.appConfig,
     nextRequestId: () => 'req-fixed',
+    coachSamples: SOCKET_COACH_SAMPLES,
     ...(options.analyseCoach === undefined ? {} : { analyseCoach: options.analyseCoach }),
   });
   return { app, router, registry, roomId };
@@ -441,7 +455,7 @@ function requestCoach(
 }
 
 describe('the Coach over a socket does not block the event loop', () => {
-  it('answers from a calculator thread, cold strength table and all', async (t) => {
+  it('answers from a calculator thread', async (t) => {
     const result = await assertLoopStaysFree(
       'a pooled socket Coach',
       (line) => t.diagnostic(line),
@@ -474,9 +488,6 @@ describe('the Coach over a socket does not block the event loop', () => {
       const view = room.table.viewFor(actor.connection.principal.userId);
       assert.ok(view !== null, 'the seat that is to act must have a view');
 
-      // Most of the stall is the cold preflop strength table `top:40` needs (3,269 ms first call,
-      // 2.2 ms after). This is only a control while it is the first main-thread expansion in the
-      // file. If an edit warms it first, move this test above that edit.
       await assertProbeFires('an in-process socket Coach', async () => {
         const watched = await whileWatchingTheLoop(() => coachHere(view));
         assert.ok(

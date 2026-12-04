@@ -9,14 +9,10 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  computeStrengthTable,
-  HandRankingError,
-  strengthOf,
-  strengthTable,
-  topPercentRange,
-} from '../src/hand-ranking.ts';
+import { strengthOf, strengthTable, topPercentRange } from '../src/hand-ranking.ts';
 import { allHandClasses } from '../src/ranges.ts';
+import { computeStrengthTable, HandRankingError, strengthTableFromCopy } from '../src/strength-table.ts';
+import { DEFAULT_STRENGTH_TABLE } from '../src/strength-table-data.ts';
 
 /** Reduced sample count, see the header. */
 const TEST_SAMPLES = 2000;
@@ -224,7 +220,7 @@ test('strengthOf finds a class and returns null for anything else', () => {
   assert.equal(strengthOf('', table), null);
 });
 
-// topPercentRange uses the memoised default table. These tests share the cost of building it.
+// topPercentRange uses the memoised default table, loaded from its checked-in copy.
 
 test('the default table is memoised, and uses the documented defaults', () => {
   const first = strengthTable();
@@ -234,6 +230,26 @@ test('the default table is memoised, and uses the documented defaults', () => {
   assert.equal(first.seed, 20_260_817);
   assert.equal(first.entries.length, 169);
   assert.equal(first.entries[0]?.label, 'AA', 'AA still ranks first at the default sample count');
+});
+
+test('the checked-in default table is exactly what computeStrengthTable() measures', () => {
+  // `strengthTable()` loads `strength-table-data.ts`; `pnpm run strength-table:generate` rewrites it.
+  assert.deepStrictEqual(strengthTable(), computeStrengthTable());
+});
+
+test('a stored copy measured at other settings is refused, not ranked', () => {
+  // Otherwise valid copies, so only the settings check can refuse them.
+  assert.deepStrictEqual(strengthTableFromCopy(DEFAULT_STRENGTH_TABLE), strengthTable());
+  for (const copy of [
+    { ...DEFAULT_STRENGTH_TABLE, samplesPerClass: 20_001 },
+    { ...DEFAULT_STRENGTH_TABLE, seed: 20_260_818 },
+  ]) {
+    assert.throws(
+      () => strengthTableFromCopy(copy),
+      (error: unknown) => error instanceof HandRankingError && /strength-table:generate/.test(error.message),
+      `a copy at ${copy.samplesPerClass} samples and seed ${copy.seed} must be refused`,
+    );
+  }
 });
 
 test('topPercentRange(100) is every class, and topPercentRange(1) is a handful led by AA', () => {
