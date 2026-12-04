@@ -183,7 +183,7 @@ function buttonsIn(markup: string): RenderedButton[] {
 /** 300 hands; under a second of the package's budget, and enough for every floor below. */
 const HAND_SEEDS = Array.from({ length: 300 }, (_, index) => 7001 + index);
 
-describe('P04: a seat is priced only when it can act, and an all-in call says so', async () => {
+describe('P04: only the actor is offered actions, folded, all-in and finished seats are not priced, and an all-in call says so', async () => {
   const ActionBar = await loadComponent<ActionBarProps>('components/ActionBar', 'ActionBar');
   const PokerTable = await loadComponent<PokerTableProps>('components/PokerTable', 'PokerTable');
   const hands = HAND_SEEDS.map((seed) => playHand(seed));
@@ -193,13 +193,13 @@ describe('P04: a seat is priced only when it can act, and an all-in call says so
     assert.ok(found !== undefined, `seat ${seat} is missing`);
     return found;
   };
-  const renderBar = (view: ReturnType<typeof redactFor>, committed: number): string =>
+  const renderBar = (view: ReturnType<typeof redactFor>, committed: number, toCall = view.amountToCall) =>
     renderToStaticMarkup(
       createElement(ActionBar, {
         legalActions: view.legalActions as readonly LegalAction[],
         onAct: () => undefined,
         pot: view.pots.reduce((sum, pot) => sum + pot.amount, 0),
-        toCall: view.amountToCall,
+        toCall,
         committedThisStreet: committed,
       }),
     );
@@ -255,8 +255,8 @@ describe('P04: a seat is priced only when it can act, and an all-in call says so
     assert.ok(reach.sizedAllIn >= 150, `all-in bets reached ${reach.sizedAllIn}, floor 150`);
   });
 
-  it(`property-tested (${HAND_SEEDS.length} hands, seeds 7001-7300): a folded or all-in seat is never quoted a price, and nobody but the actor is offered an action`, (t) => {
-    const reach = { folded: 0, allIn: 0, waiting: 0, finished: 0 };
+  it(`property-tested (${HAND_SEEDS.length} hands, seeds 7001-7300): folded and all-in seats and finished hands are not priced, and only the actor is offered actions`, (t) => {
+    const reach = { folded: 0, allIn: 0, waiting: 0, finished: 0, barFacingBet: 0 };
     const frames = [
       ...decisions.map((decision) => ({ seed: decision.seed, state: decision.state, final: false })),
       ...hands.map((hand, index) => ({ seed: HAND_SEEDS[index] ?? 0, state: hand.final, final: true })),
@@ -267,7 +267,15 @@ describe('P04: a seat is priced only when it can act, and an all-in call says so
         const view = redactFor(state, { viewerPlayerId: self.playerId });
         const where = `seed ${seed}, ${state.street}, seat ${self.seat} (${self.status})`;
         assert.deepEqual(view.legalActions, [], `${where}: offered an action out of turn`);
-        assert.equal(buttonsIn(renderBar(view, self.committedThisStreet)).length, 0, `${where}: buttons`);
+        // Handed the price the seat faces, the bar must still take its buttons from legalActions alone.
+        const price = Math.max(0, state.betLevel - self.committedThisStreet);
+        const bar = renderBar(view, self.committedThisStreet, price);
+        assert.ok(
+          !bar.includes('<button'),
+          `${where}: the bar offers a button out of turn at price ${price}`,
+        );
+        assert.match(bar, /class="prl-action-bar__idle[^"]*"[^>]*role="status"/u, `${where}: no idle line`);
+        if (price > 0) reach.barFacingBet += 1;
         if (final) {
           assert.equal(view.amountToCall, 0, `${where}: a finished hand still prices a call`);
           reach.finished += 1;
@@ -280,7 +288,7 @@ describe('P04: a seat is priced only when it can act, and an all-in call says so
           if (self.status === 'folded') reach.folded += 1;
           else reach.allIn += 1;
         } else if (self.status === 'active') {
-          // Only the no-action half is asserted for a waiting seat; what it should be quoted is open.
+          // A waiting seat is held only to the no-action half; whether its badge may show a price is open.
           reach.waiting += 1;
         }
       }
@@ -290,6 +298,7 @@ describe('P04: a seat is priced only when it can act, and an all-in call says so
     assert.ok(reach.allIn >= 1000, `all-in viewers reached ${reach.allIn}, floor 1000`);
     assert.ok(reach.waiting >= 2500, `waiting viewers reached ${reach.waiting}, floor 2500`);
     assert.ok(reach.finished >= 600, `finished-hand viewers reached ${reach.finished}, floor 600`);
+    assert.ok(reach.barFacingBet >= 1500, `idle bars facing a bet reached ${reach.barFacingBet}, floor 1500`);
   });
 
   it(`property-tested (${HAND_SEEDS.length} hands, seeds 7001-7300): a call's plate names what the seat matched, and all in when the stack ran out`, (t) => {
