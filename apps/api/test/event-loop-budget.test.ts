@@ -38,6 +38,12 @@ const LOOP_BUDGET_MS = 50;
  */
 const SOCKET_COACH_SAMPLES = 200_000;
 
+/**
+ * The review's samples here. At the default 10,000 an in-process review measured 48 ms inside the full
+ * suite, under the budget, so the control could stop firing; four times that keeps it well over.
+ */
+const REVIEW_OPTIONS = { equitySamples: 40_000 } as const;
+
 /** At 5 ms a 200 ms idle window gives 39 ticks and a worst gap of 0.3 ms. */
 const TICK_MS = 5;
 
@@ -253,7 +259,7 @@ describe('a hand review does not block the event loop', () => {
       (line) => t.diagnostic(line),
       () =>
         whileWatchingTheLoop(() =>
-          buildHandReviewOn(reviewInput(fixture), {}, (task) => pool.runCoach(task, 30_000)),
+          buildHandReviewOn(reviewInput(fixture), REVIEW_OPTIONS, (task) => pool.runCoach(task, 30_000)),
         ),
     );
 
@@ -264,7 +270,7 @@ describe('a hand review does not block the event loop', () => {
   it('NEGATIVE CONTROL: the same review computed in this process blows the budget', async () => {
     const fixture = reviewableHand();
     await assertProbeFires('an in-process hand review', async () => {
-      const watched = await whileWatchingTheLoop(() => buildHandReview(reviewInput(fixture), {}));
+      const watched = await whileWatchingTheLoop(() => buildHandReview(reviewInput(fixture), REVIEW_OPTIONS));
       assert.equal(analysedCount(watched.result), 4, 'the control has to do the same work to be a control');
       return watched;
     });
@@ -274,8 +280,10 @@ describe('a hand review does not block the event loop', () => {
     const fixture = reviewableHand();
     // `analyse` and `equity-worker.ts` expand the range separately, so any drift in a seed, sample
     // count, label or blockers changes a number a learner sees.
-    const pooled = await buildHandReviewOn(reviewInput(fixture), {}, (task) => pool.runCoach(task, 30_000));
-    const local = buildHandReview(reviewInput(fixture), {});
+    const pooled = await buildHandReviewOn(reviewInput(fixture), REVIEW_OPTIONS, (task) =>
+      pool.runCoach(task, 30_000),
+    );
+    const local = buildHandReview(reviewInput(fixture), REVIEW_OPTIONS);
     assert.deepEqual(pooled, local);
   });
 });
