@@ -760,7 +760,7 @@ function coachReportFor(request: CompareRequest): CoachReport {
   });
 }
 
-/** Only the bounds of `top:NN` are checked, because expanding it builds the preflop strength table. */
+/** Only the bounds of `top:NN` are checked here; the range is expanded against the dead cards later. */
 export function opponentRangeOption(text: string): AssumedRange {
   const percent = /^top:(\d{1,3})$/.exec(text.trim());
   if (percent === null) return { kind: 'notation', notation: text };

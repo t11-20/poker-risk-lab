@@ -1,8 +1,7 @@
 /**
  * A bounded, cancellable pool of calculator threads. Fixed thread count, bounded queue, a
  * wall-clock deadline per request, and `terminate()` for a thread that overruns it.
- * Threads are reused because each builds a preflop strength table (about 5 CPU-s). Production warms
- * every thread at boot and `/ready` stays 503 until done.
+ * Production warms every thread at boot and `/ready` stays 503 until done.
  * The deadline starts at submission, so queue time counts against the caller.
  * One pool per process, so two pools never compete for the same cores. The first caller's sizing wins.
  */
@@ -33,9 +32,8 @@ const QUEUE_SLOTS_PER_WORKER = 3;
 const WORKER_HEAP_MB = 256;
 
 /**
- * Warmup is bounded by the CPU its thread burns, not by wall time: a warmup costs 4.5 to 5.2 CPU-s per
- * thread at any load, while its wall time ran from 6 s to 44 s as the machine got busier. Three times
- * the worst measurement catches a thread that spins without finishing.
+ * Warmup is bounded by the CPU its thread burns, not by wall time, which stretches with load. A warmup
+ * costs about 80 CPU-ms per thread, so 15 s only ever catches a thread that spins without finishing.
  */
 const WARMUP_CPU_BUDGET_MS = 15_000;
 
@@ -53,7 +51,7 @@ const WARMUP_MIN_PROGRESS_MS = 50;
 
 /**
  * So no warmup waits for ever: the CPU rules alone allow 25 minutes to a thread that gains just over
- * the minimum each check. This is over 13 times the slowest warmup measured (44 s, above).
+ * the minimum each check.
  */
 const WARMUP_WALL_BACKSTOP_MS = 600_000;
 
@@ -108,6 +106,8 @@ interface Job {
 export interface PoolStats {
   readonly size: number;
   readonly workers: number;
+  /** Live threads that have answered a warmup. */
+  readonly warmed: number;
   readonly busy: number;
   readonly queued: number;
   readonly submitted: number;
@@ -183,6 +183,7 @@ export class WorkerPool {
   private readonly queue: Job[] = [];
   /** So `discard` cannot double-count a thread. */
   private readonly dead = new WeakSet<Worker>();
+  private readonly warmed = new Set<Worker>();
   private workerCount = 0;
   private nextJobId = 1;
   private closed = false;
@@ -205,6 +206,7 @@ export class WorkerPool {
     return {
       size: this.size,
       workers: this.workerCount,
+      warmed: this.warmed.size,
       busy: this.busy.size,
       queued: this.queue.length,
       submitted: this.submittedCount,
@@ -217,7 +219,7 @@ export class WorkerPool {
   }
 
   /**
-   * One warmup per slot, submitted together, so the table builds in parallel. A slow machine only
+   * One warmup per slot, submitted together, so every thread starts in parallel. A slow machine only
    * delays it; a thread that spins past its CPU budget, stops making progress, stops answering checks
    * or outlives the wall-clock backstop fails it.
    */
@@ -225,9 +227,9 @@ export class WorkerPool {
     const tasks: WarmupTask[] = Array.from({ length: this.size }, () => ({ kind: 'warmup' }));
     const responses = await this.runBatch(tasks, undefined, { ...DEFAULT_WARMUP_BUDGET, ...budget }, hooks);
     for (const response of responses) {
-      if (response.kind !== 'warmup') {
+      if (response.kind !== 'warmup' || !builtTheTable(response)) {
         throw new AppError('internal_error', {
-          logDetail: 'calculation thread returned a non-warmup reply for a warmup task',
+          logDetail: 'calculation thread did not report building the strength table in its warmup',
         });
       }
     }
@@ -467,6 +469,7 @@ export class WorkerPool {
 
     if (response.ok) {
       this.completedCount += 1;
+      if (response.kind === 'warmup' && builtTheTable(response)) this.warmed.add(worker);
       job.resolve(response);
       return;
     }
@@ -599,6 +602,7 @@ export class WorkerPool {
   /** Idempotent. */
   private discard(worker: Worker): void {
     this.busy.delete(worker);
+    this.warmed.delete(worker);
     const index = this.idle.indexOf(worker);
     if (index >= 0) this.idle.splice(index, 1);
     if (this.dead.has(worker)) return;
@@ -623,6 +627,7 @@ export class WorkerPool {
     const workers = [...this.idle, ...this.busy.keys()];
     this.idle.length = 0;
     this.busy.clear();
+    this.warmed.clear();
     for (const worker of workers) this.dead.add(worker);
     this.workerCount = 0;
     await Promise.all(workers.map(terminate));
@@ -695,6 +700,10 @@ async function readCpuMs(worker: Worker, waitMs: number): Promise<number | 'not-
   } finally {
     clearTimeout(timer);
   }
+}
+
+function builtTheTable(response: Extract<SuccessResponse, { kind: 'warmup' }>): boolean {
+  return Number.isInteger(response.topPercentCombos) && response.topPercentCombos > 0;
 }
 
 /**

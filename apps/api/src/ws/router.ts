@@ -124,10 +124,8 @@ export interface WsRouterOptions {
 export type CoachAnalyser = (task: CoachTask) => Promise<CoachReport>;
 
 /**
- * The shared pool, under the configured Coach budget. A `top:NN` range needs the preflop strength
- * table, about 3 s cold per thread, so without `STRENGTH_TABLE_ALLOWANCE_MS` the first request in a
- * process would time out and the next would start cold again. `config` comes from `ws/hub.ts`, so
- * sockets and REST share one budget.
+ * The shared pool, under the configured Coach budget plus `STRENGTH_TABLE_ALLOWANCE_MS` for a `top:NN`
+ * range, as REST gives. `config` comes from `ws/hub.ts`, so sockets and REST share one budget.
  */
 function pooledCoachAnalyser(config: AppConfig): CoachAnalyser {
   return (task) => {

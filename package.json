@@ -42,6 +42,7 @@
     "fixtures:check": "node scripts/regenerate-web-fixtures.mjs --check",
     "cards:generate": "node scripts/cards/generate.mjs",
     "cards:check": "node scripts/cards/generate.mjs --check",
+    "strength-table:generate": "node scripts/strength-table/generate.mjs",
     "design:contrast": "node scripts/check-contrast.mjs",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",

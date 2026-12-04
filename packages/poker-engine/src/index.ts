@@ -79,6 +79,7 @@ export {
   HAND_CATEGORY_NAMES,
   type HandCategory,
   HandEvaluationError,
+  HandLanes,
   type HandScore,
   highestRank,
   popCount13,
