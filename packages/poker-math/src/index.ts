@@ -172,6 +172,7 @@ export {
   sizingLadder,
   sizingOptionAt,
   sprBandFor,
+  sprPlaces,
   stackInBigBlinds,
   stackToPotRatio,
 } from './stacks.ts';

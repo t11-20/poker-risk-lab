@@ -40,8 +40,8 @@ import {
   expectedFromResult,
   figureFormat,
   figureValue,
-  formatQuizValue,
   formatTolerance,
+  quizVerdictFigures,
 } from '@/lib/learn-calculations.ts';
 import {
   attemptBodyFor,
@@ -275,17 +275,16 @@ function numericVerdict(input: {
   readonly submitted: { readonly value: number } | null;
   readonly against: { readonly value: number; readonly tolerance: number } | undefined;
   readonly matched: boolean;
-  readonly unit: Extract<QuizQuestion, { kind: 'numeric' }>['unit'];
+  readonly question: Extract<QuizQuestion, { kind: 'numeric' }>;
 }): string {
-  const { submitted, against, matched, unit } = input;
+  const { submitted, against, matched, question } = input;
   if (submitted === null) return '';
   if (against === undefined) {
     return 'The computed figure is not available, so there is nothing to compare your answer with.';
   }
   return numericVerdictSentence({
-    yours: formatQuizValue(submitted.value, unit),
-    computed: formatQuizValue(against.value, unit),
-    tolerance: `${formatTolerance(against.tolerance, unit)}${quizBandWords(unit)}`,
+    ...quizVerdictFigures(question, submitted.value, against.value),
+    tolerance: `${formatTolerance(against.tolerance, question.unit)}${quizBandWords(question.unit)}`,
     matched,
   });
 }
@@ -348,7 +347,7 @@ function NumericQuestion(props: {
     submitted,
     against,
     matched: resolved.matched,
-    unit: question.unit,
+    question,
   });
 
   return (

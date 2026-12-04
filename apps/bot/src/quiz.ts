@@ -319,7 +319,7 @@ function choiceLines(question: Extract<QuizQuestion, { kind: 'multipleChoice' }>
   return lines;
 }
 
-function numericLines(question: NumericQuestion, answer: number): string[] {
+export function numericLines(question: NumericQuestion, answer: number): string[] {
   const expected = expectedAnswer(question);
   const accepted = withinTolerance(answer, expected);
   const decimals = verdictDecimals(answer, expected, accepted);
@@ -342,10 +342,10 @@ function numericLines(question: NumericQuestion, answer: number): string[] {
   ];
 }
 
-function revealLines(question: NumericQuestion): string[] {
+export function revealLines(question: NumericQuestion): string[] {
   const expected = expectedAnswer(question);
   return [
-    `The computed figure is ${figureText(expected.value, expected.unit)}. Anything within ` +
+    `The computed figure is ${figureText(expected.value, expected.unit, expected.decimals)}. Anything within ` +
       `${toleranceText(expected.tolerance, expected.unit)} is accepted.`,
     '',
     cardNotationText(question.explanation),

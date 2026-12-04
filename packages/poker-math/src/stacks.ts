@@ -10,7 +10,7 @@
  * A pot-sized bet lays the caller exactly 1/3 with an MDF of exactly 1/2 (asserted in the tests).
  */
 
-import { chips, percent, ratio } from './format.ts';
+import { chips, percent, ratio, ratioAt } from './format.ts';
 import { type DefenceFrequency, defenceFrequency, priceLaidByBet } from './odds.ts';
 
 export class StackError extends Error {
@@ -88,6 +88,47 @@ export function sprBandFor(spr: number): SprBand {
   return bandOf(spr);
 }
 
+/**
+ * Places to print `value` with: the site's own `decimals`, or more where that rounding would break the
+ * claim `holds` makes, since classification stays on the raw value. 0.96 prints "0.96" beside "below 1",
+ * not "1.0" and not a nudged "0.9" that disagrees with a two-place sentence beside it.
+ */
+function placesInside(
+  value: number,
+  decimals: number,
+  holds: (shown: number) => boolean,
+  round: (value: number, places: number) => number,
+): number {
+  // A decimal tie such as 19/20 is stored a hair below 0.95 and 59/20 a hair above 2.95, so both sides
+  // still in the band are tried: otherwise 0.95 kept "0.9" under a sentence saying 0.95 while 2.95 gained
+  // a place.
+  const hair = Math.abs(value) * 1e-12;
+  const near = [value - hair, value, value + hair].filter(holds);
+  // 20 places resolve every double below 1e5 from a whole-number edge.
+  for (let places = decimals; places <= 20; places += 1) {
+    if (near.every((candidate) => holds(round(candidate, places)))) return places;
+  }
+  throw new RangeError(`${value} has no figure inside its own band`);
+}
+
+function fixed(value: number, places: number): number {
+  return Number(value.toFixed(places));
+}
+
+/**
+ * Places for printing an SPR at a site whose own rounding is `round` to `decimals` places, so the figure
+ * reads back in the band `sprBandFor` gives the raw ratio. Every site escalating from fewer places lands on
+ * the same count, so a tile, a note and a sentence near an edge print one figure.
+ */
+export function sprPlaces(
+  spr: number,
+  decimals: number,
+  round: (value: number, places: number) => number = fixed,
+): number {
+  const band = bandOf(spr);
+  return placesInside(spr, decimals, (shown) => bandOf(shown) === band, round);
+}
+
 function bandOf(spr: number): SprBand {
   if (spr < 1) return 'very-low';
   if (spr < 3) return 'low';
@@ -117,13 +158,14 @@ export function stackToPotRatio(effectiveStackSize: number, pot: number): SprRes
 
   const spr = effectiveStackSize / pot;
   const band = bandOf(spr);
+  const shown = ratioAt(spr, sprPlaces(spr, 2));
 
   return {
     effectiveStack: effectiveStackSize,
     pot,
     spr,
     band,
-    explanation: `SPR = effective stack / pot = ${chips(effectiveStackSize)} / ${chips(pot)} = ${ratio(spr)}. There are ${ratio(spr)} pots behind, which is the "${band}" band.`,
+    explanation: `SPR = effective stack / pot = ${chips(effectiveStackSize)} / ${chips(pot)} = ${shown}. There are ${shown} pots behind, which is the "${band}" band.`,
     implication: `${BAND_IMPLICATIONS[band]}${SPR_CAVEAT}`,
   };
 }
@@ -261,6 +303,10 @@ export function commitmentThreshold(input: { effectiveStack: number; pot: number
   const behind = stack - pot;
   const potAfter = 3 * pot;
   const sprAfter = behind / potAfter;
+  const shownAfter = ratioAt(
+    sprAfter,
+    placesInside(sprAfter, 2, (shown) => shown <= 1 === sprAfter <= 1, fixed),
+  );
   const landmark =
     sprAfter <= 1
       ? ' That is 1 or below, so one more pot-sized bet puts the rest in: the stacks are two called bets from being all-in.'
@@ -268,7 +314,7 @@ export function commitmentThreshold(input: { effectiveStack: number; pot: number
 
   return {
     sprAfterPotSizedBet: sprAfter,
-    note: `Bet the pot (${chips(pot)}) and get called: the pot becomes ${chips(potAfter)} and you have ${chips(behind)} behind, an SPR of ${ratio(sprAfter)}.${landmark}`,
+    note: `Bet the pot (${chips(pot)}) and get called: the pot becomes ${chips(potAfter)} and you have ${chips(behind)} behind, an SPR of ${shownAfter}.${landmark}`,
     assumptions,
   };
 }

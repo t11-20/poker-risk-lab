@@ -5,7 +5,8 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
-    "rootDir": ".",
+    // The repo root, since a test shares poker-math's SPR oracle. Nothing is emitted from this program.
+    "rootDir": "../..",
     "declaration": false,
     "declarationMap": false,
     "incremental": false
