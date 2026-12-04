@@ -277,11 +277,11 @@ function engineRefusals(): string[] {
 const templateRegex = (template: string): RegExp =>
   new RegExp(`^${template.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&').replaceAll('…', '.+')}$`, 'u');
 
-/** `name`, `file.ts:N`: line N of that file must mention the name, so a citation cannot drift. */
+/** `name`, `name` (`file.ts:N`) or `name` in `file.ts:N`: line N must mention it, so it cannot drift. */
 function citationProblems(doc: string): { problems: string[]; checked: number } {
   const problems: string[] = [];
   let checked = 0;
-  for (const match of doc.matchAll(/`([A-Za-z_]\w*)`,?\s+`([\w./-]+\.ts):(\d+)`/gu)) {
+  for (const match of doc.matchAll(/`([A-Za-z_]\w*)`(?:,?\s+|\s+\(|\s+in\s+)`([\w./-]+\.ts):(\d+)`/gu)) {
     const [, name = '', file = '', line = ''] = match;
     const path = new URL(file.includes('/') ? file : `${ENGINE_SRC}${file}`, REPO);
     if (!existsSync(path)) {
@@ -380,7 +380,7 @@ function checkFormatDoc(doc: string): string[] {
 
     const citations = citationProblems(doc);
     problems.push(...citations.problems);
-    if (citations.checked < 15) problems.push(`checked only ${citations.checked} citations`);
+    if (citations.checked < 21) problems.push(`checked only ${citations.checked} citations`);
   } catch (error) {
     problems.push(error instanceof Error ? error.message : String(error));
   }
