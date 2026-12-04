@@ -109,16 +109,23 @@ const SEAT_FIELD: {
 const committed = (scenario: Scenario, seat: number): number => scenario.committedThisStreet?.[seat] ?? 0;
 
 /**
- * The seats other than hero holding the street's largest commitment: the bet a price claim resizes. Hero's
- * own chips and a third seat's call are the action in front of hero, which a price claim holds fixed.
+ * Every seat holding the street's largest commitment, hero included. A price claim resizes that bet only when
+ * the same seats hold it on both sides and hero is not one: a tie broken by a raise is new action.
  */
-function bettors(scenario: Scenario): Set<number> {
+function leaders(scenario: Scenario): Set<number> {
   const top = Math.max(0, ...scenario.seats.map((seat) => committed(scenario, seat.seat)));
   return new Set(
     scenario.seats
-      .filter((seat) => seat.isHero !== true && top > 0 && committed(scenario, seat.seat) === top)
+      .filter((seat) => top > 0 && committed(scenario, seat.seat) === top)
       .map((seat) => seat.seat),
   );
+}
+
+function bettors(a: Scenario, b: Scenario): Set<number> {
+  const [left, right] = [leaders(a), leaders(b)];
+  const hero = a.seats.find((seat) => seat.isHero === true)?.seat;
+  const sameSeats = left.size === right.size && [...left].every((seat) => right.has(seat));
+  return sameSeats && (hero === undefined || !left.has(hero)) ? left : new Set();
 }
 
 function same(a: unknown, b: unknown): boolean {
@@ -134,10 +141,12 @@ function differences(a: Scenario, b: Scenario): Set<Aspect> {
     const differs =
       key === 'opponentRange'
         ? combosOf(a.opponentRange) !== combosOf(b.opponentRange)
-        : !same(a[key], b[key]);
+        : key === 'ante'
+          ? (a.ante ?? 0) !== (b.ante ?? 0)
+          : !same(a[key], b[key]);
     if (differs) found.add(aspect);
   }
-  const bettorsOf = [bettors(a), bettors(b)];
+  const bettorSeats = bettors(a, b);
   const seatNumbers = new Set([...a.seats, ...b.seats].map((seat) => seat.seat));
   for (const number of seatNumbers) {
     const left = a.seats.find((seat) => seat.seat === number);
@@ -148,7 +157,7 @@ function differences(a: Scenario, b: Scenario): Set<Aspect> {
     }
     if (streetStart(a, left) !== streetStart(b, right)) found.add('depth');
     if (committed(a, number) !== committed(b, number)) {
-      found.add(bettorsOf.every((seats) => seats.has(number)) ? 'price' : 'action on the street');
+      found.add(bettorSeats.has(number) ? 'price' : 'action on the street');
     }
     for (const key of Object.keys(SEAT_FIELD) as (keyof ScenarioSeat)[]) {
       const rule = SEAT_FIELD[key];
@@ -260,7 +269,7 @@ function scenarioIn(bundle: Mutable<ContentBundle>, id: string): Mutable<Scenari
   return found;
 }
 
-test("P12: under a sentence of an \"only <depth, price or range word>\" shape, anywhere in a scenario, every field of the spot equals its companion's except: for a price claim, toCall, the committedThisStreet of a seat other than hero that holds the street's largest commitment on both sides, and the stack behind of a seat whose street-start chips (stack + committedThisStreet) are unchanged, so potBeforeStreet, the street-start chips of every seat and the committedThisStreet of hero and of every other seat are equal; for a depth claim, the street-start chips of any seat, so potBeforeStreet, toCall and the committedThisStreet of every seat are equal; for a range claim, opponentRange, every profile and the opponents' labels and hole cards; committedThisStreet is compared seat by seat with a missing entry read as 0, and the lesson fields named in the header may differ under any claim (proved (exhaustive over every such sentence in every string of every shipped pair of scenarios dealing hero the same cards on the same board))", () => {
+test("P12: under a sentence of an \"only <depth, price or range word>\" shape, anywhere in a scenario, every field of the spot equals its companion's except: for a price claim, toCall, the committedThisStreet of the seats holding the street's largest commitment, when the same seats hold it on both sides and hero is not among them, and the stack behind of a seat whose street-start chips (stack + committedThisStreet) are unchanged, so potBeforeStreet, the street-start chips of every seat and the committedThisStreet of hero and of every other seat are equal; for a depth claim, the street-start chips of any seat, so potBeforeStreet, toCall and the committedThisStreet of every seat are equal; for a range claim, opponentRange, every profile and the opponents' labels and hole cards; committedThisStreet is compared seat by seat and ante as a number, a missing entry read as 0, and the lesson fields named in the header may differ under any claim (proved (exhaustive over every such sentence in every string of every shipped pair of scenarios dealing hero the same cards on the same board))", () => {
   const { problems, pairs, claims, fields } = isolationProblems(content());
   assert.deepEqual(problems, []);
   assert.ok(pairs >= 5, `companion pairs read: ${pairs}, floor 5`);
@@ -422,6 +431,60 @@ test("P12: under a sentence of an \"only <depth, price or range word>\" shape, a
         }
       },
       /eq-flush-draw-turn-overbet: says only the price changes .* but the action on the street differs/u,
+    ],
+    [
+      'a third seat that called the bet raises it on the other side, said to change only the price: a tie broken by a raise',
+      (bundle) => {
+        for (const [id, own, top] of [
+          ['eq-flush-draw-turn-small-bet', 25, 25],
+          ['eq-flush-draw-turn-overbet', 25, 240],
+        ] as const) {
+          const scenario = scenarioIn(bundle, id);
+          scenario.seats.push({ seat: 0, label: 'SB', stack: 500 - own, profile: 'calling-station' });
+          scenario.committedThisStreet = { 0: own, 5: top };
+        }
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the action on the street differs/u,
+    ],
+    [
+      'hero leads 60 and the button calls on one side and raises to 240 on the other, said to change only the price',
+      (bundle) => {
+        for (const [id, top] of [
+          ['eq-flush-draw-turn-small-bet', 60],
+          ['eq-flush-draw-turn-overbet', 240],
+        ] as const) {
+          const scenario = scenarioIn(bundle, id);
+          const hero = scenario.seats.find((seat) => seat.isHero === true);
+          const button = scenario.seats.find((seat) => seat.seat === 5);
+          assert.ok(hero !== undefined && button !== undefined);
+          hero.stack = 440;
+          button.stack = 500 - top;
+          scenario.committedThisStreet = { [hero.seat]: 60, 5: top };
+          scenario.toCall = top - 60;
+        }
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the action on the street differs/u,
+    ],
+    [
+      'control that must pass: a bet and its call resized together, said to change only the price',
+      (bundle) => {
+        for (const [id, top] of [
+          ['eq-flush-draw-turn-small-bet', 25],
+          ['eq-flush-draw-turn-overbet', 240],
+        ] as const) {
+          const scenario = scenarioIn(bundle, id);
+          scenario.seats.push({ seat: 0, label: 'SB', stack: 500 - top, profile: 'calling-station' });
+          scenario.committedThisStreet = { 0: top, 5: top };
+        }
+      },
+      null,
+    ],
+    [
+      'control that must pass: an explicit ante of 0 on one side of a pair that says only the price changes',
+      (bundle) => {
+        scenarioIn(bundle, 'eq-flush-draw-turn-overbet').ante = 0;
+      },
+      null,
     ],
     [
       'control that must pass: every seat 500 deeper at the start of the street, pot and bet fixed, said to change only the depth',
