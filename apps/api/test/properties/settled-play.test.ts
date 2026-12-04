@@ -278,6 +278,11 @@ describe('the ledger: a chip nobody still holding cards matched goes back to who
         const hand = seen.settlements[0];
         assert.ok(hand !== undefined && seen.settlements.length === 1, `${label}: one settlement`);
         assert.deepEqual(ledgerProblems(start, hand), [], label);
+        // The reviewed hand, by number: the folded 5-chip blind gets back the 2 the short stack never matched.
+        if (!hand.live.has('usr_deep')) {
+          const stacks = [hand.settled.get('usr_deep'), hand.settled.get('usr_short')];
+          assert.deepEqual(stacks, [1_394, 6], label);
+        }
         if ((hand.committed.get('usr_deep') ?? 0) > (hand.committed.get('usr_short') ?? 0)) {
           const key = `unmatched chips back to a ${hand.live.has('usr_deep') ? 'live' : 'folded'} seat`;
           reach.set(key, (reach.get(key) ?? 0) + 1);
@@ -792,6 +797,7 @@ describe(
             queued.push('sit');
             return 'new practice table';
           });
+          assert.ok(busted, `rebuy ${covered ? 'covered' : 'uncovered'}: the learner never went bust`);
         }
         t.diagnostic(JSON.stringify(Object.fromEntries([...reach].sort())));
         // At most half the least that seeds 2001 to 2020 reached; the rebuy keys are scripted.
