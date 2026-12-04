@@ -520,7 +520,7 @@ describe('verify-schema.mjs — a table the connecting role cannot see', dbOptio
 });
 
 describe('verify-schema.mjs — pointed at the wrong thing', dbOptions, () => {
-  it('fails against a database with no schema at all, rather than finding nothing to complain about', async () => {
+  it('fails against a database with no schema at all, rather than finding nothing to complain about [empty subject: run]', async () => {
     // An empty catalogue has no forbidden columns, so a naive verifier would pass it.
     const throwaway = await createThrowaway();
     try {

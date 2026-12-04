@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
  * Gate: no denied package appears in the resolved graph or in the installed store, since a correct
- * lockfile does not imply a correct store. A sweep over 0 installed versions is not a pass, so it
- * requires store coverage (`requireStoreCoverage` in lib.mjs).
+ * lockfile does not imply a correct store. A sweep over 0 resolved or 0 installed versions is not a
+ * pass, so it requires both to be non-empty (`requireResolvedPackages`, `requireStoreCoverage`).
  */
 
 import { denyReason } from './denied-packages.mjs';
 import {
   Gate,
   installedManifests,
+  requireResolvedPackages,
   requireStoreCoverage,
   resolvedGraph,
   runGate,
@@ -58,6 +59,7 @@ export function runDenyListGate() {
     gate.note(`resolved graph: ${packages.size} third-party package versions`);
     gate.note(`installed store: ${installed.size} package versions on disk`);
 
+    requireResolvedPackages(gate, packages, 'the resolved-graph deny check');
     checkResolvedGraph(gate, packages);
     requireStoreCoverage(gate, storeCoverage(packages, installed), 'the on-disk deny check');
     checkInstalledStore(gate, installed);

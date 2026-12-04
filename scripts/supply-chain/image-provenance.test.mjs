@@ -95,7 +95,7 @@ describe('refusals — every one of these used to be indistinguishable from a pa
     assert.match(out, /there is no trust anchor to verify against/);
   });
 
-  it('FAILS on a signature record that names no images', () => {
+  it('FAILS on a signature record that names no images [empty subject: run]', () => {
     const dir = scratch();
     const manifest = join(dir, 'manifest.json');
     const signatures = join(dir, 'signatures.json');

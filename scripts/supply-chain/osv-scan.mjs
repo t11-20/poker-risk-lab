@@ -8,7 +8,15 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fetchJson, Gate, mapLimit, REPO_ROOT, resolvedGraph, runGate } from './lib.mjs';
+import {
+  fetchJson,
+  Gate,
+  mapLimit,
+  REPO_ROOT,
+  requireResolvedPackages,
+  resolvedGraph,
+  runGate,
+} from './lib.mjs';
 
 const gate = new Gate('osv-vulnerability-scan');
 const ALLOWLIST_PATH = join(REPO_ROOT, 'scripts', 'supply-chain', 'osv-allowlist.json');
@@ -31,6 +39,7 @@ function severityOf(vuln) {
 
 await runGate(gate, async () => {
   const { packages } = resolvedGraph();
+  if (!requireResolvedPackages(gate, packages, 'the OSV query')) return;
   const targets = [...packages.values()];
   const queries = targets.map((p) => ({
     package: { name: p.name, ecosystem: 'npm' },

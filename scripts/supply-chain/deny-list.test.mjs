@@ -5,10 +5,17 @@
  */
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { DENIED_NAMES, DENIED_SCOPES, denyReason } from './denied-packages.mjs';
 import { checkInstalledStore, checkResolvedGraph } from './deny-list.mjs';
 import { Gate } from './lib.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 function failureText(gate) {
   return gate.failures.map((f) => `${f.message} ${f.detail ?? ''}`).join('\n');
@@ -91,6 +98,42 @@ describe("coverage of the campaign named in the repository's own sources", () =>
     // If this fails, the dependency goes, not the deny-list entry.
     for (const name of ['fastify', 'react', 'next', 'typescript', 'postgres', 'toad-cache']) {
       assert.equal(denyReason(name), null, `${name} is a real dependency and must not be denied`);
+    }
+  });
+});
+
+describe('an empty resolved graph', () => {
+  it('refuses when pnpm list resolves no package, though the store half has something to read', () => {
+    // A store with one package, so only the resolved-graph half is empty and the store half passes.
+    const root = mkdtempSync(join(tmpdir(), 'prl-deny-empty-'));
+    try {
+      mkdirSync(join(root, 'scripts', 'supply-chain'), { recursive: true });
+      for (const file of ['deny-list.mjs', 'denied-packages.mjs', 'lib.mjs']) {
+        copyFileSync(join(HERE, file), join(root, 'scripts', 'supply-chain', file));
+      }
+      const pkg = join(root, 'node_modules', '.pnpm', 'left-pad@1.3.0', 'node_modules', 'left-pad');
+      mkdirSync(pkg, { recursive: true });
+      writeFileSync(join(pkg, 'package.json'), '{ "name": "left-pad", "version": "1.3.0" }\n');
+      mkdirSync(join(root, 'bin'));
+      writeFileSync(join(root, 'bin', 'pnpm'), '#!/bin/sh\necho "[]"\n');
+      chmodSync(join(root, 'bin', 'pnpm'), 0o755);
+
+      const run = spawnSync(process.execPath, [join('scripts', 'supply-chain', 'deny-list.mjs')], {
+        cwd: root,
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, NO_COLOR: '1' },
+        timeout: 60_000,
+      });
+      const out = `${run.stdout}${run.stderr}`;
+      assert.notEqual(run.status, 0, `the gate passed a graph with nothing in it:\n${out}`);
+      assert.match(
+        out,
+        /the resolved-graph deny check examined nothing: `pnpm list` resolved 0 third-party package/u,
+        out,
+      );
+      assert.match(out, /installed store: 1 package versions on disk/u, out);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

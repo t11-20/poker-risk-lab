@@ -8,7 +8,17 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -248,4 +258,41 @@ describe('the validator can fail', () => {
       assert.match(problems.join('\n'), expected);
     });
   }
+});
+
+describe('an empty resolved graph', () => {
+  it('refuses when pnpm list resolves no package, and writes no SBOM', () => {
+    // A copy, because REPO_ROOT is the script's own location and the gate would overwrite the real SBOM.
+    const root = mkdtempSync(join(tmpdir(), 'prl-sbom-empty-'));
+    try {
+      mkdirSync(join(root, 'scripts', 'supply-chain'), { recursive: true });
+      for (const file of ['sbom.mjs', 'lib.mjs', 'lockfile-integrity.mjs']) {
+        copyFileSync(join(HERE, file), join(root, 'scripts', 'supply-chain', file));
+      }
+      mkdirSync(join(root, 'docs', 'sbom'), { recursive: true });
+      writeFileSync(join(root, 'package.json'), '{ "name": "empty", "version": "0.0.0" }\n');
+      // The real lockfile, so the graph is the only empty input.
+      copyFileSync(join(HERE, '..', '..', 'pnpm-lock.yaml'), join(root, 'pnpm-lock.yaml'));
+      mkdirSync(join(root, 'bin'));
+      writeFileSync(join(root, 'bin', 'pnpm'), '#!/bin/sh\necho "[]"\n');
+      chmodSync(join(root, 'bin', 'pnpm'), 0o755);
+
+      const run = spawnSync(process.execPath, [join('scripts', 'supply-chain', 'sbom.mjs')], {
+        cwd: root,
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, NO_COLOR: '1' },
+        timeout: 60_000,
+      });
+      const out = `${run.stdout}${run.stderr}`;
+      assert.notEqual(run.status, 0, `the gate passed a graph with nothing in it:\n${out}`);
+      assert.match(out, /the SBOM examined nothing: `pnpm list` resolved 0 third-party package/u, out);
+      assert.equal(
+        existsSync(join(root, 'docs', 'sbom', 'poker-risk-lab.cdx.json')),
+        false,
+        'an SBOM was written',
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
