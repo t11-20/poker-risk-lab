@@ -50,7 +50,6 @@ export {
   type ProfileDisclosure,
   type ProfileNaming,
   profileDisclosure,
-  REQUIRED_VOICE,
   resolveNamingMode,
   UNIVERSAL_DISCLAIMER,
 } from './labelling.ts';
@@ -104,7 +103,6 @@ export {
   type WeightedAction,
 } from './policy.ts';
 export {
-  allProfileCards,
   DIFFICULTIES,
   DIFFICULTY_SETTINGS,
   type Difficulty,

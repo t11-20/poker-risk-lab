@@ -45,14 +45,6 @@ export function lessonSummaryFixture(id: ContentId): LessonSummary | null {
   return SUMMARIES_BY_ID.get(id) ?? null;
 }
 
-export function lessonFixture(id: ContentId): Lesson | null {
-  return LESSONS_BY_ID.get(id) ?? null;
-}
-
-export function glossaryEntryFixture(id: ContentId): GlossaryEntry | null {
-  return GLOSSARY_BY_ID.get(id) ?? null;
-}
-
 /**
  * The glossary entries a lesson names, in the order it names them, skipping any id with no entry: the
  * lesson stays readable and `packages/content/src/validate.ts` reports the missing reference.

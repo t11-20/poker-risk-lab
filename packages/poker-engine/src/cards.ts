@@ -50,8 +50,6 @@ export const RANK_NAMES_PLURAL = [
   'aces',
 ] as const;
 
-export const SUIT_NAMES = ['clubs', 'diamonds', 'hearts', 'spades'] as const;
-
 export const DECK_SIZE = 52;
 export const NUM_RANKS = 13;
 export const NUM_SUITS = 4;
@@ -104,12 +102,6 @@ export function rankName(rank: RankIndex, plural = false): string {
   const table = plural ? RANK_NAMES_PLURAL : RANK_NAMES;
   const name = table[rank];
   if (name === undefined) throw new CardParseError(`rank index out of range: ${rank}`);
-  return name;
-}
-
-export function suitName(suit: SuitIndex): string {
-  const name = SUIT_NAMES[suit];
-  if (name === undefined) throw new CardParseError(`suit index out of range: ${suit}`);
   return name;
 }
 

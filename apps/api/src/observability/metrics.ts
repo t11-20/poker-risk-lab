@@ -478,10 +478,6 @@ export function appMetrics(): AppMetrics {
   return shared;
 }
 
-export function metricsConfigured(): boolean {
-  return shared !== null;
-}
-
 /** For tests, which build several apps in one process. */
 export function resetAppMetricsForTests(): void {
   shared = null;

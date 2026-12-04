@@ -594,11 +594,6 @@ export function readServerMessage(raw: string): FrameOutcome {
   return { ok: false, rejection: { claimedType, reason } };
 }
 
-export function narrowServerMessage(raw: string): WsServerMessage | null {
-  const outcome = readServerMessage(raw);
-  return outcome.ok ? outcome.frame : null;
-}
-
 /** Two methods, so a test can be a pair of functions. */
 export interface RawSocket {
   send(data: string): void;

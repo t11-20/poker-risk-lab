@@ -21,7 +21,6 @@ import {
   HAND_COMPARISON_FIXTURE,
   LEGEND_PROFILES_FIXTURE,
   learnFromFixture,
-  profileFixtureById,
 } from '@/fixtures/legends.ts';
 import {
   API_PATHS,
@@ -235,7 +234,3 @@ export const DEFAULT_COMPARE_PROFILE_IDS: readonly string[] = [
   'patient-technician',
   'disciplined-specialist',
 ];
-
-export function profileLabel(profileId: string): string {
-  return profileFixtureById(profileId)?.disclosure.archetypeName ?? profileId;
-}

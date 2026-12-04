@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ContentBundle, ContentId, GlossaryEntry, Lesson, Quiz, Scenario, Topic } from '@prl/contracts';
+import type { ContentBundle, ContentId, GlossaryEntry, Lesson, Quiz, Scenario } from '@prl/contracts';
 import { type RawContent, validateContent } from './validate.ts';
 
 export type {
@@ -152,10 +152,6 @@ export function scenarioById(id: ContentId): Scenario | null {
   return indexById(content().scenarios).get(id) ?? null;
 }
 
-export function glossaryEntryById(id: ContentId): GlossaryEntry | null {
-  return indexById(content().glossary).get(id) ?? null;
-}
-
 export function glossaryEntriesFor(ids: readonly ContentId[]): readonly GlossaryEntry[] {
   const index = indexById(content().glossary);
   const out: GlossaryEntry[] = [];
@@ -164,14 +160,6 @@ export function glossaryEntriesFor(ids: readonly ContentId[]): readonly Glossary
     if (entry !== undefined) out.push(entry);
   }
   return out;
-}
-
-export function lessonsByTopic(topic: Topic): readonly Lesson[] {
-  return content().lessons.filter((lesson) => lesson.topic === topic);
-}
-
-export function scenariosByTopic(topic: Topic): readonly Scenario[] {
-  return content().scenarios.filter((scenario) => scenario.topic === topic);
 }
 
 export function quizForLesson(lessonId: ContentId): Quiz | null {

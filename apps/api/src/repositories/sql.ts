@@ -85,12 +85,6 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
   return constraint === undefined || violation.constraint === constraint;
 }
 
-export function isCheckViolation(error: unknown, constraint?: string): boolean {
-  const violation = sqlViolation(error);
-  if (violation === null || violation.sqlState !== SQL_STATE.checkViolation) return false;
-  return constraint === undefined || violation.constraint === constraint;
-}
-
 /**
  * Foreign keys are decided at the call site because `VIOLATION_CODES` cannot map them (see there).
  * `deleteAccount` in `users.ts` uses this to answer `account_deletion_blocked` on a database
