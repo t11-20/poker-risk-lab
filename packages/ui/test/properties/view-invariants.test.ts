@@ -102,6 +102,37 @@ describe('P10: one SPR classifier', () => {
     }
   });
 
+  /** "12.3 — high" read back as tenths, refusing a trailing ".0", a second decimal or a stray comma. */
+  function labelTenths(label: string, band: string): number | null {
+    const match = /^(\d{1,3}(?:,\d{3})*)(?:\.([1-9]))? — (\w+)$/u.exec(label);
+    if (match === null || match[3] !== band || /^0\d/u.test(match[1] ?? '')) return null;
+    return Number((match[1] ?? '').replaceAll(',', '')) * 10 + Number(match[2] ?? 0);
+  }
+
+  it('proved (exhaustive over the same 2,001 SPRs) and property-tested (the same 5,000 seeded reals + 4 wide examples): the label is the ratio to the nearest tenth, then its band', (t) => {
+    const { grid, random } = sprCases();
+    const reach = { fractional: 0, grouped: 0 };
+    grid.forEach((spr, k) => {
+      const { label, band } = describeSpr(spr);
+      const tenths = labelTenths(label, band);
+      // spr = k/100, so the shown tenths T are within half a tenth exactly when |10T - k| <= 5.
+      assert.ok(tenths !== null && Math.abs(10 * tenths - k) <= 5, `SPR ${spr}: "${label}"`);
+      if (tenths % 10 !== 0) reach.fractional += 1;
+    });
+    // Seeded reals stop below 1,000, so the grouped labels come from scripted wide ratios.
+    const wide = [1000, 1234.56, 99_999.94, 123_456.75];
+    for (const spr of [...random, ...wide]) {
+      const { label, band } = describeSpr(spr);
+      const tenths = labelTenths(label, band);
+      assert.ok(tenths !== null && Math.abs(tenths / 10 - spr) <= 0.05 + 1e-9, `SPR ${spr}: "${label}"`);
+      if (tenths % 10 !== 0) reach.fractional += 1;
+      if (label.includes(',')) reach.grouped += 1;
+    }
+    t.diagnostic(`reach ${JSON.stringify(reach)}`);
+    assert.ok(reach.fractional >= 5000, `labels with a tenth reached ${reach.fractional}, floor 5000`);
+    assert.equal(reach.grouped, wide.length, `labels of 1,000 or more reached ${reach.grouped}`);
+  });
+
   it('proved (exhaustive over the same 2,001 SPRs): the sentence under the tile names a range that holds the ratio', (t) => {
     let checked = 0;
     for (const spr of sprCases().grid) {
