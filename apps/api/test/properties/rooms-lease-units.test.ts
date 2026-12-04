@@ -818,6 +818,24 @@ describe('P15 / ADR 0013: two API processes never both deal one room', databaseO
     });
   });
 
+  it('two opens of one room in one process build one table on one lease (example, both started before either ends)', async () => {
+    await inRollback(async (tx) => {
+      const record = await roomRecord(tx, await practiceRoomRow(tx, 'Twice'));
+      const process = leaseProcess(tx, OWNERS[0]);
+      const [first, second] = await Promise.all([
+        process.registry.open({ record }),
+        process.registry.open({ record }),
+      ]);
+      assert.equal(first, second, 'two live tables were built for one room');
+      assert.deepEqual(
+        await leaseRow(tx, record.id),
+        { owner: OWNERS[0], fence: 1 },
+        'the lease was taken twice',
+      );
+      await process.registry.shutdown();
+    });
+  });
+
   it('a heartbeat judges only the leases it asked about (proved, exhaustive over 3 listed interleavings in its round trip)', async () => {
     await inRollback(async (tx) => {
       const gaps = new Gaps();
