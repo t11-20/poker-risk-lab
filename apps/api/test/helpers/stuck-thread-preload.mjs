@@ -16,7 +16,7 @@ const { readFileSync } = require('node:fs');
 const { parentPort } = require('node:worker_threads');
 parentPort.on('message', (request) => {
   if (${JSON.stringify(stuckAt)} === 'first-task' && request.task.kind === 'warmup') {
-    parentPort.postMessage({ id: request.id, ok: true, kind: 'warmup' });
+    parentPort.postMessage({ id: request.id, ok: true, kind: 'warmup', topPercentCombos: 1 });
     return;
   }
   readFileSync(${JSON.stringify(fifo)});

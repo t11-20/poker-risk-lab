@@ -349,19 +349,18 @@ describe('threads that stop when told to', () => {
 
   it('leave a shutdown deadline exiting 1, promptly, with no stuck-thread line', async (t) => {
     const port = await freePort();
-    // The 100 ms minimum, against about half a second of sampling, so a busy thread meets the deadline.
-    // Four threads, or the request's four shards overflow one thread's three queue slots.
+    // The 100 ms minimum, against three shards run back to back on one thread (250 to 290 ms on a
+    // laptop), so a busy thread meets the deadline. Four threads finished inside it.
     const server = start(
       port,
-      { SHUTDOWN_GRACE_MS: '100', COACH_TIMEOUT_MS: '30000', MONTE_CARLO_WORKERS: '4' },
+      { SHUTDOWN_GRACE_MS: '100', COACH_TIMEOUT_MS: '30000', MONTE_CARLO_WORKERS: '1' },
       [],
     );
     await waitUntilReady(server, port);
     const inFlight = await equityInFlight(server, port, {
       heroCards: 'AhAd',
-      board: '2s7dQh',
-      opponents: ['top:40', 'top:40', 'top:40', 'top:40'],
-      samples: 200_000,
+      opponents: ['top:40', 'top:40', 'top:40', 'top:40', 'top:40'],
+      samples: 150_000,
     });
 
     server.child.kill('SIGTERM');
@@ -389,15 +388,14 @@ describe('threads that stop when told to', () => {
       // As in the deadline case above: a calculation long enough that a thread is busy at the crash.
       const server = start(
         port,
-        { PRL_TEST_CRASH: crash.kind, COACH_TIMEOUT_MS: '30000', MONTE_CARLO_WORKERS: '4' },
+        { PRL_TEST_CRASH: crash.kind, COACH_TIMEOUT_MS: '30000', MONTE_CARLO_WORKERS: '1' },
         [CRASH_PRELOAD],
       );
       await waitUntilReady(server, port);
       const inFlight = await equityInFlight(server, port, {
         heroCards: 'AhAd',
-        board: '2s7dQh',
-        opponents: ['top:40', 'top:40', 'top:40', 'top:40'],
-        samples: 200_000,
+        opponents: ['top:40', 'top:40', 'top:40', 'top:40', 'top:40'],
+        samples: 150_000,
       });
 
       server.child.kill('SIGUSR2');

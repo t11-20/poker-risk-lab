@@ -11,7 +11,7 @@ import {
   type Card,
   createSamplingRandom,
   DECK_SIZE,
-  evaluate,
+  HandLanes,
   type RandomSource,
   remainingDeck,
 } from '@prl/poker-engine';
@@ -226,7 +226,8 @@ class Tally {
       if (i === 0) this.firstShareSquaredSum += perWinner * perWinner;
     }
     const first = scores[0] ?? -1;
-    for (const [index, group] of this.contests.entries()) {
+    for (let index = 0; index < this.contests.length; index++) {
+      const group = this.contests[index] ?? [];
       let tied = 1;
       let beaten = false;
       for (const player of group) {
@@ -392,14 +393,10 @@ export function exactEquity(spec: EquitySpec): EquityResult {
   const blocked = new Set<Card>([...spec.board, ...(spec.deadCards ?? [])]);
   let matchups = 0;
 
-  const hands: Card[][] = Array.from({ length: playerCount }, () => []);
-  // A player with one combo scores the same on a run-out in every matchup, so on the flop and turn the
-  // score is kept per run-out. The tally sees the same scores in the same order, so results are unchanged.
-  const memos = spec.players.map((player) =>
-    player.range.combos.length === 1 && (needed === 1 || needed === 2)
-      ? new Float64Array(DECK_SIZE * DECK_SIZE).fill(Number.NaN)
-      : undefined,
-  );
+  // lanes[depth * playerCount + i] is player i's hand with the first `depth` run-out cards added, so the
+  // innermost loop adds one card per player. Run-outs go in the same order, so the tally is unchanged.
+  const lanes = Array.from({ length: (needed + 1) * playerCount }, () => new HandLanes());
+  const deck: Card[] = [];
 
   for (const matchup of enumerateMatchups(spec.players, blocked)) {
     matchups += 1;
@@ -411,54 +408,15 @@ export function exactEquity(spec: EquitySpec): EquityResult {
     for (let i = 0; i < playerCount; i++) {
       const combo = matchup[i];
       if (combo === undefined) throw new EquityError('matchup is missing a hand');
-      hands[i] = [combo[0], combo[1], ...spec.board];
+      const hand = lanes[i] ?? missingLanes();
+      hand.copyFrom(EMPTY_LANES);
+      hand.add(combo[0]);
+      hand.add(combo[1]);
+      for (const card of spec.board) hand.add(card);
     }
-    const deck: Card[] = [];
+    deck.length = 0;
     for (let card = 0; card < DECK_SIZE; card++) if (!taken.has(card)) deck.push(card);
-
-    if (needed === 0) {
-      for (let i = 0; i < playerCount; i++) {
-        const hand = hands[i];
-        if (hand === undefined) throw new EquityError('hand missing');
-        scores[i] = evaluate(hand);
-      }
-      tally.record(scores);
-      continue;
-    }
-
-    // Nested loops, not a generic combination generator, because this inner loop runs millions of times.
-    const n = deck.length;
-    const pick = new Array<Card>(needed);
-    const runBoard = (): void => {
-      const key = needed === 1 ? (pick[0] ?? 0) : (pick[0] ?? 0) * DECK_SIZE + (pick[1] ?? 0);
-      for (let i = 0; i < playerCount; i++) {
-        const memo = memos[i];
-        const known = memo?.[key] ?? Number.NaN;
-        if (!Number.isNaN(known)) {
-          scores[i] = known;
-          continue;
-        }
-        const hand = hands[i];
-        if (hand === undefined) throw new EquityError('hand missing');
-        const score = evaluate([...hand, ...pick]);
-        scores[i] = score;
-        if (memo !== undefined) memo[key] = score;
-      }
-      tally.record(scores);
-    };
-    const recurse = (depth: number, start: number): void => {
-      if (depth === needed) {
-        runBoard();
-        return;
-      }
-      for (let i = start; i < n; i++) {
-        const card = deck[i];
-        if (card === undefined) continue;
-        pick[depth] = card;
-        recurse(depth + 1, i + 1);
-      }
-    };
-    recurse(0, 0);
+    enumerateRunOuts(deck, needed, 0, 0, lanes, playerCount, scores, tally);
   }
 
   if (tally.count === 0) throw new EquityError('no legal matchups — the ranges block each other completely');
@@ -473,6 +431,45 @@ export function exactEquity(spec: EquitySpec): EquityResult {
     assumptions: assumptionsFor(spec, 'exact-enumeration', 0),
     ...withContestShares(tally),
   };
+}
+
+const EMPTY_LANES = new HandLanes();
+
+function missingLanes(): never {
+  throw new EquityError('hand lanes missing');
+}
+
+/** Every `needed`-card run-out from `deck[start..]`, in lexicographic order, one tally per run-out. */
+function enumerateRunOuts(
+  deck: readonly Card[],
+  needed: number,
+  depth: number,
+  start: number,
+  lanes: readonly HandLanes[],
+  playerCount: number,
+  scores: Float64Array,
+  tally: Tally,
+): void {
+  const from = depth * playerCount;
+  if (depth === needed) {
+    for (let i = 0; i < playerCount; i++) scores[i] = (lanes[from + i] ?? missingLanes()).score();
+    tally.record(scores);
+    return;
+  }
+  const to = from + playerCount;
+  const last = depth + 1 === needed;
+  for (let index = start; index < deck.length; index++) {
+    const card = deck[index] ?? 0;
+    for (let i = 0; i < playerCount; i++) {
+      const next = lanes[to + i] ?? missingLanes();
+      next.copyFrom(lanes[from + i] ?? missingLanes());
+      next.add(card);
+      // Scored here rather than one call deeper: this loop runs once per run-out.
+      if (last) scores[i] = next.score();
+    }
+    if (last) tally.record(scores);
+    else enumerateRunOuts(deck, needed, depth + 1, index + 1, lanes, playerCount, scores, tally);
+  }
 }
 
 function withContestShares(tally: Tally): { readonly contestShares?: readonly number[] } {
@@ -490,18 +487,46 @@ interface RejectionBudget {
 }
 
 /**
- * Draws one legal matchup by rejection sampling. Filtering each range against cards already dealt
- * would be faster but biased, because it reweights later players' ranges by their blockers.
+ * Which cards are out of play this trial, as a stamp per card: a card is marked when its stamp equals
+ * the current trial's, so clearing the hands of the last trial costs nothing.
+ */
+class CardMarks {
+  private readonly stamps = new Uint32Array(DECK_SIZE);
+  private readonly fixed = new Uint8Array(DECK_SIZE);
+  private current = 1;
+
+  constructor(fixed: readonly Card[]) {
+    for (const card of fixed) this.fixed[card] = 1;
+  }
+
+  /** Unmarks every card a hand took; the board and dead cards stay out. */
+  clearHands(): void {
+    this.current += 1;
+  }
+
+  has(card: Card): boolean {
+    return this.fixed[card] === 1 || this.stamps[card] === this.current;
+  }
+
+  mark(card: Card): void {
+    this.stamps[card] = this.current;
+  }
+}
+
+/**
+ * Draws one legal matchup by rejection sampling into `assignment`. Filtering each range against cards
+ * already dealt would be faster but biased, because it reweights later players' ranges by their blockers.
  */
 function sampleLegalMatchup(
   rangeCombos: readonly (readonly Combo[])[],
-  staticBlocked: ReadonlySet<Card>,
+  cards: CardMarks,
   random: RandomSource,
   budget: RejectionBudget,
-): Combo[] {
+  assignment: Combo[],
+): void {
   for (;;) {
-    const used = new Set<Card>(staticBlocked);
-    const candidate: Combo[] = [];
+    cards.clearHands();
+    assignment.length = 0;
     let ok = true;
     for (const combos of rangeCombos) {
       if (combos.length === 0) {
@@ -509,15 +534,15 @@ function sampleLegalMatchup(
         break;
       }
       const combo = combos[random.nextInt(combos.length)];
-      if (combo === undefined || used.has(combo[0]) || used.has(combo[1])) {
+      if (combo === undefined || cards.has(combo[0]) || cards.has(combo[1])) {
         ok = false;
         break;
       }
-      used.add(combo[0]);
-      used.add(combo[1]);
-      candidate.push(combo);
+      cards.mark(combo[0]);
+      cards.mark(combo[1]);
+      assignment.push(combo);
     }
-    if (ok) return candidate;
+    if (ok) return;
     budget.spent += 1;
     if (budget.spent > budget.limit) {
       throw new EquityError(
@@ -528,21 +553,18 @@ function sampleLegalMatchup(
 }
 
 /**
- * Draws `needed` board cards without replacement by a partial Fisher-Yates shuffle.
+ * Draws `needed` board cards without replacement by a partial Fisher-Yates shuffle into the front of
+ * `deck`, from `pool` less the cards the hands hold.
  */
 function drawRunOut(
   pool: readonly Card[],
-  assignment: readonly Combo[],
+  cards: CardMarks,
   needed: number,
   random: RandomSource,
-): Card[] {
-  const usedByHands = new Set<Card>();
-  for (const combo of assignment) {
-    usedByHands.add(combo[0]);
-    usedByHands.add(combo[1]);
-  }
-  const deck: Card[] = [];
-  for (const card of pool) if (!usedByHands.has(card)) deck.push(card);
+  deck: Card[],
+): void {
+  deck.length = 0;
+  for (const card of pool) if (!cards.has(card)) deck.push(card);
   for (let i = 0; i < needed; i++) {
     const j = i + random.nextInt(deck.length - i);
     const a = deck[i];
@@ -551,7 +573,6 @@ function drawRunOut(
     deck[i] = b;
     deck[j] = a;
   }
-  return deck.slice(0, needed);
 }
 
 /**
@@ -574,19 +595,28 @@ export function monteCarloEquity(spec: EquitySpec, options: EquityOptions = {}):
   const scores = new Float64Array(playerCount);
   const needed = BOARD_TARGET - spec.board.length;
   const pool = availableCards(spec);
-  const staticBlocked = new Set<Card>([...spec.board, ...(spec.deadCards ?? [])]);
+  const cards = new CardMarks([...spec.board, ...(spec.deadCards ?? [])]);
 
   const rangeCombos = spec.players.map((player) => player.range.combos);
   const budget: RejectionBudget = { spent: 0, limit: samples * 200 + 10_000 };
+  const assignment: Combo[] = [];
+  const deck: Card[] = [];
+  const boardLanes = new HandLanes();
+  for (const card of spec.board) boardLanes.add(card);
+  const hand = new HandLanes();
 
   for (let trial = 0; trial < samples; trial++) {
-    const assignment = sampleLegalMatchup(rangeCombos, staticBlocked, random, budget);
-    const runOut = drawRunOut(pool, assignment, needed, random);
+    sampleLegalMatchup(rangeCombos, cards, random, budget, assignment);
+    drawRunOut(pool, cards, needed, random, deck);
 
     for (let i = 0; i < playerCount; i++) {
       const combo = assignment[i];
       if (combo === undefined) throw new EquityError('matchup is missing a hand');
-      scores[i] = evaluate([combo[0], combo[1], ...spec.board, ...runOut]);
+      hand.copyFrom(boardLanes);
+      hand.add(combo[0]);
+      hand.add(combo[1]);
+      for (let k = 0; k < needed; k++) hand.add(deck[k] ?? 0);
+      scores[i] = hand.score();
     }
     tally.record(scores);
   }
