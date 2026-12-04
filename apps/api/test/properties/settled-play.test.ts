@@ -303,6 +303,8 @@ describe(
           const label = `case ${index} (${shape.maxSeats}-handed), retired at ${where}`;
           reached(where);
           if (inHand) reached(where.replace(/^\w+: /u, 'any street: '));
+          // Heads-up, the fold inside the retire's stand is what settles the hand.
+          if (inHand) reached(`${shape.maxSeats}-handed, ${where.replace(/^\w+: /u, 'any street: ')}`);
           reached(`${shape.maxSeats}-handed`);
           const learnerActionsAtRetire = seen.learnerActions.length;
 
@@ -393,6 +395,7 @@ describe(
         floors.push(['any street: learner already folded', 4]);
         floors.push(['any street: learner already stood', 4]);
         floors.push(['any street: learner all-in, others still to act', 4]);
+        floors.push(['2-handed, any street: learner holding cards, to act', 3]);
         for (const [key, floor] of floors) {
           assert.ok((reach.get(key) ?? 0) >= floor, `${key}: reached ${reach.get(key) ?? 0}, floor ${floor}`);
         }
