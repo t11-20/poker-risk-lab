@@ -67,6 +67,10 @@ const REFUSED: Record<string, [string, RegExp]> = {
     `function Column({ children }) { return <div className="prl-play__table"><span />{children}</div>; }\nfunction Start() { return <Column>${REGION}</Column>; }`,
     /must be the first child of <div>/u,
   ],
+  'children destructured from something other than props': [
+    `const FALLBACK = { children: null };\nfunction Shell(props) { const { children } = FALLBACK; return <main>{children}</main>; }\nfunction Start() { return <Shell>${TABLE}</Shell>; }`,
+    /<Shell> is not seen to render its children on every render/u,
+  ],
   'a keyed Fragment': [
     `import { Fragment } from 'react';\nfunction Start({ id }) { return <Fragment key={id}>${TABLE}</Fragment>; }`,
     /<Fragment> carries a key/u,
@@ -122,7 +126,7 @@ describe('the mount-path walk', () => {
   });
 
   it('refuses each one that does not, naming the element', async () => {
-    assert.equal(Object.keys(REFUSED).length, 17);
+    assert.equal(Object.keys(REFUSED).length, 18);
     for (const [name, [source, reason]] of Object.entries(REFUSED)) {
       assert.match(await verdict(source), reason, name);
     }
