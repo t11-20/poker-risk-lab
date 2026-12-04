@@ -1003,7 +1003,11 @@ test(`every frame each socket received is an allowed shape holding only cards th
   reach(counts.newcomerRetainedFrames, 20, 'frames of a retained hand to a newcomer in the chair');
   reach(counts.departed, 10, 'sockets of members who left mid-hand');
   reach(counts.coachReplies, 30, 'coach replies');
-  reach(counts.coachTasks, 30, 'coach tasks checked against the requester and the board so far');
+  reach(
+    counts.coachTasks,
+    30,
+    'preflop coach tasks checked against the requester (no board yet: every request is on the first step)',
+  );
   reach(counts.rootsTied, 4000, 'roots and contexts tied to the deal');
   reach(counts.revealCardsProven, 300, 'revealed cards folded through their proof to the root');
   reach(handsWithReveal.size, 30, 'hands whose reveal proved at least one card');
@@ -1508,7 +1512,8 @@ const describePlaces = (places: readonly Place[]): string =>
     .map((inArrays) => {
       const rows = places.filter((place) => place.inArrays === inArrays);
       const deepest = Math.max(...rows.map((place) => place.depth));
-      return `${inArrays ? 'arrays' : 'objects'} to depth ${deepest}`;
+      const kinds = rows.filter((place) => place.depth === deepest).length;
+      return `${inArrays ? 'arrays' : 'objects'} to depth ${deepest} (${kinds} of ${VALUE_KINDS.length} value kinds there)`;
     })
     .join(', ');
 
@@ -1560,12 +1565,19 @@ const AUDIT_PLACES = placesFrom([
   [4, false, 0],
   [2, true, 2],
 ]);
-const AUDIT_CASES = scrubCases(SECRET_NAMES, AUDIT_PLACES);
+/** Names on no list, refused only by the substring families, so a scrub that matches exactly fails. */
+const UNLISTED_NAMES: readonly (readonly string[])[] = [
+  ['commitment', 'salt'],
+  ['deck', 'seed'],
+  ['hole', 'cards', 'shown'],
+];
+const SCRUB_NAMES = [...SECRET_NAMES, ...UNLISTED_NAMES];
+const AUDIT_CASES = scrubCases(SCRUB_NAMES, AUDIT_PLACES);
 
-test(`an audit detail keeps no card, deck or salt under the seven listed spellings anywhere it keeps a value — proved (exhaustive over ${SECRET_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × the ${AUDIT_PLACES.length} places it keeps one: ${describePlaces(AUDIT_PLACES)}, ${VALUE_KINDS.length} value kinds)`, (t) => {
+test(`an audit detail keeps no card, board, reveal, deck or salt field under the seven listed spellings anywhere it keeps a value — proved (exhaustive over ${SECRET_NAMES.length} listed and ${UNLISTED_NAMES.length} unlisted names × ${Object.keys(SPELLINGS).length} spellings × the ${AUDIT_PLACES.length} (depth, container, value kind) places it keeps one: ${describePlaces(AUDIT_PLACES)})`, (t) => {
   for (const scrubCase of AUDIT_CASES)
     checkScrubCase(scrubCase, (value) => redactDetail(value), 'the audit detail');
-  assert.equal(AUDIT_CASES.length, SECRET_NAMES.length * Object.keys(SPELLINGS).length * AUDIT_PLACES.length);
+  assert.equal(AUDIT_CASES.length, SCRUB_NAMES.length * Object.keys(SPELLINGS).length * AUDIT_PLACES.length);
   // Exhaustive means every place it keeps a value: a deeper or shallower cut must change this list.
   assert.deepEqual(
     keptPlaces((value) => redactDetail(value)),
@@ -1576,7 +1588,7 @@ test(`an audit detail keeps no card, deck or salt under the seven listed spellin
 });
 
 /** One key rule serves both layers, so a log line refuses every name an audit detail does. */
-const LOG_NAMES = SECRET_NAMES;
+const LOG_NAMES = SCRUB_NAMES;
 const LOG_PLACES = placesFrom([
   [1, false, 4],
   [2, false, 4],
@@ -1588,7 +1600,7 @@ const LOG_PLACES = placesFrom([
   [3, true, 2],
 ]);
 
-test(`a log line keeps no hole card, deck or salt field under the seven listed spellings anywhere it keeps a value — proved (exhaustive over ${LOG_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × the ${LOG_PLACES.length} places it keeps one: ${describePlaces(LOG_PLACES)}, ${VALUE_KINDS.length} value kinds)`, (t) => {
+test(`a log line keeps no card, board, reveal, deck or salt field under the seven listed spellings anywhere it keeps a value — proved (exhaustive over ${SECRET_NAMES.length} listed and ${UNLISTED_NAMES.length} unlisted names × ${Object.keys(SPELLINGS).length} spellings × the ${LOG_PLACES.length} (depth, container, value kind) places it keeps one: ${describePlaces(LOG_PLACES)})`, (t) => {
   const cases = scrubCases(LOG_NAMES, LOG_PLACES);
   for (const scrubCase of cases) checkScrubCase(scrubCase, (value) => scrubLogObject(value), 'a log line');
   assert.equal(cases.length, LOG_NAMES.length * Object.keys(SPELLINGS).length * LOG_PLACES.length);
