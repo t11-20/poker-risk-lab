@@ -163,7 +163,8 @@ function claimProblems(
     sentences += proseOf(profile).length;
     if (claims.length === 0) continue;
     for (const [size, rate] of foldRates(profile, policy)) {
-      if (rate >= ALMOST_NEVER) {
+      // A mean of 25 floats lands either side of 0.01 for a policy folding exactly 1%; 1% is a fold.
+      if (rate >= ALMOST_NEVER - 1e-12) {
         problems.push(
           `${profile.naming.id} folds ${(rate * 100).toFixed(2)}% facing a ${size}, yet says: "${claims[0]}"`,
         );
@@ -226,6 +227,7 @@ test(`P19: a Legend said never to fold, or to leave no fold equity, folds under 
       true,
     ],
     ['the claim negated', withSaid(station, 'It is not true that it never folds.'), decide, false],
+    ['folds 1.0% to every bet', claiming, foldingAt(0.01, facingBet), true],
     ['folds 1.2% to every bet', claiming, foldingAt(0.012, facingBet), true],
     ['folds 1.2% only to a pot-sized bet or more', claiming, foldingAt(0.012, potOrMore), true],
     ['control that must pass: folds 0.5% to every bet', claiming, foldingAt(0.005, facingBet), false],

@@ -3,7 +3,8 @@
  * The API refuses a cursor it did not mint with 400 `invalid_request` under `query.cursor` (the route) or
  * `querystring.cursor` (the schema); every other refusal must still reach the boundary. Those two
  * request-part prefixes are written here as `apps/api` spells them, not derived: nothing on the web side
- * can observe them. The field name and the other query fields come from the contract's schema.
+ * can observe them. The field name is checked against the contract's schema; the other query fields
+ * are read from it.
  */
 
 import assert from 'node:assert/strict';

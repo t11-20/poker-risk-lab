@@ -235,7 +235,7 @@ function scenarioIn(bundle: Mutable<ContentBundle>, id: string): Mutable<Scenari
   return found;
 }
 
-test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere in a scenario, is true of every field of its companion (proved (exhaustive over every such sentence in every string of every shipped pair of scenarios dealing hero the same cards on the same board))', () => {
+test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere in a scenario, is true of every field of its companion that sets the spot, the lesson fields named in the header excepted (proved (exhaustive over every such sentence in every string of every shipped pair of scenarios dealing hero the same cards on the same board))', () => {
   const { problems, pairs, claims, fields } = isolationProblems(content());
   assert.deepEqual(problems, []);
   assert.ok(pairs >= 5, `companion pairs read: ${pairs}, floor 5`);
