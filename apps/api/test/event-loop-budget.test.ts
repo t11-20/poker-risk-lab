@@ -708,6 +708,24 @@ describe('the loop probe tells computation and waiting apart from descheduling',
     assert.equal(attempts, 1, 'a stall past the ceiling is never retried');
   });
 
+  it('NEGATIVE CONTROL: a stall only the histogram saw still counts', async () => {
+    // Built by hand: the interval gaps have caught every real stall the histogram saw.
+    const histogramOnly: LoopProbe = {
+      worstStallMs: 1,
+      ticks: 40,
+      histogramMaxMs: CONTROL_MS,
+      worstGapCpuMs: 0,
+    };
+    await assert.rejects(
+      assertLoopStaysFree(
+        'a histogram-only stall',
+        () => undefined,
+        () => Promise.resolve({ result: undefined, probe: histogramOnly }),
+      ),
+      /the event loop stalled over the 50ms budget on all 3 attempts: stalled 1\.0ms, histogram max 90\.0ms/u,
+    );
+  });
+
   it('a stall without computation that does not recur passes on the next attempt, and says so', async () => {
     let attempts = 0;
     const notes: string[] = [];
