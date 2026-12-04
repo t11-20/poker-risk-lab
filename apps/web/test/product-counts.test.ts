@@ -233,7 +233,7 @@ describe('the counts the product prints about itself', () => {
 
   it('the quiz fixture still says what the content package says, answers included (REGRESSION)', () => {
     // A drifted `correctIndex` would mark a student wrong for a right answer on the offline path.
-    // A subset of eight, like the lessons.
+    // A subset of eight; the lessons add the tournament one for its long title word.
     const byId = new Map(bundle.quizzes.map((quiz) => [quiz.id, quiz]));
     assert.equal(LEARN_QUIZZES.length, 8, 'the fixture no longer carries the eight quizzes it documents');
     let compared = 0;
