@@ -11,6 +11,7 @@
  * EvalPlanQual. A `count(*)` over other rows is not, which is why `addMember` locks the room first.
  */
 
+import { stakeProblems } from '@prl/poker-engine';
 import { AppError } from '../errors.ts';
 import { type DurableBotSeat, durableProfile, durableSeed, isDifficulty } from '../rooms/bot-profile.ts';
 import { hashInviteCode, sha256, timingSafeEquals } from './hashing.ts';
@@ -111,6 +112,26 @@ export interface ValidatedRoomConfig {
   readonly actionTimeoutSeconds: number;
 }
 
+export interface RoomStakes {
+  readonly smallBlind: number;
+  readonly bigBlind: number;
+  readonly ante?: number | undefined;
+  readonly startingStack: number;
+}
+
+/**
+ * The cross-column CHECKs on `prl.rooms`, worded for the learner. Both the room routes and
+ * `validateRoomConfig` refuse through this one function, so the two cannot word a refusal differently.
+ */
+export function stakeFieldProblems(stakes: RoomStakes): Record<string, string> {
+  const fields: Record<string, string> = { ...stakeProblems({ ...stakes, ante: stakes.ante ?? 0 }) };
+  if (!Number.isInteger(stakes.startingStack) || stakes.startingStack < stakes.bigBlind * 2) {
+    // Under two big blinds, the first forced bet is already all-in.
+    fields['startingStack'] = 'must be at least twice the big blind';
+  }
+  return fields;
+}
+
 /**
  * Mirrors the CHECK constraints in migration 0001. `createRoomBodySchema` bounds fields one at a
  * time and accepts cross-field violations (`bigBlind <= smallBlind`, `ante > bigBlind`, a stack
@@ -126,20 +147,8 @@ export function validateRoomConfig(input: CreateRoomInput): ValidatedRoomConfig 
   if (!Number.isInteger(input.maxSeats) || input.maxSeats < SEATS_MIN || input.maxSeats > SEATS_MAX) {
     fields['maxSeats'] = `must be ${SEATS_MIN} to ${SEATS_MAX}`;
   }
-  if (!Number.isInteger(input.smallBlind) || input.smallBlind < 1) {
-    fields['smallBlind'] = 'must be at least 1';
-  }
-  if (!Number.isInteger(input.bigBlind) || input.bigBlind <= input.smallBlind) {
-    fields['bigBlind'] = 'must be greater than the small blind';
-  }
+  Object.assign(fields, stakeFieldProblems(input));
   const ante = input.ante ?? 0;
-  if (!Number.isInteger(ante) || ante < 0 || ante > input.bigBlind) {
-    fields['ante'] = 'must be between 0 and the big blind';
-  }
-  if (!Number.isInteger(input.startingStack) || input.startingStack < input.bigBlind * 2) {
-    // Under two big blinds, the first forced bet is already all-in.
-    fields['startingStack'] = 'must be at least twice the big blind';
-  }
   const timeout = input.actionTimeoutSeconds ?? 30;
   if (!Number.isInteger(timeout) || timeout < TIMEOUT_MIN || timeout > TIMEOUT_MAX) {
     fields['actionTimeoutSeconds'] = `must be ${TIMEOUT_MIN} to ${TIMEOUT_MAX} seconds`;
