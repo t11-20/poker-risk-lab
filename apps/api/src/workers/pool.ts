@@ -39,7 +39,10 @@ const WORKER_HEAP_MB = 256;
  */
 const WARMUP_CPU_BUDGET_MS = 15_000;
 
-/** How often a warmup's thread is checked. */
+/**
+ * How often a warmup's thread is checked. A check also waits at most this long for the answer, which
+ * comes from the thread itself, so a thread blocked in a native call never gives one.
+ */
 const WARMUP_CHECK_INTERVAL_MS = 5_000;
 
 /**
@@ -48,17 +51,36 @@ const WARMUP_CHECK_INTERVAL_MS = 5_000;
  */
 const WARMUP_MIN_PROGRESS_MS = 50;
 
+/**
+ * So no warmup waits for ever: the CPU rules alone allow 25 minutes to a thread that gains just over
+ * the minimum each check. This is over 13 times the slowest warmup measured (44 s, above).
+ */
+const WARMUP_WALL_BACKSTOP_MS = 600_000;
+
 export interface WarmupBudget {
   readonly cpuMs: number;
   readonly checkIntervalMs: number;
   readonly minProgressMs: number;
+  readonly wallMs: number;
 }
 
 const DEFAULT_WARMUP_BUDGET: WarmupBudget = {
   cpuMs: WARMUP_CPU_BUDGET_MS,
   checkIntervalMs: WARMUP_CHECK_INTERVAL_MS,
   minProgressMs: WARMUP_MIN_PROGRESS_MS,
+  wallMs: WARMUP_WALL_BACKSTOP_MS,
 };
+
+/** One thread's warmup at a check it passed, so a slow boot shows in the log while it is slow. */
+export interface WarmupProgress {
+  readonly jobId: number;
+  readonly cpuMs: number;
+  readonly elapsedMs: number;
+}
+
+export interface WarmupHooks {
+  readonly onProgress?: (progress: WarmupProgress) => void;
+}
 
 type SuccessResponse = Extract<WorkerResponse, { ok: true }>;
 
@@ -70,9 +92,13 @@ interface Job {
   /** Null while queued. */
   worker: Worker | null;
   timer: ReturnType<typeof setTimeout> | null;
+  /** A warmup's wall-clock backstop, armed apart from its checks so a stuck check cannot disarm it. */
+  backstop: ReturnType<typeof setTimeout> | null;
   settled: boolean;
+  readonly submittedAt: number;
   /** Set for warmups, whose deadline is CPU spent rather than wall time. */
   readonly cpuBudget: WarmupBudget | null;
+  readonly warmupHooks: WarmupHooks;
   /** The thread's CPU time when this job reached it; null until read, since a thread is reused. */
   cpuMsAtStart: number | null;
   /** The thread's CPU time at the last check. */
@@ -192,11 +218,12 @@ export class WorkerPool {
 
   /**
    * One warmup per slot, submitted together, so the table builds in parallel. A slow machine only
-   * delays it; a thread that spins past its CPU budget or stops making progress fails it.
+   * delays it; a thread that spins past its CPU budget, stops making progress, stops answering checks
+   * or outlives the wall-clock backstop fails it.
    */
-  async warm(budget: Partial<WarmupBudget> = {}): Promise<void> {
+  async warm(budget: Partial<WarmupBudget> = {}, hooks: WarmupHooks = {}): Promise<void> {
     const tasks: WarmupTask[] = Array.from({ length: this.size }, () => ({ kind: 'warmup' }));
-    const responses = await this.runBatch(tasks, undefined, { ...DEFAULT_WARMUP_BUDGET, ...budget });
+    const responses = await this.runBatch(tasks, undefined, { ...DEFAULT_WARMUP_BUDGET, ...budget }, hooks);
     for (const response of responses) {
       if (response.kind !== 'warmup') {
         throw new AppError('internal_error', {
@@ -249,6 +276,7 @@ export class WorkerPool {
     tasks: readonly WorkerTask[],
     timeoutMs?: number,
     cpuBudget: WarmupBudget | null = null,
+    warmupHooks: WarmupHooks = {},
   ): Promise<SuccessResponse[]> {
     if (this.closed) {
       this.rejectedCount += 1;
@@ -264,7 +292,7 @@ export class WorkerPool {
     }
 
     const budget = Math.max(1, Math.floor(timeoutMs ?? this.timeoutMs));
-    const jobs = tasks.map((task) => this.submit(task, budget, cpuBudget));
+    const jobs = tasks.map((task) => this.submit(task, budget, cpuBudget, warmupHooks));
     try {
       return await Promise.all(jobs.map((entry) => entry.promise));
     } catch (error) {
@@ -278,6 +306,7 @@ export class WorkerPool {
     task: WorkerTask,
     budget: number,
     cpuBudget: WarmupBudget | null,
+    warmupHooks: WarmupHooks,
   ): { readonly job: Job; readonly promise: Promise<SuccessResponse> } {
     this.submittedCount += 1;
     const id = this.nextJobId;
@@ -291,8 +320,11 @@ export class WorkerPool {
       reject,
       worker: null,
       timer: null,
+      backstop: null,
       settled: false,
+      submittedAt: performance.now(),
       cpuBudget,
+      warmupHooks,
       cpuMsAtStart: null,
       cpuMsSeen: 0,
     };
@@ -302,6 +334,9 @@ export class WorkerPool {
       }, budget);
     } else {
       this.scheduleCpuCheck(job, cpuBudget);
+      job.backstop = setTimeout(() => {
+        this.expire(job, `was still running after ${cpuBudget.wallMs} ms of wall time`);
+      }, cpuBudget.wallMs);
     }
     this.queue.push(job);
     this.pump();
@@ -463,13 +498,14 @@ export class WorkerPool {
       if (!job.settled) this.scheduleCpuCheck(job, budget);
       return;
     }
-    let cpuMs = job.cpuMsSeen;
-    try {
-      cpuMs = cpuMillis(await worker.cpuUsage());
-    } catch {
-      // Not running: no progress this interval.
-    }
+    const reading = await readCpuMs(worker, budget.checkIntervalMs);
     if (job.settled || job.worker !== worker) return;
+    if (reading === 'no-answer') {
+      // Judged before the baseline, or a thread blocked from the start would be rescheduled for ever.
+      this.expire(job, `did not report its CPU time within ${budget.checkIntervalMs} ms, so it is blocked`);
+      return;
+    }
+    const cpuMs = reading === 'not-running' ? job.cpuMsSeen : reading;
     if (job.cpuMsAtStart === null) {
       // Assigned too recently to have a baseline, so this reading becomes it.
       this.setCpuBaseline(job, worker, cpuMs);
@@ -487,6 +523,11 @@ export class WorkerPool {
         `gained ${Math.round(gained)} ms of CPU in ${budget.checkIntervalMs} ms, so it is blocked`,
       );
     } else {
+      job.warmupHooks.onProgress?.({
+        jobId: job.id,
+        cpuMs: Math.round(used),
+        elapsedMs: Math.round(performance.now() - job.submittedAt),
+      });
       this.scheduleCpuCheck(job, budget);
     }
   }
@@ -524,6 +565,10 @@ export class WorkerPool {
     if (job.timer !== null) {
       clearTimeout(job.timer);
       job.timer = null;
+    }
+    if (job.backstop !== null) {
+      clearTimeout(job.backstop);
+      job.backstop = null;
     }
   }
 
@@ -599,6 +644,19 @@ export function shardTasks(request: ShardedEquityRequest): EquityTask[] {
 
 function cpuMillis(usage: { readonly user: number; readonly system: number }): number {
   return (usage.user + usage.system) / 1_000;
+}
+
+/** Node answers `cpuUsage()` on the thread itself, so a thread blocked in a native call never does. */
+async function readCpuMs(worker: Worker, waitMs: number): Promise<number | 'not-running' | 'no-answer'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'no-answer'>((resolve) => {
+    timer = setTimeout(() => resolve('no-answer'), waitMs);
+  });
+  try {
+    return await Promise.race([worker.cpuUsage().then(cpuMillis, (): 'not-running' => 'not-running'), late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -683,10 +741,13 @@ export function sharedPoolReadiness(): {
   return { required: true, ok: false, detail: 'calculation workers are still starting' };
 }
 
-/** Joins a warmup in flight and allows a retry after failure. `server.ts` does not await it. */
+/**
+ * Joins a warmup in flight and allows a retry after failure. `onProgress` goes to `warm`, not the pool,
+ * because the pool's hooks are the first caller's.
+ */
 export function beginSharedPoolWarmup(
   config: AppConfig,
-  hooks: { readonly onWarn?: (warning: PoolWarning) => void } = {},
+  hooks: { readonly onWarn?: (warning: PoolWarning) => void } & WarmupHooks = {},
 ): Promise<void> {
   dropClosedShared();
   warmupRequired = true;
@@ -697,7 +758,7 @@ export function beginSharedPoolWarmup(
   warmupError = undefined;
   const pool = getSharedPool(config, hooks);
   warmupPromise = pool
-    .warm()
+    .warm({}, hooks)
     .then(() => {
       warmupState = 'ready';
     })

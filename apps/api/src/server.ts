@@ -300,10 +300,16 @@ async function main(): Promise<void> {
     // After `configureDatabase`, because the session store needs the pool.
     await registerApiRoutes(app);
     // Warmed before `listen`, or a request arriving during the table build could spend its whole
-    // budget queued. A busy machine delays this but cannot fail it (`WARMUP_CPU_BUDGET_MS`).
+    // budget queued. A busy machine delays this; only the 10-minute backstop fails it on wall time.
     await beginSharedPoolWarmup(config, {
       onWarn: (warning) => {
         app.log.warn({ poolEvent: warning.event, poolDetail: warning.detail }, 'calculation pool');
+      },
+      onProgress: (progress) => {
+        app.log.info(
+          { warmupJob: progress.jobId, warmupCpuMs: progress.cpuMs, warmupElapsedMs: progress.elapsedMs },
+          'calculation pool warming',
+        );
       },
     });
     const address = await app.listen({ port: config.port, host: config.host });

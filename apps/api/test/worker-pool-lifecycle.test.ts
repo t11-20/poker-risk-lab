@@ -5,7 +5,12 @@
  */
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { closeSync, constants, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { parseCards } from '@prl/poker-engine';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, registerRoutes } from '../src/app.ts';
@@ -20,6 +25,7 @@ import {
   getSharedPool,
   peekSharedPool,
   sharedPoolReadiness,
+  type WarmupProgress,
   WorkerPool,
 } from '../src/workers/pool.ts';
 
@@ -173,8 +179,35 @@ describe('a worker that dies mid-task', () => {
   });
 });
 
-function warmupFixture(mode: 'spin' | 'silent' | 'starved'): URL {
+function warmupFixture(mode: 'spin' | 'silent' | 'starved' | 'trickle'): URL {
   return new URL(`./helpers/warmup-${mode}-worker.mjs`, import.meta.url);
+}
+
+/**
+ * A thread blocked opening a FIFO with no writer. Node answers `cpuUsage()` on the thread itself, so
+ * this one never answers, and `terminate()` cannot stop it until `release` opens the other end.
+ */
+function blockedThreadFixture(): { readonly workerUrl: URL; readonly release: () => void } {
+  const dir = mkdtempSync(join(tmpdir(), 'prl-warmup-fifo-'));
+  const pipe = join(dir, 'pipe');
+  execFileSync('mkfifo', [pipe]);
+  const entry = join(dir, 'blocked-worker.mjs');
+  writeFileSync(
+    entry,
+    "import { readFileSync } from 'node:fs';\n" +
+      "import { parentPort } from 'node:worker_threads';\n" +
+      `parentPort.on('message', () => { readFileSync(${JSON.stringify(pipe)}); });\n`,
+  );
+  const release = (): void => {
+    try {
+      closeSync(openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK));
+    } catch (error) {
+      // ENXIO: no thread is waiting on the pipe, so there is nothing to release.
+      if ((error as NodeJS.ErrnoException).code !== 'ENXIO') throw error;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  };
+  return { workerUrl: pathToFileURL(entry), release };
 }
 
 /** A guard that stopped working would leave the warmup pending for ever, so it must fail, not hang. */
@@ -199,8 +232,12 @@ describe('warmup is bounded by CPU spent, not by wall time', () => {
   it('waits out a thread that is slow only because the machine is busy', async () => {
     const pool = new WorkerPool({ size: 2, timeoutMs: 1_000, workerUrl: warmupFixture('starved') });
     const started = performance.now();
+    const progress: WarmupProgress[] = [];
     try {
-      await pool.warm({ cpuMs: 1_500, checkIntervalMs: 500, minProgressMs: 5 });
+      await pool.warm(
+        { cpuMs: 1_500, checkIntervalMs: 500, minProgressMs: 5 },
+        { onProgress: (report) => progress.push(report) },
+      );
       const elapsed = performance.now() - started;
       assert.ok(
         elapsed > 1_500,
@@ -208,6 +245,13 @@ describe('warmup is bounded by CPU spent, not by wall time', () => {
       );
       assert.equal(pool.stats().timedOut, 0);
       assert.equal(pool.stats().workers, 2, 'a slow warmup must keep its threads');
+      // A slow boot must be visible in the log while it is slow, not only once it ends.
+      assert.ok(progress.length >= 2, `expected progress from each check; got ${progress.length}`);
+      for (const report of progress) {
+        assert.ok(report.cpuMs > 0 && report.cpuMs <= 1_500, `cpuMs out of range: ${report.cpuMs}`);
+        // Timers may fire a few ms early against `performance.now()`.
+        assert.ok(report.elapsedMs >= 450, `elapsedMs before the first check: ${report.elapsedMs}`);
+      }
     } finally {
       await pool.close();
     }
@@ -252,6 +296,46 @@ describe('warmup is bounded by CPU spent, not by wall time', () => {
         `a blocked thread must be caught within a few checks; took ${Math.round(elapsed)} ms`,
       );
       assert.equal(pool.stats().workers, 0, 'the blocked thread must be terminated');
+    } finally {
+      await pool.close();
+    }
+  });
+  it('fails a thread blocked in a native call, which never answers a CPU check', async () => {
+    const blocked = blockedThreadFixture();
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: blocked.workerUrl });
+    const started = performance.now();
+    try {
+      await assert.rejects(
+        () => settlesWithin(pool.warm({ cpuMs: 15_000, checkIntervalMs: 200, minProgressMs: 5 }), 10_000),
+        rejectsAsTimeout(/\(warmup\) did not report its CPU time within 200 ms, so it is blocked/),
+      );
+      const elapsed = performance.now() - started;
+      assert.ok(
+        elapsed < 2_000,
+        `a thread that cannot answer must be caught within a few checks; took ${Math.round(elapsed)} ms`,
+      );
+    } finally {
+      // Before `close`, which waits for a thread that only a writer on the pipe can unblock.
+      blocked.release();
+      await settlesWithin(pool.close(), 5_000);
+    }
+  });
+
+  it('fails a thread that keeps gaining CPU but never finishes, at the wall-clock backstop', async () => {
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: warmupFixture('trickle') });
+    const started = performance.now();
+    try {
+      await assert.rejects(
+        () =>
+          settlesWithin(
+            pool.warm({ cpuMs: 60_000, checkIntervalMs: 500, minProgressMs: 5, wallMs: 1_500 }),
+            10_000,
+          ),
+        rejectsAsTimeout(/\(warmup\) was still running after 1500 ms of wall time/),
+      );
+      const elapsed = performance.now() - started;
+      assert.ok(elapsed >= 1_450, `the backstop fired early, after ${Math.round(elapsed)} ms`);
+      assert.equal(pool.stats().workers, 0, 'the thread must be terminated');
     } finally {
       await pool.close();
     }
