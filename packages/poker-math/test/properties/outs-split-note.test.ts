@@ -151,8 +151,11 @@ test(`P12: the clean/dirty note agrees with the cards, never splits a count with
           `${context}: in front, ${truth.clean} clean, ${truth.dirty} dirty: ${notes}`,
         );
         assert.deepEqual(aheadSplit.slice(1).map(Number), [truth.clean, truth.dirty], context);
-        const leaves = truth.dirty === 1 ? 'the dirty one leaves' : `the ${truth.dirty} dirty ones leave`;
-        assert.ok(notes.includes(`${leaves} the river a way to take it back.`), `${context}: ${notes}`);
+        const on = truth.dirty === 1 ? 'on the dirty one' : `on each of the ${truth.dirty} dirty ones`;
+        assert.ok(
+          notes.includes(`${on} a hand the opponent can hold beats or ties you.`),
+          `${context}: ${notes}`,
+        );
         if (truth.dirty === 1) reach.aheadSplitOneDirty += 1;
         else reach.aheadSplit += 1;
       } else if (truth.dirty === 1) {
