@@ -1,6 +1,7 @@
 /**
  * The lessons with a body, chosen so that between them they exercise every `LessonBlock` variant and
- * every `LiveCalculation` kind in the contract. The rest appear only in the index.
+ * every `LiveCalculation` kind in the contract, plus `tournament-chips-and-icm`, whose title has the
+ * longest word, so `test:layout` measures the finish button at its widest. The rest appear only in the index.
  *
  * ONE BLOCK IS NOT FROM THE CONTENT PACKAGE: the `scenarioLink` at the end of `counting-outs`, pointing
  * at a real scenario id, so `LessonBlockRenderer`'s branch for that variant is reviewable.
@@ -1053,5 +1054,143 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     ],
     quizId: 'quiz-sample-size-and-risk-of-ruin',
     glossaryTerms: ['sample-size', 'risk-of-ruin', 'bankroll', 'standard-deviation', 'variance'],
+  },
+  {
+    id: 'tournament-chips-and-icm',
+    title: 'Tournaments: chips stop being units of value',
+    summary:
+      'Once a payout schedule exists, chips convert to prize equity along a curve rather than a line, and that single fact reshapes stack depth, pressure and short-stack play.',
+    topic: 'tournaments',
+    difficulty: 'advanced',
+    estimatedMinutes: 12,
+    prerequisites: ['expected-value', 'stack-to-pot-ratio'],
+    blocks: [
+      {
+        kind: 'prose',
+        text: 'Everything up to here has treated a chip as a chip: winning one is worth exactly as much as losing one, so maximising chips and maximising value are the same task. A payout schedule breaks that assumption, and once it is broken several familiar conclusions have to be rebuilt.',
+      },
+      {
+        kind: 'callout',
+        tone: 'warning',
+        title: 'Nothing of value is awarded here',
+        text: 'The tournaments in this lab award no money, no prizes and nothing transferable. A payout schedule appears only as arithmetic to reason about, in the same way a physics problem talks about a falling brick without anybody dropping one. That is enough to study the mathematics, which is the interesting part, and the mathematics turns up wherever a result is converted into a reward through a schedule rather than a straight line.',
+      },
+      {
+        kind: 'heading',
+        text: 'Why chips stop being linear',
+      },
+      {
+        kind: 'prose',
+        text: 'In a cash game your stack converts to value at a fixed rate. In a tournament your stack converts to an expected share of a fixed prize pool, and that conversion flattens as your stack grows. Doubling a very short stack helps enormously, because being nearly out is very bad. Doubling an already large stack helps much less, because you cannot finish better than first and the prize for first does not grow when you do. The mapping from chips to expected prize is a curve that bends downwards, and every consequence below comes from that one shape.',
+      },
+      {
+        kind: 'formula',
+        expression:
+          'expected prize = sum over finishing places of (chance of finishing there x prize for that place)',
+        explanation:
+          'The independent chip model, or ICM, estimates those chances from stack sizes alone: your chance of finishing first is your share of the chips in play, and the later places follow by applying the same rule to whoever is left. It is a crude bridge from chips to prizes, and a genuinely useful one.',
+      },
+      {
+        kind: 'list',
+        items: [
+          'The chips you stand to win are worth less each than the chips you stand to lose. With three or more players left, an all-in that is an exact coin flip in chips is a loss in prize terms when your tournament life is on the line. Heads-up it is not: with two players the model is exactly linear in stack size, so a chip-neutral flip is prize-neutral too.',
+          'Survival has value of its own, which it never has in a cash game. Folding is sometimes worth chips it would not be worth if chips were linear.',
+          'A large stack can pressure a medium one, because busting costs the medium stack far more than the large stack risks, and both players know it.',
+          'The break-even equity that the chip arithmetic gives you understates what you need when calling risks elimination. How much it understates depends on the payout schedule and on the other stacks, so it is not a fixed markup you can memorise — and heads-up, where the model is linear, it understates by nothing at all.',
+        ],
+      },
+      {
+        kind: 'callout',
+        tone: 'misconception',
+        title: "'ICM says fold'",
+        text: 'ICM is a model with strong assumptions, not an oracle. It ignores position, blind levels, the fact that some players are better than others, and the possibility that the next hand is played badly by everybody. It is at its most trustworthy in the shape of its answers - risking elimination costs more than the chips suggest - and least trustworthy in the exact size of them. Quote the shape, not the decimal.',
+      },
+      {
+        kind: 'liveCalculation',
+        calculation: {
+          kind: 'icm',
+          stacks: [300, 100],
+          payouts: [70, 30],
+        },
+        caption:
+          'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the short stack is worth more than its chips, because busting the leader is how second place becomes first. Malmuth–Harville, computed here from the stacks and the ladder — not stored as a number.',
+      },
+      {
+        kind: 'heading',
+        text: 'Measure your stack in big blinds',
+      },
+      {
+        kind: 'prose',
+        text: "In a cash game stack depth changes slowly. In a tournament the blinds climb, so the same number of chips is a deep stack at one level and a short one two levels later. The only stable unit is the big blind, and the useful question about a stack is never 'how many chips' but 'how many bets'. A hundred big blinds has room for a raise, a call, a bet and a real decision on every street. Ten big blinds has room for one commitment.",
+      },
+      {
+        kind: 'liveCalculation',
+        calculation: {
+          kind: 'spr',
+          effectiveStack: 98,
+          pot: 6,
+        },
+        caption:
+          'Measured in big blinds: a 100 big blind stack raised to 2 and both blinds called, leaving 98 behind with 6 in the middle. Several streets of decisions are still ahead.',
+      },
+      {
+        kind: 'liveCalculation',
+        calculation: {
+          kind: 'spr',
+          effectiveStack: 10,
+          pot: 6,
+        },
+        caption:
+          'The identical preflop action from a 12 big blind stack: 10 behind, 6 in the middle. Barely more than one pot-sized bet remains, so the flop is effectively the last decision.',
+      },
+      {
+        kind: 'prose',
+        text: 'That is the same arithmetic as the stack-to-pot ratio lesson, and it is doing the same work. What tournaments add is that the ratio drifts downwards on its own as the blinds rise, whether or not you play a hand.',
+      },
+      {
+        kind: 'heading',
+        text: 'Why short stacks push or fold',
+      },
+      {
+        kind: 'prose',
+        text: 'With very few big blinds, the intermediate actions stop existing in any useful sense. Raising a quarter of your stack and then folding to a re-raise throws away chips you cannot spare. Raising a quarter of your stack and then calling the rest is moving all in with extra steps and less fold equity. So the decision collapses to two options: all in, or fold. This is not a stylistic preference or a display of aggression; it is what happens to a decision tree when the stack is too small to hold branches.',
+      },
+      {
+        kind: 'prose',
+        text: 'It also makes short-stack play the most analysable part of tournaments. A two-option decision can be studied exhaustively in a way that a deep-stacked river spot never can, which is why this corner of the game has clearer answers than the rest of it. Clearer, but still conditional: every answer depends on assumptions about how often opponents call.',
+      },
+      {
+        kind: 'list',
+        items: [
+          'Blinds and antes mean that folding every hand has a growing cost, so waiting is not free and gets less free every level.',
+          'Moving in first carries fold equity; calling an all-in carries none. That is the main reason a short stack would rather be the one applying pressure, under any reasonable assumption about how often opponents fold.',
+          'Whether you cover your opponent or they cover you changes the calculation more than most players expect, because only the covered stack can actually be eliminated.',
+          'The chip price to call an all-in is exact arithmetic, and it is the floor rather than the requirement once elimination is on the table.',
+        ],
+      },
+      {
+        kind: 'heading',
+        text: 'The bubble, and the jumps up the ladder',
+      },
+      {
+        kind: 'prose',
+        text: 'The distortion is largest wherever the payout schedule jumps: just before the first paid place, and at every step near the end. At those moments the difference between finishing one place higher and one place lower is at its largest, so the cost of elimination peaks and the value of chips won is at its lowest by comparison. The result is a stretch of play where most players correctly become unwilling to risk elimination, which in turn creates exactly the pressure that anyone with chips to spare can apply. Both halves of that come from the same downward-bending curve.',
+      },
+      {
+        kind: 'callout',
+        tone: 'insight',
+        title: 'Two games, one deck',
+        text: 'Tournament and cash decisions differ because the objective differs, not because the cards behave differently. Equity, pot odds and fold equity are computed identically in both. What changes is the units the answer is converted into before you compare it with the alternative - and that conversion is the whole of tournament strategy.',
+      },
+    ],
+    keyTakeaways: [
+      'A payout schedule makes chips convert to expected prize along a curve that bends downwards, so chips won are worth less each than chips risked.',
+      'ICM estimates finishing chances from stack sizes alone, which makes it a useful first approximation and a poor oracle: trust its direction, not its decimals.',
+      'Stack depth in a tournament is only meaningful in big blinds, because the blinds rise and the ratio falls even when you fold every hand.',
+      'Short stacks collapse to all-in or fold because the stack is too small to support later decisions, not because aggression is a virtue.',
+      'Chip break-even equity is a floor: when calling risks elimination you need more, and how much more depends on the schedule and the other stacks.',
+    ],
+    quizId: 'quiz-tournament-chips-and-icm',
+    glossaryTerms: ['icm', 'push-fold', 'm-ratio', 'effective-stack', 'ante', 'river', 'stack'],
   },
 ];

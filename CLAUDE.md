@@ -79,7 +79,8 @@ prints. A narrowed run is held to floors scaled to its size, never zero.
 
 `ROUTES` (`scripts/text-layout-audit.mjs`) is not every page. The gate starts no API, and
 `/record`, `/legends/hand-review` and `/review/[handId]`, which need one and a learner's own data,
-are not on it. Nor are the lessons, scenarios and profiles beyond the one or two of each it names,
+are not on it. A lesson renders its body there only if `apps/web/src/fixtures/learn-lessons.ts` bundles it.
+Nor are the lessons, scenarios and profiles beyond the few of each it names,
 or `/legends/compare`, which has a bundled fixture and simply is not listed. `design:contrast`'s
 `PAINTED_ROUTES` leaves out those pages too. With `--start` (how `verify` runs it) it also measures
 `/age-check` with the gate on — the question, the refusal and a misread setting — on two more servers,

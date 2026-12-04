@@ -44,13 +44,15 @@ const yellow = (s) => paint('33', s);
 
 /**
  * `/play` through fixture states, so no socket or database is needed. Bare `/play` covers the live
- * table before "Deal me in", which fetches nothing until pressed.
+ * table before "Deal me in", which fetches nothing until pressed. The tournament lesson's title has the
+ * longest word of any, which sets the narrowest its finish button can be; `product-counts` keeps it bundled.
  */
 const ROUTES = [
   '/',
   '/learn',
   '/learn/pot-odds',
   '/learn/counting-outs',
+  '/learn/tournament-chips-and-icm',
   '/learn/glossary',
   '/play',
   '/play?state=decision',
@@ -103,6 +105,7 @@ const LARGE_TEXT_PHONE_ROUTES = [
   '/learn',
   '/learn/pot-odds',
   '/learn/counting-outs',
+  '/learn/tournament-chips-and-icm',
   '/learn/glossary',
   '/play',
   '/play?state=decision',
@@ -228,19 +231,19 @@ const FLOOR_PER_MEASUREMENT = {
  */
 const DEFAULT_RUN_FLOORS = {
   main: {
-    textBoxes: 13585,
-    ownBox: 13585,
+    textBoxes: 14160,
+    ownBox: 14160,
     clipTests: 2000,
-    frameTests: 9665,
-    pairs: 11651,
+    frameTests: 10118,
+    pairs: 11939,
     breakTests: 84,
   },
   'large-text': {
-    textBoxes: 5247,
-    ownBox: 5247,
+    textBoxes: 5471,
+    ownBox: 5471,
     clipTests: 571,
-    frameTests: 3700,
-    pairs: 2170,
+    frameTests: 3877,
+    pairs: 2214,
     breakTests: 82,
   },
 };
@@ -250,12 +253,12 @@ const DEFAULT_RUN_FLOORS = {
  * here: the table above counts work they added, and using it would refuse a sweep that skipped them.
  */
 const UNGATED_RUN_FLOORS = {
-  main: { textBoxes: 13150, ownBox: 13150, clipTests: 2000, frameTests: 9600, pairs: 11150, breakTests: 78 },
+  main: { textBoxes: 13650, ownBox: 13650, clipTests: 2000, frameTests: 9900, pairs: 11450, breakTests: 78 },
   'large-text': {
-    textBoxes: 5050,
-    ownBox: 5050,
+    textBoxes: 5300,
+    ownBox: 5300,
     clipTests: 570,
-    frameTests: 3650,
+    frameTests: 3800,
     pairs: 2150,
     breakTests: 76,
   },

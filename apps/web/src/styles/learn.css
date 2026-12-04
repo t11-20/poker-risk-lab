@@ -1423,6 +1423,12 @@
     min-width: 0;
     overflow-wrap: normal;
   }
+
+  /* A title's longest word and 48px of padding a side set the button's narrowest width: "“Tournaments:"
+     (221px) made it 319px in a 270px panel, which widened the panel's column and spilled its prose. */
+  .prl-learn-titled-btn {
+    padding-inline: var(--prl-space-4);
+  }
 }
 
 @media (min-width: 37.5em) {

@@ -84,7 +84,7 @@ describe('the lesson title anchor', () => {
 });
 
 describe('nextLessonStep: Next never promises a lesson this page cannot show (REGRESSION)', () => {
-  // Offline the page has eight bodies, and reading order puts an unbundled lesson right after `hand-flow`.
+  // Offline the page has nine bodies, and reading order puts an unbundled lesson right after `hand-flow`.
   const [first, second] = ORDER;
   assert.ok(first !== undefined && second !== undefined, 'reading order has at least two lessons');
   const next = nextLesson(ORDER, first.id);

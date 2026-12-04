@@ -170,10 +170,10 @@ describe('the counts the product prints about itself', () => {
   });
 
   it('the lesson fixture still says what the content package says (REGRESSION)', () => {
-    // A subset of eight, chosen to exercise every `LessonBlock` variant, so the count is pinned
-    // instead of matched.
+    // Eight chosen to exercise every `LessonBlock` variant, and the one with the longest title word,
+    // so the count is pinned instead of matched.
     const byId = new Map(bundle.lessons.map((lesson) => [lesson.id, lesson]));
-    assert.equal(LEARN_LESSONS.length, 8, 'the fixture no longer carries the eight lessons it documents');
+    assert.equal(LEARN_LESSONS.length, 9, 'the fixture no longer carries the nine lessons it documents');
     let compared = 0;
     for (const lesson of LEARN_LESSONS) {
       const real = byId.get(lesson.id);
@@ -213,9 +213,27 @@ describe('the counts the product prints about itself', () => {
     assert.ok(compared >= 38, `only ${compared} field(s) compared; a sweep of nothing is not a pass`);
   });
 
+  it('bundles the lesson whose title holds the longest unbreakable word (REGRESSION)', () => {
+    // `test:layout` starts no API, so it sees a lesson's finish button only when the body is bundled.
+    // The button cannot be narrower than the title's longest word, which overflowed at 360/200%.
+    const longestWord = (title: string): number =>
+      Math.max(...title.split(/\s+|(?<=-)/u).map((word) => word.length));
+    const ranked = [...bundle.lessons].sort((a, b) => longestWord(b.title) - longestWord(a.title));
+    assert.ok(
+      ranked.length >= 17,
+      `only ${ranked.length} lesson(s) ranked; a sweep of nothing is not a pass`,
+    );
+    const widest = ranked[0];
+    assert.ok(
+      LEARN_LESSONS.some((lesson) => lesson.id === widest?.id),
+      `${widest?.id} has the longest title word and is not bundled, so test:layout never measures its ` +
+        'finish button. Bundle it and add its route to ROUTES in scripts/text-layout-audit.mjs',
+    );
+  });
+
   it('the quiz fixture still says what the content package says, answers included (REGRESSION)', () => {
     // A drifted `correctIndex` would mark a student wrong for a right answer on the offline path.
-    // A subset of eight, like the lessons.
+    // A subset of eight; the lessons add the tournament one for its long title word.
     const byId = new Map(bundle.quizzes.map((quiz) => [quiz.id, quiz]));
     assert.equal(LEARN_QUIZZES.length, 8, 'the fixture no longer carries the eight quizzes it documents');
     let compared = 0;
