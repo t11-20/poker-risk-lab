@@ -108,23 +108,26 @@ export {
 } from './format.ts';
 export { type Keyed, withKeys } from './keys.ts';
 export {
+  createMediaQueryStore,
+  type MediaQueryHost,
+  type MediaQueryState,
+  type MediaQueryStore,
+  useMediaQuery,
+} from './media-query.ts';
+export {
   BROWSER_REVEAL_HOST,
   COUNT_DURATION_MS,
   type CountUpDecision,
   type CountUpOptions,
-  createReducedMotionStore,
   cubicBezier,
   driveCountUp,
   EASE_STANDARD_CONTROL_POINTS,
   easeStandard,
   type FrameClock,
   interpolate,
-  type MediaQueryHost,
   MIN_COUNT_UP_CHANGE,
   progress,
   REDUCED_MOTION_QUERY,
-  type ReducedMotionQuery,
-  type ReducedMotionStore,
   type RevealDecision,
   type RevealHost,
   type RevealOptions,

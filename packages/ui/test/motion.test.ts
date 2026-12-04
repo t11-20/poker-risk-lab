@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { createMediaQueryStore, type MediaQueryHost, type MediaQueryState } from '../src/media-query.ts';
 import { driveCountUp, type FrameClock } from '../src/motion/count-up-driver.ts';
 import { cubicBezier, easeStandard, interpolate, progress } from '../src/motion/easing.ts';
 import {
@@ -22,11 +23,6 @@ import {
   EASE_STANDARD_CONTROL_POINTS,
   MIN_COUNT_UP_CHANGE,
 } from '../src/motion/tokens.ts';
-import {
-  createReducedMotionStore,
-  type MediaQueryHost,
-  type ReducedMotionQuery,
-} from '../src/motion/usePrefersReducedMotion.ts';
 
 /** The bézier solver converges to 1e-7, so comparisons allow a little more than that. */
 const TOLERANCE = 1e-6;
@@ -253,14 +249,14 @@ interface FakeMedia {
 
 /**
  * A `window` that reports whatever preference the test asks for. `supportsEvents: false` models a
- * `MediaQueryList` too old to be an `EventTarget`, the one case `createReducedMotionStore` branches on.
+ * `MediaQueryList` too old to be an `EventTarget`, the one case `createMediaQueryStore` branches on.
  */
 function fakeMediaHost(options: { matches: boolean; supportsEvents?: boolean }): FakeMedia {
   const queries: string[] = [];
   const listeners = new Set<() => void>();
   let matches = options.matches;
 
-  const withEvents: ReducedMotionQuery = {
+  const withEvents: MediaQueryState = {
     get matches(): boolean {
       return matches;
     },
@@ -271,7 +267,7 @@ function fakeMediaHost(options: { matches: boolean; supportsEvents?: boolean }):
       listeners.delete(listener);
     },
   };
-  const withoutEvents: ReducedMotionQuery = {
+  const withoutEvents: MediaQueryState = {
     get matches(): boolean {
       return matches;
     },
@@ -280,7 +276,7 @@ function fakeMediaHost(options: { matches: boolean; supportsEvents?: boolean }):
 
   return {
     host: {
-      matchMedia(text: string): ReducedMotionQuery {
+      matchMedia(text: string): MediaQueryState {
         queries.push(text);
         return query;
       },
@@ -294,23 +290,23 @@ function fakeMediaHost(options: { matches: boolean; supportsEvents?: boolean }):
   };
 }
 
-describe('createReducedMotionStore — the preference is actually read', () => {
+describe('createMediaQueryStore with the reduced-motion query — the preference is actually read', () => {
   it('reports true when the OS says reduce, through the query the stylesheet uses', () => {
     const media = fakeMediaHost({ matches: true });
-    const store = createReducedMotionStore(media.host);
+    const store = createMediaQueryStore(media.host, REDUCED_MOTION_QUERY);
 
     assert.equal(store.getSnapshot(), true);
     assert.deepEqual(media.queries, [REDUCED_MOTION_QUERY]);
   });
 
   it('reports false when the reader has expressed no preference', () => {
-    const store = createReducedMotionStore(fakeMediaHost({ matches: false }).host);
+    const store = createMediaQueryStore(fakeMediaHost({ matches: false }).host, REDUCED_MOTION_QUERY);
     assert.equal(store.getSnapshot(), false);
   });
 
   it('follows a preference the reader changes mid-session, and tells React', () => {
     const media = fakeMediaHost({ matches: false });
-    const store = createReducedMotionStore(media.host);
+    const store = createMediaQueryStore(media.host, REDUCED_MOTION_QUERY);
     let notified = 0;
     const unsubscribe = store.subscribe(() => {
       notified += 1;
@@ -329,7 +325,7 @@ describe('createReducedMotionStore — the preference is actually read', () => {
 
   it('asks matchMedia once, however many times it is read', () => {
     const media = fakeMediaHost({ matches: true });
-    const store = createReducedMotionStore(media.host);
+    const store = createMediaQueryStore(media.host, REDUCED_MOTION_QUERY);
     store.getSnapshot();
     store.getSnapshot();
     store.subscribe(() => undefined);
@@ -339,14 +335,14 @@ describe('createReducedMotionStore — the preference is actually read', () => {
   it('answers false, and subscribes to nothing, where there is no matchMedia', () => {
     // False is the safe guess on the server. The client's first render corrects it before paint, while
     // true would show every reveal as arrived and take it away on hydration.
-    const store = createReducedMotionStore(undefined);
+    const store = createMediaQueryStore(undefined, REDUCED_MOTION_QUERY);
     assert.equal(store.getSnapshot(), false);
     assert.doesNotThrow(() => store.subscribe(() => undefined)());
   });
 
   it('still reads the preference from a MediaQueryList too old to be an EventTarget', () => {
     const media = fakeMediaHost({ matches: true, supportsEvents: false });
-    const store = createReducedMotionStore(media.host);
+    const store = createMediaQueryStore(media.host, REDUCED_MOTION_QUERY);
     assert.equal(store.getSnapshot(), true);
     assert.doesNotThrow(() => store.subscribe(() => undefined)());
   });
