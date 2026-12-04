@@ -68,6 +68,9 @@ export async function inRollback(fn: (tx: TransactionSql) => Promise<void>): Pro
   if (handle === null) throw new Error('inRollback called without a database');
   try {
     await handle.begin(async (tx) => {
+      // A bot's first decision builds the preflop strength table on this thread (measured up to 10.2 s under
+      // load), which outlasted the 10 s idle-in-transaction limit and closed the connection mid-test.
+      await tx`set local idle_in_transaction_session_timeout = 0`;
       await fn(tx);
       throw ROLLBACK;
     });

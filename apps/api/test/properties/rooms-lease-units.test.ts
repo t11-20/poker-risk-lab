@@ -1022,7 +1022,7 @@ describe('P15 / ADR 0013: two API processes never both deal one room', databaseO
     });
   });
 
-  it('with both processes running their timers, at most one serves the room at every step (proved, exhaustive over 21 listed timelines: 3 outages x 7 arrival times)', async (t) => {
+  it('with both processes running their timers, at most one serves the room at each listed instant and after the other process opens (proved, exhaustive over 21 listed timelines: 3 outages x 7 arrival times)', async (t) => {
     await inRollback(async (tx) => {
       const roomId = await practiceRoomRow(tx, 'Timeline');
       const record = await roomRecord(tx, roomId);
