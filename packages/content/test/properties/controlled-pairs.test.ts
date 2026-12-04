@@ -127,7 +127,7 @@ function scenarioIn(bundle: Mutable<ContentBundle>, id: string): Mutable<Scenari
   return found;
 }
 
-test('P12: a scenario that says its companion changes only the depth, the price or the range changes nothing else (proved (exhaustive over every shipped pair of scenarios dealing hero the same cards on the same board))', () => {
+test('P12: a scenario sentence of an "only <depth, price or range word>" shape is true of its companion (proved (exhaustive over every such sentence in every shipped pair of scenarios dealing hero the same cards on the same board))', () => {
   const { problems, pairs, claims } = isolationProblems(content());
   assert.deepEqual(problems, []);
   assert.ok(pairs >= 5, `companion pairs read: ${pairs}, floor 5`);
