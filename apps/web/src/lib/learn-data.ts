@@ -62,7 +62,7 @@ export async function loadLessonList(): Promise<LearnData<LessonListResponse>> {
   return sampled(LEARN_LESSON_LIST_FIXTURE, LESSONS_FALLBACK, result.error.message);
 }
 
-/** `null` when the API answers 404, or when there is no API and the fixture (8 of 17) lacks the body. */
+/** `null` when the API answers 404, or when there is no API and the fixture (9 of 17) lacks the body. */
 export async function loadLesson(lessonId: ContentId): Promise<LearnData<LessonResponse> | null> {
   const result = await safeFetch<LessonResponse>(() => apiGet<LessonResponse>(API_PATHS.lesson(lessonId)));
   if (result.ok) return live(result.data);

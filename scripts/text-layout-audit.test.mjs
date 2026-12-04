@@ -1303,7 +1303,7 @@ describe('a sweep of nothing is not a pass', () => {
     ]);
     assert.equal(problems.length, 6, problems.join('\n'));
     assert.match(problems[0], /^100% text pass: only 856 text blocks .*clipping ancestor \(floor 2000 /u);
-    assert.match(problems.join('\n'), /100% text pass: only 1676 pairs .*\(floor 11651 /u);
+    assert.match(problems.join('\n'), /100% text pass: only 1676 pairs .*\(floor 11939 /u);
     // main's fixed floors for the full 100% sweep, before they were scaled.
     const main = { textBoxes: 5000, ownBox: 8000, clipTests: 2000, frameTests: 8000, pairs: 8000 };
     for (const [key, floor] of Object.entries(main)) {
@@ -1567,31 +1567,31 @@ describe('a run that did not ask for the gated age check', () => {
   it('holds that run to the floors from before those cells existed, not the higher table', () => {
     const passes = sweepPasses(parseArgs([], {}));
     assert.deepEqual(passes[0].floors, {
-      textBoxes: 13150,
-      ownBox: 13150,
+      textBoxes: 13650,
+      ownBox: 13650,
       clipTests: 2000,
-      frameTests: 9600,
-      pairs: 11150,
+      frameTests: 9900,
+      pairs: 11450,
       breakTests: 78,
     });
     assert.deepEqual(passes[1].floors, {
-      textBoxes: 5050,
-      ownBox: 5050,
+      textBoxes: 5300,
+      ownBox: 5300,
       clipTests: 570,
-      frameTests: 3650,
+      frameTests: 3800,
       pairs: 2150,
       breakTests: 76,
     });
     const started = sweepPasses(parseArgs(['--start'], {}));
-    assert.equal(started[0].floors.pairs, 11651);
+    assert.equal(started[0].floors.pairs, 11939);
     assert.ok(passes[0].floors.pairs < started[0].floors.pairs);
     assert.equal(ageGateSkipLine(parseArgs(['--start'], {})), null);
   });
 
   it('scales the floors by the share of gated states the caller named', () => {
     // One state is the misread setting; two are the question and the refusal.
-    assert.equal(runFloors('main', 1).pairs, 11317);
-    assert.equal(runFloors('main', 2).pairs, 11484);
+    assert.equal(runFloors('main', 1).pairs, 11613);
+    assert.equal(runFloors('main', 2).pairs, 11776);
     assert.equal(runFloors('large-text', 1).clipTests, 570);
     assert.equal(runFloors('large-text', 2).breakTests, 80);
     for (const passId of ['main', 'large-text']) {
