@@ -382,7 +382,6 @@ class Page {
       key: spec.keyName ?? key,
       code: spec.code ?? key,
       windowsVirtualKeyCode: spec.windowsVirtualKeyCode,
-      nativeVirtualKeyCode: spec.windowsVirtualKeyCode,
       modifiers: 0,
     };
     await this.send('Input.dispatchKeyEvent', {
