@@ -1523,7 +1523,7 @@ function unitsByTheRule(tables: readonly TableModel[]): number {
 }
 
 describe('P16 / invariant 20: units are the stacks of tables the learner sat at', databaseOptions, () => {
-  it('units, retirement and the live tables follow the script (proved, exhaustive over the 156 listed sequences of length <= 3)', async (t) => {
+  it('units, retirement and the live tables follow the script (proved, exhaustive over the 156 listed sequences of length <= 3 of the five listed operations; no hand is dealt, so every stack is a starting stack)', async (t) => {
     await inRollback(async (rawTx) => {
       const test = await harness(rawTx);
       let sequences = 0;

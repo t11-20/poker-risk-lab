@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { after } from 'node:test';
-import { createSecureRandom } from '@prl/poker-engine';
+import { createSecureRandom, type RandomSource } from '@prl/poker-engine';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../../src/app.ts';
 import type { SessionAccount } from '../../src/auth/session.ts';
@@ -180,8 +180,14 @@ export interface Harness {
   readonly close: () => Promise<void>;
 }
 
-/** Assembled as `routes/index.ts` does, with only the session lookup replaced. */
-export async function harness(rawTx: TransactionSql): Promise<Harness> {
+/**
+ * Assembled as `routes/index.ts` does, with only the session lookup replaced. `random` deals every
+ * table, so a seeded source replays a property's hands.
+ */
+export async function harness(
+  rawTx: TransactionSql,
+  options: { readonly random?: RandomSource } = {},
+): Promise<Harness> {
   const gaps = new Gaps();
   const tx = gappedSql(rawTx, gaps);
   const problems: { message: string; detail: ProblemDetail }[] = [];
@@ -190,7 +196,7 @@ export async function harness(rawTx: TransactionSql): Promise<Harness> {
   const registry = new RoomRegistry({
     clock,
     metrics,
-    random: createSecureRandom(),
+    random: options.random ?? createSecureRandom(),
     store: gappedStore(
       postgresRoomStore(() => tx),
       gaps,
