@@ -33,8 +33,40 @@ const { readSituation, SCENARIO_ANALYSIS_SAMPLES, SCENARIO_ANALYSIS_SEED } = awa
 const { buildHandReview } = await fromRepo('apps/api/src/review/build-review.ts');
 
 // `buildHandReview` still imports `@prl/poker-math` through node_modules, which resolves to `dist/`.
-// So refuse a `dist/` whose output differs from `src/` on one deterministic report.
+// So every value that path imports is run from both and a `dist/` that answers differently is refused.
 const distMath = await fromRepo('packages/poker-math/dist/index.js');
+const srcMath = await fromRepo('packages/poker-math/src/index.ts');
+
+/** Value names imported from `@prl/poker-math` by `entry` and every module it imports by relative path. */
+function mathImportsReachedFrom(entry) {
+  const names = new Set();
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const source = readFileSync(file, 'utf8');
+    for (const [, kind, clause, from] of source.matchAll(
+      /^import\s+(type\s+)?([^;]*?)\s+from\s+'([^']+)';/gmsu,
+    )) {
+      if (kind !== undefined) continue;
+      if (from.startsWith('.')) visit(join(dirname(file), from));
+      if (from !== '@prl/poker-math') continue;
+      const named = /^\{([^}]*)\}$/su.exec(clause.trim());
+      if (named === null)
+        throw new Error(`${file}: cannot list what \`import ${clause}\` reads from poker-math`);
+      for (const specifier of named[1]
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean)) {
+        if (!specifier.startsWith('type ')) names.add(specifier.split(/\s+as\s+/u)[0]);
+      }
+    }
+  };
+  visit(entry);
+  return [...names].sort();
+}
+
+const REVIEW_ENTRY = join(REPO, 'apps/api/src/review/build-review.ts');
 const PROBE = {
   heroCards: parseCards('Ah 6h'),
   board: parseCards('Kh 9h 4s 2c'),
@@ -48,17 +80,56 @@ const PROBE = {
   opponentStacks: [{ behind: 300, committedThisStreet: 80 }],
   bigBlind: 10,
 };
+// Seat 2 is all in for less, so it has a `winnable` side; seat 3 folded and seat 1 can still act.
+const PROBE_SEATS = [
+  { seat: 0, committedTotal: 400, status: 'active', stack: 600, committedThisStreet: 300 },
+  { seat: 1, committedTotal: 400, status: 'active', stack: 100, committedThisStreet: 300 },
+  { seat: 2, committedTotal: 150, status: 'allIn', stack: 0, committedThisStreet: 50 },
+  { seat: 3, committedTotal: 40, status: 'folded', stack: 900, committedThisStreet: 0 },
+];
+// [toCall, committed, stack, opponent behind]: both sides of each branch, and a stack that only reaches the bet.
+const PROBE_SPOTS = [
+  [0, 0, 500, 400],
+  [0, 0, 0, 400],
+  [50, 20, 500, 0],
+  [50, 20, 40, 9],
+  [50, 20, 50, 9],
+  [50, 20, 51, 9],
+].map(([toCall, heroCommittedThisStreet, heroStack, behind]) => ({
+  toCall,
+  heroCommittedThisStreet,
+  heroStack,
+  opponentStacks: [{ behind, committedThisStreet: heroCommittedThisStreet + toCall }],
+}));
+const { REVIEW_OPPONENT_RANGE } = await fromRepo('apps/api/src/review/build-review.ts');
+const DIST_PROBES = {
+  buildCoachReport: (math) => math.buildCoachReport(PROBE),
+  deriveLegalActions: (math) => PROBE_SPOTS.map((spot) => math.deriveLegalActions(spot)),
+  opponentStackAt: (math) => [1, 2, 3].map((seat) => math.opponentStackAt(PROBE_SEATS, seat)),
+  parseRange: (math) => math.parseRange(REVIEW_OPPONENT_RANGE, parseCards('Ah Kd 7c')),
+};
 {
-  const fromSource = JSON.stringify(buildCoachReport(PROBE));
-  const fromBuild = JSON.stringify(distMath.buildCoachReport(PROBE));
-  if (fromSource !== fromBuild) {
+  const reached = mathImportsReachedFrom(REVIEW_ENTRY);
+  const unprobed = reached.filter((name) => !(name in DIST_PROBES));
+  if (reached.length === 0 || unprobed.length > 0) {
     console.error(
-      'packages/poker-math/dist disagrees with its src, and `buildHandReview` reads the built copy.\n' +
-        'The hand-review fixtures would be compared against a stale engine and called current.\n' +
-        'Run: pnpm --filter ./packages/poker-math build',
+      `The hand review reads ${reached.join(', ') || 'nothing'} from poker-math's dist, and no probe below ` +
+        `runs ${unprobed.join(', ') || 'any of it'}, so a stale build of it would pass unseen.\n` +
+        'Add a probe for each to DIST_PROBES in scripts/regenerate-web-fixtures.mjs.',
     );
     process.exit(78);
   }
+  for (const name of reached) {
+    if (JSON.stringify(DIST_PROBES[name](srcMath)) !== JSON.stringify(DIST_PROBES[name](distMath))) {
+      console.error(
+        `packages/poker-math/dist disagrees with its src on ${name}, and \`buildHandReview\` reads the ` +
+          'built copy.\nThe hand-review fixtures would be compared against a stale engine and called ' +
+          'current.\nRun: pnpm --filter ./packages/poker-math build',
+      );
+      process.exit(78);
+    }
+  }
+  console.log(`poker-math dist agrees with src on ${reached.join(', ')}.`);
 }
 
 const load = (file) => import(pathToFileURL(join(FIXTURES, file)).href);
