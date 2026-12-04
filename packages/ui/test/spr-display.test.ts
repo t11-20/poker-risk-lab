@@ -1,18 +1,30 @@
 /**
- * The SPR tile classifies the raw ratio and prints it to one decimal, so the printed number must read
- * back inside the band named beside it and the range the sentence under it states. Rendered through
- * `CoachPanel` from real `buildCoachReport` output, the tile and the Coach note must also agree.
+ * The SPR tile classifies the raw ratio and prints it to one place, or more where one place would read in
+ * the next band, so the figure reads back inside the band named beside it. Rendered through `CoachPanel`
+ * from real `buildCoachReport` output, the tile, the Coach note and the working sentence print one figure
+ * near an edge. The oracle is poker-math's `test/support/spr-figures.ts`, in exact arithmetic.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CoachReport } from '@prl/contracts';
-import { buildCoachReport, exactRange } from '@prl/poker-math';
+import { buildCoachReport, exactRange, stackToPotRatio } from '@prl/poker-math';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  accepted,
+  bandIndex,
+  bandIndexByName,
+  gapIn,
+  isAccepted,
+  nearEdgeRatios,
+  placesOf,
+  type Ratio,
+  sprRatios,
+} from '../../poker-math/test/support/spr-figures.ts';
 import { parseCardText } from '../src/cards.ts';
 import { describeSpr } from '../src/format.ts';
-import { loadComponent } from './support/render-component.ts';
+import { loadComponent, type Renderable } from './support/render-component.ts';
 
 /** The tile's bands as the lesson states them: below 1, 1 to under 3, 3 to under 6, 6 to 13, above 13. */
 const BAND_HOLDS: Readonly<Record<string, (x: number) => boolean>> = {
@@ -37,22 +49,29 @@ function nextDown(x: number): number {
   return view.getFloat64(0);
 }
 
-const GRID = Array.from({ length: 2001 }, (_, k) => k / 100);
 const EDGE_DOUBLES = [1, 3, 6, 13].flatMap((edge) => [nextDown(edge), edge, nextUp(edge)]);
 
-/** The label's figure and band, held to the band's range, the sentence's range and one step of the raw. */
-function assertTileReadsInside(spr: number, label: string, meaning: string): number {
-  const match = /^(\d+(?:\.\d)?) — ([a-z]+)$/u.exec(label);
+/** The tile as main printed it: one place, trailing zeros dropped. */
+function mainTile(spr: number): string {
+  return spr.toFixed(1).replace(/\.?0+$/u, '');
+}
+
+/** The working sentence as main printed it: two places, trailing zeros dropped. */
+function mainSentence(spr: number): string {
+  return spr.toFixed(2).replace(/0+$/u, '').replace(/\.$/u, '');
+}
+
+/** The label's figure and band, held to the band's range and the range the sentence under it states. */
+function tileParts(spr: number, label: string, meaning: string): { figure: string; band: string } {
+  const match = /^(\d+(?:\.\d+)?) — ([a-z]+)$/u.exec(label);
   assert.ok(match !== null, `SPR ${spr}: unexpected label "${label}"`);
-  const printed = Number(match[1]);
+  const figure = match[1] ?? '';
+  const printed = Number(figure);
   const band = match[2] ?? '';
   const inside = BAND_HOLDS[band];
   assert.ok(inside !== undefined, `SPR ${spr}: unknown band "${band}"`);
   assert.ok(inside(spr), `SPR ${spr} is not ${band}`);
   assert.ok(inside(printed), `SPR ${spr} reads "${label}": ${printed} is not ${band}`);
-  assert.ok(Math.abs(printed - spr) <= 0.1 + 1e-9, `SPR ${spr} reads "${label}"`);
-  const plain = Number(spr.toFixed(1));
-  if (inside(plain)) assert.equal(printed, plain, `SPR ${spr} moved off its plain rounding: "${label}"`);
   const below = /^Below (\d+)/u.exec(meaning);
   const between = /^Between (\d+) and (\d+)/u.exec(meaning);
   const above = /^Above (\d+)/u.exec(meaning);
@@ -64,7 +83,31 @@ function assertTileReadsInside(spr: number, label: string, meaning: string): num
     );
   } else if (above !== null) assert.ok(printed > Number(above[1]), `"${label}" under "${meaning}"`);
   else assert.fail(`SPR ${spr}: the sentence states no range: "${meaning}"`);
-  return printed;
+  return { figure, band };
+}
+
+/** The working sentence's figure, which prints at two places. */
+function sentenceFigure(text: string): string {
+  const match = /= ([\d.]+)\. There are ([\d.]+) pots behind/u.exec(text);
+  assert.ok(match !== null, text);
+  assert.equal(match[1], match[2]);
+  return match[1] ?? '';
+}
+
+/**
+ * Near an edge every figure has gained places, and they are one string. Off it the tile is main's and the
+ * sentence agrees with it to the tile's place: never "0.9" over "0.99".
+ */
+function assertOneFigure(where: string, tile: string, sentence: string, spr: number): boolean {
+  const escalated = placesOf(tile, 1) > 1 || placesOf(sentence, 2) > 2;
+  if (escalated) {
+    assert.equal(tile, sentence, `${where}: the tile says ${tile}, the sentence ${sentence}`);
+    return true;
+  }
+  assert.ok(gapIn(tile, sentence, 2) <= 5n, `${where}: tile ${tile} is not sentence ${sentence} to a place`);
+  assert.equal(tile, mainTile(spr), `${where}: the tile changed off an edge`);
+  assert.equal(sentence, mainSentence(spr), `${where}: the sentence changed off an edge`);
+  return false;
 }
 
 function cards(text: string): number[] {
@@ -75,57 +118,115 @@ function cards(text: string): number[] {
   });
 }
 
+function report(ratio: Ratio): CoachReport {
+  return buildCoachReport({
+    heroCards: cards('Qh Jc'),
+    board: cards('6s 8s 7d 8d 5h'),
+    street: 'river',
+    opponents: [{ label: 'the caller', range: exactRange(cards('9c 9d')) }],
+    pot: ratio.den,
+    contestablePot: ratio.den,
+    toCall: 0,
+    heroCommittedThisStreet: 0,
+    heroStack: 10_000_000,
+    opponentStacks: [{ behind: ratio.num, committedThisStreet: 0 }],
+    bigBlind: 10,
+  });
+}
+
+type Panel = Renderable<{ readonly report: CoachReport }>;
+
+function coachPanel(): Promise<Panel> {
+  return loadComponent<{ readonly report: CoachReport }>('components/CoachPanel', 'CoachPanel');
+}
+
+/** The tile's label and sentence, the working sentence's figure and the Coach note's, as rendered. */
+function rendered(CoachPanel: Panel, ratio: Ratio) {
+  const built = report(ratio);
+  const spr = built.stackContext.spr;
+  const markup = renderToStaticMarkup(
+    createElement(CoachPanel, { report: JSON.parse(JSON.stringify(built)) }),
+  );
+  const found =
+    /Stack-to-pot ratio<.*?<dd class="prl-stat__value"><span>([^<]+)<\/span><\/dd><\/dl><p class="prl-stat__note">([^<]+)<\/p>/u.exec(
+      markup,
+    );
+  assert.ok(found !== null, `SPR ${spr}: no stack-to-pot tile in the panel`);
+  const tile = tileParts(spr, found[1] ?? '', found[2] ?? '');
+  const note = /At an SPR of ([\d.]+) /u.exec(markup)?.[1] ?? null;
+  return { spr, label: found[1] ?? '', tile: tile.figure, sentence: sentenceFigure(markup), note };
+}
+
 describe('the SPR tile reads back inside its own band', () => {
-  it('proved (exhaustive over k/100, k=0..2000) plus 12 edge doubles: the label figure is in the band it names', () => {
-    let reached = 0;
-    for (const spr of [...GRID, ...EDGE_DOUBLES]) {
-      const { label, meaning, band } = describeSpr(spr);
-      const printed = assertTileReadsInside(spr, label, meaning);
-      if (printed !== Number(spr.toFixed(1))) reached += 1;
-      assert.equal(label.endsWith(band), true, `SPR ${spr}: data-band ${band} under "${label}"`);
-    }
-    // Ratios `toFixed(1)` rounds across 1, 3, 6 or 13, on the grid and among the edge doubles: 22.
-    assert.ok(reached >= 22, `only ${reached} ratios reached a band edge`);
+  it('examples: the figures the review named', () => {
+    assert.equal(describeSpr(0.999).label, '0.999 — committed');
+    assert.equal(describeSpr(24 / 25).label, '0.96 — committed');
+    assert.equal(describeSpr(2.97).label, '2.97 — low');
+    assert.equal(describeSpr(13.04).label, '13.04 — deep');
+    assert.equal(describeSpr(12.96).label, '13 — high');
+    assert.equal(describeSpr(2.47).label, '2.5 — low');
   });
 
-  it('proved (exhaustive over k/100, k=1..2000): the rendered tile and the Coach note print one figure, inside the band', async () => {
-    const CoachPanel = await loadComponent<{ readonly report: CoachReport }>(
-      'components/CoachPanel',
-      'CoachPanel',
-    );
+  it('examples: a rendered panel prints one figure in its tile, its working sentence and its Coach note', async () => {
+    const CoachPanel = await coachPanel();
+    for (const [ratio, shown] of [
+      [{ num: 999, den: 1000 }, '0.999'],
+      [{ num: 24, den: 25 }, '0.96'],
+      [{ num: 297, den: 100 }, '2.97'],
+      [{ num: 1304, den: 100 }, '13.04'],
+    ] as const) {
+      const panel = rendered(CoachPanel, ratio);
+      assertOneFigure(`SPR ${panel.spr}`, panel.tile, panel.sentence, panel.spr);
+      assert.deepEqual([panel.tile, panel.sentence, panel.note], [shown, shown, shown], `SPR ${panel.spr}`);
+    }
+  });
+
+  it('proved (exhaustive over stacks 0..600 into pots 1..300, 1e-4 steps within 0.1 of 1, 3, 6, 10, 13, k/100 to 20) plus 12 edge doubles: the tile figure is accepted, one string with the sentence near an edge', () => {
+    let cases = 0;
+    let escalated = 0;
+    for (const ratio of sprRatios()) {
+      const spr = ratio.num / ratio.den;
+      const { label, meaning, band } = describeSpr(spr);
+      const tile = tileParts(spr, label, meaning);
+      assert.equal(label.endsWith(band), true, `SPR ${spr}: data-band ${band} under "${label}"`);
+      assert.equal(bandIndexByName(tile.band), bandIndex(BigInt(ratio.num), BigInt(ratio.den)));
+      const ok = accepted(ratio, 1);
+      assert.ok(isAccepted(tile.figure, ok), `${ratio.num}/${ratio.den} reads "${label}"`);
+      assert.equal(placesOf(tile.figure, 1) > 1, ok.nearEdge, `${ratio.num}/${ratio.den} reads "${label}"`);
+      const sentence = sentenceFigure(stackToPotRatio(ratio.num, ratio.den).explanation);
+      if (assertOneFigure(`${ratio.num}/${ratio.den}`, tile.figure, sentence, spr)) escalated += 1;
+      cases += 1;
+    }
+    for (const spr of EDGE_DOUBLES) {
+      const { label, meaning } = describeSpr(spr);
+      tileParts(spr, label, meaning);
+    }
+    assert.equal(cases, 180_300 + 10_005 + 2001);
+    // Ratios whose one-place rounding can read across 1, 3, 6 or 13.
+    assert.ok(escalated >= 3000, `only ${escalated} ratios reached a band edge`);
+  });
+
+  it('proved (exhaustive over k/100 for k = 1..2000 and 1e-4 steps within 0.01 of 1, 3, 6, 10, 13): the rendered tile, Coach note and working sentence print one figure near an edge', async () => {
+    const CoachPanel = await coachPanel();
     let notes = 0;
-    let reached = 0;
-    for (let k = 1; k <= 2000; k += 1) {
-      const report = buildCoachReport({
-        heroCards: cards('Qh Jc'),
-        board: cards('6s 8s 7d 8d 5h'),
-        street: 'river',
-        opponents: [{ label: 'the caller', range: exactRange(cards('9c 9d')) }],
-        pot: 100,
-        contestablePot: 100,
-        toCall: 0,
-        heroCommittedThisStreet: 0,
-        heroStack: 100_000,
-        opponentStacks: [{ behind: k, committedThisStreet: 0 }],
-        bigBlind: 10,
-      });
-      const spr = report.stackContext.spr;
-      const markup = renderToStaticMarkup(
-        createElement(CoachPanel, { report: JSON.parse(JSON.stringify(report)) }),
-      );
-      const tile =
-        /Stack-to-pot ratio<.*?<dd class="prl-stat__value"><span>([^<]+)<\/span><\/dd><\/dl><p class="prl-stat__note">([^<]+)<\/p>/u.exec(
-          markup,
-        );
-      assert.ok(tile !== null, `SPR ${spr}: no stack-to-pot tile in the panel`);
-      const printed = assertTileReadsInside(spr, tile[1] ?? '', tile[2] ?? '');
-      if (printed !== Number(spr.toFixed(1))) reached += 1;
-      const note = /At an SPR of ([\d.]+) /u.exec(markup);
+    let escalated = 0;
+    // The full 0.1 reach is the test above, unrendered: a render each costs about 5 ms.
+    const ratios = [
+      ...Array.from({ length: 2000 }, (_, k) => ({ num: k + 1, den: 100 })),
+      ...nearEdgeRatios(100),
+    ];
+    for (const ratio of ratios) {
+      const { spr, label, tile, sentence, note } = rendered(CoachPanel, ratio);
+      assert.ok(isAccepted(tile, accepted(ratio, 1)), `SPR ${spr}: the tile reads "${label}"`);
+      if (assertOneFigure(`SPR ${spr}`, tile, sentence, spr)) escalated += 1;
       if (note === null) continue;
       notes += 1;
-      assert.equal(Number(note[1]), printed, `SPR ${spr}: the tile says ${tile[1]}, the note ${note[1]}`);
+      if (placesOf(tile, 1) > 1) assert.equal(note, tile, `SPR ${spr}: tile ${tile}, note ${note}`);
+      else assert.equal(note, spr.toFixed(1), `SPR ${spr}: the note changed off an edge`);
+      assert.equal(Number(note), Number(tile), `SPR ${spr}: the tile says ${tile}, the note ${note}`);
     }
-    assert.equal(notes, 1299, 'k = 1..299 and 1001..2000 carry a depth note');
-    assert.ok(reached >= 18, `only ${reached} panels reached a band edge`);
+    // k = 1..299 and 1001..2000, and of the steps those under 3 or over 10.
+    assert.equal(notes, 1299 + 201 + 100 + 100 + 201);
+    assert.ok(escalated >= 200, `only ${escalated} panels reached a band edge`);
   });
 });

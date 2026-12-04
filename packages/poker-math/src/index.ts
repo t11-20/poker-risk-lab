@@ -173,7 +173,6 @@ export {
   commitmentThreshold,
   effectiveStack,
   mRatio,
-  roundInside,
   type SizingOption,
   type SprBand,
   type SprResult,
@@ -181,7 +180,7 @@ export {
   sizingLadder,
   sizingOptionAt,
   sprBandFor,
-  sprShown,
+  sprPlaces,
   stackInBigBlinds,
   stackToPotRatio,
 } from './stacks.ts';

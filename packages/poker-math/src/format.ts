@@ -34,6 +34,12 @@ export function ratio(value: number): string {
   return atMostTwoDecimals(value);
 }
 
+/** A ratio to `places` decimal places with trailing zeros dropped: `ratio` when `places` is 2. */
+export function ratioAt(value: number, places: number): string {
+  const safe = value === 0 ? 0 : value;
+  return trimZeros(safe.toFixed(places));
+}
+
 /** A probability as a decimal fraction, to at most 4 places: 1/3 becomes "0.3333". */
 export function frac(value: number): string {
   const safe = value === 0 ? 0 : value;
