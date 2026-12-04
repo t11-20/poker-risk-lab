@@ -5,6 +5,7 @@
  * authoritative game state that is half updated.
  */
 
+import { writeSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { pathToFileURL } from 'node:url';
@@ -23,12 +24,22 @@ import { startRetentionSweep } from './maintenance/retention-sweep.ts';
 import { appMetrics } from './observability/metrics.ts';
 import { API_ROUTE_MODULES, registerApiRoutes } from './routes/index.ts';
 import { createSchemaGate, describeRefusal, readLedger } from './schema-guard.ts';
-import { beginSharedPoolWarmup, closeSharedPool } from './workers/pool.ts';
+import { beginSharedPoolWarmup, closeSharedPool, stopCalculationThreads } from './workers/pool.ts';
 
 const EXIT_CONFIG_INVALID = 78; // sysexits.h EX_CONFIG
 const EXIT_STARTUP_FAILED = 1;
 const EXIT_SHUTDOWN_FAILED = 1;
 const EXIT_CRASHED = 1;
+/** 128 + SIGKILL: what a supervisor reports for the self-kill in `exitAfterThreads`. */
+const EXIT_STUCK_THREAD = 137;
+/** pino's level number for `fatal`, so log pipelines read the line written past pino as one of its own. */
+const LEVEL_FATAL = 60;
+
+/** Terminating a thread mid-warmup took at most 31 ms at load 9 on ten cores, so one slower is stuck. */
+const THREAD_EXIT_WAIT_MS = 1_000;
+
+/** A stderr nobody drains must not stop the kill. */
+const STDERR_WRITE_ATTEMPTS = 50;
 
 /** A second SIGTERM must not start a second shutdown and half-close the pool. */
 let shuttingDown = false;
@@ -149,6 +160,45 @@ function drainIdleConnections(
   };
 }
 
+let exiting = false;
+
+/**
+ * pino writes asynchronously and flushes only on `process.exit()`, which SIGKILL skips: a line logged
+ * through it just before the kill was lost 1 run in 10. A pipe may answer EAGAIN, hence the retries.
+ */
+function writeFatalSync(fields: Readonly<Record<string, unknown>>, msg: string): void {
+  const line = `${JSON.stringify({ level: LEVEL_FATAL, time: Date.now(), pid: process.pid, ...fields, msg })}\n`;
+  for (let attempt = 0; attempt < STDERR_WRITE_ATTEMPTS; attempt++) {
+    try {
+      writeSync(2, line);
+      return;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EAGAIN') return;
+    }
+  }
+}
+
+/**
+ * `process.exit()` waits for every worker thread, and one blocked in a native call never stops, so the
+ * exit would hang with nothing left to restart the process. SIGKILL is the only way out of that.
+ */
+async function exitAfterThreads(code: number): Promise<void> {
+  if (exiting) return;
+  exiting = true;
+  const stuck = await stopCalculationThreads(THREAD_EXIT_WAIT_MS);
+  if (stuck > 0) {
+    writeFatalSync(
+      { stuckThreads: stuck, waitedMs: THREAD_EXIT_WAIT_MS, intendedExitCode: code },
+      'a calculation thread is stuck in a native call and cannot be stopped; killing the process ' +
+        `(exit code ${EXIT_STUCK_THREAD}, or an abort if it runs as PID 1)`,
+    );
+    process.kill(process.pid, 'SIGKILL');
+    // Reached only as PID 1 with no init, where Linux drops a SIGKILL a process sends itself.
+    process.abort();
+  }
+  process.exit(code);
+}
+
 async function shutdown(
   app: FastifyInstance,
   config: AppConfig,
@@ -161,7 +211,7 @@ async function shutdown(
 
   const deadline = setTimeout(() => {
     app.log.error({ reason, graceMs: config.shutdownGraceMs }, 'shutdown timed out; exiting hard');
-    process.exit(EXIT_SHUTDOWN_FAILED);
+    void exitAfterThreads(EXIT_SHUTDOWN_FAILED);
   }, config.shutdownGraceMs);
   deadline.unref();
 
@@ -178,12 +228,11 @@ async function shutdown(
     await closeSharedPool();
     clearTimeout(deadline);
     app.log.info({ reason }, 'shutdown complete');
-    process.exit(0);
+    await exitAfterThreads(0);
   } catch (error) {
     clearTimeout(deadline);
     app.log.error({ err: error, reason }, 'shutdown failed');
-    await closeSharedPool().catch(() => undefined);
-    process.exit(EXIT_SHUTDOWN_FAILED);
+    await exitAfterThreads(EXIT_SHUTDOWN_FAILED);
   } finally {
     stopDraining();
   }
@@ -354,9 +403,8 @@ async function main(): Promise<void> {
     );
   } catch (error) {
     app.log.fatal({ err: error }, 'failed to start');
-    await closeSharedPool().catch(() => undefined);
     await closeDatabase(1_000);
-    process.exit(EXIT_STARTUP_FAILED);
+    await exitAfterThreads(EXIT_STARTUP_FAILED);
   }
 }
 

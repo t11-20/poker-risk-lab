@@ -77,13 +77,14 @@ Exit codes are chosen so the logs mean something:
 | 78 | configuration invalid — `ConfigError` lists every problem on stderr; the process never listened. Or `the database schema does not match this build`: the database answered with a migration ledger behind this build, and the message names the files |
 | 1 at startup | `failed to start` — bind failure, or `listen EADDRINUSE` |
 | 1 later | crash (`uncaught exception` / `unhandled rejection`), or a shutdown that exceeded its grace |
+| 137 after a `fatal` line | `a calculation thread is stuck in a native call and cannot be stopped`: at a startup failure or a shutdown, a worker thread did not stop within 1 s, and `process.exit()` would have waited for it for ever, so the process killed itself. `intendedExitCode` is the code it would otherwise have exited with; read the lines before it for why it was exiting. A thread that cannot be stopped is a bug in the calculation code: escalate with the log. Run as PID 1 with no init (no `init: true`, or a pod without one), Linux ignores the self-SIGKILL and the process aborts instead: 139 on the Alpine image, with a native stack trace on stderr |
 | 0 | clean shutdown |
 
 **Exit 78 is the easy one and the most common after a deploy.** The process prints every configuration problem at once and refuses to start. Read the list; it names the variables. Common causes: `SESSION_COOKIE_SECRET` missing or a placeholder, `PUBLIC_WEB_ORIGIN` with a trailing slash or a path, `COOKIE_SECURE=false` in production, or `RATE_LIMIT_RESET_TOKEN` present in production (which is refused on purpose).
 
 ### Restart loop with no fatal line
 
-If the process vanishes without logging `fatal`, it was killed from outside:
+If the process vanishes without logging `fatal`, it was killed from outside. (An exit 137 that follows the `fatal` stuck-thread line is the process killing itself; see the table above.)
 
 - **OOM.** Check the container's last state / `dmesg`. Correlate with `prl_process_resident_memory_bytes` on the previous run.
 - **SIGKILL after a failed drain.** Look for `shutdown timed out; exiting hard`. That means `app.close()` did not finish inside `SHUTDOWN_GRACE_MS`; see [failed-deployment.md](failed-deployment.md).

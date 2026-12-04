@@ -598,7 +598,7 @@ export class WorkerPool {
     if (this.dead.has(worker)) return;
     this.dead.add(worker);
     this.workerCount = Math.max(0, this.workerCount - 1);
-    void worker.terminate();
+    void terminate(worker);
     this.pump();
   }
 
@@ -619,8 +619,24 @@ export class WorkerPool {
     this.busy.clear();
     for (const worker of workers) this.dead.add(worker);
     this.workerCount = 0;
-    await Promise.all(workers.map((worker) => worker.terminate()));
+    await Promise.all(workers.map(terminate));
   }
+}
+
+/**
+ * Every `terminate()` not yet settled, across pools. `discard` and `closeSharedPool` let go of the
+ * thread, so only this set can tell an exit that a thread is still running.
+ */
+const terminating = new Set<Promise<number>>();
+
+function terminate(worker: Worker): Promise<number> {
+  const exited = worker.terminate();
+  terminating.add(exited);
+  const forget = (): void => {
+    terminating.delete(exited);
+  };
+  exited.then(forget, forget);
+  return exited;
 }
 
 /**
@@ -785,4 +801,24 @@ export async function closeSharedPool(): Promise<void> {
   shared = null;
   resetWarmup();
   if (pool !== null) await pool.close();
+}
+
+/**
+ * Closes the shared pool and waits at most `waitMs` for every terminated thread; returns how many are
+ * still running. A thread blocked in a native call never exits, and `process.exit()` waits for it.
+ */
+export async function stopCalculationThreads(waitMs: number): Promise<number> {
+  const stopped = closeSharedPool()
+    .catch(() => undefined)
+    .then(() => Promise.allSettled([...terminating]));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, waitMs);
+  });
+  try {
+    await Promise.race([stopped, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+  return terminating.size;
 }
