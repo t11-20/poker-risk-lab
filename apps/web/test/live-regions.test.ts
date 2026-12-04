@@ -26,12 +26,12 @@ import {
 } from '../src/lib/use-live-table.ts';
 import {
   childrenOf,
-  componentsIn,
   mountPath,
   nodesIn,
   notFirstChild,
   parseTsx,
   type SwcNode,
+  scopeOf,
   stringAttribute,
 } from './mount-path.ts';
 
@@ -335,7 +335,13 @@ describe('the deal is announced with the blinds, in one write', () => {
     // which is the silent first hand; reading only the text inside the wrapper missed all three.
     const live = await parseTsx(read('app', 'play', 'LiveTable.tsx'), 'LiveTable.tsx');
     const stage = await parseTsx(read('components', 'TableStage.tsx'), 'TableStage.tsx');
-    const components = new Map([...componentsIn(live), ...componentsIn(stage)]);
+    // Keyed as LiveTable imports TableStage, so each name resolves only in the module that wrote it.
+    const scope = scopeOf(
+      new Map([
+        ['@/app/play/LiveTable.tsx', live],
+        ['@/components/TableStage.tsx', stage],
+      ]),
+    );
     const regions = nodesIn(
       stage,
       (node) => node.type === 'JSXElement' && stringAttribute(node, 'className') === 'prl-live-region',
@@ -351,12 +357,12 @@ describe('the deal is announced with the blinds, in one write', () => {
     );
     for (const region of regions) {
       const blocked: string[] = [];
-      const path = mountPath('LiveTable', region, components, blocked);
+      const path = mountPath('LiveTable', region, scope, blocked);
       assert.ok(
         path !== null,
         `the {${spoken(region)}} region is not mounted on every render from LiveTable: ${blocked.join('; ')}`,
       );
-      const misplaced = notFirstChild(path, components);
+      const misplaced = notFirstChild(path, scope);
       assert.equal(misplaced, null, `the {${spoken(region)}} region ${misplaced}`);
     }
   });

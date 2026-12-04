@@ -572,10 +572,15 @@ function envMapping(lines, at) {
 
 /** The `env:` block opener at exactly `indent` among `lines`, refusing one this cannot read. */
 function envOpener(lines, indent) {
-  const at = lines.findIndex((line) => new RegExp(`^ {${indent}}env:`, 'u').test(line));
+  const openers = lines.flatMap((line, i) => (new RegExp(`^ {${indent}}env:`, 'u').test(line) ? [i] : []));
+  assert.ok(openers.length <= 1, `more than one env: at indent ${indent}, which YAML does not allow`);
+  const at = openers[0] ?? -1;
   assert.ok(at < 0 || /^ *env:\s*(?:#.*)?$/u.test(lines[at]), `cannot read this env: ${lines[at]}`);
   return at;
 }
+
+// Any other action may export env through the runner, which this reader cannot see.
+const ACTIONS_BEFORE_A_GATE = new Set(['actions/checkout', 'actions/setup-node']);
 
 /**
  * Layers `next` onto `env` as Actions does, resolving `${{ env.X }}` against the layers below. Any other
@@ -608,20 +613,45 @@ function assignments(command) {
 }
 
 /** What a step running `pnpm run <script>` hands the script: its environment and its argv. */
-function launchOf(workflow, jobId, script) {
-  const workflowText = readFileSync(join(REPO, '.github', 'workflows', workflow), 'utf8');
+function launchOf(
+  workflow,
+  jobId,
+  script,
+  workflowText = readFileSync(join(REPO, '.github', 'workflows', workflow), 'utf8'),
+) {
+  // Top-level keys may come in any order, so `env:` after `jobs:` applies as surely as before it.
   const lines = workflowText.split('\n');
-  const topEnv = envOpener(lines.slice(0, lines.indexOf('jobs:')), 0);
   const job = parseWorkflow(workflowText).get(jobId);
   assert.ok(job !== undefined, `${workflow} has no \`${jobId}\` job`);
+  // A key this cannot read, quoted or merged in, could be an `env:` the openers below never see.
+  const steps = job.body.findIndex((line) => /^ {4}steps:/u.test(line));
+  const keyed = [
+    ...lines.filter((line) => indentOf(line) === 0),
+    ...job.body.filter((line) => indentOf(line) === 4),
+    ...job.body.slice(steps + 1).filter((line) => [6, 8].includes(indentOf(line))),
+  ];
+  for (const line of keyed.filter((text) => text.trim() !== '' && !text.trim().startsWith('#'))) {
+    assert.match(line, /^ *(?:- )?[A-Za-z][\w-]*:/u, `cannot read this line of ${workflow}: ${line}`);
+  }
+  const topEnv = envOpener(lines, 0);
   const jobEnv = envOpener(job.body, 4);
-  const run = job.body.findIndex((line) => new RegExp(`^ {8}run: .*pnpm run ${script}( |$)`, 'u').test(line));
+  // A step's first key may sit on its `- ` line; written two spaces in, it reads as the keys below it.
+  const body = job.body.map((line) => line.replace(/^( {6})- /u, '$1  '));
+  const run = body.findIndex((line) => new RegExp(`^ {8}run: .*pnpm run ${script}( |$)`, 'u').test(line));
   assert.ok(run >= 0, `the \`${jobId}\` job no longer runs \`pnpm run ${script}\` on one line`);
   let stepAt = run;
   while (stepAt > 0 && !/^ {6}- /u.test(job.body[stepAt])) stepAt -= 1;
   const stepEnd = job.body.findIndex((line, i) => i > run && /^ {6}- /u.test(line));
-  const step = job.body.slice(stepAt, stepEnd < 0 ? undefined : stepEnd);
+  const step = body.slice(stepAt, stepEnd < 0 ? undefined : stepEnd);
   const stepEnv = envOpener(step, 8);
+
+  for (const line of body.slice(0, stepAt).filter((text) => /^ {8}uses:/u.test(text))) {
+    const action = /^ {8}uses:\s*['"]?([^@'"\s#]+)/u.exec(line)?.[1] ?? 'an action it cannot name';
+    assert.ok(
+      ACTIONS_BEFORE_A_GATE.has(action),
+      `${jobId} runs ${action} before ${script}, which may export env this cannot read`,
+    );
+  }
 
   // `$GITHUB_ENV` writes land in every later step; only the browser path, which no API reads, passes.
   for (const line of job.body.filter((text) => text.includes('GITHUB_ENV'))) {
@@ -682,95 +712,368 @@ describe('layering workflow env as Actions does', () => {
   });
 });
 
-describe('each gate that starts an API in CI, in the environment of the workflow step that runs it', () => {
-  const report = (word) => (['--out', '--json'].includes(word) ? word : null);
-  const PORTS = {
-    'test:a11y': (u) => ['--base-url', u[0], '--api-url', u[1]],
-    'test:ax': (u) =>
-      ['--base-url', u[0], '--api-url', u[1], '--offline-url', u[2], '--proxied-url', u[3]].concat([
-        '--proxy-url',
-        u[4],
-      ]),
-    'test:keyboard': (u) => ['--web', u[0], '--api', u[1]],
-  };
-  const cases = [
-    { workflow: 'ci.yml', job: 'a11y', script: 'test:a11y' },
-    { workflow: 'ci.yml', job: 'ax-tree', script: 'test:ax' },
-    { workflow: 'ci.yml', job: 'ax-tree', script: 'test:keyboard' },
-    { workflow: 'release.yml', job: 'browser-gates', script: 'test:a11y' },
-    { workflow: 'release.yml', job: 'browser-gates', script: 'test:ax' },
-    { workflow: 'release.yml', job: 'browser-gates', script: 'test:keyboard' },
-  ];
-  for (const { workflow, job, script } of cases) {
-    const ports = PORTS[script];
-    const tag = `${workflow}-${script.replace(':', '-')}`;
-    it(`${script} in the ${workflow} ${job} job starts an API that loadConfig accepts`, async () => {
-      const LOG = join(SCRATCH, `pnpm-launches-${tag}.jsonl`);
-      const BIN = join(SCRATCH, 'fake-pnpm-bin');
-      mkdirSync(BIN, { recursive: true });
-      writeFileSync(
-        join(BIN, 'pnpm'),
-        `#!${process.execPath}\n` +
-          "require('node:fs').appendFileSync(process.env.PRL_FAKE_PNPM_LOG, " +
-          "JSON.stringify({ argv: process.argv.slice(2), env: process.env }) + '\\n');\nprocess.exit(3);\n",
-      );
-      chmodSync(join(BIN, 'pnpm'), 0o755);
-
-      const launch = launchOf(workflow, job, script);
-      assert.ok(
-        'DATABASE_URL' in launch.env,
-        `read no DATABASE_URL for ${script}: ${Object.keys(launch.env)}`,
-      );
-      assert.ok(launch.args.includes('--with-api'), `${script} in ${job} no longer starts an API`);
-      // Reports go to the scratch directory rather than the checkout.
-      const args = launch.args.map((word, i) =>
-        report(launch.args[i - 1]) === null ? word : join(SCRATCH, `${tag}-${word}`),
-      );
-
-      rmSync(LOG, { force: true });
-      const urls = [];
-      for (let i = 0; i < 5; i += 1) urls.push(`http://127.0.0.1:${await freePort()}`);
-      const child = spawn(process.execPath, [launch.entry, ...ports(urls), ...args, '--ready-timeout', '1'], {
-        cwd: REPO,
-        env: { ...launch.env, PATH: `${BIN}:${process.env.PATH}`, NO_COLOR: '1', PRL_FAKE_PNPM_LOG: LOG },
-        stdio: 'ignore',
-      });
-      await new Promise((done) => child.on('exit', done));
-
-      const launches = existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').map(JSON.parse) : [];
-      const api = launches.find(({ argv }) => argv.join(' ') === '--filter @prl/api start');
-      assert.ok(api !== undefined, `no API launch among ${JSON.stringify(launches.map((l) => l.argv))}`);
-      const { loadConfig } = await import('../apps/api/src/config.ts');
-      const read = new Set();
-      const watched = new Proxy(api.env, {
-        get: (env, key) => {
-          read.add(key);
-          return env[key];
-        },
-        has: (env, key) => {
-          read.add(key);
-          return key in env;
-        },
-        ownKeys: () => assert.fail('loadConfig enumerates its env, so every key would need a value'),
-      });
-      let refusal = null;
-      try {
-        loadConfig(watched);
-      } catch (error) {
-        refusal = error;
-      }
-      assert.ok(read.has('NODE_ENV') && read.has('DATABASE_URL'), `saw loadConfig read only ${[...read]}`);
-      // CI fills these at run time; this cannot, so one the API reads cannot be vouched for.
-      for (const [key, expression] of launch.unresolved) {
-        assert.ok(
-          !read.has(key) && key !== 'NODE_ENV',
-          `cannot evaluate ${expression} in ${key}, which the API reads, so cannot vouch for it`,
-        );
-      }
-      for (const key of read) {
-        assert.ok(!String(api.env[key] ?? '').includes('${{'), `the API reads ${key} as ${api.env[key]}`);
-      }
-      assert.equal(refusal, null, String(refusal?.stack));
-    });
+/** The env keys `load` reads off `env`, by any of the ways an object can be asked for a key. */
+function readsOf(load, env) {
+  const read = new Set();
+  const watched = new Proxy(env, {
+    get: (target, key) => {
+      read.add(key);
+      return target[key];
+    },
+    has: (target, key) => {
+      read.add(key);
+      return key in target;
+    },
+    getOwnPropertyDescriptor: (target, key) => {
+      read.add(key);
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+    ownKeys: () => assert.fail('loadConfig enumerates its env, so every key would need a value'),
+  });
+  let refusal = null;
+  try {
+    load(watched);
+  } catch (error) {
+    if (error instanceof assert.AssertionError) throw error;
+    refusal = error;
   }
+  return { read, refusal };
+}
+
+const report = (word) => (['--out', '--json'].includes(word) ? word : null);
+const PORTS = {
+  'test:a11y': (u) => ['--base-url', u[0], '--api-url', u[1]],
+  'test:ax': (u) =>
+    ['--base-url', u[0], '--api-url', u[1], '--offline-url', u[2], '--proxied-url', u[3]].concat([
+      '--proxy-url',
+      u[4],
+    ]),
+  'test:keyboard': (u) => ['--web', u[0], '--api', u[1]],
+};
+
+/** Runs `script` as the `job` step in `workflowText` would, and asserts loadConfig accepts the API it starts. */
+async function startsAnAcceptedApi(workflow, job, script, workflowText) {
+  const tag = `${workflow}-${job}-${script.replace(':', '-')}`;
+  const LOG = join(SCRATCH, `pnpm-launches-${tag}.jsonl`);
+  const BIN = join(SCRATCH, 'fake-pnpm-bin');
+  mkdirSync(BIN, { recursive: true });
+  writeFileSync(
+    join(BIN, 'pnpm'),
+    `#!${process.execPath}\n` +
+      "require('node:fs').appendFileSync(process.env.PRL_FAKE_PNPM_LOG, " +
+      "JSON.stringify({ argv: process.argv.slice(2), env: process.env }) + '\\n');\nprocess.exit(3);\n",
+  );
+  chmodSync(join(BIN, 'pnpm'), 0o755);
+
+  const launch = launchOf(workflow, job, script, workflowText);
+  assert.ok('DATABASE_URL' in launch.env, `read no DATABASE_URL for ${script}: ${Object.keys(launch.env)}`);
+  assert.ok(launch.args.includes('--with-api'), `${script} in ${job} no longer starts an API`);
+  // Reports go to the scratch directory rather than the checkout.
+  const args = launch.args.map((word, i) =>
+    report(launch.args[i - 1]) === null ? word : join(SCRATCH, `${tag}-${word}`),
+  );
+
+  rmSync(LOG, { force: true });
+  const urls = [];
+  for (let i = 0; i < 5; i += 1) urls.push(`http://127.0.0.1:${await freePort()}`);
+  const child = spawn(
+    process.execPath,
+    [launch.entry, ...PORTS[script](urls), ...args, '--ready-timeout', '1'],
+    {
+      cwd: REPO,
+      env: { ...launch.env, PATH: `${BIN}:${process.env.PATH}`, NO_COLOR: '1', PRL_FAKE_PNPM_LOG: LOG },
+      stdio: 'ignore',
+    },
+  );
+  await new Promise((done) => child.on('exit', done));
+
+  const launches = existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').map(JSON.parse) : [];
+  const api = launches.find(({ argv }) => argv.join(' ') === '--filter @prl/api start');
+  assert.ok(api !== undefined, `no API launch among ${JSON.stringify(launches.map((l) => l.argv))}`);
+  const { loadConfig } = await import('../apps/api/src/config.ts');
+  const { read, refusal } = readsOf(loadConfig, api.env);
+  assert.ok(read.has('NODE_ENV') && read.has('DATABASE_URL'), `saw loadConfig read only ${[...read]}`);
+  // CI fills these at run time; this cannot, so one the API reads cannot be vouched for.
+  for (const [key, expression] of launch.unresolved) {
+    assert.ok(
+      !read.has(key) && key !== 'NODE_ENV',
+      `cannot evaluate ${expression} in ${key}, which the API reads, so cannot vouch for it`,
+    );
+  }
+  for (const key of read) {
+    assert.ok(!String(api.env[key] ?? '').includes('${{'), `the API reads ${key} as ${api.env[key]}`);
+  }
+  assert.equal(refusal, null, String(refusal?.stack));
+}
+
+const GATE_STEPS = [
+  { workflow: 'ci.yml', job: 'a11y', script: 'test:a11y' },
+  { workflow: 'ci.yml', job: 'ax-tree', script: 'test:ax' },
+  { workflow: 'ci.yml', job: 'ax-tree', script: 'test:keyboard' },
+  { workflow: 'release.yml', job: 'browser-gates', script: 'test:a11y' },
+  { workflow: 'release.yml', job: 'browser-gates', script: 'test:ax' },
+  { workflow: 'release.yml', job: 'browser-gates', script: 'test:keyboard' },
+];
+
+describe('each gate that starts an API in CI, in the environment of the workflow step that runs it', () => {
+  for (const { workflow, job, script } of GATE_STEPS) {
+    it(`${script} in the ${workflow} ${job} job starts an API that loadConfig accepts`, () =>
+      startsAnAcceptedApi(workflow, job, script));
+  }
+});
+
+describe('reading which env keys loadConfig asks for', () => {
+  it('records a key asked for by get, in, hasOwn or its descriptor, and refuses enumeration', () => {
+    const env = { HOST: '127.0.0.1' };
+    for (const [how, load] of Object.entries({
+      get: (e) => e.HOST,
+      in: (e) => 'HOST' in e,
+      hasOwn: (e) => Object.hasOwn(e, 'HOST'),
+      descriptor: (e) => Object.getOwnPropertyDescriptor(e, 'HOST')?.value,
+      'Reflect.has': (e) => Reflect.has(e, 'HOST'),
+    })) {
+      assert.deepEqual([...readsOf(load, env).read], ['HOST'], how);
+    }
+    for (const load of [(e) => Object.keys(e), (e) => ({ ...e }), (e) => JSON.stringify(e)]) {
+      assert.throws(() => readsOf(load, env), /enumerates its env/u);
+    }
+  });
+});
+
+// Builds `${{ … }}` without writing it in a plain string, which lint reads as a slipped template.
+const expr = (inner) => `$\{{ ${inner} }}`;
+const A11Y_DB = '      DATABASE_URL_ADMIN: postgres://postgres:postgres@127.0.0.1:5432/poker_risk_lab_a11y\n';
+const AX_DB = '      DATABASE_URL_ADMIN: postgres://postgres:postgres@127.0.0.1:5432/poker_risk_lab_ax\n';
+const RELEASE_DB =
+  '      DATABASE_URL_ADMIN: postgres://postgres:postgres@127.0.0.1:5432/poker_risk_lab_browser\n';
+const TOP = "  NPM_CONFIG_UPDATE_NOTIFIER: 'false'\n";
+const A11Y_STEP = '      - name: Accessibility audit\n';
+const KEYBOARD_RUN = '        run: pnpm run test:keyboard -- --json keyboard-report.json\n';
+const A11Y = ['ci.yml', 'a11y', 'test:a11y'];
+const AX = ['ci.yml', 'ax-tree', 'test:ax'];
+const RELEASE_A11Y = ['release.yml', 'browser-gates', 'test:a11y'];
+const REFUSED = /Refusing to start/u;
+
+// The reviewers' mutations of the workflows, each of which once reached a green check, and each refusal.
+const MUTANTS = {
+  'NODE_ENV after a blank line in the job env': [
+    A11Y,
+    [A11Y_DB, `${A11Y_DB}\n      # Server mode\n      NODE_ENV: production\n`],
+    REFUSED,
+  ],
+  'NODE_ENV in the step env': [
+    A11Y,
+    [A11Y_STEP, `${A11Y_STEP}        env:\n          NODE_ENV: production\n`],
+    REFUSED,
+  ],
+  'a step env opener with a comment': [
+    A11Y,
+    [A11Y_STEP, `${A11Y_STEP}        env: # server mode\n          NODE_ENV: production\n`],
+    REFUSED,
+  ],
+  'a flow-style step env': [
+    A11Y,
+    [A11Y_STEP, `${A11Y_STEP}        env: { NODE_ENV: production }\n`],
+    /cannot read this env:/u,
+  ],
+  'a job env value with a trailing comment': [
+    A11Y,
+    [A11Y_DB, `${A11Y_DB}      NODE_ENV: production # server mode\n`],
+    REFUSED,
+  ],
+  'NODE_ENV after a blank line in the ax-tree job env': [
+    AX,
+    [AX_DB, `${AX_DB}\n      NODE_ENV: production\n`],
+    REFUSED,
+  ],
+  'NODE_ENV from env. in the keyboard step': [
+    ['ci.yml', 'ax-tree', 'test:keyboard'],
+    [KEYBOARD_RUN, `        env:\n          NODE_ENV: ${expr('env.PRL_MODE')}\n${KEYBOARD_RUN}`],
+    REFUSED,
+    [AX_DB, `${AX_DB}      PRL_MODE: production\n`],
+  ],
+  'NODE_ENV in the workflow env after a blank line': [
+    A11Y,
+    [TOP, `${TOP}\n  NODE_ENV: production\n`],
+    REFUSED,
+  ],
+  'NODE_ENV in the workflow env': [A11Y, [TOP, `${TOP}  NODE_ENV: production\n`], REFUSED],
+  'the workflow env moved after jobs:': [
+    A11Y,
+    ['\nenv:\n  # corepack', '\nx-unused:\n  # corepack'],
+    REFUSED,
+    [/\n$/u, '\n\nenv:\n  NODE_ENV: production\n'],
+  ],
+  'a second workflow env at the end of the file': [
+    A11Y,
+    [/\n$/u, '\n\nenv:\n  NODE_ENV: production\n'],
+    /more than one env:/u,
+  ],
+  'NODE_ENV prefixed on the run line': [
+    AX,
+    [
+      '        run: pnpm run test:ax -- --json',
+      '        run: NODE_ENV=production pnpm run test:ax -- --json',
+    ],
+    REFUSED,
+  ],
+  'NODE_ENV written to GITHUB_ENV': [
+    AX,
+    [
+      '          done\n          echo "no Chrome on this runner image, so the accessibility TREE',
+      '            echo "NODE_ENV=production" >> "$GITHUB_ENV"\n          done\n' +
+        '          echo "no Chrome on this runner image, so the accessibility TREE',
+    ],
+    /ax-tree sets an env this cannot read/u,
+  ],
+  'NODE_ENV after a blank line in the release job env': [
+    RELEASE_A11Y,
+    [RELEASE_DB, `${RELEASE_DB}\n      NODE_ENV: production\n`],
+    REFUSED,
+  ],
+  'a quoted NODE_ENV in the release keyboard step': [
+    ['release.yml', 'browser-gates', 'test:keyboard'],
+    [KEYBOARD_RUN, `        env:\n          NODE_ENV: 'production' # quoted\n${KEYBOARD_RUN}`],
+    REFUSED,
+  ],
+  'NODE_ENV from vars in the job env': [
+    A11Y,
+    [A11Y_DB, `${A11Y_DB}      NODE_ENV: ${expr('vars.MODE')}\n`],
+    /cannot evaluate .* in NODE_ENV/u,
+  ],
+  'NODE_ENV from vars in the step env': [
+    A11Y,
+    [A11Y_STEP, `${A11Y_STEP}        env:\n          NODE_ENV: ${expr('vars.MODE')}\n`],
+    /cannot evaluate .* in NODE_ENV/u,
+  ],
+  'NODE_ENV from vars in the workflow env': [
+    A11Y,
+    [TOP, `${TOP}  NODE_ENV: ${expr('vars.MODE')}\n`],
+    /cannot evaluate .* in NODE_ENV/u,
+  ],
+  'NODE_ENV through env. from vars': [
+    A11Y,
+    [TOP, `${TOP}  MODE: ${expr('vars.MODE')}\n`],
+    /cannot evaluate .*vars\.MODE.* in NODE_ENV/u,
+    [A11Y_DB, `${A11Y_DB}      NODE_ENV: ${expr('env.MODE')}\n`],
+  ],
+  'DATABASE_URL from a secret in the step env': [
+    A11Y,
+    [A11Y_STEP, `${A11Y_STEP}        env:\n          DATABASE_URL: ${expr('secrets.DATABASE_URL')}\n`],
+    /cannot evaluate .* in DATABASE_URL/u,
+  ],
+  'SESSION_COOKIE_SECRET from a secret in the release job env': [
+    RELEASE_A11Y,
+    [RELEASE_DB, `${RELEASE_DB}      SESSION_COOKIE_SECRET: ${expr('secrets.SESSION')}\n`],
+    /cannot evaluate .* in SESSION_COOKIE_SECRET/u,
+  ],
+  'a step env on the dash line': [
+    A11Y,
+    [A11Y_STEP, '      - env:\n          NODE_ENV: production\n        name: Accessibility audit\n'],
+    REFUSED,
+  ],
+  'NODE_ENV exported by an action before the gate': [
+    A11Y,
+    [
+      A11Y_STEP,
+      `      - uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1\n        with:\n          script: core.exportVariable('NODE_ENV', 'production')\n\n${A11Y_STEP}`,
+    ],
+    /a11y runs actions\/github-script before test:a11y, which may export env/u,
+  ],
+  'a quoted workflow env opener': [
+    A11Y,
+    ['\nenv:\n  # corepack', '\n"env":\n  NODE_ENV: production\n  # corepack'],
+    /cannot read this line/u,
+  ],
+  'a quoted job env opener': [
+    A11Y,
+    [A11Y_DB, `${A11Y_DB}    "env":\n      NODE_ENV: production\n`],
+    /cannot read this line/u,
+  ],
+  'an action named on the line after uses:': [
+    A11Y,
+    [
+      A11Y_STEP,
+      `      - uses:\n          actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea\n        with:\n          script: core.exportVariable('NODE_ENV', 'production')\n\n${A11Y_STEP}`,
+    ],
+    /a11y runs an action it cannot name before test:a11y/u,
+  ],
+  'a flow-style step before the gate': [
+    A11Y,
+    [
+      A11Y_STEP,
+      `      - { uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea, with: { script: x } }\n${A11Y_STEP}`,
+    ],
+    /cannot read this line of ci\.yml/u,
+  ],
+};
+
+// Each of these leaves the API's environment as it was, and must still pass.
+const UNCHANGED = {
+  'github.sha in the job env': [A11Y, [A11Y_DB, `${A11Y_DB}      PRL_BUILD_SHA: ${expr('github.sha')}\n`]],
+  'a secret the API does not read, in the step env': [
+    A11Y,
+    [A11Y_STEP, `${A11Y_STEP}        env:\n          GH_TOKEN: ${expr('secrets.GITHUB_TOKEN')}\n`],
+  ],
+  'vars in the workflow env': [A11Y, [TOP, `${TOP}  TURBO_TEAM: ${expr('vars.TURBO_TEAM')}\n`]],
+  'github.sha in the release job env': [
+    RELEASE_A11Y,
+    [RELEASE_DB, `${RELEASE_DB}      PRL_BUILD_SHA: ${expr('github.sha')}\n`],
+  ],
+  'a job comment naming GITHUB_ENV': [
+    A11Y,
+    [A11Y_STEP, `      # Nothing here writes to $GITHUB_ENV, so every step sees the job env.\n${A11Y_STEP}`],
+  ],
+  'a step comment naming GITHUB_ENV': [
+    A11Y,
+    [A11Y_STEP, `${A11Y_STEP}        # no step above writes $GITHUB_ENV\n`],
+  ],
+  'a step before the gate with run on its dash line': [
+    A11Y,
+    [A11Y_STEP, `      - run: echo first\n        name: Say first\n\n${A11Y_STEP}`],
+  ],
+};
+
+/** `workflow`'s text with each `[old, new]` applied, each old found exactly once. */
+function mutated(workflow, edits) {
+  let text = readFileSync(join(REPO, '.github', 'workflows', workflow), 'utf8');
+  for (const [old, replacement] of edits) {
+    if (typeof old === 'string') {
+      assert.equal(text.split(old).length, 2, `${workflow} no longer holds ${JSON.stringify(old)} once`);
+    }
+    text = text.replace(old, replacement);
+  }
+  return text;
+}
+
+/** What the gate's check says about a mutated workflow: `accepted`, or the message it refused with. */
+async function said([workflow, job, script], edits) {
+  try {
+    await startsAnAcceptedApi(workflow, job, script, mutated(workflow, edits));
+    return 'accepted';
+  } catch (error) {
+    return String(error?.message);
+  }
+}
+
+describe('the workflow env reader, against every mutation reviewers made of the workflows', () => {
+  it('refuses each one, saying why', async () => {
+    assert.equal(Object.keys(MUTANTS).length, 27);
+    const wrong = [];
+    for (const [name, [step, edit, reason, ...more]] of Object.entries(MUTANTS)) {
+      const verdict = await said(step, [edit, ...more]);
+      if (!reason.test(verdict)) wrong.push(`${name}: ${verdict.split('\n')[0]}`);
+    }
+    assert.deepEqual(wrong, []);
+  });
+
+  it('accepts each edit that leaves the API environment as it was', async () => {
+    assert.equal(Object.keys(UNCHANGED).length, 7);
+    const wrong = [];
+    for (const [name, [step, edit]] of Object.entries(UNCHANGED)) {
+      const verdict = await said(step, [edit]);
+      if (verdict !== 'accepted') wrong.push(`${name}: ${verdict.split('\n')[0]}`);
+    }
+    assert.deepEqual(wrong, []);
+  });
 });
