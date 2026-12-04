@@ -185,6 +185,3 @@ export function assertNoImpersonation(text: string, where: string): void {
     );
   }
 }
-
-/** The voice every piece of commentary must read as. Shared by the generator and its tests. */
-export const REQUIRED_VOICE = 'this model prefers';

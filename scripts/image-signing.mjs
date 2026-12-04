@@ -11,7 +11,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIGEST, REGISTRY_DIGEST_REFERENCE } from './registry-digest.mjs';
 
@@ -479,8 +479,4 @@ export function capture(command, args) {
   } catch {
     return null;
   }
-}
-
-export function repoPath(...parts) {
-  return join(REPO_ROOT, ...parts);
 }

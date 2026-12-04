@@ -187,7 +187,6 @@ export {
 } from './tip-state.ts';
 export { TIP_MAX_LENGTH, type TipCopy, tipSentenceProblems, UI_TIPS } from './tips.ts';
 export type {
-  ActionName,
   LegalAction,
   PlayerView,
   PotLayer,
