@@ -170,16 +170,20 @@ class Page {
   }
 
   async press(key, { shift = false } = {}) {
+    const visibilityNow = () => this.evaluate('document.visibilityState').catch(() => null);
+    const before = await visibilityNow();
     await this.dispatchKey(key, { shift });
     // A hidden tab's renderer drops to background priority, and under load its worker starved for 30 s.
-    const visibility = await this.evaluate('document.visibilityState').catch(() => null);
-    if (visibility === 'hidden') {
+    const after = await visibilityNow();
+    if (after === 'hidden') {
       const others = await this.send('Target.getTargets').catch(() => ({ targetInfos: [] }));
       const front = others.targetInfos.filter((t) => t.type === 'page' && t.url.startsWith('chrome'));
       bad(
         'Audited tab hidden',
-        `pressing ${shift ? 'Shift+' : ''}${key} hid the audited tab` +
-          (front.length > 0 ? ` behind ${front.map((t) => t.url).join(', ')}` : ''),
+        before === 'hidden'
+          ? `the audited tab was already hidden before ${shift ? 'Shift+' : ''}${key} (a covered window?)`
+          : `pressing ${shift ? 'Shift+' : ''}${key} hid the audited tab` +
+              (front.length > 0 ? ` behind ${front.map((t) => t.url).join(', ')}` : ''),
       );
       await this.send('Page.bringToFront');
     }
