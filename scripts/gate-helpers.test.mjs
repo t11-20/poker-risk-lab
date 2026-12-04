@@ -778,7 +778,8 @@ async function startsAnAcceptedApi(workflow, job, script, workflowText) {
   for (let i = 0; i < 5; i += 1) urls.push(`http://127.0.0.1:${await freePort()}`);
   const child = spawn(
     process.execPath,
-    [launch.entry, ...PORTS[script](urls), ...args, '--ready-timeout', '1'],
+    // No short ready timeout: the fake pnpm exits at once, and a 1 s deadline only adds a loaded-machine flake.
+    [launch.entry, ...PORTS[script](urls), ...args],
     {
       cwd: REPO,
       env: { ...launch.env, PATH: `${BIN}:${process.env.PATH}`, NO_COLOR: '1', PRL_FAKE_PNPM_LOG: LOG },
