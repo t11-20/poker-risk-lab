@@ -74,7 +74,7 @@ describe('gate inventory', () => {
 
   it('has a test for every gate, or names the gap out loud', () => {
     // A ratchet. A new untested gate fails, and so does closing a gap without shortening the list.
-    const KNOWN_UNTESTED = ['repo-hygiene', 'osv-scan'];
+    const KNOWN_UNTESTED = ['repo-hygiene'];
 
     const source = readFileSync(AUDIT, 'utf8');
     const wired = [...source.matchAll(/file:\s*'([^']+)\.mjs'/g)].map((m) => m[1]);

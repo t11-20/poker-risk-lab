@@ -102,6 +102,8 @@ const REFUSALS = [
   ['provenance.mjs', /parsed zero packages from pnpm-lock\.yaml/u],
   ['action-advisories.mjs', /found 0 action reference\(s\); this gate refuses to run below/u],
   ['container-scan.mjs', /release-manifest\.json names no images/u],
+  ['osv-scan.mjs', /the OSV query examined nothing: `pnpm list` resolved 0/u],
+  ['sbom.mjs', /the SBOM examined nothing: `pnpm list` resolved 0/u],
 ];
 
 let fixture = null;
@@ -192,5 +194,143 @@ describe('invariant 30: the subject a gate sweeps is the one it names', () => {
     const named = [...NGINX_SOURCES.map((source) => source.file), ...COMPOSE_SOURCES];
     assert.ok(named.length >= 4, `log-policy names ${named.length} files`);
     for (const file of named) assert.ok(tracked.has(file), `${file} is named but git does not track it`);
+  });
+});
+
+/** Every scanner the release gate runs: the node scripts `verify` reaches, and the gates audit.mjs runs. */
+function scannersOf(scripts, auditText) {
+  const verify =
+    /for gate in ([^;]+);/u
+      .exec(scripts.verify ?? '')?.[1]
+      ?.trim()
+      .split(/\s+/u) ?? [];
+  const found = new Set();
+  const seen = new Set();
+  const visit = (name) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const command = scripts[name];
+    if (command === undefined) throw new Error(`verify reaches ${name}, which package.json does not define`);
+    for (const part of command.split('&&')) {
+      const run = /\bpnpm run (\S+)/u.exec(part);
+      if (run?.[1] !== undefined) visit(run[1]);
+      if (/\bnode\b.*--test\b/u.test(part)) continue;
+      const script = /\bnode\b.*?\s((?:scripts|apps)\/[\w./-]+\.mjs)/u.exec(part)?.[1];
+      if (script !== undefined) found.add(script);
+    }
+  };
+  for (const gate of verify) visit(gate);
+  for (const match of auditText.matchAll(/file: '([^']+)'/gu)) found.add(`scripts/supply-chain/${match[1]}`);
+  return [...found].sort();
+}
+
+const ON_EMPTY_REPOSITORY = 'refuses on the present-but-empty repository';
+
+/** How each scanner proves it refuses an empty subject: a REFUSALS row above, or a named test. */
+const CONTROLS = new Map([
+  ...REFUSALS.map(([file]) => [`scripts/supply-chain/${file}`, ON_EMPTY_REPOSITORY]),
+  [
+    'scripts/supply-chain/image-provenance.mjs',
+    ['scripts/supply-chain/image-provenance.test.mjs', 'FAILS on a signature record that names no images'],
+  ],
+  [
+    'scripts/supply-chain/policy-check.mjs',
+    [
+      'scripts/supply-chain/policy-check.test.mjs',
+      'asserts every policy setting the workspace file declares',
+    ],
+  ],
+  [
+    'scripts/keyboard-audit.mjs',
+    ['scripts/keyboard-audit.test.mjs', 'holds enough routes to be a journey audit'],
+  ],
+  [
+    'apps/api/scripts/verify-schema.mjs',
+    [
+      'apps/api/test/coverage-verify-schema.test.ts',
+      'fails against a database with no schema at all, rather than finding nothing to complain about',
+    ],
+  ],
+  [
+    'scripts/supply-chain/audit.mjs',
+    ['scripts/supply-chain/audit.test.mjs', 'runs every gate script in the directory'],
+  ],
+  ['scripts/client-bundle-audit.mjs', ['scripts/client-bundle-audit.test.mjs', 'refuses a sweep of nothing']],
+  [
+    'scripts/check-contrast.mjs',
+    [
+      'scripts/check-contrast.test.mjs',
+      'PASS 3 refuses a sweep that composited no text, rather than passing over nothing',
+    ],
+  ],
+  [
+    'scripts/a11y-audit.mjs',
+    ['scripts/a11y-audit.test.mjs', 'refuses a run that audited no route, rather than passing over nothing'],
+  ],
+  [
+    'scripts/ax-tree-audit.mjs',
+    [
+      'scripts/ax-assertions.test.mjs',
+      'refuses a sweep that found almost nothing, rather than reporting a clean background',
+    ],
+  ],
+  [
+    'scripts/text-layout-audit.mjs',
+    [
+      'scripts/text-layout-audit.test.mjs',
+      'refuses a sweep that asked for nothing, or reports no matrix at all',
+    ],
+  ],
+  [
+    'scripts/csp-negative-control.mjs',
+    ['scripts/csp-negative-control.test.mjs', 'buildVerdict fails on an empty record with both reasons'],
+  ],
+  [
+    'scripts/age-gate-audit.mjs',
+    ['scripts/age-gate-audit.test.mjs', 'buildVerdict refuses a run that never refused anything'],
+  ],
+]);
+
+describe('invariant 30: every scanner the release gate runs refuses an empty subject', () => {
+  it('derives the scanners from verify and audit.mjs, and a scanner added to either is noticed (proved, exhaustive over the derived list)', () => {
+    const scripts = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')).scripts;
+    const auditText = readFileSync(join(SUPPLY_CHAIN, 'audit.mjs'), 'utf8');
+    const derived = scannersOf(scripts, auditText);
+    assert.ok(derived.length >= 24, `derived ${derived.length} scanners`);
+    for (const anchor of [
+      'scripts/client-bundle-audit.mjs',
+      'scripts/supply-chain/osv-scan.mjs',
+      'apps/api/scripts/verify-schema.mjs',
+    ]) {
+      assert.ok(derived.includes(anchor), `${anchor} was not derived`);
+    }
+    const doctored = {
+      ...scripts,
+      verify: scripts.verify.replace('db:verify', 'db:verify test:new'),
+      'test:new': 'node scripts/new-audit.mjs',
+    };
+    assert.ok(
+      scannersOf(doctored, auditText).includes('scripts/new-audit.mjs'),
+      'a new verify gate went unseen',
+    );
+    const unaccounted = derived.filter((file) => !CONTROLS.has(file));
+    assert.deepEqual(unaccounted, [], 'these scanners have no test that feeds them an empty subject');
+    assert.deepEqual(
+      [...CONTROLS.keys()].filter((file) => !derived.includes(file)),
+      [],
+      'a control for no scanner',
+    );
+  });
+
+  it('each named control exists (proved, exhaustive over the derived list)', () => {
+    // The REFUSALS rows are run, message and all, by the first describe above.
+    const named = [...CONTROLS.values()].filter((control) => control !== ON_EMPTY_REPOSITORY);
+    assert.ok(named.length >= 12, `${named.length} named controls`);
+    for (const [test, title] of named) {
+      assert.ok(
+        readFileSync(join(REPO_ROOT, test), 'utf8').includes(`'${title}'`),
+        `${test}: no test '${title}'`,
+      );
+    }
   });
 });
