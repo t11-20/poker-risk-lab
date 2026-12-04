@@ -187,7 +187,11 @@ test(`P12: the clean/dirty note agrees with the cards, never splits a count with
         `${context}: ${truth.dirty} dirty outs, told ${JSON.stringify(notes)}`,
       );
       assert.equal(Number(allDirty[1] ?? 2), truth.dirty, context);
-      assert.match(notes, /None of these outs is clean/u, context);
+      assert.match(
+        notes,
+        truth.dirty === 2 ? /Neither of these outs is clean/u : /None of these outs is clean/u,
+        context,
+      );
       reach.allDirty += 1;
     }
   }

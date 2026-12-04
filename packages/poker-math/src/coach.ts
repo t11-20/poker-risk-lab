@@ -1621,9 +1621,9 @@ function dirtyOutsCaveat(outs: OutsResult, street: Street): string {
         return 'Your one out is dirty — it improves you without making you safe, so counting it would overstate your chances.';
       }
       const all = dirty === 2 ? 'Both your outs are' : `All ${dirty} of your outs are`;
-      return `${all} dirty — they improve you without making you safe, so counting all of them would overstate your chances.`;
+      return `${all} dirty — they improve you without making you safe, so counting ${dirty === 2 ? 'them' : 'all of them'} would overstate your chances.`;
     }
-    return `${dirty} of your ${outs.totalOuts} outs ${one ? 'is' : 'are'} dirty — ${one ? 'it improves' : 'they improve'} you without making you safe, so counting all of them would overstate your chances.`;
+    return `${dirty} of your ${outs.totalOuts} outs ${one ? 'is' : 'are'} dirty — ${one ? 'it improves' : 'they improve'} you without making you safe, so counting ${outs.totalOuts === 2 ? 'both' : 'all of them'} would overstate your chances.`;
   }
   const cards =
     outs.cleanCount > 0
@@ -1836,7 +1836,7 @@ function refusalNote(refusal: RuleOfThumbRefusal | null, cardsToCome: 1 | 2 | nu
         return 'No rule-of-2-and-4 figure here: no card that can come puts you in front, so there are no outs to count.';
       }
       return (
-        `No rule-of-2-and-4 figure here: ${refusal.dirty === 1 ? 'your one out is not clean' : `none of your ${pluralCards(refusal.dirty)} of outs are clean`}. ` +
+        `No rule-of-2-and-4 figure here: ${refusal.dirty === 1 ? 'your one out is not clean' : refusal.dirty === 2 ? 'neither of your 2 cards of outs is clean' : `none of your ${pluralCards(refusal.dirty)} of outs are clean`}. ` +
         'The shortcut is only ever applied to clean outs, because a card that improves you and improves ' +
         'them at the same time is not a card you can count on winning with — multiplying it by ' +
         `${cardsToCome === 1 ? 2 : 4} prices a win you may not get.`
@@ -1858,7 +1858,7 @@ function outsNotes(outs: OutsResult, street: Street): string[] {
   if (outs.dirtyCount === 0) return [];
   const turn = street === 'turn';
   const improves = turn
-    ? 'A card that improves you is not the same as a card that wins you the hand — this card is the river, and on a dirty one a hand the opponent can hold still beats or ties you.'
+    ? 'A card that improves you is not the same as a card that wins you the hand — the next card is the river, and on a dirty one a hand the opponent can hold still beats or ties you.'
     : 'A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.';
   if (outs.refusal !== null) {
     const inFront = `You are in front already at ${(outs.equityNow * 100).toFixed(1)}%, so no card here rescues anything`;
@@ -1894,13 +1894,16 @@ function outsNotes(outs: OutsResult, street: Street): string[] {
     ];
   }
   const one = outs.dirtyCount === 1;
-  const all = outs.dirtyCount === 2 ? 'both your outs are' : `all ${outs.dirtyCount} of your outs are`;
+  const [all, none] =
+    outs.dirtyCount === 2
+      ? ['both your outs are', 'Neither']
+      : [`all ${outs.dirtyCount} of your outs are`, 'None'];
   const costs = turn
     ? 'you can hit and still lose or split, because a hand the opponent can hold beats or ties you even then. That is invisible if you only count outs.'
     : 'you can hit and still lose. That is what a redraw costs you, and it is invisible if you only count outs.';
   return [
     `Notice that ${one ? 'your one out is' : all} dirty. ${improves}`,
-    `${one ? 'That out is not clean' : 'None of these outs is clean'}, which is worth sitting with: ${costs}`,
+    `${one ? 'That out is not clean' : `${none} of these outs is clean`}, which is worth sitting with: ${costs}`,
   ];
 }
 

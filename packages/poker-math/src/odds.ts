@@ -336,10 +336,12 @@ export function probabilityOfHitting(outs: number, unseen: number, cardsToCome: 
       `miss now gone the river misses ${misses - 1}/${unseen - 1} of the time, so both cards miss ` +
       `(${misses}/${unseen}) x (${misses - 1}/${unseen - 1}) = ${percent(missBoth)} of the time. ` +
       `Hitting at least one is whatever is left: 1 - ${percent(missBoth)} = ${percent(probability)}. ` +
-      `Adding ${outs}/${unseen} + ${outs}/${unseen - 1} instead would ` +
-      (outs === 1
-        ? `overstate the chance: the river's 1/${unseen - 1} holds only once the turn has missed.`
-        : 'count every run-out that hits twice twice over, and overstate the chance.'),
+      (outs === 0
+        ? 'There is nothing to add up instead: with no outs, every way of counting gives 0%.'
+        : `Adding ${outs}/${unseen} + ${outs}/${unseen - 1} instead would ` +
+          (outs === 1
+            ? `overstate the chance: the river's 1/${unseen - 1} holds only once the turn has missed.`
+            : 'count every run-out that hits twice twice over, and overstate the chance.')),
   };
 }
 

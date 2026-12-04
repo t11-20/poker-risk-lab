@@ -278,7 +278,8 @@ test(`P12: a hand behind with no clean out is told the dirty count, or that ther
     });
     const notes = report.teachingNotes.join('\n');
     assert.doesNotMatch(notes, /none of your 0 /u, context);
-    const none = /none of your (\d+) cards of outs are clean|your one out is not clean/u.exec(notes);
+    const none =
+      /(?:none|neither) of your (\d+) cards of outs (?:are|is) clean|your one out is not clean/u.exec(notes);
     const nothing = notes.includes('no card that can come puts you in front, so there are no outs to count');
     if (truth.ahead) {
       assert.ok(!none && !nothing, `${context}: ahead, yet told it has no clean outs`);
