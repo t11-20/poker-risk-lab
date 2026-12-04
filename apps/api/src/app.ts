@@ -122,10 +122,13 @@ function featureGateHook(app: FastifyInstance, gate: FeatureGate) {
  * - `discriminator: true` is required by `wsClientMessageSchema`.
  * - `coerceTypes: 'array'` is needed for query and path integers. It also coerces bodies, so schemas
  *   use `enum` and explicit bounds.
+ * - `strictNumbers: false`: when on, Ajv skips `minimum` and `maximum` for a non-finite number, so
+ *   "Infinity" coerced to one passes every bound. Off, the bounds refuse it; every numeric field has both.
  */
 const AJV_OPTIONS = {
   customOptions: {
     coerceTypes: 'array',
+    strictNumbers: false,
     useDefaults: true,
     removeAdditional: false,
     allErrors: true,
