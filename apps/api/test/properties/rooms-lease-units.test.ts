@@ -611,10 +611,13 @@ async function stopRenewing(tx: TransactionSql, roomId: string): Promise<void> {
 }
 
 /**
- * The TTL `ownership.ts` documents, written out rather than imported so that a changed constant fails
- * here instead of moving the boundary with it. It is judged by the database clock.
+ * The numbers `ownership.ts` documents, written out rather than imported so that a changed constant
+ * fails here instead of moving the boundary with it. The TTL is judged by the database clock, the
+ * self-eviction and the beat by the process clock.
  */
 const RULE_TTL_MS = 30_000;
+const RULE_SELF_EVICT_MS = 20_000;
+const RULE_BEAT_MS = 5_000;
 
 /** Exact, because `now()` is fixed for the whole transaction; ages are in milliseconds before it. */
 async function ageLease(
@@ -794,6 +797,7 @@ const REGISTRY_OPS: readonly RegistryOp[] = [
 interface Process {
   readonly owner: Owner;
   readonly registry: RoomRegistry;
+  readonly clock: ManualClock;
   readonly evictions: { roomId: string; reason: EvictionReason }[];
 }
 
@@ -804,15 +808,16 @@ function leaseProcess(
 ): Process {
   const evictions: { roomId: string; reason: EvictionReason }[] = [];
   const ownership = postgresRoomOwnership(() => tx, owner);
+  const clock = createManualClock();
   const registry = new RoomRegistry({
-    clock: createManualClock(),
+    clock,
     metrics: new AppMetrics(),
     random: createSecureRandom(),
     store: postgresRoomStore(() => tx),
     ownership: wrap === undefined ? ownership : wrap(ownership),
   });
   registry.onEviction((roomId, reason) => evictions.push({ roomId, reason }));
-  return { owner, registry, evictions };
+  return { owner, registry, clock, evictions };
 }
 
 /** A queued release is the registry's own business; the test waits for it the way `shutdown()` does. */
@@ -827,7 +832,9 @@ async function roomRecord(tx: TransactionSql, roomId: string): Promise<RoomRecor
 }
 
 describe('P15 / ADR 0013: two API processes never both deal one room', databaseOptions, () => {
-  it('two registries over one room follow the lease (proved, exhaustive over 547 listed interleavings)', async (t) => {
+  // `expire` here is a process frozen past the TTL with its timers stopped, so the other may open while
+  // it still holds a table. That window is `ownership.ts`'s, and the timeline test below covers the rest.
+  it('two registries over one room follow the lease, and a frozen holder is fenced at its next heartbeat (proved, exhaustive over 547 listed interleavings)', async (t) => {
     await inRollback(async (tx) => {
       const roomId = await practiceRoomRow(tx, 'Registry');
       const record = await roomRecord(tx, roomId);
@@ -995,6 +1002,156 @@ describe('P15 / ADR 0013: two API processes never both deal one room', databaseO
         assert.deepEqual(process.evictions, [], `${interleaving}: the following beat evicted a served room`);
         await process.registry.shutdown();
       }
+    });
+  });
+
+  it('with both processes running their timers, at most one serves the room at every step (proved, exhaustive over 21 listed timelines: 3 outages x 7 arrival times)', async (t) => {
+    await inRollback(async (tx) => {
+      const roomId = await practiceRoomRow(tx, 'Timeline');
+      const record = await roomRecord(tx, roomId);
+      const [holder, taker] = OWNERS;
+      const outages = ['none', 'heartbeats', 'heartbeats and releases'] as const;
+      const arrivals = [10_000, 19_999, 20_000, 29_999, 30_000, 30_001, 35_000];
+      const steps = [
+        5_000, 10_000, 15_000, 19_999, 20_000, 25_000, 29_999, 30_000, 30_001, 35_000, 40_000, 45_000,
+      ];
+      let timelines = 0;
+      let selfEvictions = 0;
+      let refusedOpens = 0;
+      let takeovers = 0;
+      let freshLeases = 0;
+      for (const outage of outages) {
+        for (const arrival of arrivals) {
+          timelines += 1;
+          await tx`delete from prl.room_ownership where room_id = ${roomId}`;
+          const beats: Promise<unknown>[] = [];
+          let cut = false;
+          // The holder's database calls fail from the moment it has opened; the other's never do.
+          const watched =
+            (failing: boolean) =>
+            (ownership: RoomOwnership): RoomOwnership => ({
+              ...ownership,
+              heartbeat: (roomIds) => {
+                const beat =
+                  failing && cut ? Promise.reject(new Error('unreachable')) : ownership.heartbeat(roomIds);
+                beats.push(beat);
+                return beat;
+              },
+              release: (id, fence) =>
+                failing && cut && outage === 'heartbeats and releases'
+                  ? Promise.reject(new Error('unreachable'))
+                  : ownership.release(id, fence),
+            });
+          const processes = [
+            leaseProcess(tx, holder, watched(outage !== 'none')),
+            leaseProcess(tx, taker, watched(false)),
+          ] as const;
+          await processes[0].registry.open({ record });
+          cut = true;
+
+          // The rule as an operator states it, on one timeline in milliseconds since the holder opened.
+          let row: { owner: Owner; fence: number; acquired: number; renewed: number } | null = {
+            owner: holder,
+            fence: 1,
+            acquired: 0,
+            renewed: 0,
+          };
+          const serving = new Map<Owner, boolean>([
+            [holder, true],
+            [taker, false],
+          ]);
+          const confirmed = new Map<Owner, number>([[holder, 0]]);
+          const due = new Map<Owner, number | null>([
+            [holder, RULE_BEAT_MS],
+            [taker, null],
+          ]);
+          const expectedEvictions: EvictionReason[] = [];
+          let now = 0;
+          const check = async (label: string): Promise<void> => {
+            const live = processes.filter((process) => process.registry.get(roomId) !== null);
+            assert.ok(live.length <= 1, `${label}: two processes serve one room`);
+            for (const process of processes) {
+              assert.equal(
+                process.registry.get(roomId) !== null,
+                serving.get(process.owner),
+                `${label}: ${process.owner} serving`,
+              );
+            }
+            assert.deepEqual(
+              processes[0].evictions.map((entry) => entry.reason),
+              expectedEvictions,
+              `${label}: the holder's evictions`,
+            );
+            assert.deepEqual(
+              await leaseRow(tx, roomId),
+              row === null ? null : { owner: row.owner, fence: row.fence },
+              `${label}: the lease row`,
+            );
+          };
+
+          for (const at of steps) {
+            const label = `${outage} failing, other process opens at ${arrival} ms; ${at} ms`;
+            for (const process of processes) process.clock.advance(at - now);
+            now = at;
+            await Promise.allSettled(beats.splice(0));
+            await new Promise((resolve) => setImmediate(resolve));
+            for (const process of processes) await releasesSettled(process);
+            // A beat comes due 5 s after the last one ran, and only while a lease is held.
+            for (const owner of OWNERS) {
+              const next = due.get(owner) ?? null;
+              if (next === null || next > at) continue;
+              if (owner === taker || outage === 'none') {
+                if (row?.owner === owner) {
+                  row.renewed = at;
+                  confirmed.set(owner, at);
+                } else serving.set(owner, false);
+              } else if (at - (confirmed.get(owner) ?? 0) >= RULE_SELF_EVICT_MS) {
+                serving.set(owner, false);
+                expectedEvictions.push('lease_expired');
+                selfEvictions += 1;
+                if (outage === 'heartbeats' && row?.owner === owner) row = null;
+              }
+              due.set(owner, serving.get(owner) === true ? at + RULE_BEAT_MS : null);
+            }
+            // A real renewal stamps `clock_timestamp()`, so the row is put back on this timeline.
+            if (row !== null) {
+              await ageLease(tx, roomId, { acquired: at - row.acquired, renewed: at - row.renewed });
+            }
+            await check(label);
+            if (at !== arrival) continue;
+
+            const free: boolean = row === null || at - row.renewed > RULE_TTL_MS;
+            const opened = await processes[1].registry.open({ record }).then(
+              () => true,
+              (error: unknown) => {
+                assert.ok(error instanceof AppError && error.code === 'room_owned_elsewhere', String(error));
+                return false;
+              },
+            );
+            assert.equal(opened, free, `${label}: the other process's open`);
+            if (free) {
+              if (row === null) freshLeases += 1;
+              else takeovers += 1;
+              row = { owner: taker, fence: row === null ? 1 : row.fence + 1, acquired: at, renewed: at };
+              serving.set(taker, true);
+              confirmed.set(taker, at);
+              due.set(taker, at + RULE_BEAT_MS);
+            } else refusedOpens += 1;
+            await check(`${label}, after the other process's open`);
+          }
+          cut = false;
+          for (const process of processes) await process.registry.shutdown();
+        }
+      }
+      assert.equal(timelines, 3 * 7);
+      t.diagnostic(
+        `${selfEvictions} self-evictions, ${refusedOpens} refused opens, ${takeovers} takeovers, ${freshLeases} fresh leases`,
+      );
+      assert.deepEqual(
+        { selfEvictions, refusedOpens, takeovers, freshLeases },
+        { selfEvictions: 14, refusedOpens: 14, takeovers: 2, freshLeases: 5 },
+        'eviction, refusal, takeover and a lease freed by the release were all reached',
+      );
     });
   });
 });
