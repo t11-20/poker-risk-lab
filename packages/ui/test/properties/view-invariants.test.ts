@@ -182,7 +182,7 @@ function buttonsIn(markup: string): RenderedButton[] {
   }));
 }
 
-/** 300 hands; under a second of the package's budget, and enough for every floor below. */
+/** 300 hands, enough for every floor below; P04 renders about 5,700 tables from them in about 3 s. */
 const HAND_SEEDS = Array.from({ length: 300 }, (_, index) => 7001 + index);
 
 describe('P04: only the actor is offered actions, folded, all-in and finished seats are not priced, and an all-in call says so', async () => {
