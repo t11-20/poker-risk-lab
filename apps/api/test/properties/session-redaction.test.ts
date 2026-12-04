@@ -1417,7 +1417,7 @@ const SECRET_NAMES: readonly (readonly string[])[] = [
   ['salts'],
 ];
 const capital = (word: string): string => `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
-/** The spellings JSON and SQL in this repository use, and their case-folds. */
+/** The spellings JSON, SQL and HTTP headers in this repository use, and their case-folds. */
 const SPELLINGS: Readonly<Record<string, (words: readonly string[]) => string>> = {
   camelCase: (words) => `${words[0]}${words.slice(1).map(capital).join('')}`,
   PascalCase: (words) => words.map(capital).join(''),
@@ -1425,6 +1425,7 @@ const SPELLINGS: Readonly<Record<string, (words: readonly string[]) => string>> 
   SCREAMING_SNAKE: (words) => words.join('_').toUpperCase(),
   lowerjoined: (words) => words.join(''),
   UPPERJOINED: (words) => words.join('').toUpperCase(),
+  'kebab-case': (words) => words.join('-'),
 };
 
 /** A secret, as the value each kind of field would hold, tagged so its survival is visible anywhere. */
@@ -1561,7 +1562,7 @@ const AUDIT_PLACES = placesFrom([
 ]);
 const AUDIT_CASES = scrubCases(SECRET_NAMES, AUDIT_PLACES);
 
-test(`an audit detail keeps no card, deck or salt under the six listed spellings anywhere it keeps a value — proved (exhaustive over ${SECRET_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × the ${AUDIT_PLACES.length} places it keeps one: ${describePlaces(AUDIT_PLACES)}, ${VALUE_KINDS.length} value kinds)`, (t) => {
+test(`an audit detail keeps no card, deck or salt under the seven listed spellings anywhere it keeps a value — proved (exhaustive over ${SECRET_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × the ${AUDIT_PLACES.length} places it keeps one: ${describePlaces(AUDIT_PLACES)}, ${VALUE_KINDS.length} value kinds)`, (t) => {
   for (const scrubCase of AUDIT_CASES)
     checkScrubCase(scrubCase, (value) => redactDetail(value), 'the audit detail');
   assert.equal(AUDIT_CASES.length, SECRET_NAMES.length * Object.keys(SPELLINGS).length * AUDIT_PLACES.length);
@@ -1574,13 +1575,8 @@ test(`an audit detail keeps no card, deck or salt under the six listed spellings
   t.diagnostic(`cases ${AUDIT_CASES.length}, places ${JSON.stringify(AUDIT_PLACES)}`);
 });
 
-/**
- * The names the log scrub refuses in every spelling today. `cards`, `board`, `reveal` and
- * `board_positions` are not among them, and that is reported, not tested here.
- */
-const LOG_NAMES: readonly (readonly string[])[] = SECRET_NAMES.filter(
-  (words) => !['cards', 'board', 'reveal'].includes(words.join('')) && words.join('') !== 'boardpositions',
-);
+/** One key rule serves both layers, so a log line refuses every name an audit detail does. */
+const LOG_NAMES = SECRET_NAMES;
 const LOG_PLACES = placesFrom([
   [1, false, 4],
   [2, false, 4],
@@ -1592,7 +1588,7 @@ const LOG_PLACES = placesFrom([
   [3, true, 2],
 ]);
 
-test(`a log line keeps no hole card, deck or salt field under the six listed spellings anywhere it keeps a value — proved (exhaustive over ${LOG_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × the ${LOG_PLACES.length} places it keeps one: ${describePlaces(LOG_PLACES)}, ${VALUE_KINDS.length} value kinds)`, (t) => {
+test(`a log line keeps no hole card, deck or salt field under the seven listed spellings anywhere it keeps a value — proved (exhaustive over ${LOG_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × the ${LOG_PLACES.length} places it keeps one: ${describePlaces(LOG_PLACES)}, ${VALUE_KINDS.length} value kinds)`, (t) => {
   const cases = scrubCases(LOG_NAMES, LOG_PLACES);
   for (const scrubCase of cases) checkScrubCase(scrubCase, (value) => scrubLogObject(value), 'a log line');
   assert.equal(cases.length, LOG_NAMES.length * Object.keys(SPELLINGS).length * LOG_PLACES.length);
@@ -1663,7 +1659,7 @@ test(`the audit table alone refuses each card, deck and salt key at the top leve
   reach(refused, 20, 'distinct keys');
 });
 
-test(`an audit row written through record() holds no secret under the six listed spellings anywhere it keeps a value — proved (exhaustive over the ${AUDIT_CASES.length} audit cases above)`, {
+test(`an audit row written through record() holds no secret under the seven listed spellings anywhere it keeps a value — proved (exhaustive over the ${AUDIT_CASES.length} audit cases above)`, {
   skip: DATABASE_SKIP,
 }, async (t) => {
   let stored = 0;
