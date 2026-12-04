@@ -22,6 +22,7 @@ import {
   PROBE_QUERY_DEADLINE_MS,
   ping,
 } from './db.ts';
+import { serializeError } from './logging.ts';
 import { startRetentionSweep } from './maintenance/retention-sweep.ts';
 import { appMetrics } from './observability/metrics.ts';
 import { API_ROUTE_MODULES, registerApiRoutes } from './routes/index.ts';
@@ -250,6 +251,8 @@ function armCrashWatchdog(record: FatalRecord): boolean {
       ['-e', CRASH_WATCHDOG, String(THREAD_EXIT_WAIT_MS), JSON.stringify(record)],
       { stdio: ['pipe', 'ignore', 'inherit'], env: {} },
     );
+    // A pid proves only that the exec began: with the pid limit exhausted the child can die before its
+    // timer starts (measured under --pids-limit 14), which this exit does not bound.
     return watchdog.pid !== undefined;
   } catch {
     return false;
@@ -271,9 +274,9 @@ function exitCrashed(cause: unknown): void {
   if (process.pid !== 1 && armCrashWatchdog(fatalRecord(fields, STUCK_THREAD_MESSAGE))) {
     process.exit(EXIT_CRASHED);
   }
-  // Killed at once, so pino may never write the crash it was handed: the error goes in this line too.
-  const err =
-    cause instanceof Error ? { type: cause.name, message: cause.message, stack: cause.stack } : String(cause);
+  // Killed at once, so pino may never write the crash it was handed: the error goes in this line too,
+  // through the logger's own serializer, which never stringifies an object and so cannot throw here.
+  const err = serializeError(cause);
   killSelf(
     fatalRecord(
       { ...fields, err },
