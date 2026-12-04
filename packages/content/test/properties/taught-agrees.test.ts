@@ -1481,6 +1481,7 @@ interface ModelTally {
   sameExponent: number;
   finiteLower: number;
   threeHanded: number;
+  flipLoses: number;
   markupVaries: number;
   headsUpLinear: number;
   winnerTakeAll: number;
@@ -1499,6 +1500,7 @@ const MODEL_FLOORS: ModelTally = {
   sameExponent: 2,
   finiteLower: 2,
   threeHanded: 1,
+  flipLoses: 2,
   markupVaries: 2,
   headsUpLinear: 3,
   winnerTakeAll: 1,
@@ -1512,7 +1514,11 @@ const MODEL_OWNED = [
   /\btripling it does not divide the risk by three\b/,
   /\bso it is not a fixed markup you can memorise\b/,
   /\bwhich is powerful but not the largest effect here\b/,
+  /\bwhat ICM does not know\b/,
 ];
+
+/** Two equal stacks paid 70/30: linear, so a flip that is even in chips is even in prizes. */
+const HEADS_UP_FLIP: [number[], number[]] = [[200, 200], [70, 30]];
 
 /** Each phrase is one heads-up claim, counted on its own so that losing one of them is a shortfall. */
 const HEADS_UP_CLAIMS = [
@@ -1770,6 +1776,20 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
             }
           }
         }
+      }
+    }
+    if (/\b(?:coin flip|break-even in chips)\b[^.]*\bloses prize equity\b/.test(sentence)) {
+      tally.flipLoses += 1;
+      // Unqualified, the claim covers heads-up too, where the model is linear and the flip costs nothing.
+      const threeHanded = LADDERS3.flatMap((ladder) =>
+        STACK_STEPS.map((x): [number[], number[]] => [[100, 100, x], ladder]),
+      );
+      const spots = /\bwith three or more players left\b/i.test(sentence)
+        ? threeHanded
+        : [...threeHanded, HEADS_UP_FLIP];
+      for (const [stacks, ladder] of spots) {
+        if (!(flipGain(stacks, ladder) < -1e-9))
+          problems.push(`${at}: stacks ${stacks} at ${ladder} lose nothing on a flip`);
       }
     }
     if (/\bdepends on the payout schedule and on the other stacks\b/.test(sentence)) {
