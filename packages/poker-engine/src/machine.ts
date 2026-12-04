@@ -28,6 +28,7 @@ import {
 import { awardPots, buildPotLayers, computeShowdowns } from './pots.ts';
 import type { RandomSource } from './rng.ts';
 import { commitToDeck, commitToKnownDeck } from './secure-random.ts';
+import { stakeProblems } from './stakes.ts';
 import type {
   Action,
   BettingStreet,
@@ -84,15 +85,13 @@ export interface StartedHand {
 }
 
 function validateConfig(config: TableConfig): void {
-  if (!Number.isInteger(config.smallBlind) || config.smallBlind <= 0) {
-    throw new HandStateError(`smallBlind must be a positive integer, got ${config.smallBlind}`);
-  }
-  if (!Number.isInteger(config.bigBlind) || config.bigBlind <= 0) {
-    throw new HandStateError(`bigBlind must be a positive integer, got ${config.bigBlind}`);
-  }
-  if (config.bigBlind < config.smallBlind) throw new HandStateError('bigBlind must be at least smallBlind');
-  if (!Number.isInteger(config.ante) || config.ante < 0) {
-    throw new HandStateError(`ante must be a non-negative integer, got ${config.ante}`);
+  // The same rule and words as a room, so the engine never deals a table no room may hold.
+  const [problem] = Object.entries(stakeProblems(config));
+  if (problem !== undefined) {
+    const [field, refusal] = problem;
+    throw new HandStateError(
+      `${field} ${refusal}: small blind ${config.smallBlind}, big blind ${config.bigBlind}, ante ${config.ante}`,
+    );
   }
   if (!Number.isInteger(config.maxSeats) || config.maxSeats < 2 || config.maxSeats > 6) {
     throw new HandStateError(`maxSeats must be 2..6, got ${config.maxSeats}`);
