@@ -19,11 +19,15 @@ import { fileURLToPath } from 'node:url';
 const API_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = join(API_DIR, '..', '..');
 const ENTRY = join(API_DIR, 'src', 'server.ts');
-const PRELOAD = join(API_DIR, 'test', 'helpers', 'stuck-thread-preload.mjs');
+const STUCK_PRELOAD = join(API_DIR, 'test', 'helpers', 'stuck-thread-preload.mjs');
+const CRASH_PRELOAD = join(API_DIR, 'test', 'helpers', 'crash-on-signal-preload.mjs');
 const WEB_ORIGIN = 'http://localhost:3000';
 
 /** The server waits 1 s for its threads; the rest is headroom for a busy machine. */
 const EXIT_BOUND_MS = 5_000;
+
+/** A crash watchdog holds the server's stderr, so a lingering one shows as output that stays open. */
+const CLOSE_AFTER_EXIT_BOUND_MS = 500;
 
 /** A blocked warmup is caught at its first CPU check (5 s) plus that check's wait (5 s). */
 const BOOT_BACKSTOP_MS = 120_000;
@@ -36,6 +40,7 @@ interface Exit {
   readonly code: number | null;
   readonly signal: NodeJS.Signals | null;
   readonly afterLineMs: number;
+  readonly closeAfterExitMs: number;
 }
 
 const cleanups: (() => void)[] = [];
@@ -85,10 +90,10 @@ interface Started {
   readonly exitAfter: (line: RegExp) => Promise<Exit>;
 }
 
-function start(port: number, env: Readonly<Record<string, string>>, preload: boolean): Started {
+function start(port: number, env: Readonly<Record<string, string>>, preloads: readonly string[]): Started {
   const child = spawn(
     process.execPath,
-    ['--env-file-if-exists=.env', ...(preload ? ['--import', PRELOAD] : []), ENTRY],
+    ['--env-file-if-exists=.env', ...preloads.flatMap((preload) => ['--import', preload]), ENTRY],
     {
       cwd: REPO_ROOT,
       env: {
@@ -121,8 +126,8 @@ function start(port: number, env: Readonly<Record<string, string>>, preload: boo
     },
   );
   // `exit` can arrive before the last of the output, which is the line these tests are about.
-  const drained = new Promise<void>((resolve) => {
-    child.on('close', () => resolve());
+  const drained = new Promise<number>((resolve) => {
+    child.on('close', () => resolve(performance.now()));
   });
 
   const exitAfter = async (line: RegExp): Promise<Exit> => {
@@ -156,8 +161,24 @@ function start(port: number, env: Readonly<Record<string, string>>, preload: boo
       `the process was still running ${EXIT_BOUND_MS} ms after ${String(line)}. Output:\n${text}`,
     );
     const exit = result as Awaited<typeof exited>;
-    await drained;
-    return { code: exit.code, signal: exit.signal, afterLineMs: exit.at - lineAt };
+    const closedAt = await Promise.race([
+      drained,
+      new Promise<'open'>((resolve) => {
+        timer = setTimeout(() => resolve('open'), EXIT_BOUND_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    assert.notEqual(
+      closedAt,
+      'open',
+      `output stayed open ${EXIT_BOUND_MS} ms after the exit. Output:\n${text}`,
+    );
+    return {
+      code: exit.code,
+      signal: exit.signal,
+      afterLineMs: exit.at - lineAt,
+      closeAfterExitMs: (closedAt as number) - exit.at,
+    };
   };
 
   return { child, output: () => text, exitAfter };
@@ -227,12 +248,17 @@ function assertKilledForStuckThread(exit: Exit, output: string): void {
   assert.equal(exit.signal, 'SIGKILL', `expected a self-SIGKILL, got code ${String(exit.code)}`);
 }
 
+const CRASHES = [
+  { kind: 'uncaught', line: 'uncaught exception' },
+  { kind: 'rejection', line: 'unhandled rejection' },
+] as const;
+
 describe('a calculation thread stuck in a native call', () => {
   it('does not stop a failed boot from ending, so a restart policy can fire', async (t) => {
     const server = start(
       await freePort(),
       { PRL_TEST_STUCK_FIFO: stuckFifo(), PRL_TEST_STUCK_AT: 'warmup' },
-      true,
+      [STUCK_PRELOAD],
     );
     const exit = await server.exitAfter(/failed to start/);
     t.diagnostic(`ended ${Math.round(exit.afterLineMs)} ms after "failed to start"`);
@@ -251,7 +277,7 @@ describe('a calculation thread stuck in a native call', () => {
         // Far past the grace, so the deadline fires while the thread still holds the request.
         COACH_TIMEOUT_MS: '30000',
       },
-      true,
+      [STUCK_PRELOAD],
     );
     await waitUntilReady(server, port);
     const inFlight = await equityInFlight(server, port, {
@@ -267,6 +293,40 @@ describe('a calculation thread stuck in a native call', () => {
     t.diagnostic(`ended ${Math.round(exit.afterLineMs)} ms after "shutdown timed out"`);
     assertKilledForStuckThread(exit, server.output());
   });
+
+  for (const crash of CRASHES) {
+    it(`does not stop a crash on an ${crash.line} from ending the process`, async (t) => {
+      const port = await freePort();
+      const server = start(
+        port,
+        {
+          PRL_TEST_STUCK_FIFO: stuckFifo(),
+          PRL_TEST_STUCK_AT: 'first-task',
+          PRL_TEST_CRASH: crash.kind,
+          COACH_TIMEOUT_MS: '30000',
+        },
+        [STUCK_PRELOAD, CRASH_PRELOAD],
+      );
+      await waitUntilReady(server, port);
+      await equityInFlight(server, port, {
+        heroCards: 'AhAd',
+        board: '2s7dQh',
+        opponents: ['QQ+'],
+        samples: 1_000,
+      });
+
+      server.child.kill('SIGUSR2');
+      const exit = await server.exitAfter(new RegExp(`${crash.line}; exiting`));
+      t.diagnostic(`ended ${Math.round(exit.afterLineMs)} ms after "${crash.line}; exiting"`);
+      assertKilledForStuckThread(exit, server.output());
+      const fatal = JSON.parse(
+        server.output().match(/^.*"level":60,.*stuck in a native call.*$/m)?.[0] ?? '{}',
+      );
+      assert.equal(fatal.pid, server.child.pid, 'the fatal line must carry the API process id');
+      assert.equal(typeof fatal.hostname, 'string', "the fatal line must carry pino's hostname");
+      assert.equal(fatal.intendedExitCode, 1, 'the fatal line must name the crash exit code it replaced');
+    });
+  }
 });
 
 describe('threads that stop when told to', () => {
@@ -276,7 +336,7 @@ describe('threads that stop when told to', () => {
     await new Promise<void>((resolve) => holder.listen(port, '127.0.0.1', resolve));
     cleanups.push(() => holder.close());
 
-    const server = start(port, {}, false);
+    const server = start(port, {}, []);
     const exit = await server.exitAfter(/failed to start/);
     t.diagnostic(`exited ${Math.round(exit.afterLineMs)} ms after "failed to start"`);
     assert.match(server.output(), /EADDRINUSE/, 'the boot must fail on the port, after warming its threads');
@@ -293,7 +353,7 @@ describe('threads that stop when told to', () => {
     const server = start(
       port,
       { SHUTDOWN_GRACE_MS: '100', COACH_TIMEOUT_MS: '30000', MONTE_CARLO_WORKERS: '4' },
-      false,
+      [],
     );
     await waitUntilReady(server, port);
     const inFlight = await equityInFlight(server, port, {
@@ -321,4 +381,40 @@ describe('threads that stop when told to', () => {
     assert.equal(exit.code, 1, 'a shutdown that hit its deadline exits 1, as before');
     assert.ok(exit.afterLineMs < 1_000, `took ${Math.round(exit.afterLineMs)} ms to exit after the deadline`);
   });
+
+  for (const crash of CRASHES) {
+    it(`leave a crash on an ${crash.line} during a calculation exiting 1, promptly`, async (t) => {
+      const port = await freePort();
+      // As in the deadline case above: a calculation long enough that a thread is busy at the crash.
+      const server = start(
+        port,
+        { PRL_TEST_CRASH: crash.kind, COACH_TIMEOUT_MS: '30000', MONTE_CARLO_WORKERS: '4' },
+        [CRASH_PRELOAD],
+      );
+      await waitUntilReady(server, port);
+      const inFlight = await equityInFlight(server, port, {
+        heroCards: 'AhAd',
+        board: '2s7dQh',
+        opponents: ['top:40', 'top:40', 'top:40', 'top:40'],
+        samples: 200_000,
+      });
+
+      server.child.kill('SIGUSR2');
+      const exit = await server.exitAfter(new RegExp(`${crash.line}; exiting`));
+      const status = await inFlight.status;
+      t.diagnostic(
+        `exited ${Math.round(exit.afterLineMs)} ms after "${crash.line}; exiting", ` +
+          `output closed ${Math.round(exit.closeAfterExitMs)} ms later`,
+      );
+      assert.notEqual(status, 200, 'the calculation finished before the crash, so no thread was busy');
+      assert.doesNotMatch(server.output(), STUCK_LINE);
+      assert.equal(exit.signal, null, 'a busy thread that stops must not get a crashed process killed');
+      assert.equal(exit.code, 1, 'a crash exits 1, as before');
+      assert.ok(exit.afterLineMs < 1_000, `took ${Math.round(exit.afterLineMs)} ms to exit after the crash`);
+      assert.ok(
+        exit.closeAfterExitMs < CLOSE_AFTER_EXIT_BOUND_MS,
+        `the crash watchdog outlived the server by ${Math.round(exit.closeAfterExitMs)} ms`,
+      );
+    });
+  }
 });

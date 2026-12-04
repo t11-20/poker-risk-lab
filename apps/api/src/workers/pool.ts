@@ -389,6 +389,7 @@ export class WorkerPool {
   private assign(worker: Worker, job: Job): void {
     job.worker = worker;
     this.busy.set(worker, job);
+    unsettled.add(worker);
     worker.ref();
     if (job.cpuBudget !== null) {
       // A thread that has not started yet rejects, and has used nothing.
@@ -409,6 +410,10 @@ export class WorkerPool {
       resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB },
     });
     this.workerCount += 1;
+    unsettled.add(worker);
+    worker.once('exit', () => {
+      unsettled.delete(worker);
+    });
 
     worker.on('message', (response: WorkerResponse) => {
       this.onMessage(worker, response);
@@ -586,6 +591,7 @@ export class WorkerPool {
     }
     // An idle thread must not keep a test runner or a stopped server alive.
     worker.unref();
+    unsettled.delete(worker);
     this.idle.push(worker);
     this.pump();
   }
@@ -629,11 +635,19 @@ export class WorkerPool {
  */
 const terminating = new Set<Promise<number>>();
 
+/**
+ * Every thread not exited and not parked idle, across pools. A parked thread waits in its own event loop,
+ * so only these can be blocked in a native call.
+ */
+const unsettled = new Set<Worker>();
+
 function terminate(worker: Worker): Promise<number> {
   const exited = worker.terminate();
   terminating.add(exited);
+  unsettled.add(worker);
   const forget = (): void => {
     terminating.delete(exited);
+    unsettled.delete(worker);
   };
   exited.then(forget, forget);
   return exited;
@@ -821,4 +835,9 @@ export async function stopCalculationThreads(waitMs: number): Promise<number> {
     clearTimeout(timer);
   }
   return terminating.size;
+}
+
+/** Synchronous, for a crash, which must exit without turning the event loop. Errs towards counting. */
+export function threadsThatMayBeStuck(): number {
+  return unsettled.size;
 }
