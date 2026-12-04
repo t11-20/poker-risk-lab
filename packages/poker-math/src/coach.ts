@@ -313,9 +313,6 @@ function validate(input: CoachInput): void {
       );
     }
   }
-  if (input.toCall > input.heroStack) {
-    // Not an error. A short stack's call is capped at the stack, as the engine does.
-  }
   const legal = input.legalActions;
   if (legal !== undefined) {
     if (legal.length === 0) {
