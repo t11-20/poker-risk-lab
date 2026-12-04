@@ -258,10 +258,26 @@ function royalSpot(
   const blanks = [`2${off}`, `7${SUITS[(suitIndex + 2) % 4]}`];
   const board = parseCards([...royalBoard, ...blanks].join(' '));
   const villain = parseCards(`3${off} 4${SUITS[(suitIndex + 3) % 4]}`);
+  const name = `${heldRanks.map((at) => ranks[at]).join('')}${suit} on the ${street}${facing ? ' facing a bet' : ''}`;
+  return playedSpot({ name, hero, villain, board, street, facing, variant });
+}
+
+/** Heads-up at 5/10, 20,000 deep, played check-down to `street`; facing, the big blind bets into the button. */
+function playedSpot(spec: {
+  readonly name: string;
+  readonly hero: readonly [Card, Card];
+  readonly villain: readonly Card[];
+  readonly board: readonly Card[];
+  readonly street: (typeof STREETS)[number];
+  readonly facing: boolean;
+  readonly variant: number;
+  readonly betFraction?: number;
+}): RoyalSpot {
+  const { hero, villain, board, street, facing, variant } = spec;
   const heroSeat = facing ? 0 : 1;
   const started = startHand({
-    handId: `royal-${suit}-${street}-${facing}-${variant}`,
-    roomId: 'royal-property',
+    handId: `fixed-${variant}-${street}-${facing}`,
+    roomId: 'fixed-property',
     handNumber: 1,
     config: { smallBlind: 5, bigBlind: 10, ante: 0, maxSeats: 2, actionTimeoutSeconds: 30 },
     buttonSeat: 0,
@@ -270,7 +286,11 @@ function royalSpot(
     fixedDeck: royalDeck(hero, villain, board, facing),
   });
   let state = started.state;
-  assert.deepEqual(seatAt(state, heroSeat).holeCards, hero, 'the royal deck did not deal the hero its cards');
+  assert.deepEqual(
+    seatAt(state, heroSeat).holeCards,
+    hero,
+    `${spec.name}: the deck did not deal the hero its cards`,
+  );
   const act = (seat: number, action: Action) => {
     state = applyAction(state, seat, action).state;
   };
@@ -284,19 +304,18 @@ function royalSpot(
   if (facing) {
     const bet = legalActions(state, 1).find((entry) => entry.type === 'bet');
     assert.ok(bet?.minTo !== undefined);
-    act(1, { type: 'bet', to: bet.minTo * (2 + (variant % 3)) });
+    const to =
+      spec.betFraction === undefined
+        ? bet.minTo * (2 + (variant % 3))
+        : Math.round(state.potFromPreviousStreets * spec.betFraction);
+    act(1, { type: 'bet', to: Math.max(bet.minTo, to) });
   }
-  assert.equal(state.toAct, heroSeat, 'the royal spot did not leave the hero to act');
-  assert.deepEqual(state.board, board.slice(0, 3 + target), 'the royal deck dealt another board');
-  return {
-    name: `${heldRanks.map((at) => ranks[at]).join('')}${suit} on the ${street}${facing ? ' facing a bet' : ''}`,
-    hero,
-    view: redactFor(state, { viewerSeat: heroSeat }),
-    seat: heroSeat,
-  };
+  assert.equal(state.toAct, heroSeat, `${spec.name}: the hero is not to act`);
+  assert.deepEqual(state.board, board.slice(0, 3 + target), `${spec.name}: the deck dealt another board`);
+  return { name: spec.name, hero, view: redactFor(state, { viewerSeat: heroSeat }), seat: heroSeat };
 }
 
-test('no Legend at any difficulty puts weight on folding a royal flush to a bet — proved (exhaustive over 12 profiles × 3 difficulties × 3 streets × 4 suits)', (t) => {
+test('no Legend at any difficulty puts weight on folding a royal flush to a bet — proved (exhaustive over 12 profiles × 3 difficulties × 3 streets × 4 suits, one royal holding each)', (t) => {
   let checked = 0;
   for (const [suitIndex] of SUITS.entries()) {
     for (const street of STREETS) {
@@ -325,6 +344,70 @@ test('no Legend at any difficulty puts weight on folding a royal flush to a bet 
   }
   reach(checked, 432, 'royal-flush decisions facing a bet');
   t.diagnostic(`decisions ${checked}`);
+});
+
+/** Made hands near the bar: the nut flush 154f59e measured, and weaker flushes and sets below and above it. */
+const NEAR_BAR_SPOTS = [
+  ['Ah 5h', 'Kh 9h 2h 3c 8d'],
+  ['Ah 4h', 'Kh 9h 2h 3c 8d'],
+  ['Qh Jh', 'Kh 9h 2h 3c 8d'],
+  ['9c 9d', 'Kh 9h 2s 3c 8d'],
+  ['Kc Kd', 'Kh 9h 2s 3c 8d'],
+  ['8h 7h', 'Kh 9h 2h 3c 8d'],
+] as const;
+
+test(`facing a bet, a fold is funded below nine in ten equity and never above it — property-tested (${NEAR_BAR_SPOTS.length} made hands × flop and river × 12 profiles, difficulties in rotation)`, (t) => {
+  let above = 0;
+  let below = 0;
+  for (const [index, [heroText, boardText]] of NEAR_BAR_SPOTS.entries()) {
+    for (const street of ['flop', 'river'] as const) {
+      const hero = parseCards(heroText) as unknown as [Card, Card];
+      const board = parseCards(boardText);
+      const used = new Set([...hero, ...board]);
+      const villain = Array.from({ length: 52 }, (_, card) => card)
+        .filter((card) => !used.has(card))
+        .slice(0, 2);
+      const spot = playedSpot({
+        name: `${heroText} on ${boardText
+          .split(' ')
+          .slice(0, 3 + STREETS.indexOf(street))
+          .join(' ')}`,
+        hero,
+        villain,
+        board,
+        street,
+        facing: true,
+        variant: index,
+        betFraction: 0.5,
+      });
+      for (const [profileIndex] of PROFILES.entries()) {
+        for (const difficulty of [DIFFICULTIES[(profileIndex + index) % 3] as Difficulty]) {
+          const decision = decideAt(
+            { seed: index, seat: spot.seat, holeCards: spot.hero, view: spot.view },
+            profileIndex,
+            difficulty,
+            index * 97 + profileIndex,
+          );
+          const fold = decision.distribution.find((entry) => entry.action.type === 'fold');
+          assert.ok(fold);
+          const label = `${spot.name}, ${PROFILES[profileIndex]?.naming.id} @ ${difficulty}, equity ${decision.strength.equity}`;
+          if (decision.strength.equity >= WON_HAND_EQUITY) {
+            assert.equal(fold.probability, 0, `${label}: a won hand folded`);
+            if (decision.strength.equity < 0.99) above += 1;
+          } else {
+            assert.ok(
+              fold.probability >= STATED_NOISE[difficulty] / decision.distribution.length - EPSILON,
+              `${label}: the floor was withheld`,
+            );
+            below += 1;
+          }
+        }
+      }
+    }
+  }
+  reach(above, 40, 'decisions between the bar and certainty, where a fold must be unfunded');
+  reach(below, 10, 'decisions under the bar, where the floor must fund a fold');
+  t.diagnostic(`above ${above}, below ${below}`);
 });
 
 test(`what a decision says is what it did: the named action, its printed share, its traits and its sizes — property-tested (${DECISIONS.length} decisions, the same seeds)`, (t) => {
