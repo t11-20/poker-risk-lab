@@ -6,8 +6,10 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   AGE_GATE_PAGES,
   ageGateSkipLine,
@@ -2045,5 +2047,33 @@ describe('a page that ignores the reader text size', () => {
     assert.deepEqual(at(32, 2), []);
     assert.deepEqual(at(24, 1.5), []);
     assert.deepEqual(at(16), []);
+  });
+});
+
+describe('the lesson whose title has the longest word', () => {
+  it('is measured at 360px with 200% text, where its finish button overflowed (REGRESSION)', () => {
+    // The button cannot be narrower than that word. `product-counts` keeps the lesson's body bundled.
+    const dataDir = join(
+      dirname(fileURLToPath(import.meta.url)),
+      '..',
+      'packages',
+      'content',
+      'data',
+      'lessons',
+    );
+    const lessons = readdirSync(dataDir)
+      .filter((name) => name.endsWith('.json'))
+      .flatMap((name) => JSON.parse(readFileSync(join(dataDir, name), 'utf8')));
+    assert.ok(
+      lessons.length >= 17,
+      `only ${lessons.length} lesson(s) read; a sweep of nothing is not a pass`,
+    );
+    const longestWord = (title) => Math.max(...title.split(/\s+|(?<=-)/u).map((word) => word.length));
+    const widest = lessons.reduce((a, b) => (longestWord(b.title) > longestWord(a.title) ? b : a));
+    const route = `/learn/${widest.id}`;
+    const cell = sweepMatrix(parseArgs([], {})).find(
+      (c) => c.route === route && c.width === 360 && c.scale === 2,
+    );
+    assert.ok(cell, `${route} is not in the default sweep at 360px with 200% text`);
   });
 });
