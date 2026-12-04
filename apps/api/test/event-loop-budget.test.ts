@@ -63,8 +63,9 @@ function threadCpuMs(): number {
 }
 
 /**
- * The window closes with a yield, because a stall is only observable once the loop turns again.
- * Disabling the probe in the same tick reports `0.0 ms` for a 180 ms block.
+ * The window closes on the next tick, because a stall is only observable once the loop turns again.
+ * Disabling the probe in the same tick reports `0.0 ms` for a 180 ms block, and closing on a
+ * `setImmediate` missed a 90 ms block that ended in the timers phase.
  */
 async function whileWatchingTheLoop<T>(work: () => Promise<T> | T): Promise<Watched<T>> {
   const gaps: number[] = [];
@@ -73,6 +74,7 @@ async function whileWatchingTheLoop<T>(work: () => Promise<T> | T): Promise<Watc
   histogram.enable();
   let previous = performance.now();
   let previousCpu = threadCpuMs();
+  let onTick: (() => void) | undefined;
   const ticker = setInterval(() => {
     const now = performance.now();
     const cpu = threadCpuMs();
@@ -80,11 +82,14 @@ async function whileWatchingTheLoop<T>(work: () => Promise<T> | T): Promise<Watc
     worstGapCpuMs = Math.max(worstGapCpuMs, cpu - previousCpu);
     previous = now;
     previousCpu = cpu;
+    onTick?.();
   }, TICK_MS);
   try {
     await yieldToTheLoop();
     const result = await work();
-    await yieldToTheLoop();
+    await new Promise<void>((resolve) => {
+      onTick = resolve;
+    });
     return {
       result,
       probe: {
