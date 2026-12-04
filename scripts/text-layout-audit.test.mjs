@@ -1355,7 +1355,7 @@ describe('a sweep of nothing is not a pass', () => {
     assert.match(problems[0], /only 2 of 210 page measurement/u);
   });
 
-  it('refuses a sweep that asked for nothing, or reports no matrix at all', () => {
+  it('refuses a sweep that asked for nothing, or reports no matrix at all [empty subject: verdict]', () => {
     const empty = {
       ...healthy,
       measurements: 0,

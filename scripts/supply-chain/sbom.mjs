@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Gate, lockfileText, REPO_ROOT, resolvedGraph, runGate } from './lib.mjs';
+import { Gate, lockfileText, REPO_ROOT, requireResolvedPackages, resolvedGraph, runGate } from './lib.mjs';
 import { parseLockPackages } from './lockfile-integrity.mjs';
 
 const gate = new Gate('sbom');
@@ -41,6 +41,7 @@ function purlFor(name, version) {
 
 await runGate(gate, () => {
   const { packages, edges, workspaceProjects } = resolvedGraph();
+  if (!requireResolvedPackages(gate, packages, 'the SBOM')) return;
   const lock = parseLockPackages(lockfileText());
   const rootManifest = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
 

@@ -48,7 +48,7 @@ describe('--offline', () => {
 });
 
 describe('gate inventory', () => {
-  it('runs every gate script in the directory', () => {
+  it('runs every gate script in the directory [empty subject: inventory]', () => {
     // Fails when a new *.mjs gate is added without being wired into the audit.
     const source = readFileSync(AUDIT, 'utf8');
     const wired = new Set([...source.matchAll(/file:\s*'([^']+\.mjs)'/g)].map((m) => m[1]));
@@ -64,6 +64,7 @@ describe('gate inventory', () => {
     const onDisk = readdirSync(HERE)
       .filter((n) => n.endsWith('.mjs') && !n.endsWith('.test.mjs') && !notGates.has(n))
       .sort();
+    assert.ok(onDisk.length >= 15, `found ${onDisk.length} gate scripts on disk`);
 
     assert.deepEqual(
       [...wired].sort(),
@@ -74,7 +75,7 @@ describe('gate inventory', () => {
 
   it('has a test for every gate, or names the gap out loud', () => {
     // A ratchet. A new untested gate fails, and so does closing a gap without shortening the list.
-    const KNOWN_UNTESTED = ['repo-hygiene', 'osv-scan'];
+    const KNOWN_UNTESTED = ['repo-hygiene'];
 
     const source = readFileSync(AUDIT, 'utf8');
     const wired = [...source.matchAll(/file:\s*'([^']+)\.mjs'/g)].map((m) => m[1]);

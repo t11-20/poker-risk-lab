@@ -20,6 +20,7 @@ import {
   installedManifests,
   lockfileText,
   REPO_ROOT,
+  requireResolvedPackages,
   requireStoreCoverage,
   resolvedGraph,
   runGate,
@@ -293,6 +294,7 @@ export function runDepShapesGate() {
     checkLockfileShape(gate, lockfileText());
 
     const { packages, workspaceProjects } = resolvedGraph();
+    requireResolvedPackages(gate, packages, 'the resolution-host check');
     checkResolutionHosts(gate, packages);
 
     const installed = installedManifests();
