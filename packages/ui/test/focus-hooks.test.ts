@@ -4,7 +4,10 @@
  */
 
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { createChangeWatch } from '../src/focus-on-change.ts';
 import { browserAbandonedFocus, createFocusRescue } from '../src/focus-rescue.ts';
 
@@ -132,7 +135,48 @@ describe('browserAbandonedFocus', () => {
       false,
     );
   });
+
+  it('is the only place that decides the caret was abandoned', () => {
+    // A local copy of this predicate is how LiveTable's rescue missed `<html>` (fix 3a83b61c).
+    const ui = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+    const web = resolve(ui, '..', '..', '..', 'apps', 'web', 'src');
+    const files = [ui, web].flatMap((root) =>
+      readdirSync(root, { recursive: true, encoding: 'utf8' })
+        .filter((file) => /\.tsx?$/u.test(file))
+        .map((file) => join(root, file)),
+    );
+    const own = join(ui, 'focus-rescue.ts');
+    const reading = files.filter((file) => readFileSync(file, 'utf8').includes('activeElement'));
+    // A sweep of nothing is not a pass, and the detector must still see the one real definition.
+    assert.ok(
+      files.length > 100 && reading.length >= 5,
+      `swept ${files.length} files, ${reading.length} reading`,
+    );
+    assert.equal(abandonedFocusChecks(readFileSync(own, 'utf8')).length, 2);
+    for (const file of reading.filter((path) => path !== own)) {
+      assert.deepEqual(
+        abandonedFocusChecks(readFileSync(file, 'utf8')),
+        [],
+        `${file} compares the caret with <body> or <html> itself; call browserAbandonedFocus instead`,
+      );
+    }
+  });
 });
+
+/** Comparisons of `document.activeElement`, or a name bound to it, with `document.body` or `<html>`. */
+function abandonedFocusChecks(source: string): readonly string[] {
+  // `const active = document.activeElement` and `const { activeElement: active } = document` alike.
+  const bound =
+    /\b(?:const|let)\s+(?:(\w+)\s*=\s*document\.activeElement\b|\{[^}]*?\bactiveElement(?:\s*:\s*(\w+))?[^}]*\}\s*=\s*document\b)/gu;
+  const names = [...source.matchAll(bound)].map((match) => match[1] ?? match[2] ?? 'activeElement');
+  const caret = ['document\\.activeElement', ...names.map((name) => `\\b${name}`)].join('|');
+  const root = 'document\\.(?:body|documentElement)\\b';
+  const comparison = new RegExp(
+    `(?:${caret})\\s*[!=]==?\\s*${root}|${root}\\s*[!=]==?\\s*(?:${caret})\\b`,
+    'gu',
+  );
+  return [...source.matchAll(comparison)].map((match) => match[0]);
+}
 
 describe('createChangeWatch', () => {
   it('never reports the value it started from, so the first render takes no focus', () => {

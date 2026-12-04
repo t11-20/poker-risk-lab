@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { parseWorkflow } from './release-gate-coverage.mjs';
 import {
   auditReviewSeats,
   classifyGuestLimit,
@@ -687,4 +688,45 @@ describe('liveHandTruth', () => {
     ]);
     assert.deepEqual(truth.shownSeats, [1], 'an entry with no seat exempts nothing');
   });
+});
+
+/** The steps of a parsed job, each as its lines, split at the six-space `- ` that opens a step. */
+function stepsOf(job) {
+  const steps = [];
+  for (const line of job.body) {
+    if (/^ {6}- /u.test(line)) steps.push([]);
+    steps.at(-1)?.push(line);
+  }
+  return steps;
+}
+
+// The end-to-end job once started only the API, so sections 10 and 11 warned and `--strict` failed it
+// on every run (fix f5c41437). Dropping `--strict` instead would leave those sections unrun.
+describe('a workflow that runs the strict smoke test serves the rendered web origin first', () => {
+  const jobs = ['ci.yml', 'release.yml'].flatMap((file) => [
+    ...parseWorkflow(readFileSync(join(REPO_ROOT, '.github', 'workflows', file), 'utf8')).values(),
+  ]);
+  const strict = jobs.filter((job) =>
+    stepsOf(job).some((step) => /pnpm run test:smoke\b.*--strict/u.test(step.join('\n'))),
+  );
+
+  it('finds the job it is about', () => {
+    assert.ok(jobs.length >= 4, `parsed ${jobs.length} jobs`);
+    assert.ok(strict.length >= 1, 'no workflow runs `pnpm run test:smoke -- --strict` any more');
+  });
+
+  for (const job of strict) {
+    it(`${job.id}: builds the web app, then starts it on the smoke test's web origin, then smokes`, () => {
+      const steps = stepsOf(job).map((step) => step.join('\n'));
+      const smoke = steps.findIndex((step) => /pnpm run test:smoke\b.*--strict/u.test(step));
+      const start = steps.findIndex((step) => /pnpm --filter @prl\/web start\b/u.test(step));
+      const build = steps.findIndex((step) => /pnpm run build(?![\w:-])/u.test(step));
+      assert.ok(start >= 0 && start < smoke, 'no step starts the web app before the strict smoke test');
+      assert.ok(build >= 0 && build < start, '`next start` needs `pnpm run build`, not only build:packages');
+      const origin = job.body.map((line) => /^ {6}PRL_WEB_ORIGIN:\s*(\S+)/u.exec(line)?.[1]).find(Boolean);
+      const port = /^ {10}PORT:\s*'?(\d+)'?/mu.exec(steps[start] ?? '')?.[1];
+      const expected = new URL(origin ?? parseArgs([], EMPTY_ENV).webOrigin).port || '80';
+      assert.equal(port, expected, 'the web app is not started on the port PRL_WEB_ORIGIN names');
+    });
+  }
 });

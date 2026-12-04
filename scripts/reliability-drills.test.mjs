@@ -622,3 +622,31 @@ describe('the cleanup ledger a drill is handed', () => {
     assert.equal(cleanups.length, 1);
   });
 });
+
+// `pnpm run test:drills` once exited "no DATABASE_URL" as documented, and go-live listed it under the
+// deployment as if it drilled one (fix dd88bb0c).
+describe('the command go-live names for the drills', () => {
+  const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
+  const goLive = readFileSync(join(REPO_ROOT, 'docs', 'production', 'go-live.md'), 'utf8');
+  const drills = readFileSync(join(REPO_ROOT, 'scripts', 'reliability-drills.mjs'), 'utf8');
+
+  it('loads the env file the script refuses to run without', () => {
+    assert.match(drills, /no DATABASE_URL/u, 'the script no longer refuses a missing DATABASE_URL');
+    assert.match(
+      pkg.scripts['test:drills'] ?? '',
+      /^node --env-file(?:-if-exists)?=\.env scripts\/reliability-drills\.mjs\b/u,
+      'test:drills does not load .env, so the documented command fails with no DATABASE_URL',
+    );
+  });
+
+  it('says the drills are not a measurement of the deployment, as the script itself does', () => {
+    assert.match(drills, /measuredAgainst: '[^']*; NOT a deployment'/u);
+    const row = goLive.split('\n').find((line) => line.includes('`pnpm run test:drills`'));
+    assert.ok(row !== undefined, 'go-live no longer names `pnpm run test:drills`');
+    assert.match(row, /\*\*This does not test the deployment\*\*/u, row);
+    assert.match(
+      goLive,
+      /\*\*3\.2 is in this section and is not a measurement of what you just deployed\.\*\*/u,
+    );
+  });
+});
