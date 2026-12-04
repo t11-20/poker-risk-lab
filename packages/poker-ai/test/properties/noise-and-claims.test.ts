@@ -735,7 +735,7 @@ test(`what a decision says is what it did: the named action, its printed share, 
 const JITTER_SEEDS = Array.from({ length: 20 }, (_, index) => index + 1);
 /** Raised preflop to 500 and called, so a size is hundreds of chips and a half-chip rounding is noise. */
 const JITTER_PREFLOP_TO = 500;
-/** Unbet made hands the hero opens on: relative strength 0, 0.36 and 0.62 against the assumed range. */
+/** Unbet holdings the hero opens on: king high, an underpair, top pair (relative strength 0, 0.36, 0.62). */
 const WEAKER_SIZING_SPOTS = [
   ['Qc Td', 'Kh 9h 2s 3c 8d', 'river'],
   ['5c 5d', 'Kh 9h 2s 3c 8d', 'flop'],
@@ -762,7 +762,7 @@ function weakerSizingSpot(index: number): RoyalSpot {
   });
 }
 
-test(`a bet size moves by the sizing jitter and no more: high over low within (1 + 25% × variance) / (1 - 25% × variance), and within ±25% × variance of a centre whose strength factor is copied from the policy, on both sides of it — property-tested (12 profiles × (2 royal + ${WEAKER_SIZING_SPOTS.length} weaker made-hand spots) × ${JITTER_SEEDS.length} seeds)`, (t) => {
+test(`a bet size moves by the sizing jitter and no more: high over low within (1 + 25% × variance) / (1 - 25% × variance), and within ±25% × variance of a centre whose strength factor is copied from the policy, on both sides of it — property-tested (12 profiles × (2 royal + ${WEAKER_SIZING_SPOTS.length} weaker holdings) × ${JITTER_SEEDS.length} seeds)`, (t) => {
   const weaker = WEAKER_SIZING_SPOTS.map((_, index) => weakerSizingSpot(index));
   let spreads = 0;
   let below = 0;
@@ -829,7 +829,7 @@ test(`a bet size moves by the sizing jitter and no more: high over low within (1
         high = Math.max(high, size);
         low = Math.min(low, size);
       }
-      // One spot's strength is fixed, so the jitter alone spreads its sizes; this bound uses no copied factor.
+      // A spot's strength is fixed, so the jitter alone spreads its sizes; this bound copies no factor.
       assert.equal(seen.size, 1, `${label}: relative strength moved between seeds`);
       assert.ok(
         (high - 0.5) / (low + 0.5) <= (1 + 0.25 * variance) / (1 - 0.25 * variance),
