@@ -25,6 +25,7 @@ import {
   getSharedPool,
   peekSharedPool,
   sharedPoolReadiness,
+  stopCalculationThreads,
   type WarmupProgress,
   WorkerPool,
 } from '../src/workers/pool.ts';
@@ -339,6 +340,27 @@ describe('warmup is bounded by CPU spent, not by wall time', () => {
       blocked.release();
       await settlesWithin(pool.close(), 5_000);
     }
+  });
+
+  it('counts a terminated thread that cannot stop, so an exit need not wait on it for ever', async () => {
+    const blocked = blockedThreadFixture();
+    const pool = new WorkerPool({ size: 1, timeoutMs: 1_000, workerUrl: blocked.workerUrl });
+    try {
+      // The rejection is the proof the thread is blocked, and `discard` has already let go of it.
+      await assert.rejects(
+        () => settlesWithin(pool.warm({ cpuMs: 15_000, checkIntervalMs: 200, minProgressMs: 5 }), 10_000),
+        rejectsAsTimeout(/did not report its CPU time/),
+      );
+      assert.equal(pool.stats().workers, 0, 'the pool must no longer hold the blocked thread');
+      const started = performance.now();
+      assert.equal(await stopCalculationThreads(300), 1, 'the blocked thread must still count as running');
+      const elapsed = performance.now() - started;
+      assert.ok(elapsed < 1_000, `the wait must be bounded; took ${Math.round(elapsed)} ms`);
+    } finally {
+      blocked.release();
+    }
+    assert.equal(await stopCalculationThreads(5_000), 0, 'a released thread must stop and be forgotten');
+    await settlesWithin(pool.close(), 5_000);
   });
 
   it('fails a thread that keeps gaining CPU but never finishes, at the wall-clock backstop', async () => {
