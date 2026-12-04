@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { breakEnds } from '../src/lib/break-ends.ts';
@@ -32,5 +33,16 @@ describe('breakEnds', () => {
     assert.deepEqual(pieces('--filter'), ['--filter']);
     assert.deepEqual(pieces('http://127.0.0.1'), ['http://127.', '0.', '0.', '1']);
     assert.deepEqual(pieces('@prl/content'), ['@prl/', 'content']);
+  });
+});
+
+describe('BreakableText', () => {
+  it('breaks below 22.5em, or below 24em with breakOnPhone, through the shared media-query hook', () => {
+    const source = readFileSync(new URL('../src/components/BreakableText.tsx', import.meta.url), 'utf8');
+    assert.match(source, /import \{ useMediaQuery \} from '@prl\/ui';/u);
+    assert.match(source, /const COMPACT_QUERY = '\(width < 22\.5em\)';/u);
+    assert.match(source, /const PHONE_QUERY = '\(width < 24em\)';/u);
+    assert.match(source, /useMediaQuery\(breakOnPhone \? PHONE_QUERY : COMPACT_QUERY\)/u);
+    assert.doesNotMatch(source, /matchMedia|useSyncExternalStore/u);
   });
 });
