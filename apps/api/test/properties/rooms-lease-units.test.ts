@@ -1154,6 +1154,156 @@ describe('P15 / ADR 0013: two API processes never both deal one room', databaseO
       );
     });
   });
+
+  it('a release queued behind a slow one never frees a lease taken after it (proved, exhaustive over 295 listed interleavings)', async (t) => {
+    await inRollback(async (tx) => {
+      const roomId = await practiceRoomRow(tx, 'Queued');
+      const record = await roomRecord(tx, roomId);
+      const blocker = await roomRecord(tx, await practiceRoomRow(tx, 'Blocker'));
+      type QueueOp =
+        | { readonly kind: 'open' | 'close'; readonly owner: Owner }
+        | { readonly kind: 'expire' }
+        | { readonly kind: 'flush' };
+      const ops: readonly QueueOp[] = [
+        ...OWNERS.flatMap((owner): QueueOp[] => [
+          { kind: 'open', owner },
+          { kind: 'close', owner },
+        ]),
+        { kind: 'expire' },
+        { kind: 'flush' },
+      ];
+      const [openB, expire] = [pick(ops, 2), pick(ops, 4)];
+      // Up to three operations, then every two-operation continuation of a takeover, which is where the
+      // room is closed by the other process and re-opened at a restarted fence.
+      const listed = [
+        ...sequencesOf(ops, 3),
+        ...[...sequencesOf(ops, 2)]
+          .filter((tail) => tail.length === 2)
+          .map((tail) => [expire, openB, ...tail]),
+      ];
+      let sequences = 0;
+      let heldSkips = 0;
+      let restartedFenceSkips = 0;
+      let staleNoops = 0;
+      for (const sequence of [...listed]) {
+        sequences += 1;
+        await tx`delete from prl.room_ownership where room_id in (${roomId}, ${blocker.id})`;
+        let gateOpen = false;
+        let openGate = (): void => undefined;
+        const gate = new Promise<void>((resolve) => {
+          openGate = resolve;
+        });
+        // A slow DELETE: every release waits on the gate, so a later one's callback has not started.
+        const slow = (ownership: RoomOwnership): RoomOwnership => ({
+          ...ownership,
+          release: async (id, fence) => {
+            if (!gateOpen) await gate;
+            return ownership.release(id, fence);
+          },
+        });
+        const processes = new Map<Owner, Process>([
+          [OWNERS[0], leaseProcess(tx, OWNERS[0], slow)],
+          [OWNERS[1], leaseProcess(tx, OWNERS[1])],
+        ]);
+        const a = processes.get(OWNERS[0]);
+        assert.ok(a !== undefined);
+        await a.registry.open({ record: blocker });
+        a.registry.close(blocker.id);
+        await a.registry.open({ record });
+        a.registry.close(roomId);
+
+        const model: LeaseModel = { holder: { owner: OWNERS[0], fence: 1, renewing: true } };
+        const serving = new Map<Owner, number | null>(OWNERS.map((owner) => [owner, null]));
+        let queued: number[] = [1];
+        const trail: string[] = ['openA', 'closeA (queued)'];
+        const flush = async (): Promise<void> => {
+          if (gateOpen) return;
+          gateOpen = true;
+          openGate();
+          await releasesSettled(a);
+          // A queued release names one generation, and never touches a room this process holds again.
+          for (const fence of queued) {
+            const mine = serving.get(OWNERS[0]) ?? null;
+            const named = model.holder?.owner === OWNERS[0] && model.holder.fence === fence;
+            if (mine !== null) {
+              heldSkips += 1;
+              if (named) restartedFenceSkips += 1;
+            } else if (named) model.holder = null;
+            else staleNoops += 1;
+          }
+          queued = [];
+        };
+        const check = async (label: string): Promise<void> => {
+          const row = await leaseRow(tx, roomId);
+          const holder =
+            model.holder === null ? null : { owner: model.holder.owner, fence: model.holder.fence };
+          assert.deepEqual(row, holder, `${label}: the lease row`);
+          for (const [owner, process] of processes) {
+            const fence = serving.get(owner) ?? null;
+            assert.equal(process.registry.get(roomId) !== null, fence !== null, `${label}: ${owner} serving`);
+            assert.equal(process.registry.leaseFor(roomId)?.fence ?? null, fence, `${label}: ${owner} lease`);
+          }
+        };
+        await check(trail.join(', '));
+        for (const op of sequence) {
+          const who = op.kind === 'open' || op.kind === 'close' ? (op.owner === OWNERS[0] ? 'A' : 'B') : '';
+          trail.push(`${op.kind}${who}`);
+          const label = trail.join(', ');
+          if (op.kind === 'expire') {
+            if (model.holder !== null) model.holder.renewing = false;
+            await stopRenewing(tx, roomId);
+          } else if (op.kind === 'flush') {
+            await flush();
+          } else {
+            const process = processes.get(op.owner);
+            assert.ok(process !== undefined);
+            const mine = serving.get(op.owner) ?? null;
+            if (op.kind === 'open') {
+              const expected = mine ?? modelAcquire(model, op.owner);
+              const opened = await process.registry.open({ record }).then(
+                () => true,
+                (error: unknown) => {
+                  assert.ok(
+                    error instanceof AppError && error.code === 'room_owned_elsewhere',
+                    String(error),
+                  );
+                  return false;
+                },
+              );
+              assert.equal(opened, expected !== null, `${label}: open`);
+              serving.set(op.owner, expected);
+            } else {
+              process.registry.close(roomId);
+              serving.set(op.owner, null);
+              if (process === a && !gateOpen) {
+                if (mine !== null) queued.push(mine);
+              } else {
+                await releasesSettled(process);
+                if (mine !== null && model.holder?.owner === op.owner && model.holder.fence === mine) {
+                  model.holder = null;
+                }
+              }
+            }
+          }
+          await check(label);
+        }
+        trail.push('flush');
+        await flush();
+        await check(trail.join(', '));
+        assert.equal(await leaseRow(tx, blocker.id), null, `${trail.join(', ')}: the slow release never ran`);
+        for (const process of processes.values()) await process.registry.shutdown();
+      }
+      assert.equal(sequences, 1 + 6 + 36 + 216 + 36);
+      t.diagnostic(
+        `${heldSkips} releases skipped for a held room, ${restartedFenceSkips} at a restarted fence, ${staleNoops} stale`,
+      );
+      assert.deepEqual(
+        { heldSkips, restartedFenceSkips, staleNoops },
+        { heldSkips: 75, restartedFenceSkips: 1, staleNoops: 61 },
+        'a held room, a restarted fence and a stale generation were all reached',
+      );
+    });
+  });
 });
 
 const FRIENDS_TABLE = {
