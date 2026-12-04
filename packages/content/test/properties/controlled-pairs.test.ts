@@ -1,8 +1,11 @@
 /**
  * Property P12: a scenario that says its companion changes "only" one thing is compared with that
  * companion on every field. Companions are scenarios dealing hero the same cards on the same board. A claim
- * names a family of things that may move together (more chips behind also moves the price); anything
- * outside the family that differs makes the claim false. Every string in the scenario is read for claims.
+ * names a family of fields that may differ; anything outside it that differs makes the claim false. A bet
+ * moves its bettor's chips from behind into the street without changing what they started it with, so
+ * stacks are judged by street-start chips. The pot before the street is neither depth nor price: with the
+ * bet fixed it moves both the price and the stack-to-pot ratio. Every string in the scenario is read for
+ * claims.
  * The prose, `topic`, `difficulty`, `expectedInsight` and `glossaryTerms` describe the lesson, not the spot,
  * and may differ under any claim. Seat claims are not read here (see the report).
  */
@@ -19,6 +22,8 @@ type Aspect =
   | 'profile'
   | 'depth'
   | 'price'
+  | 'pot'
+  | 'action on the street'
   | 'seat'
   | 'street'
   | 'blinds'
@@ -28,10 +33,10 @@ type Aspect =
   | 'actions evaluated'
   | 'players';
 
-/** What a claim of each family allows to differ. Depth and price move each other's chips. */
+/** What a claim of each family allows to differ. */
 const FAMILIES: readonly { family: string; words: RegExp; allows: readonly Aspect[] }[] = [
-  { family: 'depth', words: /\b(?:depth|money behind|stacks?)\b/u, allows: ['depth', 'price'] },
-  { family: 'price', words: /\b(?:price|size of the bet|bet size)\b/u, allows: ['price', 'depth'] },
+  { family: 'depth', words: /\b(?:depth|money behind|stacks?)\b/u, allows: ['depth'] },
+  { family: 'price', words: /\b(?:price|size of the bet|bet size)\b/u, allows: ['price'] },
   {
     family: 'range',
     words: /\b(?:range|knowledge of the opponent's hand)\b/u,
@@ -41,6 +46,9 @@ const FAMILIES: readonly { family: string; words: RegExp; allows: readonly Aspec
 
 const heroOf = (scenario: Scenario): string =>
   scenario.seats.find((seat) => seat.isHero === true)?.holeCards ?? '';
+
+const streetStart = (scenario: Scenario, seat: ScenarioSeat): number =>
+  seat.stack + (scenario.committedThisStreet?.[seat.seat] ?? 0);
 
 function combosOf(spec: RangeSpec): string {
   if (spec.kind === 'exact') return `exactly ${spec.cards}`;
@@ -55,7 +63,7 @@ function combosOf(spec: RangeSpec): string {
  * Every field, by what a difference in it changes. A mapped type over every key, so a field added to
  * `Scenario` does not compile until it is placed here. `seats` is split per seat below.
  */
-const FIELD: { readonly [K in keyof Scenario]-?: Aspect | 'lesson' | 'seats' } = {
+const FIELD: { readonly [K in keyof Scenario]-?: Aspect | 'lesson' | 'seats' | 'chips' } = {
   id: 'lesson',
   title: 'lesson',
   topic: 'lesson',
@@ -73,8 +81,8 @@ const FIELD: { readonly [K in keyof Scenario]-?: Aspect | 'lesson' | 'seats' } =
   buttonSeat: 'button',
   seats: 'seats',
   board: 'deal',
-  potBeforeStreet: 'depth',
-  committedThisStreet: 'price',
+  potBeforeStreet: 'pot',
+  committedThisStreet: 'chips',
   street: 'street',
   toCall: 'price',
   opponentRange: 'range',
@@ -85,17 +93,40 @@ const FIELD: { readonly [K in keyof Scenario]-?: Aspect | 'lesson' | 'seats' } =
 
 /** A seat field's aspect, which for the label and cards depends on whose seat it is. */
 const SEAT_FIELD: {
-  readonly [K in keyof ScenarioSeat]-?: Aspect | ((seat: ScenarioSeat) => Aspect);
+  readonly [K in keyof ScenarioSeat]-?: Aspect | 'chips' | ((seat: ScenarioSeat) => Aspect);
 } = {
   seat: 'players',
   isHero: 'seat',
   folded: 'players',
-  stack: 'depth',
+  // Read as street-start chips and committedThisStreet, which between them explain it.
+  stack: 'chips',
   label: (seat) => (seat.isHero === true ? 'seat' : 'profile'),
   // Hero's cards are the same in both by construction, so a difference here means hero moved seat.
   holeCards: (seat) => (seat.isHero === true ? 'seat' : 'profile'),
   profile: 'profile',
 };
+
+const committed = (scenario: Scenario, seat: number): number => scenario.committedThisStreet?.[seat] ?? 0;
+
+/**
+ * Every seat holding the street's largest commitment, hero included. A price claim resizes that bet only when
+ * the same seats hold it on both sides and hero is not one: a tie broken by a raise is new action.
+ */
+function leaders(scenario: Scenario): Set<number> {
+  const top = Math.max(0, ...scenario.seats.map((seat) => committed(scenario, seat.seat)));
+  return new Set(
+    scenario.seats
+      .filter((seat) => top > 0 && committed(scenario, seat.seat) === top)
+      .map((seat) => seat.seat),
+  );
+}
+
+function bettors(a: Scenario, b: Scenario): Set<number> {
+  const [left, right] = [leaders(a), leaders(b)];
+  const hero = a.seats.find((seat) => seat.isHero === true)?.seat;
+  const sameSeats = left.size === right.size && [...left].every((seat) => right.has(seat));
+  return sameSeats && (hero === undefined || !left.has(hero)) ? left : new Set();
+}
 
 function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -106,15 +137,16 @@ function differences(a: Scenario, b: Scenario): Set<Aspect> {
   const found = new Set<Aspect>();
   for (const key of Object.keys(FIELD) as (keyof Scenario)[]) {
     const aspect = FIELD[key];
-    if (aspect === 'lesson' || aspect === 'seats') continue;
+    if (aspect === 'lesson' || aspect === 'seats' || aspect === 'chips') continue;
     const differs =
       key === 'opponentRange'
         ? combosOf(a.opponentRange) !== combosOf(b.opponentRange)
-        : key === 'committedThisStreet'
-          ? !same(a.committedThisStreet ?? {}, b.committedThisStreet ?? {})
+        : key === 'ante'
+          ? (a.ante ?? 0) !== (b.ante ?? 0)
           : !same(a[key], b[key]);
     if (differs) found.add(aspect);
   }
+  const bettorSeats = bettors(a, b);
   const seatNumbers = new Set([...a.seats, ...b.seats].map((seat) => seat.seat));
   for (const number of seatNumbers) {
     const left = a.seats.find((seat) => seat.seat === number);
@@ -123,12 +155,14 @@ function differences(a: Scenario, b: Scenario): Set<Aspect> {
       found.add('players');
       continue;
     }
+    if (streetStart(a, left) !== streetStart(b, right)) found.add('depth');
+    if (committed(a, number) !== committed(b, number)) {
+      found.add(bettorSeats.has(number) ? 'price' : 'action on the street');
+    }
     for (const key of Object.keys(SEAT_FIELD) as (keyof ScenarioSeat)[]) {
-      if (same(left[key], right[key])) continue;
-      for (const seat of [left, right]) {
-        const rule = SEAT_FIELD[key];
-        found.add(typeof rule === 'function' ? rule(seat) : rule);
-      }
+      const rule = SEAT_FIELD[key];
+      if (rule === 'chips' || same(left[key], right[key])) continue;
+      for (const seat of [left, right]) found.add(typeof rule === 'function' ? rule(seat) : rule);
     }
   }
   return found;
@@ -235,7 +269,7 @@ function scenarioIn(bundle: Mutable<ContentBundle>, id: string): Mutable<Scenari
   return found;
 }
 
-test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere in a scenario, is true of every field of its companion that sets the spot, the lesson fields named in the header excepted (proved (exhaustive over every such sentence in every string of every shipped pair of scenarios dealing hero the same cards on the same board))', () => {
+test("P12: under a sentence of an \"only <depth, price or range word>\" shape, anywhere in a scenario, every field of the spot equals its companion's except: for a price claim, toCall, the committedThisStreet of the seats holding the street's largest commitment, when the same seats hold it on both sides and hero is not among them, and the stack behind of a seat whose street-start chips (stack + committedThisStreet) are unchanged, so potBeforeStreet, the street-start chips of every seat and the committedThisStreet of hero and of every other seat are equal; for a depth claim, the street-start chips of any seat, so potBeforeStreet, toCall and the committedThisStreet of every seat are equal; for a range claim, opponentRange, every profile and the opponents' labels and hole cards; committedThisStreet is compared seat by seat and ante as a number, a missing entry read as 0, and the lesson fields named in the header may differ under any claim (proved (exhaustive over every such sentence in every string of every shipped pair of scenarios dealing hero the same cards on the same board))", () => {
   const { problems, pairs, claims, fields } = isolationProblems(content());
   assert.deepEqual(problems, []);
   assert.ok(pairs >= 5, `companion pairs read: ${pairs}, floor 5`);
@@ -246,6 +280,17 @@ test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere 
     const scenario = scenarioIn(bundle, id);
     scenario.reasoning = `${scenario.reasoning} ${text}`;
   };
+  const depthPair = (deepen: (deep: Mutable<Scenario>) => void) => (bundle: Mutable<ContentBundle>) => {
+    const shallow = structuredClone(scenarioIn(bundle, 'eq-flush-draw-turn-small-bet'));
+    for (const seat of shallow.seats) if (seat.isHero === true) seat.holeCards = 'QhTh';
+    const deep = structuredClone(shallow);
+    shallow.id = 'control-shallow';
+    deep.id = 'control-deep';
+    deepen(deep);
+    deep.reasoning = `${deep.reasoning} The two spots differ in only the depth.`;
+    assert.equal(claimsOf(deep, shallow).length, 1, 'the depth claim is read');
+    bundle.scenarios.push(shallow, deep);
+  };
   const controls: [string, (bundle: Mutable<ContentBundle>) => void, RegExp | null][] = [
     [
       'b9ad2fd235a9: the deep SPR spot said to change only the depth',
@@ -253,7 +298,7 @@ test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere 
         'rk-low-spr-commit-top-pair',
         'The next scenario keeps the hand and the board identical while changing only the depth.',
       ),
-      /rk-low-spr-commit-top-pair: says only the depth changes .* but the range differs/u,
+      /rk-low-spr-commit-top-pair: says only the depth changes .* but the (?:pot and )?price and range (?:and action on the street )?differ/u,
     ],
     [
       'b9ad2fd235a9: only the money behind it differs',
@@ -261,7 +306,7 @@ test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere 
         'rk-high-spr-same-top-pair',
         'Ace-king on this flop is the same hand at both depths; only the money behind it differs.',
       ),
-      /rk-high-spr-same-top-pair: says only the depth changes .* but the range differs/u,
+      /rk-high-spr-same-top-pair: says only the depth changes .* but the (?:pot and )?price and range (?:and action on the street )?differ/u,
     ],
     [
       'a range pair said to change only the price',
@@ -294,6 +339,36 @@ test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere 
       /says only the range changes .* but the opponent response differs/u,
     ],
     [
+      'hero ten times deeper on a pair that says only the price changes',
+      (bundle) => {
+        const hero = scenarioIn(bundle, 'eq-flush-draw-turn-overbet').seats.find((seat) => seat.isHero);
+        assert.ok(hero !== undefined);
+        hero.stack = 5000;
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the depth differs/u,
+    ],
+    [
+      'a bigger pot on a pair that says only the price changes',
+      (bundle) => {
+        scenarioIn(bundle, 'eq-flush-draw-turn-overbet').potBeforeStreet = 600;
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the pot differs/u,
+    ],
+    [
+      'the bettor started the street deeper, stack behind unchanged, on a pair that says only the price changes',
+      (bundle) => {
+        const bettor = scenarioIn(bundle, 'eq-flush-draw-turn-overbet').seats.find((seat) => seat.seat === 5);
+        assert.ok(bettor !== undefined);
+        bettor.stack = 475;
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the depth differs/u,
+    ],
+    [
+      'a pair whose bet differs said to change only the depth',
+      appended('eq-flush-draw-turn-overbet', 'The two spots differ in only the depth.'),
+      /eq-flush-draw-turn-overbet: says only the depth changes .* but the price differs/u,
+    ],
+    [
       'a field no table places',
       (bundle) => {
         Object.assign(scenarioIn(bundle, 'eq-second-pair-vs-wide-range'), { timeBank: 30 });
@@ -303,6 +378,127 @@ test('P12: a sentence of an "only <depth, price or range word>" shape, anywhere 
     [
       'control that must pass: a range pair said to change only the range',
       appended('eq-second-pair-vs-wide-range', 'The board is identical; only the range differs.'),
+      null,
+    ],
+    [
+      'pot and stacks doubled with the bet fixed, said to change only the depth: 25 to call into 170 becomes 25 into 290',
+      depthPair((deep) => {
+        deep.potBeforeStreet *= 2;
+        deep.facingAction = 'The button bets 25 into a pot of 240.';
+        for (const seat of deep.seats) seat.stack *= 2;
+      }),
+      /control-deep: says only the depth changes .* but the pot differs/u,
+    ],
+    [
+      'hero bets 60 and the button raises to 240, against a plain 25 bet, said to change only the price',
+      (bundle) => {
+        const raised = scenarioIn(bundle, 'eq-flush-draw-turn-overbet');
+        const hero = raised.seats.find((seat) => seat.isHero === true);
+        assert.ok(hero !== undefined);
+        hero.stack = 440;
+        raised.committedThisStreet = { [hero.seat]: 60, 5: 240 };
+        raised.toCall = 180;
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the action on the street differs/u,
+    ],
+    [
+      'an overcall in front of hero on one side only, said to change only the price',
+      (bundle) => {
+        for (const id of ['eq-flush-draw-turn-small-bet', 'eq-flush-draw-turn-overbet']) {
+          scenarioIn(bundle, id).seats.push({ seat: 0, label: 'SB', stack: 500, profile: 'calling-station' });
+        }
+        const overcalled = scenarioIn(bundle, 'eq-flush-draw-turn-overbet');
+        overcalled.committedThisStreet = { 0: 240, 5: 240 };
+        const caller = overcalled.seats.find((seat) => seat.seat === 0);
+        assert.ok(caller !== undefined);
+        caller.stack = 260;
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the action on the street differs/u,
+    ],
+    [
+      'hero has matched the bet on both sides, said to change only the price: hero is never the bettor',
+      (bundle) => {
+        for (const [id, bet] of [
+          ['eq-flush-draw-turn-small-bet', 25],
+          ['eq-flush-draw-turn-overbet', 240],
+        ] as const) {
+          const scenario = scenarioIn(bundle, id);
+          const hero = scenario.seats.find((seat) => seat.isHero === true);
+          assert.ok(hero !== undefined);
+          hero.stack = 500 - bet;
+          scenario.committedThisStreet = { [hero.seat]: bet, 5: bet };
+          scenario.toCall = 0;
+        }
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the action on the street differs/u,
+    ],
+    [
+      'a third seat that called the bet raises it on the other side, said to change only the price: a tie broken by a raise',
+      (bundle) => {
+        for (const [id, own, top] of [
+          ['eq-flush-draw-turn-small-bet', 25, 25],
+          ['eq-flush-draw-turn-overbet', 25, 240],
+        ] as const) {
+          const scenario = scenarioIn(bundle, id);
+          scenario.seats.push({ seat: 0, label: 'SB', stack: 500 - own, profile: 'calling-station' });
+          scenario.committedThisStreet = { 0: own, 5: top };
+        }
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the action on the street differs/u,
+    ],
+    [
+      'hero leads 60 and the button calls on one side and raises to 240 on the other, said to change only the price',
+      (bundle) => {
+        for (const [id, top] of [
+          ['eq-flush-draw-turn-small-bet', 60],
+          ['eq-flush-draw-turn-overbet', 240],
+        ] as const) {
+          const scenario = scenarioIn(bundle, id);
+          const hero = scenario.seats.find((seat) => seat.isHero === true);
+          const button = scenario.seats.find((seat) => seat.seat === 5);
+          assert.ok(hero !== undefined && button !== undefined);
+          hero.stack = 440;
+          button.stack = 500 - top;
+          scenario.committedThisStreet = { [hero.seat]: 60, 5: top };
+          scenario.toCall = top - 60;
+        }
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the action on the street differs/u,
+    ],
+    [
+      'control that must pass: a bet and its call resized together, said to change only the price',
+      (bundle) => {
+        for (const [id, top] of [
+          ['eq-flush-draw-turn-small-bet', 25],
+          ['eq-flush-draw-turn-overbet', 240],
+        ] as const) {
+          const scenario = scenarioIn(bundle, id);
+          scenario.seats.push({ seat: 0, label: 'SB', stack: 500 - top, profile: 'calling-station' });
+          scenario.committedThisStreet = { 0: top, 5: top };
+        }
+      },
+      null,
+    ],
+    [
+      'control that must pass: an explicit ante of 0 on one side of a pair that says only the price changes',
+      (bundle) => {
+        scenarioIn(bundle, 'eq-flush-draw-turn-overbet').ante = 0;
+      },
+      null,
+    ],
+    [
+      'control that must pass: every seat 500 deeper at the start of the street, pot and bet fixed, said to change only the depth',
+      depthPair((deep) => {
+        for (const seat of deep.seats) seat.stack += 500;
+      }),
+      null,
+    ],
+    [
+      'control that must pass: a zero committedThisStreet entry on one side of a pair that says only the range differs',
+      (bundle) => {
+        const scenario = scenarioIn(bundle, 'eq-second-pair-vs-narrow-range');
+        scenario.committedThisStreet = { ...scenario.committedThisStreet, 5: 0 };
+      },
       null,
     ],
     [
