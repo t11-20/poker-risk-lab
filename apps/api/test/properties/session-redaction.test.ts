@@ -207,14 +207,44 @@ function readDescription(text: string): Made | null {
   return null;
 }
 
-/** A description is true of a hand when it names its category and a leading run of its ranks, in order. */
-function describes(text: string, hand: Made): boolean {
+/**
+ * How many ranks a description of `hand` names among the `shown` hands, by the rule `describeAmong`
+ * states: up to the rank that splits it from a shown hand of its category, never fewer than the floor.
+ */
+function namedRanks(hand: Made, shown: readonly Made[]): number {
+  let depth = 0;
+  for (const other of shown) {
+    if (other.category !== hand.category) continue;
+    const at = hand.ranks.findIndex((rank, index) => rank !== other.ranks[index]);
+    if (at >= 0) depth = Math.max(depth, at + 1);
+  }
+  const byCategory = [
+    1 + Math.max(depth - 1, 2),
+    1 + Math.max(depth - 1, 1),
+    depth > 2 ? 3 : 2,
+    depth > 1 ? depth : 1,
+    1,
+    Math.max(depth, 1),
+    2,
+    depth > 1 ? 2 : 1,
+    1,
+  ];
+  return byCategory[hand.category] ?? 0;
+}
+
+/**
+ * A description is true of a hand when it names its category and a leading run of its ranks, in order.
+ * Given the hands shown with it, the run must be exactly as long as they require: a longer one tells the
+ * table about ranks no shown hand explains, such as a folded hand's.
+ */
+function describes(text: string, hand: Made, shown?: readonly Made[]): boolean {
   const said = readDescription(text);
   return (
     said !== null &&
     said.category === hand.category &&
     said.ranks.length >= 1 &&
-    said.ranks.every((rank, index) => rank === hand.ranks[index])
+    said.ranks.every((rank, index) => rank === hand.ranks[index]) &&
+    (shown === undefined || said.ranks.length === namedRanks(hand, shown))
   );
 }
 
@@ -1077,7 +1107,14 @@ test(`every frame each socket received is an allowed shape holding only cards th
               assert.deepEqual(shown.holeCards, pair, `${where}: seat ${shown.seat} shown with another pair`);
               const truth = madeBy(hand, user);
               assert.ok(
-                describes(shown.description, truth),
+                describes(
+                  shown.description,
+                  truth,
+                  showdowns.map((entry) => {
+                    const who = [...hand.seatOf].find(([, seat]) => seat === entry.seat)?.[0] ?? '';
+                    return madeBy(hand, who);
+                  }),
+                ),
                 `${where}: seat ${shown.seat} described as "${shown.description}", not its own hand`,
               );
               assert.ok(
@@ -1142,7 +1179,13 @@ test(`every frame each socket received is an allowed shape holding only cards th
             return (
               said !== null &&
               said[1] === played.displayNames.get(user) &&
-              describes(said[2] ?? '', madeBy(hand, user))
+              describes(
+                said[2] ?? '',
+                madeBy(hand, user),
+                [...hand.pairs.keys()]
+                  .filter((other) => !hand.folded.has(other))
+                  .map((other) => madeBy(hand, other)),
+              )
             );
           };
           // Two players share a name, so each summary is matched to a distinct seat still in.
