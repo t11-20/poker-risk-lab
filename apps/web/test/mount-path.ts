@@ -1,8 +1,9 @@
 /**
  * Whether a JSX element is mounted on every render of a component, read from Next's own SWC parse.
  * A region inserted already holding its sentence is announced by nothing, so the walk only steps where
- * React keeps one element for the component's lifetime: intrinsic children, single-return components,
- * and never through a `{...}` child, a ternary, an early return or a `key`.
+ * React keeps one element for the component's lifetime: intrinsic children, React's fragments and Providers,
+ * single-return components and the children they render bare, never a `{...}` child, a ternary, an early
+ * return or a `key`.
  */
 
 import { createRequire } from 'node:module';
@@ -58,10 +59,14 @@ export function nodesIn(root: unknown, keep: (node: SwcNode) => boolean, ownBody
   return found;
 }
 
-export const elementName = (node: SwcNode): string => {
-  const name = field(field(node, 'opening') ?? node, 'name');
+const jsxName = (name: SwcNode | null): string => {
+  if (name?.type === 'JSXMemberExpression') {
+    return `${jsxName(field(name, 'object'))}.${String(field(name, 'property')?.['value'])}`;
+  }
   return typeof name?.['value'] === 'string' ? name['value'] : '';
 };
+
+export const elementName = (node: SwcNode): string => jsxName(field(field(node, 'opening') ?? node, 'name'));
 
 export const attribute = (element: SwcNode, name: string): SwcNode | null => {
   for (const attr of list(field(element, 'opening'), 'attributes')) {
@@ -86,9 +91,55 @@ function carriesKey(element: SwcNode): boolean {
   );
 }
 
-/** Function components declared at the top of a module, by name. */
+/** Stands for React's own Fragment or a context's Provider, which always render their children. */
+const PASS_THROUGH: SwcNode = { type: 'PassThrough' };
+
+/** The callee's name, `memo` or `React.memo`, as this module wrote it. */
+const calleeName = (call: SwcNode): string => {
+  const callee = field(call, 'callee');
+  if (callee?.type === 'MemberExpression') {
+    return `${String(field(callee, 'object')?.['value'])}.${String(field(callee, 'property')?.['value'])}`;
+  }
+  return String(callee?.['value']);
+};
+
+/**
+ * Function components declared at the top of a module, by name, through `memo` and `forwardRef`; and
+ * React's Fragment and each `createContext()` Provider, bound by this module's own imports, as pass-throughs.
+ */
 export function componentsIn(module: SwcNode): Map<string, SwcNode> {
+  const react = new Map<string, string>();
+  for (const item of list(module, 'body')) {
+    if (!isNode(item) || item.type !== 'ImportDeclaration') continue;
+    if (field(item, 'source')?.['value'] !== 'react' || item['typeOnly'] === true) continue;
+    for (const specifier of list(item, 'specifiers')) {
+      if (!isNode(specifier) || specifier['isTypeOnly'] === true) continue;
+      const local = String(field(specifier, 'local')?.['value']);
+      if (specifier.type === 'ImportSpecifier') {
+        react.set(local, String((field(specifier, 'imported') ?? field(specifier, 'local'))?.['value']));
+      } else {
+        for (const name of ['Fragment', 'createContext', 'memo', 'forwardRef'])
+          react.set(`${local}.${name}`, name);
+      }
+    }
+  }
   const found = new Map<string, SwcNode>();
+  const aliases = new Map<string, string>();
+  for (const [local, name] of react) if (name === 'Fragment') found.set(local, PASS_THROUGH);
+  const unwrap = (init: SwcNode | null, id: string): void => {
+    if (init === null) return;
+    if (NESTED_FUNCTIONS.has(init.type)) found.set(id, init);
+    else if (init.type === 'Identifier') aliases.set(id, String(init['value']));
+    else if (init.type === 'CallExpression') {
+      const wrapper = react.get(calleeName(init));
+      const argument = list(init, 'arguments')[0] as { expression?: unknown } | undefined;
+      const inner = isNode(argument?.expression) ? argument.expression : null;
+      if (wrapper === 'createContext') {
+        found.set(id, PASS_THROUGH);
+        found.set(`${id}.Provider`, PASS_THROUGH);
+      } else if (wrapper === 'memo' || wrapper === 'forwardRef') unwrap(inner, id);
+    }
+  };
   for (const item of list(module, 'body')) {
     if (!isNode(item)) continue;
     const declaration = item.type === 'ExportDeclaration' ? field(item, 'declaration') : item;
@@ -99,13 +150,15 @@ export function componentsIn(module: SwcNode): Map<string, SwcNode> {
       declaration?.type === 'VariableDeclaration' ? declaration : null,
       'declarations',
     )) {
-      const init = isNode(declarator) ? field(declarator, 'init') : null;
-      if (isNode(declarator) && init !== null && NESTED_FUNCTIONS.has(init.type)) {
-        found.set(String(field(declarator, 'id')?.['value']), init);
-      }
+      if (isNode(declarator)) unwrap(field(declarator, 'init'), String(field(declarator, 'id')?.['value']));
     }
   }
-  for (const name of found.keys()) if (!/^[A-Z]/u.test(name)) found.delete(name);
+  for (const [id, target] of aliases) {
+    const component = found.get(target);
+    if (component !== undefined && component !== PASS_THROUGH) found.set(id, component);
+  }
+  // JSX reads a bare lower-case name as an HTML element, whatever the module binds to it.
+  for (const name of found.keys()) if (!name.includes('.') && !/^[A-Z]/u.test(name)) found.delete(name);
   return found;
 }
 
@@ -123,6 +176,43 @@ function rendered(name: string, component: SwcNode): SwcNode | string {
   return `${name} returns a ${expression?.type ?? 'nothing'}, not one element`;
 }
 
+/** Whether `expression` is the `children` prop of `component`, destructured or read off its props. */
+function isChildrenProp(expression: SwcNode | null, component: SwcNode): boolean {
+  const first = list(component, 'params')[0];
+  const pattern =
+    isNode(first) && first.type === 'Parameter' ? field(first, 'pat') : isNode(first) ? first : null;
+  if (pattern?.type === 'Identifier') {
+    return (
+      expression?.type === 'MemberExpression' &&
+      field(expression, 'object')?.['value'] === pattern['value'] &&
+      field(expression, 'property')?.['value'] === 'children'
+    );
+  }
+  const property = list(pattern, 'properties').find(
+    (entry) => isNode(entry) && field(entry, 'key')?.['value'] === 'children',
+  ) as SwcNode | undefined;
+  const local = property === undefined ? null : (field(property, 'value') ?? field(property, 'key'));
+  return (
+    expression?.type === 'Identifier' &&
+    local?.type === 'Identifier' &&
+    local['value'] === expression['value']
+  );
+}
+
+/** The JSX children an element was given, and the frame they are walked in, which is the caller's. */
+interface Slot {
+  readonly element: SwcNode;
+  readonly component: SwcNode;
+  readonly outer: Frame;
+  used: boolean;
+}
+
+/** The components whose own source the walk is inside, and the children the innermost one was given. */
+interface Frame {
+  readonly inside: readonly string[];
+  readonly slot: Slot | null;
+}
+
 /**
  * The elements from `start`'s render down to `target`, each mounted whenever its parent is, or null.
  * `blocked` collects each refused step that led towards `target`, which is what a failure message needs.
@@ -133,8 +223,8 @@ export function mountPath(
   components: ReadonlyMap<string, SwcNode>,
   blocked: string[],
 ): SwcNode[] | null {
-  const entered = new Set<string>();
   const reaching = new Map<SwcNode, boolean>();
+  const unread: string[] = [];
   const leadsTo = (node: SwcNode): boolean => {
     const known = reaching.get(node);
     if (known !== undefined) return known;
@@ -154,31 +244,20 @@ export function mountPath(
     if (leadsTo(towards)) blocked.push(reason);
     return null;
   };
-  const walk = (node: SwcNode, trail: readonly SwcNode[]): SwcNode[] | null => {
-    const here = [...trail, node];
-    if (node.type === 'JSXElement' && carriesKey(node))
-      return refuse(node, `<${elementName(node)}> carries a key`);
-    if (node === target) return here;
-    if (node.type === 'JSXElement') {
-      const name = elementName(node);
-      const component = components.get(name);
-      if (component !== undefined) {
-        if (entered.has(name)) return null;
-        entered.add(name);
-        const root = rendered(name, component);
-        return typeof root === 'string' ? refuse(component, root) : walk(root, here);
-      }
-      // Another package's component may render its children conditionally; this walk cannot see.
-      if (!/^[a-z]/u.test(name)) return null;
-    } else if (node.type !== 'JSXFragment') {
-      return null;
-    }
-    for (const child of list(node, 'children')) {
+  const walkChildren = (children: readonly unknown[], here: SwcNode[], frame: Frame): SwcNode[] | null => {
+    for (const child of children) {
       if (!isNode(child)) continue;
       if (child.type === 'JSXElement' || child.type === 'JSXFragment') {
-        const path = walk(child, here);
+        const path = walk(child, here, frame);
         if (path !== null) return path;
       } else if (child.type === 'JSXExpressionContainer') {
+        const slot = frame.slot;
+        if (slot !== null && isChildrenProp(field(child, 'expression'), slot.component)) {
+          slot.used = true;
+          const path = walkChildren(list(slot.element, 'children'), here, slot.outer);
+          if (path !== null) return path;
+          continue;
+        }
         for (const inner of nodesIn(child, (n) => n.type === 'JSXElement')) {
           refuse(inner, `<${elementName(inner)}> is inside a {...} child, which mounts it only sometimes`);
         }
@@ -186,8 +265,35 @@ export function mountPath(
     }
     return null;
   };
+  const walk = (node: SwcNode, trail: readonly SwcNode[], frame: Frame): SwcNode[] | null => {
+    const here = [...trail, node];
+    const name = elementName(node);
+    if (node.type === 'JSXElement' && carriesKey(node)) return refuse(node, `<${name}> carries a key`);
+    if (node === target) return here;
+    const component = node.type === 'JSXElement' ? components.get(name) : undefined;
+    if (component !== undefined && component !== PASS_THROUGH) {
+      if (frame.inside.includes(name)) return refuse(node, `<${name}> renders itself`);
+      const root = rendered(name, component);
+      if (typeof root === 'string') return refuse(node, root);
+      const slot: Slot = { element: node, component, outer: frame, used: false };
+      const path = walk(root, here, { inside: [...frame.inside, name], slot });
+      if (path !== null || slot.used) return path;
+      return list(node, 'children').some((child) => isNode(child) && leadsTo(child))
+        ? refuse(node, `<${name}> does not render its children on every render`)
+        : null;
+    }
+    // Another package's component may render its children conditionally; this walk cannot see.
+    if (component === undefined && node.type === 'JSXElement' && !/^[a-z][^.]*$/u.test(name)) {
+      unread.push(`<${name}>`);
+      return refuse(
+        node,
+        `<${name}> is not a component in these files, so it may mount its children only sometimes`,
+      );
+    }
+    return walkChildren(list(node, 'children'), here, frame);
+  };
   const component = components.get(start);
-  if (component === undefined) {
+  if (component === undefined || component === PASS_THROUGH) {
     blocked.push(`no component named ${start}`);
     return null;
   }
@@ -196,7 +302,30 @@ export function mountPath(
     blocked.push(root);
     return null;
   }
-  return walk(root, []);
+  const path = walk(root, [], { inside: [start], slot: null });
+  // A component this walk cannot read hides whether the element is under it, so it is named here.
+  if (path === null && blocked.length === 0) {
+    blocked.push(`no step from ${start} leads to the element; not read: ${unread.join(', ') || 'nothing'}`);
+  }
+  return path;
+}
+
+/**
+ * Why the last element of `path` is not the first thing its nearest HTML parent mounts, or null. A
+ * component whose root it is stands in its place, and a fragment or Provider passes the question up.
+ */
+export function notFirstChild(
+  path: readonly SwcNode[],
+  components: ReadonlyMap<string, SwcNode>,
+): string | null {
+  for (let at = path.length - 1; at > 0; at -= 1) {
+    const parent = path[at - 1] as SwcNode;
+    const component = parent.type === 'JSXElement' ? components.get(elementName(parent)) : undefined;
+    if (component !== undefined && component !== PASS_THROUGH) continue;
+    if (childrenOf(parent)[0] !== path[at]) return `must be the first child of <${elementName(parent)}>`;
+    if (component === undefined && parent.type === 'JSXElement') return null;
+  }
+  return 'has no HTML parent in the path';
 }
 
 /** The children React mounts as elements, comments and whitespace aside. */

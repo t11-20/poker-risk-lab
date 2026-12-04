@@ -577,14 +577,19 @@ function envOpener(lines, indent) {
   return at;
 }
 
-/** Layers `next` onto `env` as Actions does, resolving `${{ env.X }}` against the layers below. */
-function layer(env, next) {
+/**
+ * Layers `next` onto `env` as Actions does, resolving `${{ env.X }}` against the layers below. Any other
+ * expression stays literal and its key is recorded in `unresolved`, which refuses it only if the API reads it.
+ */
+function layer(env, next, unresolved) {
   const merged = { ...env };
   for (const [key, value] of Object.entries(next)) {
+    unresolved.delete(key);
     merged[key] = value.replace(/\$\{\{\s*([^}]*?)\s*\}\}/gu, (whole, expression) => {
       const name = /^env\.([A-Za-z_][A-Za-z0-9_]*)$/u.exec(expression)?.[1];
-      assert.ok(name !== undefined && name in env, `cannot evaluate ${whole} in ${key}`);
-      return env[name];
+      if (name !== undefined && name in env && !unresolved.has(name)) return env[name];
+      unresolved.set(key, name !== undefined && unresolved.has(name) ? unresolved.get(name) : whole);
+      return whole;
     });
   }
   return merged;
@@ -643,13 +648,33 @@ function launchOf(workflow, jobId, script) {
     `${script}: ${nodeFlags}`,
   );
 
-  let env = topEnv < 0 ? {} : envMapping(lines, topEnv);
-  env = layer(env, jobEnv < 0 ? {} : envMapping(job.body, jobEnv));
-  env = layer(env, stepEnv < 0 ? {} : envMapping(step, stepEnv));
-  env = layer(env, command.env);
-  env = layer(env, definition.env);
-  return { env, entry, args: [...scriptArgs, ...stepArgs] };
+  const unresolved = new Map();
+  let env = layer({}, topEnv < 0 ? {} : envMapping(lines, topEnv), unresolved);
+  env = layer(env, jobEnv < 0 ? {} : envMapping(job.body, jobEnv), unresolved);
+  env = layer(env, stepEnv < 0 ? {} : envMapping(step, stepEnv), unresolved);
+  env = layer(env, command.env, unresolved);
+  env = layer(env, definition.env, unresolved);
+  return { env, entry, args: [...scriptArgs, ...stepArgs], unresolved };
 }
+
+describe('layering workflow env as Actions does', () => {
+  // Builds `${{ … }}` without writing it in a plain string, which lint reads as a slipped template.
+  const x = (inner) => `$\{{ ${inner} }}`;
+
+  it('resolves env. against the layers below and marks every other expression, through indirection', () => {
+    const unresolved = new Map();
+    let env = layer({}, { MODE: x('vars.MODE'), PORT: '3001' }, unresolved);
+    env = layer(env, { NODE_ENV: x('env.MODE'), HOST: x('env.PORT'), SHA: x('github.sha') }, unresolved);
+    assert.deepEqual(env.HOST, '3001');
+    assert.deepEqual(Object.fromEntries(unresolved), {
+      MODE: x('vars.MODE'),
+      NODE_ENV: x('vars.MODE'),
+      SHA: x('github.sha'),
+    });
+    layer(env, { NODE_ENV: 'test', MISSING: x('env.NOWHERE') }, unresolved);
+    assert.deepEqual([...unresolved.keys()], ['MODE', 'SHA', 'MISSING']);
+  });
+});
 
 describe('each gate that starts an API in CI, in the environment of the workflow step that runs it', () => {
   const report = (word) => (['--out', '--json'].includes(word) ? word : null);
@@ -710,7 +735,36 @@ describe('each gate that starts an API in CI, in the environment of the workflow
       const api = launches.find(({ argv }) => argv.join(' ') === '--filter @prl/api start');
       assert.ok(api !== undefined, `no API launch among ${JSON.stringify(launches.map((l) => l.argv))}`);
       const { loadConfig } = await import('../apps/api/src/config.ts');
-      assert.doesNotThrow(() => loadConfig(api.env));
+      const read = new Set();
+      const watched = new Proxy(api.env, {
+        get: (env, key) => {
+          read.add(key);
+          return env[key];
+        },
+        has: (env, key) => {
+          read.add(key);
+          return key in env;
+        },
+        ownKeys: () => assert.fail('loadConfig enumerates its env, so every key would need a value'),
+      });
+      let refusal = null;
+      try {
+        loadConfig(watched);
+      } catch (error) {
+        refusal = error;
+      }
+      assert.ok(read.has('NODE_ENV') && read.has('DATABASE_URL'), `saw loadConfig read only ${[...read]}`);
+      // CI fills these at run time; this cannot, so one the API reads cannot be vouched for.
+      for (const [key, expression] of launch.unresolved) {
+        assert.ok(
+          !read.has(key) && key !== 'NODE_ENV',
+          `cannot evaluate ${expression} in ${key}, which the API reads, so cannot vouch for it`,
+        );
+      }
+      for (const key of read) {
+        assert.ok(!String(api.env[key] ?? '').includes('${{'), `the API reads ${key} as ${api.env[key]}`);
+      }
+      assert.equal(refusal, null, String(refusal?.stack));
     });
   }
 });

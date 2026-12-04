@@ -27,9 +27,9 @@ import {
 import {
   childrenOf,
   componentsIn,
-  elementName,
   mountPath,
   nodesIn,
+  notFirstChild,
   parseTsx,
   type SwcNode,
   stringAttribute,
@@ -356,12 +356,8 @@ describe('the deal is announced with the blinds, in one write', () => {
         path !== null,
         `the {${spoken(region)}} region is not mounted on every render from LiveTable: ${blocked.join('; ')}`,
       );
-      const parent = path[path.length - 2] as SwcNode;
-      assert.equal(
-        childrenOf(parent)[0],
-        region,
-        `the {${spoken(region)}} region must be the first child of <${elementName(parent)}>`,
-      );
+      const misplaced = notFirstChild(path, components);
+      assert.equal(misplaced, null, `the {${spoken(region)}} region ${misplaced}`);
     }
   });
 });
