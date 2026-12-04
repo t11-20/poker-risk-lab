@@ -24,7 +24,7 @@ import {
   TOPICS,
 } from '@prl/contracts';
 import { type Card, CardParseError, cardToString, parseCards } from '@prl/poker-engine';
-import { parseRange, RangeParseError, topPercentRange } from '@prl/poker-math';
+import { maximumOutsForRuleOf24, parseRange, RangeParseError, topPercentRange } from '@prl/poker-math';
 
 export class ContentValidationError extends Error {
   override readonly name = 'ContentValidationError';
@@ -155,6 +155,10 @@ function requireContentId(problems: Problems, path: string, value: unknown): Con
     );
   }
   return text;
+}
+
+function ownerOf(what: string, id: unknown, path: string): string {
+  return typeof id === 'string' && id !== '' ? `${what} "${id}"` : path;
 }
 
 function describe(value: unknown): string {
@@ -383,6 +387,7 @@ function validateIcmCalculation(
   problems: Problems,
   path: string,
   raw: Record<string, unknown>,
+  owner: string,
 ): Extract<LiveCalculation, { kind: 'icm' }> {
   const stacksRaw = Array.isArray(raw['stacks']) ? raw['stacks'] : [];
   const payoutsRaw = Array.isArray(raw['payouts']) ? raw['payouts'] : [];
@@ -393,11 +398,19 @@ function validateIcmCalculation(
   if (payoutsRaw.length > stacksRaw.length) {
     problems.add(`${path}.payouts`, 'cannot list more paid places than there are stacks');
   }
+  // `icmEquity` refuses both, so the validator refuses what the library cannot compute.
+  if (Array.isArray(raw['payouts']) && payoutsRaw.length === 0) {
+    problems.add(`${path}.payouts`, `${owner}: ICM needs at least one paid place`);
+  }
+  const stacks = stacksRaw.map((value, index) =>
+    requireInteger(problems, `${path}.stacks[${index}]`, value, { min: 0, max: 10_000_000 }),
+  );
+  if (stacks.length > 0 && stacks.every((stack) => stack === 0)) {
+    problems.add(`${path}.stacks`, `${owner}: every stack is zero, so there are no chips to share`);
+  }
   return {
     kind: 'icm',
-    stacks: stacksRaw.map((value, index) =>
-      requireInteger(problems, `${path}.stacks[${index}]`, value, { min: 0, max: 10_000_000 }),
-    ),
+    stacks,
     payouts: payoutsRaw.map((value, index) =>
       requireInteger(problems, `${path}.payouts[${index}]`, value, { min: 0, max: 10_000_000 }),
     ),
@@ -417,7 +430,13 @@ const CALCULATION_KINDS = [
   'icm',
 ] as const;
 
-function validateLiveCalculation(problems: Problems, path: string, raw: unknown): LiveCalculation {
+/** `owner` names the lesson or question, so a refusal the library would raise says whose figure it is. */
+function validateLiveCalculation(
+  problems: Problems,
+  path: string,
+  raw: unknown,
+  owner: string,
+): LiveCalculation {
   if (!isRecord(raw)) {
     problems.add(path, `expected an object, got ${describe(raw)}`);
     return { kind: 'potOdds', pot: 0, toCall: 0 };
@@ -440,6 +459,16 @@ function validateLiveCalculation(problems: Problems, path: string, raw: unknown)
       if (raw['cardsToCome'] !== 1 && raw['cardsToCome'] !== 2) {
         problems.add(`${path}.cardsToCome`, `must be 1 or 2, got ${describe(raw['cardsToCome'])}`);
       }
+      // `ruleOf24` throws above this rather than clamp: 30 outs x 4 is 120%, which is not a probability.
+      const ceiling = maximumOutsForRuleOf24(cardsToCome);
+      if (outs > ceiling) {
+        const multiplier = cardsToCome === 2 ? 4 : 2;
+        problems.add(
+          `${path}.outs`,
+          `${owner}: the rule of 2 and 4 has no figure for ${outs} outs with ${cardsToCome} card(s) to ` +
+            `come (${outs} x ${multiplier} is ${outs * multiplier}%); at most ${ceiling}`,
+        );
+      }
       return { kind, outs, cardsToCome };
     }
     case 'callEv':
@@ -449,11 +478,18 @@ function validateLiveCalculation(problems: Problems, path: string, raw: unknown)
         toCall: requireInteger(problems, `${path}.toCall`, raw['toCall'], { min: 0, max: 10_000_000 }),
         equity: requireNumber(problems, `${path}.equity`, raw['equity'], { min: 0, max: 1 }),
       };
-    case 'foldEquity':
+    case 'foldEquity': {
+      const betSize = requireInteger(problems, `${path}.betSize`, raw['betSize'], {
+        min: 0,
+        max: 10_000_000,
+      });
+      if (raw['betSize'] === 0) {
+        problems.add(`${path}.betSize`, `${owner}: a bet of 0 is a check, which has no fold equity`);
+      }
       return {
         kind,
         pot: requireInteger(problems, `${path}.pot`, raw['pot'], { min: 0, max: 10_000_000 }),
-        betSize: requireInteger(problems, `${path}.betSize`, raw['betSize'], { min: 0, max: 10_000_000 }),
+        betSize,
         foldProbability: requireNumber(problems, `${path}.foldProbability`, raw['foldProbability'], {
           min: 0,
           max: 1,
@@ -463,6 +499,7 @@ function validateLiveCalculation(problems: Problems, path: string, raw: unknown)
           max: 1,
         }),
       };
+    }
     case 'spr':
       return {
         kind,
@@ -488,14 +525,21 @@ function validateLiveCalculation(problems: Problems, path: string, raw: unknown)
         hands: requireInteger(problems, `${path}.hands`, raw['hands'], { min: 1, max: 100_000_000 }),
       };
     case 'icm':
-      return validateIcmCalculation(problems, path, raw);
-    default:
+      return validateIcmCalculation(problems, path, raw, owner);
+    default: {
+      const bankrollBb = requireNumber(problems, `${path}.bankrollBb`, raw['bankrollBb'], {
+        min: 0,
+        max: 1_000_000,
+      });
+      if (raw['bankrollBb'] === 0) {
+        problems.add(
+          `${path}.bankrollBb`,
+          `${owner}: a bankroll of 0 is already ruined, so there is no risk to compute`,
+        );
+      }
       return {
         kind: 'riskOfRuin',
-        bankrollBb: requireNumber(problems, `${path}.bankrollBb`, raw['bankrollBb'], {
-          min: 0,
-          max: 1_000_000,
-        }),
+        bankrollBb,
         winRateBbPer100: requireNumber(problems, `${path}.winRateBbPer100`, raw['winRateBbPer100'], {
           min: -200,
           max: 200,
@@ -507,6 +551,7 @@ function validateLiveCalculation(problems: Problems, path: string, raw: unknown)
           { min: 0.01, max: 500 },
         ),
       };
+    }
   }
 }
 
@@ -521,7 +566,7 @@ const BLOCK_KINDS = [
 ] as const;
 const CALLOUT_TONES = ['insight', 'warning', 'misconception'] as const;
 
-function validateLessonBlock(problems: Problems, path: string, raw: unknown): LessonBlock {
+function validateLessonBlock(problems: Problems, path: string, raw: unknown, owner: string): LessonBlock {
   if (!isRecord(raw)) {
     problems.add(path, `expected an object, got ${describe(raw)}`);
     return { kind: 'prose', text: '' };
@@ -553,7 +598,7 @@ function validateLessonBlock(problems: Problems, path: string, raw: unknown): Le
     case 'liveCalculation':
       return {
         kind,
-        calculation: validateLiveCalculation(problems, `${path}.calculation`, raw['calculation']),
+        calculation: validateLiveCalculation(problems, `${path}.calculation`, raw['calculation'], owner),
         caption: requireString(problems, `${path}.caption`, raw['caption'], { max: 700 }),
         ...(raw['title'] === undefined
           ? {}
@@ -604,7 +649,9 @@ function validateLesson(problems: Problems, path: string, raw: unknown): Lesson 
     prerequisites: (Array.isArray(raw['prerequisites']) ? raw['prerequisites'] : []).map((id, index) =>
       requireContentId(problems, `${path}.prerequisites[${index}]`, id),
     ),
-    blocks: blocksRaw.map((block, index) => validateLessonBlock(problems, `${path}.blocks[${index}]`, block)),
+    blocks: blocksRaw.map((block, index) =>
+      validateLessonBlock(problems, `${path}.blocks[${index}]`, block, ownerOf('lesson', raw['id'], path)),
+    ),
     keyTakeaways: requireStringArray(problems, `${path}.keyTakeaways`, raw['keyTakeaways'], {
       min: 2,
       max: 10,
@@ -631,10 +678,19 @@ function validateQuizQuestion(problems: Problems, path: string, raw: unknown): Q
     min: 10,
     max: 2000,
   });
+  const owner = ownerOf('question', raw['id'], path);
 
   if (kind === 'multipleChoice') {
     const options = requireStringArray(problems, `${path}.options`, raw['options'], { min: 2, max: 6 });
     const correctIndex = requireInteger(problems, `${path}.correctIndex`, raw['correctIndex'], { min: 0 });
+    // Two options a learner cannot tell apart make one of them unanswerable, whichever is marked correct.
+    const firstAt = new Map<string, number>();
+    for (const [index, option] of options.entries()) {
+      const key = option.trim().replace(/\s+/g, ' ').toLowerCase();
+      const earlier = firstAt.get(key);
+      if (earlier === undefined) firstAt.set(key, index);
+      else problems.add(`${path}.options[${index}]`, `${owner}: repeats option ${earlier}, "${option}"`);
+    }
     if (options.length > 0 && correctIndex >= options.length) {
       problems.add(`${path}.correctIndex`, `${correctIndex} is out of range for ${options.length} options`);
     }
@@ -677,7 +733,7 @@ function validateQuizQuestion(problems: Problems, path: string, raw: unknown): Q
       id,
       prompt,
       explanation,
-      calculation: validateLiveCalculation(problems, `${path}.calculation`, raw['calculation']),
+      calculation: validateLiveCalculation(problems, `${path}.calculation`, raw['calculation'], owner),
       field: requireString(problems, `${path}.field`, raw['field'], { max: 60 }),
       unit: requireOneOf(problems, `${path}.unit`, raw['unit'], UNITS),
       tolerance: requireNumber(problems, `${path}.tolerance`, raw['tolerance'], { min: 0, max: 1000 }),

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseCards } from '@prl/poker-engine';
-import { buildCoachReport, type CoachInput, deriveContestablePot } from '../src/coach.ts';
+import { buildCoachReport, CoachError, type CoachInput, deriveContestablePot } from '../src/coach.ts';
 import { exactRange } from '../src/ranges.ts';
 
 /** Heads-up river, aces against threes, hero facing a bet bigger than the stack behind. */
@@ -43,8 +43,23 @@ test('the price line and the call row name one cost when the bet is out of reach
   assert.equal(report.potOdds.breakEvenEquity, 200 / (256 + 200));
 });
 
-test('a stack of 0 facing a bet is not told the call is free', () => {
-  const report = buildCoachReport(shortRiver(2, 2, 0));
-  assert.equal(report.potOdds.toCall, 2);
-  assert.doesNotMatch(report.potOdds.explanation, /Nothing to call|Checking is free/);
+test('a stack of 0 facing a bet is refused, because an all-in hero has no call to price (REGRESSION)', () => {
+  // It printed "You risk 40 to win the 100" over a call row costing 0.
+  for (const [pot, toCall] of [
+    [140, 40],
+    [2, 2],
+  ] as const) {
+    assert.throws(
+      () => buildCoachReport(shortRiver(pot, toCall, 0)),
+      (error: unknown) =>
+        error instanceof CoachError &&
+        /heroStack is 0/.test(error.message) &&
+        /toCall is/.test(error.message),
+    );
+  }
+});
+
+test('a stack of 0 with nothing to call, and a stack of 1 facing a bet, are still priced', () => {
+  assert.equal(buildCoachReport(shortRiver(100, 0, 0)).potOdds.toCall, 0);
+  assert.equal(buildCoachReport(shortRiver(140, 40, 1)).potOdds.toCall, 1);
 });

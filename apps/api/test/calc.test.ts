@@ -817,6 +817,40 @@ describe('POST /math/coach', () => {
       await app.close();
     }
   });
+  it('refuses a stack of 0 facing a bet, naming both fields, and still prices the spots beside it', async () => {
+    // It answered 200 with "You risk 40 to win the 100" over a call row that cost 0 (REGRESSION).
+    const app = await calcApp();
+    try {
+      const csrf = await csrfPair(app);
+      for (const [pot, toCall] of [
+        [140, 40],
+        [2, 2],
+      ] as const) {
+        const result = await post(
+          app,
+          '/api/v1/math/coach',
+          { ...flopSpot, pot, toCall, heroStack: 0 },
+          csrf,
+        );
+        assert.equal(result.status, 400, JSON.stringify(result.body));
+        const error = errorOf(result.body);
+        assert.equal(error.code, 'invalid_request');
+        assert.match(error.fields['heroStack'] ?? '', /with 0 behind you are all in/);
+        assert.match(error.fields['toCall'] ?? '', /no call to price/);
+      }
+      for (const [toCall, heroStack] of [
+        [0, 0],
+        [40, 1],
+      ] as const) {
+        const result = await post(app, '/api/v1/math/coach', { ...flopSpot, toCall, heroStack }, csrf);
+        assert.equal(result.status, 200, `toCall ${toCall}, heroStack ${heroStack}`);
+        const odds = objectAt(objectAt(result.body, 'report'), 'potOdds');
+        assert.equal(numberAt(odds, 'toCall'), Math.min(toCall, heroStack));
+      }
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 describe('the calculation module wiring', () => {
