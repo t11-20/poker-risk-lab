@@ -23,6 +23,7 @@ import {
   projectResults,
   riskOfRuin,
   ruleOf24,
+  sprShown,
   stackToPotRatio,
 } from '@prl/poker-math';
 import type { MetricFormat } from '@prl/ui';
@@ -60,6 +61,8 @@ export interface CalculationFigure {
   /** `null` renders no unit. Otherwise overrides the format's default word. */
   readonly unit?: string | null;
   readonly decimals?: number;
+  /** The number printed in place of `value`, which stays the quiz's target. */
+  readonly shown?: number;
   /** Pre-formatted error bar, e.g. `"± 0.4 points"`. Present on every sampled figure. */
   readonly interval?: string;
   /** One line: the caveat, the comparison, the thing the number does not say. */
@@ -430,6 +433,7 @@ function resolveSpr(calculation: Extract<LiveCalculation, { kind: 'spr' }>): Cal
         key: 'spr',
         label: `Stack-to-pot ratio — ${result.band.replace('-', ' ')}`,
         value: result.spr,
+        shown: sprShown(result.spr, 1),
         scale: 'ratio',
         format: 'number',
         unit: null,
@@ -818,5 +822,6 @@ export function figureFormat(figure: CalculationFigure): MetricFormat {
  * reads as a percentage beside the exact equity, since both estimate the same quantity.
  */
 export function figureValue(figure: CalculationFigure): number {
+  if (figure.shown !== undefined) return figure.shown;
   return figure.scale === 'points' ? figure.value / 100 : figure.value;
 }

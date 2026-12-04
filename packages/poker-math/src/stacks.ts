@@ -88,6 +88,31 @@ export function sprBandFor(spr: number): SprBand {
   return bandOf(spr);
 }
 
+/**
+ * `value` as the caller's `round` prints it, stepped one place toward the inside when that would leave
+ * the claim `holds` makes about it: classification stays on the raw value, so 0.96 prints as 0.9
+ * beside "below 1" rather than as 1. Pass the site's own rounding, or ties away from edges move too.
+ */
+export function roundInside(
+  value: number,
+  decimals: number,
+  holds: (shown: number) => boolean,
+  round: (value: number) => number = (raw) => Number(raw.toFixed(decimals)),
+): number {
+  const nearest = round(value);
+  if (holds(nearest)) return nearest;
+  const step = 10 ** -decimals;
+  const inward = Number((nearest < value ? nearest + step : nearest - step).toFixed(decimals));
+  if (holds(inward)) return inward;
+  throw new RangeError(`${value} has no ${decimals}-place figure inside its own band`);
+}
+
+/** An SPR as printed to `decimals` places, read back in the band `sprBandFor` gives the raw ratio. */
+export function sprShown(spr: number, decimals: number, round?: (value: number) => number): number {
+  const band = bandOf(spr);
+  return roundInside(spr, decimals, (shown) => bandOf(shown) === band, round);
+}
+
 function bandOf(spr: number): SprBand {
   if (spr < 1) return 'very-low';
   if (spr < 3) return 'low';
@@ -123,7 +148,7 @@ export function stackToPotRatio(effectiveStackSize: number, pot: number): SprRes
     pot,
     spr,
     band,
-    explanation: `SPR = effective stack / pot = ${chips(effectiveStackSize)} / ${chips(pot)} = ${ratio(spr)}. There are ${ratio(spr)} pots behind, which is the "${band}" band.`,
+    explanation: `SPR = effective stack / pot = ${chips(effectiveStackSize)} / ${chips(pot)} = ${ratio(sprShown(spr, 2))}. There are ${ratio(sprShown(spr, 2))} pots behind, which is the "${band}" band.`,
     implication: `${BAND_IMPLICATIONS[band]}${SPR_CAVEAT}`,
   };
 }
@@ -261,6 +286,7 @@ export function commitmentThreshold(input: { effectiveStack: number; pot: number
   const behind = stack - pot;
   const potAfter = 3 * pot;
   const sprAfter = behind / potAfter;
+  const shownAfter = roundInside(sprAfter, 2, (shown) => shown <= 1 === sprAfter <= 1);
   const landmark =
     sprAfter <= 1
       ? ' That is 1 or below, so one more pot-sized bet puts the rest in: the stacks are two called bets from being all-in.'
@@ -268,7 +294,7 @@ export function commitmentThreshold(input: { effectiveStack: number; pot: number
 
   return {
     sprAfterPotSizedBet: sprAfter,
-    note: `Bet the pot (${chips(pot)}) and get called: the pot becomes ${chips(potAfter)} and you have ${chips(behind)} behind, an SPR of ${ratio(sprAfter)}.${landmark}`,
+    note: `Bet the pot (${chips(pot)}) and get called: the pot becomes ${chips(potAfter)} and you have ${chips(behind)} behind, an SPR of ${ratio(shownAfter)}.${landmark}`,
     assumptions,
   };
 }

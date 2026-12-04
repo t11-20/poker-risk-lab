@@ -32,6 +32,7 @@ import {
   projectResults,
   riskOfRuin,
   ruleOf24,
+  sprShown,
   stackToPotRatio,
 } from '@prl/poker-math';
 import { cardNotationText } from './cards.ts';
@@ -63,6 +64,8 @@ export interface Figure {
   readonly unit: QuizUnit;
   /** Empty for a bare number, where the grading unit's word would be false. */
   readonly words?: string;
+  /** The number printed in place of `value`, which stays the quiz's target. */
+  readonly shown?: number;
   /** A parameter the content stated rather than a result. The caption already says it. */
   readonly input?: true;
 }
@@ -218,6 +221,7 @@ function compute(calculation: LiveCalculation): Calculation {
           spr: {
             label: `Stack-to-pot ratio (${spr.band.replace('-', ' ')})`,
             value: spr.spr,
+            shown: sprShown(spr.spr, UNIT_DECIMALS.ratio, (value) => printedAs(value, 'ratio')),
             unit: 'ratio',
             words: '',
           },
@@ -389,9 +393,21 @@ export function expectedAnswer(question: NumericQuestion): Expected {
   };
 }
 
+/** A figure as `figureLine` prints it, read back, since `toLocaleString` rounds ties unlike `toFixed`. */
+function printedAs(value: number, unit: QuizUnit): number {
+  return Number(
+    value.toLocaleString('en-US', {
+      minimumFractionDigits: UNIT_DECIMALS[unit],
+      maximumFractionDigits: UNIT_DECIMALS[unit],
+      useGrouping: false,
+    }),
+  );
+}
+
 export function figureLine(figure: Figure): string {
-  if (figure.words === undefined) return `${figure.label}: ${figureText(figure.value, figure.unit)}`;
-  const number = figure.value.toLocaleString('en-US', {
+  const value = figure.shown ?? figure.value;
+  if (figure.words === undefined) return `${figure.label}: ${figureText(value, figure.unit)}`;
+  const number = value.toLocaleString('en-US', {
     minimumFractionDigits: UNIT_DECIMALS[figure.unit],
     maximumFractionDigits: UNIT_DECIMALS[figure.unit],
   });

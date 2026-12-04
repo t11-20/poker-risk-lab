@@ -48,7 +48,7 @@ import {
 } from './odds.ts';
 import { computeOuts, type OutsResult } from './outs.ts';
 import { exactRange, type ParsedRange } from './ranges.ts';
-import { effectiveStack, type SizingOption, sizingOptionAt, stackToPotRatio } from './stacks.ts';
+import { effectiveStack, type SizingOption, sizingOptionAt, sprShown, stackToPotRatio } from './stacks.ts';
 import {
   type OfferedSize,
   offeredSizes,
@@ -1886,11 +1886,11 @@ function buildTeachingNotes(
   const bettingToCome = stacks.effectiveStack > 0 && !heroCallIsAllIn;
   if (bettingToCome && stacks.spr < 3) {
     notes.push(
-      `At an SPR of ${stacks.spr.toFixed(1)} the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.`,
+      `At an SPR of ${sprShown(stacks.spr, 1).toFixed(1)} the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.`,
     );
   } else if (bettingToCome && stacks.spr > 10) {
     notes.push(
-      `At an SPR of ${stacks.spr.toFixed(1)} there is a lot of money left behind, so hands that can keep improving are worth more than their current strength suggests.`,
+      `At an SPR of ${sprShown(stacks.spr, 1).toFixed(1)} there is a lot of money left behind, so hands that can keep improving are worth more than their current strength suggests.`,
     );
   }
   // Keyed to hero's equity under 50%, the only case where a profitable call loses more often than it
