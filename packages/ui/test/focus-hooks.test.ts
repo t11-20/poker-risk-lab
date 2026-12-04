@@ -146,7 +146,7 @@ describe('browserAbandonedFocus', () => {
         .map((file) => join(root, file)),
     );
     const own = join(ui, 'focus-rescue.ts');
-    const reading = files.filter((file) => readFileSync(file, 'utf8').includes('document.activeElement'));
+    const reading = files.filter((file) => readFileSync(file, 'utf8').includes('activeElement'));
     // A sweep of nothing is not a pass, and the detector must still see the one real definition.
     assert.ok(
       files.length > 100 && reading.length >= 5,
@@ -165,8 +165,11 @@ describe('browserAbandonedFocus', () => {
 
 /** Comparisons of `document.activeElement`, or a name bound to it, with `document.body` or `<html>`. */
 function abandonedFocusChecks(source: string): readonly string[] {
-  const names = [...source.matchAll(/\b(?:const|let)\s+(\w+)\s*=\s*document\.activeElement\b/gu)];
-  const caret = ['document\\.activeElement', ...names.map((match) => `\\b${match[1]}`)].join('|');
+  // `const active = document.activeElement` and `const { activeElement: active } = document` alike.
+  const bound =
+    /\b(?:const|let)\s+(?:(\w+)\s*=\s*document\.activeElement\b|\{[^}]*?\bactiveElement(?:\s*:\s*(\w+))?[^}]*\}\s*=\s*document\b)/gu;
+  const names = [...source.matchAll(bound)].map((match) => match[1] ?? match[2] ?? 'activeElement');
+  const caret = ['document\\.activeElement', ...names.map((name) => `\\b${name}`)].join('|');
   const root = 'document\\.(?:body|documentElement)\\b';
   const comparison = new RegExp(
     `(?:${caret})\\s*[!=]==?\\s*${root}|${root}\\s*[!=]==?\\s*(?:${caret})\\b`,
