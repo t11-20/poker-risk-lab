@@ -1,8 +1,8 @@
 /**
  * Invariants 20 and 21 after real play. Every table is dealt from one seeded source and every
  * decision, the bots' included, is taken by a seeded policy with the clock stopped, so a case replays
- * from its seed. The oracles take chips from what the table showed, and from a ledger of what each
- * seat put in, never from the rows that `readUnits` sums or the archive wrote.
+ * from its seed. Each settled stack is checked against the stack the hand's last view showed and against
+ * a ledger of what each seat put in, never against the rows that `readUnits` sums or the archive wrote.
  */
 
 import assert from 'node:assert/strict';
@@ -132,6 +132,8 @@ interface Settlement {
   /** The hand as it ended, for the ledger: what each dealt seat put in, and whether it still held cards. */
   readonly committed: ReadonlyMap<string, number>;
   readonly live: ReadonlySet<string>;
+  /** Each dealt seat's stack in the hand's last view, after the awards and before any write-back. */
+  readonly shown: ReadonlyMap<string, number>;
 }
 
 /** Counts every completion and settlement a table publishes, by hand, at the notice. */
@@ -174,6 +176,7 @@ function recordSettlements(table: LiveTable): {
     if (notice.settledStacks !== null && notice.handId !== null) {
       const ended = lastView.get(notice.handId);
       assert.ok(ended !== undefined, 'a hand settled that no view ever showed');
+      assert.equal(ended.street, 'complete', `${notice.handId}: the last view is of a hand still running`);
       settlements.push({
         handId: notice.handId,
         settled: new Map(notice.settledStacks.map((entry) => [entry.userId, entry.stack])),
@@ -183,6 +186,7 @@ function recordSettlements(table: LiveTable): {
             .filter((seat) => seat.status === 'active' || seat.status === 'allIn')
             .map((seat) => seat.playerId),
         ),
+        shown: new Map(ended.seats.map((seat) => [seat.playerId, seat.stack])),
       });
     }
   });
@@ -193,7 +197,8 @@ function recordSettlements(table: LiveTable): {
  * The chips each seat should leave with, from what it brought and put in. Nobody still holding cards
  * can win a chip that no such seat matched, so it goes back and a seat pays at most the largest live
  * commitment. Exact for a seat without cards and an uncontested winner; at a contested showdown only
- * the survivors' total is known here, because who wins a pot is invariants 1 to 4.
+ * the survivors' total is known here, because who wins a pot is invariants 1 to 4, so each survivor is
+ * held to the stack the hand's last view showed it with.
  */
 function ledgerProblems(
   start: ReadonlyMap<string, number>,
@@ -219,7 +224,12 @@ function ledgerProblems(
     if (reset !== undefined) {
       if (after !== reset) problems.push(`${user} was reset to ${reset} and settled on ${after}`);
       if (holding.includes(user) && holding.length > 1) totalKnown = false;
-    } else if (!hand.live.has(user)) {
+      continue;
+    }
+    const shown = hand.shown.get(user);
+    if (shown !== undefined && after !== shown)
+      problems.push(`${user} settled on ${after}, the hand showed ${shown}`);
+    if (!hand.live.has(user)) {
       if (after !== before - paid) problems.push(`${user} folded: ${before} - ${paid} is not ${after}`);
     } else if (holding.length === 1) {
       if (after !== before - paid + pot)
