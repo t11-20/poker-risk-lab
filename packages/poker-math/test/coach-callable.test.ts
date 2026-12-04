@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseCards } from '@prl/poker-engine';
+import { type Card, parseCards } from '@prl/poker-engine';
 import { buildCoachReport, type CoachInput } from '../src/coach.ts';
 import { exactRange, parseRange } from '../src/ranges.ts';
 import { repriceAtFoldEquity } from '../src/reprice.ts';
@@ -183,4 +183,25 @@ test('with no equity when called, the half-pot line is the bet / (pot + bet) fig
     'The ½-pot bet of 42 risks 42 to win 84. To break even it would need to win uncontested 33% of the ' +
       'time: with no equity when called, that is 42 / (84 + 42).',
   );
+});
+
+test('one dirty out and no clean one is not offered as a split of "1 outs"', () => {
+  // 8h 3d on 6d Ah 5c 5d against 9d3s, 6h8s or 9h8d: only the 8s puts hero ahead, at 75%, chopping with 9h8d.
+  const combos = ['9d 3s', '6h 8s', '9h 8d'].map((hand) => parseCards(hand) as [Card, Card]);
+  const report = buildCoachReport(
+    setVersusDraw({
+      heroCards: parseCards('8h 3d'),
+      board: parseCards('6d Ah 5c 5d'),
+      opponents: [
+        {
+          label: 'three hands',
+          range: { notation: '3 hands', classes: [], combos, fractionOfAllHands: 3 / 1326 },
+        },
+      ],
+    }),
+  );
+  const said = report.teachingNotes.join('\n');
+  assert.doesNotMatch(said, /Notice the split|1 outs/u);
+  assert.match(said, /Notice that your one out is dirty\./u);
+  assert.match(said, /That out is not clean, which is worth sitting with/u);
 });
