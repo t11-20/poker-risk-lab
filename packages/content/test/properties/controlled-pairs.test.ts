@@ -94,7 +94,7 @@ const SEAT_FIELD: {
   seat: 'players',
   isHero: 'seat',
   folded: 'players',
-  // Depth when the seat started the street with different chips, otherwise only the bet moved them.
+  // Read as street-start chips (depth) and committedThisStreet (price), which between them explain it.
   stack: 'chips',
   label: (seat) => (seat.isHero === true ? 'seat' : 'profile'),
   // Hero's cards are the same in both by construction, so a difference here means hero moved seat.
@@ -128,13 +128,10 @@ function differences(a: Scenario, b: Scenario): Set<Aspect> {
       found.add('players');
       continue;
     }
+    if (streetStart(a, left) !== streetStart(b, right)) found.add('depth');
     for (const key of Object.keys(SEAT_FIELD) as (keyof ScenarioSeat)[]) {
-      if (same(left[key], right[key])) continue;
       const rule = SEAT_FIELD[key];
-      if (rule === 'chips') {
-        found.add(streetStart(a, left) === streetStart(b, right) ? 'price' : 'depth');
-        continue;
-      }
+      if (rule === 'chips' || same(left[key], right[key])) continue;
       for (const seat of [left, right]) found.add(typeof rule === 'function' ? rule(seat) : rule);
     }
   }
@@ -242,7 +239,7 @@ function scenarioIn(bundle: Mutable<ContentBundle>, id: string): Mutable<Scenari
   return found;
 }
 
-test('P12: under a sentence of an "only <depth, price or range word>" shape, anywhere in a scenario, the only fields of the spot that may differ from its companion are, for a price claim, toCall, committedThisStreet and stacks whose street-start chips (stack + committedThisStreet) are equal; for a depth claim, potBeforeStreet and stacks; for a range claim, opponentRange, every profile and the opponents\' labels and hole cards; the lesson fields named in the header may differ under any claim (proved (exhaustive over every such sentence in every string of every shipped pair of scenarios dealing hero the same cards on the same board))', () => {
+test('P12: under a sentence of an "only <depth, price or range word>" shape, anywhere in a scenario, the only fields of the spot that may differ from its companion are, for a price claim, toCall, committedThisStreet and the stack behind of a seat whose street-start chips (stack + committedThisStreet) are unchanged, so potBeforeStreet and the street-start chips of every seat are equal; for a depth claim, potBeforeStreet and stacks, so toCall and the committedThisStreet of every seat are equal; for a range claim, opponentRange, every profile and the opponents\' labels and hole cards; the lesson fields named in the header may differ under any claim (proved (exhaustive over every such sentence in every string of every shipped pair of scenarios dealing hero the same cards on the same board))', () => {
   const { problems, pairs, claims, fields } = isolationProblems(content());
   assert.deepEqual(problems, []);
   assert.ok(pairs >= 5, `companion pairs read: ${pairs}, floor 5`);
@@ -313,6 +310,15 @@ test('P12: under a sentence of an "only <depth, price or range word>" shape, any
       'a bigger pot on a pair that says only the price changes',
       (bundle) => {
         scenarioIn(bundle, 'eq-flush-draw-turn-overbet').potBeforeStreet = 600;
+      },
+      /eq-flush-draw-turn-overbet: says only the price changes .* but the depth differs/u,
+    ],
+    [
+      'the bettor started the street deeper, stack behind unchanged, on a pair that says only the price changes',
+      (bundle) => {
+        const bettor = scenarioIn(bundle, 'eq-flush-draw-turn-overbet').seats.find((seat) => seat.seat === 5);
+        assert.ok(bettor !== undefined);
+        bettor.stack = 475;
       },
       /eq-flush-draw-turn-overbet: says only the price changes .* but the depth differs/u,
     ],
