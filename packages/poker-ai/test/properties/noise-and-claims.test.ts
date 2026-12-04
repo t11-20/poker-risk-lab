@@ -521,28 +521,33 @@ const BAR_EDGE_SPOTS = [
 /** How close to the bar a decision must land to locate it; one equity sample at 12,000 is 0.00008. */
 const BAR_BAND = 0.003;
 
+function barEdgeSpot(index: number): RoyalSpot {
+  const [heroText, boardText, street] = BAR_EDGE_SPOTS[index] as (typeof BAR_EDGE_SPOTS)[number];
+  const hero = parseCards(heroText) as unknown as [Card, Card];
+  const board = parseCards(boardText);
+  const used = new Set([...hero, ...board]);
+  const villain = Array.from({ length: 52 }, (_, card) => card)
+    .filter((card) => !used.has(card))
+    .slice(0, 2);
+  return playedSpot({
+    name: `${heroText} on ${boardText}, ${street}`,
+    hero,
+    villain,
+    board,
+    street,
+    facing: true,
+    variant: 100 + index,
+    betFraction: 0.5,
+  });
+}
+
 test(`facing a bet, the fold bar is nine in ten to within ±${BAR_BAND}: funded just under it, unfunded from it up — property-tested (${BAR_EDGE_SPOTS.length} made hands × 12 profiles × 3 difficulties, seeds 1..36)`, (t) => {
   let justBelow = 0;
   let justAbove = 0;
   let closestBelow = 0;
   let closestAbove = 1;
-  for (const [index, [heroText, boardText, street]] of BAR_EDGE_SPOTS.entries()) {
-    const hero = parseCards(heroText) as unknown as [Card, Card];
-    const board = parseCards(boardText);
-    const used = new Set([...hero, ...board]);
-    const villain = Array.from({ length: 52 }, (_, card) => card)
-      .filter((card) => !used.has(card))
-      .slice(0, 2);
-    const spot = playedSpot({
-      name: `${heroText} on ${boardText}, ${street}`,
-      hero,
-      villain,
-      board,
-      street,
-      facing: true,
-      variant: 100 + index,
-      betFraction: 0.5,
-    });
+  for (const index of BAR_EDGE_SPOTS.keys()) {
+    const spot = barEdgeSpot(index);
     for (const [profileIndex] of PROFILES.entries()) {
       for (const [offset, difficulty] of DIFFICULTIES.entries()) {
         const decision = decideAt(
@@ -579,6 +584,46 @@ test(`facing a bet, the fold bar is nine in ten to within ±${BAR_BAND}: funded 
   t.diagnostic(
     `just below ${justBelow}, just above ${justAbove}, closest ${closestBelow} and ${closestAbove}`,
   );
+});
+
+/**
+ * Seeds at which the sampled equity is exactly 0.9 (3,600/4,000, 7,200/8,000 or 10,800/12,000 trials won),
+ * found by a scan of seeds 1..40. The opponent range does not vary by profile, so every profile lands there.
+ */
+const AT_THE_BAR: readonly (readonly [number, Difficulty, number])[] = [
+  [0, 'educational', 14],
+  [0, 'realistic', 12],
+  [0, 'realistic', 19],
+  [2, 'realistic', 19],
+  [2, 'realistic', 21],
+  [2, 'expert', 26],
+];
+
+test(`facing a bet at exactly nine in ten equity, a fold gets nothing — examples (${AT_THE_BAR.length} seeded spots × 12 profiles, equity exactly ${WON_HAND_EQUITY})`, (t) => {
+  let atBar = 0;
+  for (const [index, difficulty, seed] of AT_THE_BAR) {
+    const spot = barEdgeSpot(index);
+    for (const [profileIndex] of PROFILES.entries()) {
+      const decision = decideAt(
+        { seed: index, seat: spot.seat, holeCards: spot.hero, view: spot.view },
+        profileIndex,
+        difficulty,
+        seed,
+      );
+      const label = `${spot.name}, ${PROFILES[profileIndex]?.naming.id} @ ${difficulty}, seed ${seed}`;
+      assert.equal(
+        decision.strength.equity,
+        WON_HAND_EQUITY,
+        `${label}: the spot no longer lands on the bar`,
+      );
+      const fold = decision.distribution.find((entry) => entry.action.type === 'fold');
+      assert.ok(fold, `${label}: the engine offered no fold`);
+      assert.equal(fold.probability, 0, `${label}: a fold at the bar was funded`);
+      atBar += 1;
+    }
+  }
+  reach(atBar, AT_THE_BAR.length * 12, `decisions at equity exactly ${WON_HAND_EQUITY}`);
+  t.diagnostic(`at the bar ${atBar}`);
 });
 
 test(`what a decision says is what it did: the named action, its printed share, its traits and its sizes — property-tested (${DECISIONS.length} decisions, the same seeds)`, (t) => {
@@ -690,16 +735,49 @@ test(`what a decision says is what it did: the named action, its printed share, 
 const JITTER_SEEDS = Array.from({ length: 20 }, (_, index) => index + 1);
 /** Raised preflop to 500 and called, so a size is hundreds of chips and a half-chip rounding is noise. */
 const JITTER_PREFLOP_TO = 500;
+/** Unbet made hands the hero opens on: relative strength 0, 0.36 and 0.62 against the assumed range. */
+const WEAKER_SIZING_SPOTS = [
+  ['Qc Td', 'Kh 9h 2s 3c 8d', 'river'],
+  ['5c 5d', 'Kh 9h 2s 3c 8d', 'flop'],
+  ['Kc Qd', 'Kh 9h 2s 3c 8d', 'river'],
+] as const;
 
-test(`a bet size moves by the sizing jitter and no more: within ±25% × variance of its un-jittered centre, on both sides of it — property-tested (12 profiles × 2 royal spots × ${JITTER_SEEDS.length} seeds)`, (t) => {
+function weakerSizingSpot(index: number): RoyalSpot {
+  const [heroText, boardText, street] = WEAKER_SIZING_SPOTS[index] as (typeof WEAKER_SIZING_SPOTS)[number];
+  const hero = parseCards(heroText) as unknown as [Card, Card];
+  const board = parseCards(boardText);
+  const used = new Set([...hero, ...board]);
+  const villain = Array.from({ length: 52 }, (_, card) => card)
+    .filter((card) => !used.has(card))
+    .slice(0, 2);
+  return playedSpot({
+    name: `${heroText} on ${boardText}, ${street}`,
+    hero,
+    villain,
+    board,
+    street,
+    facing: false,
+    variant: 200 + index,
+    preflopTo: JITTER_PREFLOP_TO,
+  });
+}
+
+test(`a bet size moves by the sizing jitter and no more: high over low within (1 + 25% × variance) / (1 - 25% × variance), and within ±25% × variance of a centre whose strength factor is copied from the policy, on both sides of it — property-tested (12 profiles × (2 royal + ${WEAKER_SIZING_SPOTS.length} weaker made-hand spots) × ${JITTER_SEEDS.length} seeds)`, (t) => {
+  const weaker = WEAKER_SIZING_SPOTS.map((_, index) => weakerSizingSpot(index));
   let spreads = 0;
   let below = 0;
   let above = 0;
+  let underNuts = 0;
+  const strengths = new Set<number>();
   for (const [index, profile] of PROFILES.entries()) {
-    for (const street of ['flop', 'river'] as const) {
-      // The nuts and a fresh read hold every other factor of the size still, so only the jitter moves it.
-      const royal = royalSpot(index % 4, street, false, index, JITTER_PREFLOP_TO);
-      const spot: Spot = { seed: index, seat: royal.seat, holeCards: royal.hero, view: royal.view };
+    // The royals hold every other factor of the size still; the weaker hands move the strength factor.
+    const spots = [
+      royalSpot(index % 4, 'flop', false, index, JITTER_PREFLOP_TO),
+      royalSpot(index % 4, 'river', false, index, JITTER_PREFLOP_TO),
+      ...weaker,
+    ];
+    for (const measured of spots) {
+      const spot: Spot = { seed: index, seat: measured.seat, holeCards: measured.hero, view: measured.view };
       const legal = spot.view.legalActions.find((entry) => entry.type === 'bet');
       assert.ok(legal?.minTo !== undefined && legal.maxTo !== undefined);
       const betOf = (decision: PolicyDecision): number => {
@@ -714,7 +792,7 @@ test(`a bet size moves by the sizing jitter and no more: within ±25% × varianc
       assert.equal(
         new Set(plain).size,
         1,
-        `${profile.naming.id}, ${royal.name}: sizes moved with no variance`,
+        `${profile.naming.id}, ${measured.name}: sizes moved with no variance`,
       );
       const plainSize = plain[0] as number;
       // The absolute anchor: no variance and neutral pressure leave the profile's declared share of the pot.
@@ -724,15 +802,19 @@ test(`a bet size moves by the sizing jitter and no more: within ±25% × varianc
       const fraction = preferredPotFraction(expressTraits(profile, 'realistic'));
       assert.ok(
         Math.abs(declared - spot.view.potTotal * fraction) <= 0.5,
-        `${profile.naming.id}, ${royal.name}: bet ${declared} into ${spot.view.potTotal}, declared ${fraction}`,
+        `${profile.naming.id}, ${measured.name}: bet ${declared} into ${spot.view.potTotal}, declared ${fraction}`,
       );
       const variance = Math.min(1, Math.max(0, expressTraits(profile, 'realistic').sizingVariance));
-      const label = `${profile.naming.id}, ${royal.name}, sizing variance ${variance}`;
+      const label = `${profile.naming.id}, ${measured.name}, sizing variance ${variance}`;
       let sideBelow = 0;
       let sideAbove = 0;
+      let high = 0;
+      let low = Number.POSITIVE_INFINITY;
+      const seen = new Set<number>();
       for (const seed of JITTER_SEEDS) {
         const decision = decideAt(spot, index, 'realistic', seed * 131 + index);
-        // Variance also scales a stronger hand's size up by 0.5 × (relativeStrength - 0.5) × variance.
+        seen.add(decision.strength.relativeStrength);
+        // Copied from the policy: variance scales the size by 0.5 × (relativeStrength - 0.5) × variance.
         const strength = 1 + 0.5 * (decision.strength.relativeStrength - 0.5) * variance;
         const centre = plainSize * strength;
         const size = betOf(decision);
@@ -744,20 +826,35 @@ test(`a bet size moves by the sizing jitter and no more: within ±25% × varianc
         );
         if (size < centre * (1 - 0.1 * variance) - 1) sideBelow += 1;
         if (size > centre * (1 + 0.1 * variance) + 1) sideAbove += 1;
+        high = Math.max(high, size);
+        low = Math.min(low, size);
       }
+      // One spot's strength is fixed, so the jitter alone spreads its sizes; this bound uses no copied factor.
+      assert.equal(seen.size, 1, `${label}: relative strength moved between seeds`);
+      assert.ok(
+        (high - 0.5) / (low + 0.5) <= (1 + 0.25 * variance) / (1 - 0.25 * variance),
+        `${label}: sizes ${low}..${high} spread wider than ±${(0.25 * variance).toFixed(3)}`,
+      );
       if (variance >= 0.1) {
         assert.ok(
           sideBelow > 0 && sideAbove > 0,
           `${label}: sizes on one side only (${sideBelow}, ${sideAbove})`,
         );
       }
+      const relative = [...seen][0] as number;
+      strengths.add(relative);
+      if (relative <= 0.75) underNuts += 1;
       below += sideBelow;
       above += sideAbove;
       spreads += 1;
     }
   }
-  reach(spreads, 24, 'royal spots measured');
-  reach(below, 100, 'sizes clearly under their centre');
-  reach(above, 100, 'sizes clearly over their centre');
-  t.diagnostic(`spots ${spreads}, below ${below}, above ${above}`);
+  reach(spreads, 12 * (2 + WEAKER_SIZING_SPOTS.length), 'spots measured');
+  reach(underNuts, 12 * 2, 'spots measured at a relative strength of 0.75 or less');
+  reach(strengths.size, 4, 'distinct relative strengths measured');
+  reach(below, 200, 'sizes clearly under their centre');
+  reach(above, 200, 'sizes clearly over their centre');
+  t.diagnostic(
+    `spots ${spreads}, under the nuts ${underNuts}, strengths ${[...strengths].map((value) => value.toFixed(3)).join(' ')}, below ${below}, above ${above}`,
+  );
 });
