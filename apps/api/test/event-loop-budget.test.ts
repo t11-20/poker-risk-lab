@@ -34,7 +34,7 @@ const LOOP_BUDGET_MS = 50;
 
 /**
  * The socket Coach's samples here. At the live policy's 2,000 an in-process preflop analysis costs about
- * 15 ms, under the budget, so the control would not fire; 200,000 cost 220 ms on the same machine.
+ * 15 ms, under the budget, so the control would not fire; 200,000 cost about 130 ms on the same machine.
  */
 const SOCKET_COACH_SAMPLES = 200_000;
 

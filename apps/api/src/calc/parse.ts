@@ -2,9 +2,10 @@
  * Turns an Ajv-validated body into a costed plan, or a refusal naming the field, before anything is queued.
  * `invalid_request` (400) carries a message per field, because the caller can fix the request.
  * `computation_rejected` (422) carries none, because it is about our limits, not their payload.
- * Ceilings are about half a second of one thread at measured rates (Node 24, Apple silicon): exact
- * enumeration runs 12,600 evaluations/ms, Monte Carlo 1,940/ms. It never counts matchups (1.26s on
- * wide ranges) and never expands `top:NN` (see `equity-worker.ts`), so method choice uses an upper bound.
+ * Ceilings were sized to half a second of one thread at 12,600 exact and 1,940 sampled evaluations/ms;
+ * the loops now run about 59,000 and 3,000 to 5,500 (Node 24, Apple silicon). It never counts matchups
+ * (1.26s on wide ranges) and never expands `top:NN` (see `equity-worker.ts`), so method choice uses an
+ * upper bound.
  */
 
 import type { CoachRequest, EquityRequest } from '@prl/contracts';
@@ -36,9 +37,9 @@ export interface WorkLimits {
 }
 
 /**
- * Exact is 4M, half a second at 8,000/ms and above the 3.42M of two known hands preflop, which must
- * stay exact. Sampled is 1M, half a second at 2,000/ms, so 500,000 samples against five opponents is
- * refused rather than served at a fifth of the precision asked for.
+ * Exact is 4M, above the 3.42M of two known hands preflop, which must stay exact. Sampled is 1M, so
+ * 500,000 samples against five opponents is refused rather than served at a fifth of the precision
+ * asked for. Both are now well under half a second of one thread (see the header).
  */
 export const DEFAULT_WORK_LIMITS: WorkLimits = {
   maxSamplesPerRequest: 200_000,
