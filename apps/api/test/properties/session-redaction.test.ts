@@ -7,6 +7,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { type CoachReport, ERROR_CODES, ERROR_MESSAGES, WS_CLOSE } from '@prl/contracts';
 import { PROFILES, type StrategyProfile } from '@prl/poker-ai';
@@ -26,6 +27,7 @@ import {
   UNRECOVERABLE_BOT_PROFILE,
 } from '../../src/rooms/bot-profile.ts';
 import { compareProfilesOnSpot } from '../../src/rooms/bots.ts';
+import type { CoachTask } from '../../src/workers/equity-worker.ts';
 import { databaseSkip, TEST_DATABASE_URL, testClientFor } from '../helpers/database.ts';
 import {
   arrayOf,
@@ -67,160 +69,198 @@ function reach(actual: number, floor: number, rule: string): void {
 
 const escapeName = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const POT = {
-  fields: {
-    amount: 'nonNegative',
-    eligibleSeats: arrayOf('seat'),
-    capPerSeat: 'nonNegative',
-    index: 'nonNegative',
-  },
-} as const satisfies Shape;
-const FORCED_BET = {
-  fields: {
-    kind: oneOf('ante', 'smallBlind', 'bigBlind'),
-    seat: 'seat',
-    amount: 'nonNegative',
-    wasShort: 'boolean',
-  },
-} as const satisfies Shape;
-const ACTION = {
-  fields: {
-    type: oneOf('fold', 'check', 'call', 'bet', 'raise'),
-    to: 'nonNegative',
-  },
-  optional: ['to'],
-} as const satisfies Shape;
-const LOGGED_ACTION = {
-  fields: {
-    sequence: 'nonNegative',
-    seat: 'seat',
-    playerId: 'string',
-    street: oneOf('preflop', 'flop', 'turn', 'river'),
-    action: ACTION,
-    amountPaid: 'nonNegative',
-    betLevelAfter: 'nonNegative',
-    potAfter: 'nonNegative',
-    wasAutomatic: 'boolean',
-    actionId: nullable('string'),
-  },
-} as const satisfies Shape;
-const PAIR = arrayOf('card');
+/** The ids and names one seed's table can carry; every string a frame holds is one of these or a grammar. */
+interface Known {
+  readonly names: readonly string[];
+  readonly userIds: readonly string[];
+  readonly roomId: string;
+  readonly handIds: readonly string[];
+  readonly contexts: readonly string[];
+}
 
-/** A reveal names a deck position, its card and that card's salt; the card leaf gates the salt. */
-const RESULT: Shape = {
-  fields: {
-    showdowns: arrayOf({
-      fields: {
-        seat: 'seat',
-        playerId: 'string',
-        holeCards: PAIR,
-        score: 'int',
-        description: 'string',
-        bestFive: arrayOf('card'),
-      },
-    }),
-    pots: arrayOf(POT),
-    awards: arrayOf({
-      fields: {
-        potIndex: 'nonNegative',
-        amount: 'nonNegative',
-        seat: 'seat',
-        playerId: 'string',
-        wasSplit: 'boolean',
-        oddChips: 'nonNegative',
-      },
-    }),
-    netBySeat: { bySeat: 'int' },
-    endedByFold: 'boolean',
-    reveal: {
-      fields: {
-        commitment: {
-          fields: {
-            algorithm: oneOf('sha256'),
-            version: oneOf('prl-deck-v2'),
-            root: 'digest',
-            context: 'string',
-          },
-        },
-        cards: arrayOf({
-          fields: { index: 'nonNegative', card: 'card', saltHex: 'salt', proof: arrayOf('digest') },
-        }),
-        complete: oneOf(false),
-      },
-    },
-  },
-};
-const PLAYER_VIEW: Shape = {
-  fields: {
-    handId: 'string',
-    roomId: 'string',
-    handNumber: 'nonNegative',
-    config: {
-      fields: {
-        smallBlind: 'nonNegative',
-        bigBlind: 'nonNegative',
-        ante: 'nonNegative',
-        maxSeats: 'nonNegative',
-        actionTimeoutSeconds: 'nonNegative',
-      },
-    },
-    street: oneOf('preflop', 'flop', 'turn', 'river', 'showdown', 'complete'),
-    board: arrayOf('card'),
-    buttonSeat: 'seat',
-    seats: arrayOf({
-      fields: {
-        seat: 'seat',
-        playerId: 'string',
-        stack: 'nonNegative',
-        committedThisStreet: 'nonNegative',
-        committedTotal: 'nonNegative',
-        status: oneOf('active', 'folded', 'allIn', 'sittingOut'),
-        position: nullable(oneOf('BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'HJ', 'CO', 'BTN/SB')),
-        holeCards: nullable(PAIR),
-        isSelf: 'boolean',
-        isButton: 'boolean',
-        isToAct: 'boolean',
-      },
-    }),
-    toAct: nullable('seat'),
-    betLevel: 'nonNegative',
-    minimumRaiseTo: 'nonNegative',
-    potTotal: 'nonNegative',
-    pots: arrayOf(POT),
-    forcedBets: arrayOf(FORCED_BET),
-    actions: arrayOf(LOGGED_ACTION),
-    actionSequence: 'nonNegative',
-    legalActions: arrayOf({
-      fields: {
-        type: oneOf('fold', 'check', 'call', 'bet', 'raise'),
-        minTo: 'nonNegative',
-        maxTo: 'nonNegative',
-        costAtMin: 'nonNegative',
-        allInAtMax: 'boolean',
-        note: 'string',
-      },
-      optional: ['minTo', 'maxTo', 'costAtMin', 'allInAtMax', 'note'],
-    }),
-    amountToCall: 'nonNegative',
-    commitmentRoot: 'digest',
-    commitmentContext: 'string',
-    result: nullable(RESULT),
-    viewerSeat: nullable('seat'),
-    randomSourceKind: oneOf('deterministic-test-only'),
-  },
-};
+/** Every note `legalActions` in `packages/poker-engine/src/betting.ts` can attach, word for word. */
+const LEGAL_NOTES = [
+  'Give up the hand and lose what you have already put in.',
+  'Legal, but checking costs nothing.',
+  'Stay in the hand for free.',
+  'Calling puts your whole remaining stack in.',
+  'Match the bet to see the next card.',
+  'Your stack only reaches an all-in, which counts as a raise even if it is short of the minimum.',
+  'Open the betting.',
+  'Increase the bet. Opponents must match the new total or fold.',
+] as const;
+
+const RANK = '(?:two|three|four|five|six|seven|eight|nine|ten|jack|queen|king|ace)';
+const RANKS = '(?:deuces|threes|fours|fives|sixes|sevens|eights|nines|tens|jacks|queens|kings|aces)';
+const KICKERS = `${RANK}(?: ${RANK})* kickers?`;
+/** A made hand as a player says it: a category and rank words, never a card. */
+const HAND_DESCRIPTION = [
+  'royal flush',
+  `straight flush, ${RANK} high`,
+  `four of a kind, ${RANKS}(?:, ${KICKERS})?`,
+  `full house, ${RANKS} full of ${RANKS}`,
+  `flush, ${RANK}(?:-${RANK})* high`,
+  'straight, five high \\(the wheel\\)',
+  `straight, ${RANK} high`,
+  `three of a kind, ${RANKS}(?:, ${KICKERS})?`,
+  `two pair, ${RANKS} and ${RANKS}(?:, ${KICKERS})?`,
+  `pair of ${RANKS}, ${KICKERS}`,
+  `high card ${RANK}, ${KICKERS}`,
+]
+  .map((form) => `(?:${form})`)
+  .join('|');
 
 const NONCE = /^[A-Za-z0-9_-]{8,64}$/;
+const ACTION_ID = /^act-\d{6}$/;
 
-/** Every frame type a client may receive, keyed and shaped; `names` are the room's display names. */
-function frameShapes(names: readonly string[]): Readonly<Record<string, Shape>> {
+/** Every frame type a client may receive, keyed and shaped, for one seed's table. */
+function frameShapes(known: Known): Readonly<Record<string, Shape>> {
+  const { names, userIds } = known;
   const name = `(?:${names.map(escapeName).join('|')})`;
   const chips = '\\d{1,3}(?:,\\d{3})*';
+  const user = oneOf(...userIds);
+  const handId = oneOf(...known.handIds);
+  const context = oneOf(...known.contexts);
+  const pot: Shape = {
+    fields: {
+      amount: 'nonNegative',
+      eligibleSeats: arrayOf('seat'),
+      capPerSeat: 'nonNegative',
+      index: 'nonNegative',
+    },
+  };
+  const pair = arrayOf('card');
+  /** A reveal names a deck position, its card and that card's salt; the test ties all three to the root. */
+  const result: Shape = {
+    fields: {
+      showdowns: arrayOf({
+        fields: {
+          seat: 'seat',
+          playerId: user,
+          holeCards: pair,
+          score: 'int',
+          description: matching(new RegExp(`^(?:${HAND_DESCRIPTION})$`)),
+          bestFive: arrayOf('card'),
+        },
+      }),
+      pots: arrayOf(pot),
+      awards: arrayOf({
+        fields: {
+          potIndex: 'nonNegative',
+          amount: 'nonNegative',
+          seat: 'seat',
+          playerId: user,
+          wasSplit: 'boolean',
+          oddChips: 'nonNegative',
+        },
+      }),
+      netBySeat: { bySeat: 'int' },
+      endedByFold: 'boolean',
+      reveal: {
+        fields: {
+          commitment: {
+            fields: {
+              algorithm: oneOf('sha256'),
+              version: oneOf('prl-deck-v2'),
+              root: 'digest',
+              context,
+            },
+          },
+          cards: arrayOf({
+            fields: { index: 'nonNegative', card: 'card', saltHex: 'salt', proof: arrayOf('digest') },
+          }),
+          complete: oneOf(false),
+        },
+      },
+    },
+  };
+  const view: Shape = {
+    fields: {
+      handId,
+      roomId: oneOf(known.roomId),
+      handNumber: 'nonNegative',
+      config: {
+        fields: {
+          smallBlind: 'nonNegative',
+          bigBlind: 'nonNegative',
+          ante: 'nonNegative',
+          maxSeats: 'nonNegative',
+          actionTimeoutSeconds: 'nonNegative',
+        },
+      },
+      street: oneOf('preflop', 'flop', 'turn', 'river', 'showdown', 'complete'),
+      board: arrayOf('card'),
+      buttonSeat: 'seat',
+      seats: arrayOf({
+        fields: {
+          seat: 'seat',
+          playerId: user,
+          stack: 'nonNegative',
+          committedThisStreet: 'nonNegative',
+          committedTotal: 'nonNegative',
+          status: oneOf('active', 'folded', 'allIn', 'sittingOut'),
+          position: nullable(oneOf('BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'HJ', 'CO', 'BTN/SB')),
+          holeCards: nullable(pair),
+          isSelf: 'boolean',
+          isButton: 'boolean',
+          isToAct: 'boolean',
+        },
+      }),
+      toAct: nullable('seat'),
+      betLevel: 'nonNegative',
+      minimumRaiseTo: 'nonNegative',
+      potTotal: 'nonNegative',
+      pots: arrayOf(pot),
+      forcedBets: arrayOf({
+        fields: {
+          kind: oneOf('ante', 'smallBlind', 'bigBlind'),
+          seat: 'seat',
+          amount: 'nonNegative',
+          wasShort: 'boolean',
+        },
+      }),
+      actions: arrayOf({
+        fields: {
+          sequence: 'nonNegative',
+          seat: 'seat',
+          playerId: user,
+          street: oneOf('preflop', 'flop', 'turn', 'river'),
+          action: {
+            fields: { type: oneOf('fold', 'check', 'call', 'bet', 'raise'), to: 'nonNegative' },
+            optional: ['to'],
+          },
+          amountPaid: 'nonNegative',
+          betLevelAfter: 'nonNegative',
+          potAfter: 'nonNegative',
+          wasAutomatic: 'boolean',
+          actionId: nullable(matching(ACTION_ID)),
+        },
+      }),
+      actionSequence: 'nonNegative',
+      legalActions: arrayOf({
+        fields: {
+          type: oneOf('fold', 'check', 'call', 'bet', 'raise'),
+          minTo: 'nonNegative',
+          maxTo: 'nonNegative',
+          costAtMin: 'nonNegative',
+          allInAtMax: 'boolean',
+          note: oneOf(...LEGAL_NOTES),
+        },
+        optional: ['minTo', 'maxTo', 'costAtMin', 'allInAtMax', 'note'],
+      }),
+      amountToCall: 'nonNegative',
+      commitmentRoot: 'digest',
+      commitmentContext: context,
+      result: nullable(result),
+      viewerSeat: nullable('seat'),
+      randomSourceKind: oneOf('deterministic-test-only'),
+    },
+  };
   const room: Shape = {
     fields: {
-      id: 'string',
-      name: 'string',
-      ownerUserId: nullable('string'),
+      id: oneOf(known.roomId),
+      name: oneOf('Property table'),
+      ownerUserId: nullable(user),
       maxSeats: 'nonNegative',
       smallBlind: 'nonNegative',
       bigBlind: 'nonNegative',
@@ -231,7 +271,7 @@ function frameShapes(names: readonly string[]): Readonly<Record<string, Shape>> 
       visibility: oneOf('invite_only'),
       members: arrayOf({
         fields: {
-          userId: 'string',
+          userId: user,
           displayName: oneOf(...names),
           seat: nullable('seat'),
           stack: 'nonNegative',
@@ -242,7 +282,7 @@ function frameShapes(names: readonly string[]): Readonly<Record<string, Shape>> 
           awaitingBigBlind: 'boolean',
         },
       }),
-      createdAt: 'string',
+      createdAt: oneOf('2026-08-17T12:00:00.000Z'),
     },
   };
   const forced = `${name} posts (?:an ante|the small blind|the big blind), ${chips}(?:, which is all they had)?\\.`;
@@ -255,7 +295,7 @@ function frameShapes(names: readonly string[]): Readonly<Record<string, Shape>> 
         type: oneOf('welcome'),
         protocolVersion: oneOf(1),
         clientNonce: matching(NONCE),
-        userId: 'string',
+        userId: user,
         room,
         seat: nullable('seat'),
         serverTimeMs: 'nonNegative',
@@ -264,14 +304,14 @@ function frameShapes(names: readonly string[]): Readonly<Record<string, Shape>> 
     state: {
       fields: {
         type: oneOf('state'),
-        view: nullable(PLAYER_VIEW),
+        view: nullable(view),
         room,
         deadlineMs: nullable('nonNegative'),
         serverTimeMs: 'nonNegative',
         revision: 'nonNegative',
       },
     },
-    'event:handStarted': event('handStarted', { handId: 'string', commitmentRoot: 'digest' }),
+    'event:handStarted': event('handStarted', { handId, commitmentRoot: 'digest' }),
     'event:forcedBets': event('forcedBets', {
       detail: matching(new RegExp(`^(?:No forced bets\\.|${forced}(?: ${forced})*)$`)),
     }),
@@ -287,7 +327,7 @@ function frameShapes(names: readonly string[]): Readonly<Record<string, Shape>> 
       newCards: arrayOf('cardName'),
     }),
     'event:showdown': event('showdown', {
-      summaries: arrayOf(matching(new RegExp(`^${name} shows [A-Za-z][A-Za-z ,'()-]*\\.$`))),
+      summaries: arrayOf(matching(new RegExp(`^${name} shows (?:${HAND_DESCRIPTION})\\.$`))),
     }),
     'event:handComplete': event('handComplete', {
       summaries: arrayOf(
@@ -330,6 +370,83 @@ function frameShapes(names: readonly string[]): Readonly<Record<string, Shape>> 
   };
 }
 
+/** What the analyser may be handed: the requester's pair, the board so far, and opponents only as ranges. */
+function coachTaskShape(names: readonly string[]): Shape {
+  return {
+    fields: {
+      kind: oneOf('coach'),
+      spec: {
+        fields: {
+          heroLabel: oneOf('you'),
+          heroCards: arrayOf('card'),
+          board: arrayOf('card'),
+          opponents: arrayOf({
+            fields: {
+              kind: oneOf('topPercent'),
+              // A shared name carries its 1-based seat, as the seat plates show it.
+              label: matching(new RegExp(`^(?:${names.map(escapeName).join('|')})(?: \\(seat [1-6]\\))?$`)),
+              percent: oneOf(40),
+            },
+          }),
+        },
+      },
+      street: oneOf('preflop', 'flop', 'turn', 'river'),
+      pot: 'nonNegative',
+      contestablePot: 'nonNegative',
+      toCall: 'nonNegative',
+      heroCommittedThisStreet: 'nonNegative',
+      heroStack: 'nonNegative',
+      opponentStacks: arrayOf({ fields: { behind: 'nonNegative', committedThisStreet: 'nonNegative' } }),
+      bigBlind: 'nonNegative',
+      minimumRaiseTo: 'nonNegative',
+      legalActions: arrayOf(oneOf('fold', 'check', 'call', 'bet', 'raise')),
+      samples: 'nonNegative',
+      seed: 'nonNegative',
+    },
+    optional: ['minimumRaiseTo'],
+  };
+}
+
+/**
+ * The root a reveal entry proves, from `commitment.ts`'s published formula, written again here:
+ * leaf = SHA256(0x00 ‖ version ‖ len(context) ‖ context ‖ index ‖ salt ‖ card), node = SHA256(0x01 ‖ l ‖ r).
+ * A salt from another position, or anything but sibling hashes in the proof, folds to another root.
+ */
+function provenRoot(
+  context: string,
+  entry: { index: number; card: number; saltHex: string; proof: readonly string[] },
+): string {
+  const u32 = (value: number) => {
+    const bytes = Buffer.alloc(4);
+    bytes.writeUInt32BE(value, 0);
+    return bytes;
+  };
+  const contextBytes = Buffer.from(context, 'utf8');
+  let node = createHash('sha256')
+    .update(
+      Buffer.concat([
+        Buffer.from([0]),
+        Buffer.from('prl-deck-v2', 'utf8'),
+        u32(contextBytes.length),
+        contextBytes,
+        u32(entry.index),
+        Buffer.from(entry.saltHex, 'hex'),
+        Buffer.from([entry.card]),
+      ]),
+    )
+    .digest();
+  let position = entry.index;
+  for (const sibling of entry.proof) {
+    const other = Buffer.from(sibling, 'hex');
+    const [left, right] = position % 2 === 0 ? [node, other] : [other, node];
+    node = createHash('sha256')
+      .update(Buffer.concat([Buffer.from([1]), left, right]))
+      .digest();
+    position = Math.floor(position / 2);
+  }
+  return entry.proof.length === 6 ? node.toString('hex') : '';
+}
+
 type Ending = 'fold-out' | 'showdown' | 'one-folded' | 'all-in';
 const ENDINGS: readonly Ending[] = ['fold-out', 'showdown', 'one-folded', 'all-in'];
 const STREETS = ['preflop', 'flop', 'turn', 'river'] as const;
@@ -337,6 +454,8 @@ const STREETS = ['preflop', 'flop', 'turn', 'river'] as const;
 /** One dealt hand as the script saw it: who holds what, who folded and when it ended. */
 interface HandRecord {
   readonly handId: string;
+  readonly root: string;
+  readonly context: string;
   readonly startedAt: number;
   readonly pairs: ReadonlyMap<string, readonly number[]>;
   readonly seatOf: ReadonlyMap<string, number>;
@@ -415,8 +534,18 @@ interface Played {
   readonly names: readonly string[];
   readonly maxSeats: number;
   readonly departures: Map<Tab, number>;
-  readonly coachedTabs: Map<Tab, { readonly requestId: string; readonly pair: readonly number[] }>;
+  readonly coachedTabs: Map<Tab, Coached>;
   readonly endings: Ending[];
+  readonly known: Known;
+}
+
+/** One live coach request: who asked, during which hand and street, and the task the analyser got. */
+interface Coached {
+  readonly requestId: string;
+  readonly userId: string;
+  readonly hand: HandRecord;
+  readonly street: string;
+  readonly task: CoachTask;
 }
 
 const SEEDS = Array.from({ length: 40 }, (_, index) => index + 1);
@@ -496,6 +625,8 @@ async function playSeed(seed: number): Promise<Played> {
     assert.ok(deal, `seed ${seed}: hand ${handIndex + 1} was not dealt`);
     const hand: HandRecord = {
       handId: deal.handId,
+      root: deal.commitmentRoot,
+      context: deal.commitmentContext,
       startedAt,
       pairs: new Map(
         deal.seats
@@ -538,13 +669,22 @@ async function playSeed(seed: number): Promise<Played> {
       if (!coached) {
         coached = true;
         const id = requestId('coach');
-        coachedTabs.set(actorTab, { requestId: id, pair: hand.pairs.get(actorId) ?? [] });
+        const before = harness.coach.calls.length;
         harness.send(actorTab, { type: 'requestCoach', requestId: id });
+        await settle();
+        const call = harness.coach.calls[before];
+        assert.ok(call, `seed ${seed}: the actor's coach request never reached the analyser`);
         // A spectator asking gets a refusal and nothing about anyone's cards.
         harness.send(watcher, { type: 'requestCoach', requestId: requestId('coach') });
         await settle();
-        const call = harness.coach.calls.at(-1);
-        if (call !== undefined) call.resolve(fakeReport(id));
+        assert.equal(
+          harness.coach.calls.length,
+          before + 1,
+          `seed ${seed}: the analyser ran for a spectator`,
+        );
+        const street = view['street'] as string;
+        coachedTabs.set(actorTab, { requestId: id, userId: actorId, hand, street, task: call.task });
+        call.resolve(fakeReport(id));
         await settle();
       }
       if (seed % 5 === 2 && step === 2) {
@@ -603,7 +743,19 @@ async function playSeed(seed: number): Promise<Played> {
   for (const userId of leavers) {
     assert.equal(room.member(userId), null, `seed ${seed}: ${userId} left and is still a member`);
   }
-  return { harness, hands, names, maxSeats, departures, coachedTabs, endings };
+  const known: Known = {
+    names,
+    userIds: members.map((member) => member.userId),
+    roomId: harness.roomId,
+    handIds: hands.map((hand) => hand.handId),
+    contexts: hands.map((hand) => hand.context),
+  };
+  return { harness, hands, names, maxSeats, departures, coachedTabs, endings, known };
+}
+
+interface Reveal {
+  readonly commitment: { readonly root: string; readonly context: string };
+  readonly cards: readonly { index: number; card: number; saltHex: string; proof: readonly string[] }[];
 }
 
 function fakeReport(id: string): CoachReport {
@@ -626,13 +778,41 @@ test(`every frame each socket received is an allowed shape holding only cards th
     departed: 0,
     coachReplies: 0,
     coachRefusals: 0,
+    coachTasks: 0,
     sameNameSelf: 0,
+    rootsTied: 0,
+    revealCardsProven: 0,
+    revealControls: 0,
+    noncesEchoed: 0,
   };
+  const handsWithReveal = new Set<string>();
+  const handsWithoutReveal = new Set<string>();
   const types = new Map<string, number>();
   for (const seed of SEEDS) {
     const played = await playSeed(seed);
     const { harness, hands, names, maxSeats } = played;
-    const shapes = frameShapes(names);
+    const shapes = frameShapes(played.known);
+    for (const [tab, coached] of played.coachedTabs) {
+      const where = `seed ${seed}, ${tab.userId}'s coach task`;
+      const pair = coached.hand.pairs.get(coached.userId) ?? [];
+      const boardSoFar = coached.hand.finalBoard.slice(0, BOARD_COUNT[coached.street]);
+      conform(coached.task, coachTaskShape(names), where, {
+        cards: new Set([...pair, ...boardSoFar]),
+        maxSeats,
+      });
+      assert.deepEqual(
+        coached.task.spec.heroCards,
+        pair,
+        `${where}: analysed another pair than the requester's`,
+      );
+      assert.deepEqual(
+        coached.task.spec.board,
+        boardSoFar,
+        `${where}: analysed another board than the dealt one`,
+      );
+      assert.equal(coached.task.street, coached.street, `${where}: analysed another street`);
+      counts.coachTasks += 1;
+    }
     for (const hand of hands) {
       if (hand.endedByFold) counts.foldOutsCompleted += 1;
       else counts.showdownsCompleted += 1;
@@ -659,6 +839,7 @@ test(`every frame each socket received is an allowed shape holding only cards th
         if (key === 'coach') {
           const coached = played.coachedTabs.get(tab);
           assert.ok(coached, `${where}: a coach report reached a socket that did not ask`);
+          // The report is the stand-in's; what was analysed is checked against the requester above.
           assert.deepEqual(
             frame,
             { type: 'coach', requestId: coached.requestId, report: fakeReport(coached.requestId) },
@@ -689,6 +870,21 @@ test(`every frame each socket received is an allowed shape holding only cards th
         }
         if (type === 'welcome')
           assert.equal(frame['userId'], tab.userId, `${where}: welcomed as someone else`);
+        if (type === 'welcome' || type === 'pong') {
+          const echoed = String(frame[type === 'welcome' ? 'clientNonce' : 'nonce']);
+          assert.ok(tab.nonces.has(echoed), `${where}: echoed ${echoed}, a nonce this tab never sent`);
+          counts.noncesEchoed += 1;
+        }
+        if (key === 'event:handStarted' && hand !== null) {
+          const started = frame['event'] as Record<string, unknown>;
+          assert.equal(started['handId'], hand.handId, `${where}: started another hand`);
+          assert.equal(
+            started['commitmentRoot'],
+            hand.root,
+            `${where}: announced another root than the deal's`,
+          );
+          counts.rootsTied += 1;
+        }
         if (type === 'state') {
           assert.ok((frame['revision'] as number) > revision, `${where}: revision did not increase`);
           revision = frame['revision'] as number;
@@ -696,6 +892,44 @@ test(`every frame each socket received is an allowed shape holding only cards th
           if (view !== null && hand !== null) {
             const own = hand.seatOf.get(tab.userId) ?? null;
             assert.equal(view['viewerSeat'], own, `${where}: the view is not this person's seat`);
+            assert.equal(view['handId'], hand.handId, `${where}: a view of another hand`);
+            assert.equal(view['commitmentRoot'], hand.root, `${where}: another root than the deal's`);
+            assert.equal(
+              view['commitmentContext'],
+              hand.context,
+              `${where}: another context than the deal's`,
+            );
+            counts.rootsTied += 1;
+            const reveal = (view['result'] as { reveal?: Reveal } | null)?.reveal;
+            if (reveal !== undefined) {
+              assert.equal(reveal.commitment.root, hand.root, `${where}: the reveal names another root`);
+              assert.equal(
+                reveal.commitment.context,
+                hand.context,
+                `${where}: the reveal names another hand`,
+              );
+              for (const entry of reveal.cards) {
+                assert.equal(
+                  provenRoot(hand.context, entry),
+                  hand.root,
+                  `${where}: reveal of position ${entry.index} does not prove its card with its salt`,
+                );
+                counts.revealCardsProven += 1;
+              }
+              (reveal.cards.length > 0 ? handsWithReveal : handsWithoutReveal).add(hand.handId);
+              const [first, second] = reveal.cards;
+              if (counts.revealControls === 0 && first !== undefined && second !== undefined) {
+                // Negative controls: the fold detects a neighbour's salt, a salt as a proof, another hand.
+                const forged = [
+                  { ...first, saltHex: second.saltHex },
+                  { ...first, proof: [first.saltHex, ...first.proof.slice(1)] },
+                  { ...first, index: second.index },
+                ];
+                for (const entry of forged) assert.notEqual(provenRoot(hand.context, entry), hand.root);
+                assert.notEqual(provenRoot(`${hand.context}x`, first), hand.root);
+                counts.revealControls += 1;
+              }
+            }
             const seats = view['seats'] as readonly {
               seat: number;
               isSelf: boolean;
@@ -769,12 +1003,98 @@ test(`every frame each socket received is an allowed shape holding only cards th
   reach(counts.newcomerRetainedFrames, 20, 'frames of a retained hand to a newcomer in the chair');
   reach(counts.departed, 10, 'sockets of members who left mid-hand');
   reach(counts.coachReplies, 30, 'coach replies');
+  reach(counts.coachTasks, 30, 'coach tasks checked against the requester and the board so far');
+  reach(counts.rootsTied, 4000, 'roots and contexts tied to the deal');
+  reach(counts.revealCardsProven, 300, 'revealed cards folded through their proof to the root');
+  reach(handsWithReveal.size, 30, 'hands whose reveal proved at least one card');
+  reach(handsWithoutReveal.size, 5, 'hands with an empty reveal, pinned by the root alone');
+  reach(counts.revealControls, 1, 'forged reveal entries refused');
+  reach(counts.noncesEchoed, 400, 'welcomes and pongs echoing a nonce the tab sent');
   reach(counts.coachRefusals, 30, 'coach refusals to a spectator');
   reach(counts.sameNameSelf, 100, 'views for one of two players named Alex');
-  for (const key of Object.keys(frameShapes(['x']))) reach(types.get(key) ?? 0, 1, `${key} frames`);
+  const anyTable: Known = { names: ['x'], userIds: ['x'], roomId: 'x', handIds: ['x'], contexts: ['x'] };
+  for (const key of Object.keys(frameShapes(anyTable))) reach(types.get(key) ?? 0, 1, `${key} frames`);
   reach(types.get('event:seatTimedOut') ?? 0, 40, 'seats that ran out of time');
   reach(types.get('pong') ?? 0, 150, 'pongs');
-  t.diagnostic(`${JSON.stringify(counts)} ${JSON.stringify(Object.fromEntries(types))}`);
+  t.diagnostic(
+    `${JSON.stringify({ ...counts, handsWithReveal: handsWithReveal.size, handsWithoutReveal: handsWithoutReveal.size })} ${JSON.stringify(Object.fromEntries(types))}`,
+  );
+});
+
+/** Follows `fields`, `nullable` and `array` down to one leaf's shape, as `conform` would reach it. */
+function shapeAt(shape: Shape, path: readonly string[]): Shape {
+  let at = shape;
+  for (const step of path) {
+    while (typeof at === 'object' && ('nullable' in at || 'array' in at))
+      at = 'nullable' in at ? at.nullable : at.array;
+    assert.ok(typeof at === 'object' && 'fields' in at, `no fields at ${step}`);
+    const next = at.fields[step];
+    assert.ok(next, `no ${step}`);
+    at = next;
+  }
+  while (typeof at === 'object' && ('nullable' in at || 'array' in at))
+    at = 'nullable' in at ? at.nullable : at.array;
+  return at;
+}
+
+/** Strings a card or hex denylist let through, each in the field where it was shown to pass. */
+const SMUGGLED: readonly (readonly [string, readonly string[], string])[] = [
+  ['a pair with no separator', ['view', 'legalActions', 'note'], 'Open the betting. AhKd'],
+  ['a pair in lower case', ['view', 'legalActions', 'note'], 'Open the betting. ah kd'],
+  ['a ten as 10', ['view', 'legalActions', 'note'], 'Open the betting. 10h'],
+  ['a unicode suit', ['view', 'legalActions', 'note'], 'Open the betting. A♠'],
+  ['a showdown naming cards', ['view', 'result', 'showdowns', 'description'], 'pair of aces, AhKd kicker'],
+  ['a showdown in lower case', ['view', 'result', 'showdowns', 'description'], 'pair of aces, ah kd kickers'],
+  ['two salts run together', ['view', 'commitmentContext'], 'ab'.repeat(64)],
+  ['a salt as a hand id', ['view', 'handId'], 'cd'.repeat(32)],
+  ['a pair after a player id', ['view', 'seats', 'playerId'], 'usr_p0 AhKd'],
+  ['a salt as an action id', ['view', 'actions', 'actionId'], 'ef'.repeat(32)],
+];
+
+test(`a frame string is one of the table's own values or a grammar, so a card or salt spelled any way is refused — examples (${SMUGGLED.length + 4} probes and their controls)`, () => {
+  const known: Known = {
+    names: ['Alex', 'Player 0'],
+    userIds: ['usr_p0', 'usr_p1'],
+    roomId: 'room_prop_1',
+    handIds: ['hand_room_prop_1_1'],
+    contexts: ['room_prop_1:1:hand_room_prop_1_1'],
+  };
+  const shapes = frameShapes(known);
+  const state = shapes['state'] as Shape;
+  const everyone: Entitlement = {
+    cards: new Set(Array.from({ length: 52 }, (_, card) => card)),
+    maxSeats: 6,
+  };
+  const refused = (value: unknown, shape: Shape) => {
+    assert.throws(() => conform(value, shape, 'probe', everyone), /probe/);
+  };
+  for (const [what, path, value] of SMUGGLED) {
+    const leaf = shapeAt(state, path);
+    assert.throws(
+      () => conform(value, leaf, what, everyone),
+      new RegExp(escapeName(what)),
+      `${what} was accepted`,
+    );
+  }
+  // Controls: the same leaves accept what the table really sends.
+  conform('Open the betting.', shapeAt(state, ['view', 'legalActions', 'note']), 'note', everyone);
+  conform(
+    'pair of aces, king queen kickers',
+    shapeAt(state, ['view', 'result', 'showdowns', 'description']),
+    'description',
+    everyone,
+  );
+  conform(
+    'room_prop_1:1:hand_room_prop_1_1',
+    shapeAt(state, ['view', 'commitmentContext']),
+    'context',
+    everyone,
+  );
+  conform('act-000009', shapeAt(state, ['view', 'actions', 'actionId']), 'action id', everyone);
+  const showdown = shapeAt(shapes['event:showdown'] as Shape, ['summaries']);
+  for (const summary of ['Alex shows AhKd.', 'Alex shows ah kd.', 'Alex shows 10h.', 'Alex shows A♠.'])
+    refused(summary, showdown);
+  conform('Alex shows straight, five high (the wheel).', showdown, 'summary', everyone);
 });
 
 type Intent = 'hello' | 'sit' | 'stand' | 'action' | 'startHand' | 'requestCoach' | 'ping';
@@ -1114,7 +1434,7 @@ function secretValue(tag: string, kind: number): unknown {
     .replace(/[^0-9a-f]/g, 'a')
     .padEnd(64, 'f')
     .slice(0, 64)}`;
-  switch (kind % 5) {
+  switch (kind) {
     case 0:
       return tag;
     case 1:
@@ -1124,73 +1444,134 @@ function secretValue(tag: string, kind: number): unknown {
     case 3:
       return [{ index: 4, card: 33, label: tag }];
     default:
-      return { cards: [tag], positions: [0, 9] };
+      return { entries: [tag], at: [0, 9] };
   }
 }
+const VALUE_KINDS = [0, 1, 2, 3, 4];
 
-/** The secret at `depth`, inside objects or arrays of objects, with a public sibling at every level. */
+/** The secret at `depth`, inside objects or arrays of objects, beside `deepTag`; every wrapper holds `outerTag`. */
 function nest(
   key: string,
   value: unknown,
-  depth: number,
-  inArrays: boolean,
-  publicTag: string,
+  place: Place,
+  deepTag: string,
+  outerTag: string,
 ): Record<string, unknown> {
-  let node: Record<string, unknown> = { [key]: value, handId: publicTag };
-  for (let level = 1; level < depth; level += 1) {
-    node = { [`level${level}`]: inArrays ? [node] : node, roomId: publicTag };
+  let node: Record<string, unknown> = { [key]: value, handId: deepTag };
+  for (let level = 1; level < place.depth; level += 1) {
+    node = { [`level${level}`]: place.inArrays ? [node] : node, roomId: outerTag };
   }
   return node;
 }
 
-interface ScrubCase {
-  readonly key: string;
-  readonly style: string;
+/** Where a value sits: how deep, whether each level is an array of one object, and what kind it is. */
+interface Place {
   readonly depth: number;
   readonly inArrays: boolean;
   readonly kind: number;
 }
 
-function scrubCases(depths: readonly number[], styles: readonly string[]): ScrubCase[] {
-  const cases: ScrubCase[] = [];
-  for (const words of SECRET_NAMES) {
-    for (const style of styles) {
-      const key = SPELLINGS[style]?.(words);
-      assert.ok(key !== undefined);
-      for (const depth of depths) {
-        for (const inArrays of [false, true]) {
-          cases.push({ key, style, depth, inArrays, kind: cases.length });
-        }
+/**
+ * Every place in depths 1..7 where `scrub` keeps a value under a key no rule names. Deeper the scrub
+ * truncates, so a secret there vanishes whatever its key and a case there could not fail. Each test
+ * pins its list and checks it against this measurement last, so a leak fails as a leak first.
+ */
+function keptPlaces(scrub: (value: Record<string, unknown>) => unknown): Place[] {
+  const kept: Place[] = [];
+  for (let depth = 1; depth <= 7; depth += 1) {
+    // At depth 1 there is no wrapper, so the array row would repeat the object row.
+    for (const inArrays of depth === 1 ? [false] : [false, true]) {
+      for (const kind of VALUE_KINDS) {
+        const place = { depth, inArrays, kind };
+        const out = JSON.stringify(scrub(nest('innocentField', secretValue('KEPTX', kind), place, 'D', 'O')));
+        if (out.includes('KEPTX')) kept.push(place);
       }
+    }
+  }
+  return kept;
+}
+
+/** Rows of [depth, in arrays, last value kind kept]; kinds run from a bare string to nested containers. */
+const placesFrom = (rows: readonly (readonly [number, boolean, number])[]): Place[] =>
+  rows
+    .flatMap(([depth, inArrays, lastKind]) =>
+      VALUE_KINDS.filter((kind) => kind <= lastKind).map((kind) => ({ depth, inArrays, kind })),
+    )
+    .sort(
+      (left, right) =>
+        left.depth - right.depth || Number(left.inArrays) - Number(right.inArrays) || left.kind - right.kind,
+    );
+
+const describePlaces = (places: readonly Place[]): string =>
+  [false, true]
+    .map((inArrays) => {
+      const rows = places.filter((place) => place.inArrays === inArrays);
+      const deepest = Math.max(...rows.map((place) => place.depth));
+      return `${inArrays ? 'arrays' : 'objects'} to depth ${deepest}`;
+    })
+    .join(', ');
+
+interface ScrubCase {
+  readonly key: string;
+  readonly style: string;
+  readonly place: Place;
+  readonly id: number;
+}
+
+function scrubCases(names: readonly (readonly string[])[], places: readonly Place[]): ScrubCase[] {
+  const cases: ScrubCase[] = [];
+  for (const words of names) {
+    for (const [style, spell] of Object.entries(SPELLINGS)) {
+      for (const place of places) cases.push({ key: spell(words), style, place, id: cases.length });
     }
   }
   return cases;
 }
 
-const AUDIT_DEPTHS = [1, 2, 3, 4];
-const AUDIT_CASES = scrubCases(AUDIT_DEPTHS, Object.keys(SPELLINGS));
+const caseLabel = ({ key, style, place }: ScrubCase): string =>
+  `${key} (${style}) at depth ${place.depth}${place.inArrays ? ' in arrays' : ''}, value kind ${place.kind}`;
 
-test(`an audit detail keeps no card, deck or salt under the six listed spellings at any depth up to four — proved (exhaustive over ${SECRET_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × ${AUDIT_DEPTHS.length} depths × 2 containers)`, (t) => {
-  let survivedPublic = 0;
-  for (const scrubCase of AUDIT_CASES) {
-    const secret = `SECRET${scrubCase.kind}X`;
-    const publicTag = `PUBLIC${scrubCase.kind}X`;
-    const detail = nest(
-      scrubCase.key,
-      secretValue(secret, scrubCase.kind),
-      scrubCase.depth,
-      scrubCase.inArrays,
-      publicTag,
-    );
-    const stored = JSON.stringify(redactDetail(detail));
-    const label = `${scrubCase.key} (${scrubCase.style}) at depth ${scrubCase.depth}${scrubCase.inArrays ? ' in arrays' : ''}`;
-    assert.ok(!stored.includes(secret), `${label}: survived into the audit detail: ${stored}`);
-    // The oracle can see a value: a public sibling at the deepest kept level is still there.
-    if (stored.includes(publicTag)) survivedPublic += 1;
-  }
-  reach(AUDIT_CASES.length, 624, 'audit spellings, depths and containers');
-  reach(survivedPublic, 624, 'public siblings that survived, so the check could see a value');
-  t.diagnostic(`cases ${AUDIT_CASES.length}, public siblings kept ${survivedPublic}`);
+/**
+ * One case against one scrub: the secret is gone, the same value under an innocent key survives (so the
+ * case can fail), and the public sibling beside the secret survives (so the scrub did not drop the level).
+ */
+function checkScrubCase(
+  scrubCase: ScrubCase,
+  scrub: (value: Record<string, unknown>) => unknown,
+  layer: string,
+) {
+  const secret = `SECRET${scrubCase.id}X`;
+  const deepTag = `DEEP${scrubCase.id}X`;
+  const outerTag = `OUTER${scrubCase.id}X`;
+  const value = secretValue(secret, scrubCase.place.kind);
+  const label = caseLabel(scrubCase);
+  const control = JSON.stringify(scrub(nest('innocentField', value, scrubCase.place, deepTag, outerTag)));
+  assert.ok(control.includes(secret), `${label}: under an innocent key the value is gone too: ${control}`);
+  const out = JSON.stringify(scrub(nest(scrubCase.key, value, scrubCase.place, deepTag, outerTag)));
+  assert.ok(!out.includes(secret), `${label}: survived into ${layer}: ${out}`);
+  assert.ok(out.includes(deepTag), `${label}: the public sibling beside it is gone: ${out}`);
+}
+
+const AUDIT_PLACES = placesFrom([
+  [1, false, 4],
+  [2, false, 4],
+  [3, false, 2],
+  [4, false, 0],
+  [2, true, 2],
+]);
+const AUDIT_CASES = scrubCases(SECRET_NAMES, AUDIT_PLACES);
+
+test(`an audit detail keeps no card, deck or salt under the six listed spellings anywhere it keeps a value — proved (exhaustive over ${SECRET_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × the ${AUDIT_PLACES.length} places it keeps one: ${describePlaces(AUDIT_PLACES)}, ${VALUE_KINDS.length} value kinds)`, (t) => {
+  for (const scrubCase of AUDIT_CASES)
+    checkScrubCase(scrubCase, (value) => redactDetail(value), 'the audit detail');
+  assert.equal(AUDIT_CASES.length, SECRET_NAMES.length * Object.keys(SPELLINGS).length * AUDIT_PLACES.length);
+  // Exhaustive means every place it keeps a value: a deeper or shallower cut must change this list.
+  assert.deepEqual(
+    keptPlaces((value) => redactDetail(value)),
+    AUDIT_PLACES,
+    'the audit redactor keeps values elsewhere now',
+  );
+  t.diagnostic(`cases ${AUDIT_CASES.length}, places ${JSON.stringify(AUDIT_PLACES)}`);
 });
 
 /**
@@ -1200,34 +1581,30 @@ test(`an audit detail keeps no card, deck or salt under the six listed spellings
 const LOG_NAMES: readonly (readonly string[])[] = SECRET_NAMES.filter(
   (words) => !['cards', 'board', 'reveal'].includes(words.join('')) && words.join('') !== 'boardpositions',
 );
-const LOG_DEPTHS = [1, 2, 3, 4, 5];
+const LOG_PLACES = placesFrom([
+  [1, false, 4],
+  [2, false, 4],
+  [3, false, 4],
+  [4, false, 4],
+  [5, false, 2],
+  [6, false, 0],
+  [2, true, 4],
+  [3, true, 2],
+]);
 
-test(`a log line keeps no hole card, deck or salt field under the six listed spellings at any depth up to five — proved (exhaustive over ${LOG_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × ${LOG_DEPTHS.length} depths × 2 containers)`, (t) => {
-  const cases = scrubCases(LOG_DEPTHS, Object.keys(SPELLINGS)).filter((scrubCase) =>
-    LOG_NAMES.some((words) => Object.values(SPELLINGS).some((spell) => spell(words) === scrubCase.key)),
+test(`a log line keeps no hole card, deck or salt field under the six listed spellings anywhere it keeps a value — proved (exhaustive over ${LOG_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × the ${LOG_PLACES.length} places it keeps one: ${describePlaces(LOG_PLACES)}, ${VALUE_KINDS.length} value kinds)`, (t) => {
+  const cases = scrubCases(LOG_NAMES, LOG_PLACES);
+  for (const scrubCase of cases) checkScrubCase(scrubCase, (value) => scrubLogObject(value), 'a log line');
+  assert.equal(cases.length, LOG_NAMES.length * Object.keys(SPELLINGS).length * LOG_PLACES.length);
+  assert.deepEqual(
+    keptPlaces((value) => scrubLogObject(value)),
+    LOG_PLACES,
+    'the log scrub keeps values elsewhere now',
   );
-  let survivedPublic = 0;
-  for (const scrubCase of cases) {
-    const secret = `SECRET${scrubCase.kind}X`;
-    const publicTag = `PUBLIC${scrubCase.kind}X`;
-    const line = nest(
-      scrubCase.key,
-      secretValue(secret, scrubCase.kind),
-      scrubCase.depth,
-      scrubCase.inArrays,
-      publicTag,
-    );
-    const logged = JSON.stringify(scrubLogObject(line));
-    const label = `${scrubCase.key} (${scrubCase.style}) at depth ${scrubCase.depth}${scrubCase.inArrays ? ' in arrays' : ''}`;
-    assert.ok(!logged.includes(secret), `${label}: survived into a log line: ${logged}`);
-    if (logged.includes(publicTag)) survivedPublic += 1;
-  }
   // A salt held as bytes is walked as an object by a recursive scrub, which would print it byte by byte.
   const bytes = scrubLogObject({ hand: { deckSalts: new Uint8Array([208, 81, 117]) } });
   assert.ok(!JSON.stringify(bytes).includes('208'), 'deckSalts as a Uint8Array reached a log line');
-  reach(cases.length, 540, 'log spellings, depths and containers');
-  reach(survivedPublic, 540, 'public siblings that survived, so the check could see a value');
-  t.diagnostic(`cases ${cases.length}, public siblings kept ${survivedPublic}`);
+  t.diagnostic(`cases ${cases.length}, places ${JSON.stringify(LOG_PLACES)}`);
 });
 
 const DATABASE_SKIP = databaseSkip('the audit table is exercised against the live schema');
@@ -1286,38 +1663,41 @@ test(`the audit table alone refuses each card, deck and salt key at the top leve
   reach(refused, 20, 'distinct keys');
 });
 
-test(`an audit row written through record() holds no secret under the six listed spellings at any depth up to four — proved (exhaustive over the ${AUDIT_CASES.length} audit cases above)`, {
+test(`an audit row written through record() holds no secret under the six listed spellings anywhere it keeps a value — proved (exhaustive over the ${AUDIT_CASES.length} audit cases above)`, {
   skip: DATABASE_SKIP,
 }, async (t) => {
   let stored = 0;
   await inRolledBackTransaction(async (tx) => {
-    for (const scrubCase of AUDIT_CASES) {
-      const secret = `SECRET${scrubCase.kind}X`;
-      const publicTag = `PUBLIC${scrubCase.kind}X`;
-      const event = `property.audit_case_${scrubCase.kind}`;
-      await record(tx, {
-        event,
-        detail: nest(
-          scrubCase.key,
-          secretValue(secret, scrubCase.kind),
-          scrubCase.depth,
-          scrubCase.inArrays,
-          publicTag,
-        ),
-      });
+    const readBack = async (event: string, detail: Record<string, unknown>) => {
+      await record(tx, { event, detail });
       const [row] = await tx<{ detail: unknown }[]>`select detail from prl.audit_log where event = ${event}`;
-      const text = JSON.stringify(row?.detail);
-      const label = `${scrubCase.key} (${scrubCase.style}) at depth ${scrubCase.depth}`;
+      return JSON.stringify(row?.detail);
+    };
+    for (const scrubCase of AUDIT_CASES) {
+      const secret = `SECRET${scrubCase.id}X`;
+      const deepTag = `DEEP${scrubCase.id}X`;
+      const outerTag = `OUTER${scrubCase.id}X`;
+      const value = secretValue(secret, scrubCase.place.kind);
+      const label = caseLabel(scrubCase);
+      const control = await readBack(
+        `property.audit_control_${scrubCase.id}`,
+        nest('innocentField', value, scrubCase.place, deepTag, outerTag),
+      );
       assert.ok(
-        text.includes(publicTag),
-        `${label}: the row did not keep its public sibling, so nothing was read`,
+        control.includes(secret),
+        `${label}: the row drops it under an innocent key too, so nothing was read`,
+      );
+      const text = await readBack(
+        `property.audit_case_${scrubCase.id}`,
+        nest(scrubCase.key, value, scrubCase.place, deepTag, outerTag),
       );
       assert.ok(!text.includes(secret), `${label}: stored in prl.audit_log: ${text}`);
+      assert.ok(text.includes(deepTag), `${label}: the row lost the public sibling beside it: ${text}`);
       stored += 1;
     }
   });
-  reach(stored, AUDIT_CASES.length, 'audit rows written and read back');
-  t.diagnostic(`rows ${stored}, all rolled back`);
+  assert.equal(stored, AUDIT_CASES.length, 'audit rows written and read back');
+  t.diagnostic(`rows ${stored} and as many controls, all rolled back`);
 });
 
 /** The Legends this build carries; twelve, so a dropped profile fails here rather than shrinking both sides. */

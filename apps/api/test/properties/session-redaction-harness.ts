@@ -87,6 +87,8 @@ export interface Tab {
   readonly closes: { readonly at: number; readonly code: number; readonly reason: string }[];
   /** Request ids this tab itself sent; an ack or error for any other id is somebody else's reply. */
   readonly requests: Set<string>;
+  /** Ping nonces and hello client nonces this tab sent; a pong or welcome must echo one exactly. */
+  readonly nonces: Set<string>;
 }
 
 export interface CoachCall {
@@ -205,13 +207,15 @@ export async function tableHarness(options: {
         },
         { userId, displayName: name, sessionId },
       );
-      const tab: Tab = { name, userId, connection, received, closes, requests: new Set() };
+      const tab: Tab = { name, userId, connection, received, closes, requests: new Set(), nonces: new Set() };
       tabs.push(tab);
       return tab;
     },
     send(tab, message) {
       const id = message['requestId'];
       if (typeof id === 'string') tab.requests.add(id);
+      const nonce = message['nonce'] ?? message['clientNonce'];
+      if (typeof nonce === 'string') tab.nonces.add(nonce);
       router.handleFrame(tab.connection, JSON.stringify(message));
     },
   };
@@ -251,7 +255,8 @@ export function stream(seed: number): () => number {
   };
 }
 
-type Leaf = 'int' | 'nonNegative' | 'string' | 'boolean' | 'digest' | 'salt' | 'card' | 'cardName' | 'seat';
+/** No bare string: free text is a closed `oneOf` or an anchored `matching` grammar, so nothing rides along. */
+type Leaf = 'int' | 'nonNegative' | 'boolean' | 'digest' | 'salt' | 'card' | 'cardName' | 'seat';
 export type Shape =
   | Leaf
   | { readonly oneOf: readonly (string | number | boolean | null)[] }
@@ -264,10 +269,13 @@ export type Shape =
 export const oneOf = (...values: readonly (string | number | boolean | null)[]): Shape => ({ oneOf: values });
 export const nullable = (shape: Shape): Shape => ({ nullable: shape });
 export const arrayOf = (shape: Shape): Shape => ({ array: shape });
-export const matching = (pattern: RegExp): Shape => ({ pattern });
-
-/** A card written as a token inside free text, where only a `cardName` leaf may carry one. */
-const CARD_IN_TEXT = /(?<![A-Za-z0-9])[2-9TJQKA][cdhs](?![A-Za-z0-9])/;
+export const matching = (pattern: RegExp): Shape => {
+  assert.ok(
+    pattern.source.startsWith('^') && pattern.source.endsWith('$'),
+    `${pattern} is not anchored, so it allows a suffix`,
+  );
+  return { pattern };
+};
 
 /** What one recipient may be shown at one moment. */
 export interface Entitlement {
@@ -282,9 +290,9 @@ export interface Walk {
 }
 
 /**
- * Fails on any key, type or value outside `shape`: nothing is allowed by default. A card, a card's
- * name or a salt is checked against `entitled`. A salt is only accepted beside a card the recipient
- * may see, which the caller enforces by giving `reveal` entries their own shape.
+ * Fails on any key, type or value outside `shape`: nothing is allowed by default. A card or a card's
+ * name is checked against `entitled`. A digest or salt is only format-checked here; the caller ties
+ * each one to the deal it belongs to.
  */
 export function conform(value: unknown, shape: Shape, label: string, entitled: Entitlement): Walk {
   const counted = { cards: 0, cardNames: 0, salts: 0 };
@@ -311,11 +319,6 @@ export function conform(value: unknown, shape: Shape, label: string, entitled: E
           return;
         case 'boolean':
           if (typeof node !== 'boolean') fail('is not a boolean');
-          return;
-        case 'string':
-          if (typeof node !== 'string') fail('is not a string');
-          if (/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/i.test(node as string)) fail('carries 32 bytes of hex');
-          if (CARD_IN_TEXT.test(node as string)) fail(`spells a card in text: ${JSON.stringify(node)}`);
           return;
         case 'digest':
           if (typeof node !== 'string' || !/^[0-9a-f]{64}$/.test(node)) fail('is not a digest');
@@ -348,7 +351,6 @@ export function conform(value: unknown, shape: Shape, label: string, entitled: E
     if ('pattern' in at) {
       if (typeof node !== 'string' || !at.pattern.test(node))
         fail(`does not match ${at.pattern}: ${JSON.stringify(node)}`);
-      if (CARD_IN_TEXT.test(node as string)) fail(`spells a card in text: ${JSON.stringify(node)}`);
       return;
     }
     if ('nullable' in at) {
