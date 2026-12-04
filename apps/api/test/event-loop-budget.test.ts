@@ -37,10 +37,16 @@ const TICK_MS = 5;
 
 /**
  * A stall that burned no main-thread CPU is either a synchronous wait in the code or the OS not
- * running this process: at load 45 on 10 CPUs the pooled Coach saw 54 ms gaps holding 2.6 ms of CPU,
- * in 1 of 20 runs. A wait in the code recurs on every attempt; a descheduling does not.
+ * running this process: under 24 busy loops on 10 CPUs the pooled Coach once stalled 54 ms holding
+ * 2.6 ms of CPU. A wait on every call recurs on every attempt; a descheduling does not.
  */
 const ATTEMPTS = 3;
+
+/**
+ * A wait on first use only would pass a warm retry, so a stall without CPU this long fails at once.
+ * Descheduling has reached 70 ms in `pnpm run verify` at load 13-26 and 55 ms under 24 busy loops.
+ */
+const OFF_CPU_CEILING_MS = 250;
 
 interface LoopProbe {
   /** Worst gap between consecutive ticks, less the interval that was asked for. */
@@ -114,9 +120,14 @@ function described(probe: LoopProbe): string {
 
 /**
  * Main-thread computation over the budget fails at once, at any load. A stall without it fails only
- * when every attempt stalls. `attempt` sets up outside the watched window and watches only the work.
+ * when every attempt stalls. `attempt` sets up outside the watched window and watches only the work,
+ * and each discarded attempt is reported through `note`, because a quiet retry is a quiet pass.
  */
-async function assertLoopStaysFree<T>(what: string, attempt: () => Promise<Watched<T>>): Promise<T> {
+async function assertLoopStaysFree<T>(
+  what: string,
+  note: (line: string) => void,
+  attempt: () => Promise<Watched<T>>,
+): Promise<T> {
   const stalls: string[] = [];
   for (let tried = 1; tried <= ATTEMPTS; tried += 1) {
     const { result, probe } = await attempt();
@@ -130,8 +141,17 @@ async function assertLoopStaysFree<T>(what: string, attempt: () => Promise<Watch
       `${what}: the main thread computed ${probe.worstGapCpuMs.toFixed(1)}ms without yielding, over the ` +
         `${LOOP_BUDGET_MS}ms budget (${described(probe)})`,
     );
-    if (probe.worstStallMs <= LOOP_BUDGET_MS && probe.histogramMaxMs <= LOOP_BUDGET_MS) return result;
+    const stalledMs = Math.max(probe.worstStallMs, probe.histogramMaxMs);
+    if (stalledMs <= LOOP_BUDGET_MS) return result;
+    assert.ok(
+      stalledMs <= OFF_CPU_CEILING_MS,
+      `${what}: the event loop stalled ${stalledMs.toFixed(1)}ms without computing, longer than the ` +
+        `${OFF_CPU_CEILING_MS}ms any descheduling has reached (${described(probe)})`,
+    );
     stalls.push(described(probe));
+    note(
+      `${what}: attempt ${tried} of ${ATTEMPTS} stalled without computing, so it runs again: ${described(probe)}`,
+    );
   }
   assert.fail(
     `${what}: the event loop stalled over the ${LOOP_BUDGET_MS}ms budget on all ${ATTEMPTS} attempts: ` +
@@ -141,7 +161,7 @@ async function assertLoopStaysFree<T>(what: string, attempt: () => Promise<Watch
 
 async function assertProbeFires(what: string, attempt: () => Promise<Watched<unknown>>): Promise<void> {
   await assert.rejects(
-    assertLoopStaysFree(what, attempt),
+    assertLoopStaysFree(what, () => undefined, attempt),
     /the main thread computed [\d.]+ms without yielding/u,
     `${what}: the in-process analysis did not burn ${LOOP_BUDGET_MS}ms of main-thread CPU in one gap — ` +
       'this control no longer feeds the detector a real violation, so the budget tests prove nothing',
@@ -218,12 +238,15 @@ function analysedCount(review: { readonly decisions: readonly { readonly analysi
 }
 
 describe('a hand review does not block the event loop', () => {
-  it('builds every analysis on a calculator thread', async () => {
+  it('builds every analysis on a calculator thread', async (t) => {
     const fixture = reviewableHand();
-    const result = await assertLoopStaysFree('a pooled hand review', () =>
-      whileWatchingTheLoop(() =>
-        buildHandReviewOn(reviewInput(fixture), {}, (task) => pool.runCoach(task, 30_000)),
-      ),
+    const result = await assertLoopStaysFree(
+      'a pooled hand review',
+      (line) => t.diagnostic(line),
+      () =>
+        whileWatchingTheLoop(() =>
+          buildHandReviewOn(reviewInput(fixture), {}, (task) => pool.runCoach(task, 30_000)),
+        ),
     );
 
     // A review that analysed nothing would also stall nothing.
@@ -416,19 +439,23 @@ function requestCoach(
 }
 
 describe('the Coach over a socket does not block the event loop', () => {
-  it('answers from a calculator thread, cold strength table and all', async () => {
-    const result = await assertLoopStaysFree('a pooled socket Coach', async () => {
-      const harness = await socketHarness({ analyseCoach: (task) => pool.runCoach(task, 30_000) });
-      try {
-        const { actor } = await dealAndFindTheActor(harness);
-        return await whileWatchingTheLoop(async () => {
-          requestCoach(harness, actor, 'req-coach-pooled');
-          return await waitForFrame(actor.recorded, 'coach');
-        });
-      } finally {
-        await harness.app.close();
-      }
-    });
+  it('answers from a calculator thread, cold strength table and all', async (t) => {
+    const result = await assertLoopStaysFree(
+      'a pooled socket Coach',
+      (line) => t.diagnostic(line),
+      async () => {
+        const harness = await socketHarness({ analyseCoach: (task) => pool.runCoach(task, 30_000) });
+        try {
+          const { actor } = await dealAndFindTheActor(harness);
+          return await whileWatchingTheLoop(async () => {
+            requestCoach(harness, actor, 'req-coach-pooled');
+            return await waitForFrame(actor.recorded, 'coach');
+          });
+        } finally {
+          await harness.app.close();
+        }
+      },
+    );
 
     const report = result['report'] as CoachReport;
     assert.equal(result['requestId'], 'req-coach-pooled');
@@ -622,17 +649,21 @@ describe('the loop probe tells computation and waiting apart from descheduling',
     let attempts = 0;
     const cell = new Int32Array(new SharedArrayBuffer(4));
     await assert.rejects(
-      assertLoopStaysFree('a synchronous spin', () => {
-        attempts += 1;
-        return whileWatchingTheLoop(async () => {
-          // A longer idle gap first, so the CPU has to be read from the busiest gap, not the longest.
-          Atomics.wait(cell, 0, 0, 2 * CONTROL_MS);
-          await new Promise((resolve) => setTimeout(resolve, 2 * TICK_MS));
-          // Counted in CPU, so a loaded machine cannot shrink the work by descheduling it.
-          const start = threadCpuMs();
-          while (threadCpuMs() - start < CONTROL_MS);
-        });
-      }),
+      assertLoopStaysFree(
+        'a synchronous spin',
+        () => undefined,
+        () => {
+          attempts += 1;
+          return whileWatchingTheLoop(async () => {
+            // A longer idle gap first, so the CPU has to be read from the busiest gap, not the longest.
+            Atomics.wait(cell, 0, 0, 2 * CONTROL_MS);
+            await new Promise((resolve) => setTimeout(resolve, 2 * TICK_MS));
+            // Counted in CPU, so a loaded machine cannot shrink the work by descheduling it.
+            const start = threadCpuMs();
+            while (threadCpuMs() - start < CONTROL_MS);
+          });
+        },
+      ),
       /the main thread computed [\d.]+ms without yielding/u,
     );
     assert.equal(attempts, 1, 'computation is never retried');
@@ -642,14 +673,57 @@ describe('the loop probe tells computation and waiting apart from descheduling',
     let attempts = 0;
     const cell = new Int32Array(new SharedArrayBuffer(4));
     await assert.rejects(
-      assertLoopStaysFree('a synchronous wait', () => {
-        attempts += 1;
-        return whileWatchingTheLoop(() => {
-          Atomics.wait(cell, 0, 0, CONTROL_MS);
-        });
-      }),
+      assertLoopStaysFree(
+        'a synchronous wait',
+        () => undefined,
+        () => {
+          attempts += 1;
+          return whileWatchingTheLoop(() => {
+            Atomics.wait(cell, 0, 0, CONTROL_MS);
+          });
+        },
+      ),
       /the event loop stalled over the 50ms budget on all 3 attempts/u,
     );
     assert.equal(attempts, ATTEMPTS);
+  });
+
+  it('NEGATIVE CONTROL: a 300 ms synchronous wait fails on the first attempt', async () => {
+    let attempts = 0;
+    const cell = new Int32Array(new SharedArrayBuffer(4));
+    await assert.rejects(
+      assertLoopStaysFree(
+        'a long synchronous wait',
+        () => undefined,
+        () => {
+          attempts += 1;
+          return whileWatchingTheLoop(() => {
+            Atomics.wait(cell, 0, 0, 300);
+          });
+        },
+      ),
+      /stalled [\d.]+ms without computing, longer than the 250ms any descheduling has reached/u,
+    );
+    assert.equal(attempts, 1, 'a stall past the ceiling is never retried');
+  });
+
+  it('a stall without computation that does not recur passes on the next attempt, and says so', async () => {
+    let attempts = 0;
+    const notes: string[] = [];
+    const cell = new Int32Array(new SharedArrayBuffer(4));
+    const result = await assertLoopStaysFree(
+      'a one-off wait',
+      (line) => notes.push(line),
+      () => {
+        attempts += 1;
+        return whileWatchingTheLoop(() => {
+          if (attempts === 1) Atomics.wait(cell, 0, 0, CONTROL_MS);
+          return attempts;
+        });
+      },
+    );
+    assert.equal(result, 2, 'the clean attempt supplies the result');
+    assert.equal(notes.length, 1, 'the discarded attempt is reported');
+    assert.match(notes[0] ?? '', /attempt 1 of 3 stalled without computing/u);
   });
 });
