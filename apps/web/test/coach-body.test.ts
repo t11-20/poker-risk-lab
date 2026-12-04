@@ -85,14 +85,14 @@ describe('what the panel says when there is no analysis mid-hand (audit at 6b388
 
   // `LiveTable.tsx` imports `@prl/ui`, which this runner cannot load, so the wiring is read from source.
   const wired = (source: string): boolean =>
-    /coachUnavailableReason: noAnalysisReason\(live\.table\.view\)/u.test(source) &&
+    /if \(live\.table\.view !== null\) return noAnalysisReason\(live\.table\.view\);/u.test(source) &&
     /readerHasDecisions\(table\.view\) \? \(/u.test(source);
 
   it('is what the live table shows, and what decides whether it offers the control', () => {
     const live = readFileSync(join(WEB_SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
     assert.ok(wired(live), 'LiveTable no longer reads the sentence or the control off the reader’s seat');
     const old =
-      'if (live.table.view !== null) return { coachUnavailableReason: COACH_NOT_ASKED_REASON };\n' +
+      'if (live.table.view !== null) return COACH_NOT_ASKED_REASON;\n' +
       '{isLive && seated && !table.betweenHands && live.coachOff === null ? (';
     assert.equal(wired(old), false, 'NEGATIVE CONTROL: the detector passed the old wiring');
   });

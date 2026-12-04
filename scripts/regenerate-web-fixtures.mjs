@@ -32,9 +32,40 @@ const { readSituation, SCENARIO_ANALYSIS_SAMPLES, SCENARIO_ANALYSIS_SEED } = awa
 );
 const { buildHandReview } = await fromRepo('apps/api/src/review/build-review.ts');
 
-// `buildHandReview` still imports `@prl/poker-math` through node_modules, which resolves to `dist/`.
-// So refuse a `dist/` whose output differs from `src/` on one deterministic report.
-const distMath = await fromRepo('packages/poker-math/dist/index.js');
+// `buildHandReview` imports `@prl/*` through node_modules, which resolves to `dist/`. So every value
+// that path imports is run from both builds, and a `dist/` that answers differently is refused.
+const REVIEW_ENTRY = join(REPO, 'apps/api/src/review/build-review.ts');
+
+/** Value names `entry`, and every module it imports by relative path, take from each `@prl/*` package. */
+function workspaceImportsReachedFrom(entry) {
+  const reached = new Map();
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const source = readFileSync(file, 'utf8');
+    for (const [, kind, clause, from] of source.matchAll(
+      /^import\s+(type\s+)?([^;]*?)\s+from\s+'([^']+)';/gmsu,
+    )) {
+      if (kind !== undefined) continue;
+      if (from.startsWith('.')) visit(join(dirname(file), from));
+      if (!from.startsWith('@prl/')) continue;
+      const named = /^\{([^}]*)\}$/su.exec(clause.trim());
+      if (named === null)
+        throw new Error(`${file}: cannot list what \`import ${clause}\` reads from ${from}`);
+      const names = reached.get(from) ?? new Set();
+      reached.set(from, names);
+      for (const specifier of named[1].split(',').map((part) => part.trim())) {
+        if (specifier !== '' && !specifier.startsWith('type ')) names.add(specifier.split(/\s+as\s+/u)[0]);
+      }
+    }
+  };
+  visit(entry);
+  return new Map(
+    [...reached].filter(([, names]) => names.size > 0).map(([from, names]) => [from, [...names].sort()]),
+  );
+}
+
 const PROBE = {
   heroCards: parseCards('Ah 6h'),
   board: parseCards('Kh 9h 4s 2c'),
@@ -48,16 +79,123 @@ const PROBE = {
   opponentStacks: [{ behind: 300, committedThisStreet: 80 }],
   bigBlind: 10,
 };
+// Seat 2 is all in for less, so it has a `winnable` side; seat 3 folded and seat 1 can still act.
+const PROBE_SEATS = [
+  { seat: 0, committedTotal: 400, status: 'active', stack: 600, committedThisStreet: 300 },
+  { seat: 1, committedTotal: 400, status: 'active', stack: 100, committedThisStreet: 300 },
+  { seat: 2, committedTotal: 150, status: 'allIn', stack: 0, committedThisStreet: 50 },
+  { seat: 3, committedTotal: 40, status: 'folded', stack: 900, committedThisStreet: 0 },
+];
+// [toCall, committed, stack, opponent behind]: both sides of each branch, and a stack that only reaches the bet.
+const PROBE_SPOTS = [
+  [0, 0, 500, 400],
+  [0, 0, 0, 400],
+  [50, 20, 500, 0],
+  [50, 20, 40, 9],
+  [50, 20, 50, 9],
+  [50, 20, 51, 9],
+].map(([toCall, heroCommittedThisStreet, heroStack, behind]) => ({
+  toCall,
+  heroCommittedThisStreet,
+  heroStack,
+  opponentStacks: [{ behind, committedThisStreet: heroCommittedThisStreet + toCall }],
+}));
+const CARD_NAMES = [...'23456789TJQKA'].flatMap((rank) => [...'cdhs'].map((suit) => `${rank}${suit}`));
+// A reveal built by src, then the same with one salt digit flipped and with a foreign version.
+const srcEngine = await fromRepo('packages/poker-engine/src/index.ts');
+const committed = srcEngine.commitToDeckOrder(
+  'fixtures-probe',
+  Array.from({ length: 52 }, (_unused, index) => 51 - index),
+  Uint8Array.from({ length: 52 * 32 }, (_unused, index) => (index * 7 + 3) % 256),
+);
+const REVEAL = srcEngine.revealPositions(committed.commitment, committed.secret, [0, 1, 5, 9, 51]);
+const REVEALS = [
+  REVEAL,
+  {
+    ...REVEAL,
+    cards: REVEAL.cards.map((card, i) =>
+      i === 2 ? { ...card, saltHex: `f${card.saltHex.slice(1)}` } : card,
+    ),
+  },
+  { ...REVEAL, commitment: { ...REVEAL.commitment, version: 'prl-deck-v1' } },
+];
+const CONTESTABLE = [
+  { heroSeat: 0, callAmount: 40, potTotal: 400 },
+  { heroSeat: 0, callAmount: 100, potTotal: 400 },
+  { heroSeat: 2, callAmount: 0, potTotal: 400 },
+].map((input) => ({
+  ...input,
+  seats: [
+    { seat: 0, committedThisStreet: 0, status: 'active' },
+    { seat: 1, committedThisStreet: 300, status: 'allIn' },
+    { seat: 2, committedThisStreet: 20, status: 'folded' },
+  ],
+}));
+
+/** A refusal as a value, since a build that starts or stops throwing on an input has changed. */
+const orThrown = (compute) => {
+  try {
+    return compute();
+  } catch (error) {
+    return `throws ${error?.name}: ${error?.message}`;
+  }
+};
+
+const DIST_PROBES = {
+  '@prl/poker-math': {
+    buildCoachReport: (math) => math.buildCoachReport(PROBE),
+    deriveLegalActions: (math) => PROBE_SPOTS.map((spot) => math.deriveLegalActions(spot)),
+    opponentStackAt: (math) => [1, 2, 3].map((seat) => math.opponentStackAt(PROBE_SEATS, seat)),
+    parseRange: (math) => math.parseRange(REVIEW_OPPONENT_RANGE, parseCards('Ah Kd 7c')),
+  },
+  '@prl/poker-engine': {
+    COMMITMENT_VERSION: (engine) => engine.COMMITMENT_VERSION,
+    cardToString: (engine) => CARD_NAMES.map((_name, card) => engine.cardToString(card)),
+    contestablePotFor: (engine) =>
+      CONTESTABLE.map((input) => orThrown(() => engine.contestablePotFor(input))),
+    DECK_SIZE: (engine) => engine.DECK_SIZE,
+    orderFrom: (engine) =>
+      [0, 3, 4, 5].map((from) => [
+        engine.orderFrom(from, 6, [0, 2, 3, 5]),
+        engine.orderFrom(from, 9, [1, 5, 8]),
+      ]),
+    PROOF_LENGTH: (engine) => engine.PROOF_LENGTH,
+    parseCard: (engine) => CARD_NAMES.map((name) => engine.parseCard(name)),
+    verifyDeckReveal: (engine) => REVEALS.map((reveal) => engine.verifyDeckReveal(reveal)),
+  },
+};
+
+const { REVIEW_OPPONENT_RANGE } = await fromRepo('apps/api/src/review/build-review.ts');
 {
-  const fromSource = JSON.stringify(buildCoachReport(PROBE));
-  const fromBuild = JSON.stringify(distMath.buildCoachReport(PROBE));
-  if (fromSource !== fromBuild) {
+  const reached = workspaceImportsReachedFrom(REVIEW_ENTRY);
+  const unprobed = [...reached].flatMap(([from, names]) =>
+    names.filter((name) => !(name in (DIST_PROBES[from] ?? {}))).map((name) => `${from} ${name}`),
+  );
+  if (reached.size === 0 || unprobed.length > 0) {
     console.error(
-      'packages/poker-math/dist disagrees with its src, and `buildHandReview` reads the built copy.\n' +
-        'The hand-review fixtures would be compared against a stale engine and called current.\n' +
-        'Run: pnpm --filter ./packages/poker-math build',
+      `The hand review reads ${unprobed.join(', ') || 'nothing'} from a workspace dist and no probe here ` +
+        'runs it, so a stale build of it would pass unseen.\n' +
+        'Add a probe for each to DIST_PROBES in scripts/regenerate-web-fixtures.mjs.',
     );
     process.exit(78);
+  }
+  for (const [from, names] of reached) {
+    const dir = `packages/${from.slice('@prl/'.length)}`;
+    const fromSrc = await fromRepo(`${dir}/src/index.ts`);
+    const fromDist = await fromRepo(`${dir}/dist/index.js`);
+    for (const name of names) {
+      // A probe that throws as a whole compares two identical errors and has checked nothing.
+      const fromSrcAnswer = JSON.stringify(DIST_PROBES[from][name](fromSrc));
+      if (fromSrcAnswer !== JSON.stringify(orThrown(() => DIST_PROBES[from][name](fromDist)))) {
+        console.error(
+          `${dir}/dist disagrees with its src on ${name}, and \`buildHandReview\` reads the built copy.\n` +
+            'The hand-review fixtures would be compared against a stale engine and called current.\n' +
+            `Run: pnpm --filter ./${dir} build`,
+        );
+        process.exit(78);
+      }
+    }
+    console.log(`${from} dist agrees with src on ${names.join(', ')}.`);
   }
 }
 
