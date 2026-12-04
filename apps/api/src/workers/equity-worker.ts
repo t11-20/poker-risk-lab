@@ -98,7 +98,13 @@ export interface WorkerFailure {
 export type WorkerResponse =
   | { readonly id: number; readonly ok: true; readonly kind: 'equity'; readonly result: EquityResult }
   | { readonly id: number; readonly ok: true; readonly kind: 'coach'; readonly report: CoachReport }
-  | { readonly id: number; readonly ok: true; readonly kind: 'warmup' }
+  | {
+      readonly id: number;
+      readonly ok: true;
+      readonly kind: 'warmup';
+      /** Combos in the live Coach default, so the pool can tell the table was built, not skipped. */
+      readonly topPercentCombos: number;
+    }
   | { readonly id: number; readonly ok: false; readonly failure: WorkerFailure };
 
 function blockersOf(spec: WireSpec): Card[] {
@@ -190,8 +196,12 @@ function respond(request: WorkerRequest, port: MessagePort): void {
       reply = { id: request.id, ok: true, kind: 'coach', report: runCoach(request.task) };
     } else {
       // The live Coach default.
-      topPercentRange(40);
-      reply = { id: request.id, ok: true, kind: 'warmup' };
+      reply = {
+        id: request.id,
+        ok: true,
+        kind: 'warmup',
+        topPercentCombos: topPercentRange(40).combos.length,
+      };
     }
     port.postMessage(reply);
   } catch (error) {

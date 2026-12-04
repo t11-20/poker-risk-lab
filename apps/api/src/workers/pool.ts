@@ -106,6 +106,8 @@ interface Job {
 export interface PoolStats {
   readonly size: number;
   readonly workers: number;
+  /** Live threads that have answered a warmup. */
+  readonly warmed: number;
   readonly busy: number;
   readonly queued: number;
   readonly submitted: number;
@@ -181,6 +183,7 @@ export class WorkerPool {
   private readonly queue: Job[] = [];
   /** So `discard` cannot double-count a thread. */
   private readonly dead = new WeakSet<Worker>();
+  private readonly warmed = new Set<Worker>();
   private workerCount = 0;
   private nextJobId = 1;
   private closed = false;
@@ -203,6 +206,7 @@ export class WorkerPool {
     return {
       size: this.size,
       workers: this.workerCount,
+      warmed: this.warmed.size,
       busy: this.busy.size,
       queued: this.queue.length,
       submitted: this.submittedCount,
@@ -223,9 +227,9 @@ export class WorkerPool {
     const tasks: WarmupTask[] = Array.from({ length: this.size }, () => ({ kind: 'warmup' }));
     const responses = await this.runBatch(tasks, undefined, { ...DEFAULT_WARMUP_BUDGET, ...budget }, hooks);
     for (const response of responses) {
-      if (response.kind !== 'warmup') {
+      if (response.kind !== 'warmup' || !builtTheTable(response)) {
         throw new AppError('internal_error', {
-          logDetail: 'calculation thread returned a non-warmup reply for a warmup task',
+          logDetail: 'calculation thread did not report building the strength table in its warmup',
         });
       }
     }
@@ -465,6 +469,7 @@ export class WorkerPool {
 
     if (response.ok) {
       this.completedCount += 1;
+      if (response.kind === 'warmup' && builtTheTable(response)) this.warmed.add(worker);
       job.resolve(response);
       return;
     }
@@ -597,6 +602,7 @@ export class WorkerPool {
   /** Idempotent. */
   private discard(worker: Worker): void {
     this.busy.delete(worker);
+    this.warmed.delete(worker);
     const index = this.idle.indexOf(worker);
     if (index >= 0) this.idle.splice(index, 1);
     if (this.dead.has(worker)) return;
@@ -621,6 +627,7 @@ export class WorkerPool {
     const workers = [...this.idle, ...this.busy.keys()];
     this.idle.length = 0;
     this.busy.clear();
+    this.warmed.clear();
     for (const worker of workers) this.dead.add(worker);
     this.workerCount = 0;
     await Promise.all(workers.map(terminate));
@@ -693,6 +700,10 @@ async function readCpuMs(worker: Worker, waitMs: number): Promise<number | 'not-
   } finally {
     clearTimeout(timer);
   }
+}
+
+function builtTheTable(response: Extract<SuccessResponse, { kind: 'warmup' }>): boolean {
+  return Number.isInteger(response.topPercentCombos) && response.topPercentCombos > 0;
 }
 
 /**

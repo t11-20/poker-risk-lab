@@ -30,6 +30,6 @@ export function serveWarmup(mode) {
       for (;;) await starved();
     }
     await starved();
-    port.postMessage({ id: request.id, ok: true, kind: 'warmup' });
+    port.postMessage({ id: request.id, ok: true, kind: 'warmup', topPercentCombos: 1 });
   });
 }
