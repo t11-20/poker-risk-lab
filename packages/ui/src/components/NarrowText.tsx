@@ -1,19 +1,9 @@
 'use client';
 
-import { Fragment, type ReactElement, useSyncExternalStore } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import type { WrappingWord } from '../identifier-breaks.ts';
-import { createNarrowTextStore, type NarrowTextStore } from '../narrow-text.ts';
-
-let shared: NarrowTextStore | null = null;
-
-function sharedStore(): NarrowTextStore {
-  shared ??= createNarrowTextStore(typeof window === 'undefined' ? undefined : window);
-  return shared;
-}
-
-const subscribe = (onStoreChange: () => void): (() => void) => sharedStore().subscribe(onStoreChange);
-const getSnapshot = (): boolean => sharedStore().getSnapshot();
-const getServerSnapshot = (): boolean => false;
+import { useMediaQuery } from '../media-query.ts';
+import { NARROW_TEXT_QUERY } from '../narrow-text.ts';
 
 /** `text` with its listed words wrapped for the narrow column. The characters are unchanged, in order. */
 export function NarrowWords({
@@ -66,6 +56,6 @@ export function NarrowText({
 }): ReactElement {
   // Any break opportunity changes where a default-size line ends, so the server and the default size
   // render the one text node main renders.
-  const narrow = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const narrow = useMediaQuery(NARROW_TEXT_QUERY);
   return narrow ? <NarrowWords text={text} words={words} /> : <>{text}</>;
 }
