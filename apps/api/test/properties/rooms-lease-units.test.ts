@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { describe, it } from 'node:test';
+import { createRoomBodySchema } from '@prl/contracts';
 import {
   type Action,
   createSecureRandom,
@@ -65,6 +66,17 @@ function refusedByTheRule(input: CreateRoomInput): Set<string> {
   const timeout = input.actionTimeoutSeconds ?? 30;
   if (!(Number.isInteger(timeout) && timeout >= 5 && timeout <= 300)) refused.add('actionTimeoutSeconds');
   return refused;
+}
+
+/** Every field inside its own bound in the request schema, so only a cross-field CHECK can refuse it. */
+function withinRequestSchema(body: object): boolean {
+  return Object.entries(body).every(([key, value]) => {
+    const bounds = Reflect.get(createRoomBodySchema.properties, key) as
+      | { readonly minimum?: number; readonly maximum?: number }
+      | undefined;
+    if (typeof value !== 'number' || bounds === undefined) return true;
+    return value >= (bounds.minimum ?? value) && value <= (bounds.maximum ?? value);
+  });
 }
 
 function refusedByTheApi(input: CreateRoomInput): Set<string> {
@@ -1928,16 +1940,19 @@ describe(
             current = String(Reflect.get(Reflect.get(response.body as object, 'room') as object, 'id'));
           } else {
             assert.equal(response.status, 400, `${label}: ${JSON.stringify(response.body)}`);
-            if (refusedByTheRule(input).size > 0 && Array.from(input.name).length >= 2) crossField += 1;
+            if (refusedByTheRule(input).size > 0 && withinRequestSchema(body)) crossField += 1;
             assert.equal(status, 'open', `${label}: refused after the open practice table was retired`);
             assert.ok(test.registry.get(current) !== null, `${label}: the practice table left memory`);
           }
         }
-        t.diagnostic(`${accepted} created, ${crossField} refused by a CHECK the schema does not express`);
+        t.diagnostic(
+          `${accepted} created, ${crossField} refused only by a cross-field CHECK of migration 0001 that the ` +
+            'createRoomBody request schema cannot state',
+        );
         assert.equal(bodies.length, 175);
         assert.deepEqual(
           { accepted, crossField },
-          { accepted: 30, crossField: 140 },
+          { accepted: 30, crossField: 118 },
           'creations and cross-field refusals were both reached',
         );
         await test.close();
