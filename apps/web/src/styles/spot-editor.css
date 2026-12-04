@@ -23,13 +23,6 @@
   font-size: var(--prl-type-body-sm);
 }
 
-.prl-spot-editor__confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--prl-space-4);
-}
-
 .prl-spot-editor__layout {
   display: grid;
   gap: var(--prl-space-8);

@@ -16,14 +16,6 @@
   margin-inline: auto;
 }
 
-.prl-container--narrow {
-  width: var(--prl-container-narrow);
-}
-
-.prl-section {
-  padding-block: var(--prl-section-y);
-}
-
 .prl-section--tight {
   padding-block: var(--prl-space-11);
 }
@@ -53,65 +45,16 @@
   margin: 0;
 }
 
-/** 600 to 899px. Two columns; a cell asking for more than half stays full width. */
+/** 600 to 899px. Two columns. */
 @media (min-width: 37.5em) {
-  .prl-span-1,
-  .prl-span-2,
-  .prl-span-3,
-  .prl-span-4,
-  .prl-span-5,
-  .prl-span-6 {
+  .prl-span-4 {
     grid-column: span 6;
   }
 }
 
 @media (min-width: 56.25em) {
-  .prl-span-1 {
-    grid-column: span 1;
-  }
-
-  .prl-span-2 {
-    grid-column: span 2;
-  }
-
-  .prl-span-3 {
-    grid-column: span 3;
-  }
-
   .prl-span-4 {
     grid-column: span 4;
-  }
-
-  .prl-span-5 {
-    grid-column: span 5;
-  }
-
-  .prl-span-6 {
-    grid-column: span 6;
-  }
-
-  .prl-span-7 {
-    grid-column: span 7;
-  }
-
-  .prl-span-8 {
-    grid-column: span 8;
-  }
-
-  .prl-span-9 {
-    grid-column: span 9;
-  }
-
-  .prl-span-10 {
-    grid-column: span 10;
-  }
-
-  .prl-span-11 {
-    grid-column: span 11;
-  }
-
-  .prl-span-12 {
-    grid-column: span 12;
   }
 }
 
@@ -125,29 +68,12 @@
   --prl-stack-gap: var(--prl-space-3);
 }
 
-.prl-stack--loose {
-  --prl-stack-gap: var(--prl-space-9);
-}
-
 /** Always wraps. A row that cannot wrap scrolls the page sideways on a phone. */
 .prl-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--prl-row-gap, var(--prl-space-4));
-}
-
-.prl-row--between {
-  justify-content: space-between;
-}
-
-.prl-row--baseline {
-  align-items: baseline;
-}
-
-/** Top-aligned, so a two-line hint does not drag its label out of line with its neighbours. */
-.prl-row--start {
-  align-items: start;
 }
 
 /** Capped at the measure. Past about 75 characters the eye loses the line start. */
@@ -159,15 +85,6 @@
   max-width: var(--prl-measure);
 }
 
-.prl-display-1 {
-  margin: 0;
-  font-size: var(--prl-type-display-1);
-  font-weight: var(--prl-weight-bold);
-  letter-spacing: var(--prl-tracking-display-1);
-  line-height: var(--prl-leading-tight);
-  text-wrap: balance;
-}
-
 .prl-display-2 {
   margin: 0;
   font-size: var(--prl-type-display-2);
@@ -175,25 +92,6 @@
   letter-spacing: var(--prl-tracking-display-2);
   line-height: var(--prl-leading-tight);
   text-wrap: balance;
-}
-
-.prl-display-3 {
-  margin: 0;
-  font-size: var(--prl-type-display-3);
-  font-weight: var(--prl-weight-semibold);
-  letter-spacing: var(--prl-tracking-display-3);
-  line-height: var(--prl-leading-snug);
-  text-wrap: balance;
-}
-
-/** `.prl-coach__summary` shares this size because the Coach verdict must survive skimming. */
-.prl-lede {
-  margin: 0;
-  max-width: var(--prl-measure);
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-body-lg);
-  font-weight: var(--prl-weight-regular);
-  line-height: var(--prl-leading-body);
 }
 
 /** `--prl-text-muted`, which clears 4.5:1 on every surface including light `--prl-surface-active`. */
@@ -204,11 +102,6 @@
   font-weight: var(--prl-weight-medium);
   letter-spacing: var(--prl-tracking-label);
   line-height: var(--prl-leading-snug);
-}
-
-.prl-label--sm {
-  font-size: var(--prl-type-label-sm);
-  letter-spacing: var(--prl-tracking-label-sm);
 }
 
 .prl-label--strong {
@@ -395,13 +288,6 @@
   min-width: 0;
 }
 
-.prl-panel__foot {
-  padding-block-start: var(--prl-space-5);
-  border-block-start: var(--prl-hairline);
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-body-sm);
-}
-
 /* Buttons. Pill-shaped to match the header's controls. No `clip-path` chamfer, because it
    clips the `outline` and would bite the focus ring, so the fill is a `::before` plate at
    `z-index: -1`. `--prl-control-*` is shared with the form controls so they line up in one row. */
@@ -410,8 +296,6 @@
 :root {
   --prl-control-h: var(--prl-target-min);
   --prl-control-radius: var(--prl-radius-pill);
-  /* A textarea's second line would run past a capsule's curve. */
-  --prl-control-radius-block: var(--prl-radius-3);
   --prl-control-pad-x: var(--prl-space-8);
   /** At 1.5rem the Lab topic filter cut the count off "Fold equity and bluffing (1)" at 1280px. */
   --prl-control-pad-field: var(--prl-space-6);
@@ -463,10 +347,6 @@
   padding-inline: var(--prl-space-10);
   font-size: var(--prl-type-body-lg);
   font-weight: var(--prl-weight-semibold);
-}
-
-.prl-btn--block {
-  width: 100%;
 }
 
 /** Filled and semibold, where the secondary is outlined, so the primary action is not told by hue. */
@@ -537,23 +417,6 @@
 }
 
 .prl-btn--ghost:active:not(:disabled, [aria-disabled="true"]) {
-  background-color: var(--prl-surface-active);
-  transform: translateY(1px);
-}
-
-/** Outline only, so red stays a word's colour and never a fill behind one. */
-.prl-btn--danger {
-  border-color: var(--prl-adverse);
-  background-color: var(--prl-surface-raised);
-  color: var(--prl-adverse);
-}
-
-.prl-btn--danger:hover:not(:disabled, [aria-disabled="true"]) {
-  border-color: var(--prl-adverse);
-  background-color: var(--prl-surface-hover);
-}
-
-.prl-btn--danger:active:not(:disabled, [aria-disabled="true"]) {
   background-color: var(--prl-surface-active);
   transform: translateY(1px);
 }
@@ -641,8 +504,7 @@
 
 /** Same `--prl-control-*` as `.prl-btn`, so a field and a button share height and radius. */
 .prl-input,
-.prl-select,
-.prl-textarea {
+.prl-select {
   width: 100%;
   min-height: var(--prl-control-h);
   padding-block: var(--prl-space-3);
@@ -657,24 +519,15 @@
     border-color var(--prl-dur-fast) var(--prl-ease-material);
 }
 
-.prl-textarea {
-  padding-block: var(--prl-space-5);
-  border-radius: var(--prl-control-radius-block);
-  line-height: var(--prl-leading-body);
-  resize: vertical;
-}
-
 .prl-input:hover:not(:disabled),
-.prl-select:hover:not(:disabled),
-.prl-textarea:hover:not(:disabled) {
+.prl-select:hover:not(:disabled) {
   border-color: var(--prl-accent-edge);
   background-color: var(--prl-surface-hover);
 }
 
 /** Stated, because an inherited `--prl-line-strong` boundary says "type here" when you cannot. */
 .prl-input:disabled,
-.prl-select:disabled,
-.prl-textarea:disabled {
+.prl-select:disabled {
   border-color: var(--prl-line-subtle);
   background-color: var(--prl-surface-raised);
   color: var(--prl-text-disabled);
@@ -687,7 +540,6 @@
  */
 .prl-input[aria-invalid="true"],
 .prl-select[aria-invalid="true"],
-.prl-textarea[aria-invalid="true"],
 .prl-sizer__number[aria-invalid="true"] {
   border-color: var(--prl-adverse);
 }
@@ -856,15 +708,9 @@
   color: var(--prl-text-secondary);
 }
 
-.prl-chip--method,
 .prl-chip--mono {
   font-family: var(--prl-font-mono);
   letter-spacing: normal;
-}
-
-.prl-chip--method {
-  border-color: var(--prl-text-secondary);
-  color: var(--prl-text-secondary);
 }
 
 /** The letter "D" is the information, not the circle. */
@@ -1401,22 +1247,6 @@ p.prl-seat__status {
   border-inline-end: 0;
 }
 
-/** The swatch repeats the pattern, not just the colour. */
-.prl-bar-legend {
-  display: grid;
-  gap: var(--prl-space-3);
-  margin: 0;
-}
-
-.prl-swatch {
-  flex: 0 0 auto;
-  display: inline-block;
-  width: var(--prl-space-6);
-  height: var(--prl-space-6);
-  border: 1px solid var(--prl-text);
-  border-radius: var(--prl-radius-1);
-}
-
 /**
  * The shape is filled with `--prl-surface-hover`, one step off the panel. `overflow: hidden` confines the hidden
  * data `<table>`, which floors at min-content and scrolled every radar page sideways.
@@ -1426,10 +1256,6 @@ p.prl-seat__status {
   inline-size: 100%;
   overflow: hidden;
   aspect-ratio: 1;
-}
-
-.prl-radar--compact {
-  max-inline-size: var(--prl-space-15);
 }
 
 /**
@@ -1531,30 +1357,6 @@ p.prl-seat__status {
   );
 }
 
-.prl-sparkline {
-  inline-size: 100%;
-  block-size: var(--prl-space-10);
-}
-
-.prl-sparkline__baseline {
-  stroke: var(--prl-line-strong);
-  stroke-width: 1;
-  stroke-dasharray: 2 3;
-}
-
-.prl-sparkline__area {
-  fill: var(--prl-surface-hover);
-  stroke: none;
-}
-
-.prl-sparkline__line {
-  fill: none;
-  stroke: var(--prl-accent-edge);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Progressive disclosure. Native `<details>`. In the Coach the equity, pot odds, suggestion
    and assumptions are never collapsible. */
 
@@ -1644,10 +1446,6 @@ p.prl-seat__status {
 
 .prl-skeleton--metric {
   --prl-skeleton-h: var(--prl-space-11);
-}
-
-.prl-skeleton--panel {
-  --prl-skeleton-h: var(--prl-space-15);
 }
 
 /** Empty is not an error: a hairline box, a sentence, and at most one action. */
@@ -2873,10 +2671,6 @@ p.prl-seat__status {
   background-color: var(--prl-surface-inset);
 }
 
-.prl-coach__section--wide {
-  grid-column: 1 / -1;
-}
-
 .prl-coach__section-heading {
   margin: 0;
   color: var(--prl-text-muted);
@@ -2909,24 +2703,6 @@ p.prl-seat__status {
 .prl-coach__disclosures {
   display: grid;
   border-block-end: var(--prl-hairline);
-}
-
-/** Sized for the full interval string, which is never optional, not the short form. */
-.prl-coach__figure {
-  margin: 0;
-  font-size: var(--prl-type-metric-md);
-  font-weight: var(--prl-weight-bold);
-  font-variant-numeric: var(--prl-numeric);
-  letter-spacing: var(--prl-tracking-metric);
-  line-height: var(--prl-leading-tight);
-  overflow-wrap: break-word;
-  text-wrap: balance;
-}
-
-.prl-coach__figure-note {
-  margin: 0;
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-body-sm);
 }
 
 .prl-coach__prose {
@@ -3868,7 +3644,6 @@ td.prl-candidates__ev,
     border-inline-end-color: CanvasText;
   }
 
-  .prl-swatch,
   .prl-outs__swatch,
   .prl-equity-bar__swatch {
     border-color: CanvasText;

@@ -11,8 +11,8 @@
  */
 
 /**
- * The column plus `--prl-space-9` per side, centred. `--prl-container-narrow` (60rem) left 230px dead
- * beside the 60ch column. `:has()` because the tests read these class names and the markup is fixed.
+ * The column plus `--prl-space-9` per side, centred. `:has()` because the tests read these class names
+ * and the markup is fixed.
  */
 .prl-container:has(> .prl-legal),
 .prl-container:has(> .prl-gate) {

@@ -130,19 +130,6 @@
   display: none;
 }
 
-.prl-nav__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--prl-space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.prl-nav__list li {
-  margin-block-end: 0;
-}
-
 .prl-nav__link {
   display: inline-flex;
   align-items: baseline;
@@ -162,11 +149,6 @@
     color var(--prl-dur-instant) var(--prl-ease-hover);
 }
 
-.prl-nav__index {
-  color: var(--prl-text-faint);
-  font-size: var(--prl-type-label-sm);
-}
-
 .prl-nav__link:hover {
   background-color: var(--prl-surface-inset);
   color: var(--prl-text);
@@ -176,10 +158,6 @@
 .prl-nav__link[aria-current="page"] {
   border-block-end-color: var(--prl-accent-edge);
   background-color: var(--prl-surface-hover);
-  color: var(--prl-accent-text);
-}
-
-.prl-nav__link[aria-current="page"] .prl-nav__index {
   color: var(--prl-accent-text);
 }
 
@@ -459,14 +437,6 @@
   display: none;
 }
 
-/* Route transitions and skeletons. Skeletons match the content's size, so nothing reflows. */
-
-.prl-shell__loading {
-  display: grid;
-  gap: var(--prl-space-8);
-  padding-block: var(--prl-space-12);
-}
-
 /** No fill: its text sits on the page ground. */
 .prl-footer {
   border-block-start: var(--prl-hairline);
@@ -508,12 +478,6 @@
   align-items: center;
   gap: var(--prl-space-4);
   min-height: var(--prl-target-min);
-}
-
-/** The blank index slot is two figures wide, so its label aligns with the numbered five above. */
-.prl-index--blank {
-  display: inline-block;
-  min-inline-size: 2ch;
 }
 
 .prl-footer__link-label {
