@@ -15,7 +15,8 @@ import { fileURLToPath } from 'node:url';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const TARGET = join(REPO, 'packages/poker-math/src/strength-table-data.ts');
 
-const { computeStrengthTable } = await import(join(REPO, 'packages/poker-math/src/hand-ranking.ts'));
+// Not `hand-ranking.ts`, which imports the file this rewrites and so cannot load while it is broken.
+const { computeStrengthTable } = await import(join(REPO, 'packages/poker-math/src/strength-table.ts'));
 const table = computeStrengthTable();
 if (table.entries.length !== 169) throw new Error(`expected 169 classes, computed ${table.entries.length}`);
 
