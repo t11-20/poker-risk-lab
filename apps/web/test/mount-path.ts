@@ -176,27 +176,49 @@ function rendered(name: string, component: SwcNode): SwcNode | string {
   return `${name} returns a ${expression?.type ?? 'nothing'}, not one element`;
 }
 
-/** Whether `expression` is the `children` prop of `component`, destructured or read off its props. */
+/** The name `pattern` binds the `children` property to, if it destructures one. */
+const childrenBinding = (pattern: SwcNode | null): unknown => {
+  const property = list(pattern, 'properties').find(
+    (entry) => isNode(entry) && field(entry, 'key')?.['value'] === 'children',
+  );
+  const local = isNode(property) ? (field(property, 'value') ?? field(property, 'key')) : null;
+  return local?.type === 'Identifier' ? local['value'] : undefined;
+};
+
+/**
+ * Whether `expression` is the `children` prop of `component`: destructured in its parameter or at the top
+ * of its body, or read off its props. Only these, because a deeper binding may be conditional.
+ */
 function isChildrenProp(expression: SwcNode | null, component: SwcNode): boolean {
   const first = list(component, 'params')[0];
   const pattern =
     isNode(first) && first.type === 'Parameter' ? field(first, 'pat') : isNode(first) ? first : null;
+  const names = new Set([childrenBinding(pattern)]);
   if (pattern?.type === 'Identifier') {
-    return (
+    if (
       expression?.type === 'MemberExpression' &&
       field(expression, 'object')?.['value'] === pattern['value'] &&
       field(expression, 'property')?.['value'] === 'children'
-    );
+    ) {
+      return true;
+    }
+    for (const statement of list(field(component, 'body'), 'stmts')) {
+      for (const declarator of list(isNode(statement) ? statement : null, 'declarations')) {
+        if (!isNode(declarator) || field(declarator, 'init')?.['value'] !== pattern['value']) continue;
+        if (field(declarator, 'init')?.type === 'Identifier')
+          names.add(childrenBinding(field(declarator, 'id')));
+      }
+    }
   }
-  const property = list(pattern, 'properties').find(
-    (entry) => isNode(entry) && field(entry, 'key')?.['value'] === 'children',
-  ) as SwcNode | undefined;
-  const local = property === undefined ? null : (field(property, 'value') ?? field(property, 'key'));
-  return (
-    expression?.type === 'Identifier' &&
-    local?.type === 'Identifier' &&
-    local['value'] === expression['value']
-  );
+  names.delete(undefined);
+  return expression?.type === 'Identifier' && names.has(expression['value']);
+}
+
+/** Where a wrapper's `{children}` stands in its own render, in a path: the element that was given them. */
+interface ChildrenSlot extends SwcNode {
+  readonly type: 'ChildrenSlot';
+  readonly container: SwcNode;
+  readonly element: SwcNode;
 }
 
 /** The JSX children an element was given, and the frame they are walked in, which is the caller's. */
@@ -254,7 +276,8 @@ export function mountPath(
         const slot = frame.slot;
         if (slot !== null && isChildrenProp(field(child, 'expression'), slot.component)) {
           slot.used = true;
-          const path = walkChildren(list(slot.element, 'children'), here, slot.outer);
+          const hop: ChildrenSlot = { type: 'ChildrenSlot', container: child, element: slot.element };
+          const path = walkChildren(list(slot.element, 'children'), [...here, hop], slot.outer);
           if (path !== null) return path;
           continue;
         }
@@ -279,7 +302,7 @@ export function mountPath(
       const path = walk(root, here, { inside: [...frame.inside, name], slot });
       if (path !== null || slot.used) return path;
       return list(node, 'children').some((child) => isNode(child) && leadsTo(child))
-        ? refuse(node, `<${name}> does not render its children on every render`)
+        ? refuse(node, `<${name}> is not seen to render its children on every render`)
         : null;
     }
     // Another package's component may render its children conditionally; this walk cannot see.
@@ -320,9 +343,16 @@ export function notFirstChild(
 ): string | null {
   for (let at = path.length - 1; at > 0; at -= 1) {
     const parent = path[at - 1] as SwcNode;
+    const child = path[at] as SwcNode;
+    const self = child.type === 'ChildrenSlot' ? (child as ChildrenSlot).container : child;
+    if (parent.type === 'ChildrenSlot') {
+      const given = (parent as ChildrenSlot).element;
+      if (childrenOf(given)[0] !== self) return `must be the first child given to <${elementName(given)}>`;
+      continue;
+    }
     const component = parent.type === 'JSXElement' ? components.get(elementName(parent)) : undefined;
     if (component !== undefined && component !== PASS_THROUGH) continue;
-    if (childrenOf(parent)[0] !== path[at]) return `must be the first child of <${elementName(parent)}>`;
+    if (childrenOf(parent)[0] !== self) return `must be the first child of <${elementName(parent)}>`;
     if (component === undefined && parent.type === 'JSXElement') return null;
   }
   return 'has no HTML parent in the path';

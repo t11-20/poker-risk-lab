@@ -583,12 +583,13 @@ function envOpener(lines, indent) {
  */
 function layer(env, next, unresolved) {
   const merged = { ...env };
+  const below = new Map(unresolved);
   for (const [key, value] of Object.entries(next)) {
     unresolved.delete(key);
     merged[key] = value.replace(/\$\{\{\s*([^}]*?)\s*\}\}/gu, (whole, expression) => {
       const name = /^env\.([A-Za-z_][A-Za-z0-9_]*)$/u.exec(expression)?.[1];
-      if (name !== undefined && name in env && !unresolved.has(name)) return env[name];
-      unresolved.set(key, name !== undefined && unresolved.has(name) ? unresolved.get(name) : whole);
+      if (name !== undefined && name in env && !below.has(name)) return env[name];
+      unresolved.set(key, below.get(name) ?? whole);
       return whole;
     });
   }
@@ -671,8 +672,13 @@ describe('layering workflow env as Actions does', () => {
       NODE_ENV: x('vars.MODE'),
       SHA: x('github.sha'),
     });
-    layer(env, { NODE_ENV: 'test', MISSING: x('env.NOWHERE') }, unresolved);
-    assert.deepEqual([...unresolved.keys()], ['MODE', 'SHA', 'MISSING']);
+    // A layer sees only the layers below it, so MODE set beside NODE_ENV does not resolve it.
+    layer(env, { MODE: 'production', NODE_ENV: x('env.MODE'), MISSING: x('env.NOWHERE') }, unresolved);
+    assert.deepEqual(Object.fromEntries(unresolved), {
+      NODE_ENV: x('vars.MODE'),
+      SHA: x('github.sha'),
+      MISSING: x('env.NOWHERE'),
+    });
   });
 });
 

@@ -31,6 +31,8 @@ const MOUNTED: Record<string, string> = {
   'a local wrapper that renders its children': `${SHELL}\nfunction Start() { return <Shell>${TABLE}</Shell>; }`,
   'the wrapper nested in itself': `${SHELL}\nfunction Start() { return <Shell><Shell>${TABLE}</Shell></Shell>; }`,
   'props.children': `function Shell(props) { return <main><b />{props.children}</main>; }\nfunction Start() { return <Shell>${TABLE}</Shell>; }`,
+  'children destructured in the body': `function Shell(props) { const { children } = props; return <main>{children}</main>; }\nfunction Start() { return <Shell>${TABLE}</Shell>; }`,
+  'the region first among the children a wrapper is given': `function Column({ children }) { return <div className="prl-play__table">{children}<span /></div>; }\nfunction Start() { return <Column>${REGION}<i /></Column>; }`,
   'renamed children': `const Shell = ({ children: kids }) => <main>{kids}</main>;\nfunction Start() { return <Shell>${TABLE}</Shell>; }`,
   'memo of a function': `import { memo } from 'react';\nconst Table = memo(function Table() { return ${TABLE}; });\nfunction Start() { return <Table />; }`,
   'React.memo of a named component': `import React from 'react';\nfunction Inner() { return ${TABLE}; }\nconst Table = React.memo(Inner);\nfunction Start() { return <Table />; }`,
@@ -43,15 +45,27 @@ const MOUNTED: Record<string, string> = {
 const REFUSED: Record<string, [string, RegExp]> = {
   'children behind a ternary': [
     `function Shell({ children, open }) { return <section>{open ? children : null}</section>; }\nfunction Start() { return <Shell>${TABLE}</Shell>; }`,
-    /<Shell> does not render its children on every render/u,
+    /<Shell> is not seen to render its children on every render/u,
   ],
   'children behind &&, inside an element': [
     `function Shell({ children, open }) { return <section>{open && <div>{children}</div>}</section>; }\nfunction Start() { return <Shell>${TABLE}</Shell>; }`,
-    /<Shell> does not render its children on every render/u,
+    /<Shell> is not seen to render its children on every render/u,
   ],
   'a wrapper that drops its children': [
     `function Shell() { return <section />; }\nfunction Start() { return <Shell>${TABLE}</Shell>; }`,
-    /<Shell> does not render its children on every render/u,
+    /<Shell> is not seen to render its children on every render/u,
+  ],
+  'children destructured inside a branch': [
+    `function Shell(props) { if (props.on) { const { children } = props; return <main>{children}</main>; } return <main />; }\nfunction Start() { return <Shell>${TABLE}</Shell>; }`,
+    /Shell returns from 2 places/u,
+  ],
+  'the region second among the children a wrapper is given': [
+    `function Column({ children }) { return <div className="prl-play__table">{children}</div>; }\nfunction Start() { return <Column><i />${REGION}</Column>; }`,
+    /must be the first child given to <Column>/u,
+  ],
+  'the children second in the wrapper': [
+    `function Column({ children }) { return <div className="prl-play__table"><span />{children}</div>; }\nfunction Start() { return <Column>${REGION}</Column>; }`,
+    /must be the first child of <div>/u,
   ],
   'a keyed Fragment': [
     `import { Fragment } from 'react';\nfunction Start({ id }) { return <Fragment key={id}>${TABLE}</Fragment>; }`,
@@ -101,14 +115,14 @@ const REFUSED: Record<string, [string, RegExp]> = {
 
 describe('the mount-path walk', () => {
   it('follows every refactor that keeps the region mounted first', async () => {
-    assert.equal(Object.keys(MOUNTED).length, 13);
+    assert.equal(Object.keys(MOUNTED).length, 15);
     for (const [name, source] of Object.entries(MOUNTED)) {
       assert.equal(await verdict(source), 'mounted first', name);
     }
   });
 
   it('refuses each one that does not, naming the element', async () => {
-    assert.equal(Object.keys(REFUSED).length, 14);
+    assert.equal(Object.keys(REFUSED).length, 17);
     for (const [name, [source, reason]] of Object.entries(REFUSED)) {
       assert.match(await verdict(source), reason, name);
     }
