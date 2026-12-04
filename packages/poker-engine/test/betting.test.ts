@@ -363,10 +363,23 @@ test('legal action bounds never let a player commit more than their stack', () =
 });
 
 test('config validation rejects nonsense tables', () => {
-  assert.throws(() => deal({ stacks: [100, 100], config: { bigBlind: 0 } }), /bigBlind must be a positive/);
+  assert.throws(
+    () => deal({ stacks: [100, 100], config: { smallBlind: 0 } }),
+    /smallBlind must be at least 1/,
+  );
+  assert.throws(() => deal({ stacks: [100, 100], config: { bigBlind: 0 } }), /bigBlind must be more than/);
   assert.throws(
     () => deal({ stacks: [100, 100], config: { smallBlind: 20, bigBlind: 10 } }),
-    /at least smallBlind/,
+    /bigBlind must be more than the small blind/,
+  );
+  // A room refuses equal blinds and an ante above the big blind, so the engine must not deal them either.
+  assert.throws(
+    () => deal({ stacks: [100, 100], config: { smallBlind: 2, bigBlind: 2 } }),
+    /bigBlind must be more than the small blind/,
+  );
+  assert.throws(
+    () => deal({ stacks: [100, 100], config: { smallBlind: 1, bigBlind: 2, ante: 3 } }),
+    /ante must be between 0 and the big blind/,
   );
   assert.throws(() => deal({ stacks: [100], config: { maxSeats: 2 } }), /at least 2 players/);
   assert.throws(

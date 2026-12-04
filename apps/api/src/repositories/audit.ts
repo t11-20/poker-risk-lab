@@ -17,47 +17,13 @@ const EVENT_MIN = 3;
 const EVENT_MAX = 64;
 
 /**
- * `audit_log_detail_has_no_forbidden_keys`, lower-cased. `isSensitiveKey` misses `ip` and `userAgent`,
- * so this list is needed too. Matched case-insensitively because the CHECK's `?|` is exact and
- * `UserAgent` would pass it. `audit-forbidden-keys.test.ts` holds it to the live constraint.
+ * The constraints' list, which 0007's constraint comment places here as `AUDIT_FORBIDDEN_KEYS`, is in
+ * `EXPLICIT_SENSITIVE_KEYS` in `logging.ts`, so a log line censors every key this table refuses. It
+ * ignores case and separators, unlike the CHECK's exact `?|`, and `audit-forbidden-keys.test.ts` holds
+ * it to the live constraint.
  */
-const AUDIT_FORBIDDEN_KEYS: ReadonlySet<string> = new Set([
-  'token',
-  'sessiontoken',
-  'password',
-  'secret',
-  'authorization',
-  'cookie',
-  'ip',
-  'ipaddress',
-  'useragent',
-  'invitecode',
-  'deck',
-  'salt',
-  'salts',
-  'holecards',
-  // Added by db/migrations/0007, covering the column spellings and the engine's secret field names.
-  'holecard',
-  'hole_cards',
-  'hole_card',
-  'cards',
-  'holecardpositions',
-  'hole_card_positions',
-  'board',
-  'boardpositions',
-  'board_positions',
-  'decksalts',
-  'deck_salts',
-  'deckcursor',
-  'deck_cursor',
-  'deckorder',
-  'deck_order',
-  'reveal',
-]);
-
-/** `isSensitiveKey` catches the families, this table's list catches the names it misses. */
 export function isForbiddenAuditKey(key: string): boolean {
-  return isSensitiveKey(key) || AUDIT_FORBIDDEN_KEYS.has(key.toLowerCase());
+  return isSensitiveKey(key);
 }
 
 /** Tighter than a log line, because an audit row is retained for incident response. */

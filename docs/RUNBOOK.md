@@ -834,7 +834,11 @@ deciding, so the action was rejected rather than applied to a spot they never sa
 * **Graceful shutdown** on SIGTERM/SIGINT: stop accepting, close every WebSocket with a real close
   frame, drain in-flight work, close the database pool and the equity worker pool, exit 0. It exits
   non-zero only if the drain genuinely fails or the grace period (`SHUTDOWN_GRACE_MS`, default 10 s)
-  expires first.
+  expires first, or if a calculation thread will not stop within 1 s of being terminated: then it logs
+  why at `fatal` and kills itself, exit 137, because `process.exit()` would wait for that thread for
+  ever ([api-unhealthy.md](production/runbooks/api-unhealthy.md)). A crash (`uncaught exception`,
+  `unhandled rejection`) exits 1 at once, without draining; if a calculation was running, a watchdog
+  process it starts first kills it 1 s later, exit 137, should that thread never stop.
 
   Three details an operator plans around.
 
