@@ -23,6 +23,7 @@ import {
   computedOnVerdict,
   insideClosedDetails,
   isPokerActionName,
+  keyboardVerdict,
   landedOnAgeGate,
   ROUTES,
 } from './keyboard-audit.mjs';
@@ -237,6 +238,14 @@ describe('every route says what it expects to find', () => {
       assert.equal(typeof route.title, 'string');
       assert.ok(route.path.startsWith('/'), `${route.path} is not a route on this origin`);
     }
+  });
+});
+
+describe('the verdict main() exits on', () => {
+  it('refuses a run in which no check passed, though none failed [empty subject: verdict]', () => {
+    assert.equal(keyboardVerdict({ passed: 0, failed: 0 }), 'no check ran at all, so nothing was proven.');
+    assert.equal(keyboardVerdict({ passed: 169, failed: 0 }), null);
+    assert.equal(keyboardVerdict({ passed: 169, failed: 1 }), '1 check(s) failed.');
   });
 });
 

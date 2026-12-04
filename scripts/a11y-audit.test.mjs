@@ -32,7 +32,7 @@ function runGate(args) {
 }
 
 describe('an empty subject', () => {
-  it('refuses a run that audited no route, rather than passing over nothing', async () => {
+  it('refuses a run that audited no route, rather than passing over nothing [empty subject: run]', async () => {
     const server = createServer((_request, response) => {
       response.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
       response.end('<!doctype html><html lang="en"><title>gone</title></html>');

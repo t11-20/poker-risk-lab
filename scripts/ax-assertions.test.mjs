@@ -650,7 +650,7 @@ describe('NEGATIVE CONTROL — 7.4, a background the sheet only ASKED to be left
     assert.match(verdict.detail, /spared from the sweep and is holding/u);
   });
 
-  it('refuses a sweep that found almost nothing, rather than reporting a clean background', () => {
+  it('refuses a sweep that found almost nothing, rather than reporting a clean background [empty subject: per-check]', () => {
     const verdict = check.decide({ background: healthy.background.slice(0, 4) });
     assert.equal(verdict.ok, false);
     assert.match(verdict.detail, /negative over an empty set is not a pass/u);

@@ -2175,15 +2175,20 @@ async function main() {
   if (failures.length > 0) {
     console.log(`  ${RED}${failures.length} failure(s)${RESET}`);
     for (const failure of failures) console.log(`${RED}    - ${failure}${RESET}`);
-    console.log('');
-    process.exit(1);
   }
-  // Zero failures over zero checks is not a clean run.
-  if (passed === 0) {
-    console.log(`\n${RED}${BOLD}FAIL — no check ran at all, so nothing was proven.${RESET}\n`);
+  const refusal = keyboardVerdict({ passed, failed: failures.length });
+  if (refusal !== null) {
+    console.log(failures.length > 0 ? '' : `\n${RED}${BOLD}FAIL — ${refusal}${RESET}\n`);
     process.exit(1);
   }
   console.log(`${GREEN}${BOLD}\nKeyboard audit passed.${RESET}\n`);
+}
+
+/** Why the run fails, or null. Zero failures over zero checks is not a clean run. */
+export function keyboardVerdict({ passed, failed }) {
+  if (failed > 0) return `${failed} check(s) failed.`;
+  if (passed === 0) return 'no check ran at all, so nothing was proven.';
+  return null;
 }
 
 if (import.meta.main) await main();

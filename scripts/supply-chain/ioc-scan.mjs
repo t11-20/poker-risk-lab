@@ -18,6 +18,7 @@ import {
   installedManifests,
   installedPackageDirs,
   REPO_ROOT,
+  requireResolvedPackages,
   requireStoreCoverage,
   resolvedGraph,
   runGate,
@@ -244,6 +245,7 @@ export function runIocScanGate() {
       );
     } else {
       const { packages } = resolvedGraph();
+      requireResolvedPackages(gate, packages, 'the IOC store sweep');
       requireStoreCoverage(gate, storeCoverage(packages, installedManifests()), 'the IOC store sweep');
       gate.note(`swept ${packageDirs.size} physical package directories for persistence artefacts`);
     }

@@ -17,6 +17,7 @@ import {
   lockfileText,
   mapLimit,
   REPO_ROOT,
+  requireResolvedPackages,
   resolvedGraph,
   runGate,
   workspaceYamlText,
@@ -74,6 +75,7 @@ export function runProvenanceGate() {
       return;
     }
     gate.note(`lockfile records ${lock.size} package versions`);
+    if (!requireResolvedPackages(gate, packages, 'the registry provenance check')) return;
 
     // Read the configured cooldown so this gate and pnpm agree.
     const minReleaseAgeMinutes = Number(/^minimumReleaseAge:\s*(\d+)/m.exec(workspaceYamlText())?.[1] ?? '0');

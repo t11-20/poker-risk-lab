@@ -183,7 +183,7 @@ describe('client bundle audit', () => {
     assert.ok(audit(build).problems.some((p) => p.includes('the markers are stale')));
   });
 
-  it('refuses a sweep of nothing', () => {
+  it('refuses a sweep of nothing [empty subject: verdict]', () => {
     const { problems } = audit({ expectedRoutes: [], routes: new Map(), chunks: new Map(), workers: [] });
     assert.ok(problems.includes('the route manifest lists no pages'));
     assert.ok(problems.some((p) => p.startsWith('read no JS chunks')));

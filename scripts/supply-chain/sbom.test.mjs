@@ -271,7 +271,8 @@ describe('an empty resolved graph', () => {
       }
       mkdirSync(join(root, 'docs', 'sbom'), { recursive: true });
       writeFileSync(join(root, 'package.json'), '{ "name": "empty", "version": "0.0.0" }\n');
-      writeFileSync(join(root, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
+      // The real lockfile, so the graph is the only empty input.
+      copyFileSync(join(HERE, '..', '..', 'pnpm-lock.yaml'), join(root, 'pnpm-lock.yaml'));
       mkdirSync(join(root, 'bin'));
       writeFileSync(join(root, 'bin', 'pnpm'), '#!/bin/sh\necho "[]"\n');
       chmodSync(join(root, 'bin', 'pnpm'), 0o755);
