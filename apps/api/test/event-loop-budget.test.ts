@@ -38,7 +38,8 @@ const TICK_MS = 5;
 /**
  * A stall that burned no main-thread CPU is either a synchronous wait in the code or the OS not
  * running this process: under 24 busy loops on 10 CPUs the pooled Coach once stalled 54 ms holding
- * 2.6 ms of CPU. A wait on every call recurs on every attempt; a descheduling does not.
+ * 2.6 ms of CPU. A wait on every call recurs on every attempt; a descheduling does not. Context-switch
+ * counts cannot tell them apart: a descheduled loop sleeps in its poll, so its late wake-up counts as a wait.
  */
 const ATTEMPTS = 3;
 
