@@ -610,6 +610,26 @@ async function stopRenewing(tx: TransactionSql, roomId: string): Promise<void> {
   `;
 }
 
+/**
+ * The TTL `ownership.ts` documents, written out rather than imported so that a changed constant fails
+ * here instead of moving the boundary with it. It is judged by the database clock.
+ */
+const RULE_TTL_MS = 30_000;
+
+/** Exact, because `now()` is fixed for the whole transaction; ages are in milliseconds before it. */
+async function ageLease(
+  tx: TransactionSql,
+  roomId: string,
+  ages: { readonly acquired: number; readonly renewed: number },
+): Promise<void> {
+  await tx`
+    update prl.room_ownership
+       set acquired_at = now() - make_interval(secs => ${ages.acquired / 1_000}::double precision),
+           heartbeat_at = now() - make_interval(secs => ${ages.renewed / 1_000}::double precision)
+     where room_id = ${roomId}
+  `;
+}
+
 async function leaseRow(
   tx: TransactionSql,
   roomId: string,
@@ -717,6 +737,42 @@ describe(
           takeovers >= 10 && staleReleases >= 10 && refusedAcquires >= 20,
           'every clause was reached',
         );
+      });
+    });
+
+    it('a lease lapses strictly after 30 s without a renewal (proved, exhaustive over 9 listed ages either side of the TTL)', async () => {
+      await inRollback(async (tx) => {
+        const roomId = await practiceRoomRow(tx, 'Boundary');
+        const [holder, taker] = OWNERS;
+        const ages = [0, 29_000, 29_999, 29_999.999, 30_000, 30_000.001, 30_001, 31_000, 60_000];
+        let lapsed = 0;
+        for (const age of ages) {
+          const label = `${age} ms after the last renewal`;
+          await tx`delete from prl.room_ownership where room_id = ${roomId}`;
+          const first = await ownershipRepository.acquire(tx, {
+            roomId,
+            ownerId: holder,
+            ttlSeconds: RULE_TTL_MS / 1_000,
+          });
+          assert.equal(first?.fence, 1, label);
+          await ageLease(tx, roomId, { acquired: age, renewed: age });
+          const expired = age > RULE_TTL_MS;
+          if (expired) lapsed += 1;
+          const taken = await ownershipRepository.acquire(tx, {
+            roomId,
+            ownerId: taker,
+            ttlSeconds: RULE_TTL_MS / 1_000,
+          });
+          assert.equal(taken?.fence ?? null, expired ? 2 : null, `${label}: another owner's acquire`);
+          assert.deepEqual(
+            await leaseRow(tx, roomId),
+            { owner: expired ? taker : holder, fence: expired ? 2 : 1 },
+            `${label}: the lease row`,
+          );
+          const renewed = await ownershipRepository.heartbeat(tx, { ownerId: holder, roomIds: [roomId] });
+          assert.deepEqual(renewed, expired ? [] : [roomId], `${label}: the holder's renewal`);
+        }
+        assert.equal(lapsed, 4, 'ages on both sides of the TTL were reached');
       });
     });
   },
