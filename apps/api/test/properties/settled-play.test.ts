@@ -11,7 +11,8 @@ import { type Action, createDeterministicRandomForTests, type PlayerView } from 
 import { AppError } from '../../src/errors.ts';
 import * as usersRepository from '../../src/repositories/users.ts';
 import type { LiveRoom } from '../../src/rooms/registry.ts';
-import type { LiveTable, TableNotice } from '../../src/rooms/table.ts';
+import { LiveTable, type TableNotice } from '../../src/rooms/table.ts';
+import { createManualClock } from '../../src/rooms/timers.ts';
 import { databaseOptions, drain, type Harness, harness, inRollback } from './rooms-lease-units-harness.ts';
 
 /** SplitMix32, so the policy and the schedule replay from a seed without a dependency. */
@@ -128,9 +129,9 @@ async function step(table: LiveTable, rng: { below: (bound: number) => number })
 interface Settlement {
   readonly handId: string;
   readonly settled: ReadonlyMap<string, number>;
-  /** The hand as it ended, for the ledger: what each seat put in, and who still held cards. */
+  /** The hand as it ended, for the ledger: what each dealt seat put in, and whether it still held cards. */
   readonly committed: ReadonlyMap<string, number>;
-  readonly folded: ReadonlySet<string>;
+  readonly live: ReadonlySet<string>;
 }
 
 /** Counts every completion and settlement a table publishes, by hand, at the notice. */
@@ -177,7 +178,11 @@ function recordSettlements(table: LiveTable): {
         handId: notice.handId,
         settled: new Map(notice.settledStacks.map((entry) => [entry.userId, entry.stack])),
         committed: new Map(ended.seats.map((seat) => [seat.playerId, seat.committedTotal])),
-        folded: new Set(ended.seats.filter((seat) => seat.status === 'folded').map((seat) => seat.playerId)),
+        live: new Set(
+          ended.seats
+            .filter((seat) => seat.status === 'active' || seat.status === 'allIn')
+            .map((seat) => seat.playerId),
+        ),
       });
     }
   });
@@ -185,9 +190,10 @@ function recordSettlements(table: LiveTable): {
 }
 
 /**
- * The chips each seat should leave with, from what it brought and put in. Exact for a folded seat
- * and an uncontested winner; at a contested showdown only the survivors' total is known here, because
- * who wins a pot is invariants 1 to 4.
+ * The chips each seat should leave with, from what it brought and put in. Nobody still holding cards
+ * can win a chip that no such seat matched, so it goes back and a seat pays at most the largest live
+ * commitment. Exact for a seat without cards and an uncontested winner; at a contested showdown only
+ * the survivors' total is known here, because who wins a pot is invariants 1 to 4.
  */
 function ledgerProblems(
   start: ReadonlyMap<string, number>,
@@ -195,13 +201,15 @@ function ledgerProblems(
   restacked: ReadonlyMap<string, number> = new Map(),
 ): string[] {
   const problems: string[] = [];
-  const pot = [...hand.committed.values()].reduce((sum, chips) => sum + chips, 0);
-  const holding = [...hand.committed.keys()].filter((user) => !hand.folded.has(user));
+  const holding = [...hand.live];
+  const matched = Math.max(0, ...holding.map((user) => hand.committed.get(user) ?? 0));
+  const paidBy = (user: string): number => Math.min(hand.committed.get(user) ?? 0, matched);
+  const pot = [...hand.committed.keys()].reduce((sum, user) => sum + paidBy(user), 0);
   let survivors = 0;
   let totalKnown = true;
   for (const [user, before] of start) {
     const after = hand.settled.get(user);
-    const paid = hand.committed.get(user) ?? 0;
+    const paid = paidBy(user);
     if (after === undefined) {
       problems.push(`${user} is missing from the settlement`);
       continue;
@@ -211,7 +219,7 @@ function ledgerProblems(
     if (reset !== undefined) {
       if (after !== reset) problems.push(`${user} was reset to ${reset} and settled on ${after}`);
       if (holding.includes(user) && holding.length > 1) totalKnown = false;
-    } else if (hand.folded.has(user) || !hand.committed.has(user)) {
+    } else if (!hand.live.has(user)) {
       if (after !== before - paid) problems.push(`${user} folded: ${before} - ${paid} is not ${after}`);
     } else if (holding.length === 1) {
       if (after !== before - paid + pot)
@@ -231,6 +239,46 @@ const STREETS = ['preflop', 'flop', 'turn', 'river'] as const;
 const PASSIVE = { below: (bound: number): number => (bound === 100 ? 50 : 0) };
 const FOLD = { below: (): number => 0 };
 const SHOVE = { below: (bound: number): number => (bound === 100 ? 99 : 0) };
+
+describe('the ledger: a chip nobody still holding cards matched goes back to whoever put it in', () => {
+  it('a 3-chip stack against 1,397 settles to the ledger, the deep stack folding or not (examples, 2 seatings x 2 policies)', async () => {
+    const reach = new Map<string, number>();
+    for (const shortSeat of [0, 1] as const) {
+      for (const deepFolds of [true, false]) {
+        const label = `short stack at seat ${shortSeat}, deep stack ${deepFolds ? 'folding' : 'calling'}`;
+        const table = new LiveTable({
+          roomId: `room_refund${shortSeat}`,
+          config: { smallBlind: 5, bigBlind: 10, ante: 0, maxSeats: 2, actionTimeoutSeconds: 60 },
+          clock: createManualClock(),
+          random: createDeterministicRandomForTests(2201 + shortSeat),
+          nextHandId: () => `hand_refund${shortSeat}`,
+        });
+        const seen = recordSettlements(table);
+        await table.sit({ userId: 'usr_short', displayName: 'Short', seat: shortSeat, stack: 3 });
+        await table.sit({ userId: 'usr_deep', displayName: 'Deep', seat: 1 - shortSeat, stack: 1_397 });
+        const start = new Map(table.snapshot().seats.map((seat) => [seat.userId, seat.stack]));
+        await table.startHand();
+        for (let guard = 0; guard < 20; guard += 1) {
+          const view = anyView(table);
+          const toAct = view?.seats.find((seat) => seat.seat === view.toAct)?.playerId;
+          if (!(await step(table, toAct === 'usr_deep' && deepFolds ? FOLD : PASSIVE))) break;
+        }
+        table.close();
+        seen.stop();
+        const hand = seen.settlements[0];
+        assert.ok(hand !== undefined && seen.settlements.length === 1, `${label}: one settlement`);
+        assert.deepEqual(ledgerProblems(start, hand), [], label);
+        if ((hand.committed.get('usr_deep') ?? 0) > (hand.committed.get('usr_short') ?? 0)) {
+          const key = `unmatched chips back to a ${hand.live.has('usr_deep') ? 'live' : 'folded'} seat`;
+          reach.set(key, (reach.get(key) ?? 0) + 1);
+        }
+      }
+    }
+    for (const key of ['unmatched chips back to a folded seat', 'unmatched chips back to a live seat']) {
+      assert.ok((reach.get(key) ?? 0) >= 1, `${key}: ${JSON.stringify(Object.fromEntries(reach))}`);
+    }
+  });
+});
 
 const RETIRE_SEED = 2101;
 const RETIRE_CASES = 120;
@@ -377,7 +425,7 @@ describe(
               `${label}: the archived automatic rows`,
             );
             if (after.length > 0) reached('a departed fold archived');
-            if (hand.committed.size - hand.folded.size > 1) reached('contested showdown');
+            if (hand.live.size > 1) reached('contested showdown');
           }
         }
         t.diagnostic(JSON.stringify(Object.fromEntries([...reach].sort())));
