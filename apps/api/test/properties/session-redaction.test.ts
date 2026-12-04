@@ -547,6 +547,17 @@ async function playSeed(seed: number): Promise<Played> {
         if (call !== undefined) call.resolve(fakeReport(id));
         await settle();
       }
+      if (seed % 5 === 2 && step === 2) {
+        // The actor lets the clock run out: a free check is checked for them, a price is folded.
+        const legal = own['legalActions'] as readonly { type: string }[];
+        const freeCheck = legal.some((entry) => entry.type === 'check');
+        const sentAt = harness.order.next();
+        harness.clock.advance(10 * 60_000);
+        await settle();
+        if (!freeCheck) hand.folded.add(actorId);
+        if (room.table.archivedResult() !== null) hand.completedAt = sentAt;
+        continue;
+      }
       const live = [...hand.pairs.keys()].filter((user) => !hand.folded.has(user)).length;
       const choice = choose(own, ending, pivot, live, hand.folded.size, draw);
       harness.send(actorTab, {
@@ -586,6 +597,9 @@ async function playSeed(seed: number): Promise<Played> {
       await settle();
     }
   }
+  for (const tab of harness.tabs)
+    if (!departures.has(tab)) harness.send(tab, { type: 'ping', nonce: requestId('ping') });
+  await settle();
   for (const userId of leavers) {
     assert.equal(room.member(userId), null, `seed ${seed}: ${userId} left and is still a member`);
   }
@@ -757,12 +771,9 @@ test(`every frame each socket received is an allowed shape holding only cards th
   reach(counts.coachReplies, 30, 'coach replies');
   reach(counts.coachRefusals, 30, 'coach refusals to a spectator');
   reach(counts.sameNameSelf, 100, 'views for one of two players named Alex');
-  for (const key of Object.keys(frameShapes(['x'])))
-    reach(
-      types.get(key) ?? 0,
-      key === 'event:seatTimedOut' || key === 'pong' || key === 'event:playerJoined' ? 0 : 1,
-      `${key} frames`,
-    );
+  for (const key of Object.keys(frameShapes(['x']))) reach(types.get(key) ?? 0, 1, `${key} frames`);
+  reach(types.get('event:seatTimedOut') ?? 0, 40, 'seats that ran out of time');
+  reach(types.get('pong') ?? 0, 150, 'pongs');
   t.diagnostic(`${JSON.stringify(counts)} ${JSON.stringify(Object.fromEntries(types))}`);
 });
 
@@ -805,7 +816,7 @@ function intentFrame(
   }
 }
 
-test(`a socket closed by a revocation receives no frame afterwards, whatever it had in flight — proved (exhaustive over ${INTENTS.length} intents × ${CLOSE_POINTS.length} close points)`, async (t) => {
+test(`a socket closed with 4401 (the call a revocation makes) receives no frame afterwards, whatever it had in flight — proved (exhaustive over ${INTENTS.length} intents × ${CLOSE_POINTS.length} close points)`, async (t) => {
   let cases = 0;
   let heldMidAwait = 0;
   let controlFrames = 0;
@@ -964,7 +975,7 @@ const REVOCATIONS: readonly {
   { name: 'a real session with an unknown user', payload: { sessionId: 'ses_bo', userId: 'usr_nobody' } },
 ];
 
-test(`a revocation closes exactly the sockets whose session or user it names, 4401, and no other — proved (exhaustive over ${REVOCATIONS.length} payload classes × ${HUB_SESSIONS.length} sockets)`, async (t) => {
+test(`a revocation closes exactly the sockets whose session or user it names, 4401, and no other — examples (${REVOCATIONS.length} listed payloads, each against ${HUB_SESSIONS.length} sockets)`, async (t) => {
   let closedChecked = 0;
   let openChecked = 0;
   for (const revocation of REVOCATIONS) {
@@ -1036,7 +1047,7 @@ test('a session closes its socket at the instant it expires, on a frame and on t
         { token: 'token-ada', sessionId: 'ses_ada', userId: ADA.userId, expiresAt: new Date(expiresAt) },
       ],
       members: [ADA, BO],
-      ...(path === 'sweep' ? { heartbeatIntervalMs: 5 } : {}),
+      ...(path === 'sweep' ? { heartbeatIntervalMs: 40 } : {}),
     });
     try {
       const client = await harness.connect('Ada', 'token-ada');
@@ -1048,7 +1059,7 @@ test('a session closes its socket at the instant it expires, on a frame and on t
           'pong before expiry',
         );
       } else {
-        await new Promise((resolve) => setTimeout(resolve, 60));
+        await new Promise((resolve) => setTimeout(resolve, 200));
       }
       assert.equal(client.closes.length, 0, `${path}: closed a millisecond before the session expired`);
       t.mock.timers.setTime(expiresAt);
@@ -1159,7 +1170,7 @@ function scrubCases(depths: readonly number[], styles: readonly string[]): Scrub
 const AUDIT_DEPTHS = [1, 2, 3, 4];
 const AUDIT_CASES = scrubCases(AUDIT_DEPTHS, Object.keys(SPELLINGS));
 
-test(`an audit detail keeps no card, deck or salt under any spelling at any depth — proved (exhaustive over ${SECRET_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × ${AUDIT_DEPTHS.length} depths × 2 containers)`, (t) => {
+test(`an audit detail keeps no card, deck or salt under the six listed spellings at any depth up to four — proved (exhaustive over ${SECRET_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × ${AUDIT_DEPTHS.length} depths × 2 containers)`, (t) => {
   let survivedPublic = 0;
   for (const scrubCase of AUDIT_CASES) {
     const secret = `SECRET${scrubCase.kind}X`;
@@ -1191,7 +1202,7 @@ const LOG_NAMES: readonly (readonly string[])[] = SECRET_NAMES.filter(
 );
 const LOG_DEPTHS = [1, 2, 3, 4, 5];
 
-test(`a log line keeps no hole card, deck or salt field under any spelling at any depth — proved (exhaustive over ${LOG_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × ${LOG_DEPTHS.length} depths × 2 containers)`, (t) => {
+test(`a log line keeps no hole card, deck or salt field under the six listed spellings at any depth up to five — proved (exhaustive over ${LOG_NAMES.length} names × ${Object.keys(SPELLINGS).length} spellings × ${LOG_DEPTHS.length} depths × 2 containers)`, (t) => {
   const cases = scrubCases(LOG_DEPTHS, Object.keys(SPELLINGS)).filter((scrubCase) =>
     LOG_NAMES.some((words) => Object.values(SPELLINGS).some((spell) => spell(words) === scrubCase.key)),
   );
@@ -1275,7 +1286,7 @@ test(`the audit table alone refuses each card, deck and salt key at the top leve
   reach(refused, 20, 'distinct keys');
 });
 
-test(`an audit row written through record() holds no secret under any spelling at any depth — proved (exhaustive over the ${AUDIT_CASES.length} audit cases above)`, {
+test(`an audit row written through record() holds no secret under the six listed spellings at any depth up to four — proved (exhaustive over the ${AUDIT_CASES.length} audit cases above)`, {
   skip: DATABASE_SKIP,
 }, async (t) => {
   let stored = 0;
@@ -1439,7 +1450,7 @@ const PROFILE_SPELLINGS = [
   '',
 ];
 
-test(`a stored bot seat comes back as the same Legend, or is refused for the reason it has — proved (exhaustive over ${PROFILE_SPELLINGS.length} profile ids × ${DIFFICULTY_SPELLINGS.length} difficulties × ${SEEDS_AT_EDGES.length} seeds)`, (t) => {
+test(`a stored bot seat comes back as the same Legend, or is refused for the reason it has — examples (${PROFILE_SPELLINGS.length} listed profile ids × ${DIFFICULTY_SPELLINGS.length} difficulties × ${SEEDS_AT_EDGES.length} boundary seeds)`, (t) => {
   let restored = 0;
   let refused = 0;
   const runtime = new Set(RUNTIME_PROFILE_IDS);

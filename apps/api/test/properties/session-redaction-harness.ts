@@ -632,7 +632,7 @@ export async function hubHarness(options: {
 }
 
 /** Polls on real time; the frames cross a stream pair, so they arrive a few ticks after they are sent. */
-export async function until(condition: () => boolean, what: string, timeoutMs = 3_000): Promise<void> {
+export async function until(condition: () => boolean, what: string, timeoutMs = 5_000): Promise<void> {
   const deadline = performance.now() + timeoutMs;
   while (!condition()) {
     if (performance.now() > deadline) assert.fail(`timed out waiting for ${what}`);
