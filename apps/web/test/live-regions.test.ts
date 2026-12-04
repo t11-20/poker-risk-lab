@@ -24,6 +24,16 @@ import {
   tableReducer,
   turnAnnouncementFor,
 } from '../src/lib/use-live-table.ts';
+import {
+  childrenOf,
+  mountPath,
+  nodesIn,
+  notFirstChild,
+  parseTsx,
+  type SwcNode,
+  scopeOf,
+  stringAttribute,
+} from './mount-path.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
@@ -318,6 +328,43 @@ describe('the deal is announced with the blinds, in one write', () => {
       /className="prl-live-region"/u,
       'putting the region back inside PokerTable puts it back inside a conditional',
     );
+  });
+
+  it('mounts every table live region on every render from LiveTable down, the narration first', async () => {
+    // A ternary, an early return or a `key` anywhere above a region inserts it holding its sentence,
+    // which is the silent first hand; reading only the text inside the wrapper missed all three.
+    const live = await parseTsx(read('app', 'play', 'LiveTable.tsx'), 'LiveTable.tsx');
+    const stage = await parseTsx(read('components', 'TableStage.tsx'), 'TableStage.tsx');
+    // Keyed as LiveTable imports TableStage, so each name resolves only in the module that wrote it.
+    const scope = scopeOf(
+      new Map([
+        ['@/app/play/LiveTable.tsx', live],
+        ['@/components/TableStage.tsx', stage],
+      ]),
+    );
+    const regions = nodesIn(
+      stage,
+      (node) => node.type === 'JSXElement' && stringAttribute(node, 'className') === 'prl-live-region',
+    );
+    const spoken = (region: SwcNode): string =>
+      nodesIn(childrenOf(region), (node) => node.type === 'Identifier')
+        .map((node) => String(node['value']))
+        .join(' ');
+    assert.deepEqual(
+      regions.map(spoken).sort(),
+      ['announcement', 'turnAnnouncement'],
+      'TableStage should have exactly the narration region and the turn region',
+    );
+    for (const region of regions) {
+      const blocked: string[] = [];
+      const path = mountPath('LiveTable', region, scope, blocked);
+      assert.ok(
+        path !== null,
+        `the {${spoken(region)}} region is not mounted on every render from LiveTable: ${blocked.join('; ')}`,
+      );
+      const misplaced = notFirstChild(path, scope);
+      assert.equal(misplaced, null, `the {${spoken(region)}} region ${misplaced}`);
+    }
   });
 });
 
