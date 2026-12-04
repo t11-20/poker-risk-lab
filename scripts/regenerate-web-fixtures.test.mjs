@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * `fixtures:check` reads the engine from `src/`, but `buildHandReview` reaches `poker-math` through
- * node_modules, which is `dist/`. A stale `dist/` must be refused, not compared and called current
- * (fix abd6c127). The stale build is served by a module hook, so no build output is touched.
+ * `fixtures:check` reads the engine from `src/`, but `buildHandReview` reaches `poker-math` and
+ * `poker-engine` through node_modules, which is `dist/`. A stale `dist/` must be refused, not compared
+ * and called current (fix abd6c127). The stale build is served by a module hook, so no build output is
+ * touched.
  */
 
 import assert from 'node:assert/strict';
@@ -15,15 +16,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = join(REPO_ROOT, 'scripts', 'regenerate-web-fixtures.mjs');
-const DIST = pathToFileURL(join(REPO_ROOT, 'packages', 'poker-math', 'dist', 'index.js')).href;
+const REVIEW = join(REPO_ROOT, 'apps', 'api', 'src', 'review', 'build-review.ts');
+const distOf = (pkg) => pathToFileURL(join(REPO_ROOT, 'packages', pkg, 'dist', 'index.js')).href;
 
 const dataUrl = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
 
-/** Runs `--check` with `poker-math/dist` replaced by `source`, which may import the real one as `?real`. */
-function checkWithDist(source) {
+/** Runs `--check` with `pkg`'s dist replaced by `source`, which may import the real one as `?real`. */
+function checkWithDist(pkg, source) {
   const hooks = `
     export async function load(url, context, next) {
-      if (url !== ${JSON.stringify(DIST)}) return next(url, context);
+      if (url !== ${JSON.stringify(distOf(pkg))}) return next(url, context);
       return { format: 'module', shortCircuit: true, source: ${JSON.stringify(source)} };
     }`;
   const register = `import { register } from 'node:module'; register(${JSON.stringify(dataUrl(hooks))});`;
@@ -34,54 +36,73 @@ function checkWithDist(source) {
   });
 }
 
-const REAL = JSON.stringify(`${DIST}?real`);
+const realOf = (pkg) => JSON.stringify(`${distOf(pkg)}?real`);
 
-// Read from the review's own import line, so a name the script's walk missed shows up as a diff.
-const REVIEW_IMPORTS = [
-  ...readFileSync(join(REPO_ROOT, 'apps', 'api', 'src', 'review', 'build-review.ts'), 'utf8').matchAll(
-    /^import \{([^}]*)\} from '@prl\/poker-math';/gmu,
-  ),
-]
-  .flatMap((match) => match[1].split(','))
-  .map((name) => name.trim())
-  .filter(Boolean)
-  .sort();
+// Read from the review's own import lines, so a name the script's walk missed shows up as a diff.
+const REVIEW_IMPORTS = new Map();
+for (const [, clause, pkg] of readFileSync(REVIEW, 'utf8').matchAll(
+  /^import \{([^}]*)\} from '@prl\/([a-z-]+)';/gmu,
+)) {
+  const names = clause
+    .split(',')
+    .map((specifier) => specifier.trim())
+    .filter((specifier) => specifier !== '' && !specifier.startsWith('type '))
+    .map((specifier) => specifier.split(/\s+as\s+/u)[0]);
+  REVIEW_IMPORTS.set(pkg, [...(REVIEW_IMPORTS.get(pkg) ?? []), ...names].sort());
+}
 
-describe('fixtures:check and a poker-math dist that disagrees with its src', () => {
-  it('still has the reason to look: the hand review reaches poker-math through dist', () => {
-    const review = join(REPO_ROOT, 'apps', 'api', 'src', 'review', 'build-review.ts');
-    assert.equal(pathToFileURL(createRequire(review).resolve('@prl/poker-math')).href, DIST);
+describe('fixtures:check and a workspace dist that disagrees with its src', () => {
+  it('still has the reason to look: the hand review reaches both packages through dist', () => {
+    assert.deepEqual([...REVIEW_IMPORTS.keys()].sort(), ['poker-engine', 'poker-math']);
+    for (const pkg of REVIEW_IMPORTS.keys()) {
+      assert.equal(pathToFileURL(createRequire(REVIEW).resolve(`@prl/${pkg}`)).href, distOf(pkg));
+    }
   });
 
-  it('passes a dist that is the real build, after probing every poker-math value the review imports', () => {
-    const run = checkWithDist(`export * from ${REAL};`);
+  it('passes the real builds, after probing every value the review imports from them', () => {
+    const run = checkWithDist('poker-math', `export * from ${realOf('poker-math')};`);
     assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
     assert.match(run.stdout, /already the analysis the engine produces today/u);
-    assert.ok(REVIEW_IMPORTS.length > 0, 'read no value import of @prl/poker-math from build-review.ts');
-    assert.match(run.stdout, new RegExp(`dist agrees with src on ${REVIEW_IMPORTS.join(', ')}\\.`, 'u'));
+    for (const [pkg, names] of REVIEW_IMPORTS) {
+      assert.ok(names.length > 0, `read no value import of @prl/${pkg} from build-review.ts`);
+      assert.ok(
+        run.stdout.includes(`@prl/${pkg} dist agrees with src on ${names.join(', ')}.\n`),
+        `the script did not report probing exactly ${names.join(', ')} from @prl/${pkg}:\n${run.stdout}`,
+      );
+    }
   });
 
-  for (const name of REVIEW_IMPORTS) {
-    it(`refuses a dist whose ${name} differs from src, before comparing any fixture`, () => {
-      const stale = `
-        import * as real from ${REAL};
-        export * from ${REAL};
-        export const ${name} = (...args) => {
-          const answer = real.${name}(...args);
-          return Array.isArray(answer) ? [...answer, 'stale'] : { ...answer, stale: true };
-        };`;
-      const run = checkWithDist(stale);
-      assert.equal(run.status, 78, `${run.stdout}\n${run.stderr}`);
-      assert.match(run.stderr, new RegExp(`dist disagrees with its src on ${name}\\b`, 'u'));
-    });
+  for (const [pkg, names] of REVIEW_IMPORTS) {
+    for (const name of names) {
+      it(`refuses a ${pkg} dist whose ${name} differs from src, before comparing any fixture`, () => {
+        const real = realOf(pkg);
+        const stale = `
+          import * as real from ${real};
+          export * from ${real};
+          const value = real.${name};
+          const drift = (answer) =>
+            Array.isArray(answer) ? [...answer, 'stale'] : { ...answer, stale: 1 };
+          export const ${name} =
+            typeof value === 'function'
+              ? (...args) => drift(value(...args))
+              : typeof value === 'number' ? value + 1 : String(value) + '-stale';`;
+        const run = checkWithDist(pkg, stale);
+        assert.equal(run.status, 78, `${run.stdout}\n${run.stderr}`);
+        assert.match(
+          run.stderr,
+          new RegExp(`packages/${pkg}/dist disagrees with its src on ${name}\\b`, 'u'),
+        );
+      });
+    }
   }
 
   it('refuses a dist parseRange that has stopped removing blocked combinations', () => {
+    const real = realOf('poker-math');
     const stale = `
-      import * as real from ${REAL};
-      export * from ${REAL};
+      import * as real from ${real};
+      export * from ${real};
       export const parseRange = (notation) => real.parseRange(notation);`;
-    const run = checkWithDist(stale);
+    const run = checkWithDist('poker-math', stale);
     assert.equal(run.status, 78, `${run.stdout}\n${run.stderr}`);
     assert.match(run.stderr, /dist disagrees with its src on parseRange\b/u);
   });
