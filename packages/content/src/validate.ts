@@ -158,6 +158,10 @@ function requireContentId(problems: Problems, path: string, value: unknown): Con
   return text;
 }
 
+function ownerOf(what: string, id: unknown, path: string): string {
+  return typeof id === 'string' && id !== '' ? `${what} "${id}"` : path;
+}
+
 function describe(value: unknown): string {
   if (value === null) return 'null';
   if (value === undefined) return 'undefined';
@@ -632,10 +636,19 @@ function validateQuizQuestion(problems: Problems, path: string, raw: unknown): Q
     min: 10,
     max: 2000,
   });
+  const owner = ownerOf('question', raw['id'], path);
 
   if (kind === 'multipleChoice') {
     const options = requireStringArray(problems, `${path}.options`, raw['options'], { min: 2, max: 6 });
     const correctIndex = requireInteger(problems, `${path}.correctIndex`, raw['correctIndex'], { min: 0 });
+    // Two options a learner cannot tell apart make one of them unanswerable, whichever is marked correct.
+    const firstAt = new Map<string, number>();
+    for (const [index, option] of options.entries()) {
+      const key = option.trim().replace(/\s+/g, ' ').toLowerCase();
+      const earlier = firstAt.get(key);
+      if (earlier === undefined) firstAt.set(key, index);
+      else problems.add(`${path}.options[${index}]`, `${owner}: repeats option ${earlier}, "${option}"`);
+    }
     if (options.length > 0 && correctIndex >= options.length) {
       problems.add(`${path}.correctIndex`, `${correctIndex} is out of range for ${options.length} options`);
     }
