@@ -789,11 +789,6 @@
 
 /* Profile picker on the compare page */
 
-.prl-legend-picker {
-  display: grid;
-  gap: var(--prl-space-5);
-}
-
 .prl-legend-picker__options {
   display: grid;
   gap: var(--prl-space-4);

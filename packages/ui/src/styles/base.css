@@ -317,19 +317,6 @@ legend {
   white-space: nowrap;
 }
 
-/** Revealed for its own focus and for focus on anything inside it. */
-.prl-visually-hidden-focusable:not(:focus):not(:focus-within) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  border: 0;
-  white-space: nowrap;
-}
-
 /** `position: fixed` above the sticky header, because the header is on screen when this is used. */
 .prl-skip-link {
   position: absolute;
