@@ -170,7 +170,7 @@ describe('P21 / invariants 16 and 28: one table configuration rule', () => {
             );
           }
     assert.equal(cases, 20 * 20 * 21 * 5);
-    assert.ok(accepted > 10_000, `${accepted} accepted configurations dealt`);
+    assert.equal(accepted, 14_250, 'accepted configurations dealt');
   });
 });
 
@@ -223,7 +223,11 @@ describe('invariant 17: antes are dead, blinds are live, and a short forced bet 
             assert.equal(state.betLevel, 10, `${label}: the opening level is not the big blind`);
           }
     assert.equal(cases, 4 * 8 ** 3);
-    assert.ok(preflop > 1_000 && shortBlinds > 100, `${preflop} posted, ${shortBlinds} short blinds`);
+    assert.deepEqual(
+      { preflop, shortBlinds },
+      { preflop: 1_672, shortBlinds: 1_751 },
+      'posted hands and short blinds',
+    );
   });
 });
 
@@ -355,7 +359,7 @@ describe('P17 / invariant 16: the button never posts the big blind for a seat wa
     }
     assert.equal(cases, 20 * 3 * 3 + 15 * 4 * 4 + 6 * 5 * 5 + 6 * 6);
     assert.equal(reachedTheWaiter, cases);
-    assert.ok(headsUpHands >= 60, `${headsUpHands} heads-up hands checked`);
+    assert.equal(headsUpHands, 80, 'heads-up hands checked');
   });
 
   it('after a restart a restacked seat is dealt in at once (proved, exhaustive over seats x recorded blinds)', async () => {
@@ -736,9 +740,10 @@ describe(
         t.diagnostic(
           `${takeovers} takeovers, ${staleReleases} stale releases, ${refusedAcquires} refused acquires`,
         );
-        assert.ok(
-          takeovers >= 10 && staleReleases >= 10 && refusedAcquires >= 20,
-          'every clause was reached',
+        assert.deepEqual(
+          { takeovers, staleReleases, refusedAcquires },
+          { takeovers: 17, staleReleases: 20, refusedAcquires: 67 },
+          'every clause was reached, as often as the listed interleavings reach it',
         );
       });
     });
@@ -932,7 +937,7 @@ describe('P15 / ADR 0013: two API processes never both deal one room', databaseO
       }
       assert.equal(sequences, 1 + 7 + 49 + 343 + 3 * 49);
       t.diagnostic(`${refusedOpens} refused opens, ${fencings} fencings`);
-      assert.ok(refusedOpens >= 20 && fencings >= 5, 'a refusal and a fencing were both reached');
+      assert.deepEqual({ refusedOpens, fencings }, { refusedOpens: 41, fencings: 13 }, 'both were reached');
     });
   });
 
@@ -1459,7 +1464,7 @@ describe('P14 / P16 / invariants 18 and 20: a sit, raced by another tab', databa
       }
       t.diagnostic(`${cases} interleavings: ${refused} sits refused, ${counted} counted toward units`);
       assert.equal(cases, 1 + SIT_POINTS.length * OTHER_TAB.length + 1);
-      assert.ok(refused >= 14 && counted >= 17, 'refused and counted sits were both reached');
+      assert.deepEqual({ refused, counted }, { refused: 14, counted: 17 }, 'both were reached');
       assert.deepEqual(test.problems, [], 'nothing was reported as a failure to write');
       await test.close();
     });
@@ -1597,7 +1602,7 @@ describe('P16 / invariant 20: units are the stacks of tables the learner sat at'
         `${sequences} sequences, ${retired} tables retired, ${countedSat} steps with sat tables counted`,
       );
       assert.equal(sequences, 1 + 5 + 25 + 125);
-      assert.ok(retired >= 15 && countedSat >= 30, 'retirement and counted tables were both reached');
+      assert.deepEqual({ retired, countedSat }, { retired: 15, countedSat: 31 }, 'both were reached');
       assert.deepEqual(test.problems, []);
       await test.close();
     });
@@ -1887,7 +1892,7 @@ describe(
           if (!database) refused += 1;
         }
         assert.equal(cases, 648 + 51 + 9 + 8);
-        assert.ok(refused > 400 && cases - refused > 50, `${refused} refused of ${cases}`);
+        assert.equal(refused, 580, 'refused rows of the CHECK box');
       });
     });
 
@@ -1930,8 +1935,9 @@ describe(
         }
         t.diagnostic(`${accepted} created, ${crossField} refused by a CHECK the schema does not express`);
         assert.equal(bodies.length, 175);
-        assert.ok(
-          accepted >= 20 && crossField >= 100,
+        assert.deepEqual(
+          { accepted, crossField },
+          { accepted: 30, crossField: 140 },
           'creations and cross-field refusals were both reached',
         );
         await test.close();
