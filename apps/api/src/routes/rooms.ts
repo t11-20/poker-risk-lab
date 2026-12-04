@@ -48,6 +48,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { requireSession, type SessionStore, sessionPlugin } from '../auth/session.ts';
 import { getSql } from '../db.ts';
 import { AppError } from '../errors.ts';
+import { type RoomStakes, stakeFieldProblems } from '../repositories/rooms.ts';
 import { durableProfile } from '../rooms/bot-profile.ts';
 import {
   botDisplayName,
@@ -475,16 +476,8 @@ export function createRoomRoutes(options: RoomRoutesOptions = {}): FastifyPlugin
  * The cross-column checks on `prl.rooms` (0001_initial.sql), refused before a practice table is
  * retired, because the database refusing them after the retire leaves the learner with no table.
  */
-function refuseUnplayableStakes(body: {
-  readonly smallBlind: number;
-  readonly bigBlind: number;
-  readonly ante?: number | undefined;
-  readonly startingStack: number;
-}): void {
-  const fields: Record<string, string> = {};
-  if (body.bigBlind <= body.smallBlind) fields['bigBlind'] = 'must be more than the small blind';
-  if ((body.ante ?? 0) > body.bigBlind) fields['ante'] = 'must not be more than the big blind';
-  if (body.startingStack < body.bigBlind * 2) fields['startingStack'] = 'must cover two big blinds';
+function refuseUnplayableStakes(body: RoomStakes): void {
+  const fields = stakeFieldProblems(body);
   if (Object.keys(fields).length > 0) {
     throw new AppError('invalid_request', {
       fields,

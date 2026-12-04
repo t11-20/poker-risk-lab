@@ -794,6 +794,13 @@ test('a simulation validates its configuration rather than producing meaningless
       `${JSON.stringify(overrides)} should be rejected`,
     );
   }
+  // Tables a room would refuse fail the simulation's own check, not a deal halfway through the run.
+  for (const overrides of [
+    { smallBlind: 100, bigBlind: 100 },
+    { ante: 101, bigBlind: 100 },
+  ]) {
+    assert.throws(() => simulate(headsUp(overrides)), SimulationError, JSON.stringify(overrides));
+  }
 });
 
 const alwaysFold = { decide: (): { action: { type: 'fold' } } => ({ action: { type: 'fold' } }) };
