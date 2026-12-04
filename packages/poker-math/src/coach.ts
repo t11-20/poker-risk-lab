@@ -1821,21 +1821,29 @@ function refusalNote(refusal: RuleOfThumbRefusal | null): string | null {
   }
 }
 
-// With `refusal` set there is no outs count to split (see `outs.ts`), and with no clean out there is
-// nothing to split, so the outs are counted whole: a split of "0 clean and 1 dirty" read "1 outs".
+// With `refusal` set the counts are not outs (see `outs.ts`). With no clean card there is nothing to
+// split, so in either branch the dirty cards are counted whole: "0 clean and 1 dirty" read "1 outs".
 function outsNotes(outs: OutsResult): string[] {
   if (outs.dirtyCount === 0) return [];
   const improves =
     'A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.';
   if (outs.refusal !== null) {
+    const inFront = `You are in front already at ${(outs.equityNow * 100).toFixed(1)}%, so no card here rescues anything`;
+    const live =
+      'which is worth sitting with: every card that can come leaves somebody live to beat you. Being in front is not the same as being safe, and the difference is invisible if you only count cards.';
+    if (outs.cleanCount > 0) {
+      const dirtyOnes = outs.dirtyCount === 1 ? 'dirty one leaves' : `${outs.dirtyCount} dirty ones leave`;
+      return [
+        `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty — and notice that neither figure is a number of outs. ` +
+          `${inFront}: these are the cards that keep you in front, and the ${dirtyOnes} the river a way to take it back.`,
+      ];
+    }
+    const one = outs.dirtyCount === 1;
+    const all = outs.dirtyCount === 2 ? 'both cards' : `all ${outs.dirtyCount} cards`;
     return [
-      `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty — and notice that neither figure is a number of outs. ` +
-        `You are in front already at ${(outs.equityNow * 100).toFixed(1)}%, so no card here rescues anything: these are the cards that keep you in front, and the ${outs.dirtyCount} dirty ones leave the river a way to take it back.`,
-      ...(outs.cleanCount === 0
-        ? [
-            'Not one of those cards is clean, which is worth sitting with: every card that can come leaves somebody live to beat you. Being in front is not the same as being safe, and the difference is invisible if you only count cards.',
-          ]
-        : []),
+      `Notice that ${one ? 'the one card that keeps you in front is' : `${all} that keep you in front are`} dirty — and notice that ${one ? 'it is not an out' : 'the count is not a number of outs'}. ` +
+        `${inFront}: ${one ? 'it keeps you in front and leaves' : 'each keeps you in front and leaves'} the river a way to take it back.`,
+      `${one ? 'That card is not clean' : 'Not one of those cards is clean'}, ${live}`,
     ];
   }
   if (outs.cleanCount > 0) {

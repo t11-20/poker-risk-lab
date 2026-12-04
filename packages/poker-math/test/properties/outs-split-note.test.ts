@@ -56,30 +56,60 @@ function turnSpot(seed: number, hands: 1 | 3): Spot {
   return { board: deck.slice(0, 4), hero: deck.slice(4, 6), villains };
 }
 
-/** No clean card and exactly one dirty one, which random single hands almost never make. */
-function oneDirtyAgainstThree(first: number, wanted: number): Spot[] {
+type Counts = { readonly refusal: unknown; readonly cleanCount: number; readonly dirtyCount: number };
+
+/** Spots against three hands with counts random seeds rarely make; a single known hand makes no dirty card. */
+function huntAgainstThree(first: number, wanted: number, keep: (outs: Counts) => boolean): Spot[] {
   const found: Spot[] = [];
   for (let seed = first; seed < first + 6_000 && found.length < wanted; seed += 1) {
     const spot = turnSpot(seed, 3);
-    const outs = computeOuts({ board: spot.board, heroCards: spot.hero, opponent: opponentOf(spot) });
-    if (outs.refusal === null && outs.cleanCount === 0 && outs.dirtyCount === 1) found.push(spot);
+    if (keep(computeOuts({ board: spot.board, heroCards: spot.hero, opponent: opponentOf(spot) }))) {
+      found.push(spot);
+    }
   }
   return found;
 }
 
 const SEEDS = { first: 35001, count: 400 };
-const HUNT = { first: 34001, wanted: 6 };
+// In front with no clean card and exactly one dirty one is not hunted: 120,000 seeded spots against two
+// to five hands, and every two-hand range on 600 boards, never made it (the dirty count went 0, then 3).
+const HUNTS = {
+  oneDirty: {
+    wanted: 6,
+    keep: (o: Counts) => o.refusal === null && o.cleanCount === 0 && o.dirtyCount === 1,
+  },
+  aheadOneDirty: {
+    wanted: 6,
+    keep: (o: Counts) => o.refusal !== null && o.cleanCount > 0 && o.dirtyCount === 1,
+  },
+  aheadAllDirty: {
+    wanted: 6,
+    keep: (o: Counts) => o.refusal !== null && o.cleanCount === 0 && o.dirtyCount > 1,
+  },
+};
+const HUNT_FIRST = 34001;
 
-test(`P12: the clean/dirty note agrees with the cards, never splits a count with no clean side, and says "out" for one (property-tested, ${SEEDS.count} turn spots seeds ${SEEDS.first}.. plus ${HUNT.wanted} hunted for one dirty out and no clean one, seeds ${HUNT.first}..)`, () => {
+test(`P12: the clean/dirty note agrees with the cards, never splits a count with no clean side, and agrees in number with one (property-tested, ${SEEDS.count} turn spots seeds ${SEEDS.first}.. plus 6 hunted for each of one dirty out and no clean one, one dirty card while in front, and no clean card while in front, seeds ${HUNT_FIRST}..)`, () => {
   const spots: { spot: Spot; context: string }[] = [];
   for (let seed = SEEDS.first; seed < SEEDS.first + SEEDS.count; seed += 1) {
     spots.push({ spot: turnSpot(seed, seed % 2 === 0 ? 1 : 3), context: `turn seed ${seed}` });
   }
-  const hunted = oneDirtyAgainstThree(HUNT.first, HUNT.wanted);
-  assert.equal(hunted.length, HUNT.wanted, 'hunted spots found');
-  for (const spot of hunted) spots.push({ spot, context: `hunted, board ${spot.board.join(' ')}` });
+  for (const [name, { wanted, keep }] of Object.entries(HUNTS)) {
+    const hunted = huntAgainstThree(HUNT_FIRST, wanted, keep);
+    assert.equal(hunted.length, wanted, `${name}: hunted spots found`);
+    for (const spot of hunted) spots.push({ spot, context: `hunted ${name}, board ${spot.board.join(' ')}` });
+  }
 
-  const reach = { split: 0, allDirty: 0, oneDirty: 0, ahead: 0, noDirty: 0 };
+  const reach = {
+    split: 0,
+    allDirty: 0,
+    oneDirty: 0,
+    aheadSplit: 0,
+    aheadSplitOneDirty: 0,
+    aheadAllDirty: 0,
+    aheadNoDirty: 0,
+    noDirty: 0,
+  };
   for (const { spot, context } of spots) {
     const truth = truthOf(spot);
     const notes = buildCoachReport({
@@ -95,14 +125,48 @@ test(`P12: the clean/dirty note agrees with the cards, never splits a count with
       heroStack: 900,
       bigBlind: 10,
     }).teachingNotes.join('\n');
-    assert.doesNotMatch(notes, /\b1 outs\b|Notice the split: 0 clean and \d+ dirty, out of/u, context);
+    assert.doesNotMatch(notes, /\b1 outs\b|\b1 dirty ones\b|Notice the split: 0 clean/u, context);
     const split = /Notice the split: (\d+) clean and (\d+) dirty, out of (\d+) outs in total\./u.exec(notes);
     const allDirty = /Notice that (?:all (\d+) of|both) your outs are dirty\./u.exec(notes);
     const oneDirty = notes.includes('Notice that your one out is dirty.');
-    const said = [split, allDirty, oneDirty || null].filter((form) => form !== null).length;
+    const aheadSplit =
+      /Notice the split: (\d+) clean and (\d+) dirty — and notice that neither figure is a number of outs\./u.exec(
+        notes,
+      );
+    const aheadAllDirty =
+      /Notice that (?:all (\d+) cards|both cards) that keep you in front are dirty — and notice that the count is not a number of outs\./u.exec(
+        notes,
+      );
+    const aheadOneDirty = notes.includes('Notice that the one card that keeps you in front is dirty');
+    const said = [split, allDirty, oneDirty || null, aheadSplit, aheadAllDirty, aheadOneDirty || null].filter(
+      (form) => form !== null,
+    ).length;
     if (truth.ahead) {
-      assert.equal(split ?? allDirty ?? (oneDirty || null), null, `${context}: ahead, yet counted outs`);
-      reach.ahead += 1;
+      if (truth.dirty === 0) {
+        assert.equal(said, 0, `${context}: in front with no dirty card, told ${JSON.stringify(notes)}`);
+        reach.aheadNoDirty += 1;
+      } else if (truth.clean > 0) {
+        assert.ok(
+          aheadSplit && said === 1,
+          `${context}: in front, ${truth.clean} clean, ${truth.dirty} dirty: ${notes}`,
+        );
+        assert.deepEqual(aheadSplit.slice(1).map(Number), [truth.clean, truth.dirty], context);
+        const leaves = truth.dirty === 1 ? 'the dirty one leaves' : `the ${truth.dirty} dirty ones leave`;
+        assert.ok(notes.includes(`${leaves} the river a way to take it back.`), `${context}: ${notes}`);
+        if (truth.dirty === 1) reach.aheadSplitOneDirty += 1;
+        else reach.aheadSplit += 1;
+      } else if (truth.dirty === 1) {
+        assert.ok(
+          aheadOneDirty && said === 1,
+          `${context}: in front, one dirty card, told ${JSON.stringify(notes)}`,
+        );
+        assert.match(notes, /That card is not clean/u, context);
+      } else {
+        assert.ok(aheadAllDirty && said === 1, `${context}: in front, ${truth.dirty} dirty: ${notes}`);
+        assert.equal(Number(aheadAllDirty[1] ?? 2), truth.dirty, context);
+        assert.match(notes, /Not one of those cards is clean/u, context);
+        reach.aheadAllDirty += 1;
+      }
     } else if (truth.dirty === 0) {
       assert.equal(said, 0, `${context}: no dirty card, yet a clean/dirty note: ${JSON.stringify(notes)}`);
       reach.noDirty += 1;
@@ -124,7 +188,16 @@ test(`P12: the clean/dirty note agrees with the cards, never splits a count with
       reach.allDirty += 1;
     }
   }
-  const floors = { split: 30, allDirty: 15, oneDirty: HUNT.wanted, ahead: 150, noDirty: 90 };
+  const floors = {
+    split: 30,
+    allDirty: 15,
+    oneDirty: HUNTS.oneDirty.wanted,
+    aheadSplit: 70,
+    aheadSplitOneDirty: HUNTS.aheadOneDirty.wanted,
+    aheadAllDirty: HUNTS.aheadAllDirty.wanted,
+    aheadNoDirty: 80,
+    noDirty: 90,
+  };
   for (const [form, floor] of Object.entries(floors)) {
     const reached = reach[form as keyof typeof reach];
     assert.ok(reached >= floor, `${form}: ${reached} spots, floor ${floor}; ${JSON.stringify(reach)}`);
