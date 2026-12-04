@@ -24,6 +24,16 @@ import {
   tableReducer,
   turnAnnouncementFor,
 } from '../src/lib/use-live-table.ts';
+import {
+  childrenOf,
+  componentsIn,
+  elementName,
+  mountPath,
+  nodesIn,
+  parseTsx,
+  type SwcNode,
+  stringAttribute,
+} from './mount-path.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
@@ -320,20 +330,39 @@ describe('the deal is announced with the blinds, in one write', () => {
     );
   });
 
-  it('mounts it as the first child of the table wrapper, outside every conditional', () => {
-    // Order alone passes a region moved into the `view === null ? null : (...)` branch just above
-    // `<PokerTable`, which is the same silent first hand.
-    const stage = withoutComments(read('components', 'TableStage.tsx'));
-    const wrapper = '<div className="prl-play__table">';
-    const start = stage.indexOf(wrapper);
-    const region = stage.indexOf('<div aria-atomic="true" aria-live="polite" className="prl-live-region"');
-    assert.ok(start >= 0 && region > start, 'TableStage no longer has the wrapper and the region');
-    assert.match(
-      stage.slice(start + wrapper.length, region),
-      /^[\s{}]*$/u,
-      'something stands between the table wrapper and the narration region, so it may not be mounted ' +
-        'on the first paint',
+  it('mounts every table live region on every render from LiveTable down, the narration first', async () => {
+    // A ternary, an early return or a `key` anywhere above a region inserts it holding its sentence,
+    // which is the silent first hand; reading only the text inside the wrapper missed all three.
+    const live = await parseTsx(read('app', 'play', 'LiveTable.tsx'), 'LiveTable.tsx');
+    const stage = await parseTsx(read('components', 'TableStage.tsx'), 'TableStage.tsx');
+    const components = new Map([...componentsIn(live), ...componentsIn(stage)]);
+    const regions = nodesIn(
+      stage,
+      (node) => node.type === 'JSXElement' && stringAttribute(node, 'className') === 'prl-live-region',
     );
+    const spoken = (region: SwcNode): string =>
+      nodesIn(childrenOf(region), (node) => node.type === 'Identifier')
+        .map((node) => String(node['value']))
+        .join(' ');
+    assert.deepEqual(
+      regions.map(spoken).sort(),
+      ['announcement', 'turnAnnouncement'],
+      'TableStage should have exactly the narration region and the turn region',
+    );
+    for (const region of regions) {
+      const blocked: string[] = [];
+      const path = mountPath('LiveTable', region, components, blocked);
+      assert.ok(
+        path !== null,
+        `the {${spoken(region)}} region is not mounted on every render from LiveTable: ${blocked.join('; ')}`,
+      );
+      const parent = path[path.length - 2] as SwcNode;
+      assert.equal(
+        childrenOf(parent)[0],
+        region,
+        `the {${spoken(region)}} region must be the first child of <${elementName(parent)}>`,
+      );
+    }
   });
 });
 
