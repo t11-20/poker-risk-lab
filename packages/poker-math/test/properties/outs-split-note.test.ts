@@ -71,8 +71,8 @@ function huntAgainstThree(first: number, wanted: number, keep: (outs: Counts) =>
 }
 
 const SEEDS = { first: 35001, count: 400 };
-// In front with no clean card and exactly one dirty one is not hunted: 120,000 seeded spots against two
-// to five hands, and every two-hand range on 600 boards, never made it (the dirty count went 0, then 3).
+// In front with no clean card and one or two dirty ones is not hunted: 120,000 seeded spots against two
+// to five hands, and every two-hand range on 600 boards, never made either (the count went 0, then 3).
 const HUNTS = {
   oneDirty: {
     wanted: 6,
