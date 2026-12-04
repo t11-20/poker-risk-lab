@@ -563,9 +563,18 @@ function envMapping(lines, at) {
       pair !== null && indentOf(line) === indent + 2,
       `cannot read this env line, so it cannot vouch for it: ${line}`,
     );
-    env[pair[1]] = pair[2].replace(/^(['"])(.*)\1$/u, '$2');
+    const quoted = /^(['"])(.*?)\1\s*(?:#.*)?$/u.exec(pair[2]);
+    assert.ok(quoted !== null || !/^[[{|>&*!]/u.test(pair[2]), `cannot read this env value: ${line}`);
+    env[pair[1]] = quoted === null ? pair[2].replace(/\s+#.*$/u, '') : quoted[2];
   }
   return env;
+}
+
+/** The `env:` block opener at exactly `indent` among `lines`, refusing one this cannot read. */
+function envOpener(lines, indent) {
+  const at = lines.findIndex((line) => new RegExp(`^ {${indent}}env:`, 'u').test(line));
+  assert.ok(at < 0 || /^ *env:\s*(?:#.*)?$/u.test(lines[at]), `cannot read this env: ${lines[at]}`);
+  return at;
 }
 
 /** Layers `next` onto `env` as Actions does, resolving `${{ env.X }}` against the layers below. */
@@ -593,19 +602,20 @@ function assignments(command) {
 }
 
 /** What a step running `pnpm run <script>` hands the script: its environment and its argv. */
-function launchOf(workflowText, jobId, script) {
+function launchOf(workflow, jobId, script) {
+  const workflowText = readFileSync(join(REPO, '.github', 'workflows', workflow), 'utf8');
   const lines = workflowText.split('\n');
-  const topEnv = lines.findIndex((line) => /^env:\s*$/u.test(line));
+  const topEnv = envOpener(lines.slice(0, lines.indexOf('jobs:')), 0);
   const job = parseWorkflow(workflowText).get(jobId);
-  assert.ok(job !== undefined, `ci.yml has no \`${jobId}\` job`);
-  const jobEnv = job.body.findIndex((line) => /^ {4}env:\s*$/u.test(line));
+  assert.ok(job !== undefined, `${workflow} has no \`${jobId}\` job`);
+  const jobEnv = envOpener(job.body, 4);
   const run = job.body.findIndex((line) => new RegExp(`^ {8}run: .*pnpm run ${script}( |$)`, 'u').test(line));
   assert.ok(run >= 0, `the \`${jobId}\` job no longer runs \`pnpm run ${script}\` on one line`);
   let stepAt = run;
   while (stepAt > 0 && !/^ {6}- /u.test(job.body[stepAt])) stepAt -= 1;
   const stepEnd = job.body.findIndex((line, i) => i > run && /^ {6}- /u.test(line));
   const step = job.body.slice(stepAt, stepEnd < 0 ? undefined : stepEnd);
-  const stepEnv = step.findIndex((line) => /^ {8}env:\s*$/u.test(line));
+  const stepEnv = envOpener(step, 8);
 
   // `$GITHUB_ENV` writes land in every later step; only the browser path, which no API reads, passes.
   for (const line of job.body.filter((text) => text.includes('GITHUB_ENV'))) {
@@ -641,26 +651,30 @@ function launchOf(workflowText, jobId, script) {
   return { env, entry, args: [...scriptArgs, ...stepArgs] };
 }
 
-describe('each gate that starts an API in CI, in the environment of the ci.yml step that runs it', () => {
+describe('each gate that starts an API in CI, in the environment of the workflow step that runs it', () => {
   const report = (word) => (['--out', '--json'].includes(word) ? word : null);
+  const PORTS = {
+    'test:a11y': (u) => ['--base-url', u[0], '--api-url', u[1]],
+    'test:ax': (u) =>
+      ['--base-url', u[0], '--api-url', u[1], '--offline-url', u[2], '--proxied-url', u[3]].concat([
+        '--proxy-url',
+        u[4],
+      ]),
+    'test:keyboard': (u) => ['--web', u[0], '--api', u[1]],
+  };
   const cases = [
-    { job: 'a11y', script: 'test:a11y', ports: (u) => ['--base-url', u[0], '--api-url', u[1]] },
-    {
-      job: 'ax-tree',
-      script: 'test:ax',
-      ports: (u) =>
-        ['--base-url', u[0], '--api-url', u[1], '--offline-url', u[2]].concat([
-          '--proxied-url',
-          u[3],
-          '--proxy-url',
-          u[4],
-        ]),
-    },
-    { job: 'ax-tree', script: 'test:keyboard', ports: (u) => ['--web', u[0], '--api', u[1]] },
+    { workflow: 'ci.yml', job: 'a11y', script: 'test:a11y' },
+    { workflow: 'ci.yml', job: 'ax-tree', script: 'test:ax' },
+    { workflow: 'ci.yml', job: 'ax-tree', script: 'test:keyboard' },
+    { workflow: 'release.yml', job: 'browser-gates', script: 'test:a11y' },
+    { workflow: 'release.yml', job: 'browser-gates', script: 'test:ax' },
+    { workflow: 'release.yml', job: 'browser-gates', script: 'test:keyboard' },
   ];
-  for (const { job, script, ports } of cases) {
-    it(`${script} in the ${job} job starts an API that loadConfig accepts`, async () => {
-      const LOG = join(SCRATCH, `pnpm-launches-${script.replace(':', '-')}.jsonl`);
+  for (const { workflow, job, script } of cases) {
+    const ports = PORTS[script];
+    const tag = `${workflow}-${script.replace(':', '-')}`;
+    it(`${script} in the ${workflow} ${job} job starts an API that loadConfig accepts`, async () => {
+      const LOG = join(SCRATCH, `pnpm-launches-${tag}.jsonl`);
       const BIN = join(SCRATCH, 'fake-pnpm-bin');
       mkdirSync(BIN, { recursive: true });
       writeFileSync(
@@ -671,11 +685,7 @@ describe('each gate that starts an API in CI, in the environment of the ci.yml s
       );
       chmodSync(join(BIN, 'pnpm'), 0o755);
 
-      const launch = launchOf(
-        readFileSync(join(REPO, '.github', 'workflows', 'ci.yml'), 'utf8'),
-        job,
-        script,
-      );
+      const launch = launchOf(workflow, job, script);
       assert.ok(
         'DATABASE_URL' in launch.env,
         `read no DATABASE_URL for ${script}: ${Object.keys(launch.env)}`,
@@ -683,7 +693,7 @@ describe('each gate that starts an API in CI, in the environment of the ci.yml s
       assert.ok(launch.args.includes('--with-api'), `${script} in ${job} no longer starts an API`);
       // Reports go to the scratch directory rather than the checkout.
       const args = launch.args.map((word, i) =>
-        report(launch.args[i - 1]) === null ? word : join(SCRATCH, `${script.replace(':', '-')}-${word}`),
+        report(launch.args[i - 1]) === null ? word : join(SCRATCH, `${tag}-${word}`),
       );
 
       rmSync(LOG, { force: true });
