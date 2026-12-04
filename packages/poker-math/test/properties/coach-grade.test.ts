@@ -620,6 +620,7 @@ function gatesOf(priced: Priced): Gates {
     outside,
     foldRateHid: foldRateGated(top),
     abovePotHid: abovePot(top) && !foldRateGated(top),
+    topAbovePot: abovePot(top),
   };
 }
 
@@ -718,7 +719,8 @@ test(`P09: a size ahead of the hands that call it but behind the whole range is 
     checked += 1;
     assert.equal(priced.report.suggestion.action, gates.reading.action, `${priced.label}: the reading`);
     const top = [...priced.report.candidates].sort((a, b) => b.ev - a.ev)[0];
-    if (top === undefined || !gates.foldRateHid) continue;
+    // Past the pot the other gate sets the row aside too, so only a spot under it can tell the mutant apart.
+    if (top === undefined || !gates.foldRateHid || gates.topAbovePot) continue;
     const final = pot + spot.level + 2 * (top.cost - spot.level);
     if (drawSharesCalled(spot, shares, pot, top.cost).callers * final - top.cost >= gates.measuredBest) {
       onlyByCallers += 1;
