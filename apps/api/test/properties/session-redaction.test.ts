@@ -90,7 +90,7 @@ const LEGAL_NOTES = [
   'Increase the bet. Opponents must match the new total or fold.',
 ] as const;
 
-const RANK = '(?:two|three|four|five|six|seven|eight|nine|ten|jack|queen|king|ace)';
+const RANK = '(?:deuce|three|four|five|six|seven|eight|nine|ten|jack|queen|king|ace)';
 const RANKS = '(?:deuces|threes|fours|fives|sixes|sevens|eights|nines|tens|jacks|queens|kings|aces)';
 const KICKERS = `${RANK}(?: ${RANK})* kickers?`;
 /** A made hand as a player says it: a category and rank words, never a card. */
@@ -109,6 +109,110 @@ const HAND_DESCRIPTION = [
 ]
   .map((form) => `(?:${form})`)
   .join('|');
+
+const RANK_WORDS = RANK.slice(3, -1).split('|');
+const RANKS_WORDS = RANKS.slice(3, -1).split('|');
+
+/** A made hand: category 0 (high card) to 8 (straight flush), then its ranks in order of significance. */
+interface Made {
+  readonly category: number;
+  readonly ranks: readonly number[];
+}
+
+const beats = (left: Made, right: Made): boolean => {
+  const a = [left.category, ...left.ranks];
+  const b = [right.category, ...right.ranks];
+  const at = a.findIndex((value, index) => value !== b[index]);
+  return at >= 0 && (a[at] as number) > (b[at] as number);
+};
+
+/** Five cards ranked as the rules of hold'em state them, counting ranks and suits; cards are rank × 4 + suit. */
+function rankFive(five: readonly number[]): Made {
+  const ranks = five.map((card) => Math.floor(card / 4));
+  const flush = new Set(five.map((card) => card % 4)).size === 1;
+  const counts = new Map<number, number>();
+  for (const rank of ranks) counts.set(rank, (counts.get(rank) ?? 0) + 1);
+  const groups = [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  const byGroup = groups.map(([rank]) => rank);
+  const shape = groups.map(([, count]) => count).join('');
+  const distinct = [...counts.keys()].sort((a, b) => b - a);
+  const wheel = distinct.join(',') === '12,3,2,1,0';
+  const straightHigh =
+    distinct.length === 5 && ((distinct[0] as number) - (distinct[4] as number) === 4 || wheel)
+      ? wheel
+        ? 3
+        : (distinct[0] as number)
+      : null;
+  if (straightHigh !== null && flush) return { category: 8, ranks: [straightHigh] };
+  if (shape === '41') return { category: 7, ranks: byGroup };
+  if (shape === '32') return { category: 6, ranks: byGroup };
+  if (flush) return { category: 5, ranks: distinct };
+  if (straightHigh !== null) return { category: 4, ranks: [straightHigh] };
+  if (shape === '311') return { category: 3, ranks: byGroup };
+  if (shape === '221') return { category: 2, ranks: byGroup };
+  if (shape === '2111') return { category: 1, ranks: byGroup };
+  return { category: 0, ranks: distinct };
+}
+
+/** The best of every five-card choice from the seven, by enumeration rather than the engine's bit masks. */
+function bestHand(cards: readonly number[]): Made {
+  let best: Made | null = null;
+  for (let skipA = 0; skipA < cards.length; skipA += 1) {
+    for (let skipB = skipA + 1; skipB < cards.length; skipB += 1) {
+      const made = rankFive(cards.filter((_, index) => index !== skipA && index !== skipB));
+      if (best === null || beats(made, best)) best = made;
+    }
+  }
+  assert.ok(best, 'no five cards to rank');
+  return best;
+}
+
+/** Reads a description back into its category and the ranks it names, or null for text outside the grammar. */
+function readDescription(text: string): Made | null {
+  const one = (word: string | undefined) => RANK_WORDS.indexOf(word ?? '');
+  const many = (word: string | undefined) => RANKS_WORDS.indexOf(word ?? '');
+  const kickers = (list: string | undefined) => (list === undefined ? [] : list.split(' ').map(one));
+  const forms: readonly (readonly [RegExp, (match: RegExpExecArray) => Made])[] = [
+    [/^royal flush$/, () => ({ category: 8, ranks: [12] })],
+    [/^straight flush, (\w+) high$/, (m) => ({ category: 8, ranks: [one(m[1])] })],
+    [
+      /^four of a kind, (\w+)(?:, (\w+) kicker)?$/,
+      (m) => ({ category: 7, ranks: [many(m[1]), ...kickers(m[2])] }),
+    ],
+    [/^full house, (\w+) full of (\w+)$/, (m) => ({ category: 6, ranks: [many(m[1]), many(m[2])] })],
+    [/^flush, ([\w-]+) high$/, (m) => ({ category: 5, ranks: (m[1] ?? '').split('-').map(one) })],
+    [/^straight, five high \(the wheel\)$/, () => ({ category: 4, ranks: [3] })],
+    [/^straight, (\w+) high$/, (m) => ({ category: 4, ranks: [one(m[1])] })],
+    [
+      /^three of a kind, (\w+)(?:, ([\w ]+) kickers?)?$/,
+      (m) => ({ category: 3, ranks: [many(m[1]), ...kickers(m[2])] }),
+    ],
+    [
+      /^two pair, (\w+) and (\w+)(?:, (\w+) kicker)?$/,
+      (m) => ({ category: 2, ranks: [many(m[1]), many(m[2]), ...kickers(m[3])] }),
+    ],
+    [/^pair of (\w+), ([\w ]+) kickers?$/, (m) => ({ category: 1, ranks: [many(m[1]), ...kickers(m[2])] })],
+    [/^high card (\w+), ([\w ]+) kickers?$/, (m) => ({ category: 0, ranks: [one(m[1]), ...kickers(m[2])] })],
+  ];
+  for (const [form, read] of forms) {
+    const match = form.exec(text);
+    if (match === null) continue;
+    const made = read(match);
+    return made.ranks.every((rank) => rank >= 0) ? made : null;
+  }
+  return null;
+}
+
+/** A description is true of a hand when it names its category and a leading run of its ranks, in order. */
+function describes(text: string, hand: Made): boolean {
+  const said = readDescription(text);
+  return (
+    said !== null &&
+    said.category === hand.category &&
+    said.ranks.length >= 1 &&
+    said.ranks.every((rank, index) => rank === hand.ranks[index])
+  );
+}
 
 const NONCE = /^[A-Za-z0-9_-]{8,64}$/;
 const ACTION_ID = /^act-\d{6}$/;
@@ -454,6 +558,7 @@ const STREETS = ['preflop', 'flop', 'turn', 'river'] as const;
 /** One dealt hand as the script saw it: who holds what, who folded and when it ended. */
 interface HandRecord {
   readonly handId: string;
+  readonly number: number;
   readonly root: string;
   readonly context: string;
   readonly startedAt: number;
@@ -532,6 +637,7 @@ interface Played {
   readonly harness: TableHarness;
   readonly hands: HandRecord[];
   readonly names: readonly string[];
+  readonly displayNames: ReadonlyMap<string, string>;
   readonly maxSeats: number;
   readonly departures: Map<Tab, number>;
   readonly coachedTabs: Map<Tab, Coached>;
@@ -623,10 +729,14 @@ async function playSeed(seed: number): Promise<Played> {
     await settle();
     const deal = room.table.archivedDeal();
     assert.ok(deal, `seed ${seed}: hand ${handIndex + 1} was not dealt`);
+    // The harness mints the id and the engine documents the context, so neither is read off the deal.
+    const number = handIndex + 1;
+    const handId = `hand_${harness.roomId}_${number}`;
     const hand: HandRecord = {
-      handId: deal.handId,
+      handId,
+      number,
       root: deal.commitmentRoot,
-      context: deal.commitmentContext,
+      context: `${harness.roomId}:${number}:${handId}`,
       startedAt,
       pairs: new Map(
         deal.seats
@@ -750,7 +860,16 @@ async function playSeed(seed: number): Promise<Played> {
     handIds: hands.map((hand) => hand.handId),
     contexts: hands.map((hand) => hand.context),
   };
-  return { harness, hands, names, maxSeats, departures, coachedTabs, endings, known };
+  const displayNames = new Map(members.map((member) => [member.userId, member.displayName]));
+  return { harness, hands, names, displayNames, maxSeats, departures, coachedTabs, endings, known };
+}
+
+interface Shown {
+  readonly seat: number;
+  readonly playerId: string;
+  readonly holeCards: readonly number[];
+  readonly description: string;
+  readonly bestFive: readonly number[];
 }
 
 interface Reveal {
@@ -781,16 +900,26 @@ test(`every frame each socket received is an allowed shape holding only cards th
     coachTasks: 0,
     sameNameSelf: 0,
     rootsTied: 0,
+    descriptionsTied: 0,
+    summariesTied: 0,
     revealCardsProven: 0,
     revealControls: 0,
     noncesEchoed: 0,
   };
   const handsWithReveal = new Set<string>();
   const handsWithoutReveal = new Set<string>();
+  const categoriesDescribed = new Set<number>();
   const types = new Map<string, number>();
   for (const seed of SEEDS) {
     const played = await playSeed(seed);
     const { harness, hands, names, maxSeats } = played;
+    const made = new Map<string, Made>();
+    const madeBy = (hand: HandRecord, user: string): Made => {
+      const key = `${hand.handId} ${user}`;
+      const found = made.get(key) ?? bestHand([...(hand.pairs.get(user) ?? []), ...hand.finalBoard]);
+      made.set(key, found);
+      return found;
+    };
     const shapes = frameShapes(played.known);
     for (const [tab, coached] of played.coachedTabs) {
       const where = `seed ${seed}, ${tab.userId}'s coach task`;
@@ -893,6 +1022,7 @@ test(`every frame each socket received is an allowed shape holding only cards th
             const own = hand.seatOf.get(tab.userId) ?? null;
             assert.equal(view['viewerSeat'], own, `${where}: the view is not this person's seat`);
             assert.equal(view['handId'], hand.handId, `${where}: a view of another hand`);
+            assert.equal(view['handNumber'], hand.number, `${where}: a view numbered as another hand`);
             assert.equal(view['commitmentRoot'], hand.root, `${where}: another root than the deal's`);
             assert.equal(
               view['commitmentContext'],
@@ -929,6 +1059,30 @@ test(`every frame each socket received is an allowed shape holding only cards th
                 assert.notEqual(provenRoot(`${hand.context}x`, first), hand.root);
                 counts.revealControls += 1;
               }
+            }
+            const showdowns = (view['result'] as { showdowns?: readonly Shown[] } | null)?.showdowns ?? [];
+            for (const shown of showdowns) {
+              const user: string | undefined = [...hand.seatOf].find(([, seat]) => seat === shown.seat)?.[0];
+              assert.ok(
+                user !== undefined && hand.pairs.has(user) && !hand.folded.has(user),
+                `${where}: seat ${shown.seat} was shown and is not still in`,
+              );
+              assert.equal(shown.playerId, user, `${where}: seat ${shown.seat} shown under another player`);
+              const pair: readonly number[] = hand.pairs.get(user) ?? [];
+              assert.deepEqual(shown.holeCards, pair, `${where}: seat ${shown.seat} shown with another pair`);
+              const truth = madeBy(hand, user);
+              assert.ok(
+                describes(shown.description, truth),
+                `${where}: seat ${shown.seat} described as "${shown.description}", not its own hand`,
+              );
+              assert.ok(
+                shown.bestFive.length === 5 &&
+                  shown.bestFive.every((card) => pair.includes(card) || hand.finalBoard.includes(card)),
+                `${where}: seat ${shown.seat}'s best five are not from its pair and the board`,
+              );
+              assert.deepEqual(rankFive(shown.bestFive), truth, `${where}: seat ${shown.seat}'s best five`);
+              counts.descriptionsTied += 1;
+              categoriesDescribed.add(truth.category);
             }
             const seats = view['seats'] as readonly {
               seat: number;
@@ -976,6 +1130,32 @@ test(`every frame each socket received is an allowed shape holding only cards th
             stillIn,
             `${where}: showdown named a different number of hands than are still in`,
           );
+          const summaries = (frame['event'] as { summaries: string[] }).summaries;
+          const fits = (summary: string, user: string): boolean => {
+            const said = /^(.+?) shows (.+)\.$/.exec(summary);
+            return (
+              said !== null &&
+              said[1] === played.displayNames.get(user) &&
+              describes(said[2] ?? '', madeBy(hand, user))
+            );
+          };
+          // Two players share a name, so each summary is matched to a distinct seat still in.
+          const assign = (rest: readonly string[], free: readonly string[]): boolean =>
+            rest.length === 0 ||
+            free.some(
+              (user) =>
+                fits(rest[0] as string, user) &&
+                assign(
+                  rest.slice(1),
+                  free.filter((other) => other !== user),
+                ),
+            );
+          const inHand = [...hand.pairs.keys()].filter((user) => !hand.folded.has(user));
+          assert.ok(
+            assign(summaries, inHand),
+            `${where}: ${JSON.stringify(summaries)} do not each name a seat still in and its own hand`,
+          );
+          counts.summariesTied += summaries.length;
         }
         if (tab.userId === 'usr_watch') counts.spectatorFrames += 1;
         if (tab !== firstTab.get(tab.userId)) counts.secondTabFrames += 1;
@@ -1009,6 +1189,9 @@ test(`every frame each socket received is an allowed shape holding only cards th
     'preflop coach tasks checked against the requester (no board yet: every request is on the first step)',
   );
   reach(counts.rootsTied, 4000, 'roots and contexts tied to the deal');
+  reach(counts.descriptionsTied, 2000, "showdown entries described as their own seat's hand");
+  reach(categoriesDescribed.size, 5, 'hand categories described at a showdown');
+  reach(counts.summariesTied, 700, 'showdown summaries naming a seat still in and its own hand');
   reach(counts.revealCardsProven, 300, 'revealed cards folded through their proof to the root');
   reach(handsWithReveal.size, 30, 'hands whose reveal proved at least one card');
   reach(handsWithoutReveal.size, 5, 'hands with an empty reveal, pinned by the root alone');
@@ -1021,8 +1204,40 @@ test(`every frame each socket received is an allowed shape holding only cards th
   reach(types.get('event:seatTimedOut') ?? 0, 40, 'seats that ran out of time');
   reach(types.get('pong') ?? 0, 150, 'pongs');
   t.diagnostic(
-    `${JSON.stringify({ ...counts, handsWithReveal: handsWithReveal.size, handsWithoutReveal: handsWithoutReveal.size })} ${JSON.stringify(Object.fromEntries(types))}`,
+    `${JSON.stringify({ ...counts, handsWithReveal: handsWithReveal.size, handsWithoutReveal: handsWithoutReveal.size, categoriesDescribed: [...categoriesDescribed].sort() })} ${JSON.stringify(Object.fromEntries(types))}`,
   );
+});
+
+/** Seven cards, then descriptions true of them and descriptions that name another hand. */
+const DESCRIBED: readonly (readonly [string, readonly string[], readonly string[]])[] = [
+  [
+    '9h 9c Th 8d 4s 2c 3h',
+    [
+      'pair of nines, ten kicker',
+      'pair of nines, ten eight kickers',
+      'pair of nines, ten eight four kickers',
+    ],
+    ['pair of nines, ten six four kickers', 'pair of tens, nine kicker', 'two pair, nines and tens'],
+  ],
+  [
+    'Ah 2d 3c 4s 5h Kd Kc',
+    ['straight, five high (the wheel)'],
+    ['straight, ace high', 'pair of kings, ace kicker'],
+  ],
+  ['2c 2d 2h Ks Kd 7c 4h', ['full house, deuces full of kings'], ['full house, kings full of deuces']],
+  ['Ah 9h Kh 7h 2h 3c 4d', ['flush, ace high', 'flush, ace-king-nine high'], ['flush, ace-king-eight high']],
+  ['Ah Kh Qh Jh Th 2c 3d', ['royal flush'], ['flush, ace high', 'straight, ace high']],
+  ['Kh Qd 9c 7s 5h 3d 2c', ['high card king, queen nine kickers'], ['high card king, queen eight kickers']],
+];
+
+test(`a hand description is read back against the seven cards it was made from, and another hand's ranks are refused — examples (${DESCRIBED.length} hands)`, () => {
+  for (const [cards, truths, others] of DESCRIBED) {
+    const hand = bestHand(parseCards(cards));
+    for (const text of truths) assert.ok(describes(text, hand), `${cards}: "${text}" was refused`);
+    for (const text of others) assert.ok(!describes(text, hand), `${cards}: "${text}" was accepted`);
+    for (const text of truths)
+      assert.match(text, new RegExp(`^(?:${HAND_DESCRIPTION})$`), `${text}: outside the grammar`);
+  }
 });
 
 /** Follows `fields`, `nullable` and `array` down to one leaf's shape, as `conform` would reach it. */
