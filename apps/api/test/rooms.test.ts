@@ -15,7 +15,7 @@ import type { SessionAccount, SessionStore, StoredSession } from '../src/auth/se
 import { type AppConfig, type EnvRecord, loadConfig } from '../src/config.ts';
 import type { DatabaseHandle } from '../src/db.ts';
 import { AppError, isAppError } from '../src/errors.ts';
-import type { RoomMemberRow, RoomRow } from '../src/repositories/rooms.ts';
+import { type RoomMemberRow, type RoomRow, validateRoomConfig } from '../src/repositories/rooms.ts';
 import { durableProfile, rehydrateBotSeat } from '../src/rooms/bot-profile.ts';
 import { botDisplayName, resolveProfile } from '../src/rooms/bots.ts';
 import {
@@ -1216,6 +1216,44 @@ describe('a practice table request the database would refuse', () => {
         assert.equal(test.registry.get(firstId)?.record.closed, false, 'and live');
       }
       assert.equal(test.store.rows.size, 1, 'no second room was made');
+      await test.app.close();
+    });
+  }
+});
+
+describe('an unplayable stake', () => {
+  const legends = { profileIds: [PROFILES[0]?.naming.id], difficulty: 'realistic' };
+  const botTable = { name: 'Bots', maxSeats: 3, bots: [{ profile: 'nit', count: 2 }] };
+  const stakeCases: readonly Record<string, number>[] = [
+    ...UNPLAYABLE_STAKES,
+    { smallBlind: 10, bigBlind: 10, ante: 11, startingStack: 19 },
+  ];
+
+  function repositoryFields(stakes: Record<string, number>): Record<string, string> {
+    const input = { name: 'Kitchen table', ownerUserId: 'usr_owner', maxSeats: 3, ...stakes };
+    try {
+      validateRoomConfig(input as Parameters<typeof validateRoomConfig>[0]);
+    } catch (error) {
+      if (error instanceof AppError) return { ...error.fields };
+      throw error;
+    }
+    return {};
+  }
+
+  for (const [route, body] of [
+    ['/api/v1/legends/matches', legends],
+    ['/api/v1/rooms', botTable],
+  ] as const) {
+    it(`is refused by ${route} in the same words as the room repository`, async () => {
+      const test = await harness();
+      const owner = caller(test, { id: 'usr_owner' });
+      for (const stakes of stakeCases) {
+        const refused = await postAs(test, owner, route, { ...body, ...stakes });
+        const fields = (refused.body as { error?: { fields?: Record<string, string> } }).error?.fields;
+        const expected = repositoryFields(stakes);
+        assert.notDeepEqual(expected, {}, JSON.stringify(stakes));
+        assert.deepEqual(fields, expected, JSON.stringify(stakes));
+      }
       await test.app.close();
     });
   }
