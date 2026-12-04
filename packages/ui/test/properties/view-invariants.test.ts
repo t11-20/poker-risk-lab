@@ -23,18 +23,9 @@ import {
 } from '../../src/radar.ts';
 import { lastActionsThisStreet } from '../../src/seat-actions.ts';
 import type { LegalAction, PlayerView, TableAction } from '../../src/view-types.ts';
+import { argumentsOf, declarationsOf, evaluateCss } from '../support/css-math.ts';
 import { loadComponent } from '../support/render-component.ts';
-import {
-  argumentsOf,
-  type Decision,
-  declarationsOf,
-  evaluateCss,
-  intBelow,
-  mulberry32,
-  nextDown,
-  nextUp,
-  playHand,
-} from './view-generate.ts';
+import { type Decision, intBelow, mulberry32, nextDown, nextUp, playHand } from './view-generate.ts';
 
 const SRC = new URL('../../src/', import.meta.url);
 
@@ -482,7 +473,7 @@ describe('P22: the radar clamp', () => {
   /** Every quarter pixel to Chrome's largest label, 54px. */
   const SIZES = Array.from({ length: 213 }, (_, index) => 1 + index / 4);
 
-  it('proved (exhaustive over label sizes 1-54px in quarter pixels, three label kinds): radarLabelRoom keeps the plot between half and full size and slides a drawn label out by under 0.5', (t) => {
+  it('proved (exhaustive over label sizes 1-54px in quarter pixels, three label kinds), of the TypeScript model of the clamp (radarLabelRoom is test-only; the stylesheet is checked below): it keeps the plot between half and full size and slides a drawn label out by under 0.5', (t) => {
     let cases = 0;
     for (const kind of KINDS) {
       for (const size of SIZES) {
