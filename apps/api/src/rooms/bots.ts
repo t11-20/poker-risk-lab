@@ -494,6 +494,18 @@ export function buildHypotheticalState(spot: HypotheticalSpot): HandState {
     });
   }
 
+  if (spot.heroStack === 0 && spot.toCall > 0) {
+    throw new AppError('invalid_request', {
+      fields: {
+        heroStack:
+          `with 0 behind you are all in and cannot call the ${spot.toCall} — ` +
+          'enter the chips you have left',
+        toCall: 'is more than you can put in with a stack of 0; there is no call to price',
+      },
+      logDetail: `heroStack 0 facing toCall ${spot.toCall}`,
+    });
+  }
+
   // The engine needs a full distinct deck. `redactFor` hides these from hero's view.
   const rest = orderedDeck().filter((card) => !dead.includes(card));
   const opponentCards = rest.slice(0, 2);
