@@ -82,6 +82,18 @@ export function straightHigh(mask: number): number {
   return -1;
 }
 
+/**
+ * `popCount13` and `straightHigh` for every 13-bit mask, built from those functions, so `score()` reads
+ * one entry where they would loop. 16 KB.
+ */
+const RANK_MASKS = 1 << NUM_RANKS;
+const POP_COUNT = new Uint8Array(RANK_MASKS);
+const STRAIGHT_HIGH = new Int8Array(RANK_MASKS);
+for (let mask = 0; mask < RANK_MASKS; mask++) {
+  POP_COUNT[mask] = popCount13(mask);
+  STRAIGHT_HIGH[mask] = straightHigh(mask);
+}
+
 /** Packs up to five rank nibbles, most significant first. */
 function pack(category: HandCategory, r1: number, r2 = 0, r3 = 0, r4 = 0, r5 = 0): HandScore {
   return (
@@ -94,16 +106,19 @@ function pack(category: HandCategory, r1: number, r2 = 0, r3 = 0, r4 = 0, r5 = 0
   );
 }
 
-/** The `count` highest ranks in `mask`, packed into consecutive nibbles. */
-function packTop(category: HandCategory, mask: number, count: number, prefix: number[] = []): HandScore {
-  const ranks = [...prefix];
+/**
+ * ORs the `count` highest ranks in `mask` into `score`, starting at nibble `from` (0 is the most
+ * significant). Builds no array, because this runs once per evaluation in every equity loop.
+ */
+function packTop(score: HandScore, mask: number, count: number, from: number): HandScore {
+  let packed = score;
   let remaining = mask & 0x1fff;
-  while (ranks.length < 5 && remaining !== 0 && ranks.length - prefix.length < count) {
+  for (let nibble = from; nibble < from + count && remaining !== 0; nibble++) {
     const top = 31 - Math.clz32(remaining);
-    ranks.push(top);
+    packed |= top << (16 - 4 * nibble);
     remaining &= ~(1 << top);
   }
-  return pack(category, ranks[0] ?? 0, ranks[1] ?? 0, ranks[2] ?? 0, ranks[3] ?? 0, ranks[4] ?? 0);
+  return packed;
 }
 
 /**
@@ -116,93 +131,117 @@ export function evaluate(cards: readonly Card[]): HandScore {
   if (cards.length < 5 || cards.length > 7) {
     throw new HandEvaluationError(`evaluate() needs 5 to 7 cards, received ${cards.length}`);
   }
+  const lanes = new HandLanes();
+  for (const card of cards) lanes.add(card);
+  return lanes.score();
+}
 
-  // Rank-count lanes: bit r of atLeastN ⇔ rank r appears at least N times.
-  let atLeast1 = 0;
-  let atLeast2 = 0;
-  let atLeast3 = 0;
-  let atLeast4 = 0;
-  let suitC = 0;
-  let suitD = 0;
-  let suitH = 0;
-  let suitS = 0;
+/**
+ * The rank-count and suit lanes of a hand under construction, so an enumeration that shares cards
+ * between hands adds each card once instead of re-reading every hand. `score()` is `evaluate()`'s
+ * answer for the same cards in any order, and needs 5 to 7 of them, unchecked.
+ */
+export class HandLanes {
+  /** Bit r of `atLeastN` is set when rank r appears at least N times. */
+  atLeast1 = 0;
+  atLeast2 = 0;
+  atLeast3 = 0;
+  atLeast4 = 0;
+  suitC = 0;
+  suitD = 0;
+  suitH = 0;
+  suitS = 0;
 
-  for (const card of cards) {
+  copyFrom(other: HandLanes): void {
+    this.atLeast1 = other.atLeast1;
+    this.atLeast2 = other.atLeast2;
+    this.atLeast3 = other.atLeast3;
+    this.atLeast4 = other.atLeast4;
+    this.suitC = other.suitC;
+    this.suitD = other.suitD;
+    this.suitH = other.suitH;
+    this.suitS = other.suitS;
+  }
+
+  add(card: Card): void {
     const bit = 1 << rankIndexOf(card);
     // Promote from the top lane down.
-    atLeast4 |= atLeast3 & bit;
-    atLeast3 |= atLeast2 & bit;
-    atLeast2 |= atLeast1 & bit;
-    atLeast1 |= bit;
+    this.atLeast4 |= this.atLeast3 & bit;
+    this.atLeast3 |= this.atLeast2 & bit;
+    this.atLeast2 |= this.atLeast1 & bit;
+    this.atLeast1 |= bit;
     switch (suitIndexOf(card)) {
       case 0:
-        suitC |= bit;
+        this.suitC |= bit;
         break;
       case 1:
-        suitD |= bit;
+        this.suitD |= bit;
         break;
       case 2:
-        suitH |= bit;
+        this.suitH |= bit;
         break;
       default:
-        suitS |= bit;
+        this.suitS |= bit;
         break;
     }
   }
 
-  let flushMask = 0;
-  if (popCount13(suitC) >= 5) flushMask = suitC;
-  else if (popCount13(suitD) >= 5) flushMask = suitD;
-  else if (popCount13(suitH) >= 5) flushMask = suitH;
-  else if (popCount13(suitS) >= 5) flushMask = suitS;
+  score(): HandScore {
+    const { atLeast1, atLeast2, atLeast3, atLeast4, suitC, suitD, suitH, suitS } = this;
+    let flushMask = 0;
+    if ((POP_COUNT[suitC] ?? 0) >= 5) flushMask = suitC;
+    else if ((POP_COUNT[suitD] ?? 0) >= 5) flushMask = suitD;
+    else if ((POP_COUNT[suitH] ?? 0) >= 5) flushMask = suitH;
+    else if ((POP_COUNT[suitS] ?? 0) >= 5) flushMask = suitS;
 
-  if (flushMask !== 0) {
-    const sfHigh = straightHigh(flushMask);
-    if (sfHigh >= 0) return pack(HAND_CATEGORY.straightFlush, sfHigh);
-  }
-
-  if (atLeast4 !== 0) {
-    const quad = highestRank(atLeast4);
-    const kicker = highestRank(atLeast1 & ~(1 << quad));
-    return pack(HAND_CATEGORY.fourOfAKind, quad, kicker < 0 ? 0 : kicker);
-  }
-
-  // Seven cards can hold two trips. The lower one then plays as the pair.
-  const trips = atLeast3;
-  if (trips !== 0) {
-    const topTrip = highestRank(trips);
-    const pairCandidates = atLeast2 & ~(1 << topTrip) & 0x1fff;
-    if (pairCandidates !== 0) {
-      const pair = highestRank(pairCandidates);
-      return pack(HAND_CATEGORY.fullHouse, topTrip, pair);
+    if (flushMask !== 0) {
+      const sfHigh = STRAIGHT_HIGH[flushMask] ?? -1;
+      if (sfHigh >= 0) return pack(HAND_CATEGORY.straightFlush, sfHigh);
     }
+
+    if (atLeast4 !== 0) {
+      const quad = highestRank(atLeast4);
+      const kicker = highestRank(atLeast1 & ~(1 << quad));
+      return pack(HAND_CATEGORY.fourOfAKind, quad, kicker < 0 ? 0 : kicker);
+    }
+
+    // Seven cards can hold two trips. The lower one then plays as the pair.
+    const trips = atLeast3;
+    if (trips !== 0) {
+      const topTrip = highestRank(trips);
+      const pairCandidates = atLeast2 & ~(1 << topTrip) & 0x1fff;
+      if (pairCandidates !== 0) {
+        const pair = highestRank(pairCandidates);
+        return pack(HAND_CATEGORY.fullHouse, topTrip, pair);
+      }
+    }
+
+    if (flushMask !== 0) return packTop(pack(HAND_CATEGORY.flush, 0), flushMask, 5, 0);
+
+    const sHigh = STRAIGHT_HIGH[atLeast1] ?? -1;
+    if (sHigh >= 0) return pack(HAND_CATEGORY.straight, sHigh);
+
+    if (trips !== 0) {
+      const trip = highestRank(trips);
+      return packTop(pack(HAND_CATEGORY.threeOfAKind, trip), atLeast1 & ~(1 << trip), 2, 1);
+    }
+
+    const pairs = atLeast2 & 0x1fff;
+    const pairCount = POP_COUNT[pairs] ?? 0;
+    if (pairCount >= 2) {
+      const high = highestRank(pairs);
+      const low = highestRank(pairs & ~(1 << high));
+      const kickers = atLeast1 & ~(1 << high) & ~(1 << low);
+      return packTop(pack(HAND_CATEGORY.twoPair, high, low), kickers, 1, 2);
+    }
+
+    if (pairCount === 1) {
+      const pair = highestRank(pairs);
+      return packTop(pack(HAND_CATEGORY.pair, pair), atLeast1 & ~(1 << pair), 3, 1);
+    }
+
+    return packTop(pack(HAND_CATEGORY.highCard, 0), atLeast1, 5, 0);
   }
-
-  if (flushMask !== 0) return packTop(HAND_CATEGORY.flush, flushMask, 5);
-
-  const sHigh = straightHigh(atLeast1);
-  if (sHigh >= 0) return pack(HAND_CATEGORY.straight, sHigh);
-
-  if (trips !== 0) {
-    const trip = highestRank(trips);
-    return packTop(HAND_CATEGORY.threeOfAKind, atLeast1 & ~(1 << trip), 2, [trip]);
-  }
-
-  const pairs = atLeast2 & 0x1fff;
-  const pairCount = popCount13(pairs);
-  if (pairCount >= 2) {
-    const high = highestRank(pairs);
-    const low = highestRank(pairs & ~(1 << high));
-    const kickers = atLeast1 & ~(1 << high) & ~(1 << low);
-    return packTop(HAND_CATEGORY.twoPair, kickers, 1, [high, low]);
-  }
-
-  if (pairCount === 1) {
-    const pair = highestRank(pairs);
-    return packTop(HAND_CATEGORY.pair, atLeast1 & ~(1 << pair), 3, [pair]);
-  }
-
-  return packTop(HAND_CATEGORY.highCard, atLeast1, 5);
 }
 
 export function categoryOf(score: HandScore): HandCategory {
