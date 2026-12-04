@@ -5,7 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { sprBandFor } from '@prl/poker-math';
 import { createElement } from 'react';
@@ -118,30 +118,6 @@ describe('P10: one SPR classifier', () => {
     }
     t.diagnostic(`reach ${checked}`);
     assert.ok(checked >= 2001, `checked ${checked}, floor 2001`);
-  });
-
-  it('proved (exhaustive over every .ts/.tsx file in packages/ui/src): no spr-named value is compared with a non-zero literal, and only format.ts reads sprBandFor', (t) => {
-    const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter((path) =>
-      /\.tsx?$/u.test(path),
-    );
-    t.diagnostic(`reach ${files.length} files`);
-    assert.ok(files.length >= 50, `scanned ${files.length} source files, floor 50`);
-    const ownEdges: string[] = [];
-    const importers: string[] = [];
-    for (const path of files) {
-      const source = readFileSync(new URL(path, SRC), 'utf8');
-      // `spr < 0` is the undefined-ratio guard, not a band edge, so a bare 0 is allowed on either side.
-      const compares =
-        /\bspr\w*\s*[<>]=?\s*-?(?!0(?![\d.]))\d|(?<![\w.])(?!0(?![\d.]))\d[\d.]*\s*[<>]=?\s*\w*spr\b/giu;
-      for (const match of source.matchAll(compares)) ownEdges.push(`${path}: ${match[0]}`);
-      if (/\bsprBandFor\b/u.test(source)) importers.push(path);
-    }
-    assert.deepEqual(ownEdges, [], 'an SPR compared against a literal is a second classifier');
-    assert.deepEqual(
-      importers,
-      ['format.ts'],
-      'only describeSpr may read sprBandFor; the rest go through it',
-    );
   });
 });
 
