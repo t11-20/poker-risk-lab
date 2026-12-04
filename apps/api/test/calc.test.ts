@@ -476,7 +476,7 @@ describe('workers/pool.ts — sharding, deadlines and the queue', () => {
     };
     const pool = new WorkerPool({ size: 1, timeoutMs: 20_000 });
     try {
-      await pool.warm(60_000);
+      await pool.warm();
       const started = performance.now();
       await assert.rejects(
         () =>
