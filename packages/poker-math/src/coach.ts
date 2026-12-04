@@ -1821,6 +1821,36 @@ function refusalNote(refusal: RuleOfThumbRefusal | null): string | null {
   }
 }
 
+// With `refusal` set there is no outs count to split (see `outs.ts`), and with no clean out there is
+// nothing to split, so the outs are counted whole: a split of "0 clean and 1 dirty" read "1 outs".
+function outsNotes(outs: OutsResult): string[] {
+  if (outs.dirtyCount === 0) return [];
+  const improves =
+    'A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.';
+  if (outs.refusal !== null) {
+    return [
+      `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty — and notice that neither figure is a number of outs. ` +
+        `You are in front already at ${(outs.equityNow * 100).toFixed(1)}%, so no card here rescues anything: these are the cards that keep you in front, and the ${outs.dirtyCount} dirty ones leave the river a way to take it back.`,
+      ...(outs.cleanCount === 0
+        ? [
+            'Not one of those cards is clean, which is worth sitting with: every card that can come leaves somebody live to beat you. Being in front is not the same as being safe, and the difference is invisible if you only count cards.',
+          ]
+        : []),
+    ];
+  }
+  if (outs.cleanCount > 0) {
+    return [
+      `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty, out of ${outs.totalOuts} outs in total. ${improves}`,
+    ];
+  }
+  const one = outs.dirtyCount === 1;
+  const all = outs.dirtyCount === 2 ? 'both your outs are' : `all ${outs.dirtyCount} of your outs are`;
+  return [
+    `Notice that ${one ? 'your one out is' : all} dirty. ${improves}`,
+    `${one ? 'That out is not clean' : 'None of these outs is clean'}, which is worth sitting with: you can hit and still lose. That is what a redraw costs you, and it is invisible if you only count outs.`,
+  ];
+}
+
 function buildTeachingNotes(
   input: CoachInput,
   potOddsSummary: PotOddsSummary,
@@ -1853,23 +1883,7 @@ function buildTeachingNotes(
       );
     }
   }
-  // Two wordings, because with `refusal` set there is no outs count to split. See `outs.ts`.
-  if (outs !== null && outs.dirtyCount > 0) {
-    notes.push(
-      outs.refusal === null
-        ? `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty, out of ${outs.totalOuts} outs in total. ` +
-            'A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.'
-        : `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty — and notice that neither figure is a number of outs. ` +
-            `You are in front already at ${(outs.equityNow * 100).toFixed(1)}%, so no card here rescues anything: these are the cards that keep you in front, and the ${outs.dirtyCount} dirty ones leave the river a way to take it back.`,
-    );
-    if (outs.cleanCount === 0) {
-      notes.push(
-        outs.refusal === null
-          ? 'None of these outs is clean, which is worth sitting with: you can hit and still lose. That is what a redraw costs you, and it is invisible if you only count outs.'
-          : 'Not one of those cards is clean, which is worth sitting with: every card that can come leaves somebody live to beat you. Being in front is not the same as being safe, and the difference is invisible if you only count cards.',
-      );
-    }
-  }
+  if (outs !== null) notes.push(...outsNotes(outs));
   const ruleOfThumb = equitySummary.ruleOfThumb;
   if (ruleOfThumb !== null && outs !== null) {
     const sign = ruleOfThumb.errorPoints >= 0 ? 'over' : 'under';
