@@ -183,17 +183,27 @@ async function settle(): Promise<void> {
 }
 
 /**
- * The Coach runs on the worker pool, so its reply can take seconds on a cold thread. Polls for the
- * frame and fails with a named timeout.
+ * The Coach runs on the worker pool, so its reply can take seconds on a cold thread. An error frame
+ * for the same request is the server's final answer, so it fails at once and names its code.
  */
-async function waitForFrame(recorded: Recorder, type: string, timeoutMs = 20_000): Promise<Frame> {
+async function waitForReply(
+  recorded: Recorder,
+  type: string,
+  requestId: string,
+  timeoutMs = 20_000,
+): Promise<Frame> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const frame = lastOf(recorded, type);
-    if (frame !== null) return frame;
+    for (const frame of parsed(recorded)) {
+      if (frame['requestId'] !== requestId) continue;
+      if (frame.type === type) return frame;
+      if (frame.type === 'error') {
+        assert.fail(`wanted "${type}" for ${requestId}, got error ${JSON.stringify(frame['error'])}`);
+      }
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
-  assert.fail(`no "${type}" frame arrived within ${timeoutMs} ms`);
+  assert.fail(`no "${type}" or error frame for ${requestId} arrived within ${timeoutMs} ms`);
 }
 
 describe('the upgrade decision', () => {
@@ -765,7 +775,7 @@ describe('live Coach follows the match difficulty', () => {
       actor.connection,
       JSON.stringify({ type: 'requestCoach', requestId: 'req-coach-ed' }),
     );
-    const coach = await waitForFrame(actor.recorded, 'coach');
+    const coach = await waitForReply(actor.recorded, 'coach', 'req-coach-ed');
     assert.ok(coach !== null, 'a table without an Expert bot must still receive a Coach report');
     await test.app.close();
   });
