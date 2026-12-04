@@ -523,15 +523,17 @@ async function playSeed(seed: number): Promise<Played> {
       }
       const watcher = tabs.get('usr_watch')?.[0];
       assert.ok(watcher);
-      const view = lastState(watcher)?.['view'] as Record<string, unknown> | null | undefined;
-      assert.ok(view, `seed ${seed}: the spectator has no view`);
+      // The script steers from the table, not from the frames, so a wrong frame cannot stall it and
+      // is judged by the checks below instead.
+      const view = room.table.viewFor('usr_watch') as unknown as Record<string, unknown> | null;
+      assert.ok(view, `seed ${seed}: no hand in progress`);
       const toAct = view['toAct'] as number | null;
       if (toAct === null) break;
       const actorId = [...hand.seatOf].find(([, seat]) => seat === toAct)?.[0];
       assert.ok(actorId !== undefined, `seed ${seed}: nobody holds seat ${toAct}`);
       const actorTab = (tabs.get(actorId) ?? []).find((tab) => !departures.has(tab));
       assert.ok(actorTab, `seed ${seed}: ${actorId} has no tab`);
-      const own = lastState(actorTab)?.['view'] as Record<string, unknown> | undefined;
+      const own = room.table.viewFor(actorId) as unknown as Record<string, unknown> | null;
       assert.ok(own, `seed ${seed}: ${actorId} has no view`);
       if (!coached) {
         coached = true;
@@ -654,7 +656,7 @@ test(`every frame each socket received is an allowed shape holding only cards th
         const shape = shapes[key];
         assert.ok(shape, `${where}: no rule allows a "${key}" frame`);
         const walked = conform(
-          type === 'event' ? frame : frame,
+          frame,
           type === 'event'
             ? { fields: { type: oneOf('event'), event: shape, serverTimeMs: 'nonNegative' } }
             : shape,
@@ -1209,7 +1211,7 @@ test(`a log line keeps no hole card, deck or salt field under any spelling at an
     assert.ok(!logged.includes(secret), `${label}: survived into a log line: ${logged}`);
     if (logged.includes(publicTag)) survivedPublic += 1;
   }
-  // A salt held as bytes is walked as an object by a recursive scrub, which is how 02e7600 leaked.
+  // A salt held as bytes is walked as an object by a recursive scrub, which would print it byte by byte.
   const bytes = scrubLogObject({ hand: { deckSalts: new Uint8Array([208, 81, 117]) } });
   assert.ok(!JSON.stringify(bytes).includes('208'), 'deckSalts as a Uint8Array reached a log line');
   reach(cases.length, 540, 'log spellings, depths and containers');
@@ -1307,8 +1309,9 @@ test(`an audit row written through record() holds no secret under any spelling a
   t.diagnostic(`rows ${stored}, all rolled back`);
 });
 
-/** The written-down ids of the twelve Legends, so a renamed or dropped profile fails here by name. */
+/** The Legends this build carries; twelve, so a dropped profile fails here rather than shrinking both sides. */
 const RUNTIME_PROFILE_IDS = (PROFILES as readonly StrategyProfile[]).map((profile) => profile.naming.id);
+assert.equal(RUNTIME_PROFILE_IDS.length, 12, 'the build no longer carries twelve Legends');
 
 /** One spot per clause: a price to pay, a free check, and the nuts facing a bet, across streets. */
 const COMPARE_SPOTS = [
@@ -1474,7 +1477,13 @@ test(`a stored bot seat comes back as the same Legend, or is refused for the rea
       }
     }
   }
-  // A persisted id is one the runtime can rehydrate; the placeholder is the only exception, and it is refused.
+  // Every Legend can be persisted as itself, and a persisted id is one the runtime can rehydrate; the
+  // placeholder is the only exception, and it is refused.
+  assert.deepEqual(
+    [...PERSISTABLE_BOT_PROFILES].sort(),
+    [...RUNTIME_PROFILE_IDS, UNRECOVERABLE_BOT_PROFILE].sort(),
+    'the persistable ids are not the twelve Legends plus the placeholder',
+  );
   for (const id of PERSISTABLE_BOT_PROFILES) {
     assert.equal(
       runtime.has(id) || id === UNRECOVERABLE_BOT_PROFILE,
