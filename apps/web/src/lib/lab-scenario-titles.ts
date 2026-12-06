@@ -5,8 +5,9 @@
  */
 
 import { scenarios } from '@prl/content';
+import type { ScenarioResponse } from '@prl/contracts';
 import { scenarioFixture } from '../fixtures/scenarios.ts';
-import { isApiUnavailable, isMissingResource, type SafeResult } from './api.ts';
+import { API_PATHS, isApiUnavailable, isMissingResource, type SafeResult } from './api.ts';
 
 export interface ScenarioTitle {
   readonly id: string;
@@ -159,6 +160,17 @@ export function decideScenarioLoad<R extends ScenarioCarrier>(
   const fixture = fixtureFor(id);
   if (fixture !== null) return { state: 'sampled', response: fixture, detail: error.message };
   return { state: 'unavailable', detail: error.message };
+}
+
+/**
+ * The page's loader. The fetch is injected so a test can see which id was requested; the fixture
+ * is the copy that ships with the app, which the caller cannot swap for another lookup.
+ */
+export async function loadLabScenario(
+  id: string,
+  fetchScenario: (path: string) => SafeResult<ScenarioResponse> | Promise<SafeResult<ScenarioResponse>>,
+): Promise<ScenarioLoad<ScenarioResponse>> {
+  return decideScenarioLoad(id, await fetchScenario(API_PATHS.scenario(id)), scenarioFixture);
 }
 
 /**

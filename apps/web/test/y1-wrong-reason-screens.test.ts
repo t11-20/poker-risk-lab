@@ -125,7 +125,6 @@ describe('/lab/[scenarioId] 404s an API miss, and not a content id that lacks a 
       'Thirty of the API’s thirty-six scenarios have no offline fixture. "Not in the bundle" is not ' +
         '"no such scenario".',
     );
-    assert.match(page, /state: 'unavailable'/u);
   });
 
   it('still names the scenario it could not stage, from the bundled content', () => {

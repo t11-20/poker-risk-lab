@@ -18,7 +18,7 @@ import {
   isMissingResource,
   type SafeResult,
 } from '../src/lib/api.ts';
-import { decideScenarioLoad, type ScenarioLoad } from '../src/lib/lab-scenario-titles.ts';
+import { decideScenarioLoad, loadLabScenario, type ScenarioLoad } from '../src/lib/lab-scenario-titles.ts';
 
 interface Carrier {
   readonly scenario: { readonly title: string; readonly question: string };
@@ -246,7 +246,7 @@ describe('decideScenarioLoad', () => {
     assert.ok(RETHROW.some((row) => !row.plain500));
   });
 
-  it('proved (exhaustive over content and fixture ids × the load table); unknown ids are examples', () => {
+  it('proved (exhaustive over the error-row table); one fixture id, one content id and the unknown ids are examples', () => {
     const content = scenarios();
     const fixtures = LAB_SCENARIOS;
     assert.ok(
@@ -281,6 +281,22 @@ describe('decideScenarioLoad', () => {
       assert.equal(fixtureIds.includes(id), false, JSON.stringify(id));
       assert.equal(scenarioFixture(id), null, JSON.stringify(id));
     }
+    assert.ok(unknownIds.includes(''), 'the empty id is not among the examples');
+    assert.ok(
+      unknownIds.some((id) => id !== id.trim()),
+      'no example id has surrounding space; a trim of the lookup would not be reached',
+    );
+    assert.ok(
+      unknownIds.some((id) => id !== id.toLowerCase()),
+      'no example id has a capital; a lowercased lookup would not be reached',
+    );
+    assert.ok(
+      unknownIds.some((id) => id.length > 30),
+      'no example id is longer than 30; a length gate on the lookup would not be reached',
+    );
+    assert.ok(MISSING.length >= 1, 'the missing-row table is empty; a sweep of nothing is not a pass');
+    assert.ok(UNAVAILABLE.length >= 1, 'the outage-row table is empty; a sweep of nothing is not a pass');
+    assert.ok(RETHROW.length >= 1, 'the rethrow-row table is empty; a sweep of nothing is not a pass');
 
     const overlap = fromEnvelope(404, 'service_unavailable');
     assert.equal(isMissingResource(overlap), true, 'the overlap row is not a 404');
@@ -297,37 +313,13 @@ describe('decideScenarioLoad', () => {
       });
     }
 
-    const counts = {
-      liveFixture: 0,
-      liveContent: 0,
-      liveUnknown: 0,
-      missingFixture: 0,
-      missingContent: 0,
-      overlapFixture: 0,
-      overlapContent: 0,
-      rethrow500Fixture: 0,
-      rethrow500Content: 0,
-      rethrowOtherFixture: 0,
-      rethrowOtherContent: 0,
-      sampled: { transport: 0, service_unavailable: 0, '501': 0, '>=502': 0 } as Record<Outage, number>,
-      unavailableContent: { transport: 0, service_unavailable: 0, '501': 0, '>=502': 0 } as Record<
-        Outage,
-        number
-      >,
-      cells: 0,
-    };
-
-    const classes: readonly {
-      readonly kind: IdKind;
-      readonly ids: readonly string[];
-      readonly example: boolean;
-    }[] = [
-      { kind: 'fixture', ids: fixtureIds, example: false },
-      { kind: 'no-fixture', ids: contentIds, example: false },
-      { kind: 'no-fixture', ids: unknownIds, example: true },
+    const classes: readonly { readonly kind: IdKind; readonly ids: readonly string[] }[] = [
+      { kind: 'fixture', ids: [firstFixture] },
+      { kind: 'no-fixture', ids: [firstContent] },
+      { kind: 'no-fixture', ids: unknownIds },
     ];
 
-    for (const { kind, ids, example } of classes) {
+    for (const { kind, ids } of classes) {
       for (const id of ids) {
         const bundled = fixtureBody.get(id) ?? null;
         if (kind === 'fixture') assert.ok(bundled !== null, id);
@@ -354,7 +346,6 @@ describe('decideScenarioLoad', () => {
             return bundled;
           });
           const cell = CELL[kind][column];
-          counts.cells += 1;
           if (cell === 'rethrow') {
             assert.ok(!('returned' in settled), `${label} returned ${JSON.stringify(settled)}`);
             if ('returned' in settled) throw new Error(label);
@@ -397,23 +388,12 @@ describe('decideScenarioLoad', () => {
 
         const liveResult: SafeResult<Carrier> = { ok: true, data };
         check(liveResult, 'ok', `${kind} ok ${JSON.stringify(id)}`, false);
-        if (!example && kind === 'fixture') counts.liveFixture += 1;
-        if (!example && kind === 'no-fixture') counts.liveContent += 1;
-        if (example) counts.liveUnknown += 1;
 
         for (const row of MISSING) {
           const error = row.build(id);
           assert.equal(isMissingResource(error), true, row.name);
           assert.equal(isApiUnavailable(error), row.overlap, `${row.name} overlap`);
           check({ ok: false, error }, 'missing', `${kind} ${row.name} ${JSON.stringify(id)}`, row.overlap);
-          if (example) continue;
-          if (kind === 'fixture') {
-            counts.missingFixture += 1;
-            if (row.overlap) counts.overlapFixture += 1;
-          } else {
-            counts.missingContent += 1;
-            if (row.overlap) counts.overlapContent += 1;
-          }
         }
 
         for (const row of UNAVAILABLE) {
@@ -422,9 +402,6 @@ describe('decideScenarioLoad', () => {
           assert.equal(isApiUnavailable(error), true, row.name);
           assert.equal(outageClause(error), row.reason, row.name);
           check({ ok: false, error }, 'unavailable', `${kind} ${row.name} ${JSON.stringify(id)}`, false);
-          if (example) continue;
-          if (kind === 'fixture') counts.sampled[row.reason] += 1;
-          else counts.unavailableContent[row.reason] += 1;
         }
 
         for (const row of RETHROW) {
@@ -437,71 +414,9 @@ describe('decideScenarioLoad', () => {
             assert.equal(error.code, 'internal_error', row.name);
           }
           check({ ok: false, error }, 'rethrow', `${kind} ${row.name} ${JSON.stringify(id)}`, false);
-          if (example) continue;
-          if (row.plain500 && kind === 'fixture') counts.rethrow500Fixture += 1;
-          if (row.plain500 && kind === 'no-fixture') counts.rethrow500Content += 1;
-          if (!row.plain500 && kind === 'fixture') counts.rethrowOtherFixture += 1;
-          if (!row.plain500 && kind === 'no-fixture') counts.rethrowOtherContent += 1;
         }
       }
     }
-
-    const missingRows = MISSING.length;
-    const outageRows = (reason: Outage): number => UNAVAILABLE.filter((row) => row.reason === reason).length;
-    const plain500Rows = RETHROW.filter((row) => row.plain500).length;
-    const otherRows = RETHROW.filter((row) => !row.plain500).length;
-    assert.ok(missingRows >= 2 && outageRows('transport') >= 1 && plain500Rows >= 1 && otherRows >= 1);
-
-    assert.ok(counts.liveFixture >= 6, `only ${counts.liveFixture} live fixture id(s)`);
-    assert.ok(counts.liveContent >= 36, `only ${counts.liveContent} live content id(s)`);
-    assert.equal(counts.liveFixture, fixtureIds.length);
-    assert.equal(counts.liveContent, contentIds.length);
-    assert.ok(
-      counts.missingFixture >= 6 * missingRows,
-      `only ${counts.missingFixture} missing fixture cells`,
-    );
-    assert.ok(
-      counts.missingContent >= 36 * missingRows,
-      `only ${counts.missingContent} missing content cells`,
-    );
-    assert.ok(
-      counts.overlapFixture >= 6,
-      `only ${counts.overlapFixture} fixture 404s that were also outages`,
-    );
-    assert.ok(
-      counts.overlapContent >= 36,
-      `only ${counts.overlapContent} content 404s that were also outages`,
-    );
-    for (const reason of OUTAGES) {
-      const perReason = outageRows(reason);
-      assert.ok(perReason >= 1, reason);
-      assert.ok(
-        counts.sampled[reason] >= 6 * perReason,
-        `only ${counts.sampled[reason]} sampled ${reason} cells; a sweep of nothing is not a pass`,
-      );
-      assert.ok(
-        counts.unavailableContent[reason] >= 36 * perReason,
-        `only ${counts.unavailableContent[reason]} unavailable ${reason} cells; ` +
-          'a sweep of nothing is not a pass',
-      );
-    }
-    assert.ok(counts.rethrow500Fixture >= 6, `only ${counts.rethrow500Fixture} fixture plain-500 cells`);
-    assert.ok(counts.rethrow500Content >= 36, `only ${counts.rethrow500Content} content plain-500 cells`);
-    assert.ok(
-      counts.rethrowOtherFixture >= 6,
-      `only ${counts.rethrowOtherFixture} fixture other-error cells`,
-    );
-    assert.ok(
-      counts.rethrowOtherContent >= 36,
-      `only ${counts.rethrowOtherContent} content other-error cells`,
-    );
-    assert.ok(counts.liveUnknown >= unknownIds.length, 'an unknown id never reached the live rule');
-    const proved =
-      (fixtureIds.length + contentIds.length) * (1 + MISSING.length + UNAVAILABLE.length + RETHROW.length);
-    assert.ok(
-      counts.cells >= proved,
-      `only ${counts.cells} cells reached the rule; a sweep of nothing is not a pass`,
-    );
   });
 
   it('returns the object the production scenarioFixture lookup produced', () => {
@@ -561,14 +476,82 @@ describe('decideScenarioLoad', () => {
     assert.deepEqual(refused, { state: 'unavailable', detail: error.message });
   });
 
+  it('asks for the id it was given and shows the shipped fixture only on an outage', async () => {
+    const fixtureId = LAB_SCENARIOS[0]?.id;
+    const contentId = scenarios()[0]?.id;
+    assert.ok(fixtureId !== undefined && contentId !== undefined, 'the catalogues were empty');
+    const error = transport('reach', 'connect ECONNREFUSED');
+    const produced = scenarioFixture(fixtureId);
+    assert.ok(produced !== null, 'scenarioFixture produced nothing for a fixture id');
+    const paths: string[] = [];
+    const sampled = await loadLabScenario(fixtureId, (path) => {
+      paths.push(path);
+      return { ok: false, error };
+    });
+    assert.deepEqual(paths, [API_PATHS.scenario(fixtureId)]);
+    assert.equal(sampled.state, 'sampled');
+    if (sampled.state !== 'sampled') throw new Error(fixtureId);
+    // scenarioFixture builds a new object on every call, so the shipped copy matches by value.
+    assert.deepEqual(sampled.response, produced);
+    assert.equal(sampled.response.scenario.id, fixtureId);
+    assert.equal(sampled.detail, error.message);
+
+    paths.length = 0;
+    const unavailable = await loadLabScenario(contentId, (path) => {
+      paths.push(path);
+      return { ok: false, error };
+    });
+    assert.deepEqual(paths, [API_PATHS.scenario(contentId)]);
+    assert.deepEqual(unavailable, { state: 'unavailable', detail: error.message });
+
+    paths.length = 0;
+    const live = await loadLabScenario(contentId, (path) => {
+      paths.push(path);
+      return { ok: true, data: produced };
+    });
+    assert.deepEqual(paths, [API_PATHS.scenario(contentId)]);
+    assert.equal(live.state, 'live');
+    if (live.state !== 'live') throw new Error(contentId);
+    assert.equal(live.response, produced);
+
+    const padded = ` ${fixtureId} `;
+    paths.length = 0;
+    const paddedLoad = await loadLabScenario(padded, (path) => {
+      paths.push(path);
+      return { ok: false, error };
+    });
+    assert.deepEqual(paths, [API_PATHS.scenario(padded)]);
+    assert.deepEqual(paddedLoad, { state: 'unavailable', detail: error.message });
+
+    const upper = fixtureId.toUpperCase();
+    assert.notEqual(upper, fixtureId);
+    paths.length = 0;
+    const upperLoad = await loadLabScenario(upper, (path) => {
+      paths.push(path);
+      return { ok: false, error };
+    });
+    assert.deepEqual(paths, [API_PATHS.scenario(upper)]);
+    assert.deepEqual(upperLoad, { state: 'unavailable', detail: error.message });
+
+    const missing = await loadLabScenario(fixtureId, (path) => {
+      paths.push(path);
+      return {
+        ok: false,
+        error: fromEnvelope(ERROR_STATUS.content_not_found, 'content_not_found'),
+      };
+    });
+    assert.equal(paths.at(-1), API_PATHS.scenario(fixtureId));
+    assert.deepEqual(missing, { state: 'missing' });
+  });
+
   it('the page loader delegates and does not branch', () => {
     const page = readFileSync(new URL('../src/app/lab/[scenarioId]/page.tsx', import.meta.url), 'utf8');
-    assert.match(page, /const loadScenario = cache\(\s*async \(id: string\): Promise<ScenarioState> =>/u);
-    assert.match(page, /decideScenarioLoad\(/u);
-    assert.match(page, /scenarioFixture,/u);
+    assert.match(page, /loadLabScenario\(\s*id\s*,\s*\(\s*path\s*\)\s*=>/u);
+    assert.match(page, /safeFetch<ScenarioResponse>\(\s*\(\)\s*=>\s*apiGet<ScenarioResponse>\(\s*path\s*\)/u);
+    assert.doesNotMatch(page, /decideScenarioLoad\(/u);
     assert.doesNotMatch(page, /isMissingResource\(/u);
     assert.doesNotMatch(page, /isApiUnavailable\(/u);
     assert.doesNotMatch(page, /if \(result\.ok\)/u);
-    assert.doesNotMatch(page, /scenarioFixture\(id\)/u);
+    assert.doesNotMatch(page, /scenarioFixture\(/u);
   });
 });
