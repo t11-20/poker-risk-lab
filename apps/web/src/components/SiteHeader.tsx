@@ -224,8 +224,7 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
           <div className="prl-shell__header-tools">
             <TourButton />
             <ThemeToggle className="prl-shell__theme" />
-            {/* Draws no box, so the badge stays a direct flex item of the tools row. */}
-            <span aria-busy={reading ? true : undefined} style={{ display: 'contents' }}>
+            <span className="prl-shell__units-scope" aria-busy={reading ? true : undefined}>
               {units.state === 'unknown' ? (
                 <UnitsUnknown />
               ) : (

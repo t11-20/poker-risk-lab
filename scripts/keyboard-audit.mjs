@@ -504,15 +504,9 @@ async function tabCensus(page) {
   return { ...walked, misses, checked: declared.length };
 }
 
-export async function auditFocusReach(page, title = 'route') {
+// One walk of the settled page. A miss is a failure, not a retry: refusing beats a second chance.
+export async function auditFocusReach(page) {
   await page.evaluate(WAIT_FOR_ROUTE_PAINT);
-  const first = await tabCensus(page);
-  if (first.misses.length === 0) return first;
-  // A control that arrived behind focus could only be reached by walking the settled DOM again.
-  warn(
-    `${title}: focus walk repeated`,
-    `the first walk missed ${first.misses.length} control(s), so the settled page was walked again`,
-  );
   return await tabCensus(page);
 }
 
@@ -520,7 +514,7 @@ export async function auditRoute(page, route) {
   section(`${route.title}  ${DIM}${route.path}${RESET}`);
   await page.goto(`${WEB_ORIGIN}${route.path}`, { settleDelay: 0 });
 
-  const reach = await auditFocusReach(page, route.title);
+  const reach = await auditFocusReach(page);
   const { stops, cycled } = reach;
   const unreachable = reach.misses;
 
@@ -1977,7 +1971,7 @@ export async function withReducedMotion(page, run) {
   }
 }
 
-/** A narrowed run skips the eight cross-route journeys, and says so in the Summary. */
+/** A narrowed run skips the cross-route journeys, and says so in the Summary. */
 export function journeysSkippedFor(routeList) {
   if (routeList === null) return false;
   warn('Cross-route journeys', `NOT run: --routes ${routeList} narrowed this run`);
@@ -2184,7 +2178,7 @@ async function main() {
         }
       });
       if (journeysSkippedFor(ROUTE_LIST)) return;
-      journeys += 8;
+      journeys += 10;
       try {
         await auditNarrowViewport(page);
       } catch (error) {

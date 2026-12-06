@@ -576,15 +576,14 @@ test('the walk recognises its first stop by stamp after a mount shifts its DOM p
   assert.equal(page.events.filter((event) => event === 'tab').length, 3);
 });
 
-test('a control the first walk missed is reached on a second settled walk', async () => {
+test('a control the walk missed is reported, not retried', async () => {
   const page = scriptedPage({ reachOnRetry: true });
   const reach = await auditFocusReach(page);
   assert.deepEqual(
-    reach.stops.map(({ name }) => name),
-    ['Skip', 'Late'],
+    reach.misses.map(({ path }) => path),
+    ['Late'],
   );
-  assert.deepEqual(reach.misses, []);
-  assert.equal(page.events.filter((event) => event === 'settle').length, 3);
+  assert.equal(page.events.filter((event) => event === 'settle').length, 2);
 });
 
 const logSince = (start) => ({
@@ -592,21 +591,6 @@ const logSince = (start) => ({
   record: auditLog.record.slice(start.record),
 });
 const logMark = () => ({ warnings: auditLog.warnings.length, record: auditLog.record.length });
-
-test('a second walk is recorded as a warning, so a route that needed it does not look clean', async () => {
-  const mark = logMark();
-  await auditFocusReach(scriptedPage({ reachOnRetry: true }), 'Fixture');
-  const { warnings, record } = logSince(mark);
-  assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /^Fixture: focus walk repeated — the first walk missed 1 control\(s\)/u);
-  assert.deepEqual(
-    record.map(({ level, label }) => [level, label]),
-    [['warn', 'Fixture: focus walk repeated']],
-  );
-  const clean = logMark();
-  await auditFocusReach(scriptedPage(), 'Fixture');
-  assert.deepEqual(logSince(clean), { warnings: [], record: [] });
-});
 
 test('a narrowed run puts the skipped journeys in the Summary and the --json record', () => {
   const mark = logMark();
@@ -620,7 +604,7 @@ test('a narrowed run puts the skipped journeys in the Summary and the --json rec
   ]);
 });
 
-test('a visible control that Tab cannot focus is still a miss after the retry', async () => {
+test('a visible control that Tab cannot focus is a miss', async () => {
   const page = scriptedPage({ inert: true });
   const reach = await auditFocusReach(page);
   assert.deepEqual(
@@ -628,7 +612,7 @@ test('a visible control that Tab cannot focus is still a miss after the retry', 
     ['Late'],
   );
   assert.equal(reach.cycled, true);
-  assert.equal(page.events.filter((event) => event === 'settle').length, 3);
+  assert.equal(page.events.filter((event) => event === 'settle').length, 2);
 });
 
 test('a control that mounts during the walk and Tab cannot reach is still a miss', async () => {

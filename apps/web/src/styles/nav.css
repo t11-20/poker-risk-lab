@@ -214,6 +214,11 @@
 
 /* Units readout. The figure, the word `units` and the `i` are guardrails, never shrunk or hidden. */
 
+/* Draws no box, so the units badge stays a direct flex item of the tools row while it is busy. */
+.prl-shell__units-scope {
+  display: contents;
+}
+
 .prl-shell__units {
   position: relative;
   gap: var(--prl-space-3);
