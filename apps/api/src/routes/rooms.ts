@@ -511,7 +511,7 @@ async function seatRequestedBots(
   requested: readonly { readonly profile: string; readonly count: number }[],
 ): Promise<void> {
   const profiles = requested.flatMap((entry) =>
-    Array.from({ length: entry.count }, () => resolveProfile(entry.profile)),
+    Array.from({ length: entry.count }, () => resolveProfile(entry.profile, 'profile')),
   );
   const names = botDisplayNames(profiles.map((profile) => profile.naming.id));
   for (const [index, profile] of profiles.entries()) {

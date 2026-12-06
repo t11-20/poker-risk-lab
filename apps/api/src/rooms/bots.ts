@@ -115,12 +115,12 @@ export const LEGACY_PROFILE_IDS: Readonly<Record<string, string>> = {
 };
 
 /** Resolves a legacy name or a strategy profile id to a profile. Throws `invalid_request`. */
-export function resolveProfile(name: string): StrategyProfile {
+export function resolveProfile(name: string, field: 'profile' | 'profileIds'): StrategyProfile {
   const mapped = LEGACY_PROFILE_IDS[name] ?? name;
   const profile = PROFILES.find((candidate) => candidate.naming.id === mapped);
   if (profile === undefined) {
     throw new AppError('invalid_request', {
-      fields: { profile: 'is not a strategy profile this server knows' },
+      fields: { [field]: 'is not a strategy profile this server knows' },
       logDetail: `unknown bot profile "${name}"`,
     });
   }
@@ -442,7 +442,7 @@ export function planLegendSeats(
       logDetail: `${profileIds.length} profiles exceed ${maxSeats} seats`,
     });
   }
-  const profiles = profileIds.map(resolveProfile);
+  const profiles = profileIds.map((id) => resolveProfile(id, 'profileIds'));
   const names = botDisplayNames(
     profiles.map((profile) => profile.naming.id),
     (id, max) => legendSeatName(requireProfile(id).naming.archetypeName, max),
@@ -479,11 +479,23 @@ const OPPONENT_SEAT = 1;
  * split evenly, and the response's `takeaway` says so.
  */
 export function buildHypotheticalState(spot: HypotheticalSpot): HandState {
-  const dead = [...spot.heroCards, ...spot.board];
-  if (new Set(dead).size !== dead.length) {
+  if (new Set(spot.heroCards).size !== spot.heroCards.length) {
+    throw new AppError('invalid_request', {
+      fields: { heroCards: 'contains duplicate cards' },
+      logDetail: 'hypothetical spot had duplicate cards within heroCards',
+    });
+  }
+  const boardCards = new Set(spot.board);
+  if (boardCards.size !== spot.board.length) {
+    throw new AppError('invalid_request', {
+      fields: { board: 'contains duplicate cards' },
+      logDetail: 'hypothetical spot had duplicate cards within board',
+    });
+  }
+  if (spot.heroCards.some((card) => boardCards.has(card))) {
     throw new AppError('invalid_request', {
       fields: { heroCards: 'duplicates a board card' },
-      logDetail: 'hypothetical spot had duplicate cards',
+      logDetail: 'hypothetical spot had a hero card on the board',
     });
   }
   const priorStreets = spot.pot - spot.toCall;
@@ -507,6 +519,7 @@ export function buildHypotheticalState(spot: HypotheticalSpot): HandState {
   }
 
   // The engine needs a full distinct deck. `redactFor` hides these from hero's view.
+  const dead = [...spot.heroCards, ...spot.board];
   const rest = orderedDeck().filter((card) => !dead.includes(card));
   const opponentCards = rest.slice(0, 2);
   const [opponentFirst, opponentSecond] = opponentCards;
@@ -645,7 +658,7 @@ export function compareProfilesOnSpot(request: CompareRequest): CompareProfilesR
   const trials = Math.max(1, Math.min(MAX_COMPARE_TRIALS, request.trials));
 
   const entries: ProfileComparisonEntry[] = request.profileIds.map((profileId, index) => {
-    const profile = resolveProfile(profileId);
+    const profile = resolveProfile(profileId, 'profileIds');
     const traits = expressTraits(profile, difficultyOf(request.difficulty));
     const random = createSeededRandom(seedFor('compare', index, request.spot.pot));
     const model = new OpponentModel(HERO_SEAT);
