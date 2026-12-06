@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { describe, it } from 'node:test';
 import { ApiRequestError, isApiUnavailable, isRateLimited } from '../src/lib/api.ts';
@@ -225,5 +226,13 @@ describe('a rate-limited hand comparison says the service is busy', () => {
     } finally {
       globalThis.fetch = original;
     }
+  });
+});
+
+describe('the Legends hand-review screen for a busy analysis', () => {
+  it('has its own title and does not reuse the could-not-be-reached one', () => {
+    const page = readFileSync(new URL('../src/app/legends/hand-review/page.tsx', import.meta.url), 'utf8');
+    const busy = /case 'busy':\s*return \[\s*'([^']+)'/u.exec(page)?.[1];
+    assert.equal(busy, 'Too many analyses were asked for in the last minute');
   });
 });

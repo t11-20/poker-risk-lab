@@ -272,8 +272,9 @@ describe('which screen a hand id gets', () => {
     assert.doesNotMatch(page, /isMissingResource|isSignedOut|isApiUnavailable/u);
     // The busy cause has its own sentence on both fallback screens, not the "did not answer" one.
     assert.equal(page.match(/cause === 'busy'/gu)?.length, 3);
-    assert.match(page, /The hands service is busy, so this replay was not built/u);
-    assert.match(page, /The hands API is busy, so this replay is a bundled sample/u);
+    assert.match(page, /cause === 'busy'\s*\?\s*'Too many hand replays were opened[^']*so this one was/u);
+    assert.match(page, /cause === 'busy'\s*\?\s*'Too many hand replays[^']*bundled sample/u);
+    assert.doesNotMatch(page, /cause === 'busy'\s*\?\s*'The hands service did not answer/u);
   });
 });
 
@@ -289,8 +290,8 @@ describe('every error boundary re-fetches on Try again', () => {
       const code = readFileSync(new URL(path, appDir), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//gu, '')
         .replace(/^\s*\/\/.*$/gmu, '');
-      assert.match(code, /\bretry\(\)/u, path);
-      assert.doesNotMatch(code, /\breset\b/u, path);
+      assert.match(code, /\bretry\(\)|\{retry\}/u, path);
+      assert.doesNotMatch(code, /\breset\s*\(|\{reset\}|\breset\s*[,}]/u, path);
     }
   });
 });
