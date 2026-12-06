@@ -7,6 +7,7 @@
 import type {
   CompareProfilesRequest,
   CompareProfilesResponse,
+  ComparisonRefusal,
   HandComparison,
   LearnFromProfileResponse,
   LegendDifficulty,
@@ -14,7 +15,7 @@ import type {
   LegendProfilesResponse,
   ProfileStatsResponse,
 } from '@prl/contracts';
-import { MAX_COMPARE_TRIALS } from '@prl/contracts';
+import { COMPARISON_REFUSALS, MAX_COMPARE_TRIALS } from '@prl/contracts';
 import {
   COMPARE_FIXTURE,
   COMPARE_SITUATION_FIXTURE,
@@ -198,10 +199,13 @@ export type HandComparisonResult =
   | { readonly ok: true; readonly comparison: HandComparison }
   | { readonly ok: false; readonly problem: HandComparisonProblem };
 
-const NOT_COMPARABLE_REASONS: Readonly<Record<string, string>> = {
+const NOT_COMPARABLE_REASONS: Readonly<Record<ComparisonRefusal, string>> = {
   'hand-in-progress':
     'This hand is still being played. A comparison shows what every seat could see at each ' +
     'decision, so it can only be built once the hand is over.',
+  'hand-interrupted':
+    'This hand was interrupted before it finished, so it never reached a result and nobody won the ' +
+    'pot. A comparison is only built from a hand that was played to the end.',
   'no-legend-in-hand':
     'No seat in this hand was played by one of the modelled styles, so there is nothing to compare ' +
     'your decisions against. Start a table from an AI Legends profile and this page will have a ' +
@@ -210,6 +214,12 @@ const NOT_COMPARABLE_REASONS: Readonly<Record<string, string>> = {
     'The stored record of this hand cannot be replayed into the situations each seat acted on, so ' +
     'no figure on this page could be trusted. Nothing is shown rather than something approximate.',
 };
+
+/** A refusal this build does not know falls back to the server's own message, never to another's sentence. */
+export function notComparableReason(named: unknown, fallback: string): string {
+  const known = COMPARISON_REFUSALS.find((refusal) => refusal === named);
+  return known === undefined ? fallback : NOT_COMPARABLE_REASONS[known];
+}
 
 /**
  * The session travels via `readerCallOptions`, because the route is scoped to a seat the caller held.
@@ -232,9 +242,7 @@ export async function loadHandComparison(
   if (isSignedOut(error)) return { ok: false, problem: { kind: 'signed-out' } };
   if (isMissingResource(error)) return { ok: false, problem: { kind: 'not-found' } };
   if (error instanceof ApiRequestError && error.code === 'hand_not_comparable') {
-    const named = error.fields?.['hand'];
-    const reason =
-      typeof named === 'string' ? (NOT_COMPARABLE_REASONS[named] ?? error.message) : error.message;
+    const reason = notComparableReason(error.fields?.['hand'], error.message);
     return { ok: false, problem: { kind: 'not-comparable', reason } };
   }
   if (isRateLimited(error)) return { ok: false, problem: { kind: 'busy' } };

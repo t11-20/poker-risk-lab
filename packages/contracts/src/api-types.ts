@@ -396,7 +396,10 @@ export interface HandSummary {
   readonly completedAt: string | null;
   readonly board: readonly string[];
   readonly heroNet: number | null;
+  /** False for an interrupted hand: nobody folded it out, it never settled. */
   readonly endedByFold: boolean;
+  /** Closed by a restart mid-hand, so it has no winner and its deck was never revealed. */
+  readonly interrupted?: true;
   readonly potTotal: number;
 }
 

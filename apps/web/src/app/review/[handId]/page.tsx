@@ -12,6 +12,7 @@ import { cache, type ReactElement } from 'react';
 import { HandReplay } from '../../../components/HandReplay.tsx';
 import { handReviewFixture } from '../../../fixtures/review.ts';
 import { API_PATHS, apiGet, EXPENSIVE_READ_TIMEOUT_MS, safeFetch } from '../../../lib/api.ts';
+import { endingChipFor } from '../../../lib/hand-ending.ts';
 import { buildHandReplay } from '../../../lib/hand-replay.ts';
 import { formatTimestamp } from '../../../lib/lab-labels.ts';
 import { netWord } from '../../../lib/net-words.ts';
@@ -155,6 +156,7 @@ export default async function HandReviewPage({
   const { review } = data;
   const replay = buildHandReplay(review);
   const net = review.hand.heroNet;
+  const ending = endingChipFor(review.hand);
 
   return (
     <div className="prl-container prl-review-page">
@@ -184,11 +186,8 @@ export default async function HandReviewPage({
           </li>
           <li>
             <span className="prl-label">Ending</span>
-            <Chip
-              tone={review.hand.endedByFold ? 'neutral' : 'info'}
-              glyph={review.hand.endedByFold ? '⤶' : '⇄'}
-            >
-              {review.hand.endedByFold ? 'no showdown' : 'showdown'}
+            <Chip tone={ending.tone} glyph={ending.glyph}>
+              {ending.label}
             </Chip>
           </li>
           <li>

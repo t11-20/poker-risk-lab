@@ -49,19 +49,23 @@ describe('a proof that verifies against itself proves nothing about this hand', 
 describe('the browser refuses a reveal that is not bound to the hand on screen', () => {
   it('proves the hand it was given, when the roots agree', () => {
     const check = checkDeckProof(asWire(REVEAL_A), DEAL_A.commitment.root, CONTEXT);
-    assert.equal(outcomeOf(check), 'proved');
+    assert.equal(outcomeOf(check, false), 'proved');
     assert.equal(check.state === 'checked' ? check.result.verifiedIndices.length : 0, 5);
   });
 
   it('refuses a reveal whose root is a different hand’s, without hashing anything', () => {
     const check = checkDeckProof(asWire(REVEAL_B), DEAL_A.commitment.root, CONTEXT);
     assert.equal(
-      outcomeOf(check),
+      outcomeOf(check, false),
       'other-hand',
       'this is the reproduction: the proofs are sound and `verifyDeckReveal` says ok, but they are ' +
         'proofs of deck B while the page is showing deck A’s root',
     );
-    assert.notEqual(outcomeOf(check), 'proved', 'and it must not be reported as this hand’s proof holding');
+    assert.notEqual(
+      outcomeOf(check, false),
+      'proved',
+      'and it must not be reported as this hand’s proof holding',
+    );
     assert.match(
       check.state === 'not-this-hand' ? check.why : '',
       /root/u,
@@ -71,14 +75,14 @@ describe('the browser refuses a reveal that is not bound to the hand on screen',
 
   it('refuses a reveal bound to a different hand context', () => {
     const check = checkDeckProof(asWire(REVEAL_A), DEAL_A.commitment.root, 'room-lab-01:41:hand-0041');
-    assert.equal(outcomeOf(check), 'other-hand');
+    assert.equal(outcomeOf(check, false), 'other-hand');
     assert.match(check.state === 'not-this-hand' ? check.why : '', /context|hand/u);
   });
 
   it('refuses when the page has published no root to bind to', () => {
     // Checking against itself and reporting "proof holds" would be the same false claim in a quieter place.
     const check = checkDeckProof(asWire(REVEAL_A), '', CONTEXT);
-    assert.equal(outcomeOf(check), 'other-hand');
+    assert.equal(outcomeOf(check, false), 'other-hand');
   });
 
   it('keeps "for a different hand" and "did not check out" apart', () => {
@@ -89,22 +93,25 @@ describe('the browser refuses a reveal that is not bound to the hand on screen',
     firstCard.saltHex = 'f'.repeat(64);
     const broken = checkDeckProof(corrupted, DEAL_A.commitment.root, CONTEXT);
     assert.equal(broken.state, 'checked', 'the binding holds, so the proofs are actually run');
-    assert.equal(outcomeOf(broken), 'mismatch');
+    assert.equal(outcomeOf(broken, false), 'mismatch');
 
     const foreign = checkDeckProof(asWire(REVEAL_B), DEAL_A.commitment.root, CONTEXT);
-    assert.notEqual(outcomeOf(foreign), outcomeOf(broken));
+    assert.notEqual(outcomeOf(foreign, false), outcomeOf(broken, false));
   });
 
   it('still calls a malformed payload unreadable rather than either of those', () => {
     // A payload that is not a reveal is not a failed proof.
-    assert.equal(outcomeOf(checkDeckProof(null, DEAL_A.commitment.root, CONTEXT)), 'unreadable');
-    assert.equal(outcomeOf(checkDeckProof({ cards: [] }, DEAL_A.commitment.root, CONTEXT)), 'unreadable');
+    assert.equal(outcomeOf(checkDeckProof(null, DEAL_A.commitment.root, CONTEXT), false), 'unreadable');
+    assert.equal(
+      outcomeOf(checkDeckProof({ cards: [] }, DEAL_A.commitment.root, CONTEXT), false),
+      'unreadable',
+    );
   });
 
   it('calls an empty reveal for this hand nothing to prove, not a failure', () => {
     const folded = revealPositions(DEAL_A.commitment, DEAL_A.secret, []);
     assert.equal(
-      outcomeOf(checkDeckProof(asWire(folded), DEAL_A.commitment.root, CONTEXT)),
+      outcomeOf(checkDeckProof(asWire(folded), DEAL_A.commitment.root, CONTEXT), false),
       'nothing-to-prove',
     );
   });

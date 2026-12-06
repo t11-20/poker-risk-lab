@@ -30,6 +30,7 @@ import { netWord } from '../lib/net-words.ts';
 import {
   automaticAside,
   automaticSentence,
+  endingFrame,
   markerActor,
   markerShort,
   openingStepIndex,
@@ -67,9 +68,10 @@ function actionPhrase(step: ReplayStep): string {
 }
 
 /** The whole sentence a screen reader gets for a marker, and the one the live region carries. */
-function markerDescription(step: ReplayStep, names: Readonly<Record<number, string>>): string {
+function markerDescription(step: ReplayStep, replay: Replay): string {
   const decision = step.decision;
-  if (decision === null) return 'End of the hand: final stacks and the settled pot.';
+  if (decision === null) return endingFrame(replay).announcement;
+  const names = replay.seatNames;
   const who = step.isViewerDecision ? 'you' : (names[decision.seat] ?? `seat ${decision.seat + 1}`);
   const automatic = automaticSentence(step);
   const analysis = step.analysis === null ? '' : ' An analysis is attached to this decision.';
@@ -113,7 +115,7 @@ function buildMarkers(replay: Replay): readonly TimelineMarker[] {
     street: step.decision === null ? 'settled' : step.decision.street,
     actor: markerActor(step, replay.seatNames),
     short: markerShort(step),
-    description: markerDescription(step, replay.seatNames),
+    description: markerDescription(step, replay),
     isViewer: step.isViewerDecision,
     hasAnalysis: step.analysis !== null,
     isTerminal: step.decision === null,
@@ -241,6 +243,7 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
 
   const analysis = step.analysis;
   const counter = stepCounter(step, replay);
+  const frame = endingFrame(replay);
   // Named on screen, so the reader knows why an opponent's cards show from step one.
   const shownSeats = review.seats
     .filter((seat) => seat.showedDown && seat.holeCards !== null && seat.seat !== replay.viewerSeat)
@@ -303,7 +306,7 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
 
       {/* Polite, and never focused. The sentence is the same one the marker announces. */}
       <div className="prl-live-region" role="status" aria-live="polite">
-        {`Step ${step.index + 1} of ${total}. ${markerDescription(step, replay.seatNames)} Pot ${formatUnits(
+        {`Step ${step.index + 1} of ${total}. ${markerDescription(step, replay)} Pot ${formatUnits(
           step.view.potTotal,
         )}.`}
       </div>
@@ -329,7 +332,7 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
         <PokerTable
           view={step.view}
           seatNames={replay.seatNames}
-          title={`Hand ${review.hand.handNumber} — ${step.decision === null ? 'settled' : step.decision.street}`}
+          title={`Hand ${review.hand.handNumber} — ${step.decision === null ? frame.tableWord : step.decision.street}`}
         />
 
         {shownSeats.length === 0 ? null : (
@@ -341,19 +344,13 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
         )}
 
         {/* The terminal frame only. For a decision the transport headline says it. */}
-        {step.decision === null ? (
-          <p className="prl-replay__caption">
-            {review.hand.endedByFold
-              ? 'It ended with everybody folding, so no cards were shown.'
-              : 'It went to a showdown, so the hands that were shown are visible above.'}
-          </p>
-        ) : null}
+        {step.decision === null ? <p className="prl-replay__caption">{frame.caption}</p> : null}
       </div>
 
       {analysis !== null ? (
         <CoachPanel report={analysis} title="Your decision, analysed" />
       ) : step.decision === null ? (
-        <Panel title="How the hand settled" eyebrow="Result" headingLevel={2}>
+        <Panel title={frame.resultTitle} eyebrow="Result" headingLevel={2}>
           <dl className="prl-replay__result">
             {review.seats.map((seat) => (
               <ResultRow
@@ -407,6 +404,7 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
         commitmentContext={review.commitmentContext}
         reveal={review.reveal}
         serverVerification={review.verification}
+        interrupted={replay.ending === 'interrupted'}
       />
     </div>
   );

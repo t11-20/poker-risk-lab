@@ -13,6 +13,7 @@
 
 import type { DeckReveal, RevealVerification } from '@prl/poker-engine';
 import { verifyDeckReveal } from '@prl/poker-engine';
+import type { ChipTone } from '@prl/ui';
 
 /** What the browser has to say about a reveal. `pending` until the check has actually run. */
 export type DeckProofCheck =
@@ -23,11 +24,12 @@ export type DeckProofCheck =
   | { readonly state: 'not-this-hand'; readonly why: string; readonly reveal: DeckReveal }
   | { readonly state: 'checked'; readonly result: RevealVerification; readonly reveal: DeckReveal };
 
-/** The five outcomes, each with its own tone on screen. Two of them are errors, in different ways. */
+/** Each outcome has its own chip on screen. Two of them are errors, in different ways. */
 export type DeckProofOutcome =
   | 'pending'
   | 'proved'
   | 'nothing-to-prove'
+  | 'interrupted'
   | 'other-hand'
   | 'mismatch'
   | 'unreadable';
@@ -142,10 +144,30 @@ export function checkDeckProof(
   return { state: 'checked', result: verifyDeckReveal(parsed.reveal), reveal: parsed.reveal };
 }
 
-export function outcomeOf(check: DeckProofCheck): DeckProofOutcome {
+/**
+ * An interrupted hand's empty reveal is not "nothing to prove": cards it dealt may be on screen, and
+ * none can be proved because its deck was never revealed. Every other outcome outranks that one.
+ */
+export function outcomeOf(check: DeckProofCheck, interrupted: boolean): DeckProofOutcome {
   if (check.state === 'pending') return 'pending';
   if (check.state === 'unreadable') return 'unreadable';
   if (check.state === 'not-this-hand') return 'other-hand';
   if (!check.result.ok) return 'mismatch';
-  return check.result.verifiedIndices.length === 0 ? 'nothing-to-prove' : 'proved';
+  if (check.result.verifiedIndices.length > 0) return 'proved';
+  return interrupted ? 'interrupted' : 'nothing-to-prove';
 }
+
+/** The label is the state. See `Chip`, where a chip never conveys its meaning by colour. */
+export const OUTCOME_CHIP: Readonly<
+  Record<DeckProofOutcome, { readonly tone: ChipTone; readonly glyph: string; readonly label: string }>
+> = {
+  pending: { tone: 'neutral', glyph: '…', label: 'checking' },
+  proved: { tone: 'favourable', glyph: '✓', label: 'proof holds' },
+  'nothing-to-prove': { tone: 'favourable', glyph: '✓', label: 'nothing to prove' },
+  // Caution like `unreadable`, so a different glyph.
+  interrupted: { tone: 'caution', glyph: '‖', label: 'cannot be proved' },
+  // `other-hand` and `mismatch` share a tone, so they must not share a glyph.
+  'other-hand': { tone: 'adverse', glyph: '≠', label: 'different hand' },
+  mismatch: { tone: 'adverse', glyph: '!', label: 'proof failed' },
+  unreadable: { tone: 'caution', glyph: '?', label: 'no reveal' },
+};
