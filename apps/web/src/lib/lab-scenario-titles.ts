@@ -1,10 +1,11 @@
 /**
- * A scenario's title and question by id, from `scenarios()` in `@prl/content`, the list the routes
- * and the API both use. The offline fixtures carry different ids. Server-only, because it reads the
- * bundle with `node:fs`.
+ * Titles and which body a Lab scenario link shows, from the catalogue the API serves. Fixture ids
+ * are classified here too. The page asks `scenarioPageFor` for the document and the body, so the
+ * two cannot be decided apart. Server-only: the catalogue is read with `node:fs`.
  */
 
 import { scenarios } from '@prl/content';
+import { scenarioFixture } from '../fixtures/scenarios.ts';
 
 export interface ScenarioTitle {
   readonly id: string;
@@ -12,15 +13,158 @@ export interface ScenarioTitle {
   readonly question: string;
 }
 
+export type ScenarioIdKind = 'content' | 'fixture' | 'unknown';
+
 export function bundledScenarioTitle(id: string): ScenarioTitle | null {
   const scenario = scenarios().find((candidate) => candidate.id === id);
   if (scenario === undefined) return null;
   return { id: scenario.id, title: scenario.title, question: scenario.question };
 }
 
-/** "Not found" is true for an id the bundle lacks, since `dynamicParams` is false. */
-export function scenarioPageMetadata(id: string): { readonly title: string; readonly description?: string } {
-  const found = bundledScenarioTitle(id);
-  if (found === null) return { title: 'Scenario not found' };
-  return { title: found.title, description: found.question };
+/**
+ * Content ids are the catalogue the API serves. Fixture ids are the six offline analyses, which are
+ * not in that catalogue. Any other id this build can prove is not a scenario.
+ */
+export function classifyScenarioId(id: string): ScenarioIdKind {
+  if (bundledScenarioTitle(id) !== null) return 'content';
+  if (scenarioFixture(id) !== null) return 'fixture';
+  return 'unknown';
+}
+
+/**
+ * What the loader found. `live` and `sampled` carry the scenario that will be on the page; the
+ * other two mean nothing was loaded.
+ */
+export type LoadedScenarioState =
+  | { readonly state: 'live' | 'sampled'; readonly title: string; readonly question: string }
+  | { readonly state: 'missing' }
+  | { readonly state: 'unavailable' };
+
+export type ScenarioPageDecision =
+  | { readonly body: 'scenario'; readonly title: string; readonly description: string }
+  | { readonly body: 'not-found'; readonly title: string; readonly description?: string }
+  | { readonly body: 'unavailable'; readonly title: string; readonly description: string };
+
+/**
+ * Which body a scenario link shows, and the title of that page. A loaded scenario is named after
+ * itself. With nothing loaded, a catalogue id keeps its name — the unavailable screen when the
+ * service could not be asked, otherwise not found — and any other id is not found, so a fixture
+ * title never labels a copy that is not shown.
+ */
+export function decideScenarioPage(id: string, loaded: LoadedScenarioState): ScenarioPageDecision {
+  if (loaded.state === 'live' || loaded.state === 'sampled') {
+    return { body: 'scenario', title: loaded.title, description: loaded.question };
+  }
+  const named = bundledScenarioTitle(id);
+  if (named === null) return { body: 'not-found', title: 'Scenario not found' };
+  if (loaded.state === 'unavailable') {
+    return { body: 'unavailable', title: named.title, description: named.question };
+  }
+  return { body: 'not-found', title: named.title, description: named.question };
+}
+
+/** The loader's scenario, as much of it as the title needs. The page's response is wider. */
+interface ScenarioCarrier {
+  readonly scenario: { readonly title: string; readonly question: string };
+}
+
+/** What the page's loader returns. `R` is the response the scenario body renders unchanged. */
+export type ScenarioLoad<R extends ScenarioCarrier> =
+  | { readonly state: 'live'; readonly response: R }
+  | { readonly state: 'sampled'; readonly response: R; readonly detail: string }
+  | { readonly state: 'missing' }
+  | { readonly state: 'unavailable'; readonly detail: string };
+
+/** The document head. Description is absent, not empty, when the page has nothing to describe. */
+export type ScenarioDocument = { readonly title: string; readonly description?: string };
+
+export type ScenarioPageForResult<R extends ScenarioCarrier> =
+  | {
+      readonly body: 'scenario';
+      readonly title: string;
+      readonly description: string;
+      readonly metadata: { readonly title: string; readonly description: string };
+      readonly presentation: 'live' | 'sampled';
+      readonly response: R;
+    }
+  | {
+      readonly body: 'not-found';
+      readonly title: string;
+      readonly description?: string;
+      readonly metadata: ScenarioDocument;
+    }
+  | {
+      readonly body: 'unavailable';
+      readonly title: string;
+      readonly description: string;
+      readonly metadata: { readonly title: string; readonly description: string };
+      readonly detail: string;
+    };
+
+function viewOf<R extends ScenarioCarrier>(loaded: ScenarioLoad<R>): LoadedScenarioState {
+  if (loaded.state === 'live' || loaded.state === 'sampled') {
+    return {
+      state: loaded.state,
+      title: loaded.response.scenario.title,
+      question: loaded.response.scenario.question,
+    };
+  }
+  return { state: loaded.state };
+}
+
+function documentFor(decision: ScenarioPageDecision): ScenarioDocument {
+  if (decision.description === undefined) return { title: decision.title };
+  return { title: decision.title, description: decision.description };
+}
+
+function pageFromLoad<R extends ScenarioCarrier>(
+  decision: ScenarioPageDecision,
+  loaded: ScenarioLoad<R> | null,
+): ScenarioPageForResult<R> {
+  if (decision.body === 'scenario') {
+    if (loaded === null || (loaded.state !== 'live' && loaded.state !== 'sampled')) {
+      throw new Error('scenario body requires a loaded scenario');
+    }
+    return {
+      body: 'scenario',
+      title: decision.title,
+      description: decision.description,
+      metadata: { title: decision.title, description: decision.description },
+      presentation: loaded.state,
+      response: loaded.response,
+    };
+  }
+  if (decision.body === 'unavailable') {
+    if (loaded === null || loaded.state !== 'unavailable') {
+      throw new Error('unavailable body requires the unavailable load');
+    }
+    return {
+      body: 'unavailable',
+      title: decision.title,
+      description: decision.description,
+      metadata: { title: decision.title, description: decision.description },
+      detail: loaded.detail,
+    };
+  }
+  return {
+    body: 'not-found',
+    title: decision.title,
+    ...(decision.description === undefined ? {} : { description: decision.description }),
+    metadata: documentFor(decision),
+  };
+}
+
+/**
+ * Which body and which document one id gets. An id this build cannot name is not fetched: the
+ * release ships one catalogue in both images, so a dead API is not asked about it.
+ */
+export async function scenarioPageFor<R extends ScenarioCarrier>(
+  id: string,
+  load: (id: string) => Promise<ScenarioLoad<R>> | ScenarioLoad<R>,
+): Promise<ScenarioPageForResult<R>> {
+  if (classifyScenarioId(id) === 'unknown') {
+    return pageFromLoad(decideScenarioPage(id, { state: 'missing' }), null);
+  }
+  const loaded = await load(id);
+  return pageFromLoad(decideScenarioPage(id, viewOf(loaded)), loaded);
 }
