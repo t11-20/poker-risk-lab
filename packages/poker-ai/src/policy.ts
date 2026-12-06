@@ -279,6 +279,7 @@ interface Situation {
   /** Every live opponent, the all-in ones included, because their cards still count against equity. */
   readonly opponents: number;
   readonly allInOpponents: number;
+  readonly coversAllInOpponents: boolean;
   readonly effectiveStack: number;
   readonly effectiveStackBb: number;
   /** 0 for first to act on later streets, 1 for last. See `relativePositionOf`. */
@@ -361,6 +362,12 @@ function readSituation(input: PolicyInput): Situation {
     myCommitted: me.committedThisStreet,
     opponents: Math.max(1, opponents.length),
     allInOpponents: opponents.filter((seat) => seat.status === 'allIn').length,
+    // With no opponent able to match more chips, the entire call comes back.
+    coversAllInOpponents:
+      opponents.length > 0 &&
+      opponents.every(
+        (seat) => seat.status === 'allIn' && seat.committedThisStreet <= me.committedThisStreet,
+      ),
     effectiveStack: effective,
     effectiveStackBb: effective / bigBlind,
     relativePosition: relativePositionOf(view, input.seat, liveSeatNumbers),
@@ -494,7 +501,7 @@ const FOLD_IS_AN_ERROR_ABOVE = 0.9;
 interface Candidate {
   readonly legal: LegalAction;
   readonly action: Action;
-  /** False for a free fold, or a fold facing a bet with the hand won. See `FOLD_IS_AN_ERROR_ABOVE`. */
+  /** A fold can be dominated when continuing is free or the hand is effectively won. */
   readonly plausible: boolean;
   readonly isAggressive: boolean;
   readonly isPassiveContinue: boolean;
@@ -513,7 +520,10 @@ function planCandidates(
         out.push({
           legal,
           action: { type: 'fold' },
-          plausible: situation.toCall > 0 && strength.equity < FOLD_IS_AN_ERROR_ABOVE,
+          plausible:
+            situation.toCall > 0 &&
+            !situation.coversAllInOpponents &&
+            strength.equity < FOLD_IS_AN_ERROR_ABOVE,
           isAggressive: false,
           isPassiveContinue: false,
         });
@@ -722,7 +732,7 @@ function planEntry(context: ScoreContext, candidates: readonly Candidate[]): Ent
 function scoreCandidates(context: ScoreContext, candidates: readonly Candidate[]): Scored[] {
   const scored = new Map<Candidate, Scored>();
   for (const candidate of candidates) {
-    if (!candidate.plausible) scored.set(candidate, scoreDominatedFold(candidate));
+    if (!candidate.plausible) scored.set(candidate, scoreDominatedFold(context.situation, candidate));
     else if (context.entry !== null) scored.set(candidate, scoreEntry(context, context.entry, candidate));
     else if (isFold(candidate)) scored.set(candidate, scoreFold(context, candidate));
     else if (!candidate.isAggressive) scored.set(candidate, scorePassiveContinue(context, candidate));
@@ -745,14 +755,17 @@ function scoreCandidates(context: ScoreContext, candidates: readonly Candidate[]
   });
 }
 
-function scoreDominatedFold(candidate: Candidate): Scored {
+function scoreDominatedFold(situation: Situation, candidate: Candidate): Scored {
+  const listedAtZero = 'It is listed at zero rather than hidden so the whole legal set stays visible.';
   return {
     candidate,
     weight: 0,
     rationale:
-      'This model gives folding no weight here because checking is free: the engine offers the fold, ' +
-      'and giving up a hand that costs nothing to keep can only lose whatever equity it has. It is ' +
-      'listed at zero rather than hidden so the whole legal set stays visible.',
+      situation.toCall > 0 && situation.coversAllInOpponents
+        ? listedAtZero
+        : 'This model gives folding no weight here because checking is free: the engine offers the fold, ' +
+          'and giving up a hand that costs nothing to keep can only lose whatever equity it has. ' +
+          listedAtZero,
     influences: [],
   };
 }
@@ -1014,7 +1027,7 @@ interface Distributed {
 function entryProbabilities(entry: EntryPlan, scored: readonly Scored[], noise: number): Distributed[] {
   const entering = scored.filter((item) => entersPot(item.candidate, entry));
   const others = scored.filter((item) => item.candidate.plausible && !entersPot(item.candidate, entry));
-  const mass = entering.length === 0 ? 0 : entry.enteringMass;
+  const mass = entering.length === 0 ? 0 : others.length === 0 ? 1 : entry.enteringMass;
   const mix = clamp01(noise);
   const withinEntering = entering.length === 0 ? 0 : 1 / entering.length;
   const aggressive = entering.filter((item) => item.candidate.isAggressive).length;
