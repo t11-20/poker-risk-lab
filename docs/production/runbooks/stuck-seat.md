@@ -14,7 +14,7 @@ under its own name.
 
 - A learner reports that a seat looks empty and will not let them sit.
 - `prl_seat_release_failures_total` is above zero.
-- The API answers `seat_taken` on `POST /rooms/:id/seat` for a chair the room summary shows as
+- The API answers `seat_taken` on `POST /rooms/:roomId/sit` for a chair the room summary shows as
   free. `prl_api_errors_total{code="seat_taken"}` rises without a matching rise in play.
 - Nothing else is wrong: hands deal, chips settle, `/ready` is 200, no hand is lost.
 
@@ -48,9 +48,9 @@ which is ordinary and must never page anyone.
 
 ## What actually happened
 
-A seat is released when a hand **settles**, not when the player asks to leave. A player who stands
-up mid-hand keeps their chair until the hand finishes; settlement then publishes who departed and
-the room reacts once, writing `room_members.seat = NULL`.
+A player who stands up while in a live hand keeps their chair until the hand settles. Outside
+a live hand, standing frees the chair immediately. When the table publishes who departed, the
+room writes `room_members.seat = NULL` for those players.
 
 If that write fails — a database blip, a pool timeout, a statement deadline — nothing is waiting
 for it. Play has already continued. The in-memory table has freed the seat, so the room summary a
@@ -66,22 +66,35 @@ incident from one.
 Reopening the room re-reads the roster from the database and rebuilds the live table from it,
 which resolves the disagreement in the direction of the database.
 
+**1. Confirm the disagreement.** Find the `seat-release` log entry with the message
+`a seat could not be released after its player left`. Take the `roomId` and `users` from that
+entry and check whether those players still have a seat recorded for their active membership.
+
 ```bash
-# 1. Confirm the disagreement, and get the room and the seat.
 docker compose --env-file deploy/staging/.env.staging -f docker-compose.staging.yml \
   exec postgres psql -U "$PRL_STAGING_DB_SUPERUSER" -d "$PRL_STAGING_DB_NAME" -c "
     select room_id, user_id, seat, left_at
       from prl.room_members
-     where left_at is not null and seat is not null;"
+     where room_id = '<room-id>'
+       and user_id in ('<user-id-1>', '<user-id-2>')
+       and left_at is null
+       and seat is not null;"
 ```
 
-Any row returned is a stuck chair: the member has left and still holds a seat.
+Replace the example list with the user IDs from the log. The database alone cannot tell a
+stuck chair from a seated player. Check the current room summary and confirm the recorded
+chairs are empty in the live table before repairing them.
+
+**2. Clear the recorded seats.** Use the same room ID and only the confirmed user IDs.
 
 ```bash
-# 2. Release it. This is the write that failed.
-#    Scope it to the rows above — never run it unqualified.
-... -c "update prl.room_members set seat = null
-         where left_at is not null and seat is not null and room_id = '<room-id>';"
+docker compose --env-file deploy/staging/.env.staging -f docker-compose.staging.yml \
+  exec postgres psql -U "$PRL_STAGING_DB_SUPERUSER" -d "$PRL_STAGING_DB_NAME" -c "
+    update prl.room_members set seat = null
+     where room_id = '<room-id>'
+       and user_id in ('<confirmed-user-id-1>', '<confirmed-user-id-2>')
+       and left_at is null
+       and seat is not null;"
 ```
 
 ```bash
