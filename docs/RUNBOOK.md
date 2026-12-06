@@ -1153,12 +1153,9 @@ $ pnpm run db:migrate:status            # DATABASE_MIGRATION_URL; prl_deployer i
   · 4 applied and matching, 0 pending                    → exit 0
 ```
 
-**That transcript is a capture from 2026-08-22 and is left as captured; it is no longer the
-expected output.** `db/migrations/` holds **six** files today — `0005_room_ownership.sql` and
-`0006_cohort_enrolments.sql` landed on 2026-08-25 — so a healthy restore of the current release
-reports `6 applied and matching, 0 pending`. Count the directory rather than trusting this
-number: `ls db/migrations/*.sql | wc -l` is the reference, and a restored database that reports
-fewer than the directory holds is a restore of an older release, not a broken one — `db:migrate`
+**A healthy restore reports `N applied and matching, 0 pending`.** To get `N`, run
+`ls db/migrations/*.sql | wc -l` at the release commit. A restored database that reports
+fewer applied migrations than the release contains is a restore of an older release — `db:migrate`
 is the remedy, not `db:reset`. `0006` is the migration the enrolment guard depends on, so a
 database stopped at `0004` will refuse seats it should grant.
 
