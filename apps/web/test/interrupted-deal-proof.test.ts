@@ -94,6 +94,6 @@ describe('CommitmentVerifier forwards the flag to that decision', () => {
 
   it('is told by the replay whether the hand was interrupted', () => {
     const passed = [...replay.matchAll(/\binterrupted=\{([^}]*)\}/gu)].map((match) => match[1]);
-    assert.deepEqual(passed, ['review.hand.interrupted === true']);
+    assert.deepEqual(passed, ["replay.ending === 'interrupted'"]);
   });
 });

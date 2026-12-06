@@ -1,9 +1,10 @@
 /**
  * Who acted at a replay step, what its marker says, and which step the replay opens on.
- * A leaf module with type-only imports, because `HandReplay.tsx` pulls in `@prl/ui`'s `.tsx`, which
- * `node --test` cannot load.
+ * Nothing here loads `@prl/ui`, because `HandReplay.tsx` pulls in its `.tsx`, which `node --test`
+ * cannot load.
  */
 
+import { ENDING_FRAME, type EndingFrame } from './hand-ending.ts';
 import type { HandReplay, ReplayStep } from './hand-replay.ts';
 
 /** "You", the seat's name, or "Seat N" when the review carries no name. */
@@ -40,10 +41,15 @@ export function decisionCount(replay: Pick<HandReplay, 'steps'>): number {
  */
 export function stepCounter(
   step: Pick<ReplayStep, 'index' | 'decision'>,
-  replay: Pick<HandReplay, 'steps'>,
+  replay: Pick<HandReplay, 'steps' | 'ending'>,
 ): { readonly label: string; readonly value: string } {
-  if (step.decision === null) return { label: 'Result', value: 'Settled' };
+  if (step.decision === null) return { label: 'Result', value: endingFrame(replay).counter };
   return { label: 'Decision', value: `${step.index + 1} / ${decisionCount(replay)}` };
+}
+
+/** The terminal frame's strings, for this hand's ending. */
+export function endingFrame(replay: Pick<HandReplay, 'ending'>): EndingFrame {
+  return ENDING_FRAME[replay.ending];
 }
 
 /**

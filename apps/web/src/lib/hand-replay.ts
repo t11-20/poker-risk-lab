@@ -9,7 +9,7 @@
 import type { CoachReport, HandReviewDecision, HandReviewResponse } from '@prl/contracts';
 import type { PlayerView, SeatStatus, SeatView, Street } from '@prl/poker-engine';
 import { orderFrom, parseCards, positionLabels } from '@prl/poker-engine';
-import { ENDING_STREET_LABEL, handEnding } from './hand-ending.ts';
+import { ENDING_FRAME, type HandEnding, handEnding } from './hand-ending.ts';
 
 const BOARD_LENGTH: Readonly<Record<string, number>> = { preflop: 0, flop: 3, turn: 4, river: 5 };
 
@@ -41,6 +41,8 @@ export interface HandReplay {
   readonly potDerivationDisagrees: boolean;
   /** True when the forced-bet recovery had to split a remainder between several winning seats. */
   readonly forcedBetsApproximate: boolean;
+  /** Decided once here, so every string on the terminal frame comes from the same answer. */
+  readonly ending: HandEnding;
 }
 
 interface Tally {
@@ -515,20 +517,23 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
     analysis: null,
   });
 
+  const ending = handEnding(review.hand);
   return {
     steps,
-    streets: groupStreets(steps, review),
+    streets: groupStreets(
+      steps,
+      review.hand.completedAt === null ? 'IN PROGRESS' : ENDING_FRAME[ending].streetLabel,
+    ),
     viewerSeat,
     seatNames,
     potDerivationDisagrees: disagrees,
     forcedBetsApproximate: forced.approximate,
+    ending,
   };
 }
 
-function groupStreets(steps: readonly ReplayStep[], review: HandReviewResponse): readonly ReplayStreet[] {
+function groupStreets(steps: readonly ReplayStep[], terminalLabel: string): readonly ReplayStreet[] {
   const groups: { key: string; label: string; stepIndexes: number[] }[] = [];
-  const terminalLabel =
-    review.hand.completedAt === null ? 'IN PROGRESS' : ENDING_STREET_LABEL[handEnding(review.hand)];
 
   for (const step of steps) {
     const key = step.decision === null ? 'settled' : narrowStreet(step.decision.street);
