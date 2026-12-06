@@ -110,14 +110,19 @@ describe('/review/[handId] answers 404 only when the API said 404', () => {
   });
 });
 
-describe('/lab/[scenarioId] answers 404 only when the API said 404', () => {
+describe('/lab/[scenarioId] 404s an API miss, and not a content id that lacks a fixture', () => {
   const page = read(...SCENARIO_PAGE);
 
-  it('reaches its outage screen when the bundle does not carry the scenario', () => {
+  it('reaches its outage screen when the six fixtures do not carry the scenario', () => {
     assert.match(
       page,
       /data\.state === 'missing'\) return <NotFoundBody \/>/u,
-      'The not-found screen must be gated on the API’s own 404.',
+      'An API 404 still renders the not-found body.',
+    );
+    assert.match(
+      page,
+      /classifyScenarioId\(scenarioId\) === 'unknown'\) return <NotFoundBody \/>/u,
+      'An id outside the content catalogue and the six fixtures renders the not-found body.',
     );
     assert.doesNotMatch(
       page,

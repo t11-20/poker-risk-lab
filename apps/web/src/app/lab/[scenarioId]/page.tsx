@@ -1,7 +1,8 @@
 /**
  * One scenario, with the table view projected here so the engine stays out of the client bundle.
- * Only an API 404 renders the not-found body; an unreachable API shows one of six fixture
- * analyses (those ids are not content ids) or, for every other id, the in-page unavailable screen.
+ * Unknown ids and API 404s render `NotFoundBody` here. Status stays 200: the route is dynamic, and
+ * `notFound()` returns empty HTML. An unreachable API shows a fixture analysis, or the unavailable
+ * screen when the id is a real scenario with no bundled analysis.
  */
 
 import { scenarios } from '@prl/content';
@@ -14,7 +15,12 @@ import { LAB_SCENARIO_SUMMARIES, scenarioFixture } from '../../../fixtures/scena
 import { API_PATHS, apiGet, isApiUnavailable, isMissingResource, safeFetch } from '../../../lib/api.ts';
 import { difficultyLabel, topicLabel } from '../../../lib/lab-labels.ts';
 import { nextScenarioHref } from '../../../lib/lab-next.ts';
-import { bundledScenarioTitle, scenarioPageMetadata } from '../../../lib/lab-scenario-titles.ts';
+import {
+  bundledScenarioTitle,
+  classifyScenarioId,
+  scenarioDocumentTitle,
+  scenarioPageMetadata,
+} from '../../../lib/lab-scenario-titles.ts';
 import { scenarioSeatName, scenarioToPlayerView } from '../../../lib/scenario-view.ts';
 import { NotFoundBody } from '../../not-found.tsx';
 import '../../../styles/page.css';
@@ -29,15 +35,16 @@ export function generateStaticParams(): { scenarioId: string }[] {
   return scenarios().map((scenario) => ({ scenarioId: scenario.id }));
 }
 
-// The scenario fetch reads the session cookie, so this route stays dynamic and an unknown id
-// is still rendered. A production build counts these ids as static pages and writes none of them out.
+// `loadScenario` fetches with `cache: 'no-store'`, and the root layout reads request headers, so
+// the build marks this route dynamic and an unknown id is still rendered here. The flag stays
+// because dropping it changes the static-page count the build reports.
 export const dynamicParams = false;
 
 type ScenarioState =
   | { readonly state: 'live'; readonly response: ScenarioResponse }
   /** The bundled copy carries this scenario. Labelled on the page. */
   | { readonly state: 'sampled'; readonly response: ScenarioResponse; readonly detail: string }
-  /** The API said 404. The only route to the not-found body. */
+  /** The API said 404. An id the build can prove unknown is refused earlier. */
   | { readonly state: 'missing' }
   | { readonly state: 'unavailable'; readonly detail: string };
 
@@ -53,13 +60,28 @@ async function loadScenario(id: string): Promise<ScenarioState> {
   return { state: 'unavailable', detail: error.message };
 }
 
+/**
+ * The fixture copy this page will render, or null. An API 404 does not show that copy, so the
+ * document must not take the copy's title either.
+ */
+async function shownFixtureCopy(
+  scenarioId: string,
+): Promise<{ readonly title: string; readonly question: string } | null> {
+  if (classifyScenarioId(scenarioId) !== 'fixture') return null;
+  const data = await loadScenario(scenarioId);
+  if (data.state !== 'sampled' && data.state !== 'live') return null;
+  return { title: data.response.scenario.title, question: data.response.scenario.question };
+}
+
 export async function generateMetadata({
   params,
 }: {
   readonly params: Promise<RouteParams>;
 }): Promise<Metadata> {
   const { scenarioId } = await params;
+  const shown = await shownFixtureCopy(scenarioId);
   // Not `LAB_SCENARIO_SUMMARIES`, whose six fixture ids are not the API's.
+  if (shown !== null) return scenarioDocumentTitle(scenarioId, shown);
   return scenarioPageMetadata(scenarioId);
 }
 
@@ -147,6 +169,9 @@ export default async function ScenarioPage({
   readonly params: Promise<RouteParams>;
 }): Promise<ReactElement> {
   const { scenarioId } = await params;
+  // Not in the content catalogue and not a fixture: the build already knows it does not exist.
+  // Rendering the body here, rather than `notFound()`, because Next 16 would return empty HTML.
+  if (classifyScenarioId(scenarioId) === 'unknown') return <NotFoundBody />;
   const data = await loadScenario(scenarioId);
   if (data.state === 'missing') return <NotFoundBody />;
   if (data.state === 'unavailable') {
