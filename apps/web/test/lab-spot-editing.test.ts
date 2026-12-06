@@ -202,6 +202,7 @@ describe('the fences', () => {
     '../src/lib/spot-analysis.ts',
     '../src/lib/spot-convert.ts',
     '../src/lib/spot-editing.ts',
+    '../src/lib/spot-editor-url.ts',
     '../src/lib/spot-storage.ts',
     '../src/lib/spot-validate.ts',
     '../src/lib/spot-worker.ts',

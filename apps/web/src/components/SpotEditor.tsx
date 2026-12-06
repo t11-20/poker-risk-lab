@@ -9,7 +9,7 @@
 import { Button, CardPicker, CoachPanel, Panel, useFocusRescue } from '@prl/ui';
 import { nextOpenSlot, pickCard, pickMessage, removeCard } from '@prl/ui/card-picker';
 import { formatChips } from '@prl/ui/format';
-import { usePathname, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   type ReactElement,
   type ReactNode,
@@ -42,10 +42,10 @@ import {
   updateOpponent,
   withSlotCard,
 } from '../lib/spot-editing.ts';
+import { editorTarget, savedFor, spotAddress } from '../lib/spot-editor-url.ts';
 import { askingOn, type Removal, type Said, stillTrue } from '../lib/spot-prompt.ts';
 import {
   duplicateDraft,
-  editOf,
   type HeldCopy,
   keepMine,
   newSpotId,
@@ -76,13 +76,7 @@ export interface BuiltInOriginal {
   readonly draft: SpotDraft;
 }
 
-export type EditorTarget =
-  | { readonly mode: 'new' }
-  | { readonly mode: 'from'; readonly scenarioId: string }
-  | { readonly mode: 'id'; readonly id: string };
-
 export interface SpotEditorProps {
-  readonly target: EditorTarget;
   /** Every built-in, so an edit can be reset to its original without asking the server. */
   readonly originals: Readonly<Record<string, BuiltInOriginal>>;
 }
@@ -215,12 +209,6 @@ function statusText(state: ReportState): string {
   if (state.kind === 'refused') return 'No numbers for this spot';
   if (state.kind === 'working') return 'Updating';
   return 'Up to date';
-}
-
-function savedFor(target: EditorTarget, spots: readonly SavedSpot[]): SavedSpot | undefined {
-  if (target.mode === 'id') return spots.find((spot) => spot.id === target.id);
-  if (target.mode === 'from') return editOf(spots, target.scenarioId);
-  return undefined;
 }
 
 function OpponentFields(props: {
@@ -640,7 +628,10 @@ function StatusNote(props: {
   return <p className="prl-note">{text}</p>;
 }
 
-export function SpotEditor({ target, originals }: SpotEditorProps): ReactElement {
+export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
+  const query = useSearchParams();
+  // Read once per mount, from the URL: Back restores this entry's first render, not the `?id=` a save wrote.
+  const [target] = useState(() => editorTarget(query));
   const store = useSpotLibrary();
   const { library, read, commit } = store;
   const fromId = target.mode === 'from' ? target.scenarioId : null;
@@ -671,12 +662,10 @@ export function SpotEditor({ target, originals }: SpotEditorProps): ReactElement
   const rescue = useFocusRescue();
   const cardsErrorId = useId();
   const opponentsErrorId = useId();
-  const router = useRouter();
-  const pathname = usePathname();
-  // Next keeps a page per history entry and `history.replaceState` does not update it, so Back to this
-  // entry would restore the editor its old query rendered, and Save would write a second spot.
+  // No request, so Save and Duplicate work offline. `null` state, because Next passes a state carrying
+  // `__NA` straight through, and its router then writes the old query back on its next history write.
   const showSpotUrl = (id: string): void =>
-    router.replace(`${pathname}?${new URLSearchParams({ id })}`, { scroll: false });
+    window.history.replaceState(null, '', spotAddress(window.location.href, id));
 
   const take = useCallback((spot: SavedSpot): void => {
     setEditing({ id: spot.id, from: spot.from });

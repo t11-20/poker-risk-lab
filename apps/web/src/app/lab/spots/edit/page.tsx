@@ -5,8 +5,9 @@
  */
 
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import type { ReactElement } from 'react';
-import { type EditorTarget, SpotEditor } from '../../../../components/SpotEditor.tsx';
+import { SpotEditor } from '../../../../components/SpotEditor.tsx';
 import { builtInOriginals } from '../../../../lib/spot-originals.ts';
 import '../../../../styles/page.css';
 import '../../../../styles/lab.css';
@@ -18,22 +19,10 @@ export const metadata: Metadata = {
     'Set your own cards, stacks, pot and bet, and see the equity and risk numbers worked out as you go.',
 };
 
-interface EditorPageProps {
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-function first(value: string | string[] | undefined): string | null {
-  const one = Array.isArray(value) ? value[0] : value;
-  return one === undefined || one === '' ? null : one;
-}
-
-export default async function SpotEditorPage({ searchParams }: EditorPageProps): Promise<ReactElement> {
-  const query = await searchParams;
-  const id = first(query['id']);
-  const from = first(query['from']);
-  // An unknown `from` still goes to the editor, which may hold a saved edit of a built-in now gone.
-  const target: EditorTarget =
-    id !== null ? { mode: 'id', id } : from !== null ? { mode: 'from', scenarioId: from } : { mode: 'new' };
+export default async function SpotEditorPage(): Promise<ReactElement> {
+  // Per request, so the editor reads the query on the server too: a prerendered page would bail the
+  // editor out to the client, and a first load would paint no spot until it hydrated.
+  await connection();
 
   return (
     <div className="prl-container prl-lab-page">
@@ -53,7 +42,7 @@ export default async function SpotEditorPage({ searchParams }: EditorPageProps):
           go. Spots save in this browser only.
         </p>
       </header>
-      <SpotEditor target={target} originals={builtInOriginals()} />
+      <SpotEditor originals={builtInOriginals()} />
     </div>
   );
 }

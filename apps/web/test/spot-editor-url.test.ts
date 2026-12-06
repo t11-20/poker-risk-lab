@@ -1,63 +1,152 @@
-/**
- * Save and Duplicate must move to `?id=<spot>` through the router: Next's `history.replaceState` passes its
- * own state through without updating the page that Back restores. `SpotEditor.tsx` imports `@prl/ui` and
- * JSX, so its wiring is read, not run.
- */
-
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { blankDraft, type SavedSpot } from '../src/lib/spot.ts';
+import { type EditorTarget, editorTarget, savedFor, spotAddress } from '../src/lib/spot-editor-url.ts';
+import { duplicateDraft, saveSpot, storedForm } from '../src/lib/spot-storage.ts';
+
+const EDITOR = 'https://lab.example/lab/spots/edit';
+const BUILT_IN = 'eq-flush-draw-turn-small-bet';
+
+function target(search: string): EditorTarget {
+  return editorTarget(new URL(`${EDITOR}${search}`).searchParams);
+}
+
+let made = 0;
+const ids = (): string => `spot-${String(++made).padStart(12, '0')}`;
+
+const own: SavedSpot = {
+  id: 'spot-aaaaaaaaaaaa',
+  from: null,
+  updatedAt: 1,
+  draft: storedForm(blankDraft(), null),
+};
+const edit: SavedSpot = {
+  id: 'spot-bbbbbbbbbbbb',
+  from: BUILT_IN,
+  updatedAt: 2,
+  draft: storedForm({ ...blankDraft(), name: 'My edit' }, BUILT_IN),
+};
+
+/** What the editor does on Save: the spot its target names is the one it writes over. */
+function saveFrom(spots: readonly SavedSpot[], opened: EditorTarget): readonly SavedSpot[] {
+  const found = savedFor(opened, spots);
+  const result = saveSpot(
+    spots,
+    {
+      id: found?.id ?? null,
+      from: found?.from ?? (opened.mode === 'from' ? opened.scenarioId : null),
+      held: found === undefined ? { kind: 'none' } : { kind: 'copy', spot: found },
+      draft: found?.draft ?? blankDraft(),
+    },
+    10,
+    ids,
+  );
+  assert.ok(!('conflict' in result), 'the save was refused');
+  return result.spots;
+}
+
+describe('which spot the editor URL names', () => {
+  it('reads ?from=<built-in>, ?id=<spot> and a blank query', () => {
+    assert.deepEqual(target(`?from=${BUILT_IN}`), { mode: 'from', scenarioId: BUILT_IN });
+    assert.deepEqual(target(`?id=${own.id}`), { mode: 'id', id: own.id });
+    assert.deepEqual(target(''), { mode: 'new' });
+  });
+
+  it('lets ?id= win when both are given, in either order', () => {
+    assert.deepEqual(target(`?from=${BUILT_IN}&id=${own.id}`), { mode: 'id', id: own.id });
+    assert.deepEqual(target(`?id=${own.id}&from=${BUILT_IN}`), { mode: 'id', id: own.id });
+  });
+
+  it('treats an empty value as absent, and reads the first of a repeated one', () => {
+    assert.deepEqual(target(`?id=&from=${BUILT_IN}`), { mode: 'from', scenarioId: BUILT_IN });
+    assert.deepEqual(target('?id=&from='), { mode: 'new' });
+    assert.deepEqual(target(`?id=${own.id}&id=${edit.id}`), { mode: 'id', id: own.id });
+  });
+
+  it('finds the saved spot an ?id= names, the saved edit a ?from= names, and nothing for a missing id', () => {
+    const spots = [own, edit];
+    assert.equal(savedFor(target(`?id=${own.id}`), spots), own);
+    assert.equal(savedFor(target(`?from=${BUILT_IN}`), spots), edit);
+    assert.equal(savedFor(target('?id=spot-000000000000'), spots), undefined);
+    assert.equal(savedFor(target('?from=gone'), spots), undefined);
+    assert.equal(savedFor(target(''), spots), undefined);
+  });
+
+  it('replaces the whole query with ?id= and keeps the path and fragment', () => {
+    assert.equal(spotAddress(`${EDITOR}?from=${BUILT_IN}#cards`, own.id), `${EDITOR}?id=${own.id}#cards`);
+    assert.equal(spotAddress(EDITOR, 'a b&c'), `${EDITOR}?id=a+b%26c`);
+    assert.deepEqual(target(new URL(spotAddress(EDITOR, 'a b&c')).search), { mode: 'id', id: 'a b&c' });
+  });
+});
+
+describe('Back to the editor after a Duplicate', () => {
+  const copied = duplicateDraft([], blankDraft(), 5, ids);
+  const address = spotAddress(`${EDITOR}?from=${BUILT_IN}`, copied.saved.id);
+
+  it('re-reads the copy from the URL the Duplicate wrote, so Save keeps one spot', () => {
+    const reopened = editorTarget(new URL(address).searchParams);
+    assert.deepEqual(saveFrom(copied.spots, reopened).length, 1);
+  });
+
+  it('would write a second spot if it reopened from the query the page was first rendered for', () => {
+    assert.equal(saveFrom(copied.spots, target(`?from=${BUILT_IN}`)).length, 2);
+  });
+});
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const source = readFileSync(join(SRC, 'components', 'SpotEditor.tsx'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//gu, '')
   .replace(/^\s*\/\/.*$/gmu, '');
 
-/** The body of one `const name = (...) => { ... };` handler inside the component. */
-function handler(code: string, name: string): string {
-  const start = code.indexOf(`const ${name} = (): void => {`);
-  assert.ok(start >= 0, `no ${name} handler in SpotEditor.tsx`);
-  const end = code.indexOf('\n  };\n', start);
-  assert.ok(end > start, `the ${name} handler has no end`);
-  return code.slice(start, end);
-}
-
-function routedUrl(code: string): void {
+/** Only a browser shows the router keeping the URL, so the two calls that need it are read, not run. */
+function readsTheUrl(code: string): void {
   assert.match(
     code,
-    /import \{ usePathname, useRouter \} from 'next\/navigation';/u,
-    'the editor does not import the router',
+    /SpotEditor\(\{ originals \}: SpotEditorProps\)/u,
+    'the editor takes its target as a prop',
   );
-  assert.doesNotMatch(code, /history\.(?:replaceState|pushState)/u, 'the URL changes behind the router');
-  const helper = /const showSpotUrl = \(id: string\): void =>\s*router\.replace\(([^;]*)\);/u.exec(code);
-  assert.ok(helper !== null, 'no showSpotUrl that goes through router.replace');
+  assert.match(code, /const query = useSearchParams\(\);/u, 'the editor does not read the URL on the client');
   assert.match(
-    helper[1] ?? '',
-    /^`\$\{pathname\}\?\$\{new URLSearchParams\(\{ id \}\)\}`, \{ scroll: false \}$/u,
-    'showSpotUrl does not replace the query with ?id= alone, without scrolling',
+    code,
+    /const \[target\] = useState\(\(\) => editorTarget\(query\)\);/u,
+    'no target from the URL',
   );
-  for (const name of ['save', 'duplicate']) {
-    assert.match(handler(code, name), /showSpotUrl\(next\.saved\.id\);/u, `${name} does not move to ?id=`);
-  }
+  assert.doesNotMatch(
+    code,
+    /router\.(?:replace|push)|useRouter/u,
+    'a router call fetches, and fails offline',
+  );
+  assert.match(
+    code,
+    /window\.history\.replaceState\(null, '', spotAddress\(window\.location\.href, id\)\)/u,
+    'the URL is not replaced with null state',
+  );
 }
 
-describe('the spot editor changes its URL through the router', () => {
+describe('the editor reads its spot from the URL and changes it without a request', () => {
   it('read a non-empty editor', () => {
     assert.ok(source.length > 10_000, 'SpotEditor.tsx read as nearly empty');
   });
 
-  it('moves to ?id=<spot> after Save and Duplicate with router.replace, never history.replaceState', () => {
-    routedUrl(source);
+  it('takes its target from useSearchParams and writes ?id= with replaceState(null, ...)', () => {
+    readsTheUrl(source);
   });
 
-  it('refuses the replaceState it replaced', () => {
-    const old = source.replace(
-      /const showSpotUrl = \(id: string\): void =>\s*router\.replace\([^;]*\);/u,
-      "const showSpotUrl = (id: string): void => window.history.replaceState(window.history.state, '', id);",
-    );
-    assert.notEqual(old, source, 'the negative control changed nothing');
-    assert.throws(() => routedUrl(old), assert.AssertionError);
+  it('refuses the state Next passes straight through, the router call, and a server-side target', () => {
+    const mutants = [
+      source.replace("replaceState(null, ''", "replaceState(window.history.state, ''"),
+      source.replace(
+        /window\.history\.replaceState\(null, '', spotAddress\(window\.location\.href, id\)\)/u,
+        'router.replace(spotAddress(window.location.href, id), { scroll: false })',
+      ),
+      source.replace('const query = useSearchParams();', 'const query = new URLSearchParams();'),
+    ];
+    for (const mutant of mutants) {
+      assert.notEqual(mutant, source, 'the negative control changed nothing');
+      assert.throws(() => readsTheUrl(mutant), assert.AssertionError);
+    }
   });
 });
