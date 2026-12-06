@@ -1,12 +1,13 @@
 /**
  * The spot editor. `?from=<scenario>` opens a copy of a built-in (or the saved edit of it), `?id=<spot>`
  * opens one of the player's own, and no query starts a blank spot. The spot itself lives in browser
- * storage, so the page renders the editor and the client reads storage after hydration.
+ * storage, so the page renders the editor and the client reads storage after hydration. The editor reads
+ * the query itself, on the server too, because the root layout's nonce renders every page per request.
  */
 
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
-import { type EditorTarget, SpotEditor } from '../../../../components/SpotEditor.tsx';
+import { SpotEditor } from '../../../../components/SpotEditor.tsx';
 import { builtInOriginals } from '../../../../lib/spot-originals.ts';
 import '../../../../styles/page.css';
 import '../../../../styles/lab.css';
@@ -18,23 +19,7 @@ export const metadata: Metadata = {
     'Set your own cards, stacks, pot and bet, and see the equity and risk numbers worked out as you go.',
 };
 
-interface EditorPageProps {
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-function first(value: string | string[] | undefined): string | null {
-  const one = Array.isArray(value) ? value[0] : value;
-  return one === undefined || one === '' ? null : one;
-}
-
-export default async function SpotEditorPage({ searchParams }: EditorPageProps): Promise<ReactElement> {
-  const query = await searchParams;
-  const id = first(query['id']);
-  const from = first(query['from']);
-  // An unknown `from` still goes to the editor, which may hold a saved edit of a built-in now gone.
-  const target: EditorTarget =
-    id !== null ? { mode: 'id', id } : from !== null ? { mode: 'from', scenarioId: from } : { mode: 'new' };
-
+export default function SpotEditorPage(): ReactElement {
   return (
     <div className="prl-container prl-lab-page">
       <header className="prl-page-head">
@@ -53,7 +38,7 @@ export default async function SpotEditorPage({ searchParams }: EditorPageProps):
           go. Spots save in this browser only.
         </p>
       </header>
-      <SpotEditor target={target} originals={builtInOriginals()} />
+      <SpotEditor originals={builtInOriginals()} />
     </div>
   );
 }
