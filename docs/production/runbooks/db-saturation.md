@@ -114,7 +114,7 @@ select relname, n_live_tup, n_dead_tup, last_autovacuum, last_autoanalyze
 
 **Connection budget arithmetic.** `DATABASE_POOL_MAX` is per process. Total demand is `pool_max × instances`, plus migrations, plus anything an operator has open. Compare against the server's `max_connections`. Over-provisioning the pool across instances is the most common way a deployment saturates a database that has plenty of CPU left.
 
-**Statement timeout as a symptom.** Every connection carries a per-statement ceiling (`DATABASE_STATEMENT_TIMEOUT_MS`, default 5,000 ms). Queries cancelled by it appear as `prl_db_errors_total` and as errors in the log. That is the mechanism working — Postgres' own default is unlimited, and one accidental sequential scan over hand history would otherwise hold a pooled connection for as long as it took. A rise in cancellations tells you *which* query is the problem.
+**Statement timeout as a symptom.** Every connection carries a per-statement ceiling (`DATABASE_STATEMENT_TIMEOUT_MS`, default 5,000 ms). Queries cancelled by it appear as `prl_api_errors_total{code="internal_error"}` and as the `request failed with an unexpected error` log line, whose `err.code` is `57014` and whose `routePattern` names the route. `prl_db_errors_total` counts only failed readiness probes. That is the mechanism working — Postgres' own default is unlimited, and one accidental sequential scan over hand history would otherwise hold a pooled connection for as long as it took. A rise in cancellations tells you *which* query is the problem.
 
 ## Recovery
 
