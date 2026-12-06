@@ -540,6 +540,8 @@ export class RoomRegistry {
   private heartbeatTask: ScheduledTask | null = null;
   /** Every release started, chained so `shutdown()` can await them rather than leave leases for a TTL. */
   private releaseQueue: Promise<void> = Promise.resolve();
+  /** Set by `shutdown()`. A lease that expires during its drain is released after the room's writes. */
+  private shuttingDown = false;
   /** Who wants to know that a room was taken away. `ws/hub.ts` registers one, to close sockets. */
   private readonly evictionListeners = new Set<(roomId: string, reason: EvictionReason) => void>();
   /** Who wants to know that a practice table was retired. `ws/hub.ts` registers one, to close sockets. */
@@ -1207,6 +1209,7 @@ export class RoomRegistry {
    * released its lease and an archive chain rejects when its logger throws. Never rejects.
    */
   async shutdown(): Promise<void> {
+    this.shuttingDown = true;
     await Promise.allSettled([...this.opening.values()]);
     // Stopped so no notice queues another write, then drained before the pool closes and any lease is
     // released. Left in the map, so an in-flight request finds a closed table instead of building one.
@@ -1329,7 +1332,8 @@ export class RoomRegistry {
    * Stops serving a room this process no longer owns.
    * The room is dropped and the table closed FIRST, before any logging or listener, so a throw
    * cannot leave this process serving it. A `fenced` lease is not released, since the row is
-   * someone else's. A `lease_expired` one is released best effort.
+   * someone else's. A `lease_expired` one is released best effort, and during `shutdown()` only once
+   * the room's queued writes land, or a replacement could read the stacks they settle.
    */
   private evict(roomId: string, reason: EvictionReason, cause: unknown): void {
     const lease = this.leases.get(roomId);
@@ -1363,8 +1367,15 @@ export class RoomRegistry {
         ...(cause === null ? {} : { error: String(cause) }),
       },
     );
-    // The fence is passed explicitly, because the map entry was deleted at the top.
-    if (reason === 'lease_expired') this.releaseLeaseSoon(roomId, lease?.fence ?? null);
+    // The fence is passed explicitly, because the map entry was deleted at the top. Only during shutdown
+    // does the release wait, because every room's release shares one chain.
+    if (reason === 'lease_expired') {
+      const drained =
+        this.shuttingDown && room !== undefined
+          ? Promise.allSettled([room.archiveSettled(), room.settleSeatReleases()])
+          : null;
+      this.releaseLeaseSoon(roomId, lease?.fence ?? null, drained);
+    }
   }
 
   /**
@@ -1386,9 +1397,14 @@ export class RoomRegistry {
    * after a slow-database outage, when this process has already re-acquired the room at a new
    * fence. Owner scoping cannot tell those apart: the stale release would delete the new row and the
    * next beat evict the room as `fenced`. So the fence is read here and carried.
-   * A room with no entry in `this.leases` is not released.
+   * A room with no entry in `this.leases` is not released. `after` is awaited first, inside the chain,
+   * so `shutdown()` still awaits this release.
    */
-  private releaseLeaseSoon(roomId: string, fence: number | null = null): void {
+  private releaseLeaseSoon(
+    roomId: string,
+    fence: number | null = null,
+    after: Promise<unknown> | null = null,
+  ): void {
     const ownership = this.ownership;
     if (ownership === null) return;
     const generation = fence ?? this.leases.get(roomId)?.fence ?? null;
@@ -1396,6 +1412,8 @@ export class RoomRegistry {
     if (generation === null) return;
     this.releaseQueue = this.releaseQueue
       .then(async () => {
+        // Guarded, so a release outside shutdown keeps its timing: even `await null` costs a microtask.
+        if (after !== null) await after;
         // Also skipped if the room is back in `this.leases`, because the fence restarts at 1 after a
         // delete and a stale generation 1 can match a fresh one. Still open is a DELETE stalled past
         // `LEASE_TTL_MS` while a neighbour took and released the room. Closing that would mean not

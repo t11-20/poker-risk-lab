@@ -478,3 +478,62 @@ it('stops a room whose build finishes while shutdown waits for it (NEGATIVE CONT
     'shutdown resolved',
   ]);
 });
+
+/** Renewals fail past `LEASE_SELF_EVICT_AFTER_MS`, so the room is evicted mid-drain. */
+async function expireTheLease(probe: Harness, shutdown: ReturnType<typeof shutDown>): Promise<void> {
+  probe.leases.failing = true;
+  for (let beat = 0; beat < 6; beat += 1) {
+    probe.clock.advance(5_000);
+    await flush();
+  }
+  assert.deepEqual(shutdown.since(), ['problem room-fenced'], 'the lease did not expire, or was released');
+}
+
+it('releases a lease that expires during the drain only after its room is written (NEGATIVE CONTROL)', {
+  timeout: 10_000,
+}, async () => {
+  const hold = held();
+  const probe = harness({ holdStack: hold });
+  await foldOutOneHand(await seatEveryone(probe.registry));
+
+  const shutdown = shutDown(probe);
+  await flush();
+  await expireTheLease(probe, shutdown);
+
+  hold.resolve();
+  await shutdown.done;
+  await flush();
+  assert.deepEqual(shutdown.since(), [
+    'problem room-fenced',
+    'stack usr_a',
+    'stack usr_b',
+    'stack usr_c',
+    'status open',
+    `lease released ${ROOM}`,
+    'shutdown resolved',
+  ]);
+});
+
+it('releases a lease that expires during the drain only after a freed seat is written (NEGATIVE CONTROL)', {
+  timeout: 10_000,
+}, async () => {
+  const hold = held();
+  const probe = harness({ holdUnseat: hold });
+  const room = await seatEveryone(probe.registry);
+  await room.table.stand(PLAYERS[2]);
+  await flush();
+
+  const shutdown = shutDown(probe);
+  await flush();
+  await expireTheLease(probe, shutdown);
+
+  hold.resolve();
+  await shutdown.done;
+  await flush();
+  assert.deepEqual(shutdown.since(), [
+    'problem room-fenced',
+    `unseat ${PLAYERS[2]}`,
+    `lease released ${ROOM}`,
+    'shutdown resolved',
+  ]);
+});
