@@ -1,6 +1,6 @@
 /**
  * Known-id routes render `NotFoundBody` rather than calling `notFound()` (Next 16 returns empty
- * HTML). Which Lab body and title an id gets is `decideScenarioPage`, tested beside this file.
+ * HTML). Which Lab body and title an id gets is `scenarioPageFor`, tested beside this file.
  */
 
 import assert from 'node:assert/strict';

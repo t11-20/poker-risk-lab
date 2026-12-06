@@ -14,11 +14,7 @@ import { LAB_SCENARIO_SUMMARIES, scenarioFixture } from '../../../fixtures/scena
 import { API_PATHS, apiGet, isApiUnavailable, isMissingResource, safeFetch } from '../../../lib/api.ts';
 import { difficultyLabel, topicLabel } from '../../../lib/lab-labels.ts';
 import { nextScenarioHref } from '../../../lib/lab-next.ts';
-import {
-  classifyScenarioId,
-  decideScenarioPage,
-  type LoadedScenarioState,
-} from '../../../lib/lab-scenario-titles.ts';
+import { scenarioPageFor } from '../../../lib/lab-scenario-titles.ts';
 import { scenarioSeatName, scenarioToPlayerView } from '../../../lib/scenario-view.ts';
 import { NotFoundBody } from '../../not-found.tsx';
 import '../../../styles/page.css';
@@ -51,35 +47,13 @@ const loadScenario = cache(async (id: string): Promise<ScenarioState> => {
   return { state: 'unavailable', detail: error.message };
 });
 
-/**
- * The web and API images of a release share one catalogue (one manifest, and rollback moves both).
- * An id this build cannot name is not served, so a dead API is not asked.
- */
-function loadedState(id: string): Promise<ScenarioState> {
-  if (classifyScenarioId(id) === 'unknown') return Promise.resolve({ state: 'unavailable', detail: '' });
-  return loadScenario(id);
-}
-
-function viewOf(state: ScenarioState): LoadedScenarioState {
-  if (state.state === 'live' || state.state === 'sampled') {
-    return {
-      state: state.state,
-      title: state.response.scenario.title,
-      question: state.response.scenario.question,
-    };
-  }
-  return { state: state.state };
-}
-
 export async function generateMetadata({
   params,
 }: {
   readonly params: Promise<RouteParams>;
 }): Promise<Metadata> {
   const { scenarioId } = await params;
-  const decision = decideScenarioPage(scenarioId, viewOf(await loadedState(scenarioId)));
-  if (decision.description === undefined) return { title: decision.title };
-  return { title: decision.title, description: decision.description };
+  return (await scenarioPageFor(scenarioId, loadScenario)).metadata;
 }
 
 /**
@@ -160,27 +134,20 @@ export default async function ScenarioPage({
   readonly params: Promise<RouteParams>;
 }): Promise<ReactElement> {
   const { scenarioId } = await params;
-  const data = await loadedState(scenarioId);
-  const decision = decideScenarioPage(scenarioId, viewOf(data));
-  if (decision.body === 'not-found') return <NotFoundBody />;
-  if (decision.body === 'unavailable') {
-    // Only a catalogue id with nothing loaded takes this body, and that load recorded the detail.
-    if (data.state !== 'unavailable') throw new Error('unavailable body requires the unavailable load');
+  const choice = await scenarioPageFor(scenarioId, loadScenario);
+  if (choice.body === 'not-found') return <NotFoundBody />;
+  if (choice.body === 'unavailable') {
     return (
       <ScenarioUnavailable
         scenarioId={scenarioId}
-        detail={data.detail}
-        title={decision.title}
-        question={decision.description}
+        detail={choice.detail}
+        title={choice.title}
+        question={choice.description}
       />
     );
   }
-  // `decideScenarioPage` returns this body only for a loaded scenario. The check narrows the union.
-  if (data.state !== 'live' && data.state !== 'sampled') {
-    throw new Error('scenario body requires a loaded scenario');
-  }
 
-  const { scenario, analysis, glossary } = data.response;
+  const { scenario, analysis, glossary } = choice.response;
   const table = scenarioToPlayerView(scenario);
   // Unparseable seats or cards get a 404, rather than a question without its situation.
   if (table === null) return <NotFoundBody />;
@@ -206,7 +173,7 @@ export default async function ScenarioPage({
 
       <ScenarioSpotLinks scenarioId={scenario.id} />
 
-      {data.state === 'sampled' ? (
+      {choice.presentation === 'sampled' ? (
         <p className="prl-source-note prl-note">
           <span className="prl-label prl-label--accent">Bundled copy</span> This scenario could not be loaded
           live, so this is the copy that ships with the app. Its analysis was worked out by the same maths,
@@ -224,7 +191,7 @@ export default async function ScenarioPage({
         legalActions={table.legalActions}
         seatNames={seatNames}
         glossary={glossary}
-        nextHref={await nextHrefAfter(scenario.id, data.state)}
+        nextHref={await nextHrefAfter(scenario.id, choice.presentation)}
         compareHref={`/legends/compare?scenario=${encodeURIComponent(scenario.id)}`}
       />
 

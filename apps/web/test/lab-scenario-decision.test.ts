@@ -16,6 +16,7 @@ import {
   decideScenarioPage,
   type LoadedScenarioState,
   type ScenarioPageDecision,
+  scenarioPageFor,
 } from '../src/lib/lab-scenario-titles.ts';
 
 const STATES = ['live', 'sampled', 'missing', 'unavailable'] as const;
@@ -38,6 +39,8 @@ const CELL: Record<IdClass, Record<StateName, Cell>> = {
     missing: 'absent',
     unavailable: 'absent',
   },
+  // live and sampled here are the pure function when a load is handed in. scenarioPageFor never
+  // hands an unknown id a load; that path is tested below, and the loader's answer cannot arrive.
   unknown: {
     live: 'shown',
     sampled: 'shown',
@@ -162,17 +165,149 @@ describe('decideScenarioPage', () => {
 
   it('the page and its metadata both delegate, and the dead null-summary screen is gone', () => {
     const page = readFileSync(new URL('../src/app/lab/[scenarioId]/page.tsx', import.meta.url), 'utf8');
-    const calls = page.match(/decideScenarioPage\(/gu) ?? [];
+    const calls = page.match(/scenarioPageFor\(scenarioId, loadScenario\)/gu) ?? [];
     assert.equal(
       calls.length,
       2,
-      'generateMetadata and the page each call decideScenarioPage, and nothing else decides',
+      'generateMetadata and the page each call scenarioPageFor with the same loader',
     );
-    assert.match(page, /title: state\.response\.scenario\.title/u);
-    assert.match(page, /question: state\.response\.scenario\.question/u);
-    assert.doesNotMatch(page, /scenarioDocumentTitle/u);
-    assert.doesNotMatch(page, /shownFixtureCopy/u);
+    const metadataAt = page.indexOf('export async function generateMetadata');
+    const pageAt = page.indexOf('export default async function ScenarioPage');
+    assert.ok(metadataAt >= 0 && pageAt > metadataAt, 'the page lost generateMetadata or ScenarioPage');
+    const metadataFn = page.slice(metadataAt, pageAt);
+    assert.match(
+      metadataFn,
+      /return \(await scenarioPageFor\(scenarioId, loadScenario\)\)\.metadata;/u,
+      'generateMetadata returns the one load; a constant state would title a fixture "Scenario not found"',
+    );
+    assert.doesNotMatch(metadataFn, /decideScenarioPage\(/u);
+    assert.doesNotMatch(metadataFn, /viewOf\(/u);
+    assert.doesNotMatch(page.slice(pageAt), /decideScenarioPage\(/u);
+    assert.doesNotMatch(page.slice(pageAt), /viewOf\(/u);
+    assert.doesNotMatch(page.slice(pageAt), /loadedState\(/u);
     assert.doesNotMatch(page, /summary === null/u);
     assert.doesNotMatch(page, /Nothing here has established whether this scenario exists/u);
   });
 });
+
+describe('scenarioPageFor', () => {
+  it('wires one content id, one fixture id and one unknown id across every load the loader can return', async () => {
+    const content = scenarios();
+    const fixtures = LAB_SCENARIOS;
+    const firstContent = content[0];
+    const firstFixture = fixtures[0];
+    assert.ok(firstContent !== undefined, 'the catalogue was empty');
+    assert.ok(firstFixture !== undefined, 'the fixtures were empty');
+    assert.equal(classifyScenarioId(firstContent.id), 'content');
+    assert.equal(classifyScenarioId(firstFixture.id), 'fixture');
+    assert.notEqual(
+      firstFixture.title,
+      NOT_FOUND_TITLE,
+      'a fixture title must be distinguishable from not found',
+    );
+    const unknownId = `${firstContent.id}-not-in-the-catalogue`;
+    assert.equal(classifyScenarioId(unknownId), 'unknown');
+
+    const contentById = new Map(content.map((scenario) => [scenario.id, scenario]));
+    const classes: Record<'content' | 'fixture', Named> = {
+      content: {
+        id: firstContent.id,
+        title: firstContent.title,
+        question: firstContent.question,
+      },
+      fixture: {
+        id: firstFixture.id,
+        title: firstFixture.title,
+        question: firstFixture.question,
+      },
+    };
+
+    let cells = 0;
+    for (const kind of ['content', 'fixture'] as const) {
+      const scenario = classes[kind];
+      const catalogue = contentById.get(scenario.id);
+      const named = catalogue === undefined ? null : { title: catalogue.title, question: catalogue.question };
+      const shown: Named = {
+        id: scenario.id,
+        title: `loaded:${scenario.id}`,
+        question: `asked:${scenario.id}`,
+      };
+      if (named !== null) assert.notEqual(shown.title, named.title, scenario.id);
+      for (const state of STATES) {
+        const response = { scenario: { title: shown.title, question: shown.question } };
+        const detail = `down:${scenario.id}`;
+        let calls = 0;
+        const result = await scenarioPageFor(scenario.id, (asked) => {
+          calls += 1;
+          assert.equal(asked, scenario.id, `${kind} ${state}`);
+          if (state === 'live') return { state: 'live' as const, response };
+          if (state === 'sampled') return { state: 'sampled' as const, response, detail };
+          if (state === 'missing') return { state: 'missing' as const };
+          return { state: 'unavailable' as const, detail };
+        });
+        const expected = learnerDecision(CELL[kind][state], shown, named);
+        const label = `${kind} ${state} ${JSON.stringify(scenario.id)}`;
+        assert.equal(calls, 1, label);
+        assertPage(result, expected, label);
+        if (expected.body === 'scenario') {
+          assert.equal(result.body, 'scenario', label);
+          if (result.body !== 'scenario') throw new Error(label);
+          assert.equal(result.presentation, state, label);
+          assert.equal(result.response, response, label);
+        }
+        if (expected.body === 'unavailable') {
+          assert.equal(result.body, 'unavailable', label);
+          if (result.body !== 'unavailable') throw new Error(label);
+          assert.equal(result.detail, detail, label);
+        }
+        cells += 1;
+      }
+    }
+
+    for (const state of STATES) {
+      const response = { scenario: { title: 'served-anyway', question: 'should-not-render' } };
+      let calls = 0;
+      const result = await scenarioPageFor(unknownId, () => {
+        calls += 1;
+        if (state === 'live') return { state: 'live' as const, response };
+        if (state === 'sampled') return { state: 'sampled' as const, response, detail: 'offline' };
+        if (state === 'missing') return { state: 'missing' as const };
+        return { state: 'unavailable' as const, detail: 'offline' };
+      });
+      const label = `unknown ${state}`;
+      assert.equal(calls, 0, `${label}: an id this build cannot name is not fetched`);
+      assertPage(
+        result,
+        learnerDecision('absent', { id: unknownId, title: unknownId, question: unknownId }, null),
+        label,
+      );
+      cells += 1;
+    }
+
+    const floor = 2 * STATES.length + STATES.length;
+    assert.ok(cells >= floor, `only ${cells} loads reached the rule; a sweep of nothing is not a pass`);
+    assert.equal(cells, floor);
+  });
+});
+
+function assertPage(
+  result: {
+    readonly body: string;
+    readonly title: string;
+    readonly description?: string;
+    readonly metadata: { readonly title: string; readonly description?: string };
+  },
+  expected: ScenarioPageDecision,
+  label: string,
+): void {
+  assert.equal(result.body, expected.body, label);
+  assert.equal(result.title, expected.title, label);
+  assert.equal(result.description, expected.description, label);
+  assert.equal(Object.hasOwn(result, 'description'), expected.description !== undefined, label);
+  if (expected.description === undefined) {
+    assert.deepEqual(result.metadata, { title: expected.title }, label);
+    assert.equal(Object.hasOwn(result.metadata, 'description'), false, label);
+    return;
+  }
+  assert.deepEqual(result.metadata, { title: expected.title, description: expected.description }, label);
+}
