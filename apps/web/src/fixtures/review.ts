@@ -1265,9 +1265,22 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
  *
  * `heroNet` is nullable and one row uses it: hand 0039 is still unsettled, so there is no net yet.
  * The list must render that as "not settled" rather than as zero — a zero would read as a hand that
- * broke even, which is a different fact.
+ * broke even, which is a different fact. Hand 0043 was interrupted on the flop, shaped as the API sends
+ * one, and is newest so the first page paints its chip.
  */
 export const REVIEW_HAND_SUMMARIES: readonly HandSummary[] = [
+  {
+    id: 'hand-0043',
+    roomId: 'room-lab-01',
+    handNumber: 43,
+    startedAt: '2026-08-17T18:44:20.000Z',
+    completedAt: '2026-08-17T18:51:02.000Z',
+    board: ['Ac', '7h', '2d'],
+    heroNet: 0,
+    endedByFold: false,
+    interrupted: true,
+    potTotal: 120,
+  },
   REVIEW_HAND_SHOWDOWN.hand,
   REVIEW_HAND_FOLDED.hand,
   {

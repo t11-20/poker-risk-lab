@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { HandSummary } from '@prl/contracts';
-import { REVIEW_HAND_FOLDED, REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
+import { REVIEW_HAND_FOLDED, REVIEW_HAND_SHOWDOWN, REVIEW_HAND_SUMMARIES } from '../src/fixtures/review.ts';
 import { ENDING_CHIP, endingChipFor, handEnding } from '../src/lib/hand-ending.ts';
 
 /** How the API sends one. */
@@ -40,6 +40,13 @@ describe('the ending of an interrupted hand', () => {
       glyph: '⇄',
       label: 'showdown',
     });
+  });
+  it('is painted by the history fixture on its first page, so the layout and contrast gates see it', () => {
+    const newestFirst = [...REVIEW_HAND_SUMMARIES].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    const firstPage = newestFirst.slice(0, 6);
+    const shown = firstPage.filter((hand) => endingChipFor(hand).label === 'interrupted');
+    assert.equal(shown.length, 1, 'no interrupted row on the first page of /review');
+    assert.equal(shown[0]?.endedByFold, false, 'the fixture row is not shaped the way the API sends one');
   });
 });
 
