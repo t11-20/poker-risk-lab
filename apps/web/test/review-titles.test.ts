@@ -29,6 +29,8 @@ describe('the hand replay title', () => {
     const unreachable = reviewPageMetadata({ state: 'unavailable', cause: 'unreachable' }).title;
     assert.equal(signedOut, 'This replay needs a session');
     assert.equal(unreachable, 'This hand could not be loaded');
+    // A rate-limited replay shows the unreachable screen's headline, so its title is that one too.
+    assert.equal(reviewPageMetadata({ state: 'unavailable', cause: 'busy' }).title, unreachable);
     for (const title of [signedOut, unreachable]) {
       assert.ok(PAGE.includes(`'${title}'`), `the page's headline no longer reads "${title}"`);
       assert.doesNotMatch(title, /not found/iu, 'nothing established that this hand does not exist');

@@ -5,7 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { describe, it } from 'node:test';
 import { PATTERNS } from '@prl/contracts';
@@ -238,6 +238,25 @@ describe('which screen a hand id gets', () => {
     }
   });
 
+  it('maps a 429 to the busy cause, sampled when bundled and unavailable when not, and never throws', async () => {
+    const busy = failure(429, 'rate_limited');
+    const rows = [
+      {
+        id: 'hand-0042',
+        want: { state: 'sampled', review: FIXTURE, cause: 'busy', detail: '429 rate_limited' },
+      },
+      { id: 'hand-0043', want: { state: 'unavailable', cause: 'busy', detail: '429 rate_limited' } },
+    ];
+    for (const row of rows) {
+      const state = await decideReview(
+        row.id,
+        () => Promise.resolve({ ok: false as const, error: busy }),
+        fixtureFor,
+      );
+      assert.deepEqual(state, row.want, row.id);
+    }
+  });
+
   it('throws a defect unchanged, for the error boundary', async () => {
     const defect = failure(500, 'internal_error');
     await assert.rejects(
@@ -251,6 +270,29 @@ describe('which screen a hand id gets', () => {
     const page = read('../src/app/review/[handId]/page.tsx');
     assert.match(page, /return decideReview\(\s*handId,/u);
     assert.doesNotMatch(page, /isMissingResource|isSignedOut|isApiUnavailable/u);
+    // The busy cause has its own sentence on both fallback screens, not the "did not answer" one.
+    assert.equal(page.match(/cause === 'busy'/gu)?.length, 3);
+    assert.match(page, /cause === 'busy'\s*\?\s*'Too many hand replays were opened[^']*so this one was/u);
+    assert.match(page, /cause === 'busy'\s*\?\s*'Too many hand replays[^']*bundled sample/u);
+    assert.doesNotMatch(page, /cause === 'busy'\s*\?\s*'The hands service did not answer/u);
+  });
+});
+
+describe('every error boundary re-fetches on Try again', () => {
+  // `reset()` only clears the boundary, so a server-render failure comes straight back.
+  it('calls retry() and never reset()', () => {
+    const appDir = new URL('../src/app/', import.meta.url);
+    const boundaries = readdirSync(appDir, { recursive: true, encoding: 'utf8' }).filter((path) =>
+      /(^|\/)(global-)?error\.tsx$/u.test(path),
+    );
+    assert.ok(boundaries.length >= 3, `a sweep of nothing is not a pass: ${boundaries.join(', ')}`);
+    for (const path of boundaries) {
+      const code = readFileSync(new URL(path, appDir), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//gu, '')
+        .replace(/^\s*\/\/.*$/gmu, '');
+      assert.match(code, /\bretry\(\)|\{retry\}/u, path);
+      assert.doesNotMatch(code, /\breset\s*\(|\{reset\}|\breset\s*[,}]/u, path);
+    }
   });
 });
 

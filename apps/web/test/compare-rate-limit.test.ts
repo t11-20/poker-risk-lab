@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { describe, it } from 'node:test';
 import { ApiRequestError, isApiUnavailable, isRateLimited } from '../src/lib/api.ts';
@@ -20,7 +21,9 @@ registerHooks({
 });
 
 const { COMPARE_FIXTURE } = await import('../src/fixtures/legends.ts');
-const { COMPARE_SITUATION, loadProfileComparison } = await import('../src/lib/legends-data.ts');
+const { COMPARE_SITUATION, loadHandComparison, loadProfileComparison } = await import(
+  '../src/lib/legends-data.ts'
+);
 
 const INPUT = {
   profileIds: ['patient-technician', 'disciplined-specialist'],
@@ -197,5 +200,39 @@ describe('a rate-limited comparison renders the bundled sample', () => {
         },
       );
     });
+  });
+});
+
+describe('a rate-limited hand comparison says the service is busy', () => {
+  it('maps a 429 rate_limited to the busy problem, and a 503 to unavailable', async () => {
+    const original = globalThis.fetch;
+    try {
+      for (const [status, code, kind] of [
+        [429, 'rate_limited', 'busy'],
+        [503, 'service_unavailable', 'unavailable'],
+      ] as const) {
+        globalThis.fetch = (() =>
+          Promise.resolve(
+            new Response(envelope(code, BUSY_MESSAGE), {
+              status,
+              headers: { 'content-type': 'application/json' },
+            }),
+          )) as typeof fetch;
+        const result = await loadHandComparison('hand-0042', {});
+        assert.equal(result.ok, false, code);
+        if (result.ok) throw new Error(code);
+        assert.equal(result.problem.kind, kind, code);
+      }
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});
+
+describe('the Legends hand-review screen for a busy analysis', () => {
+  it('has its own title and does not reuse the could-not-be-reached one', () => {
+    const page = readFileSync(new URL('../src/app/legends/hand-review/page.tsx', import.meta.url), 'utf8');
+    const busy = /case 'busy':\s*return \[\s*'([^']+)'/u.exec(page)?.[1];
+    assert.equal(busy, 'Too many analyses were asked for in the last minute');
   });
 });

@@ -9,6 +9,7 @@
 import { Button, CardPicker, CoachPanel, Panel, useFocusRescue } from '@prl/ui';
 import { nextOpenSlot, pickCard, pickMessage, removeCard } from '@prl/ui/card-picker';
 import { formatChips } from '@prl/ui/format';
+import { useSearchParams } from 'next/navigation';
 import {
   type ReactElement,
   type ReactNode,
@@ -41,10 +42,10 @@ import {
   updateOpponent,
   withSlotCard,
 } from '../lib/spot-editing.ts';
+import { editorTarget, savedFor, spotAddress } from '../lib/spot-editor-url.ts';
 import { askingOn, type Removal, type Said, stillTrue } from '../lib/spot-prompt.ts';
 import {
   duplicateDraft,
-  editOf,
   type HeldCopy,
   keepMine,
   newSpotId,
@@ -75,13 +76,7 @@ export interface BuiltInOriginal {
   readonly draft: SpotDraft;
 }
 
-export type EditorTarget =
-  | { readonly mode: 'new' }
-  | { readonly mode: 'from'; readonly scenarioId: string }
-  | { readonly mode: 'id'; readonly id: string };
-
 export interface SpotEditorProps {
-  readonly target: EditorTarget;
   /** Every built-in, so an edit can be reset to its original without asking the server. */
   readonly originals: Readonly<Record<string, BuiltInOriginal>>;
 }
@@ -99,13 +94,6 @@ const HAND_KINDS: readonly { readonly kind: HandKind; readonly label: string }[]
 
 function draftsMatch(a: SpotDraft | null, b: SpotDraft): boolean {
   return a !== null && JSON.stringify(a) === JSON.stringify(b);
-}
-
-function setQuery(key: 'id' | 'from', value: string): void {
-  const url = new URL(window.location.href);
-  url.search = '';
-  url.searchParams.set(key, value);
-  window.history.replaceState(window.history.state, '', url);
 }
 
 /** One labelled text field with its hint and error, wired through `aria-describedby`. */
@@ -221,12 +209,6 @@ function statusText(state: ReportState): string {
   if (state.kind === 'refused') return 'No numbers for this spot';
   if (state.kind === 'working') return 'Updating';
   return 'Up to date';
-}
-
-function savedFor(target: EditorTarget, spots: readonly SavedSpot[]): SavedSpot | undefined {
-  if (target.mode === 'id') return spots.find((spot) => spot.id === target.id);
-  if (target.mode === 'from') return editOf(spots, target.scenarioId);
-  return undefined;
 }
 
 function OpponentFields(props: {
@@ -646,7 +628,10 @@ function StatusNote(props: {
   return <p className="prl-note">{text}</p>;
 }
 
-export function SpotEditor({ target, originals }: SpotEditorProps): ReactElement {
+export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
+  const query = useSearchParams();
+  // Read once per mount, from the URL: Back restores this entry's first render, not the `?id=` a save wrote.
+  const [target] = useState(() => editorTarget(query));
   const store = useSpotLibrary();
   const { library, read, commit } = store;
   const fromId = target.mode === 'from' ? target.scenarioId : null;
@@ -677,6 +662,10 @@ export function SpotEditor({ target, originals }: SpotEditorProps): ReactElement
   const rescue = useFocusRescue();
   const cardsErrorId = useId();
   const opponentsErrorId = useId();
+  // No request, so Save and Duplicate work offline. `null` state, because Next passes a state carrying
+  // `__NA` straight through, and its router then writes the old query back on its next history write.
+  const showSpotUrl = (id: string): void =>
+    window.history.replaceState(null, '', spotAddress(window.location.href, id));
 
   const take = useCallback((spot: SavedSpot): void => {
     setEditing({ id: spot.id, from: spot.from });
@@ -802,7 +791,7 @@ export function SpotEditor({ target, originals }: SpotEditorProps): ReactElement
     if (!written(commit(next.spots), 'Saved in this browser.')) return;
     take(next.saved);
     const builtIn = next.saved.from !== null && originals[next.saved.from] !== undefined;
-    if (!builtIn) setQuery('id', next.saved.id);
+    if (!builtIn) showSpotUrl(next.saved.id);
   };
 
   const duplicate = (): void => {
@@ -818,7 +807,7 @@ export function SpotEditor({ target, originals }: SpotEditorProps): ReactElement
       return;
     }
     take(next.saved);
-    setQuery('id', next.saved.id);
+    showSpotUrl(next.saved.id);
   };
 
   const confirm = (): void => {

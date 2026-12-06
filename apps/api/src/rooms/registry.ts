@@ -346,11 +346,16 @@ export class LiveRoom {
   }
 
   /**
-   * Never rejects. For a caller writing a stack outside this chain (a units reset) that a queued
-   * `stacksSettled` must not overwrite.
+   * For a units reset that a queued `stacksSettled` must not overwrite, and for `shutdown()`. Rejects
+   * only if `onProblem` throws, so a caller that must finish awaits it with `allSettled`.
    */
   archiveSettled(): Promise<void> {
     return this.archiveQueue;
+  }
+
+  /** Every write chain this room queues, settled. Shutdown and a drain-time eviction wait on the same set. */
+  drained(): Promise<unknown> {
+    return Promise.allSettled([this.archiveSettled(), this.settleSeatReleases()]);
   }
 
   /** One reaction for both departure kinds. The seat row is always freed, the membership on a room exit. */
@@ -415,7 +420,7 @@ export class LiveRoom {
     this.unsubscribe = null;
   }
 
-  /** Appends this notice's archive writes to the room's chain. Nobody awaits it, and a failure is logged. */
+  /** Appends this notice's archive writes to the room's chain. A failure is logged, never thrown. */
   private archiveNotice(notice: TableNotice, archive: HandArchive, onProblem: ProblemHook): void {
     // Counted here, not in `LiveTable`, so table tests are not metrics tests. Each fires once per
     // hand, and a hand that ends before anyone acts sets both on one notice.
@@ -540,6 +545,8 @@ export class RoomRegistry {
   private heartbeatTask: ScheduledTask | null = null;
   /** Every release started, chained so `shutdown()` can await them rather than leave leases for a TTL. */
   private releaseQueue: Promise<void> = Promise.resolve();
+  /** Set by `shutdown()`. A lease that expires during its drain is released after the room's writes. */
+  private shuttingDown = false;
   /** Who wants to know that a room was taken away. `ws/hub.ts` registers one, to close sockets. */
   private readonly evictionListeners = new Set<(roomId: string, reason: EvictionReason) => void>();
   /** Who wants to know that a practice table was retired. `ws/hub.ts` registers one, to close sockets. */
@@ -574,6 +581,12 @@ export class RoomRegistry {
   open(request: OpenRoomRequest): Promise<LiveRoom> {
     const existing = this.rooms.get(request.record.id);
     if (existing !== undefined) return Promise.resolve(existing);
+    // A room built during shutdown could read stacks an evicted room has not written, and is never drained.
+    if (this.shuttingDown) {
+      return Promise.reject(
+        new AppError('room_not_found_or_not_permitted', { logDetail: `shutting down: ${request.record.id}` }),
+      );
+    }
 
     const inFlight = this.opening.get(request.record.id);
     if (inFlight !== undefined) return inFlight;
@@ -1201,13 +1214,23 @@ export class RoomRegistry {
    * `closeAll()`, plus waiting for every lease to be given back, so a deploy does not leave rooms
    * unopenable for `LEASE_TTL_MS`.
    * In-flight builds are awaited first, or a SIGTERM mid-build leaves the lease held and later
-   * publishes a live room into a shut-down registry. Each await is a query, bounded by `db.ts`.
-   * `allSettled`, because a failed build already released its lease. Never rejects.
+   * publishes a live room into a shut-down registry. Each query is bounded by `db.ts`, but a room's
+   * chains are serial, so a frozen database costs one deadline per queued write and the hard exit in
+   * `server.ts` ends it with the lease left to expire. `allSettled`, because a failed build already
+   * released its lease and an archive chain rejects when its logger throws. Never rejects.
    */
   async shutdown(): Promise<void> {
+    this.shuttingDown = true;
     await Promise.allSettled([...this.opening.values()]);
+    // Stopped so no notice queues another write, then drained before the pool closes and any lease is
+    // released. Left in the map, so an in-flight request finds a closed table instead of building one.
+    const rooms = [...this.rooms.values()];
+    for (const room of rooms) room.close();
+    await Promise.allSettled(rooms.map((room) => room.drained()));
     this.closeAll();
     await this.releaseQueue;
+    // Only the drain refuses opens; a registry still used afterwards (tests) opens rooms as before.
+    this.shuttingDown = false;
   }
 
   get size(): number {
@@ -1322,7 +1345,8 @@ export class RoomRegistry {
    * Stops serving a room this process no longer owns.
    * The room is dropped and the table closed FIRST, before any logging or listener, so a throw
    * cannot leave this process serving it. A `fenced` lease is not released, since the row is
-   * someone else's. A `lease_expired` one is released best effort.
+   * someone else's. A `lease_expired` one is released best effort, and during `shutdown()` only once
+   * the room's queued writes land, or a replacement could read the stacks they settle.
    */
   private evict(roomId: string, reason: EvictionReason, cause: unknown): void {
     const lease = this.leases.get(roomId);
@@ -1356,8 +1380,15 @@ export class RoomRegistry {
         ...(cause === null ? {} : { error: String(cause) }),
       },
     );
-    // The fence is passed explicitly, because the map entry was deleted at the top.
-    if (reason === 'lease_expired') this.releaseLeaseSoon(roomId, lease?.fence ?? null);
+    // The fence is passed explicitly, because the map entry was deleted at the top. Only during shutdown
+    // does the release wait, because every room's release shares one chain.
+    if (reason === 'lease_expired') {
+      this.releaseLeaseSoon(
+        roomId,
+        lease?.fence ?? null,
+        this.shuttingDown ? (room?.drained() ?? null) : null,
+      );
+    }
   }
 
   /**
@@ -1379,9 +1410,14 @@ export class RoomRegistry {
    * after a slow-database outage, when this process has already re-acquired the room at a new
    * fence. Owner scoping cannot tell those apart: the stale release would delete the new row and the
    * next beat evict the room as `fenced`. So the fence is read here and carried.
-   * A room with no entry in `this.leases` is not released.
+   * A room with no entry in `this.leases` is not released. `after` is awaited first, inside the chain,
+   * so `shutdown()` still awaits this release.
    */
-  private releaseLeaseSoon(roomId: string, fence: number | null = null): void {
+  private releaseLeaseSoon(
+    roomId: string,
+    fence: number | null = null,
+    after: Promise<unknown> | null = null,
+  ): void {
     const ownership = this.ownership;
     if (ownership === null) return;
     const generation = fence ?? this.leases.get(roomId)?.fence ?? null;
@@ -1389,6 +1425,8 @@ export class RoomRegistry {
     if (generation === null) return;
     this.releaseQueue = this.releaseQueue
       .then(async () => {
+        // Guarded, so a release outside shutdown keeps its timing: even `await null` costs a microtask.
+        if (after !== null) await after;
         // Also skipped if the room is back in `this.leases`, because the fence restarts at 1 after a
         // delete and a stale generation 1 can match a fresh one. Still open is a DELETE stalled past
         // `LEASE_TTL_MS` while a neighbour took and released the room. Closing that would mean not
