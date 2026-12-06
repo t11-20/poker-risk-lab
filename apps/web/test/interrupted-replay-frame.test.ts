@@ -105,5 +105,6 @@ describe('HandReplay takes every terminal string from that frame', () => {
       2,
       'marker and live region',
     );
+    assert.doesNotMatch(source, /settled pot/u, 'no terminal string is written in the component itself');
   });
 });

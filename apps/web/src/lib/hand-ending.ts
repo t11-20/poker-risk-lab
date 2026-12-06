@@ -25,7 +25,7 @@ export const ENDING_CHIP: Readonly<Record<HandEnding, EndingChip>> = {
   showdown: { tone: 'info', glyph: '⇄', label: 'showdown' },
 };
 
-/** The whole summary, so a page cannot pass the fold flag and drop the interrupted one. */
+/** Pages pass their summary whole; tests pin each call site, since `interrupted` is optional in the type. */
 export function endingChipFor(hand: Pick<HandSummary, 'endedByFold' | 'interrupted'>): EndingChip {
   return ENDING_CHIP[handEnding(hand)];
 }

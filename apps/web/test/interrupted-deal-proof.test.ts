@@ -96,6 +96,11 @@ describe('CommitmentVerifier forwards the flag to that decision', () => {
       source,
       /if \(outcome === 'interrupted'\) \{\s*return \(\s*<Callout tone="note" title="Interrupted before/u,
     );
+    // The fold-out branch takes its own outcome only, so an interrupted hand cannot reach its sentence.
+    assert.deepEqual(
+      [...source.matchAll(/if \(outcome === ([^)]*)\) \{/gu)].map((match) => match[1]),
+      ["'nothing-to-prove'", "'interrupted'"],
+    );
   });
 
   it('is told by the replay whether the hand was interrupted', () => {
