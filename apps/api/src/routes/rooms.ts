@@ -213,9 +213,9 @@ export function createRoomRoutes(options: RoomRoutesOptions = {}): FastifyPlugin
     if (store !== null) await app.register(sessionPlugin, { store });
 
     app.addHook('onClose', async () => {
-      // Only a registry this module created. `shutdown()` waits for room leases to be released,
-      // otherwise the replacement process cannot open those rooms until `LEASE_TTL_MS` passes.
-      // It never rejects, so shutdown cannot hang.
+      // Only for a registry this module created, `shutdown()` drains each room's queued writes and then
+      // gives its lease back, or the replacement process cannot open it until `LEASE_TTL_MS` passes.
+      // Each write is bounded by the `db.ts` deadline, and the hard exit in `server.ts` ends a longer drain.
       if (ownsRegistry) await registry.shutdown();
     });
 
