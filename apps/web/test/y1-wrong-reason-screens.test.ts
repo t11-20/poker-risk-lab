@@ -84,13 +84,15 @@ describe('/review/[handId] answers 404 only when the API said 404', () => {
   });
 
   it('does not turn "the fixture has no such hand" into a not-found screen', () => {
+    // The decision lives in review-fetch.ts; route-id-missing.test.ts runs it.
+    const decision = read('lib', 'review-fetch.ts');
     assert.doesNotMatch(
-      page,
+      decision,
       /fixture === null \? null/u,
       'A hand absent from the bundled fixture says nothing about whether the hand exists. It must ' +
         'produce the "could not be loaded" screen, not `null`.',
     );
-    assert.match(page, /state: 'unavailable'/u);
+    assert.match(decision, /state: 'unavailable'/u);
   });
 
   it('has a screen that names what happened instead of denying the hand', () => {
@@ -105,7 +107,11 @@ describe('/review/[handId] answers 404 only when the API said 404', () => {
 
   it('tells a signed-out reader that, rather than that the hand is missing', () => {
     // A 401 says something about this browser and nothing about the hand.
-    assert.match(page, /cause: ReviewFallbackCause = isSignedOut\(error\) \? 'signedOut' : 'unreachable'/u);
+    const decision = read('lib', 'review-fetch.ts');
+    assert.match(
+      decision,
+      /cause: ReviewFallbackCause = isSignedOut\(error\) \? 'signedOut' : 'unreachable'/u,
+    );
     assert.match(page, /This replay needs a session/u);
   });
 });
