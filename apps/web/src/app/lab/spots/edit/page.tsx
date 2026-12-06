@@ -1,11 +1,11 @@
 /**
  * The spot editor. `?from=<scenario>` opens a copy of a built-in (or the saved edit of it), `?id=<spot>`
  * opens one of the player's own, and no query starts a blank spot. The spot itself lives in browser
- * storage, so the page renders the editor and the client reads storage after hydration.
+ * storage, so the page renders the editor and the client reads storage after hydration. The editor reads
+ * the query itself, on the server too, because the root layout's nonce renders every page per request.
  */
 
 import type { Metadata } from 'next';
-import { connection } from 'next/server';
 import type { ReactElement } from 'react';
 import { SpotEditor } from '../../../../components/SpotEditor.tsx';
 import { builtInOriginals } from '../../../../lib/spot-originals.ts';
@@ -19,11 +19,7 @@ export const metadata: Metadata = {
     'Set your own cards, stacks, pot and bet, and see the equity and risk numbers worked out as you go.',
 };
 
-export default async function SpotEditorPage(): Promise<ReactElement> {
-  // Per request, so the editor reads the query on the server too: a prerendered page would bail the
-  // editor out to the client, and a first load would paint no spot until it hydrated.
-  await connection();
-
+export default function SpotEditorPage(): ReactElement {
   return (
     <div className="prl-container prl-lab-page">
       <header className="prl-page-head">
