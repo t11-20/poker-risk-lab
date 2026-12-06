@@ -13,15 +13,23 @@
  * They were checked in a real browser on a nine-position proof. A hand-rolled SHA-256 could disagree
  * with the server's.
  *
- * An empty reveal is a result, not a failure. A hand where everybody folded has nothing public to
- * prove, and revealing more would publish folded hole cards. The proof shows cards were fixed before
- * the first action. It does not show the deck was chosen fairly, and the screen says so.
+ * An empty reveal is a result, not a failure, when everybody folded: nothing public is left to prove,
+ * and revealing more would publish folded hole cards. An interrupted hand's reveal is empty because
+ * its deck was never revealed, so the cards it dealt cannot be proved and the chip is not a tick.
+ * The proof shows cards were fixed before the first action. It does not show the deck was chosen
+ * fairly, and the screen says so.
  */
 
 import type { HandReviewResponse } from '@prl/contracts';
 import { Callout, Chip, PlayingCard, pluralise } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useState } from 'react';
-import { checkDeckProof, type DeckProofCheck, type DeckProofOutcome, outcomeOf } from '../lib/deck-proof.ts';
+import {
+  checkDeckProof,
+  type DeckProofCheck,
+  type DeckProofOutcome,
+  OUTCOME_CHIP,
+  outcomeOf,
+} from '../lib/deck-proof.ts';
 
 /** 52 deck positions. Named so the "9 of 52" copy cannot drift from the engine's deck size. */
 const DECK_POSITIONS = 52;
@@ -33,21 +41,14 @@ export interface CommitmentVerifierProps {
   readonly reveal: unknown;
   /** The server's own verdict, shown beside the browser's so a disagreement is visible. */
   readonly serverVerification: HandReviewResponse['verification'];
-  /** A hand closed unfinished also has an empty reveal, but not because everybody folded. */
-  readonly interrupted?: boolean;
+  /** Required, so a new caller cannot fall back to telling an interrupted hand everybody folded. */
+  readonly interrupted: boolean;
   readonly className?: string;
 }
 
 /** The root and context props are what `checkDeckProof` binds the reveal to. */
 export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement {
-  const {
-    commitmentRoot,
-    commitmentContext,
-    reveal,
-    serverVerification,
-    interrupted = false,
-    className,
-  } = props;
+  const { commitmentRoot, commitmentContext, reveal, serverVerification, interrupted, className } = props;
   const [check, setCheck] = useState<DeckProofCheck>({ state: 'pending' });
   const headingId = useId();
   const rootId = useId();
@@ -58,7 +59,8 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
     setCheck(checkDeckProof(reveal, commitmentRoot, commitmentContext));
   }, [reveal, commitmentRoot, commitmentContext]);
 
-  const outcome = outcomeOf(check);
+  const outcome = outcomeOf(check, interrupted);
+  const chip = OUTCOME_CHIP[outcome];
   const proved = check.state === 'checked' ? check.result.verifiedIndices.length : 0;
 
   return (
@@ -71,8 +73,8 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         <h2 className="prl-verifier__title" id={headingId}>
           Check the deal yourself
         </h2>
-        <Chip tone={CHIP_TONE[outcome]} glyph={CHIP_GLYPH[outcome]}>
-          {CHIP_LABEL[outcome]}
+        <Chip tone={chip.tone} glyph={chip.glyph}>
+          {chip.label}
         </Chip>
       </header>
 
@@ -119,8 +121,7 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         </Callout>
       ) : null}
 
-      {/* An empty reveal is the CORRECT result for a hand nobody showed in. See the header. */}
-      {outcome === 'nothing-to-prove' ? <NothingToProve interrupted={interrupted} /> : null}
+      <EmptyReveal outcome={outcome} />
 
       {/*
         A proof of a different deal, distinct from `mismatch` and `unreadable`. Nothing is established
@@ -227,59 +228,34 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
   );
 }
 
-/** An interrupted hand also leaves an empty reveal, and saying everybody folded would be false. */
-function NothingToProve({ interrupted }: { readonly interrupted: boolean }): ReactElement {
-  if (interrupted) {
+/** The two outcomes of an empty reveal that checks out, which mean different things. */
+function EmptyReveal({ outcome }: { readonly outcome: DeckProofOutcome }): ReactElement | null {
+  if (outcome === 'nothing-to-prove') {
+    // The CORRECT result for a hand everybody folded. See the header.
     return (
-      <Callout tone="note" title="This hand was interrupted, so there is nothing to prove">
-        This hand was closed before it finished, so it never reached the point where the cards that became
-        public are revealed with their proofs. None of the cards dealt in it can be proved here. The root
-        above was still fixed before the first action.
+      <Callout tone="note" title="Nothing became public in this hand, so there is nothing to prove">
+        Every player folded, so no community card was dealt and no hand was shown. The reveal is empty because
+        no card legitimately became public — and an empty reveal that checks out is the right answer here, not
+        a missing proof. Publishing more would mean publishing the cards of players who folded, and whether
+        somebody folded a bluff or a monster is exactly what the commitment exists to keep sealed. The root
+        above was still fixed before the first action, so the deal for this hand is on the record even though
+        none of it was opened.
       </Callout>
     );
   }
-  return (
-    <Callout tone="note" title="Nothing became public in this hand, so there is nothing to prove">
-      Every player folded, so no community card was dealt and no hand was shown. The reveal is empty because
-      no card legitimately became public — and an empty reveal that checks out is the right answer here, not a
-      missing proof. Publishing more would mean publishing the cards of players who folded, and whether
-      somebody folded a bluff or a monster is exactly what the commitment exists to keep sealed. The root
-      above was still fixed before the first action, so the deal for this hand is on the record even though
-      none of it was opened.
-    </Callout>
-  );
+  if (outcome === 'interrupted') {
+    return (
+      <Callout tone="note" title="Interrupted before its deck was revealed, so its cards cannot be proved">
+        It was closed before it finished, so it never reached the point where the cards that became public are
+        revealed with their proofs. None of the cards dealt in it can be proved here, including any board
+        cards shown above. The root above was still fixed before the first action.
+      </Callout>
+    );
+  }
+  return null;
 }
 
 /** Deck positions as `00`…`51`, so the column of indexes aligns. */
 function formatPosition(index: number): string {
   return String(index).padStart(2, '0');
 }
-
-const CHIP_TONE: Readonly<Record<DeckProofOutcome, 'neutral' | 'favourable' | 'adverse' | 'caution'>> = {
-  pending: 'neutral',
-  proved: 'favourable',
-  'nothing-to-prove': 'favourable',
-  'other-hand': 'adverse',
-  mismatch: 'adverse',
-  unreadable: 'caution',
-};
-
-/** A glyph as well as a tone. `other-hand` and `mismatch` share a tone, so they must not share a glyph. */
-const CHIP_GLYPH: Readonly<Record<DeckProofOutcome, string>> = {
-  pending: '…',
-  proved: '✓',
-  'nothing-to-prove': '✓',
-  'other-hand': '≠',
-  mismatch: '!',
-  unreadable: '?',
-};
-
-/** The label is the state. See `Chip`, where a chip never conveys its meaning by colour. */
-const CHIP_LABEL: Readonly<Record<DeckProofOutcome, string>> = {
-  pending: 'checking',
-  proved: 'proof holds',
-  'nothing-to-prove': 'nothing to prove',
-  'other-hand': 'different hand',
-  mismatch: 'proof failed',
-  unreadable: 'no reveal',
-};

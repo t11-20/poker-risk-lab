@@ -74,18 +74,4 @@ describe('every place that names an ending', () => {
       assert.doesNotMatch(source, /\.endedByFold\b/u, `${site} still branches on endedByFold`);
     });
   }
-
-  it('tells the deal verifier the hand was interrupted', () => {
-    const replay = readFileSync(new URL('../src/components/HandReplay.tsx', import.meta.url), 'utf8');
-    assert.match(replay, /interrupted=\{review\.hand\.interrupted === true\}/u);
-    const verifier = readFileSync(
-      new URL('../src/components/CommitmentVerifier.tsx', import.meta.url),
-      'utf8',
-    );
-    assert.match(
-      verifier,
-      /if \(interrupted\) \{\n\s*return \(\n\s*<Callout tone="note" title="This hand was interrupted/u,
-      'the fold callout is not guarded',
-    );
-  });
 });

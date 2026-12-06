@@ -53,7 +53,7 @@ const MOVED = [
   },
   {
     file: ['apps', 'web', 'src', 'components', 'CommitmentVerifier.tsx'],
-    title: 'This hand was interrupted, so there is nothing to prove',
+    title: 'Interrupted before its deck was revealed, so its cards cannot be proved',
     notes: 3,
   },
   {
