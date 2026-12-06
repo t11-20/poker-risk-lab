@@ -14,7 +14,7 @@ under its own name.
 
 - A learner reports that a seat looks empty and will not let them sit.
 - `prl_seat_release_failures_total` is above zero.
-- The API answers `seat_taken` on `POST /rooms/:roomId/sit` for a chair the room summary shows as
+- The API answers `seat_taken` on `POST /api/v1/rooms/:roomId/sit` for a chair the room summary shows as
   free. `prl_api_errors_total{code="seat_taken"}` rises without a matching rise in play.
 - Nothing else is wrong: hands deal, chips settle, `/ready` is 200, no hand is lost.
 
@@ -84,7 +84,9 @@ Stop if there is no row, the seat differs from the restore log, or `updated_at` 
 failure log time. `updated_at` changes on any write, including a sit in the same chair or a stack
 update. The release log can lag the departure, and `first_seated_at` only records the first sit.
 A learner can sit again without being dealt a hand. There is no reliable database proof that a
-learner stayed out of the seat.
+learner stayed out of the seat. After a stand in the middle of a hand, the settled stack is written
+to the same row and can land after the failed release, so this stop is expected there: use the
+alternatives below.
 
 Ask the affected learner to confirm they have made no further sit attempts since the stand or
 failed restore, including any request still pending. Have them pause seating in all their sessions
@@ -125,6 +127,9 @@ sit checks the database and the live table, so leave the API running.
 - `prl_seat_release_failures_total` stops rising. It is a counter, so it does not go back down; the
   alert clears when the 15-minute window empties.
 - Before learners resume seating, the query in step 1 returns no recorded seat for the repaired member.
+- No API restart and no `room-fenced` entry for this room happened between step 1 and the update. If
+  either did, the room may have restored the old seat at the live table: ask a member to fetch the
+  room summary again and escalate if it shows the repaired member seated.
 - An eligible learner can take the chair.
 
 ## If it keeps happening
