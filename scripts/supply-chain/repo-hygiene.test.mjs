@@ -156,20 +156,37 @@ describe('repo-hygiene encoding detectors', () => {
     );
   });
 
-  it('FAILS on every other zero-width and bidi control, one file at a time', () => {
-    // Unicode's zero-width formatters and its bidi embeddings, overrides and isolates (UAX #9).
-    const hidden = [
-      0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x2066, 0x2067, 0x2068, 0x2069,
-    ];
+  it('FAILS on every UAX #9 bidi mark and every zero-width formatter, one file at a time', () => {
+    // UAX #9 bidi marks (LRM, RLM, ALM, LRE-RLO, LRI-PDI) and Cf formatters ZWSP, ZWNJ, ZWJ, WJ, U+FEFF.
+    const bidi = [0x200e, 0x200f, 0x061c];
+    for (let cp = 0x202a; cp <= 0x202e; cp += 1) {
+      bidi.push(cp);
+    }
+    for (let cp = 0x2066; cp <= 0x2069; cp += 1) {
+      bidi.push(cp);
+    }
+    const zeroWidth = [0x200b, 0x200c, 0x200d, 0x2060, 0xfeff];
+    const hidden = [...bidi, ...zeroWidth];
+    assert.equal(hidden.length, 3 + (0x202e - 0x202a + 1) + (0x2069 - 0x2066 + 1) + zeroWidth.length);
+    // Keep going after a miss so one gap cannot hide the next.
+    const missed = [];
     for (const cp of hidden) {
       const root = cleanRepository();
       plant(root, `export const subject = "${String.fromCodePoint(cp)}";\n`);
-      const hex = cp.toString(16).toUpperCase();
-      assertCaught(
-        root,
-        new RegExp(`hidden/bidi character U\\+${hex} \\(.+\\) in apps/api/src/file-0\\.ts`, 'u'),
+      const hex = cp.toString(16).toUpperCase().padStart(4, '0');
+      const message = new RegExp(
+        `hidden/bidi character U\\+${hex} \\(.+\\) in apps/api/src/file-0\\.ts`,
+        'u',
       );
+      const { status, out } = run(root);
+      if (status !== 1 || !message.test(out)) {
+        missed.push(`U+${hex} status ${status}: ${out.trim()}`);
+        continue;
+      }
+      assert.deepEqual(floorsOf(out), FLOORS, out);
+      assert.match(out, /repo-hygiene — 1 failure\(s\)/u, out);
     }
+    assert.deepEqual(missed, [], missed.join('\n'));
   });
 
   it('FAILS on a BOM after the first character and names the file', () => {
