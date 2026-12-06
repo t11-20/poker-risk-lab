@@ -31,6 +31,8 @@ import {
   EXPENSIVE_READ_TIMEOUT_MS,
   isApiUnavailable,
   isMissingResource,
+  isRateLimited,
+  isResourceRouteId,
   isSignedOut,
   safeFetch,
   serverCsrfHandshake,
@@ -83,6 +85,9 @@ const LEARN_FALLBACK =
 export async function loadLearnFromProfile(
   profileId: string,
 ): Promise<LegendData<LearnFromProfileResponse> | null> {
+  // Outside PATTERNS.ID the profile route answers 400, or 414 past the router's cap. Asking would
+  // throw into the error boundary; the page's missing state is the right screen.
+  if (!isResourceRouteId(profileId)) return null;
   const result = await safeFetch<LearnFromProfileResponse>(() =>
     apiGet<LearnFromProfileResponse>(API_PATHS.legendProfile(profileId)),
   );
@@ -98,6 +103,11 @@ export async function loadLearnFromProfile(
 const COMPARE_FALLBACK =
   'The comparison service is not reachable, so this page is rendering a bundled sample spot. The ' +
   'arithmetic in it is internally consistent, but it was not computed for the profiles you picked.';
+
+const COMPARE_BUSY =
+  'The comparison service is busy, so this page is rendering a bundled sample spot. The page can be ' +
+  'reloaded in about a minute. The arithmetic in the sample is internally consistent, but it was not ' +
+  'computed for the profiles you picked.';
 
 export type CompareSituation = NonNullable<CompareProfilesRequest['situation']>;
 
@@ -126,7 +136,11 @@ export async function loadProfileComparison(input: {
     trials: COMPARE_TRIALS,
   };
   const handshake = await serverCsrfHandshake();
-  if (handshake === null) {
+  // A 429 on the handshake or the POST is the service being busy, not unreachable.
+  if (handshake.outcome === 'rate_limited') {
+    return sampled(COMPARE_FIXTURE, COMPARE_BUSY, handshake.error.message);
+  }
+  if (handshake.outcome !== 'ready') {
     return sampled(
       COMPARE_FIXTURE,
       COMPARE_FALLBACK,
@@ -135,11 +149,13 @@ export async function loadProfileComparison(input: {
   }
   const result = await safeFetch<CompareProfilesResponse>(() =>
     apiSend<CompareProfilesResponse>('POST', API_PATHS.legendCompare(), request, {
-      csrfToken: handshake.csrfToken,
-      cookie: handshake.cookie,
+      csrfToken: handshake.handshake.csrfToken,
+      cookie: handshake.handshake.cookie,
     }),
   );
   if (result.ok) return live(result.data);
+  // A 429 is the service being busy; the "not reachable" sentence would be false for it.
+  if (isRateLimited(result.error)) return sampled(COMPARE_FIXTURE, COMPARE_BUSY, result.error.message);
   if (!isApiUnavailable(result.error)) throw result.error;
   return sampled(COMPARE_FIXTURE, COMPARE_FALLBACK, result.error.message);
 }

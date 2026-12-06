@@ -29,10 +29,6 @@ export default function HandReviewError({
           here, because an error message can carry parts of a request that should not be repeated back into a
           page.
         </p>
-        <p>
-          The most common causes are a session that has expired and a hand that belongs to a different
-          account. Neither is retried automatically, because a retry would not fix either one.
-        </p>
         {error.digest === undefined ? null : (
           <p>
             <span className="prl-label">Log reference</span> <code className="prl-mono">{error.digest}</code>
