@@ -21,6 +21,7 @@ import {
   actionControlName,
   ageDeclarationCookies,
   auditFocusReach,
+  auditLog,
   auditRoute,
   cardElementVerdict,
   computedOnVerdict,
@@ -30,6 +31,7 @@ import {
   FOCUSABLE_SET,
   insideClosedDetails,
   isPokerActionName,
+  journeysSkippedFor,
   keyboardVerdict,
   landedOnAgeGate,
   ROUTES,
@@ -439,6 +441,14 @@ describe('narrowing the route list', () => {
     );
   });
 
+  it('matches a full path with its query, and only that route', () => {
+    assert.ok(selectedRoutes(ROUTES, '/play').length >= 3);
+    assert.deepEqual(
+      selectedRoutes(ROUTES, '/play?state=decision').map((route) => route.path),
+      ['/play?state=decision'],
+    );
+  });
+
   it('matches nothing for an empty or unknown filter, which is not a pass', () => {
     assert.deepEqual(selectedRoutes(ROUTES, ''), []);
     assert.deepEqual(selectedRoutes(ROUTES, ' , '), []);
@@ -574,6 +584,39 @@ test('a control the first walk missed is reached on a second settled walk', asyn
   );
   assert.deepEqual(reach.misses, []);
   assert.equal(page.events.filter((event) => event === 'settle').length, 3);
+});
+
+const logSince = (start) => ({
+  warnings: auditLog.warnings.slice(start.warnings),
+  record: auditLog.record.slice(start.record),
+});
+const logMark = () => ({ warnings: auditLog.warnings.length, record: auditLog.record.length });
+
+test('a second walk is recorded as a warning, so a route that needed it does not look clean', async () => {
+  const mark = logMark();
+  await auditFocusReach(scriptedPage({ reachOnRetry: true }), 'Fixture');
+  const { warnings, record } = logSince(mark);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /^Fixture: focus walk repeated — the first walk missed 1 control\(s\)/u);
+  assert.deepEqual(
+    record.map(({ level, label }) => [level, label]),
+    [['warn', 'Fixture: focus walk repeated']],
+  );
+  const clean = logMark();
+  await auditFocusReach(scriptedPage(), 'Fixture');
+  assert.deepEqual(logSince(clean), { warnings: [], record: [] });
+});
+
+test('a narrowed run puts the skipped journeys in the Summary and the --json record', () => {
+  const mark = logMark();
+  assert.equal(journeysSkippedFor(null), false);
+  assert.deepEqual(logSince(mark), { warnings: [], record: [] });
+  assert.equal(journeysSkippedFor('/lab'), true);
+  const { warnings, record } = logSince(mark);
+  assert.deepEqual(warnings, ['Cross-route journeys — NOT run: --routes /lab narrowed this run']);
+  assert.deepEqual(record, [
+    { level: 'warn', label: 'Cross-route journeys', detail: 'NOT run: --routes /lab narrowed this run' },
+  ]);
 });
 
 test('a visible control that Tab cannot focus is still a miss after the retry', async () => {

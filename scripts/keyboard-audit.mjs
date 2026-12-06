@@ -54,6 +54,8 @@ const failures = [];
 const warnings = [];
 const notApplicable = [];
 const record = [];
+// Read by the tests, which check that a notice reaches the Summary and the --json record.
+export const auditLog = { warnings, record };
 
 const ok = (label, detail = '') => {
   passed += 1;
@@ -502,18 +504,23 @@ async function tabCensus(page) {
   return { ...walked, misses, checked: declared.length };
 }
 
-export async function auditFocusReach(page) {
+export async function auditFocusReach(page, title = 'route') {
   await page.evaluate(WAIT_FOR_ROUTE_PAINT);
   const first = await tabCensus(page);
+  if (first.misses.length === 0) return first;
   // A control that arrived behind focus could only be reached by walking the settled DOM again.
-  return first.misses.length === 0 ? first : await tabCensus(page);
+  warn(
+    `${title}: focus walk repeated`,
+    `the first walk missed ${first.misses.length} control(s), so the settled page was walked again`,
+  );
+  return await tabCensus(page);
 }
 
 export async function auditRoute(page, route) {
   section(`${route.title}  ${DIM}${route.path}${RESET}`);
   await page.goto(`${WEB_ORIGIN}${route.path}`, { settleDelay: 0 });
 
-  const reach = await auditFocusReach(page);
+  const reach = await auditFocusReach(page, route.title);
   const { stops, cycled } = reach;
   const unreachable = reach.misses;
 
@@ -1942,7 +1949,7 @@ async function playManualStepsByKeyboard(activateByLabel, waitFor) {
     bad('Private table: manual steps', '"Deal the next hand" was activated by keyboard and no hand started');
 }
 
-/** Paths in `filter` (comma-separated) select routes. Null keeps the full list. An empty filter matches nothing. */
+/** Paths in `filter` (comma-separated) select routes; null keeps all of them and an empty filter none. */
 export function selectedRoutes(routes, filter) {
   if (filter === null || filter === undefined) return routes;
   const wanted = filter
@@ -1953,6 +1960,13 @@ export function selectedRoutes(routes, filter) {
     const path = route.path.split('?')[0];
     return wanted.some((item) => item === route.path || item === path);
   });
+}
+
+/** A narrowed run skips the eight cross-route journeys, and says so in the Summary. */
+export function journeysSkippedFor(routeList) {
+  if (routeList === null) return false;
+  warn('Cross-route journeys', `NOT run: --routes ${routeList} narrowed this run`);
+  return true;
 }
 
 // `keyboard-audit.test.mjs` asserts every route wired to `checkPokerActions` declares `actionControls`.
@@ -2152,10 +2166,7 @@ async function main() {
           bad(`${route.title}: audit`, error instanceof Error ? error.message : String(error));
         }
       }
-      if (ROUTE_LIST !== null) {
-        console.log(`${YELLOW}  --routes narrowed this run: the cross-route journeys were NOT run.${RESET}`);
-        return;
-      }
+      if (journeysSkippedFor(ROUTE_LIST)) return;
       journeys += 8;
       try {
         await auditNarrowViewport(page);
