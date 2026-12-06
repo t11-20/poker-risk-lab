@@ -291,7 +291,7 @@ export const handListQuerySchema = {
   properties: {
     roomId: { type: 'string', pattern: ID_PATTERN },
     limit: { type: 'integer', minimum: 1, maximum: 50 },
-    // A cursor carries its ordering and key value, so it cannot be replayed against another `sort`.
+    // The route accepts a cursor only with the ordering that issued it.
     cursor: { type: 'string', maxLength: 160, pattern: '^[A-Za-z0-9_:.-]{1,160}$' },
     sort: { type: 'string', enum: [...HAND_SORTS] },
   },
