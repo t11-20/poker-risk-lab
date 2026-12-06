@@ -6,7 +6,7 @@
 export type ReviewTitleInput =
   | { readonly state: 'live' | 'sampled'; readonly handNumber: number }
   | { readonly state: 'missing' }
-  | { readonly state: 'unavailable'; readonly cause: 'unreachable' | 'signedOut' };
+  | { readonly state: 'unavailable'; readonly cause: 'unreachable' | 'signedOut' | 'busy' };
 
 /** The 404 body says "Page not found". The title says which kind of page it was. */
 export const HAND_NOT_FOUND_TITLE = 'Hand not found';
@@ -18,7 +18,7 @@ export function reviewPageMetadata(input: ReviewTitleInput): {
   switch (input.state) {
     case 'missing':
       return { title: HAND_NOT_FOUND_TITLE };
-    // The unavailable screen's own headline, so the title and the h1 agree.
+    // The unavailable screen's own headline, so the title and the h1 agree; `busy` shares unreachable's.
     case 'unavailable':
       return {
         title: input.cause === 'signedOut' ? 'This replay needs a session' : 'This hand could not be loaded',

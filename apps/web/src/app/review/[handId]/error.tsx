@@ -3,7 +3,8 @@
 /**
  * The hand replay's error boundary. An unreachable API never lands here, because the page renders a
  * fixture or an explanation instead. Next replaces a server error's message with a `digest`, so this
- * shows the digest and does not guess the cause.
+ * shows the digest and does not guess the cause. `retry()` re-fetches; `reset()` would re-render the
+ * same failed server payload.
  */
 
 import { Button } from '@prl/ui';
@@ -11,10 +12,10 @@ import type { ReactElement } from 'react';
 
 export default function HandReviewError({
   error,
-  reset,
+  retry,
 }: {
   readonly error: Error & { readonly digest?: string };
-  readonly reset: () => void;
+  readonly retry: () => void;
 }): ReactElement {
   return (
     <div className="prl-container">
@@ -35,7 +36,7 @@ export default function HandReviewError({
           </p>
         )}
         <div className="prl-btn-row">
-          <Button variant="primary" onClick={() => reset()}>
+          <Button variant="primary" onClick={() => retry()}>
             Try again
           </Button>
           <a className="prl-btn prl-btn--secondary" href="/review">

@@ -191,6 +191,7 @@ export type HandComparisonProblem =
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'not-found' }
   | { readonly kind: 'not-comparable'; readonly reason: string }
+  | { readonly kind: 'busy' }
   | { readonly kind: 'unavailable'; readonly detail: string };
 
 export type HandComparisonResult =
@@ -236,6 +237,7 @@ export async function loadHandComparison(
       typeof named === 'string' ? (NOT_COMPARABLE_REASONS[named] ?? error.message) : error.message;
     return { ok: false, problem: { kind: 'not-comparable', reason } };
   }
+  if (isRateLimited(error)) return { ok: false, problem: { kind: 'busy' } };
   return { ok: false, problem: { kind: 'unavailable', detail: error.message } };
 }
 
