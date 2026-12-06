@@ -16,6 +16,7 @@ import { createManualClock } from '../src/rooms/timers.ts';
 const CONFIG: TableConfig = { smallBlind: 5, bigBlind: 10, ante: 0, maxSeats: 3, actionTimeoutSeconds: 30 };
 const PLAYERS = ['usr_a', 'usr_b', 'usr_c'] as const;
 const ROOM = 'room_sd01';
+const REFUSED = { code: 'room_not_found_or_not_permitted' };
 
 /** A promise the case settles by hand, standing in for a statement still on the wire. */
 interface Held {
@@ -42,13 +43,18 @@ interface Harness {
   readonly registry: RoomRegistry;
   readonly events: string[];
   readonly clock: ReturnType<typeof createManualClock>;
-  readonly leases: { acquired: number; heartbeats: number };
+  readonly leases: { acquired: number; heartbeats: number; failing: boolean };
   /** What `server.ts` does once `shutdown()` resolves: every later statement fails. */
   closePool(): void;
 }
 
 function harness(options: {
   readonly holdStack?: Held;
+  /** Holds the first stack write of this room only. Any room's when omitted. */
+  readonly holdStackOf?: string;
+  readonly holdHandStarted?: Held;
+  /** Holds this room's lease acquisition, so its build is still in flight. */
+  readonly holdAcquire?: { readonly roomId: string; readonly hold: Held };
   readonly holdUnseat?: Held;
   readonly throwingProblemHook?: boolean;
 }): Harness {
@@ -61,9 +67,10 @@ function harness(options: {
     if (poolClosed) return Promise.reject(new Error('the pool is closed'));
     const text = strings.join('?').replace(/\s+/g, ' ').trim();
     if (text.startsWith('update prl.room_members')) {
-      stackWrites += 1;
       const user = String(values[2]);
-      if (stackWrites === 1 && options.holdStack !== undefined) {
+      const counted = options.holdStackOf === undefined || values[1] === options.holdStackOf;
+      if (counted) stackWrites += 1;
+      if (counted && stackWrites === 1 && options.holdStack !== undefined) {
         return options.holdStack.promise.then((rows) => {
           events.push(`stack ${user}`);
           return rows;
@@ -94,6 +101,7 @@ function harness(options: {
         left_at: null,
       }),
     seatMember: (_roomId: string, userId: string, seat: number) => {
+      events.push(`seat ${userId}`);
       seats.set(userId, seat);
       return Promise.resolve(`mem_${userId}`);
     },
@@ -111,15 +119,18 @@ function harness(options: {
     readUnits: () => Promise.resolve(100_000),
   } as unknown as RoomStore;
 
-  const leases = { acquired: 0, heartbeats: 0 };
+  const leases = { acquired: 0, heartbeats: 0, failing: false };
   const ownership: RoomOwnership = {
     ownerId: 'api_test_1_aaaaaaaa',
     acquire: (roomId): Promise<RoomLease | null> => {
       leases.acquired += 1;
-      return Promise.resolve({ roomId, fence: leases.acquired, acquiredAt: new Date() });
+      const lease = { roomId, fence: leases.acquired, acquiredAt: new Date() };
+      const hold = options.holdAcquire?.roomId === roomId ? options.holdAcquire.hold : null;
+      return hold === null ? Promise.resolve(lease) : hold.promise.then(() => lease);
     },
     heartbeat: (roomIds) => {
       leases.heartbeats += 1;
+      if (leases.failing) return Promise.reject(new Error('the database is unreachable'));
       return Promise.resolve(roomIds);
     },
     release: (roomId) => {
@@ -144,7 +155,17 @@ function harness(options: {
       stacksSettled: real.stacksSettled,
       roomStatusChanged: real.roomStatusChanged,
       handStarted: () => {
-        events.push('hand started');
+        const record = (): void => {
+          events.push('hand started');
+        };
+        if (options.holdHandStarted === undefined) {
+          record();
+          return Promise.resolve();
+        }
+        return options.holdHandStarted.promise.then(record);
+      },
+      actionsApplied: (_handId, actions) => {
+        events.push(`actions ${String(actions.length)}`);
         return Promise.resolve();
       },
       handCompleted: () => {
@@ -164,10 +185,10 @@ function harness(options: {
   };
 }
 
-function openRequest() {
+function openRequest(roomId = ROOM, players: readonly string[] = PLAYERS) {
   return {
     record: {
-      id: ROOM,
+      id: roomId,
       name: 'Shutdown probe',
       ownerUserId: PLAYERS[0],
       config: CONFIG,
@@ -175,23 +196,26 @@ function openRequest() {
       createdAt: '2026-08-17T12:00:00.000Z',
       closed: false,
     },
-    members: PLAYERS.map((userId) => ({ userId, displayName: userId, isBot: false, botProfile: null })),
+    members: players.map((userId) => ({ userId, displayName: userId, isBot: false, botProfile: null })),
   };
 }
 
-async function seatEveryone(registry: RoomRegistry) {
-  const room = await registry.open(openRequest());
-  for (const [seat, userId] of PLAYERS.entries()) {
-    await registry.sitAtTable(ROOM, { userId, displayName: userId }, seat);
+async function seatEveryone(registry: RoomRegistry, roomId = ROOM, players: readonly string[] = PLAYERS) {
+  const room = await registry.open(openRequest(roomId, players));
+  for (const [seat, userId] of players.entries()) {
+    await registry.sitAtTable(roomId, { userId, displayName: userId }, seat);
   }
   return room;
 }
 
 /** Plays one hand to the end by folding, so its settlement is queued behind the held write. */
-async function foldOutOneHand(room: Awaited<ReturnType<typeof seatEveryone>>): Promise<void> {
+async function foldOutOneHand(
+  room: Awaited<ReturnType<typeof seatEveryone>>,
+  players: readonly string[] = PLAYERS,
+): Promise<void> {
   await room.table.startHand();
-  for (let step = 0; step < PLAYERS.length; step += 1) {
-    const view = room.table.viewFor(PLAYERS[0]);
+  for (let step = 0; step < players.length; step += 1) {
+    const view = room.table.viewFor(players[0] ?? '');
     if (view === null || view.street === 'complete' || view.toAct === null) break;
     const actor = view.seats.find((entry) => entry.seat === view.toAct)?.playerId;
     assert.ok(actor !== undefined, 'the seat to act has a player');
@@ -301,4 +325,33 @@ it('waits for a freed seat to be written before giving the lease back (NEGATIVE 
   await shutdown.done;
   await flush();
   assert.deepEqual(shutdown.since(), [`unseat ${PLAYERS[2]}`, `lease released ${ROOM}`, 'shutdown resolved']);
+});
+
+it('refuses a request that arrives during the drain before it writes anything (NEGATIVE CONTROL)', {
+  timeout: 10_000,
+}, async () => {
+  const hold = held();
+  const probe = harness({ holdStack: hold });
+  const room = await seatEveryone(probe.registry);
+  await foldOutOneHand(room);
+  // A member with no seat, so a sit the room does not refuse reaches the durable seat write.
+  await room.table.stand(PLAYERS[2]);
+  await flush();
+
+  const shutdown = shutDown(probe);
+  await flush();
+  assert.equal(shutdown.resolved(), false, 'shutdown resolved with a settled hand still being written');
+
+  const principal = { userId: PLAYERS[2], displayName: PLAYERS[2] };
+  await assert.rejects(probe.registry.sitAtTable(ROOM, principal, 2), REFUSED);
+  await assert.rejects(probe.registry.openForMember(ROOM, PLAYERS[0]), REFUSED);
+  assert.throws(() => probe.registry.require(ROOM, PLAYERS[0]), REFUSED);
+  assert.deepEqual(
+    shutdown.since().filter((event) => event.startsWith('seat') || event.startsWith('unseat')),
+    [],
+    'a request wrote a seat during the drain',
+  );
+
+  hold.resolve();
+  await shutdown.done;
 });
