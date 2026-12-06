@@ -275,7 +275,7 @@ describe('the document and the rules describe the same alerts', () => {
     );
   });
 
-  it('every alert is listed in the index row for its runbook', () => {
+  it('each index row and the rules agree on the alerts for its runbook', () => {
     const declared = alertsInRulesFile(RULES);
     assert.ok(declared.size > 0, 'no alerts parsed out of the rules file');
     const directory = 'docs/production/runbooks/';
@@ -290,6 +290,19 @@ describe('the document and the rules describe the same alerts', () => {
       assert.ok(row, `${target}: no runbook index row for ${name}`);
       const alerts = row[2]?.trim().match(/^`\w+`(?:,\s*`\w+`)*/)?.[0];
       assert.ok(alerts?.split(/,\s*/).includes(`\`${name}\``), `${target}: index row is missing ${name}`);
+    }
+    for (const [, link, triggers] of rows) {
+      for (const [, name] of (triggers ?? '').matchAll(/`(\w+)`/g)) {
+        const target = /^\[[^\]]+\]\(([^)]+)\)$/.exec(link?.trim() ?? '')?.[1];
+        assert.ok(target, `${name}: invalid runbook index link ${link}`);
+        const rule = declared.get(name);
+        assert.ok(rule, `${target}: index row lists unknown alert ${name}`);
+        assert.equal(
+          rule.runbook,
+          `${directory}${target}`,
+          `${target}: index row lists ${name} for ${rule.runbook}`,
+        );
+      }
     }
   });
 });

@@ -100,13 +100,16 @@ This alert **should** follow a restart, and a revocation or expiry taking effect
 
 ## Recovery
 
+For `seat_not_restored`, check the `seat-entitlement` log entry for the room and seat. If it shows
+`freed: false`, use [stuck-seat.md](stuck-seat.md) to investigate the failed seat release.
+
 | Cause | Action |
 | --- | --- |
 | Class list missed people | `pnpm run enrolments grant --cohort <key> --by "<person>" --reference <ref> --expires <date> --file class.txt`. Takes effect on the next attempt; no restart, no deploy |
 | Cohort starts later than the lesson | fix the cohort's `--starts`. Check the timezone before assuming the date is wrong |
 | Enrolment expired mid-course | extend it, with a reference. An expiry that keeps needing extension is a course whose end date is wrong |
 | Deliberate revocation | nothing to fix. Record that the refusal was correct and close the ticket — this alert firing for a revoked place is the system working |
-| `seat_not_restored` after a revocation | nothing to fix. The chair was freed on purpose and the table is usable |
+| `seat_not_restored` after a revocation, with `freed: true` | record the refusal and close the ticket |
 | `seat_not_restored` with no enrolment change | do not re-grant to make it go away. Escalate; the seat was lost to a bug |
 | Enrolment is not required on this deployment at all | then `PRL_ENROLMENT_REQUIRED` is `enforced` when it should not be. That is a configuration decision, made deliberately, not a switch flipped during a ticket |
 
