@@ -183,6 +183,23 @@ export interface ComparedDecision {
   readonly commentary: string;
 }
 
+/**
+ * Why a hand cannot be compared, sent as `fields.hand` on `hand_not_comparable`. Each has its own
+ * sentence on the page, so a new reason without one fails the web typecheck.
+ *  - `hand-in-progress`: a comparison of a live hand would leak a model's cards.
+ *  - `hand-interrupted`: closed before it settled, so it has no result to compare.
+ *  - `no-legend-in-hand`: no seat was a modelled opponent this build can name.
+ *  - `not-reproducible`: the stored rows do not describe a hand this server can reproduce.
+ */
+export const COMPARISON_REFUSALS = [
+  'hand-in-progress',
+  'hand-interrupted',
+  'no-legend-in-hand',
+  'not-reproducible',
+] as const;
+
+export type ComparisonRefusal = (typeof COMPARISON_REFUSALS)[number];
+
 export interface HandComparison {
   readonly handId: string;
   readonly handNumber: number;

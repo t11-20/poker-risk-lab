@@ -5,7 +5,7 @@
  * state the model's action but nothing about why.
  */
 
-import type { HandComparison } from '@prl/contracts';
+import type { ComparisonRefusal, HandComparison } from '@prl/contracts';
 import {
   buildHandComparison,
   ComparisonError,
@@ -24,15 +24,6 @@ import {
   type ReviewAnalyser,
   wasInterrupted,
 } from './build-review.ts';
-
-/** Why a hand cannot be compared. Each becomes a distinct sentence on the page. */
-export type ComparisonRefusal =
-  /** The hand is still being played. A comparison of a live hand would leak a model's cards. */
-  | 'hand-in-progress'
-  /** No seat in this hand was a modelled opponent this build can name. */
-  | 'no-legend-in-hand'
-  /** The stored rows do not describe a hand this server can reproduce. */
-  | 'not-reproducible';
 
 export type ComparisonOutcome =
   | { readonly ok: true; readonly comparison: HandComparison }
@@ -72,7 +63,7 @@ export async function buildLegendComparison(input: BuildLegendComparisonInput): 
   if (wasInterrupted(input.hand.result)) {
     return {
       ok: false,
-      refusal: 'not-reproducible',
+      refusal: 'hand-interrupted',
       detail: 'the hand was interrupted before it settled, so it has no outcome to compare',
     };
   }

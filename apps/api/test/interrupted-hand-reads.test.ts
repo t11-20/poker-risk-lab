@@ -186,13 +186,13 @@ describe('a hand closed by a restart', { skip: DB_SKIP_REASON }, () => {
     assert.doesNotMatch(reason, /nobody showed/, reason);
   });
 
-  it('is refused by the Legends comparison as not reproducible', async () => {
+  it('is refused by the Legends comparison as interrupted', async () => {
     const { status, payload } = await get(`/api/v1/legends/hands/${live().handId}/comparison`);
     assert.equal(status, 409, payload);
     assert.equal(errorCodeOf(payload), 'hand_not_comparable');
     assert.equal(
       (JSON.parse(payload) as { error: { fields?: Record<string, string> } }).error.fields?.hand,
-      'not-reproducible',
+      'hand-interrupted',
     );
   });
 });
