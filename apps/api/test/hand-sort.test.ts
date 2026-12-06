@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import type { HandListResponse } from '@prl/contracts';
+import type { ApiError, HandListResponse } from '@prl/contracts';
 import { HAND_SORTS } from '@prl/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { SessionAccount } from '../src/auth/session.ts';
@@ -254,6 +254,31 @@ describe('GET /hands?sort=', { skip: DB_SKIP_REASON }, () => {
     assert.equal(response.statusCode, 400);
     assert.equal(errorCodeOf(response.payload), 'invalid_request');
   });
+
+  for (const [from, to, cursorEnding] of [
+    ['recent', 'oldest', /\.\d{6}Z$/u],
+    ['oldest', 'recent', /:oldest:null$/u],
+  ] as const) {
+    it(`refuses the ${from} cursor under ${to} and still pages ${from}`, async () => {
+      const context = live();
+      const first = await list(`sort=${from}&limit=3`);
+      assert.ok(first.nextCursor !== null);
+      const cursor = encodeURIComponent(first.nextCursor);
+      const response = await context.app.inject({
+        method: 'GET',
+        url: `/api/v1/hands?sort=${to}&limit=3&cursor=${cursor}`,
+        headers: { cookie: context.cookie },
+      });
+      assert.equal(response.statusCode, 400);
+      const { error } = response.json<ApiError>();
+      assert.equal(error.code, 'invalid_request');
+      assert.ok(error.fields?.['query.cursor']);
+
+      assert.match(first.nextCursor, cursorEnding);
+      const second = await list(`sort=${from}&limit=3&cursor=${cursor}`);
+      assert.deepEqual(numbersOf(second), EXPECTED[from].slice(3, 6));
+    });
+  }
 
   it('refuses a recency cursor replayed into a value ordering', async () => {
     const context = live();

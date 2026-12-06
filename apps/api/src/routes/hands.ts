@@ -65,14 +65,14 @@ function isRealInstant(key: string): boolean {
 export interface HandCursor {
   readonly handId: string;
   readonly startedAtKey: string;
-  /** Absent for `recent` and `oldest`, so the original two-part cursor still parses. */
+  /** Omitted for `recent` to keep existing two-part cursors valid. */
   readonly sort?: HandSort;
-  /** `null` means the row sits in the trailing block of unsettled hands, which the next page must know. */
+  /** For value orderings, `null` keeps the next page in the trailing block of unsettled hands. */
   readonly sortValue?: number | null;
 }
 
 /**
- * `<handId>:<startedAtKey>`, plus `:<sort>:<value>` for a keyed ordering.
+ * `<handId>:<startedAtKey>`, plus `:<sort>:<value>` for every ordering except `recent`.
  * The id goes first because `PATTERNS.ID` has no colon. The timestamp is a fixed 27 characters.
  * The ordering's name is included so a cursor replayed into another ordering is a 400.
  * To a client the cursor is opaque.
@@ -154,7 +154,6 @@ interface HandListQuery {
 type SqlFragment = ReturnType<Db>;
 
 interface HandOrdering {
-  readonly keyed: boolean;
   readonly keyOf: (row: HandListRow) => number | null;
   readonly orderBy: (sql: Db) => SqlFragment;
   /** `and <predicate>` for rows strictly after the cursor. */
@@ -163,21 +162,18 @@ interface HandOrdering {
 
 const HAND_ORDERINGS: Readonly<Record<HandSort, HandOrdering>> = {
   recent: {
-    keyed: false,
     keyOf: () => null,
     orderBy: (sql) => sql`order by h.started_at desc, h.id desc`,
     after: (sql, c) =>
       sql`and (h.started_at, h.id) < (${c.startedAtKey}::text::timestamptz, ${c.handId}::text)`,
   },
   oldest: {
-    keyed: false,
     keyOf: () => null,
     orderBy: (sql) => sql`order by h.started_at asc, h.id asc`,
     after: (sql, c) =>
       sql`and (h.started_at, h.id) > (${c.startedAtKey}::text::timestamptz, ${c.handId}::text)`,
   },
   'net-high': {
-    keyed: true,
     keyOf: (row) => row.hero_net,
     orderBy: (sql) => sql`order by s.net_result desc nulls last, h.started_at desc, h.id desc`,
     after: (sql, c) =>
@@ -189,7 +185,6 @@ const HAND_ORDERINGS: Readonly<Record<HandSort, HandOrdering>> = {
                       < (${c.sortValue}::int, ${c.startedAtKey}::text::timestamptz, ${c.handId}::text))`,
   },
   'net-low': {
-    keyed: true,
     keyOf: (row) => row.hero_net,
     orderBy: (sql) => sql`order by s.net_result asc nulls last, h.started_at asc, h.id asc`,
     after: (sql, c) =>
@@ -201,7 +196,6 @@ const HAND_ORDERINGS: Readonly<Record<HandSort, HandOrdering>> = {
                       > (${c.sortValue}::int, ${c.startedAtKey}::text::timestamptz, ${c.handId}::text))`,
   },
   'pot-high': {
-    keyed: true,
     keyOf: (row) => row.max_pot_after,
     orderBy: (sql) => sql`order by p.max_pot_after desc nulls last, h.started_at desc, h.id desc`,
     after: (sql, c) =>
@@ -352,12 +346,17 @@ function callerId(request: FastifyRequest): string {
   return requireSession(request).user.id;
 }
 
+function cursorSort(sort: HandSort): HandSort | undefined {
+  return sort === 'recent' ? undefined : sort;
+}
+
 /** `limit + 1` rows were fetched. The extra row is dropped, so `nextCursor` names this page's last row. */
 function buildListResponse(rows: readonly HandListRow[], limit: number, sort: HandSort): HandListResponse {
   const page = rows.slice(0, limit);
   const hasMore = rows.length > limit;
   const last = page[page.length - 1];
   const ordering = HAND_ORDERINGS[sort];
+  const tag = cursorSort(sort);
   return {
     hands: page.map((row) =>
       toHandSummary({ hand: row, heroNet: row.hero_net, maxPotAfter: row.max_pot_after }),
@@ -367,7 +366,7 @@ function buildListResponse(rows: readonly HandListRow[], limit: number, sort: Ha
         ? encodeCursor({
             handId: last.id,
             startedAtKey: last.started_at_key,
-            ...(ordering.keyed ? { sort, sortValue: ordering.keyOf(last) } : {}),
+            ...(tag === undefined ? {} : { sort: tag, sortValue: ordering.keyOf(last) }),
           })
         : null,
   };
@@ -377,8 +376,7 @@ function buildListResponse(rows: readonly HandListRow[], limit: number, sort: Ha
 function cursorFor(raw: string | undefined, sort: HandSort): HandCursor | null {
   if (raw === undefined) return null;
   const cursor = decodeCursor(raw);
-  const expected = HAND_ORDERINGS[sort].keyed ? sort : undefined;
-  if (cursor.sort !== expected) {
+  if (cursor.sort !== cursorSort(sort)) {
     throw new AppError('invalid_request', {
       fields: { 'query.cursor': `was issued for a different ordering than sort=${sort}` },
       logDetail: `cursor ordering ${String(cursor.sort)} does not match sort ${sort}`,
