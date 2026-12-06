@@ -1,7 +1,4 @@
-/**
- * Which spot the editor's URL names. The editor reads it from the URL on the client, because Back
- * restores the page Next rendered for the entry's first query, not for the `?id=` a save wrote after it.
- */
+/** Which spot the editor's URL names, and the address that names a saved spot. */
 
 import type { SavedSpot } from './spot.ts';
 import { editOf } from './spot-storage.ts';

@@ -124,6 +124,27 @@ function readsTheUrl(code: string): void {
     /window\.history\.replaceState\(null, '', spotAddress\(window\.location\.href, id\)\)/u,
     'the URL is not replaced with null state',
   );
+  // The call sites, not only the definitions: each is the bug path when it goes missing.
+  assert.match(
+    bodyOf(code, 'const duplicate = (): void => {'),
+    /showSpotUrl\(next\.saved\.id\)/u,
+    'Duplicate leaves the URL naming the built-in',
+  );
+  assert.match(
+    bodyOf(code, 'const save = (): void => {'),
+    /if \(!builtIn\) showSpotUrl\(next\.saved\.id\)/u,
+    'Save of a new spot leaves the URL without its id',
+  );
+  assert.match(code, /savedFor\(target, library\.spots\)/u, 'the load ignores the target the URL named');
+}
+
+/** The source of one arrow function, from its opening line to the next top-level `};`. */
+function bodyOf(code: string, opening: string): string {
+  const start = code.indexOf(opening);
+  assert.ok(start >= 0, `the editor no longer has ${opening}`);
+  const end = code.indexOf('\n  };', start);
+  assert.ok(end > start, `${opening} has no end`);
+  return code.slice(start, end);
 }
 
 describe('the editor reads its spot from the URL and changes it without a request', () => {
@@ -143,6 +164,9 @@ describe('the editor reads its spot from the URL and changes it without a reques
         'router.replace(spotAddress(window.location.href, id), { scroll: false })',
       ),
       source.replace('const query = useSearchParams();', 'const query = new URLSearchParams();'),
+      source.replace('    take(next.saved);\n    showSpotUrl(next.saved.id);', '    take(next.saved);'),
+      source.replace('if (!builtIn) showSpotUrl(next.saved.id);', ''),
+      source.replace('savedFor(target, library.spots)', "savedFor({ mode: 'new' }, library.spots)"),
     ];
     for (const mutant of mutants) {
       assert.notEqual(mutant, source, 'the negative control changed nothing');
