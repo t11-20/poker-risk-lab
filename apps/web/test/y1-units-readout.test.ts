@@ -121,6 +121,16 @@ describe('the units badge shows no figure when it has not been told one', () => 
     .filter((line) => !/^\s*(?:\*|\/\/|\/\*)/u.test(line))
     .join('\n');
 
+  it('says aria-busy on the units readout until every session read has answered', () => {
+    // The gates' settle rule waits on this marker; without it they measure the header mid-read.
+    assert.match(code, /const \[reading, setReading\] = useState\(true\);/u);
+    assert.match(code, /inFlight -= 1;\s*if \(mounted\) setReading\(inFlight > 0\);/u);
+    assert.match(
+      code,
+      /<span className="prl-shell__units-scope" aria-busy=\{reading \? true : undefined\}>/u,
+    );
+  });
+
   it('no longer lets a failed session read leave the bundled figure standing', () => {
     // Scoped to the session read. The same early return is correct in the scenario-count effect.
     assert.doesNotMatch(

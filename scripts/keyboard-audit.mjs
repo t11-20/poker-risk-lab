@@ -21,6 +21,7 @@ import {
   AGE_GATE_MINIMUM_CEILING,
   AGE_GATE_PATH,
 } from '../apps/web/src/lib/age-gate.ts';
+import { settledPaintSource } from './check-contrast.mjs';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 
@@ -36,6 +37,9 @@ const START = args.includes('--start');
 const WITH_API = args.includes('--with-api');
 const API_ORIGIN = flag('--api', process.env['PRL_API_ORIGIN'] ?? 'http://127.0.0.1:3001');
 const READY_TIMEOUT_SECONDS = Number(flag('--ready-timeout', '120'));
+// Narrowing is for rechecking routes. The cross-route journeys run only with the full list.
+const ROUTE_LIST = args.includes('--routes') ? flag('--routes', '') : null;
+const ROUTE_VIEWPORT = { width: 1440, height: 900 };
 
 const RED = '\u001b[31m';
 const GREEN = '\u001b[32m';
@@ -50,6 +54,8 @@ const failures = [];
 const warnings = [];
 const notApplicable = [];
 const record = [];
+// Read by the tests, which check that a notice reaches the Summary and the --json record.
+export const auditLog = { warnings, record };
 
 const ok = (label, detail = '') => {
   passed += 1;
@@ -225,7 +231,7 @@ class Page {
     await delay(30);
   }
 
-  async goto(url) {
+  async goto(url, { settleDelay = 250 } = {}) {
     await this.send('Page.navigate', { url });
     const requested = new URL(url).pathname;
     // `next start` streams, so `load` can fire before the client bundle attaches its handlers.
@@ -246,7 +252,7 @@ class Page {
         );
       }
       if (state.url.startsWith(url.split('?')[0])) {
-        await delay(250);
+        if (settleDelay > 0) await delay(settleDelay);
         return;
       }
     }
@@ -258,9 +264,17 @@ class Page {
   }
 }
 
-const DESCRIBE_ACTIVE = `(() => {
+function stampTabStop(el, root) {
+  if (el.dataset === undefined || el.dataset.prlKb !== undefined) return;
+  const next = Number(root.dataset.prlKbNext ?? '0') + 1;
+  el.dataset.prlKb = String(next);
+  root.dataset.prlKbNext = String(next);
+}
+
+const describeActive = (stamp) => `(() => {
   const el = document.activeElement;
   if (el === null || el === document.body) return { tag: 'body', name: '', id: '', path: 'body' };
+  ${stamp ? `(${stampTabStop})(el, document.documentElement);` : ''}
   const name = (
     el.getAttribute('aria-label') ??
     (el.getAttribute('aria-labelledby') !== null
@@ -287,20 +301,23 @@ const DESCRIBE_ACTIVE = `(() => {
     name,
     id: el.id,
     path,
-    // The stable identity the reachability comparison uses. The path above is kept for the human
-    // reading the report and is deliberately NOT what anything is decided on. See STAMP_FOCUSABLE.
+    // The stable identity the reachability comparison uses. The path is for the reader of the report.
     stamp: el.dataset === undefined ? null : (el.dataset.prlKb ?? null),
     inMain: document.getElementById('prl-main')?.contains(el) === true,
     docIndex: [...document.querySelectorAll('*')].indexOf(el),
   };
 })()`;
 
+export const DESCRIBE_ACTIVE = describeActive(false);
+// Assign the identity in the same read that records focus, even if the node just mounted.
+export const DESCRIBE_TAB_STOP = describeActive(true);
+
 /**
  * Whether focusing this element changed anything visible. It compares the element and its first
  * few ancestors focused against blurred, because `lab.css` draws the ring on the card while the
  * focused link itself has `outline: none`. Reading only the focused node gave 36 false failures.
  */
-const FOCUS_STYLE = `(() => {
+export const FOCUS_STYLE = `(() => {
   const el = document.activeElement;
   if (el === null || el === document.body) return null;
 
@@ -337,7 +354,7 @@ const FOCUS_STYLE = `(() => {
 })()`;
 
 // Built from the standard focusable selector and filtered by visibility.
-const FOCUSABLE_SET = `(() => {
+export const FOCUSABLE_SET = `(() => {
   const SELECTOR = [
     'a[href]', 'button', 'input', 'select', 'textarea', 'summary',
     '[tabindex]', '[contenteditable="true"]',
@@ -429,7 +446,7 @@ const ACTION_CONTROLS = `(() => {
 
 // Identity is a stamp, not a DOM path, because a client render that mounts or unmounts a node shifts
 // sibling indices. Idempotent.
-const STAMP_FOCUSABLE = `(() => {
+export const STAMP_FOCUSABLE = `(() => {
   const SELECTOR = [
     'a[href]', 'button', 'input', 'select', 'textarea', 'summary',
     '[tabindex]', '[contenteditable="true"]',
@@ -452,35 +469,54 @@ async function resetFocus(page) {
 }
 
 // The cap is the trap detector.
-async function tabWalk(page, { limit = 120 } = {}) {
+async function tabWalk(page) {
   await resetFocus(page);
   const stops = [];
-  let firstPath = null;
-  for (let step = 0; step < limit; step += 1) {
+  for (let step = 0; step < 120; step += 1) {
     await page.press('Tab');
-    const active = await page.evaluate(DESCRIBE_ACTIVE);
+    const active = await page.evaluate(DESCRIBE_TAB_STOP);
     if (active.tag === 'body') {
       // Focus left for the browser UI. That completes a cycle.
-      if (firstPath !== null) return { stops, cycled: true };
+      if (stops.length > 0) return { stops, cycled: true };
       continue;
     }
+    const first = stops[0];
+    if (first !== undefined && (active.stamp ?? active.path) === (first.stamp ?? first.path)) {
+      return { stops, cycled: true };
+    }
     const style = await page.evaluate(FOCUS_STYLE);
-    if (firstPath === null) firstPath = active.path;
-    else if (active.path === firstPath) return { stops, cycled: true };
     stops.push({ ...active, focus: style });
   }
   return { stops, cycled: false };
 }
 
-async function auditRoute(page, route) {
-  section(`${route.title}  ${DIM}${route.path}${RESET}`);
-  await page.goto(`${WEB_ORIGIN}${route.path}`);
+const WAIT_FOR_ROUTE_PAINT = settledPaintSource(ROUTE_VIEWPORT.width);
 
+async function tabCensus(page) {
   await page.evaluate(STAMP_FOCUSABLE);
-  const { stops, cycled } = await tabWalk(page);
-  // Re-stamp and read the set after the walk, so it matches the DOM the walk saw.
+  const walked = await tabWalk(page);
+  // The worker can commit while Tab is moving. Census the controls only after that paint settles.
+  await page.evaluate(WAIT_FOR_ROUTE_PAINT);
   await page.evaluate(STAMP_FOCUSABLE);
   const declared = await page.evaluate(FOCUSABLE_SET);
+  const reached = new Set(walked.stops.map((stop) => stop.stamp).filter((stamp) => stamp !== null));
+  const misses = declared.filter((entry) => !reached.has(entry.stamp));
+  return { ...walked, misses, checked: declared.length };
+}
+
+// One walk of the settled page. A miss is a failure, not a retry: refusing beats a second chance.
+export async function auditFocusReach(page) {
+  await page.evaluate(WAIT_FOR_ROUTE_PAINT);
+  return await tabCensus(page);
+}
+
+export async function auditRoute(page, route) {
+  section(`${route.title}  ${DIM}${route.path}${RESET}`);
+  await page.goto(`${WEB_ORIGIN}${route.path}`, { settleDelay: 0 });
+
+  const reach = await auditFocusReach(page);
+  const { stops, cycled } = reach;
+  const unreachable = reach.misses;
 
   if (stops.length === 0) {
     bad(`${route.title}: tab order`, 'Tab reached no control at all on this page');
@@ -496,10 +532,8 @@ async function auditRoute(page, route) {
     );
   }
 
-  const reached = new Set(stops.map((stop) => stop.stamp).filter((stamp) => stamp !== null));
-  const unreachable = declared.filter((entry) => entry.stamp === null || !reached.has(entry.stamp));
   if (unreachable.length === 0) {
-    ok(`${route.title}: every focusable control is reachable`, `${declared.length} checked`);
+    ok(`${route.title}: every focusable control is reachable`, `${reach.checked} checked`);
   } else {
     bad(
       `${route.title}: unreachable controls`,
@@ -1909,6 +1943,41 @@ async function playManualStepsByKeyboard(activateByLabel, waitFor) {
     bad('Private table: manual steps', '"Deal the next hand" was activated by keyboard and no hand started');
 }
 
+/** Paths in `filter` (comma-separated) select routes; null keeps all of them and an empty filter none. */
+export function selectedRoutes(routes, filter) {
+  if (filter === null || filter === undefined) return routes;
+  const wanted = filter
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
+  return routes.filter((route) => {
+    const path = route.path.split('?')[0];
+    return wanted.some((item) => item === route.path || item === path);
+  });
+}
+
+/**
+ * The settle rule waits out every animation, and a decorative turn ring drains for up to 30 s. The
+ * journeys run without it, because the live table plays differently under reduced motion.
+ */
+export async function withReducedMotion(page, run) {
+  await page.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
+  try {
+    return await run();
+  } finally {
+    await page.send('Emulation.setEmulatedMedia', { features: [] });
+  }
+}
+
+/** A narrowed run skips the cross-route journeys, and says so in the Summary. */
+export function journeysSkippedFor(routeList) {
+  if (routeList === null) return false;
+  warn('Cross-route journeys', `NOT run: --routes ${routeList} narrowed this run`);
+  return true;
+}
+
 // `keyboard-audit.test.mjs` asserts every route wired to `checkPokerActions` declares `actionControls`.
 export const ROUTES = [
   { title: 'Onboarding (home)', path: '/' },
@@ -1961,6 +2030,11 @@ async function withPage(run) {
     await page.send('Network.enable');
     for (const cookie of ageDeclarationCookies(WEB_ORIGIN)) await page.send('Network.setCookie', cookie);
     try {
+      await page.send('Emulation.setDeviceMetricsOverride', {
+        ...ROUTE_VIEWPORT,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
       await run(page);
     } finally {
       page.close();
@@ -2082,21 +2156,29 @@ async function main() {
     }
 
     // A sweep of nothing is not a pass.
-    if (ROUTES.length === 0) {
-      throw new Error('the route list is empty, so this run would audit no page at all');
+    const routes = selectedRoutes(ROUTES, ROUTE_LIST);
+    if (routes.length === 0) {
+      throw new Error(
+        ROUTE_LIST === null
+          ? 'the route list is empty, so this run would audit no page at all'
+          : `--routes ${ROUTE_LIST} matched nothing in the audit route list`,
+      );
     }
 
     let journeys = 0;
     await withPage(async (page) => {
-      for (const route of ROUTES) {
-        journeys += 1;
-        try {
-          await auditRoute(page, route);
-        } catch (error) {
-          bad(`${route.title}: audit`, error instanceof Error ? error.message : String(error));
+      await withReducedMotion(page, async () => {
+        for (const route of routes) {
+          journeys += 1;
+          try {
+            await auditRoute(page, route);
+          } catch (error) {
+            bad(`${route.title}: audit`, error instanceof Error ? error.message : String(error));
+          }
         }
-      }
-      journeys += 8;
+      });
+      if (journeysSkippedFor(ROUTE_LIST)) return;
+      journeys += 10;
       try {
         await auditNarrowViewport(page);
       } catch (error) {

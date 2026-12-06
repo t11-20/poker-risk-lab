@@ -9,7 +9,8 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describe, it } from 'node:test';
+import { describe, it, test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import {
   AGE_GATE_COOKIE_NAMES,
   AGE_GATE_MINIMUM_CEILING,
@@ -19,13 +20,24 @@ import {
 import {
   actionControlName,
   ageDeclarationCookies,
+  auditFocusReach,
+  auditLog,
+  auditRoute,
   cardElementVerdict,
   computedOnVerdict,
+  DESCRIBE_ACTIVE,
+  DESCRIBE_TAB_STOP,
+  FOCUS_STYLE,
+  FOCUSABLE_SET,
   insideClosedDetails,
   isPokerActionName,
+  journeysSkippedFor,
   keyboardVerdict,
   landedOnAgeGate,
   ROUTES,
+  STAMP_FOCUSABLE,
+  selectedRoutes,
+  withReducedMotion,
 } from './keyboard-audit.mjs';
 
 // Not a DOM node, because the matcher also runs stringified in the page.
@@ -412,4 +424,256 @@ describe('where the deferred figures were computed', () => {
     assert.match(computedOnVerdict({ marks: ['worker'], pending: 1 }, 'worker') ?? '', /never arrived/u);
     assert.match(computedOnVerdict({ marks: [], pending: 0 }, 'worker') ?? '', /nothing was checked/u);
   });
+});
+
+describe('narrowing the route list', () => {
+  it('keeps every route when no filter is given', () => {
+    assert.equal(selectedRoutes(ROUTES, null).length, ROUTES.length);
+    assert.ok(ROUTES.length >= 12, `only ${ROUTES.length} route(s) are audited`);
+  });
+
+  it('matches a path with or without its query', () => {
+    const editor = selectedRoutes(ROUTES, '/lab/spots/edit');
+    assert.equal(editor.length, 1);
+    assert.equal(editor[0].path, '/lab/spots/edit?from=fl-same-cards-under-the-gun');
+    assert.deepEqual(
+      selectedRoutes(ROUTES, '/lab/fl-same-cards-under-the-gun').map((route) => route.path),
+      ['/lab/fl-same-cards-under-the-gun'],
+    );
+  });
+
+  it('matches a full path with its query, and only that route', () => {
+    assert.ok(selectedRoutes(ROUTES, '/play').length >= 3);
+    assert.deepEqual(
+      selectedRoutes(ROUTES, '/play?state=decision').map((route) => route.path),
+      ['/play?state=decision'],
+    );
+  });
+
+  it('matches nothing for an empty or unknown filter, which is not a pass', () => {
+    assert.deepEqual(selectedRoutes(ROUTES, ''), []);
+    assert.deepEqual(selectedRoutes(ROUTES, ' , '), []);
+    assert.deepEqual(selectedRoutes(ROUTES, '/missing'), []);
+  });
+
+  it('matches a whole path, never a prefix of one', () => {
+    assert.deepEqual(selectedRoutes(ROUTES, '/lab/fl'), []);
+    assert.deepEqual(
+      selectedRoutes(ROUTES, '/lab').map((route) => route.path),
+      ['/lab'],
+    );
+  });
+});
+
+function scriptedPage({
+  mountDuringWalk = false,
+  reachOnRetry = false,
+  busyFrom = Number.POSITIVE_INFINITY,
+  inert = false,
+  bannerAfterFirstTab = false,
+} = {}) {
+  const events = [];
+  const root = { dataset: {} };
+  const body = { tagName: 'BODY', parentElement: root, children: [] };
+  root.children = [body];
+  const button = (name) => ({
+    tagName: 'BUTTON',
+    id: name,
+    textContent: name,
+    dataset: {},
+    parentElement: body,
+    getAttribute: () => null,
+  });
+  const skip = button('Skip');
+  const late = button('Late');
+  body.children = mountDuringWalk ? [skip] : [skip, late];
+  const controls = () => body.children.filter((element) => element.tagName === 'BUTTON');
+  let focus = body;
+  let settlements = 0;
+  let presses = 0;
+  const document = {
+    documentElement: root,
+    body,
+    get activeElement() {
+      return focus;
+    },
+    getElementById: () => null,
+    querySelectorAll: () => body.children,
+  };
+  return {
+    events,
+    goto() {
+      events.push('navigate');
+    },
+    press(key) {
+      assert.equal(key, 'Tab');
+      events.push('tab');
+      presses += 1;
+      if (mountDuringWalk && !body.children.includes(late)) body.children.push(late);
+      // A node mounted ahead of the first stop shifts every sibling index, so its DOM path changes.
+      if (bannerAfterFirstTab && presses === 2) {
+        body.children.unshift({ tagName: 'DIV', dataset: {}, parentElement: body, children: [] });
+      }
+      const canReach = !inert && (!reachOnRetry || settlements >= 2);
+      const order = canReach ? controls() : [skip];
+      focus = order[(order.indexOf(focus) + 1) % order.length];
+    },
+    evaluate(expression) {
+      if (expression.includes('async function waitForSettledPaint')) {
+        events.push('settle');
+        settlements += 1;
+        if (settlements >= busyFrom)
+          throw new Error('content is still loading: section.prl-spot-editor__result');
+        return true;
+      }
+      if (expression.includes('scrollTo')) {
+        focus = body;
+        return null;
+      }
+      if (expression === STAMP_FOCUSABLE) {
+        events.push('stamp');
+        for (const element of controls()) {
+          if (element.dataset.prlKb !== undefined) continue;
+          const next = String(Number(root.dataset.prlKbNext ?? '0') + 1);
+          root.dataset.prlKbNext = next;
+          element.dataset.prlKb = next;
+        }
+        return null;
+      }
+      if (expression === FOCUSABLE_SET) {
+        return controls().map((element) => ({ path: element.id, stamp: element.dataset.prlKb ?? null }));
+      }
+      if (expression === FOCUS_STYLE) return { visible: true };
+      if (expression === DESCRIBE_ACTIVE || expression === DESCRIBE_TAB_STOP) {
+        return runInNewContext(expression, { document });
+      }
+      throw new Error(`unexpected evaluate: ${expression.slice(0, 60)}`);
+    },
+  };
+}
+
+test('a control focused before the census stamps it counts on the first walk', async () => {
+  const page = scriptedPage({ mountDuringWalk: true });
+  const reach = await auditFocusReach(page);
+  assert.deepEqual(
+    reach.stops.map(({ name }) => name),
+    ['Skip', 'Late'],
+  );
+  assert.deepEqual(reach.misses, []);
+  assert.equal(page.events.filter((event) => event === 'settle').length, 2);
+  assert.equal(page.events.filter((event) => event === 'stamp').length, 2);
+  assert.deepEqual(page.events.slice(0, 3), ['settle', 'stamp', 'tab']);
+});
+
+test('the walk recognises its first stop by stamp after a mount shifts its DOM path', async () => {
+  const page = scriptedPage({ bannerAfterFirstTab: true });
+  const reach = await auditFocusReach(page);
+  assert.equal(reach.cycled, true);
+  assert.deepEqual(
+    reach.stops.map(({ name }) => name),
+    ['Skip', 'Late'],
+  );
+  assert.equal(page.events.filter((event) => event === 'tab').length, 3);
+});
+
+test('a control the walk missed is reported, not retried', async () => {
+  const page = scriptedPage({ reachOnRetry: true });
+  const reach = await auditFocusReach(page);
+  assert.deepEqual(
+    reach.misses.map(({ path }) => path),
+    ['Late'],
+  );
+  assert.equal(page.events.filter((event) => event === 'settle').length, 2);
+});
+
+const logSince = (start) => ({
+  warnings: auditLog.warnings.slice(start.warnings),
+  record: auditLog.record.slice(start.record),
+});
+const logMark = () => ({ warnings: auditLog.warnings.length, record: auditLog.record.length });
+
+test('a narrowed run puts the skipped journeys in the Summary and the --json record', () => {
+  const mark = logMark();
+  assert.equal(journeysSkippedFor(null), false);
+  assert.deepEqual(logSince(mark), { warnings: [], record: [] });
+  assert.equal(journeysSkippedFor('/lab'), true);
+  const { warnings, record } = logSince(mark);
+  assert.deepEqual(warnings, ['Cross-route journeys — NOT run: --routes /lab narrowed this run']);
+  assert.deepEqual(record, [
+    { level: 'warn', label: 'Cross-route journeys', detail: 'NOT run: --routes /lab narrowed this run' },
+  ]);
+});
+
+test('a visible control that Tab cannot focus is a miss', async () => {
+  const page = scriptedPage({ inert: true });
+  const reach = await auditFocusReach(page);
+  assert.deepEqual(
+    reach.misses.map(({ path }) => path),
+    ['Late'],
+  );
+  assert.equal(reach.cycled, true);
+  assert.equal(page.events.filter((event) => event === 'settle').length, 2);
+});
+
+test('a control that mounts during the walk and Tab cannot reach is still a miss', async () => {
+  const page = scriptedPage({ mountDuringWalk: true, inert: true });
+  const reach = await auditFocusReach(page);
+  assert.deepEqual(
+    reach.misses.map(({ path }) => path),
+    ['Late'],
+  );
+});
+
+test('a completed walk fails if the page became busy while Tab was moving', async () => {
+  const page = scriptedPage({ busyFrom: 2 });
+  await assert.rejects(auditFocusReach(page), /content is still loading: section\.prl-spot-editor__result/u);
+  assert.equal(page.events.at(-1), 'settle');
+});
+
+test('the route audit names the busy region and never starts a Tab walk when settlement fails', async () => {
+  const page = scriptedPage({ busyFrom: 1 });
+  await assert.rejects(
+    auditRoute(page, { title: 'Fixture', path: '/fixture' }),
+    /content is still loading: section\.prl-spot-editor__result/u,
+  );
+  assert.deepEqual(page.events, ['navigate', 'settle']);
+});
+
+test('the route audits run under reduced motion, which is cleared even when one throws', async () => {
+  const sent = [];
+  const page = { send: async (method, params) => sent.push([method, params]) };
+  const reduce = [
+    'Emulation.setEmulatedMedia',
+    { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] },
+  ];
+  const clear = ['Emulation.setEmulatedMedia', { features: [] }];
+  assert.equal(
+    await withReducedMotion(page, () => {
+      assert.deepEqual(sent, [reduce]);
+      return 'audited';
+    }),
+    'audited',
+  );
+  assert.deepEqual(sent, [reduce, clear]);
+  sent.length = 0;
+  await assert.rejects(
+    withReducedMotion(page, () => {
+      throw new Error('route failed');
+    }),
+    /route failed/u,
+  );
+  assert.deepEqual(sent, [reduce, clear]);
+});
+
+test('the gate wraps its route loop, and only its route loop, in reduced motion', () => {
+  const source = readFileSync(new URL('./keyboard-audit.mjs', import.meta.url), 'utf8');
+  const wrapped = source.indexOf('await withReducedMotion(page, async () => {');
+  assert.notEqual(wrapped, -1, 'the route loop no longer runs under reduced motion');
+  const routeLoop = source.indexOf('await auditRoute(page, route);', wrapped);
+  const journeys = source.indexOf('if (journeysSkippedFor(ROUTE_LIST)) return;', wrapped);
+  const closed = source.indexOf('});', routeLoop);
+  assert.ok(
+    routeLoop > wrapped && closed < journeys,
+    'the journeys must run after reduced motion is cleared',
+  );
 });
