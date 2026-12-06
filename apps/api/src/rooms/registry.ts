@@ -1229,6 +1229,8 @@ export class RoomRegistry {
     await Promise.allSettled(rooms.map((room) => room.drained()));
     this.closeAll();
     await this.releaseQueue;
+    // Only the drain refuses opens; a registry still used afterwards (tests) opens rooms as before.
+    this.shuttingDown = false;
   }
 
   get size(): number {
