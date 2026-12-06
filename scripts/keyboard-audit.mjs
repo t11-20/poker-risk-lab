@@ -1962,6 +1962,21 @@ export function selectedRoutes(routes, filter) {
   });
 }
 
+/**
+ * The settle rule waits out every animation, and a decorative turn ring drains for up to 30 s. The
+ * journeys run without it, because the live table plays differently under reduced motion.
+ */
+export async function withReducedMotion(page, run) {
+  await page.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
+  try {
+    return await run();
+  } finally {
+    await page.send('Emulation.setEmulatedMedia', { features: [] });
+  }
+}
+
 /** A narrowed run skips the eight cross-route journeys, and says so in the Summary. */
 export function journeysSkippedFor(routeList) {
   if (routeList === null) return false;
@@ -2158,14 +2173,16 @@ async function main() {
 
     let journeys = 0;
     await withPage(async (page) => {
-      for (const route of routes) {
-        journeys += 1;
-        try {
-          await auditRoute(page, route);
-        } catch (error) {
-          bad(`${route.title}: audit`, error instanceof Error ? error.message : String(error));
+      await withReducedMotion(page, async () => {
+        for (const route of routes) {
+          journeys += 1;
+          try {
+            await auditRoute(page, route);
+          } catch (error) {
+            bad(`${route.title}: audit`, error instanceof Error ? error.message : String(error));
+          }
         }
-      }
+      });
       if (journeysSkippedFor(ROUTE_LIST)) return;
       journeys += 8;
       try {

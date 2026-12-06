@@ -37,6 +37,7 @@ import {
   ROUTES,
   STAMP_FOCUSABLE,
   selectedRoutes,
+  withReducedMotion,
 } from './keyboard-audit.mjs';
 
 // Not a DOM node, because the matcher also runs stringified in the page.
@@ -652,4 +653,43 @@ test('the route audit names the busy region and never starts a Tab walk when set
     /content is still loading: section\.prl-spot-editor__result/u,
   );
   assert.deepEqual(page.events, ['navigate', 'settle']);
+});
+
+test('the route audits run under reduced motion, which is cleared even when one throws', async () => {
+  const sent = [];
+  const page = { send: async (method, params) => sent.push([method, params]) };
+  const reduce = [
+    'Emulation.setEmulatedMedia',
+    { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] },
+  ];
+  const clear = ['Emulation.setEmulatedMedia', { features: [] }];
+  assert.equal(
+    await withReducedMotion(page, async () => {
+      assert.deepEqual(sent, [reduce]);
+      return 'audited';
+    }),
+    'audited',
+  );
+  assert.deepEqual(sent, [reduce, clear]);
+  sent.length = 0;
+  await assert.rejects(
+    withReducedMotion(page, async () => {
+      throw new Error('route failed');
+    }),
+    /route failed/u,
+  );
+  assert.deepEqual(sent, [reduce, clear]);
+});
+
+test('the gate wraps its route loop, and only its route loop, in reduced motion', () => {
+  const source = readFileSync(new URL('./keyboard-audit.mjs', import.meta.url), 'utf8');
+  const wrapped = source.indexOf('await withReducedMotion(page, async () => {');
+  assert.notEqual(wrapped, -1, 'the route loop no longer runs under reduced motion');
+  const routeLoop = source.indexOf('await auditRoute(page, route);', wrapped);
+  const journeys = source.indexOf('if (journeysSkippedFor(ROUTE_LIST)) return;', wrapped);
+  const closed = source.indexOf('});', routeLoop);
+  assert.ok(
+    routeLoop > wrapped && closed < journeys,
+    'the journeys must run after reduced motion is cleared',
+  );
 });
