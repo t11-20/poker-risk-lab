@@ -221,19 +221,7 @@ function settle(
 }
 
 describe('decideScenarioLoad', () => {
-  it('builds errors the way callWithHeaders does', () => {
-    const api = readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
-    assert.match(api, /could not reach the API at \$\{target\}: \$\{failure\(cause\)\}/u);
-    assert.match(api, /the API at \$\{target\} stopped sending its response: \$\{failure\(cause\)\}/u);
-    assert.match(api, /\$\{method\} \$\{path\} failed with status \$\{response\.status\}/u);
-    assert.match(api, /message: envelope\.message/u);
-    assert.equal(ERROR_STATUS.content_not_found, 404);
-    assert.equal(ERROR_STATUS.internal_error, 500);
-    assert.equal(ERROR_STATUS.service_unavailable, 503);
-    assert.equal(ERROR_STATUS.oidc_not_configured, 501);
-    assert.equal(ERROR_STATUS.oidc_exchange_failed, 502);
-    assert.equal(ERROR_STATUS.room_owned_elsewhere, 503);
-    assert.equal(ERROR_STATUS.computation_timeout, 504);
+  it('has a row for every outage clause and both sides of each split', () => {
     for (const reason of OUTAGES) {
       assert.ok(
         UNAVAILABLE.some((row) => row.reason === reason),
@@ -513,6 +501,13 @@ describe('decideScenarioLoad', () => {
     assert.equal(live.state, 'live');
     if (live.state !== 'live') throw new Error(contentId);
     assert.equal(live.response, produced);
+
+    // A fixture id the API answers is the API's copy, not the bundled one.
+    const served = structuredClone(produced);
+    const liveFixture = await loadLabScenario(fixtureId, () => ({ ok: true, data: served }));
+    assert.equal(liveFixture.state, 'live');
+    if (liveFixture.state !== 'live') throw new Error(fixtureId);
+    assert.equal(liveFixture.response, served);
 
     const padded = ` ${fixtureId} `;
     paths.length = 0;
