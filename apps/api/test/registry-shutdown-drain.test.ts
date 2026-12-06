@@ -355,3 +355,65 @@ it('refuses a request that arrives during the drain before it writes anything (N
   hold.resolve();
   await shutdown.done;
 });
+
+it('stops the bots and the turn timer of a hand still being played (NEGATIVE CONTROL)', {
+  timeout: 10_000,
+}, async () => {
+  const hold = held();
+  const probe = harness({ holdHandStarted: hold });
+  const room = await probe.registry.open(openRequest());
+  const BOT_SEAT = 1;
+  await probe.registry.seatBot(
+    ROOM,
+    {
+      userId: 'usr_bot',
+      displayName: 'Bot',
+      seat: BOT_SEAT,
+      profileId: 'calling-station',
+      difficulty: 'educational',
+      seed: 1,
+    },
+    'mem_usr_bot',
+  );
+  for (const [index, seat] of [0, 2].entries()) {
+    const userId = PLAYERS[index] ?? '';
+    await probe.registry.sitAtTable(ROOM, { userId, displayName: userId }, seat);
+  }
+  await room.table.startHand();
+  // The humans call until the bot is to act, so its decision and the turn deadline are both armed.
+  for (let step = 0; step < 2; step += 1) {
+    const view = room.table.viewFor(PLAYERS[0]);
+    if (view === null || view.toAct === BOT_SEAT) break;
+    const actor = view.seats.find((entry) => entry.seat === view.toAct)?.playerId ?? '';
+    await room.table.submitAction(actor, {
+      action: { type: 'call' },
+      actionId: `call_${String(step)}`,
+      expectedSequence: view.actionSequence,
+    });
+  }
+  await flush();
+  assert.equal(room.table.viewFor(PLAYERS[0])?.toAct, BOT_SEAT, 'the bot must be the one to act');
+  // The lease renewal, the turn deadline and the bot's thinking delay.
+  assert.equal(probe.clock.pending, 3);
+
+  const shutdown = shutDown(probe);
+  await flush();
+  assert.equal(shutdown.resolved(), false, 'shutdown resolved with the deal still being written');
+  assert.equal(probe.clock.pending, 1, 'a bot decision or a turn deadline outlived the shutdown');
+  probe.clock.advance(10 * 60_000);
+  await flush();
+  assert.deepEqual(shutdown.since(), [], 'the room acted after the shutdown started');
+
+  hold.resolve();
+  await shutdown.done;
+  await flush();
+  // The deal and the two calls queued before the shutdown, and nothing the bot or the deadline did after.
+  assert.deepEqual(shutdown.since(), [
+    'hand started',
+    'status playing',
+    'actions 1',
+    'actions 1',
+    `lease released ${ROOM}`,
+    'shutdown resolved',
+  ]);
+});
