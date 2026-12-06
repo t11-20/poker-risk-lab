@@ -146,6 +146,22 @@ describe('repo-hygiene encoding detectors', () => {
     );
   });
 
+  it('FAILS on every other zero-width and bidi control, one file at a time', () => {
+    // Unicode's zero-width formatters and its bidi embeddings, overrides and isolates (UAX #9).
+    const hidden = [
+      0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x2066, 0x2067, 0x2068, 0x2069,
+    ];
+    for (const cp of hidden) {
+      const root = cleanRepository();
+      plant(root, `export const subject = "${String.fromCodePoint(cp)}";\n`);
+      const hex = cp.toString(16).toUpperCase();
+      assertCaught(
+        root,
+        new RegExp(`hidden/bidi character U\\+${hex} \\(.+\\) in apps/api/src/file-0\\.ts`, 'u'),
+      );
+    }
+  });
+
   it('FAILS on a BOM after the first character and names the file', () => {
     const root = cleanRepository();
     plant(root, 'export const subject = "\uFEFF";\n');
@@ -168,6 +184,12 @@ describe('repo-hygiene encoding detectors', () => {
   it('FAILS on CRLF line endings and names the file', () => {
     const root = cleanRepository();
     plant(root, 'export const subject = 1;\r\n');
+    assertCaught(root, /CRLF or lone CR line endings in apps\/api\/src\/file-0\.ts/u);
+  });
+
+  it('FAILS on a lone CR and names the file', () => {
+    const root = cleanRepository();
+    plant(root, 'export const a = 1;\rexport const b = 2;\n');
     assertCaught(root, /CRLF or lone CR line endings in apps\/api\/src\/file-0\.ts/u);
   });
 });
