@@ -82,7 +82,13 @@ describe('CommitmentVerifier forwards the flag to that decision', () => {
   it('decides the outcome from its own prop, and draws the chip and the callout from that outcome', () => {
     const calls = [...source.matchAll(/outcomeOf\(([^)]*)\)/gu)].map((match) => match[1]);
     assert.deepEqual(calls, ['check, interrupted']);
-    assert.match(source, /const \{[^}]*\binterrupted\b[^}]*\} = props;/u);
+    assert.match(
+      source,
+      /\{ commitmentRoot, commitmentContext, reveal, serverVerification, interrupted, className \} = props;/u,
+    );
+    // The prop, its destructuring and the call above, and nothing that could rebind or rename it between.
+    const code = source.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '');
+    assert.equal([...code.matchAll(/(?<!['"])\binterrupted\b(?!['"])/gu)].length, 3);
     assert.match(source, /const chip = OUTCOME_CHIP\[outcome\];/u);
     assert.match(source, /<Chip tone=\{chip\.tone\} glyph=\{chip\.glyph\}>\s*\{chip\.label\}/u);
     assert.equal([...source.matchAll(/<EmptyReveal outcome=\{outcome\} \/>/gu)].length, 1);
