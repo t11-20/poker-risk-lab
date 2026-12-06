@@ -566,6 +566,10 @@ describe('migrate.mjs — what it refuses to do', () => {
       () => parseMigrate(['reset', '--confirm-database', '--']),
       /--confirm-database needs the name of the database to drop/,
     );
+    await assert.rejects(
+      () => parseMigrate(['reset', '--confirm-database', '--', 'poker_risk_lab']),
+      /--confirm-database needs the name of the database to drop/,
+    );
   });
 
   it('prints usage when --help follows the separator pnpm forwards', async () => {

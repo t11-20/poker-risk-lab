@@ -110,66 +110,42 @@ const VALUE_OPTIONS = new Set([
 ]);
 const FLAG_OPTIONS = new Set(['all', 'dry-run', 'skip-unknown', 'help']);
 
-// `pnpm run enrolments -- …` forwards a bare `--`. One that follows a value option is that
-// option's value, which parseArgs still refuses, so it is left in place.
-function withoutPnpmSeparator(argv) {
-  const args = [];
-  let valueFollows = false;
-  for (const arg of argv) {
-    if (valueFollows) {
-      args.push(arg);
-      valueFollows = false;
-      continue;
-    }
-    if (arg === '--') continue;
-    args.push(arg);
-    if (!arg.startsWith('--')) continue;
-    const body = arg.slice(2);
-    const equals = body.indexOf('=');
-    const name = equals === -1 ? body : body.slice(0, equals);
-    valueFollows = equals === -1 && VALUE_OPTIONS.has(name);
+/** Reads one `--name` or `--name=value` at `index`, and returns the index of the last token it used. */
+function readOption(argv, index, options) {
+  const body = argv[index].slice(2);
+  const equals = body.indexOf('=');
+  const name = equals === -1 ? body : body.slice(0, equals);
+  if (FLAG_OPTIONS.has(name)) {
+    if (equals !== -1) throw new OperatorError(`Option --${name} takes no value.`);
+    options.flags.add(name);
+    return index;
   }
-  return args;
+  if (!VALUE_OPTIONS.has(name)) throw new OperatorError(`Unknown option "--${name}". Try --help.`);
+  const value = equals === -1 ? argv[index + 1] : body.slice(equals + 1);
+  if (value === undefined || value.startsWith('--')) {
+    throw new OperatorError(`Option --${name} needs a value.`);
+  }
+  if (name === 'user') options.users.push(value);
+  else options.values.set(name, value);
+  return equals === -1 ? index + 1 : index;
 }
 
 // Unknown options are refused, so a typo like `--refernce` cannot write rows with no reference.
 export function parseArgs(argv) {
   const options = { command: null, users: [], flags: new Set(), values: new Map() };
-  const args = withoutPnpmSeparator(argv);
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    // `pnpm run enrolments -- …` forwards this. A `--` after a value option is read as its value instead.
+    if (arg === '--') continue;
     if (arg === '-h') {
       options.flags.add('help');
-      continue;
-    }
-    if (!arg.startsWith('--')) {
-      if (options.command !== null) {
-        throw new OperatorError(`Unexpected argument "${arg}". One command at a time.`);
-      }
+    } else if (arg.startsWith('--')) {
+      index = readOption(argv, index, options);
+    } else if (options.command === null) {
       options.command = arg;
-      continue;
-    }
-    const body = arg.slice(2);
-    const equals = body.indexOf('=');
-    const name = equals === -1 ? body : body.slice(0, equals);
-    if (FLAG_OPTIONS.has(name)) {
-      if (equals !== -1) throw new OperatorError(`Option --${name} takes no value.`);
-      options.flags.add(name);
-      continue;
-    }
-    if (!VALUE_OPTIONS.has(name)) throw new OperatorError(`Unknown option "--${name}". Try --help.`);
-    let value;
-    if (equals === -1) {
-      value = args[index + 1];
-      index += 1;
     } else {
-      value = body.slice(equals + 1);
+      throw new OperatorError(`Unexpected argument "${arg}". One command at a time.`);
     }
-    if (value === undefined || value.startsWith('--')) {
-      throw new OperatorError(`Option --${name} needs a value.`);
-    }
-    if (name === 'user') options.users.push(value);
-    else options.values.set(name, value);
   }
   return options;
 }

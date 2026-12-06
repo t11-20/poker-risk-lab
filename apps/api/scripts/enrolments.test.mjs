@@ -113,6 +113,11 @@ describe('the enrolment CLI argument parser', () => {
     // A value of `--` is still refused. Only a bare separator is skipped.
     assert.throws(() => parseArgs(['grant', '--cohort', '--']), /Option --cohort needs a value/u);
     assert.throws(() => parseArgs(['grant', '--cohort=--']), /Option --cohort needs a value/u);
+    assert.throws(() => parseArgs(['grant', '--cohort', '--', 'k']), /Option --cohort needs a value/u);
+    assert.deepEqual(
+      parseArgs(['grant', '--cohort=k', '--', '--by', 'Ada', '--reference', 'PO-1', '--user', 'usr_a']),
+      parseArgs(args),
+    );
   });
 
   it('prints help when --help follows the separator pnpm forwards', () => {
