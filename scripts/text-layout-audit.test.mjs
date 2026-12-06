@@ -2178,20 +2178,28 @@ describe('a page is measured only once it has settled', () => {
   it('waits past the transitional frame and returns the settled one', async () => {
     const frames = [stale, settled, settled];
     let reads = 0;
+    const order = [];
     const sample = await waitForSettledPaint(
       () => {
         const frame = frames[reads];
         reads += 1;
+        order.push('read');
         return frame;
       },
-      async () => {
-        /* The frame clock is the caller's. Nothing to advance here. */
+      () => {
+        order.push('frame');
+        return Promise.resolve();
       },
       expected,
       { frames: 6, deadlineMs: 5_000 },
     );
     assert.equal(sample, settled);
     assert.equal(reads, 3, 'the transitional frame was treated as settled');
+    assert.deepEqual(
+      order,
+      ['read', 'frame', 'read', 'frame', 'read'],
+      'two reads in one frame always match',
+    );
   });
 
   it('stops when the deadline passes, before the frame cap', async () => {
@@ -2235,10 +2243,13 @@ describe('a page is measured only once it has settled', () => {
 
   /** The call sites are observable only if evaluate returns the sample the expression asked for. */
   function scriptedPage(onPaint) {
-    const seen = { paints: 0 };
+    const seen = { paints: 0, order: [] };
     const socket = new AnsweringSocket((call) => {
       if (call.method !== 'Runtime.evaluate') return {};
       const expr = String(call.params?.expression ?? '');
+      if (expr.includes('requestAnimationFrame')) seen.order.push('frame');
+      if (expr.includes('dataset.theme')) seen.order.push('theme');
+      if (expr.includes('widthSum')) seen.order.push('paint');
       if (expr.includes('readyState')) {
         return { ready: 'complete', url: 'http://127.0.0.1:3847/lab/spots/edit?from=x' };
       }
@@ -2252,6 +2263,15 @@ describe('a page is measured only once it has settled', () => {
     return { page: new Page(socket), seen };
   }
 
+  /** Two samples read inside one frame always match, so a frame must pass between consecutive samples. */
+  function assertFramesApart(order, label) {
+    const paints = order.flatMap((kind, at) => (kind === 'paint' ? [at] : []));
+    for (let i = 1; i < paints.length; i += 1) {
+      const between = order.slice(paints[i - 1] + 1, paints[i]);
+      assert.ok(between.includes('frame'), `${label} read two samples in one frame`);
+    }
+  }
+
   const spotUrl = 'http://127.0.0.1:3847/lab/spots/edit?from=x';
 
   it('goto keeps sampling until two settled frames at the width setWidth recorded', async () => {
@@ -2260,6 +2280,7 @@ describe('a page is measured only once it has settled', () => {
     await harness.page.setWidth(360);
     await harness.page.goto(spotUrl);
     assert.equal(harness.seen.paints, 3, 'goto returned without two settled samples');
+    assertFramesApart(harness.seen.order, 'goto');
     assert.equal(harness.page.viewportWidth, 360);
   });
 
@@ -2274,6 +2295,11 @@ describe('a page is measured only once it has settled', () => {
     const harness = scriptedPage((n) => frames[n - 1]);
     const result = await measure(harness.page, '/lab', 'dark', 360);
     assert.equal(harness.seen.paints, 3, 'measure returned without two settled samples');
+    assertFramesApart(harness.seen.order, 'measure');
+    assert.ok(
+      harness.seen.order.indexOf('theme') < harness.seen.order.indexOf('paint'),
+      'measure sampled the paint before the theme it measures was applied',
+    );
     assert.equal(result.context.width, 360);
     assert.equal(harness.page.viewportWidth, 360);
   });
@@ -2284,6 +2310,7 @@ describe('a page is measured only once it has settled', () => {
     await harness.page.setWidth(360);
     await injectSheet(harness.page, 'p { color: red }');
     assert.equal(harness.seen.paints, 3, 'injectSheet returned without two settled samples');
+    assertFramesApart(harness.seen.order, 'injectSheet');
     assert.equal(harness.page.viewportWidth, 360);
   });
 

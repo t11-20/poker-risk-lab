@@ -1981,10 +1981,7 @@ export function paintReadiness(sample, previous, expected) {
   if (sample.animations !== 0) {
     problems.push(`${String(sample.animations)} animation(s) still running`);
   }
-  if (sample.busy !== null) {
-    const name = typeof sample.busy === 'string' ? sample.busy : 'an unnamed element';
-    problems.push(`content is still loading: ${name}`);
-  }
+  if (sample.busy !== null) problems.push(`content is still loading: ${sample.busy}`);
   if (previous === null) {
     problems.push('layout has been sampled only once');
   } else if (
