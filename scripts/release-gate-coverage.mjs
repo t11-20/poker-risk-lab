@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Every verify gate needs a step in ci.yml and in release.yml's artefact job or one of its dependencies.
+// Every verify gate needs a step in ci.yml and in release.yml's artefact job or one of its dependencies,
+// so adding a gate is a three-file change. Only `run: pnpm run <gate>` on one line counts (see stepRunsGate).
 
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -96,7 +97,7 @@ function stripYamlComment(value) {
 }
 
 // Bare YAML booleans only. `if: ${{ !cancelled() }}` is how the browser gates run, and this file does
-// not evaluate expressions — treating `${{ false }}` as false would be a guess.
+// not evaluate expressions; treating `${{ false }}` as false would be a guess.
 function isBareBoolean(value, word) {
   return stripYamlComment(value).toLowerCase() === word;
 }
