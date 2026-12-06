@@ -15,12 +15,12 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-/** One of the forty sources. Every planted defect overwrites this file and no other. */
+/** One of the forty-five sources. Every planted defect overwrites this file and no other. */
 const SUBJECT = 'apps/api/src/file-0.ts';
 
 /**
- * Eight `src/` trees and five sources each: the gate fails below eight trees or forty scanned
- * files, and below three container files. Meeting the floors is what makes a pass mean something.
+ * Nine `src/` trees and five sources each: the gate fails below nine trees or forty scanned files,
+ * and below three container files. Meeting the floors is what makes a pass mean something.
  */
 const TREES = [
   'apps/api/src',
@@ -31,13 +31,16 @@ const TREES = [
   'packages/poker-ai/src',
   'packages/poker-engine/src',
   'packages/poker-math/src',
+  'packages/ui/src',
 ];
 const FILES_PER_TREE = 5;
 const CONTAINER_FILES = ['Dockerfile.api', 'Dockerfile.web', '.dockerignore'];
 const GATE_FILES = ['repo-hygiene.mjs', 'lib.mjs'];
+/** Checked for encoding but outside the Math.random scan, so `.json` and `.md` stay covered. */
+const DATA_FILES = ['packages/content/data/sample.json', 'docs/note.md'];
 
 const FLOORS = {
-  checked: TREES.length * FILES_PER_TREE + CONTAINER_FILES.length + GATE_FILES.length,
+  checked: TREES.length * FILES_PER_TREE + CONTAINER_FILES.length + GATE_FILES.length + DATA_FILES.length,
   containers: CONTAINER_FILES.length,
   scanned: TREES.length * FILES_PER_TREE,
   trees: TREES.length,
@@ -55,9 +58,15 @@ function cleanRepository() {
   mkdirSync(gateDir, { recursive: true });
   for (const name of GATE_FILES) copyFileSync(join(HERE, name), join(gateDir, name));
   for (const name of CONTAINER_FILES) writeFileSync(join(root, name), `# fixture ${name}\n`);
+  for (const name of DATA_FILES) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), name.endsWith('.json') ? '{"n": 1}\n' : '# note\n');
+  }
   for (const tree of TREES) {
+    // The web tree is .tsx, so a scan narrowed to .ts loses a tree's worth of files.
+    const extension = tree === 'apps/web/src' ? 'tsx' : 'ts';
     for (let i = 0; i < FILES_PER_TREE; i++) {
-      const full = join(root, tree, `file-${i}.ts`);
+      const full = join(root, tree, `file-${i}.${extension}`);
       mkdirSync(dirname(full), { recursive: true });
       writeFileSync(full, `export const n${i} = ${i};\n`);
     }
@@ -156,7 +165,7 @@ describe('repo-hygiene encoding detectors', () => {
     );
   });
 
-  it('FAILS on every UAX #9 bidi mark and every zero-width formatter, one file at a time', () => {
+  it('FAILS on every UAX #9 bidi mark and five zero-width formatters, one file at a time', () => {
     // UAX #9 bidi marks (LRM, RLM, ALM, LRE-RLO, LRI-PDI) and Cf formatters ZWSP, ZWNJ, ZWJ, WJ, U+FEFF.
     const bidi = [0x200e, 0x200f, 0x061c];
     for (let cp = 0x202a; cp <= 0x202e; cp += 1) {
@@ -208,6 +217,21 @@ describe('repo-hygiene encoding detectors', () => {
     assert.doesNotMatch(out, /U\+FEFF/u, out);
   });
 
+  it('still scans the rest of a file that starts with a BOM', () => {
+    const root = cleanRepository();
+    plant(root, '\uFEFFexport const subject = "\u202e";\n');
+    assertCaught(root, /hidden\/bidi character U\+202E .* in apps\/api\/src\/file-0\.ts/u);
+  });
+
+  it('checks .json and .md files, not only sources', () => {
+    const json = cleanRepository();
+    writeFileSync(join(json, DATA_FILES[0]), '{"n": "\u0000"}\n');
+    assertCaught(json, /NUL byte in packages\/content\/data\/sample\.json/u);
+    const md = cleanRepository();
+    writeFileSync(join(md, DATA_FILES[1]), '# note\r\n');
+    assertCaught(md, /CRLF or lone CR line endings in docs\/note\.md/u);
+  });
+
   it('FAILS on CRLF line endings and names the file', () => {
     const root = cleanRepository();
     plant(root, 'export const subject = 1;\r\n');
@@ -228,6 +252,22 @@ describe('repo-hygiene randomness ban and scan floors', () => {
     assertCaught(root, /Math\.random in apps\/api\/src\/file-0\.ts/u);
   });
 
+  it('FAILS when a .tsx source calls Math.random', () => {
+    const root = cleanRepository();
+    writeFileSync(join(root, 'apps/web/src/file-0.tsx'), 'export const subject = Math.random();\n');
+    assertCaught(root, /Math\.random in apps\/web\/src\/file-0\.tsx/u);
+  });
+
+  it('FAILS when one src/ tree is gone', () => {
+    const root = cleanRepository();
+    // Forty files remain, so this crosses the tree floor and not the scanned floor.
+    rmSync(join(root, 'packages/ui/src'), { recursive: true });
+    const { status, out } = run(root);
+    assert.equal(status, 1, out);
+    assert.match(out, /repo-hygiene — 1 failure\(s\)/u, out);
+    assert.match(out, /found only 8 src\/ trees to scan for Math\.random/u, out);
+  });
+
   it('FAILS when one container file is gone', () => {
     const root = cleanRepository();
     rmSync(join(root, 'Dockerfile.web'));
@@ -239,12 +279,14 @@ describe('repo-hygiene randomness ban and scan floors', () => {
 
   it('FAILS when the Math.random scan is under forty files', () => {
     const root = cleanRepository();
-    // One file leaves the tree in place, so this crosses the scanned floor and not the tree floor.
-    rmSync(join(root, 'packages/poker-math/src/file-4.ts'));
+    // Each tree keeps file-0, so this crosses the scanned floor and not the tree floor.
+    for (const tree of ['packages/poker-math/src', 'packages/ui/src']) {
+      for (let i = 1; i < FILES_PER_TREE; i++) rmSync(join(root, tree, `file-${i}.ts`));
+    }
     const { status, out } = run(root);
     assert.equal(status, 1, out);
     assert.match(out, /repo-hygiene — 1 failure\(s\)/u, out);
-    assert.match(out, /the Math\.random scan matched only 39 files/u, out);
-    assert.match(out, /scanned 39 source files across 8 src\/ trees/u, out);
+    assert.match(out, /the Math\.random scan matched only 37 files/u, out);
+    assert.match(out, /scanned 37 source files across 9 src\/ trees/u, out);
   });
 });

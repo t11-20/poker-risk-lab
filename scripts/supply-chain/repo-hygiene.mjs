@@ -222,9 +222,9 @@ await runGate(gate, () => {
  */
 function checkRandomnessBan(gate) {
   const trees = sourceTrees();
-  // Eight trees today, as a lower bound. It once read 7 while the scan printed 8, so it could not
+  // Nine trees today, the exact count. It once read 7 while the scan printed 8, so it could not
   // fire for the tree that mattered.
-  if (trees.length < 8) {
+  if (trees.length < 9) {
     gate.fail(
       `found only ${trees.length} src/ trees to scan for Math.random`,
       'the ban is repo-wide; a tree that silently drops out of the scan is how it was enforced over 2 of 7',
