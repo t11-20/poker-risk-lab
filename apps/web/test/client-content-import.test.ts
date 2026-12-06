@@ -1,7 +1,9 @@
 /**
- * A `'use client'` module that can evaluate `@prl/content` or a node built-in fails here, including
- * when the import sits behind a relative or `@/` edge. Type-only imports are erased and must pass.
- * The entry list is checked again by a text scan, so the walk cannot agree with a copy of itself.
+ * A `'use client'` module under `apps/web/src` fails here when it can evaluate `@prl/content` or a
+ * node built-in, including through a relative or `@/` edge inside that tree. Type-only imports are
+ * erased and must pass. The entry list is checked again by a text scan, so the walk cannot agree
+ * with a copy of itself. Workspace packages are not followed. `node:crypto` in the shipped browser
+ * bundle is guarded by `scripts/client-bundle-audit.mjs` (`test:bundle`).
  */
 
 import assert from 'node:assert/strict';
@@ -22,17 +24,6 @@ const SRC = resolve(HERE, '..', 'src');
  */
 const MIN_MODULES_VISITED = 70;
 
-const SERVER_CONTENT = [
-  'apps/web/src/app/page.tsx',
-  'apps/web/src/app/lab/spots/page.tsx',
-  'apps/web/src/app/learn/[lessonId]/page.tsx',
-  'apps/web/src/app/lab/[scenarioId]/page.tsx',
-  'apps/web/src/lib/lab-scenario-titles.ts',
-  'apps/web/src/lib/record-links.ts',
-  'apps/web/src/lib/lab-next.ts',
-  'apps/web/src/lib/spot-originals.ts',
-];
-
 const display = (file: string): string => relative(REPO, file).split(sep).join('/');
 
 const isSourceName = (name: string): boolean =>
@@ -48,15 +39,74 @@ function sourceFiles(dir: string): string[] {
   return found;
 }
 
-/** First statement, comments aside. Not the SWC walk: a block comment can hide a line from a regex. */
+/**
+ * Leading string-literal statements, comments aside. Not the SWC walk: a block comment can hide a
+ * directive from a line regex, and Next keeps reading directives until the first other statement.
+ */
 function textIsUseClient(source: string): boolean {
-  const withoutBlock = source.replace(/\/\*[\s\S]*?\*\//gu, '');
-  for (const raw of withoutBlock.split('\n')) {
-    const line = raw.replace(/\/\/.*$/u, '').trim();
-    if (line.length === 0) continue;
-    return /^['"]use client['"];?$/u.test(line);
+  let index = 0;
+  let client = false;
+  const length = source.length;
+
+  const skipGap = (): void => {
+    while (index < length) {
+      const ch = source.charAt(index);
+      if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f') {
+        index += 1;
+        continue;
+      }
+      if (source.startsWith('//', index)) {
+        index += 2;
+        while (index < length && source.charAt(index) !== '\n') index += 1;
+        continue;
+      }
+      if (source.startsWith('/*', index)) {
+        const end = source.indexOf('*/', index + 2);
+        index = end === -1 ? length : end + 2;
+        continue;
+      }
+      return;
+    }
+  };
+
+  while (index < length) {
+    skipGap();
+    if (index >= length) break;
+    const quote = source.charAt(index);
+    if (quote !== "'" && quote !== '"') break;
+    index += 1;
+    let value = '';
+    let closed = false;
+    while (index < length) {
+      const ch = source.charAt(index);
+      if (ch === '\\') {
+        const esc = source.charAt(index + 1);
+        if (esc === '') break;
+        if (esc === 'n') value += '\n';
+        else if (esc === 'r') value += '\r';
+        else if (esc === 't') value += '\t';
+        else value += esc;
+        index += 2;
+        continue;
+      }
+      if (ch === quote) {
+        closed = true;
+        index += 1;
+        break;
+      }
+      if (ch === '\n' || ch === '\r') break;
+      value += ch;
+      index += 1;
+    }
+    if (!closed) break;
+    while (source.charAt(index) === ' ' || source.charAt(index) === '\t') index += 1;
+    const next = source.charAt(index);
+    const comment = source.startsWith('//', index) || source.startsWith('/*', index);
+    if (next === ';') index += 1;
+    else if (next !== '' && next !== '\n' && next !== '\r' && !comment) break;
+    if (value === 'use client') client = true;
   }
-  return false;
+  return client;
 }
 
 function textClientEntries(): string[] {
@@ -75,7 +125,7 @@ function withExtra(file: string, extra: string): ReadonlyMap<string, string> {
   return new Map([[file, `${readFileSync(file, 'utf8')}\n${extra}\n`]]);
 }
 
-describe('client modules do not load @prl/content or node built-ins', () => {
+describe('client modules under apps/web/src do not load @prl/content or node built-ins', () => {
   it('walks the client graph on disk and finds none', async () => {
     const walk = await walkClientContentImports();
     assert.deepEqual(
@@ -95,13 +145,10 @@ describe('client modules do not load @prl/content or node built-ins', () => {
     assert.ok(walk.visited.includes('apps/web/src/lib/theme.ts'));
     assert.ok(walk.visited.includes('apps/web/src/lib/calculation-worker.ts'));
     assert.ok(walk.visited.includes('apps/web/src/lib/spot-worker.ts'));
-    for (const server of SERVER_CONTENT) {
-      assert.ok(!walk.visited.includes(server), `${server} is in the client graph`);
-    }
     assert.deepEqual(
       walk.problems,
       [],
-      'a client module can evaluate @prl/content or a node built-in, which read the disk or Node',
+      'a client module under apps/web/src can evaluate @prl/content or a node built-in',
     );
   });
 });
@@ -112,6 +159,20 @@ describe('NEGATIVE CONTROL — a planted import', () => {
   it('fails when a client module value-imports @prl/content', async () => {
     const walk = await planted(withExtra(theme, "import { scenarios } from '@prl/content';"));
     assert.deepEqual(walk.problems, ["apps/web/src/components/ThemeToggle.tsx value-imports '@prl/content'"]);
+  });
+
+  it('fails on a subpath import of @prl/content', async () => {
+    const walk = await planted(withExtra(theme, "import { spot } from '@prl/content/scenarios';"));
+    assert.deepEqual(walk.problems, [
+      "apps/web/src/components/ThemeToggle.tsx value-imports '@prl/content/scenarios'",
+    ]);
+  });
+
+  it('fails on an unknown node: specifier', async () => {
+    const walk = await planted(withExtra(theme, "import missing from 'node:not-a-real-module';"));
+    assert.deepEqual(walk.problems, [
+      "apps/web/src/components/ThemeToggle.tsx value-imports node built-in 'node:not-a-real-module'",
+    ]);
   });
 
   it('fails when that import is two relative hops away', async () => {
@@ -168,20 +229,23 @@ describe('NEGATIVE CONTROL — a planted import', () => {
       "apps/web/src/components/ThemeToggle.tsx value-imports '@prl/content'",
     ]);
     assert.deepEqual(star.problems, ["apps/web/src/components/ThemeToggle.tsx re-exports '@prl/content'"]);
-    const equals = await planted(withExtra(theme, "import content = require('@prl/content');"));
-    const computed = await planted(
+  });
+
+  it('fails on an import-equals of @prl/content', async () => {
+    const walk = await planted(withExtra(theme, "import content = require('@prl/content');"));
+    assert.deepEqual(walk.problems, ["apps/web/src/components/ThemeToggle.tsx import-equals '@prl/content'"]);
+  });
+
+  it('refuses a computed require() it cannot classify', async () => {
+    const walk = await planted(
       withExtra(
         theme,
         "declare const require: (id: string) => unknown;\nexport const via = require[name]('node:fs');",
       ),
     );
-    assert.deepEqual(equals.problems, [
-      "apps/web/src/components/ThemeToggle.tsx import-equals '@prl/content'",
+    assert.deepEqual(walk.problems, [
+      'apps/web/src/components/ThemeToggle.tsx cannot classify require(): property is not resolve',
     ]);
-    assert.ok(
-      computed.problems.some((problem) => problem.includes('cannot classify require()')),
-      JSON.stringify(computed.problems),
-    );
   });
 
   it('does not follow a type-only relative import into a module that loads @prl/content', async () => {
@@ -211,8 +275,101 @@ describe('NEGATIVE CONTROL — a planted import', () => {
         ],
       ]),
     );
+    assert.equal(
+      textIsUseClient(
+        "import { scenarios } from '@prl/content';\nconst label = 'use client';\nexport const scenariosAlias = scenarios;\n",
+      ),
+      false,
+    );
     assert.deepEqual(walk.problems, []);
     assert.ok(!walk.visited.includes(display(file)));
+  });
+
+  it("fails when 'use client' follows another prologue directive", async () => {
+    const source =
+      "'use strict';\n'use client';\nimport { scenarios } from '@prl/content';\nexport const a = scenarios;\n";
+    assert.equal(textIsUseClient(source), true);
+    assert.equal(textIsUseClient("'use client';\n'use strict';\nexport const a = 1;\n"), true);
+    assert.equal(textIsUseClient("'use no memo';\n'use client';\nexport const a = 1;\n"), true);
+    assert.equal(textIsUseClient("import { a } from './a.ts';\n'use client';\n"), false);
+    const file = client('components', 'client-content-strict-client.tsx');
+    const walk = await planted(new Map([[file, source]]));
+    assert.ok(walk.clientEntries.includes(display(file)));
+    assert.deepEqual(walk.problems, [
+      "apps/web/src/components/client-content-strict-client.tsx value-imports '@prl/content'",
+    ]);
+  });
+
+  it('follows export * as a value edge and allows a local or type-only one', async () => {
+    const local = await planted(withExtra(theme, "export * as themeApi from '../lib/theme.ts';"));
+    const typeOnly = await planted(withExtra(theme, "export type * as content from '@prl/content';"));
+    const value = await planted(withExtra(theme, "export * as content from '@prl/content';"));
+    assert.deepEqual(local.problems, []);
+    assert.deepEqual(typeOnly.problems, []);
+    assert.deepEqual(value.problems, ["apps/web/src/components/ThemeToggle.tsx re-exports '@prl/content'"]);
+  });
+
+  it('fails when import() of @prl/content is wrapped in as, satisfies, or !', async () => {
+    const asserted = await planted(
+      withExtra(theme, "export const load = import('@prl/content') as Promise<unknown>;"),
+    );
+    const nonNull = await planted(withExtra(theme, "export const load = import('@prl/content')!;"));
+    const satisfied = await planted(
+      withExtra(theme, "export const load = import('@prl/content') satisfies Promise<unknown>;"),
+    );
+    const expected = ["apps/web/src/components/ThemeToggle.tsx dynamically imports '@prl/content'"];
+    assert.deepEqual(asserted.problems, expected);
+    assert.deepEqual(nonNull.problems, expected);
+    assert.deepEqual(satisfied.problems, expected);
+  });
+
+  it('fails on a plain require() of a node built-in', async () => {
+    const walk = await planted(
+      withExtra(
+        theme,
+        "declare const require: (id: string) => unknown;\nexport const fs = require('node:fs');",
+      ),
+    );
+    assert.deepEqual(walk.problems, [
+      "apps/web/src/components/ThemeToggle.tsx requires node built-in 'node:fs'",
+    ]);
+  });
+
+  it('fails on require.resolve() of @prl/content', async () => {
+    const walk = await planted(
+      withExtra(
+        theme,
+        "declare const require: { resolve(id: string): string };\nexport const resolved = require.resolve('@prl/content');",
+      ),
+    );
+    assert.deepEqual(walk.problems, ["apps/web/src/components/ThemeToggle.tsx requires '@prl/content'"]);
+  });
+
+  it('fails on createRequire()() of a node built-in', async () => {
+    const walk = await planted(
+      withExtra(
+        theme,
+        "declare function createRequire(id: string): (id: string) => unknown;\nexport const fs = createRequire(import.meta.url)('node:fs');",
+      ),
+    );
+    assert.deepEqual(walk.problems, [
+      "apps/web/src/components/ThemeToggle.tsx requires node built-in 'node:fs'",
+    ]);
+  });
+
+  it('reports a reached module that will not parse', async () => {
+    const hop = client('components', 'client-content-unparsed.ts');
+    const walk = await planted(
+      new Map([
+        [theme, `${readFileSync(theme, 'utf8')}\nimport { broken } from './client-content-unparsed.ts';\n`],
+        [hop, 'export const = ;\n'],
+      ]),
+    );
+    assert.equal(walk.problems.length, 1);
+    assert.match(
+      walk.problems[0] ?? '',
+      /^apps\/web\/src\/components\/client-content-unparsed\.ts cannot be parsed:/u,
+    );
   });
 
   it('follows an @/ import and an extensionless index', async () => {

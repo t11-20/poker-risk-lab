@@ -1,9 +1,12 @@
 /**
- * `@prl/content` reads its JSON with `node:fs`, so a browser module must not load it. The walk starts
- * at every `'use client'` module and follows value imports (relative or `@/`), including re-exports,
- * `import()`, `require()`, and `new URL(specifier, import.meta.url)` — the last is how a client
- * module starts a worker, which is still a browser context. A type-only import is erased, so it is
- * not an edge. Anything this cannot classify is a failure, because skipping it would hide the import.
+ * `@prl/content` reads its JSON with `node:fs`, so a browser module must not load it. The walk
+ * starts at every `'use client'` module under `apps/web/src` and follows value imports (relative
+ * or `@/`) inside that tree, including re-exports, `import()`, `require()`, and
+ * `new URL(specifier, import.meta.url)`. That constructor is how a client module starts a worker,
+ * which is still a browser context. A node built-in is refused only in a module this walk reads.
+ * `node:crypto` inside a workspace package is outside that tree: `scripts/client-bundle-audit.mjs`
+ * (`test:bundle`) guards the shipped browser bundle. A type-only import is erased, so it is not an
+ * edge. Anything this cannot classify is a failure, because skipping it would hide the import.
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -42,8 +45,6 @@ const UNWRAP = new Set([
   'TsAsExpression',
   'TsSatisfiesExpression',
   'TsConstAssertion',
-  'AsExpression',
-  'SatisfiesExpression',
 ]);
 
 /** Import-node types that are not themselves a module load. */
@@ -53,8 +54,19 @@ const KNOWN_IMPORT_NODES = new Set([
   'ImportDefaultSpecifier',
   'ImportNamespaceSpecifier',
   'Import',
-  'TsImportType',
-  'TsImportEqualsDeclaration',
+]);
+
+/**
+ * Bindings an import or re-export can carry. `export * as ns` is an ExportNamespaceSpecifier, and
+ * `export v from` is an ExportDefaultSpecifier; both load a value, so neither is an unknown shape.
+ */
+const BINDING_SPECIFIERS = new Set([
+  'ImportSpecifier',
+  'ExportSpecifier',
+  'ImportDefaultSpecifier',
+  'ImportNamespaceSpecifier',
+  'ExportNamespaceSpecifier',
+  'ExportDefaultSpecifier',
 ]);
 
 export interface ClientContentWalk {
@@ -119,12 +131,19 @@ function filesToScan(overrides: ReadonlyMap<string, string> | undefined): string
   return [...files];
 }
 
-/** `'use client'` counts only as the module's first statement. A later copy is a string. */
+/**
+ * Next treats every leading string literal as a directive, so `'use client'` after `'use strict'`
+ * is still the client boundary. A string after any other statement is data.
+ */
 function isUseClient(module: SwcNode): boolean {
-  const first = list(module, 'body')[0];
-  if (!isNode(first) || first.type !== 'ExpressionStatement') return false;
-  const expression = child(first, 'expression');
-  return expression?.type === 'StringLiteral' && expression['value'] === 'use client';
+  let client = false;
+  for (const statement of list(module, 'body')) {
+    if (!isNode(statement) || statement.type !== 'ExpressionStatement') break;
+    const expression = child(statement, 'expression');
+    if (expression?.type !== 'StringLiteral') break;
+    if (expression['value'] === 'use client') client = true;
+  }
+  return client;
 }
 
 function forbidden(spec: string): string | null {
@@ -201,15 +220,7 @@ function loadKind(node: SwcNode): 'type' | 'value' | 'unclassifiable' {
   if (specs.length === 0) return 'value';
   let types = 0;
   for (const spec of specs) {
-    if (!isNode(spec)) return 'unclassifiable';
-    if (
-      spec.type !== 'ImportSpecifier' &&
-      spec.type !== 'ExportSpecifier' &&
-      spec.type !== 'ImportDefaultSpecifier' &&
-      spec.type !== 'ImportNamespaceSpecifier'
-    ) {
-      return 'unclassifiable';
-    }
+    if (!isNode(spec) || !BINDING_SPECIFIERS.has(spec.type)) return 'unclassifiable';
     if (spec['isTypeOnly'] === true) types += 1;
   }
   // `import { type X }` sets the flag on each specifier, not on the declaration.

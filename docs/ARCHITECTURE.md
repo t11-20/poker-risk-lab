@@ -95,8 +95,8 @@ used to be stated.** It reads its JSON with `node:fs`, so it cannot run in a bro
 imported by `apps/web` — `app/learn/[lessonId]/page.tsx` and `app/lab/[scenarioId]/page.tsx` both
 do, and it is a declared dependency — but only from React **Server** Components, which run in Node
 and never reach the client bundle. The enforceable rule is therefore "never from a `'use client'`
-module", not "never from `apps/web`", and nothing currently enforces it: the old blanket wording
-read as though something did. `packages/content/src/index.ts`'s own header carries the same stale
+module", not "never from `apps/web`", and `apps/web/test/client-content-import.test.ts` enforces
+it: the old blanket wording read as though something did. `packages/content/src/index.ts`'s own header carries the same stale
 claim. Where the browser needs content it gets it over the API instead. This avoids the JSON-import spelling incompatibility
 between Node's ESM resolver (`with { type: 'json' }`) and bundlers (which want it
 absent), and it reflects the real requirement: content has to pass through the server
