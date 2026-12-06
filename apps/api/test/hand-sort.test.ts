@@ -280,6 +280,31 @@ describe('GET /hands?sort=', { skip: DB_SKIP_REASON }, () => {
     });
   }
 
+  it('refuses every cursor replayed into any other ordering', async () => {
+    const context = live();
+    let pairs = 0;
+    const replay = async (to: string, cursor: string): Promise<{ status: number; body: ApiError }> => {
+      const response = await context.app.inject({
+        method: 'GET',
+        url: `/api/v1/hands?sort=${to}&limit=3&cursor=${encodeURIComponent(cursor)}`,
+        headers: { cookie: context.cookie },
+      });
+      return { status: response.statusCode, body: response.json<ApiError>() };
+    };
+    for (const from of HAND_SORTS) {
+      const cursor = (await list(`sort=${from}&limit=3`)).nextCursor;
+      if (cursor === null) throw new Error(`${from} returned no cursor`);
+      for (const to of HAND_SORTS) {
+        if (to === from) continue;
+        const { status, body } = await replay(to, cursor);
+        assert.equal(status, 400, `${from} cursor under ${to}`);
+        assert.ok(body.error.fields?.['query.cursor'], `${from} cursor under ${to}`);
+        pairs += 1;
+      }
+    }
+    assert.equal(pairs, HAND_SORTS.length * (HAND_SORTS.length - 1), 'every ordered pair was replayed');
+  });
+
   it('refuses a recency cursor replayed into a value ordering', async () => {
     const context = live();
     const first = await list('sort=recent&limit=3');

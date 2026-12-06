@@ -115,6 +115,9 @@ export function decodeCursor(raw: string): HandCursor {
   if (!SORT_VALUE_PATTERN.test(sortValue)) rejectCursor('sort value is not a number or null');
   const value = sortValue === 'null' ? null : Number(sortValue);
   if (value !== null && (value < INT32_MIN || value > INT32_MAX)) rejectCursor('sort value is outside int');
+  // Only the shapes encodeCursor mints: `recent` has no suffix, and `oldest` keys on time alone.
+  if (sort === 'recent') rejectCursor('recent is issued without a sort suffix');
+  if (sort === 'oldest' && value !== null) rejectCursor('oldest carries no sort value');
   return { handId, startedAtKey, sort, sortValue: value };
 }
 

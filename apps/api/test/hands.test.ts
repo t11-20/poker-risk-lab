@@ -637,6 +637,9 @@ describe('the list cursor', () => {
       ':2026-08-17T14:26:23.974456Z',
       'HAND_UPPERCASE:2026-08-17T14:26:23.974456Z',
       "hand_'; drop table prl.hands; --:2026-08-17T14:26:23.974456Z",
+      'hand_cursoraaaaaaaaaaaaaaa:2026-08-17T14:26:23.974456Z:recent:null',
+      'hand_cursoraaaaaaaaaaaaaaa:2026-08-17T14:26:23.974456Z:oldest:42',
+      'hand_cursoraaaaaaaaaaaaaaa:2026-08-17T14:26:23.974456Z:oldest:-1',
     ];
     for (const raw of bad) {
       assert.throws(
