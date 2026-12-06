@@ -671,6 +671,25 @@ describe('POST /rooms', () => {
     await test.app.close();
   });
 
+  it('names the nested bot profile field when creating a room with an unknown profile', async (t) => {
+    const test = await harness();
+    t.after(() => test.app.close());
+    const owner = caller(test, { id: 'usr_owner' });
+    const { status, code, body } = await postAs(test, owner, '/api/v1/rooms', {
+      name: 'Bot table',
+      maxSeats: 3,
+      smallBlind: 5,
+      bigBlind: 10,
+      startingStack: 1_000,
+      bots: [{ profile: 'nobody', count: 1 }],
+    });
+    assert.equal(status, 400);
+    assert.equal(code, 'invalid_request');
+    assert.deepEqual((body as { error: { fields: unknown } }).error.fields, {
+      'bots.0.profile': 'must be equal to one of the allowed values',
+    });
+  });
+
   it('seats the bots the body asks for, leaving seat 0 for the owner', async () => {
     const test = await harness();
     const owner = caller(test, { id: 'usr_owner' });
@@ -1063,6 +1082,75 @@ describe('the Legends endpoints', () => {
     assert.deepEqual(notified, [body.roomId]);
     await test.app.close();
   });
+
+  const comparison = {
+    situation: {
+      heroCards: 'AhKh',
+      board: '2c7d9h',
+      pot: 140,
+      toCall: 40,
+      heroStack: 500,
+      opponentStack: 500,
+      bigBlind: 10,
+      street: 'flop',
+    },
+    profileIds: ['calling-station'],
+    difficulty: 'educational',
+    trials: 1,
+  };
+
+  for (const { shape, cards, fields } of [
+    {
+      shape: 'within hero cards',
+      cards: { heroCards: 'AhAh' },
+      fields: { heroCards: 'contains duplicate cards' },
+    },
+    { shape: 'within the board', cards: { board: '2c2c9h' }, fields: { board: 'contains duplicate cards' } },
+    {
+      shape: 'across hero cards and board',
+      cards: { board: 'Ah7d9h' },
+      fields: { heroCards: 'duplicates a board card' },
+    },
+  ]) {
+    it(`names the field and fault for duplicate cards ${shape}`, async (t) => {
+      const test = await harness();
+      t.after(() => test.app.close());
+      const { status, code, body } = await postAs(test, { cookies: {} }, '/api/v1/legends/compare', {
+        ...comparison,
+        situation: { ...comparison.situation, ...cards },
+      });
+      assert.equal(status, 400);
+      assert.equal(code, 'invalid_request');
+      assert.deepEqual((body as { error: { fields: unknown } }).error.fields, fields);
+    });
+  }
+
+  it('accepts a comparison with distinct hero and board cards', async (t) => {
+    const test = await harness();
+    t.after(() => test.app.close());
+    const { status } = await postAs(test, { cookies: {} }, '/api/v1/legends/compare', comparison);
+    assert.equal(status, 200);
+  });
+
+  for (const [endpoint, payload] of [
+    ['compare', comparison],
+    ['matches', { difficulty: 'educational', startingStack: 1_000, smallBlind: 5, bigBlind: 10 }],
+  ] as const) {
+    it(`names profileIds for an unknown profile in Legends ${endpoint}`, async (t) => {
+      const test = await harness();
+      t.after(() => test.app.close());
+      const learner = caller(test, { id: 'usr_learner' });
+      const { status, code, body } = await postAs(test, learner, `/api/v1/legends/${endpoint}`, {
+        ...payload,
+        profileIds: ['nobody'],
+      });
+      assert.equal(status, 400);
+      assert.equal(code, 'invalid_request');
+      assert.deepEqual((body as { error: { fields: unknown } }).error.fields, {
+        profileIds: 'is not a strategy profile this server knows',
+      });
+    });
+  }
 
   it('refuses a comparison on a stack of 0 facing a bet, naming both fields', async () => {
     // It answered 200 with a Coach pricing a 40 call for a hero with nothing behind (REGRESSION).
