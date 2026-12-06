@@ -14,9 +14,10 @@
  *
  *     p_final(a) = (1 - noise) x p_score(a) + noise / plausibleCount
  *
- * A fold when checking is free, or facing a bet with near-certain equity, is not plausible and stays
- * at 0. On a preflop entry decision the mixture runs within the entering and non-entering groups, so
- * the declared `vpip` survives it (see `entryProbabilities`).
+ * A fold when checking is free, facing a bet with near-certain equity, or facing a call that comes
+ * back whole because every live opponent is all-in for no more than this seat has in, is not
+ * plausible and stays at 0. On a preflop entry decision the mixture runs within the entering and
+ * non-entering groups, so the declared `vpip` survives it (see `entryProbabilities`).
  *
  * `vpip` is honoured by a logistic threshold at `1 - vpip` on `preflopClassPercentile`, which is
  * uniform over dealt hands. `pfrShareOfVpip` splits what enters, so PFR = vpip x pfrShareOfVpip.
@@ -755,17 +756,29 @@ function scoreCandidates(context: ScoreContext, candidates: readonly Candidate[]
   });
 }
 
+function dominatedFoldReason(situation: Situation): string {
+  if (situation.toCall === 0) {
+    return (
+      'because checking is free: the engine offers the fold, and giving up a hand that costs nothing ' +
+      'to keep can only lose whatever equity it has.'
+    );
+  }
+  if (situation.coversAllInOpponents) {
+    return (
+      'because the call comes back whole: every live opponent is all-in for no more than this seat has ' +
+      'in, so folding only gives up the chips already committed.'
+    );
+  }
+  return 'because the hand is close to certain to win, and folding it gives up the pot.';
+}
+
 function scoreDominatedFold(situation: Situation, candidate: Candidate): Scored {
-  const listedAtZero = 'It is listed at zero rather than hidden so the whole legal set stays visible.';
   return {
     candidate,
     weight: 0,
     rationale:
-      situation.toCall > 0 && situation.coversAllInOpponents
-        ? listedAtZero
-        : 'This model gives folding no weight here because checking is free: the engine offers the fold, ' +
-          'and giving up a hand that costs nothing to keep can only lose whatever equity it has. ' +
-          listedAtZero,
+      `This model gives folding no weight here ${dominatedFoldReason(situation)} ` +
+      'It is listed at zero rather than hidden so the whole legal set stays visible.',
     influences: [],
   };
 }

@@ -720,6 +720,10 @@ test('a small blind that covers the all-in big blind always calls when the entir
             { action: 'call', fold: 0, call: 1 },
             `seed ${seed}, BB stack ${bigBlindStack}, ${profile.naming.id}/${difficulty}`,
           );
+          const foldWhy = decision.distribution.find((entry) => entry.action.type === 'fold')?.rationale;
+          // Facing a call, "checking is free" would be false; the fold is zero because the call comes back.
+          assert.match(foldWhy ?? '', /the call comes back whole/u);
+          assert.doesNotMatch(foldWhy ?? '', /checking is free/u);
         }
       }
     }
