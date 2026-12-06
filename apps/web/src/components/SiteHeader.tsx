@@ -89,6 +89,8 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const [stuck, setStuck] = useState(false);
   const [units, setUnits] = useState<UnitsReadout>({ state: 'assumed', units: fallbackUnits });
+  // Busy from the first render, so the pre-fetch readout never looks settled before the read starts.
+  const [reading, setReading] = useState(true);
   const [scenarioCount, setScenarioCount] = useState<number | null>(cachedScenarioCount);
 
   useEffect(() => {
@@ -106,9 +108,17 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
   useEffect(() => {
     const controller = new AbortController();
     let mounted = true;
+    let inFlight = 0;
 
     const readSession = (): void => {
-      void fetchSession({ signal: controller.signal }).then((result) => {
+      inFlight += 1;
+      setReading(true);
+      const read = fetchSession({ signal: controller.signal });
+      void read.finally(() => {
+        inFlight -= 1;
+        if (mounted) setReading(inFlight > 0);
+      });
+      void read.then((result) => {
         // For the read already in flight at unmount.
         if (!mounted) return;
         if (!result.ok) {
@@ -214,19 +224,22 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
           <div className="prl-shell__header-tools">
             <TourButton />
             <ThemeToggle className="prl-shell__theme" />
-            {units.state === 'unknown' ? (
-              <UnitsUnknown />
-            ) : (
-              <UnitsBadge
-                className="prl-shell__units"
-                label="Practice units"
-                linkAs={Link}
-                recordHref={RECORD_DESTINATION.href}
-                resetHref={RECORD_DESTINATION.href}
-                route={pathname}
-                units={units.units}
-              />
-            )}
+            {/* Draws no box, so the badge stays a direct flex item of the tools row. */}
+            <span aria-busy={reading ? true : undefined} style={{ display: 'contents' }}>
+              {units.state === 'unknown' ? (
+                <UnitsUnknown />
+              ) : (
+                <UnitsBadge
+                  className="prl-shell__units"
+                  label="Practice units"
+                  linkAs={Link}
+                  recordHref={RECORD_DESTINATION.href}
+                  resetHref={RECORD_DESTINATION.href}
+                  route={pathname}
+                  units={units.units}
+                />
+              )}
+            </span>
             <MobileNav pathname={pathname} />
           </div>
         </div>

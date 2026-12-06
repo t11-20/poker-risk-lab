@@ -334,7 +334,6 @@ function browserPage(initial, stepMs = 16) {
     __reactFiber$audit: 1,
     getAttribute: () => null,
     querySelector(selector) {
-      if (selector === '[aria-busy="true"]') return frame().busy ? busy : null;
       if (selector === '.prl-spot-editor__bar button[aria-disabled="true"]') {
         return frame().editorLoading ? {} : null;
       }
@@ -352,6 +351,10 @@ function browserPage(initial, stepMs = 16) {
     fonts: { status: 'loaded' },
     getElementById: (id) => (id === 'prl-main' ? main : null),
     getAnimations: () => frame().animations ?? [],
+    querySelector(selector) {
+      if (selector === '[aria-busy="true"]') return frame().busy ? busy : null;
+      throw new Error(`unexpected selector ${selector}`);
+    },
     querySelectorAll: () => (tick >= 2 && !details.open ? [details] : []),
   };
   const window = {
@@ -439,28 +442,26 @@ test('the editor-loading clause still names the Save button the spot editor disa
   assert.match(String(readPaintSample), /'\.prl-spot-editor__bar button\[aria-disabled="true"\]'/u);
 });
 
-test('the DOM reader checks aria-busy on main and ignores it outside main', () => {
-  const root = { scrollWidth: width, clientWidth: width };
-  const main = {
-    id: 'prl-main',
-    tagName: 'MAIN',
-    __reactFiber$audit: 1,
-    getAttribute: (name) => (name === 'aria-busy' ? 'true' : null),
-    querySelector: () => null,
-  };
+test('the DOM reader asks the whole document for aria-busy, not only main', () => {
+  const header = { id: '', tagName: 'SPAN', getAttribute: () => null };
+  let found = header;
+  const asked = [];
   const document = {
-    documentElement: root,
+    documentElement: { scrollWidth: width, clientWidth: width },
     body: { querySelectorAll: () => [] },
     fonts: { status: 'loaded' },
-    getElementById: () => main,
+    getElementById: () => ({ querySelector: () => null }),
     getAnimations: () => [],
-    querySelector: () => ({ id: 'busy-footer' }),
+    querySelector(selector) {
+      asked.push(selector);
+      return found;
+    },
   };
   const read = () => readPaintSample(document, { innerWidth: width }, () => ({ fontSize: '16px' }));
-  assert.equal(read().busy, 'main#prl-main');
-  main.getAttribute = () => null;
+  assert.equal(read().busy, 'span');
+  assert.deepEqual(asked, ['[aria-busy="true"]']);
+  found = null;
   assert.equal(read().busy, null);
-  assert.equal(read().hydrated, true);
 });
 
 const READER_PAGE = `<!doctype html>
@@ -583,6 +584,16 @@ test('the settle reader takes every reading from the live page', {
         `);
         assert.equal((await read()).busy, 'section#report.prl-spot-editor__result.prl-panel');
         await run("document.getElementById('report').setAttribute('aria-busy', 'false');");
+        assert.equal((await read()).busy, null);
+        // The header's session read sits outside main, and the page is not settled until it lands.
+        await run(`
+          const readout = document.createElement('span');
+          readout.id = 'readout';
+          readout.setAttribute('aria-busy', 'true');
+          document.body.prepend(readout);
+        `);
+        assert.equal((await read()).busy, 'span#readout');
+        await run("document.getElementById('readout').remove();");
         assert.equal((await read()).busy, null);
       });
 

@@ -1330,15 +1330,13 @@ export function readPaintSample(document, window, getComputedStyle) {
     if (animation.pending || animation.playState === 'running') animations += 1;
   }
   let busy = null;
-  if (main !== null) {
-    const busyEl =
-      main.getAttribute('aria-busy') === 'true' ? main : main.querySelector('[aria-busy="true"]');
-    if (busyEl !== null) {
-      const id = busyEl.id === '' ? '' : `#${busyEl.id}`;
-      const raw = busyEl.getAttribute('class') ?? '';
-      const classes = raw.trim() === '' ? '' : `.${raw.trim().split(/\s+/u).join('.')}`;
-      busy = `${busyEl.tagName.toLowerCase()}${id}${classes}`;
-    }
+  // The whole document, because the header's session read sits outside main.
+  const busyEl = document.querySelector('[aria-busy="true"]');
+  if (busyEl !== null) {
+    const id = busyEl.id === '' ? '' : `#${busyEl.id}`;
+    const raw = busyEl.getAttribute('class') ?? '';
+    const classes = raw.trim() === '' ? '' : `.${raw.trim().split(/\s+/u).join('.')}`;
+    busy = `${busyEl.tagName.toLowerCase()}${id}${classes}`;
   }
   // Save starts disabled while the local library loads. Its active ink transitions after that commit.
   const editorLoading = main?.querySelector('.prl-spot-editor__bar button[aria-disabled="true"]') != null;
