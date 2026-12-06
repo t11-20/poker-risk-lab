@@ -56,7 +56,6 @@ export function decideScenarioPage(id: string, loaded: LoadedScenarioState): Sce
     return { body: 'scenario', title: loaded.title, description: loaded.question };
   }
   const named = bundledScenarioTitle(id);
-  // Already known to be outside the catalogue, so a second lookup would only rebuild this constant.
   if (named === null) return { body: 'not-found', title: 'Scenario not found' };
   if (loaded.state === 'unavailable') {
     return { body: 'unavailable', title: named.title, description: named.question };

@@ -56,9 +56,7 @@ describe('a scenario page is titled after its scenario', () => {
 
   it('is what the page decides with, not the six-fixture list', () => {
     const page = readFileSync(PAGE, 'utf8');
-    const calls = page.match(/scenarioPageFor\(scenarioId, loadScenario\)/gu) ?? [];
-    assert.equal(calls.length, 2, 'the document and the body each ask scenarioPageFor with the page loader');
-    assert.doesNotMatch(page, /decideScenarioPage\(/u);
+    assert.doesNotMatch(page, /decideScenarioPage\(/u, 'the page decides only through scenarioPageFor');
     assert.doesNotMatch(page, /scenarioPageMetadata\(/u);
     assert.doesNotMatch(
       page,

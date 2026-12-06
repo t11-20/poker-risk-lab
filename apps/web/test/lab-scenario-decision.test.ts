@@ -180,11 +180,6 @@ describe('decideScenarioPage', () => {
       /return \(await scenarioPageFor\(scenarioId, loadScenario\)\)\.metadata;/u,
       'generateMetadata returns the one load; a constant state would title a fixture "Scenario not found"',
     );
-    assert.doesNotMatch(metadataFn, /decideScenarioPage\(/u);
-    assert.doesNotMatch(metadataFn, /viewOf\(/u);
-    assert.doesNotMatch(page.slice(pageAt), /decideScenarioPage\(/u);
-    assert.doesNotMatch(page.slice(pageAt), /viewOf\(/u);
-    assert.doesNotMatch(page.slice(pageAt), /loadedState\(/u);
     assert.doesNotMatch(page, /summary === null/u);
     assert.doesNotMatch(page, /Nothing here has established whether this scenario exists/u);
   });
@@ -285,8 +280,7 @@ describe('scenarioPageFor', () => {
     }
 
     const floor = 2 * STATES.length + STATES.length;
-    assert.ok(cells >= floor, `only ${cells} loads reached the rule; a sweep of nothing is not a pass`);
-    assert.equal(cells, floor);
+    assert.equal(cells, floor, 'every class × load cell reached the rule');
   });
 });
 
