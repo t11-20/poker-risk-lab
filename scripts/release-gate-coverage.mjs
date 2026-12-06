@@ -4,7 +4,10 @@
  * It reads the `for gate in ...` clause of `verify` and fails when a gate does not run in release.yml's
  * artefact job or a job it transitively `needs`, or nowhere in ci.yml, so adding a gate is a
  * three-file change.
- * Comment lines are stripped before the search, because prose full of gate names matches anything.
+ * Comment lines are stripped before the search. A gate counts only as a shell command in a `run:` script
+ * — the `run:` line, a line of a block scalar, or a command after `&&`, `;`, or `|` — never inside `echo`
+ * or `printf` arguments or a step `name:`. A step with `continue-on-error: true` or a literal `if: false`
+ * does not count; any other `if:` still does, because a condition is not a skip.
  *
  * Run with:  node scripts/release-gate-coverage.mjs
  */
@@ -99,10 +102,197 @@ export function withAncestors(jobs, id) {
   return seen;
 }
 
-// The trailing guard stops `pnpm run test` matching inside `pnpm run test:a11y`.
+function indentOf(line) {
+  const indent = /^ */u.exec(line);
+  return indent === null ? 0 : indent[0].length;
+}
+
+// A `#` inside quotes belongs to the value. The booleans below are otherwise one word.
+function stripYamlComment(value) {
+  let quote = null;
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i];
+    if (quote !== null) {
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '#' && (i === 0 || /\s/u.test(value[i - 1]))) return value.slice(0, i).trim();
+  }
+  return value.trim();
+}
+
+// Bare YAML booleans only. `if: ${{ !cancelled() }}` is how the browser gates run, and this file does
+// not evaluate expressions — treating `${{ false }}` as false would be a guess.
+function isBareBoolean(value, word) {
+  return stripYamlComment(value).toLowerCase() === word;
+}
+
+function readStepKey(raw) {
+  const dashed = /^( {6}- )([\w-]+):\s*(.*)$/u.exec(raw);
+  if (dashed !== null) return { name: dashed[2], value: dashed[3], indent: dashed[1].length };
+  const keyed = /^( {8})([\w-]+):\s*(.*)$/u.exec(raw);
+  if (keyed !== null) return { name: keyed[2], value: keyed[3], indent: keyed[1].length };
+  return null;
+}
+
+function noteRunKey(name, value, indent, state) {
+  if (name === 'continue-on-error' && isBareBoolean(value, 'true')) state.disqualified = true;
+  if (name === 'if' && isBareBoolean(value, 'false')) state.disqualified = true;
+  if (name !== 'run') return;
+  const scalar = stripYamlComment(value);
+  // `|` and `>` open a block. The command is on the following lines, not on this one.
+  if (scalar === '' || /^[|>][-+]?$/u.test(scalar)) state.blockIndent = indent;
+  else state.scripts.push(scalar);
+}
+
+function consumeRunLine(raw, state, key) {
+  if (state.blockIndent !== null) {
+    if (raw.trim() !== '' && indentOf(raw) <= state.blockIndent) state.blockIndent = null;
+    else {
+      state.scripts.push(raw.trim());
+      return;
+    }
+  }
+  if (key === null) return;
+  noteRunKey(key.name, key.value, key.indent, state);
+}
+
+// `&&`, `||`, `;` and `|` start a new simple command. The same characters inside quotes do not.
+function splitSimpleCommands(line) {
+  const parts = [];
+  let current = '';
+  let quote = null;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quote !== null) {
+      current += ch;
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === ';') {
+      parts.push(current);
+      current = '';
+      continue;
+    }
+    const next = line[i + 1];
+    if ((ch === '&' || ch === '|') && next === ch) {
+      parts.push(current);
+      current = '';
+      i += 1;
+      continue;
+    }
+    if (ch === '|') {
+      parts.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  parts.push(current);
+  return parts;
+}
+
+function shellWords(command) {
+  const words = [];
+  let current = '';
+  let quote = null;
+  let started = false;
+  const push = () => {
+    if (started) words.push(current);
+    current = '';
+    started = false;
+  };
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i];
+    if (quote !== null) {
+      if (ch === quote) quote = null;
+      else current += ch;
+      started = true;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      started = true;
+      continue;
+    }
+    if (/\s/u.test(ch)) {
+      push();
+      continue;
+    }
+    current += ch;
+    started = true;
+  }
+  push();
+  return words;
+}
+
+// The command is `pnpm`, then `run`, then the gate as its own word, so `test` does not match
+// `test:a11y`. A leading `NAME=value` is an assignment. The same words as arguments of `echo` or
+// `printf` are not the command.
+function commandRunsGate(script, gate) {
+  for (const line of script.split('\n')) {
+    for (const simple of splitSimpleCommands(line)) {
+      const words = shellWords(simple);
+      let index = 0;
+      while (index < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/u.test(words[index])) index += 1;
+      if (words[index] === 'pnpm' && words[index + 1] === 'run' && words[index + 2] === gate) return true;
+    }
+  }
+  return false;
+}
+
+function finishRunState(state, gate) {
+  if (state.disqualified) return false;
+  return state.scripts.some((script) => commandRunsGate(script, gate));
+}
+
+function stepRunsGate(lines, gate) {
+  const state = { disqualified: false, blockIndent: null, scripts: [] };
+  for (const line of lines) {
+    const raw = line.replace(/\r$/u, '');
+    consumeRunLine(raw, state, readStepKey(raw));
+  }
+  return finishRunState(state, gate);
+}
+
+// Fragments with no Actions step (`run: pnpm run test`) still have a command position.
+function looseRunsGate(lines, gate) {
+  const state = { disqualified: false, blockIndent: null, scripts: [] };
+  for (const line of lines) {
+    const raw = line.replace(/\r$/u, '');
+    const key = /^(\s*)(run|if|continue-on-error):\s*(.*)$/u.exec(raw);
+    consumeRunLine(raw, state, key === null ? null : { name: key[2], value: key[3], indent: key[1].length });
+  }
+  return finishRunState(state, gate);
+}
+
+function stepsOfBody(lines) {
+  const steps = [];
+  for (const line of lines) {
+    if (/^ {6}- /u.test(line)) steps.push([line]);
+    else if (steps.length > 0) steps[steps.length - 1].push(line);
+  }
+  return steps;
+}
+
+// A gate counts when some step would run it. Steps are the `      - ` items of a job body; a fragment
+// with none of those is one script. Joining several jobs keeps each step's own indent, so a
+// `continue-on-error` on one step does not pardon or strike a command on another.
 export function runsGate(text, gate) {
-  const escaped = gate.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  return new RegExp(String.raw`pnpm run ${escaped}(?![\w:-])`, 'u').test(text);
+  const lines = text.split('\n');
+  if (lines.some((line) => /^ {6}- /u.test(line))) {
+    return stepsOfBody(lines).some((step) => stepRunsGate(step, gate));
+  }
+  return looseRunsGate(lines, gate);
 }
 
 export function coverage(jobs, gates, sink = ARTEFACT_JOB) {

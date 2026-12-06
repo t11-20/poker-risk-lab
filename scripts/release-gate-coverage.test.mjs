@@ -242,3 +242,75 @@ describe('the real pipelines', () => {
     assert.deepEqual(missing, [], `no job in ci.yml runs: ${missing.join(', ')}`);
   });
 });
+
+// A mention is not a run. Each negative control below stays green on the old whole-text search.
+describe('a gate counts only where a shell would run it', () => {
+  const missing = (text) => coverage(parseWorkflow(text), gatesInVerify(PKG)).missing;
+  const DB_VERIFY = '        run: pnpm run db:verify';
+
+  it('NEGATIVE CONTROL — an echo of the command is not a run (REGRESSION)', () => {
+    const echoed = RELEASE.replace(DB_VERIFY, "        run: echo 'pnpm run db:verify skipped'");
+    assert.notEqual(echoed, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(echoed), ['db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — a printf of the command is not a run (REGRESSION)', () => {
+    const printed = RELEASE.replace(DB_VERIFY, "        run: printf '%s\\n' 'pnpm run db:verify'");
+    assert.notEqual(printed, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(printed), ['db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — a step name that spells the command is not a run (REGRESSION)', () => {
+    const named = RELEASE.replace(
+      "      - name: Verify the live schema's security properties",
+      '      - name: pnpm run db:verify',
+    ).replace(DB_VERIFY, '        run: echo skipped');
+    assert.notEqual(named, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.equal(named.includes(DB_VERIFY), false, 'the command is still in the workflow');
+    assert.equal(named.includes('name: pnpm run db:verify'), true, 'the name no longer spells the command');
+    assert.deepEqual(missing(named), ['db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — continue-on-error does not cover the gate (REGRESSION)', () => {
+    // The step still runs the words, and the job stays green when the gate fails.
+    const soft = RELEASE.replace(DB_VERIFY, `        continue-on-error: true\n${DB_VERIFY}`);
+    assert.notEqual(soft, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(soft), ['db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — a literal if: false does not cover the gate (REGRESSION)', () => {
+    const dead = RELEASE.replace(DB_VERIFY, `        if: false\n${DB_VERIFY}`);
+    assert.notEqual(dead, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(dead), ['db:verify']);
+  });
+
+  it('counts a gate on its own line of a run block', () => {
+    const blocked = RELEASE.replace(
+      DB_VERIFY,
+      '        run: |\n          echo preparing\n          pnpm run db:verify',
+    );
+    assert.notEqual(blocked, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.equal(blocked.includes(DB_VERIFY), false, 'the inline command is still there');
+    assert.deepEqual(missing(blocked), []);
+  });
+
+  it('counts a gate after && or ;', () => {
+    const chained = RELEASE.replace(DB_VERIFY, '        run: a && pnpm run db:verify');
+    const sequenced = RELEASE.replace(DB_VERIFY, '        run: a; pnpm run db:verify');
+    assert.notEqual(chained, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.notEqual(sequenced, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(chained), []);
+    assert.deepEqual(missing(sequenced), []);
+  });
+
+  it('still counts a step whose if is not a literal false', () => {
+    // About a dozen real gate steps carry `if: ${{ !cancelled() ... }}`. Refusing every `if:` would
+    // report those gates missing on the workflows as they stand.
+    const conditional = RELEASE.replace(DB_VERIFY, `        if: \${{ !cancelled() }}\n${DB_VERIFY}`);
+    assert.notEqual(conditional, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(conditional), []);
+    // An expression is not the literal boolean, even when the expression is `false`.
+    const expression = `      - if: ${'$'}{{ false }}\n        run: pnpm run lint\n`;
+    assert.equal(runsGate(expression, 'lint'), true);
+  });
+});
