@@ -530,6 +530,9 @@ describe('Deal the next hand after a quiz', () => {
     while (second.session.phase.kind === 'deciding') {
       second = press(second.session, find(buttonsOf(second), /^(Fold|Check)$/), deps);
     }
+    const atResult = press(second.session, oldDeal, deps);
+    assert.equal(atResult.session, second.session, "hand 1's Deal at hand 2's result does not deal hand 3");
+    assert.deepEqual(atResult.out, [{ kind: 'toast', text: STALE }]);
     const asked = step(second.session, { kind: 'button', data: `qs:${(quizzes()[0] as Quiz).id}` }, deps);
     const refused = press(asked.session, oldDeal, deps);
     assert.equal(refused.session, asked.session);
@@ -572,5 +575,13 @@ describe('a quiz and a hand do not share typed text', () => {
     const typed = text(asked.session, 'about a third', deps);
     assert.equal(typed.session, asked.session);
     assert.match(message(typed).text, /not a number I can read/);
+  });
+});
+
+describe('a ratio band keeps the decimals it was given', () => {
+  test('two decimals stay two, and a whole number keeps its one decimal', () => {
+    assert.equal(toleranceText(0.25, 'ratio'), '0.25');
+    assert.equal(toleranceText(0.2, 'ratio'), '0.2');
+    assert.equal(toleranceText(1, 'ratio'), '1.0');
   });
 });

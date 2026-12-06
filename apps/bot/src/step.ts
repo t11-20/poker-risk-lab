@@ -325,7 +325,6 @@ function onPress(session: Session, press: Press, deps: Deps): StepResult {
 /** A quiz opened after the result leaves no newer hand, so its Deal button is still the latest one. */
 function isLatestHand(session: Session, handId: string): boolean {
   const { phase, table } = session;
-  if (phase.kind === 'over') return phase.state.handId === handId;
   if (phase.kind === 'deciding' || table === null) return false;
   return table.handsDealt > 0 && handIdOf(table.tag, table.handsDealt) === handId;
 }
