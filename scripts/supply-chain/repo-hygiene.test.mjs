@@ -115,10 +115,20 @@ describe('repo-hygiene encoding detectors', () => {
     assertCaught(root, /NUL byte in apps\/api\/src\/file-0\.ts at 1:25/u);
   });
 
-  it('FAILS on a C0 control and names the file', () => {
-    const root = cleanRepository();
-    plant(root, 'export const subject = "\u0001";\n');
-    assertCaught(root, /control character 0x01 in apps\/api\/src\/file-0\.ts at 1:25/u);
+  it('FAILS on every C0 control except tab, LF and CR, and names the file', () => {
+    // The bytes come from the C0 range, not the gate's allow-list, so widening that list goes red.
+    const forbidden = [];
+    for (let byte = 0x01; byte <= 0x1f; byte += 1) {
+      if (byte === 0x09 || byte === 0x0a || byte === 0x0d) continue;
+      forbidden.push(byte);
+    }
+    assert.equal(forbidden.length, 0x1f - 0x01 + 1 - 3);
+    for (const byte of forbidden) {
+      const root = cleanRepository();
+      const hex = byte.toString(16).padStart(2, '0');
+      plant(root, `export const subject = "${String.fromCharCode(byte)}";\n`);
+      assertCaught(root, new RegExp(`control character 0x${hex} in apps/api/src/file-0\\.ts`, 'u'));
+    }
   });
 
   it('FAILS on a DEL character and names the file', () => {
