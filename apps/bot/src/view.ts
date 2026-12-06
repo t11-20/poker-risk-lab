@@ -237,8 +237,11 @@ export function actionButtons(view: PlayerView): Button[][] {
   for (const legal of view.legalActions) {
     if (legal.type === 'fold') passive.push(at({ type: 'fold' }, 'Fold'));
     if (legal.type === 'check') passive.push(at({ type: 'check' }, 'Check'));
-    if (legal.type === 'call')
-      passive.push(at({ type: 'call' }, `Call ${view.amountToCall.toLocaleString('en-US')}`));
+    if (legal.type === 'call') {
+      // The recap says "You call, all in" afterwards, so the button says it before.
+      const tail = legal.allInAtMax ? ', all in' : '';
+      passive.push(at({ type: 'call' }, `Call ${view.amountToCall.toLocaleString('en-US')}${tail}`));
+    }
     if (legal.type === 'bet' || legal.type === 'raise') {
       for (const size of sizesFor(legal, view, own))
         sizes.push(at({ type: legal.type, to: size.to }, size.label));

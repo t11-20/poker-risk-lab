@@ -130,6 +130,36 @@ describe('a hand through step', () => {
   });
 });
 
+describe('the Call button', () => {
+  test('says "all in" exactly when the call costs the reader every unit left', () => {
+    const counts = { allIn: 0, partial: 0 };
+    for (let seed = 1; seed <= 3; seed += 1) {
+      const deps = testDeps(seed);
+      let current = start(deps);
+      for (let presses = 0; presses < 300; presses += 1) {
+        if (current.session.phase.kind === 'deciding') {
+          const stack = stateOf(current.session).seats.find((seat) => seat.seat === READER_SEAT)?.stack;
+          const call = actionButtonsOf(current).find((button) => button.label.startsWith('Call '));
+          if (call !== undefined) {
+            const cost = Number(/^Call ([\d,]+)/u.exec(call.label)?.[1]?.replaceAll(',', ''));
+            const allIn = cost === stack;
+            assert.equal(call.label, `Call ${cost.toLocaleString('en-US')}${allIn ? ', all in' : ''}`);
+            counts[allIn ? 'allIn' : 'partial'] += 1;
+          }
+        }
+        const next = buttonsOf(current).filter((button) => !/^(Why\?|Other size…|Menu)$/u.test(button.label));
+        if (next.length === 0) break;
+        const shove =
+          presses % 5 === 0 ? next.find((button) => button.label.startsWith('All-in')) : undefined;
+        const onward = next.find((button) => /^(Call|Check|Deal|Reset|Play)/u.test(button.label));
+        current = press(current.session, shove ?? onward ?? (next[0] as (typeof next)[number]), deps);
+      }
+    }
+    assert.ok(counts.allIn >= 5, `${counts.allIn} all-in calls offered`);
+    assert.ok(counts.partial >= 100, `${counts.partial} other calls offered`);
+  });
+});
+
 describe('stale and repeated presses', () => {
   test('a double press applies once; the second is a toast and changes nothing', () => {
     const deps = testDeps(3);
