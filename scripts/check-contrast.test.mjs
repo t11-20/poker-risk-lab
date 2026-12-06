@@ -18,6 +18,7 @@ import {
   measurePage,
   paintProblems,
   readPaintSample,
+  settledPaintSource,
   waitForSettledPaint,
   withPage,
 } from './check-contrast.mjs';
@@ -317,6 +318,61 @@ test('a stopped frame clock cannot hold the wait open', async () => {
     /waiting for a confirming frame/u,
   );
   assert.deepEqual(events, [40]);
+});
+
+test('a third quiet sample whose read ran past the deadline is not scored', async () => {
+  let clock = 0;
+  const read = () => {
+    clock += 40;
+    return settled;
+  };
+  await assert.rejects(
+    waitForSettledPaint(
+      read,
+      () => true,
+      width,
+      { frames: 10, deadlineMs: 100 },
+      () => assert.fail('scored after the deadline'),
+      () => clock,
+    ),
+    /waiting for a confirming frame/u,
+  );
+  assert.equal(clock, 120);
+});
+
+// The page's own timer, racing a frame that never comes, is what ends the wait inside the deadline.
+test('the in-page frame wait gives up on its own timer when no frame arrives', {
+  timeout: 5_000,
+}, async () => {
+  const main = { __reactFiber$audit: 1, getAttribute: () => null, querySelector: () => null };
+  let frames = 0;
+  const context = {
+    document: {
+      documentElement: { clientWidth: width, scrollWidth: width },
+      body: { querySelectorAll: () => [] },
+      fonts: { status: 'loaded' },
+      getElementById: () => main,
+      getAnimations: () => [],
+      querySelector: () => null,
+    },
+    window: { innerWidth: width },
+    getComputedStyle: () => ({ fontSize: '16px' }),
+    performance,
+    requestAnimationFrame: () => {
+      frames += 1;
+      return frames;
+    },
+    cancelAnimationFrame: () => undefined,
+    setTimeout,
+    clearTimeout,
+  };
+  const started = performance.now();
+  await assert.rejects(
+    runInNewContext(settledPaintSource(width, { limits: { frames: 5, deadlineMs: 50 } }), context),
+    /waiting for a confirming frame/u,
+  );
+  assert.equal(frames, 1);
+  assert.ok(performance.now() - started < 1_000, 'the wait outlived its own deadline');
 });
 
 function browserPage(initial, stepMs = 16) {
