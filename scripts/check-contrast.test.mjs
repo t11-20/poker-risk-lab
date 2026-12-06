@@ -14,7 +14,13 @@ import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { measurePage, paintProblems, readPaintSample, waitForSettledPaint } from './check-contrast.mjs';
+import {
+  measurePage,
+  paintProblems,
+  readPaintSample,
+  waitForSettledPaint,
+  withPage,
+} from './check-contrast.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = resolve(HERE, 'check-contrast.mjs');
@@ -455,4 +461,140 @@ test('the DOM reader checks aria-busy on main and ignores it outside main', () =
   main.getAttribute = () => null;
   assert.equal(read().busy, null);
   assert.equal(read().hydrated, true);
+});
+
+const READER_PAGE = `<!doctype html>
+<html lang="en">
+  <head><title>settle reader fixture</title><style>body { margin: 0; } #box { width: 100px; height: 8px; }</style></head>
+  <body><main id="prl-main"><div id="box"></div></main></body>
+</html>`;
+
+/** Serves the reader page, and holds a font request open until `releaseFont` so the font set stays loading. */
+async function withReaderServer(run) {
+  let releaseFont = () => undefined;
+  const fontAnswered = new Promise((answered) => {
+    releaseFont = answered;
+  });
+  const server = createServer((request, response) => {
+    if (request.url === '/held.woff2') {
+      fontAnswered.then(() => {
+        response.writeHead(404);
+        response.end();
+      });
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(READER_PAGE);
+  });
+  await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+  try {
+    return await run(`http://127.0.0.1:${server.address().port}`, releaseFont);
+  } finally {
+    releaseFont();
+    server.closeAllConnections();
+    await new Promise((closed) => server.close(closed));
+  }
+}
+
+// Each reading is flipped both ways on a real page, so a reader that returns a constant fails here.
+test('the settle reader takes every reading from the live page', {
+  skip: chromeSkip,
+  timeout: 120_000,
+}, async (t) => {
+  await withReaderServer((origin, releaseFont) =>
+    withPage(false, async (page) => {
+      await page.goto(`${origin}/`);
+      const read = () => page.evaluate(`(${readPaintSample})(document, window, getComputedStyle)`);
+      const run = (source) => page.evaluate(`(async () => { ${source} })()`);
+
+      await t.test('hydrated needs a React fiber on main', async () => {
+        assert.equal((await read()).hydrated, false);
+        await run("document.getElementById('prl-main')['__reactFiber$test'] = {};");
+        assert.equal((await read()).hydrated, true);
+      });
+
+      await t.test('fonts reports a font set that is still loading', async () => {
+        assert.equal((await read()).fonts, 'loaded');
+        await run(`
+          const face = new FontFace('Held', 'url(/held.woff2)');
+          document.fonts.add(face);
+          window.heldFont = face.load().catch(() => null);
+        `);
+        assert.equal((await read()).fonts, 'loading');
+        releaseFont();
+        await run('await window.heldFont; await document.fonts.ready;');
+        assert.equal((await read()).fonts, 'loaded');
+      });
+
+      await t.test('animations counts a running one after it has started, and not a paused one', async () => {
+        await run(`
+          window.drain = document.getElementById('box').animate([{ opacity: 0 }, { opacity: 1 }], 60_000);
+          await window.drain.ready;
+        `);
+        assert.deepEqual(await run('return [window.drain.pending, window.drain.playState];'), [
+          false,
+          'running',
+        ]);
+        assert.equal((await read()).animations, 1);
+        await run('window.drain.pause(); await window.drain.ready;');
+        assert.equal((await read()).animations, 0);
+        await run('window.drain.play();');
+        assert.equal(await run('return window.drain.pending;'), true);
+        assert.equal((await read()).animations, 1);
+        await run('window.drain.cancel();');
+        assert.equal((await read()).animations, 0);
+      });
+
+      await t.test('geometry follows the boxes, the overflow and the root font size', async () => {
+        const before = await read();
+        assert.equal(before.innerWidth, 1440);
+        assert.equal(before.clientWidth, 1440);
+        assert.equal(before.scrollWidth, 1440);
+        assert.equal(before.rootFontSize, 16);
+        await run("document.getElementById('box').style.width = '300px';");
+        assert.equal((await read()).widthSum - before.widthSum, 200);
+        await run(`
+          const wide = document.createElement('div');
+          wide.id = 'wide';
+          wide.style.cssText = 'width: 3000px; height: 1px;';
+          document.body.append(wide);
+          document.documentElement.style.fontSize = '20px';
+        `);
+        const after = await read();
+        assert.equal(after.scrollWidth, 3000);
+        assert.equal(after.clientWidth, 1440);
+        assert.equal(after.rootFontSize, 20);
+        await run("document.getElementById('wide').remove(); document.documentElement.style.fontSize = '';");
+      });
+
+      await t.test('busy names the region that carries aria-busy', async () => {
+        assert.equal((await read()).busy, null);
+        await run(`
+          const region = document.createElement('section');
+          region.id = 'report';
+          region.className = 'prl-spot-editor__result  prl-panel';
+          region.setAttribute('aria-busy', 'true');
+          document.getElementById('prl-main').append(region);
+        `);
+        assert.equal((await read()).busy, 'section#report.prl-spot-editor__result.prl-panel');
+        await run("document.getElementById('report').setAttribute('aria-busy', 'false');");
+        assert.equal((await read()).busy, null);
+      });
+
+      await t.test('editorLoading follows the disabled Save button', async () => {
+        assert.equal((await read()).editorLoading, false);
+        await run(`
+          const bar = document.createElement('div');
+          bar.className = 'prl-spot-editor__bar';
+          bar.innerHTML = '<button aria-disabled="true">Save</button>';
+          document.getElementById('prl-main').append(bar);
+        `);
+        assert.equal((await read()).editorLoading, true);
+        await run(
+          "document.querySelector('.prl-spot-editor__bar button').setAttribute('aria-disabled', 'false');",
+        );
+        assert.equal((await read()).editorLoading, false);
+      });
+    }),
+  );
 });

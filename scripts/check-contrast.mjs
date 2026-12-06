@@ -1511,7 +1511,7 @@ class Page {
   }
 }
 
-async function withPage(headful, run) {
+export async function withPage(headful, run) {
   const chrome = {
     headful,
     // Chrome picks the port, so no other gate's Chrome can answer on it.
