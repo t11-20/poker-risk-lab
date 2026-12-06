@@ -1,6 +1,6 @@
 /**
- * `transpilePackages` lists only `@prl/ui`: it ships TypeScript and CSS source, which Next must compile.
- * The other workspace packages publish compiled `dist/` and are bundled without a second compile.
+ * `transpilePackages` names `@prl/ui`, the only workspace package consumed as TypeScript and CSS source.
+ * Next 16.4.5 builds byte-identical output without the entry, so it declares that source, nothing more.
  * `images.unoptimized` because install disables lifecycle scripts, so `sharp` has no native binary.
  * The CSP forbids remote images anyway. `reactStrictMode` double-invokes effects to catch missing cleanup.
  * The rewrite keeps the browser on its own origin, which the `__Host-` session cookie requires, and it
