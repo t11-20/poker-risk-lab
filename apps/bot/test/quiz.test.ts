@@ -14,7 +14,7 @@ import {
   topicLabel,
 } from '../src/learn.ts';
 import { FINISH_HAND_FIRST, QUIZ_STALE } from '../src/quiz.ts';
-import { type Deps, NEW_SESSION, type Session, type StepResult, step } from '../src/step.ts';
+import { type Deps, NEW_SESSION, type Session, STALE, type StepResult, step } from '../src/step.ts';
 import { MESSAGE_LIMIT } from '../src/telegram.ts';
 import { type Button, CALLBACK_DATA_MAX_BYTES } from '../src/view.ts';
 import { buttonsOf, find, message, press, testDeps } from './helpers.ts';
@@ -475,6 +475,65 @@ describe('stale quiz presses', () => {
       assert.equal(refused.session, asked.session, `"${data}" changed nothing`);
       assert.equal(refused.out[0]?.kind, 'toast', `"${data}" is a toast`);
     }
+  });
+});
+
+describe('Deal the next hand after a quiz', () => {
+  /** Plays the first hand to its result and returns that message, whose Deal button the reader still has. */
+  function handOver(deps: Deps): StepResult {
+    let current = step(NEW_SESSION, { kind: 'button', data: 'p' }, deps);
+    while (current.session.phase.kind === 'deciding') {
+      current = press(current.session, find(buttonsOf(current), /^(Fold|Check)$/), deps);
+    }
+    assert.equal(current.session.phase.kind, 'over');
+    return current;
+  }
+
+  function dealtHand(result: StepResult): number | null {
+    const { phase } = result.session;
+    return phase.kind === 'deciding' || phase.kind === 'over' ? phase.state.handNumber : null;
+  }
+
+  function finish(asked: StepResult, deps: Deps): StepResult {
+    let current = asked;
+    for (let presses = 0; presses < 60 && current.session.phase.kind === 'quiz'; presses += 1) {
+      const onward = buttonsOf(current).find((button) => button.label !== 'Menu');
+      assert.ok(onward, 'every quiz message offers a way on');
+      current = press(current.session, onward, deps);
+    }
+    assert.equal(current.session.phase.kind, 'idle', 'the quiz ran to its end');
+    return current;
+  }
+
+  test('deals from inside a quiz and after it, since no newer hand exists; a second press is refused', () => {
+    const quiz = quizzes()[0] as Quiz;
+    for (const during of [true, false]) {
+      const deps = testDeps(5);
+      const over = handOver(deps);
+      const deal = find(buttonsOf(over), /^Deal the next hand$/);
+      const asked = step(over.session, { kind: 'button', data: `qs:${quiz.id}` }, deps);
+      assert.equal(asked.session.phase.kind, 'quiz');
+      const before = during ? asked : finish(asked, deps);
+      const dealt = press(before.session, deal, deps);
+      assert.equal(dealtHand(dealt), 2, `${during ? 'during' : 'after'} the quiz, hand 2 is dealt`);
+      const again = press(dealt.session, deal, deps);
+      assert.equal(again.session, dealt.session, 'a second press does not deal a third hand');
+      assert.deepEqual(again.out, [{ kind: 'toast', text: STALE }]);
+    }
+  });
+
+  test('an older hand’s Deal button is refused once a quiz follows a newer hand', () => {
+    const deps = testDeps(5);
+    const first = handOver(deps);
+    const oldDeal = find(buttonsOf(first), /^Deal the next hand$/);
+    let second = press(first.session, oldDeal, deps);
+    while (second.session.phase.kind === 'deciding') {
+      second = press(second.session, find(buttonsOf(second), /^(Fold|Check)$/), deps);
+    }
+    const asked = step(second.session, { kind: 'button', data: `qs:${(quizzes()[0] as Quiz).id}` }, deps);
+    const refused = press(asked.session, oldDeal, deps);
+    assert.equal(refused.session, asked.session);
+    assert.deepEqual(refused.out, [{ kind: 'toast', text: STALE }]);
   });
 });
 
