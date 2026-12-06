@@ -87,14 +87,17 @@ describe('the workflow parser reads the job graph', () => {
 describe('matching a gate name is exact', () => {
   it('NEGATIVE CONTROL — `pnpm run test` does not satisfy `test:a11y` (REGRESSION)', () => {
     // release.yml runs `pnpm run test`, so a prefix match would report every `test:*` gate covered.
-    // Production only parses `      - ` steps, so the fragment is one of those.
-    const step = (script) => `      - run: ${script}\n`;
+    const step = (script) => `    steps:\n      - run: ${script}\n`;
     assert.equal(runsGate(step('pnpm run test'), 'test'), true);
     for (const gate of ['test:a11y', 'test:ax', 'test:csp', 'test:exhaustive']) {
       assert.equal(runsGate(step('pnpm run test'), gate), false, `\`pnpm run test\` matched ${gate}`);
     }
     assert.equal(runsGate(step('pnpm run test:a11y -- --with-api'), 'test:a11y'), true);
     assert.equal(runsGate(step('pnpm run test:age-gate'), 'test:age'), false);
+  });
+
+  it('NEGATIVE CONTROL — a test:a11y step leaves test uncovered', () => {
+    assert.equal(runsGate('    steps:\n      - run: pnpm run test:a11y\n', 'test'), false);
   });
 
   it('`pnpm run verify` in a job covers every gate', () => {
@@ -228,7 +231,7 @@ describe('the real pipelines', () => {
     assert.deepEqual(coverage(parseWorkflow(without), gatesInVerify(PKG)).missing, ['security:hygiene']);
   });
 
-  it('NEGATIVE CONTROL — adding a fifteenth gate to verify fails until it is wired in', () => {
+  it('NEGATIVE CONTROL — adding a gate to verify fails until it is wired in', () => {
     const gates = [...gatesInVerify(PKG), 'test:collision'];
     const result = coverage(parseWorkflow(RELEASE), gates);
     assert.deepEqual(result.missing, ['test:collision']);
@@ -247,19 +250,18 @@ describe('the real pipelines', () => {
   });
 });
 
-// A mention is not a run. Each negative control below stays green on the old whole-text search.
-describe('a gate counts only where a shell would run it', () => {
+describe('a gate needs its own single-line plain run value', () => {
   const missing = (text) => coverage(parseWorkflow(text), gatesInVerify(PKG)).missing;
   const DB_VERIFY = '        run: pnpm run db:verify';
 
   it('NEGATIVE CONTROL — an echo of the command is not a run (REGRESSION)', () => {
-    const echoed = RELEASE.replace(DB_VERIFY, "        run: echo 'pnpm run db:verify skipped'");
+    const echoed = RELEASE.replace(DB_VERIFY, '        run: echo pnpm run db:verify');
     assert.notEqual(echoed, RELEASE, 'the db:verify step moved; this control is stale');
     assert.deepEqual(missing(echoed), ['db:verify']);
   });
 
   it('NEGATIVE CONTROL — a printf of the command is not a run (REGRESSION)', () => {
-    const printed = RELEASE.replace(DB_VERIFY, "        run: printf '%s\\n' 'pnpm run db:verify'");
+    const printed = RELEASE.replace(DB_VERIFY, "        run: printf '%s\\n' pnpm run db:verify");
     assert.notEqual(printed, RELEASE, 'the db:verify step moved; this control is stale');
     assert.deepEqual(missing(printed), ['db:verify']);
   });
@@ -288,23 +290,49 @@ describe('a gate counts only where a shell would run it', () => {
     assert.deepEqual(missing(dead), ['db:verify']);
   });
 
-  it('counts a gate on its own line of a run block', () => {
-    const blocked = RELEASE.replace(
-      DB_VERIFY,
-      '        run: |\n          echo preparing\n          pnpm run db:verify',
-    );
-    assert.notEqual(blocked, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.equal(blocked.includes(DB_VERIFY), false, 'the inline command is still there');
-    assert.deepEqual(missing(blocked), []);
-  });
+  const accepted = [
+    ['pnpm run db:verify', 'db:verify'],
+    ['pnpm run test:layout -- --out x.json', 'test:layout'],
+    ['pnpm run test:ax -- --json x', 'test:ax'],
+    ['pnpm run test:a11y -- --with-api --out a.json', 'test:a11y'],
+    ['pnpm run db:verify # || true', 'db:verify'],
+  ];
 
-  it('counts a gate after && or ;', () => {
-    const chained = RELEASE.replace(DB_VERIFY, '        run: a && pnpm run db:verify');
-    const sequenced = RELEASE.replace(DB_VERIFY, '        run: a; pnpm run db:verify');
-    assert.notEqual(chained, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.notEqual(sequenced, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.deepEqual(missing(chained), []);
-    assert.deepEqual(missing(sequenced), []);
+  for (const [run, gate] of accepted) {
+    it(`counts ${run}`, () => {
+      assert.equal(runsGate(`    steps:\n      - run: ${run}\n`, gate), true);
+    });
+  }
+
+  const refused = [
+    ['a direct fallback', 'pnpm run db:verify || true'],
+    ['a fallback after a chain', 'pnpm run db:verify && echo ok || true'],
+    ['a pipeline', 'pnpm run db:verify | tee log'],
+    ['an environment prefix', 'FOO=1 pnpm run db:verify'],
+    ['a literal block', '|\n          pnpm run db:verify'],
+    ['a folded block', '>\n          pnpm run db:verify'],
+    ['a plain scalar continuation', 'pnpm run db:verify\n          || true'],
+    ['a single-quoted scalar', "'pnpm run db:verify'"],
+    ['a double-quoted scalar', '"pnpm run db:verify"'],
+    ['a YAML sequence', '[pnpm run db:verify]'],
+    ['a heredoc body', "|\n          cat <<'EOF'\n          pnpm run db:verify\n          EOF"],
+    ['flags without the separator', 'pnpm run db:verify --out x.json'],
+    ['a separator without flags', 'pnpm run db:verify --'],
+    ['a semicolon in the flags', 'pnpm run db:verify -- --out x.json; true'],
+    ['command substitution in the flags', 'pnpm run db:verify -- --out $(echo x.json)'],
+  ];
+
+  for (const [label, run] of refused) {
+    it(`NEGATIVE CONTROL — refuses ${label}`, () => {
+      const text = RELEASE.replace(DB_VERIFY, `        run: ${run}`);
+      assert.notEqual(text, RELEASE, 'the db:verify step moved; this control is stale');
+      assert.deepEqual(missing(text), ['db:verify']);
+    });
+  }
+
+  it('NEGATIVE CONTROL — a job name block cannot supply a step', () => {
+    const job = '    steps:\n      - run: echo skipped\n    name: |\n      - run: pnpm run db:verify';
+    assert.equal(runsGate(job, 'db:verify'), false);
   });
 
   it('still counts a step whose if is not a literal false', () => {
@@ -314,38 +342,8 @@ describe('a gate counts only where a shell would run it', () => {
     assert.notEqual(conditional, RELEASE, 'the db:verify step moved; this control is stale');
     assert.deepEqual(missing(conditional), []);
     // An expression is not the literal boolean, even when the expression is `false`.
-    const expression = `      - if: ${'$'}{{ false }}\n        run: pnpm run lint\n`;
+    const expression = `    steps:\n      - if: ${'$'}{{ false }}\n        run: pnpm run lint\n`;
     assert.equal(runsGate(expression, 'lint'), true);
-  });
-
-  it('NEGATIVE CONTROL — an unquoted echo or printf is not at command position (REGRESSION)', () => {
-    // Quoting the whole command collapses it to one word, so it never reaches the position check.
-    for (const script of ['echo pnpm run db:verify', "printf '%s' pnpm run db:verify"]) {
-      const echoed = RELEASE.replace(DB_VERIFY, `        run: ${script}`);
-      assert.notEqual(echoed, RELEASE, 'the db:verify step moved; this control is stale');
-      assert.deepEqual(missing(echoed), ['db:verify'], script);
-    }
-  });
-
-  it('NEGATIVE CONTROL — a separator inside quotes does not open a command (REGRESSION)', () => {
-    const quotedSemi = RELEASE.replace(DB_VERIFY, "        run: echo 'a; pnpm run db:verify'");
-    const quotedAnd = RELEASE.replace(DB_VERIFY, '        run: echo "a && pnpm run db:verify"');
-    assert.notEqual(quotedSemi, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.notEqual(quotedAnd, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.deepEqual(missing(quotedSemi), ['db:verify']);
-    assert.deepEqual(missing(quotedAnd), ['db:verify']);
-  });
-
-  it('NEGATIVE CONTROL — an escaped semicolon or quote stays inside echo (REGRESSION)', () => {
-    for (const command of [
-      String.raw`echo skipped\; pnpm run db:verify`,
-      String.raw`echo "a \"; pnpm run db:verify"`,
-      String.raw`echo "a \"; pnpm run db:verify; ignored"`,
-    ]) {
-      const text = RELEASE.replace(DB_VERIFY, `        run: ${command}`);
-      assert.notEqual(text, RELEASE, 'the db:verify step moved; this control is stale');
-      assert.deepEqual(missing(text), ['db:verify'], command);
-    }
   });
 
   it('NEGATIVE CONTROL — a trailing YAML comment does not hide a boolean skip (REGRESSION)', () => {
@@ -363,158 +361,10 @@ describe('a gate counts only where a shell would run it', () => {
     assert.deepEqual(missing(dead), ['db:verify']);
   });
 
-  it('NEGATIVE CONTROL — continue-on-error after a run block still skips (REGRESSION)', () => {
-    const after = RELEASE.replace(
-      DB_VERIFY,
-      '        run: |\n          pnpm run db:verify\n        continue-on-error: true',
-    );
+  it('NEGATIVE CONTROL — continue-on-error after run still skips the step', () => {
+    const after = RELEASE.replace(DB_VERIFY, `${DB_VERIFY}\n        continue-on-error: true`);
     assert.notEqual(after, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.equal(after.includes(DB_VERIFY), false, 'the inline command is still there');
     assert.deepEqual(missing(after), ['db:verify']);
-  });
-
-  it('keeps a hash inside a YAML-quoted value and strips a comment outside it', () => {
-    const kept = RELEASE.replace(DB_VERIFY, `        run: 'echo "hello #"; pnpm run db:verify' # ship`);
-    assert.notEqual(kept, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.deepEqual(missing(kept), []);
-    const commented = RELEASE.replace(DB_VERIFY, '        run: echo "hello #"; pnpm run db:verify');
-    assert.notEqual(commented, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.deepEqual(missing(commented), ['db:verify']);
-  });
-
-  it('folds a > block the way YAML does, and still counts a command that survives the fold', () => {
-    const echoed = RELEASE.replace(
-      DB_VERIFY,
-      '        run: >\n          echo Run locally:\n          pnpm run db:verify',
-    );
-    const alone = RELEASE.replace(DB_VERIFY, '        run: > # ship\n          pnpm run db:verify');
-    const broken = RELEASE.replace(
-      DB_VERIFY,
-      '        run: >\n          echo preparing\n\n          pnpm run db:verify',
-    );
-    const indented = RELEASE.replace(
-      DB_VERIFY,
-      '        run: >\n          echo preparing\n            pnpm run db:verify',
-    );
-    assert.notEqual(echoed, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.notEqual(alone, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.notEqual(broken, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.notEqual(indented, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.deepEqual(missing(echoed), ['db:verify']);
-    assert.deepEqual(missing(alone), []);
-    assert.deepEqual(missing(broken), []);
-    assert.deepEqual(missing(indented), []);
-  });
-
-  it('NEGATIVE CONTROL — a heredoc body is not command position (REGRESSION)', () => {
-    const forms = ["<<'EOF'", '<<EOF', '<<-EOF'];
-    for (const opener of forms) {
-      const body = RELEASE.replace(
-        DB_VERIFY,
-        `        run: |\n          cat ${opener}\n          pnpm run db:verify\n          EOF`,
-      );
-      assert.notEqual(body, RELEASE, 'the db:verify step moved; this control is stale');
-      assert.deepEqual(missing(body), ['db:verify'], opener);
-    }
-  });
-
-  it('counts a command after a heredoc terminator', () => {
-    const after = RELEASE.replace(
-      DB_VERIFY,
-      "        run: |\n          cat <<'EOF'\n          echo inside\n          EOF\n          pnpm run db:verify",
-    );
-    assert.notEqual(after, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.deepEqual(missing(after), []);
-  });
-
-  it('requires each heredoc terminator, with tabs stripped only for <<-', () => {
-    const block = [
-      '        run: |',
-      "          cat <<'FIRST' <<-SECOND",
-      '          FIRST',
-      '          pnpm run db:verify',
-      '          \tSECOND',
-    ].join('\n');
-    const hidden = RELEASE.replace(DB_VERIFY, block);
-    assert.notEqual(hidden, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.deepEqual(missing(hidden), ['db:verify']);
-    assert.deepEqual(missing(RELEASE.replace(DB_VERIFY, `${block}\n          pnpm run db:verify`)), []);
-    const noTabStripping = RELEASE.replace(
-      DB_VERIFY,
-      '        run: |\n          cat <<EOF\n          \tEOF\n          pnpm run db:verify\n          EOF',
-    );
-    assert.deepEqual(missing(noTabStripping), ['db:verify']);
-  });
-
-  it('NEGATIVE CONTROL — the next line of a quoted string is not command position (REGRESSION)', () => {
-    const spanned = RELEASE.replace(
-      DB_VERIFY,
-      "        run: |\n          echo 'Before release, run:\n          pnpm run db:verify'",
-    );
-    const resumed = RELEASE.replace(
-      DB_VERIFY,
-      "        run: |\n          echo 'Before release, run:\n          pnpm run db:verify'\n          pnpm run db:verify",
-    );
-    assert.notEqual(spanned, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.notEqual(resumed, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.deepEqual(missing(spanned), ['db:verify']);
-    assert.deepEqual(missing(resumed), []);
-  });
-
-  it('preserves hash-prefixed lines in quotes and ignores shell comments outside quotes', () => {
-    const quoted = RELEASE.replace(
-      DB_VERIFY,
-      "        run: |\n          echo 'message\n          # end quote'\n          pnpm run db:verify",
-    );
-    const comment = RELEASE.replace(
-      DB_VERIFY,
-      '        run: |\n          echo hi; # comment; pnpm run db:verify',
-    );
-    assert.notEqual(quoted, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.notEqual(comment, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.deepEqual(missing(quoted), []);
-    assert.deepEqual(missing(comment), ['db:verify']);
-  });
-
-  it('NEGATIVE CONTROL — `||` after the gate swallows the failure (REGRESSION)', () => {
-    for (const tail of ['true', 'echo failed', ':']) {
-      const soft = RELEASE.replace(DB_VERIFY, `        run: pnpm run db:verify || ${tail}`);
-      assert.notEqual(soft, RELEASE, 'the db:verify step moved; this control is stale');
-      assert.deepEqual(missing(soft), ['db:verify'], `|| ${tail}`);
-    }
-  });
-
-  it('counts a gate that is followed by && or ;', () => {
-    const chained = RELEASE.replace(DB_VERIFY, '        run: pnpm run db:verify && true');
-    const sequenced = RELEASE.replace(DB_VERIFY, '        run: pnpm run db:verify; true');
-    assert.notEqual(chained, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.notEqual(sequenced, RELEASE, 'the db:verify step moved; this control is stale');
-    assert.deepEqual(missing(chained), []);
-    assert.deepEqual(missing(sequenced), []);
-  });
-
-  it('accepts assignments, flags, quotes, pipelines, and a gate after ||', () => {
-    const cases = [
-      ['        run: FOO=1 pnpm run db:verify', 'assignment'],
-      ['        run: pnpm run db:verify -- --flag', 'flag'],
-      ["        run: pnpm run 'db:verify'", 'quoted word'],
-      ['        run: true | pnpm run db:verify', 'pipe'],
-      ['        run: false || pnpm run db:verify', 'after ||'],
-      ['        run: pnpm run db:verify # || true', 'commented ||'],
-    ];
-    for (const [script, label] of cases) {
-      const text = RELEASE.replace(DB_VERIFY, script);
-      assert.notEqual(text, RELEASE, 'the db:verify step moved; this control is stale');
-      assert.deepEqual(missing(text), [], label);
-    }
-  });
-
-  it('preserves escaped whitespace and literal backslashes in shell words', () => {
-    for (const command of [String.raw`FOO=a\ pnpm run db:verify`, String.raw`pnpm run "db\:verify"`]) {
-      const text = RELEASE.replace(DB_VERIFY, `        run: ${command}`);
-      assert.notEqual(text, RELEASE, 'the db:verify step moved; this control is stale');
-      assert.deepEqual(missing(text), ['db:verify'], command);
-    }
   });
 
   function ciMissing(text) {
