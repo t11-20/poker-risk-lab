@@ -565,6 +565,11 @@ test('the settle reader takes every reading from the live page', {
         assert.equal(after.clientWidth, 1440);
         assert.equal(after.rootFontSize, 20);
         await run("document.getElementById('wide').remove(); document.documentElement.style.fontSize = '';");
+        const metrics = { height: 900, deviceScaleFactor: 1, mobile: false };
+        await page.send('Emulation.setDeviceMetricsOverride', { ...metrics, width: 1000 });
+        const narrow = await read();
+        await page.send('Emulation.setDeviceMetricsOverride', { ...metrics, width: 1440 });
+        assert.deepEqual([narrow.innerWidth, narrow.clientWidth], [1000, 1000]);
       });
 
       await t.test('busy names the region that carries aria-busy', async () => {
