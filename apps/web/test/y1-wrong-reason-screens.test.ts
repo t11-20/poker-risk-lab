@@ -119,27 +119,17 @@ describe('/review/[handId] answers 404 only when the API said 404', () => {
 describe('/lab/[scenarioId] 404s an API miss, and not a content id that lacks a fixture', () => {
   const page = read(...SCENARIO_PAGE);
 
-  it('reaches its outage screen when the six fixtures do not carry the scenario', () => {
-    assert.match(
-      page,
-      /choice\.body === 'not-found'\) return <NotFoundBody \/>/u,
-      'The not-found decision renders the not-found body. Which id and load take it is scenarioPageFor.',
-    );
-    assert.doesNotMatch(
-      page,
-      /fixture === null \? null/u,
-      'Thirty of the API’s thirty-six scenarios have no offline fixture. "Not in the bundle" is not ' +
-        '"no such scenario".',
-    );
-    assert.match(page, /state: 'unavailable'/u);
+  it('renders the not-found body when scenarioPageFor decides not found', () => {
+    // Which id and load reach it, and the fixture fallback, are tested in lab-scenario-load.test.ts.
+    assert.match(page, /choice\.body === 'not-found'\) return <NotFoundBody \/>/u);
   });
 
   it('still names the scenario it could not stage, from the bundled content', () => {
     // Every title ships in `@prl/content`, though only six analyses do (`lab-scenario-titles.test.ts`).
     assert.match(page, /function ScenarioUnavailable/u);
     assert.match(page, /choice\.body === 'unavailable'/u);
-    assert.match(page, /title=\{choice\.title\}/u);
-    assert.match(page, /question=\{choice\.description\}/u);
+    assert.match(page, /title=\{choice\.metadata\.title\}/u);
+    assert.match(page, /question=\{choice\.metadata\.description\}/u);
     assert.match(page, /not one of the six that ship with the\s*\n?\s*app/u);
   });
 

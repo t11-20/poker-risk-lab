@@ -50,6 +50,7 @@ const ALLOWED_C0 = new Set([0x09, 0x0a, 0x0d]);
 
 /** Bidi overrides / isolates and zero-width characters used for visual spoofing. */
 const DANGEROUS_CODEPOINTS = new Map([
+  [0x061c, 'ARABIC LETTER MARK'],
   [0x200b, 'ZERO WIDTH SPACE'],
   [0x200c, 'ZERO WIDTH NON-JOINER'],
   [0x200d, 'ZERO WIDTH JOINER'],
@@ -60,6 +61,7 @@ const DANGEROUS_CODEPOINTS = new Map([
   [0x202c, 'POP DIRECTIONAL FORMATTING'],
   [0x202d, 'LEFT-TO-RIGHT OVERRIDE'],
   [0x202e, 'RIGHT-TO-LEFT OVERRIDE'],
+  [0x2060, 'WORD JOINER'],
   [0x2066, 'LEFT-TO-RIGHT ISOLATE'],
   [0x2067, 'RIGHT-TO-LEFT ISOLATE'],
   [0x2068, 'FIRST STRONG ISOLATE'],
@@ -220,9 +222,9 @@ await runGate(gate, () => {
  */
 function checkRandomnessBan(gate) {
   const trees = sourceTrees();
-  // Eight trees today, as a lower bound. It once read 7 while the scan printed 8, so it could not
+  // Nine trees today, the exact count. It once read 7 while the scan printed 8, so it could not
   // fire for the tree that mattered.
-  if (trees.length < 8) {
+  if (trees.length < 9) {
     gate.fail(
       `found only ${trees.length} src/ trees to scan for Math.random`,
       'the ban is repo-wide; a tree that silently drops out of the scan is how it was enforced over 2 of 7',

@@ -287,17 +287,15 @@ describe('scenarioPageFor', () => {
 function assertPage(
   result: {
     readonly body: string;
-    readonly title: string;
-    readonly description?: string;
     readonly metadata: { readonly title: string; readonly description?: string };
   },
   expected: ScenarioPageDecision,
   label: string,
 ): void {
   assert.equal(result.body, expected.body, label);
-  assert.equal(result.title, expected.title, label);
-  assert.equal(result.description, expected.description, label);
-  assert.equal(Object.hasOwn(result, 'description'), expected.description !== undefined, label);
+  // The document is the only copy. A second title on the result can drift from the one rendered.
+  assert.equal(Object.hasOwn(result, 'title'), false, label);
+  assert.equal(Object.hasOwn(result, 'description'), false, label);
   if (expected.description === undefined) {
     assert.deepEqual(result.metadata, { title: expected.title }, label);
     assert.equal(Object.hasOwn(result.metadata, 'description'), false, label);

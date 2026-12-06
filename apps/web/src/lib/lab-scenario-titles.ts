@@ -5,7 +5,9 @@
  */
 
 import { scenarios } from '@prl/content';
+import type { ScenarioResponse } from '@prl/contracts';
 import { scenarioFixture } from '../fixtures/scenarios.ts';
+import { API_PATHS, isApiUnavailable, isMissingResource, type SafeResult } from './api.ts';
 
 export interface ScenarioTitle {
   readonly id: string;
@@ -81,22 +83,16 @@ export type ScenarioDocument = { readonly title: string; readonly description?: 
 export type ScenarioPageForResult<R extends ScenarioCarrier> =
   | {
       readonly body: 'scenario';
-      readonly title: string;
-      readonly description: string;
       readonly metadata: { readonly title: string; readonly description: string };
       readonly presentation: 'live' | 'sampled';
       readonly response: R;
     }
   | {
       readonly body: 'not-found';
-      readonly title: string;
-      readonly description?: string;
       readonly metadata: ScenarioDocument;
     }
   | {
       readonly body: 'unavailable';
-      readonly title: string;
-      readonly description: string;
       readonly metadata: { readonly title: string; readonly description: string };
       readonly detail: string;
     };
@@ -127,8 +123,6 @@ function pageFromLoad<R extends ScenarioCarrier>(
     }
     return {
       body: 'scenario',
-      title: decision.title,
-      description: decision.description,
       metadata: { title: decision.title, description: decision.description },
       presentation: loaded.state,
       response: loaded.response,
@@ -140,18 +134,43 @@ function pageFromLoad<R extends ScenarioCarrier>(
     }
     return {
       body: 'unavailable',
-      title: decision.title,
-      description: decision.description,
       metadata: { title: decision.title, description: decision.description },
       detail: loaded.detail,
     };
   }
   return {
     body: 'not-found',
-    title: decision.title,
-    ...(decision.description === undefined ? {} : { description: decision.description }),
     metadata: documentFor(decision),
   };
+}
+
+/**
+ * A 404 is missing even when a fixture exists, because the API refused that id. Only an outage
+ * may show the injected fixture, and any other failure is rethrown as the same error.
+ */
+export function decideScenarioLoad<R extends ScenarioCarrier>(
+  id: string,
+  result: SafeResult<R>,
+  fixtureFor: (id: string) => R | null,
+): ScenarioLoad<R> {
+  if (result.ok) return { state: 'live', response: result.data };
+  const error = result.error;
+  if (isMissingResource(error)) return { state: 'missing' };
+  if (!isApiUnavailable(error)) throw error;
+  const fixture = fixtureFor(id);
+  if (fixture !== null) return { state: 'sampled', response: fixture, detail: error.message };
+  return { state: 'unavailable', detail: error.message };
+}
+
+/**
+ * The page's loader. The fetch is injected so a test can see which id was requested; the fixture
+ * is the copy that ships with the app, which the caller cannot swap for another lookup.
+ */
+export async function loadLabScenario(
+  id: string,
+  fetchScenario: (path: string) => SafeResult<ScenarioResponse> | Promise<SafeResult<ScenarioResponse>>,
+): Promise<ScenarioLoad<ScenarioResponse>> {
+  return decideScenarioLoad(id, await fetchScenario(API_PATHS.scenario(id)), scenarioFixture);
 }
 
 /**
