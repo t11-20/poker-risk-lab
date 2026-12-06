@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import type { HandListResponse, HandReviewResponse } from '@prl/contracts';
+import { COMMITMENT_VERSION } from '@prl/poker-engine';
 import type { SessionAccount } from '../src/auth/session.ts';
 import { closeDatabase, configureDatabase, getSql } from '../src/db.ts';
 import { abandonInterruptedHands } from '../src/repositories/hands.ts';
@@ -38,8 +39,27 @@ const ABANDONED_RESULT = {
   endedByFold: true,
   abandoned: true,
   abandonedReason: 'interrupted-by-restart',
-  reveal: { cards: [], complete: false },
+  reveal: {
+    commitment: {
+      algorithm: 'sha256',
+      version: COMMITMENT_VERSION,
+      root: '0'.repeat(64),
+      context: 'room_interrupted:7:hand_interrupted',
+    },
+    cards: [],
+    complete: false,
+  },
 };
+
+/** Every key path and the type at it, so the fixture is compared with a stored row by shape. */
+function keyShape(value: unknown, path = ''): readonly string[] {
+  if (value === null || typeof value !== 'object')
+    return [`${path}: ${value === null ? 'null' : typeof value}`];
+  if (Array.isArray(value)) return [`${path}: array`];
+  return Object.entries(value)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([key, child]) => keyShape(child, `${path}.${key}`));
+}
 
 describe('toHandSummary on an abandoned result', () => {
   it('reports the hand interrupted, not folded out', () => {
@@ -162,6 +182,13 @@ async function get(url: string): Promise<{ readonly status: number; readonly pay
 }
 
 describe('a hand closed by a restart', { skip: DB_SKIP_REASON }, () => {
+  it('stores the result the unit tests above use, key for key', async () => {
+    const [row] = await getSql()<{ result: unknown }[]>`
+      select result from prl.hands where id = ${live().handId}
+    `;
+    assert.deepEqual(keyShape(row?.result), keyShape(ABANDONED_RESULT));
+  });
+
   it('is listed as interrupted, not as folded out', async () => {
     const { status, payload } = await get('/api/v1/hands');
     assert.equal(status, 200, payload);
