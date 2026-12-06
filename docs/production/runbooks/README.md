@@ -23,7 +23,7 @@ That order is the point. Containment comes before diagnosis because during an in
 | --- | --- |
 | [api-unhealthy.md](api-unhealthy.md) | `ApiDown`, `ProcessRestartLoop`, `HandsFailing`, `HandCompletionGap`, `TableActorFailing` |
 | [public-origin-unreachable.md](public-origin-unreachable.md) | `PublicOriginDown`, `PublicOriginProbeDown`, `TlsCertificateExpiringSoon`, `TlsCertificateExpiryImminent` — the proxy, TLS and the page server: the layer every other alert here is blind to |
-| [db-unavailable.md](db-unavailable.md) | `ApiNotReady` |
+| [db-unavailable.md](db-unavailable.md) | `ApiNotReady`, `ReadinessFlapping` |
 | [db-saturation.md](db-saturation.md) | `DbPoolSaturated`, `ArchiveFailing` |
 | [room-ownership-contended.md](room-ownership-contended.md) | `RoomOwnershipFenced`, `RoomOwnershipRefused` — two API processes and one room |
 | [stuck-seat.md](stuck-seat.md) | `SeatReleaseFailing` |
@@ -54,7 +54,8 @@ An alert's `runbook:` annotation in `deploy/staging/observability/alert-rules.ym
 
 `existsSync` on the annotation was the only check there had ever been, and a file existing is not a file about this alert. `alerts:verify` check 1 now also requires the annotated runbook to name its alert **in its Detection section** — a cross-reference elsewhere in the file does not count, because the Detection table is where somebody decided this runbook treats this alert. `scripts/alert-delivery.test.mjs` runs the same check without a container, so it fails in a pull request rather than in a release rehearsal.
 
-So: **if you add an alert, add it to the Detection table of the runbook it opens, and to the index above.** The gate will tell you if you forget the first; nothing but this sentence will tell you about the second.
+When you add an alert, add it to the runbook's Detection table and to its row in the index above.
+`scripts/alert-delivery.test.mjs` checks both entries.
 
 ## Before you start, whatever the incident
 
