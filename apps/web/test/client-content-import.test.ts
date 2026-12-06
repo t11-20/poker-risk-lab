@@ -161,6 +161,35 @@ describe('NEGATIVE CONTROL — a planted import', () => {
     assert.deepEqual(walk.problems, ["apps/web/src/components/ThemeToggle.tsx value-imports '@prl/content'"]);
   });
 
+  it('fails on a bare side-effect import of @prl/content', async () => {
+    const walk = await planted(withExtra(theme, "import '@prl/content';"));
+    assert.deepEqual(walk.problems, ["apps/web/src/components/ThemeToggle.tsx value-imports '@prl/content'"]);
+  });
+
+  it('refuses a specifier carrying a query or a fragment', async () => {
+    const query = await planted(withExtra(theme, "import raw from '@prl/content?raw';"));
+    const fragment = await planted(withExtra(theme, "import raw from '@prl/content#x';"));
+    assert.deepEqual(query.problems, [
+      'apps/web/src/components/ThemeToggle.tsx cannot classify value-imports: specifier "@prl/content?raw" is empty or has a query',
+    ]);
+    assert.deepEqual(fragment.problems, [
+      'apps/web/src/components/ThemeToggle.tsx cannot classify value-imports: specifier "@prl/content#x" is empty or has a query',
+    ]);
+  });
+
+  it('follows a .js specifier to the .ts file it names', async () => {
+    const leaf = client('components', 'client-content-leaf.ts');
+    const walk = await planted(
+      new Map([
+        [theme, `${readFileSync(theme, 'utf8')}\nimport { probeLeaf } from './client-content-leaf.js';\n`],
+        [leaf, "import { scenarios } from '@prl/content';\nexport const probeLeaf = scenarios;\n"],
+      ]),
+    );
+    assert.deepEqual(walk.problems, [
+      "apps/web/src/components/ThemeToggle.tsx -> apps/web/src/components/client-content-leaf.ts value-imports '@prl/content'",
+    ]);
+  });
+
   it('fails on a subpath import of @prl/content', async () => {
     const walk = await planted(withExtra(theme, "import { spot } from '@prl/content/scenarios';"));
     assert.deepEqual(walk.problems, [

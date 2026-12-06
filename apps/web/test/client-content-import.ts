@@ -202,16 +202,10 @@ function literalSpecifier(expression: SwcNode | null): Literal {
 function argumentExpression(args: readonly unknown[], index: number): SwcNode | { readonly reason: string } {
   const arg = args[index];
   if (arg === undefined) return { reason: 'has no argument' };
-  if (!isNode(arg)) {
-    if (typeof arg === 'object' && arg !== null) {
-      const record = arg as { spread?: unknown; expression?: unknown };
-      if (record.spread !== null && record.spread !== undefined) return { reason: 'argument is spread' };
-      return isNode(record.expression) ? record.expression : { reason: 'argument has no expression' };
-    }
-    return { reason: 'argument is not a node' };
-  }
-  if (arg.type === 'SpreadElement') return { reason: 'argument is spread' };
-  return arg;
+  if (typeof arg !== 'object' || arg === null) return { reason: 'argument is not a node' };
+  const record = arg as { spread?: unknown; expression?: unknown };
+  if (record.spread !== null && record.spread !== undefined) return { reason: 'argument is spread' };
+  return isNode(record.expression) ? record.expression : { reason: 'argument has no expression' };
 }
 
 function loadKind(node: SwcNode): 'type' | 'value' | 'unclassifiable' {
