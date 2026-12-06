@@ -4,10 +4,8 @@
  * It reads the `for gate in ...` clause of `verify` and fails when a gate does not run in release.yml's
  * artefact job or a job it transitively `needs`, or nowhere in ci.yml, so adding a gate is a
  * three-file change.
- * Comment lines are stripped before the search. A gate counts only as a shell command in a `run:` script
- * — the `run:` line, a line of a block scalar, or a command after `&&`, `;`, or `|` — never inside `echo`
- * or `printf` arguments or a step `name:`. A step with `continue-on-error: true` or a literal `if: false`
- * does not count; any other `if:` still does, because a condition is not a skip.
+ * The check looks for simple `pnpm run` commands in step scripts and excludes commands followed by `||`
+ * and jobs or steps with literal `if: false` or `continue-on-error: true`.
  *
  * Run with:  node scripts/release-gate-coverage.mjs
  */
@@ -50,17 +48,27 @@ export function parseWorkflow(text) {
 
   const jobs = new Map();
   let current = null;
+  let blockIndent = null;
   for (const raw of lines.slice(jobsAt + 1)) {
     const header = /^ {2}([A-Za-z][\w-]*):\s*$/u.exec(raw);
     if (header !== null) {
       current = { id: header[1], needs: [], body: [] };
       jobs.set(current.id, current);
+      blockIndent = null;
       continue;
     }
     if (current === null) continue;
-    if (/^\S/u.test(raw) && raw.trim() !== '') break; // left the `jobs:` block entirely
-    if (/^\s*#/u.test(raw)) continue; // a comment is not a command
+    const comment = /^\s*#/u.test(raw);
+    if (!comment && /^\S/u.test(raw)) break; // left the `jobs:` block entirely
+    if (blockIndent !== null && endsBlock(raw, blockIndent)) blockIndent = null;
+    if (comment) {
+      // A hash-prefixed line in a run block can be part of a quoted string or heredoc.
+      if (blockIndent !== null) current.body.push(raw);
+      continue;
+    }
     current.body.push(raw);
+    const step = readStepKey(raw);
+    if (step?.name === 'run' && blockStyle(stripYamlComment(step.value)) !== null) blockIndent = step.indent;
 
     // `.*?`, not `.+?`. A bare `needs:` opening a block sequence has nothing after the colon.
     const declaration = /^ {4}needs:\s*(.*?)\s*$/u.exec(raw);
@@ -103,32 +111,54 @@ export function withAncestors(jobs, id) {
 }
 
 function indentOf(line) {
-  const indent = /^ */u.exec(line);
-  return indent === null ? 0 : indent[0].length;
+  return /^ */u.exec(line)[0].length;
 }
 
-// A `#` inside quotes belongs to the value. The booleans below are otherwise one word.
+function endsBlock(line, keyIndent) {
+  return line.trim() !== '' && indentOf(line) <= keyIndent;
+}
+
+function blockStyle(scalar) {
+  if (scalar === '') return '>';
+  return /^([|>])[+-]?$/u.exec(scalar)?.[1] ?? null;
+}
+
+function escapesNext(quote, next) {
+  return quote === null || (quote === '"' && ['$', '`', '"', '\\', '\n'].includes(next));
+}
+
 function stripYamlComment(value) {
-  let quote = null;
-  for (let i = 0; i < value.length; i += 1) {
-    const ch = value[i];
-    if (quote !== null) {
-      if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      continue;
-    }
-    if (ch === '#' && (i === 0 || /\s/u.test(value[i - 1]))) return value.slice(0, i).trim();
+  const scalar = value.trimStart();
+  // YAML quotes matter only at the start of the scalar. Shell quotes inside a plain scalar do not.
+  const quoted = /^(?:'(?:[^']|'')*'|"(?:[^"\\]|\\.)*")(?=$|[ \t])/u.exec(scalar);
+  const start = quoted?.[0].length ?? 0;
+  const comment = /(?:^|[ \t])#/u.exec(scalar.slice(start));
+  return (comment === null ? scalar : scalar.slice(0, start + comment.index)).trimEnd();
+}
+
+function inlineScript(scalar) {
+  if (scalar.startsWith("'")) {
+    return /^'(?:[^']|'')*'$/u.test(scalar) ? scalar.slice(1, -1).replaceAll("''", "'") : '';
   }
-  return value.trim();
+  if (!scalar.startsWith('"')) return scalar;
+  try {
+    return JSON.parse(scalar);
+  } catch {
+    return '';
+  }
 }
 
 // Bare YAML booleans only. `if: ${{ !cancelled() }}` is how the browser gates run, and this file does
 // not evaluate expressions — treating `${{ false }}` as false would be a guess.
 function isBareBoolean(value, word) {
   return stripYamlComment(value).toLowerCase() === word;
+}
+
+function isDisabled(name, value) {
+  return (
+    (name === 'continue-on-error' && isBareBoolean(value, 'true')) ||
+    (name === 'if' && isBareBoolean(value, 'false'))
+  );
 }
 
 function readStepKey(raw) {
@@ -140,20 +170,33 @@ function readStepKey(raw) {
 }
 
 function noteRunKey(name, value, indent, state) {
-  if (name === 'continue-on-error' && isBareBoolean(value, 'true')) state.disqualified = true;
-  if (name === 'if' && isBareBoolean(value, 'false')) state.disqualified = true;
+  if (isDisabled(name, value)) state.disqualified = true;
   if (name !== 'run') return;
   const scalar = stripYamlComment(value);
-  // `|` and `>` open a block. The command is on the following lines, not on this one.
-  if (scalar === '' || /^[|>][-+]?$/u.test(scalar)) state.blockIndent = indent;
-  else state.scripts.push(scalar);
+  const style = blockStyle(scalar);
+  if (style !== null) {
+    state.block = { indent, folded: style === '>', lines: [] };
+  } else state.scripts.push(inlineScript(scalar));
 }
 
-function consumeRunLine(raw, state, key) {
-  if (state.blockIndent !== null) {
-    if (raw.trim() !== '' && indentOf(raw) <= state.blockIndent) state.blockIndent = null;
+function finishBlock(state) {
+  const block = state.block;
+  state.block = null;
+  if (block === null) return;
+  const firstContent = block.lines.find((line) => line.trim() !== '');
+  if (firstContent === undefined) return;
+  const base = indentOf(firstContent);
+  const lines = block.lines.map((line) => line.slice(base));
+  state.scripts.push(block.folded ? foldBlock(lines) : lines.join('\n'));
+}
+
+function consumeRunLine(raw, state) {
+  const key = readStepKey(raw);
+  if (state.block !== null) {
+    // A key after the block is part of the step. Swallowing it would hide continue-on-error.
+    if (endsBlock(raw, state.block.indent)) finishBlock(state);
     else {
-      state.scripts.push(raw.trim());
+      state.block.lines.push(raw);
       return;
     }
   }
@@ -161,44 +204,114 @@ function consumeRunLine(raw, state, key) {
   noteRunKey(key.name, key.value, key.indent, state);
 }
 
-// `&&`, `||`, `;` and `|` start a new simple command. The same characters inside quotes do not.
-function splitSimpleCommands(line) {
-  const parts = [];
+// Between ordinary lines YAML folds a single break to a space, or removes one break from a blank run.
+function foldBlock(lines) {
+  let script = '';
+  let previous = '';
+  let blanks = 0;
+  for (const line of lines) {
+    if (line === '') {
+      blanks += 1;
+      continue;
+    }
+    if (previous === '') script += '\n'.repeat(blanks);
+    else if (/^[ \t]/u.test(previous) || /^[ \t]/u.test(line)) script += '\n'.repeat(blanks + 1);
+    else script += blanks === 0 ? ' ' : '\n'.repeat(blanks);
+    script += line;
+    previous = line;
+    blanks = 0;
+  }
+  return script + '\n'.repeat(blanks);
+}
+
+// `&&`, `||`, `;` and `|` start a new simple command. The same characters inside quotes, a heredoc
+// body, or a backslash escape do not. `||` is recorded because it swallows the command's failure.
+function simpleCommands(script) {
+  const commands = [];
+  const heredocs = [];
   let current = '';
   let quote = null;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
+  let atWordStart = true;
+  let inHeredoc = false;
+  const push = (followedBy) => {
+    if (current.trim() !== '') commands.push({ text: current, followedBy });
+    current = '';
+    atWordStart = true;
+  };
+  for (const line of script.split('\n')) {
+    if (inHeredoc) {
+      const { delimiter, stripTabs } = heredocs[0];
+      const body = stripTabs ? line.replace(/^\t+/u, '') : line;
+      if (body === delimiter) heredocs.shift();
+      inHeredoc = heredocs.length > 0;
+      continue;
+    }
+    let continued = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      const next = line[i + 1];
+      if (ch === '\\' && escapesNext(quote, next ?? '\n')) {
+        if (next === undefined) {
+          continued = true;
+          break;
+        }
+        current += ch + next;
+        atWordStart = false;
+        i += 1;
+        continue;
+      }
+      if (quote !== null) {
+        current += ch;
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"') {
+        quote = ch;
+        current += ch;
+        atWordStart = false;
+        continue;
+      }
+      if (ch === '#' && atWordStart) break;
+      if (ch === '<' && next === '<') {
+        const redirection = /^(<<<|<<-?)/u.exec(line.slice(i))[0];
+        current += redirection;
+        i += redirection.length - 1;
+        if (redirection !== '<<<') {
+          const word = /^[ \t]*(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^ \t|&;()<>\\'"])+/u.exec(line.slice(i + 1));
+          if (word !== null) {
+            heredocs.push({ delimiter: shellWords(word[0])[0], stripTabs: redirection === '<<-' });
+            current += word[0];
+            i += word[0].length;
+          }
+        }
+        atWordStart = false;
+        continue;
+      }
+      if (ch === ';') {
+        push(';');
+        continue;
+      }
+      if ((ch === '&' || ch === '|') && next === ch) {
+        push(ch === '|' ? '||' : '&&');
+        i += 1;
+        continue;
+      }
+      if (ch === '|') {
+        push('|');
+        continue;
+      }
+      current += ch;
+      atWordStart = ch === ' ' || ch === '\t';
+    }
+    if (continued) continue;
     if (quote !== null) {
-      current += ch;
-      if (ch === quote) quote = null;
+      current += '\n';
       continue;
     }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      current += ch;
-      continue;
-    }
-    if (ch === ';') {
-      parts.push(current);
-      current = '';
-      continue;
-    }
-    const next = line[i + 1];
-    if ((ch === '&' || ch === '|') && next === ch) {
-      parts.push(current);
-      current = '';
-      i += 1;
-      continue;
-    }
-    if (ch === '|') {
-      parts.push(current);
-      current = '';
-      continue;
-    }
-    current += ch;
+    inHeredoc = heredocs.length > 0;
+    push('\n');
   }
-  parts.push(current);
-  return parts;
+  return commands;
 }
 
 function shellWords(command) {
@@ -213,6 +326,13 @@ function shellWords(command) {
   };
   for (let i = 0; i < command.length; i += 1) {
     const ch = command[i];
+    const next = command[i + 1];
+    if (ch === '\\' && next !== undefined && escapesNext(quote, next)) {
+      current += next;
+      i += 1;
+      started = true;
+      continue;
+    }
     if (quote !== null) {
       if (ch === quote) quote = null;
       else current += ch;
@@ -224,7 +344,7 @@ function shellWords(command) {
       started = true;
       continue;
     }
-    if (/\s/u.test(ch)) {
+    if (ch === ' ' || ch === '\t') {
       push();
       continue;
     }
@@ -236,42 +356,28 @@ function shellWords(command) {
 }
 
 // The command is `pnpm`, then `run`, then the gate as its own word, so `test` does not match
-// `test:a11y`. A leading `NAME=value` is an assignment. The same words as arguments of `echo` or
-// `printf` are not the command.
+// `test:a11y`. A leading `NAME=value` is an assignment. Arguments of `echo` or `printf` are not.
+// `||` after the command swallows a failure, the way `continue-on-error: true` does.
 function commandRunsGate(script, gate) {
-  for (const line of script.split('\n')) {
-    for (const simple of splitSimpleCommands(line)) {
-      const words = shellWords(simple);
-      let index = 0;
-      while (index < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/u.test(words[index])) index += 1;
-      if (words[index] === 'pnpm' && words[index + 1] === 'run' && words[index + 2] === gate) return true;
-    }
+  for (const command of simpleCommands(script)) {
+    if (command.followedBy === '||') continue;
+    const words = shellWords(command.text);
+    let index = 0;
+    while (index < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/u.test(words[index])) index += 1;
+    if (words[index] === 'pnpm' && words[index + 1] === 'run' && words[index + 2] === gate) return true;
   }
   return false;
 }
 
 function finishRunState(state, gate) {
+  finishBlock(state);
   if (state.disqualified) return false;
   return state.scripts.some((script) => commandRunsGate(script, gate));
 }
 
 function stepRunsGate(lines, gate) {
-  const state = { disqualified: false, blockIndent: null, scripts: [] };
-  for (const line of lines) {
-    const raw = line.replace(/\r$/u, '');
-    consumeRunLine(raw, state, readStepKey(raw));
-  }
-  return finishRunState(state, gate);
-}
-
-// Fragments with no Actions step (`run: pnpm run test`) still have a command position.
-function looseRunsGate(lines, gate) {
-  const state = { disqualified: false, blockIndent: null, scripts: [] };
-  for (const line of lines) {
-    const raw = line.replace(/\r$/u, '');
-    const key = /^(\s*)(run|if|continue-on-error):\s*(.*)$/u.exec(raw);
-    consumeRunLine(raw, state, key === null ? null : { name: key[2], value: key[3], indent: key[1].length });
-  }
+  const state = { disqualified: false, block: null, scripts: [] };
+  for (const line of lines) consumeRunLine(line.replace(/\r$/u, ''), state);
   return finishRunState(state, gate);
 }
 
@@ -284,15 +390,20 @@ function stepsOfBody(lines) {
   return steps;
 }
 
-// A gate counts when some step would run it. Steps are the `      - ` items of a job body; a fragment
-// with none of those is one script. Joining several jobs keeps each step's own indent, so a
-// `continue-on-error` on one step does not pardon or strike a command on another.
+// Indent 4 is a job key, above every step. `runsGate` takes one job: joining jobs would let one
+// job's `if: false` strike a gate that a different job runs.
+function jobLevelSkip(lines) {
+  for (const line of lines) {
+    const key = /^ {4}([\w-]+):\s*(.*)$/u.exec(line.replace(/\r$/u, ''));
+    if (key !== null && isDisabled(key[1], key[2])) return true;
+  }
+  return false;
+}
+
 export function runsGate(text, gate) {
   const lines = text.split('\n');
-  if (lines.some((line) => /^ {6}- /u.test(line))) {
-    return stepsOfBody(lines).some((step) => stepRunsGate(step, gate));
-  }
-  return looseRunsGate(lines, gate);
+  if (jobLevelSkip(lines)) return false;
+  return stepsOfBody(lines).some((step) => stepRunsGate(step, gate));
 }
 
 export function coverage(jobs, gates, sink = ARTEFACT_JOB) {
@@ -303,12 +414,13 @@ export function coverage(jobs, gates, sink = ARTEFACT_JOB) {
     );
   }
   const gating = withAncestors(jobs, sink);
-  const text = [...gating].map((id) => (jobs.get(id)?.body ?? []).join('\n')).join('\n');
-  const runsVerifyWholesale = runsGate(text, 'verify');
+  const bodies = [...gating].map((id) => (jobs.get(id)?.body ?? []).join('\n'));
+  const runs = (gate) => bodies.some((body) => runsGate(body, gate));
+  const runsVerifyWholesale = runs('verify');
   return {
     gating: [...gating].sort(),
-    covered: gates.filter((gate) => runsVerifyWholesale || runsGate(text, gate)),
-    missing: gates.filter((gate) => !runsVerifyWholesale && !runsGate(text, gate)),
+    covered: gates.filter((gate) => runsVerifyWholesale || runs(gate)),
+    missing: gates.filter((gate) => !runsVerifyWholesale && !runs(gate)),
   };
 }
 
@@ -352,8 +464,9 @@ function main() {
   const ciPath = join(REPO_ROOT, '.github', 'workflows', 'ci.yml');
   const ci = parseWorkflow(readFileSync(ciPath, 'utf8'));
   assertParserSawTheFile(ci, 'ci.yml');
-  const ciText = [...ci.values()].map((job) => job.body.join('\n')).join('\n');
-  const ciMissing = runsGate(ciText, 'verify') ? [] : gates.filter((gate) => !runsGate(ciText, gate));
+  const ciBodies = [...ci.values()].map((job) => job.body.join('\n'));
+  const ciRuns = (gate) => ciBodies.some((body) => runsGate(body, gate));
+  const ciMissing = ciRuns('verify') ? [] : gates.filter((gate) => !ciRuns(gate));
   console.log(`ci.yml:      covered ${gates.length - ciMissing.length}/${gates.length}`);
   if (ciMissing.length > 0) {
     problems.push(
