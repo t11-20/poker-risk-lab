@@ -1,6 +1,6 @@
 /**
- * A 429 from the API while `/legends/compare` renders is the service being busy. It must render the bundled sample, not the error boundary, and it must not
- * say the service is unreachable.
+ * A 429 from the API while `/legends/compare` renders is the service being busy. It must render the
+ * bundled sample, not the error boundary, and it must not say the service is unreachable.
  */
 
 import assert from 'node:assert/strict';
