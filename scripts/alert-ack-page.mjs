@@ -33,7 +33,8 @@
  * `PRL_ALERT_ACK_UNATTENDED=1` is allowed only when both rehearsal stages hold. Such a run is
  * stamped `attended: false` and says so in a banner.
  *
- * Flags (no --help): --within <duration> (default 5m), --by <name>, --out <file>, --alertmanager <url>.
+ * Flags: --within <duration> (default 5m), --by <name>, --out <file>, --alertmanager <url>, --json,
+ * -h/--help. An unknown flag is refused, because the default run sends a real page.
  */
 
 import { createHash, randomInt } from 'node:crypto';
@@ -253,29 +254,93 @@ export function rehearsalCandidate(configText) {
   return { sinkOnly: reasons.length === 0, reasons, destinations };
 }
 
-const flag = (name, fallback = null) => {
-  const at = process.argv.indexOf(`--${name}`);
-  return at === -1 ? fallback : (process.argv[at + 1] ?? fallback);
-};
+const VALUE_FLAGS = new Map([
+  ['--within', 'within'],
+  ['--by', 'by'],
+  ['--out', 'out'],
+  ['--alertmanager', 'alertmanager'],
+]);
 
-const alertmanagerFrom = process.argv.includes('--alertmanager')
-  ? 'the --alertmanager flag'
-  : process.env.PRL_ALERT_ACK_ALERTMANAGER !== undefined
-    ? 'PRL_ALERT_ACK_ALERTMANAGER'
-    : 'the default';
+const HELP = `
+${bold('pnpm run alerts:ack')} — send a real page and wait for the code to be typed back
 
-const options = {
-  within: flag('within', '5m'),
-  by: flag('by', process.env.USER ?? 'an unnamed operator'),
-  out: flag('out'),
-  alertmanager: (
-    flag('alertmanager') ??
-    process.env.PRL_ALERT_ACK_ALERTMANAGER ??
-    `http://127.0.0.1:${process.env.PRL_STAGING_ALERTMANAGER_PORT ?? 9093}`
-  ).replace(/\/$/, ''),
-  json: process.argv.includes('--json'),
-  unattended: /^(?:1|true|yes|on)$/i.test(process.env.PRL_ALERT_ACK_UNATTENDED ?? ''),
-};
+  Without --help this pages whatever Alertmanager it is pointed at.
+
+  Flags:
+    --within <duration>    how long to wait               (default 5m; also --within=<duration>)
+    --by <name>            who is recorded as acknowledging (default: $USER)
+    --out <file>           write the JSON record to this file
+    --alertmanager <url>   Alertmanager to post to        (default: $PRL_ALERT_ACK_ALERTMANAGER,
+                           else http://127.0.0.1:$PRL_STAGING_ALERTMANAGER_PORT or :9093)
+    --json                 print the JSON record
+    -h, --help             this text
+
+  A literal -- is ignored, because pnpm forwards it.
+  Exit codes: 0 when the code is acknowledged or --help was asked; 1 otherwise.
+`;
+
+// A typo has to throw here. The default run sends a real page, and an import must not parse argv.
+export function parseArgs(argv, env = process.env) {
+  const parsed = {
+    within: '5m',
+    by: env.USER ?? 'an unnamed operator',
+    out: null,
+    alertmanager: null,
+    alertmanagerFrom: 'the default',
+    json: false,
+    unattended: /^(?:1|true|yes|on)$/i.test(env.PRL_ALERT_ACK_UNATTENDED ?? ''),
+    help: false,
+  };
+  let alertmanagerFromFlag = false;
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    // `pnpm run alerts:ack -- --within 10m` forwards the `--` itself.
+    if (arg === '--') continue;
+    if (arg === '-h' || arg === '--help') {
+      parsed.help = true;
+      continue;
+    }
+    if (arg === '--json') {
+      parsed.json = true;
+      continue;
+    }
+    const equals = arg.startsWith('--') ? arg.indexOf('=') : -1;
+    const name = equals === -1 ? arg : arg.slice(0, equals);
+    const inline = equals === -1 ? undefined : arg.slice(equals + 1);
+    if (VALUE_FLAGS.has(name)) {
+      let value;
+      if (inline === undefined) {
+        value = argv[index + 1];
+        if (value === undefined) throw new Error(`${name} needs a value`);
+        index += 1;
+      } else if (inline === '') {
+        throw new Error(`${name} needs a value`);
+      } else {
+        value = inline;
+      }
+      parsed[VALUE_FLAGS.get(name)] = value;
+      if (name === '--alertmanager') alertmanagerFromFlag = true;
+      continue;
+    }
+    throw new Error(`unknown option ${arg} (try --help)`);
+  }
+
+  if (alertmanagerFromFlag) {
+    parsed.alertmanagerFrom = 'the --alertmanager flag';
+  } else if (env.PRL_ALERT_ACK_ALERTMANAGER !== undefined) {
+    parsed.alertmanager = env.PRL_ALERT_ACK_ALERTMANAGER;
+    parsed.alertmanagerFrom = 'PRL_ALERT_ACK_ALERTMANAGER';
+  } else {
+    parsed.alertmanager = `http://127.0.0.1:${env.PRL_STAGING_ALERTMANAGER_PORT ?? 9093}`;
+    parsed.alertmanagerFrom = 'the default';
+  }
+  parsed.alertmanager = parsed.alertmanager.replace(/\/$/, '');
+  return parsed;
+}
+
+/** Set only on the command-line path, so importing this file does not read argv. */
+let options;
 
 const say = (text) => console.log(text);
 const tick = (name, detail) =>
@@ -352,7 +417,7 @@ async function main() {
   const { values, overridden } = alertmanagerValues();
 
   say(bold('What this run will page'));
-  note(`alertmanager   ${options.alertmanager}  ${dim(`(from ${alertmanagerFrom})`)}`);
+  note(`alertmanager   ${options.alertmanager}  ${dim(`(from ${options.alertmanagerFrom})`)}`);
   note(`routed as      severity=page → whatever this Alertmanager's paging receiver is`);
   if (unreadable !== null) {
     note(yellow(`config         could not be read: ${unreadable}`));
@@ -569,7 +634,7 @@ async function main() {
             : [],
         ),
     alertmanager: options.alertmanager,
-    alertmanagerFrom,
+    alertmanagerFrom: options.alertmanagerFrom,
     alertmanagerConfigSha256: configured.sha256,
     disclosedDestinations: {
       smarthosts: [...candidate.destinations.smarthosts],
@@ -660,5 +725,16 @@ async function main() {
 }
 
 if (import.meta.main) {
+  try {
+    options = parseArgs(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+  // Help has to win before main(), which posts a real page.
+  if (options.help) {
+    console.log(HELP);
+    process.exit(0);
+  }
   process.exitCode = await main();
 }

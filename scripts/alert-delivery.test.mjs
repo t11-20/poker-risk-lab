@@ -10,6 +10,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
@@ -30,6 +31,7 @@ import {
   expressionsInRulesFile,
   heartbeatGaps,
   heartbeatProblem,
+  parseArgs,
   parseMessage,
   probeSeriesReferencedBy,
   renderAlertmanagerConfig,
@@ -915,5 +917,128 @@ describe('every rule is covered by a promtool unit test, in both directions', ()
       }
     }
     assert.deepEqual([...unknown], [], `assertions on alerts that do not exist: ${[...unknown].join(', ')}`);
+  });
+});
+
+const DELIVERY_SCRIPT = fileURLToPath(new URL('./alert-delivery.mjs', import.meta.url));
+
+/** Nothing on PATH, and every alert destination pointed at a port nothing can serve. */
+function sealedAlertEnv() {
+  const env = {
+    PATH: '/nonexistent',
+    ALERTMANAGER: 'http://127.0.0.1:1',
+    PRL_ALERT_ACK_ALERTMANAGER: 'http://127.0.0.1:1',
+    PRL_ALERT_SMTP_PASSWORD: 'http://127.0.0.1:1',
+    PRL_STAGING_ALERTMANAGER_PORT: '1',
+    PRL_STAGING_PROMETHEUS_PORT: '1',
+  };
+  for (const name of Object.keys(ALERT_DESTINATION_DEFAULTS)) env[name] = 'http://127.0.0.1:1';
+  return env;
+}
+
+describe('parseArgs', () => {
+  it('recognises --help and -h before any run flag is acted on', () => {
+    assert.equal(parseArgs(['--help']).help, true);
+    assert.equal(parseArgs(['-h']).help, true);
+    assert.equal(parseArgs(['--skip-provoke', '--help']).help, true);
+    assert.equal(parseArgs(['--help']).skipProvoke, false);
+  });
+
+  it('NEGATIVE CONTROL: an unknown option names itself', () => {
+    assert.throws(() => parseArgs(['--skip-provok']), /unknown option --skip-provok \(try --help\)/);
+    assert.throws(() => parseArgs(['--skip_provoke']), /unknown option --skip_provoke \(try --help\)/);
+    assert.throws(() => parseArgs(['--json=true']), /unknown option --json=true \(try --help\)/);
+  });
+
+  it('accepts the documented flags, the -- pnpm forwards, and --out=<file>', () => {
+    const options = parseArgs([
+      '--',
+      '--skip-provoke',
+      '--only-heartbeat',
+      '--keep-up',
+      '--render-config',
+      '--json',
+      '--out',
+      'report.json',
+    ]);
+    assert.equal(options.skipProvoke, true);
+    assert.equal(options.onlyHeartbeat, true);
+    assert.equal(options.keepUp, true);
+    assert.equal(options.renderConfig, true);
+    assert.equal(options.json, true);
+    assert.equal(options.out, 'report.json');
+    assert.equal(options.help, false);
+    assert.equal(parseArgs(['--out=report.json']).out, 'report.json');
+  });
+
+  it('requires a value for --out', () => {
+    assert.throws(() => parseArgs(['--out']), /--out needs a value/);
+    assert.throws(() => parseArgs(['--out=']), /--out needs a value/);
+  });
+
+  it('importing the module calls neither fetch nor child_process', () => {
+    const probe = `
+      import { mock } from 'node:test';
+      const calls = { spawnSync: 0, spawn: 0, fetch: 0 };
+      mock.module('node:child_process', {
+        exports: {
+          spawnSync() {
+            calls.spawnSync += 1;
+            return { status: 0, stdout: '', stderr: '' };
+          },
+          spawn() {
+            calls.spawn += 1;
+            return { on() {}, stdout: { on() {} }, stderr: { on() {} } };
+          },
+        },
+      });
+      globalThis.fetch = () => {
+        calls.fetch += 1;
+        return Promise.reject(new Error('fetch'));
+      };
+      const mod = await import(${JSON.stringify(new URL('./alert-delivery.mjs', import.meta.url).href)});
+      if (typeof mod.parseArgs !== 'function') {
+        console.error('parseArgs missing');
+        process.exit(2);
+      }
+      if (mod.parseArgs(['--help']).help !== true) {
+        console.error('help not recognised');
+        process.exit(4);
+      }
+      if (calls.fetch !== 0 || calls.spawnSync !== 0 || calls.spawn !== 0) {
+        console.error(JSON.stringify(calls));
+        process.exit(3);
+      }
+      console.log('quiet');
+    `;
+    const result = spawnSync(
+      process.execPath,
+      ['--experimental-test-module-mocks', '--input-type=module', '-e', probe],
+      { encoding: 'utf8', env: sealedAlertEnv() },
+    );
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    assert.match(result.stdout, /quiet/);
+  });
+
+  it('exits 0 on --help and prints the flag list', () => {
+    // parseArgs has to recognise --help before this process is spawned.
+    assert.equal(parseArgs(['--help']).help, true);
+    const result = spawnSync(process.execPath, [DELIVERY_SCRIPT, '--help'], {
+      encoding: 'utf8',
+      env: sealedAlertEnv(),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    for (const flag of [
+      '--skip-provoke',
+      '--only-heartbeat',
+      '--keep-up',
+      '--render-config',
+      '--json',
+      '--out',
+      '--help',
+    ]) {
+      assert.ok(result.stdout.includes(flag), `stdout missing ${flag}\n${result.stdout}`);
+    }
+    assert.equal(result.stdout.includes('alert delivery verification'), false);
   });
 });

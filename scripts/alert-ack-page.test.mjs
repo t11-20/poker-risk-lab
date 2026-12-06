@@ -9,7 +9,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect, createServer as createSocketServer } from 'node:net';
@@ -27,6 +27,7 @@ import {
   MAX_ATTEMPTS,
   makeCode,
   normaliseCode,
+  parseArgs,
   redactCode,
   rehearsalCandidate,
 } from './alert-ack-page.mjs';
@@ -568,5 +569,142 @@ describe('the command, run for real', () => {
     } finally {
       server.close();
     }
+  });
+});
+
+const ACK_SCRIPT = fileURLToPath(new URL('./alert-ack-page.mjs', import.meta.url));
+
+/** Nothing on PATH, and every alert destination pointed at a port nothing can serve. */
+function sealedAlertEnv() {
+  return {
+    PATH: '/nonexistent',
+    ALERTMANAGER: 'http://127.0.0.1:1',
+    PRL_ALERT_ACK_ALERTMANAGER: 'http://127.0.0.1:1',
+    PRL_ALERT_ACK_UNATTENDED: 'http://127.0.0.1:1',
+    PRL_ALERT_PAGE_WEBHOOK_URL: 'http://127.0.0.1:1',
+    PRL_ALERT_TICKET_WEBHOOK_URL: 'http://127.0.0.1:1',
+    PRL_ALERT_HEARTBEAT_WEBHOOK_URL: 'http://127.0.0.1:1',
+    PRL_ALERT_HEARTBEAT_INTERVAL: 'http://127.0.0.1:1',
+    PRL_ALERT_PAGE_EMAIL_TO: 'http://127.0.0.1:1',
+    PRL_ALERT_TICKET_EMAIL_TO: 'http://127.0.0.1:1',
+    PRL_ALERT_SMTP_SMARTHOST: 'http://127.0.0.1:1',
+    PRL_ALERT_EMAIL_FROM: 'http://127.0.0.1:1',
+    PRL_ALERT_SMTP_HELLO: 'http://127.0.0.1:1',
+    PRL_ALERT_SMTP_REQUIRE_TLS: 'http://127.0.0.1:1',
+    PRL_ALERT_SMTP_USERNAME: 'http://127.0.0.1:1',
+    PRL_ALERT_SMTP_PASSWORD: 'http://127.0.0.1:1',
+    PRL_STAGING_ALERTMANAGER_PORT: '1',
+    PRL_STAGING_PROMETHEUS_PORT: '1',
+  };
+}
+
+describe('parseArgs', () => {
+  const env = {};
+
+  it('recognises --help and -h before any run flag is acted on', () => {
+    assert.equal(parseArgs(['--help'], env).help, true);
+    assert.equal(parseArgs(['-h'], env).help, true);
+    assert.equal(parseArgs(['--within', '5m', '--help'], env).help, true);
+    assert.equal(parseArgs(['--help'], env).within, '5m');
+  });
+
+  it('NEGATIVE CONTROL: an unknown option names itself', () => {
+    assert.throws(
+      () => parseArgs(['--alertmanger', 'http://127.0.0.1:9'], env),
+      /unknown option --alertmanger \(try --help\)/,
+    );
+    assert.throws(() => parseArgs(['--json=true'], env), /unknown option --json=true \(try --help\)/);
+  });
+
+  it('parses --within=10m to 10m, and the space form too', () => {
+    assert.equal(parseArgs(['--within=10m'], env).within, '10m');
+    assert.equal(parseArgs(['--within', '10m'], env).within, '10m');
+    assert.equal(parseArgs(['--by=ada'], env).by, 'ada');
+    assert.equal(parseArgs(['--out=record.json'], env).out, 'record.json');
+  });
+
+  it('requires a value for every value flag', () => {
+    assert.throws(() => parseArgs(['--within'], env), /--within needs a value/);
+    assert.throws(() => parseArgs(['--within='], env), /--within needs a value/);
+    assert.throws(() => parseArgs(['--by'], env), /--by needs a value/);
+    assert.throws(() => parseArgs(['--out'], env), /--out needs a value/);
+    assert.throws(() => parseArgs(['--alertmanager'], env), /--alertmanager needs a value/);
+  });
+
+  it('takes the window and the Alertmanager from the flag, then the env, then the default', () => {
+    const defaults = parseArgs(['--'], { USER: 'ada', PRL_STAGING_ALERTMANAGER_PORT: '9094' });
+    assert.equal(defaults.within, '5m');
+    assert.equal(defaults.by, 'ada');
+    assert.equal(defaults.alertmanager, 'http://127.0.0.1:9094');
+    assert.equal(defaults.alertmanagerFrom, 'the default');
+    assert.equal(defaults.json, false);
+    const fromEnv = parseArgs([], { PRL_ALERT_ACK_ALERTMANAGER: 'http://127.0.0.1:2/' });
+    assert.equal(fromEnv.alertmanager, 'http://127.0.0.1:2');
+    assert.equal(fromEnv.alertmanagerFrom, 'PRL_ALERT_ACK_ALERTMANAGER');
+    const fromFlag = parseArgs(['--alertmanager=http://127.0.0.1:3/'], {
+      PRL_ALERT_ACK_ALERTMANAGER: 'http://127.0.0.1:2',
+    });
+    assert.equal(fromFlag.alertmanager, 'http://127.0.0.1:3');
+    assert.equal(fromFlag.alertmanagerFrom, 'the --alertmanager flag');
+    assert.equal(parseArgs([], { PRL_ALERT_ACK_UNATTENDED: '1' }).unattended, true);
+    assert.equal(parseArgs([], {}).unattended, false);
+  });
+
+  it('importing the module calls neither fetch nor child_process', () => {
+    const probe = `
+      import { mock } from 'node:test';
+      const calls = { spawnSync: 0, spawn: 0, fetch: 0 };
+      mock.module('node:child_process', {
+        exports: {
+          spawnSync() {
+            calls.spawnSync += 1;
+            return { status: 0, stdout: '', stderr: '' };
+          },
+          spawn() {
+            calls.spawn += 1;
+            return { on() {}, stdout: { on() {} }, stderr: { on() {} } };
+          },
+        },
+      });
+      globalThis.fetch = () => {
+        calls.fetch += 1;
+        return Promise.reject(new Error('fetch'));
+      };
+      const mod = await import(${JSON.stringify(new URL('./alert-ack-page.mjs', import.meta.url).href)});
+      if (typeof mod.parseArgs !== 'function') {
+        console.error('parseArgs missing');
+        process.exit(2);
+      }
+      if (mod.parseArgs(['--help'], {}).help !== true) {
+        console.error('help not recognised');
+        process.exit(4);
+      }
+      if (calls.fetch !== 0 || calls.spawnSync !== 0 || calls.spawn !== 0) {
+        console.error(JSON.stringify(calls));
+        process.exit(3);
+      }
+      console.log('quiet');
+    `;
+    const result = spawnSync(
+      process.execPath,
+      ['--experimental-test-module-mocks', '--input-type=module', '-e', probe],
+      { encoding: 'utf8', env: sealedAlertEnv() },
+    );
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    assert.match(result.stdout, /quiet/);
+  });
+
+  it('exits 0 on --help and prints the flag list', () => {
+    // parseArgs has to recognise --help before this process is spawned.
+    assert.equal(parseArgs(['--help'], env).help, true);
+    const result = spawnSync(process.execPath, [ACK_SCRIPT, '--help'], {
+      encoding: 'utf8',
+      env: sealedAlertEnv(),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    for (const flag of ['--within', '--by', '--out', '--alertmanager', '--json', '--help']) {
+      assert.ok(result.stdout.includes(flag), `stdout missing ${flag}\n${result.stdout}`);
+    }
+    assert.equal(result.stdout.includes('acknowledged test page'), false);
   });
 });

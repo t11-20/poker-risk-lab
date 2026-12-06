@@ -17,7 +17,8 @@
  * label are all exercised. `max_over_time(up[2m]) == 0` plus `for: 2m` fires a little over four
  * minutes after the stop, and a whole run takes six to seven minutes.
  *
- * Flags (no --help): --skip-provoke, --only-heartbeat, --keep-up, --render-config, --json, --out <file>.
+ * Flags: --skip-provoke, --only-heartbeat, --keep-up, --render-config, --json, --out <file>,
+ * -h/--help. An unknown flag is refused, because the default run stops the staging API.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -60,18 +61,83 @@ let apiStopped = false;
 /** The same, for the Alertmanager that check 7 stops on purpose. */
 let alertmanagerStopped = false;
 
-const options = {
-  skipProvoke: process.argv.includes('--skip-provoke'),
+const BOOLEAN_FLAGS = new Map([
+  ['--skip-provoke', 'skipProvoke'],
   // Checks 1-4 and 7. The heartbeat needs about three minutes, so it is kept out of `--skip-provoke`.
-  onlyHeartbeat: process.argv.includes('--only-heartbeat'),
-  keepUp: process.argv.includes('--keep-up'),
-  renderConfig: process.argv.includes('--render-config'),
-  json: process.argv.includes('--json'),
-  out: (() => {
-    const at = process.argv.indexOf('--out');
-    return at === -1 ? null : (process.argv[at + 1] ?? null);
-  })(),
-};
+  ['--only-heartbeat', 'onlyHeartbeat'],
+  ['--keep-up', 'keepUp'],
+  ['--render-config', 'renderConfig'],
+  ['--json', 'json'],
+]);
+
+const VALUE_FLAGS = new Map([['--out', 'out']]);
+
+const HELP = `
+${bold('pnpm run alerts:verify')} — prove staging alerts fire, route and arrive
+
+  Without --skip-provoke or --only-heartbeat this stops the staging API. --help does not.
+
+  Flags:
+    --skip-provoke      checks 1-4 only; leave the API running
+    --only-heartbeat    checks 1-4 plus the heartbeat; leave the API running
+    --keep-up           leave Prometheus, Alertmanager and the API up
+    --render-config     write the rendered Alertmanager config and exit
+    --json              print the JSON report
+    --out <file>        write that JSON to a file     (also --out=<file>)
+    -h, --help          this text
+
+  A literal -- is ignored, because pnpm forwards it.
+  Exit codes: 0 when every check passed or --help was asked; 1 on any failure.
+`;
+
+// A typo has to throw here. The default run stops the staging API, and an import must not parse argv.
+export function parseArgs(argv) {
+  const parsed = {
+    skipProvoke: false,
+    onlyHeartbeat: false,
+    keepUp: false,
+    renderConfig: false,
+    json: false,
+    out: null,
+    help: false,
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    // `pnpm run alerts:verify -- --skip-provoke` forwards the `--` itself.
+    if (arg === '--') continue;
+    if (arg === '-h' || arg === '--help') {
+      parsed.help = true;
+      continue;
+    }
+    if (BOOLEAN_FLAGS.has(arg)) {
+      parsed[BOOLEAN_FLAGS.get(arg)] = true;
+      continue;
+    }
+    const equals = arg.startsWith('--') ? arg.indexOf('=') : -1;
+    const name = equals === -1 ? arg : arg.slice(0, equals);
+    const inline = equals === -1 ? undefined : arg.slice(equals + 1);
+    if (VALUE_FLAGS.has(name)) {
+      let value;
+      if (inline === undefined) {
+        value = argv[index + 1];
+        if (value === undefined) throw new Error(`${name} needs a value`);
+        index += 1;
+      } else if (inline === '') {
+        throw new Error(`${name} needs a value`);
+      } else {
+        value = inline;
+      }
+      parsed[VALUE_FLAGS.get(name)] = value;
+      continue;
+    }
+    throw new Error(`unknown option ${arg} (try --help)`);
+  }
+  return parsed;
+}
+
+/** Set only on the command-line path, so importing this file does not read argv. */
+let options;
 
 const checks = [];
 
@@ -1692,6 +1758,17 @@ async function main() {
 
 // The test imports this file and must not bring a compose stack up.
 if (import.meta.main) {
+  try {
+    options = parseArgs(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+  // Help has to win before the signal handlers, which restart staging containers.
+  if (options.help) {
+    console.log(HELP);
+    process.exit(0);
+  }
   // A signal does not run `finally`, so restart the API and exit non-zero.
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => {
