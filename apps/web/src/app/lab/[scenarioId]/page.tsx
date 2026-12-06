@@ -11,10 +11,10 @@ import { cache, type ReactElement } from 'react';
 import { ScenarioSpotLinks } from '../../../components/ScenarioSpotLinks.tsx';
 import { ScenarioStage } from '../../../components/ScenarioStage.tsx';
 import { LAB_SCENARIO_SUMMARIES, scenarioFixture } from '../../../fixtures/scenarios.ts';
-import { API_PATHS, apiGet, isApiUnavailable, isMissingResource, safeFetch } from '../../../lib/api.ts';
+import { API_PATHS, apiGet, safeFetch } from '../../../lib/api.ts';
 import { difficultyLabel, topicLabel } from '../../../lib/lab-labels.ts';
 import { nextScenarioHref } from '../../../lib/lab-next.ts';
-import { scenarioPageFor } from '../../../lib/lab-scenario-titles.ts';
+import { decideScenarioLoad, scenarioPageFor } from '../../../lib/lab-scenario-titles.ts';
 import { scenarioSeatName, scenarioToPlayerView } from '../../../lib/scenario-view.ts';
 import { NotFoundBody } from '../../not-found.tsx';
 import '../../../styles/page.css';
@@ -35,17 +35,14 @@ type ScenarioState =
   | { readonly state: 'unavailable'; readonly detail: string };
 
 /** One load per request for the title and the page, so they cannot disagree about what loaded. */
-const loadScenario = cache(async (id: string): Promise<ScenarioState> => {
-  const result = await safeFetch<ScenarioResponse>(() => apiGet<ScenarioResponse>(API_PATHS.scenario(id)));
-  if (result.ok) return { state: 'live', response: result.data };
-
-  const error = result.error;
-  if (isMissingResource(error)) return { state: 'missing' };
-  if (!isApiUnavailable(error)) throw error;
-  const fixture = scenarioFixture(id);
-  if (fixture !== null) return { state: 'sampled', response: fixture, detail: error.message };
-  return { state: 'unavailable', detail: error.message };
-});
+const loadScenario = cache(
+  async (id: string): Promise<ScenarioState> =>
+    decideScenarioLoad(
+      id,
+      await safeFetch<ScenarioResponse>(() => apiGet<ScenarioResponse>(API_PATHS.scenario(id))),
+      scenarioFixture,
+    ),
+);
 
 export async function generateMetadata({
   params,
@@ -141,8 +138,8 @@ export default async function ScenarioPage({
       <ScenarioUnavailable
         scenarioId={scenarioId}
         detail={choice.detail}
-        title={choice.title}
-        question={choice.description}
+        title={choice.metadata.title}
+        question={choice.metadata.description}
       />
     );
   }
