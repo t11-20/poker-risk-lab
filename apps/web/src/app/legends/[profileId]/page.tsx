@@ -28,7 +28,6 @@ import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
 import { ScrollRegion } from '@/components/ScrollRegion.tsx';
 import { TraitBars } from '@/components/TraitBars.tsx';
-import { LEGEND_PROFILE_FIXTURES } from '@/fixtures/legends.ts';
 import {
   compareHref,
   LEGENDS_HAND_REVIEW_PATH,
@@ -52,12 +51,7 @@ interface RouteParams {
   readonly profileId: string;
 }
 
-export function generateStaticParams(): { profileId: string }[] {
-  return LEGEND_PROFILE_FIXTURES.map((profile) => ({ profileId: profile.id }));
-}
-
-export const dynamicParams = false;
-
+// No generateStaticParams: it changes the build's static-page count, not the response or the route table.
 const BEST_FOR_WORD: Readonly<Record<LegendProfileCardDto['bestFor'], string>> = {
   'heads-up': 'Best met heads-up',
   'six-max': 'Best met six-max',

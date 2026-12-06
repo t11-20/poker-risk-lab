@@ -1,20 +1,20 @@
 /**
- * One scenario. The table view is projected here so the engine stays out of the client bundle.
- * Only the API's own 404 (`missing`) renders the not-found body. An unreachable API with no bundled
- * copy gets an explanation instead, because the bundle carries six of the thirty-six scenarios.
+ * One scenario, with the table view projected here so the engine stays out of the client bundle.
+ * Unknown ids and API 404s render `NotFoundBody` here. Status stays 200: the route is dynamic, and
+ * `notFound()` returns empty HTML. An unreachable API shows a fixture analysis, or the unavailable
+ * screen when the id is a real scenario with no bundled analysis.
  */
 
-import { scenarios } from '@prl/content';
 import type { ScenarioListResponse, ScenarioResponse } from '@prl/contracts';
 import type { Metadata } from 'next';
-import type { ReactElement } from 'react';
+import { cache, type ReactElement } from 'react';
 import { ScenarioSpotLinks } from '../../../components/ScenarioSpotLinks.tsx';
 import { ScenarioStage } from '../../../components/ScenarioStage.tsx';
 import { LAB_SCENARIO_SUMMARIES, scenarioFixture } from '../../../fixtures/scenarios.ts';
 import { API_PATHS, apiGet, isApiUnavailable, isMissingResource, safeFetch } from '../../../lib/api.ts';
 import { difficultyLabel, topicLabel } from '../../../lib/lab-labels.ts';
 import { nextScenarioHref } from '../../../lib/lab-next.ts';
-import { bundledScenarioTitle, scenarioPageMetadata } from '../../../lib/lab-scenario-titles.ts';
+import { scenarioPageFor } from '../../../lib/lab-scenario-titles.ts';
 import { scenarioSeatName, scenarioToPlayerView } from '../../../lib/scenario-view.ts';
 import { NotFoundBody } from '../../not-found.tsx';
 import '../../../styles/page.css';
@@ -25,21 +25,17 @@ interface RouteParams {
   readonly scenarioId: string;
 }
 
-export function generateStaticParams(): { scenarioId: string }[] {
-  return scenarios().map((scenario) => ({ scenarioId: scenario.id }));
-}
-
-export const dynamicParams = false;
-
+// No generateStaticParams: it changes the build's static-page count, not the response or the route table.
 type ScenarioState =
   | { readonly state: 'live'; readonly response: ScenarioResponse }
   /** The bundled copy carries this scenario. Labelled on the page. */
   | { readonly state: 'sampled'; readonly response: ScenarioResponse; readonly detail: string }
-  /** The API said 404. The only route to the not-found body. */
+  /** The API said 404. */
   | { readonly state: 'missing' }
   | { readonly state: 'unavailable'; readonly detail: string };
 
-async function loadScenario(id: string): Promise<ScenarioState> {
+/** One load per request for the title and the page, so they cannot disagree about what loaded. */
+const loadScenario = cache(async (id: string): Promise<ScenarioState> => {
   const result = await safeFetch<ScenarioResponse>(() => apiGet<ScenarioResponse>(API_PATHS.scenario(id)));
   if (result.ok) return { state: 'live', response: result.data };
 
@@ -49,7 +45,7 @@ async function loadScenario(id: string): Promise<ScenarioState> {
   const fixture = scenarioFixture(id);
   if (fixture !== null) return { state: 'sampled', response: fixture, detail: error.message };
   return { state: 'unavailable', detail: error.message };
-}
+});
 
 export async function generateMetadata({
   params,
@@ -57,8 +53,7 @@ export async function generateMetadata({
   readonly params: Promise<RouteParams>;
 }): Promise<Metadata> {
   const { scenarioId } = await params;
-  // Not `LAB_SCENARIO_SUMMARIES`, whose six fixture ids are not the API's.
-  return scenarioPageMetadata(scenarioId);
+  return (await scenarioPageFor(scenarioId, loadScenario)).metadata;
 }
 
 /**
@@ -73,19 +68,18 @@ async function nextHrefAfter(id: string, state: 'live' | 'sampled'): Promise<str
   return nextScenarioHref(id, list.ok ? list.data.scenarios : null);
 }
 
-/**
- * Names the scenario from the bundled content, which carries every title even without an analysis.
- * A 200, because a server component can set a status only through `notFound()` and the experimental
- * auth interrupts.
- */
+/** The catalogue names this scenario, and the analysis is what could not be loaded. */
 function ScenarioUnavailable({
   scenarioId,
   detail,
+  title,
+  question,
 }: {
   readonly scenarioId: string;
   readonly detail: string;
+  readonly title: string;
+  readonly question: string;
 }): ReactElement {
-  const summary = bundledScenarioTitle(scenarioId);
   return (
     <div className="prl-container prl-lab-page">
       <header className="prl-page-head">
@@ -94,25 +88,20 @@ function ScenarioUnavailable({
             Scenario Lab
           </a>
         </p>
-        <h1 className="prl-display-2 prl-page-head__title">
-          {summary === null ? 'This scenario could not be loaded' : summary.title}
-        </h1>
+        <h1 className="prl-display-2 prl-page-head__title">{title}</h1>
         <p className="prl-page-head__standfirst">
           This scenario could not be loaded, and it is not one of the six that ship with the app with an
-          analysis already worked out — so there is no analysis here to show.{' '}
-          {summary === null
-            ? 'Nothing here has established whether this scenario exists.'
-            : 'The scenario exists: its title above comes from the copy that ships with the app. What is missing is the analysis, which this page could not load. Try again in a moment.'}
+          analysis already worked out — so there is no analysis here to show. The scenario exists: its title
+          above comes from the copy that ships with the app. What is missing is the analysis, which this page
+          could not load. Try again in a moment.
         </p>
       </header>
 
       <dl className="prl-unavailable-facts">
-        {summary === null ? null : (
-          <div>
-            <dt className="prl-label">The question it asks</dt>
-            <dd>{summary.question}</dd>
-          </div>
-        )}
+        <div>
+          <dt className="prl-label">The question it asks</dt>
+          <dd>{question}</dd>
+        </div>
         <div>
           <dt className="prl-label">Scenario</dt>
           <dd>
@@ -145,13 +134,20 @@ export default async function ScenarioPage({
   readonly params: Promise<RouteParams>;
 }): Promise<ReactElement> {
   const { scenarioId } = await params;
-  const data = await loadScenario(scenarioId);
-  if (data.state === 'missing') return <NotFoundBody />;
-  if (data.state === 'unavailable') {
-    return <ScenarioUnavailable scenarioId={scenarioId} detail={data.detail} />;
+  const choice = await scenarioPageFor(scenarioId, loadScenario);
+  if (choice.body === 'not-found') return <NotFoundBody />;
+  if (choice.body === 'unavailable') {
+    return (
+      <ScenarioUnavailable
+        scenarioId={scenarioId}
+        detail={choice.detail}
+        title={choice.title}
+        question={choice.description}
+      />
+    );
   }
 
-  const { scenario, analysis, glossary } = data.response;
+  const { scenario, analysis, glossary } = choice.response;
   const table = scenarioToPlayerView(scenario);
   // Unparseable seats or cards get a 404, rather than a question without its situation.
   if (table === null) return <NotFoundBody />;
@@ -177,7 +173,7 @@ export default async function ScenarioPage({
 
       <ScenarioSpotLinks scenarioId={scenario.id} />
 
-      {data.state === 'sampled' ? (
+      {choice.presentation === 'sampled' ? (
         <p className="prl-source-note prl-note">
           <span className="prl-label prl-label--accent">Bundled copy</span> This scenario could not be loaded
           live, so this is the copy that ships with the app. Its analysis was worked out by the same maths,
@@ -195,7 +191,7 @@ export default async function ScenarioPage({
         legalActions={table.legalActions}
         seatNames={seatNames}
         glossary={glossary}
-        nextHref={await nextHrefAfter(scenario.id, data.state)}
+        nextHref={await nextHrefAfter(scenario.id, choice.presentation)}
         compareHref={`/legends/compare?scenario=${encodeURIComponent(scenario.id)}`}
       />
 
