@@ -7,7 +7,7 @@
  */
 
 import type { ApiError, DeleteAccountResponse, ErrorCode, SessionResponse } from '@prl/contracts';
-import { ACCOUNT_DELETE_CONFIRMATION, API_PATHS } from '@prl/contracts';
+import { ACCOUNT_DELETE_CONFIRMATION, API_PATHS, PATTERNS } from '@prl/contracts';
 
 /** Re-exported, never re-declared, so the client cannot drift from the API's `/api/v1/…` prefix. */
 export { API_PATHS, API_PREFIX } from '@prl/contracts';
@@ -77,6 +77,39 @@ export function isApiUnavailable(error: unknown): boolean {
  */
 export function isMissingResource(error: unknown): boolean {
   return error instanceof ApiRequestError && error.status === 404;
+}
+
+/**
+ * A 429 `rate_limited`. Not an outage: the service answered, and said to wait. A page with a
+ * bundled sample shows it instead of the error boundary.
+ */
+export function isRateLimited(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.status === 429 && error.code === 'rate_limited';
+}
+
+const CONTENT_ROUTE_ID = new RegExp(PATTERNS.CONTENT_ID);
+const RESOURCE_ROUTE_ID = new RegExp(PATTERNS.ID);
+
+/**
+ * Fastify drops a path param longer than `maxParamLength` (414) before the schema runs. That cap
+ * is the bound `PATTERNS.ID` states. `PATTERNS.CONTENT_ID` allows a longer id, which still 414s.
+ */
+function routedParamMaxLength(): number {
+  const bound = /\{0,(\d+)\}\$$/u.exec(PATTERNS.ID)?.[1];
+  if (bound === undefined) throw new Error('PATTERNS.ID no longer states its length bound');
+  return 1 + Number(bound);
+}
+
+const ROUTED_PARAM_MAX = routedParamMaxLength();
+
+/** A lesson id the content route will look up, rather than refuse as 400 or 414. */
+export function isContentRouteId(id: string): boolean {
+  return id.length <= ROUTED_PARAM_MAX && CONTENT_ROUTE_ID.test(id);
+}
+
+/** A hand or profile id the route will look up, rather than refuse as 400 or 414. */
+export function isResourceRouteId(id: string): boolean {
+  return RESOURCE_ROUTE_ID.test(id);
 }
 
 /**
@@ -372,19 +405,34 @@ export interface ServerCsrfHandshake {
   readonly cookie: string;
 }
 
-/** Null when no usable pair was issued. Only the API's own CSRF cookie names are accepted. */
-export async function serverCsrfHandshake(options: ApiCallOptions = {}): Promise<ServerCsrfHandshake | null> {
-  if (typeof window !== 'undefined') return null;
+/**
+ * `unavailable` is no usable pair: the browser, a transport failure, a non-429 error, or a
+ * response that did not set this deployment's CSRF cookie. A 429 stays `rate_limited`, because
+ * folding it into "no pair" makes a busy service look unreachable.
+ */
+export type ServerCsrfHandshakeResult =
+  | { readonly outcome: 'ready'; readonly handshake: ServerCsrfHandshake }
+  | { readonly outcome: 'rate_limited'; readonly error: ApiRequestError }
+  | { readonly outcome: 'unavailable' };
+
+/** Only the API's own CSRF cookie names are accepted. */
+export async function serverCsrfHandshake(options: ApiCallOptions = {}): Promise<ServerCsrfHandshakeResult> {
+  if (typeof window !== 'undefined') return { outcome: 'unavailable' };
   const result = await safeFetch(() =>
     callWithHeaders<SessionResponse>('GET', API_PATHS.session(), undefined, options),
   );
-  if (!result.ok) return null;
+  if (!result.ok) {
+    if (isRateLimited(result.error)) return { outcome: 'rate_limited', error: result.error };
+    return { outcome: 'unavailable' };
+  }
   const token = result.data.data.csrfToken;
-  if (token === null) return null;
+  if (token === null) return { outcome: 'unavailable' };
   for (const raw of result.data.headers.getSetCookie()) {
     const pair = raw.split(';', 1)[0] ?? '';
     const name = pair.slice(0, pair.indexOf('='));
-    if (CSRF_COOKIE_NAMES.includes(name)) return { csrfToken: token, cookie: pair };
+    if (CSRF_COOKIE_NAMES.includes(name)) {
+      return { outcome: 'ready', handshake: { csrfToken: token, cookie: pair } };
+    }
   }
-  return null;
+  return { outcome: 'unavailable' };
 }

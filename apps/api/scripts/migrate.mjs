@@ -878,6 +878,8 @@ export function parseArgs(argv) {
   const options = { command: null, allowMissing: false, help: false, confirmDatabase: null };
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
+    // `pnpm run db:migrate -- --allow-missing` forwards this `--` after the verb.
+    if (arg === '--') continue;
     if (arg === '--help' || arg === '-h') {
       options.help = true;
     } else if (arg === '--allow-missing') {

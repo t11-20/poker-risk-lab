@@ -230,7 +230,7 @@ unknown, and unknown is not clean.
 | `pnpm run db:up` | Start PostgreSQL |
 | `pnpm run db:wait` | Block until it accepts connections. Reads `.env` and waits on `DATABASE_MIGRATION_URL`, else `DATABASE_URL` — the database `db:migrate` opens next |
 | `pnpm run db:migrate` | Apply pending migrations |
-| `pnpm run db:migrate:status` | Show applied and pending. Reads `DATABASE_MIGRATION_URL`, so it needs a migration identity — see the note below |
+| `pnpm run db:migrate:status` | Applied and pending. `DATABASE_MIGRATION_URL` if set, else `DATABASE_URL` |
 | `pnpm run db:roles` | Create the cluster-wide `prl_migrator`/`prl_app` roles. Only needed before a **restore** (§11.4); `db:migrate` creates them otherwise |
 | `pnpm run db:seed` | Apply dev seeds, **including the `prl_api`/`prl_deployer` login roles** (**refuses under `NODE_ENV=production`**) |
 | `pnpm run db:reset --confirm-database <name>` | Drop and recreate the schema. **Refuses unless `<name>` is the database the connection is actually on**, and also refuses under `NODE_ENV=production`. Leaves the cluster-wide roles alone |
@@ -1302,8 +1302,8 @@ log driver, or a sidecar. Points that matter when you configure it:
       command. It sends a real page through the real route tree carrying a one-time code that
       is never printed on the passing path, and fails loudly if nobody types it back inside the
       window or inside five attempts. It cannot prove a hostile caller did not read the code out of
-      an Alertmanager they control — see `alerts:ack`'s own closing paragraph
-      back inside the window. Attach the `--out` record to the release notes: it carries who
+      an Alertmanager they control — see `alerts:ack`'s own closing paragraph.
+      Attach the `--out` record to the release notes: it carries who
       acknowledged, when, and how long they took.
 
       **Read what it proves narrowly.** Somebody acknowledged one page, at a known time, within a

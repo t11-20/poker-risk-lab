@@ -13,7 +13,14 @@ import {
   LEARN_LESSONS,
   lessonResponseFixture,
 } from '@/fixtures/learn.ts';
-import { API_PATHS, apiGet, isApiUnavailable, isMissingResource, safeFetch } from './api.ts';
+import {
+  API_PATHS,
+  apiGet,
+  isApiUnavailable,
+  isContentRouteId,
+  isMissingResource,
+  safeFetch,
+} from './api.ts';
 import type { FallbackReason } from './fallback.ts';
 import { readerCallOptions } from './server-session.ts';
 
@@ -64,6 +71,9 @@ export async function loadLessonList(): Promise<LearnData<LessonListResponse>> {
 
 /** `null` when the API answers 404, or when there is no API and the fixture (9 of 17) lacks the body. */
 export async function loadLesson(lessonId: ContentId): Promise<LearnData<LessonResponse> | null> {
+  // Outside the content pattern, or longer than the router's param cap, the API answers 400 or 414.
+  // Neither is an outage, so the request must not be made and the page gets the missing lesson.
+  if (!isContentRouteId(lessonId)) return null;
   const result = await safeFetch<LessonResponse>(() => apiGet<LessonResponse>(API_PATHS.lesson(lessonId)));
   if (result.ok) return live(result.data);
   // The reader supplied this id, so "there is no such lesson" is an answer rather than a fault.

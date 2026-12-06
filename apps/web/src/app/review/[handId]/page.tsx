@@ -1,8 +1,8 @@
 /**
  * One hand, replayed. The reconstruction runs here, not in the client (`src/lib/hand-replay.ts`), so
  * the browser receives the replay as data. "No such hand" and "could not find out" are different
- * screens, and `missing` comes only from the API's own 404. `unavailable` renders a 200, because a
- * server component can set 401 only through the experimental `unauthorized()`.
+ * screens. `missing` is a 404, or an id the hand route will not look up. `unavailable` renders a
+ * 200, because a server component can set 401 only through the experimental `unauthorized()`.
  */
 
 import type { HandReviewResponse } from '@prl/contracts';
@@ -11,19 +11,16 @@ import type { Metadata } from 'next';
 import { cache, type ReactElement } from 'react';
 import { HandReplay } from '../../../components/HandReplay.tsx';
 import { handReviewFixture } from '../../../fixtures/review.ts';
-import {
-  API_PATHS,
-  apiGet,
-  EXPENSIVE_READ_TIMEOUT_MS,
-  isApiUnavailable,
-  isMissingResource,
-  isSignedOut,
-  safeFetch,
-} from '../../../lib/api.ts';
+import { API_PATHS, apiGet, EXPENSIVE_READ_TIMEOUT_MS, safeFetch } from '../../../lib/api.ts';
 import { buildHandReplay } from '../../../lib/hand-replay.ts';
 import { formatTimestamp } from '../../../lib/lab-labels.ts';
 import { netWord } from '../../../lib/net-words.ts';
 import { decisionCount } from '../../../lib/replay-steps.ts';
+import {
+  decideReview,
+  type ReviewFallbackCause,
+  type ReviewState as ReviewStateOf,
+} from '../../../lib/review-fetch.ts';
 import { reviewPageMetadata } from '../../../lib/review-titles.ts';
 import { readerCallOptions } from '../../../lib/server-session.ts';
 import { NotFoundBody } from '../../not-found.tsx';
@@ -34,47 +31,26 @@ interface RouteParams {
   readonly handId: string;
 }
 
-/** Two causes, because each needs its own sentence on screen. */
-type ReviewFallbackCause = 'unreachable' | 'signedOut';
+type ReviewState = ReviewStateOf<HandReviewResponse>;
 
-type ReviewState =
-  | { readonly state: 'live'; readonly review: HandReviewResponse }
-  /** The bundled copy carries this hand. Labelled on the page. */
-  | {
-      readonly state: 'sampled';
-      readonly review: HandReviewResponse;
-      readonly cause: ReviewFallbackCause;
-      readonly detail: string;
-    }
-  /** The API said 404. The only route to the not-found body. */
-  | { readonly state: 'missing' }
-  | { readonly state: 'unavailable'; readonly cause: ReviewFallbackCause; readonly detail: string };
-
-async function loadReview(handId: string): Promise<ReviewState> {
-  // A server-side `fetch` has no cookie jar, so the reader's cookie is forwarded.
-  const reader = await readerCallOptions();
-  const result = await safeFetch<HandReviewResponse>(() =>
-    // The server builds the review under an eight-second budget, longer than the default deadline.
-    apiGet<HandReviewResponse>(API_PATHS.hand(handId), {
-      ...reader,
-      timeoutMs: EXPENSIVE_READ_TIMEOUT_MS,
-    }),
+function loadReview(handId: string): Promise<ReviewState> {
+  return decideReview(
+    handId,
+    async (handId) => {
+      // A server-side `fetch` has no cookie jar, so the reader's cookie is forwarded.
+      const reader = await readerCallOptions();
+      return safeFetch<HandReviewResponse>(() =>
+        // The server builds the review under an eight-second budget, longer than the default deadline.
+        apiGet<HandReviewResponse>(API_PATHS.hand(handId), {
+          ...reader,
+          timeoutMs: EXPENSIVE_READ_TIMEOUT_MS,
+        }),
+      );
+    },
+    handReviewFixture,
   );
-  if (result.ok) return { state: 'live', review: result.data };
-
-  const error = result.error;
-  // The API also answers 404 for somebody else's hand. To this reader it does not exist.
-  if (isMissingResource(error)) return { state: 'missing' };
-  // Anything else is a defect, for the error boundary with its request id.
-  if (!isSignedOut(error) && !isApiUnavailable(error)) throw error;
-
-  const cause: ReviewFallbackCause = isSignedOut(error) ? 'signedOut' : 'unreachable';
-  const fixture = handReviewFixture(handId);
-  if (fixture !== null) return { state: 'sampled', review: fixture, cause, detail: error.message };
-  return { state: 'unavailable', cause, detail: error.message };
 }
 
-/** One load per request for the title and the page. The build measured about 1.8s to first byte. */
 const loadReviewOnce = cache(loadReview);
 
 export async function generateMetadata({

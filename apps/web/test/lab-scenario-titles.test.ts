@@ -27,12 +27,10 @@ describe('a scenario page is titled after its scenario', () => {
       named += 1;
       const titled =
         page.body === 'unavailable' &&
-        page.title === scenario.title &&
-        page.description === scenario.question &&
         page.metadata.title === scenario.title &&
         page.metadata.description === scenario.question &&
         page.detail === 'down';
-      if (!titled) untitled.push(`${scenario.id}: "${page.title}"`);
+      if (!titled) untitled.push(`${scenario.id}: "${page.metadata.title}"`);
     }
     assert.ok(named >= 36, `only ${named} scenario(s) reached the rule; a sweep of nothing is not a pass`);
     assert.deepEqual(untitled, [], `${untitled.length} page(s) not titled after their scenario`);

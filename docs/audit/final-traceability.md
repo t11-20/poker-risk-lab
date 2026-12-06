@@ -60,6 +60,9 @@ Reviewer B filed folded-chip refund vs a short all-in BB as P1/ENG-026 FAIL. **L
 | UX-008 / A11Y-007 / A11Y-008 | `notFound()` empty HTML | `generateStaticParams` + `dynamicParams = false` on lesson/scenario/profile; `NotFoundBody` on hand review |
 | A11Y-009 | Brand link unnamed at 375 and 860–1279 | visually-hidden “Poker Risk Lab, home” |
 
+`generateStaticParams` and `dynamicParams = false` were later removed (PR #208): those routes are
+dynamic, and the not-found body is now rendered in the page (`NotFoundBody`).
+
 ### P2 remediations applied
 
 - `ScenarioAttemptResponse.recorded` + Lab copy no longer claims a row that was not written
