@@ -5,7 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { describe, it } from 'node:test';
 import { PATTERNS } from '@prl/contracts';
@@ -251,6 +251,24 @@ describe('which screen a hand id gets', () => {
     const page = read('../src/app/review/[handId]/page.tsx');
     assert.match(page, /return decideReview\(\s*handId,/u);
     assert.doesNotMatch(page, /isMissingResource|isSignedOut|isApiUnavailable/u);
+  });
+});
+
+describe('every error boundary re-fetches on Try again', () => {
+  // `reset()` only clears the boundary, so a server-render failure comes straight back.
+  it('calls retry() and never reset()', () => {
+    const appDir = new URL('../src/app/', import.meta.url);
+    const boundaries = readdirSync(appDir, { recursive: true, encoding: 'utf8' }).filter((path) =>
+      /(^|\/)(global-)?error\.tsx$/u.test(path),
+    );
+    assert.ok(boundaries.length >= 3, `a sweep of nothing is not a pass: ${boundaries.join(', ')}`);
+    for (const path of boundaries) {
+      const code = readFileSync(new URL(path, appDir), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//gu, '')
+        .replace(/^\s*\/\/.*$/gmu, '');
+      assert.match(code, /\bretry\(\)/u, path);
+      assert.doesNotMatch(code, /\breset\b/u, path);
+    }
   });
 });
 
