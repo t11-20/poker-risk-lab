@@ -1011,9 +1011,10 @@ describe('parseArgs', () => {
       }
       console.log('quiet');
     `;
+    // `node -e` puts the first extra argument in argv[1], so slice(2) stays empty unless a second follows.
     const result = spawnSync(
       process.execPath,
-      ['--experimental-test-module-mocks', '--input-type=module', '-e', probe],
+      ['--experimental-test-module-mocks', '--input-type=module', '-e', probe, 'x', '--not-a-flag'],
       { encoding: 'utf8', env: sealedAlertEnv() },
     );
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
@@ -1028,16 +1029,17 @@ describe('parseArgs', () => {
       env: sealedAlertEnv(),
     });
     assert.equal(result.status, 0, result.stderr);
-    for (const flag of [
-      '--skip-provoke',
-      '--only-heartbeat',
-      '--keep-up',
-      '--render-config',
-      '--json',
-      '--out',
-      '--help',
+    // The intro names --skip-provoke, --only-heartbeat and --help, so a substring is not the flag row.
+    for (const row of [
+      /^\s+--skip-provoke\b/m,
+      /^\s+--only-heartbeat\b/m,
+      /^\s+--keep-up\b/m,
+      /^\s+--render-config\b/m,
+      /^\s+--json\b/m,
+      /^\s+--out\b/m,
+      /^\s+-h, --help\b/m,
     ]) {
-      assert.ok(result.stdout.includes(flag), `stdout missing ${flag}\n${result.stdout}`);
+      assert.match(result.stdout, row);
     }
     assert.equal(result.stdout.includes('alert delivery verification'), false);
   });

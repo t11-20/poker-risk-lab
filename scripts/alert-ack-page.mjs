@@ -286,7 +286,6 @@ export function parseArgs(argv, env = process.env) {
     by: env.USER ?? 'an unnamed operator',
     out: null,
     alertmanager: null,
-    alertmanagerFrom: 'the default',
     json: false,
     unattended: /^(?:1|true|yes|on)$/i.test(env.PRL_ALERT_ACK_UNATTENDED ?? ''),
     help: false,

@@ -31,6 +31,7 @@ import {
   redactCode,
   rehearsalCandidate,
 } from './alert-ack-page.mjs';
+import { ALERT_DESTINATION_DEFAULTS } from './alert-delivery.mjs';
 
 function typing(lines, { close = false } = {}) {
   const stream = new Readable({
@@ -572,30 +573,32 @@ describe('the command, run for real', () => {
   });
 });
 
-const ACK_SCRIPT = fileURLToPath(new URL('./alert-ack-page.mjs', import.meta.url));
-
-/** Nothing on PATH, and every alert destination pointed at a port nothing can serve. */
+/**
+ * PATH is empty. URL destinations and the Alertmanager point at a port nothing can serve.
+ * A duration, address, boolean or hostname keeps that type: a URL is not what the variable holds.
+ * `ALERTMANAGER` is not set. No script reads it.
+ */
 function sealedAlertEnv() {
-  return {
+  const env = {
     PATH: '/nonexistent',
-    ALERTMANAGER: 'http://127.0.0.1:1',
     PRL_ALERT_ACK_ALERTMANAGER: 'http://127.0.0.1:1',
-    PRL_ALERT_ACK_UNATTENDED: 'http://127.0.0.1:1',
-    PRL_ALERT_PAGE_WEBHOOK_URL: 'http://127.0.0.1:1',
-    PRL_ALERT_TICKET_WEBHOOK_URL: 'http://127.0.0.1:1',
-    PRL_ALERT_HEARTBEAT_WEBHOOK_URL: 'http://127.0.0.1:1',
-    PRL_ALERT_HEARTBEAT_INTERVAL: 'http://127.0.0.1:1',
-    PRL_ALERT_PAGE_EMAIL_TO: 'http://127.0.0.1:1',
-    PRL_ALERT_TICKET_EMAIL_TO: 'http://127.0.0.1:1',
-    PRL_ALERT_SMTP_SMARTHOST: 'http://127.0.0.1:1',
-    PRL_ALERT_EMAIL_FROM: 'http://127.0.0.1:1',
-    PRL_ALERT_SMTP_HELLO: 'http://127.0.0.1:1',
-    PRL_ALERT_SMTP_REQUIRE_TLS: 'http://127.0.0.1:1',
-    PRL_ALERT_SMTP_USERNAME: 'http://127.0.0.1:1',
-    PRL_ALERT_SMTP_PASSWORD: 'http://127.0.0.1:1',
+    PRL_ALERT_ACK_UNATTENDED: 'false',
     PRL_STAGING_ALERTMANAGER_PORT: '1',
     PRL_STAGING_PROMETHEUS_PORT: '1',
   };
+  for (const [name, fallback] of Object.entries(ALERT_DESTINATION_DEFAULTS)) {
+    env[name] = sealedDestination(fallback);
+  }
+  return env;
+}
+
+function sealedDestination(fallback) {
+  if (/^https?:\/\//.test(fallback)) return 'http://127.0.0.1:1';
+  if (fallback.includes('@')) return 'sealed@127.0.0.1.invalid';
+  if (/^\d+[smhd]$/.test(fallback)) return '1s';
+  if (fallback === 'true' || fallback === 'false') return 'false';
+  if (/:\d+$/.test(fallback)) return '127.0.0.1:1';
+  return fallback;
 }
 
 describe('parseArgs', () => {
@@ -614,6 +617,32 @@ describe('parseArgs', () => {
       /unknown option --alertmanger \(try --help\)/,
     );
     assert.throws(() => parseArgs(['--json=true'], env), /unknown option --json=true \(try --help\)/);
+  });
+
+  it('accepts every documented flag, including --json, in one argv', () => {
+    const options = parseArgs(
+      [
+        '--',
+        '--within',
+        '10m',
+        '--by',
+        'ada',
+        '--out',
+        'r.json',
+        '--alertmanager',
+        'http://127.0.0.1:9/',
+        '--json',
+      ],
+      {},
+    );
+    assert.equal(options.within, '10m');
+    assert.equal(options.by, 'ada');
+    assert.equal(options.out, 'r.json');
+    assert.equal(options.alertmanager, 'http://127.0.0.1:9');
+    assert.equal(options.alertmanagerFrom, 'the --alertmanager flag');
+    assert.equal(options.json, true);
+    assert.equal(options.unattended, false);
+    assert.equal(options.help, false);
   });
 
   it('parses --within=10m to 10m, and the space form too', () => {
@@ -685,9 +714,10 @@ describe('parseArgs', () => {
       }
       console.log('quiet');
     `;
+    // `node -e` puts the first extra argument in argv[1], so slice(2) stays empty unless a second follows.
     const result = spawnSync(
       process.execPath,
-      ['--experimental-test-module-mocks', '--input-type=module', '-e', probe],
+      ['--experimental-test-module-mocks', '--input-type=module', '-e', probe, 'x', '--not-a-flag'],
       { encoding: 'utf8', env: sealedAlertEnv() },
     );
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
@@ -697,13 +727,21 @@ describe('parseArgs', () => {
   it('exits 0 on --help and prints the flag list', () => {
     // parseArgs has to recognise --help before this process is spawned.
     assert.equal(parseArgs(['--help'], env).help, true);
-    const result = spawnSync(process.execPath, [ACK_SCRIPT, '--help'], {
+    const result = spawnSync(process.execPath, [COMMAND, '--help'], {
       encoding: 'utf8',
       env: sealedAlertEnv(),
     });
     assert.equal(result.status, 0, result.stderr);
-    for (const flag of ['--within', '--by', '--out', '--alertmanager', '--json', '--help']) {
-      assert.ok(result.stdout.includes(flag), `stdout missing ${flag}\n${result.stdout}`);
+    // The intro names --help, so a substring is not the flag row.
+    for (const row of [
+      /^\s+--within\b/m,
+      /^\s+--by\b/m,
+      /^\s+--out\b/m,
+      /^\s+--alertmanager\b/m,
+      /^\s+--json\b/m,
+      /^\s+-h, --help\b/m,
+    ]) {
+      assert.match(result.stdout, row);
     }
     assert.equal(result.stdout.includes('acknowledged test page'), false);
   });
