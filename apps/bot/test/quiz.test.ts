@@ -360,6 +360,26 @@ describe('numeric tolerance', () => {
     assert.equal(message(revealed).kind, 'edit');
   });
 
+  test('a ratio’s band is a plain number in the prompt, the refusal and the reveal, never "0.2 to 1"', () => {
+    const deps = testDeps(3);
+    const ratios = numericQuestions().filter((question) => question.unit === 'ratio');
+    assert.ok(ratios.length >= 4, `${ratios.length} ratio questions`);
+    for (const question of ratios) {
+      const band = String(question.tolerance);
+      const asked = askedFor(question, deps);
+      const refused = text(asked.session, String(expectedAnswer(question).value + 10), deps);
+      const revealed = press(asked.session, find(buttonsOf(asked), /^Show the answer$/), deps);
+      const replies = [message(asked).text, message(refused).text, message(revealed).text];
+      assert.ok(
+        replies[0]?.includes(`Anything within ${band} of the computed figure is accepted.`),
+        replies[0],
+      );
+      assert.ok(replies[1]?.includes(`is further than ${band} from the computed `), replies[1]);
+      assert.ok(replies[2]?.includes(`Anything within ${band} is accepted.`), replies[2]);
+      for (const reply of replies) assert.doesNotMatch(reply, /(?:within|than) [\d.]+ to 1/u);
+    }
+  });
+
   test('a typed reply is read as a number only when it plainly is one', () => {
     for (const [typed, value] of [
       ['33.3', 33.3],

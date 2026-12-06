@@ -433,9 +433,17 @@ export function figureText(value: number, unit: QuizUnit, decimals = UNIT_DECIMA
   return unit === 'percent' ? `${number}%` : `${number} ${UNIT_WORDS[unit]}`;
 }
 
-/** Enough decimals to be true. A 0.5-card tolerance at zero decimals would print "1 cards". */
+/**
+ * Enough decimals to be true: a 0.5-card tolerance at zero decimals would print "1 cards". A ratio's band
+ * is a plain number, as `quizBandWords` makes it on the web, since "within 0.2 to 1" reads as a range.
+ */
 export function toleranceText(tolerance: number, unit: QuizUnit): string {
-  return figureText(tolerance, unit, toleranceDecimals(tolerance, UNIT_DECIMALS[unit]));
+  const decimals = toleranceDecimals(tolerance, UNIT_DECIMALS[unit]);
+  if (unit !== 'ratio') return figureText(tolerance, unit, decimals);
+  return tolerance.toLocaleString('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
 }
 
 /**
