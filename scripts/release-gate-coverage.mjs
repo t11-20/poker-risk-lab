@@ -1,13 +1,6 @@
 #!/usr/bin/env node
-/**
- * Gate: the release pipeline runs every gate in `pnpm run verify`.
- * It reads the `for gate in ...` clause of `verify` and fails when a gate does not run in release.yml's
- * artefact job or a job it transitively `needs`, or nowhere in ci.yml, so adding a gate is a
- * three-file change.
- * Comment lines are stripped before the search, because prose full of gate names matches anything.
- *
- * Run with:  node scripts/release-gate-coverage.mjs
- */
+// Every verify gate needs a step in ci.yml and in release.yml's artefact job or one of its dependencies,
+// so adding a gate is a three-file change. Only `run: pnpm run <gate>` on one line counts (see stepRunsGate).
 
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -55,8 +48,8 @@ export function parseWorkflow(text) {
       continue;
     }
     if (current === null) continue;
-    if (/^\S/u.test(raw) && raw.trim() !== '') break; // left the `jobs:` block entirely
-    if (/^\s*#/u.test(raw)) continue; // a comment is not a command
+    if (/^\s*#/u.test(raw)) continue;
+    if (/^\S/u.test(raw)) break; // left the `jobs:` block entirely
     current.body.push(raw);
 
     // `.*?`, not `.+?`. A bare `needs:` opening a block sequence has nothing after the colon.
@@ -99,10 +92,68 @@ export function withAncestors(jobs, id) {
   return seen;
 }
 
-// The trailing guard stops `pnpm run test` matching inside `pnpm run test:a11y`.
+function stripYamlComment(value) {
+  return value.split(/(?:^|[ \t]+)#/u, 1)[0].replace(/[ \t]+$/u, '');
+}
+
+// Bare YAML booleans only. `if: ${{ !cancelled() }}` is how the browser gates run, and this file does
+// not evaluate expressions; treating `${{ false }}` as false would be a guess.
+function isBareBoolean(value, word) {
+  return stripYamlComment(value).toLowerCase() === word;
+}
+
+function isDisabled(name, value) {
+  return (
+    (name === 'continue-on-error' && isBareBoolean(value, 'true')) ||
+    (name === 'if' && isBareBoolean(value, 'false'))
+  );
+}
+
+function stepRunsGate(lines, gate) {
+  let scalar = '';
+  for (const [index, line] of lines.entries()) {
+    const key = /^(?: {6}- | {8})([\w-]+):(?:[ \t]+(.*))?$/u.exec(line);
+    if (key === null) continue;
+    const [, name, value = ''] = key;
+    if (isDisabled(name, value)) return false;
+    if (name === 'run') {
+      if (/^ {9}/u.test(lines[index + 1] ?? '')) return false;
+      scalar = stripYamlComment(value);
+    }
+  }
+
+  // Fail closed on unfamiliar run shapes so a skipped or masked failure cannot count as coverage.
+  const command = /^pnpm run (\S+)(?: -- \S+(?:[ \t]+\S+)*)?$/u.exec(scalar);
+  return command?.[1] === gate && !/[|&;<>`$()\\'"]|:(?:[ \t]|$)/u.test(scalar);
+}
+
+function stepsOfBody(lines) {
+  const stepsAt = lines.findIndex((line) => /^ {4}steps:(?:[ \t]+#.*)?[ \t]*$/u.test(line));
+  if (stepsAt === -1) return [];
+  const steps = [];
+  for (const line of lines.slice(stepsAt + 1)) {
+    if (/^[ \t]*(?:#|$)/u.test(line)) continue;
+    if (/^ {4}\S/u.test(line)) break;
+    if (/^ {6}- /u.test(line)) steps.push([line]);
+    else steps.at(-1)?.push(line);
+  }
+  return steps;
+}
+
+// Indent 4 is a job key, above every step. `runsGate` takes one job: joining jobs would let one
+// job's `if: false` strike a gate that a different job runs.
+function jobLevelSkip(lines) {
+  for (const line of lines) {
+    const key = /^ {4}([\w-]+):\s*(.*)$/u.exec(line);
+    if (key !== null && isDisabled(key[1], key[2])) return true;
+  }
+  return false;
+}
+
 export function runsGate(text, gate) {
-  const escaped = gate.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  return new RegExp(String.raw`pnpm run ${escaped}(?![\w:-])`, 'u').test(text);
+  const lines = text.split(/\r?\n/u);
+  if (jobLevelSkip(lines)) return false;
+  return stepsOfBody(lines).some((step) => stepRunsGate(step, gate));
 }
 
 export function coverage(jobs, gates, sink = ARTEFACT_JOB) {
@@ -113,12 +164,13 @@ export function coverage(jobs, gates, sink = ARTEFACT_JOB) {
     );
   }
   const gating = withAncestors(jobs, sink);
-  const text = [...gating].map((id) => (jobs.get(id)?.body ?? []).join('\n')).join('\n');
-  const runsVerifyWholesale = runsGate(text, 'verify');
+  const bodies = [...gating].map((id) => (jobs.get(id)?.body ?? []).join('\n'));
+  const runs = (gate) => bodies.some((body) => runsGate(body, gate));
+  const runsVerifyWholesale = runs('verify');
   return {
     gating: [...gating].sort(),
-    covered: gates.filter((gate) => runsVerifyWholesale || runsGate(text, gate)),
-    missing: gates.filter((gate) => !runsVerifyWholesale && !runsGate(text, gate)),
+    covered: gates.filter((gate) => runsVerifyWholesale || runs(gate)),
+    missing: gates.filter((gate) => !runsVerifyWholesale && !runs(gate)),
   };
 }
 
@@ -162,8 +214,9 @@ function main() {
   const ciPath = join(REPO_ROOT, '.github', 'workflows', 'ci.yml');
   const ci = parseWorkflow(readFileSync(ciPath, 'utf8'));
   assertParserSawTheFile(ci, 'ci.yml');
-  const ciText = [...ci.values()].map((job) => job.body.join('\n')).join('\n');
-  const ciMissing = runsGate(ciText, 'verify') ? [] : gates.filter((gate) => !runsGate(ciText, gate));
+  const ciBodies = [...ci.values()].map((job) => job.body.join('\n'));
+  const ciRuns = (gate) => ciBodies.some((body) => runsGate(body, gate));
+  const ciMissing = ciRuns('verify') ? [] : gates.filter((gate) => !ciRuns(gate));
   console.log(`ci.yml:      covered ${gates.length - ciMissing.length}/${gates.length}`);
   if (ciMissing.length > 0) {
     problems.push(

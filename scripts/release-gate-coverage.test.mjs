@@ -87,12 +87,17 @@ describe('the workflow parser reads the job graph', () => {
 describe('matching a gate name is exact', () => {
   it('NEGATIVE CONTROL — `pnpm run test` does not satisfy `test:a11y` (REGRESSION)', () => {
     // release.yml runs `pnpm run test`, so a prefix match would report every `test:*` gate covered.
-    assert.equal(runsGate('run: pnpm run test', 'test'), true);
+    const step = (script) => `    steps:\n      - run: ${script}\n`;
+    assert.equal(runsGate(step('pnpm run test'), 'test'), true);
     for (const gate of ['test:a11y', 'test:ax', 'test:csp', 'test:exhaustive']) {
-      assert.equal(runsGate('run: pnpm run test', gate), false, `\`pnpm run test\` matched ${gate}`);
+      assert.equal(runsGate(step('pnpm run test'), gate), false, `\`pnpm run test\` matched ${gate}`);
     }
-    assert.equal(runsGate('run: pnpm run test:a11y -- --with-api', 'test:a11y'), true);
-    assert.equal(runsGate('run: pnpm run test:age-gate', 'test:age'), false);
+    assert.equal(runsGate(step('pnpm run test:a11y -- --with-api'), 'test:a11y'), true);
+    assert.equal(runsGate(step('pnpm run test:age-gate'), 'test:age'), false);
+  });
+
+  it('NEGATIVE CONTROL — a test:a11y step leaves test uncovered', () => {
+    assert.equal(runsGate('    steps:\n      - run: pnpm run test:a11y\n', 'test'), false);
   });
 
   it('`pnpm run verify` in a job covers every gate', () => {
@@ -226,7 +231,7 @@ describe('the real pipelines', () => {
     assert.deepEqual(coverage(parseWorkflow(without), gatesInVerify(PKG)).missing, ['security:hygiene']);
   });
 
-  it('NEGATIVE CONTROL — adding a fifteenth gate to verify fails until it is wired in', () => {
+  it('NEGATIVE CONTROL — adding a gate to verify fails until it is wired in', () => {
     const gates = [...gatesInVerify(PKG), 'test:collision'];
     const result = coverage(parseWorkflow(RELEASE), gates);
     assert.deepEqual(result.missing, ['test:collision']);
@@ -237,8 +242,170 @@ describe('the real pipelines', () => {
     const gates = gatesInVerify(PKG);
     const jobs = parseWorkflow(CI);
     assertParserSawTheFile(jobs, 'ci.yml');
-    const text = [...jobs.values()].map((job) => job.body.join('\n')).join('\n');
-    const missing = gates.filter((gate) => !runsGate(text, gate));
+    // One job at a time: a skip on one job must not strike a gate that another job runs.
+    const missing = gates.filter(
+      (gate) => ![...jobs.values()].some((job) => runsGate(job.body.join('\n'), gate)),
+    );
     assert.deepEqual(missing, [], `no job in ci.yml runs: ${missing.join(', ')}`);
+  });
+});
+
+describe('a gate needs its own single-line plain run value', () => {
+  const missing = (text) => coverage(parseWorkflow(text), gatesInVerify(PKG)).missing;
+  const DB_VERIFY = '        run: pnpm run db:verify';
+
+  it('NEGATIVE CONTROL — an echo of the command is not a run (REGRESSION)', () => {
+    const echoed = RELEASE.replace(DB_VERIFY, '        run: echo pnpm run db:verify');
+    assert.notEqual(echoed, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(echoed), ['db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — a printf of the command is not a run (REGRESSION)', () => {
+    const printed = RELEASE.replace(DB_VERIFY, "        run: printf '%s\\n' pnpm run db:verify");
+    assert.notEqual(printed, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(printed), ['db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — a step name that spells the command is not a run (REGRESSION)', () => {
+    const named = RELEASE.replace(
+      "      - name: Verify the live schema's security properties",
+      '      - name: pnpm run db:verify',
+    ).replace(DB_VERIFY, '        run: echo skipped');
+    assert.notEqual(named, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.equal(named.includes(DB_VERIFY), false, 'the command is still in the workflow');
+    assert.equal(named.includes('name: pnpm run db:verify'), true, 'the name no longer spells the command');
+    assert.deepEqual(missing(named), ['db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — continue-on-error does not cover the gate (REGRESSION)', () => {
+    // The step still runs the words, and the job stays green when the gate fails.
+    const soft = RELEASE.replace(DB_VERIFY, `        continue-on-error: true\n${DB_VERIFY}`);
+    assert.notEqual(soft, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(soft), ['db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — a literal if: false does not cover the gate (REGRESSION)', () => {
+    const dead = RELEASE.replace(DB_VERIFY, `        if: false\n${DB_VERIFY}`);
+    assert.notEqual(dead, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(dead), ['db:verify']);
+  });
+
+  const accepted = [
+    ['pnpm run db:verify', 'db:verify'],
+    ['pnpm run test:layout -- --out x.json', 'test:layout'],
+    ['pnpm run test:ax -- --json x', 'test:ax'],
+    ['pnpm run test:a11y -- --with-api --out a.json', 'test:a11y'],
+    ['pnpm run db:verify # || true', 'db:verify'],
+  ];
+
+  for (const [run, gate] of accepted) {
+    it(`counts ${run}`, () => {
+      assert.equal(runsGate(`    steps:\n      - run: ${run}\n`, gate), true);
+    });
+  }
+
+  const refused = [
+    ['a direct fallback', 'pnpm run db:verify || true'],
+    ['a fallback after a chain', 'pnpm run db:verify && echo ok || true'],
+    ['a pipeline', 'pnpm run db:verify | tee log'],
+    ['an environment prefix', 'FOO=1 pnpm run db:verify'],
+    ['a literal block', '|\n          pnpm run db:verify'],
+    ['a folded block', '>\n          pnpm run db:verify'],
+    ['a plain scalar continuation', 'pnpm run db:verify\n          || true'],
+    ['a single-quoted scalar', "'pnpm run db:verify'"],
+    ['a double-quoted scalar', '"pnpm run db:verify"'],
+    ['a YAML sequence', '[pnpm run db:verify]'],
+    ['a heredoc body', "|\n          cat <<'EOF'\n          pnpm run db:verify\n          EOF"],
+    ['flags without the separator', 'pnpm run db:verify --out x.json'],
+    ['a separator without flags', 'pnpm run db:verify --'],
+    ['a semicolon in the flags', 'pnpm run db:verify -- --out x.json; true'],
+    ['command substitution in the flags', 'pnpm run db:verify -- --out $(echo x.json)'],
+  ];
+
+  for (const [label, run] of refused) {
+    it(`NEGATIVE CONTROL — refuses ${label}`, () => {
+      const text = RELEASE.replace(DB_VERIFY, `        run: ${run}`);
+      assert.notEqual(text, RELEASE, 'the db:verify step moved; this control is stale');
+      assert.deepEqual(missing(text), ['db:verify']);
+    });
+  }
+
+  it('NEGATIVE CONTROL — a job name block cannot supply a step', () => {
+    const job = '    steps:\n      - run: echo skipped\n    name: |\n      - run: pnpm run db:verify';
+    assert.equal(runsGate(job, 'db:verify'), false);
+  });
+
+  it('still counts a step whose if is not a literal false', () => {
+    // About a dozen real gate steps carry `if: ${{ !cancelled() ... }}`. Refusing every `if:` would
+    // report those gates missing on the workflows as they stand.
+    const conditional = RELEASE.replace(DB_VERIFY, `        if: \${{ !cancelled() }}\n${DB_VERIFY}`);
+    assert.notEqual(conditional, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(conditional), []);
+    // An expression is not the literal boolean, even when the expression is `false`.
+    const expression = `    steps:\n      - if: ${'$'}{{ false }}\n        run: pnpm run lint\n`;
+    assert.equal(runsGate(expression, 'lint'), true);
+  });
+
+  it('NEGATIVE CONTROL — a trailing YAML comment does not hide a boolean skip (REGRESSION)', () => {
+    const commented = RELEASE.replace(DB_VERIFY, `        continue-on-error: true # flaky\n${DB_VERIFY}`);
+    assert.notEqual(commented, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(commented), ['db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — a capitalised boolean is still a skip (REGRESSION)', () => {
+    const soft = RELEASE.replace(DB_VERIFY, `        continue-on-error: True\n${DB_VERIFY}`);
+    const dead = RELEASE.replace(DB_VERIFY, `        if: False\n${DB_VERIFY}`);
+    assert.notEqual(soft, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.notEqual(dead, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(soft), ['db:verify']);
+    assert.deepEqual(missing(dead), ['db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — continue-on-error after run still skips the step', () => {
+    const after = RELEASE.replace(DB_VERIFY, `${DB_VERIFY}\n        continue-on-error: true`);
+    assert.notEqual(after, RELEASE, 'the db:verify step moved; this control is stale');
+    assert.deepEqual(missing(after), ['db:verify']);
+  });
+
+  function ciMissing(text) {
+    const jobs = parseWorkflow(text);
+    return gatesInVerify(PKG).filter(
+      (gate) => ![...jobs.values()].some((job) => runsGate(job.body.join('\n'), gate)),
+    );
+  }
+
+  it('NEGATIVE CONTROL — a job-level if: false disables every step in the job (REGRESSION)', () => {
+    const disabled = CI.replace('\n  test:\n', '\n  test:\n    if: False # off\n');
+    assert.notEqual(disabled, CI, 'the test job moved; this control is stale');
+    // `test` and `db:verify` are the gates that job alone runs.
+    assert.deepEqual(ciMissing(disabled), ['test', 'db:verify']);
+  });
+
+  it('NEGATIVE CONTROL — a job-level continue-on-error disables every step in the job (REGRESSION)', () => {
+    const soft = CI.replace('\n  test:\n', '\n  test:\n    continue-on-error: True # flaky\n');
+    assert.notEqual(soft, CI, 'the test job moved; this control is stale');
+    assert.deepEqual(ciMissing(soft), ['test', 'db:verify']);
+  });
+
+  it('a job-level skip does not strike a gate that another job runs', () => {
+    const text = [
+      'jobs:',
+      '  kept:',
+      '    runs-on: x',
+      '    steps:',
+      '      - run: pnpm run lint',
+      '  dropped:',
+      '    continue-on-error: true',
+      '    runs-on: x',
+      '    steps:',
+      '      - run: pnpm run db:verify',
+      '  build:',
+      '    needs: [kept, dropped]',
+      '    runs-on: x',
+      '    steps:',
+      '      - run: echo built',
+      '',
+    ].join('\n');
+    assert.deepEqual(coverage(parseWorkflow(text), ['lint', 'db:verify']).missing, ['db:verify']);
   });
 });
