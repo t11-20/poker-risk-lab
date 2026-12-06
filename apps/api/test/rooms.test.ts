@@ -561,11 +561,11 @@ describe('the live table', () => {
 describe('bot profiles', () => {
   it('maps the contract’s five legacy names onto strategy profiles', () => {
     for (const legacy of ['nit', 'tight-aggressive', 'loose-aggressive', 'calling-station', 'maniac']) {
-      const profile = resolveProfile(legacy);
+      const profile = resolveProfile(legacy, 'profile');
       assert.ok(profile.naming.id.length > 0, `${legacy} must resolve to a profile`);
     }
     assert.throws(
-      () => resolveProfile('not-a-profile'),
+      () => resolveProfile('not-a-profile', 'profile'),
       (error: unknown) => isAppError(error),
     );
   });
@@ -671,6 +671,7 @@ describe('POST /rooms', () => {
     await test.app.close();
   });
 
+  // The body schema refuses an unknown name before resolveProfile runs, so this pins the schema's answer.
   it('names the nested bot profile field when creating a room with an unknown profile', async (t) => {
     const test = await harness();
     t.after(() => test.app.close());

@@ -207,7 +207,7 @@ async function startHub(options: {
 }
 
 function seatBot(hub: Hub, seat: number, legacyName = 'tight-aggressive'): Promise<unknown> {
-  const profile = resolveProfile(legacyName);
+  const profile = resolveProfile(legacyName, 'profile');
   return hub.registry.seatBot(
     hub.roomId,
     {

@@ -115,7 +115,7 @@ export const LEGACY_PROFILE_IDS: Readonly<Record<string, string>> = {
 };
 
 /** Resolves a legacy name or a strategy profile id to a profile. Throws `invalid_request`. */
-export function resolveProfile(name: string, field: 'profile' | 'profileIds' = 'profile'): StrategyProfile {
+export function resolveProfile(name: string, field: 'profile' | 'profileIds'): StrategyProfile {
   const mapped = LEGACY_PROFILE_IDS[name] ?? name;
   const profile = PROFILES.find((candidate) => candidate.naming.id === mapped);
   if (profile === undefined) {
