@@ -102,6 +102,29 @@ describe('the enrolment CLI argument parser', () => {
     const options = parseArgs(['grant', '--reference', '']);
     assert.equal(options.values.get('reference'), '');
   });
+
+  it('treats a bare -- as the separator pnpm forwards', () => {
+    const args = ['grant', '--cohort', 'k', '--by', 'Ada', '--reference', 'PO-1', '--user', 'usr_a'];
+    assert.deepEqual(parseArgs(['--', ...args]), parseArgs(args));
+    assert.deepEqual(
+      parseArgs(['grant', '--', '--cohort', 'k', '--by', 'Ada', '--reference', 'PO-1', '--user', 'usr_a']),
+      parseArgs(args),
+    );
+    // A value of `--` is still refused. Only a bare separator is skipped.
+    assert.throws(() => parseArgs(['grant', '--cohort', '--']), /Option --cohort needs a value/u);
+    assert.throws(() => parseArgs(['grant', '--cohort=--']), /Option --cohort needs a value/u);
+  });
+
+  it('prints help when --help follows the separator pnpm forwards', () => {
+    // No connection string, so a parser bug that fell through into `run` cannot write.
+    const result = spawnSync(process.execPath, [CLI, '--', '--help'], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH ?? '', NO_COLOR: '1' },
+    });
+    const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
+    assert.equal(result.status, 0, output);
+    assert.match(output, /Poker Risk Lab cohorts and entitlements/);
+  });
 });
 
 describe('the enrolment CLI date parser', () => {

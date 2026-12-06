@@ -110,11 +110,34 @@ const VALUE_OPTIONS = new Set([
 ]);
 const FLAG_OPTIONS = new Set(['all', 'dry-run', 'skip-unknown', 'help']);
 
+// `pnpm run enrolments -- …` forwards a bare `--`. One that follows a value option is that
+// option's value, which parseArgs still refuses, so it is left in place.
+function withoutPnpmSeparator(argv) {
+  const args = [];
+  let valueFollows = false;
+  for (const arg of argv) {
+    if (valueFollows) {
+      args.push(arg);
+      valueFollows = false;
+      continue;
+    }
+    if (arg === '--') continue;
+    args.push(arg);
+    if (!arg.startsWith('--')) continue;
+    const body = arg.slice(2);
+    const equals = body.indexOf('=');
+    const name = equals === -1 ? body : body.slice(0, equals);
+    valueFollows = equals === -1 && VALUE_OPTIONS.has(name);
+  }
+  return args;
+}
+
 // Unknown options are refused, so a typo like `--refernce` cannot write rows with no reference.
 export function parseArgs(argv) {
   const options = { command: null, users: [], flags: new Set(), values: new Map() };
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
+  const args = withoutPnpmSeparator(argv);
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
     if (arg === '-h') {
       options.flags.add('help');
       continue;
@@ -137,7 +160,7 @@ export function parseArgs(argv) {
     if (!VALUE_OPTIONS.has(name)) throw new OperatorError(`Unknown option "--${name}". Try --help.`);
     let value;
     if (equals === -1) {
-      value = argv[index + 1];
+      value = args[index + 1];
       index += 1;
     } else {
       value = body.slice(equals + 1);

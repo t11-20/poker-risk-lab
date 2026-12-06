@@ -146,6 +146,40 @@ interface RunResult {
   readonly output: string;
 }
 
+/** Asks `parseArgs` only. Importing the runner here fails `tsc`, because `allowJs` is off. */
+async function parseMigrate(argv: readonly string[]): Promise<{
+  command: string | null;
+  allowMissing: boolean;
+  help: boolean;
+  confirmDatabase: string | null;
+}> {
+  const source = `
+    import { parseArgs } from ${JSON.stringify(MIGRATE)};
+    const parsed = parseArgs(${JSON.stringify(argv)});
+    process.stdout.write(JSON.stringify({
+      command: parsed.command,
+      allowMissing: parsed.allowMissing,
+      help: parsed.help,
+      confirmDatabase: parsed.confirmDatabase,
+    }));
+  `;
+  try {
+    const { stdout } = await execFileAsync(process.execPath, ['--input-type=module', '-e', source], {
+      cwd: REPO_ROOT,
+      env: { PATH: process.env['PATH'] ?? '', NO_COLOR: '1' },
+    });
+    return JSON.parse(stdout) as {
+      command: string | null;
+      allowMissing: boolean;
+      help: boolean;
+      confirmDatabase: string | null;
+    };
+  } catch (error) {
+    const failure = error as { stdout?: string; stderr?: string };
+    throw new Error(`${failure.stderr ?? ''}${failure.stdout ?? ''}`);
+  }
+}
+
 /**
  * `DATABASE_URL` is never inherited, so a case without one really has none. `DATABASE_MIGRATION_URL`
  * is always removed because the runner prefers it, and a developer's `.env` could aim `reset` at a real
@@ -516,6 +550,28 @@ describe('migrate.mjs — what it refuses to do', () => {
     });
     assert.equal(refused.code, 1, refused.output);
     assert.match(refused.output, /PRL_MIGRATE_LOCK_WAIT_MS must be a non-negative number/);
+  });
+
+  it('treats a bare -- as the separator pnpm forwards', async () => {
+    const parsed = await parseMigrate(['--', 'up', '--allow-missing']);
+    assert.equal(parsed.command, 'up');
+    assert.equal(parsed.allowMissing, true);
+    assert.equal(parsed.help, false);
+    // package.json bakes `up` into `db:migrate`, so pnpm's `--` lands after the verb.
+    const afterVerb = await parseMigrate(['up', '--', '--allow-missing']);
+    assert.equal(afterVerb.command, 'up');
+    assert.equal(afterVerb.allowMissing, true);
+    // A value of `--` is still refused. Only a bare separator is skipped.
+    await assert.rejects(
+      () => parseMigrate(['reset', '--confirm-database', '--']),
+      /--confirm-database needs the name of the database to drop/,
+    );
+  });
+
+  it('prints usage when --help follows the separator pnpm forwards', async () => {
+    const help = await runMigrate(['--', '--help']);
+    assert.equal(help.code, 0, help.output);
+    assert.match(help.output, /Poker Risk Lab database migrations/);
   });
 
   it('prints usage, naming every documented command', async () => {
