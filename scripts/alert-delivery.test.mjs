@@ -922,17 +922,17 @@ describe('every rule is covered by a promtool unit test, in both directions', ()
 
 const DELIVERY_SCRIPT = fileURLToPath(new URL('./alert-delivery.mjs', import.meta.url));
 
-/** Nothing on PATH, and every alert destination pointed at a port nothing can serve. */
+/** PATH is empty and the staging ports are 1. URL destinations point at a port nothing can serve. */
 function sealedAlertEnv() {
   const env = {
     PATH: '/nonexistent',
-    ALERTMANAGER: 'http://127.0.0.1:1',
     PRL_ALERT_ACK_ALERTMANAGER: 'http://127.0.0.1:1',
-    PRL_ALERT_SMTP_PASSWORD: 'http://127.0.0.1:1',
     PRL_STAGING_ALERTMANAGER_PORT: '1',
     PRL_STAGING_PROMETHEUS_PORT: '1',
   };
-  for (const name of Object.keys(ALERT_DESTINATION_DEFAULTS)) env[name] = 'http://127.0.0.1:1';
+  for (const [name, fallback] of Object.entries(ALERT_DESTINATION_DEFAULTS)) {
+    if (/^https?:\/\//.test(fallback)) env[name] = 'http://127.0.0.1:1';
+  }
   return env;
 }
 
@@ -974,6 +974,8 @@ describe('parseArgs', () => {
   it('requires a value for --out', () => {
     assert.throws(() => parseArgs(['--out']), /--out needs a value/);
     assert.throws(() => parseArgs(['--out=']), /--out needs a value/);
+    assert.throws(() => parseArgs(['--out', '--skip-provoke']), /--out needs a value/);
+    assert.throws(() => parseArgs(['--out', '--help']), /--out needs a value/);
   });
 
   it('importing the module calls neither fetch nor child_process', () => {
@@ -1042,5 +1044,15 @@ describe('parseArgs', () => {
       assert.match(result.stdout, row);
     }
     assert.equal(result.stdout.includes('alert delivery verification'), false);
+  });
+
+  it('NEGATIVE CONTROL: the command line refuses a typo with exit 1, before any run', () => {
+    const result = spawnSync(process.execPath, [DELIVERY_SCRIPT, '--not-a-flag'], {
+      encoding: 'utf8',
+      env: sealedAlertEnv(),
+    });
+    assert.equal(result.status, 1, `${result.stdout}\n${result.stderr}`);
+    assert.match(result.stderr, /unknown option --not-a-flag \(try --help\)/);
+    assert.equal(result.stdout, '');
   });
 });

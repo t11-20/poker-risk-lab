@@ -658,6 +658,9 @@ describe('parseArgs', () => {
     assert.throws(() => parseArgs(['--by'], env), /--by needs a value/);
     assert.throws(() => parseArgs(['--out'], env), /--out needs a value/);
     assert.throws(() => parseArgs(['--alertmanager'], env), /--alertmanager needs a value/);
+    assert.throws(() => parseArgs(['--by', '--help'], env), /--by needs a value/);
+    assert.throws(() => parseArgs(['--within', '-h'], env), /--within needs a value/);
+    assert.throws(() => parseArgs(['--out', '--json'], env), /--out needs a value/);
   });
 
   it('takes the window and the Alertmanager from the flag, then the env, then the default', () => {
@@ -744,5 +747,15 @@ describe('parseArgs', () => {
       assert.match(result.stdout, row);
     }
     assert.equal(result.stdout.includes('acknowledged test page'), false);
+  });
+
+  it('NEGATIVE CONTROL: the command line refuses a typo with exit 1, before any run', () => {
+    const result = spawnSync(process.execPath, [COMMAND, '--not-a-flag'], {
+      encoding: 'utf8',
+      env: sealedAlertEnv(),
+    });
+    assert.equal(result.status, 1, `${result.stdout}\n${result.stderr}`);
+    assert.match(result.stderr, /unknown option --not-a-flag \(try --help\)/);
+    assert.equal(result.stdout, '');
   });
 });

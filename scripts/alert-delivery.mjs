@@ -121,7 +121,8 @@ export function parseArgs(argv) {
       let value;
       if (inline === undefined) {
         value = argv[index + 1];
-        if (value === undefined) throw new Error(`${name} needs a value`);
+        // `--out --skip-provoke` must not eat the flag after it; `--out=-x` still passes a dash value.
+        if (value === undefined || value.startsWith('-')) throw new Error(`${name} needs a value`);
         index += 1;
       } else if (inline === '') {
         throw new Error(`${name} needs a value`);
