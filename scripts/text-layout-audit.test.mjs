@@ -41,6 +41,7 @@ import {
   NO_HYPHENATION,
   nearestFrame,
   Page,
+  paintReadiness,
   parseArgs,
   parseTextIndent,
   passBlocks,
@@ -52,6 +53,7 @@ import {
   sweepPasses,
   THEMES,
   WIDTHS,
+  waitForSettledPaint,
 } from './text-layout-audit.mjs';
 
 /** Every finding shape the audit reports. */
@@ -2047,6 +2049,118 @@ describe('a page that ignores the reader text size', () => {
     assert.deepEqual(at(32, 2), []);
     assert.deepEqual(at(24, 1.5), []);
     assert.deepEqual(at(16), []);
+  });
+});
+
+describe('a page is measured only once it has settled', () => {
+  // The numbers are the frame read the instant setDeviceMetricsOverride returned, on a cold profile
+  // at 200% text: home scrolled at 472px in a 360px viewport, and the age-check error page still had
+  // 14 animations with its gate short of the width it held a frame later.
+  const expected = { width: 360 };
+  const stale = {
+    innerWidth: 360,
+    scrollWidth: 472,
+    clientWidth: 360,
+    rootFontSize: 32,
+    fonts: 'loaded',
+    hydrated: true,
+    animations: 14,
+    widthSum: 18000,
+  };
+  const settled = {
+    innerWidth: 360,
+    scrollWidth: 360,
+    clientWidth: 360,
+    rootFontSize: 32,
+    fonts: 'loaded',
+    hydrated: true,
+    animations: 0,
+    widthSum: 23330,
+  };
+
+  it('rejects the transitional frame, including one that matches the frame before it', () => {
+    const once = paintReadiness(stale, null, expected);
+    assert.equal(once.ready, false);
+    assert.match(once.problems.join(' '), /sampled only once/u);
+    const held = paintReadiness(stale, stale, expected);
+    assert.equal(held.ready, false, 'a frame with animations still running was accepted');
+    assert.match(held.problems.join(' '), /14 animation\(s\) still running/u);
+  });
+
+  it('rejects a settled frame that does not match the frame before it', () => {
+    const moved = paintReadiness(settled, stale, expected);
+    assert.equal(moved.ready, false);
+    assert.match(moved.problems.join(' '), /layout moved between frames/u);
+  });
+
+  it('accepts the second frame of a layout that has stopped moving', () => {
+    assert.equal(paintReadiness(settled, null, expected).ready, false);
+    assert.equal(paintReadiness(settled, settled, expected).ready, true);
+  });
+
+  it('rejects a frame whose fonts are still loading or that has not hydrated', () => {
+    const loading = paintReadiness(
+      { ...settled, fonts: 'loading' },
+      { ...settled, fonts: 'loading' },
+      expected,
+    );
+    assert.equal(loading.ready, false);
+    assert.match(loading.problems.join(' '), /fonts are loading/u);
+    const shell = paintReadiness({ ...settled, hydrated: false }, { ...settled, hydrated: false }, expected);
+    assert.equal(shell.ready, false);
+    assert.match(shell.problems.join(' '), /has not hydrated/u);
+  });
+
+  it('rejects a frame whose viewport is not the one asked for', () => {
+    const wide = paintReadiness(
+      { ...settled, innerWidth: 1920, scrollWidth: 1920, clientWidth: 1920 },
+      { ...settled, innerWidth: 1920, scrollWidth: 1920, clientWidth: 1920 },
+      expected,
+    );
+    assert.equal(wide.ready, false);
+    assert.match(wide.problems.join(' '), /viewport is 1920px, asked for 360px/u);
+  });
+
+  it('accepts a stable root pinned in px, which the unscaled check reports', () => {
+    const pinned = { ...settled, rootFontSize: 10 };
+    assert.equal(paintReadiness(pinned, pinned, expected).ready, true);
+  });
+
+  it('waits past the transitional frame and returns the settled one', async () => {
+    const frames = [stale, settled, settled];
+    let reads = 0;
+    const sample = await waitForSettledPaint(
+      () => {
+        const frame = frames[reads];
+        reads += 1;
+        return frame;
+      },
+      async () => {
+        /* The frame clock is the caller's. Nothing to advance here. */
+      },
+      expected,
+      { frames: 6, deadlineMs: 5_000 },
+    );
+    assert.equal(sample, settled);
+    assert.equal(reads, 3, 'it returned the first frame, which is the one the fixed delay measured');
+  });
+
+  it('fails the gate when the page never settles, instead of measuring it', async () => {
+    await assert.rejects(
+      () =>
+        waitForSettledPaint(
+          async () => stale,
+          async () => {
+            /* The frame clock is the caller's. Nothing to advance here. */
+          },
+          expected,
+          {
+            frames: 4,
+            deadlineMs: 5_000,
+          },
+        ),
+      /not ready to measure at 360px: 14 animation\(s\) still running/u,
+    );
   });
 });
 

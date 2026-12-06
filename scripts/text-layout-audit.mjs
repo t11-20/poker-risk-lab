@@ -1918,9 +1918,100 @@ export function formatExemption({ rule, count, status }) {
   return `${rule.check} ${rule.selector}${size}: ${said}\n      why: ${rule.why}`;
 }
 
+/**
+ * How many frames a viewport change may take to finish painting. Reduced motion shortens every
+ * transition to 1ms rather than removing it, so the frame that starts one still reports the layout
+ * from before the change. A timer in this process does not produce that frame: under load it
+ * expires first, and the sweep records a layout Chrome does not keep.
+ */
+export const PAINT_FRAME_LIMIT = 60;
+
+const PAINT_DEADLINE_MS = 10_000;
+
+/**
+ * One frame of the page, read in the page. `widthSum` is every border box, so a column that is
+ * still the width it had before the viewport change moves it even when the document does not scroll.
+ */
+const PAINT_SAMPLE = `(() => {
+  const root = document.documentElement;
+  const main = document.getElementById('prl-main');
+  let widthSum = 0;
+  const nodes = document.body === null ? [] : document.body.querySelectorAll('*');
+  for (const el of nodes) widthSum += Math.round(el.getBoundingClientRect().width);
+  let animations = 0;
+  for (const animation of document.getAnimations()) {
+    if (animation.playState === 'running') animations += 1;
+  }
+  return {
+    innerWidth: window.innerWidth,
+    scrollWidth: root.scrollWidth,
+    clientWidth: root.clientWidth,
+    rootFontSize: Number.parseFloat(getComputedStyle(root).fontSize),
+    fonts: document.fonts.status,
+    hydrated: main !== null && Object.keys(main).some((key) => key.startsWith('__reactFiber$')),
+    animations,
+    widthSum,
+  };
+})()`;
+
+/**
+ * Whether this frame is the layout a reader would still see. `previous` is the frame before it.
+ * The first frame is never ready: one sample cannot show the layout has stopped moving. A root
+ * font size that is stable but wrong is ready, because the unscaled check is what reports a page
+ * that pins its root in px. `expected.width` null means the viewport has not been set yet.
+ */
+export function paintReadiness(sample, previous, expected) {
+  const problems = [];
+  if (expected.width !== null && sample.innerWidth !== expected.width) {
+    problems.push(`viewport is ${sample.innerWidth}px, asked for ${expected.width}px`);
+  }
+  if (sample.fonts !== 'loaded') problems.push(`fonts are ${sample.fonts}`);
+  if (sample.hydrated !== true) problems.push('the page has not hydrated');
+  if (sample.animations !== 0) {
+    problems.push(`${String(sample.animations)} animation(s) still running`);
+  }
+  if (previous === null) {
+    problems.push('layout has been sampled only once');
+  } else if (
+    previous.scrollWidth !== sample.scrollWidth ||
+    previous.clientWidth !== sample.clientWidth ||
+    previous.widthSum !== sample.widthSum ||
+    previous.rootFontSize !== sample.rootFontSize ||
+    previous.animations !== sample.animations
+  ) {
+    problems.push('layout moved between frames');
+  }
+  return { ready: problems.length === 0, problems };
+}
+
+/**
+ * Reads frames until two in a row are ready, then returns that frame. Throws when they never are,
+ * which fails the gate: a cell that cannot be shown to have settled is not a pass.
+ */
+export async function waitForSettledPaint(read, nextFrame, expected, limits = {}) {
+  const frameLimit = limits.frames ?? PAINT_FRAME_LIMIT;
+  const deadlineMs = limits.deadlineMs ?? PAINT_DEADLINE_MS;
+  const started = Date.now();
+  let previous = null;
+  let lastProblems = ['no sample was read'];
+  for (let frame = 0; frame < frameLimit; frame += 1) {
+    if (Date.now() - started > deadlineMs) break;
+    const sample = await read();
+    const verdict = paintReadiness(sample, previous, expected);
+    if (verdict.ready) return sample;
+    lastProblems = verdict.problems;
+    previous = sample;
+    await nextFrame();
+  }
+  const where = expected.width === null ? 'the window' : `${String(expected.width)}px`;
+  throw new Error(`the page was not ready to measure at ${where}: ${lastProblems.join('; ')}`);
+}
+
 export class Page {
   textScale = 1;
   textSizeMethod = "Chrome's default, nothing sent";
+  /** Null until `setWidth`. A navigation keeps the override, so later loads are checked against it. */
+  viewportWidth = null;
   #socket;
   #nextId = 1;
   #replies = new DevtoolsReplies();
@@ -1979,6 +2070,20 @@ export class Page {
       deviceScaleFactor: 1,
       mobile: false,
     });
+    this.viewportWidth = width;
+  }
+
+  /**
+   * Fonts loaded, hydrated, no transition running, and the same layout on two frames. The device
+   * metrics command returns before that paint. `width` null skips the viewport check.
+   */
+  async waitUntilPainted(width) {
+    await this.evaluate('document.fonts.ready.then(() => true)');
+    await waitForSettledPaint(
+      () => this.evaluate(PAINT_SAMPLE),
+      () => this.evaluate('new Promise((resolve) => requestAnimationFrame(() => resolve(true)))'),
+      { width },
+    );
   }
 
   /**
@@ -2008,7 +2113,7 @@ export class Page {
         '(() => ({ ready: document.readyState, url: location.href }))()',
       ).catch(() => null);
       if (state !== null && state.ready === 'complete' && state.url.startsWith(url.split('?')[0])) {
-        await delay(400);
+        await this.waitUntilPainted(this.viewportWidth);
         return;
       }
     }
@@ -2082,8 +2187,8 @@ async function measure(page, route, theme, width, unhyphenated = false) {
   await page.setWidth(width);
   // On the root element, where `tokens.css` keys its light scope.
   await page.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}`);
-  await delay(180);
   if (unhyphenated) await refuseHyphenation(page, route);
+  await page.waitUntilPainted(width);
   const measurement = await page.evaluate(walkerSource());
   // `PRL_LAYOUT_DUMP=<dir>` writes every rectangle, for tuning thresholds.
   if (process.env.PRL_LAYOUT_DUMP !== undefined) {
@@ -2113,7 +2218,7 @@ async function injectSheet(page, css) {
     })()`,
   );
   if (applied === 0) throw new Error(`an injected stylesheet parsed to no rules: ${css}`);
-  await delay(250);
+  await page.waitUntilPainted(page.viewportWidth);
 }
 
 /** The sweep and its control both open a page here, so the control proves the sweep's own injection. */
