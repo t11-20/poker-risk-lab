@@ -8,11 +8,13 @@
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
+import { measurePage, paintProblems, readPaintSample, waitForSettledPaint } from './check-contrast.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = resolve(HERE, 'check-contrast.mjs');
@@ -90,13 +92,14 @@ function fixture(opacity, plate = null) {
     </style>
   </head>
   <body>
-    <main>
+    <main id="prl-main">
       <h1 class="label">Folded seats, faded</h1>
       ${plate === null ? '' : `<a class="btn" href="#">Play this style<span class="hidden">: ${HIDDEN}</span></a>`}
       <div class="card">
       ${rows}
       </div>
     </main>
+    <script>document.getElementById('prl-main')['__reactFiber$audit'] = 1;</script>
   </body>
 </html>`;
 }
@@ -189,10 +192,267 @@ test('PASS 3 refuses a sweep that composited no text, rather than passing over n
   skip: chromeSkip,
   timeout: 240_000,
 }, async () => {
-  const empty = '<!doctype html><html lang="en"><head><title>empty</title></head><body></body></html>';
+  const empty =
+    '<!doctype html><html lang="en"><head><title>empty</title></head><body>' +
+    '<main id="prl-main"></main><script>document.getElementById("prl-main")["__reactFiber$audit"]=1</script>' +
+    '</body></html>';
   const { code, output } = await withFixtureServer(1, runGate, null, empty);
   assert.equal(code, 1, output.slice(-3000));
   assert.doesNotMatch(output, /the painted layer could not be measured/, output.slice(-3000));
   assert.match(output, /[1-9]\d* page\(s\), 0 text element\(s\) composited/, output.slice(-3000));
   assert.match(output, /no text was composited at all - the sweep found nothing/, output.slice(-3000));
+});
+
+const width = 1440;
+const settled = {
+  innerWidth: width,
+  clientWidth: width,
+  scrollWidth: width,
+  widthSum: 2400,
+  rootFontSize: 16,
+  fonts: 'loaded',
+  hydrated: true,
+  animations: 0,
+  busy: null,
+  editorLoading: false,
+};
+const busyName = 'section.prl-spot-editor__result';
+
+for (const [field, value, diagnostic] of [
+  ['innerWidth', 1920, 'viewport is 1920px, asked for 1440px'],
+  ['fonts', 'loading', 'fonts are loading'],
+  ['hydrated', false, 'the page has not hydrated'],
+  ['animations', 1, '1 animation(s) still running or pending'],
+  ['busy', busyName, 'content is still loading: section.prl-spot-editor__result'],
+  ['editorLoading', true, 'the spot editor is still loading its saved library'],
+]) {
+  test(`a still frame with ${field}=${value} cannot be scored`, () => {
+    assert.deepEqual(paintProblems({ ...settled, [field]: value }, width), [diagnostic]);
+    assert.deepEqual(paintProblems(settled, width), []);
+  });
+}
+
+function playSamples(samples, limits = { frames: samples.length, deadlineMs: 1000 }) {
+  const events = [];
+  let tick = 0;
+  const result = waitForSettledPaint(
+    () => {
+      events.push(`read ${tick}`);
+      return samples[tick];
+    },
+    () => {
+      tick += 1;
+      events.push(`frame ${tick}`);
+      return true;
+    },
+    width,
+    limits,
+    () => {
+      events.push(`score ${tick}`);
+      return tick;
+    },
+    () => tick * 16,
+  );
+  return { events, result };
+}
+
+test('scoring needs three quiet samples and runs in the last sample’s frame', async () => {
+  const { events, result } = playSamples([settled, settled, settled]);
+  assert.equal(await result, 2);
+  assert.deepEqual(events, ['read 0', 'frame 1', 'read 1', 'frame 2', 'read 2', 'score 2']);
+});
+
+test('a late colour transition invalidates the first quiet pair', async () => {
+  const animated = { ...settled, animations: 1 };
+  const { result } = playSamples([settled, settled, animated, animated, settled, settled, settled]);
+  assert.equal(await result, 6);
+});
+
+for (const [field, value] of [
+  ['clientWidth', 1400],
+  ['scrollWidth', 1500],
+  ['widthSum', 2300],
+  ['rootFontSize', 20],
+]) {
+  test(`a change in ${field} restarts the count of quiet frames`, async () => {
+    const moved = { ...settled, [field]: value };
+    const { result } = playSamples([settled, settled, moved, moved, moved]);
+    assert.equal(await result, 4);
+  });
+}
+
+test('the deadline refuses a permanently busy page and names the placeholder', async () => {
+  const busy = { ...settled, busy: busyName };
+  const { result, events } = playSamples(Array(8).fill(busy), { frames: 8, deadlineMs: 20 });
+  await assert.rejects(result, /content is still loading: section\.prl-spot-editor__result/u);
+  assert.deepEqual(events, ['read 0', 'frame 1', 'read 1', 'frame 2']);
+});
+
+test('the frame cap refuses geometry that never settles', async () => {
+  const { result, events } = playSamples([settled, { ...settled, widthSum: 1800 }]);
+  await assert.rejects(result, /layout moved between frames/u);
+  assert.deepEqual(events, ['read 0', 'frame 1', 'read 1']);
+});
+
+test('a stopped frame clock cannot hold the wait open', async () => {
+  const events = [];
+  await assert.rejects(
+    waitForSettledPaint(
+      () => settled,
+      (remaining) => {
+        events.push(remaining);
+        return false;
+      },
+      width,
+      { frames: 5, deadlineMs: 40 },
+      () => assert.fail('scored without a frame'),
+      () => 0,
+    ),
+    /waiting for a confirming frame/u,
+  );
+  assert.deepEqual(events, [40]);
+});
+
+function browserPage(initial, stepMs = 16) {
+  const events = [];
+  let tick = 0;
+  const frame = () => initial[tick] ?? initial.at(-1);
+  const dataset = {};
+  const details = { open: false };
+  const busy = {
+    id: '',
+    tagName: 'SECTION',
+    getAttribute: (name) => (name === 'class' ? 'prl-spot-editor__result' : 'true'),
+  };
+  const main = {
+    __reactFiber$audit: 1,
+    getAttribute: () => null,
+    querySelector(selector) {
+      if (selector === '[aria-busy="true"]') return frame().busy ? busy : null;
+      if (selector === '.prl-spot-editor__bar button[aria-disabled="true"]') {
+        return frame().editorLoading ? {} : null;
+      }
+      throw new Error(`unexpected selector ${selector}`);
+    },
+  };
+  const document = {
+    documentElement: { clientWidth: width, scrollWidth: width, dataset },
+    body: {
+      querySelectorAll() {
+        events.push(`read ${tick} ${dataset.theme} ${details.open}`);
+        return [{ getBoundingClientRect: () => ({ width: frame().widthSum }) }];
+      },
+    },
+    fonts: { status: 'loaded' },
+    getElementById: (id) => (id === 'prl-main' ? main : null),
+    getAnimations: () => frame().animations ?? [],
+    querySelectorAll: () => (tick >= 2 && !details.open ? [details] : []),
+  };
+  const window = {
+    innerWidth: width,
+    get __prlContrast() {
+      events.push(`walk ${tick}`);
+      throw new Error('walker started');
+    },
+  };
+  const context = {
+    document,
+    window,
+    getComputedStyle: () => ({ fontSize: '16px' }),
+    performance: { now: () => tick * stepMs },
+    requestAnimationFrame(callback) {
+      queueMicrotask(() => {
+        tick += 1;
+        events.push(`frame ${tick}`);
+        callback();
+      });
+    },
+    setTimeout: () => 1,
+    clearTimeout: () => undefined,
+  };
+  return {
+    events,
+    goto() {
+      events.push('goto');
+    },
+    evaluate(source) {
+      return runInNewContext(source, context);
+    },
+  };
+}
+
+test('measurePage applies theme, opens late disclosures, and walks in the last quiet frame', async () => {
+  const ready = { widthSum: 220 };
+  const page = browserPage([
+    { widthSum: 110, busy: true, editorLoading: true },
+    { widthSum: 110, editorLoading: true },
+    { ...ready, animations: [{ pending: true, playState: 'paused' }] },
+    ready,
+    ready,
+    ready,
+  ]);
+  const failures = [];
+  await measurePage(page, '/fixture', 'fixture', 'dark', failures, {});
+  assert.deepEqual(page.events, [
+    'goto',
+    'read 0 dark false',
+    'frame 1',
+    'read 1 dark false',
+    'frame 2',
+    'read 2 dark true',
+    'frame 3',
+    'read 3 dark true',
+    'frame 4',
+    'read 4 dark true',
+    'frame 5',
+    'read 5 dark true',
+    'walk 5',
+  ]);
+  assert.match(failures[0].line, /walker started/u);
+});
+
+test('measurePage reports a permanent aria-busy region before any attempt to walk it', async () => {
+  const page = browserPage([{ busy: true, widthSum: 110 }], 16_000);
+  const failures = [];
+  await measurePage(page, '/fixture', 'fixture', 'dark', failures, {});
+  assert.equal(
+    page.events.some((event) => event.startsWith('walk')),
+    false,
+  );
+  assert.match(failures[0].line, /fixture .*section\.prl-spot-editor__result.*painted layer was not scored/u);
+});
+
+test('the editor-loading clause still names the Save button the spot editor disables while it loads', () => {
+  const editor = readFileSync(resolve(HERE, '../apps/web/src/components/SpotEditor.tsx'), 'utf8');
+  const bar = editor.indexOf('<div className="prl-spot-editor__bar" key="actions">');
+  assert.notEqual(bar, -1, 'the spot editor no longer draws its action bar with this class');
+  assert.match(
+    editor.slice(bar, bar + 200),
+    /<Button variant="primary"[^>]*aria-disabled=\{!ready\}>\s*Save/u,
+  );
+  assert.match(String(readPaintSample), /'\.prl-spot-editor__bar button\[aria-disabled="true"\]'/u);
+});
+
+test('the DOM reader checks aria-busy on main and ignores it outside main', () => {
+  const root = { scrollWidth: width, clientWidth: width };
+  const main = {
+    id: 'prl-main',
+    tagName: 'MAIN',
+    __reactFiber$audit: 1,
+    getAttribute: (name) => (name === 'aria-busy' ? 'true' : null),
+    querySelector: () => null,
+  };
+  const document = {
+    documentElement: root,
+    body: { querySelectorAll: () => [] },
+    fonts: { status: 'loaded' },
+    getElementById: () => main,
+    getAnimations: () => [],
+    querySelector: () => ({ id: 'busy-footer' }),
+  };
+  const read = () => readPaintSample(document, { innerWidth: width }, () => ({ fontSize: '16px' }));
+  assert.equal(read().busy, 'main#prl-main');
+  main.getAttribute = () => null;
+  assert.equal(read().busy, null);
+  assert.equal(read().hydrated, true);
 });

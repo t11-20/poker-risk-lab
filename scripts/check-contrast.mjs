@@ -1315,6 +1315,127 @@ function uniformColour(image) {
   return first;
 }
 
+// The layout gate's readiness rule, with a longer bound: the spot editor's worker held aria-busy for 25-52 s
+// after navigation on a 10-core Mac with a load average of 10-18 (5 runs, 2026-12-07).
+const PAINT_LIMITS = { frames: 10_000, deadlineMs: 60_000 };
+
+export function readPaintSample(document, window, getComputedStyle) {
+  const root = document.documentElement;
+  const main = document.getElementById('prl-main');
+  let widthSum = 0;
+  const nodes = document.body === null ? [] : document.body.querySelectorAll('*');
+  for (const el of nodes) widthSum += Math.round(el.getBoundingClientRect().width);
+  let animations = 0;
+  for (const animation of document.getAnimations()) {
+    if (animation.pending || animation.playState === 'running') animations += 1;
+  }
+  let busy = null;
+  if (main !== null) {
+    const busyEl =
+      main.getAttribute('aria-busy') === 'true' ? main : main.querySelector('[aria-busy="true"]');
+    if (busyEl !== null) {
+      const id = busyEl.id === '' ? '' : `#${busyEl.id}`;
+      const raw = busyEl.getAttribute('class') ?? '';
+      const classes = raw.trim() === '' ? '' : `.${raw.trim().split(/\s+/u).join('.')}`;
+      busy = `${busyEl.tagName.toLowerCase()}${id}${classes}`;
+    }
+  }
+  // Save starts disabled while the local library loads. Its active ink transitions after that commit.
+  const editorLoading = main?.querySelector('.prl-spot-editor__bar button[aria-disabled="true"]') != null;
+  return {
+    innerWidth: window.innerWidth,
+    scrollWidth: root.scrollWidth,
+    clientWidth: root.clientWidth,
+    rootFontSize: Number.parseFloat(getComputedStyle(root).fontSize),
+    fonts: document.fonts.status,
+    hydrated: main !== null && Object.keys(main).some((key) => key.startsWith('__reactFiber$')),
+    animations,
+    widthSum,
+    busy,
+    editorLoading,
+  };
+}
+
+export function paintProblems(sample, width) {
+  const problems = [];
+  if (sample.innerWidth !== width) {
+    problems.push(`viewport is ${sample.innerWidth}px, asked for ${width}px`);
+  }
+  if (sample.fonts !== 'loaded') problems.push(`fonts are ${sample.fonts}`);
+  if (sample.hydrated !== true) problems.push('the page has not hydrated');
+  if (sample.animations !== 0) {
+    problems.push(`${String(sample.animations)} animation(s) still running or pending`);
+  }
+  if (sample.busy !== null) problems.push(`content is still loading: ${sample.busy}`);
+  if (sample.editorLoading) problems.push('the spot editor is still loading its saved library');
+  return problems;
+}
+
+export async function waitForSettledPaint(
+  read,
+  nextFrame,
+  width,
+  limits,
+  score,
+  now = () => performance.now(),
+) {
+  const deadline = now() + limits.deadlineMs;
+  let previous = null;
+  let quiet = 0;
+  let lastProblems = ['no sample was read'];
+  for (let frame = 0; frame < limits.frames && now() < deadline; frame += 1) {
+    const sample = read();
+    const problems = paintProblems(sample, width);
+    if (problems.length === 0) {
+      const stable =
+        previous !== null &&
+        previous.scrollWidth === sample.scrollWidth &&
+        previous.clientWidth === sample.clientWidth &&
+        previous.widthSum === sample.widthSum &&
+        previous.rootFontSize === sample.rootFontSize;
+      quiet = stable ? quiet + 1 : 1;
+      // A reduced-motion colour change can start one frame late. Score in the last sample's turn.
+      if (quiet === 3 && now() < deadline) return score();
+      lastProblems = [
+        previous !== null && !stable ? 'layout moved between frames' : 'waiting for a confirming frame',
+      ];
+      previous = sample;
+    } else {
+      lastProblems = problems;
+      quiet = 0;
+      previous = null;
+    }
+    const remaining = deadline - now();
+    if (frame + 1 >= limits.frames || remaining <= 0 || !(await nextFrame(remaining))) break;
+  }
+  throw new Error(`the page was not ready to measure at ${width}px: ${lastProblems.join('; ')}`);
+}
+
+function nextPaintFrame(remaining) {
+  return new Promise((done) => {
+    const frame = requestAnimationFrame(() => {
+      clearTimeout(timer);
+      done(true);
+    });
+    const timer = setTimeout(() => {
+      cancelAnimationFrame(frame);
+      done(false);
+    }, remaining);
+  });
+}
+
+export function settledPaintSource(width, { limits = PAINT_LIMITS, prepare = '', score = 'true' } = {}) {
+  return `(() => {
+    const paintProblems = ${paintProblems};
+    const read = () => {
+      ${prepare}
+      return (${readPaintSample})(document, window, getComputedStyle);
+    };
+    return (${waitForSettledPaint})(read, ${nextPaintFrame}, ${width}, ${JSON.stringify(limits)},
+      () => (${score}));
+  })()`;
+}
+
 class Page {
   #socket;
   #nextId = 1;
@@ -1371,11 +1492,7 @@ class Page {
       const state = await this.evaluate(
         '(() => ({ ready: document.readyState, url: location.href }))()',
       ).catch(() => null);
-      if (state !== null && state.ready === 'complete' && state.url.startsWith(path)) {
-        // Half the translucency is on client-rendered panes, so wait for hydration.
-        await delay(450);
-        return;
-      }
+      if (state !== null && state.ready === 'complete' && state.url.startsWith(path)) return;
     }
     throw new Error(`${url} did not finish loading`);
   }
@@ -1430,24 +1547,30 @@ const walkerSource = (measureAll, probeBudget) =>
     .replace('HIDES_TEXT_ARGUMENT', () => String(hidesItsText));
 
 /** Returns failures. Never throws for content. */
-async function measurePage(page, url, label, theme, failures, tally) {
+export async function measurePage(page, url, label, theme, failures, tally) {
   await page.goto(url);
-  // Opened, because a closed disclosure paints nothing and starts no transition: text whose style
-  // was computed before the theme switch (a ResizeObserver inside one) kept the old theme's colour.
-  await page.evaluate(`for (const details of document.querySelectorAll('details')) details.open = true`);
-  // Set on the root after load, which exercises the explicit `[data-theme]` scope the toggle uses.
-  // The media-query scope is checked against it for drift in passes 1 and 2.
-  await page.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}`);
-  await delay(250);
-  // Two rendered frames. Under reduced motion base.css makes theme colours 1ms transitions, which
-  // report the old value until a frame starts them. Without this, CI's `/legends` dark sweep walked
-  // light-theme text (340 findings, 0/4 probes agreed).
-  await page.evaluate(
-    'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))',
-  );
-
-  const result = await page.evaluate(walkerSource(true, PROBE_CANDIDATES));
   const fail = (line) => failures.push({ group: 'painted', line: `${label}  ${line}` });
+  let result;
+  try {
+    // The theme goes on the root, which exercises the `[data-theme]` scope the toggle uses. Disclosures are
+    // opened because a closed one paints nothing, and they may mount with the worker's report, so both
+    // are reapplied before every sample. Reduced motion turns theme colours into 1ms transitions, which
+    // report the old colour until a frame starts them: the settle rule waits those out.
+    result = await page.evaluate(
+      settledPaintSource(PAINTED_VIEWPORT.width, {
+        prepare: `
+          const theme = ${JSON.stringify(theme)};
+          if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
+          for (const details of document.querySelectorAll('details:not([open])')) details.open = true;
+        `,
+        score: walkerSource(true, PROBE_CANDIDATES),
+      }),
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    fail(`${detail}; the painted layer was not scored`);
+    return;
+  }
 
   if (ERROR_BOUNDARY_HEADINGS.some((heading) => result.heading.startsWith(heading))) {
     fail(`rendered an error boundary ("${result.heading}") - nothing here was measured`);
@@ -1716,75 +1839,81 @@ function parsePaintedOptions(argv) {
   return options;
 }
 
-let paintedOptions;
-try {
-  paintedOptions = parsePaintedOptions(process.argv.slice(2));
-} catch (err) {
-  console.error(red(`check-contrast - ${err.message}`));
-  console.error(PAINTED_USAGE);
-  process.exit(1);
-}
-if (paintedOptions.help === true) {
-  console.log(PAINTED_USAGE);
+async function runContrastGate() {
+  let paintedOptions;
+  try {
+    paintedOptions = parsePaintedOptions(process.argv.slice(2));
+  } catch (err) {
+    console.error(red(`check-contrast - ${err.message}`));
+    console.error(PAINTED_USAGE);
+    process.exit(1);
+  }
+  if (paintedOptions.help === true) {
+    console.log(PAINTED_USAGE);
+    process.exit(0);
+  }
+
+  console.log(bold('Poker Risk Lab - contrast gate'));
+  console.log(dim('WCAG 2.x relative luminance, computed from the stylesheets. No dependencies.'));
+
+  const tokenFailures = runPass(
+    'PASS 1 - THE TOKEN LAYER',
+    [TOKENS],
+    'What the design system claims. A failure here is a defect in the token set.',
+  );
+
+  const renderedFailures = runPass(
+    'PASS 2 - THE RENDERED LAYER',
+    [TOKENS, BASE],
+    'What a browser paints, including the derived pairings and repairs in base.css.',
+  );
+
+  /** Pass 3 runs even when the token passes failed. The two have different repairs. */
+  const paintedFailures = await runPaintedPass(paintedOptions);
+
+  console.log('');
+  console.log(bold('SUMMARY'));
+
+  const describe = (f) => {
+    if (f.line !== undefined) return f.line;
+    if (f.group === 'theme-drift') return `${f.theme ?? 'light'}  ${f.fg}  ${f.bg}`;
+    const ratio = f.ratio.toFixed(2);
+    return `${f.theme}  ${shortName(f.fg)} on ${shortName(f.bg)}  ${ratio}:1  (needs ${f.min}:1)`;
+  };
+
+  const report = (label, failures) => {
+    if (failures.length === 0) {
+      console.log(`  ${green('PASS')}  ${label}`);
+      return;
+    }
+    console.log(`  ${red('FAIL')}  ${label}  ${failures.length} finding(s)`);
+    for (const failure of failures) console.log(`          ${describe(failure)}`);
+  };
+
+  report('token layer  (tokens.css)', tokenFailures);
+  report('rendered layer  (tokens.css + base.css)', renderedFailures);
+  report('painted layer  (real Chrome, every ancestor composited)', paintedFailures);
+
+  if (tokenFailures.length > 0 && renderedFailures.length === 0) {
+    console.log('');
+    console.log(yellow('  The rendered UI is AA in both themes; the failures above are in the token'));
+    console.log(yellow('  layer alone, and base.css section 0 repairs each one. Fold those repairs'));
+    console.log(yellow('  into the light theme of tokens.css and both passes go green together.'));
+  }
+
+  const total = tokenFailures.length + renderedFailures.length + paintedFailures.length;
+  if (total > 0) {
+    console.log('');
+    console.log(
+      red(`  ${total} failing finding(s). Contrast is a functional requirement, not a preference.`),
+    );
+    process.exit(1);
+  }
+
+  console.log('');
+  console.log(green('  Every claimed ratio holds, in both themes, in all three passes - and the third one'));
+  console.log(green('  measured the composited background of every piece of text the app paints.'));
   process.exit(0);
 }
 
-console.log(bold('Poker Risk Lab - contrast gate'));
-console.log(dim('WCAG 2.x relative luminance, computed from the stylesheets. No dependencies.'));
-
-const tokenFailures = runPass(
-  'PASS 1 - THE TOKEN LAYER',
-  [TOKENS],
-  'What the design system claims. A failure here is a defect in the token set.',
-);
-
-const renderedFailures = runPass(
-  'PASS 2 - THE RENDERED LAYER',
-  [TOKENS, BASE],
-  'What a browser paints, including the derived pairings and repairs in base.css.',
-);
-
-/** Pass 3 runs even when the token passes failed. The two have different repairs. */
-const paintedFailures = await runPaintedPass(paintedOptions);
-
-console.log('');
-console.log(bold('SUMMARY'));
-
-const describe = (f) => {
-  if (f.line !== undefined) return f.line;
-  if (f.group === 'theme-drift') return `${f.theme ?? 'light'}  ${f.fg}  ${f.bg}`;
-  const ratio = f.ratio.toFixed(2);
-  return `${f.theme}  ${shortName(f.fg)} on ${shortName(f.bg)}  ${ratio}:1  (needs ${f.min}:1)`;
-};
-
-const report = (label, failures) => {
-  if (failures.length === 0) {
-    console.log(`  ${green('PASS')}  ${label}`);
-    return;
-  }
-  console.log(`  ${red('FAIL')}  ${label}  ${failures.length} finding(s)`);
-  for (const failure of failures) console.log(`          ${describe(failure)}`);
-};
-
-report('token layer  (tokens.css)', tokenFailures);
-report('rendered layer  (tokens.css + base.css)', renderedFailures);
-report('painted layer  (real Chrome, every ancestor composited)', paintedFailures);
-
-if (tokenFailures.length > 0 && renderedFailures.length === 0) {
-  console.log('');
-  console.log(yellow('  The rendered UI is AA in both themes; the failures above are in the token'));
-  console.log(yellow('  layer alone, and base.css section 0 repairs each one. Fold those repairs'));
-  console.log(yellow('  into the light theme of tokens.css and both passes go green together.'));
-}
-
-const total = tokenFailures.length + renderedFailures.length + paintedFailures.length;
-if (total > 0) {
-  console.log('');
-  console.log(red(`  ${total} failing finding(s). Contrast is a functional requirement, not a preference.`));
-  process.exit(1);
-}
-
-console.log('');
-console.log(green('  Every claimed ratio holds, in both themes, in all three passes - and the third one'));
-console.log(green('  measured the composited background of every piece of text the app paints.'));
-process.exit(0);
+if (import.meta.main) await runContrastGate();
