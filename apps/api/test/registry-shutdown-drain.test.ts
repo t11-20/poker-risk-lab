@@ -514,6 +514,33 @@ it('releases a lease that expires during the drain only after its room is writte
   ]);
 });
 
+it('refuses to rebuild a room evicted during the drain, so nothing reads stacks it has not written', {
+  timeout: 10_000,
+}, async () => {
+  const hold = held();
+  const probe = harness({ holdStack: hold });
+  await foldOutOneHand(await seatEveryone(probe.registry));
+
+  const shutdown = shutDown(probe);
+  await flush();
+  await expireTheLease(probe, shutdown);
+  probe.leases.failing = false;
+
+  await assert.rejects(probe.registry.open(openRequest()), { code: 'room_not_found_or_not_permitted' });
+  hold.resolve();
+  await shutdown.done;
+  await flush();
+  assert.deepEqual(shutdown.since(), [
+    'problem room-fenced',
+    'stack usr_a',
+    'stack usr_b',
+    'stack usr_c',
+    'status open',
+    `lease released ${ROOM}`,
+    'shutdown resolved',
+  ]);
+});
+
 it('releases a lease that expires during the drain only after a freed seat is written (NEGATIVE CONTROL)', {
   timeout: 10_000,
 }, async () => {

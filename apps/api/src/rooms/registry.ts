@@ -353,6 +353,11 @@ export class LiveRoom {
     return this.archiveQueue;
   }
 
+  /** Every write chain this room queues, settled. Shutdown and a drain-time eviction wait on the same set. */
+  drained(): Promise<unknown> {
+    return Promise.allSettled([this.archiveSettled(), this.settleSeatReleases()]);
+  }
+
   /** One reaction for both departure kinds. The seat row is always freed, the membership on a room exit. */
   private releaseDeparted(notice: TableNotice, onProblem: ProblemHook): void {
     if (notice.departed.length === 0) return;
@@ -576,6 +581,12 @@ export class RoomRegistry {
   open(request: OpenRoomRequest): Promise<LiveRoom> {
     const existing = this.rooms.get(request.record.id);
     if (existing !== undefined) return Promise.resolve(existing);
+    // A room built during shutdown could read stacks an evicted room has not written, and is never drained.
+    if (this.shuttingDown) {
+      return Promise.reject(
+        new AppError('room_not_found_or_not_permitted', { logDetail: `shutting down: ${request.record.id}` }),
+      );
+    }
 
     const inFlight = this.opening.get(request.record.id);
     if (inFlight !== undefined) return inFlight;
@@ -1215,7 +1226,7 @@ export class RoomRegistry {
     // released. Left in the map, so an in-flight request finds a closed table instead of building one.
     const rooms = [...this.rooms.values()];
     for (const room of rooms) room.close();
-    await Promise.allSettled(rooms.flatMap((room) => [room.archiveSettled(), room.settleSeatReleases()]));
+    await Promise.allSettled(rooms.map((room) => room.drained()));
     this.closeAll();
     await this.releaseQueue;
   }
@@ -1370,11 +1381,11 @@ export class RoomRegistry {
     // The fence is passed explicitly, because the map entry was deleted at the top. Only during shutdown
     // does the release wait, because every room's release shares one chain.
     if (reason === 'lease_expired') {
-      const drained =
-        this.shuttingDown && room !== undefined
-          ? Promise.allSettled([room.archiveSettled(), room.settleSeatReleases()])
-          : null;
-      this.releaseLeaseSoon(roomId, lease?.fence ?? null, drained);
+      this.releaseLeaseSoon(
+        roomId,
+        lease?.fence ?? null,
+        this.shuttingDown ? (room?.drained() ?? null) : null,
+      );
     }
   }
 
