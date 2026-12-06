@@ -25,6 +25,7 @@ import {
   pluralise,
 } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
+import { ENDING_CAPTION, handEnding } from '../lib/hand-ending.ts';
 import type { HandReplay as Replay, ReplayStep } from '../lib/hand-replay.ts';
 import { netWord } from '../lib/net-words.ts';
 import {
@@ -342,11 +343,7 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
 
         {/* The terminal frame only. For a decision the transport headline says it. */}
         {step.decision === null ? (
-          <p className="prl-replay__caption">
-            {review.hand.endedByFold
-              ? 'It ended with everybody folding, so no cards were shown.'
-              : 'It went to a showdown, so the hands that were shown are visible above.'}
-          </p>
+          <p className="prl-replay__caption">{ENDING_CAPTION[handEnding(review.hand)]}</p>
         ) : null}
       </div>
 
@@ -407,6 +404,7 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
         commitmentContext={review.commitmentContext}
         reveal={review.reveal}
         serverVerification={review.verification}
+        interrupted={review.hand.interrupted === true}
       />
     </div>
   );

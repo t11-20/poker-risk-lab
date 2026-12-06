@@ -14,6 +14,7 @@ import type { ReactElement } from 'react';
 import { ScrollRegion } from '../../components/ScrollRegion.tsx';
 import { emptyHandListFixture, HAND_PAGE_SIZE, REVIEW_HAND_SUMMARIES } from '../../fixtures/review.ts';
 import { API_PATHS, apiGet, isApiUnavailable, isRejectedCursor, isSignedOut } from '../../lib/api.ts';
+import { ENDING_CHIP, handEnding } from '../../lib/hand-ending.ts';
 import { historyCaption } from '../../lib/hand-history-caption.ts';
 import { formatTimestamp } from '../../lib/lab-labels.ts';
 import { netWord } from '../../lib/net-words.ts';
@@ -174,6 +175,15 @@ function BoardCells({ board }: { readonly board: readonly string[] }): ReactElem
         return <PlayingCard card={card} size="sm" key={notation} />;
       })}
     </span>
+  );
+}
+
+function EndingChip({ hand }: { readonly hand: HandSummary }): ReactElement {
+  const chip = ENDING_CHIP[handEnding(hand)];
+  return (
+    <Chip tone={chip.tone} glyph={chip.glyph}>
+      {chip.label}
+    </Chip>
   );
 }
 
@@ -359,12 +369,7 @@ export default async function ReviewIndexPage({
                         <NetCell net={hand.heroNet} />
                       </td>
                       <td className="prl-review-table__ending">
-                        <Chip
-                          tone={hand.endedByFold ? 'neutral' : 'info'}
-                          glyph={hand.endedByFold ? '⤶' : '⇄'}
-                        >
-                          {hand.endedByFold ? 'no showdown' : 'showdown'}
-                        </Chip>
+                        <EndingChip hand={hand} />
                       </td>
                     </tr>
                   ))}

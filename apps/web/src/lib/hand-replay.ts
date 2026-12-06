@@ -9,6 +9,7 @@
 import type { CoachReport, HandReviewDecision, HandReviewResponse } from '@prl/contracts';
 import type { PlayerView, SeatStatus, SeatView, Street } from '@prl/poker-engine';
 import { orderFrom, parseCards, positionLabels } from '@prl/poker-engine';
+import { ENDING_STREET_LABEL, handEnding } from './hand-ending.ts';
 
 const BOARD_LENGTH: Readonly<Record<string, number>> = { preflop: 0, flop: 3, turn: 4, river: 5 };
 
@@ -527,7 +528,7 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
 function groupStreets(steps: readonly ReplayStep[], review: HandReviewResponse): readonly ReplayStreet[] {
   const groups: { key: string; label: string; stepIndexes: number[] }[] = [];
   const terminalLabel =
-    review.hand.completedAt === null ? 'IN PROGRESS' : review.hand.endedByFold ? 'FOLDED OUT' : 'SHOWDOWN';
+    review.hand.completedAt === null ? 'IN PROGRESS' : ENDING_STREET_LABEL[handEnding(review.hand)];
 
   for (const step of steps) {
     const key = step.decision === null ? 'settled' : narrowStreet(step.decision.street);

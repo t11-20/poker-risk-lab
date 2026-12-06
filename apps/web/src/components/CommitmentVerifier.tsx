@@ -33,12 +33,21 @@ export interface CommitmentVerifierProps {
   readonly reveal: unknown;
   /** The server's own verdict, shown beside the browser's so a disagreement is visible. */
   readonly serverVerification: HandReviewResponse['verification'];
+  /** A hand closed unfinished also has an empty reveal, but not because everybody folded. */
+  readonly interrupted?: boolean;
   readonly className?: string;
 }
 
 /** The root and context props are what `checkDeckProof` binds the reveal to. */
 export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement {
-  const { commitmentRoot, commitmentContext, reveal, serverVerification, className } = props;
+  const {
+    commitmentRoot,
+    commitmentContext,
+    reveal,
+    serverVerification,
+    interrupted = false,
+    className,
+  } = props;
   const [check, setCheck] = useState<DeckProofCheck>({ state: 'pending' });
   const headingId = useId();
   const rootId = useId();
@@ -111,16 +120,7 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
       ) : null}
 
       {/* An empty reveal is the CORRECT result for a hand nobody showed in. See the header. */}
-      {outcome === 'nothing-to-prove' ? (
-        <Callout tone="note" title="Nothing became public in this hand, so there is nothing to prove">
-          Every player folded, so no community card was dealt and no hand was shown. The reveal is empty
-          because no card legitimately became public — and an empty reveal that checks out is the right answer
-          here, not a missing proof. Publishing more would mean publishing the cards of players who folded,
-          and whether somebody folded a bluff or a monster is exactly what the commitment exists to keep
-          sealed. The root above was still fixed before the first action, so the deal for this hand is on the
-          record even though none of it was opened.
-        </Callout>
-      ) : null}
+      {outcome === 'nothing-to-prove' ? <NothingToProve interrupted={interrupted} /> : null}
 
       {/*
         A proof of a different deal, distinct from `mismatch` and `unreadable`. Nothing is established
@@ -224,6 +224,29 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         </div>
       </details>
     </section>
+  );
+}
+
+/** An interrupted hand also leaves an empty reveal, and saying everybody folded would be false. */
+function NothingToProve({ interrupted }: { readonly interrupted: boolean }): ReactElement {
+  if (interrupted) {
+    return (
+      <Callout tone="note" title="This hand was interrupted, so there is nothing to prove">
+        This hand was closed before it finished, so it never reached the point where the cards that became
+        public are revealed with their proofs. None of the cards dealt in it can be proved here. The root
+        above was still fixed before the first action.
+      </Callout>
+    );
+  }
+  return (
+    <Callout tone="note" title="Nothing became public in this hand, so there is nothing to prove">
+      Every player folded, so no community card was dealt and no hand was shown. The reveal is empty because
+      no card legitimately became public — and an empty reveal that checks out is the right answer here, not a
+      missing proof. Publishing more would mean publishing the cards of players who folded, and whether
+      somebody folded a bluff or a monster is exactly what the commitment exists to keep sealed. The root
+      above was still fixed before the first action, so the deal for this hand is on the record even though
+      none of it was opened.
+    </Callout>
   );
 }
 

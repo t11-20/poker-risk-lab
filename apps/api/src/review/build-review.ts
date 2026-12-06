@@ -385,9 +385,11 @@ function checkReveal(hand: HandRow): RevealCheck {
   };
   if (verified.reason !== undefined) verification.reason = verified.reason;
   if (verified.ok && verified.verifiedIndices.length === 0) {
-    verification.reason =
-      'nothing became public in this hand — no board was dealt and nobody showed — so there is ' +
-      'nothing to prove, and an empty reveal is the correct result';
+    verification.reason = wasInterrupted(hand.result)
+      ? 'this hand was interrupted before it settled, so its deck was never revealed and none of ' +
+        'the cards dealt in it can be proved'
+      : 'nothing became public in this hand — no board was dealt and nobody showed — so there is ' +
+        'nothing to prove, and an empty reveal is the correct result';
   }
   return { reveal: parsed.reveal, verification };
 }
@@ -413,7 +415,13 @@ function sumResultPots(result: unknown): number {
 
 function endedByFold(result: unknown): boolean {
   const record = asRecord(result);
-  return record !== null && record['endedByFold'] === true;
+  return record !== null && record['endedByFold'] === true && !wasInterrupted(result);
+}
+
+/** `abandonInterruptedHands` stores `endedByFold: true` beside this marker; the marker wins. */
+export function wasInterrupted(result: unknown): boolean {
+  const record = asRecord(result);
+  return record !== null && record['abandoned'] === true;
 }
 
 export interface HandSummaryInput {
@@ -440,6 +448,7 @@ export function toHandSummary(input: HandSummaryInput): HandSummary {
     board: board === null ? [] : board.notation,
     heroNet: input.heroNet,
     endedByFold: endedByFold(hand.result),
+    ...(wasInterrupted(hand.result) ? { interrupted: true as const } : {}),
     potTotal: input.maxPotAfter ?? sumResultPots(hand.result),
   };
 }

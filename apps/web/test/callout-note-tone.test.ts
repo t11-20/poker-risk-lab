@@ -44,12 +44,17 @@ const MOVED = [
   {
     file: ['apps', 'web', 'src', 'components', 'CommitmentVerifier.tsx'],
     title: 'proved against the published root',
-    notes: 2,
+    notes: 3,
   },
   {
     file: ['apps', 'web', 'src', 'components', 'CommitmentVerifier.tsx'],
     title: 'Nothing became public in this hand, so there is nothing to prove',
-    notes: 2,
+    notes: 3,
+  },
+  {
+    file: ['apps', 'web', 'src', 'components', 'CommitmentVerifier.tsx'],
+    title: 'This hand was interrupted, so there is nothing to prove',
+    notes: 3,
   },
   {
     file: ['apps', 'web', 'src', 'components', 'Onboarding.tsx'],
@@ -76,7 +81,7 @@ const STAY = [
 
 describe('callouts that are not insights use the note tone', () => {
   it('reads every moved callout and both insights that stay (REGRESSION)', () => {
-    assert.equal(MOVED.length, 7, 'a candidate dropped out of the list, so this can pass over one');
+    assert.equal(MOVED.length, 8, 'a candidate dropped out of the list, so this can pass over one');
     assert.equal(STAY.length, 2, 'an insight dropped out of the list, so this can pass over one');
     const seen = new Set<string>();
     for (const item of MOVED) {
