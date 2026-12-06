@@ -14,9 +14,10 @@
  *
  *     p_final(a) = (1 - noise) x p_score(a) + noise / plausibleCount
  *
- * A fold when checking is free, or facing a bet with near-certain equity, is not plausible and stays
- * at 0. On a preflop entry decision the mixture runs within the entering and non-entering groups, so
- * the declared `vpip` survives it (see `entryProbabilities`).
+ * A fold when checking is free, facing a bet with near-certain equity, or facing a call that comes
+ * back whole because every live opponent is all-in for no more than this seat has in, is not
+ * plausible and stays at 0. On a preflop entry decision the mixture runs within the entering and
+ * non-entering groups, so the declared `vpip` survives it (see `entryProbabilities`).
  *
  * `vpip` is honoured by a logistic threshold at `1 - vpip` on `preflopClassPercentile`, which is
  * uniform over dealt hands. `pfrShareOfVpip` splits what enters, so PFR = vpip x pfrShareOfVpip.
@@ -279,6 +280,7 @@ interface Situation {
   /** Every live opponent, the all-in ones included, because their cards still count against equity. */
   readonly opponents: number;
   readonly allInOpponents: number;
+  readonly coversAllInOpponents: boolean;
   readonly effectiveStack: number;
   readonly effectiveStackBb: number;
   /** 0 for first to act on later streets, 1 for last. See `relativePositionOf`. */
@@ -361,6 +363,12 @@ function readSituation(input: PolicyInput): Situation {
     myCommitted: me.committedThisStreet,
     opponents: Math.max(1, opponents.length),
     allInOpponents: opponents.filter((seat) => seat.status === 'allIn').length,
+    // With no opponent able to match more chips, the entire call comes back.
+    coversAllInOpponents:
+      opponents.length > 0 &&
+      opponents.every(
+        (seat) => seat.status === 'allIn' && seat.committedThisStreet <= me.committedThisStreet,
+      ),
     effectiveStack: effective,
     effectiveStackBb: effective / bigBlind,
     relativePosition: relativePositionOf(view, input.seat, liveSeatNumbers),
@@ -494,7 +502,7 @@ const FOLD_IS_AN_ERROR_ABOVE = 0.9;
 interface Candidate {
   readonly legal: LegalAction;
   readonly action: Action;
-  /** False for a free fold, or a fold facing a bet with the hand won. See `FOLD_IS_AN_ERROR_ABOVE`. */
+  /** A fold can be dominated when continuing is free or the hand is effectively won. */
   readonly plausible: boolean;
   readonly isAggressive: boolean;
   readonly isPassiveContinue: boolean;
@@ -513,7 +521,10 @@ function planCandidates(
         out.push({
           legal,
           action: { type: 'fold' },
-          plausible: situation.toCall > 0 && strength.equity < FOLD_IS_AN_ERROR_ABOVE,
+          plausible:
+            situation.toCall > 0 &&
+            !situation.coversAllInOpponents &&
+            strength.equity < FOLD_IS_AN_ERROR_ABOVE,
           isAggressive: false,
           isPassiveContinue: false,
         });
@@ -722,7 +733,7 @@ function planEntry(context: ScoreContext, candidates: readonly Candidate[]): Ent
 function scoreCandidates(context: ScoreContext, candidates: readonly Candidate[]): Scored[] {
   const scored = new Map<Candidate, Scored>();
   for (const candidate of candidates) {
-    if (!candidate.plausible) scored.set(candidate, scoreDominatedFold(candidate));
+    if (!candidate.plausible) scored.set(candidate, scoreDominatedFold(context.situation, candidate));
     else if (context.entry !== null) scored.set(candidate, scoreEntry(context, context.entry, candidate));
     else if (isFold(candidate)) scored.set(candidate, scoreFold(context, candidate));
     else if (!candidate.isAggressive) scored.set(candidate, scorePassiveContinue(context, candidate));
@@ -745,14 +756,29 @@ function scoreCandidates(context: ScoreContext, candidates: readonly Candidate[]
   });
 }
 
-function scoreDominatedFold(candidate: Candidate): Scored {
+function dominatedFoldReason(situation: Situation): string {
+  if (situation.toCall === 0) {
+    return (
+      'because checking is free: the engine offers the fold, and giving up a hand that costs nothing ' +
+      'to keep can only lose whatever equity it has.'
+    );
+  }
+  if (situation.coversAllInOpponents) {
+    return (
+      'because the call comes back whole: every live opponent is all-in for no more than this seat has ' +
+      'in, so folding only gives up the chips already committed.'
+    );
+  }
+  return 'because the hand is close to certain to win, and folding it gives up the pot.';
+}
+
+function scoreDominatedFold(situation: Situation, candidate: Candidate): Scored {
   return {
     candidate,
     weight: 0,
     rationale:
-      'This model gives folding no weight here because checking is free: the engine offers the fold, ' +
-      'and giving up a hand that costs nothing to keep can only lose whatever equity it has. It is ' +
-      'listed at zero rather than hidden so the whole legal set stays visible.',
+      `This model gives folding no weight here ${dominatedFoldReason(situation)} ` +
+      'It is listed at zero rather than hidden so the whole legal set stays visible.',
     influences: [],
   };
 }
@@ -1014,7 +1040,7 @@ interface Distributed {
 function entryProbabilities(entry: EntryPlan, scored: readonly Scored[], noise: number): Distributed[] {
   const entering = scored.filter((item) => entersPot(item.candidate, entry));
   const others = scored.filter((item) => item.candidate.plausible && !entersPot(item.candidate, entry));
-  const mass = entering.length === 0 ? 0 : entry.enteringMass;
+  const mass = entering.length === 0 ? 0 : others.length === 0 ? 1 : entry.enteringMass;
   const mix = clamp01(noise);
   const withinEntering = entering.length === 0 ? 0 : 1 / entering.length;
   const aggressive = entering.filter((item) => item.candidate.isAggressive).length;

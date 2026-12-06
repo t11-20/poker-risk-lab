@@ -40,10 +40,12 @@ import {
   type PolicyObservations,
 } from '../src/policy.ts';
 import {
+  DIFFICULTIES,
   DIFFICULTY_SETTINGS,
   type Difficulty,
   type DifficultySettings,
   expressTraits,
+  PROFILES,
   requireProfile,
 } from '../src/profiles.ts';
 import type { Traits } from '../src/traits.ts';
@@ -679,6 +681,93 @@ test('every plausible action clears the difficulty noise floor, and a free fold 
     'a fold that costs nothing to decline must never be resurrected by noise',
   );
   assert.equal(foldEntry.weight, 0);
+});
+
+test('a small blind that covers the all-in big blind always calls when the entire call is returned', () => {
+  const blinds = { smallBlind: 5, bigBlind: 10 };
+  const coveredHands = new Set<string>();
+  let coveredDecisions = 0;
+  for (const bigBlindStack of [4, 5]) {
+    for (let seed = 64_001; seed <= 64_064; seed++) {
+      const state = dealHand({ stacks: [1000, bigBlindStack], buttonSeat: 0, seed, config: blinds });
+      const view = redactFor(state, { viewerSeat: 0 });
+      assert.equal(view.toAct, 0);
+      assert.equal(view.seats[0]?.committedThisStreet, 5);
+      assert.equal(view.seats[1]?.status, 'allIn');
+      assert.equal(view.seats[1]?.committedThisStreet, bigBlindStack);
+      assert.equal(view.amountToCall, 5);
+      assert.deepEqual(view.legalActions.map(({ type }) => type).sort(), ['call', 'fold']);
+      coveredHands.add(ownCardsOf(state, 0).toSorted().join(' '));
+
+      for (const profile of PROFILES) {
+        for (const difficulty of DIFFICULTIES) {
+          const decision = decide(
+            inputFor({
+              state,
+              seat: 0,
+              traits: expressTraits(profile, difficulty),
+              difficulty: DIFFICULTY_SETTINGS[difficulty],
+              seed,
+            }),
+          );
+          coveredDecisions += 1;
+          assert.deepEqual(
+            {
+              action: decision.action.type,
+              fold: decision.distribution.find((entry) => entry.action.type === 'fold')?.probability,
+              call: decision.distribution.find((entry) => entry.action.type === 'call')?.probability,
+            },
+            { action: 'call', fold: 0, call: 1 },
+            `seed ${seed}, BB stack ${bigBlindStack}, ${profile.naming.id}/${difficulty}`,
+          );
+          const foldWhy = decision.distribution.find((entry) => entry.action.type === 'fold')?.rationale;
+          // Facing a call, "checking is free" would be false; the fold is zero because the call comes back.
+          assert.match(foldWhy ?? '', /the call comes back whole/u);
+          assert.doesNotMatch(foldWhy ?? '', /checking is free/u);
+        }
+      }
+    }
+  }
+  assert.ok(coveredHands.size >= 48, `only ${coveredHands.size} distinct covered-blind holdings`);
+  assert.ok(coveredDecisions >= 4_000, `only ${coveredDecisions} covered-blind decisions`);
+
+  const weakButton = dealHand({
+    stacks: [1000, 8],
+    buttonSeat: 0,
+    seed: 64_001,
+    config: blinds,
+    fixedDeck: stackedDeck({ 0: '7c 2d', 1: 'As Ah' }, [1, 0]),
+  });
+  const beforeShove = dealHand({
+    stacks: [50, 1000, 4],
+    buttonSeat: 0,
+    seed: 64_001,
+    config: blinds,
+    fixedDeck: stackedDeck({ 0: 'As Ah', 1: '7c 2d', 2: 'Ks Kh' }, [1, 2, 0]),
+  });
+  const activeButton = dealHand({
+    stacks: [1000, 1, 1, 1000],
+    buttonSeat: 0,
+    seed: 64_001,
+    config: { ...blinds, ante: 1 },
+    fixedDeck: stackedDeck({ 0: 'As Ah', 1: 'Js Jh', 2: 'Ks Kh', 3: '7c 2d' }, [1, 2, 3, 0]),
+  });
+  for (const [state, seat, cost] of [
+    [weakButton, 0, 5],
+    [applyAction(beforeShove, 0, { type: 'raise', to: 50 }).state, 1, 45],
+    [activeButton, 3, 10],
+  ] as const) {
+    const input = inputFor({
+      state,
+      seat,
+      traits: traitsFor('disciplined-specialist', 'educational'),
+      difficulty: DIFFICULTY_SETTINGS.educational,
+      seed: 64_001,
+    });
+    assert.equal(input.view.amountToCall, cost);
+    const fold = decide(input).distribution.find((entry) => entry.action.type === 'fold');
+    assert.ok(fold && fold.probability > 0, `folding should remain possible facing a call of ${cost}`);
+  }
 });
 
 test('the reasoning names driving traits, counterfactuals and the price', () => {
