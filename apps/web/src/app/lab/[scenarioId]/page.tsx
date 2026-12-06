@@ -1,7 +1,7 @@
 /**
- * One scenario. The table view is projected here so the engine stays out of the client bundle.
- * Only the API's own 404 (`missing`) renders the not-found body. An unreachable API with no bundled
- * copy gets an explanation instead, because the bundle carries six of the thirty-six scenarios.
+ * One scenario, with the table view projected here so the engine stays out of the client bundle.
+ * Only an API 404 renders the not-found body; an unreachable API shows one of six fixture
+ * analyses (those ids are not content ids) or, for every other id, the in-page unavailable screen.
  */
 
 import { scenarios } from '@prl/content';
@@ -29,6 +29,8 @@ export function generateStaticParams(): { scenarioId: string }[] {
   return scenarios().map((scenario) => ({ scenarioId: scenario.id }));
 }
 
+// The scenario fetch reads the session cookie, so this route stays dynamic and an unknown id
+// is still rendered. A production build counts these ids as static pages and writes none of them out.
 export const dynamicParams = false;
 
 type ScenarioState =
