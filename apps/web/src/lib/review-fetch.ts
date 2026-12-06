@@ -2,13 +2,14 @@ import {
   type ApiRequestError,
   isApiUnavailable,
   isMissingResource,
+  isRateLimited,
   isResourceRouteId,
   isSignedOut,
   type SafeResult,
 } from './api.ts';
 
-/** Two causes, because each needs its own sentence on screen. */
-export type ReviewFallbackCause = 'unreachable' | 'signedOut';
+/** Each cause needs its own sentence on screen. */
+export type ReviewFallbackCause = 'unreachable' | 'signedOut' | 'busy';
 
 export type ReviewState<R> =
   | { readonly state: 'live'; readonly review: R }
@@ -39,10 +40,21 @@ export async function decideReview<R>(
   const error: ApiRequestError = result.error;
   // The API also answers 404 for somebody else's hand. To this reader it does not exist.
   if (isMissingResource(error)) return { state: 'missing' };
+  // The per-session limit on this expensive read said to wait, which a reload shortly will do.
+  if (isRateLimited(error)) return fallback(handId, 'busy', error, fixtureFor);
   // Anything else is a defect, for the error boundary with its request id.
   if (!isSignedOut(error) && !isApiUnavailable(error)) throw error;
 
   const cause: ReviewFallbackCause = isSignedOut(error) ? 'signedOut' : 'unreachable';
+  return fallback(handId, cause, error, fixtureFor);
+}
+
+function fallback<R>(
+  handId: string,
+  cause: ReviewFallbackCause,
+  error: ApiRequestError,
+  fixtureFor: (id: string) => R | null,
+): ReviewState<R> {
   const fixture = fixtureFor(handId);
   if (fixture !== null) return { state: 'sampled', review: fixture, cause, detail: error.message };
   return { state: 'unavailable', cause, detail: error.message };

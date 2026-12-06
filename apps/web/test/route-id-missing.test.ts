@@ -238,6 +238,25 @@ describe('which screen a hand id gets', () => {
     }
   });
 
+  it('maps a 429 to the busy cause, sampled when bundled and unavailable when not, and never throws', async () => {
+    const busy = failure(429, 'rate_limited');
+    const rows = [
+      {
+        id: 'hand-0042',
+        want: { state: 'sampled', review: FIXTURE, cause: 'busy', detail: '429 rate_limited' },
+      },
+      { id: 'hand-0043', want: { state: 'unavailable', cause: 'busy', detail: '429 rate_limited' } },
+    ];
+    for (const row of rows) {
+      const state = await decideReview(
+        row.id,
+        () => Promise.resolve({ ok: false as const, error: busy }),
+        fixtureFor,
+      );
+      assert.deepEqual(state, row.want, row.id);
+    }
+  });
+
   it('throws a defect unchanged, for the error boundary', async () => {
     const defect = failure(500, 'internal_error');
     await assert.rejects(
@@ -251,6 +270,10 @@ describe('which screen a hand id gets', () => {
     const page = read('../src/app/review/[handId]/page.tsx');
     assert.match(page, /return decideReview\(\s*handId,/u);
     assert.doesNotMatch(page, /isMissingResource|isSignedOut|isApiUnavailable/u);
+    // The busy cause has its own sentence on both fallback screens, not the "did not answer" one.
+    assert.equal(page.match(/cause === 'busy'/gu)?.length, 3);
+    assert.match(page, /The hands service is busy, so this replay was not built/u);
+    assert.match(page, /The hands API is busy, so this replay is a bundled sample/u);
   });
 });
 
