@@ -132,8 +132,8 @@ describe('/lab/[scenarioId] 404s an API miss, and not a content id that lacks a 
     // Every title ships in `@prl/content`, though only six analyses do (`lab-scenario-titles.test.ts`).
     assert.match(page, /function ScenarioUnavailable/u);
     assert.match(page, /choice\.body === 'unavailable'/u);
-    assert.match(page, /title=\{choice\.title\}/u);
-    assert.match(page, /question=\{choice\.description\}/u);
+    assert.match(page, /title=\{choice\.metadata\.title\}/u);
+    assert.match(page, /question=\{choice\.metadata\.description\}/u);
     assert.match(page, /not one of the six that ship with the\s*\n?\s*app/u);
   });
 
