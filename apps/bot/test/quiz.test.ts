@@ -14,7 +14,7 @@ import {
   topicLabel,
 } from '../src/learn.ts';
 import { FINISH_HAND_FIRST, QUIZ_STALE } from '../src/quiz.ts';
-import { type Deps, NEW_SESSION, type Session, type StepResult, step } from '../src/step.ts';
+import { type Deps, NEW_SESSION, type Session, STALE, type StepResult, step } from '../src/step.ts';
 import { MESSAGE_LIMIT } from '../src/telegram.ts';
 import { type Button, CALLBACK_DATA_MAX_BYTES } from '../src/view.ts';
 import { buttonsOf, find, message, press, testDeps } from './helpers.ts';
@@ -360,6 +360,26 @@ describe('numeric tolerance', () => {
     assert.equal(message(revealed).kind, 'edit');
   });
 
+  test('a ratio’s band is a plain number in the prompt, the refusal and the reveal, never "0.2 to 1"', () => {
+    const deps = testDeps(3);
+    const ratios = numericQuestions().filter((question) => question.unit === 'ratio');
+    assert.ok(ratios.length >= 4, `${ratios.length} ratio questions`);
+    for (const question of ratios) {
+      const band = String(question.tolerance);
+      const asked = askedFor(question, deps);
+      const refused = text(asked.session, String(expectedAnswer(question).value + 10), deps);
+      const revealed = press(asked.session, find(buttonsOf(asked), /^Show the answer$/), deps);
+      const replies = [message(asked).text, message(refused).text, message(revealed).text];
+      assert.ok(
+        replies[0]?.includes(`Anything within ${band} of the computed figure is accepted.`),
+        replies[0],
+      );
+      assert.ok(replies[1]?.includes(`is further than ${band} from the computed `), replies[1]);
+      assert.ok(replies[2]?.includes(`Anything within ${band} is accepted.`), replies[2]);
+      for (const reply of replies) assert.doesNotMatch(reply, /(?:within|than) [\d.]+ to 1/u);
+    }
+  });
+
   test('a typed reply is read as a number only when it plainly is one', () => {
     for (const [typed, value] of [
       ['33.3', 33.3],
@@ -458,6 +478,68 @@ describe('stale quiz presses', () => {
   });
 });
 
+describe('Deal the next hand after a quiz', () => {
+  /** Plays the first hand to its result and returns that message, whose Deal button the reader still has. */
+  function handOver(deps: Deps): StepResult {
+    let current = step(NEW_SESSION, { kind: 'button', data: 'p' }, deps);
+    while (current.session.phase.kind === 'deciding') {
+      current = press(current.session, find(buttonsOf(current), /^(Fold|Check)$/), deps);
+    }
+    assert.equal(current.session.phase.kind, 'over');
+    return current;
+  }
+
+  function dealtHand(result: StepResult): number | null {
+    const { phase } = result.session;
+    return phase.kind === 'deciding' || phase.kind === 'over' ? phase.state.handNumber : null;
+  }
+
+  function finish(asked: StepResult, deps: Deps): StepResult {
+    let current = asked;
+    for (let presses = 0; presses < 60 && current.session.phase.kind === 'quiz'; presses += 1) {
+      const onward = buttonsOf(current).find((button) => button.label !== 'Menu');
+      assert.ok(onward, 'every quiz message offers a way on');
+      current = press(current.session, onward, deps);
+    }
+    assert.equal(current.session.phase.kind, 'idle', 'the quiz ran to its end');
+    return current;
+  }
+
+  test('deals from inside a quiz and after it, since no newer hand exists; a second press is refused', () => {
+    const quiz = quizzes()[0] as Quiz;
+    for (const during of [true, false]) {
+      const deps = testDeps(5);
+      const over = handOver(deps);
+      const deal = find(buttonsOf(over), /^Deal the next hand$/);
+      const asked = step(over.session, { kind: 'button', data: `qs:${quiz.id}` }, deps);
+      assert.equal(asked.session.phase.kind, 'quiz');
+      const before = during ? asked : finish(asked, deps);
+      const dealt = press(before.session, deal, deps);
+      assert.equal(dealtHand(dealt), 2, `${during ? 'during' : 'after'} the quiz, hand 2 is dealt`);
+      const again = press(dealt.session, deal, deps);
+      assert.equal(again.session, dealt.session, 'a second press does not deal a third hand');
+      assert.deepEqual(again.out, [{ kind: 'toast', text: STALE }]);
+    }
+  });
+
+  test('an older hand’s Deal button is refused once a quiz follows a newer hand', () => {
+    const deps = testDeps(5);
+    const first = handOver(deps);
+    const oldDeal = find(buttonsOf(first), /^Deal the next hand$/);
+    let second = press(first.session, oldDeal, deps);
+    while (second.session.phase.kind === 'deciding') {
+      second = press(second.session, find(buttonsOf(second), /^(Fold|Check)$/), deps);
+    }
+    const atResult = press(second.session, oldDeal, deps);
+    assert.equal(atResult.session, second.session, "hand 1's Deal at hand 2's result does not deal hand 3");
+    assert.deepEqual(atResult.out, [{ kind: 'toast', text: STALE }]);
+    const asked = step(second.session, { kind: 'button', data: `qs:${(quizzes()[0] as Quiz).id}` }, deps);
+    const refused = press(asked.session, oldDeal, deps);
+    assert.equal(refused.session, asked.session);
+    assert.deepEqual(refused.out, [{ kind: 'toast', text: STALE }]);
+  });
+});
+
 describe('a quiz and a hand do not share typed text', () => {
   test('a number typed during a hand is not an answer, and a quiz cannot start over a live hand', () => {
     const deps = testDeps(6);
@@ -493,5 +575,13 @@ describe('a quiz and a hand do not share typed text', () => {
     const typed = text(asked.session, 'about a third', deps);
     assert.equal(typed.session, asked.session);
     assert.match(message(typed).text, /not a number I can read/);
+  });
+});
+
+describe('a ratio band keeps the decimals it was given', () => {
+  test('two decimals stay two, and a whole number keeps its one decimal', () => {
+    assert.equal(toleranceText(0.25, 'ratio'), '0.25');
+    assert.equal(toleranceText(0.2, 'ratio'), '0.2');
+    assert.equal(toleranceText(1, 'ratio'), '1.0');
   });
 });

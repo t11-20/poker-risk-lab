@@ -27,6 +27,7 @@ import {
   canDeal,
   type Dealer,
   dealNext,
+  handIdOf,
   newTable,
   READER_SEAT,
   readerActs,
@@ -281,7 +282,7 @@ function onPress(session: Session, press: Press, deps: Deps): StepResult {
       }
       return deal(session, deps);
     case 'next':
-      if (phase.kind !== 'over' || phase.state.handId !== press.handId) return refuse(session);
+      if (!isLatestHand(session, press.handId)) return refuse(session);
       return deal(session, deps);
     case 'reset':
       return onReset(session);
@@ -319,6 +320,13 @@ function onPress(session: Session, press: Press, deps: Deps): StepResult {
       return { session, out: [entryMessage(entry)] };
     }
   }
+}
+
+/** A quiz opened after the result leaves no newer hand, so its Deal button is still the latest one. */
+function isLatestHand(session: Session, handId: string): boolean {
+  const { phase, table } = session;
+  if (phase.kind === 'deciding' || table === null) return false;
+  return table.handsDealt > 0 && handIdOf(table.tag, table.handsDealt) === handId;
 }
 
 function onReset(session: Session): StepResult {

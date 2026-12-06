@@ -420,7 +420,7 @@ export function breakEvenFoldRate(whenFolded: number, whenCalled: number): FoldR
  *
  * The code branches on the sign of S, not on the fraction. S >= 0 needs no folds, and for S > pot
  * the fraction would exceed 1 on the most profitable bet. S < 0 gives a result in (0, 1] for any
- * non-negative pot. A value above 1 is reported unclamped.
+ * non-negative pot.
  */
 export function requiredFoldEquity(input: { pot: number; betSize: number; equityWhenCalled: number }): {
   readonly foldEquityNeeded: number;
@@ -457,14 +457,6 @@ export function requiredFoldEquity(input: { pot: number; betSize: number; equity
 
   // S < 0, so the slope (pot - S) is positive.
   const needed = foldRateReaching(0, pot, showdownEv);
-
-  if (needed > 1) {
-    return {
-      foldEquityNeeded: needed,
-      explanation: `This bet cannot break even at any fold frequency. Solving f x ${chips(pot)} + (1 - f) x ${signedChips(showdownEv)} = 0 gives f = ${frac(needed)}, which is above 1 — there is no fold frequency that reaches it, so no read on this opponent makes the bet break even. The figure is reported unclamped so the size of the gap is visible.`,
-      assumptions,
-    };
-  }
 
   const certainty =
     needed === 1
