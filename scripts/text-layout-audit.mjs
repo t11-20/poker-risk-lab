@@ -1919,20 +1919,18 @@ export function formatExemption({ rule, count, status }) {
 }
 
 /**
- * How many frames a viewport change may take to finish painting. Reduced motion shortens every
- * transition to 1ms rather than removing it, so the frame that starts one still reports the layout
- * from before the change. A timer in this process does not produce that frame: under load it
- * expires first, and the sweep records a layout Chrome does not keep.
+ * A reduced-motion transition still paints the old layout on the frame that starts it, so the cap
+ * leaves a second at 60Hz for the frame after that paint. The 10s deadline is what stops a hang.
  */
-export const PAINT_FRAME_LIMIT = 60;
+const PAINT_FRAME_LIMIT = 60;
 
 const PAINT_DEADLINE_MS = 10_000;
 
 /**
- * One frame of the page, read in the page. `widthSum` is every border box, so a column that is
- * still the width it had before the viewport change moves it even when the document does not scroll.
+ * `widthSum` moves when a column keeps its old width and the document does not scroll. `busy` names
+ * an aria-busy element under `#prl-main`: a static placeholder does not move the widths.
  */
-const PAINT_SAMPLE = `(() => {
+function readPaintSample(document, window, getComputedStyle) {
   const root = document.documentElement;
   const main = document.getElementById('prl-main');
   let widthSum = 0;
@@ -1941,6 +1939,17 @@ const PAINT_SAMPLE = `(() => {
   let animations = 0;
   for (const animation of document.getAnimations()) {
     if (animation.playState === 'running') animations += 1;
+  }
+  let busy = null;
+  if (main !== null) {
+    const busyEl =
+      main.getAttribute('aria-busy') === 'true' ? main : main.querySelector('[aria-busy="true"]');
+    if (busyEl !== null) {
+      const id = busyEl.id === '' ? '' : `#${busyEl.id}`;
+      const raw = busyEl.getAttribute('class') ?? '';
+      const classes = raw.trim() === '' ? '' : `.${raw.trim().split(/\s+/u).join('.')}`;
+      busy = `${busyEl.tagName.toLowerCase()}${id}${classes}`;
+    }
   }
   return {
     innerWidth: window.innerWidth,
@@ -1951,14 +1960,16 @@ const PAINT_SAMPLE = `(() => {
     hydrated: main !== null && Object.keys(main).some((key) => key.startsWith('__reactFiber$')),
     animations,
     widthSum,
+    busy,
   };
-})()`;
+}
+
+/** Chrome evaluates this string. It is the function's own source, so the page and the test cannot drift. */
+export const PAINT_SAMPLE = `(${readPaintSample.toString()})(document, window, getComputedStyle)`;
 
 /**
- * Whether this frame is the layout a reader would still see. `previous` is the frame before it.
- * The first frame is never ready: one sample cannot show the layout has stopped moving. A root
- * font size that is stable but wrong is ready, because the unscaled check is what reports a page
- * that pins its root in px. `expected.width` null means the viewport has not been set yet.
+ * One sample cannot show the layout has stopped, so the first frame is never ready. A page still
+ * working names its aria-busy element, and a stable root pinned in px stays ready for the unscaled check.
  */
 export function paintReadiness(sample, previous, expected) {
   const problems = [];
@@ -1970,6 +1981,10 @@ export function paintReadiness(sample, previous, expected) {
   if (sample.animations !== 0) {
     problems.push(`${String(sample.animations)} animation(s) still running`);
   }
+  if (sample.busy !== null) {
+    const name = typeof sample.busy === 'string' ? sample.busy : 'an unnamed element';
+    problems.push(`content is still loading: ${name}`);
+  }
   if (previous === null) {
     problems.push('layout has been sampled only once');
   } else if (
@@ -1977,17 +1992,15 @@ export function paintReadiness(sample, previous, expected) {
     previous.clientWidth !== sample.clientWidth ||
     previous.widthSum !== sample.widthSum ||
     previous.rootFontSize !== sample.rootFontSize ||
-    previous.animations !== sample.animations
+    previous.animations !== sample.animations ||
+    previous.busy !== sample.busy
   ) {
     problems.push('layout moved between frames');
   }
   return { ready: problems.length === 0, problems };
 }
 
-/**
- * Reads frames until two in a row are ready, then returns that frame. Throws when they never are,
- * which fails the gate: a cell that cannot be shown to have settled is not a pass.
- */
+/** A cell that cannot be shown to have settled fails the gate instead of being measured. */
 export async function waitForSettledPaint(read, nextFrame, expected, limits = {}) {
   const frameLimit = limits.frames ?? PAINT_FRAME_LIMIT;
   const deadlineMs = limits.deadlineMs ?? PAINT_DEADLINE_MS;
@@ -2073,10 +2086,7 @@ export class Page {
     this.viewportWidth = width;
   }
 
-  /**
-   * Fonts loaded, hydrated, no transition running, and the same layout on two frames. The device
-   * metrics command returns before that paint. `width` null skips the viewport check.
-   */
+  /** Emulation.setDeviceMetricsOverride returns before the paint it asked for. */
   async waitUntilPainted(width) {
     await this.evaluate('document.fonts.ready.then(() => true)');
     await waitForSettledPaint(
@@ -2183,7 +2193,7 @@ const walkerSource = () =>
 
 let dumpCount = 0;
 
-async function measure(page, route, theme, width, unhyphenated = false) {
+export async function measure(page, route, theme, width, unhyphenated = false) {
   await page.setWidth(width);
   // On the root element, where `tokens.css` keys its light scope.
   await page.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}`);
@@ -2208,7 +2218,7 @@ async function measure(page, route, theme, width, unhyphenated = false) {
  * A constructed stylesheet, because the CSP has no `'unsafe-inline'` for `style-src` and an injected
  * `<style>` never applies.
  */
-async function injectSheet(page, css) {
+export async function injectSheet(page, css) {
   const applied = await page.evaluate(
     `(() => {
       const sheet = new CSSStyleSheet();
