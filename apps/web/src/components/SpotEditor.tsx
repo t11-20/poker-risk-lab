@@ -9,6 +9,7 @@
 import { Button, CardPicker, CoachPanel, Panel, useFocusRescue } from '@prl/ui';
 import { nextOpenSlot, pickCard, pickMessage, removeCard } from '@prl/ui/card-picker';
 import { formatChips } from '@prl/ui/format';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   type ReactElement,
   type ReactNode,
@@ -99,13 +100,6 @@ const HAND_KINDS: readonly { readonly kind: HandKind; readonly label: string }[]
 
 function draftsMatch(a: SpotDraft | null, b: SpotDraft): boolean {
   return a !== null && JSON.stringify(a) === JSON.stringify(b);
-}
-
-function setQuery(key: 'id' | 'from', value: string): void {
-  const url = new URL(window.location.href);
-  url.search = '';
-  url.searchParams.set(key, value);
-  window.history.replaceState(window.history.state, '', url);
 }
 
 /** One labelled text field with its hint and error, wired through `aria-describedby`. */
@@ -677,6 +671,12 @@ export function SpotEditor({ target, originals }: SpotEditorProps): ReactElement
   const rescue = useFocusRescue();
   const cardsErrorId = useId();
   const opponentsErrorId = useId();
+  const router = useRouter();
+  const pathname = usePathname();
+  // Next keeps a page per history entry and `history.replaceState` does not update it, so Back to this
+  // entry would restore the editor its old query rendered, and Save would write a second spot.
+  const showSpotUrl = (id: string): void =>
+    router.replace(`${pathname}?${new URLSearchParams({ id })}`, { scroll: false });
 
   const take = useCallback((spot: SavedSpot): void => {
     setEditing({ id: spot.id, from: spot.from });
@@ -802,7 +802,7 @@ export function SpotEditor({ target, originals }: SpotEditorProps): ReactElement
     if (!written(commit(next.spots), 'Saved in this browser.')) return;
     take(next.saved);
     const builtIn = next.saved.from !== null && originals[next.saved.from] !== undefined;
-    if (!builtIn) setQuery('id', next.saved.id);
+    if (!builtIn) showSpotUrl(next.saved.id);
   };
 
   const duplicate = (): void => {
@@ -818,7 +818,7 @@ export function SpotEditor({ target, originals }: SpotEditorProps): ReactElement
       return;
     }
     take(next.saved);
-    setQuery('id', next.saved.id);
+    showSpotUrl(next.saved.id);
   };
 
   const confirm = (): void => {
