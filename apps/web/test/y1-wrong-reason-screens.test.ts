@@ -116,13 +116,8 @@ describe('/lab/[scenarioId] 404s an API miss, and not a content id that lacks a 
   it('reaches its outage screen when the six fixtures do not carry the scenario', () => {
     assert.match(
       page,
-      /data\.state === 'missing'\) return <NotFoundBody \/>/u,
-      'An API 404 still renders the not-found body.',
-    );
-    assert.match(
-      page,
-      /classifyScenarioId\(scenarioId\) === 'unknown'\) return <NotFoundBody \/>/u,
-      'An id outside the content catalogue and the six fixtures renders the not-found body.',
+      /decision\.body === 'not-found'\) return <NotFoundBody \/>/u,
+      'The not-found decision renders the not-found body. Which id and load take it is decideScenarioPage.',
     );
     assert.doesNotMatch(
       page,
@@ -136,7 +131,8 @@ describe('/lab/[scenarioId] 404s an API miss, and not a content id that lacks a 
   it('still names the scenario it could not stage, from the bundled content', () => {
     // Every title ships in `@prl/content`, though only six analyses do (`lab-scenario-titles.test.ts`).
     assert.match(page, /function ScenarioUnavailable/u);
-    assert.match(page, /const summary = bundledScenarioTitle\(scenarioId\);/u);
+    assert.match(page, /title=\{decision\.title\}/u);
+    assert.match(page, /question=\{decision\.description\}/u);
     assert.match(page, /not one of the six that ship with the\s*\n?\s*app/u);
   });
 

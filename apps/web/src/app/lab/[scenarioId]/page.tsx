@@ -8,7 +8,7 @@
 import { scenarios } from '@prl/content';
 import type { ScenarioListResponse, ScenarioResponse } from '@prl/contracts';
 import type { Metadata } from 'next';
-import type { ReactElement } from 'react';
+import { cache, type ReactElement } from 'react';
 import { ScenarioSpotLinks } from '../../../components/ScenarioSpotLinks.tsx';
 import { ScenarioStage } from '../../../components/ScenarioStage.tsx';
 import { LAB_SCENARIO_SUMMARIES, scenarioFixture } from '../../../fixtures/scenarios.ts';
@@ -16,10 +16,9 @@ import { API_PATHS, apiGet, isApiUnavailable, isMissingResource, safeFetch } fro
 import { difficultyLabel, topicLabel } from '../../../lib/lab-labels.ts';
 import { nextScenarioHref } from '../../../lib/lab-next.ts';
 import {
-  bundledScenarioTitle,
   classifyScenarioId,
-  scenarioDocumentTitle,
-  scenarioPageMetadata,
+  decideScenarioPage,
+  type LoadedScenarioState,
 } from '../../../lib/lab-scenario-titles.ts';
 import { scenarioSeatName, scenarioToPlayerView } from '../../../lib/scenario-view.ts';
 import { NotFoundBody } from '../../not-found.tsx';
@@ -44,11 +43,12 @@ type ScenarioState =
   | { readonly state: 'live'; readonly response: ScenarioResponse }
   /** The bundled copy carries this scenario. Labelled on the page. */
   | { readonly state: 'sampled'; readonly response: ScenarioResponse; readonly detail: string }
-  /** The API said 404. An id the build can prove unknown is refused earlier. */
+  /** The API said 404. */
   | { readonly state: 'missing' }
   | { readonly state: 'unavailable'; readonly detail: string };
 
-async function loadScenario(id: string): Promise<ScenarioState> {
+/** One load per request for the title and the page, so they cannot disagree about what loaded. */
+const loadScenario = cache(async (id: string): Promise<ScenarioState> => {
   const result = await safeFetch<ScenarioResponse>(() => apiGet<ScenarioResponse>(API_PATHS.scenario(id)));
   if (result.ok) return { state: 'live', response: result.data };
 
@@ -58,19 +58,26 @@ async function loadScenario(id: string): Promise<ScenarioState> {
   const fixture = scenarioFixture(id);
   if (fixture !== null) return { state: 'sampled', response: fixture, detail: error.message };
   return { state: 'unavailable', detail: error.message };
-}
+});
 
 /**
- * The fixture copy this page will render, or null. An API 404 does not show that copy, so the
- * document must not take the copy's title either.
+ * The web and API images of a release share one catalogue (one manifest, and rollback moves both).
+ * An id this build cannot name is not served, so a dead API is not asked.
  */
-async function shownFixtureCopy(
-  scenarioId: string,
-): Promise<{ readonly title: string; readonly question: string } | null> {
-  if (classifyScenarioId(scenarioId) !== 'fixture') return null;
-  const data = await loadScenario(scenarioId);
-  if (data.state !== 'sampled' && data.state !== 'live') return null;
-  return { title: data.response.scenario.title, question: data.response.scenario.question };
+function loadedState(id: string): Promise<ScenarioState> {
+  if (classifyScenarioId(id) === 'unknown') return Promise.resolve({ state: 'unavailable', detail: '' });
+  return loadScenario(id);
+}
+
+function viewOf(state: ScenarioState): LoadedScenarioState {
+  if (state.state === 'live' || state.state === 'sampled') {
+    return {
+      state: state.state,
+      title: state.response.scenario.title,
+      question: state.response.scenario.question,
+    };
+  }
+  return { state: state.state };
 }
 
 export async function generateMetadata({
@@ -79,10 +86,9 @@ export async function generateMetadata({
   readonly params: Promise<RouteParams>;
 }): Promise<Metadata> {
   const { scenarioId } = await params;
-  const shown = await shownFixtureCopy(scenarioId);
-  // Not `LAB_SCENARIO_SUMMARIES`, whose six fixture ids are not the API's.
-  if (shown !== null) return scenarioDocumentTitle(scenarioId, shown);
-  return scenarioPageMetadata(scenarioId);
+  const decision = decideScenarioPage(scenarioId, viewOf(await loadedState(scenarioId)));
+  if (decision.description === undefined) return { title: decision.title };
+  return { title: decision.title, description: decision.description };
 }
 
 /**
@@ -97,19 +103,18 @@ async function nextHrefAfter(id: string, state: 'live' | 'sampled'): Promise<str
   return nextScenarioHref(id, list.ok ? list.data.scenarios : null);
 }
 
-/**
- * Names the scenario from the bundled content, which carries every title even without an analysis.
- * A 200, because a server component can set a status only through `notFound()` and the experimental
- * auth interrupts.
- */
+/** The catalogue names this scenario, and the analysis is what could not be loaded. */
 function ScenarioUnavailable({
   scenarioId,
   detail,
+  title,
+  question,
 }: {
   readonly scenarioId: string;
   readonly detail: string;
+  readonly title: string;
+  readonly question: string;
 }): ReactElement {
-  const summary = bundledScenarioTitle(scenarioId);
   return (
     <div className="prl-container prl-lab-page">
       <header className="prl-page-head">
@@ -118,25 +123,20 @@ function ScenarioUnavailable({
             Scenario Lab
           </a>
         </p>
-        <h1 className="prl-display-2 prl-page-head__title">
-          {summary === null ? 'This scenario could not be loaded' : summary.title}
-        </h1>
+        <h1 className="prl-display-2 prl-page-head__title">{title}</h1>
         <p className="prl-page-head__standfirst">
           This scenario could not be loaded, and it is not one of the six that ship with the app with an
-          analysis already worked out — so there is no analysis here to show.{' '}
-          {summary === null
-            ? 'Nothing here has established whether this scenario exists.'
-            : 'The scenario exists: its title above comes from the copy that ships with the app. What is missing is the analysis, which this page could not load. Try again in a moment.'}
+          analysis already worked out — so there is no analysis here to show. The scenario exists: its title
+          above comes from the copy that ships with the app. What is missing is the analysis, which this page
+          could not load. Try again in a moment.
         </p>
       </header>
 
       <dl className="prl-unavailable-facts">
-        {summary === null ? null : (
-          <div>
-            <dt className="prl-label">The question it asks</dt>
-            <dd>{summary.question}</dd>
-          </div>
-        )}
+        <div>
+          <dt className="prl-label">The question it asks</dt>
+          <dd>{question}</dd>
+        </div>
         <div>
           <dt className="prl-label">Scenario</dt>
           <dd>
@@ -169,13 +169,24 @@ export default async function ScenarioPage({
   readonly params: Promise<RouteParams>;
 }): Promise<ReactElement> {
   const { scenarioId } = await params;
-  // Not in the content catalogue and not a fixture: the build already knows it does not exist.
-  // Rendering the body here, rather than `notFound()`, because Next 16 would return empty HTML.
-  if (classifyScenarioId(scenarioId) === 'unknown') return <NotFoundBody />;
-  const data = await loadScenario(scenarioId);
-  if (data.state === 'missing') return <NotFoundBody />;
-  if (data.state === 'unavailable') {
-    return <ScenarioUnavailable scenarioId={scenarioId} detail={data.detail} />;
+  const data = await loadedState(scenarioId);
+  const decision = decideScenarioPage(scenarioId, viewOf(data));
+  if (decision.body === 'not-found') return <NotFoundBody />;
+  if (decision.body === 'unavailable') {
+    // Only a catalogue id with nothing loaded takes this body, and that load recorded the detail.
+    if (data.state !== 'unavailable') throw new Error('unavailable body requires the unavailable load');
+    return (
+      <ScenarioUnavailable
+        scenarioId={scenarioId}
+        detail={data.detail}
+        title={decision.title}
+        question={decision.description}
+      />
+    );
+  }
+  // `decideScenarioPage` returns this body only for a loaded scenario. The check narrows the union.
+  if (data.state !== 'live' && data.state !== 'sampled') {
+    throw new Error('scenario body requires a loaded scenario');
   }
 
   const { scenario, analysis, glossary } = data.response;

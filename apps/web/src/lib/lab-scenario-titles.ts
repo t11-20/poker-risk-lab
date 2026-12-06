@@ -1,7 +1,7 @@
 /**
- * A scenario's title and question by id, from `scenarios()` in `@prl/content`, the list the routes
- * and the API both use. The offline fixtures carry different ids. Server-only, because it reads the
- * bundle with `node:fs`.
+ * Titles and the Lab page's choice of body, from the same `@prl/content` catalogue the API serves.
+ * The six offline analyses carry different ids and are classified here too. Server-only: the
+ * catalogue is read with `node:fs`.
  */
 
 import { scenarios } from '@prl/content';
@@ -22,8 +22,8 @@ export function bundledScenarioTitle(id: string): ScenarioTitle | null {
 }
 
 /**
- * Content ids are the catalogue `generateStaticParams` enumerates. Fixture ids are the six offline
- * analyses, which are not in that catalogue. Any other id the build can prove is not a scenario.
+ * Content ids are the catalogue the API serves. Fixture ids are the six offline analyses, which are
+ * not in that catalogue. Any other id this build can prove is not a scenario.
  */
 export function classifyScenarioId(id: string): ScenarioIdKind {
   if (bundledScenarioTitle(id) !== null) return 'content';
@@ -39,13 +39,33 @@ export function scenarioPageMetadata(id: string): { readonly title: string; read
 }
 
 /**
- * Title of the document. `shown` is a copy the page is actually rendering; without one, the content
- * catalogue's title stands, and an id it does not carry is "not found".
+ * What the loader found. `live` and `sampled` carry the scenario that will be on the page; the
+ * other two mean nothing was loaded.
  */
-export function scenarioDocumentTitle(
-  id: string,
-  shown: { readonly title: string; readonly question: string } | null,
-): { readonly title: string; readonly description?: string } {
-  if (shown !== null) return { title: shown.title, description: shown.question };
-  return scenarioPageMetadata(id);
+export type LoadedScenarioState =
+  | { readonly state: 'live' | 'sampled'; readonly title: string; readonly question: string }
+  | { readonly state: 'missing' }
+  | { readonly state: 'unavailable' };
+
+export type ScenarioPageDecision =
+  | { readonly body: 'scenario'; readonly title: string; readonly description: string }
+  | { readonly body: 'not-found'; readonly title: string; readonly description?: string }
+  | { readonly body: 'unavailable'; readonly title: string; readonly description: string };
+
+/**
+ * Which body a scenario link shows, and the title of that page. A loaded scenario is named after
+ * itself. With nothing loaded, a catalogue id keeps its name — the unavailable screen when the
+ * service could not be asked, otherwise not found — and any other id is not found, so a fixture
+ * title never labels a copy that is not shown.
+ */
+export function decideScenarioPage(id: string, loaded: LoadedScenarioState): ScenarioPageDecision {
+  if (loaded.state === 'live' || loaded.state === 'sampled') {
+    return { body: 'scenario', title: loaded.title, description: loaded.question };
+  }
+  const named = bundledScenarioTitle(id);
+  if (named === null) return { body: 'not-found', title: scenarioPageMetadata(id).title };
+  if (loaded.state === 'unavailable') {
+    return { body: 'unavailable', title: named.title, description: named.question };
+  }
+  return { body: 'not-found', title: named.title, description: named.question };
 }

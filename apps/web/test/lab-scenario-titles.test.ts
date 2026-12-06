@@ -1,7 +1,7 @@
 /**
  * Every scenario page the Lab can render is titled after its scenario, not looked up in the six
  * offline fixtures whose ids the API does not serve. The page imports CSS and cannot load here, so
- * the lookup lives in `src/lib/lab-scenario-titles.ts` and the page is held to calling it.
+ * the lookup lives in `src/lib/lab-scenario-titles.ts` and the page is held to `decideScenarioPage`.
  */
 
 import assert from 'node:assert/strict';
@@ -31,10 +31,9 @@ describe('a scenario page is titled after its scenario', () => {
     assert.equal(bundledScenarioTitle('no-such-scenario'), null);
   });
 
-  it('is what the page uses, for its metadata and for the unavailable screen', () => {
+  it('is what the page decides with, not the six-fixture list', () => {
     const page = readFileSync(PAGE, 'utf8');
-    assert.match(page, /return scenarioPageMetadata\(scenarioId\);/u);
-    assert.match(page, /const summary = bundledScenarioTitle\(scenarioId\);/u);
+    assert.match(page, /decideScenarioPage\(scenarioId, viewOf\(/u);
     assert.doesNotMatch(
       page,
       /LAB_SCENARIO_SUMMARIES\.find\(/u,

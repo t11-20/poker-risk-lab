@@ -32,7 +32,10 @@ interface LessonPageProps {
   readonly params: Promise<{ readonly lessonId: string }>;
 }
 
-/** Known ids 404 at the router (full HTML) instead of via `notFound()` (empty Next 16 body). */
+/**
+ * Catalogue ids. The route is dynamic (the root layout reads request headers), so an unknown id is
+ * rendered here; `notFound()` would return empty HTML.
+ */
 export function generateStaticParams(): { lessonId: string }[] {
   return lessonsInReadingOrder().map((lesson) => ({ lessonId: lesson.id }));
 }

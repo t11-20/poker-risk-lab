@@ -1,12 +1,6 @@
 /**
- * These routes declare `generateStaticParams` and `dynamicParams = false`, and they render
- * `NotFoundBody` instead of calling `notFound()` (Next 16 returns empty HTML). The flags do not
- * refuse an unknown id at the router: each route fetches with `cache: 'no-store'` or sits under a
- * layout that reads request headers, the build marks it dynamic, and the page decides.
- *
- * The scenario decision is `classifyScenarioId` / `scenarioDocumentTitle`, the same functions the
- * Lab page calls. Lessons and profiles already render `NotFoundBody` for an id their own loaders
- * cannot name, and a bundled copy there is titled from that copy.
+ * Known-id routes render `NotFoundBody` rather than calling `notFound()` (Next 16 returns empty
+ * HTML). Which Lab body and title an id gets is `decideScenarioPage`, tested beside this file.
  */
 
 import assert from 'node:assert/strict';
@@ -16,7 +10,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { scenarios } from '@prl/content';
 import { LAB_SCENARIOS } from '../src/fixtures/scenarios.ts';
-import { classifyScenarioId, scenarioDocumentTitle } from '../src/lib/lab-scenario-titles.ts';
+import { classifyScenarioId } from '../src/lib/lab-scenario-titles.ts';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
 const read = (...parts: readonly string[]): string => readFileSync(join(APP, ...parts), 'utf8');
@@ -79,32 +73,5 @@ describe('known-id routes render a missing id in the page', () => {
     ]) {
       assert.equal(classifyScenarioId(id), 'unknown', JSON.stringify(id));
     }
-    const page = read('lab', '[scenarioId]', 'page.tsx');
-    assert.match(page, /classifyScenarioId\(scenarioId\) === 'unknown'\) return <NotFoundBody \/>/u);
-  });
-
-  it('titles a bundled copy after that copy, and leaves an unshown fixture as not found', () => {
-    assert.equal(fixturesTitleCount(), 6);
-    const page = read('lab', '[scenarioId]', 'page.tsx');
-    assert.match(page, /if \(shown !== null\) return scenarioDocumentTitle\(scenarioId, shown\);/u);
-    assert.match(page, /if \(data\.state !== 'sampled' && data\.state !== 'live'\) return null;/u);
-    assert.match(page, /title: data\.response\.scenario\.title/u);
   });
 });
-
-/** Every fixture, titled from the copy when shown and "not found" when it is not. */
-function fixturesTitleCount(): number {
-  let shown = 0;
-  for (const scenario of LAB_SCENARIOS) {
-    const titled = scenarioDocumentTitle(scenario.id, {
-      title: scenario.title,
-      question: scenario.question,
-    });
-    assert.equal(titled.title, scenario.title, scenario.id);
-    assert.equal(titled.description, scenario.question, scenario.id);
-    assert.notEqual(titled.title, 'Scenario not found', scenario.id);
-    assert.deepEqual(scenarioDocumentTitle(scenario.id, null), { title: 'Scenario not found' });
-    shown += 1;
-  }
-  return shown;
-}
