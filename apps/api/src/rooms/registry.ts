@@ -346,8 +346,8 @@ export class LiveRoom {
   }
 
   /**
-   * Never rejects. For a caller writing a stack outside this chain (a units reset) that a queued
-   * `stacksSettled` must not overwrite.
+   * For a units reset that a queued `stacksSettled` must not overwrite, and for `shutdown()`. Rejects
+   * only if `onProblem` throws, so a caller that must finish awaits it with `allSettled`.
    */
   archiveSettled(): Promise<void> {
     return this.archiveQueue;
@@ -415,7 +415,7 @@ export class LiveRoom {
     this.unsubscribe = null;
   }
 
-  /** Appends this notice's archive writes to the room's chain. Nobody awaits it, and a failure is logged. */
+  /** Appends this notice's archive writes to the room's chain. A failure is logged, never thrown. */
   private archiveNotice(notice: TableNotice, archive: HandArchive, onProblem: ProblemHook): void {
     // Counted here, not in `LiveTable`, so table tests are not metrics tests. Each fires once per
     // hand, and a hand that ends before anyone acts sets both on one notice.
@@ -1201,11 +1201,18 @@ export class RoomRegistry {
    * `closeAll()`, plus waiting for every lease to be given back, so a deploy does not leave rooms
    * unopenable for `LEASE_TTL_MS`.
    * In-flight builds are awaited first, or a SIGTERM mid-build leaves the lease held and later
-   * publishes a live room into a shut-down registry. Each await is a query, bounded by `db.ts`.
-   * `allSettled`, because a failed build already released its lease. Never rejects.
+   * publishes a live room into a shut-down registry. Each query is bounded by `db.ts`, but a room's
+   * chains are serial, so a frozen database costs one deadline per queued write and the hard exit in
+   * `server.ts` ends it with the lease left to expire. `allSettled`, because a failed build already
+   * released its lease and an archive chain rejects when its logger throws. Never rejects.
    */
   async shutdown(): Promise<void> {
     await Promise.allSettled([...this.opening.values()]);
+    // Stopped so no notice queues another write, then drained before the pool closes and any lease is
+    // released. Left in the map, so an in-flight request finds a closed table instead of building one.
+    const rooms = [...this.rooms.values()];
+    for (const room of rooms) room.close();
+    await Promise.allSettled(rooms.flatMap((room) => [room.archiveSettled(), room.settleSeatReleases()]));
     this.closeAll();
     await this.releaseQueue;
   }
