@@ -16,6 +16,8 @@ import { createManualClock } from '../src/rooms/timers.ts';
 const CONFIG: TableConfig = { smallBlind: 5, bigBlind: 10, ante: 0, maxSeats: 3, actionTimeoutSeconds: 30 };
 const PLAYERS = ['usr_a', 'usr_b', 'usr_c'] as const;
 const ROOM = 'room_sd01';
+const SECOND_ROOM = 'room_sd02';
+const SECOND_PLAYERS = ['usr_d', 'usr_e', 'usr_f'] as const;
 const REFUSED = { code: 'room_not_found_or_not_permitted' };
 
 /** A promise the case settles by hand, standing in for a statement still on the wire. */
@@ -414,6 +416,65 @@ it('stops the bots and the turn timer of a hand still being played (NEGATIVE CON
     'actions 1',
     'actions 1',
     `lease released ${ROOM}`,
+    'shutdown resolved',
+  ]);
+});
+
+it('drains every room, not only the first one opened (NEGATIVE CONTROL)', { timeout: 10_000 }, async () => {
+  const hold = held();
+  const probe = harness({ holdStack: hold, holdStackOf: SECOND_ROOM });
+  await foldOutOneHand(await seatEveryone(probe.registry));
+  await foldOutOneHand(await seatEveryone(probe.registry, SECOND_ROOM, SECOND_PLAYERS), SECOND_PLAYERS);
+
+  const shutdown = shutDown(probe);
+  await flush();
+  assert.equal(shutdown.resolved(), false, 'shutdown resolved with the second room still being written');
+  assert.ok(!probe.events.some((event) => event.startsWith('lease released')), 'lease released mid-write');
+
+  hold.resolve();
+  await shutdown.done;
+  await flush();
+  assert.deepEqual(shutdown.since(), [
+    'stack usr_d',
+    'stack usr_e',
+    'stack usr_f',
+    'status open',
+    `lease released ${ROOM}`,
+    `lease released ${SECOND_ROOM}`,
+    'shutdown resolved',
+  ]);
+});
+
+it('stops a room whose build finishes while shutdown waits for it (NEGATIVE CONTROL)', {
+  timeout: 10_000,
+}, async () => {
+  const hold = held();
+  const building = held();
+  const probe = harness({ holdStack: hold, holdAcquire: { roomId: SECOND_ROOM, hold: building } });
+  await foldOutOneHand(await seatEveryone(probe.registry));
+  const opening = probe.registry.open(openRequest(SECOND_ROOM, SECOND_PLAYERS));
+  await flush();
+
+  const shutdown = shutDown(probe);
+  await flush();
+  building.resolve();
+  const late = await opening;
+  await flush();
+  assert.equal(shutdown.resolved(), false, 'shutdown resolved with the first room still being written');
+  assert.equal(late.record.closed, true, 'a room built during the shutdown is still serving');
+  assert.throws(() => probe.registry.require(SECOND_ROOM, SECOND_PLAYERS[0]), REFUSED);
+  await assert.rejects(late.table.startHand(), { code: 'room_closed' });
+
+  hold.resolve();
+  await shutdown.done;
+  await flush();
+  assert.deepEqual(shutdown.since(), [
+    'stack usr_a',
+    'stack usr_b',
+    'stack usr_c',
+    'status open',
+    `lease released ${ROOM}`,
+    `lease released ${SECOND_ROOM}`,
     'shutdown resolved',
   ]);
 });
