@@ -1,5 +1,6 @@
 /**
- * `transpilePackages` because the workspace packages ship source, not a build.
+ * `transpilePackages` names `@prl/ui`, the only workspace package consumed as TypeScript and CSS source.
+ * Next 16.4.5 builds byte-identical output without the entry, so it declares that source, nothing more.
  * `images.unoptimized` because install disables lifecycle scripts, so `sharp` has no native binary.
  * The CSP forbids remote images anyway. `reactStrictMode` double-invokes effects to catch missing cleanup.
  * The rewrite keeps the browser on its own origin, which the `__Host-` session cookie requires, and it
@@ -50,7 +51,7 @@ const DEV_ORIGINS: readonly string[] = ['localhost', '127.0.0.1'];
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  transpilePackages: ['@prl/ui', '@prl/contracts', '@prl/poker-math', '@prl/poker-engine', '@prl/poker-ai'],
+  transpilePackages: ['@prl/ui'],
   images: { unoptimized: true },
   allowedDevOrigins: [...DEV_ORIGINS],
   rewrites: () =>
