@@ -114,6 +114,12 @@ function messageFor(problem: HandComparisonProblem): readonly [string, string] {
       ];
     case 'not-comparable':
       return ['This hand cannot be compared', problem.reason];
+    case 'busy':
+      return [
+        'The analysis service is busy',
+        'It answered, and asked for a moment before the next request. The page can be reloaded in a minute ' +
+          'or so.',
+      ];
     case 'unavailable':
       return [
         'The analysis service could not be reached',
