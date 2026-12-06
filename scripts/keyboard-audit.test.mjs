@@ -664,7 +664,7 @@ test('the route audits run under reduced motion, which is cleared even when one 
   ];
   const clear = ['Emulation.setEmulatedMedia', { features: [] }];
   assert.equal(
-    await withReducedMotion(page, async () => {
+    await withReducedMotion(page, () => {
       assert.deepEqual(sent, [reduce]);
       return 'audited';
     }),
@@ -673,7 +673,7 @@ test('the route audits run under reduced motion, which is cleared even when one 
   assert.deepEqual(sent, [reduce, clear]);
   sent.length = 0;
   await assert.rejects(
-    withReducedMotion(page, async () => {
+    withReducedMotion(page, () => {
       throw new Error('route failed');
     }),
     /route failed/u,

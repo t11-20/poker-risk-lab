@@ -1315,8 +1315,8 @@ function uniformColour(image) {
   return first;
 }
 
-// The layout gate's readiness rule, with a longer bound: the spot editor's worker held aria-busy for 25-52 s
-// after navigation on a 10-core Mac with a load average of 10-18 (5 runs, 2026-12-07).
+// A ceiling that fails loudly, not a measured wait: the spot editor held aria-busy for 0.15-0.3 s after
+// hydration at load averages up to 22 on a 10-core Mac (13 runs, 2026-12-07).
 const PAINT_LIMITS = { frames: 10_000, deadlineMs: 60_000 };
 
 export function readPaintSample(document, window, getComputedStyle) {
@@ -1550,15 +1550,14 @@ export async function measurePage(page, url, label, theme, failures, tally) {
   const fail = (line) => failures.push({ group: 'painted', line: `${label}  ${line}` });
   let result;
   try {
-    // The theme goes on the root, which exercises the `[data-theme]` scope the toggle uses. Disclosures are
-    // opened because a closed one paints nothing, and they may mount with the worker's report, so both
-    // are reapplied before every sample. Reduced motion turns theme colours into 1ms transitions, which
-    // report the old colour until a frame starts them: the settle rule waits those out.
+    // Theme and open disclosures are reapplied before every sample, because a closed one paints nothing
+    // and some mount with the worker's report. The settle rule waits out reduced motion's 1ms transitions.
     result = await page.evaluate(
       settledPaintSource(PAINTED_VIEWPORT.width, {
         prepare: `
           const theme = ${JSON.stringify(theme)};
-          if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
+          const root = document.documentElement;
+          if (root.dataset.theme !== theme) root.dataset.theme = theme;
           for (const details of document.querySelectorAll('details:not([open])')) details.open = true;
         `,
         score: walkerSource(true, PROBE_CANDIDATES),

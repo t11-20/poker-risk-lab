@@ -201,7 +201,8 @@ test('PASS 3 refuses a sweep that composited no text, rather than passing over n
 }, async () => {
   const empty =
     '<!doctype html><html lang="en"><head><title>empty</title></head><body>' +
-    '<main id="prl-main"></main><script>document.getElementById("prl-main")["__reactFiber$audit"]=1</script>' +
+    '<main id="prl-main"></main>' +
+    '<script>document.getElementById("prl-main")["__reactFiber$audit"]=1</script>' +
     '</body></html>';
   const { code, output } = await withFixtureServer(1, runGate, null, empty);
   assert.equal(code, 1, output.slice(-3000));
@@ -522,11 +523,14 @@ test('the DOM reader asks the whole document for aria-busy, not only main', () =
 
 const READER_PAGE = `<!doctype html>
 <html lang="en">
-  <head><title>settle reader fixture</title><style>body { margin: 0; } #box { width: 100px; height: 8px; }</style></head>
+  <head>
+    <title>settle reader fixture</title>
+    <style>body { margin: 0; } #box { width: 100px; height: 8px; }</style>
+  </head>
   <body><main id="prl-main"><div id="box"></div></main></body>
 </html>`;
 
-/** Serves the reader page, and holds a font request open until `releaseFont` so the font set stays loading. */
+/** Serves the reader page, and holds a font request open until `releaseFont`, so the fonts stay loading. */
 async function withReaderServer(run) {
   let releaseFont = () => undefined;
   const fontAnswered = new Promise((answered) => {
