@@ -5,7 +5,6 @@
  * screen when the id is a real scenario with no bundled analysis.
  */
 
-import { scenarios } from '@prl/content';
 import type { ScenarioListResponse, ScenarioResponse } from '@prl/contracts';
 import type { Metadata } from 'next';
 import { cache, type ReactElement } from 'react';
@@ -30,15 +29,7 @@ interface RouteParams {
   readonly scenarioId: string;
 }
 
-export function generateStaticParams(): { scenarioId: string }[] {
-  return scenarios().map((scenario) => ({ scenarioId: scenario.id }));
-}
-
-// `loadScenario` fetches with `cache: 'no-store'`, and the root layout reads request headers, so
-// the build marks this route dynamic and an unknown id is still rendered here. The flag stays
-// because dropping it changes the static-page count the build reports.
-export const dynamicParams = false;
-
+// No generateStaticParams: it changes the build's static-page count, not the response or the route table.
 type ScenarioState =
   | { readonly state: 'live'; readonly response: ScenarioResponse }
   /** The bundled copy carries this scenario. Labelled on the page. */

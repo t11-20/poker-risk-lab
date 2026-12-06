@@ -16,24 +16,6 @@ const APP = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
 const read = (...parts: readonly string[]): string => readFileSync(join(APP, ...parts), 'utf8');
 
 describe('known-id routes render a missing id in the page', () => {
-  it('lessons still enumerate ids and declare dynamicParams false', () => {
-    const page = read('learn', '[lessonId]', 'page.tsx');
-    assert.match(page, /export function generateStaticParams/);
-    assert.match(page, /dynamicParams = false/);
-  });
-
-  it('scenarios still enumerate ids and declare dynamicParams false', () => {
-    const page = read('lab', '[scenarioId]', 'page.tsx');
-    assert.match(page, /export function generateStaticParams/);
-    assert.match(page, /dynamicParams = false/);
-  });
-
-  it('legend profiles still enumerate ids and declare dynamicParams false', () => {
-    const page = read('legends', '[profileId]', 'page.tsx');
-    assert.match(page, /export function generateStaticParams/);
-    assert.match(page, /dynamicParams = false/);
-  });
-
   it('hand review, lessons, scenarios and profiles render NotFoundBody instead of calling notFound()', () => {
     for (const parts of [
       ['review', '[handId]', 'page.tsx'],

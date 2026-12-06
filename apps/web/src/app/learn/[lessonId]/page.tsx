@@ -32,16 +32,7 @@ interface LessonPageProps {
   readonly params: Promise<{ readonly lessonId: string }>;
 }
 
-/**
- * Catalogue ids. The route is dynamic (the root layout reads request headers), so an unknown id is
- * rendered here; `notFound()` would return empty HTML.
- */
-export function generateStaticParams(): { lessonId: string }[] {
-  return lessonsInReadingOrder().map((lesson) => ({ lessonId: lesson.id }));
-}
-
-export const dynamicParams = false;
-
+// No generateStaticParams: it changes the build's static-page count, not the response or the route table.
 /** Falls back to the summary fixture, so an unavailable lesson is still named. */
 export async function generateMetadata({ params }: LessonPageProps): Promise<Metadata> {
   const { lessonId } = await params;
