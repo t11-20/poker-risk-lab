@@ -102,7 +102,7 @@ function assertCaught(root, message) {
 }
 
 describe('repo-hygiene encoding detectors', () => {
-  it('passes a copy that meets the file, container and Math.random floors', () => {
+  it('passes a clean copy and reports its file, container and scan counts', () => {
     const { status, out } = run(cleanRepository());
     assert.equal(status, 0, out);
     assert.deepEqual(floorsOf(out), FLOORS, out);
@@ -218,5 +218,33 @@ describe('repo-hygiene encoding detectors', () => {
     const root = cleanRepository();
     plant(root, 'export const a = 1;\rexport const b = 2;\n');
     assertCaught(root, /CRLF or lone CR line endings in apps\/api\/src\/file-0\.ts/u);
+  });
+});
+
+describe('repo-hygiene randomness ban and scan floors', () => {
+  it('FAILS when a scanned source calls Math.random', () => {
+    const root = cleanRepository();
+    plant(root, 'export const subject = Math.random();\n');
+    assertCaught(root, /Math\.random in apps\/api\/src\/file-0\.ts/u);
+  });
+
+  it('FAILS when one container file is gone', () => {
+    const root = cleanRepository();
+    rmSync(join(root, 'Dockerfile.web'));
+    const { status, out } = run(root);
+    assert.equal(status, 1, out);
+    assert.match(out, /repo-hygiene — 1 failure\(s\)/u, out);
+    assert.match(out, /only 2 container file\(s\) were encoding-checked/u, out);
+  });
+
+  it('FAILS when the Math.random scan is under forty files', () => {
+    const root = cleanRepository();
+    // One file leaves the tree in place, so this crosses the scanned floor and not the tree floor.
+    rmSync(join(root, 'packages/poker-math/src/file-4.ts'));
+    const { status, out } = run(root);
+    assert.equal(status, 1, out);
+    assert.match(out, /repo-hygiene — 1 failure\(s\)/u, out);
+    assert.match(out, /the Math\.random scan matched only 39 files/u, out);
+    assert.match(out, /scanned 39 source files across 8 src\/ trees/u, out);
   });
 });
