@@ -51,9 +51,9 @@ export const DEFAULT_WORK_LIMITS: WorkLimits = {
 
 /**
  * Default samples, never fewer. At 20,000 the 95% interval on a two-way pot is about ±0.55 points.
- * If this does not fit the ceiling the request is refused.
+ * `loadConfig` refuses a `MONTE_CARLO_MAX_SAMPLES` below this, so the floor always fits the ceiling.
  */
-const MIN_DEFAULT_SAMPLES = 20_000;
+export const MIN_DEFAULT_SAMPLES = 20_000;
 
 /**
  * Fixed, and shard `i` uses `seed + i`, so the same question always gets the same answer. The

@@ -8,6 +8,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { availableParallelism } from 'node:os';
+import { MIN_DEFAULT_SAMPLES } from './calc/parse.ts';
 
 export const NODE_ENVS = ['development', 'test', 'production'] as const;
 export type NodeEnv = (typeof NODE_ENVS)[number];
@@ -707,6 +708,25 @@ function checkSignInBudgets(rateLimit: RateLimitConfig, collect: Collector): voi
  * Leaves a core for the event loop and never exceeds four, because equity work is CPU-bound and a
  * larger pool turns one expensive request into latency for every other.
  */
+/**
+ * The floor is the sample count a Coach analysis draws whatever the ceiling says, so a lower ceiling
+ * would be exceeded by every analysis while equity served below the floor. 500_000 matches
+ * `equityBodySchema`, so a request the schema accepts is never clamped.
+ */
+function readMonteCarloMaxSamples(env: EnvRecord, collect: Collector): number {
+  const fallback = 200_000;
+  const value = readInt(env, 'MONTE_CARLO_MAX_SAMPLES', { min: 1, max: 500_000, fallback }, collect);
+  if (value < MIN_DEFAULT_SAMPLES) {
+    collect.problems.push(
+      `MONTE_CARLO_MAX_SAMPLES must be at least ${MIN_DEFAULT_SAMPLES}, got ${value}: every Coach ` +
+        `analysis draws ${MIN_DEFAULT_SAMPLES} samples whatever the ceiling, and ` +
+        `${MIN_DEFAULT_SAMPLES} > ${value}`,
+    );
+    return fallback;
+  }
+  return value;
+}
+
 function defaultMonteCarloWorkers(): number {
   return Math.max(1, Math.min(4, availableParallelism() - 1));
 }
@@ -773,13 +793,7 @@ export function loadConfig(env: EnvRecord): AppConfig {
     oidcEnabled: false,
     oidc: null,
 
-    // 500_000 matches `equityBodySchema`, so a request the schema accepts is never clamped.
-    monteCarloMaxSamples: readInt(
-      env,
-      'MONTE_CARLO_MAX_SAMPLES',
-      { min: 1_000, max: 500_000, fallback: 200_000 },
-      collect,
-    ),
+    monteCarloMaxSamples: readMonteCarloMaxSamples(env, collect),
     monteCarloWorkers: readInt(
       env,
       'MONTE_CARLO_WORKERS',
