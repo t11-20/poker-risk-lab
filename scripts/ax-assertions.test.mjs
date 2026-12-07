@@ -2288,7 +2288,14 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
   it('SE3 refuses the sentence and the caret main shipped', () => {
     const status = 'Not saved. Fix the marked field first.';
     assert.ok(refuses(checkFor('SE3'), withSave({ status })));
-    const nameBox = { tag: 'INPUT', inEditor: true, role: 'textbox', name: 'Name', description: '' };
+    const nameBox = {
+      tag: 'INPUT',
+      inEditor: true,
+      inView: true,
+      role: 'textbox',
+      name: 'Name',
+      description: '',
+    };
     assert.ok(refuses(checkFor('SE3'), withSave({ focus: nameBox })));
     assert.ok(refuses(checkFor('SE3'), withSave({ focus: null })));
     assert.ok(refuses(checkFor('SE3'), withSave({ focus: { ...clean.spotSave.focus, inView: false } })));
