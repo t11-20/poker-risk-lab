@@ -4129,6 +4129,182 @@ const BUNDLED_COPY_CHECKS = [
   },
 ];
 
+// The spot editor's own controls. Remove and Add opponent at the cap each unmount the button pressed.
+
+const SPOT_EDITOR_STATE_JS = `(() => {
+  const tidy = (text) => (text ?? '').replace(/\\s+/gu, ' ').trim();
+  const editor = document.querySelector('.prl-spot-editor');
+  const el = document.activeElement;
+  const onDocument = el === null || el === document.body || el === document.documentElement;
+  const named = (node) =>
+    tidy(node.getAttribute('aria-label') ?? node.labels?.[0]?.textContent ?? node.textContent);
+  return {
+    opponents: document.querySelectorAll('.prl-spot-editor__opponent').length,
+    focus: onDocument
+      ? null
+      : { tag: el.tagName, name: named(el).slice(0, 60), inEditor: editor !== null && editor.contains(el) },
+    status: tidy(editor?.querySelector('[role="status"]')?.textContent),
+    canAdd: [...document.querySelectorAll('.prl-spot-editor button')]
+      .some((b) => tidy(b.textContent) === 'Add opponent'),
+  };
+})()`;
+
+// Focuses the first or last editor button whose name matches, for a real Enter. Returns its name or null.
+function focusSpotButton(page, scope, pattern, which) {
+  return page.evaluate(
+    `(() => {
+      const named = (b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\\s+/gu, ' ').trim();
+      const wanted = new RegExp(${JSON.stringify(pattern.source)}, ${JSON.stringify(pattern.flags)});
+      const found = [...document.querySelectorAll(${JSON.stringify(`${scope} button`)})]
+        .filter((b) => wanted.test(named(b)));
+      const button = ${which === 'last' ? 'found.at(-1)' : 'found[0]'};
+      if (button === undefined) return null;
+      button.focus();
+      return named(button);
+    })()`,
+  );
+}
+
+async function pressSpotButton(page, action, scope, pattern, which) {
+  const before = await page.evaluate(SPOT_EDITOR_STATE_JS);
+  const pressed = await focusSpotButton(page, scope, pattern, which);
+  if (pressed === null) return { action, pressed: null, before: before.opponents };
+  await page.press('Enter');
+  await page.settle(300);
+  const after = await page.evaluate(SPOT_EDITOR_STATE_JS);
+  return { action, pressed, before: before.opponents, ...after };
+}
+
+// Arrow keys, not clicks, so the radio change runs through the keyboard path a reader uses.
+async function markEveryHandNotModelled(page) {
+  const count = await page.evaluate(`document.querySelectorAll('.prl-spot-editor__kinds').length`);
+  for (let seat = 0; seat < count; seat += 1) {
+    for (let press = 0; press < 3; press += 1) {
+      const kind = await page.evaluate(
+        `(() => {
+          const group = document.querySelectorAll('.prl-spot-editor__kinds')[${seat}];
+          const checked = group?.querySelector('input[type="radio"]:checked') ?? null;
+          checked?.focus();
+          return checked?.value ?? null;
+        })()`,
+      );
+      if (kind === null || kind === 'none') break;
+      await page.press('ArrowRight');
+    }
+  }
+  return page.evaluate(
+    `[...document.querySelectorAll('.prl-spot-editor__kinds input[type="radio"]:checked')].map((r) => r.value)`,
+  );
+}
+
+// The card picker has "Remove card" buttons too.
+const OPPONENT = '.prl-spot-editor__opponent';
+
+async function gatherSpotEditor(page) {
+  const ready = await waitInPage(
+    page,
+    `document.querySelector('.prl-spot-editor button[aria-disabled="false"]') !== null`,
+    10,
+  );
+  const steps = [];
+  if (ready) {
+    steps.push(await pressSpotButton(page, 'remove', OPPONENT, /^Remove \S/u, 'last'));
+    steps.push(await pressSpotButton(page, 'remove', OPPONENT, /^Remove \S/u, 'first'));
+    for (let add = 0; add < 5 && (await page.evaluate(SPOT_EDITOR_STATE_JS)).canAdd; add += 1) {
+      steps.push(await pressSpotButton(page, 'add', '.prl-spot-editor', /^Add opponent$/u, 'first'));
+    }
+  }
+  if (!ready) return { spotReady: false, spotSteps: steps, spotSave: null };
+  const kinds = await markEveryHandNotModelled(page);
+  const pressed = await focusSpotButton(page, '.prl-spot-editor', /^Save$/u, 'first');
+  if (pressed !== null) {
+    await page.press('Enter');
+    await page.settle(300);
+  }
+  const state = await page.evaluate(SPOT_EDITOR_STATE_JS);
+  const errors = await page.evaluate(
+    `[...document.querySelectorAll('.prl-spot-editor .prl-field__error')]
+       .map((p) => (p.textContent ?? '').replace(/\\s+/gu, ' ').trim())
+       .filter((text) => text !== '')`,
+  );
+  let focused = null;
+  if (state.focus !== null) {
+    await page.evaluate(`document.activeElement.setAttribute('data-prl-ax-focus', '1')`);
+    const found = await page.axFor('[data-prl-ax-focus="1"]');
+    await page.evaluate(
+      `document.querySelectorAll('[data-prl-ax-focus]').forEach((el) => el.removeAttribute('data-prl-ax-focus'))`,
+    );
+    const node = found[0]?.node ?? null;
+    const text = (value) =>
+      String(value ?? '')
+        .replace(/\s+/gu, ' ')
+        .trim();
+    focused = {
+      ...state.focus,
+      role: text(node?.role?.value),
+      name: text(node?.name?.value),
+      description: text(node?.description?.value),
+    };
+  }
+  return {
+    spotReady: true,
+    spotSteps: steps,
+    spotSave: { kinds, pressed, errors, status: state.status, focus: focused },
+  };
+}
+
+const describeStep = (step) => `${step.action} "${step.pressed}" (${step.before} to ${step.opponents})`;
+
+const SPOT_EDITOR_CHECKS = [
+  {
+    id: 'SE1',
+    what: 'Remove opponent, and Add opponent at the five-seat cap, leave the caret inside the editor',
+    decide: (e) => {
+      if (e.spotReady !== true) return fail('the spot editor never finished reading storage');
+      const steps = e.spotSteps ?? [];
+      const unpressed = steps.find((step) => step.pressed === null);
+      if (unpressed !== undefined) return fail(`there was no ${unpressed.action} button to press`);
+      const removes = steps.filter((step) => step.action === 'remove');
+      const adds = steps.filter((step) => step.action === 'add');
+      if (removes.length < 2 || adds.length < 1) {
+        return fail(`${removes.length} remove and ${adds.length} add press(es); the walk needs both`);
+      }
+      const missed = steps.find((step) => step.opponents !== step.before + (step.action === 'add' ? 1 : -1));
+      if (missed !== undefined) {
+        return fail(`${describeStep(missed)}: the key never landed, so where the caret went proves nothing`);
+      }
+      const atCap = adds.at(-1);
+      if (atCap.canAdd !== false)
+        return fail('Add opponent never reached the cap, so its unmount was not tried');
+      const dropped = steps.filter((step) => step.focus === null || step.focus.inEditor !== true);
+      if (dropped.length > 0) {
+        const where = (step) =>
+          step.focus === null ? 'the document' : `"${step.focus.name}" outside the editor`;
+        return fail(
+          `${dropped.map((step) => `${describeStep(step)} left the caret on ${where(step)}`).join('; ')}. ` +
+            'A keyboard reader starts again from the top of the page',
+        );
+      }
+      return pass(steps.map((step) => `${describeStep(step)} to "${step.focus.name}"`).join('; '));
+    },
+  },
+  {
+    id: 'SE2',
+    what: "each Remove and Add opponent press is said in the editor's status region",
+    decide: (e) => {
+      const steps = (e.spotSteps ?? []).filter((step) => step.pressed !== null);
+      if (steps.length === 0) return fail('no opponent was removed or added');
+      const silent = steps.find(
+        (step) => !(step.action === 'add' ? /^Added \S.*\.$/u : /^Removed \S.*\.$/u).test(step.status ?? ''),
+      );
+      if (silent !== undefined) {
+        return fail(`${describeStep(silent)} left the status region saying "${silent.status ?? ''}"`);
+      }
+      return pass(steps.map((step) => `"${step.status}"`).join(', '));
+    },
+  },
+];
+
 // One entry per page visit, in the order the certification document walks them.
 export const ASSERTION_ROUTES = [
   { key: 'global', title: 'Global (G1–G10)', path: '/', gather: gatherGlobal, checks: GLOBAL_CHECKS },
@@ -4211,6 +4387,15 @@ export const ASSERTION_ROUTES = [
     checks: SCENARIO_CHECKS,
   },
   {
+    // No row in the certification document covers the editor, so these checks stay out of ASSERTION_IDS.
+    key: 'spot-editor',
+    title: 'J4 Scenario Lab, the spot editor (not a certification row)',
+    path: '/lab/spots/edit?from=fl-same-cards-under-the-gun',
+    certified: false,
+    gather: gatherSpotEditor,
+    checks: SPOT_EDITOR_CHECKS,
+  },
+  {
     key: 'legends',
     title: 'J5 AI Legends',
     path: '/legends',
@@ -4251,6 +4436,6 @@ export const ASSERTION_ROUTES = [
 ];
 
 // `screen-reader-certify.test.mjs` asserts this equals the rows the document marks `auto`.
-export const ASSERTION_IDS = ASSERTION_ROUTES.flatMap((route) =>
-  route.checks.map((check) => check.id),
-).sort();
+export const ASSERTION_IDS = ASSERTION_ROUTES.filter((route) => route.certified !== false)
+  .flatMap((route) => route.checks.map((check) => check.id))
+  .sort();

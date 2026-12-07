@@ -211,6 +211,10 @@ function statusText(state: ReportState): string {
   return 'Up to date';
 }
 
+function seatLegend(opponent: OpponentDraft, index: number): string {
+  return opponent.name.trim() === '' ? `Opponent ${index + 1}` : opponent.name.trim();
+}
+
 function OpponentFields(props: {
   readonly opponent: OpponentDraft;
   readonly index: number;
@@ -221,7 +225,7 @@ function OpponentFields(props: {
 }): ReactElement {
   const { opponent, index, removable, errors, onChange, onRemove } = props;
   const key = (field: OpponentField): FieldKey => opponentField(opponent.key, field);
-  const legend = opponent.name.trim() === '' ? `Opponent ${index + 1}` : opponent.name.trim();
+  const legend = seatLegend(opponent, index);
   const err = (field: Parameters<typeof opponentField>[1]): string | undefined =>
     errors.get(opponentField(opponent.key, field));
   return (
@@ -278,7 +282,13 @@ function OpponentFields(props: {
         onChange={(change) => onChange(change, 'range')}
       />
       {removable ? (
-        <Button size="sm" variant="ghost" onClick={onRemove} aria-label={`Remove ${legend}`}>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={onRemove}
+          aria-label={`Remove ${legend}`}
+          data-remove={opponent.key}
+        >
           Remove
         </Button>
       ) : null}
@@ -652,12 +662,15 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const [said, setSaid] = useState<Said | null>(null);
   // Set by Load or Keep, whose buttons unmount, so the caret lands on Save rather than <body>.
   const [focusSave, setFocusSave] = useState<object | null>(null);
+  // Remove and Add at the cap unmount the button pressed; `null` lands on Add opponent.
+  const [caret, setCaret] = useState<{ readonly selector: string | null } | null>(null);
   const [touched, setTouched] = useState<ReadonlySet<FieldKey>>(() => new Set());
   const [submitted, setSubmitted] = useState(false);
   const resolved = useRef(false);
   const keepRef = useRef<HTMLButtonElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const removalRef = useRef<HTMLButtonElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
   const leavingRef = useRef<HTMLAnchorElement>(null);
   const rescue = useFocusRescue();
   const cardsErrorId = useId();
@@ -698,6 +711,16 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   useEffect(() => {
     if (focusSave !== null) saveRef.current?.focus();
   }, [focusSave]);
+
+  // After the render, so the new seat's field exists and a table-level error already describes its target.
+  useEffect(() => {
+    if (caret === null) return;
+    const found =
+      caret.selector === null
+        ? null
+        : document.querySelector<HTMLElement>(`.prl-spot-editor ${caret.selector}`);
+    (found ?? addRef.current)?.focus({ preventScroll: true });
+  }, [caret]);
 
   const validation = validateDraft(draft);
   const errors: FieldErrors = validation.ok ? new Map() : validation.errors;
@@ -761,6 +784,35 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   };
 
   const announce = (message: string): void => setPickerStatus((current) => repeated(current, message));
+
+  // Not through `change`, whose reset would make a repeated sentence identical to the last and unsaid.
+  const editSeats = (next: SpotDraft, sentence: string, selector: string | null): void => {
+    setDraft(next);
+    say(sentence);
+    setCaret({ selector });
+  };
+
+  const removeSeat = (index: number): void => {
+    const gone = draft.opponents[index];
+    if (gone === undefined) return;
+    const before = draft.opponents[index - 1];
+    const next = removeOpponent(draft, gone.key);
+    // The previous seat keeps its Remove button only while two or more seats are left.
+    const stays = before !== undefined && next.opponents.length > 1;
+    editSeats(next, `Removed ${seatLegend(gone, index)}.`, stays ? `[data-remove="${before.key}"]` : null);
+  };
+
+  const addSeat = (): void => {
+    const next = addOpponent(draft);
+    const added = next.opponents.at(-1);
+    if (next === draft || added === undefined) return;
+    const index = next.opponents.length - 1;
+    editSeats(
+      next,
+      `Added ${seatLegend(added, index)}.`,
+      `[data-field="${opponentField(added.key, 'name')}"]`,
+    );
+  };
 
   const written = (result: WriteResult, success: string): boolean => {
     say(result.ok ? success : refusalSentence(result.reason));
@@ -973,7 +1025,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
                             field === null ? null : opponentField(opponent.key, field),
                           )
                         }
-                        onRemove={() => change(removeOpponent(draft, opponent.key))}
+                        onRemove={() => removeSeat(index)}
                       />
                     </li>
                   ))}
@@ -986,7 +1038,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
                   </p>
                 ) : null}
                 {draft.opponents.length < MAX_OPPONENTS ? (
-                  <Button size="sm" onClick={() => change(addOpponent(draft))}>
+                  <Button size="sm" ref={addRef} onClick={addSeat}>
                     Add opponent
                   </Button>
                 ) : (

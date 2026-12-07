@@ -47,8 +47,11 @@ describe('the registry itself', () => {
   it('is well formed, and every check names an assertion exactly once', () => {
     assert.ok(everyCheck.length >= 40, `only ${everyCheck.length} checks in the registry`);
     assert.equal(new Set(ASSERTION_IDS).size, ASSERTION_IDS.length, 'an assertion ID is checked twice');
-    for (const check of everyCheck) {
+    const certified = ASSERTION_ROUTES.filter((route) => route.certified !== false).flatMap((r) => r.checks);
+    for (const check of certified) {
       assert.match(check.id, /^(G\d+|J\d+\.\d+)$/u, `"${check.id}" is not an assertion ID from the document`);
+    }
+    for (const check of everyCheck) {
       assert.ok(typeof check.what === 'string' && check.what.length > 20, `${check.id} has no useful label`);
       assert.equal(typeof check.decide, 'function', `${check.id} has no decide()`);
     }
@@ -57,6 +60,22 @@ describe('the registry itself', () => {
       assert.equal(typeof route.gather, 'function', `${route.key} has no gather()`);
       assert.ok(route.checks.length > 0, `${route.key} carries no checks`);
     }
+  });
+});
+
+describe('the checks kept out of the certification mapping', () => {
+  // `certified: false` drops a route from ASSERTION_IDS, so a certified row moved under it would leave the
+  // document claiming a check that `screen-reader-certify.test.mjs` no longer holds it to.
+  it('are exactly the spot editor ones, and none takes a certification ID (REGRESSION)', () => {
+    const outside = ASSERTION_ROUTES.filter((route) => route.certified === false);
+    assert.deepEqual(
+      outside.map((route) => route.key),
+      ['spot-editor'],
+    );
+    const ids = outside.flatMap((route) => route.checks.map((check) => check.id));
+    assert.deepEqual(ids, ['SE1', 'SE2']);
+    for (const id of ids) assert.ok(!ASSERTION_IDS.includes(id), `${id} is in ASSERTION_IDS`);
+    assert.equal(ASSERTION_IDS.length, everyCheck.length - ids.length);
   });
 });
 
@@ -169,6 +188,9 @@ describe('NEGATIVE CONTROL — every check refuses a page that produced nothing'
     narrowed: {},
     emptied: {},
     background: null,
+    spotReady: false,
+    spotSteps: [],
+    spotSave: null,
   };
 
   for (const check of everyCheck) {
@@ -2183,5 +2205,62 @@ describe('NEGATIVE CONTROL — the live-hand fixture, from either state /play op
 
   it('says no hand was played when none was needed, rather than claiming one', () => {
     assert.equal(describeDrives([]), 'a hand already in this session, none played for it');
+  });
+});
+
+describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a table-level error', () => {
+  const inEditor = (name) => ({ tag: 'BUTTON', name, inEditor: true });
+  const step = (action, before, opponents, focus, status, canAdd = true) => ({
+    action,
+    pressed: action === 'add' ? 'Add opponent' : 'Remove Cutoff',
+    before,
+    opponents,
+    focus,
+    status,
+    canAdd,
+  });
+  const ERROR = 'At least one opponent needs a range or cards, so there is a hand to compare against.';
+  // As measured on the fixed build.
+  const clean = {
+    spotReady: true,
+    spotSteps: [
+      step('remove', 5, 4, inEditor('Remove Hijack'), 'Removed Cutoff.'),
+      step('remove', 4, 3, inEditor('Add opponent'), 'Removed Button.'),
+      step('add', 3, 4, { tag: 'INPUT', name: 'Name', inEditor: true }, 'Added Opponent 4.'),
+      step('add', 4, 5, { tag: 'INPUT', name: 'Name', inEditor: true }, 'Added Opponent 5.', false),
+    ],
+    spotSave: {
+      kinds: ['none', 'none', 'none', 'none', 'none'],
+      pressed: 'Save',
+      errors: [ERROR],
+      status: `Not saved. ${ERROR}`,
+      focus: { tag: 'INPUT', inEditor: true, role: 'radio', name: 'Not modelled', description: ERROR },
+    },
+  };
+  const withStep = (index, change) => ({
+    ...clean,
+    spotSteps: clean.spotSteps.map((s, i) => (i === index ? { ...s, ...change } : s)),
+  });
+
+  it('passes the page as measured after the fix', () => {
+    for (const id of ['SE1', 'SE2']) assert.equal(checkFor(id).decide(clean).ok, true, id);
+  });
+
+  it('SE1 refuses the caret on the document after Remove, or after Add at the cap', () => {
+    assert.ok(refuses(checkFor('SE1'), withStep(0, { focus: null })));
+    assert.ok(refuses(checkFor('SE1'), withStep(3, { focus: null })));
+    assert.ok(refuses(checkFor('SE1'), withStep(1, { focus: { tag: 'A', name: 'Skip', inEditor: false } })));
+  });
+
+  it('SE1 refuses a walk whose key never landed or never reached the cap', () => {
+    assert.ok(refuses(checkFor('SE1'), withStep(0, { opponents: 5 })));
+    assert.ok(refuses(checkFor('SE1'), withStep(3, { canAdd: true })));
+    assert.ok(refuses(checkFor('SE1'), { ...clean, spotSteps: clean.spotSteps.slice(0, 2) }));
+    assert.ok(refuses(checkFor('SE1'), withStep(2, { pressed: null })));
+  });
+
+  it('SE2 refuses a press that left the status region empty or saying the wrong thing', () => {
+    assert.ok(refuses(checkFor('SE2'), withStep(0, { status: '' })));
+    assert.ok(refuses(checkFor('SE2'), withStep(3, { status: 'Removed Opponent 5.' })));
   });
 });
