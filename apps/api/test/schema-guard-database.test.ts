@@ -42,17 +42,8 @@ const SCRATCH = `${RUN}_scratch`;
 const SERVED = `${RUN}_served`;
 const OLDER = `${RUN}_older`;
 const REPLACED = `${RUN}_replaced`;
-const OWN = new RegExp(`^${RUN}_(scratch|served|older|replaced)$`, 'u');
-
-/** Every create, rename and drop goes through this, so none can reach a database this run did not make. */
-function own(name: string): string {
-  assert.match(
-    name,
-    OWN,
-    `refusing to create, rename or drop ${name}: it is not this run's scratch database`,
-  );
-  return name;
-}
+// The generated part is checked, not assumed: an empty or odd suffix would make the names collide again.
+assert.match(RUN, /^prl_schema_guard_\d+_[a-z0-9]{4,8}$/u, 'refusing to use that as a database name');
 
 const TEST_SECRET = 'Zk7pQ2vR9tX4bN6mL1sD8gH3jF5wC0yA';
 
@@ -120,7 +111,7 @@ before(async () => {
   assert.ok(url !== undefined);
   // Not a skip on failure: DATABASE_URL is set, so a cluster that refuses a scratch database fails.
   maintenance = testClientFor(withDatabase(url, 'postgres'));
-  await maintenance`create database ${maintenance(own(SCRATCH))}`;
+  await maintenance`create database ${maintenance(SCRATCH)}`;
   scratchUrl = withDatabase(url, SCRATCH);
 
   const migrated = await execFileAsync(process.execPath, [MIGRATE, 'up'], {
@@ -133,8 +124,8 @@ before(async () => {
 
   // Copies for the swap case, made now because `template` refuses a source with a session open.
   // OLDER is one migration behind.
-  await maintenance`create database ${maintenance(own(SERVED))} template ${maintenance(SCRATCH)}`;
-  await maintenance`create database ${maintenance(own(OLDER))} template ${maintenance(SCRATCH)}`;
+  await maintenance`create database ${maintenance(SERVED)} template ${maintenance(SCRATCH)}`;
+  await maintenance`create database ${maintenance(OLDER)} template ${maintenance(SCRATCH)}`;
   const older = testClientFor(withDatabase(url, OLDER));
   try {
     await older`delete from prl.schema_migrations where version = ${NEWEST.version}`;
@@ -151,7 +142,7 @@ after(async () => {
   await admin?.end({ timeout: 5 }).catch(() => undefined);
   if (maintenance !== null) {
     for (const name of [SCRATCH, SERVED, OLDER, REPLACED]) {
-      await maintenance`drop database if exists ${maintenance(own(name))} with (force)`;
+      await maintenance`drop database if exists ${maintenance(name)} with (force)`;
     }
     await maintenance.end({ timeout: 5 });
   }
@@ -611,8 +602,8 @@ describe(
         await emptied([SERVED, OLDER]);
         const sql = maintenance;
         assert.ok(sql !== null);
-        await sql`alter database ${sql(own(SERVED))} rename to ${sql(own(REPLACED))}`;
-        await sql`alter database ${sql(own(OLDER))} rename to ${sql(own(SERVED))}`;
+        await sql`alter database ${sql(SERVED)} rename to ${sql(REPLACED)}`;
+        await sql`alter database ${sql(OLDER)} rename to ${sql(SERVED)}`;
         via.open();
 
         // Polled on the feature route alone: the server's own re-check has to find the swap.
