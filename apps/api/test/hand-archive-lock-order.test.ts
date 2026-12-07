@@ -266,58 +266,60 @@ describe('the hand archive against concurrent lockers of prl.users', { skip: DB_
     }
   });
 
-  it('the enrolment CLI locks a class list in userLockOrder, not list order', async () => {
-    const { holder } = ready();
-    const { lo, hi } = await learners(holder);
-    const adminUrl = adminDatabaseUrl();
-    assert.ok(adminUrl !== undefined, 'the CLI writes as the migrating identity');
-    const cohortKey = `lock-order-${newRoomId().slice(-8).toLowerCase()}`;
-    created.cohortKeys.push(cohortKey);
-    await withAdminSql((admin) =>
-      admin.begin((tx) =>
-        createCohort(tx, { key: cohortKey, name: 'Lock order probe', startsAt: new Date('2099-03-01') }),
-      ),
-    );
-
-    const locker = await holder.reserve();
-    let cli: Promise<{ code: number | null; output: string }> | null = null;
-    let hiWhileBlocked: string;
-    try {
-      await locker`begin`;
-      const [{ pid } = { pid: 0 }] = await locker<{ pid: number }[]>`select pg_backend_pid() as pid`;
-      await locker`select id from prl.users where id = ${lo} for update`;
-      // The class list names the higher id first.
-      cli = run(
-        [
-          'revoke',
-          '--cohort',
-          cohortKey,
-          '--by',
-          'Lock order probe',
-          '--reason',
-          'lock order probe',
-          '--user',
-          hi,
-          '--user',
-          lo,
-        ],
-        adminUrl,
+  const commands = [
+    {
+      command: 'revoke',
+      args: ['--reason', 'lock order probe'],
+      outcome: /0 revoked, 2 had nothing to revoke/u,
+    },
+    { command: 'grant', args: ['--reference', 'PO-lock-order'], outcome: /2 granted, 0 already enrolled/u },
+  ] as const;
+  for (const { command, args, outcome } of commands) {
+    it(`the enrolment CLI's ${command} locks a class list in userLockOrder, not list order`, async () => {
+      const { holder } = ready();
+      const { lo, hi } = await learners(holder);
+      const adminUrl = adminDatabaseUrl();
+      assert.ok(adminUrl !== undefined, 'the CLI writes as the migrating identity');
+      const cohortKey = `lock-order-${newRoomId().slice(-8).toLowerCase()}`;
+      created.cohortKeys.push(cohortKey);
+      await withAdminSql((admin) =>
+        admin.begin((tx) =>
+          createCohort(tx, { key: cohortKey, name: 'Lock order probe', startsAt: new Date('2099-03-01') }),
+        ),
       );
-      await untilBlockedBy(holder, pid);
-      hiWhileBlocked = await tryLock(
-        holder,
-        (tx) => tx`select id from prl.users where id = ${hi} for update nowait`,
-      );
-    } finally {
-      await locker`rollback`;
-      locker.release();
-    }
 
-    assert.equal(hiWhileBlocked, 'free', 'blocked on the lower id, the CLI holds no lock on the higher one');
-    const done = await cli;
-    assert.equal(done?.code, 0, done?.output);
-    assert.match(done?.output ?? '', /0 revoked, 2 had nothing to revoke/u);
-  });
+      const locker = await holder.reserve();
+      let cli: Promise<{ code: number | null; output: string }> | null = null;
+      let hiWhileBlocked: string;
+      try {
+        await locker`begin`;
+        const [{ pid } = { pid: 0 }] = await locker<{ pid: number }[]>`select pg_backend_pid() as pid`;
+        await locker`select id from prl.users where id = ${lo} for update`;
+        // The class list names the higher id first.
+        cli = run(
+          [command, '--cohort', cohortKey, '--by', 'Lock order probe', ...args, '--user', hi, '--user', lo],
+          adminUrl,
+        );
+        await untilBlockedBy(holder, pid);
+        hiWhileBlocked = await tryLock(
+          holder,
+          (tx) => tx`select id from prl.users where id = ${hi} for update nowait`,
+        );
+      } finally {
+        await locker`rollback`;
+        locker.release();
+      }
+
+      assert.equal(
+        hiWhileBlocked,
+        'free',
+        'blocked on the lower id, the CLI holds no lock on the higher one',
+      );
+      const done = await cli;
+      assert.equal(done?.code, 0, done?.output);
+      assert.match(done?.output ?? '', outcome);
+    });
+  }
 });
 
 function run(args: readonly string[], url: string): Promise<{ code: number | null; output: string }> {
