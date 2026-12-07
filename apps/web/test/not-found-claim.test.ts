@@ -41,7 +41,7 @@ describe('the 404 says truthfully where the rest of the app is', () => {
   });
 
   it('sends a reader to the foot of the page only for pages the footer links', () => {
-    if (!/\bfoot of (?:the|this) page\b/iu.test(said)) return;
+    if (!/\bare linked at the foot of this page\b/iu.test(said)) return;
     const footerLinks = hrefs(footer);
     const missing = ELSEWHERE.filter((href) => !listed.has(href) && !footerLinks.has(href));
     assert.deepEqual(missing, [], 'pages the 404 points to the footer for, which the footer does not link');
@@ -52,6 +52,10 @@ describe('the 404 says truthfully where the rest of the app is', () => {
   it('accounts for every page it does not list itself', () => {
     const unlisted = ELSEWHERE.filter((href) => !listed.has(href));
     if (unlisted.length === 0) return;
-    assert.match(said, /\bfoot of (?:the|this) page\b/iu, `${unlisted.join(', ')} are not on the 404`);
+    assert.match(
+      said,
+      /\bare linked at the foot of this page\b/iu,
+      `${unlisted.join(', ')} are not on the 404`,
+    );
   });
 });
