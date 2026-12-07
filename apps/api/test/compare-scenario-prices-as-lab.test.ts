@@ -22,7 +22,7 @@ const { scenarioToPlayerView } = (await import(
   new URL('../../web/src/lib/scenario-view.ts', import.meta.url).href
 )) as { readonly scenarioToPlayerView: (scenario: Scenario) => LabTable | null };
 
-/** The scenarios whose hero already has chips in this street, which the comparison once priced at 0. */
+/** The scenarios whose hero already has chips in this street: the ones a zero there would misprice. */
 const HERO_IN = [
   'fl-big-blind-option-limped-pot',
   'fl-heads-up-blind-reversal',

@@ -360,8 +360,5 @@ export interface CompareProfilesResponse {
    * The spot the route priced, written back from what it built, so a page names that spot rather than
    * re-deriving a scenario. Optional only because `compareProfilesOnSpot` returns the rest; the route sets it.
    */
-  readonly spot?: NonNullable<CompareProfilesRequest['situation']> & {
-    /** Hero's chips already in this street, inside `pot`. Absent when there are none. */
-    readonly heroCommittedThisStreet?: number;
-  };
+  readonly spot?: NonNullable<CompareProfilesRequest['situation']>;
 }

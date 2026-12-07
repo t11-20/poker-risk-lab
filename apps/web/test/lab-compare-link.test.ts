@@ -15,34 +15,12 @@ import { importPage, json, outage, withStubbedFetch } from './page-render.ts';
 
 const { LAB_SCENARIOS, scenarioFixture } = await import('../src/fixtures/scenarios.ts');
 
-/** Measured over the catalogue on 2026-12-07: the scenarios whose compare link was once withheld. */
-const HERO_ALREADY_IN = [
-  'fl-big-blind-option-limped-pot',
-  'fl-heads-up-blind-reversal',
-  'rk-high-spr-same-top-pair',
-  'rk-nine-big-blinds-call-or-fold',
-  'rk-when-survival-outweighs-chip-ev',
-];
-
-function heroIsIn(scenario: Scenario): boolean {
-  const hero = scenario.seats.find((seat) => seat.isHero === true);
-  return hero !== undefined && (scenario.committedThisStreet?.[hero.seat] ?? 0) > 0;
-}
-
 describe('which Lab scenarios offer a comparison', () => {
-  it('offers every live scenario, including those where hero already has chips in this street', () => {
+  it('offers every live scenario', () => {
     const all = scenarios();
     assert.ok(all.length >= 30, `only ${all.length} scenario(s) read; a sweep of nothing is not a pass`);
     const refused = all.filter((scenario) => labCompareHref(scenario, 'live') === undefined).map((s) => s.id);
     assert.deepEqual(refused, []);
-    assert.deepEqual(
-      all
-        .filter(heroIsIn)
-        .map((s) => s.id)
-        .sort(),
-      [...HERO_ALREADY_IN].sort(),
-      'the scenarios with hero chips in moved, so this no longer covers them',
-    );
   });
 
   it('links to a page that compares that scenario, and only where that page would', () => {

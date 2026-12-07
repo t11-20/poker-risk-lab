@@ -368,9 +368,7 @@ describe('what the compare page draws', () => {
 
   it('compares a scenario with hero’s chips already in, and keeps it through both forms', async () => {
     const id = 'rk-high-spr-same-top-pair';
-    const { html, posts } = await renderCompare({ scenario: id }, () =>
-      live({ ...ECHOED, heroCommittedThisStreet: 55 }),
-    );
+    const { html, posts } = await renderCompare({ scenario: id }, () => live(ECHOED));
     assert.equal(posts.length, 1, 'no comparison was requested for it');
     const body = posts[0]?.body as Record<string, unknown>;
     assert.equal(body['scenarioId'], id);

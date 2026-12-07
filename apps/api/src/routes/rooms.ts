@@ -478,10 +478,6 @@ export function createRoomRoutes(options: RoomRoutesOptions = {}): FastifyPlugin
             board: cardsToString(spot.board),
             pot: spot.pot,
             toCall: spot.toCall,
-            // Only when set, so a spot with nothing in yet echoes the bytes it always did.
-            ...((spot.heroCommittedThisStreet ?? 0) > 0
-              ? { heroCommittedThisStreet: spot.heroCommittedThisStreet }
-              : {}),
             heroStack: spot.heroStack,
             opponentStack: spot.opponentStack,
             bigBlind: spot.bigBlind,

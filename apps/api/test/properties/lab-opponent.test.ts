@@ -98,8 +98,8 @@ describe('property P04: a Lab spot is priced against the live seat that made the
       assert.ok(hero !== undefined, scenario.id);
       const chips = Object.values(scenario.committedThisStreet ?? {}).reduce((sum, value) => sum + value, 0);
       const heroIn = scenario.committedThisStreet?.[hero.seat] ?? 0;
-      // A request's situation cannot carry hero's chips in this street, so that spot is built in process,
-      // which `compare-off-loop.test.ts` holds to the route's bytes.
+      // A request's situation cannot carry hero's chips in this street, so that spot is built in process;
+      // this property is what holds the route, reached by scenario id, to it.
       const inProcess = (opponentStack: number): string =>
         JSON.stringify(
           compareProfilesOnSpot({

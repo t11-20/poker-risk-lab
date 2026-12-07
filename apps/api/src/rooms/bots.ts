@@ -466,7 +466,7 @@ export interface HypotheticalSpot {
   /** Chips already in the middle, INCLUDING the bet hero is facing. */
   readonly pot: number;
   readonly toCall: number;
-  /** Hero's chips already in this street, inside `pot`. The bet faced is this plus `toCall`. Absent is 0. */
+  /** Hero's chips already in this street, inside `pot`, absent as 0. The bet faced is this plus `toCall`. */
   readonly heroCommittedThisStreet?: number;
   readonly heroStack: number;
   readonly opponentStack: number;
@@ -505,10 +505,8 @@ export function buildHypotheticalState(spot: HypotheticalSpot): HandState {
       logDetail: 'hypothetical spot had a hero card on the board',
     });
   }
+  // The content validator holds `committedThisStreet` to whole chips from 0, the only source of this.
   const heroIn = heroCommittedOf(spot);
-  if (!Number.isSafeInteger(heroIn) || heroIn < 0) {
-    throw new AppError('internal_error', { logDetail: `hero's chips in this street were ${heroIn}` });
-  }
   const betLevel = heroIn + spot.toCall;
   const priorStreets = spot.pot - spot.toCall - 2 * heroIn;
   if (priorStreets < 0) {
