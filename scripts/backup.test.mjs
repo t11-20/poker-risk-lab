@@ -1497,7 +1497,8 @@ describe('a create that fails before its manifest', () => {
         const listed = box.backup(['list']);
         assert.match(listed.output, /good {8}1/);
         assert.match(listed.output, /PASS inventory read/);
-        await assertFallback(box, mode, 3);
+        // The passing run's dump and manifest; the failing run may be refused at its .partial before link().
+        await assertFallback(box, mode, 2);
       } finally {
         await box.cleanup();
       }
