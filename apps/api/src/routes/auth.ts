@@ -127,8 +127,8 @@ export interface AuthRoutesOptions {
   readonly store?: AuthStore;
   /** Injected by tests. */
   readonly relyingParty?: OidcRelyingParty;
-  /** Live tables a units reset must restack (see `POST /me/units/reset`). */
-  readonly tables?: Pick<RoomRegistry, 'restackForUnitsReset'>;
+  /** Live tables a units reset restacks and an erasure leaves (`POST /me/units/reset`, `/me/delete`). */
+  readonly tables?: Pick<RoomRegistry, 'restackForUnitsReset' | 'evictErasedUser'>;
 }
 
 /**
@@ -595,6 +595,13 @@ export function createAuthRoutes(options: AuthRoutesOptions = {}): FastifyPlugin
           throw new AppError('not_authenticated', {
             logDetail: 'account deletion found no such account; the session outlived its user row',
           });
+        }
+        // After the commit, so a seat can never be freed for an account that still exists. A failure is
+        // logged, not answered: the erasure has happened and a 500 would tell the learner it had not.
+        try {
+          await tables.evictErasedUser(session.user.id);
+        } catch (error) {
+          request.log.error({ err: error }, 'an erased account could not be taken out of its live tables');
         }
         // No user id, name or counts in the log.
         request.log.info({ userKind: session.user.kind }, 'account erased at the learner request');

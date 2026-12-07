@@ -10,7 +10,7 @@
  */
 
 import type { RoomMember, RoomSummary } from '@prl/contracts';
-import type { BlindPositions, RandomSource, TableConfig } from '@prl/poker-engine';
+import type { BlindPositions, HandResult, RandomSource, TableConfig } from '@prl/poker-engine';
 import { createSecureRandom, orderFrom } from '@prl/poker-engine';
 import { getSql } from '../db.ts';
 import { AppError } from '../errors.ts';
@@ -260,6 +260,23 @@ export function postgresRoomStore(sql: () => Db): RoomStore {
   };
 }
 
+/**
+ * Nulls an erased learner's `playerId`, the shape `usersRepository.deleteAccount` gives the hands
+ * it finds already settled. The seat number still identifies the entry, and no reader of a stored result
+ * reads `playerId`, which the engine types as a string; hence the cast.
+ */
+function withoutErased(archived: ArchivedResult, erased: ReadonlySet<string>): ArchivedResult {
+  if (erased.size === 0) return archived;
+  const detach = <T extends { readonly playerId: string }>(entry: T): T =>
+    erased.has(entry.playerId) ? { ...entry, playerId: null as unknown as string } : entry;
+  const result: HandResult = {
+    ...archived.result,
+    showdowns: archived.result.showdowns.map(detach),
+    awards: archived.result.awards.map(detach),
+  };
+  return { ...archived, result };
+}
+
 /** One room, live: its record, its members, its table and its bots. */
 export class LiveRoom {
   readonly record: RoomRecord;
@@ -284,6 +301,11 @@ export class LiveRoom {
    * membership it was dealt to, so its settled stack is not written onto the new one.
    */
   private readonly rejoinedMidHand = new Set<string>();
+  /**
+   * Learners whose account was erased while this room was live. A hand they were dealt into settles
+   * after the erasure, so its stored result must not name them. Ids are never reused.
+   */
+  private readonly erased = new Set<string>();
   private readonly releaseSeat: ((userId: string) => Promise<void>) | null;
   private unsubscribe: (() => void) | null = null;
 
@@ -351,6 +373,10 @@ export class LiveRoom {
    */
   cancelRoomExit(userId: string): void {
     if (this.pendingRoomExit.delete(userId)) this.rejoinedMidHand.add(userId);
+  }
+
+  markErased(userId: string): void {
+    this.erased.add(userId);
   }
 
   /** Resolves once every announced seat release is written. A seat still in a live hand is not waited for. */
@@ -460,7 +486,8 @@ export class LiveRoom {
         if (handId !== null && street !== null && street !== 'complete') {
           await archive.streetAdvanced(handId, street, board);
         }
-        if (result !== null) await archive.handCompleted(result);
+        // Read when the write runs, so a settlement queued before the room was marked is still covered.
+        if (result !== null) await archive.handCompleted(withoutErased(result, this.erased));
         if (settled !== null) {
           await archive.stacksSettled({ roomId: this.record.id, stacks: settled });
         }
@@ -1127,8 +1154,17 @@ export class RoomRegistry {
     if (!(await this.store.closePracticeTable(roomId, ownerUserId))) return false;
     // Again after the close, for a build that read the row before the close committed.
     await this.opening.get(roomId)?.catch(() => undefined);
+    await this.closeLiveAfterHand(roomId, ownerUserId);
+    return true;
+  }
+
+  /**
+   * The live half of closing a room whose row is already closed. A hand in progress is played out with
+   * `leaverId` stood up, as `retirePracticeTables` explains, and the table closes on the settling notice.
+   */
+  private async closeLiveAfterHand(roomId: string, leaverId: string): Promise<void> {
     const live = this.rooms.get(roomId);
-    if (live === undefined) return true;
+    if (live === undefined) return;
     live.record.closed = true;
     if (live.table.handInProgress) {
       // Subscribed BEFORE the stand: in heads-up the reader's fold inside `stand` settles the hand.
@@ -1139,7 +1175,7 @@ export class RoomRegistry {
         queueMicrotask(() => this.close(roomId));
       });
       try {
-        if (live.table.seatOf(ownerUserId) !== null) await live.table.stand(ownerUserId);
+        if (live.table.seatOf(leaverId) !== null) await live.table.stand(leaverId);
       } catch (error) {
         // `stand` runs behind queued work, so a queued bot fold can settle the hand first and make it
         // throw `not_seated`. That outcome is fine, and the subscription above closes the table.
@@ -1149,7 +1185,46 @@ export class RoomRegistry {
       this.close(roomId);
     }
     this.notifyRetired(roomId);
-    return true;
+  }
+
+  /**
+   * Takes an erased learner out of every live room once `deleteAccount` has committed, as a leave would:
+   * a hand they are in folds them at their turn and frees the chair at settlement. Their rows are gone,
+   * so nothing is written for them. Every room they owned was closed by the erasure and closes here as a
+   * retired practice table does, so a room the database calls closed does not keep dealing.
+   */
+  async evictErasedUser(userId: string): Promise<void> {
+    // A build or re-open in flight may have read the row or the roster before the erasure committed.
+    const building = [...this.opening.values(), ...this.ensuring.values()];
+    const evicted = new Set<LiveRoom>();
+    const evictions: Promise<void>[] = [];
+    const evictFrom = (roomId: string, room: LiveRoom): void => {
+      // Every room, not only those that seat them: a hand they left mid-hand may still be settling here.
+      room.markErased(userId);
+      const owned = room.record.ownerUserId === userId;
+      if (owned && evicted.has(room)) return;
+      if (!owned && room.member(userId) === null && room.table.seatOf(userId) === null) return;
+      evicted.add(room);
+      evictions.push(owned ? this.closeLiveAfterHand(roomId, userId) : this.leaveErased(room, userId));
+    };
+    // No await before this loop: a settlement or a deal in the meantime would still see the learner.
+    for (const [roomId, room] of [...this.rooms]) evictFrom(roomId, room);
+    await Promise.allSettled(building);
+    for (const [roomId, room] of [...this.rooms]) evictFrom(roomId, room);
+    const failed = (await Promise.allSettled(evictions)).find((outcome) => outcome.status === 'rejected');
+    if (failed !== undefined) throw failed.reason;
+  }
+
+  /** A leave whose stand is queued before this returns, so no deal queued after it can seat them. */
+  private async leaveErased(room: LiveRoom, userId: string): Promise<void> {
+    room.beginRoomExit(userId);
+    try {
+      if (room.table.seatOf(userId) !== null) await room.table.stand(userId);
+    } catch (error) {
+      // Queued work can settle the hand and free the chair first, which is the outcome wanted.
+      if (!(error instanceof AppError && error.code === 'not_seated')) throw error;
+    }
+    await room.settleSeatReleases();
   }
 
   private notifyRetired(roomId: string): void {
