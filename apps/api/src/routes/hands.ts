@@ -225,8 +225,7 @@ const HAND_ORDERINGS: Readonly<Record<HandSort, HandOrdering>> = {
  * `s.user_id is not null` lets the planner use the partial `hand_seats_user_id_idx`.
  * `max_pot_after` is a lateral join only where the ordering reads it. Elsewhere it is a scalar subquery
  * in the select list, which Postgres evaluates after the sort and limit, so it runs for one page rather
- * than the whole history. A page-first subquery was measured instead and could flip the page plan to a
- * sort of every hand: 9 ms became 1.5 s for a learner whose hands were older than everyone else's.
+ * than the whole history.
  * The `to_char` mask quotes `"T"` and `"Z"` so they are not read as patterns. `US` is microseconds.
  */
 export function handListStatement(sql: Db, query: HandListQuery) {

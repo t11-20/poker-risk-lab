@@ -29,6 +29,8 @@ import {
 announceSkipUnlessDatabase('the hand list pot aggregate tests');
 
 const HAND_COUNT = 45;
+/** A hand with no actions reports its result pots instead, so its fallback must reach the page too. */
+const resultPots = new Map<string, number>();
 const PAGE = 10;
 
 interface Planned {
@@ -140,6 +142,11 @@ before(async () => {
       ],
       startedAt: new Date(planned.key),
     });
+    const pots = played.state.result?.pots ?? [];
+    resultPots.set(
+      planned.id,
+      pots.reduce((total, entry) => total + entry.amount, 0),
+    );
     const pot = planned.pot;
     await insertHand(sql, {
       ...played,
@@ -155,7 +162,7 @@ before(async () => {
     await sql`update prl.hands set started_at = ${planned.key}::text::timestamptz where id = ${planned.id}`;
   }
 
-  const token = 'pager-token-for-the-page-first-tests';
+  const token = 'pager-token-for-the-pot-aggregate-tests';
   const harness = await buildHandsApp({ config, accounts: new Map([[token, accountFor(userId, 'Pager')]]) });
   fixtures = { app: harness.app, cookie: harness.cookieFor(token), userId, roomIds, plan };
 });
@@ -204,7 +211,8 @@ describe('GET /hands pages every ordering exactly as the rule states it', { skip
             `${sort} page ${pages + 1}`,
           );
           for (const [index, planned] of want.entries()) {
-            if (planned.pot !== null) assert.equal(body.hands[index]?.potTotal, planned.pot);
+            const pot = planned.pot ?? resultPots.get(planned.id);
+            assert.equal(body.hands[index]?.potTotal, pot, `${sort} ${planned.id} pot`);
           }
           const last = want[want.length - 1];
           const more = offset + PAGE < expected.length;
