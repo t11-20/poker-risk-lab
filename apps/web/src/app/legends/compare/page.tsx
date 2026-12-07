@@ -5,6 +5,7 @@
  * disclaimers in full on purpose, because each column must read on its own.
  */
 
+import type { CompareProfilesResponse, LegendDifficulty, Scenario } from '@prl/contracts';
 import {
   Button,
   Callout,
@@ -28,6 +29,15 @@ import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
 import { SuitMark } from '@/components/SuitMark.tsx';
 import {
+  COMPARE_SCENARIO_PARAM,
+  type ComparedSpot,
+  decideScenarioComparison,
+  parseCompareTarget,
+  SCENARIO_UNAVAILABLE_SENTENCES,
+  scenarioCaveats,
+} from '@/lib/compare-scenario.ts';
+import type { FallbackReason } from '@/lib/fallback.ts';
+import {
   LEGENDS_COMPARE_PATH,
   LEGENDS_HAND_REVIEW_PATH,
   LEGENDS_PATH,
@@ -43,9 +53,12 @@ import {
 import {
   COMPARE_SITUATION,
   DEFAULT_COMPARE_PROFILE_IDS,
+  type LegendData,
   loadLegendProfiles,
   loadProfileComparison,
+  requestComparison,
 } from '@/lib/legends-data.ts';
+import { NotFoundBody } from '../../not-found.tsx';
 
 export const metadata: Metadata = {
   title: 'One spot, several styles',
@@ -82,12 +95,24 @@ function cards(text: string): readonly number[] {
   return parsed;
 }
 
+interface Shown {
+  readonly comparison: CompareProfilesResponse | null;
+  readonly spot: ComparedSpot | null;
+  readonly live: boolean;
+  readonly sampleReason: FallbackReason | null;
+  /** A requested scenario that was not compared. The sample is never shown in its place. */
+  readonly unavailable: FallbackReason | null;
+}
+
 export default async function ComparePage({
   searchParams,
 }: {
   readonly searchParams: Promise<SearchParams>;
 }): Promise<ReactElement> {
   const query = await searchParams;
+  // Before any fetch, so an id this build can prove is not a scenario costs nothing.
+  const target = parseCompareTarget(query[COMPARE_SCENARIO_PARAM]);
+  if (target.kind === 'missing') return <NotFoundBody />;
   const difficulty = parseDifficulty(query[MATCH_DIFFICULTY_PARAM]);
   // The profile list first, because it decides which requested ids are real.
   const profiles = await loadLegendProfiles();
@@ -98,14 +123,45 @@ export default async function ComparePage({
   const profileIds = selection.ids.length === 0 ? DEFAULT_COMPARE_PROFILE_IDS : selection.ids;
   const nameOf = (id: string): string =>
     profiles.data.profiles.find((profile) => profile.id === id)?.disclosure.archetypeName ?? id;
-  const comparison = await loadProfileComparison({
-    profileIds,
-    difficulty,
-    situation: COMPARE_SITUATION,
-  });
-  const notices = selectionNotices(selection, profileIds, nameOf, comparison.source === 'api');
-  const { analysis, entries, trials, takeaway } = comparison.data;
-  const halfWidth = worstCaseHalfWidthPoints(trials);
+  let shown: Shown;
+  if (target.kind === 'sample') {
+    const comparison: LegendData<CompareProfilesResponse> = await loadProfileComparison({
+      profileIds,
+      difficulty,
+      situation: COMPARE_SITUATION,
+    });
+    shown = {
+      comparison: comparison.data,
+      spot: COMPARE_SITUATION,
+      live: comparison.source === 'api',
+      sampleReason: comparison.fallbackReason,
+      unavailable: null,
+    };
+  } else {
+    const decided = await decideScenarioComparison(target.scenario.id, (scenarioId) =>
+      requestComparison({ scenarioId }, profileIds, difficulty),
+    );
+    if (decided.state === 'missing') return <NotFoundBody />;
+    shown =
+      decided.state === 'live'
+        ? {
+            comparison: decided.comparison,
+            spot: decided.spot,
+            live: true,
+            sampleReason: null,
+            unavailable: null,
+          }
+        : {
+            comparison: null,
+            spot: null,
+            live: false,
+            sampleReason: null,
+            unavailable: { text: SCENARIO_UNAVAILABLE_SENTENCES[decided.cause], cause: decided.detail },
+          };
+  }
+  const notices = selectionNotices(selection, profileIds, nameOf, shown.live);
+  const scenarioId = target.kind === 'scenario' ? target.scenario.id : null;
+  const carried = scenarioId === null ? [] : [{ name: COMPARE_SCENARIO_PARAM, value: scenarioId }];
 
   return (
     <div className="prl-legend-page">
@@ -121,7 +177,9 @@ export default async function ComparePage({
           the style rather than the situation.
         </p>
         <div className="prl-legend-head__meta">
-          <Chip tone="accent">{`${formatChips(trials)} trials per style`}</Chip>
+          {shown.comparison === null ? null : (
+            <Chip tone="accent">{`${formatChips(shown.comparison.trials)} trials per style`}</Chip>
+          )}
           <Chip>{`Setting: ${difficulty}`}</Chip>
         </div>
         <nav aria-label="Legends navigation" className="prl-legend-nav">
@@ -141,35 +199,137 @@ export default async function ComparePage({
         </Callout>
       )}
 
-      {comparison.fallbackReason === null ? null : (
+      {shown.sampleReason === null ? null : (
         <Callout tone="warning" title="This comparison is a bundled sample spot">
           <p>
-            <FallbackText reason={comparison.fallbackReason} />
+            <FallbackText reason={shown.sampleReason} />
           </p>
         </Callout>
       )}
 
+      {shown.unavailable === null || target.kind !== 'scenario' ? null : (
+        <Callout tone="warning" title="This scenario could not be compared now">
+          <p>
+            <FallbackText reason={shown.unavailable} />
+          </p>
+          <p>
+            <Link href={`/lab/${encodeURIComponent(target.scenario.id)}`}>
+              {`Back to ${target.scenario.title}`}
+            </Link>
+          </p>
+        </Callout>
+      )}
+
+      {shown.comparison === null || shown.spot === null ? null : (
+        <ComparisonBody
+          comparison={shown.comparison}
+          difficulty={difficulty}
+          scenario={target.kind === 'scenario' ? target.scenario : null}
+          spot={shown.spot}
+        />
+      )}
+
+      <section className="prl-legend-section">
+        {/* `tabIndex={-1}` so the link at the top moves focus here as well as scroll. */}
+        <h2 id={PICKER_HEADING_ID} tabIndex={-1}>
+          Change the comparison
+        </h2>
+        {/* Named, because this page has two `form` landmarks. */}
+        <form
+          action={LEGENDS_COMPARE_PATH}
+          aria-label="Choose which styles to compare"
+          className="prl-legend-difficulty"
+          method="get"
+        >
+          <input name="difficulty" type="hidden" value={difficulty} />
+          {carried.map((field) => (
+            <input key={field.name} name={field.name} type="hidden" value={field.value} />
+          ))}
+          <fieldset>
+            <legend className="prl-legend-difficulty__legend prl-label">Styles to put side by side</legend>
+            <CompareChoiceLimit className="prl-legend-picker__options" max={MAX_COMPARE_PROFILES}>
+              {profiles.data.profiles.map((profile) => (
+                <label className="prl-legend-picker__option" key={profile.id}>
+                  <input
+                    className="prl-legend-picker__control"
+                    defaultChecked={profileIds.includes(profile.id)}
+                    name="profiles"
+                    type="checkbox"
+                    value={profile.id}
+                  />
+                  {profile.disclosure.archetypeName}
+                </label>
+              ))}
+            </CompareChoiceLimit>
+          </fieldset>
+          <div className="prl-legend-difficulty__actions">
+            <Button type="submit" variant="secondary">
+              Compare these styles
+            </Button>
+            <p className="prl-legend-difficulty__note">
+              Pick two to five: one column has nothing to disagree with, and more than five is more than one
+              request can price. The choice stays in the address bar, so a spot can be shared exactly as it
+              was read.
+            </p>
+          </div>
+        </form>
+
+        <DifficultyPicker
+          action={LEGENDS_COMPARE_PATH}
+          difficulties={profiles.data.difficulties}
+          hidden={[{ name: 'profiles', value: profileIds.join(',') }, ...carried]}
+          legend="How hard the styles play"
+          selected={difficulty}
+        />
+      </section>
+    </div>
+  );
+}
+
+function ComparisonBody({
+  comparison,
+  difficulty,
+  scenario,
+  spot,
+}: {
+  readonly comparison: CompareProfilesResponse;
+  readonly difficulty: LegendDifficulty;
+  readonly scenario: Scenario | null;
+  readonly spot: ComparedSpot;
+}): ReactElement {
+  const { analysis, entries, trials, takeaway } = comparison;
+  const halfWidth = worstCaseHalfWidthPoints(trials);
+  return (
+    <>
       <section className="prl-legend-section">
         <h2>The situation</h2>
+        {scenario === null ? null : (
+          <div className="prl-prose">
+            <p>
+              {'This is the Lab scenario '}
+              <Link href={`/lab/${encodeURIComponent(scenario.id)}`}>{scenario.title}</Link>
+              {', as the comparison priced it.'}
+            </p>
+            {scenarioCaveats(scenario).map((caveat) => (
+              <p key={caveat}>{caveat}</p>
+            ))}
+          </div>
+        )}
         <div className="prl-legend-maths">
-          <CardRow cards={cards(COMPARE_SITUATION.heroCards)} label="Your cards" size="md" />
+          <CardRow cards={cards(spot.heroCards)} label="Your cards" size="md" />
           <CardRow
-            cards={cards(COMPARE_SITUATION.board ?? '')}
+            cards={cards(spot.board ?? '')}
             emptyText="No community cards yet"
             label="Community cards"
             size="md"
           />
         </div>
         <div className="prl-legend-head__meta">
-          <Chip>{capitalise(COMPARE_SITUATION.street)}</Chip>
-          <Chip>{`Pot ${formatUnits(COMPARE_SITUATION.pot)}`}</Chip>
-          <Chip>
-            {COMPARE_SITUATION.toCall > 0
-              ? `${formatUnits(COMPARE_SITUATION.toCall)} to call`
-              : 'Nothing to call'}
-          </Chip>
-          <Chip>{`Your stack ${formatUnits(COMPARE_SITUATION.heroStack)}`}</Chip>
-          <Chip>{`Their stack ${formatUnits(COMPARE_SITUATION.opponentStack)}`}</Chip>
+          <Chip>{capitalise(spot.street)}</Chip>
+          <Chip>{`Pot ${formatUnits(spot.pot)}`}</Chip>
+          <Chip>{spot.toCall > 0 ? `${formatUnits(spot.toCall)} to call` : 'Nothing to call'}</Chip>
+          <Chip>{`Your stack ${formatUnits(spot.heroStack)}`}</Chip>
+          <Chip>{`Their stack ${formatUnits(spot.opponentStack)}`}</Chip>
         </div>
       </section>
 
@@ -255,57 +415,6 @@ export default async function ComparePage({
           <p>{takeaway}</p>
         </Callout>
       )}
-
-      <section className="prl-legend-section">
-        {/* `tabIndex={-1}` so the link at the top moves focus here as well as scroll. */}
-        <h2 id={PICKER_HEADING_ID} tabIndex={-1}>
-          Change the comparison
-        </h2>
-        {/* Named, because this page has two `form` landmarks. */}
-        <form
-          action={LEGENDS_COMPARE_PATH}
-          aria-label="Choose which styles to compare"
-          className="prl-legend-difficulty"
-          method="get"
-        >
-          <input name="difficulty" type="hidden" value={difficulty} />
-          <fieldset>
-            <legend className="prl-legend-difficulty__legend prl-label">Styles to put side by side</legend>
-            <CompareChoiceLimit className="prl-legend-picker__options" max={MAX_COMPARE_PROFILES}>
-              {profiles.data.profiles.map((profile) => (
-                <label className="prl-legend-picker__option" key={profile.id}>
-                  <input
-                    className="prl-legend-picker__control"
-                    defaultChecked={profileIds.includes(profile.id)}
-                    name="profiles"
-                    type="checkbox"
-                    value={profile.id}
-                  />
-                  {profile.disclosure.archetypeName}
-                </label>
-              ))}
-            </CompareChoiceLimit>
-          </fieldset>
-          <div className="prl-legend-difficulty__actions">
-            <Button type="submit" variant="secondary">
-              Compare these styles
-            </Button>
-            <p className="prl-legend-difficulty__note">
-              Pick two to five: one column has nothing to disagree with, and more than five is more than one
-              request can price. The choice stays in the address bar, so a spot can be shared exactly as it
-              was read.
-            </p>
-          </div>
-        </form>
-
-        <DifficultyPicker
-          action={LEGENDS_COMPARE_PATH}
-          difficulties={profiles.data.difficulties}
-          hidden={[{ name: 'profiles', value: profileIds.join(',') }]}
-          legend="How hard the styles play"
-          selected={difficulty}
-        />
-      </section>
-    </div>
+    </>
   );
 }

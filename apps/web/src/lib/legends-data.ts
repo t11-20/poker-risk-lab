@@ -121,32 +121,34 @@ export const COMPARE_SITUATION: CompareSituation = COMPARE_SITUATION_FIXTURE;
 const COMPARE_TRIALS = MAX_COMPARE_TRIALS;
 
 /**
+ * What one comparison request came to, before a page decides what to show for it. `error` is any
+ * answer that is neither busy nor an outage; a caller with a reader-supplied id treats a 404 in it.
+ */
+export type ComparisonOutcome =
+  | { readonly kind: 'ok'; readonly data: CompareProfilesResponse }
+  | { readonly kind: 'busy'; readonly detail: string }
+  | { readonly kind: 'unreachable'; readonly detail: string }
+  | { readonly kind: 'error'; readonly error: ApiRequestError };
+
+/**
  * A `POST` because it carries a whole situation, but a pure read, so a server render calls it.
  * `serverCsrfHandshake()` completes the double-submit for the render itself, anonymously, without
  * relaxing the check or touching the reader's credentials.
  */
-export async function loadProfileComparison(input: {
-  readonly profileIds: readonly string[];
-  readonly difficulty: LegendDifficulty;
-  readonly situation: CompareSituation;
-}): Promise<LegendData<CompareProfilesResponse>> {
-  const request: CompareProfilesRequest = {
-    situation: input.situation,
-    profileIds: input.profileIds,
-    difficulty: input.difficulty,
-    trials: COMPARE_TRIALS,
-  };
+export async function requestComparison(
+  spot: Pick<CompareProfilesRequest, 'scenarioId' | 'situation'>,
+  profileIds: readonly string[],
+  difficulty: LegendDifficulty,
+): Promise<ComparisonOutcome> {
+  const request: CompareProfilesRequest = { ...spot, profileIds, difficulty, trials: COMPARE_TRIALS };
   const handshake = await serverCsrfHandshake();
   // A 429 on the handshake or the POST is the service being busy, not unreachable.
-  if (handshake.outcome === 'rate_limited') {
-    return sampled(COMPARE_FIXTURE, COMPARE_BUSY, handshake.error.message);
-  }
+  if (handshake.outcome === 'rate_limited') return { kind: 'busy', detail: handshake.error.message };
   if (handshake.outcome !== 'ready') {
-    return sampled(
-      COMPARE_FIXTURE,
-      COMPARE_FALLBACK,
-      'the API did not issue a CSRF token, so the comparison could not be requested',
-    );
+    return {
+      kind: 'unreachable',
+      detail: 'the API did not issue a CSRF token, so the comparison could not be requested',
+    };
   }
   const result = await safeFetch<CompareProfilesResponse>(() =>
     apiSend<CompareProfilesResponse>('POST', API_PATHS.legendCompare(), request, {
@@ -154,11 +156,23 @@ export async function loadProfileComparison(input: {
       cookie: handshake.handshake.cookie,
     }),
   );
-  if (result.ok) return live(result.data);
-  // A 429 is the service being busy; the "not reachable" sentence would be false for it.
-  if (isRateLimited(result.error)) return sampled(COMPARE_FIXTURE, COMPARE_BUSY, result.error.message);
-  if (!isApiUnavailable(result.error)) throw result.error;
-  return sampled(COMPARE_FIXTURE, COMPARE_FALLBACK, result.error.message);
+  if (result.ok) return { kind: 'ok', data: result.data };
+  if (isRateLimited(result.error)) return { kind: 'busy', detail: result.error.message };
+  if (isApiUnavailable(result.error)) return { kind: 'unreachable', detail: result.error.message };
+  return { kind: 'error', error: result.error };
+}
+
+/** The bundled sample spot's comparison. Its fallback is the sample, which the page labels. */
+export async function loadProfileComparison(input: {
+  readonly profileIds: readonly string[];
+  readonly difficulty: LegendDifficulty;
+  readonly situation: CompareSituation;
+}): Promise<LegendData<CompareProfilesResponse>> {
+  const outcome = await requestComparison({ situation: input.situation }, input.profileIds, input.difficulty);
+  if (outcome.kind === 'ok') return live(outcome.data);
+  if (outcome.kind === 'busy') return sampled(COMPARE_FIXTURE, COMPARE_BUSY, outcome.detail);
+  if (outcome.kind === 'unreachable') return sampled(COMPARE_FIXTURE, COMPARE_FALLBACK, outcome.detail);
+  throw outcome.error;
 }
 
 const STATS_FALLBACK =
