@@ -220,8 +220,8 @@ interface BotSeatState {
   readonly settings: DifficultySettings;
   readonly random: RandomSource;
   readonly model: OpponentModel;
-  /** Hands already folded into the model, so a hand cannot be counted twice. */
-  readonly observedHands: Set<string>;
+  /** Hands at a table are sequential, so the last one folded in is all a repeat can be. */
+  lastObservedHandId: string | null;
   pending: ScheduledTask | null;
   /** The `(handId, sequence)` a decision is already scheduled for. */
   pendingAt: string | null;
@@ -270,7 +270,7 @@ export class BotRunner {
       settings: DIFFICULTY_SETTINGS[spec.difficulty],
       random: createSeededRandom(spec.seed),
       model: new OpponentModel(spec.seat),
-      observedHands: new Set(),
+      lastObservedHandId: null,
       pending: null,
       pendingAt: null,
     });
@@ -336,8 +336,8 @@ export class BotRunner {
     if (!notice.handCompleted) return;
     const view = this.table.viewFor(bot.spec.userId);
     if (view === null || view.street !== 'complete') return;
-    if (bot.observedHands.has(view.handId)) return;
-    bot.observedHands.add(view.handId);
+    if (bot.lastObservedHandId === view.handId) return;
+    bot.lastObservedHandId = view.handId;
     try {
       // The bot's OWN redacted view: `result.showdowns` holds exactly the hands that were turned
       // over, so a hand that ended in a fold teaches it nothing about anybody's cards.
