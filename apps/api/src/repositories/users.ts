@@ -288,7 +288,7 @@ function detachedEntries(sql: Db, key: 'awards' | 'showdowns', userId: string) {
  *             `prl.room_members` and `prl.enrolments`.
  *   DETACHED  `prl.hand_seats.user_id`, `prl.audit_log.user_id`, `prl.rooms.owner_user_id`, and the
  *             `playerId` of their awards and showdowns in `prl.hands.result`, which become null.
- *   KEPT      every hand in full, because it is other players' history too.
+ *   KEPT      every hand in full apart from that `playerId`, because it is other players' history too.
  *
  * Migrations 0004 and 0006 argue the policy. The foreign keys do the work, and referential actions
  * run with the constraint owner's privileges, so `prl_app` needs no DELETE grants that would let a

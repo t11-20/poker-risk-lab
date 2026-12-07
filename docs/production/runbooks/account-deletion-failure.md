@@ -61,7 +61,7 @@ union all select 'seats',     count(*) from prl.hand_seats         where user_id
 union all select 'rooms',     count(*) from prl.rooms              where owner_user_id = '<user id>'
 union all select 'audit',     count(*) from prl.audit_log          where user_id = '<user id>'
 -- The id as a JSON string, quotes included, so a longer id that starts with it does not count.
-union all select 'hands',     count(*) from prl.hands              where position('"<user id>"' in result::text) > 0;
+union all select 'hands',     count(*) from prl.hands              where position('"<user id>"' in concat(result::text, reveal::text, config::text)) > 0;
 ```
 
 **Revoke the session regardless.** Whatever else failed, the learner asked to leave and must not remain signed in:
