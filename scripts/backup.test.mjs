@@ -8,7 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,7 @@ import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import {
   archiveHeader,
+  archiveStamp,
   assessRestoreSafety,
   BackupError,
   CHUNK_BYTES,
@@ -1074,24 +1075,60 @@ describe('payloads no manifest names', () => {
   });
 });
 
-// psql answers the version probe and the census; FAKE_* in the environment makes one step fail.
+// psql answers the version probe and the census; FAKE_* in the environment makes one step fail or plants
+// a file in the archive directory (FAKE_DIR) at the moment a run would reach for that name.
+const HELPERS = [
+  'strip() { printf %s "$1" | sed "s/$2$//"; }',
+  'wait_for() {',
+  '  i=0',
+  '  while :; do',
+  '    for f in $1; do [ -e "$f" ] && return 0; done',
+  '    i=$((i + 1)); [ "$i" -gt 1000 ] && { echo "fake: $1 never appeared" >&2; exit 1; }',
+  '    sleep 0.01',
+  '  done',
+  '}',
+];
 const FAKE_TOOLS = {
   psql: [
+    ...HELPERS,
     'input=$(cat)',
     'case "$input" in',
     '  *server_version*) echo 16.4 ;;',
     '  *information_schema*) [ -n "$FAKE_CENSUS_FAIL" ] && { echo "census refused" >&2; exit 1; }',
+    '    if [ -n "$FAKE_FOREIGN_MANIFEST" ]; then',
+    '      for f in "$FAKE_DIR"/*.dump.enc; do printf foreign > "$(strip "$f" "\\.dump\\.enc").manifest.json"; done',
+    '    fi',
     "    echo 'users|3' ;;",
     'esac',
   ],
   pg_dump: [
+    ...HELPERS,
     'case "$*" in',
-    "  *--version*) echo 'pg_dump (PostgreSQL) 16.4' ;;",
-    "  *) printf 'fake custom-format dump\\n' ;;",
+    '  *--version*)',
+    '    if [ -n "$FAKE_BARRIER" ]; then touch "$FAKE_ROOT/ready-$FAKE_BARRIER"; wait_for "$FAKE_ROOT/go"; fi',
+    '    [ -n "$FAKE_START_AFTER_DUMP" ] && wait_for "$FAKE_DIR/*.dump.enc"',
+    "    echo 'pg_dump (PostgreSQL) 16.4' ;;",
+    '  *)',
+    '    if [ -n "$FAKE_FOREIGN_DUMP" ]; then',
+    '      wait_for "$FAKE_DIR/*.dump.enc.partial"',
+    '      for p in "$FAKE_DIR"/*.dump.enc.partial; do printf foreign > "$(strip "$p" "\\.partial")"; done',
+    '    fi',
+    '    [ -n "$FAKE_AFTER_MANIFEST" ] && wait_for "$FAKE_DIR/*.manifest.json"',
+    "    printf 'fake custom-format dump\\n' ;;",
     'esac',
   ],
   pg_dumpall: [
+    ...HELPERS,
+    'if [ -n "$FAKE_DUMPALL_READONLY" ]; then',
+    '  wait_for "$FAKE_DIR/*.globals.sql.enc.partial"',
+    '  chmod 555 "$FAKE_DIR"; echo "pg_dumpall: connection refused" >&2; exit 1',
+    'fi',
     '[ -n "$FAKE_DUMPALL_FAIL" ] && { echo "pg_dumpall: connection refused" >&2; exit 1; }',
+    '[ -n "$FAKE_DUMPALL_EMPTY" ] && exit 0',
+    'if [ -n "$FAKE_DUMPALL_BLOCK" ]; then',
+    '  wait_for "$FAKE_DIR/*.globals.sql.enc.partial"',
+    '  for p in "$FAKE_DIR"/*.globals.sql.enc.partial; do mkdir -p "$(strip "$p" "\\.partial")/blocker"; done',
+    'fi',
     "printf 'CREATE ROLE prl_api;\\n'",
   ],
 };
@@ -1108,22 +1145,43 @@ describe('a create that fails before its manifest', () => {
       await writeFile(join(bin, tool), `#!/bin/sh\n${lines.join('\n')}\n`);
       await chmod(join(bin, tool), 0o755);
     }
-    const backup = (args, extra = {}) => {
+    const environment = (extra) => {
       const env = {
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
         PRL_BACKUP_KEY: MATERIAL.toString('base64url'),
         DATABASE_URL: 'postgres://fake:fake@127.0.0.1:1/fakedb',
         NO_COLOR: '1',
+        FAKE_ROOT: root,
+        FAKE_DIR: dir,
         ...extra,
       };
       for (const name of ['PRL_BACKUP_METRICS_FILE', 'PRL_BACKUP_PG_CONTAINER', 'PRL_BACKUP_DIR']) {
         delete env[name];
       }
-      const result = spawnSync(process.execPath, [BACKUP, ...args, '--dir', dir], { env, encoding: 'utf8' });
-      return { status: result.status, output: `${result.stdout}${result.stderr}` };
+      return env;
     };
-    return { root, dir, backup, cleanup: () => rm(root, { recursive: true, force: true }) };
+    const backup = (args, extra = {}) => {
+      const result = spawnSync(process.execPath, [BACKUP, ...args, '--dir', dir], {
+        env: environment(extra),
+        encoding: 'utf8',
+      });
+      return {
+        status: result.status,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        output: `${result.stdout}${result.stderr}`,
+      };
+    };
+    const start = (args, extra = {}) =>
+      new Promise((resolveRun) => {
+        const child = spawn(process.execPath, [BACKUP, ...args, '--dir', dir], { env: environment(extra) });
+        let output = '';
+        child.stdout.on('data', (chunk) => (output += chunk));
+        child.stderr.on('data', (chunk) => (output += chunk));
+        child.on('close', (status) => resolveRun({ status, output }));
+      });
+    return { root, dir, backup, start, cleanup: () => rm(root, { recursive: true, force: true }) };
   }
 
   it('POSITIVE CONTROL: a create that succeeds leaves both payloads and a manifest naming them', async () => {
@@ -1198,6 +1256,88 @@ describe('a create that fails before its manifest', () => {
       assert.match(pruned.output, /deleted prl-fakedb-20261101T000000Z/);
       for (const stray of strays) assert.match(pruned.output, new RegExp(`left {4}${stray.name}`));
       assert.deepEqual((await readdir(box.dir)).sort(), [...good, ...strays.map((s) => s.name)].sort());
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  const leftAfter = async (box) => (await readdir(box.dir)).sort();
+
+  for (const [what, env, suffix, removed] of [
+    ['dump', { FAKE_FOREIGN_DUMP: '1' }, '.dump.enc', 0],
+    ['manifest', { FAKE_FOREIGN_MANIFEST: '1' }, '.manifest.json', 2],
+  ]) {
+    it(`NEGATIVE CONTROL: a file already at the ${what}'s name is neither replaced nor removed`, async () => {
+      const box = await sandbox();
+      try {
+        const created = box.backup(['create'], env);
+        assert.equal(created.status, 1, created.output);
+        const left = await leftAfter(box);
+        assert.equal(left.length, 1, left.join(', '));
+        assert.ok(left[0].endsWith(suffix), left[0]);
+        assert.equal(await readFile(join(box.dir, left[0]), 'utf8'), 'foreign');
+        assert.match(created.stderr, new RegExp(`${left[0]} already exists`));
+        if (removed > 0) assert.match(created.stdout, new RegExp(`removed the ${removed} file\\(s\\)`));
+      } finally {
+        await box.cleanup();
+      }
+    });
+  }
+
+  it('NEGATIVE CONTROL: a leftover .partial of the same name is refused, not truncated', async () => {
+    const box = await sandbox();
+    try {
+      await mkdir(box.dir);
+      // Every id the run can take in the next ten seconds, since the id is the second it starts in.
+      const now = Date.now();
+      const partials = Array.from({ length: 10 }, (_, s) => {
+        const stamp = archiveStamp(new Date(now + s * 1000));
+        return `prl-fakedb-${stamp}.dump.enc.partial`;
+      });
+      for (const name of partials) await writeFile(join(box.dir, name), 'foreign');
+      const created = box.backup(['create']);
+      assert.equal(created.status, 1, created.output);
+      assert.match(created.stderr, /\.dump\.enc\.partial already exists/);
+      assert.deepEqual(await leftAfter(box), [...partials].sort());
+      for (const name of partials) assert.equal(await readFile(join(box.dir, name), 'utf8'), 'foreign');
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  it('NEGATIVE CONTROL: a failing create of the same second never removes a passing one', async () => {
+    const box = await sandbox();
+    try {
+      const passing = box.start(['create', '--no-globals'], { FAKE_BARRIER: 'pass' });
+      // Takes its id once the passing run's dump is placed, dumps once that run is done, then fails:
+      // with rename() it replaced that dump and its cleanup deleted it.
+      const failing = box.start(['create'], {
+        FAKE_BARRIER: 'fail',
+        FAKE_START_AFTER_DUMP: '1',
+        FAKE_AFTER_MANIFEST: '1',
+        FAKE_DUMPALL_FAIL: '1',
+      });
+      for (const who of ['pass', 'fail']) {
+        for (let i = 0; i < 1000; i += 1) {
+          if ((await readdir(box.root)).includes(`ready-${who}`)) break;
+          await new Promise((wait) => setTimeout(wait, 10));
+        }
+      }
+      // Released just after a second turns, so both take the same id.
+      await new Promise((wait) => setTimeout(wait, 1020 - (Date.now() % 1000)));
+      await writeFile(join(box.root, 'go'), '');
+      const [pass, fail] = await Promise.all([passing, failing]);
+      assert.equal(pass.status, 0, pass.output);
+      assert.match(pass.output, /PASS backup created/);
+      assert.equal(fail.status, 1, fail.output);
+      const left = await leftAfter(box);
+      const id = left.find((name) => name.endsWith('.manifest.json'))?.replace('.manifest.json', '');
+      assert.deepEqual(left, [`${id}.dump.enc`, `${id}.manifest.json`]);
+      // Both runs reached for one name, or this proved nothing about the race.
+      assert.match(fail.output, new RegExp(`${id}\\.dump\\.enc(\\.partial)? already exists`));
+      const listed = box.backup(['list']);
+      assert.match(listed.output, /good {8}1/);
+      assert.match(listed.output, /PASS inventory read/);
     } finally {
       await box.cleanup();
     }

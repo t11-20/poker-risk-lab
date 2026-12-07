@@ -31,8 +31,20 @@ import {
   randomBytes,
   timingSafeEqual,
 } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
-import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import {
+  chmod,
+  link,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -1158,41 +1170,102 @@ async function ensureDirectory(directory) {
   await chmod(directory, DIR_MODE);
 }
 
-// A `.partial` file renamed only after the tool exits 0, so an interrupted dump never sorts as the
+// Two creates of one database in the same second share every file name, so nothing this run writes may
+// open or replace an existing one: the other run's file would be truncated, replaced or cleaned up.
+const SAME_NAME_DETAIL =
+  'another create of this database started in the same second, or a killed one left it; ' +
+  'this run replaced nothing, so run it again';
+
+async function openStaging(staging) {
+  try {
+    return await open(staging, 'wx', FILE_MODE);
+  } catch (err) {
+    if (err.code === 'EEXIST') throw new BackupError(`${staging} already exists`, SAME_NAME_DETAIL);
+    throw err;
+  }
+}
+
+// link() refuses an existing name where rename() would replace it. `placed` takes the path the moment it
+// is this run's file, so a failed run removes exactly what it placed.
+async function placeStaged(staging, destination, placed) {
+  try {
+    await link(staging, destination);
+  } catch (err) {
+    if (err.code === 'EEXIST') throw new BackupError(`${destination} already exists`, SAME_NAME_DETAIL);
+    throw new BackupError(
+      `could not place ${destination}: ${err.message}`,
+      'the archive directory must be on a filesystem with hard links',
+    );
+  }
+  placed.push(destination);
+  await unlink(staging);
+}
+
+// Best effort, on stderr so --quiet cannot hide it: a file that cannot be removed is named, and `list`
+// keeps reporting it as a stray.
+async function removeOwnFile(path) {
+  try {
+    await rm(path, { force: true });
+    return true;
+  } catch (err) {
+    cross(`could not remove ${path}`, `${err.message}; \`backup list\` reports it until it is removed`);
+    return false;
+  }
+}
+
+// Staged as `.partial` and placed only after the tool exits 0, so an interrupted dump never sorts as the
 // newest archive.
-async function writeEncryptedPayload({ ctx, tool, toolArgs, payload, header, material, destination }) {
+async function writeEncryptedPayload({
+  ctx,
+  tool,
+  toolArgs,
+  payload,
+  header,
+  material,
+  destination,
+  placed,
+}) {
   const staging = `${destination}.partial`;
-  const run = startTool(tool, toolArgs, ctx, { stdin: 'ignore' });
+  const handle = await openStaging(staging);
   let digest = null;
   try {
+    const run = startTool(tool, toolArgs, ctx, { stdin: 'ignore' });
     await pipeline(
       run.stdout,
       (source) => encryptFrames(source, { material, header, report: (r) => (digest = r) }),
-      createWriteStream(staging, { mode: FILE_MODE }),
+      handle.createWriteStream(),
     );
     await run.settle();
     if (digest === null) throw new BackupError(`${tool} produced no output at all`);
     await chmod(staging, FILE_MODE);
-    await rename(staging, destination);
+    await placeStaged(staging, destination, placed);
   } catch (err) {
-    await rm(staging, { force: true });
+    // Idempotent: the write stream has usually closed it already.
+    await handle.close();
+    await removeOwnFile(staging);
     throw err;
   }
   return { payload, name: basename(destination), ...digest };
 }
 
-// Best effort: a file that cannot be removed is named, and `list` keeps reporting it as a stray.
-async function removeUnnamedPayloads(paths) {
-  let removed = 0;
-  for (const path of paths) {
-    try {
-      await rm(path, { force: true });
-      removed += 1;
-    } catch (err) {
-      // stderr, so --quiet cannot hide it.
-      cross(`could not remove ${path}`, `${err.message}; \`backup list\` reports it until it is removed`);
-    }
+async function writeManifest(destination, text, placed) {
+  const staging = `${destination}.partial`;
+  const handle = await openStaging(staging);
+  try {
+    await handle.writeFile(text);
+    await handle.close();
+    await chmod(staging, FILE_MODE);
+    await placeStaged(staging, destination, placed);
+  } catch (err) {
+    await handle.close();
+    await removeOwnFile(staging);
+    throw err;
   }
+}
+
+async function removePlaced(paths) {
+  let removed = 0;
+  for (const path of paths) if (await removeOwnFile(path)) removed += 1;
   if (removed > 0) bang(`removed the ${removed} file(s) this run wrote before it failed`);
 }
 
@@ -1227,9 +1300,9 @@ async function commandCreate(options, ctx, material, directory) {
   const headerFor = (payload) => archiveHeader({ archive: id, payload, salt, noncePrefix });
 
   const files = [];
-  // Nothing names these files until the manifest is on disk, so list, prune and the freshness gauge
-  // would never see a payload a failed run left behind.
-  const written = [];
+  // A payload a failed run leaves is named by no manifest: prune never deletes it and the freshness gauge
+  // cannot see it, so the run removes what it placed, and only that.
+  const placed = [];
   let manifest;
   let manifestPath;
   try {
@@ -1245,9 +1318,9 @@ async function commandCreate(options, ctx, material, directory) {
         header: headerFor('database'),
         material,
         destination: join(directory.path, archiveFileName(id, 'database')),
+        placed,
       }),
     );
-    written.push(join(directory.path, files.at(-1).name));
     const dumpMs = Date.now() - dumpStarted;
     tick(
       `database dumped and encrypted  ${humanBytes(files[0].cipherBytes)} in ${seconds(dumpMs)}`,
@@ -1265,9 +1338,9 @@ async function commandCreate(options, ctx, material, directory) {
           header: headerFor('globals'),
           material,
           destination: join(directory.path, archiveFileName(id, 'globals')),
+          placed,
         }),
       );
-      written.push(join(directory.path, files.at(-1).name));
       tick(
         `cluster globals dumped and encrypted  ${humanBytes(files[1].cipherBytes)}`,
         'contains the login roles and their SCRAM verifiers — this is why the archive is encrypted',
@@ -1318,11 +1391,9 @@ async function commandCreate(options, ctx, material, directory) {
     };
     manifest = { ...body, hmac: manifestSignature(material, salt, body) };
     manifestPath = join(directory.path, manifestFileName(id));
-    written.push(manifestPath);
-    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: FILE_MODE });
-    await chmod(manifestPath, FILE_MODE);
+    await writeManifest(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, placed);
   } catch (err) {
-    await removeUnnamedPayloads(written);
+    await removePlaced(placed);
     throw err;
   }
   tick('manifest written and signed', `${manifestPath}`);
