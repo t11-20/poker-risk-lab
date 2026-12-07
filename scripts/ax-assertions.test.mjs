@@ -73,7 +73,7 @@ describe('the checks kept out of the certification mapping', () => {
       ['spot-editor'],
     );
     const ids = outside.flatMap((route) => route.checks.map((check) => check.id));
-    assert.deepEqual(ids, ['SE1', 'SE2']);
+    assert.deepEqual(ids, ['SE1', 'SE2', 'SE3']);
     for (const id of ids) assert.ok(!ASSERTION_IDS.includes(id), `${id} is in ASSERTION_IDS`);
     assert.equal(ASSERTION_IDS.length, everyCheck.length - ids.length);
   });
@@ -2241,9 +2241,10 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
     ...clean,
     spotSteps: clean.spotSteps.map((s, i) => (i === index ? { ...s, ...change } : s)),
   });
+  const withSave = (change) => ({ ...clean, spotSave: { ...clean.spotSave, ...change } });
 
   it('passes the page as measured after the fix', () => {
-    for (const id of ['SE1', 'SE2']) assert.equal(checkFor(id).decide(clean).ok, true, id);
+    for (const id of ['SE1', 'SE2', 'SE3']) assert.equal(checkFor(id).decide(clean).ok, true, id);
   });
 
   it('SE1 refuses the caret on the document after Remove, or after Add at the cap', () => {
@@ -2262,5 +2263,20 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
   it('SE2 refuses a press that left the status region empty or saying the wrong thing', () => {
     assert.ok(refuses(checkFor('SE2'), withStep(0, { status: '' })));
     assert.ok(refuses(checkFor('SE2'), withStep(3, { status: 'Removed Opponent 5.' })));
+  });
+
+  it('SE3 refuses the sentence and the caret main shipped', () => {
+    const status = 'Not saved. Fix the marked field first.';
+    assert.ok(refuses(checkFor('SE3'), withSave({ status })));
+    const nameBox = { tag: 'INPUT', inEditor: true, role: 'textbox', name: 'Name', description: '' };
+    assert.ok(refuses(checkFor('SE3'), withSave({ focus: nameBox })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ focus: null })));
+  });
+
+  it('SE3 refuses a run that never set up the table-level error alone', () => {
+    assert.ok(refuses(checkFor('SE3'), withSave({ kinds: ['none', 'range'] })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ errors: [] })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ errors: [ERROR, 'Pot before bets is blank.'] })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ pressed: null })));
   });
 });

@@ -4303,6 +4303,34 @@ const SPOT_EDITOR_CHECKS = [
       return pass(steps.map((step) => `"${step.status}"`).join(', '));
     },
   },
+  {
+    id: 'SE3',
+    what: 'Save refused for a table-level error says the error and focuses a control described by it',
+    decide: (e) => {
+      const save = e.spotSave;
+      if (save === null || save === undefined) return fail('Save was never pressed');
+      if (save.pressed === null) return fail('there was no Save button to press');
+      if (save.kinds.length === 0 || save.kinds.some((kind) => kind !== 'none')) {
+        return fail(`the hands were left as [${save.kinds.join(', ')}], not all "none"`);
+      }
+      if (save.errors.length !== 1) {
+        return fail(`${save.errors.length} errors shown, where only the table-level one was set up`);
+      }
+      const [error] = save.errors;
+      const focus = save.focus;
+      const problems = [];
+      if (!save.status.includes(error)) problems.push(`the status says "${save.status}", not the error`);
+      if (focus === null) problems.push('the caret fell to the document');
+      else if (!`${focus.name} ${focus.description}`.includes(error)) {
+        problems.push(
+          `the caret is on ${focus.role} "${focus.name}" described as "${focus.description}", which ` +
+            'never says why the save was refused',
+        );
+      }
+      if (problems.length > 0) return fail(`"${error}": ${problems.join('; ')}`);
+      return pass(`"${save.status}"; caret on ${focus.role} "${focus.name}", described by the error`);
+    },
+  },
 ];
 
 // One entry per page visit, in the order the certification document walks them.

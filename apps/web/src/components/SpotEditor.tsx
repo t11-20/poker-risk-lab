@@ -220,10 +220,12 @@ function OpponentFields(props: {
   readonly index: number;
   readonly removable: boolean;
   readonly errors: FieldErrors;
+  /** The table-level error's id while it is shown: the hand choices are what a reader changes to fix it. */
+  readonly tableErrorId: string | undefined;
   readonly onChange: (change: Partial<Omit<OpponentDraft, 'key'>>, field: OpponentField | null) => void;
   readonly onRemove: () => void;
 }): ReactElement {
-  const { opponent, index, removable, errors, onChange, onRemove } = props;
+  const { opponent, index, removable, errors, tableErrorId, onChange, onRemove } = props;
   const key = (field: OpponentField): FieldKey => opponentField(opponent.key, field);
   const legend = seatLegend(opponent, index);
   const err = (field: Parameters<typeof opponentField>[1]): string | undefined =>
@@ -268,6 +270,7 @@ function OpponentFields(props: {
               name={`hand-${opponent.key}`}
               value={choice.kind}
               checked={opponent.handKind === choice.kind}
+              aria-describedby={tableErrorId}
               onChange={() => onChange({ handKind: choice.kind }, null)}
             />
             {choice.label}
@@ -572,14 +575,27 @@ function fieldOrder(draft: SpotDraft): readonly FieldKey[] {
 }
 
 // Inputs carry `data-field` before their error is drawn, so this works in the click that marks them.
-function focusFirstError(errors: FieldErrors, draft: SpotDraft): void {
+function focusFirstError(errors: FieldErrors, draft: SpotDraft): boolean {
   const slot = focusSlotFor(errors, draft);
-  const order = fieldOrder(draft);
-  const field = errors.has('opponents') ? order.find((key) => key.startsWith('opponent.')) : undefined;
-  const first = order.find((key) => errors.has(key)) ?? field;
+  const first = fieldOrder(draft).find((key) => errors.has(key));
   const selector =
     slot !== null ? `[data-slot="${slot}"]` : first === undefined ? null : `[data-field="${first}"]`;
-  if (selector !== null) document.querySelector<HTMLElement>(`.prl-spot-editor ${selector}`)?.focus();
+  if (selector === null) return false;
+  document.querySelector<HTMLElement>(`.prl-spot-editor ${selector}`)?.focus();
+  return true;
+}
+
+/** The first handless seat's hand choice, else the first seat's: the table-level rules are about hands. */
+function handChoiceFor(draft: SpotDraft): string | null {
+  const seat = draft.opponents.find((opponent) => opponent.handKind === 'none') ?? draft.opponents[0];
+  return seat === undefined ? null : `input[name="hand-${seat.key}"]:checked`;
+}
+
+/** Names a table-level error outright, because no field is marked for it to point at. */
+function refusedSentence(errors: FieldErrors, refused: string, fields: string): string {
+  const table = errors.get('opponents');
+  if (errors.size === 1 && table !== undefined) return `${refused} ${table}`;
+  return fields;
 }
 
 function SyncNotice(props: {
@@ -814,6 +830,14 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
     );
   };
 
+  // A table-level error marks no field, so its caret waits for the render that describes the target.
+  const showErrors = (): void => {
+    setSubmitted(true);
+    if (!focusFirstError(errors, draft) && errors.has('opponents')) {
+      setCaret({ selector: handChoiceFor(draft) });
+    }
+  };
+
   const written = (result: WriteResult, success: string): boolean => {
     say(result.ok ? success : refusalSentence(result.reason));
     return result.ok;
@@ -830,9 +854,14 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const save = (): void => {
     if (!library.ready) return;
     if (!validation.ok) {
-      setSubmitted(true);
-      say(`Not saved. Fix the ${errors.size === 1 ? 'marked field' : `${errors.size} marked fields`} first.`);
-      focusFirstError(errors, draft);
+      say(
+        refusedSentence(
+          errors,
+          'Not saved.',
+          `Not saved. Fix the ${errors.size === 1 ? 'marked field' : `${errors.size} marked fields`} first.`,
+        ),
+      );
+      showErrors();
       return;
     }
     const next = saveSpot(read().spots, { ...editing, held, draft }, Date.now(), () => newSpotId());
@@ -849,9 +878,8 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const duplicate = (): void => {
     if (!library.ready) return;
     if (!validation.ok) {
-      setSubmitted(true);
-      say('Fix the marked fields before making a copy.');
-      focusFirstError(errors, draft);
+      say(refusedSentence(errors, 'Not copied.', 'Fix the marked fields before making a copy.'));
+      showErrors();
       return;
     }
     const next = duplicateDraft(read().spots, draft, Date.now(), () => newSpotId());
@@ -1019,6 +1047,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
                         index={index}
                         removable={draft.opponents.length > 1}
                         errors={shown}
+                        tableErrorId={err('opponents') === undefined ? undefined : opponentsErrorId}
                         onChange={(edit, field) =>
                           change(
                             updateOpponent(draft, opponent.key, edit),
