@@ -96,7 +96,9 @@ describe('BotRunner observed hands', () => {
       assert.equal(table.handInProgress, false, `hand ${hand} finished`);
       const last = completed.at(-1);
       assert.ok(last !== undefined && last.handId === `hand_observed${hand}`, `hand ${hand} completed`);
-      // Without its actions, which the model rightly refuses for a hand it has completed.
+      // After a seating notice, so a dedupe that forgets on any other notice is caught; without its
+      // actions, which the model rightly refuses for a hand it has completed.
+      for (const userId of BOT_IDS) await table.restack(userId, 1_000 + hand);
       const repeat = { ...last, publicActions: [] };
       deliver(repeat);
       deliver(repeat);
@@ -105,7 +107,8 @@ describe('BotRunner observed hands', () => {
 
     assert.equal(completed.length, HANDS, 'one completing notice per hand');
     assert.ok(seatingAfterSettle > 0, `seating notices after a settle: ${seatingAfterSettle}`);
-    assert.deepEqual(problems, []);
+    // The model refuses a repeat on its own; the runner's dedupe is what keeps it from being asked.
+    assert.deepEqual(problems, [], 'a repeated completion reached an opponent model');
     for (const userId of BOT_IDS) {
       const bot = bots.get(userId);
       assert.ok(bot !== undefined);
