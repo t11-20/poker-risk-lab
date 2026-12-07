@@ -2209,7 +2209,8 @@ describe('NEGATIVE CONTROL — the live-hand fixture, from either state /play op
 });
 
 describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a table-level error', () => {
-  const inEditor = (name) => ({ tag: 'BUTTON', name, inEditor: true });
+  const inEditor = (name) => ({ tag: 'BUTTON', name, value: null, inEditor: true, inView: true });
+  const nameField = (value) => ({ tag: 'INPUT', name: 'Name', value, inEditor: true, inView: true });
   const step = (action, before, opponents, focus, status, canAdd = true) => ({
     action,
     pressed: action === 'add' ? 'Add opponent' : 'Remove Cutoff',
@@ -2225,16 +2226,23 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
     spotReady: true,
     spotSteps: [
       step('remove', 5, 4, inEditor('Remove Hijack'), 'Removed Cutoff.'),
-      step('remove', 4, 3, inEditor('Add opponent'), 'Removed Button.'),
-      step('add', 3, 4, { tag: 'INPUT', name: 'Name', inEditor: true }, 'Added Opponent 4.'),
-      step('add', 4, 5, { tag: 'INPUT', name: 'Name', inEditor: true }, 'Added Opponent 5.', false),
+      { ...step('remove', 4, 3, inEditor('Add opponent'), 'Removed Button.'), pressed: 'Remove Button' },
+      step('add', 3, 4, nameField('Opponent 4'), 'Added Opponent 4.'),
+      step('add', 4, 5, nameField('Opponent 5'), 'Added Opponent 5.', false),
     ],
     spotSave: {
       kinds: ['none', 'none', 'none', 'none', 'none'],
       pressed: 'Save',
       errors: [ERROR],
       status: `Not saved. ${ERROR}`,
-      focus: { tag: 'INPUT', inEditor: true, role: 'radio', name: 'Not modelled', description: ERROR },
+      focus: {
+        tag: 'INPUT',
+        inEditor: true,
+        inView: true,
+        role: 'radio',
+        name: 'Not modelled',
+        description: ERROR,
+      },
     },
   };
   const withStep = (index, change) => ({
@@ -2250,7 +2258,13 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
   it('SE1 refuses the caret on the document after Remove, or after Add at the cap', () => {
     assert.ok(refuses(checkFor('SE1'), withStep(0, { focus: null })));
     assert.ok(refuses(checkFor('SE1'), withStep(3, { focus: null })));
-    assert.ok(refuses(checkFor('SE1'), withStep(1, { focus: { tag: 'A', name: 'Skip', inEditor: false } })));
+    assert.ok(refuses(checkFor('SE1'), withStep(1, { focus: { ...inEditor('Skip'), inEditor: false } })));
+  });
+
+  it('SE1 refuses a caret moved without bringing it into view', () => {
+    assert.ok(
+      refuses(checkFor('SE1'), withStep(0, { focus: { ...inEditor('Remove Hijack'), inView: false } })),
+    );
   });
 
   it('SE1 refuses a walk whose key never landed or never reached the cap', () => {
@@ -2265,12 +2279,19 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
     assert.ok(refuses(checkFor('SE2'), withStep(3, { status: 'Removed Opponent 5.' })));
   });
 
+  it('SE2 refuses a sentence that names the wrong seat', () => {
+    assert.ok(refuses(checkFor('SE2'), withStep(0, { status: 'Removed Hijack.' })));
+    assert.ok(refuses(checkFor('SE2'), withStep(2, { status: 'Added Opponent 5.' })));
+    assert.ok(refuses(checkFor('SE2'), withStep(2, { focus: inEditor('Add opponent') })));
+  });
+
   it('SE3 refuses the sentence and the caret main shipped', () => {
     const status = 'Not saved. Fix the marked field first.';
     assert.ok(refuses(checkFor('SE3'), withSave({ status })));
     const nameBox = { tag: 'INPUT', inEditor: true, role: 'textbox', name: 'Name', description: '' };
     assert.ok(refuses(checkFor('SE3'), withSave({ focus: nameBox })));
     assert.ok(refuses(checkFor('SE3'), withSave({ focus: null })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ focus: { ...clean.spotSave.focus, inView: false } })));
   });
 
   it('SE3 refuses a run that never set up the table-level error alone', () => {

@@ -9,8 +9,8 @@
  * `ax-assertions.test.mjs` can feed it synthetic evidence and watch it refuse.
  *
  * A check here does not certify its row. It proves the DOM/ARIA fact the row rests on still holds.
- * `scripts/screen-reader-certify.test.mjs` asserts the IDs here are exactly the rows the document
- * marks `auto`.
+ * `scripts/screen-reader-certify.test.mjs` asserts the IDs of the routes not marked `certified: false`
+ * are exactly the rows the document marks `auto`.
  */
 
 // Ranks and suits as `packages/ui/src/cards.ts` spells them, on word boundaries. Shared with the
@@ -4138,11 +4138,18 @@ const SPOT_EDITOR_STATE_JS = `(() => {
   const onDocument = el === null || el === document.body || el === document.documentElement;
   const named = (node) =>
     tidy(node.getAttribute('aria-label') ?? node.labels?.[0]?.textContent ?? node.textContent);
+  const box = onDocument ? null : el.getBoundingClientRect();
   return {
     opponents: document.querySelectorAll('.prl-spot-editor__opponent').length,
     focus: onDocument
       ? null
-      : { tag: el.tagName, name: named(el).slice(0, 60), inEditor: editor !== null && editor.contains(el) },
+      : {
+          tag: el.tagName,
+          name: named(el).slice(0, 60),
+          value: el.tagName === 'INPUT' && el.type === 'text' ? tidy(el.value) : null,
+          inEditor: editor !== null && editor.contains(el),
+          inView: box.bottom > 0 && box.top < window.innerHeight,
+        },
     status: tidy(editor?.querySelector('[role="status"]')?.textContent),
     canAdd: [...document.querySelectorAll('.prl-spot-editor button')]
       .some((b) => tidy(b.textContent) === 'Add opponent'),
@@ -4165,12 +4172,24 @@ function focusSpotButton(page, scope, pattern, which) {
   );
 }
 
+// `reset.css` scrolls smoothly, so where the caret landed is read once the page has stopped moving.
+async function scrollSettled(page) {
+  let last = null;
+  for (let sample = 0; sample < 30; sample += 1) {
+    await page.settle(100);
+    const now = await page.evaluate('Math.round(window.scrollY)');
+    if (now === last) return;
+    last = now;
+  }
+}
+
 async function pressSpotButton(page, action, scope, pattern, which) {
   const before = await page.evaluate(SPOT_EDITOR_STATE_JS);
   const pressed = await focusSpotButton(page, scope, pattern, which);
   if (pressed === null) return { action, pressed: null, before: before.opponents };
   await page.press('Enter');
   await page.settle(300);
+  await scrollSettled(page);
   const after = await page.evaluate(SPOT_EDITOR_STATE_JS);
   return { action, pressed, before: before.opponents, ...after };
 }
@@ -4220,6 +4239,7 @@ async function gatherSpotEditor(page) {
   if (pressed !== null) {
     await page.press('Enter');
     await page.settle(300);
+    await scrollSettled(page);
   }
   const state = await page.evaluate(SPOT_EDITOR_STATE_JS);
   const errors = await page.evaluate(
@@ -4258,7 +4278,7 @@ const describeStep = (step) => `${step.action} "${step.pressed}" (${step.before}
 const SPOT_EDITOR_CHECKS = [
   {
     id: 'SE1',
-    what: 'Remove opponent, and Add opponent at the five-seat cap, leave the caret inside the editor',
+    what: 'Remove opponent, and Add opponent at the five-seat cap, leave the caret in view inside the editor',
     decide: (e) => {
       if (e.spotReady !== true) return fail('the spot editor never finished reading storage');
       const steps = e.spotSteps ?? [];
@@ -4276,13 +4296,17 @@ const SPOT_EDITOR_CHECKS = [
       const atCap = adds.at(-1);
       if (atCap.canAdd !== false)
         return fail('Add opponent never reached the cap, so its unmount was not tried');
-      const dropped = steps.filter((step) => step.focus === null || step.focus.inEditor !== true);
+      const dropped = steps.filter(
+        (step) => step.focus === null || step.focus.inEditor !== true || step.focus.inView !== true,
+      );
       if (dropped.length > 0) {
-        const where = (step) =>
-          step.focus === null ? 'the document' : `"${step.focus.name}" outside the editor`;
+        const where = (step) => {
+          if (step.focus === null) return 'the document';
+          return `"${step.focus.name}" ${step.focus.inEditor === true ? 'out of view' : 'outside the editor'}`;
+        };
         return fail(
           `${dropped.map((step) => `${describeStep(step)} left the caret on ${where(step)}`).join('; ')}. ` +
-            'A keyboard reader starts again from the top of the page',
+            'A keyboard reader loses sight of the caret, or starts again from the top of the page',
         );
       }
       return pass(steps.map((step) => `${describeStep(step)} to "${step.focus.name}"`).join('; '));
@@ -4294,11 +4318,16 @@ const SPOT_EDITOR_CHECKS = [
     decide: (e) => {
       const steps = (e.spotSteps ?? []).filter((step) => step.pressed !== null);
       if (steps.length === 0) return fail('no opponent was removed or added');
-      const silent = steps.find(
-        (step) => !(step.action === 'add' ? /^Added \S.*\.$/u : /^Removed \S.*\.$/u).test(step.status ?? ''),
-      );
+      // The seat named: the one whose Remove was pressed, or the one whose Name field took the caret.
+      const said = (step) =>
+        step.action === 'add'
+          ? `Added ${step.focus?.value ?? '(no Name field focused)'}.`
+          : `Removed ${step.pressed.replace(/^Remove /u, '')}.`;
+      const silent = steps.find((step) => step.status !== said(step));
       if (silent !== undefined) {
-        return fail(`${describeStep(silent)} left the status region saying "${silent.status ?? ''}"`);
+        return fail(
+          `${describeStep(silent)} left the status region saying "${silent.status ?? ''}", not "${said(silent)}"`,
+        );
       }
       return pass(steps.map((step) => `"${step.status}"`).join(', '));
     },
@@ -4321,6 +4350,7 @@ const SPOT_EDITOR_CHECKS = [
       const problems = [];
       if (!save.status.includes(error)) problems.push(`the status says "${save.status}", not the error`);
       if (focus === null) problems.push('the caret fell to the document');
+      else if (focus.inView !== true) problems.push(`the caret is on "${focus.name}", out of view`);
       else if (!`${focus.name} ${focus.description}`.includes(error)) {
         problems.push(
           `the caret is on ${focus.role} "${focus.name}" described as "${focus.description}", which ` +

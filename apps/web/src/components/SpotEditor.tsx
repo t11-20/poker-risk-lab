@@ -735,7 +735,12 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
       caret.selector === null
         ? null
         : document.querySelector<HTMLElement>(`.prl-spot-editor ${caret.selector}`);
-    (found ?? addRef.current)?.focus({ preventScroll: true });
+    const target = found ?? addRef.current;
+    if (target === null) return;
+    target.focus({ preventScroll: true });
+    // Only as far as brings it into view: a removed seat's height left the next target off screen, and a
+    // centred scroll jumped the page 566 to 2,073px at 390px (`focus-rescue.ts`).
+    target.scrollIntoView({ block: 'nearest' });
   }, [caret]);
 
   const validation = validateDraft(draft);
