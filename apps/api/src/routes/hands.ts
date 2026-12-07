@@ -161,23 +161,28 @@ interface HandOrdering {
   readonly orderBy: (sql: Db) => SqlFragment;
   /** `and <predicate>` for rows strictly after the cursor. */
   readonly after: (sql: Db, cursor: HandCursor) => SqlFragment;
+  /** Sorts or filters on `max_pot_after`, so the aggregate has to run for every hand in the history. */
+  readonly readsPot: boolean;
 }
 
 const HAND_ORDERINGS: Readonly<Record<HandSort, HandOrdering>> = {
   recent: {
     keyOf: () => null,
+    readsPot: false,
     orderBy: (sql) => sql`order by h.started_at desc, h.id desc`,
     after: (sql, c) =>
       sql`and (h.started_at, h.id) < (${c.startedAtKey}::text::timestamptz, ${c.handId}::text)`,
   },
   oldest: {
     keyOf: () => null,
+    readsPot: false,
     orderBy: (sql) => sql`order by h.started_at asc, h.id asc`,
     after: (sql, c) =>
       sql`and (h.started_at, h.id) > (${c.startedAtKey}::text::timestamptz, ${c.handId}::text)`,
   },
   'net-high': {
     keyOf: (row) => row.hero_net,
+    readsPot: false,
     orderBy: (sql) => sql`order by s.net_result desc nulls last, h.started_at desc, h.id desc`,
     after: (sql, c) =>
       c.sortValue === null || c.sortValue === undefined
@@ -189,6 +194,7 @@ const HAND_ORDERINGS: Readonly<Record<HandSort, HandOrdering>> = {
   },
   'net-low': {
     keyOf: (row) => row.hero_net,
+    readsPot: false,
     orderBy: (sql) => sql`order by s.net_result asc nulls last, h.started_at asc, h.id asc`,
     after: (sql, c) =>
       c.sortValue === null || c.sortValue === undefined
@@ -200,6 +206,7 @@ const HAND_ORDERINGS: Readonly<Record<HandSort, HandOrdering>> = {
   },
   'pot-high': {
     keyOf: (row) => row.max_pot_after,
+    readsPot: true,
     orderBy: (sql) => sql`order by p.max_pot_after desc nulls last, h.started_at desc, h.id desc`,
     after: (sql, c) =>
       c.sortValue === null || c.sortValue === undefined
@@ -216,13 +223,26 @@ const HAND_ORDERINGS: Readonly<Record<HandSort, HandOrdering>> = {
  * makes every ordering total.
  * `roomId` uses `<param> is null or ...` so it does not vary the statement text.
  * `s.user_id is not null` lets the planner use the partial `hand_seats_user_id_idx`.
- * `max_pot_after` is a lateral join because `pot-high` filters on it as well as returning it.
+ * `max_pot_after` is a lateral join only where the ordering reads it. Elsewhere it is a scalar subquery
+ * in the select list, which Postgres evaluates after the sort and limit, so it runs for one page rather
+ * than the whole history. A page-first subquery was measured instead and could flip the page plan to a
+ * sort of every hand: 9 ms became 1.5 s for a learner whose hands were older than everyone else's.
  * The `to_char` mask quotes `"T"` and `"Z"` so they are not read as patterns. `US` is microseconds.
  */
-async function listHands(sql: Db, query: HandListQuery): Promise<HandListRow[]> {
+export function handListStatement(sql: Db, query: HandListQuery) {
   const ordering = HAND_ORDERINGS[query.sort];
   const after = query.cursor === null ? sql`` : ordering.after(sql, query.cursor);
-  const rows = await sql<HandListRow[]>`
+  const maxPotAfter = ordering.readsPot
+    ? sql`p.max_pot_after`
+    : sql`(select max(a.pot_after) from prl.hand_actions a where a.hand_id = h.id) as max_pot_after`;
+  const potJoin = ordering.readsPot
+    ? sql`left join lateral (
+             select max(a.pot_after) as max_pot_after
+               from prl.hand_actions a
+              where a.hand_id = h.id
+           ) p on true`
+    : sql``;
+  return sql<HandListRow[]>`
     select h.id,
            h.room_id,
            h.hand_number,
@@ -233,14 +253,10 @@ async function listHands(sql: Db, query: HandListQuery): Promise<HandListRow[]> 
            h.completed_at,
            to_char(h.started_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as started_at_key,
            s.net_result as hero_net,
-           p.max_pot_after
+           ${maxPotAfter}
       from prl.hand_seats s
       join prl.hands h on h.id = s.hand_id
-      left join lateral (
-             select max(a.pot_after) as max_pot_after
-               from prl.hand_actions a
-              where a.hand_id = h.id
-           ) p on true
+      ${potJoin}
      where s.user_id = ${query.userId}
        and s.user_id is not null
        and (${query.roomId}::text is null or h.room_id = ${query.roomId}::text)
@@ -248,7 +264,10 @@ async function listHands(sql: Db, query: HandListQuery): Promise<HandListRow[]> 
      ${ordering.orderBy(sql)}
      limit ${query.limit + 1}
   `;
-  return [...rows];
+}
+
+async function listHands(sql: Db, query: HandListQuery): Promise<HandListRow[]> {
+  return [...(await handListStatement(sql, query))];
 }
 
 interface HandReviewRow extends HandRow {
