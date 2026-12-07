@@ -819,6 +819,32 @@ describe('argument parsing', () => {
     assert.equal(options.dir, '/x');
   });
 
+  it('takes the command after the `--` that `pnpm run backup -- list` forwards', () => {
+    assert.equal(parseArgs(['--', 'list']).command, 'list');
+    assert.equal(parseArgs(['--', 'list', '--dir', '/x']).dir, '/x');
+  });
+
+  it('takes the command after an option, as the other operator CLIs do', () => {
+    const options = parseArgs(['--json', 'list']);
+    assert.equal(options.command, 'list');
+    assert.equal(options.json, true);
+    assert.equal(parseArgs(['--dir', '/x', 'prune', '--apply']).command, 'prune');
+  });
+
+  it('NEGATIVE CONTROL: a second command is refused, wherever it sits', () => {
+    assert.throws(
+      () => parseArgs(['create', 'restore']),
+      /only one command at a time, got restore after create/,
+    );
+    assert.throws(() => parseArgs(['--json', 'list', '--', 'prune']), /only one command at a time/);
+  });
+
+  it('NEGATIVE CONTROL: an option value is not mistaken for a command', () => {
+    const options = parseArgs(['restore', '--target', 'prl_restore_drill', '--id', 'list']);
+    assert.equal(options.command, 'restore');
+    assert.equal(options.id, 'list');
+  });
+
   it('NEGATIVE CONTROL: an unknown option names itself rather than saying "invalid"', () => {
     assert.throws(() => parseArgs(['create', '--encrypt-later']), /unknown option --encrypt-later/);
   });

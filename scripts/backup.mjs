@@ -174,14 +174,7 @@ export function parseArgs(argv) {
     monthly: DEFAULTS.monthly,
   };
 
-  let index = 0;
-  // Only the first non-option argument is the subcommand. `backup create restore` is a typo.
-  if (argv.length > 0 && !argv[0].startsWith('-')) {
-    options.command = argv[0];
-    index = 1;
-  }
-
-  for (; index < argv.length; index++) {
+  for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     const next = () => {
       const value = argv[index + 1];
@@ -189,7 +182,16 @@ export function parseArgs(argv) {
       index += 1;
       return value;
     };
+    // pnpm forwards a literal `--`, and the other operator CLIs take options before the subcommand too.
     if (arg === '--') continue;
+    if (!arg.startsWith('-')) {
+      // `backup create restore` is a typo, not two commands.
+      if (options.command !== null) {
+        throw new BackupError(`only one command at a time, got ${arg} after ${options.command}`);
+      }
+      options.command = arg;
+      continue;
+    }
     switch (arg) {
       case '-h':
       case '--help':
