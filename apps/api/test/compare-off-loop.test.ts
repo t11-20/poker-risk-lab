@@ -12,12 +12,14 @@ import { createSecureRandom, parseCards } from '@prl/poker-engine';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
+import { AppError } from '../src/errors.ts';
 import { type CompareRequest, compareProfilesOnSpot, compareRequestKey } from '../src/rooms/bots.ts';
 import { RoomRegistry } from '../src/rooms/registry.ts';
 import { createManualClock } from '../src/rooms/timers.ts';
 import { createRoomRoutes } from '../src/routes/rooms.ts';
-import { createCompareMemo } from '../src/workers/compare.ts';
-import { closeSharedPool, peekSharedPool } from '../src/workers/pool.ts';
+import { COMPARE_TIMEOUT_MS, createCompareMemo } from '../src/workers/compare.ts';
+import type { CoachTask } from '../src/workers/equity-worker.ts';
+import { closeSharedPool, peekSharedPool, WorkerPool } from '../src/workers/pool.ts';
 import { fixedSessionStore, seatingOnlyStore } from './helpers/live-room.ts';
 
 const ORIGIN = 'http://localhost:3000';
@@ -371,5 +373,67 @@ describe('the comparison memo', () => {
     assert.throws(() => {
       (held.entries as unknown[]).push({});
     }, TypeError);
+  });
+});
+
+/** The live table's socket Coach: a `top:NN` range, as `ws/router.ts` sends it. */
+const LIVE_COACH: CoachTask = {
+  kind: 'coach',
+  spec: {
+    heroLabel: 'you',
+    heroCards: parseCards('AhJh'),
+    board: parseCards('Kd7h2h'),
+    opponents: [{ kind: 'topPercent', label: 'the table', percent: 40 }],
+  },
+  street: 'flop',
+  pot: 210,
+  contestablePot: 210,
+  toCall: 180,
+  heroCommittedThisStreet: 0,
+  heroStack: 700,
+  opponentStacks: [{ behind: 700, committedThisStreet: 0 }],
+  bigBlind: 20,
+  legalActions: ['fold', 'call', 'raise'],
+  samples: 2_000,
+  seed: 1,
+};
+
+describe('comparisons on the shared pool', () => {
+  it('leave a thread and the queue for the live Coach, however many distinct ones arrive', async () => {
+    // Two threads and six queue slots: uncapped, eight comparisons take every one of them.
+    const pool = new WorkerPool({ size: 2, timeoutMs: 3_000 });
+    try {
+      await pool.warm();
+      const order: string[] = [];
+      const slowest = (pot: number): CompareRequest => ({
+        ...BASE,
+        spot: { ...BASE.spot, pot },
+        profileIds: PROFILE_IDS.slice(0, 5),
+        difficulty: 'expert',
+        trials: 40,
+      });
+      const compares = Array.from({ length: 8 }, (_, index) =>
+        pool.runCompare({ kind: 'compare', request: slowest(260 + index) }, COMPARE_TIMEOUT_MS).then(
+          () => {
+            order.push('compare');
+            return 'answered';
+          },
+          (error: unknown) => (error instanceof AppError ? error.code : String(error)),
+        ),
+      );
+      const report = await pool.runCoach(LIVE_COACH);
+      order.push('coach');
+      assert.equal(report.candidates.length > 0, true);
+      assert.deepEqual(order, ['coach'], 'the Coach waited behind a comparison');
+      assert.deepEqual((await Promise.all(compares)).sort(), [
+        'answered',
+        ...Array.from({ length: 7 }, () => 'service_unavailable'),
+      ]);
+
+      const after = await pool.runCompare({ kind: 'compare', request: { ...BASE, trials: 1 } });
+      assert.equal(after.entries.length, BASE.profileIds.length, 'a finished comparison kept its slot');
+    } finally {
+      await pool.close();
+    }
   });
 });

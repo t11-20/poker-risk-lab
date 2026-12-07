@@ -29,6 +29,14 @@ import type {
  */
 const QUEUE_SLOTS_PER_WORKER = 3;
 
+/**
+ * A comparison holds a thread for about a second, twice the task the queue is sized for, and the live
+ * Coach waits behind it. Capped below the thread count, so one thread is always left for the Coach.
+ */
+function compareLimitFor(size: number): number {
+  return Math.max(1, size - 1);
+}
+
 /** Every task's allocation is bounded, so a breach is a bug contained in a droppable thread. */
 const WORKER_HEAP_MB = 256;
 
@@ -176,6 +184,7 @@ export class WorkerPool {
   private readonly size: number;
   private readonly timeoutMs: number;
   private readonly queueLimit: number;
+  private readonly compareLimit: number;
   private readonly workerUrl: URL;
   private readonly onWarn: (warning: PoolWarning) => void;
 
@@ -188,6 +197,8 @@ export class WorkerPool {
   private workerCount = 0;
   private nextJobId = 1;
   private closed = false;
+  /** Running or queued. */
+  private comparesHeld = 0;
 
   private submittedCount = 0;
   private completedCount = 0;
@@ -199,6 +210,7 @@ export class WorkerPool {
     this.size = Math.max(1, Math.floor(options.size));
     this.timeoutMs = Math.max(1, Math.floor(options.timeoutMs));
     this.queueLimit = Math.max(1, Math.floor(options.queueLimit ?? this.size * QUEUE_SLOTS_PER_WORKER));
+    this.compareLimit = compareLimitFor(this.size);
     this.workerUrl = options.workerUrl ?? defaultWorkerUrl();
     this.onWarn = options.onWarn ?? ((): void => undefined);
   }
@@ -250,13 +262,24 @@ export class WorkerPool {
 
   /** Never sharded, so the response is built by the same code, in the same order, as in process. */
   async runCompare(task: CompareTask, timeoutMs?: number): Promise<CompareProfilesResponse> {
-    const [response] = await this.runBatch([task], timeoutMs);
-    if (response === undefined || response.kind !== 'compare') {
-      throw new AppError('internal_error', {
-        logDetail: 'calculation thread returned a non-compare reply for a compare task',
+    if (this.comparesHeld >= this.compareLimit) {
+      this.rejectedCount += 1;
+      throw new AppError('service_unavailable', {
+        logDetail: `comparisons hold ${this.comparesHeld} of ${this.compareLimit} slots, refused one`,
       });
     }
-    return response.response;
+    this.comparesHeld += 1;
+    try {
+      const [response] = await this.runBatch([task], timeoutMs);
+      if (response === undefined || response.kind !== 'compare') {
+        throw new AppError('internal_error', {
+          logDetail: 'calculation thread returned a non-compare reply for a compare task',
+        });
+      }
+      return response.response;
+    } finally {
+      this.comparesHeld -= 1;
+    }
   }
 
   /**
