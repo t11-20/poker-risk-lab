@@ -1,6 +1,6 @@
 /**
  * Which Lab scenario `/legends/compare?scenario=` names, and what the page shows for it. Server-only:
- * `@prl/content` reads its bundle from disk, so this stays out of `legends-data.ts`, which a client imports.
+ * `@prl/content` reads its bundle from disk.
  */
 
 import { scenarioById } from '@prl/content';
@@ -16,7 +16,7 @@ const CONTENT_ID = new RegExp(PATTERNS.CONTENT_ID);
 export type ComparedSpot = NonNullable<CompareProfilesRequest['situation']>;
 
 export type CompareTarget =
-  /** No parameter: the bundled sample spot, as the page has always compared. */
+  /** No parameter: the bundled sample spot. */
   | { readonly kind: 'sample' }
   /** Malformed, repeated or not in the catalogue. Nothing is fetched for it. */
   | { readonly kind: 'missing' }

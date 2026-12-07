@@ -112,13 +112,20 @@ describe('what the page shows for a named scenario', () => {
         !('comparison' in decided) && !('spot' in decided),
         'an unavailable scenario carries no spot',
       );
-      assert.match(SCENARIO_UNAVAILABLE_SENTENCES[cause], /^This scenario could not be compared now/u);
-      const sentence = SCENARIO_UNAVAILABLE_SENTENCES[cause];
-      if (cause === 'busy') assert.ok(/busy/u.test(sentence) && !/not reachable/u.test(sentence), sentence);
-      if (cause === 'unreachable')
-        assert.ok(/not reachable/u.test(sentence) && !/busy/u.test(sentence), sentence);
     });
   }
+
+  it('gives each cause its own sentence, naming that cause and no other', () => {
+    assert.deepEqual(SCENARIO_UNAVAILABLE_SENTENCES, {
+      busy:
+        'This scenario could not be compared now, because the comparison service is busy. ' +
+        'Try again in about a minute.',
+      unreachable:
+        'This scenario could not be compared now, because the comparison service is not reachable.',
+      unechoed:
+        'This scenario could not be compared now, because the answer did not say which spot it priced.',
+    });
+  });
 
   it('leaves a 401 to the error boundary, since this route never asks for a session', async () => {
     await assert.rejects(
@@ -169,8 +176,14 @@ describe('what the comparison changes about a scenario', () => {
       const range = scenario.opponentRange;
       const named = range.kind === 'exact' ? range.cards : range.label;
       const said = scenarioCaveats(scenario).filter((caveat) => caveat.includes(`(${named})`));
-      assert.equal(said.length, 1, scenario.id);
-      assert.match(said[0] ?? '', /\bnot\b/u, `${scenario.id}: the sentence must say the range is NOT used`);
+      // Whole sentences, because "assumes X, not Y (named)" and "uses (named), not a range" share every word.
+      const expected =
+        range.kind === 'exact'
+          ? 'The maths below assumes a range for the opponent, not the known hand this scenario gives them ' +
+            `(${named}), so its figures can differ from the Lab's.`
+          : `The maths below assumes its own range for the opponent, not this scenario's (${named}), ` +
+            "so its figures can differ from the Lab's.";
+      assert.deepEqual(said, [expected], scenario.id);
       if (range.kind === 'exact') exact += 1;
     }
     assert.ok(exact >= 1, 'no known-hand scenario was reached');
