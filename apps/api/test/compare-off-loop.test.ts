@@ -90,6 +90,8 @@ describe('POST /legends/compare off the request thread', () => {
         PUBLIC_WEB_ORIGIN: ORIGIN,
         SESSION_COOKIE_SECRET: 'Zk7pQ2vR9tX4bN6mL1sD8gH3jF5wC0yA',
         RATE_LIMIT_MAX: '5000',
+        // The config minimum, under every comparison here, so only `COMPARE_TIMEOUT_MS` lets one finish.
+        COACH_TIMEOUT_MS: '100',
       }),
       database: { ping: () => Promise.resolve({ ok: true }), close: () => Promise.resolve() },
     });
@@ -160,7 +162,7 @@ describe('POST /legends/compare off the request thread', () => {
       ...requestFor({ ...PAGE_DEFAULT, difficulty: 'realistic' }),
       namingMode: 'attributed',
     };
-    const answered = await pool.runCompare({ kind: 'compare', request });
+    const answered = await pool.runCompare({ kind: 'compare', request }, COMPARE_TIMEOUT_MS);
     const inProcess = compareProfilesOnSpot(request);
     const disclosures = (namingMode: CompareRequest['namingMode']) =>
       JSON.stringify(
