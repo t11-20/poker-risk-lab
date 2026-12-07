@@ -220,20 +220,10 @@ interface AccountFootprintRow {
   readonly audit_events: number;
   readonly rooms_owned: number;
   readonly enrolments: number;
-  readonly hand_records: number;
 }
 
-/**
- * Every row that names this learner. Used before the delete to report and after it to verify.
- * `handIds` is read before the delete, because afterwards no seat names them. A hand counts when any
- * of its jsonb columns holds the id as a JSON string, so a new field that copies it fails the check.
- */
-async function accountFootprint(
-  sql: Db,
-  userId: string,
-  handIds: readonly string[],
-): Promise<AccountFootprintRow> {
-  const quoted = JSON.stringify(userId);
+/** Every row that names this learner. Used before the delete to report and after it to verify. */
+async function accountFootprint(sql: Db, userId: string): Promise<AccountFootprintRow> {
   const rows = await sql<AccountFootprintRow[]>`
     select
       (select count(*) from prl.sessions           where user_id = ${userId})::int as sessions,
@@ -244,17 +234,32 @@ async function accountFootprint(
       (select count(*) from prl.hand_seats         where user_id = ${userId})::int as hand_seats,
       (select count(*) from prl.audit_log          where user_id = ${userId})::int as audit_events,
       (select count(*) from prl.rooms  where owner_user_id = ${userId})::int as rooms_owned,
-      (select count(*) from prl.enrolments        where user_id = ${userId})::int as enrolments,
-      (select count(*) from prl.hands
-        where id = any(${[...handIds]}::text[])
-          and position(${quoted} in concat(result::text, reveal::text, config::text, board::text)) > 0
-      )::int as hand_records
+      (select count(*) from prl.enrolments        where user_id = ${userId})::int as enrolments
   `;
   const row = rows[0];
   if (row === undefined) {
     throw new AppError('internal_error', { logDetail: 'account footprint aggregate returned no row' });
   }
   return row;
+}
+
+/**
+ * Hands that still hold the id as a JSON string, so a new field that copies it fails the check. Only
+ * verified after the delete: before it, every hand with a result counts and the number reports nothing.
+ * `handIds` is read before the delete, because afterwards no seat names them.
+ */
+async function handRecordsNaming(sql: Db, userId: string, handIds: readonly string[]): Promise<number> {
+  const quoted = JSON.stringify(userId);
+  const rows = await sql<{ n: number }[]>`
+    select count(*)::int as n from prl.hands
+     where id = any(${[...handIds]}::text[])
+       and position(${quoted} in concat(result::text, reveal::text, config::text, board::text)) > 0
+  `;
+  const n = rows[0]?.n;
+  if (n === undefined) {
+    throw new AppError('internal_error', { logDetail: 'hand record count returned no row' });
+  }
+  return n;
 }
 
 /** The `key` array of `h.result`, in order, with this learner's `playerId` set to null. */
@@ -305,7 +310,7 @@ export async function deleteAccount(sql: Db, userId: string): Promise<AccountDel
   `;
   const handIds = seated.map((row) => row.hand_id);
 
-  const before = await accountFootprint(sql, userId, handIds);
+  const before = await accountFootprint(sql, userId);
 
   // Closed before the delete, because an ownerless room can never be closed by anybody.
   const closed = await sql<{ id: string }[]>`
@@ -393,7 +398,10 @@ export async function deleteAccount(sql: Db, userId: string): Promise<AccountDel
   }
 
   // Fails inside the transaction, so a half-erased account rolls back.
-  const after = await accountFootprint(sql, userId, handIds);
+  const after = {
+    ...(await accountFootprint(sql, userId)),
+    hand_records: await handRecordsNaming(sql, userId, handIds),
+  };
   const stillPresent = Object.entries(after)
     .filter(([, count]) => count > 0)
     .map(([table, count]) => `${table}=${String(count)}`);
