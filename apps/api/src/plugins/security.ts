@@ -18,6 +18,7 @@ import csrfProtection from '@fastify/csrf-protection';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import type {
+  FastifyError,
   FastifyInstance,
   FastifyPluginAsync,
   FastifyReply,
@@ -25,7 +26,7 @@ import type {
   FastifyServerOptions,
 } from 'fastify';
 import type { AppConfig } from '../config.ts';
-import { AppError, apiErrorBody, rateLimitError } from '../errors.ts';
+import { AppError, apiErrorBody, frameworkErrorHandler, rateLimitError } from '../errors.ts';
 import { recordSecurityAudit } from '../observability/telemetry.ts';
 import { ResettableRateLimitStore, resetAllRateLimitCounters } from './rate-limit-store.ts';
 import { clientKeyFor, hashWithKey } from './request-context.ts';
@@ -131,6 +132,14 @@ const API_CSP_DIRECTIVES: Readonly<Record<string, readonly string[]>> = {
   workerSrc: ["'none'"],
   manifestSrc: ["'none'"],
 };
+
+/** One definition, so the `onRequest` hook and the pre-hook router refusal serialize identically. */
+const API_CSP_OPTIONS = { useDefaults: false, directives: { ...API_CSP_DIRECTIVES } } as const;
+
+// The runtime exposes this helper on the plugin, but the export type omits it.
+const applyApiCsp = (
+  helmet as typeof helmet & Pick<typeof helmet.fastifyHelmet, 'contentSecurityPolicy'>
+).contentSecurityPolicy(API_CSP_OPTIONS);
 
 /** One year. `preload` is off because the preload list is effectively irreversible. */
 const HSTS_MAX_AGE_SECONDS = 31_536_000;
@@ -324,6 +333,13 @@ export function registerRateLimitResetRoute(app: FastifyInstance, config: AppCon
   );
 }
 
+/** Router refusals precede the hook that sets CSP and nosniff on API responses. */
+function frameworkErrors(error: FastifyError, request: FastifyRequest, reply: FastifyReply): void {
+  applyApiCsp(request.raw, reply.raw, () => undefined);
+  reply.header('x-content-type-options', 'nosniff');
+  frameworkErrorHandler(error, request, reply);
+}
+
 /** Options Fastify takes only at construction. `app.ts` spreads them in. */
 export function securityServerOptions(config: AppConfig): FastifyServerOptions {
   return {
@@ -342,6 +358,8 @@ export function securityServerOptions(config: AppConfig): FastifyServerOptions {
     // The request id is ours, never the caller's (`plugins/request-context.ts`).
     requestIdHeader: false,
     trustProxy: config.trustProxy,
+    // A malformed URL or overlong param is refused before hooks run; keep the contract anyway.
+    frameworkErrors,
     routerOptions: {
       // Our id patterns cap at 64 characters.
       maxParamLength: 64,
@@ -362,7 +380,7 @@ export const securityPlugin: FastifyPluginAsync<SecurityPluginOptions> = async (
 
   await app.register(helmet, {
     global: true,
-    contentSecurityPolicy: { useDefaults: false, directives: { ...API_CSP_DIRECTIVES } },
+    contentSecurityPolicy: API_CSP_OPTIONS,
     // An API URL can contain a room or hand id.
     referrerPolicy: { policy: 'no-referrer' },
     xContentTypeOptions: true,

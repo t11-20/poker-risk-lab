@@ -2,8 +2,8 @@
  * Every failure leaves through the handler here as the contract `ApiError`, with the status from
  * `ERROR_STATUS` and the wording from `ERROR_MESSAGES`. The client gets a code and a request id,
  * never a stack, SQL or `error.message`. The one exception is `invalid_request` field messages,
- * derived from the client's own payload, with paths sanitised and capped. Framework statuses
- * are normalised to the contract, and the original goes to the log.
+ * derived from the client's own payload, with paths sanitised and capped. Router error logs carry
+ * the framework code because the original error can quote the raw URL.
  */
 
 import { type ApiError, ERROR_MESSAGES, ERROR_STATUS, type ErrorCode } from '@prl/contracts';
@@ -17,6 +17,7 @@ import type {
 } from 'fastify';
 import { withoutControlCharacters } from './logging.ts';
 import { recordApiError } from './observability/metrics.ts';
+import { REQUEST_ID_HEADER } from './plugins/request-context.ts';
 
 export interface AppErrorDetail {
   /** Only meaningful for `invalid_request`. */
@@ -150,6 +151,8 @@ const FRAMEWORK_CODE_MAP: Readonly<Record<string, ErrorCode>> = {
   FST_ERR_CTP_BODY_TOO_LARGE: 'payload_too_large',
   FST_ERR_BAD_URL: 'invalid_request',
   FST_ERR_ASYNC_CONSTRAINT: 'invalid_request',
+  // An id longer than `maxParamLength` cannot exist, so it gets the unknown-id answer.
+  FST_ERR_MAX_PARAM_LENGTH: 'content_not_found',
   // Not distinguished, because which CSRF check failed only helps a prober.
   FST_CSRF_MISSING_SECRET: 'csrf_failed',
   FST_CSRF_INVALID_TOKEN: 'csrf_failed',
@@ -254,23 +257,14 @@ function sendApiError(reply: FastifyReply, code: ErrorCode, requestId: string, e
 
 function logFailure(
   request: FastifyRequest,
-  error: unknown,
-  classification: Classification,
-  frameworkStatus: number | null,
+  detail: Readonly<Record<string, unknown>>,
+  logLevel: LogLevelName,
 ): void {
-  const detail = {
-    err: error,
-    apiErrorCode: classification.code,
-    frameworkStatus,
-    method: request.method,
-    // The pattern, so it cannot contain a real id or a query string.
-    routePattern: request.routeOptions.url ?? null,
-  };
-  if (classification.logLevel === 'error') {
+  if (logLevel === 'error') {
     request.log.error(detail, 'request failed with an unexpected error');
     return;
   }
-  if (classification.logLevel === 'warn') {
+  if (logLevel === 'warn') {
     request.log.warn(detail, 'request rejected');
     return;
   }
@@ -283,7 +277,18 @@ function logFailure(
  */
 export function apiErrorHandler(error: FastifyError, request: FastifyRequest, reply: FastifyReply): void {
   const classification = classifyThrown(error);
-  logFailure(request, error, classification, numericStatus(error));
+  logFailure(
+    request,
+    {
+      err: error,
+      apiErrorCode: classification.code,
+      frameworkStatus: numericStatus(error),
+      method: request.method,
+      // The pattern, so it cannot contain a real id or a query string.
+      routePattern: request.routeOptions.url ?? null,
+    },
+    classification.logLevel,
+  );
 
   const extras: { fields?: Readonly<Record<string, string>>; retryAfterSeconds?: number } = {};
   if (classification.fields !== undefined) extras.fields = classification.fields;
@@ -297,6 +302,28 @@ export function apiErrorHandler(error: FastifyError, request: FastifyRequest, re
 export const notFoundHandler: RouteHandlerMethod = (request, reply) => {
   sendApiError(reply, 'content_not_found', request.id, {});
 };
+
+/** Router errors arrive before the request-id hook, and their messages can quote the raw URL. */
+export function frameworkErrorHandler(
+  error: FastifyError,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): void {
+  const classification = classifyThrown(error);
+  logFailure(
+    request,
+    {
+      apiErrorCode: classification.code,
+      frameworkStatus: numericStatus(error),
+      frameworkCode: error.code,
+      method: request.method,
+      routePattern: request.routeOptions.url ?? null,
+    },
+    classification.logLevel,
+  );
+  reply.header(REQUEST_ID_HEADER, request.id);
+  sendApiError(reply, classification.code, request.id, {});
+}
 
 export interface ErrorHandlerOptions {
   /**
