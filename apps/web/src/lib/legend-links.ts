@@ -23,9 +23,13 @@ export const LEGENDS_HAND_REVIEW_PATH = '/legends/hand-review';
 /** Read by the hand-review page, built by every link to one hand there. */
 export const HAND_REVIEW_PARAM = 'hand';
 
-/** The two refusals a hand's own review can see: an interrupted hand, and one no bot played. */
+/** A comparison needs a finished hand with a bot and a recorded result. */
 export function legendsCanCompare(review: HandReviewResponse): boolean {
-  return review.hand.interrupted !== true && review.seats.some((seat) => seat.isBot);
+  return (
+    review.hand.completedAt !== null &&
+    review.hand.interrupted !== true &&
+    review.seats.some((seat) => seat.isBot)
+  );
 }
 
 export function legendHandReviewHref(handId: string): string {

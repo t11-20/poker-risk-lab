@@ -50,9 +50,9 @@ describe('the reader is "You" everywhere in a replay', () => {
 });
 
 describe('the summary and the transport count decisions the same way', () => {
-  for (const [name, review] of [
-    ['showdown', REVIEW_HAND_SHOWDOWN],
-    ['folded', REVIEW_HAND_FOLDED],
+  for (const [name, review, result] of [
+    ['showdown', REVIEW_HAND_SHOWDOWN, 'Showdown'],
+    ['folded', REVIEW_HAND_FOLDED, 'No showdown'],
   ] as const) {
     it(`agree on the ${name} fixture, and the terminal frame is not numbered (REGRESSION)`, () => {
       const replay = buildHandReplay(review);
@@ -64,7 +64,7 @@ describe('the summary and the transport count decisions the same way', () => {
         last !== undefined && last.decision === null,
         'the replay no longer ends on a terminal frame',
       );
-      assert.deepEqual(stepCounter(last, replay), { label: 'Result', value: 'Settled' });
+      assert.deepEqual(stepCounter(last, replay), { label: 'Result', value: result });
       for (const step of replay.steps.slice(0, -1)) {
         assert.deepEqual(stepCounter(step, replay), {
           label: 'Decision',

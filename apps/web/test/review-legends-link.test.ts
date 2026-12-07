@@ -102,6 +102,10 @@ describe('a hand of your own links to its Legends review', () => {
       { ...REVIEW_HAND_SHOWDOWN, hand: { ...REVIEW_HAND_SHOWDOWN.hand, interrupted: true } },
     ],
     [
+      'an unfinished hand',
+      { ...REVIEW_HAND_SHOWDOWN, hand: { ...REVIEW_HAND_SHOWDOWN.hand, completedAt: null } },
+    ],
+    [
       'a hand no bot played',
       {
         ...REVIEW_HAND_SHOWDOWN,

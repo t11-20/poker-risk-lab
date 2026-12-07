@@ -73,7 +73,7 @@ export {
 } from './components/Metric.tsx';
 export { Panel, type PanelProps, type PanelTone } from './components/Panel.tsx';
 export { type CardSize, PlayingCard, type PlayingCardProps } from './components/PlayingCard.tsx';
-export { PokerTable, type PokerTableProps } from './components/PokerTable.tsx';
+export { PokerTable, type PokerTableProps, type TableTerminalOutcome } from './components/PokerTable.tsx';
 export { PotDisplay, type PotDisplayProps } from './components/PotDisplay.tsx';
 export { type RadarAxisLabels, RadarChart, type RadarChartProps } from './components/RadarChart.tsx';
 export { Reveal, type RevealProps } from './components/Reveal.tsx';

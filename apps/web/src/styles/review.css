@@ -804,6 +804,12 @@ span.prl-review-table__cell-label {
   animation: prl-replay-step var(--prl-dur-base) var(--prl-ease-material) both;
 }
 
+.prl-replay__table-column {
+  display: grid;
+  gap: var(--prl-space-5);
+  min-width: 0;
+}
+
 @keyframes prl-replay-step {
   from {
     opacity: 0;
@@ -820,6 +826,24 @@ span.prl-review-table__cell-label {
   display: grid;
   gap: var(--prl-space-7);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-space-15)), 1fr));
+}
+
+/**
+ * The table is the evidence and stays first in the DOM. From a laptop the figures become its narrow
+ * supporting rail instead of a row competing above it; below this width they simply stack after it.
+ */
+@media (min-width: 64em) {
+  .prl-replay__stage {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
+    align-items: start;
+  }
+
+  .prl-replay__metrics {
+    grid-template-columns: 1fr;
+    gap: var(--prl-space-6);
+    padding-inline-start: var(--prl-space-6);
+    border-inline-start: var(--prl-hairline);
+  }
 }
 
 .prl-replay__caption {

@@ -64,7 +64,7 @@ describe('a marker', () => {
 
   it('keeps the compressed action it always had', () => {
     assert.deepEqual(
-      showdown.steps.slice(0, 3).map(markerShort),
+      showdown.steps.slice(0, 3).map((step) => markerShort(step, showdown)),
       ['RAISE 60', 'FOLD', 'CALL 40'],
       'the first three markers of hand 42',
     );
