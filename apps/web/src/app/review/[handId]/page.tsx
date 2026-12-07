@@ -227,8 +227,11 @@ export default async function HandReviewPage({
 
       <nav className="prl-page-nav" aria-label="Hand history">
         <a href="/review">All hands</a>
-        {/* Only a hand of the reader's own: the Legends review never falls back to the sample. */}
-        {data.state === 'live' ? (
+        {/* Only a hand of the reader's own (no sample fallback there) that it can compare: a bot played and
+            the hand was not interrupted, the two refusals this page can see. */}
+        {data.state === 'live' &&
+        review.hand.interrupted !== true &&
+        review.seats.some((seat) => seat.isBot) ? (
           <a href={legendHandReviewHref(handId)}>{`Review hand ${review.hand.handNumber} in Legends`}</a>
         ) : null}
         <a href="/lab">Scenario Lab</a>

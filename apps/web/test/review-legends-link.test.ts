@@ -96,6 +96,28 @@ describe('a hand of your own links to its Legends review', () => {
     });
   }
 
+  for (const [label, review] of [
+    [
+      'an interrupted hand',
+      { ...REVIEW_HAND_SHOWDOWN, hand: { ...REVIEW_HAND_SHOWDOWN.hand, interrupted: true } },
+    ],
+    [
+      'a hand no bot played',
+      {
+        ...REVIEW_HAND_SHOWDOWN,
+        seats: REVIEW_HAND_SHOWDOWN.seats.map((seat) => ({ ...seat, isBot: false })),
+      },
+    ],
+  ] as const) {
+    it(`is not offered for ${label}, which the Legends review always refuses`, async () => {
+      const { id } = review.hand;
+      const html = await renderReview(id, (call) =>
+        path(call) === API_PATHS.hand(id) ? json(200, review) : outage(),
+      );
+      assert.deepEqual(toLegends(html), []);
+    });
+  }
+
   it('is not offered for the bundled sample, which is not the reader’s hand', async () => {
     const html = await renderReview(REVIEW_HAND_SHOWDOWN.hand.id, outage);
     assert.match(html, /Fixture data/u, 'the outage did not fall back to the sample');
