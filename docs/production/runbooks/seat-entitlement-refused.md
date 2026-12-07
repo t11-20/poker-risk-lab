@@ -61,7 +61,7 @@ The counter carries no identifier, on purpose. Every refusal also writes one `wa
 kubectl logs <pod> --since=1h | grep 'no live enrolment entitles this account'
 ```
 
-Neither line names the **learner**: no user id is logged. Which learner comes from the person who reported it, or from `enrolments list` for the cohort that room belongs to (step 2). The line also deliberately does **not** name *why* the person is not entitled: revoked, expired, not started yet and "enrolled in a cohort that has ended" are all the same boolean to the seat guard, because "your place was withdrawn" and "your place has not started yet" are facts about a person that a table refusal is the wrong place to disclose.
+Neither line names the **learner**: no user id is logged. Which learner comes from the person who reported it, or from whoever runs the class; nothing links a room to a cohort. The line also deliberately does **not** name *why* the person is not entitled: revoked, expired, not started yet and "enrolled in a cohort that has ended" are all the same boolean to the seat guard, because "your place was withdrawn" and "your place has not started yet" are facts about a person that a table refusal is the wrong place to disclose.
 
 ### 2. Why, per learner — from the operator tool
 
@@ -87,7 +87,7 @@ pnpm run enrolments cohorts
 kubectl logs <pod> --since=1h | grep -c 'no live enrolment entitles this account'
 ```
 
-Read the rooms and seats in those lines. The same room and seat over and over is one person retrying, usually somebody whose place ended. Many rooms inside a few minutes, at the top of an hour, is a cohort — a list that was imported short, a start date a day late, or an end date that arrived while the course was still running.
+Read the rooms and seats in those lines. The same room and seat over and over is one person retrying, usually somebody whose place ended. Many rooms or seats inside a few minutes, at the top of an hour, is a cohort — a list that was imported short, a start date a day late, or an end date that arrived while the course was still running.
 
 ### 4. `seat_not_restored` specifically: was there a restart, and did an enrolment change?
 

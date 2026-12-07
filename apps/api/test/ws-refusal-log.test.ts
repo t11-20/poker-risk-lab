@@ -201,3 +201,36 @@ describe('a seat refused over the socket', () => {
     assert.equal(problems[0]?.event, 'socket-intent');
   });
 });
+
+describe('a hello refused for a room the caller is not in', () => {
+  it('writes one warn line with no room, since the room was never verified', async () => {
+    const test = await harness({ entitledToSit: () => Promise.resolve(true) });
+    const frames: Frame[] = [];
+    const sink: SocketSink = {
+      send: (text) => frames.push(JSON.parse(text) as Frame),
+      close: () => undefined,
+    };
+    const connection = test.router.open(sink, {
+      userId: 'usr_wsrefusal_stranger',
+      displayName: 'Stranger',
+      sessionId: 'ses_wsrefusal_stranger',
+    });
+    test.router.handleFrame(
+      connection,
+      JSON.stringify({ type: 'hello', protocolVersion: 1, roomId: ROOM_ID, clientNonce: 'nonce-stranger' }),
+    );
+    for (let turn = 0; turn < 6; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    const frame = errorFrame(frames);
+    assert.equal(frame.error?.code, 'room_not_found_or_not_permitted');
+
+    const lines = refusalLines(test.records());
+    assert.equal(lines.length, 1, `expected exactly one line, got ${JSON.stringify(lines)}`);
+    const [line] = lines;
+    assert.ok(line !== undefined);
+    assert.equal(line.level, 40);
+    assert.equal(line.wsIntent, 'hello');
+    assert.equal(line.roomId, null);
+    assert.equal(line.apiErrorCode, 'room_not_found_or_not_permitted');
+    assert.equal(line.reqId, frame.error?.requestId);
+  });
+});
