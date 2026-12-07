@@ -319,6 +319,20 @@ describe('a room re-opened by two callers at once re-seats each recorded chair o
     ]);
   });
 
+  it('a re-open that fails leaves the room openable by the next caller', async () => {
+    const test = harness();
+    seatDurably(test.fake, ALL_SEATED);
+    const byId = test.fake.store.byId;
+    let failures = 1;
+    (test.fake.store as { byId: RoomStore['byId'] }).byId = (roomId) => {
+      failures -= 1;
+      return failures >= 0 ? Promise.reject(new Error('transient')) : byId(roomId);
+    };
+    await assert.rejects(test.registry.ensureOpen(ROOM_ID), /transient/u);
+    assert.ok((await test.registry.ensureOpen(ROOM_ID)) !== null, 'the room stayed unopenable');
+    assert.equal(seating(test.registry), '0:usr_a 1:usr_b 2:usr_c');
+  });
+
   it('a caller arriving while the seats are being re-taken waits for them', async () => {
     let release = (): void => undefined;
     const gate = new Promise<void>((resolve) => {
@@ -365,15 +379,14 @@ describe('a room re-opened by two callers at once re-seats each recorded chair o
 interface Departure {
   readonly test: Harness;
   readonly socketOfB: Socket;
-  readonly settledB: number;
   readonly settledC: number;
   readonly tableSettled: { readonly userId: string; readonly stack: number }[];
 }
 
 /**
  * Four seated, a hand dealt with the button on seat 1, the small blind `usr_b` leaves the room and the
- * big blind `usr_c` only stands, both mid-hand, and the hand is played out by the turn clock. Both have chips in the pot, so
- * a settled stack written to a row, or not, shows.
+ * big blind `usr_c` only stands, both mid-hand, and the hand is played out by the turn clock. Both have
+ * chips in the pot, so a settled stack written to a row, or not, shows.
  */
 async function leaveMidHand(rejoin: 'after-leave' | 'during-leave' | null): Promise<Departure> {
   const test = harness();
@@ -441,7 +454,7 @@ async function leaveMidHand(rejoin: 'after-leave' | 'during-leave' | null): Prom
       STARTING_STACK,
       'usr_c put nothing in the pot, so a stack write would not show',
     );
-    return { test, socketOfB, settledB, settledC, tableSettled };
+    return { test, socketOfB, settledC, tableSettled };
   } finally {
     await app.close();
   }
