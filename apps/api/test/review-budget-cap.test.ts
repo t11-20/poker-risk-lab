@@ -200,6 +200,37 @@ describe('a review task ends with the review budget, whatever COACH_TIMEOUT_MS i
     assert.deepEqual(timeouts, [3_000, 2_000, 500], 'the fourth task starts at the deadline and is refused');
     assert.equal(readings.length, 0);
   });
+
+  it('refuses a task with under 2 ms left, which a timer fired just before the deadline leaves', async () => {
+    const readings = [0, 7_998, 7_998.01, 7_999, 8_000];
+    const now = (): number => {
+      const reading = readings.shift();
+      assert.ok(reading !== undefined, 'the review read the clock more often than this test expects');
+      return reading;
+    };
+    const timeouts: number[] = [];
+    const skipped: SkippedAnalysis[] = [];
+    const recording = reviewAnalyser((_task: CoachTask, timeoutMs: number): Promise<CoachReport> => {
+      timeouts.push(timeoutMs);
+      return Promise.reject(new Error('not computed here'));
+    }, 3_000);
+
+    await buildHandReviewOn(
+      input(reviewableHand()),
+      {
+        budgetMs: DEFAULT_ANALYSIS_BUDGET_MS,
+        equitySamples: 1,
+        now,
+        onAnalysisSkipped: (detail) => skipped.push(detail),
+      },
+      recording,
+    );
+    assert.deepEqual(timeouts, [2]);
+    assert.deepEqual(
+      skipped.map((entry) => entry.reason),
+      ['the analysis threw: Error', ...Array.from({ length: 3 }, () => 'the analysis budget was exhausted')],
+    );
+  });
 });
 
 describe('both review routes run their tasks through that analyser', () => {
