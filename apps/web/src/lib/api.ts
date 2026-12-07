@@ -24,11 +24,10 @@ export const API_ORIGIN =
 export const REQUEST_TIMEOUT_MS = 4_000;
 
 /**
- * For endpoints that compute their answer. A hand review re-runs the Coach with a 10s budget (half the
- * API's 20s `REQUEST_TIMEOUT_MS`), and a four-seat showdown measured 6.3 to 7.0s, so 4s aborted it.
- * 15s sits above that budget. The API sets no deadline on its response (`REQUEST_TIMEOUT_MS` bounds
- * only receiving the request), so past the budget the review answers with `analysis: null`, and this
- * abort is the only deadline. Not the default, or a hung API would hold every page for 15s.
+ * For endpoints that compute their answer. A hand review re-runs the Coach within the API's
+ * `DEFAULT_ANALYSIS_BUDGET_MS`, which also cuts its last task short, so this covers that budget and the
+ * network; `y1-review-deadline.test.ts` holds the two apart. Not the default, or a hung API would hold
+ * every page this long.
  */
 export const EXPENSIVE_READ_TIMEOUT_MS = 15_000;
 

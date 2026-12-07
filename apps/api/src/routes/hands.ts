@@ -14,7 +14,13 @@
  * which repeats a row on the next page. Unifying them is a product decision.
  */
 
-import type { HandComparison, HandListResponse, HandReviewResponse, HandSort } from '@prl/contracts';
+import type {
+  CoachReport,
+  HandComparison,
+  HandListResponse,
+  HandReviewResponse,
+  HandSort,
+} from '@prl/contracts';
 import { DEFAULT_HAND_SORT, HAND_SORTS, PATTERNS } from '@prl/contracts';
 import { resolveNamingMode } from '@prl/poker-ai';
 import type { FastifyInstance, FastifyPluginAsync, FastifyRequest } from 'fastify';
@@ -29,7 +35,8 @@ import {
 import type { Db } from '../repositories/sql.ts';
 import { buildLegendComparison } from '../review/build-comparison.ts';
 import type { HandActionRow, HandRow, HandSeatRow, ReviewAnalyser } from '../review/build-review.ts';
-import { buildHandReviewOn, toHandSummary } from '../review/build-review.ts';
+import { buildHandReviewOn, DEFAULT_ANALYSIS_BUDGET_MS, toHandSummary } from '../review/build-review.ts';
+import type { CoachTask } from '../workers/equity-worker.ts';
 import { closeSharedPool, getSharedPool, type PoolWarning, peekSharedPool } from '../workers/pool.ts';
 
 /** `handListQuerySchema` caps the ask at 50. */
@@ -407,6 +414,17 @@ function cursorFor(raw: string | undefined, sort: HandSort): HandCursor | null {
 }
 
 /** Paths omit `API_PREFIX`. `registerRoutes` adds it. */
+/**
+ * Each review task ends at `coachTimeoutMs` or at the end of the review's budget, whichever comes first,
+ * so a raised COACH_TIMEOUT_MS cannot carry the last admitted task past the client's deadline.
+ */
+export function reviewAnalyser(
+  runCoach: (task: CoachTask, timeoutMs: number) => Promise<CoachReport>,
+  coachTimeoutMs: number,
+): ReviewAnalyser {
+  return (task, remainingMs) => runCoach(task, Math.min(coachTimeoutMs, remainingMs));
+}
+
 const handsRoutes: FastifyPluginAsync = (app: FastifyInstance) => {
   const config = app.appConfig;
   const metrics = app.appMetrics;
@@ -428,11 +446,13 @@ const handsRoutes: FastifyPluginAsync = (app: FastifyInstance) => {
   /**
    * The pool is looked up per call because `closeSharedPool()` drops the memo, and a captured instance
    * would refuse every task after another app closes.
-   * Each task runs under the pool's `coachTimeoutMs`. `budgetMs` below bounds the whole request.
    * Recorded as `kind="coach"` because it is the same task type as `POST /math/coach`.
    */
-  const analyseOnThread: ReviewAnalyser = (task) =>
-    observeAnalysis('coach', () => getSharedPool(config, poolHooks).runCoach(task), metrics);
+  const analyseOnThread = reviewAnalyser(
+    (task, timeoutMs) =>
+      observeAnalysis('coach', () => getSharedPool(config, poolHooks).runCoach(task, timeoutMs), metrics),
+    config.coachTimeoutMs,
+  );
 
   app.get<{ Querystring: ListQueryString }>(
     '/hands',
@@ -478,9 +498,9 @@ const handsRoutes: FastifyPluginAsync = (app: FastifyInstance) => {
       return await buildHandReviewOn(
         { hand, seats, actions, viewerUserId: userId, maxPotAfter: hand.max_pot_after },
         {
-          // `requestTimeoutMs` bounds only receiving the request. What this budget must fit is the web's
-          // 15s `EXPENSIVE_READ_TIMEOUT_MS`, pinned by y1-review-deadline.test.ts.
-          budgetMs: Math.floor(config.requestTimeoutMs / 2),
+          // Its own constant, not a share of `requestTimeoutMs`, which bounds only receiving the request.
+          // It must fit the web's `EXPENSIVE_READ_TIMEOUT_MS`, pinned by y1-review-deadline.test.ts.
+          budgetMs: DEFAULT_ANALYSIS_BUDGET_MS,
           onAnalysisSkipped: (detail) => {
             // Server-side only. Pool refusals land here too and cost one decision its figure.
             request.log.debug({ handId: hand.id, ...detail }, 'hand review skipped one analysis');
@@ -525,7 +545,7 @@ const handsRoutes: FastifyPluginAsync = (app: FastifyInstance) => {
         viewerUserId: userId,
         botProfiles,
         namingMode: resolveNamingMode(),
-        budgetMs: Math.floor(config.requestTimeoutMs / 2),
+        budgetMs: DEFAULT_ANALYSIS_BUDGET_MS,
         analyse: analyseOnThread,
         onAnalysisSkipped: (detail) => {
           request.log.debug({ handId: hand.id, ...detail }, 'hand comparison skipped one analysis');
