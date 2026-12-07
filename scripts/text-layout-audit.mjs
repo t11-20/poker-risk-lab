@@ -1920,10 +1920,10 @@ export function formatExemption({ rule, count, status }) {
 }
 
 /**
- * Layout settles after every width, theme and sheet change and scores geometry, not colour, so two quiet
- * samples and 10 s suffice. The cap leaves a second at 60Hz after a reduced-motion transition's first frame.
+ * Layout scores geometry, not colour, so two quiet samples suffice. The deadline ends the wait, not a frame
+ * count: a header session read held 3 s outlasted 60 frames and failed the cell (2026-12-07).
  */
-export const LAYOUT_PAINT_LIMITS = { frames: 60, deadlineMs: 10_000, quiet: 2 };
+export const LAYOUT_PAINT_LIMITS = { frames: 10_000, deadlineMs: 10_000, quiet: 2 };
 
 export class Page {
   textScale = 1;

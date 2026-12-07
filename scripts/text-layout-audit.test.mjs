@@ -2150,6 +2150,14 @@ describe('a page is measured only once it has settled', () => {
     assert.equal(harness.page.viewportWidth, 360);
   });
 
+  it('goto waits out a header session read that stays busy for longer than 60 frames', async () => {
+    const reading = { ...settled, busy: 'span.prl-shell__units-scope' };
+    const harness = scriptedPage((n) => (n <= 200 ? reading : settled));
+    await harness.page.setWidth(360);
+    await harness.page.goto(spotUrl);
+    assert.equal(harness.seen.paints, 202);
+  });
+
   it('goto refuses a paint whose viewport is not the width setWidth recorded', async () => {
     const harness = scriptedPage(() => ({ ...settled, innerWidth: 999 }));
     await harness.page.setWidth(360);
