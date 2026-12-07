@@ -246,14 +246,15 @@ async function accountFootprint(sql: Db, userId: string): Promise<AccountFootpri
 /**
  * Hands that still hold the id as a JSON string, so a new field that copies it fails the check. Only
  * verified after the delete: before it, every hand with a result counts and the number reports nothing.
- * `handIds` is read before the delete, because afterwards no seat names them.
+ * `handIds` is read before the delete, because afterwards no seat names them. `board` is not read:
+ * `hands_board_is_cards` admits only card strings such as "Ah".
  */
 async function handRecordsNaming(sql: Db, userId: string, handIds: readonly string[]): Promise<number> {
   const quoted = JSON.stringify(userId);
   const rows = await sql<{ n: number }[]>`
     select count(*)::int as n from prl.hands
      where id = any(${[...handIds]}::text[])
-       and position(${quoted} in concat(result::text, reveal::text, config::text, board::text)) > 0
+       and position(${quoted} in concat(result::text, reveal::text, config::text)) > 0
   `;
   const n = rows[0]?.n;
   if (n === undefined) {

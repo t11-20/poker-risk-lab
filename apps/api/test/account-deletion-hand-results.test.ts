@@ -290,29 +290,58 @@ describe('erasure detaches the learner from the stored hand result', dbOptions, 
     });
   });
 
-  it('refuses the erasure when a hand still names the learner in a column it does not scrub', async () => {
+  // Each column alone, so dropping any one of them from the check fails a test. A future writer that
+  // copies the id somewhere new is what these stand in for.
+  for (const column of ['result', 'reveal', 'config'] as const) {
+    it(`refuses the erasure when a hand still names the learner in ${column}`, async () => {
+      await inRollback(async (tx) => {
+        await tx`set local role prl_app`;
+        const alice = await guest(tx, 'Alice');
+        const bob = await guest(tx, 'Bob');
+        const fixture = await seatTwo(tx, alice, bob);
+        const handId = await playHand(fixture, alice.userId, null);
+        const planted = await tx`
+          update prl.hands
+             set ${tx(column)} = ${tx(column)} || jsonb_build_object('copiedBy', ${bob.userId}::text)
+           where id = ${handId}
+             and ${tx(column)} is not null
+          returning id
+        `;
+        assert.equal(planted.length, 1, `the showdown hand has no ${column} to plant the id in`);
+
+        await assert.rejects(
+          users.deleteAccount(tx, bob.userId),
+          (error: unknown) => {
+            assert.ok(error instanceof AppError, String(error));
+            assert.equal(error.code, 'internal_error');
+            assert.match(String(error.logDetail), /hand_records=1\b/);
+            return true;
+          },
+          `the self-check must see the id in ${column} and roll the erasure back`,
+        );
+      });
+    });
+  }
+
+  it('cannot store the id in board, which is why the self-check does not read it', async () => {
     await inRollback(async (tx) => {
       await tx`set local role prl_app`;
       const alice = await guest(tx, 'Alice');
       const bob = await guest(tx, 'Bob');
       const fixture = await seatTwo(tx, alice, bob);
       const handId = await playHand(fixture, alice.userId, null);
-      // Stands in for a future writer that copies the id somewhere new.
-      await tx`
-        update prl.hands
-           set config = config || jsonb_build_object('copiedBy', ${bob.userId}::text)
-         where id = ${handId}
+      // The role can write the column, so the refusal below is the constraint and not a grant.
+      const rewritten = await tx`
+        update prl.hands set board = board where id = ${handId} returning id
       `;
+      assert.equal(rewritten.length, 1);
 
       await assert.rejects(
-        users.deleteAccount(tx, bob.userId),
+        tx`update prl.hands set board = jsonb_build_array(${bob.userId}::text) where id = ${handId}`,
         (error: unknown) => {
-          assert.ok(error instanceof AppError, String(error));
-          assert.equal(error.code, 'internal_error');
-          assert.match(String(error.logDetail), /hand_records=1\b/);
+          assert.equal((error as { constraint_name?: string }).constraint_name, 'hands_board_is_cards');
           return true;
         },
-        'the self-check must see the id in prl.hands and roll the erasure back',
       );
     });
   });
