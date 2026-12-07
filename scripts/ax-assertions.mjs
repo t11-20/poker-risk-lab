@@ -4131,22 +4131,36 @@ const BUNDLED_COPY_CHECKS = [
 
 // The spot editor's own controls. Remove and Add opponent at the cap each unmount the button pressed.
 
+const SPOT_EDITOR_PATH = '/lab/spots/edit?from=fl-same-cards-under-the-gun';
+const SPOTS_KEY = 'prl.lab.spots';
+// Appended to every stored seat key: storage written elsewhere may hold either, and both break a selector.
+const ODD_KEY = '"\\';
+
+// `reset.css` scrolls smoothly, so a caret read after a key is mid-flight; `keyboard-audit.mjs` does the same.
+const SPOT_EDITOR_READY_JS = `(() => {
+  document.documentElement.style.scrollBehavior = 'auto';
+  return document.querySelector('.prl-spot-editor button[aria-disabled="false"]') !== null;
+})()`;
+
 const SPOT_EDITOR_STATE_JS = `(() => {
   const tidy = (text) => (text ?? '').replace(/\\s+/gu, ' ').trim();
   const editor = document.querySelector('.prl-spot-editor');
+  const seats = [...document.querySelectorAll('.prl-spot-editor__opponent')];
   const el = document.activeElement;
   const onDocument = el === null || el === document.body || el === document.documentElement;
   const named = (node) =>
     tidy(node.getAttribute('aria-label') ?? node.labels?.[0]?.textContent ?? node.textContent);
   const box = onDocument ? null : el.getBoundingClientRect();
+  const seat = onDocument ? -1 : seats.findIndex((fieldset) => fieldset.contains(el));
   return {
-    opponents: document.querySelectorAll('.prl-spot-editor__opponent').length,
+    opponents: seats.length,
     focus: onDocument
       ? null
       : {
           tag: el.tagName,
           name: named(el).slice(0, 60),
           value: el.tagName === 'INPUT' && el.type === 'text' ? tidy(el.value) : null,
+          seat: seat === -1 ? null : seat,
           inEditor: editor !== null && editor.contains(el),
           inView: box.bottom > 0 && box.top < window.innerHeight,
         },
@@ -4156,7 +4170,8 @@ const SPOT_EDITOR_STATE_JS = `(() => {
   };
 })()`;
 
-// Focuses the first or last editor button whose name matches, for a real Enter. Returns its name or null.
+// Focuses the first or last editor button whose name matches, for a real Enter. Returns its name and the
+// index of the seat holding it (null outside a seat), or null when there is none.
 function focusSpotButton(page, scope, pattern, which) {
   return page.evaluate(
     `(() => {
@@ -4167,31 +4182,21 @@ function focusSpotButton(page, scope, pattern, which) {
       const button = ${which === 'last' ? 'found.at(-1)' : 'found[0]'};
       if (button === undefined) return null;
       button.focus();
-      return named(button);
+      const seat = [...document.querySelectorAll('.prl-spot-editor__opponent')]
+        .findIndex((fieldset) => fieldset.contains(button));
+      return { name: named(button), seat: seat === -1 ? null : seat };
     })()`,
   );
 }
 
-// `reset.css` scrolls smoothly, so where the caret landed is read once the page has stopped moving.
-async function scrollSettled(page) {
-  let last = null;
-  for (let sample = 0; sample < 30; sample += 1) {
-    await page.settle(100);
-    const now = await page.evaluate('Math.round(window.scrollY)');
-    if (now === last) return;
-    last = now;
-  }
-}
-
 async function pressSpotButton(page, action, scope, pattern, which) {
   const before = await page.evaluate(SPOT_EDITOR_STATE_JS);
-  const pressed = await focusSpotButton(page, scope, pattern, which);
-  if (pressed === null) return { action, pressed: null, before: before.opponents };
+  const button = await focusSpotButton(page, scope, pattern, which);
+  if (button === null) return { action, pressed: null, before: before.opponents };
   await page.press('Enter');
   await page.settle(300);
-  await scrollSettled(page);
   const after = await page.evaluate(SPOT_EDITOR_STATE_JS);
-  return { action, pressed, before: before.opponents, ...after };
+  return { action, pressed: button.name, seat: button.seat, before: before.opponents, ...after };
 }
 
 // Arrow keys, not clicks, so the radio change runs through the keyboard path a reader uses.
@@ -4216,15 +4221,63 @@ async function markEveryHandNotModelled(page) {
   );
 }
 
+// The editor saves the built-in itself, so storage holds a spot it wrote; then every seat key is given a
+// quote and a backslash and the page reloaded, so the walk below runs over keys no selector can quote.
+async function seedOddKeys(page, baseUrl) {
+  await page.evaluate(`localStorage.removeItem(${JSON.stringify(SPOTS_KEY)})`);
+  await page.goto(`${baseUrl}${SPOT_EDITOR_PATH}`);
+  if (!(await waitInPage(page, SPOT_EDITOR_READY_JS, 10))) return [];
+  if ((await focusSpotButton(page, '.prl-spot-editor', /^Save$/u, 'first')) === null) return [];
+  await page.press('Enter');
+  await page.settle(300);
+  const keyed = await page.evaluate(
+    `(() => {
+      const raw = localStorage.getItem(${JSON.stringify(SPOTS_KEY)});
+      if (raw === null) return false;
+      const library = JSON.parse(raw);
+      for (const spot of library.spots) {
+        for (const seat of spot.opponents) seat.key += ${JSON.stringify(ODD_KEY)};
+      }
+      localStorage.setItem(${JSON.stringify(SPOTS_KEY)}, JSON.stringify(library));
+      return true;
+    })()`,
+  );
+  if (!keyed) return [];
+  await page.goto(`${baseUrl}${SPOT_EDITOR_PATH}`);
+  if (!(await waitInPage(page, SPOT_EDITOR_READY_JS, 10))) return [];
+  return page.evaluate(
+    `[...document.querySelectorAll('.prl-spot-editor [data-remove]')].map((b) => b.dataset.remove)`,
+  );
+}
+
 // The card picker has "Remove card" buttons too.
 const OPPONENT = '.prl-spot-editor__opponent';
 
-async function gatherSpotEditor(page) {
-  const ready = await waitInPage(
-    page,
-    `document.querySelector('.prl-spot-editor button[aria-disabled="false"]') !== null`,
-    10,
-  );
+async function pressRefused(page, pattern) {
+  const button = await focusSpotButton(page, '.prl-spot-editor', pattern, 'first');
+  if (button === null) return null;
+  await page.press('Enter');
+  await page.settle(300);
+  return button.name;
+}
+
+async function gatherSpotEditor(page, baseUrl) {
+  const stored = await page.evaluate(`localStorage.getItem(${JSON.stringify(SPOTS_KEY)})`);
+  try {
+    return await walkSpotEditor(page, baseUrl);
+  } finally {
+    // The profile outlives the run, and later routes and runs must not find these spots.
+    await page.evaluate(
+      stored === null
+        ? `localStorage.removeItem(${JSON.stringify(SPOTS_KEY)})`
+        : `localStorage.setItem(${JSON.stringify(SPOTS_KEY)}, ${JSON.stringify(stored)})`,
+    );
+  }
+}
+
+async function walkSpotEditor(page, baseUrl) {
+  const spotKeys = await seedOddKeys(page, baseUrl);
+  const ready = spotKeys.length > 0;
   const steps = [];
   if (ready) {
     steps.push(await pressSpotButton(page, 'remove', OPPONENT, /^Remove \S/u, 'last'));
@@ -4233,14 +4286,9 @@ async function gatherSpotEditor(page) {
       steps.push(await pressSpotButton(page, 'add', '.prl-spot-editor', /^Add opponent$/u, 'first'));
     }
   }
-  if (!ready) return { spotReady: false, spotSteps: steps, spotSave: null };
+  if (!ready) return { spotReady: false, spotKeys, spotSteps: steps, spotSave: null };
   const kinds = await markEveryHandNotModelled(page);
-  const pressed = await focusSpotButton(page, '.prl-spot-editor', /^Save$/u, 'first');
-  if (pressed !== null) {
-    await page.press('Enter');
-    await page.settle(300);
-    await scrollSettled(page);
-  }
+  const pressed = await pressRefused(page, /^Save$/u);
   const state = await page.evaluate(SPOT_EDITOR_STATE_JS);
   const errors = await page.evaluate(
     `[...document.querySelectorAll('.prl-spot-editor .prl-field__error')]
@@ -4266,21 +4314,49 @@ async function gatherSpotEditor(page) {
       description: text(node?.description?.value),
     };
   }
+  const copied = await pressRefused(page, /^Duplicate$/u);
+  const copy = { pressed: copied, status: (await page.evaluate(SPOT_EDITOR_STATE_JS)).status };
   return {
     spotReady: true,
+    spotKeys,
     spotSteps: steps,
-    spotSave: { kinds, pressed, errors, status: state.status, focus: focused },
+    spotSave: { kinds, pressed, errors, status: state.status, focus: focused, copy },
   };
 }
 
 const describeStep = (step) => `${step.action} "${step.pressed}" (${step.before} to ${step.opponents})`;
 
+const placed = (focus) => `"${focus.name}"${focus.seat === null ? '' : ` in seat ${focus.seat + 1}`}`;
+
+// The previous seat keeps its Remove only while two or more seats are left; Add opponent is outside them.
+const removeLandsOnSeat = (step) => step.seat !== null && step.seat > 0 && step.opponents > 1;
+
+function target(step) {
+  if (step.action === 'add') return `the Name field in seat ${step.opponents}`;
+  return removeLandsOnSeat(step) ? `the Remove button in seat ${step.seat}` : '"Add opponent"';
+}
+
+function onTarget(step) {
+  const { focus } = step;
+  if (step.action === 'add') {
+    return focus.seat === step.opponents - 1 && focus.tag === 'INPUT' && focus.name === 'Name';
+  }
+  if (!removeLandsOnSeat(step)) return focus.seat === null && focus.name === 'Add opponent';
+  return focus.seat === step.seat - 1 && focus.tag === 'BUTTON' && /^Remove \S/u.test(focus.name);
+}
+
 const SPOT_EDITOR_CHECKS = [
   {
     id: 'SE1',
-    what: 'Remove opponent, and Add opponent at the five-seat cap, leave the caret in view inside the editor',
+    what:
+      "Remove opponent puts the caret on the previous seat's Remove (else Add opponent), and Add opponent, at " +
+      "the five-seat cap too, on the new seat's Name, in view, with seat keys a selector cannot quote",
     decide: (e) => {
       if (e.spotReady !== true) return fail('the spot editor never finished reading storage');
+      const keys = e.spotKeys ?? [];
+      if (keys.length === 0 || keys.some((key) => !key.includes('"') || !key.includes('\\'))) {
+        return fail(`the seats were keyed [${keys.join(', ')}], not with a quote and a backslash each`);
+      }
       const steps = e.spotSteps ?? [];
       const unpressed = steps.find((step) => step.pressed === null);
       if (unpressed !== undefined) return fail(`there was no ${unpressed.action} button to press`);
@@ -4309,7 +4385,14 @@ const SPOT_EDITOR_CHECKS = [
             'A keyboard reader loses sight of the caret, or starts again from the top of the page',
         );
       }
-      return pass(steps.map((step) => `${describeStep(step)} to "${step.focus.name}"`).join('; '));
+      const astray = steps.filter((step) => !onTarget(step));
+      if (astray.length > 0) {
+        return fail(
+          `${astray.map((step) => `${describeStep(step)} put the caret on ${placed(step.focus)}, not ${target(step)}`).join('; ')}`,
+        );
+      }
+      const walk = steps.map((step) => `${describeStep(step)} to ${placed(step.focus)}`).join('; ');
+      return pass(`seats keyed ${keys.map((key) => JSON.stringify(key)).join(', ')}; ${walk}`);
     },
   },
   {
@@ -4334,7 +4417,9 @@ const SPOT_EDITOR_CHECKS = [
   },
   {
     id: 'SE3',
-    what: 'Save refused for a table-level error says the error and focuses a control described by it',
+    what:
+      'Save refused for a table-level error says the error and focuses a control described by it, and ' +
+      'Duplicate refused says it too',
     decide: (e) => {
       const save = e.spotSave;
       if (save === null || save === undefined) return fail('Save was never pressed');
@@ -4349,6 +4434,10 @@ const SPOT_EDITOR_CHECKS = [
       const focus = save.focus;
       const problems = [];
       if (!save.status.includes(error)) problems.push(`the status says "${save.status}", not the error`);
+      if (save.copy?.pressed == null) problems.push('there was no Duplicate button to press');
+      else if (save.copy.status !== `Not copied. ${error}`) {
+        problems.push(`Duplicate said "${save.copy.status}", not "Not copied. ${error}"`);
+      }
       if (focus === null) problems.push('the caret fell to the document');
       else if (focus.inView !== true) problems.push(`the caret is on "${focus.name}", out of view`);
       else if (!`${focus.name} ${focus.description}`.includes(error)) {

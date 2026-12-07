@@ -189,6 +189,7 @@ describe('NEGATIVE CONTROL — every check refuses a page that produced nothing'
     emptied: {},
     background: null,
     spotReady: false,
+    spotKeys: [],
     spotSteps: [],
     spotSave: null,
   };
@@ -2209,11 +2210,26 @@ describe('NEGATIVE CONTROL — the live-hand fixture, from either state /play op
 });
 
 describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a table-level error', () => {
-  const inEditor = (name) => ({ tag: 'BUTTON', name, value: null, inEditor: true, inView: true });
-  const nameField = (value) => ({ tag: 'INPUT', name: 'Name', value, inEditor: true, inView: true });
+  const inEditor = (name, seat = null) => ({
+    tag: 'BUTTON',
+    name,
+    value: null,
+    seat,
+    inEditor: true,
+    inView: true,
+  });
+  const nameField = (value, seat) => ({
+    tag: 'INPUT',
+    name: 'Name',
+    value,
+    seat,
+    inEditor: true,
+    inView: true,
+  });
   const step = (action, before, opponents, focus, status, canAdd = true) => ({
     action,
     pressed: action === 'add' ? 'Add opponent' : 'Remove Cutoff',
+    seat: action === 'add' ? null : 4,
     before,
     opponents,
     focus,
@@ -2224,11 +2240,16 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
   // As measured on the fixed build.
   const clean = {
     spotReady: true,
+    spotKeys: ['s1"\\', 's2"\\', 's3"\\', 's4"\\', 's5"\\'],
     spotSteps: [
-      step('remove', 5, 4, inEditor('Remove Hijack'), 'Removed Cutoff.'),
-      { ...step('remove', 4, 3, inEditor('Add opponent'), 'Removed Button.'), pressed: 'Remove Button' },
-      step('add', 3, 4, nameField('Opponent 4'), 'Added Opponent 4.'),
-      step('add', 4, 5, nameField('Opponent 5'), 'Added Opponent 5.', false),
+      step('remove', 5, 4, inEditor('Remove Hijack', 3), 'Removed Cutoff.'),
+      {
+        ...step('remove', 4, 3, inEditor('Add opponent'), 'Removed Button.'),
+        pressed: 'Remove Button',
+        seat: 0,
+      },
+      step('add', 3, 4, nameField('Opponent 4', 3), 'Added Opponent 4.'),
+      step('add', 4, 5, nameField('Opponent 5', 4), 'Added Opponent 5.', false),
     ],
     spotSave: {
       kinds: ['none', 'none', 'none', 'none', 'none'],
@@ -2243,6 +2264,7 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
         name: 'Not modelled',
         description: ERROR,
       },
+      copy: { pressed: 'Duplicate', status: `Not copied. ${ERROR}` },
     },
   };
   const withStep = (index, change) => ({
@@ -2265,6 +2287,24 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
     assert.ok(
       refuses(checkFor('SE1'), withStep(0, { focus: { ...inEditor('Remove Hijack'), inView: false } })),
     );
+  });
+
+  it('SE1 refuses a caret in view inside the editor but on the wrong control', () => {
+    // Removing the first seat with the next seat's Remove focused, which takes its place.
+    assert.ok(refuses(checkFor('SE1'), withStep(1, { focus: inEditor('Remove Small blind', 0) })));
+    assert.ok(refuses(checkFor('SE1'), withStep(0, { focus: inEditor('Save') })));
+    assert.ok(refuses(checkFor('SE1'), withStep(0, { focus: inEditor('Add opponent') })));
+    assert.ok(refuses(checkFor('SE1'), withStep(0, { focus: inEditor('Remove Hijack', 2) })));
+    assert.ok(refuses(checkFor('SE1'), withStep(1, { focus: inEditor('Remove Small blind', 1) })));
+    assert.ok(refuses(checkFor('SE1'), withStep(2, { focus: nameField('Opponent 1', 0) })));
+    assert.ok(refuses(checkFor('SE1'), withStep(3, { focus: inEditor('Remove Opponent 5', 4) })));
+  });
+
+  it('SE1 refuses a walk over seat keys a selector could quote', () => {
+    assert.ok(refuses(checkFor('SE1'), { ...clean, spotKeys: ['s1', 's2', 's3', 's4', 's5'] }));
+    assert.ok(refuses(checkFor('SE1'), { ...clean, spotKeys: ['s1"\\', 's2"'] }));
+    assert.ok(refuses(checkFor('SE1'), { ...clean, spotKeys: ['s1"\\', 's2\\'] }));
+    assert.ok(refuses(checkFor('SE1'), { ...clean, spotKeys: [] }));
   });
 
   it('SE1 refuses a walk whose key never landed or never reached the cap', () => {
@@ -2299,6 +2339,14 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
     assert.ok(refuses(checkFor('SE3'), withSave({ focus: nameBox })));
     assert.ok(refuses(checkFor('SE3'), withSave({ focus: null })));
     assert.ok(refuses(checkFor('SE3'), withSave({ focus: { ...clean.spotSave.focus, inView: false } })));
+  });
+
+  it("SE3 refuses Duplicate's old sentence, Save's, or no Duplicate", () => {
+    const copy = (change) => withSave({ copy: { ...clean.spotSave.copy, ...change } });
+    assert.ok(refuses(checkFor('SE3'), copy({ status: 'Fix the marked fields before making a copy.' })));
+    assert.ok(refuses(checkFor('SE3'), copy({ status: `Not saved. ${ERROR}` })));
+    assert.ok(refuses(checkFor('SE3'), copy({ pressed: null })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ copy: undefined })));
   });
 
   it('SE3 refuses a run that never set up the table-level error alone', () => {
