@@ -83,11 +83,7 @@ describe('/learn/[lessonId] loads its lesson once per render', () => {
       async (calls) => ({ calls, title: (await render(lessonPage, lessonProps)).title }),
     );
     assert.equal(title, LIVE_TITLE);
-    assert.deepEqual(
-      calls.map(path).filter((p) => p === LESSON_PATH),
-      [LESSON_PATH],
-      'the lesson was requested more than once',
-    );
+    assert.deepEqual(calls.map(path), [LESSON_PATH], 'the lesson was requested more than once');
   });
 
   it('never titles the tab with the live lesson while the body is the bundled copy', async () => {
@@ -134,16 +130,16 @@ const apiError = (status: number, code: string): Response =>
   json(status, { error: { code, message: `${code} message`, requestId: 'req_test' } });
 
 describe('/legends/[profileId] loads each resource once, all at once', () => {
-  it('asks for the profile list once for the title and the body together', async () => {
+  it('asks for the list, the profile and its stats once each for the title and the body', async () => {
     const calls = await withStubbedFetch(legendsAnswer(PROFILE_ID, outage), async (calls) => {
       const { title } = await render(profilePage, profileProps(PROFILE_ID));
       assert.equal(title, PROFILE.disclosure.archetypeName);
       return calls;
     });
     assert.deepEqual(
-      calls.map(path).filter((p) => p === PROFILES_PATH),
-      [PROFILES_PATH],
-      'the profile list was requested more than once',
+      calls.map(path).sort(),
+      [PROFILES_PATH, API_PATHS.legendProfile(PROFILE_ID), API_PATHS.legendProfileStats(PROFILE_ID)].sort(),
+      'a resource was requested more than once',
     );
   });
 
