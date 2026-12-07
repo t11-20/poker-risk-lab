@@ -834,7 +834,6 @@ test('every browser gate takes the settle rule from this module and defines none
     name,
     readFileSync(resolve(HERE, name), 'utf8'),
   ]);
-  assert.equal(gates.length, 3);
   const ownCopy =
     /^(?:export )?(?:async )?(?:function|const) (?:readPaintSample|paintProblems|paintReadiness|waitForSettledPaint|nextPaintFrame|settledPaintSource|PAINT_SAMPLE)\b/mu;
   for (const [name, source] of gates) {

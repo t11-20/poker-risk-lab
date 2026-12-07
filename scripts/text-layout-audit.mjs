@@ -1920,10 +1920,10 @@ export function formatExemption({ rule, count, status }) {
 }
 
 /**
- * Layout scores geometry, not colour, so two quiet samples suffice. The deadline ends the wait, not a frame
- * count: a header session read held 3 s outlasted 60 frames and failed the cell (2026-12-07).
+ * Layout scores geometry, not colour, so two quiet samples suffice. The deadline ends the wait, because the
+ * header's session read can stay busy for seconds; the frame cap, at 16 ms or more a frame, only backs it up.
  */
-export const LAYOUT_PAINT_LIMITS = { frames: 10_000, deadlineMs: 10_000, quiet: 2 };
+export const LAYOUT_PAINT_LIMITS = { frames: 1_000, deadlineMs: 10_000, quiet: 2 };
 
 export class Page {
   textScale = 1;

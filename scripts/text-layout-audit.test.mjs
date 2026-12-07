@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { PAINT_SAMPLE } from './page-settle.mjs';
+import { nextPaintFrame, PAINT_SAMPLE } from './page-settle.mjs';
 import {
   AGE_GATE_PAGES,
   ageGateSkipLine,
@@ -39,6 +39,7 @@ import {
   judgeControl,
   LARGE_TEXT,
   LARGE_TEXT_PHONE_ROUTES,
+  LAYOUT_PAINT_LIMITS,
   letterByLetter,
   measure,
   NO_HYPHENATION,
@@ -2106,11 +2107,14 @@ describe('a page is measured only once it has settled', () => {
 
   /** The call sites are observable only if evaluate returns the sample the expression asked for. */
   function scriptedPage(onPaint) {
-    const seen = { paints: 0, order: [], samplers: new Set() };
+    const seen = { paints: 0, order: [], samplers: new Set(), frames: [] };
     const socket = new AnsweringSocket((call) => {
       if (call.method !== 'Runtime.evaluate') return {};
       const expr = String(call.params?.expression ?? '');
-      if (expr.includes('requestAnimationFrame')) seen.order.push('frame');
+      if (expr.includes('requestAnimationFrame')) {
+        seen.order.push('frame');
+        seen.frames.push(expr);
+      }
       if (expr.includes('dataset.theme')) seen.order.push('theme');
       if (expr.includes('widthSum')) seen.order.push('paint');
       if (expr.includes('readyState')) {
@@ -2156,6 +2160,21 @@ describe('a page is measured only once it has settled', () => {
     await harness.page.setWidth(360);
     await harness.page.goto(spotUrl);
     assert.equal(harness.seen.paints, 202);
+  });
+
+  // A bare requestAnimationFrame never resolves in a tab whose frames stop, and the CDP call would wait 300 s.
+  it('goto waits each frame through the timed frame, never past the deadline', async () => {
+    const reading = { ...settled, busy: 'span.prl-shell__units-scope' };
+    const harness = scriptedPage((n) => (n <= 5 ? reading : settled));
+    await harness.page.setWidth(360);
+    await harness.page.goto(spotUrl);
+    assert.ok(harness.seen.frames.length >= 5, 'goto waited no frames');
+    for (const expr of harness.seen.frames) {
+      const prefix = `(${nextPaintFrame})(`;
+      assert.ok(expr.startsWith(prefix) && expr.endsWith(')'), `untimed frame: ${expr.slice(0, 80)}`);
+      const remaining = Number(expr.slice(prefix.length, -1));
+      assert.ok(remaining > 0 && remaining <= LAYOUT_PAINT_LIMITS.deadlineMs, `frame timer ${remaining} ms`);
+    }
   });
 
   it('goto refuses a paint whose viewport is not the width setWidth recorded', async () => {
