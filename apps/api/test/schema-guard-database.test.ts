@@ -16,6 +16,7 @@ import { promisify } from 'node:util';
 import WebSocket from 'ws';
 import { loadConfig } from '../src/config.ts';
 import { closeDatabase, configureDatabase, getSql, ping, type Sql } from '../src/db.ts';
+import { generateOpaqueSecret } from '../src/repositories/ids.ts';
 import {
   createSchemaGate,
   LEDGER_GRANT_MIGRATION,
@@ -33,10 +34,17 @@ const API_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = join(API_DIR, '..', '..');
 const MIGRATE = join(API_DIR, 'scripts', 'migrate.mjs');
 const SERVER = join(API_DIR, 'src', 'server.ts');
-const SCRATCH = 'prl_schema_guard_scratch';
-const SERVED = 'prl_schema_guard_served';
-const OLDER = 'prl_schema_guard_older';
-const REPLACED = 'prl_schema_guard_replaced';
+/** Unique per run, so two suites on one cluster cannot drop each other's databases mid-test. */
+const RUN = `prl_schema_guard_${process.pid}_${generateOpaqueSecret(6)
+  .toLowerCase()
+  .replace(/[^a-z0-9]/gu, '')}`;
+const SCRATCH = `${RUN}_scratch`;
+const SERVED = `${RUN}_served`;
+const OLDER = `${RUN}_older`;
+const REPLACED = `${RUN}_replaced`;
+// The generated part is checked, not assumed: an empty or odd suffix would make the names collide again.
+assert.match(RUN, /^prl_schema_guard_\d+_[a-z0-9]{4,8}$/u, 'refusing to use that as a database name');
+
 const TEST_SECRET = 'Zk7pQ2vR9tX4bN6mL1sD8gH3jF5wC0yA';
 
 const dbOptions = { skip: databaseSkip('the schema guard against a real migration ledger') };
@@ -103,7 +111,6 @@ before(async () => {
   assert.ok(url !== undefined);
   // Not a skip on failure: DATABASE_URL is set, so a cluster that refuses a scratch database fails.
   maintenance = testClientFor(withDatabase(url, 'postgres'));
-  await maintenance`drop database if exists ${maintenance(SCRATCH)} with (force)`;
   await maintenance`create database ${maintenance(SCRATCH)}`;
   scratchUrl = withDatabase(url, SCRATCH);
 
@@ -117,9 +124,6 @@ before(async () => {
 
   // Copies for the swap case, made now because `template` refuses a source with a session open.
   // OLDER is one migration behind.
-  for (const copy of [SERVED, OLDER, REPLACED]) {
-    await maintenance`drop database if exists ${maintenance(copy)} with (force)`;
-  }
   await maintenance`create database ${maintenance(SERVED)} template ${maintenance(SCRATCH)}`;
   await maintenance`create database ${maintenance(OLDER)} template ${maintenance(SCRATCH)}`;
   const older = testClientFor(withDatabase(url, OLDER));

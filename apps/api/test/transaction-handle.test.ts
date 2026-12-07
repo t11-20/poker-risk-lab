@@ -92,6 +92,11 @@ describe('a repository that needs a transaction refuses the pool, before any sta
       () => enrolments.revoke(unreachable, { cohortId: 'c', userId: 'u', revokedBy: 'r', reason: 'r' }),
       `revoke ${AUDIT_ENTRY}`,
     );
+    // On the pool each lock would commit and release alone, so the class list would hold nothing.
+    await refusesPool(
+      () => enrolments.lockLearners(unreachable, ['u']),
+      'lockLearners was given a pool handle; it must run inside a transaction',
+    );
   });
 
   it('insideSavepoint hands the pool straight to the callback', async () => {

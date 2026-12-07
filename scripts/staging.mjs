@@ -652,18 +652,49 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const SERVICES = ['postgres', 'api', 'web', 'proxy'];
 
-function serviceState(name) {
-  const id = capture('docker', ['compose', '--env-file', ENV_FILE, '-f', COMPOSE_FILE, 'ps', '-q', name]);
-  if (id === null || id === '') return { name, id: null, state: 'absent', health: 'none', image: null };
-  const raw = capture('docker', [
+const failureText = (what, result) =>
+  result.stderr.trim() || result.stdout.trim() || `${what} exited ${result.status}`;
+
+// A failed `compose ps` (an env file missing a variable, a daemon error) says nothing about the service, so
+// it is `unknown` with docker's own words, never `absent`: `status` would otherwise report an outage as OK.
+export function serviceState(name, runCompose = compose, runDocker = (args) => run('docker', args)) {
+  const ps = runCompose(['ps', '-q', name]);
+  if (ps.status !== 0) {
+    return {
+      name,
+      id: null,
+      state: 'unknown',
+      health: 'none',
+      image: null,
+      error: failureText('docker compose ps', ps),
+    };
+  }
+  const id = ps.stdout.trim();
+  if (id === '') return { name, id: null, state: 'absent', health: 'none', image: null };
+  const inspected = runDocker([
     'inspect',
     id,
     '--format',
     '{{.State.Status}}\t{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}\t{{.Image}}',
   ]);
-  if (raw === null) return { name, id, state: 'unknown', health: 'none', image: null };
-  const [state, health, image] = raw.split('\t');
+  if (inspected.status !== 0) {
+    return {
+      name,
+      id,
+      state: 'unknown',
+      health: 'none',
+      image: null,
+      error: failureText('docker inspect', inspected),
+    };
+  }
+  const [state, health, image] = inspected.stdout.trim().split('\t');
   return { name, id, state: state ?? 'unknown', health: health ?? 'none', image: image ?? null };
+}
+
+export function unreadServiceFailures(states) {
+  return states
+    .filter((s) => s.error !== undefined)
+    .map((s) => `could not read the state of ${s.name} — ${s.error}`);
 }
 
 // An exited service is reported at once rather than waited out.
@@ -671,7 +702,7 @@ async function waitForHealthy(names, timeoutSeconds) {
   const deadline = Date.now() + timeoutSeconds * 1000;
   let last = '';
   for (;;) {
-    const states = names.map(serviceState);
+    const states = names.map((name) => serviceState(name));
     const bad = states.find((s) => s.state === 'exited' || s.state === 'dead');
     if (bad !== undefined) return { ok: false, states, reason: `${bad.name} ${bad.state}` };
     const pending = states.filter(
@@ -1388,7 +1419,7 @@ async function commandUp(options) {
 }
 
 async function commandStatus(options) {
-  const states = SERVICES.map(serviceState);
+  const states = SERVICES.map((name) => serviceState(name));
   const read = existsSync(resolve(REPO_ROOT, options.manifest)) ? readManifest(options.manifest) : null;
   const manifest = read !== null && !('problem' in read) ? read.manifest : null;
   const origin = stagingOrigin();
@@ -1418,14 +1449,16 @@ async function commandStatus(options) {
       ),
     );
     // Printed as JSON above; recorded here so the exit code still says the check failed.
-    failures.push(...failingFindings(tlsFindings));
+    failures.push(...unreadServiceFailures(states), ...failingFindings(tlsFindings));
     return;
   }
 
   section('staging status');
   for (const state of states) {
     const label = `${state.name.padEnd(9)} ${state.state}${state.health === 'none' ? '' : `/${state.health}`}`;
-    if (state.state === 'running' && (state.health === 'healthy' || state.health === 'none')) tick(label);
+    if (state.error !== undefined) cross(`could not read the state of ${state.name}`, state.error);
+    else if (state.state === 'running' && (state.health === 'healthy' || state.health === 'none'))
+      tick(label);
     else if (state.state === 'absent') console.log(`${dim('  ○')} ${label}`);
     else bang(label);
     if (state.image !== null) console.log(dim(`      ${state.image}`));
@@ -1758,7 +1791,8 @@ async function main() {
     case 'logs': {
       const args = ['logs', '--tail', String(options.tail)];
       if (options.service !== null) args.push(options.service);
-      compose(args, { stream: true });
+      const result = compose(args, { stream: true });
+      if (result.status !== 0) cross('docker compose logs failed', `exit ${result.status}`);
       break;
     }
     case 'down': {

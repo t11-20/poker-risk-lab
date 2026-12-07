@@ -14,7 +14,7 @@
 import { AppError } from '../errors.ts';
 import * as audit from './audit.ts';
 import { newCohortId, newEnrolmentId } from './ids.ts';
-import { type Db, requireTransaction, violationError } from './sql.ts';
+import { type Db, requireTransaction, userLockOrder, violationError } from './sql.ts';
 
 const WITH_ITS_AUDIT_ENTRY =
   'a transaction so that the enrolment row and its audit entry cannot land separately';
@@ -467,4 +467,14 @@ export async function revoke(sql: Db, input: RevokeInput): Promise<EnrolmentReco
  */
 async function lockLearner(sql: Db, userId: string): Promise<void> {
   await sql`select id from prl.users where id = ${userId} for update`;
+}
+
+/**
+ * Locks a whole class list up front, in `userLockOrder`, for a transaction that grants or revokes
+ * several learners. Locked in list order, two learners seated at one table in the opposite order
+ * deadlock against the hand archive, which holds each seat's learner until its deal commits.
+ */
+export async function lockLearners(sql: Db, userIds: readonly string[]): Promise<void> {
+  requireTransaction(sql, 'lockLearners');
+  for (const userId of [...new Set(userIds)].sort(userLockOrder)) await lockLearner(sql, userId);
 }

@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -18,6 +18,8 @@ import { after, describe, it } from 'node:test';
 import { createServer as createTlsServer, TLSSocket } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { ALERT_DESTINATION_DEFAULTS, alertmanagerValues } from './alert-delivery.mjs';
+// A namespace import, so a missing parseArgs fails its own tests rather than the whole file's link.
+import * as preflight from './alert-preflight.mjs';
 import {
   hostsIn,
   placeholderProblem,
@@ -721,6 +723,110 @@ describe('the handshake stops at AUTH and reports what the relay said', () => {
       assert.deepEqual(relay.ehlos(), ['cleartext', 'secure']);
     } finally {
       relay.close();
+    }
+  });
+});
+
+describe('parseArgs', () => {
+  const COMMAND = join(REPO_ROOT, 'scripts', 'alert-preflight.mjs');
+  // No PRL_ALERT_* and no PATH, so a run that got past the parser could reach nothing.
+  const SEALED = { PATH: '/nonexistent', NO_COLOR: '1' };
+  const BANNER = 'Poker Risk Lab — alerting preflight';
+
+  it('recognises --help and -h, wherever they come', () => {
+    assert.equal(preflight.parseArgs(['--help'], {}).help, true);
+    assert.equal(preflight.parseArgs(['-h'], {}).help, true);
+    assert.equal(preflight.parseArgs(['--handshake', '--help'], {}).help, true);
+    assert.equal(preflight.parseArgs([], {}).help, false);
+  });
+
+  it('accepts every documented flag in one argv, after the -- pnpm forwards', () => {
+    assert.deepEqual(preflight.parseArgs(['--', '--handshake', '--json', '--out', 'p.json'], {}), {
+      handshake: true,
+      json: true,
+      out: 'p.json',
+      help: false,
+    });
+    assert.equal(preflight.parseArgs(['--out=p.json'], {}).out, 'p.json');
+    assert.equal(preflight.parseArgs(['--out=-dash.json'], {}).out, '-dash.json');
+  });
+
+  it('takes the handshake from PRL_ALERT_PREFLIGHT_HANDSHAKE as well as the flag', () => {
+    assert.deepEqual(preflight.parseArgs([], {}), { handshake: false, json: false, out: null, help: false });
+    for (const on of ['1', 'true', 'YES', 'on']) {
+      assert.equal(preflight.parseArgs([], { PRL_ALERT_PREFLIGHT_HANDSHAKE: on }).handshake, true, on);
+    }
+    assert.equal(preflight.parseArgs([], { PRL_ALERT_PREFLIGHT_HANDSHAKE: '0' }).handshake, false);
+  });
+
+  it('NEGATIVE CONTROL: an unknown option, a typo included, names itself', () => {
+    assert.throws(() => preflight.parseArgs(['--handshak'], {}), /unknown option --handshak \(try --help\)/);
+    assert.throws(
+      () => preflight.parseArgs(['--json=true'], {}),
+      /unknown option --json=true \(try --help\)/,
+    );
+    assert.throws(() => preflight.parseArgs(['preflight.json'], {}), /unknown option preflight\.json/);
+  });
+
+  it('NEGATIVE CONTROL: --out refuses a missing value and a flag given as its value', () => {
+    assert.throws(() => preflight.parseArgs(['--out'], {}), /--out needs a value/);
+    assert.throws(() => preflight.parseArgs(['--out='], {}), /--out needs a value/);
+    assert.throws(() => preflight.parseArgs(['--out', '--json'], {}), /--out needs a value/);
+    assert.throws(() => preflight.parseArgs(['--out', '-h'], {}), /--out needs a value/);
+  });
+
+  it('importing the module neither reads argv nor prints', () => {
+    const probe = `
+      const mod = await import(${JSON.stringify(new URL('./alert-preflight.mjs', import.meta.url).href)});
+      if (typeof mod.parseArgs !== 'function') {
+        console.error('parseArgs missing');
+        process.exit(2);
+      }
+      console.log('quiet');
+    `;
+    // `node -e` puts the first extra argument in argv[1], so slice(2) holds only the refused flag.
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', probe, 'x', '--not-a-flag'], {
+      encoding: 'utf8',
+      env: SEALED,
+    });
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    assert.equal(result.stdout, 'quiet\n');
+    assert.equal(result.stderr, '');
+  });
+
+  it('exits 0 on --help, prints the flag list, and runs no check', () => {
+    const result = spawnSync(process.execPath, [COMMAND, '--', '--help'], { encoding: 'utf8', env: SEALED });
+    assert.equal(result.status, 0, result.stderr);
+    // The intro names --handshake, so a substring is not the flag row.
+    for (const row of [/^\s+--handshake\b/m, /^\s+--json\b/m, /^\s+--out\b/m, /^\s+-h, --help\b/m]) {
+      assert.match(result.stdout, row);
+    }
+    assert.equal(result.stdout.includes(BANNER), false);
+    assert.doesNotMatch(result.stdout, /PREFLIGHT (?:PASSED|REFUSED)/);
+  });
+
+  it('NEGATIVE CONTROL: the command line refuses a typo with exit 1, before any check', () => {
+    const result = spawnSync(process.execPath, [COMMAND, '--handshak'], { encoding: 'utf8', env: SEALED });
+    assert.equal(result.status, 1, `${result.stdout}\n${result.stderr}`);
+    assert.match(result.stderr, /unknown option --handshak \(try --help\)/);
+    assert.equal(result.stdout, '');
+  });
+
+  it('NEGATIVE CONTROL: --out --json is refused and writes no file named --json', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'prl-preflight-out-'));
+    try {
+      const result = spawnSync(process.execPath, [COMMAND, '--out', '--json'], {
+        cwd,
+        encoding: 'utf8',
+        env: SEALED,
+      });
+      assert.equal(existsSync(join(cwd, '--json')), false, 'the flag was taken as the file name');
+      assert.deepEqual(readdirSync(cwd), []);
+      assert.equal(result.status, 1, `${result.stdout}\n${result.stderr}`);
+      assert.match(result.stderr, /--out needs a value/);
+      assert.equal(result.stdout, '');
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
     }
   });
 });
