@@ -64,8 +64,8 @@ describe('the registry itself', () => {
 });
 
 describe('the checks kept out of the certification mapping', () => {
-  // `certified: false` drops a route from ASSERTION_IDS, so a certified row moved under it would leave the
-  // document claiming a check that `screen-reader-certify.test.mjs` no longer holds it to.
+  // `certified: false` exempts a route from the mapping and from the ID shape above, so a new uncertified
+  // route, or one taking a certification-shaped ID, has to come through here.
   it('are exactly the spot editor ones, and none takes a certification ID (REGRESSION)', () => {
     const outside = ASSERTION_ROUTES.filter((route) => route.certified === false);
     assert.deepEqual(
