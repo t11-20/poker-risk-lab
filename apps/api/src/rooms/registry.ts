@@ -279,6 +279,11 @@ export class LiveRoom {
    * dropped when the table releases the chair, so a mid-hand leaver does not stay a live member.
    */
   private readonly pendingRoomExit = new Set<string>();
+  /**
+   * Members who left and rejoined before the hand they left settled. That hand's chips belong to the
+   * membership it was dealt to, so its settled stack is not written onto the new one.
+   */
+  private readonly rejoinedMidHand = new Set<string>();
   private readonly releaseSeat: ((userId: string) => Promise<void>) | null;
   private unsubscribe: (() => void) | null = null;
 
@@ -338,6 +343,14 @@ export class LiveRoom {
       return;
     }
     this.pendingRoomExit.add(userId);
+  }
+
+  /**
+   * For a learner whose durable membership was just re-created while their exit waited on the hand,
+   * so settlement does not drop the new member. The chair is still released when the hand settles.
+   */
+  cancelRoomExit(userId: string): void {
+    if (this.pendingRoomExit.delete(userId)) this.rejoinedMidHand.add(userId);
   }
 
   /** Resolves once every announced seat release is written. A seat still in a live hand is not waited for. */
@@ -434,7 +447,9 @@ export class LiveRoom {
     const actions = notice.loggedActions;
     const result = notice.handCompleted ? this.table.archivedResult() : null;
     // From the NOTICE, never the snapshot, which has already dropped mid-hand leavers.
-    const settled = notice.settledStacks;
+    const settled = notice.settledStacks?.filter((entry) => !this.rejoinedMidHand.has(entry.userId)) ?? null;
+    // This is the notice that settles the hand a rejoined learner left.
+    if (notice.settledStacks !== null) this.rejoinedMidHand.clear();
     // Completion wins when a hand starts and ends on one notice, so the lobby does not say `playing`.
     const roomStatus = notice.handCompleted ? 'open' : notice.reason === 'handStarted' ? 'playing' : null;
 
@@ -525,6 +540,8 @@ export class RoomRegistry {
 
   /** Builds in flight, so concurrent first-touches share one. Removed on settle, including rejection. */
   private readonly opening = new Map<string, Promise<LiveRoom>>();
+  /** `ensureOpen` calls in flight, build and re-seat together. Removed on settle, including rejection. */
+  private readonly ensuring = new Map<string, Promise<LiveRoom | null>>();
   private readonly clock: Clock;
   private readonly random: RandomSource;
   private readonly learnerTurnSeconds: number | undefined;
@@ -744,10 +761,25 @@ export class RoomRegistry {
     return this.require(roomId, userId);
   }
 
-  /** Opens the live table for a persisted room. Null when there is no such room. */
-  async ensureOpen(roomId: string): Promise<LiveRoom | null> {
+  /**
+   * Opens the live table for a persisted room. Null when there is no such room.
+   * Concurrent callers share one build AND one re-seat, which `open` alone does not cover: a second
+   * pass over the roster finds every chair taken and reports each as a failed `seat-retake`. Checked
+   * before `rooms`, which holds the room before its seats are back.
+   */
+  ensureOpen(roomId: string): Promise<LiveRoom | null> {
+    const inFlight = this.ensuring.get(roomId);
+    if (inFlight !== undefined) return inFlight;
     const live = this.rooms.get(roomId);
-    if (live !== undefined) return live;
+    if (live !== undefined) return Promise.resolve(live);
+    const reopen = this.reopenFromRoster(roomId).finally(() => {
+      this.ensuring.delete(roomId);
+    });
+    this.ensuring.set(roomId, reopen);
+    return reopen;
+  }
+
+  private async reopenFromRoster(roomId: string): Promise<LiveRoom | null> {
     const row = await this.store.byId(roomId);
     if (row === null || row.status === 'closed') return null;
     const members = await this.store.membersOfRooms([roomId]);
@@ -895,6 +927,9 @@ export class RoomRegistry {
     if (room === null) {
       throw new AppError('room_not_found_or_not_permitted', { logDetail: `room ${row.id} would not open` });
     }
+    // Only when this call made the membership. A join that found the row live may be racing a leave
+    // whose `left_at` is not written yet, and keeping that exit pending errs toward the durable answer.
+    if (existing === null) room.cancelRoomExit(principal.userId);
     room.addMember({
       userId: principal.userId,
       displayName: principal.displayName,
