@@ -525,6 +525,8 @@ export class RoomRegistry {
 
   /** Builds in flight, so concurrent first-touches share one. Removed on settle, including rejection. */
   private readonly opening = new Map<string, Promise<LiveRoom>>();
+  /** `ensureOpen` calls in flight, build and re-seat together. Removed on settle, including rejection. */
+  private readonly ensuring = new Map<string, Promise<LiveRoom | null>>();
   private readonly clock: Clock;
   private readonly random: RandomSource;
   private readonly learnerTurnSeconds: number | undefined;
@@ -744,10 +746,25 @@ export class RoomRegistry {
     return this.require(roomId, userId);
   }
 
-  /** Opens the live table for a persisted room. Null when there is no such room. */
-  async ensureOpen(roomId: string): Promise<LiveRoom | null> {
+  /**
+   * Opens the live table for a persisted room. Null when there is no such room.
+   * Concurrent callers share one build AND one re-seat, which `open` alone does not cover: a second
+   * pass over the roster finds every chair taken and reports each as a failed `seat-retake`. Checked
+   * before `rooms`, which holds the room before its seats are back.
+   */
+  ensureOpen(roomId: string): Promise<LiveRoom | null> {
+    const inFlight = this.ensuring.get(roomId);
+    if (inFlight !== undefined) return inFlight;
     const live = this.rooms.get(roomId);
-    if (live !== undefined) return live;
+    if (live !== undefined) return Promise.resolve(live);
+    const reopen = this.reopenFromRoster(roomId).finally(() => {
+      this.ensuring.delete(roomId);
+    });
+    this.ensuring.set(roomId, reopen);
+    return reopen;
+  }
+
+  private async reopenFromRoster(roomId: string): Promise<LiveRoom | null> {
     const row = await this.store.byId(roomId);
     if (row === null || row.status === 'closed') return null;
     const members = await this.store.membersOfRooms([roomId]);
