@@ -186,6 +186,24 @@ describe('POST /legends/compare off the request thread', () => {
     }
   });
 
+  it('echoes hero’s chips in this street where a scenario has them, and no such key where it has none', async () => {
+    const echoed = async (scenarioId: string) => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/legends/compare',
+        payload: { scenarioId, profileIds: ['calling-station'], difficulty: 'educational', trials: 1 },
+        cookies: { prl_csrf: csrf.cookie },
+        headers: { 'x-csrf-token': csrf.token, origin: ORIGIN },
+      });
+      assert.equal(response.statusCode, 200, response.payload);
+      return (response.json() as CompareProfilesResponse).spot;
+    };
+    assert.equal((await echoed('rk-high-spr-same-top-pair'))?.heroCommittedThisStreet, 55);
+    const none = await echoed('fl-same-cards-on-the-button');
+    assert.ok(none !== undefined, 'the answer does not say which spot it priced');
+    assert.ok(!('heroCommittedThisStreet' in none), 'a spot with nothing in echoes a key it never did');
+  });
+
   it('holds the request thread for less than the loop budget, however long the comparison runs', async () => {
     // Five profiles at forty expert trials: the slowest legal request, about a second of CPU inline.
     const body: Body = {

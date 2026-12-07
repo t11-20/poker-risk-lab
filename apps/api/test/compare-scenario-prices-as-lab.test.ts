@@ -156,3 +156,21 @@ test('the big-blind option is a check or a raise from the blind, not a bet from 
     { kind: 'raise', minTo: 20, maxTo: 1000 },
   ]);
 });
+
+test('the profiles face the action that put the chips in: a bet raised, a shove, or only a blind', () => {
+  const logged = (id: string) =>
+    redactFor(buildHypotheticalState(spotFromScenario(id)), { viewerSeat: 0 }).actions.map((entry) => ({
+      seat: entry.seat,
+      type: entry.action.type,
+      to: 'to' in entry.action ? entry.action.to : null,
+    }));
+  assert.deepEqual(logged('rk-high-spr-same-top-pair'), [
+    { seat: 0, type: 'bet', to: 55 },
+    { seat: 1, type: 'raise', to: 190 },
+  ]);
+  assert.deepEqual(logged('rk-nine-big-blinds-call-or-fold'), [{ seat: 1, type: 'raise', to: 7200 }]);
+  assert.deepEqual(logged('rk-when-survival-outweighs-chip-ev'), [{ seat: 1, type: 'raise', to: 24000 }]);
+  // A posted blind is not a raise, so the small blind completing faces nothing voluntary.
+  assert.deepEqual(logged('fl-heads-up-blind-reversal'), []);
+  assert.deepEqual(logged('fl-big-blind-option-limped-pot'), []);
+});
