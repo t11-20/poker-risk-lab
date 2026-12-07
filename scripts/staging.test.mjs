@@ -7,8 +7,21 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   DIGEST,
   LOCAL_DIGEST_REFERENCE,
@@ -18,6 +31,8 @@ import {
   registryRepoDigests,
   tieManifestToLocalDigest,
 } from './registry-digest.mjs';
+// A namespace import, so a missing export fails its own tests rather than the whole file's link.
+import * as staging from './staging.mjs';
 import {
   CERT_WARN_DAYS,
   deploymentPlan,
@@ -32,6 +47,8 @@ import {
   servedCertificateVerdict,
   statusTlsFindings,
 } from './staging.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 test('refreshStagingProxy recreates only the TLS proxy, with --force-recreate', () => {
   const calls = [];
@@ -662,4 +679,190 @@ test('an unreadable certificate on disk is a failure, and is not compared as if 
     now: CERT_NOW,
   });
   assert.deepEqual(levels(findings), ['cross: deploy/staging/tls/staging-cert.pem cannot be read']);
+});
+
+const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
+const failed = (stderr, status = 1) => ({ status, stdout: '', stderr });
+const noDocker = () => assert.fail('docker inspect must not run when compose ps gave no id');
+
+test("a compose ps that fails is unknown with docker's words, not absent", () => {
+  const state = staging.serviceState(
+    'api',
+    () => failed('service "api" refers to undefined volume\n'),
+    noDocker,
+  );
+  assert.equal(state.state, 'unknown');
+  assert.equal(state.error, 'service "api" refers to undefined volume');
+  assert.deepEqual(staging.unreadServiceFailures([state]), [
+    'could not read the state of api — service "api" refers to undefined volume',
+  ]);
+});
+
+test('a compose ps that fails silently still names its exit code', () => {
+  const state = staging.serviceState('web', () => failed('', 14), noDocker);
+  assert.equal(state.state, 'unknown');
+  assert.equal(state.error, 'docker compose ps exited 14');
+});
+
+test('a compose ps that succeeds with no container is absent, and is not a failure', () => {
+  const state = staging.serviceState('proxy', () => ok('\n'), noDocker);
+  assert.equal(state.state, 'absent');
+  assert.equal(state.error, undefined);
+  assert.deepEqual(staging.unreadServiceFailures([state]), []);
+});
+
+test('an inspect that fails is unknown with its stderr; one that answers is read', () => {
+  const broken = staging.serviceState(
+    'postgres',
+    () => ok('abc123\n'),
+    () => failed('No such object: abc123'),
+  );
+  assert.equal(broken.state, 'unknown');
+  assert.equal(broken.id, 'abc123');
+  assert.equal(broken.error, 'No such object: abc123');
+  let inspected = null;
+  const running = staging.serviceState(
+    'postgres',
+    (args) => {
+      assert.deepEqual(args, ['ps', '-q', 'postgres']);
+      return ok('abc123\n');
+    },
+    (args) => {
+      inspected = args[1];
+      return ok('running\thealthy\tsha256:feed\n');
+    },
+  );
+  assert.equal(inspected, 'abc123');
+  assert.deepEqual(running, {
+    name: 'postgres',
+    id: 'abc123',
+    state: 'running',
+    health: 'healthy',
+    image: 'sha256:feed',
+  });
+  assert.deepEqual(staging.unreadServiceFailures([running]), []);
+});
+
+// The real command against a fake docker. The script is copied into a scratch root so its env-file
+// preflight finds a file there, and PATH holds only the fake, so nothing can reach a real daemon.
+function runStaging(args, { compose }) {
+  const root = mkdtempSync(join(tmpdir(), 'prl-staging-fake-docker-'));
+  try {
+    mkdirSync(join(root, 'scripts'));
+    for (const file of ['staging.mjs', 'registry-digest.mjs']) {
+      copyFileSync(join(HERE, file), join(root, 'scripts', file));
+    }
+    mkdirSync(join(root, 'deploy', 'staging'), { recursive: true });
+    writeFileSync(join(root, 'deploy', 'staging', '.env.staging'), '');
+    mkdirSync(join(root, 'bin'));
+    const log = join(root, 'docker-calls.log');
+    writeFileSync(
+      join(root, 'bin', 'docker'),
+      [
+        '#!/bin/sh',
+        'printf \'%s\\n\' "$*" >> "$FAKE_DOCKER_LOG"',
+        'case "$1" in',
+        '  version) echo 27.0.0; exit 0 ;;',
+        '  compose)',
+        '    if [ "$FAKE_COMPOSE" = fail ]; then echo "no such service: apii" >&2; exit 1; fi',
+        '    case " $* " in *" logs "*) echo "api-1  | listening" ;; esac',
+        '    if [ "$FAKE_COMPOSE" = api-running ] || [ "$FAKE_COMPOSE" = inspect-fail ]; then',
+        '      case " $* " in *" ps -q api "*) echo cafe1234 ;; esac',
+        '    fi',
+        '    exit 0 ;;',
+        '  inspect)',
+        // Docker prints [] on stdout and the reason on stderr; the reason is what the operator needs.
+        '    if [ "$FAKE_COMPOSE" = inspect-fail ]; then echo "[]"; echo "Error: No such object: cafe1234" >&2; exit 1; fi',
+        "    printf 'running\\thealthy\\tsha256:feed\\n'; exit 0 ;;",
+        'esac',
+        'echo "unexpected docker $*" >&2',
+        'exit 97',
+        '',
+      ].join('\n'),
+    );
+    chmodSync(join(root, 'bin', 'docker'), 0o755);
+    const result = spawnSync(process.execPath, [join(root, 'scripts', 'staging.mjs'), ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { PATH: join(root, 'bin'), NO_COLOR: '1', FAKE_DOCKER_LOG: log, FAKE_COMPOSE: compose },
+      timeout: 60_000,
+    });
+    return { ...result, calls: existsSync(log) ? readFileSync(log, 'utf8') : '' };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('staging status with compose answering and nothing running: four absent services, OK, exit 0', () => {
+  const run = runStaging(['status'], { compose: 'ok' });
+  assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+  for (const name of ['postgres', 'api', 'web', 'proxy']) {
+    assert.match(run.calls, new RegExp(`compose .* ps -q ${name}\\n`));
+    assert.match(run.stdout, new RegExp(`○ ${name} +absent`));
+  }
+  assert.match(run.stdout, /staging status: OK/);
+});
+
+// The proxy stays absent: a running one makes `status` open a TLS handshake to the env file's origin.
+test('staging status reads a running service through docker inspect', () => {
+  const run = runStaging(['status'], { compose: 'api-running' });
+  assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+  assert.match(run.calls, /^inspect cafe1234 --format /m);
+  assert.match(run.stdout, /✓ api +running\/healthy\n +sha256:feed/);
+  assert.match(run.stdout, /○ proxy +absent/);
+  assert.match(run.stdout, /staging status: OK/);
+});
+
+test("NEGATIVE CONTROL: staging status fails, naming docker's error, when compose ps fails", () => {
+  const run = runStaging(['status'], { compose: 'fail' });
+  const out = `${run.stdout}\n${run.stderr}`;
+  assert.match(run.calls, /compose .* ps -q postgres\n/, 'the fake never saw compose ps');
+  assert.equal(run.status, 1, out);
+  assert.doesNotMatch(out, /staging status: OK/);
+  assert.doesNotMatch(out, /(?:postgres|api|web|proxy) +absent/);
+  for (const name of ['postgres', 'api', 'web', 'proxy']) {
+    assert.match(run.stdout, new RegExp(`✗ could not read the state of ${name}\\n +no such service: apii`));
+  }
+  assert.match(run.stdout, /FAIL — 4 problem\(s\)/);
+});
+
+test('NEGATIVE CONTROL: staging status fails, naming the reason, when docker inspect fails', () => {
+  for (const args of [['status'], ['status', '--json']]) {
+    const run = runStaging(args, { compose: 'inspect-fail' });
+    const out = `${run.stdout}\n${run.stderr}`;
+    assert.match(run.calls, /inspect .*cafe1234/, 'the fake never saw docker inspect');
+    assert.equal(run.status, 1, out);
+    assert.match(out, /could not read the state of api/);
+    assert.match(out, /No such object: cafe1234/);
+    assert.doesNotMatch(out, /staging status: OK/);
+  }
+});
+
+test('NEGATIVE CONTROL: staging status --json records unknown services and exits 1', () => {
+  const run = runStaging(['status', '--json'], { compose: 'fail' });
+  assert.equal(run.status, 1, `${run.stdout}\n${run.stderr}`);
+  const json = JSON.parse(run.stdout.slice(0, run.stdout.indexOf('\nFAIL')));
+  assert.deepEqual(
+    json.services.map((s) => [s.name, s.state, s.error]),
+    ['postgres', 'api', 'web', 'proxy'].map((name) => [name, 'unknown', 'no such service: apii']),
+  );
+  assert.match(run.stdout, /could not read the state of proxy — no such service: apii/);
+  assert.doesNotMatch(run.stdout, /staging status: OK/);
+});
+
+test('staging logs streams compose and exits 0 when compose succeeds', () => {
+  const run = runStaging(['logs', '--service', 'api', '--tail', '5'], { compose: 'ok' });
+  assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
+  assert.match(run.calls, /compose .* logs --tail 5 api\n/);
+  assert.match(run.stdout, /api-1 {2}\| listening/);
+});
+
+test('NEGATIVE CONTROL: staging logs exits 1, and never says OK, when compose logs fails', () => {
+  const run = runStaging(['logs', '--service', 'apii', '--tail', '5'], { compose: 'fail' });
+  const out = `${run.stdout}\n${run.stderr}`;
+  assert.match(run.calls, /compose .* logs --tail 5 apii\n/, 'the fake never saw compose logs');
+  assert.equal(run.status, 1, out);
+  assert.match(run.stderr, /no such service: apii/);
+  assert.match(run.stdout, /✗ docker compose logs failed\n +exit 1/);
+  assert.doesNotMatch(out, /staging logs: OK/);
 });
