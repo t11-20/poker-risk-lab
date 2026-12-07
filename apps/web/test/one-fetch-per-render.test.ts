@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { API_PATHS, type LessonResponse } from '@prl/contracts';
+import { API_PATHS, type LearnFromProfileResponse, type LessonResponse } from '@prl/contracts';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import {
@@ -26,12 +26,18 @@ interface RoutePage<P> {
 }
 
 type LessonProps = { readonly params: Promise<{ readonly lessonId: string }> };
+type ProfileProps = {
+  readonly params: Promise<{ readonly profileId: string }>;
+  readonly searchParams: Promise<Record<string, string>>;
+};
 
 // After page-render.ts, whose hooks resolve the `@/` imports inside these modules.
 const { lessonResponseFixture } = await import('../src/fixtures/learn.ts');
 const { LEARN_LESSONS } = await import('../src/fixtures/learn-lessons.ts');
+const { LEGEND_PROFILES_FIXTURE, learnFromFixture } = await import('../src/fixtures/legends.ts');
 
 const lessonPage = await importPage<RoutePage<LessonProps>>('../src/app/learn/[lessonId]/page.tsx');
+const profilePage = await importPage<RoutePage<ProfileProps>>('../src/app/legends/[profileId]/page.tsx');
 
 const path = (call: FetchCall): string => new URL(call.url).pathname;
 
@@ -97,5 +103,127 @@ describe('/learn/[lessonId] loads its lesson once per render', () => {
     assert.equal(title, LIVE_TITLE);
     assert.ok(html.includes(LIVE_TITLE), 'the body is not the lesson the title names');
     assert.ok(!html.includes('This lesson is the bundled copy'), 'the body fell back under a live title');
+  });
+});
+
+const PROFILE = LEGEND_PROFILES_FIXTURE.profiles[0];
+assert.ok(PROFILE !== undefined, 'no bundled profile to render');
+const PROFILE_ID = PROFILE.id;
+const LEARN = learnFromFixture(PROFILE_ID);
+assert.ok(LEARN !== null, `${PROFILE_ID} has no bundled learn copy`);
+const LEARN_ANSWER: LearnFromProfileResponse = LEARN;
+const PROFILES_PATH = API_PATHS.legendProfiles();
+
+function profileProps(profileId: string): () => ProfileProps {
+  return () => ({ params: Promise.resolve({ profileId }), searchParams: Promise.resolve({}) });
+}
+
+/** Live profile and learn answers; stats answers as `stats` says. */
+function legendsAnswer(profileId: string, stats: () => Response | Error) {
+  return (call: FetchCall): Response | Error => {
+    const p = path(call);
+    if (p === PROFILES_PATH) return json(200, LEGEND_PROFILES_FIXTURE);
+    if (p === API_PATHS.legendProfile(profileId)) return json(200, LEARN_ANSWER);
+    if (p === API_PATHS.legendProfileStats(profileId)) return stats();
+    return outage();
+  };
+}
+
+const NOT_FOUND = '<h1>Page not found</h1>';
+const apiError = (status: number, code: string): Response =>
+  json(status, { error: { code, message: `${code} message`, requestId: 'req_test' } });
+
+describe('/legends/[profileId] loads each resource once, all at once', () => {
+  it('asks for the profile list once for the title and the body together', async () => {
+    const calls = await withStubbedFetch(legendsAnswer(PROFILE_ID, outage), async (calls) => {
+      const { title } = await render(profilePage, profileProps(PROFILE_ID));
+      assert.equal(title, PROFILE.disclosure.archetypeName);
+      return calls;
+    });
+    assert.deepEqual(
+      calls.map(path).filter((p) => p === PROFILES_PATH),
+      [PROFILES_PATH],
+      'the profile list was requested more than once',
+    );
+  });
+
+  it('sends the list, profile and stats requests before any of them is answered', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = legendsAnswer(PROFILE_ID, outage);
+    await withStubbedFetch(
+      async (call) => {
+        await held;
+        return answer(call);
+      },
+      async (calls) => {
+        const page = profilePage.default(profileProps(PROFILE_ID)());
+        for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+        const sent = calls.map(path);
+        release();
+        await page;
+        assert.deepEqual(
+          [...sent].sort(),
+          [
+            PROFILES_PATH,
+            API_PATHS.legendProfile(PROFILE_ID),
+            API_PATHS.legendProfileStats(PROFILE_ID),
+          ].sort(),
+          'a read waited for another read it does not need',
+        );
+      },
+    );
+  });
+
+  for (const [label, stats] of [
+    ['an outage', outage],
+    ['a server fault', () => apiError(500, 'internal')],
+    ['a refusal', () => apiError(400, 'validation_failed')],
+  ] as const) {
+    it(`renders not-found for a profile the list lacks, whatever stats answers (${label})`, async () => {
+      const unknown = 'not-a-modelled-style';
+      const { html } = await withStubbedFetch(
+        (call) => {
+          const p = path(call);
+          if (p === PROFILES_PATH) return json(200, LEGEND_PROFILES_FIXTURE);
+          if (p === API_PATHS.legendProfile(unknown)) return apiError(404, 'not_found');
+          if (p === API_PATHS.legendProfileStats(unknown)) return stats();
+          return outage();
+        },
+        () => render(profilePage, profileProps(unknown)),
+      );
+      assert.ok(html.includes(NOT_FOUND), 'a missing profile did not render the not-found screen');
+    });
+  }
+
+  it('renders not-found, and nothing of the profile, when the API says a listed one is gone', async () => {
+    const { html } = await withStubbedFetch(
+      (call) => {
+        const p = path(call);
+        if (p === PROFILES_PATH) return json(200, LEGEND_PROFILES_FIXTURE);
+        if (p === API_PATHS.legendProfile(PROFILE_ID)) return apiError(404, 'not_found');
+        if (p === API_PATHS.legendProfileStats(PROFILE_ID)) return apiError(500, 'internal');
+        return outage();
+      },
+      () => render(profilePage, profileProps(PROFILE_ID)),
+    );
+    assert.ok(html.includes(NOT_FOUND), 'a profile the API calls missing was drawn');
+    assert.ok(!html.includes(PROFILE.disclosure.archetypeName), 'the not-found screen shows the profile');
+  });
+
+  it('sends no profile or stats request for an id the API would refuse', async () => {
+    const malformed = 'Not An Id!';
+    const { calls, html } = await withStubbedFetch(legendsAnswer(malformed, outage), async (calls) => ({
+      calls,
+      html: (await render(profilePage, profileProps(malformed))).html,
+    }));
+    assert.ok(html.includes(NOT_FOUND));
+    assert.deepEqual(
+      calls.map(path).filter((p) => p !== PROFILES_PATH),
+      [],
+      'a malformed id reached the API',
+    );
   });
 });
