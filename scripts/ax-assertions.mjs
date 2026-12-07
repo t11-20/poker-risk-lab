@@ -4314,10 +4314,16 @@ const REFUSAL_SETUPS = { field: clearFirstStack, slot: exactCardsOnFirstSeat };
 // a selector that throws inside the click.
 async function refuseForStoredSeat(page, baseUrl, kind) {
   if (!(await reloadSpotEditor(page, baseUrl))) return { kind, key: null, setUp: null, pressed: null };
+  // As in seedOddKeys: the buttons enable a render before the stored copy replaces the built-in.
+  await waitInPage(
+    page,
+    `document.querySelector(${JSON.stringify(`${OPPONENT} input[type="radio"]`)})?.name.endsWith(${JSON.stringify(ODD_KEY)}) === true`,
+    10,
+  );
   await page.evaluate(
     `(() => {
       window.prlSpotUncaught = [];
-      window.addEventListener('error', (event) => window.prlSpotUncaught.push(String(event.message)));
+      window.addEventListener('error', (event) => window.prlSpotUncaught.push(String(event.error?.message ?? event.message)));
       window.addEventListener('unhandledrejection', (event) => window.prlSpotUncaught.push(String(event.reason)));
     })()`,
   );
