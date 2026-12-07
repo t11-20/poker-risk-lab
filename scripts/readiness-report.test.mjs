@@ -22,7 +22,8 @@ const MANIFEST_PATH = join(REPO_ROOT, 'deploy', 'staging', 'release-manifest.jso
 const REPORT = readFileSync(REPORT_PATH, 'utf8');
 
 // The manifest is gitignored and exists only where a release was built, so the join is a loud
-// skip on a fresh clone and CI rather than a failure. The skip names the command that enables it.
+// skip on a fresh clone and CI rather than a failure. Each test skips, so the run counts them, and the skip
+// names the command that enables it.
 const MANIFEST_PRESENT = existsSync(MANIFEST_PATH);
 
 const SKIP_REASON = MANIFEST_PRESENT
@@ -82,8 +83,8 @@ function manifestDigests() {
   return new Map(Object.entries(images).map(([service, image]) => [service, image.digest]));
 }
 
-describe('the readiness report cannot drift from the release manifest', { skip: SKIP_REASON }, () => {
-  it('states the same candidate SHA the manifest recorded (REGRESSION)', () => {
+describe('the readiness report cannot drift from the release manifest', () => {
+  it('states the same candidate SHA the manifest recorded (REGRESSION)', { skip: SKIP_REASON }, () => {
     const stated = /\*\*Candidate SHA:\*\*\s*`([0-9a-f]{7,40})`/u.exec(REPORT);
     assert.ok(stated !== null, 'the report no longer states a candidate SHA; the join is gone');
     const manifestSha = MANIFEST.commit?.sha;
@@ -95,7 +96,7 @@ describe('the readiness report cannot drift from the release manifest', { skip: 
     );
   });
 
-  it('states no image digest the manifest does not know about (REGRESSION)', () => {
+  it('states no image digest the manifest does not know about (REGRESSION)', { skip: SKIP_REASON }, () => {
     const known = new Set(manifestDigests().values());
     assert.ok(known.size >= 2, 'the manifest lists no image digests; the comparison would prove nothing');
     const stated = digestsIn(REPORT);
@@ -111,7 +112,9 @@ describe('the readiness report cannot drift from the release manifest', { skip: 
     }
   });
 
-  it('states every digest the manifest recorded, so a service cannot go unreported', () => {
+  it('states every digest the manifest recorded, so a service cannot go unreported', {
+    skip: SKIP_REASON,
+  }, () => {
     // The reverse direction, which a whitelist alone would miss.
     const stated = new Set(digestsIn(REPORT));
     for (const [service, digest] of manifestDigests()) {
@@ -122,13 +125,15 @@ describe('the readiness report cannot drift from the release manifest', { skip: 
     }
   });
 
-  it('keeps the superseded digests visible rather than deleting the mistake', () => {
+  it('keeps the superseded digests visible rather than deleting the mistake', { skip: SKIP_REASON }, () => {
     for (const [digest, why] of SUPERSEDED) {
       assert.ok(REPORT.includes(digest), `${digest} is exempted as "${why}" but is no longer in the report`);
     }
   });
 
-  it('frames the superseded digests as superseded, in the same paragraph (NEGATIVE CONTROL)', () => {
+  it('frames the superseded digests as superseded, in the same paragraph (NEGATIVE CONTROL)', {
+    skip: SKIP_REASON,
+  }, () => {
     // The 400 characters before the first one must disclaim it.
     const first = [...SUPERSEDED.keys()][0];
     const at = REPORT.indexOf(first);
@@ -140,7 +145,7 @@ describe('the readiness report cannot drift from the release manifest', { skip: 
     );
   });
 
-  it('the digest sweep can actually see a wrong digest (NEGATIVE CONTROL)', () => {
+  it('the digest sweep can actually see a wrong digest (NEGATIVE CONTROL)', { skip: SKIP_REASON }, () => {
     // A foreign digest must be found, or the regex matches nothing.
     const foreign = `sha256:${'0'.repeat(64)}`;
     const found = digestsIn(`| api | \`${foreign}\` |`);
