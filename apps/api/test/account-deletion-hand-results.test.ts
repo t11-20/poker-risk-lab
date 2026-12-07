@@ -323,6 +323,40 @@ describe('erasure detaches the learner from the stored hand result', dbOptions, 
     });
   }
 
+  // `hands_result_shape` types neither key's value, so each guard meets a row with a scalar there.
+  for (const [scalar, listed] of [
+    ['awards', 'showdowns'],
+    ['showdowns', 'awards'],
+  ] as const) {
+    it(`erases past a non-array ${scalar}, and leaves it as it was`, async () => {
+      await inRollback(async (tx) => {
+        await tx`set local role prl_app`;
+        const alice = await guest(tx, 'Alice');
+        const bob = await guest(tx, 'Bob');
+        const fixture = await seatTwo(tx, alice, bob);
+        const handId = await playHand(fixture, alice.userId, null);
+        await tx`
+          update prl.hands
+             set result = result || jsonb_build_object(
+                   ${scalar}::text, 'not an array'::text,
+                   ${listed}::text,
+                   jsonb_build_array(jsonb_build_object('seat', 1, 'playerId', ${bob.userId}::text))
+                 )
+           where id = ${handId}
+        `;
+
+        assert.ok((await users.deleteAccount(tx, bob.userId)) !== null);
+
+        const rows = await tx<{ result: Record<string, unknown> }[]>`
+          select result from prl.hands where id = ${handId}
+        `;
+        assert.equal(rows[0]?.result[scalar], 'not an array');
+        assert.deepEqual(rows[0]?.result[listed], [{ seat: 1, playerId: null }]);
+        assert.equal(await handsNaming(tx, bob.userId), 0);
+      });
+    });
+  }
+
   it('cannot store the id in board, which is why the self-check does not read it', async () => {
     await inRollback(async (tx) => {
       await tx`set local role prl_app`;

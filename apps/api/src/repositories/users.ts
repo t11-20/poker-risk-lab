@@ -363,8 +363,9 @@ export async function deleteAccount(sql: Db, userId: string): Promise<AccountDel
   }
 
   // Nulled rather than removed, like `hand_seats.user_id`: the seat number still identifies the entry,
-  // and every reader treats `result` as unknown and never reads `playerId`. The typeof guards keep
-  // a result without these arrays (an abandoned hand has empty ones) from failing or gaining a key.
+  // and every reader treats `result` as unknown and never reads `playerId`. `hands_result_shape`
+  // requires both keys but not their types, so the guards keep a non-array value from failing the
+  // erasure; an id inside one survives, and the self-check below refuses it.
   await sql`
     update prl.hands h
        set result = h.result
