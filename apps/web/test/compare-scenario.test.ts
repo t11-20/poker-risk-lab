@@ -114,6 +114,10 @@ describe('what the page shows for a named scenario', () => {
         'an unavailable scenario carries no spot',
       );
       assert.match(SCENARIO_UNAVAILABLE_SENTENCES[cause], /^This scenario could not be compared now/u);
+      const sentence = SCENARIO_UNAVAILABLE_SENTENCES[cause];
+      if (cause === 'busy') assert.ok(/busy/u.test(sentence) && !/not reachable/u.test(sentence), sentence);
+      if (cause === 'unreachable')
+        assert.ok(/not reachable/u.test(sentence) && !/busy/u.test(sentence), sentence);
     });
   }
 
@@ -185,6 +189,22 @@ describe('the compare page is wired to the scenario', () => {
   it('asks for the scenario by id, not for the sample situation', () => {
     assert.match(PAGE, /requestComparison\(\{ scenarioId \}, profileIds, difficulty\)/u);
     assert.match(PAGE, /spot: decided\.spot,/u);
+  });
+
+  it('never puts the sample spot in the scenario branch, whatever the comparison came to', () => {
+    const start = PAGE.indexOf('const decided = await decideScenarioComparison(');
+    const end = PAGE.indexOf('const notices = selectionNotices(');
+    assert.ok(start >= 0 && end > start, 'the scenario branch has moved; this needs updating');
+    const branch = PAGE.slice(start, end);
+    for (const sample of [
+      'COMPARE_SITUATION',
+      'COMPARE_FIXTURE',
+      'loadProfileComparison',
+      'sampleReason: {',
+    ]) {
+      assert.ok(!branch.includes(sample), `the scenario branch reaches the sample: ${sample}`);
+    }
+    assert.match(branch, /comparison: null,\s*spot: null,/u, 'an uncompared scenario must carry no spot');
   });
 
   it('carries the scenario through both forms, so changing a style keeps the spot', () => {
