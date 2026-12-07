@@ -51,6 +51,12 @@ services:
     volumes:
       # Survives a restart; `down --volumes` is the intended way to forget everything pushed here.
       - registry-data:/var/lib/registry
+    # 10 MiB × 3 = 30 MiB; see docker-compose.yml's header, "Why every service has a `logging:` block".
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
     healthcheck:
       # A 200 from /v2/ means it can serve. wget is in the (Alpine) image; curl is not.
       test: ['CMD', 'wget', '--quiet', '--spider', 'http://127.0.0.1:5000/v2/']
