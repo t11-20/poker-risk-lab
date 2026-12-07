@@ -12,8 +12,8 @@ const PAGE = new URL('../src/app/legends/[profileId]/page.tsx', import.meta.url)
 
 test('no observed row on the profile page says it is a trait its card declares (examples, every row)', () => {
   const source = readFileSync(PAGE, 'utf8');
-  const body = /function observedRows\([\s\S]*?\n\}\n/u.exec(source)?.[0];
-  assert.ok(body !== undefined, 'observedRows was not found in the profile page');
+  const body = /const OBSERVED_ROWS\b[\s\S]*?\n\];\n/u.exec(source)?.[0];
+  assert.ok(body !== undefined, 'OBSERVED_ROWS was not found in the profile page');
   const rows = [...body.matchAll(/label: '([^']+)'[\s\S]*?note:\s*'([^']+)'/gu)].map((match) => ({
     label: match[1] ?? '',
     note: match[2] ?? '',

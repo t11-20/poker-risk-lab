@@ -98,60 +98,70 @@ interface ObservedRow {
   readonly kind: ObservedKind;
 }
 
+type ObservedKey = Exclude<keyof ProfileObservedStats, 'handsObserved' | 'confidenceHalfWidth'>;
+
+const OBSERVED_ROWS: readonly (Omit<ObservedRow, 'value'> & { readonly key: ObservedKey })[] = [
+  {
+    label: 'Hands entered voluntarily',
+    key: 'vpip',
+    note: 'Its VPIP over the run.',
+    kind: 'frequency',
+  },
+  {
+    label: 'Hands raised preflop',
+    key: 'pfr',
+    note: 'Its PFR, which cannot exceed the row above.',
+    kind: 'frequency',
+  },
+  {
+    label: 'Re-raised preflop',
+    key: 'threeBetFrequency',
+    note: 'How often it three-bet an opener.',
+    kind: 'frequency',
+  },
+  {
+    label: 'Aggression',
+    key: 'aggressionFrequency',
+    note: 'Bets and raises as a share of its actions.',
+    kind: 'frequency',
+  },
+  {
+    label: 'Bluffing',
+    key: 'bluffFrequency',
+    note: 'Bets with a hand that could not win at showdown.',
+    kind: 'frequency',
+  },
+  {
+    label: 'Reached showdown',
+    key: 'wentToShowdown',
+    note: 'How often the hand was decided by cards.',
+    kind: 'frequency',
+  },
+  {
+    label: 'Folded to a bet',
+    key: 'foldToBetFrequency',
+    // Not the card's fold-under-pressure trait, which counts only made hands. Pairing them makes
+    // calling-station look fifteen intervals off its own card (`stats.ts`).
+    note: 'How often it folded facing a bet, on any street. Not the fold-under-pressure trait on its card, which is about giving up a made hand.',
+    kind: 'frequency',
+  },
+  {
+    label: 'Average bet size',
+    key: 'averageBetSizeAsPotFraction',
+    note: 'As a fraction of the pot, across every bet it made. A pot-sized bet is 1.00.',
+    kind: 'potFraction',
+  },
+];
+
 function observedRows(observed: ProfileObservedStats): readonly ObservedRow[] {
-  return [
-    {
-      label: 'Hands entered voluntarily',
-      value: observed.vpip,
-      note: 'Its VPIP over the run.',
-      kind: 'frequency',
-    },
-    {
-      label: 'Hands raised preflop',
-      value: observed.pfr,
-      note: 'Its PFR, which cannot exceed the row above.',
-      kind: 'frequency',
-    },
-    {
-      label: 'Re-raised preflop',
-      value: observed.threeBetFrequency,
-      note: 'How often it three-bet an opener.',
-      kind: 'frequency',
-    },
-    {
-      label: 'Aggression',
-      value: observed.aggressionFrequency,
-      note: 'Bets and raises as a share of its actions.',
-      kind: 'frequency',
-    },
-    {
-      label: 'Bluffing',
-      value: observed.bluffFrequency,
-      note: 'Bets with a hand that could not win at showdown.',
-      kind: 'frequency',
-    },
-    {
-      label: 'Reached showdown',
-      value: observed.wentToShowdown,
-      note: 'How often the hand was decided by cards.',
-      kind: 'frequency',
-    },
-    {
-      label: 'Folded to a bet',
-      value: observed.foldToBetFrequency,
-      // Not the card's fold-under-pressure trait, which counts only made hands. Pairing them makes
-      // calling-station look fifteen intervals off its own card (`stats.ts`).
-      note: 'How often it folded facing a bet, on any street. Not the fold-under-pressure trait on its card, which is about giving up a made hand.',
-      kind: 'frequency',
-    },
-    {
-      label: 'Average bet size',
-      value: observed.averageBetSizeAsPotFraction,
-      note: 'As a fraction of the pot, across every bet it made. A pot-sized bet is 1.00.',
-      kind: 'potFraction',
-    },
-  ];
+  return OBSERVED_ROWS.map(({ key, ...row }) => ({ ...row, value: observed[key] }));
 }
+
+const FREQUENCY_COUNT = OBSERVED_ROWS.filter((row) => row.kind === 'frequency').length;
+/** Said in a sentence that explains an empty table, so it is counted from the rows that table would show. */
+const FREQUENCY_COUNT_WORD =
+  ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][FREQUENCY_COUNT] ??
+  String(FREQUENCY_COUNT);
 
 function observedFigure(row: ObservedRow): string {
   if (row.kind === 'frequency') return formatProbability(row.value) ?? NOT_A_PROBABILITY;
@@ -443,10 +453,10 @@ export default async function ProfilePage({
             counted honestly. The table above measures this model against a fixed reference opponent; this one
             would measure it against <em>you</em>, which is a different and more useful number — and the
             server cannot produce it today. Three things are missing rather than one: the saved hand rows
-            cannot record which of the twelve styles sat in a seat, one of the nine frequencies asks what a
-            bet was made with, and the action log does not record whether raising was legal on a given turn.
-            An early number here would be more misleading than none, and an invented one would be worse than
-            either.
+            cannot record which of the twelve styles sat in a seat, one of the {FREQUENCY_COUNT_WORD}{' '}
+            frequencies asks what a bet was made with, and the action log does not record whether raising was
+            legal on a given turn. An early number here would be more misleading than none, and an invented
+            one would be worse than either.
           </p>
         ) : (
           <ObservedTable

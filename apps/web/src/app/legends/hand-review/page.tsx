@@ -11,7 +11,13 @@ import type { ReactElement } from 'react';
 import { NotFoundBody } from '@/app/not-found.tsx';
 import { PostHandComparison } from '@/components/PostHandComparison.tsx';
 import { SuitMark } from '@/components/SuitMark.tsx';
-import { LEGENDS_COMPARE_PATH, LEGENDS_PATH, profileHref, type SearchParams } from '@/lib/legend-links.ts';
+import {
+  HAND_REVIEW_PARAM,
+  LEGENDS_COMPARE_PATH,
+  LEGENDS_PATH,
+  profileHref,
+  type SearchParams,
+} from '@/lib/legend-links.ts';
 import { type HandComparisonProblem, loadHandComparison } from '@/lib/legends-data.ts';
 import { readerCallOptions } from '@/lib/server-session.ts';
 
@@ -138,7 +144,7 @@ export default async function HandReviewPage({
   readonly searchParams: Promise<SearchParams>;
 }): Promise<ReactElement> {
   const query = await searchParams;
-  const handId = readHandId(query['hand']);
+  const handId = readHandId(query[HAND_REVIEW_PARAM]);
   if (handId === null) return <NoHandChosen />;
 
   const result = await loadHandComparison(handId, await readerCallOptions());
