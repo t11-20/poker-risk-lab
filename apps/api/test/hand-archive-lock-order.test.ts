@@ -10,10 +10,10 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { parseCard } from '@prl/poker-engine';
+import { COMMITMENT_VERSION, type HandResult, parseCard } from '@prl/poker-engine';
 import { closeDatabase, configureDatabase, getSql, type Sql } from '../src/db.ts';
 import { createCohort } from '../src/repositories/enrolments.ts';
-import { abandonInterruptedHands } from '../src/repositories/hands.ts';
+import { abandonInterruptedHands, complete } from '../src/repositories/hands.ts';
 import { newHandId, newRoomId, newUserId } from '../src/repositories/ids.ts';
 import type { Db } from '../src/repositories/sql.ts';
 import { deleteAccount } from '../src/repositories/users.ts';
@@ -119,6 +119,27 @@ function deal(roomId: string, handNumber: number, seat0: string, seat1: string):
         status: 'active',
       },
     ],
+  };
+}
+
+/** Seat 1 wins the blinds, so `result.awards` names its learner. */
+function wonBySeatOne(handId: string, winner: string): HandResult {
+  return {
+    showdowns: [],
+    pots: [{ amount: 3, eligibleSeats: [1], capPerSeat: 1, index: 0 }],
+    awards: [{ potIndex: 0, amount: 3, seat: 1, playerId: winner, wasSplit: false, oddChips: 0 }],
+    netBySeat: { 0: -1, 1: 1 },
+    endedByFold: true,
+    reveal: {
+      commitment: {
+        algorithm: 'sha256',
+        version: COMMITMENT_VERSION,
+        root: ROOT,
+        context: `prl-deck-v2|${handId}`,
+      },
+      cards: [],
+      complete: false,
+    },
   };
 }
 
@@ -404,6 +425,18 @@ describe('the archive retries a deadlock victim, and nothing else', () => {
   it('begins a deadlocked transaction three times, then gives up', async () => {
     const { handle, begun } = failingPool('40P01');
     await assert.rejects(abandonInterruptedHands(handle, 'room_stub'), { code: '40P01' });
+    assert.equal(begun(), 3);
+  });
+
+  it('settles a deadlocked hand three times, then gives up', async () => {
+    const { handle, begun } = failingPool('40P01');
+    const input = {
+      handId: 'hand_stub',
+      board: [],
+      result: wonBySeatOne('hand_stub', 'user_stub'),
+      seats: [],
+    };
+    await assert.rejects(complete(handle, input), { code: '40P01' });
     assert.equal(begun(), 3);
   });
 
