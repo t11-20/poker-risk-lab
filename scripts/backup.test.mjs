@@ -3,13 +3,14 @@
  * Tests for scripts/backup.mjs: retention, the encrypted container, the manifest signature and every
  * refusal. Each negative control is paired with a positive one, so a detector that always fires fails.
  *
- * These are pure functions, so no PostgreSQL is needed. pg_dump, pg_restore and the row census are
- * exercised by the drill in docs/production/backup-restore.md.
+ * No PostgreSQL is needed: `create` runs against fake psql, pg_dump and pg_dumpall on PATH. The real
+ * tools, pg_restore and the row census are exercised by the drill in docs/production/backup-restore.md.
  */
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -38,6 +39,7 @@ import {
   selectForRetention,
   sourceDatabaseOf,
   sourceDatabases,
+  strayArchiveFiles,
   unsafeArchiveFileNames,
   weekBucket,
   writeFreshness,
@@ -1042,5 +1044,162 @@ describe('BackupError', () => {
     assert.equal(error.name, 'BackupError');
     assert.equal(error.detail, 'here is what to do about it');
     assert.equal(new BackupError('no detail').detail, null);
+  });
+});
+
+describe('payloads no manifest names', () => {
+  const named = (...names) => ({ manifest: { files: names.map((name) => ({ name })) } });
+
+  it('reports the encrypted and partial files no manifest names, and nothing else', () => {
+    const files = [
+      { name: 'prl-a-20261207T000000Z.dump.enc', bytes: 10 },
+      { name: 'prl-a-20261207T000000Z.globals.sql.enc', bytes: 4 },
+      { name: 'prl-a-20261207T000000Z.manifest.json', bytes: 2 },
+      { name: 'prl-b-20261207T010000Z.dump.enc', bytes: 317 },
+      { name: 'prl-c-20261207T020000Z.dump.enc.partial', bytes: 99 },
+      { name: 'README', bytes: 1 },
+    ];
+    const strays = strayArchiveFiles(files, [
+      named('prl-a-20261207T000000Z.dump.enc', 'prl-a-20261207T000000Z.globals.sql.enc'),
+    ]);
+    assert.deepEqual(strays, [
+      { name: 'prl-b-20261207T010000Z.dump.enc', bytes: 317 },
+      { name: 'prl-c-20261207T020000Z.dump.enc.partial', bytes: 99 },
+    ]);
+  });
+
+  it('treats the payloads of an unreadable manifest as unnamed, since nothing can delete them', () => {
+    const files = [{ name: 'prl-a-20261207T000000Z.dump.enc', bytes: 10 }];
+    assert.deepEqual(strayArchiveFiles(files, [{ manifest: null }]), files);
+  });
+});
+
+// psql answers the version probe and the census; FAKE_* in the environment makes one step fail.
+const FAKE_TOOLS = {
+  psql: [
+    'input=$(cat)',
+    'case "$input" in',
+    '  *server_version*) echo 16.4 ;;',
+    '  *information_schema*) [ -n "$FAKE_CENSUS_FAIL" ] && { echo "census refused" >&2; exit 1; }',
+    "    echo 'users|3' ;;",
+    'esac',
+  ],
+  pg_dump: [
+    'case "$*" in',
+    "  *--version*) echo 'pg_dump (PostgreSQL) 16.4' ;;",
+    "  *) printf 'fake custom-format dump\\n' ;;",
+    'esac',
+  ],
+  pg_dumpall: [
+    '[ -n "$FAKE_DUMPALL_FAIL" ] && { echo "pg_dumpall: connection refused" >&2; exit 1; }',
+    "printf 'CREATE ROLE prl_api;\\n'",
+  ],
+};
+
+describe('a create that fails before its manifest', () => {
+  const BACKUP = resolve(import.meta.dirname, 'backup.mjs');
+
+  async function sandbox() {
+    const root = await mkdtemp(join(tmpdir(), 'prl-backup-create-'));
+    const bin = join(root, 'bin');
+    const dir = join(root, 'archives');
+    await mkdir(bin);
+    for (const [tool, lines] of Object.entries(FAKE_TOOLS)) {
+      await writeFile(join(bin, tool), `#!/bin/sh\n${lines.join('\n')}\n`);
+      await chmod(join(bin, tool), 0o755);
+    }
+    const backup = (args, extra = {}) => {
+      const env = {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        PRL_BACKUP_KEY: MATERIAL.toString('base64url'),
+        DATABASE_URL: 'postgres://fake:fake@127.0.0.1:1/fakedb',
+        NO_COLOR: '1',
+        ...extra,
+      };
+      for (const name of ['PRL_BACKUP_METRICS_FILE', 'PRL_BACKUP_PG_CONTAINER', 'PRL_BACKUP_DIR']) {
+        delete env[name];
+      }
+      const result = spawnSync(process.execPath, [BACKUP, ...args, '--dir', dir], { env, encoding: 'utf8' });
+      return { status: result.status, output: `${result.stdout}${result.stderr}` };
+    };
+    return { root, dir, backup, cleanup: () => rm(root, { recursive: true, force: true }) };
+  }
+
+  it('POSITIVE CONTROL: a create that succeeds leaves both payloads and a manifest naming them', async () => {
+    const box = await sandbox();
+    try {
+      const created = box.backup(['create']);
+      assert.equal(created.status, 0, created.output);
+      const names = (await readdir(box.dir)).sort();
+      assert.equal(names.length, 3, names.join(', '));
+      assert.ok(names.some((name) => name.endsWith('.manifest.json')));
+      const listed = box.backup(['list']);
+      assert.match(listed.output, /good {8}1/);
+      assert.match(listed.output, /PASS inventory read/);
+      assert.doesNotMatch(listed.output, /no manifest names/);
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  for (const [step, env, removed] of [
+    ['pg_dumpall', { FAKE_DUMPALL_FAIL: '1' }, 1],
+    ['the census', { FAKE_CENSUS_FAIL: '1' }, 2],
+  ]) {
+    it(`NEGATIVE CONTROL: a failure in ${step} leaves no payload behind`, async () => {
+      const box = await sandbox();
+      try {
+        const created = box.backup(['create'], env);
+        assert.equal(created.status, 1, created.output);
+        assert.match(
+          created.output,
+          /database dumped and encrypted/,
+          'the dump must have been written first',
+        );
+        assert.deepEqual(await readdir(box.dir), []);
+        assert.match(created.output, new RegExp(`removed the ${removed} file\\(s\\) this run wrote`));
+      } finally {
+        await box.cleanup();
+      }
+    });
+  }
+
+  it('NEGATIVE CONTROL: list counts and names a payload no manifest names, and prune leaves it', async () => {
+    const box = await sandbox();
+    try {
+      assert.equal(box.backup(['create']).status, 0);
+      const good = await readdir(box.dir);
+      let goodBytes = 0;
+      for (const name of good)
+        if (!name.endsWith('.json')) goodBytes += (await stat(join(box.dir, name))).size;
+      const strays = [
+        { name: 'prl-fakedb-20261207T073146Z.dump.enc', bytes: 317 },
+        { name: 'prl-fakedb-20261207T080000Z.dump.enc.partial', bytes: 64 },
+      ];
+      for (const stray of strays) await writeFile(join(box.dir, stray.name), Buffer.alloc(stray.bytes, 1));
+      // Unreadable, so not good, so in prune's delete set: prune has something to delete beside the strays.
+      await writeFile(join(box.dir, 'prl-fakedb-20261101T000000Z.manifest.json'), '{ not json');
+
+      const listed = box.backup(['list']);
+      assert.equal(listed.status, 0, listed.output);
+      for (const stray of strays) assert.match(listed.output, new RegExp(`${stray.name}  ${stray.bytes} B`));
+      assert.match(listed.output, /unnamed {5}2 file\(s\), 381 B/);
+      assert.match(listed.output, /WARN inventory read; 2 file\(s\) no manifest names/);
+      const json = JSON.parse(box.backup(['list', '--quiet', '--json']).output);
+      assert.deepEqual(json.strays, strays);
+      // 987 B when measured; formatted as list does, so a longer header crossing into KiB does not fail.
+      const total = goodBytes + 381;
+      const human = total < 1024 ? `${total} B` : `${(total / 1024).toFixed(1)} KiB`;
+      assert.match(listed.output, new RegExp(`on disk {5}${human.replace('.', '\\.')}\\n`));
+
+      const pruned = box.backup(['prune', '--apply', '--daily', '0', '--weekly', '0', '--monthly', '0']);
+      assert.equal(pruned.status, 0, pruned.output);
+      assert.match(pruned.output, /deleted prl-fakedb-20261101T000000Z/);
+      for (const stray of strays) assert.match(pruned.output, new RegExp(`left {4}${stray.name}`));
+      assert.deepEqual((await readdir(box.dir)).sort(), [...good, ...strays.map((s) => s.name)].sort());
+    } finally {
+      await box.cleanup();
+    }
   });
 });

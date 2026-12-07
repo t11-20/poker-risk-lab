@@ -882,6 +882,39 @@ export async function readInventory(directory, material) {
   return backups;
 }
 
+const STRAY_SUFFIXES = ['.enc', '.partial'];
+
+// Payloads no manifest names: from a create that was killed, could not clean up, or is still running.
+// They are reported and never deleted, because the last case is a backup in progress.
+export function strayArchiveFiles(files, backups) {
+  const named = new Set();
+  for (const backup of backups) {
+    for (const file of backup.manifest?.files ?? []) {
+      if (typeof file?.name === 'string') named.add(file.name);
+    }
+  }
+  return files
+    .filter((file) => STRAY_SUFFIXES.some((suffix) => file.name.endsWith(suffix)) && !named.has(file.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const STRAY_DETAIL =
+  'no manifest names this file: a create that is running, was killed or could not clean up. ' +
+  'prune never deletes it; remove it by hand once no create is running';
+
+export async function readStrays(directory, backups) {
+  const files = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (!entry.isFile() || !STRAY_SUFFIXES.some((suffix) => entry.name.endsWith(suffix))) continue;
+    try {
+      files.push({ name: entry.name, bytes: (await stat(join(directory, entry.name))).size });
+    } catch {
+      // Gone between readdir and stat, as a running create's `.partial` is when it is renamed.
+    }
+  }
+  return strayArchiveFiles(files, backups);
+}
+
 export const FRESHNESS_METRIC = 'prl_backup_newest_good_archive_timestamp_seconds';
 
 const labelValue = (value) => value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/"/g, '\\"');
@@ -1138,14 +1171,29 @@ async function writeEncryptedPayload({ ctx, tool, toolArgs, payload, header, mat
       createWriteStream(staging, { mode: FILE_MODE }),
     );
     await run.settle();
+    if (digest === null) throw new BackupError(`${tool} produced no output at all`);
+    await chmod(staging, FILE_MODE);
+    await rename(staging, destination);
   } catch (err) {
     await rm(staging, { force: true });
     throw err;
   }
-  if (digest === null) throw new BackupError(`${tool} produced no output at all`);
-  await chmod(staging, FILE_MODE);
-  await rename(staging, destination);
   return { payload, name: basename(destination), ...digest };
+}
+
+// Best effort: a file that cannot be removed is named, and `list` keeps reporting it as a stray.
+async function removeUnnamedPayloads(paths) {
+  let removed = 0;
+  for (const path of paths) {
+    try {
+      await rm(path, { force: true });
+      removed += 1;
+    } catch (err) {
+      // stderr, so --quiet cannot hide it.
+      cross(`could not remove ${path}`, `${err.message}; \`backup list\` reports it until it is removed`);
+    }
+  }
+  if (removed > 0) bang(`removed the ${removed} file(s) this run wrote before it failed`);
 }
 
 async function commandCreate(options, ctx, material, directory) {
@@ -1179,91 +1227,104 @@ async function commandCreate(options, ctx, material, directory) {
   const headerFor = (payload) => archiveHeader({ archive: id, payload, salt, noncePrefix });
 
   const files = [];
-  const dumpStarted = Date.now();
-  files.push(
-    await writeEncryptedPayload({
-      ctx,
-      tool: 'pg_dump',
-      // No --no-owner and no --no-privileges. RUNBOOK §11.4 measured a restore that then handed the runtime
-      // role ownership of every table.
-      toolArgs: ['--format=custom', '--dbname', ctx.connection.database],
-      payload: 'database',
-      header: headerFor('database'),
-      material,
-      destination: join(directory.path, archiveFileName(id, 'database')),
-    }),
-  );
-  const dumpMs = Date.now() - dumpStarted;
-  tick(
-    `database dumped and encrypted  ${humanBytes(files[0].cipherBytes)} in ${seconds(dumpMs)}`,
-    `${files[0].frames} frames, plaintext ${humanBytes(files[0].plainBytes)}`,
-  );
-
-  if (options.globals) {
+  // Nothing names these files until the manifest is on disk, so list, prune and the freshness gauge
+  // would never see a payload a failed run left behind.
+  const written = [];
+  let manifest;
+  let manifestPath;
+  try {
+    const dumpStarted = Date.now();
     files.push(
       await writeEncryptedPayload({
         ctx,
-        tool: 'pg_dumpall',
-        // Roles and memberships are not in a single-database dump, so a fresh cluster needs this.
-        toolArgs: ['--globals-only', '--database', ctx.connection.database],
-        payload: 'globals',
-        header: headerFor('globals'),
+        tool: 'pg_dump',
+        // No --no-owner and no --no-privileges. RUNBOOK §11.4 measured a restore that then handed the
+        // runtime role ownership of every table.
+        toolArgs: ['--format=custom', '--dbname', ctx.connection.database],
+        payload: 'database',
+        header: headerFor('database'),
         material,
-        destination: join(directory.path, archiveFileName(id, 'globals')),
+        destination: join(directory.path, archiveFileName(id, 'database')),
       }),
     );
+    written.push(join(directory.path, files.at(-1).name));
+    const dumpMs = Date.now() - dumpStarted;
     tick(
-      `cluster globals dumped and encrypted  ${humanBytes(files[1].cipherBytes)}`,
-      'contains the login roles and their SCRAM verifiers — this is why the archive is encrypted',
+      `database dumped and encrypted  ${humanBytes(files[0].cipherBytes)} in ${seconds(dumpMs)}`,
+      `${files[0].frames} frames, plaintext ${humanBytes(files[0].plainBytes)}`,
     );
-  } else {
-    bang(
-      'globals NOT captured (--no-globals)',
-      'a full-cluster rebuild from this archive cannot recreate prl_api or prl_deployer',
+
+    if (options.globals) {
+      files.push(
+        await writeEncryptedPayload({
+          ctx,
+          tool: 'pg_dumpall',
+          // Roles and memberships are not in a single-database dump, so a fresh cluster needs this.
+          toolArgs: ['--globals-only', '--database', ctx.connection.database],
+          payload: 'globals',
+          header: headerFor('globals'),
+          material,
+          destination: join(directory.path, archiveFileName(id, 'globals')),
+        }),
+      );
+      written.push(join(directory.path, files.at(-1).name));
+      tick(
+        `cluster globals dumped and encrypted  ${humanBytes(files[1].cipherBytes)}`,
+        'contains the login roles and their SCRAM verifiers — this is why the archive is encrypted',
+      );
+    } else {
+      bang(
+        'globals NOT captured (--no-globals)',
+        'a full-cluster rebuild from this archive cannot recreate prl_api or prl_deployer',
+      );
+    }
+
+    const rowCounts = await census(ctx, ctx.connection.database);
+    const totalRows = Object.values(rowCounts).reduce((sum, n) => sum + n, 0);
+    tick(
+      `row census taken  ${Object.keys(rowCounts).length} tables, ${totalRows} rows`,
+      'taken immediately after the dump, in its own snapshot — corroboration, not proof',
     );
+
+    const body = {
+      format: FORMAT,
+      id,
+      createdAt: startedAt.toISOString(),
+      source: {
+        database: ctx.connection.database,
+        host: ctx.connection.host,
+        port: ctx.connection.port,
+        serverVersion,
+        pgDumpVersion: dumpVersion,
+      },
+      encryption: {
+        cipher: 'aes-256-gcm',
+        kdf: 'hkdf-sha256',
+        salt: salt.toString('base64'),
+        chunkBytes: CHUNK_BYTES,
+        // Reserved for a KMS-wrapped data key. Null means one static key.
+        keyId: null,
+      },
+      files: files.map((file) => ({
+        name: file.name,
+        payload: file.payload,
+        cipherBytes: file.cipherBytes,
+        cipherSha256: file.cipherSha256,
+        plainBytes: file.plainBytes,
+        plainSha256: file.plainSha256,
+        frames: file.frames,
+      })),
+      rowCounts,
+    };
+    manifest = { ...body, hmac: manifestSignature(material, salt, body) };
+    manifestPath = join(directory.path, manifestFileName(id));
+    written.push(manifestPath);
+    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: FILE_MODE });
+    await chmod(manifestPath, FILE_MODE);
+  } catch (err) {
+    await removeUnnamedPayloads(written);
+    throw err;
   }
-
-  const rowCounts = await census(ctx, ctx.connection.database);
-  const totalRows = Object.values(rowCounts).reduce((sum, n) => sum + n, 0);
-  tick(
-    `row census taken  ${Object.keys(rowCounts).length} tables, ${totalRows} rows`,
-    'taken immediately after the dump, in its own snapshot — corroboration, not proof',
-  );
-
-  const body = {
-    format: FORMAT,
-    id,
-    createdAt: startedAt.toISOString(),
-    source: {
-      database: ctx.connection.database,
-      host: ctx.connection.host,
-      port: ctx.connection.port,
-      serverVersion,
-      pgDumpVersion: dumpVersion,
-    },
-    encryption: {
-      cipher: 'aes-256-gcm',
-      kdf: 'hkdf-sha256',
-      salt: salt.toString('base64'),
-      chunkBytes: CHUNK_BYTES,
-      // Reserved for a KMS-wrapped data key. Null means one static key.
-      keyId: null,
-    },
-    files: files.map((file) => ({
-      name: file.name,
-      payload: file.payload,
-      cipherBytes: file.cipherBytes,
-      cipherSha256: file.cipherSha256,
-      plainBytes: file.plainBytes,
-      plainSha256: file.plainSha256,
-      frames: file.frames,
-    })),
-    rowCounts,
-  };
-  const manifest = { ...body, hmac: manifestSignature(material, salt, body) };
-  const manifestPath = join(directory.path, manifestFileName(id));
-  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: FILE_MODE });
-  await chmod(manifestPath, FILE_MODE);
   tick('manifest written and signed', `${manifestPath}`);
 
   // Read back from the directory rather than taken from this run, so an archive that does not read
@@ -1725,6 +1786,8 @@ async function commandList(options, _ctx, material, directory) {
   const policy = { daily: options.daily, weekly: options.weekly, monthly: options.monthly };
   const plan = selectForRetention(inventory, policy);
   const keptIds = new Map(plan.keep.map((backup) => [backup.id, backup.reasons]));
+  const strays = await readStrays(directory.path, inventory);
+  const strayBytes = strays.reduce((sum, file) => sum + file.bytes, 0);
 
   for (const backup of inventory) {
     const reasons = keptIds.get(backup.id);
@@ -1736,11 +1799,13 @@ async function commandList(options, _ctx, material, directory) {
     else if (reasons === undefined) say(`  ${dim('·')} ${label}  ${dim('would be pruned')}`);
     else tick(label, reasons.join(', '));
   }
+  for (const stray of strays) bang(`${stray.name}  ${humanBytes(stray.bytes)}`, STRAY_DETAIL);
 
   say(bold('\n  Summary'));
   say(`    archives    ${inventory.length}`);
   say(`    good        ${inventory.filter((backup) => backup.good).length}`);
-  say(`    on disk     ${humanBytes(inventory.reduce((sum, backup) => sum + backup.bytes, 0))}`);
+  say(`    on disk     ${humanBytes(inventory.reduce((sum, backup) => sum + backup.bytes, strayBytes))}`);
+  if (strays.length > 0) say(`    unnamed     ${strays.length} file(s), ${humanBytes(strayBytes)}`);
   say(`    policy      ${policy.daily} daily / ${policy.weekly} weekly / ${policy.monthly} monthly`);
   say(
     `    sources     ${
@@ -1749,7 +1814,11 @@ async function commandList(options, _ctx, material, directory) {
         .join(', ') || '(none)'
     }`,
   );
-  say(`\n  ${inventory.length > 0 ? green(bold('PASS')) : yellow(bold('EMPTY'))} inventory read`);
+  if (strays.length > 0) {
+    say(`\n  ${yellow(bold('WARN'))} inventory read; ${strays.length} file(s) no manifest names`);
+  } else {
+    say(`\n  ${inventory.length > 0 ? green(bold('PASS')) : yellow(bold('EMPTY'))} inventory read`);
+  }
   say(
     dim(
       '\n  "good" means the manifest signature verified and every file it names is present at the\n' +
@@ -1757,7 +1826,7 @@ async function commandList(options, _ctx, material, directory) {
         '  `pnpm run backup verify --deep` for that.\n',
     ),
   );
-  if (options.json) console.log(JSON.stringify({ policy, inventory, plan }));
+  if (options.json) console.log(JSON.stringify({ policy, inventory, plan, strays }));
   return 0;
 }
 
@@ -1776,6 +1845,8 @@ async function commandPrune(options, _ctx, material, directory) {
   const plan = selectForRetention(inventory, policy);
 
   for (const backup of plan.keep) tick(`keep    ${backup.id}`, backup.reasons.join(', '));
+  const strays = await readStrays(directory.path, inventory);
+  for (const stray of strays) bang(`left    ${stray.name}  ${humanBytes(stray.bytes)}`, STRAY_DETAIL);
 
   // Every name in the whole delete set is checked before any unlink, in plan mode too. A path name is
   // evidence of tampering, so it fails the command and leaves the directory as the attacker left it.
@@ -1843,7 +1914,7 @@ async function commandPrune(options, _ctx, material, directory) {
         }\n`,
     ),
   );
-  if (options.json) console.log(JSON.stringify({ policy, applied: options.apply, plan }));
+  if (options.json) console.log(JSON.stringify({ policy, applied: options.apply, plan, strays }));
   return 0;
 }
 
