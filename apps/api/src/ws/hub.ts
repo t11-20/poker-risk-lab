@@ -18,6 +18,7 @@ import { WS_CLOSE, WS_LIMITS, wsClientMessageSchema } from '@prl/contracts';
 import type { FastifyInstance, FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { onSessionRevoked, type SessionStore, sessionPlugin } from '../auth/session.ts';
 import { getSql } from '../db.ts';
+import { type AppError, classifyThrown } from '../errors.ts';
 import type { AppMetrics } from '../observability/metrics.ts';
 import { recordSecurityAudit } from '../observability/telemetry.ts';
 import { isAllowedOrigin } from '../plugins/security.ts';
@@ -29,6 +30,7 @@ import {
   type FrameValidator,
   type SocketSink,
   type WsConnection,
+  type WsRefusal,
   WsRouter,
 } from './router.ts';
 
@@ -207,6 +209,30 @@ export function evaluateUpgrade(input: {
   return { ok: true };
 }
 
+/**
+ * The level and `apiErrorCode` REST's `logFailure` would give the same error, so one grep finds a refusal
+ * on either transport. `reqId` is the frame's own id; the client's `requestId` is its text and is not logged.
+ */
+function logRefusal(app: FastifyInstance, error: AppError, refusal: WsRefusal): void {
+  const detail = {
+    err: error,
+    apiErrorCode: error.code,
+    wsIntent: refusal.intent,
+    roomId: refusal.roomId,
+    reqId: refusal.reqId,
+  };
+  const level = classifyThrown(error).logLevel;
+  if (level === 'error') {
+    app.log.error(detail, 'socket intent failed with an unexpected error');
+    return;
+  }
+  if (level === 'warn') {
+    app.log.warn(detail, 'socket intent rejected');
+    return;
+  }
+  app.log.info(detail, 'socket intent failed validation');
+}
+
 /** A factory so tests can pass their own registry and session store. The default export takes none. */
 export function createWsHub(options: WsHubOptions = {}): FastifyPluginAsync {
   return async (app) => {
@@ -236,6 +262,7 @@ export function createWsHub(options: WsHubOptions = {}): FastifyPluginAsync {
       config: app.appConfig,
       nextRequestId: () => `ws-${randomUUID()}`,
       onProblem: (message, detail) => app.log.warn({ ...detail }, message),
+      onRefused: (error, refusal) => logRefusal(app, error, refusal),
       metrics,
     });
     options.onRouterReady?.(router);

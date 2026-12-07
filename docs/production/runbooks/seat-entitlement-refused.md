@@ -53,15 +53,15 @@ If a class is starting *right now* and cannot sit, go straight to §Recovery —
 
 ## Diagnosis
 
-### 1. Which learner, which room, which seat — from the log
+### 1. Which room, which seat — from the log
 
-The counter carries no identifier, on purpose. Which learner, which room and which seat are in the log line beside it:
+The counter carries no identifier, on purpose. Every refusal also writes one `warn` line, over either transport: `"msg":"request rejected"` with `routePattern` for REST, `"msg":"socket intent rejected"` with `"wsIntent":"sit"` for the socket, which is how the web client sits. Both carry `"apiErrorCode":"enrolment_required"` and an error message naming the seat and the room:
 
 ```bash
 kubectl logs <pod> --since=1h | grep 'no live enrolment entitles this account'
 ```
 
-That line names the room and the seat. What it deliberately does **not** name is *why* the person is not entitled: revoked, expired, not started yet and "enrolled in a cohort that has ended" are all the same boolean to the seat guard, because "your place was withdrawn" and "your place has not started yet" are facts about a person that a table refusal is the wrong place to disclose.
+Neither line names the **learner**: no user id is logged. Which learner comes from the person who reported it, or from `enrolments list` for the cohort that room belongs to (step 2). The line also deliberately does **not** name *why* the person is not entitled: revoked, expired, not started yet and "enrolled in a cohort that has ended" are all the same boolean to the seat guard, because "your place was withdrawn" and "your place has not started yet" are facts about a person that a table refusal is the wrong place to disclose.
 
 ### 2. Why, per learner — from the operator tool
 
@@ -83,11 +83,11 @@ pnpm run enrolments cohorts
 ### 3. Is it one person or a class?
 
 ```bash
-# Distinct learners in the window, from the log rather than the metric.
+# Refusals in the window, one line each. Not distinct learners: the line carries no user id.
 kubectl logs <pod> --since=1h | grep -c 'no live enrolment entitles this account'
 ```
 
-A handful of refusals from one account is somebody whose place ended. A burst from many accounts inside a few minutes, at the top of an hour, is a cohort — a list that was imported short, a start date a day late, or an end date that arrived while the course was still running.
+Read the rooms and seats in those lines. The same room and seat over and over is one person retrying, usually somebody whose place ended. Many rooms inside a few minutes, at the top of an hour, is a cohort — a list that was imported short, a start date a day late, or an end date that arrived while the course was still running.
 
 ### 4. `seat_not_restored` specifically: was there a restart, and did an enrolment change?
 
@@ -143,4 +143,4 @@ Escalate when:
 - Somebody proposes turning `PRL_ENROLMENT_REQUIRED` off, or widening `prl_app`'s grants on the enrolment tables, to clear the incident. Both need a second person and neither is an on-call decision.
 - A whole cohort is locked out with a lesson in progress and the enrolling person cannot be reached. That is a commercial and teaching problem before it is an operations one — say so early, and say what a grant would need.
 
-Attach to the escalation: the counter samples by `reason`, the log lines (room and seat, not learner ids in a chat), the output of `enrolments show` for one affected account, the cohort's start and end dates, and the process start time.
+Attach to the escalation: the counter samples by `reason`, the log lines (room and seat; they carry no learner id), the output of `enrolments show` for one affected account, the cohort's start and end dates, and the process start time.

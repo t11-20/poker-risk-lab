@@ -79,6 +79,19 @@ export type FrameValidation =
 
 export type FrameValidator = (value: unknown) => FrameValidation;
 
+/** The frame that was refused, a closed set chosen by the router and never read off the frame. */
+export type WsIntent = 'hello' | 'sit' | 'stand' | 'startHand' | 'action' | 'requestCoach';
+
+export interface WsRefusal {
+  readonly intent: WsIntent;
+  /** Server-verified, so null before a `hello` succeeds. */
+  readonly roomId: string | null;
+  /** The `requestId` of the error frame, minted here, so a learner's report finds the log line. */
+  readonly reqId: string;
+}
+
+export type RefusalHook = (error: AppError, refusal: WsRefusal) => void;
+
 /**
  * Label values for `prl_websocket_frames_rejected_total`, a closed set. Chosen at the rejection site
  * and NEVER derived from the frame, or a caller could mint unbounded series. Snake_case, so these
@@ -106,6 +119,8 @@ export interface WsRouterOptions {
   readonly nextRequestId?: () => string;
   /** Non-fatal problems, with a typed `event`. See `observability/telemetry.ts`. */
   readonly onProblem?: ProblemHook;
+  /** An `AppError` answered with an error frame. REST logs the same error in `errors.ts`. */
+  readonly onRefused?: RefusalHook;
   /** Defaults to the process-wide metrics. A test that wants isolation passes its own. */
   readonly metrics?: AppMetrics;
   /** Monte Carlo samples over a socket. Lower than REST, because the player is on their own clock. */
@@ -159,6 +174,7 @@ export class WsRouter {
   private readonly validate: FrameValidator;
   private readonly nextRequestId: () => string;
   private readonly onProblem: ProblemHook;
+  private readonly onRefused: RefusalHook;
   private readonly metrics: AppMetrics;
   private readonly coachSamples: number;
   private readonly analyseCoach: CoachAnalyser;
@@ -175,6 +191,7 @@ export class WsRouter {
     this.validate = options.validate;
     this.nextRequestId = options.nextRequestId ?? ((): string => `ws-${this.nextCount()}`);
     this.onProblem = options.onProblem ?? ((): void => undefined);
+    this.onRefused = options.onRefused ?? ((): void => undefined);
     this.metrics = options.metrics ?? appMetrics();
     this.coachSamples = options.coachSamples ?? LIVE_COACH_POLICY.samples;
     this.analyseCoach = options.analyseCoach ?? pooledCoachAnalyser(options.config);
@@ -350,21 +367,27 @@ export class WsRouter {
         this.send(connection, { type: 'pong', nonce: message.nonce, serverTimeMs: this.clock.now() });
         return;
       case 'sit':
-        void this.guard(connection, message.requestId, () =>
+        void this.guard(connection, 'sit', message.requestId, () =>
           this.onSit(connection, message.seat, message.requestId),
         );
         return;
       case 'stand':
-        void this.guard(connection, message.requestId, () => this.onStand(connection, message.requestId));
+        void this.guard(connection, 'stand', message.requestId, () =>
+          this.onStand(connection, message.requestId),
+        );
         return;
       case 'startHand':
-        void this.guard(connection, message.requestId, () => this.onStartHand(connection, message.requestId));
+        void this.guard(connection, 'startHand', message.requestId, () =>
+          this.onStartHand(connection, message.requestId),
+        );
         return;
       case 'action':
-        void this.guard(connection, message.requestId, () => this.onAction(connection, message));
+        void this.guard(connection, 'action', message.requestId, () => this.onAction(connection, message));
         return;
       case 'requestCoach':
-        void this.guard(connection, message.requestId, () => this.onCoach(connection, message));
+        void this.guard(connection, 'requestCoach', message.requestId, () =>
+          this.onCoach(connection, message),
+        );
         return;
       default:
         // Unreachable while the schema and this switch agree. Counts the drift if a contract message
@@ -384,12 +407,17 @@ export class WsRouter {
    * Handlers throw the same `AppError` as REST, so both transports report the same code and wording.
    * Only `ERROR_MESSAGES[code]` is ever sent.
    */
-  private async guard(connection: WsConnection, requestId: string, work: () => Promise<void>): Promise<void> {
+  private async guard(
+    connection: WsConnection,
+    intent: WsIntent,
+    requestId: string,
+    work: () => Promise<void>,
+  ): Promise<void> {
     try {
       await work();
     } catch (error) {
       if (isAppError(error)) {
-        this.sendError(connection, requestId, error.code);
+        this.refuse(connection, intent, requestId, error);
         return;
       }
       this.onProblem('a socket intent failed unexpectedly', {
@@ -435,8 +463,13 @@ export class WsRouter {
           : this.registry.require(message.roomId, connection.principal.userId);
     } catch (error) {
       connection.joining = false;
-      const code: ErrorCode = isAppError(error) ? error.code : 'internal_error';
-      this.sendError(connection, null, code);
+      let code: ErrorCode = 'internal_error';
+      if (isAppError(error)) {
+        code = error.code;
+        this.refuse(connection, 'hello', null, error);
+      } else {
+        this.sendError(connection, null, code);
+      }
       // The close code comes from the same error as the frame. A 4xx closes 4403, so a stranger and a
       // missing room stay indistinguishable. A 5xx (a database blip in `openForMember`) closes 4503, which
       // the client retries, so a member is not told their own table is not theirs.
@@ -644,7 +677,18 @@ export class WsRouter {
     }
   }
 
-  private sendError(connection: WsConnection, requestId: string | null, code: ErrorCode): void {
+  private refuse(
+    connection: WsConnection,
+    intent: WsIntent,
+    requestId: string | null,
+    error: AppError,
+  ): void {
+    const reqId = this.sendError(connection, requestId, error.code);
+    this.onRefused(error, { intent, roomId: connection.roomId, reqId });
+  }
+
+  /** Returns the minted id, so the log line and the frame carry the same one. */
+  private sendError(connection: WsConnection, requestId: string | null, code: ErrorCode): string {
     const error: ApiError['error'] = {
       code,
       // Only the contract's own wording, never an internal message. Same rule as `errors.ts`.
@@ -652,6 +696,7 @@ export class WsRouter {
       requestId: this.nextRequestId(),
     };
     this.send(connection, { type: 'error', requestId, error });
+    return error.requestId;
   }
 
   closeConnection(connection: WsConnection, code: number, reason: string): void {

@@ -79,15 +79,15 @@ curl -sS -H "Authorization: Bearer $METRICS_TOKEN" "$API/metrics" | grep -E \
 
 ### From logs
 
-Every failure logs with `apiErrorCode`, `frameworkStatus`, `method` and `routePattern`, at a level chosen by classification: `error` for 5xx and anything unrecognised, `warn` for expected refusals, `info` for validation.
+Every REST failure logs with `apiErrorCode`, `frameworkStatus`, `method` and `routePattern`, at a level chosen by classification: `error` for 5xx and anything unrecognised, `warn` for expected refusals, `info` for validation. A socket intent (`hello`, `sit`, `stand`, `startHand`, `action`, `requestCoach`) refused with a contract code logs at the same level with `apiErrorCode`, `wsIntent`, `roomId` (null before `hello` succeeds) and `reqId`, as `socket intent failed with an unexpected error`, `socket intent rejected` or `socket intent failed validation`. An unexpected throw inside any of those but `hello` logs at `warn` as `a socket intent failed unexpectedly`, with no `reqId`; one inside `hello` is answered `internal_error` and not logged. A frame refused before it reaches an intent (not JSON, off-schema, before `hello`) is not logged; it is counted in `prl_websocket_frames_rejected_total` by `reason`. None of the socket lines feeds `prl_api_errors_total`.
 
 ```bash
 kubectl logs <pod> --since=30m | grep '"level":50' | head -20                       # unexpected
-kubectl logs <pod> --since=30m | grep '"msg":"request failed with an unexpected error"' | head
+kubectl logs <pod> --since=30m | grep -E '"msg":"(request|socket intent) failed with an unexpected error"' | head
 kubectl logs <pod> --since=30m | grep '"reqId":"<the id from the report>"'          # one learner's request
 ```
 
-`requestId` in an error body, `x-request-id` on the response, and `reqId` in the log are the same value. That is the whole correlation story, and it is why a learner report is worth much more when it quotes the id.
+`requestId` in an error body, `x-request-id` on the response, and `reqId` in the log are the same value; for a socket, `requestId` in an error frame matches the `reqId` of its `socket intent` line. That is the whole correlation story, and it is why a learner report is worth much more when it quotes the id.
 
 ### Latency with no saturation signal
 
