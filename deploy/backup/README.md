@@ -42,10 +42,10 @@ a platform with a managed scheduler.
 
 **Kubernetes `CronJob`** is the right answer *if* you are on Kubernetes, and nothing here
 stops you: the container would run `node scripts/backup.mjs create` with the same environment
-and a PVC (or object storage) at `PRL_BACKUP_DIR`. On a mount that cannot honour an exclusive
-create (`O_EXCL`), as some FUSE object-storage mounts cannot, two creates of one database started
-in the same second are not stopped from replacing each other's files. This repository has no
-Kubernetes manifests, so shipping one would be shipping a guess.
+and a PVC (or object storage) at `PRL_BACKUP_DIR`. Use a mount that honours exclusive creation
+(`O_EXCL`) and, on filesystems without hard links, atomic rename within the archive directory.
+Those guarantees keep simultaneous creates from overwriting each other's files and keep an
+unfinished manifest out of the retention plan. This repository has no Kubernetes manifests.
 
 **Plain cron** is the fallback, in `crontab.example`, with the seven things it cannot do
 written down next to it. The first of the seven is specific to this deployment and is worth
