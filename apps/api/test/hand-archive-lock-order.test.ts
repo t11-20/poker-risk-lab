@@ -1,9 +1,7 @@
 /**
- * The hand archive holds every seated learner's `prl.users` row until its transaction commits, so it
- * must not form a lock cycle with the other writers that lock those rows: the enrolment CLI, which
- * locks a class list, and erasure, which locks one learner and then their seats. A cycle Postgres
- * breaks by aborting the archive would lose the hand. Runs on the default statement timeout, so a
- * deadlock is detected (`deadlock_timeout`, 1s by default) before anything is cancelled.
+ * The hand archive holds every seated learner's `prl.users` row until it commits, so it must take them in
+ * the order the enrolment CLI and erasure do. On the default statement timeout, so `deadlock_timeout` (1s)
+ * detects a deadlock before anything is cancelled.
  */
 
 import assert from 'node:assert/strict';
@@ -233,9 +231,10 @@ describe('the hand archive against concurrent lockers of prl.users', { skip: DB_
       locker.release();
     }
 
-    // The archive waited first, so its deadlock check fires first and it is the one aborted.
-    assert.equal(lockerOutcome, 'committed', 'the other locker won the deadlock');
-    assert.equal(await archived, 'resolved', 'the aborted deal was written again');
+    // Postgres picks the victim by whose deadlock_timeout fires first, which is timing; either way the
+    // hand must be kept, and when the archive was aborted the retry is what kept it.
+    assert.ok(['committed', 'rejected 40P01'].includes(lockerOutcome), lockerOutcome);
+    assert.equal(await archived, 'resolved', 'the deal was lost to the deadlock');
     assert.deepEqual(await stored(holder, dealt.handId), { completed: false, seats: 2, unsettled: 2 });
   });
 
@@ -384,6 +383,45 @@ describe('the hand archive against concurrent lockers of prl.users', { skip: DB_
     assert.equal(handWhileBlocked, 'free', 'blocked on a learner, the settlement holds no hand row');
     assert.equal(await completed, 'resolved');
     assert.deepEqual(await stored(holder, dealt.handId), { completed: true, seats: 2, unsettled: 0 });
+  });
+
+  // A learner's sign-in writes last_seen_at (FOR NO KEY UPDATE), which a share lock must not block.
+  it('handCompleted holds its learners with a lock a sign-in does not wait behind', async () => {
+    const { archive, holder } = ready();
+    const { lo, hi } = await learners(holder);
+    const dealt = deal(await room(holder, lo), 1, lo, hi);
+    await archive.handStarted(dealt);
+
+    const seatHolder = await holder.reserve();
+    let completed: Promise<string> | null = null;
+    let signIn: string;
+    try {
+      await seatHolder`begin`;
+      const [{ pid } = { pid: 0 }] = await seatHolder<{ pid: number }[]>`select pg_backend_pid() as pid`;
+      await seatHolder`select seat from prl.hand_seats where hand_id = ${dealt.handId} and seat = 0 for update`;
+      completed = settled(
+        archive.handCompleted({
+          handId: dealt.handId,
+          board: [],
+          result: wonBySeatOne(dealt.handId, hi),
+          seats: [
+            { seat: 0, netResult: -1, status: 'folded', showedDown: false },
+            { seat: 1, netResult: 1, status: 'active', showedDown: false },
+          ],
+        }),
+      );
+      await untilBlockedBy(holder, pid);
+      signIn = await tryLock(
+        holder,
+        (tx) => tx`select id from prl.users where id = ${hi} for no key update nowait`,
+      );
+    } finally {
+      await seatHolder`rollback`;
+      seatHolder.release();
+    }
+
+    assert.equal(signIn, 'free', 'a settlement in progress blocked a learner sign-in');
+    assert.equal(await completed, 'resolved');
   });
 
   it('handCompleted holds its learners, so an erasure waits and then scrubs the result', async () => {
