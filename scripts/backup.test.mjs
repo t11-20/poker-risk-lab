@@ -1263,6 +1263,35 @@ describe('a create that fails before its manifest', () => {
 
   const leftAfter = async (box) => (await readdir(box.dir)).sort();
 
+  it('NEGATIVE CONTROL: a tool that exits 0 with no output fails the create and leaves nothing', async () => {
+    const box = await sandbox();
+    try {
+      const created = box.backup(['create'], { FAKE_DUMPALL_EMPTY: '1' });
+      assert.equal(created.status, 1, created.output);
+      assert.match(created.stderr, /pg_dumpall produced no output at all/);
+      assert.match(created.stdout, /removed the 1 file\(s\) this run wrote/);
+      assert.deepEqual(await leftAfter(box), []);
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  it('NEGATIVE CONTROL: a payload that cannot be placed leaves no file of its own behind', async () => {
+    const box = await sandbox();
+    try {
+      // A directory at the destination, made while the tool runs, so the name was free when the run began.
+      const created = box.backup(['create'], { FAKE_DUMPALL_BLOCK: '1' });
+      assert.equal(created.status, 1, created.output);
+      const [blocker] = await leftAfter(box);
+      assert.match(blocker, /^prl-fakedb-\d{8}T\d{6}Z\.globals\.sql\.enc$/);
+      assert.match(created.stderr, new RegExp(`${blocker} already exists`));
+      assert.deepEqual(await leftAfter(box), [blocker]);
+      assert.deepEqual(await readdir(join(box.dir, blocker)), ['blocker']);
+    } finally {
+      await box.cleanup();
+    }
+  });
+
   for (const [what, env, suffix, removed] of [
     ['dump', { FAKE_FOREIGN_DUMP: '1' }, '.dump.enc', 0],
     ['manifest', { FAKE_FOREIGN_MANIFEST: '1' }, '.manifest.json', 2],

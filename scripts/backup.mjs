@@ -1236,7 +1236,8 @@ async function writeEncryptedPayload({
       handle.createWriteStream(),
     );
     await run.settle();
-    if (digest === null) throw new BackupError(`${tool} produced no output at all`);
+    // Both tools print a header even for an empty database, so no plaintext means a broken tool.
+    if (digest.plainBytes === 0) throw new BackupError(`${tool} produced no output at all`);
     await chmod(staging, FILE_MODE);
     await placeStaged(staging, destination, placed);
   } catch (err) {
