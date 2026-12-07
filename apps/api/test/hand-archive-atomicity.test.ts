@@ -52,9 +52,10 @@ after(async () => {
   await closeDatabase(5_000);
 });
 
-function ready(): { archive: HandArchive; pool: Sql; sql: Sql; holder: Sql } {
+/** `sql` reads and writes fixtures, and `underLock` holds its lock on a connection reserved from it. */
+function ready(): { archive: HandArchive; pool: Sql; sql: Sql } {
   assert.ok(archive !== null && pool !== null && holderClient !== null, 'before() configured the database');
-  return { archive, pool, sql: holderClient, holder: holderClient };
+  return { archive, pool, sql: holderClient };
 }
 
 interface Table {
@@ -125,9 +126,9 @@ function foldedOut(handId: string): HandResult {
   };
 }
 
-/** Runs `call` while another connection holds `lock`'s rows, and releases them whatever happens. */
 type Reserved = Awaited<ReturnType<Sql['reserve']>>;
 
+/** Runs `call` while another connection holds `lock`'s rows, and releases them whatever happens. */
 async function underLock(
   holder: Sql,
   lock: (tx: Reserved) => Promise<unknown>,
@@ -176,12 +177,12 @@ function assertWhole(hand: StoredHand | null, dealtSeats: number): void {
 
 describe('the hand archive on the pool, cancelled mid-write', { skip: DB_SKIP_REASON }, () => {
   it('handStarted commits the hand with every seat or with none', async () => {
-    const { archive, sql, holder } = ready();
+    const { archive, sql } = ready();
     const { deal, villainId } = await table(sql);
 
     // The seat insert's foreign-key check waits on the villain's row, as behind `enrolments.lockLearner`.
     const outcome = await underLock(
-      holder,
+      sql,
       (tx) => tx`select id from prl.users where id = ${villainId} for update`,
       () => archive.handStarted(deal),
     );
@@ -193,12 +194,12 @@ describe('the hand archive on the pool, cancelled mid-write', { skip: DB_SKIP_RE
   });
 
   it('handCompleted settles every seat or leaves the hand open for the sweep', async () => {
-    const { archive, sql, holder } = ready();
+    const { archive, sql } = ready();
     const { deal, roomId } = await table(sql);
     await archive.handStarted(deal);
 
     const outcome = await underLock(
-      holder,
+      sql,
       (tx) => tx`select id from prl.hand_seats where hand_id = ${deal.handId} and seat = 1 for update`,
       () =>
         archive.handCompleted({
@@ -227,12 +228,12 @@ describe('the hand archive on the pool, cancelled mid-write', { skip: DB_SKIP_RE
   });
 
   it('abandonInterruptedHands closes a hand with its seats or not at all', async () => {
-    const { archive, pool, sql, holder } = ready();
+    const { archive, pool, sql } = ready();
     const { deal, roomId } = await table(sql);
     await archive.handStarted(deal);
 
     const outcome = await underLock(
-      holder,
+      sql,
       (tx) => tx`select id from prl.hand_seats where hand_id = ${deal.handId} and seat = 0 for update`,
       () => archive.abandonInterruptedHands(roomId),
     );
