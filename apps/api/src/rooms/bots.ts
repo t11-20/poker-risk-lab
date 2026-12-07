@@ -650,12 +650,54 @@ export interface CompareRequest {
 /** Trials per profile. Bounded because each trial runs a policy, and a policy samples equity. */
 export const MAX_COMPARE_TRIALS = 40;
 
+function compareTrials(request: CompareRequest): number {
+  return Math.max(1, Math.min(MAX_COMPARE_TRIALS, request.trials));
+}
+
+/**
+ * Every refusal `compareProfilesOnSpot` can make about the route's input, in milliseconds, so it is
+ * made on the request thread with its fields; from a thread it would lose them, as a 422 or a 500.
+ * The route never sets `opponentRange`, and the default range cannot be refused.
+ */
+export function validateCompareRequest(request: CompareRequest): void {
+  buildHypotheticalState(request.spot);
+  for (const profileId of request.profileIds) resolveProfile(profileId, 'profileIds');
+}
+
+/**
+ * Everything the response depends on, so equal keys mean equal bytes. Typed over every field of both
+ * interfaces, so a field added to either fails to compile until it is keyed. The salts in the
+ * hypothetical deck's commitment are random, but redacted from the view and absent from the response.
+ */
+export function compareRequestKey(request: CompareRequest): string {
+  const spot = request.spot;
+  const spotKey: { readonly [Field in keyof HypotheticalSpot]-?: unknown } = {
+    heroCards: spot.heroCards,
+    board: spot.board,
+    street: spot.street,
+    pot: spot.pot,
+    toCall: spot.toCall,
+    heroStack: spot.heroStack,
+    opponentStack: spot.opponentStack,
+    bigBlind: spot.bigBlind,
+  };
+  const key: { readonly [Field in keyof CompareRequest]-?: unknown } = {
+    spot: spotKey,
+    profileIds: request.profileIds,
+    difficulty: request.difficulty,
+    trials: compareTrials(request),
+    namingMode: request.namingMode,
+    opponentRange: request.opponentRange ?? null,
+  };
+  return JSON.stringify(key);
+}
+
 /** A distribution, because these styles are probabilistic. Seeded per profile, so reproducible. */
 export function compareProfilesOnSpot(request: CompareRequest): CompareProfilesResponse {
   const state = buildHypotheticalState(request.spot);
   const view = redactFor(state, { viewerSeat: HERO_SEAT });
   const settings = DIFFICULTY_SETTINGS[difficultyOf(request.difficulty)];
-  const trials = Math.max(1, Math.min(MAX_COMPARE_TRIALS, request.trials));
+  const trials = compareTrials(request);
 
   const entries: ProfileComparisonEntry[] = request.profileIds.map((profileId, index) => {
     const profile = resolveProfile(profileId, 'profileIds');

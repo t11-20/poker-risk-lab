@@ -65,7 +65,8 @@ export interface ScenarioStageProps {
   readonly glossary: readonly GlossaryEntry[];
   /** Where "next scenario" goes, or null when this is the last one in the current filter. */
   readonly nextHref: string | null;
-  readonly compareHref: string;
+  /** Absent when the comparison could not price this spot as the Lab shows it. */
+  readonly compareHref?: string | undefined;
 }
 
 interface Committed {
@@ -489,9 +490,11 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           )}
 
           <div className="prl-stage__onward">
-            <a className="prl-btn prl-btn--secondary" href={compareHref}>
-              Compare this spot against the AI profiles
-            </a>
+            {compareHref === undefined ? null : (
+              <a className="prl-btn prl-btn--secondary" href={compareHref}>
+                Compare this spot against the AI profiles
+              </a>
+            )}
             {nextHref === null ? null : (
               <a className="prl-btn prl-btn--primary" href={nextHref}>
                 Next scenario

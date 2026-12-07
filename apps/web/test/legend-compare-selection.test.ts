@@ -152,7 +152,10 @@ describe('selectionNotices', () => {
 
   it('the page asks for the notices in both modes and says which one it is in', () => {
     const page = readFileSync(join(HERE, '..', 'src', 'app', 'legends', 'compare', 'page.tsx'), 'utf8');
-    assert.match(page, /selectionNotices\(selection, profileIds, nameOf, comparison\.source === 'api'\)/u);
+    assert.match(page, /selectionNotices\(selection, profileIds, nameOf, shown\.live\)/u);
+    // Only a live answer from the API counts as live; the sample and an uncompared scenario are not.
+    assert.match(page, /live: comparison\.source === 'api',/u);
+    assert.match(page, /unavailable: \{ text: SCENARIO_UNAVAILABLE_SENTENCES/u);
     assert.doesNotMatch(page, /\? selectionNotices\([^)]*\) : \[\]/u);
   });
 });

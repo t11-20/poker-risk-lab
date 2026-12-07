@@ -7,12 +7,13 @@
  */
 
 import { Worker } from 'node:worker_threads';
-import type { CoachReport } from '@prl/contracts';
+import type { CoachReport, CompareProfilesResponse } from '@prl/contracts';
 import { combineMonteCarlo, type EquityResult } from '@prl/poker-math';
 import type { AppConfig } from '../config.ts';
 import { AppError } from '../errors.ts';
 import type {
   CoachTask,
+  CompareTask,
   EquityTask,
   WarmupTask,
   WireSpec,
@@ -23,10 +24,18 @@ import type {
 } from './equity-worker.ts';
 
 /**
- * One slot would refuse a caller whenever every thread is busy. Many would accept work that then
- * times out. With four threads and a half-second task, twelve is about the deepest queue that finishes.
+ * One slot would refuse a caller whenever every thread is busy; many would accept work that then times out.
+ * Four threads drain twelve half-second tasks inside the Coach's 3 s, so second-long comparisons are capped.
  */
 const QUEUE_SLOTS_PER_WORKER = 3;
+
+/**
+ * A comparison holds a thread for about a second, twice the task the queue is sized for, and the live
+ * Coach waits behind it. From two threads up, one is always left for the Coach; one thread is shared.
+ */
+function compareLimitFor(size: number): number {
+  return Math.max(1, size - 1);
+}
 
 /** Every task's allocation is bounded, so a breach is a bug contained in a droppable thread. */
 const WORKER_HEAP_MB = 256;
@@ -175,6 +184,7 @@ export class WorkerPool {
   private readonly size: number;
   private readonly timeoutMs: number;
   private readonly queueLimit: number;
+  private readonly compareLimit: number;
   private readonly workerUrl: URL;
   private readonly onWarn: (warning: PoolWarning) => void;
 
@@ -187,6 +197,8 @@ export class WorkerPool {
   private workerCount = 0;
   private nextJobId = 1;
   private closed = false;
+  /** Running or queued. */
+  private comparesHeld = 0;
 
   private submittedCount = 0;
   private completedCount = 0;
@@ -198,6 +210,7 @@ export class WorkerPool {
     this.size = Math.max(1, Math.floor(options.size));
     this.timeoutMs = Math.max(1, Math.floor(options.timeoutMs));
     this.queueLimit = Math.max(1, Math.floor(options.queueLimit ?? this.size * QUEUE_SLOTS_PER_WORKER));
+    this.compareLimit = compareLimitFor(this.size);
     this.workerUrl = options.workerUrl ?? defaultWorkerUrl();
     this.onWarn = options.onWarn ?? ((): void => undefined);
   }
@@ -245,6 +258,28 @@ export class WorkerPool {
     }
     assertReportStaysInsideItsLegalSet(task, response.report);
     return response.report;
+  }
+
+  /** Never sharded, so the response is built by the same code, in the same order, as in process. */
+  async runCompare(task: CompareTask, timeoutMs?: number): Promise<CompareProfilesResponse> {
+    if (this.comparesHeld >= this.compareLimit) {
+      this.rejectedCount += 1;
+      throw new AppError('service_unavailable', {
+        logDetail: `comparisons hold ${this.comparesHeld} of ${this.compareLimit} slots, refused one`,
+      });
+    }
+    this.comparesHeld += 1;
+    try {
+      const [response] = await this.runBatch([task], timeoutMs);
+      if (response === undefined || response.kind !== 'compare') {
+        throw new AppError('internal_error', {
+          logDetail: 'calculation thread returned a non-compare reply for a compare task',
+        });
+      }
+      return response.response;
+    } finally {
+      this.comparesHeld -= 1;
+    }
   }
 
   /**
@@ -708,8 +743,7 @@ function builtTheTable(response: Extract<SuccessResponse, { kind: 'warmup' }>): 
 
 /**
  * `EquityError`, `CoachError` and `StackError` are the maths refusing the request (422). Anything
- * else means `calc/parse.ts` and the maths disagree, which is our bug. The thread's message goes
- * only to `logDetail`.
+ * else is our bug. The thread's message goes only to `logDetail`.
  */
 function failureToAppError(failure: WorkerFailure): AppError {
   const rejected =
