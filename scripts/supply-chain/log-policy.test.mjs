@@ -15,7 +15,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -452,10 +452,7 @@ function gateVerdictFor(mutate) {
     assert.notEqual(text, read(file), `the mutation of ${file} did not apply`);
     writeFileSync(join(root, file), text);
   };
-  const remove = (file) => {
-    rmSync(join(root, file));
-    assert.equal(existsSync(join(root, file)), false, `${file} was not removed`);
-  };
+  const remove = (file) => rmSync(join(root, file));
   mutate({ read, write, remove });
   // The copy is not a git checkout, so it is handed the set the real tree discovers.
   const gate = runLogPolicyGate(root, new Gate('log policy'), DISCOVERED_COMPOSE);

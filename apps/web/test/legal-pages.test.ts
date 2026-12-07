@@ -750,11 +750,19 @@ describe('what /terms says about money, and the absence of a payment path', () =
       /\.(ts|tsx|css|sql)$/u.test(entry),
     );
 
-  /**
-   * Every workspace directory, repo-relative, enumerated from `apps/` and `packages/` as
-   * pnpm-workspace.yaml declares them, so a new app or package is scanned the day it lands.
-   */
-  const WORKSPACES: readonly string[] = ['apps', 'packages'].flatMap((parent) =>
+  /** The `<parent>/*` globs pnpm-workspace.yaml declares, so a new workspace parent is swept as well. */
+  const WORKSPACE_PARENTS: readonly string[] = (() => {
+    const yaml = readFileSync(join(REPO, 'pnpm-workspace.yaml'), 'utf8');
+    const block = /^packages:\n((?:[ \t]+-[ \t]+\S+\n)+)/mu.exec(yaml)?.[1] ?? '';
+    const globs = [...block.matchAll(/-[ \t]+(\S+)/gu)].map((match) => match[1] ?? '');
+    for (const glob of globs) {
+      assert.match(glob, /^[a-z-]+\/\*$/u, `this sweep reads only <parent>/* workspace globs, not ${glob}`);
+    }
+    return globs.map((glob) => glob.slice(0, -2));
+  })();
+
+  /** Every workspace directory, repo-relative, so a new app or package is scanned the day it lands. */
+  const WORKSPACES: readonly string[] = WORKSPACE_PARENTS.flatMap((parent) =>
     readdirSync(join(REPO, parent), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => `${parent}/${entry.name}`),
