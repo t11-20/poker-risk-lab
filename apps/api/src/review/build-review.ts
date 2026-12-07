@@ -930,9 +930,9 @@ function planAnalysis(
 const MIN_TASK_MS = 2;
 
 /**
- * `timeLeft` is the wall-clock backstop, checked right before the work: null past the deadline, and the
- * rest of the hand gets `analysis: null`. `failed` turns a thrown analysis (including a full queue, an
- * overrun or a dead thread) into one null decision rather than a failed review.
+ * `timeLeft` is the wall-clock backstop, checked right before the work: null once under MIN_TASK_MS is
+ * left, and the rest of the hand gets `analysis: null`. `failed` turns a thrown analysis (including a full
+ * queue, an overrun or a dead thread) into one null decision rather than a failed review.
  */
 function timeLeft(request: AnalysisRequest, budget: AnalysisBudget): number | null {
   const remainingMs = budget.deadline - budget.now();

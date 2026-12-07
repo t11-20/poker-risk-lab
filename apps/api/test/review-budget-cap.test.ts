@@ -202,7 +202,7 @@ describe('a review task ends with the review budget, whatever COACH_TIMEOUT_MS i
   });
 
   it('refuses a task with under 2 ms left, which a timer fired just before the deadline leaves', async () => {
-    const readings = [0, 7_998, 7_998.5, 7_999, 8_000];
+    const readings = [0, 7_998, 7_998.01, 7_999, 8_000];
     const now = (): number => {
       const reading = readings.shift();
       assert.ok(reading !== undefined, 'the review read the clock more often than this test expects');
