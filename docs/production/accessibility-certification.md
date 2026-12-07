@@ -764,7 +764,7 @@ things about that:
 - the `auto`/`person` split per section agrees with §9's declared breakdown;
 - the set of rows marked `auto` is **exactly** the set of assertion IDs `scripts/ax-assertions.mjs`
   carries a check for on a route not marked `certified: false`. That marker is for checks no row here
-  covers, today only the spot editor's SE1–SE3, and `scripts/ax-assertions.test.mjs` pins which routes
+  covers, today only the spot editor's SE1–SE4, and `scripts/ax-assertions.test.mjs` pins which routes
   carry it and their IDs. Neither side can move alone. Delete a check and the document still claims the
   row is machine-covered, so it would fall out of the automated set *and* out of the human session at
   the same time, checked by nobody — that test is the control against precisely that.

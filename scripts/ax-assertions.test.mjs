@@ -73,7 +73,7 @@ describe('the checks kept out of the certification mapping', () => {
       ['spot-editor'],
     );
     const ids = outside.flatMap((route) => route.checks.map((check) => check.id));
-    assert.deepEqual(ids, ['SE1', 'SE2', 'SE3']);
+    assert.deepEqual(ids, ['SE1', 'SE2', 'SE3', 'SE4']);
     for (const id of ids) assert.ok(!ASSERTION_IDS.includes(id), `${id} is in ASSERTION_IDS`);
     assert.equal(ASSERTION_IDS.length, everyCheck.length - ids.length);
   });
@@ -192,6 +192,7 @@ describe('NEGATIVE CONTROL — every check refuses a page that produced nothing'
     spotKeys: [],
     spotSteps: [],
     spotSave: null,
+    spotRefusals: [],
   };
 
   for (const check of everyCheck) {
@@ -2354,5 +2355,118 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
     assert.ok(refuses(checkFor('SE3'), withSave({ errors: [] })));
     assert.ok(refuses(checkFor('SE3'), withSave({ errors: [ERROR, 'Pot before bets is blank.'] })));
     assert.ok(refuses(checkFor('SE3'), withSave({ pressed: null })));
+  });
+});
+
+describe("NEGATIVE CONTROL — the spot editor, Save refused for a stored seat's own field or card", () => {
+  const KEY = 's0"\\';
+  const focusOn = (name, change = {}) => ({
+    tag: 'INPUT',
+    name,
+    value: null,
+    seat: 0,
+    inEditor: true,
+    inView: true,
+    field: null,
+    slot: null,
+    ...change,
+  });
+  const refusal = (kind, setUp, focus) => ({
+    kind,
+    key: KEY,
+    setUp,
+    pressed: 'Save',
+    focus,
+    mounted: true,
+    uncaught: [],
+  });
+  // As measured on main's build.
+  const clean = {
+    spotRefusals: [
+      refusal(
+        'field',
+        { value: '', field: `opponent.${KEY}.stack` },
+        focusOn('Stack', { value: '', field: `opponent.${KEY}.stack` }),
+      ),
+      refusal(
+        'slot',
+        { kind: 'cards' },
+        focusOn('Button, card 1: empty', { tag: 'BUTTON', seat: null, slot: `opp-${KEY}-1` }),
+      ),
+    ],
+  };
+  const SE4 = () => checkFor('SE4');
+  const withRefusal = (index, change) => ({
+    spotRefusals: clean.spotRefusals.map((r, i) => (i === index ? { ...r, ...change } : r)),
+  });
+  // What the template-string selector did in Chrome: the click threw, and the caret stayed on Save.
+  const onSave = focusOn('Save', { tag: 'BUTTON', seat: null });
+
+  it('passes the page as measured on main', () => {
+    assert.equal(SE4().decide(clean).ok, true, SE4().decide(clean).detail);
+  });
+
+  it('refuses the selector lookup as measured, in the field branch or the slot branch alone', () => {
+    for (const index of [0, 1]) {
+      assert.ok(refuses(SE4(), withRefusal(index, { focus: onSave, uncaught: ['Uncaught '] })));
+    }
+  });
+
+  it('refuses a caret left on Save, or on the document, with nothing thrown', () => {
+    for (const index of [0, 1]) {
+      assert.ok(refuses(SE4(), withRefusal(index, { focus: onSave })));
+      assert.ok(refuses(SE4(), withRefusal(index, { focus: null })));
+    }
+  });
+
+  it('refuses a page error, an unmounted editor, or no listener, with the caret where it should be', () => {
+    assert.ok(refuses(SE4(), withRefusal(0, { uncaught: ['Uncaught SyntaxError'] })));
+    assert.ok(refuses(SE4(), withRefusal(1, { mounted: false })));
+    assert.ok(refuses(SE4(), withRefusal(0, { uncaught: null })));
+    assert.ok(refuses(SE4(), withRefusal(1, { uncaught: undefined })));
+  });
+
+  it('refuses the caret on a neighbouring field or slot, or out of view', () => {
+    const field = clean.spotRefusals[0].focus;
+    const slot = clean.spotRefusals[1].focus;
+    assert.ok(refuses(SE4(), withRefusal(0, { focus: { ...field, field: `opponent.${KEY}.bet` } })));
+    assert.ok(refuses(SE4(), withRefusal(0, { focus: { ...field, field: 'opponent.s1"\\.stack' } })));
+    assert.ok(refuses(SE4(), withRefusal(0, { focus: { ...field, field: null, slot: `opp-${KEY}-1` } })));
+    assert.ok(refuses(SE4(), withRefusal(1, { focus: { ...slot, slot: `opp-${KEY}-2` } })));
+    assert.ok(
+      refuses(SE4(), withRefusal(1, { focus: { ...slot, slot: null, field: `opponent.${KEY}.cards` } })),
+    );
+    assert.ok(refuses(SE4(), withRefusal(1, { focus: { ...slot, inView: false } })));
+  });
+
+  // Everything else consistent with the plainer key, so only the key can be what refuses it.
+  it('refuses a seat key a selector could quote', () => {
+    const keyed = (key) => ({
+      spotRefusals: clean.spotRefusals.map((r) =>
+        r.kind === 'field'
+          ? {
+              ...r,
+              key,
+              setUp: { value: '', field: `opponent.${key}.stack` },
+              focus: { ...r.focus, field: `opponent.${key}.stack` },
+            }
+          : { ...r, key, focus: { ...r.focus, slot: `opp-${key}-1` } },
+      ),
+    });
+    assert.equal(SE4().decide(keyed(KEY)).ok, true);
+    for (const key of ['s0', 's0"', 's0\\', null]) assert.ok(refuses(SE4(), keyed(key)), String(key));
+  });
+
+  it('refuses a run that never set up the error, never pressed Save, or skipped a branch', () => {
+    assert.ok(refuses(SE4(), withRefusal(0, { setUp: null })));
+    assert.ok(refuses(SE4(), withRefusal(0, { setUp: { value: '1000', field: `opponent.${KEY}.stack` } })));
+    assert.ok(refuses(SE4(), withRefusal(0, { setUp: { value: '', field: `opponent.${KEY}.bet` } })));
+    assert.ok(refuses(SE4(), withRefusal(1, { setUp: { kind: 'range' } })));
+    assert.ok(refuses(SE4(), withRefusal(1, { pressed: null })));
+    assert.ok(refuses(SE4(), { spotRefusals: [] }));
+    assert.ok(refuses(SE4(), { spotRefusals: clean.spotRefusals.slice(0, 1) }));
+    assert.ok(refuses(SE4(), { spotRefusals: clean.spotRefusals.slice(1) }));
+    assert.ok(refuses(SE4(), { spotRefusals: [...clean.spotRefusals].reverse() }));
+    assert.ok(refuses(SE4(), {}));
   });
 });
