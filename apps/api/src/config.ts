@@ -8,6 +8,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { availableParallelism } from 'node:os';
+import { LabellingError, resolveNamingMode } from '@prl/poker-ai';
 import { MIN_DEFAULT_SAMPLES } from './calc/parse.ts';
 
 export const NODE_ENVS = ['development', 'test', 'production'] as const;
@@ -727,6 +728,16 @@ function readMonteCarloMaxSamples(env: EnvRecord, collect: Collector): number {
   return value;
 }
 
+/** The routes resolve the mode per request, so a typo found only there answers every Legends route 500. */
+function checkNamingMode(env: EnvRecord, collect: Collector): void {
+  try {
+    resolveNamingMode(env);
+  } catch (error) {
+    if (!(error instanceof LabellingError)) throw error;
+    collect.problems.push(error.message);
+  }
+}
+
 function defaultMonteCarloWorkers(): number {
   return Math.max(1, Math.min(4, availableParallelism() - 1));
 }
@@ -890,6 +901,8 @@ export function loadConfig(env: EnvRecord): AppConfig {
 
   // Unconditional. See `checkSignInBudgets`.
   checkSignInBudgets(config.rateLimit, collect);
+
+  checkNamingMode(env, collect);
 
   if (collect.problems.length > 0) throw new ConfigError(collect.problems);
 

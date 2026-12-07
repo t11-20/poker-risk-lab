@@ -158,6 +158,25 @@ describe('loadConfig — invalid values are named', () => {
     expectProblem(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '500001' }), 'MONTE_CARLO_MAX_SAMPLES');
   });
 
+  it('refuses a misspelled PRL_LEGEND_NAMING at boot rather than on the first Legends request', () => {
+    for (const typo of ['attribute', 'true']) {
+      const problems = expectProblem(baseEnv({ PRL_LEGEND_NAMING: typo }), 'PRL_LEGEND_NAMING');
+      assert.ok(
+        problems.some((p) => p.includes(`"${typo}"`)),
+        `the refusal should quote "${typo}". Problems were:\n${problems.join('\n')}`,
+      );
+    }
+    // Collected with the rest, so one boot log names every problem.
+    const problems = expectProblem(baseEnv({ PRL_LEGEND_NAMING: 'true', PORT: 'nope' }), 'PORT');
+    assert.ok(problems.some((p) => p.includes('PRL_LEGEND_NAMING')));
+    for (const accepted of [undefined, '', 'archetype', 'attributed', ' Attributed ']) {
+      assert.doesNotThrow(
+        () => loadConfig(baseEnv({ PRL_LEGEND_NAMING: accepted })),
+        `PRL_LEGEND_NAMING=${String(accepted)} should boot`,
+      );
+    }
+  });
+
   it('rejects a non-boolean TRUST_PROXY', () => {
     expectProblem(baseEnv({ TRUST_PROXY: 'maybe' }), 'TRUST_PROXY');
   });
