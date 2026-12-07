@@ -921,7 +921,7 @@ export async function readStrays(directory, backups) {
     try {
       files.push({ name: entry.name, bytes: (await stat(join(directory, entry.name))).size });
     } catch {
-      // Gone between readdir and stat, as a running create's `.partial` is when it is renamed.
+      // Gone between readdir and stat, as a running create's `.partial` is once it is placed.
     }
   }
   return strayArchiveFiles(files, backups);
