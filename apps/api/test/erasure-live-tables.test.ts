@@ -17,12 +17,16 @@ import { closeDatabase, configureDatabase, createDatabaseClient, type Sql } from
 import { AppError } from '../src/errors.ts';
 import type { RoomMemberRow, RoomRow } from '../src/repositories/rooms.ts';
 import {
+  type HandArchive,
   type LiveRoom,
+  noopArchive,
   RoomRegistry,
   type RoomStore,
+  recordFromRow,
   resetRoomRegistryForTests,
   roomRegistry,
 } from '../src/rooms/registry.ts';
+import type { ArchivedResult } from '../src/rooms/table.ts';
 import { createAuthRoutes } from '../src/routes/auth.ts';
 import { registerApiRoutes } from '../src/routes/index.ts';
 import { closeSharedPool } from '../src/workers/pool.ts';
@@ -506,6 +510,187 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     assert.equal(status[0]?.status, 'closed');
     await completedResult(handId);
     assert.equal((await handText(handId)).includes(dana.userId), false, 'the settled hand still names Dana');
+  });
+});
+
+/** A room row for the in-memory registry tests. */
+function roomRow(id: string, ownerUserId = 'usr_owner', maxSeats = 4): RoomRow {
+  return {
+    id,
+    name: id,
+    owner_user_id: ownerUserId,
+    max_seats: maxSeats,
+    small_blind: 5,
+    big_blind: 10,
+    ante: 0,
+    starting_stack: 1_000,
+    action_timeout_seconds: 30,
+    visibility: 'invite_only',
+    status: 'open',
+    closed_at: null,
+    created_at: new Date('2026-08-17T12:00:00.000Z'),
+  };
+}
+
+function gate(): { readonly opened: Promise<void>; readonly release: () => void } {
+  let release: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { opened, release };
+}
+
+/** A registry whose `room_other` re-open is held at its first read, an unrelated build in flight. */
+function registryWithSlowBuild(archive: HandArchive = noopArchive): {
+  readonly registry: RoomRegistry;
+  readonly release: () => void;
+} {
+  const slow = gate();
+  const store: RoomStore = {
+    ...seatingOnlyStore(),
+    byId: async (roomId: string) => {
+      await slow.opened;
+      return roomId === 'room_other' ? roomRow('room_other') : null;
+    },
+  };
+  return {
+    registry: new RoomRegistry({ store, archive, onProblem: () => undefined }),
+    release: slow.release,
+  };
+}
+
+async function liveRoomOf(
+  registry: RoomRegistry,
+  roomId: string,
+  userIds: readonly string[],
+): Promise<LiveRoom> {
+  const room = await registry.open({
+    record: recordFromRow(roomRow(roomId)),
+    members: userIds.map((userId) => ({ userId, displayName: userId, isBot: false, botProfile: null })),
+  });
+  for (const [seat, userId] of userIds.entries()) {
+    await room.table.sit({ userId, displayName: userId, seat, stack: 1_000 });
+  }
+  return room;
+}
+
+/** Heads-up, the ghost all-in and the other learner still to call. */
+async function ghostAllIn(room: LiveRoom): Promise<void> {
+  await room.table.startHand();
+  while (toAct(room, 'usr_stays') !== 'usr_ghost') await callOrCheck(room, 'usr_stays');
+  await shove(room, 'usr_ghost');
+  assert.equal(room.table.handInProgress, true);
+}
+
+function recordingArchive(completed: ArchivedResult[], overrides: Partial<HandArchive> = {}): HandArchive {
+  return {
+    ...noopArchive,
+    handCompleted: (result) => {
+      completed.push(result);
+      return Promise.resolve();
+    },
+    ...overrides,
+  };
+}
+
+describe('an erasure racing other work in the process', () => {
+  it('a hand that settles while the eviction waits on an unrelated build does not store the id', async () => {
+    const completed: ArchivedResult[] = [];
+    const { registry, release } = registryWithSlowBuild(recordingArchive(completed));
+    const room = await liveRoomOf(registry, 'room_settles', ['usr_ghost', 'usr_stays']);
+    await ghostAllIn(room);
+
+    const unrelated = registry.ensureOpen('room_other');
+    const evicting = registry.evictErasedUser('usr_ghost');
+    await callOrCheck(room, 'usr_stays');
+    assert.equal(room.table.handInProgress, false);
+    await room.archiveSettled();
+    release();
+    await evicting;
+    await unrelated;
+
+    assert.equal(completed.length, 1);
+    const ids = completed[0]?.result.showdowns.map((entry) => entry.playerId);
+    assert.deepEqual(ids?.sort(), [null, 'usr_stays'].sort(), 'the stored result names the erased learner');
+    registry.closeAll();
+  });
+
+  it('a hand they left all-in, its settlement still queued at the eviction, does not store the id', async () => {
+    const completed: ArchivedResult[] = [];
+    const slowWrite = gate();
+    const archive = recordingArchive(completed, {
+      actionsApplied: async () => {
+        await slowWrite.opened;
+      },
+    });
+    const registry = new RoomRegistry({ store: seatingOnlyStore(), archive, onProblem: () => undefined });
+    const room = await liveRoomOf(registry, 'room_left', ['usr_ghost', 'usr_stays']);
+    await ghostAllIn(room);
+    // They leave the room all-in, as `leaveRoom` does, so the eviction finds them nowhere.
+    room.beginRoomExit('usr_ghost');
+    await room.table.stand('usr_ghost');
+    await callOrCheck(room, 'usr_stays');
+    assert.equal(room.table.handInProgress, false);
+    assert.equal(room.member('usr_ghost'), null);
+
+    await registry.evictErasedUser('usr_ghost');
+    slowWrite.release();
+    await room.archiveSettled();
+
+    assert.equal(completed.length, 1);
+    const ids = completed[0]?.result.showdowns.map((entry) => entry.playerId);
+    assert.deepEqual(ids?.sort(), [null, 'usr_stays'].sort(), 'the stored result names the erased learner');
+    registry.closeAll();
+  });
+
+  it('a deal while the eviction waits on an unrelated build does not seat the erased learner', async () => {
+    const { registry, release } = registryWithSlowBuild();
+    const room = await liveRoomOf(registry, 'room_deals', ['usr_ghost', 'usr_stays', 'usr_third']);
+
+    const unrelated = registry.ensureOpen('room_other');
+    const evicting = registry.evictErasedUser('usr_ghost');
+    await room.table.startHand();
+    const dealt = room.table.archivedDeal()?.seats.map((seat) => seat.userId);
+    release();
+    await evicting;
+    await unrelated;
+
+    assert.deepEqual(dealt?.sort(), ['usr_stays', 'usr_third'], 'the deal seated the erased learner');
+    registry.closeAll();
+  });
+
+  it('waits for a room the erased learner was creating, and closes it', async () => {
+    const building = gate();
+    const entered = gate();
+    const archive: HandArchive = {
+      ...noopArchive,
+      abandonInterruptedHands: async () => {
+        entered.release();
+        await building.opened;
+        return [];
+      },
+    };
+    const store: RoomStore = {
+      ...seatingOnlyStore(),
+      create: () => Promise.resolve({ room: roomRow('room_built', 'usr_ghost'), inviteCode: 'unused' }),
+      // The user row is gone by the time the creation writes its membership.
+      addMember: () => Promise.reject(new AppError('internal_error', { logDetail: 'no such user' })),
+    };
+    const registry = new RoomRegistry({ store, archive, onProblem: () => undefined });
+    const creating = registry
+      .createRoom(
+        { userId: 'usr_ghost', displayName: 'g' },
+        { name: 'Built', maxSeats: 2, smallBlind: 5, bigBlind: 10, startingStack: 1_000 },
+      )
+      .catch(() => undefined);
+    await entered.opened;
+
+    const evicting = registry.evictErasedUser('usr_ghost');
+    building.release();
+    await evicting;
+    await creating;
+    assert.equal(registry.get('room_built'), null, 'the room the erasure closed is still live');
+    registry.closeAll();
   });
 });
 

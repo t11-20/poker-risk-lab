@@ -375,7 +375,7 @@ export class LiveRoom {
     if (this.pendingRoomExit.delete(userId)) this.rejoinedMidHand.add(userId);
   }
 
-  forgetErased(userId: string): void {
+  markErased(userId: string): void {
     this.erased.add(userId);
   }
 
@@ -486,7 +486,7 @@ export class LiveRoom {
         if (handId !== null && street !== null && street !== 'complete') {
           await archive.streetAdvanced(handId, street, board);
         }
-        // Read here, not when the notice arrived, so a settlement still queued at the erasure is covered.
+        // Read when the write runs, so a settlement queued before the room was marked is still covered.
         if (result !== null) await archive.handCompleted(withoutErased(result, this.erased));
         if (settled !== null) {
           await archive.stacksSettled({ roomId: this.record.id, stacks: settled });
@@ -1195,24 +1195,36 @@ export class RoomRegistry {
    */
   async evictErasedUser(userId: string): Promise<void> {
     // A build or re-open in flight may have read the row or the roster before the erasure committed.
-    await Promise.allSettled([...this.opening.values(), ...this.ensuring.values()]);
-    for (const [roomId, room] of [...this.rooms]) {
+    const building = [...this.opening.values(), ...this.ensuring.values()];
+    const handled = new Set<LiveRoom>();
+    const evictions: Promise<void>[] = [];
+    const evictFrom = (roomId: string, room: LiveRoom): void => {
+      if (handled.has(room)) return;
+      handled.add(room);
+      // Every room, not only those that seat them: a hand they left mid-hand may still be settling here.
+      room.markErased(userId);
       const owned = room.record.ownerUserId === userId;
-      if (!owned && room.member(userId) === null && room.table.seatOf(userId) === null) continue;
-      room.forgetErased(userId);
-      if (owned) {
-        await this.closeLiveAfterHand(roomId, userId);
-        continue;
-      }
-      room.beginRoomExit(userId);
-      try {
-        if (room.table.seatOf(userId) !== null) await room.table.stand(userId);
-      } catch (error) {
-        // Queued work can settle the hand and free the chair first, which is the outcome wanted.
-        if (!(error instanceof AppError && error.code === 'not_seated')) throw error;
-      }
-      await room.settleSeatReleases();
+      if (!owned && room.member(userId) === null && room.table.seatOf(userId) === null) return;
+      evictions.push(owned ? this.closeLiveAfterHand(roomId, userId) : this.leaveErased(room, userId));
+    };
+    // No await before this loop: a settlement or a deal in the meantime would still see the learner.
+    for (const [roomId, room] of [...this.rooms]) evictFrom(roomId, room);
+    await Promise.allSettled(building);
+    for (const [roomId, room] of [...this.rooms]) evictFrom(roomId, room);
+    const failed = (await Promise.allSettled(evictions)).find((outcome) => outcome.status === 'rejected');
+    if (failed !== undefined) throw failed.reason;
+  }
+
+  /** A leave whose stand is queued before this returns, so no deal queued after it can seat them. */
+  private async leaveErased(room: LiveRoom, userId: string): Promise<void> {
+    room.beginRoomExit(userId);
+    try {
+      if (room.table.seatOf(userId) !== null) await room.table.stand(userId);
+    } catch (error) {
+      // Queued work can settle the hand and free the chair first, which is the outcome wanted.
+      if (!(error instanceof AppError && error.code === 'not_seated')) throw error;
     }
+    await room.settleSeatReleases();
   }
 
   private notifyRetired(roomId: string): void {
