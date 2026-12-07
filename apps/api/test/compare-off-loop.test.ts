@@ -156,14 +156,8 @@ describe('POST /legends/compare off the request thread', () => {
   });
 
   it('answers the same bytes in the attributed naming mode, which the route reads from the environment', async () => {
-    const pool = peekSharedPool();
-    assert.ok(pool !== null, 'an earlier request should have started the pool');
-    const request: CompareRequest = {
-      ...requestFor({ ...PAGE_DEFAULT, difficulty: 'realistic' }),
-      namingMode: 'attributed',
-    };
-    const answered = await pool.runCompare({ kind: 'compare', request }, COMPARE_TIMEOUT_MS);
-    const inProcess = compareProfilesOnSpot(request);
+    const body: Body = { ...PAGE_DEFAULT, difficulty: 'realistic' };
+    const request: CompareRequest = { ...requestFor(body), namingMode: 'attributed' };
     const disclosures = (namingMode: CompareRequest['namingMode']) =>
       JSON.stringify(
         compareProfilesOnSpot({ ...request, trials: 1, namingMode }).entries.map((entry) => entry.disclosure),
@@ -173,7 +167,16 @@ describe('POST /legends/compare off the request thread', () => {
       disclosures('archetype'),
       'the two modes should disclose differently, or this case proves nothing about the mode',
     );
-    assert.equal(JSON.stringify(answered), JSON.stringify(inProcess));
+    const previous = process.env['PRL_LEGEND_NAMING'];
+    process.env['PRL_LEGEND_NAMING'] = 'attributed';
+    try {
+      const response = await post(body);
+      assert.equal(response.statusCode, 200, response.payload);
+      assert.equal(response.payload, JSON.stringify(compareProfilesOnSpot(request)));
+    } finally {
+      if (previous === undefined) delete process.env['PRL_LEGEND_NAMING'];
+      else process.env['PRL_LEGEND_NAMING'] = previous;
+    }
   });
 
   it('holds the request thread for less than the loop budget, however long the comparison runs', async () => {
