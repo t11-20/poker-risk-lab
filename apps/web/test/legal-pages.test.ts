@@ -751,19 +751,23 @@ describe('what /terms says about money, and the absence of a payment path', () =
     );
 
   /**
-   * Every workspace `src` tree, as `[repo-relative label, absolute path]`, because a money SDK can enter
-   * through a package as well as an app. `packages/<name>/src` rather than
-   * `packages`, which would descend into `node_modules` and `dist`. Enumerated, so a new package is
-   * scanned the day it lands.
+   * Every workspace directory, repo-relative, enumerated from `apps/` and `packages/` as
+   * pnpm-workspace.yaml declares them, so a new app or package is scanned the day it lands.
    */
-  const SOURCE_ROOTS: ReadonlyArray<readonly [string, string]> = [
-    ['apps/web/src', SRC],
-    ['apps/api/src', resolve(REPO, 'apps', 'api', 'src')],
-    ...readdirSync(join(REPO, 'packages'), { withFileTypes: true })
+  const WORKSPACES: readonly string[] = ['apps', 'packages'].flatMap((parent) =>
+    readdirSync(join(REPO, parent), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .map((entry) => [`packages/${entry.name}/src`, join(REPO, 'packages', entry.name, 'src')] as const)
-      .filter(([, dir]) => existsSync(dir)),
-  ];
+      .map((entry) => `${parent}/${entry.name}`),
+  );
+
+  /**
+   * Every workspace `src` tree, as `[repo-relative label, absolute path]`, because a money SDK can enter
+   * through a package as well as an app. `<workspace>/src` rather than the workspace, which would
+   * descend into `node_modules` and `dist`.
+   */
+  const SOURCE_ROOTS: ReadonlyArray<readonly [string, string]> = WORKSPACES.map(
+    (workspace) => [`${workspace}/src`, join(REPO, workspace, 'src')] as const,
+  ).filter(([, dir]) => existsSync(dir));
 
   /** The whole of the free-of-charge posture. */
   const FREE_OF_CHARGE = /This service is provided free of charge/u;
@@ -878,14 +882,11 @@ describe('what /terms says about money, and the absence of a payment path', () =
     // Every workspace manifest, because a money SDK can enter through a package as well as an app.
     const manifests = [
       'package.json',
-      'apps/api/package.json',
-      'apps/web/package.json',
-      ...readdirSync(join(REPO, 'packages'), { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => `packages/${entry.name}/package.json`)
-        .filter((path) => existsSync(join(REPO, path))),
+      ...WORKSPACES.map((workspace) => `${workspace}/package.json`).filter((path) =>
+        existsSync(join(REPO, path)),
+      ),
     ];
-    assert.ok(manifests.length >= 9, `only ${manifests.length} manifests were found; the sweep is short`);
+    assert.ok(manifests.length >= 10, `only ${manifests.length} manifests were found; the sweep is short`);
     let scanned = 0;
     for (const manifest of manifests) {
       const parsed = JSON.parse(readFileSync(join(REPO, manifest), 'utf8')) as {
@@ -967,7 +968,7 @@ describe('what /terms says about money, and the absence of a payment path', () =
     const allowed = new Map(ALLOWED);
     const seen = new Set<string>();
     let scanned = 0;
-    assert.ok(SOURCE_ROOTS.length >= 8, `only ${SOURCE_ROOTS.length} source roots; the sweep is short`);
+    assert.ok(SOURCE_ROOTS.length >= 9, `only ${SOURCE_ROOTS.length} source roots; the sweep is short`);
     for (const [label, root] of SOURCE_ROOTS) {
       for (const relative of sourceFiles(root)) {
         const full = join(root, relative);
