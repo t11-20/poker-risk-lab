@@ -353,6 +353,21 @@ describe('the comparison memo', () => {
     assert.equal(memo.size(), 1);
   });
 
+  it('keeps a newer request when an evicted one for the same key is refused later', async () => {
+    const memo = createCompareMemo(1);
+    const other: CompareRequest = { ...BASE, spot: { ...BASE.spot, pot: 999 } };
+    const stalled = Promise.withResolvers<CompareProfilesResponse>();
+    const counter = counting();
+    const evicted = memo.get(BASE, () => stalled.promise);
+    await memo.get(other, counter.compute);
+    const newer = memo.get(BASE, counter.compute);
+    stalled.reject(new Error('timed out'));
+    await assert.rejects(evicted, /timed out/);
+    const calls = counter.calls();
+    assert.equal(await memo.get(BASE, counter.compute), await newer);
+    assert.equal(counter.calls(), calls, 'the old refusal dropped the newer entry, so it computed again');
+  });
+
   it('evicts the least recently used answer past its bound', async () => {
     const memo = createCompareMemo(2);
     const counter = counting();
