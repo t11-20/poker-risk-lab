@@ -202,3 +202,27 @@ function boardGap(draft: SpotDraft): string | undefined {
   const last = filled.lastIndexOf(true);
   return BOARD_SLOTS.find((_slot, index) => index < Math.max(3, last + 1) && !filled[index]);
 }
+
+/** The seat whose Remove takes the caret after `key`'s: the one before it, while two or more seats are left. */
+export function caretAfterRemove(draft: SpotDraft, key: string): string | null {
+  const index = draft.opponents.findIndex((opponent) => opponent.key === key);
+  const before = index > 0 ? draft.opponents[index - 1] : undefined;
+  return before !== undefined && draft.opponents.length > 2 ? before.key : null;
+}
+
+/** The seat whose hand choice a table-level error focuses: the first with no hand, since the rules are about hands. */
+export function handSeatFor(draft: SpotDraft): string | null {
+  return (
+    (draft.opponents.find((opponent) => opponent.handKind === 'none') ?? draft.opponents[0])?.key ?? null
+  );
+}
+
+/** A refused Save or Duplicate. A table-level error is named outright, because no field is marked for it. */
+export function refusedSentence(errors: FieldErrors, action: 'save' | 'copy'): string {
+  const table = errors.get('opponents');
+  if (errors.size === 1 && table !== undefined) {
+    return `${action === 'save' ? 'Not saved.' : 'Not copied.'} ${table}`;
+  }
+  if (action === 'copy') return 'Fix the marked fields before making a copy.';
+  return `Not saved. Fix the ${errors.size === 1 ? 'marked field' : `${errors.size} marked fields`} first.`;
+}

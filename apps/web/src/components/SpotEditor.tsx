@@ -32,12 +32,15 @@ import {
 import {
   addOpponent,
   allSlots,
+  caretAfterRemove,
   clearBoard,
   errorsToShow,
   focusSlotFor,
+  handSeatFor,
   pickerGroups,
   priceLine,
   randomHand,
+  refusedSentence,
   removeOpponent,
   updateOpponent,
   withSlotCard,
@@ -574,28 +577,38 @@ function fieldOrder(draft: SpotDraft): readonly FieldKey[] {
   ];
 }
 
+/** Where the caret goes once a render settles. `add` is the Add opponent button. */
+type Caret =
+  | { readonly kind: 'add' }
+  | { readonly kind: 'remove' | 'name' | 'hand'; readonly key: string }
+  | { readonly kind: 'slot' | 'field'; readonly id: string };
+
+// Compared attribute by attribute: a seat key read from storage may hold a quote, which breaks a selector.
+function caretElement(caret: Exclude<Caret, { kind: 'add' }>): HTMLElement | null {
+  const editor = document.querySelector('.prl-spot-editor');
+  const find = (selector: string, wanted: (el: HTMLElement) => boolean): HTMLElement | null =>
+    [...(editor?.querySelectorAll<HTMLElement>(selector) ?? [])].find(wanted) ?? null;
+  switch (caret.kind) {
+    case 'remove':
+      return find('[data-remove]', (el) => el.dataset['remove'] === caret.key);
+    case 'name':
+      return find('[data-field]', (el) => el.dataset['field'] === opponentField(caret.key, 'name'));
+    case 'hand':
+      return find('input[type="radio"]:checked', (el) => el.getAttribute('name') === `hand-${caret.key}`);
+    case 'slot':
+      return find('[data-slot]', (el) => el.dataset['slot'] === caret.id);
+    case 'field':
+      return find('[data-field]', (el) => el.dataset['field'] === caret.id);
+  }
+}
+
 // Inputs carry `data-field` before their error is drawn, so this works in the click that marks them.
 function focusFirstError(errors: FieldErrors, draft: SpotDraft): boolean {
   const slot = focusSlotFor(errors, draft);
   const first = fieldOrder(draft).find((key) => errors.has(key));
-  const selector =
-    slot !== null ? `[data-slot="${slot}"]` : first === undefined ? null : `[data-field="${first}"]`;
-  if (selector === null) return false;
-  document.querySelector<HTMLElement>(`.prl-spot-editor ${selector}`)?.focus();
+  if (slot === null && first === undefined) return false;
+  caretElement(slot !== null ? { kind: 'slot', id: slot } : { kind: 'field', id: first ?? '' })?.focus();
   return true;
-}
-
-/** The first handless seat's hand choice, else the first seat's: the table-level rules are about hands. */
-function handChoiceFor(draft: SpotDraft): string | null {
-  const seat = draft.opponents.find((opponent) => opponent.handKind === 'none') ?? draft.opponents[0];
-  return seat === undefined ? null : `input[name="hand-${seat.key}"]:checked`;
-}
-
-/** Names a table-level error outright, because no field is marked for it to point at. */
-function refusedSentence(errors: FieldErrors, refused: string, fields: string): string {
-  const table = errors.get('opponents');
-  if (errors.size === 1 && table !== undefined) return `${refused} ${table}`;
-  return fields;
 }
 
 function SyncNotice(props: {
@@ -678,8 +691,8 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const [said, setSaid] = useState<Said | null>(null);
   // Set by Load or Keep, whose buttons unmount, so the caret lands on Save rather than <body>.
   const [focusSave, setFocusSave] = useState<object | null>(null);
-  // Remove and Add at the cap unmount the button pressed; `null` lands on Add opponent.
-  const [caret, setCaret] = useState<{ readonly selector: string | null } | null>(null);
+  // Remove and Add at the cap unmount the button pressed.
+  const [caret, setCaret] = useState<Caret | null>(null);
   const [touched, setTouched] = useState<ReadonlySet<FieldKey>>(() => new Set());
   const [submitted, setSubmitted] = useState(false);
   const resolved = useRef(false);
@@ -731,11 +744,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   // After the render, so the new seat's field exists and a table-level error already describes its target.
   useEffect(() => {
     if (caret === null) return;
-    const found =
-      caret.selector === null
-        ? null
-        : document.querySelector<HTMLElement>(`.prl-spot-editor ${caret.selector}`);
-    const target = found ?? addRef.current;
+    const target = (caret.kind === 'add' ? null : caretElement(caret)) ?? addRef.current;
     if (target === null) return;
     target.focus({ preventScroll: true });
     // Only as far as brings it into view: a removed seat's height left the next target off screen, and a
@@ -807,39 +816,39 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const announce = (message: string): void => setPickerStatus((current) => repeated(current, message));
 
   // Not through `change`, whose reset would make a repeated sentence identical to the last and unsaid.
-  const editSeats = (next: SpotDraft, sentence: string, selector: string | null): void => {
+  const editSeats = (next: SpotDraft, sentence: string, target: Caret): void => {
     setDraft(next);
     say(sentence);
-    setCaret({ selector });
+    setCaret(target);
   };
 
   const removeSeat = (index: number): void => {
     const gone = draft.opponents[index];
     if (gone === undefined) return;
-    const before = draft.opponents[index - 1];
-    const next = removeOpponent(draft, gone.key);
-    // The previous seat keeps its Remove button only while two or more seats are left.
-    const stays = before !== undefined && next.opponents.length > 1;
-    editSeats(next, `Removed ${seatLegend(gone, index)}.`, stays ? `[data-remove="${before.key}"]` : null);
+    const stays = caretAfterRemove(draft, gone.key);
+    editSeats(
+      removeOpponent(draft, gone.key),
+      `Removed ${seatLegend(gone, index)}.`,
+      stays === null ? { kind: 'add' } : { kind: 'remove', key: stays },
+    );
   };
 
   const addSeat = (): void => {
     const next = addOpponent(draft);
     const added = next.opponents.at(-1);
     if (next === draft || added === undefined) return;
-    const index = next.opponents.length - 1;
-    editSeats(
-      next,
-      `Added ${seatLegend(added, index)}.`,
-      `[data-field="${opponentField(added.key, 'name')}"]`,
-    );
+    editSeats(next, `Added ${seatLegend(added, next.opponents.length - 1)}.`, {
+      kind: 'name',
+      key: added.key,
+    });
   };
 
   // A table-level error marks no field, so its caret waits for the render that describes the target.
   const showErrors = (): void => {
     setSubmitted(true);
-    if (!focusFirstError(errors, draft) && errors.has('opponents')) {
-      setCaret({ selector: handChoiceFor(draft) });
+    const seat = handSeatFor(draft);
+    if (!focusFirstError(errors, draft) && errors.has('opponents') && seat !== null) {
+      setCaret({ kind: 'hand', key: seat });
     }
   };
 
@@ -859,13 +868,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const save = (): void => {
     if (!library.ready) return;
     if (!validation.ok) {
-      say(
-        refusedSentence(
-          errors,
-          'Not saved.',
-          `Not saved. Fix the ${errors.size === 1 ? 'marked field' : `${errors.size} marked fields`} first.`,
-        ),
-      );
+      say(refusedSentence(errors, 'save'));
       showErrors();
       return;
     }
@@ -883,7 +886,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const duplicate = (): void => {
     if (!library.ready) return;
     if (!validation.ok) {
-      say(refusedSentence(errors, 'Not copied.', 'Fix the marked fields before making a copy.'));
+      say(refusedSentence(errors, 'copy'));
       showErrors();
       return;
     }
