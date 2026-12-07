@@ -366,14 +366,24 @@ describe('the comparison memo', () => {
     assert.equal(counter.calls(), 4, 'the answer used least recently was kept');
   });
 
-  it('freezes a held answer, because every later caller shares it', async () => {
+  it('freezes a held answer all the way down, because every later caller shares it', async () => {
     const memo = createCompareMemo(8);
-    const held = await memo.get(BASE, counting().compute);
+    const held = await memo.get(BASE, (request) => Promise.resolve(compareProfilesOnSpot(request)));
+    const thawed: string[] = [];
+    let objects = 0;
+    const walk = (value: unknown, path: string): void => {
+      if (typeof value !== 'object' || value === null) return;
+      objects += 1;
+      if (!Object.isFrozen(value)) thawed.push(path);
+      for (const [field, child] of Object.entries(value)) walk(child, `${path}.${field}`);
+    };
+    walk(held, 'response');
+    assert.ok(objects > 20, `walked only ${objects} objects, so the answer was not a real one`);
+    assert.deepEqual(thawed, []);
+    const distribution = held.entries[0]?.actionDistribution;
+    assert.ok(distribution !== undefined && distribution.length > 0);
     assert.throws(() => {
-      (held as { trials: number }).trials = 1;
-    }, TypeError);
-    assert.throws(() => {
-      (held.entries as unknown[]).push({});
+      (distribution as unknown[]).push({});
     }, TypeError);
   });
 });
