@@ -12,12 +12,13 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp, registerRoutes } from '../src/app.ts';
 import { type AppConfig, type EnvRecord, loadConfig } from '../src/config.ts';
 import type { DatabaseHandle } from '../src/db.ts';
+import { AppError } from '../src/errors.ts';
 import { buildLoggerOptions, CENSOR } from '../src/logging.ts';
 import { AppMetrics } from '../src/observability/metrics.ts';
 import type { SeatEntitlement } from '../src/rooms/entitlement.ts';
 import { RoomRegistry } from '../src/rooms/registry.ts';
 import { createManualClock } from '../src/rooms/timers.ts';
-import { createWsHub } from '../src/ws/hub.ts';
+import { createWsHub, logRefusal } from '../src/ws/hub.ts';
 import type { SocketSink, WsRouter } from '../src/ws/router.ts';
 import { fixedSessionStore, seatingOnlyStore } from './helpers/live-room.ts';
 
@@ -232,5 +233,28 @@ describe('a hello refused for a room the caller is not in', () => {
     assert.equal(line.roomId, null);
     assert.equal(line.apiErrorCode, 'room_not_found_or_not_permitted');
     assert.equal(line.reqId, frame.error?.requestId);
+  });
+});
+
+describe('a socket refusal is logged at the level REST gives the same code', () => {
+  it('logs a 5xx at error, an expected refusal at warn and a validation failure at info', () => {
+    const lines: { level: string; msg: string; code: unknown }[] = [];
+    const at =
+      (level: string) =>
+      (detail: { apiErrorCode: unknown }, msg: string): void => {
+        lines.push({ level, msg, code: detail.apiErrorCode });
+      };
+    const app = {
+      log: { error: at('error'), warn: at('warn'), info: at('info') },
+    } as unknown as FastifyInstance;
+    const refusal = { intent: 'action', roomId: 'room_x', reqId: 'ws-1' } as const;
+    for (const code of ['internal_error', 'not_your_turn', 'invalid_request'] as const) {
+      logRefusal(app, new AppError(code, { logDetail: 'probe' }), refusal);
+    }
+    assert.deepEqual(lines, [
+      { level: 'error', msg: 'socket intent failed with an unexpected error', code: 'internal_error' },
+      { level: 'warn', msg: 'socket intent rejected', code: 'not_your_turn' },
+      { level: 'info', msg: 'socket intent failed validation', code: 'invalid_request' },
+    ]);
   });
 });

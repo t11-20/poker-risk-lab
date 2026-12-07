@@ -143,4 +143,4 @@ Escalate when:
 - Somebody proposes turning `PRL_ENROLMENT_REQUIRED` off, or widening `prl_app`'s grants on the enrolment tables, to clear the incident. Both need a second person and neither is an on-call decision.
 - A whole cohort is locked out with a lesson in progress and the enrolling person cannot be reached. That is a commercial and teaching problem before it is an operations one — say so early, and say what a grant would need.
 
-Attach to the escalation: the counter samples by `reason`, the log lines (room and seat; they carry no learner id), the output of `enrolments show` for one affected account, the cohort's start and end dates, and the process start time.
+Attach to the escalation: the counter samples by `reason`, the log lines (room and seat; the refusal lines carry no learner id, but the `seat-entitlement` line for `seat_not_restored` does, so do not paste it into a chat), the output of `enrolments show` for one affected account, the cohort's start and end dates, and the process start time.

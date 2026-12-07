@@ -614,7 +614,7 @@ export class LiveTable {
       if (acting === null || live.state.toAct !== acting.seat) {
         throw new AppError('not_your_turn', {
           logDetail:
-            `${userId} acted out of turn from seat ${String(acting?.seat ?? null)}; ` +
+            `acted out of turn from seat ${String(acting?.seat ?? null)}; ` +
             `waiting on ${String(live.state.toAct)}`,
         });
       }

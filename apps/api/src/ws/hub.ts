@@ -213,7 +213,7 @@ export function evaluateUpgrade(input: {
  * The level and `apiErrorCode` REST's `logFailure` would give the same error, so one grep finds a refusal
  * on either transport. `reqId` is the frame's own id; the client's `requestId` is its text and is not logged.
  */
-function logRefusal(app: FastifyInstance, error: AppError, refusal: WsRefusal): void {
+export function logRefusal(app: FastifyInstance, error: AppError, refusal: WsRefusal): void {
   const detail = {
     err: error,
     apiErrorCode: error.code,
