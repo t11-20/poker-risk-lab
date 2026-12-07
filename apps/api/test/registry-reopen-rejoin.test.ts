@@ -1,6 +1,7 @@
 /**
  * The live roster must match the durable rows. Two concurrent re-opens after a restart re-seat each
- * recorded chair once.
+ * recorded chair once, and a learner who leaves mid-hand and rejoins by invite code before the hand
+ * settles is still a member afterwards, holding the new membership's own stack.
  */
 
 import assert from 'node:assert/strict';
@@ -358,5 +359,170 @@ describe('a room re-opened by two callers at once re-seats each recorded chair o
       /prl_seat_entitlement_refusals_total\{reason="seat_not_restored"\} 1\n/,
     );
     assert.equal(seating(test.registry), '0:usr_a 2:usr_c');
+  });
+});
+
+interface Departure {
+  readonly test: Harness;
+  readonly socketOfB: Socket;
+  readonly settledB: number;
+  readonly settledC: number;
+  readonly tableSettled: { readonly userId: string; readonly stack: number }[];
+}
+
+/**
+ * Four seated, a hand dealt with the button on seat 1, the small blind `usr_b` leaves the room and the
+ * big blind `usr_c` only stands, both mid-hand, and the hand is played out by the turn clock. Both have chips in the pot, so
+ * a settled stack written to a row, or not, shows.
+ */
+async function leaveMidHand(rejoin: 'after-leave' | 'during-leave' | null): Promise<Departure> {
+  const test = harness();
+  const app = await appWithValidator();
+  try {
+    const router = new WsRouter({
+      registry: test.registry,
+      clock: test.clock,
+      validate: compileFrameValidator(app),
+      config: app.appConfig,
+      metrics: test.metrics,
+    });
+    const room = await test.registry.openForMember(ROOM_ID, OWNER);
+    // From the table, not the archive, which is what the fix filters.
+    const tableSettled: { readonly userId: string; readonly stack: number }[] = [];
+    room.table.subscribe((notice) => tableSettled.push(...(notice.settledStacks ?? [])));
+    for (const [userId, seat] of Object.entries({ usr_a: 0, usr_d: 1, usr_b: 2, usr_c: 3 })) {
+      await test.registry.sitAtTable(ROOM_ID, { userId, displayName: userId }, seat);
+    }
+    const socketOfB = socket(router, 'usr_b');
+    socketOfB.hello();
+    await turns();
+    assert.ok(
+      socketOfB.frames.some((frame) => frame.type === 'welcome'),
+      'usr_b was not welcomed',
+    );
+
+    await room.table.startHand();
+    const principalB = { userId: 'usr_b', displayName: 'usr_b' };
+    if (rejoin === 'during-leave') {
+      // A retried join lands while the leave's `left_at` write is still in flight, so it finds the row live.
+      let release = (): void => undefined;
+      test.fake.hold.removal = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const leaving = test.registry.leaveRoom(ROOM_ID, 'usr_b');
+      await turns();
+      await test.registry.joinByInviteCode(principalB, INVITE);
+      release();
+      await leaving;
+    } else {
+      await test.registry.leaveRoom(ROOM_ID, 'usr_b');
+      if (rejoin === 'after-leave') await test.registry.joinByInviteCode(principalB, INVITE);
+    }
+    await test.registry.standFromTable(ROOM_ID, 'usr_c');
+    assert.ok(room.table.handInProgress, 'the hand settled before the departures, so nothing was deferred');
+
+    for (let step = 0; step < 20 && room.table.handInProgress; step += 1) {
+      test.clock.advance(31_000);
+      await turns();
+    }
+    assert.equal(room.table.handInProgress, false, 'the hand never settled');
+    await room.drained();
+
+    const settledB = tableSettled.find((entry) => entry.userId === 'usr_b')?.stack;
+    const settledC = tableSettled.find((entry) => entry.userId === 'usr_c')?.stack;
+    assert.ok(settledB !== undefined && settledC !== undefined, 'settlement reported no stack for a leaver');
+    assert.notEqual(
+      settledB,
+      STARTING_STACK,
+      'usr_b put nothing in the pot, so a stack write would not show',
+    );
+    assert.notEqual(
+      settledC,
+      STARTING_STACK,
+      'usr_c put nothing in the pot, so a stack write would not show',
+    );
+    return { test, socketOfB, settledB, settledC, tableSettled };
+  } finally {
+    await app.close();
+  }
+}
+
+describe('a learner who leaves mid-hand and rejoins before it settles', () => {
+  it('is still a member when the hand settles, and can open the room again', async () => {
+    const { test, socketOfB } = await leaveMidHand('after-leave');
+    const room = test.registry.get(ROOM_ID);
+    assert.ok(room !== null);
+    assert.ok(room.member('usr_b') !== null, 'the rejoined learner was dropped from the live roster');
+    assert.ok(test.fake.live('usr_b') !== null, 'the durable rejoin is missing');
+    assert.deepEqual(socketOfB.closes, [], 'the rejoined learner was disconnected');
+    assert.equal(await test.registry.openForMember(ROOM_ID, 'usr_b'), room);
+    // The chair the old membership held is still released.
+    assert.equal(room.table.seatOf('usr_b'), null);
+    assert.equal(test.fake.live('usr_b')?.seat, null);
+  });
+
+  it("keeps the new membership's starting stack, and still writes a stander's settled stack", async () => {
+    const { test, settledC } = await leaveMidHand('after-leave');
+    const rowsOfB = test.fake.rows.filter((row) => row.user_id === 'usr_b');
+    assert.equal(rowsOfB.length, 2, 'the rejoin made a second membership');
+    assert.equal(
+      test.fake.live('usr_b')?.stack,
+      STARTING_STACK,
+      "the old hand's chips landed on the new membership",
+    );
+    assert.equal(test.fake.live('usr_c')?.stack, settledC, "a stander's settled stack was not written");
+  });
+
+  it('has the next hand it plays settled onto the new membership', async () => {
+    const { test, tableSettled } = await leaveMidHand('after-leave');
+    const room = test.registry.get(ROOM_ID);
+    assert.ok(room !== null);
+    await test.registry.sitAtTable(ROOM_ID, { userId: 'usr_b', displayName: 'usr_b' }, 2);
+    // A newcomer waits for the big blind, so hands are played until one moves their chips.
+    let settledB: number | undefined;
+    for (let hand = 0; hand < 4 && (settledB === undefined || settledB === STARTING_STACK); hand += 1) {
+      tableSettled.length = 0;
+      await room.table.startHand();
+      for (let step = 0; step < 20 && room.table.handInProgress; step += 1) {
+        test.clock.advance(31_000);
+        await turns();
+      }
+      assert.equal(room.table.handInProgress, false, 'a later hand never settled');
+      await room.drained();
+      settledB = tableSettled.find((entry) => entry.userId === 'usr_b')?.stack;
+    }
+    assert.ok(settledB !== undefined && settledB !== STARTING_STACK, 'usr_b was never dealt in');
+    assert.equal(
+      test.fake.live('usr_b')?.stack,
+      settledB,
+      'the new membership never received a settled stack',
+    );
+  });
+
+  it('without a rejoin, the leaver is off the roster and refused, as before', async () => {
+    const { test, socketOfB } = await leaveMidHand(null);
+    const room = test.registry.get(ROOM_ID);
+    assert.ok(room !== null);
+    assert.equal(room.member('usr_b'), null);
+    assert.equal(test.fake.live('usr_b'), null);
+    assert.deepEqual(
+      socketOfB.closes.map((close) => close.code),
+      [4403],
+    );
+    await assert.rejects(test.registry.openForMember(ROOM_ID, 'usr_b'), {
+      code: 'room_not_found_or_not_permitted',
+    });
+  });
+
+  it('a join that finds the membership still live does not cancel the leave in flight', async () => {
+    const { test, socketOfB } = await leaveMidHand('during-leave');
+    const room = test.registry.get(ROOM_ID);
+    assert.ok(room !== null);
+    assert.equal(test.fake.live('usr_b'), null, 'the fixture expected the leave to win durably');
+    assert.equal(room.member('usr_b'), null, 'the live roster kept a member the database says has left');
+    assert.deepEqual(
+      socketOfB.closes.map((close) => close.code),
+      [4403],
+    );
   });
 });

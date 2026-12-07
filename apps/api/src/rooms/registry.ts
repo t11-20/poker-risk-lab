@@ -279,6 +279,11 @@ export class LiveRoom {
    * dropped when the table releases the chair, so a mid-hand leaver does not stay a live member.
    */
   private readonly pendingRoomExit = new Set<string>();
+  /**
+   * Members who left and rejoined before the hand they left settled. That hand's chips belong to the
+   * membership it was dealt to, so its settled stack is not written onto the new one.
+   */
+  private readonly rejoinedMidHand = new Set<string>();
   private readonly releaseSeat: ((userId: string) => Promise<void>) | null;
   private unsubscribe: (() => void) | null = null;
 
@@ -338,6 +343,14 @@ export class LiveRoom {
       return;
     }
     this.pendingRoomExit.add(userId);
+  }
+
+  /**
+   * For a learner whose durable membership was just re-created while their exit waited on the hand,
+   * so settlement does not drop the new member. The chair is still released when the hand settles.
+   */
+  cancelRoomExit(userId: string): void {
+    if (this.pendingRoomExit.delete(userId)) this.rejoinedMidHand.add(userId);
   }
 
   /** Resolves once every announced seat release is written. A seat still in a live hand is not waited for. */
@@ -434,7 +447,9 @@ export class LiveRoom {
     const actions = notice.loggedActions;
     const result = notice.handCompleted ? this.table.archivedResult() : null;
     // From the NOTICE, never the snapshot, which has already dropped mid-hand leavers.
-    const settled = notice.settledStacks;
+    const settled = notice.settledStacks?.filter((entry) => !this.rejoinedMidHand.has(entry.userId)) ?? null;
+    // This is the notice that settles the hand a rejoined learner left.
+    if (notice.settledStacks !== null) this.rejoinedMidHand.clear();
     // Completion wins when a hand starts and ends on one notice, so the lobby does not say `playing`.
     const roomStatus = notice.handCompleted ? 'open' : notice.reason === 'handStarted' ? 'playing' : null;
 
@@ -912,6 +927,9 @@ export class RoomRegistry {
     if (room === null) {
       throw new AppError('room_not_found_or_not_permitted', { logDetail: `room ${row.id} would not open` });
     }
+    // Only when this call made the membership. A join that found the row live may be racing a leave
+    // whose `left_at` is not written yet, and keeping that exit pending errs toward the durable answer.
+    if (existing === null) room.cancelRoomExit(principal.userId);
     room.addMember({
       userId: principal.userId,
       displayName: principal.displayName,
