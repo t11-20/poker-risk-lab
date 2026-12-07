@@ -763,7 +763,9 @@ things about that:
   document, which is exactly what the first version of it did (10 of 73);
 - the `auto`/`person` split per section agrees with §9's declared breakdown;
 - the set of rows marked `auto` is **exactly** the set of assertion IDs `scripts/ax-assertions.mjs`
-  carries a check for. Neither side can move alone. Delete a check and the document still claims the
+  carries a check for on a route not marked `certified: false`. That marker is for checks no row here
+  covers, today only the spot editor's SE1–SE3, and `scripts/ax-assertions.test.mjs` pins which routes
+  carry it and their IDs. Neither side can move alone. Delete a check and the document still claims the
   row is machine-covered, so it would fall out of the automated set *and* out of the human session at
   the same time, checked by nobody — that test is the control against precisely that.
 
@@ -1029,6 +1031,9 @@ honest:
 2. Mark a row `auto` and add a check with that `id` to `ASSERTION_ROUTES` in
    `scripts/ax-assertions.mjs`, or the same test fails on the bidirectional mapping. Mark it
    `person` and *remove* the check, or it fails the other way.
+3. A check that no row here covers goes on a route marked `certified: false`, with an ID that is not a
+   `G` or `J` number. It runs in `test:ax` like any other and stays out of the mapping, and adding one
+   means changing the pin in `scripts/ax-assertions.test.mjs` too.
 
 The failure that mapping exists to prevent is silent: a check deleted while the document still says
 `auto` takes the row out of the automated set and out of the human session at once, and the result

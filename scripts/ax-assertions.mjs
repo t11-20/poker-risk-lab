@@ -9,8 +9,8 @@
  * `ax-assertions.test.mjs` can feed it synthetic evidence and watch it refuse.
  *
  * A check here does not certify its row. It proves the DOM/ARIA fact the row rests on still holds.
- * `scripts/screen-reader-certify.test.mjs` asserts the IDs here are exactly the rows the document
- * marks `auto`.
+ * `scripts/screen-reader-certify.test.mjs` asserts the IDs of the routes not marked `certified: false`
+ * are exactly the rows the document marks `auto`.
  */
 
 // Ranks and suits as `packages/ui/src/cards.ts` spells them, on word boundaries. Shared with the
@@ -4129,6 +4129,342 @@ const BUNDLED_COPY_CHECKS = [
   },
 ];
 
+// The spot editor's own controls. Remove and Add opponent at the cap each unmount the button pressed.
+
+const SPOT_EDITOR_PATH = '/lab/spots/edit?from=fl-same-cards-under-the-gun';
+const SPOTS_KEY = 'prl.lab.spots';
+// Appended to every stored seat key: storage written elsewhere may hold either, and both break a selector.
+const ODD_KEY = '"\\';
+
+// `reset.css` scrolls smoothly, so a caret read after a key is mid-flight; as in `keyboard-audit.mjs`.
+const SPOT_EDITOR_READY_JS = `(() => {
+  document.documentElement.style.scrollBehavior = 'auto';
+  return document.querySelector('.prl-spot-editor button[aria-disabled="false"]') !== null;
+})()`;
+
+const SPOT_EDITOR_STATE_JS = `(() => {
+  const tidy = (text) => (text ?? '').replace(/\\s+/gu, ' ').trim();
+  const editor = document.querySelector('.prl-spot-editor');
+  const seats = [...document.querySelectorAll('.prl-spot-editor__opponent')];
+  const el = document.activeElement;
+  const onDocument = el === null || el === document.body || el === document.documentElement;
+  const named = (node) =>
+    tidy(node.getAttribute('aria-label') ?? node.labels?.[0]?.textContent ?? node.textContent);
+  const box = onDocument ? null : el.getBoundingClientRect();
+  const seat = onDocument ? -1 : seats.findIndex((fieldset) => fieldset.contains(el));
+  return {
+    opponents: seats.length,
+    focus: onDocument
+      ? null
+      : {
+          tag: el.tagName,
+          name: named(el).slice(0, 60),
+          value: el.tagName === 'INPUT' && el.type === 'text' ? tidy(el.value) : null,
+          seat: seat === -1 ? null : seat,
+          inEditor: editor !== null && editor.contains(el),
+          inView: box.bottom > 0 && box.top < window.innerHeight,
+        },
+    status: tidy(editor?.querySelector('[role="status"]')?.textContent),
+    canAdd: [...document.querySelectorAll('.prl-spot-editor button')]
+      .some((b) => tidy(b.textContent) === 'Add opponent'),
+  };
+})()`;
+
+// Focuses the first or last editor button whose name matches, for a real Enter. Returns its name and the
+// index of the seat holding it (null outside a seat), or null when there is none.
+function focusSpotButton(page, scope, pattern, which) {
+  return page.evaluate(
+    `(() => {
+      const named = (b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\\s+/gu, ' ').trim();
+      const wanted = new RegExp(${JSON.stringify(pattern.source)}, ${JSON.stringify(pattern.flags)});
+      const found = [...document.querySelectorAll(${JSON.stringify(`${scope} button`)})]
+        .filter((b) => wanted.test(named(b)));
+      const button = ${which === 'last' ? 'found.at(-1)' : 'found[0]'};
+      if (button === undefined) return null;
+      button.focus();
+      const seat = [...document.querySelectorAll('.prl-spot-editor__opponent')]
+        .findIndex((fieldset) => fieldset.contains(button));
+      return { name: named(button), seat: seat === -1 ? null : seat };
+    })()`,
+  );
+}
+
+async function pressSpotButton(page, action, scope, pattern, which) {
+  const before = await page.evaluate(SPOT_EDITOR_STATE_JS);
+  const button = await focusSpotButton(page, scope, pattern, which);
+  if (button === null) return { action, pressed: null, before: before.opponents };
+  await page.press('Enter');
+  await page.settle(300);
+  const after = await page.evaluate(SPOT_EDITOR_STATE_JS);
+  return { action, pressed: button.name, seat: button.seat, before: before.opponents, ...after };
+}
+
+// Arrow keys, not clicks, so the radio change runs through the keyboard path a reader uses.
+async function markEveryHandNotModelled(page) {
+  const count = await page.evaluate(`document.querySelectorAll('.prl-spot-editor__kinds').length`);
+  for (let seat = 0; seat < count; seat += 1) {
+    for (let press = 0; press < 3; press += 1) {
+      const kind = await page.evaluate(
+        `(() => {
+          const group = document.querySelectorAll('.prl-spot-editor__kinds')[${seat}];
+          const checked = group?.querySelector('input[type="radio"]:checked') ?? null;
+          checked?.focus();
+          return checked?.value ?? null;
+        })()`,
+      );
+      if (kind === null || kind === 'none') break;
+      await page.press('ArrowRight');
+    }
+  }
+  return page.evaluate(
+    `[...document.querySelectorAll('.prl-spot-editor__kinds input[type="radio"]:checked')].map((r) => r.value)`,
+  );
+}
+
+// The editor saves the built-in itself, so storage holds a spot it wrote; then every seat key is given a
+// quote and a backslash and the page reloaded, so the walk below runs over keys no selector can quote.
+async function seedOddKeys(page, baseUrl) {
+  await page.evaluate(`localStorage.removeItem(${JSON.stringify(SPOTS_KEY)})`);
+  if (!(await reloadSpotEditor(page, baseUrl))) return [];
+  if ((await focusSpotButton(page, '.prl-spot-editor', /^Save$/u, 'first')) === null) return [];
+  await page.press('Enter');
+  await page.settle(300);
+  const keyed = await page.evaluate(
+    `(() => {
+      const raw = localStorage.getItem(${JSON.stringify(SPOTS_KEY)});
+      if (raw === null) return false;
+      const library = JSON.parse(raw);
+      for (const spot of library.spots) {
+        for (const seat of spot.opponents) seat.key += ${JSON.stringify(ODD_KEY)};
+      }
+      localStorage.setItem(${JSON.stringify(SPOTS_KEY)}, JSON.stringify(library));
+      return true;
+    })()`,
+  );
+  if (!keyed) return [];
+  if (!(await reloadSpotEditor(page, baseUrl))) return [];
+  // Read off each seat's hand choice, which every version of the editor names after the seat's key.
+  const keys = `[...document.querySelectorAll('.prl-spot-editor__kinds input[type="radio"]:checked')]
+    .map((radio) => radio.name.replace(/^hand-/u, ''))`;
+  // The buttons enable a render before the stored copy replaces the built-in; SE1 names keys that never came.
+  await waitInPage(page, `${keys}.some((key) => key.endsWith(${JSON.stringify(ODD_KEY)}))`, 10);
+  return page.evaluate(keys);
+}
+
+// `goto` to the URL already open returns while the old document still answers, so this waits for a new one.
+async function reloadSpotEditor(page, baseUrl) {
+  await page.evaluate('window.prlSpotEditorLeft = true');
+  await page.goto(`${baseUrl}${SPOT_EDITOR_PATH}`);
+  return waitInPage(page, `window.prlSpotEditorLeft !== true && ${SPOT_EDITOR_READY_JS}`, 10);
+}
+
+// The card picker has "Remove card" buttons too.
+const OPPONENT = '.prl-spot-editor__opponent';
+
+async function pressRefused(page, pattern) {
+  const button = await focusSpotButton(page, '.prl-spot-editor', pattern, 'first');
+  if (button === null) return null;
+  await page.press('Enter');
+  await page.settle(300);
+  return button.name;
+}
+
+async function gatherSpotEditor(page, baseUrl) {
+  const stored = await page.evaluate(`localStorage.getItem(${JSON.stringify(SPOTS_KEY)})`);
+  try {
+    return await walkSpotEditor(page, baseUrl);
+  } finally {
+    // Later routes in this run share the profile, and must not find these spots.
+    await page.evaluate(
+      stored === null
+        ? `localStorage.removeItem(${JSON.stringify(SPOTS_KEY)})`
+        : `localStorage.setItem(${JSON.stringify(SPOTS_KEY)}, ${JSON.stringify(stored)})`,
+    );
+  }
+}
+
+async function walkSpotEditor(page, baseUrl) {
+  const spotKeys = await seedOddKeys(page, baseUrl);
+  const ready = spotKeys.length > 0;
+  const steps = [];
+  if (ready) {
+    steps.push(await pressSpotButton(page, 'remove', OPPONENT, /^Remove \S/u, 'last'));
+    steps.push(await pressSpotButton(page, 'remove', OPPONENT, /^Remove \S/u, 'first'));
+    for (let add = 0; add < 5 && (await page.evaluate(SPOT_EDITOR_STATE_JS)).canAdd; add += 1) {
+      steps.push(await pressSpotButton(page, 'add', '.prl-spot-editor', /^Add opponent$/u, 'first'));
+    }
+  }
+  if (!ready) return { spotReady: false, spotKeys, spotSteps: steps, spotSave: null };
+  const kinds = await markEveryHandNotModelled(page);
+  const pressed = await pressRefused(page, /^Save$/u);
+  const state = await page.evaluate(SPOT_EDITOR_STATE_JS);
+  const errors = await page.evaluate(
+    `[...document.querySelectorAll('.prl-spot-editor .prl-field__error')]
+       .map((p) => (p.textContent ?? '').replace(/\\s+/gu, ' ').trim())
+       .filter((text) => text !== '')`,
+  );
+  let focused = null;
+  if (state.focus !== null) {
+    await page.evaluate(`document.activeElement.setAttribute('data-prl-ax-focus', '1')`);
+    const found = await page.axFor('[data-prl-ax-focus="1"]');
+    await page.evaluate(
+      `document.querySelectorAll('[data-prl-ax-focus]').forEach((el) => el.removeAttribute('data-prl-ax-focus'))`,
+    );
+    const node = found[0]?.node ?? null;
+    const text = (value) =>
+      String(value ?? '')
+        .replace(/\s+/gu, ' ')
+        .trim();
+    focused = {
+      ...state.focus,
+      role: text(node?.role?.value),
+      name: text(node?.name?.value),
+      description: text(node?.description?.value),
+    };
+  }
+  const copied = await pressRefused(page, /^Duplicate$/u);
+  const copy = { pressed: copied, status: (await page.evaluate(SPOT_EDITOR_STATE_JS)).status };
+  return {
+    spotReady: true,
+    spotKeys,
+    spotSteps: steps,
+    spotSave: { kinds, pressed, errors, status: state.status, focus: focused, copy },
+  };
+}
+
+const describeStep = (step) => `${step.action} "${step.pressed}" (${step.before} to ${step.opponents})`;
+
+const placed = (focus) => `"${focus.name}"${focus.seat === null ? '' : ` in seat ${focus.seat + 1}`}`;
+
+// The previous seat keeps its Remove only while two or more seats are left; Add opponent is outside them.
+const removeLandsOnSeat = (step) => step.seat !== null && step.seat > 0 && step.opponents > 1;
+
+function target(step) {
+  if (step.action === 'add') return `the Name field in seat ${step.opponents}`;
+  return removeLandsOnSeat(step) ? `the Remove button in seat ${step.seat}` : '"Add opponent"';
+}
+
+function onTarget(step) {
+  const { focus } = step;
+  if (step.action === 'add') {
+    return focus.seat === step.opponents - 1 && focus.tag === 'INPUT' && focus.name === 'Name';
+  }
+  if (!removeLandsOnSeat(step)) return focus.seat === null && focus.name === 'Add opponent';
+  return focus.seat === step.seat - 1 && focus.tag === 'BUTTON' && /^Remove \S/u.test(focus.name);
+}
+
+const SPOT_EDITOR_CHECKS = [
+  {
+    id: 'SE1',
+    what:
+      "Remove opponent puts the caret on the previous seat's Remove (else Add opponent), and Add " +
+      "opponent, at the five-seat cap too, on the new seat's Name, in view, with seat keys a selector " +
+      'cannot quote',
+    decide: (e) => {
+      if (e.spotReady !== true) return fail('the spot editor never finished reading storage');
+      const keys = e.spotKeys ?? [];
+      if (keys.length === 0 || keys.some((key) => !key.includes('"') || !key.includes('\\'))) {
+        return fail(`the seats were keyed [${keys.join(', ')}], not with a quote and a backslash each`);
+      }
+      const steps = e.spotSteps ?? [];
+      const unpressed = steps.find((step) => step.pressed === null);
+      if (unpressed !== undefined) return fail(`there was no ${unpressed.action} button to press`);
+      const removes = steps.filter((step) => step.action === 'remove');
+      const adds = steps.filter((step) => step.action === 'add');
+      if (removes.length < 2 || adds.length < 1) {
+        return fail(`${removes.length} remove and ${adds.length} add press(es); the walk needs both`);
+      }
+      const missed = steps.find((step) => step.opponents !== step.before + (step.action === 'add' ? 1 : -1));
+      if (missed !== undefined) {
+        return fail(`${describeStep(missed)}: the key never landed, so where the caret went proves nothing`);
+      }
+      const atCap = adds.at(-1);
+      if (atCap.canAdd !== false)
+        return fail('Add opponent never reached the cap, so its unmount was not tried');
+      const dropped = steps.filter(
+        (step) => step.focus === null || step.focus.inEditor !== true || step.focus.inView !== true,
+      );
+      if (dropped.length > 0) {
+        const where = (step) => {
+          if (step.focus === null) return 'the document';
+          return `"${step.focus.name}" ${step.focus.inEditor === true ? 'out of view' : 'outside the editor'}`;
+        };
+        return fail(
+          `${dropped.map((step) => `${describeStep(step)} left the caret on ${where(step)}`).join('; ')}. ` +
+            'A keyboard reader loses sight of the caret, or starts again from the top of the page',
+        );
+      }
+      const astray = steps.filter((step) => !onTarget(step));
+      if (astray.length > 0) {
+        return fail(
+          astray
+            .map(
+              (step) => `${describeStep(step)} put the caret on ${placed(step.focus)}, not ${target(step)}`,
+            )
+            .join('; '),
+        );
+      }
+      const walk = steps.map((step) => `${describeStep(step)} to ${placed(step.focus)}`).join('; ');
+      return pass(`seats keyed ${keys.map((key) => JSON.stringify(key)).join(', ')}; ${walk}`);
+    },
+  },
+  {
+    id: 'SE2',
+    what: "each Remove and Add opponent press is said in the editor's status region",
+    decide: (e) => {
+      const steps = (e.spotSteps ?? []).filter((step) => step.pressed !== null);
+      if (steps.length === 0) return fail('no opponent was removed or added');
+      // The seat named: the one whose Remove was pressed, or the one whose Name field took the caret.
+      const said = (step) =>
+        step.action === 'add'
+          ? `Added ${step.focus?.value ?? '(no Name field focused)'}.`
+          : `Removed ${step.pressed.replace(/^Remove /u, '')}.`;
+      const silent = steps.find((step) => step.status !== said(step));
+      if (silent !== undefined) {
+        return fail(
+          `${describeStep(silent)} left the status region saying "${silent.status ?? ''}", not "${said(silent)}"`,
+        );
+      }
+      return pass(steps.map((step) => `"${step.status}"`).join(', '));
+    },
+  },
+  {
+    id: 'SE3',
+    what:
+      'Save refused for a table-level error says the error and focuses a control described by it, and ' +
+      'Duplicate refused says it too',
+    decide: (e) => {
+      const save = e.spotSave;
+      if (save === null || save === undefined) return fail('Save was never pressed');
+      if (save.pressed === null) return fail('there was no Save button to press');
+      if (save.kinds.length === 0 || save.kinds.some((kind) => kind !== 'none')) {
+        return fail(`the hands were left as [${save.kinds.join(', ')}], not all "none"`);
+      }
+      if (save.errors.length !== 1) {
+        return fail(`${save.errors.length} errors shown, where only the table-level one was set up`);
+      }
+      const [error] = save.errors;
+      const focus = save.focus;
+      const problems = [];
+      if (!save.status.includes(error)) problems.push(`the status says "${save.status}", not the error`);
+      if (save.copy?.pressed == null) problems.push('there was no Duplicate button to press');
+      else if (save.copy.status !== `Not copied. ${error}`) {
+        problems.push(`Duplicate said "${save.copy.status}", not "Not copied. ${error}"`);
+      }
+      if (focus === null) problems.push('the caret fell to the document');
+      else if (focus.inView !== true) problems.push(`the caret is on "${focus.name}", out of view`);
+      else if (!`${focus.name} ${focus.description}`.includes(error)) {
+        problems.push(
+          `the caret is on ${focus.role} "${focus.name}" described as "${focus.description}", which ` +
+            'never says why the save was refused',
+        );
+      }
+      if (problems.length > 0) return fail(`"${error}": ${problems.join('; ')}`);
+      return pass(`"${save.status}"; caret on ${focus.role} "${focus.name}", described by the error`);
+    },
+  },
+];
+
 // One entry per page visit, in the order the certification document walks them.
 export const ASSERTION_ROUTES = [
   { key: 'global', title: 'Global (G1–G10)', path: '/', gather: gatherGlobal, checks: GLOBAL_CHECKS },
@@ -4211,6 +4547,15 @@ export const ASSERTION_ROUTES = [
     checks: SCENARIO_CHECKS,
   },
   {
+    // No row in the certification document covers the editor, so these checks stay out of ASSERTION_IDS.
+    key: 'spot-editor',
+    title: 'J4 Scenario Lab, the spot editor (not a certification row)',
+    path: SPOT_EDITOR_PATH,
+    certified: false,
+    gather: gatherSpotEditor,
+    checks: SPOT_EDITOR_CHECKS,
+  },
+  {
     key: 'legends',
     title: 'J5 AI Legends',
     path: '/legends',
@@ -4251,6 +4596,6 @@ export const ASSERTION_ROUTES = [
 ];
 
 // `screen-reader-certify.test.mjs` asserts this equals the rows the document marks `auto`.
-export const ASSERTION_IDS = ASSERTION_ROUTES.flatMap((route) =>
-  route.checks.map((check) => check.id),
-).sort();
+export const ASSERTION_IDS = ASSERTION_ROUTES.filter((route) => route.certified !== false)
+  .flatMap((route) => route.checks.map((check) => check.id))
+  .sort();

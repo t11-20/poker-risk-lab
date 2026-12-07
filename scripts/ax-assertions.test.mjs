@@ -47,8 +47,11 @@ describe('the registry itself', () => {
   it('is well formed, and every check names an assertion exactly once', () => {
     assert.ok(everyCheck.length >= 40, `only ${everyCheck.length} checks in the registry`);
     assert.equal(new Set(ASSERTION_IDS).size, ASSERTION_IDS.length, 'an assertion ID is checked twice');
-    for (const check of everyCheck) {
+    const certified = ASSERTION_ROUTES.filter((route) => route.certified !== false).flatMap((r) => r.checks);
+    for (const check of certified) {
       assert.match(check.id, /^(G\d+|J\d+\.\d+)$/u, `"${check.id}" is not an assertion ID from the document`);
+    }
+    for (const check of everyCheck) {
       assert.ok(typeof check.what === 'string' && check.what.length > 20, `${check.id} has no useful label`);
       assert.equal(typeof check.decide, 'function', `${check.id} has no decide()`);
     }
@@ -57,6 +60,22 @@ describe('the registry itself', () => {
       assert.equal(typeof route.gather, 'function', `${route.key} has no gather()`);
       assert.ok(route.checks.length > 0, `${route.key} carries no checks`);
     }
+  });
+});
+
+describe('the checks kept out of the certification mapping', () => {
+  // `certified: false` exempts a route from the mapping and from the ID shape above, so a new uncertified
+  // route, or one taking a certification-shaped ID, has to come through here.
+  it('are exactly the spot editor ones, and none takes a certification ID (REGRESSION)', () => {
+    const outside = ASSERTION_ROUTES.filter((route) => route.certified === false);
+    assert.deepEqual(
+      outside.map((route) => route.key),
+      ['spot-editor'],
+    );
+    const ids = outside.flatMap((route) => route.checks.map((check) => check.id));
+    assert.deepEqual(ids, ['SE1', 'SE2', 'SE3']);
+    for (const id of ids) assert.ok(!ASSERTION_IDS.includes(id), `${id} is in ASSERTION_IDS`);
+    assert.equal(ASSERTION_IDS.length, everyCheck.length - ids.length);
   });
 });
 
@@ -169,6 +188,10 @@ describe('NEGATIVE CONTROL — every check refuses a page that produced nothing'
     narrowed: {},
     emptied: {},
     background: null,
+    spotReady: false,
+    spotKeys: [],
+    spotSteps: [],
+    spotSave: null,
   };
 
   for (const check of everyCheck) {
@@ -2183,5 +2206,153 @@ describe('NEGATIVE CONTROL — the live-hand fixture, from either state /play op
 
   it('says no hand was played when none was needed, rather than claiming one', () => {
     assert.equal(describeDrives([]), 'a hand already in this session, none played for it');
+  });
+});
+
+describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a table-level error', () => {
+  const inEditor = (name, seat = null) => ({
+    tag: 'BUTTON',
+    name,
+    value: null,
+    seat,
+    inEditor: true,
+    inView: true,
+  });
+  const nameField = (value, seat) => ({
+    tag: 'INPUT',
+    name: 'Name',
+    value,
+    seat,
+    inEditor: true,
+    inView: true,
+  });
+  const step = (action, before, opponents, focus, status, canAdd = true) => ({
+    action,
+    pressed: action === 'add' ? 'Add opponent' : 'Remove Cutoff',
+    seat: action === 'add' ? null : 4,
+    before,
+    opponents,
+    focus,
+    status,
+    canAdd,
+  });
+  const ERROR = 'At least one opponent needs a range or cards, so there is a hand to compare against.';
+  // As measured on the fixed build.
+  const clean = {
+    spotReady: true,
+    spotKeys: ['s0"\\', 's1"\\', 's2"\\', 's4"\\', 's5"\\'],
+    spotSteps: [
+      step('remove', 5, 4, inEditor('Remove Hijack', 3), 'Removed Cutoff.'),
+      {
+        ...step('remove', 4, 3, inEditor('Add opponent'), 'Removed Button.'),
+        pressed: 'Remove Button',
+        seat: 0,
+      },
+      step('add', 3, 4, nameField('Opponent 4', 3), 'Added Opponent 4.'),
+      step('add', 4, 5, nameField('Opponent 5', 4), 'Added Opponent 5.', false),
+    ],
+    spotSave: {
+      kinds: ['none', 'none', 'none', 'none', 'none'],
+      pressed: 'Save',
+      errors: [ERROR],
+      status: `Not saved. ${ERROR}`,
+      focus: {
+        tag: 'INPUT',
+        inEditor: true,
+        inView: true,
+        role: 'radio',
+        name: 'Not modelled',
+        description: ERROR,
+      },
+      copy: { pressed: 'Duplicate', status: `Not copied. ${ERROR}` },
+    },
+  };
+  const withStep = (index, change) => ({
+    ...clean,
+    spotSteps: clean.spotSteps.map((s, i) => (i === index ? { ...s, ...change } : s)),
+  });
+  const withSave = (change) => ({ ...clean, spotSave: { ...clean.spotSave, ...change } });
+
+  it('passes the page as measured after the fix', () => {
+    for (const id of ['SE1', 'SE2', 'SE3']) assert.equal(checkFor(id).decide(clean).ok, true, id);
+  });
+
+  it('SE1 refuses the caret on the document after Remove, or after Add at the cap', () => {
+    assert.ok(refuses(checkFor('SE1'), withStep(0, { focus: null })));
+    assert.ok(refuses(checkFor('SE1'), withStep(3, { focus: null })));
+    assert.ok(refuses(checkFor('SE1'), withStep(1, { focus: { ...inEditor('Skip'), inEditor: false } })));
+  });
+
+  it('SE1 refuses a caret moved without bringing it into view', () => {
+    assert.ok(
+      refuses(checkFor('SE1'), withStep(0, { focus: { ...inEditor('Remove Hijack'), inView: false } })),
+    );
+  });
+
+  it('SE1 refuses a caret in view inside the editor but on the wrong control', () => {
+    // Removing the first seat with the next seat's Remove focused, which takes its place.
+    assert.ok(refuses(checkFor('SE1'), withStep(1, { focus: inEditor('Remove Small blind', 0) })));
+    assert.ok(refuses(checkFor('SE1'), withStep(0, { focus: inEditor('Save') })));
+    assert.ok(refuses(checkFor('SE1'), withStep(0, { focus: inEditor('Add opponent') })));
+    assert.ok(refuses(checkFor('SE1'), withStep(0, { focus: inEditor('Remove Hijack', 2) })));
+    assert.ok(refuses(checkFor('SE1'), withStep(1, { focus: inEditor('Remove Small blind', 1) })));
+    assert.ok(refuses(checkFor('SE1'), withStep(2, { focus: nameField('Opponent 1', 0) })));
+    assert.ok(refuses(checkFor('SE1'), withStep(3, { focus: inEditor('Remove Opponent 5', 4) })));
+  });
+
+  it('SE1 refuses a walk over seat keys a selector could quote', () => {
+    assert.ok(refuses(checkFor('SE1'), { ...clean, spotKeys: ['s1', 's2', 's3', 's4', 's5'] }));
+    assert.ok(refuses(checkFor('SE1'), { ...clean, spotKeys: ['s1"\\', 's2"'] }));
+    assert.ok(refuses(checkFor('SE1'), { ...clean, spotKeys: ['s1"\\', 's2\\'] }));
+    assert.ok(refuses(checkFor('SE1'), { ...clean, spotKeys: [] }));
+  });
+
+  it('SE1 refuses a walk whose key never landed or never reached the cap', () => {
+    assert.ok(refuses(checkFor('SE1'), withStep(0, { opponents: 5 })));
+    assert.ok(refuses(checkFor('SE1'), withStep(3, { canAdd: true })));
+    assert.ok(refuses(checkFor('SE1'), { ...clean, spotSteps: clean.spotSteps.slice(0, 2) }));
+    assert.ok(refuses(checkFor('SE1'), withStep(2, { pressed: null })));
+  });
+
+  it('SE2 refuses a press that left the status region empty or saying the wrong thing', () => {
+    assert.ok(refuses(checkFor('SE2'), withStep(0, { status: '' })));
+    assert.ok(refuses(checkFor('SE2'), withStep(3, { status: 'Removed Opponent 5.' })));
+  });
+
+  it('SE2 refuses a sentence that names the wrong seat', () => {
+    assert.ok(refuses(checkFor('SE2'), withStep(0, { status: 'Removed Hijack.' })));
+    assert.ok(refuses(checkFor('SE2'), withStep(2, { status: 'Added Opponent 5.' })));
+    assert.ok(refuses(checkFor('SE2'), withStep(2, { focus: inEditor('Add opponent') })));
+  });
+
+  it('SE3 refuses the sentence and the caret main shipped', () => {
+    const status = 'Not saved. Fix the marked field first.';
+    assert.ok(refuses(checkFor('SE3'), withSave({ status })));
+    const nameBox = {
+      tag: 'INPUT',
+      inEditor: true,
+      inView: true,
+      role: 'textbox',
+      name: 'Name',
+      description: '',
+    };
+    assert.ok(refuses(checkFor('SE3'), withSave({ focus: nameBox })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ focus: null })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ focus: { ...clean.spotSave.focus, inView: false } })));
+  });
+
+  it("SE3 refuses Duplicate's old sentence, Save's, or no Duplicate", () => {
+    const copy = (change) => withSave({ copy: { ...clean.spotSave.copy, ...change } });
+    assert.ok(refuses(checkFor('SE3'), copy({ status: 'Fix the marked fields before making a copy.' })));
+    assert.ok(refuses(checkFor('SE3'), copy({ status: `Not saved. ${ERROR}` })));
+    assert.ok(refuses(checkFor('SE3'), copy({ pressed: null })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ copy: undefined })));
+  });
+
+  it('SE3 refuses a run that never set up the table-level error alone', () => {
+    assert.ok(refuses(checkFor('SE3'), withSave({ kinds: ['none', 'range'] })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ errors: [] })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ errors: [ERROR, 'Pot before bets is blank.'] })));
+    assert.ok(refuses(checkFor('SE3'), withSave({ pressed: null })));
   });
 });
