@@ -920,8 +920,10 @@ export async function readStrays(directory, backups) {
     if (!entry.isFile() || !STRAY_SUFFIXES.some((suffix) => entry.name.endsWith(suffix))) continue;
     try {
       files.push({ name: entry.name, bytes: (await stat(join(directory, entry.name))).size });
-    } catch {
-      // Gone between readdir and stat, as a running create's `.partial` is once it is placed.
+    } catch (err) {
+      // Gone between readdir and stat, as a running create's `.partial` is once it is placed. Anything
+      // else would drop a stray from the report and turn a WARN into a PASS.
+      if (err.code !== 'ENOENT') throw err;
     }
   }
   return strayArchiveFiles(files, backups);

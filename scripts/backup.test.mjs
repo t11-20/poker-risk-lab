@@ -36,6 +36,7 @@ import {
   neutraliseGrantedBy,
   parseArgs,
   readInventory,
+  readStrays,
   resolveDirectory,
   resolveMetricsFile,
   selectForRetention,
@@ -46,6 +47,10 @@ import {
   weekBucket,
   writeFreshness,
 } from './backup.mjs';
+
+// Root ignores directory permissions, so a chmod cannot make a removal or a stat fail.
+const asRoot = process.getuid?.() === 0;
+const ROOT_SKIP = 'running as root, which ignores directory permissions';
 
 const MATERIAL = Buffer.alloc(32, 7);
 const OTHER_MATERIAL = Buffer.alloc(32, 9);
@@ -1074,6 +1079,22 @@ describe('payloads no manifest names', () => {
     const files = [{ name: 'prl-a-20261207T000000Z.dump.enc', bytes: 10 }];
     assert.deepEqual(strayArchiveFiles(files, [{ manifest: null }]), files);
   });
+
+  it('NEGATIVE CONTROL: a stray that cannot be measured fails the read rather than vanishing', {
+    skip: asRoot && ROOT_SKIP,
+  }, async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'prl-backup-strays-'));
+    try {
+      await writeFile(join(dir, 'prl-a-20261207T000000Z.dump.enc'), 'x');
+      assert.deepEqual(await readStrays(dir, []), [{ name: 'prl-a-20261207T000000Z.dump.enc', bytes: 1 }]);
+      // Listable but not searchable: readdir works and every stat fails with EACCES.
+      await chmod(dir, 0o444);
+      await assert.rejects(readStrays(dir, []), { code: 'EACCES' });
+    } finally {
+      await chmod(dir, 0o700);
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 // psql answers the version probe and the census; FAKE_* in the environment makes one step fail or plants
@@ -1412,26 +1433,34 @@ describe('a create that fails before its manifest', () => {
     }
   });
 
-  it('NEGATIVE CONTROL: a file cleanup cannot remove is named on stderr, even with --quiet', async () => {
-    const box = await sandbox();
-    try {
-      const created = box.backup(['create', '--quiet'], { FAKE_DUMPALL_READONLY: '1' });
-      await chmod(box.dir, 0o700);
-      assert.equal(created.status, 1, created.output);
-      const left = await leftAfter(box);
-      // Both are still there, so the removal really failed rather than the test reading a void.
-      assert.equal(left.length, 2, left.join(', '));
-      for (const name of left) assert.match(created.stderr, new RegExp(`could not remove .*${name}\\n`));
-      assert.ok(left.some((name) => name.endsWith('.dump.enc')));
-      assert.ok(left.some((name) => name.endsWith('.globals.sql.enc.partial')));
-      // The cause stays the error, not the cleanup's.
-      assert.match(created.stderr, /pg_dumpall/);
-      assert.equal(created.stdout, '');
-    } finally {
-      await chmod(box.dir, 0o700).catch(() => undefined);
-      await box.cleanup();
-    }
-  });
+  for (const flags of [['--quiet'], []]) {
+    it(`NEGATIVE CONTROL: a file cleanup cannot remove is named on stderr and not counted (${
+      flags.join(' ') || 'no flags'
+    })`, { skip: asRoot && ROOT_SKIP }, async () => {
+      const box = await sandbox();
+      try {
+        const created = box.backup(['create', ...flags], { FAKE_DUMPALL_READONLY: '1' });
+        await chmod(box.dir, 0o700);
+        assert.equal(created.status, 1, created.output);
+        const left = await leftAfter(box);
+        // Both are still there, so the removal really failed rather than the test reading a void.
+        assert.equal(left.length, 2, left.join(', '));
+        for (const name of left) assert.match(created.stderr, new RegExp(`could not remove .*${name}\\n`));
+        assert.ok(left.some((name) => name.endsWith('.dump.enc')));
+        assert.ok(left.some((name) => name.endsWith('.globals.sql.enc.partial')));
+        // The cause stays the error, not the cleanup's.
+        assert.match(created.stderr, /pg_dumpall/);
+        if (flags.includes('--quiet')) assert.equal(created.stdout, '');
+        else {
+          assert.match(created.stdout, /backup create/);
+          assert.doesNotMatch(created.stdout, /removed the/);
+        }
+      } finally {
+        await chmod(box.dir, 0o700).catch(() => undefined);
+        await box.cleanup();
+      }
+    });
+  }
 
   for (const [label, mode] of MODES)
     it(`NEGATIVE CONTROL: ${label}, a failing create of the same second never removes a passing one`, async () => {
