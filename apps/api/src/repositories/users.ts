@@ -244,10 +244,10 @@ async function accountFootprint(sql: Db, userId: string): Promise<AccountFootpri
 }
 
 /**
- * Hands that still hold the id as a JSON string, so a new field that copies it fails the check. Only
- * verified after the delete: before it, every hand with a result counts and the number reports nothing.
- * `handIds` is read before the delete, because afterwards no seat names them. `board` is not read:
- * `hands_board_is_cards` admits only card strings such as "Ah".
+ * Hands that still hold the id as a JSON string, so a new field that copies it fails the check. Run
+ * only after the delete, because the summary reports no count of hands. `handIds` is read before the
+ * delete, because afterwards no seat names them. `board` is not read: `hands_board_is_cards` admits
+ * only card strings such as "Ah".
  */
 async function handRecordsNaming(sql: Db, userId: string, handIds: readonly string[]): Promise<number> {
   if (handIds.length === 0) return 0;

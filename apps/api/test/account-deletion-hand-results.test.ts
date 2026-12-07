@@ -357,6 +357,29 @@ describe('erasure detaches the learner from the stored hand result', dbOptions, 
     });
   }
 
+  it('refuses the erasure when the id sits inside a non-array awards the rewrite skips', async () => {
+    await inRollback(async (tx) => {
+      await tx`set local role prl_app`;
+      const alice = await guest(tx, 'Alice');
+      const bob = await guest(tx, 'Bob');
+      const fixture = await seatTwo(tx, alice, bob);
+      const handId = await playHand(fixture, alice.userId, null);
+      await tx`
+        update prl.hands
+           set result = result || jsonb_build_object(
+                 'awards', jsonb_build_object('seat', 1, 'playerId', ${bob.userId}::text)
+               )
+         where id = ${handId}
+      `;
+
+      await assert.rejects(users.deleteAccount(tx, bob.userId), (error: unknown) => {
+        assert.ok(error instanceof AppError, String(error));
+        assert.match(String(error.logDetail), /hand_records=1\b/);
+        return true;
+      });
+    });
+  });
+
   it('cannot store the id in board, which is why the self-check does not read it', async () => {
     await inRollback(async (tx) => {
       await tx`set local role prl_app`;
