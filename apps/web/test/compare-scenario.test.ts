@@ -199,3 +199,18 @@ describe('the compare page is wired to the scenario', () => {
     );
   });
 });
+
+describe('the style limit is part of the group’s description', () => {
+  it('points the fieldset at the "Pick two to five" note', () => {
+    const id = /const PICKER_NOTE_ID = '([a-z-]+)';/u.exec(PAGE)?.[1];
+    assert.ok(id !== undefined, 'PICKER_NOTE_ID has moved; this needs updating');
+    assert.equal(PAGE.match(/<fieldset aria-describedby=\{PICKER_NOTE_ID\}>/gu)?.length, 1);
+    const note = PAGE.indexOf('id={PICKER_NOTE_ID}>');
+    assert.ok(note >= 0, 'the note has no id');
+    assert.ok(
+      PAGE.slice(note, note + 200).includes('Pick two to five'),
+      'the id is on something other than the limit note',
+    );
+    assert.equal(PAGE.match(/id=\{PICKER_NOTE_ID\}/gu)?.length, 1, 'one note, not two');
+  });
+});

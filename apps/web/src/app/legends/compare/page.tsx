@@ -72,6 +72,8 @@ const Z_95 = 1.96;
 
 const PICKER_HEADING_ID = 'change-comparison';
 
+const PICKER_NOTE_ID = 'compare-choice-note';
+
 /** The widest a 95% interval on a sampled proportion gets, which is at p = 0.5. */
 function worstCaseHalfWidthPoints(trials: number): number {
   if (!Number.isFinite(trials) || trials <= 0) return Number.NaN;
@@ -245,7 +247,7 @@ export default async function ComparePage({
           {carried.map((field) => (
             <input key={field.name} name={field.name} type="hidden" value={field.value} />
           ))}
-          <fieldset>
+          <fieldset aria-describedby={PICKER_NOTE_ID}>
             <legend className="prl-legend-difficulty__legend prl-label">Styles to put side by side</legend>
             <CompareChoiceLimit className="prl-legend-picker__options" max={MAX_COMPARE_PROFILES}>
               {profiles.data.profiles.map((profile) => (
@@ -266,7 +268,7 @@ export default async function ComparePage({
             <Button type="submit" variant="secondary">
               Compare these styles
             </Button>
-            <p className="prl-legend-difficulty__note">
+            <p className="prl-legend-difficulty__note" id={PICKER_NOTE_ID}>
               Pick two to five: one column has nothing to disagree with, and more than five is more than one
               request can price. The choice stays in the address bar, so a spot can be shared exactly as it
               was read.
