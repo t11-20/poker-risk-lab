@@ -86,8 +86,8 @@ const LEARN_FALLBACK =
 export async function loadLearnFromProfile(
   profileId: string,
 ): Promise<LegendData<LearnFromProfileResponse> | null> {
-  // Outside PATTERNS.ID the profile route answers 400, or 414 past the router's cap. Asking would
-  // throw into the error boundary; the page's missing state is the right screen.
+  // The profile route answers 404 past the router's length cap and 400 for ids rejected by PATTERNS.ID.
+  // Check locally so either input reaches the page's missing state.
   if (!isResourceRouteId(profileId)) return null;
   const result = await safeFetch<LearnFromProfileResponse>(() =>
     apiGet<LearnFromProfileResponse>(API_PATHS.legendProfile(profileId)),
