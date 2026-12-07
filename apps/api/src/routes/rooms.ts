@@ -587,7 +587,7 @@ function spotFor(body: CompareBody): HypotheticalSpot {
   };
 }
 
-function spotFromScenario(scenarioId: string): HypotheticalSpot {
+export function spotFromScenario(scenarioId: string): HypotheticalSpot {
   const scenario = scenarioById(scenarioId);
   if (scenario === null) {
     throw new AppError('content_not_found', { logDetail: `unknown scenario "${scenarioId}"` });
@@ -608,6 +608,7 @@ function spotFromScenario(scenarioId: string): HypotheticalSpot {
     street: scenario.street,
     pot,
     toCall: scenario.toCall,
+    heroCommittedThisStreet: committed[hero.seat] ?? 0,
     heroStack: hero.stack,
     opponentStack: opponent?.stack ?? hero.stack,
     bigBlind: scenario.bigBlind,
