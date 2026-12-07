@@ -51,9 +51,9 @@ export const DEFAULT_WORK_LIMITS: WorkLimits = {
 
 /**
  * Default samples, never fewer. At 20,000 the 95% interval on a two-way pot is about ±0.55 points.
- * If this does not fit the ceiling the request is refused.
+ * `loadConfig` refuses a `MONTE_CARLO_MAX_SAMPLES` below this, so the floor always fits the ceiling.
  */
-const MIN_DEFAULT_SAMPLES = 20_000;
+export const MIN_DEFAULT_SAMPLES = 20_000;
 
 /**
  * Fixed, and shard `i` uses `seed + i`, so the same question always gets the same answer. The
@@ -63,8 +63,9 @@ const DEFAULT_SEED = 20_260_817;
 
 /**
  * Extra time for a `top:NN` request. Expanding one takes milliseconds now that the strength table is
- * precomputed, so this is spare deadline, kept until a deadline change is reviewed on its own. 12s
- * stays inside the 20s `requestTimeoutMs`, and the rate limit still applies.
+ * precomputed, so this is spare deadline, kept until a deadline change is reviewed on its own. It is
+ * added to `coachTimeoutMs`, which the pool enforces; `requestTimeoutMs` bounds only receiving the
+ * request, so it sets no deadline here. The rate limit still applies.
  */
 export const STRENGTH_TABLE_ALLOWANCE_MS = 12_000;
 

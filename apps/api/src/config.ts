@@ -8,6 +8,8 @@
 
 import { randomBytes } from 'node:crypto';
 import { availableParallelism } from 'node:os';
+import { LabellingError, resolveNamingMode } from '@prl/poker-ai';
+import { MIN_DEFAULT_SAMPLES } from './calc/parse.ts';
 
 export const NODE_ENVS = ['development', 'test', 'production'] as const;
 export type NodeEnv = (typeof NODE_ENVS)[number];
@@ -704,6 +706,45 @@ function checkSignInBudgets(rateLimit: RateLimitConfig, collect: Collector): voi
 }
 
 /**
+ * The floor is the sample count a Coach analysis draws whatever the ceiling says, so a lower ceiling
+ * would be exceeded by every analysis while equity served below the floor. 500_000 matches
+ * `equityBodySchema`, so a request the schema accepts is never clamped.
+ */
+function readMonteCarloMaxSamples(env: EnvRecord, collect: Collector): number {
+  const fallback = 200_000;
+  const ceiling = 500_000;
+  // No bounds in readInt, so each side is refused with the message that says why.
+  const bounds = { min: Number.NEGATIVE_INFINITY, max: Number.POSITIVE_INFINITY, fallback };
+  const value = readInt(env, 'MONTE_CARLO_MAX_SAMPLES', bounds, collect);
+  if (value > ceiling) {
+    collect.problems.push(
+      `MONTE_CARLO_MAX_SAMPLES must be at most ${ceiling}, got ${value}: the equity request schema ` +
+        `accepts no more than ${ceiling} samples`,
+    );
+    return fallback;
+  }
+  if (value < MIN_DEFAULT_SAMPLES) {
+    collect.problems.push(
+      `MONTE_CARLO_MAX_SAMPLES must be at least ${MIN_DEFAULT_SAMPLES}, got ${value}: every Coach ` +
+        `analysis draws ${MIN_DEFAULT_SAMPLES} samples whatever the ceiling, and ` +
+        `${MIN_DEFAULT_SAMPLES} > ${value}`,
+    );
+    return fallback;
+  }
+  return value;
+}
+
+/** The routes resolve the mode per request, so a typo found only there answers every Legends route 500. */
+function checkNamingMode(env: EnvRecord, collect: Collector): void {
+  try {
+    resolveNamingMode(env);
+  } catch (error) {
+    if (!(error instanceof LabellingError)) throw error;
+    collect.problems.push(error.message);
+  }
+}
+
+/**
  * Leaves a core for the event loop and never exceeds four, because equity work is CPU-bound and a
  * larger pool turns one expensive request into latency for every other.
  */
@@ -773,13 +814,7 @@ export function loadConfig(env: EnvRecord): AppConfig {
     oidcEnabled: false,
     oidc: null,
 
-    // 500_000 matches `equityBodySchema`, so a request the schema accepts is never clamped.
-    monteCarloMaxSamples: readInt(
-      env,
-      'MONTE_CARLO_MAX_SAMPLES',
-      { min: 1_000, max: 500_000, fallback: 200_000 },
-      collect,
-    ),
+    monteCarloMaxSamples: readMonteCarloMaxSamples(env, collect),
     monteCarloWorkers: readInt(
       env,
       'MONTE_CARLO_WORKERS',
@@ -876,6 +911,8 @@ export function loadConfig(env: EnvRecord): AppConfig {
 
   // Unconditional. See `checkSignInBudgets`.
   checkSignInBudgets(config.rateLimit, collect);
+
+  checkNamingMode(env, collect);
 
   if (collect.problems.length > 0) throw new ConfigError(collect.problems);
 
