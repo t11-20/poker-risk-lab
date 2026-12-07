@@ -220,10 +220,20 @@ interface AccountFootprintRow {
   readonly audit_events: number;
   readonly rooms_owned: number;
   readonly enrolments: number;
+  readonly hand_records: number;
 }
 
-/** Every row that names this learner. Used before the delete to report and after it to verify. */
-async function accountFootprint(sql: Db, userId: string): Promise<AccountFootprintRow> {
+/**
+ * Every row that names this learner. Used before the delete to report and after it to verify.
+ * `handIds` is read before the delete, because afterwards no seat names them. A hand counts when any
+ * of its jsonb columns holds the id as a JSON string, so a new field that copies it fails the check.
+ */
+async function accountFootprint(
+  sql: Db,
+  userId: string,
+  handIds: readonly string[],
+): Promise<AccountFootprintRow> {
+  const quoted = JSON.stringify(userId);
   const rows = await sql<AccountFootprintRow[]>`
     select
       (select count(*) from prl.sessions           where user_id = ${userId})::int as sessions,
@@ -234,7 +244,11 @@ async function accountFootprint(sql: Db, userId: string): Promise<AccountFootpri
       (select count(*) from prl.hand_seats         where user_id = ${userId})::int as hand_seats,
       (select count(*) from prl.audit_log          where user_id = ${userId})::int as audit_events,
       (select count(*) from prl.rooms  where owner_user_id = ${userId})::int as rooms_owned,
-      (select count(*) from prl.enrolments        where user_id = ${userId})::int as enrolments
+      (select count(*) from prl.enrolments        where user_id = ${userId})::int as enrolments,
+      (select count(*) from prl.hands
+        where id = any(${[...handIds]}::text[])
+          and position(${quoted} in concat(result::text, reveal::text, config::text, board::text)) > 0
+      )::int as hand_records
   `;
   const row = rows[0];
   if (row === undefined) {
@@ -243,13 +257,30 @@ async function accountFootprint(sql: Db, userId: string): Promise<AccountFootpri
   return row;
 }
 
+/** The `key` array of `h.result`, in order, with this learner's `playerId` set to null. */
+function detachedEntries(sql: Db, key: 'awards' | 'showdowns', userId: string) {
+  return sql`(
+    select coalesce(
+             jsonb_agg(
+               case when entry ->> 'playerId' = ${userId}
+                    then jsonb_set(entry, '{playerId}', 'null'::jsonb)
+                    else entry end
+               order by ordinal
+             ),
+             '[]'::jsonb
+           )
+      from jsonb_array_elements(h.result -> ${key}::text) with ordinality as entries(entry, ordinal)
+  )`;
+}
+
 /**
  * Erases an account. The learner's own rows go, and other people's records of them survive with
  * the identity detached.
  *
  *   REMOVED   `prl.sessions`, `prl.lesson_progress`, `prl.quiz_attempts`, `prl.scenario_attempts`,
  *             `prl.room_members` and `prl.enrolments`.
- *   DETACHED  `prl.hand_seats.user_id`, `prl.audit_log.user_id` and `prl.rooms.owner_user_id`.
+ *   DETACHED  `prl.hand_seats.user_id`, `prl.audit_log.user_id`, `prl.rooms.owner_user_id`, and the
+ *             `playerId` of their awards and showdowns in `prl.hands.result`, which become null.
  *   KEPT      every hand in full, because it is other players' history too.
  *
  * Migrations 0004 and 0006 argue the policy. The foreign keys do the work, and referential actions
@@ -269,7 +300,12 @@ export async function deleteAccount(sql: Db, userId: string): Promise<AccountDel
   `;
   if (locked[0] === undefined) return null;
 
-  const before = await accountFootprint(sql, userId);
+  const seated = await sql<{ hand_id: string }[]>`
+    select distinct hand_id from prl.hand_seats where user_id = ${userId}
+  `;
+  const handIds = seated.map((row) => row.hand_id);
+
+  const before = await accountFootprint(sql, userId, handIds);
 
   // Closed before the delete, because an ownerless room can never be closed by anybody.
   const closed = await sql<{ id: string }[]>`
@@ -320,6 +356,22 @@ export async function deleteAccount(sql: Db, userId: string): Promise<AccountDel
     });
   }
 
+  // Nulled rather than removed, like `hand_seats.user_id`: the seat number still identifies the entry,
+  // and every reader treats `result` as unknown and never reads `playerId`. The typeof guards keep
+  // a result without these arrays (an abandoned hand has empty ones) from failing or gaining a key.
+  await sql`
+    update prl.hands h
+       set result = h.result
+             || case when jsonb_typeof(h.result -> 'awards') = 'array'
+                     then jsonb_build_object('awards', ${detachedEntries(sql, 'awards', userId)})
+                     else '{}'::jsonb end
+             || case when jsonb_typeof(h.result -> 'showdowns') = 'array'
+                     then jsonb_build_object('showdowns', ${detachedEntries(sql, 'showdowns', userId)})
+                     else '{}'::jsonb end
+     where h.id = any(${[...handIds]}::text[])
+       and position(${JSON.stringify(userId)} in h.result::text) > 0
+  `;
+
   try {
     await sql`delete from prl.users where id = ${userId}`;
   } catch (error) {
@@ -341,7 +393,7 @@ export async function deleteAccount(sql: Db, userId: string): Promise<AccountDel
   }
 
   // Fails inside the transaction, so a half-erased account rolls back.
-  const after = await accountFootprint(sql, userId);
+  const after = await accountFootprint(sql, userId, handIds);
   const stillPresent = Object.entries(after)
     .filter(([, count]) => count > 0)
     .map(([table, count]) => `${table}=${String(count)}`);
