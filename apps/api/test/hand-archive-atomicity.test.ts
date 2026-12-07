@@ -227,25 +227,42 @@ describe('the hand archive on the pool, cancelled mid-write', { skip: DB_SKIP_RE
     assert.deepEqual(await stored(sql, deal.handId), { completed: true, seats: 2, unsettled: 0 });
   });
 
-  it('abandonInterruptedHands closes a hand with its seats or not at all', async () => {
+  it('abandonInterruptedHands closes hands with their seats or not at all', async () => {
     const { archive, pool, sql } = ready();
     const { deal, roomId } = await table(sql);
+    const nextId = newHandId();
+    const next: ArchivedDeal = {
+      ...deal,
+      handId: nextId,
+      handNumber: 2,
+      commitmentContext: `prl-deck-v2|${nextId}`,
+    };
     await archive.handStarted(deal);
+    await archive.handStarted(next);
 
+    // The second hand's seat, so the first hand's seats are written before the sweep is cancelled.
     const outcome = await underLock(
       sql,
-      (tx) => tx`select id from prl.hand_seats where hand_id = ${deal.handId} and seat = 0 for update`,
+      (tx) => tx`select id from prl.hand_seats where hand_id = ${next.handId} and seat = 0 for update`,
       () => archive.abandonInterruptedHands(roomId),
     );
 
     assert.equal(outcome, 'rejected 57014', 'the statement timeout fired');
-    const hand = await stored(sql, deal.handId);
-    assertWhole(hand, deal.seats.length);
-    assert.deepEqual(hand, { completed: false, seats: 2, unsettled: 2 }, 'the hand is still open');
+    for (const hand of [deal, next]) {
+      const kept = await stored(sql, hand.handId);
+      assertWhole(kept, hand.seats.length);
+      assert.deepEqual(
+        kept,
+        { completed: false, seats: 2, unsettled: 2 },
+        `hand ${hand.handNumber} is still open`,
+      );
+    }
 
     // Bound directly as well as through the port, so the repository function itself is the subject.
     const swept = await abandonInterruptedHands(pool, roomId);
-    assert.equal(swept.length, 1, 'a second sweep, unblocked, closes it');
-    assert.deepEqual(await stored(sql, deal.handId), { completed: true, seats: 2, unsettled: 0 });
+    assert.equal(swept.length, 2, 'a second sweep, unblocked, closes both');
+    for (const hand of [deal, next]) {
+      assert.deepEqual(await stored(sql, hand.handId), { completed: true, seats: 2, unsettled: 0 });
+    }
   });
 });

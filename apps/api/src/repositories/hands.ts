@@ -291,7 +291,8 @@ export function abandonInterruptedHands(
        where room_id = ${roomId} and completed_at is null
       returning id, room_id, hand_number
     `;
-    for (const hand of abandoned) {
+    // In hand order, not the update's row order, so the sweep writes the same way every time.
+    for (const hand of [...abandoned].sort((a, b) => a.hand_number - b.hand_number)) {
       // Only unsettled seats, so a recorded net is never overwritten.
       await sql`
         update prl.hand_seats
