@@ -160,14 +160,13 @@ export function AccountDeletion({ deletable, index }: AccountDeletionProps): Rea
       ) : (
         <>
           {/*
-            These sentences are enforced by `db/migrations/0004_account_deletion.sql` and the enrolment
-            cascade in `0006_cohort_enrolments.sql`, and proved in `apps/api/test/account-deletion.test.ts`.
-            `test/record-deletion-categories.test.ts` holds them to /privacy section 6.
+            These sentences are enforced by `db/migrations/0004_account_deletion.sql` and proved in
+            `apps/api/test/account-deletion.test.ts`.
           */}
           <p className="prl-prose">
             You can close this account and take your record with you. Your sign-ins, the lessons you have
-            marked as read, your quiz answers, your scenario decisions, your seat at every table and any place
-            you hold or have held in a class are deleted outright — there is no recovery and no grace period.
+            marked as read, your quiz answers, your scenario decisions and your seat at every table are
+            deleted outright — there is no recovery and no grace period.
           </p>
           <p className="prl-prose">
             Two things are kept rather than deleted, with your name removed from them: the hands you have
@@ -194,8 +193,8 @@ export function AccountDeletion({ deletable, index }: AccountDeletionProps): Rea
               <Callout tone="warning" title="This cannot be undone">
                 <p className="prl-prose">
                   Deleted outright: your sign-ins, the lessons you have marked as read, every quiz answer,
-                  every scenario decision, your seat at every table — the ones you are sitting at and the ones
-                  you have left — and any place you hold or have held in a class.
+                  every scenario decision, and your seat at every table — the ones you are sitting at and the
+                  ones you have left.
                 </p>
                 <p className="prl-prose">
                   The spots you saved in the Lab are removed from this browser too; spots saved in another
