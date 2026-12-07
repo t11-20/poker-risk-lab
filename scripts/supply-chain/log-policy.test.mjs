@@ -15,7 +15,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -425,10 +425,13 @@ describe('the gate reads configuration, not prose', () => {
     assert.ok(complainsAbout(findings, 'rather than `prl_privacy`'), JSON.stringify(findings, null, 2));
   });
 
-  it('a gate that finds no config must not pass', () => {
+  it('finds no inline config in a compose file that has none', () => {
     assert.equal(inlineNginxConfigFrom('services:\n  proxy:\n    image: nginx\n'), null);
+  });
+
+  it('resolves its own repo root, so cwd does not change the verdict', () => {
     const run = spawnSync(process.execPath, [GATE], { cwd: '/', encoding: 'utf8' });
-    assert.equal(run.status, 0, 'the gate resolves its own repo root, so cwd must not change the verdict');
+    assert.equal(run.status, 0, run.stdout + run.stderr);
   });
 });
 
@@ -449,7 +452,11 @@ function gateVerdictFor(mutate) {
     assert.notEqual(text, read(file), `the mutation of ${file} did not apply`);
     writeFileSync(join(root, file), text);
   };
-  mutate({ read, write });
+  const remove = (file) => {
+    rmSync(join(root, file));
+    assert.equal(existsSync(join(root, file)), false, `${file} was not removed`);
+  };
+  mutate({ read, write, remove });
   // The copy is not a git checkout, so it is handed the set the real tree discovers.
   const gate = runLogPolicyGate(root, new Gate('log policy'), DISCOVERED_COMPOSE);
   return {
@@ -466,6 +473,28 @@ describe('positive control: an unmutated copy of the repo still passes', () => {
       // Deliberately mutates nothing.
     });
     assert.deepEqual(verdict.failures, [], verdict.text);
+  });
+});
+
+describe('a gate that finds no nginx config must not pass', () => {
+  it('refuses when deploy/staging/nginx.conf is missing', () => {
+    const verdict = gateVerdictFor(({ remove }) => remove('deploy/staging/nginx.conf'));
+    assert.ok(verdict.complains('deploy/staging/nginx.conf is missing'), verdict.text);
+  });
+
+  it('refuses when deploy/staging/nginx.conf is empty', () => {
+    const verdict = gateVerdictFor(({ write }) => write('deploy/staging/nginx.conf', '\n'));
+    assert.ok(verdict.complains('deploy/staging/nginx.conf contains no nginx configuration'), verdict.text);
+  });
+
+  it('refuses when the inline config leaves docker-compose.yml', () => {
+    const verdict = gateVerdictFor(({ read, write }) =>
+      write(
+        'docker-compose.yml',
+        read('docker-compose.yml').replace('PRL_PROXY_NGINX_CONF: |', 'PRL_PROXY_NGINX_CONFIG: |'),
+      ),
+    );
+    assert.ok(verdict.complains('docker-compose.yml contains no nginx configuration'), verdict.text);
   });
 });
 
