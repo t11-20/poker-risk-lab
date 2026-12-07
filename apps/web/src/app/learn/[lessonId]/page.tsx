@@ -8,7 +8,7 @@ import { lessonsInReadingOrder } from '@prl/content';
 import { Callout, Chip, formatIndex, Panel, pluralise, withKeys } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { ReactElement } from 'react';
+import { cache, type ReactElement } from 'react';
 import { NotFoundBody } from '@/app/not-found.tsx';
 import { FallbackText } from '@/components/FallbackText.tsx';
 import { LessonBlockRenderer } from '@/components/LessonBlockRenderer.tsx';
@@ -32,11 +32,14 @@ interface LessonPageProps {
   readonly params: Promise<{ readonly lessonId: string }>;
 }
 
+/** One load per request for the title and the page, so they cannot disagree about what loaded. */
+const loadLessonOnce = cache(loadLesson);
+
 // No generateStaticParams: it changes the build's static-page count, not the response or the route table.
 /** Falls back to the summary fixture, so an unavailable lesson is still named. */
 export async function generateMetadata({ params }: LessonPageProps): Promise<Metadata> {
   const { lessonId } = await params;
-  const loaded = await loadLesson(lessonId);
+  const loaded = await loadLessonOnce(lessonId);
   if (loaded !== null) {
     return { title: loaded.data.lesson.title, description: loaded.data.lesson.summary };
   }
@@ -74,7 +77,7 @@ function UnavailableLesson({ lessonId }: { readonly lessonId: string }): ReactEl
 
 export default async function LessonPage({ params }: LessonPageProps): Promise<ReactElement> {
   const { lessonId } = await params;
-  const loaded = await loadLesson(lessonId);
+  const loaded = await loadLessonOnce(lessonId);
   if (loaded === null) return <UnavailableLesson lessonId={lessonId} />;
 
   const { lesson, quiz, glossary } = loaded.data;
