@@ -273,9 +273,7 @@ export function abandonInterruptedHands(
         join prl.hands h on h.id = s.hand_id
        where h.room_id = ${roomId} and h.completed_at is null and s.user_id is not null
     `;
-    for (const userId of seated.map((row) => row.user_id).sort(userLockOrder)) {
-      await sql`select id from prl.users where id = ${userId} for key share`;
-    }
+    await holdLearners(sql, seated);
     const abandoned = await sql<{ id: string; room_id: string; hand_number: number }[]>`
       update prl.hands
          set street = 'complete',
@@ -454,6 +452,12 @@ export async function complete(handle: Db, input: CompleteHandInput): Promise<Ha
   assertRevealIsSafe(input.result.reveal);
   try {
     return await retryingDeadlock(handle, async (sql) => {
+      // Erasure scrubs a learner's id from the results it can see. Held first, it waits for this one
+      // to commit rather than committing while this result, still invisible, names the learner.
+      const seated = await sql<{ user_id: string }[]>`
+        select distinct user_id from prl.hand_seats where hand_id = ${input.handId} and user_id is not null
+      `;
+      await holdLearners(sql, seated);
       const rows = await sql<HandRow[]>`
         update prl.hands
            set street = 'complete',
@@ -760,6 +764,13 @@ function holeCardsFrom(value: unknown): readonly string[] | null {
 function inUserLockOrder<T extends { readonly userId: string | null }>(seats: readonly T[]): T[] {
   // A bot or detached seat locks no learner, so where it goes does not matter.
   return [...seats].sort((a, b) => userLockOrder(a.userId ?? '', b.userId ?? ''));
+}
+
+/** Key share, in `userLockOrder`, as `enrolments.lockLearners` locks them, so neither waits in a cycle. */
+async function holdLearners(sql: Db, seated: readonly { readonly user_id: string }[]): Promise<void> {
+  for (const userId of seated.map((row) => row.user_id).sort(userLockOrder)) {
+    await sql`select id from prl.users where id = ${userId} for key share`;
+  }
 }
 
 /**

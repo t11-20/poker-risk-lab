@@ -162,6 +162,17 @@ async function untilBlockedBy(holder: Sql, pid: number): Promise<void> {
   assert.fail(`nothing queued behind backend ${pid} within 5s`);
 }
 
+/** The backend queued behind `pid`, once there is one. */
+async function blockedBehind(holder: Sql, pid: number): Promise<number> {
+  await untilBlockedBy(holder, pid);
+  const rows = await holder<{ pid: number }[]>`
+    select pid from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))
+  `;
+  const [row] = rows;
+  assert.ok(row !== undefined && rows.length === 1, `one backend queued behind ${pid}`);
+  return row.pid;
+}
+
 /** Whether a writer's lock is already held: `free`, or the SQLSTATE `nowait` refused with. */
 async function tryLock(holder: Sql, lock: (tx: Sql) => Promise<unknown>): Promise<string> {
   const reserved = await holder.reserve();
@@ -323,6 +334,102 @@ describe('the hand archive against concurrent lockers of prl.users', { skip: DB_
     );
     assert.equal(await swept, 'resolved');
     assert.deepEqual(await stored(holder, dealt.handId), { completed: true, seats: 2, unsettled: 0 });
+  });
+
+  it('handCompleted takes seated learners in userLockOrder, not seat order', async () => {
+    const { archive, holder } = ready();
+    const { lo, hi } = await learners(holder);
+    const dealt = deal(await room(holder, lo), 1, lo, hi);
+    await archive.handStarted(dealt);
+
+    const locker = await holder.reserve();
+    let completed: Promise<string> | null = null;
+    let hiWhileBlocked: string;
+    try {
+      await locker`begin`;
+      const [{ pid } = { pid: 0 }] = await locker<{ pid: number }[]>`select pg_backend_pid() as pid`;
+      await locker`select id from prl.users where id = ${lo} for update`;
+      completed = settled(
+        archive.handCompleted({
+          handId: dealt.handId,
+          board: [],
+          result: wonBySeatOne(dealt.handId, hi),
+          seats: [
+            { seat: 0, netResult: -1, status: 'folded', showedDown: false },
+            { seat: 1, netResult: 1, status: 'active', showedDown: false },
+          ],
+        }),
+      );
+      await untilBlockedBy(holder, pid);
+      hiWhileBlocked = await tryLock(
+        holder,
+        (tx) => tx`select id from prl.users where id = ${hi} for update nowait`,
+      );
+    } finally {
+      await locker`rollback`;
+      locker.release();
+    }
+
+    assert.equal(
+      hiWhileBlocked,
+      'free',
+      'blocked on the lower id, the settlement holds no lock on the higher one',
+    );
+    assert.equal(await completed, 'resolved');
+    assert.deepEqual(await stored(holder, dealt.handId), { completed: true, seats: 2, unsettled: 0 });
+  });
+
+  it('handCompleted holds its learners, so an erasure waits and then scrubs the result', async () => {
+    const { archive, holder } = ready();
+    const { lo, hi } = await learners(holder);
+    const [owner, erased] = [lo, hi];
+    const dealt = deal(await room(holder, owner), 1, owner, erased);
+    await archive.handStarted(dealt);
+
+    const locker = await holder.reserve();
+    let completed: Promise<string> | null = null;
+    let erasure: Promise<string> | null = null;
+    let erasureWhileSettling: string;
+    try {
+      await locker`begin`;
+      const [{ pid } = { pid: 0 }] = await locker<{ pid: number }[]>`select pg_backend_pid() as pid`;
+      // Stops the settlement between its hands update and its seats, while its result is not yet visible.
+      await locker`select id from prl.hand_seats where hand_id = ${dealt.handId} and seat = 0 for update`;
+      completed = settled(
+        archive.handCompleted({
+          handId: dealt.handId,
+          board: [],
+          result: wonBySeatOne(dealt.handId, erased),
+          seats: [
+            { seat: 0, netResult: -1, status: 'folded', showedDown: false },
+            { seat: 1, netResult: 1, status: 'active', showedDown: false },
+          ],
+        }),
+      );
+      const settling = await blockedBehind(holder, pid);
+      const erasing = settled(getSql().begin((tx) => deleteAccount(tx, erased)));
+      erasure = erasing;
+      erasureWhileSettling = await Promise.race([
+        erasing.then((outcome) => `finished first, ${outcome}`),
+        untilBlockedBy(holder, settling).then(() => 'waiting'),
+      ]);
+    } finally {
+      await locker`rollback`;
+      locker.release();
+    }
+
+    assert.equal(await completed, 'resolved');
+    assert.equal(await erasure, 'resolved');
+    const rows = await holder<{ names: boolean }[]>`
+      select position(${JSON.stringify(erased)} in result::text) > 0 as names
+        from prl.hands where id = ${dealt.handId}
+    `;
+    assert.deepEqual(
+      rows.map((row) => row.names),
+      [false],
+      'the stored result no longer names the erased learner',
+    );
+    assert.equal(erasureWhileSettling, 'waiting', 'the erasure queued behind the settlement');
   });
 
   const commands = [
