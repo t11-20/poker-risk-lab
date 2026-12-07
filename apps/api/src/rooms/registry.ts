@@ -633,10 +633,12 @@ export interface RoomPrincipal {
 
 export interface OpenRoomRequest {
   readonly record: RoomRecord;
-  /** Members already known from the database, for a room being re-opened after a restart. */
+  /** Members already known to the caller. */
   readonly members?: readonly Omit<RoomMemberRecord, 'sockets'>[];
   /** Re-read the row under the lease and refuse a closed room. Set by `ensureOpen`; see `buildOwnedRoom`. */
   readonly recheckClosed?: boolean;
+  /** Read the seats and stacks under the lease, after the previous holder has finished writing them. */
+  readonly restoreRoster?: boolean;
 }
 
 /** Every live room in this process. One instance, shared by the routes and the WebSocket hub. */
@@ -734,7 +736,8 @@ export class RoomRegistry {
       return await this.buildOwnedRoom(request);
     } catch (error) {
       // Released rather than left to expire, or a transient failure locks the room for a TTL.
-      this.releaseLeaseSoon(request.record.id);
+      if (this.rooms.has(request.record.id)) this.close(request.record.id);
+      else this.releaseLeaseSoon(request.record.id);
       throw error;
     }
   }
@@ -748,6 +751,8 @@ export class RoomRegistry {
         logDetail: `room ${request.record.id} closed while it was opening`,
       });
     }
+    const roster =
+      request.restoreRoster === true ? await this.store.membersOfRooms([request.record.id]) : null;
     // Any open hand in the database belongs to a dead process. Closed before the table exists, so
     // it cannot race this process's deal. Counted inside.
     await this.reconcileInterruptedHands(request.record.id);
@@ -798,8 +803,17 @@ export class RoomRegistry {
       now: () => this.clock.now(),
     });
     for (const member of request.members ?? []) room.addMember(member);
+    for (const member of roster ?? []) {
+      room.addMember({
+        userId: member.user_id,
+        displayName: member.display_name,
+        isBot: member.is_bot,
+        botProfile: member.bot_profile,
+      });
+    }
     this.rooms.set(request.record.id, room);
     this.armIdleSweep();
+    if (roster !== null) await this.restoreSeats(room, roster);
     return room;
   }
 
@@ -895,24 +909,24 @@ export class RoomRegistry {
   private async reopenFromRoster(roomId: string): Promise<LiveRoom | null> {
     const row = await this.store.byId(roomId);
     if (row === null || row.status === 'closed') return null;
-    const members = await this.store.membersOfRooms([roomId]);
-    let room: LiveRoom;
     try {
-      room = await this.open({
+      return await this.open({
         record: recordFromRow(row),
         recheckClosed: true,
-        members: members.map((member) => ({
-          userId: member.user_id,
-          displayName: member.display_name,
-          isBot: member.is_bot,
-          botProfile: member.bot_profile,
-        })),
+        restoreRoster: true,
       });
     } catch (error) {
       // Closed between the read above and the build's own read. See `buildOwnedRoom`.
       if (error instanceof AppError && error.code === 'room_closed') return null;
       throw error;
     }
+  }
+
+  private async restoreSeats(
+    room: LiveRoom,
+    members: readonly roomsRepository.RoomMemberRow[],
+  ): Promise<void> {
+    const roomId = room.record.id;
     // Recorded seats are re-taken, and bot seats re-registered so they play rather than time out.
     // `rehydrateBotSeat` refuses rather than substitutes; `OpponentModel` is not restored.
     // This is a call site of `table.sit`, so it is gated too. A bot (`is_bot` from the durable row) is
@@ -972,7 +986,6 @@ export class RoomRegistry {
       }
       if (member.is_bot) this.rehydrateBot(room, member.seat, member);
     }
-    return room;
   }
 
   /**
@@ -1679,7 +1692,7 @@ export class RoomRegistry {
   /**
    * Re-checked after the roster read in one synchronous turn, so a hello either attaches first or finds
    * no room and re-opens it, and anything that recently touched the room keeps it.
-   * A room re-taking its seats is skipped. `opening` settles in the turn `rooms.set` runs, so needs no check.
+   * A room re-taking its seats stays live until `ensureOpen` settles.
    */
   private async releaseIdleRooms(): Promise<void> {
     const releasable = (roomId: string, room: LiveRoom): boolean =>
