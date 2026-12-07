@@ -20,6 +20,9 @@
  *     PRL_ALERT_PREFLIGHT_HANDSHAKE=1 pnpm run alerts:preflight
  *     node scripts/alert-preflight.mjs --json --out preflight.json
  *
+ * -h/--help prints the flags. An unknown flag is refused, so a mistyped --handshake cannot quietly
+ * run the preflight without it.
+ *
  * Exit codes:
  *     0  every check passed (the handshake may have been skipped; the report says so)
  *     1  any check failed
@@ -704,16 +707,49 @@ async function authenticate(wire, mechanisms, username, password) {
   );
 }
 
-const options = {
-  handshake:
-    process.argv.includes('--handshake') ||
-    /^(?:1|true|yes|on)$/i.test(process.env.PRL_ALERT_PREFLIGHT_HANDSHAKE ?? ''),
-  json: process.argv.includes('--json'),
-  out: (() => {
-    const at = process.argv.indexOf('--out');
-    return at === -1 ? null : (process.argv[at + 1] ?? null);
-  })(),
-};
+const HELP = `
+${bold('pnpm run alerts:preflight')} — refuse a paging configuration that would page nobody
+
+  Flags:
+    --handshake      also talk to the relay: TCP, TLS, EHLO, AUTH, QUIT, and never a message
+                     (also PRL_ALERT_PREFLIGHT_HANDSHAKE=1)
+    --json           print the JSON record
+    --out <file>     write the JSON record to this file (also --out=<file>)
+    -h, --help       this text
+
+  A literal -- is ignored, because pnpm forwards it.
+  Exit codes: 0 when every check passed or --help was asked; 1 otherwise.
+`;
+
+export function parseArgs(argv, env = process.env) {
+  const parsed = {
+    handshake: /^(?:1|true|yes|on)$/i.test(env.PRL_ALERT_PREFLIGHT_HANDSHAKE ?? ''),
+    json: false,
+    out: null,
+    help: false,
+  };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--') continue;
+    if (arg === '-h' || arg === '--help') parsed.help = true;
+    else if (arg === '--handshake') parsed.handshake = true;
+    else if (arg === '--json') parsed.json = true;
+    else if (arg === '--out') {
+      const value = argv[index + 1];
+      // `--out --json` must not take the flag as a file name; `--out=-x` still passes a dash value.
+      if (value === undefined || value.startsWith('-')) throw new Error('--out needs a value');
+      parsed.out = value;
+      index += 1;
+    } else if (arg.startsWith('--out=')) {
+      if (arg === '--out=') throw new Error('--out needs a value');
+      parsed.out = arg.slice('--out='.length);
+    } else throw new Error(`unknown option ${arg} (try --help)`);
+  }
+  return parsed;
+}
+
+/** Set only on the command-line path, so importing this file does not read argv. */
+let options;
 
 const username = (values) => values.PRL_ALERT_SMTP_USERNAME;
 
@@ -897,5 +933,15 @@ async function main() {
 }
 
 if (import.meta.main) {
+  try {
+    options = parseArgs(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+  if (options.help) {
+    console.log(HELP);
+    process.exit(0);
+  }
   process.exitCode = await main();
 }
