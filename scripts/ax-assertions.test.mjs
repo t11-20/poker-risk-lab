@@ -2240,7 +2240,7 @@ describe('NEGATIVE CONTROL — the spot editor, Remove and Add opponent and a ta
   // As measured on the fixed build.
   const clean = {
     spotReady: true,
-    spotKeys: ['s1"\\', 's2"\\', 's3"\\', 's4"\\', 's5"\\'],
+    spotKeys: ['s0"\\', 's1"\\', 's2"\\', 's4"\\', 's5"\\'],
     spotSteps: [
       step('remove', 5, 4, inEditor('Remove Hijack', 3), 'Removed Cutoff.'),
       {
