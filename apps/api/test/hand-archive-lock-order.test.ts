@@ -13,7 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { parseCard } from '@prl/poker-engine';
 import { closeDatabase, configureDatabase, getSql, type Sql } from '../src/db.ts';
 import { createCohort } from '../src/repositories/enrolments.ts';
+import { abandonInterruptedHands } from '../src/repositories/hands.ts';
 import { newHandId, newRoomId, newUserId } from '../src/repositories/ids.ts';
+import type { Db } from '../src/repositories/sql.ts';
 import { deleteAccount } from '../src/repositories/users.ts';
 import { type HandArchive, postgresArchive } from '../src/rooms/registry.ts';
 import type { ArchivedDeal } from '../src/rooms/table.ts';
@@ -338,3 +340,46 @@ function run(args: readonly string[], url: string): Promise<{ code: number | nul
     child.on('close', (code) => resolve({ code, output }));
   });
 }
+
+/** A pool whose every transaction fails with `code`, counting how many were begun. */
+function failingPool(code: string): { handle: Db; begun: () => number } {
+  let begun = 0;
+  const handle = {
+    begin: () => {
+      begun += 1;
+      return Promise.reject(Object.assign(new Error(`stub ${code}`), { code }));
+    },
+  };
+  return { handle: handle as unknown as Db, begun: () => begun };
+}
+
+/** A caller's transaction whose every statement fails with `code`. */
+function failingTransaction(code: string): { handle: Db; statements: () => number } {
+  let statements = 0;
+  const tag = (): Promise<never> => {
+    statements += 1;
+    return Promise.reject(Object.assign(new Error(`stub ${code}`), { code }));
+  };
+  const handle = Object.assign(tag, { savepoint: () => Promise.resolve(), begin: tag });
+  return { handle: handle as unknown as Db, statements: () => statements };
+}
+
+describe('the archive retries a deadlock victim, and nothing else', () => {
+  it('begins a deadlocked transaction three times, then gives up', async () => {
+    const { handle, begun } = failingPool('40P01');
+    await assert.rejects(abandonInterruptedHands(handle, 'room_stub'), { code: '40P01' });
+    assert.equal(begun(), 3);
+  });
+
+  it('does not retry a statement timeout', async () => {
+    const { handle, begun } = failingPool('57014');
+    await assert.rejects(abandonInterruptedHands(handle, 'room_stub'), { code: '57014' });
+    assert.equal(begun(), 1);
+  });
+
+  it("does not retry inside a caller's transaction, which a deadlock has already aborted", async () => {
+    const { handle, statements } = failingTransaction('40P01');
+    await assert.rejects(abandonInterruptedHands(handle, 'room_stub'), { code: '40P01' });
+    assert.equal(statements(), 1);
+  });
+});
