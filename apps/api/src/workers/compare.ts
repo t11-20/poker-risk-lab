@@ -10,7 +10,7 @@ import { type CompareRequest, compareRequestKey, validateCompareRequest } from '
 import { getSharedPool } from './pool.ts';
 
 /** The page asks for three difficulties of each profile selection. */
-export const COMPARE_MEMO_ENTRIES = 128;
+const COMPARE_MEMO_ENTRIES = 128;
 
 /**
  * Not `coachTimeoutMs` (3 s by default): the slowest legal request, five profiles at forty expert trials
@@ -18,7 +18,7 @@ export const COMPARE_MEMO_ENTRIES = 128;
  */
 export const COMPARE_TIMEOUT_MS = 10_000;
 
-export type CompareCompute = (request: CompareRequest) => Promise<CompareProfilesResponse>;
+type CompareCompute = (request: CompareRequest) => Promise<CompareProfilesResponse>;
 
 export interface CompareMemo {
   readonly get: (request: CompareRequest, compute: CompareCompute) => Promise<CompareProfilesResponse>;
@@ -43,14 +43,19 @@ export function createCompareMemo(limit: number): CompareMemo {
       // Through `then`, so a compute that throws rejects like one that refuses.
       const pending = Promise.resolve(request).then(compute).then(deepFreeze);
       entries.set(key, pending);
-      // A refusal or a timeout is not an answer; held, it would refuse every later identical request.
-      pending.catch(() => {
-        if (entries.get(key) === pending) entries.delete(key);
-      });
-      for (const oldest of entries.keys()) {
-        if (entries.size <= limit) break;
-        entries.delete(oldest);
-      }
+      pending.then(
+        // Trimmed only when an answer arrives, so a burst of refusals cannot push held answers out.
+        () => {
+          for (const oldest of entries.keys()) {
+            if (entries.size <= limit) break;
+            entries.delete(oldest);
+          }
+        },
+        // A refusal or a timeout is not an answer; held, it would refuse every later identical request.
+        () => {
+          if (entries.get(key) === pending) entries.delete(key);
+        },
+      );
       return pending;
     },
     size: () => entries.size,

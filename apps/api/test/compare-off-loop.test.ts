@@ -82,7 +82,11 @@ describe('POST /legends/compare off the request thread', () => {
   let app: FastifyInstance;
   let csrf: { readonly token: string; readonly cookie: string };
 
+  // The in-process reference names profiles by archetype; a developer's .env must not change the route's mode.
+  const naming = process.env['PRL_LEGEND_NAMING'];
+
   before(async () => {
+    delete process.env['PRL_LEGEND_NAMING'];
     app = await buildApp({
       config: loadConfig({
         NODE_ENV: 'test',
@@ -114,6 +118,7 @@ describe('POST /legends/compare off the request thread', () => {
   });
 
   after(async () => {
+    if (naming !== undefined) process.env['PRL_LEGEND_NAMING'] = naming;
     await app.close();
     await closeSharedPool();
   });
@@ -375,6 +380,21 @@ describe('the comparison memo', () => {
     assert.equal(counter.calls(), calls, 'the old refusal dropped the newer entry, so it computed again');
   });
 
+  it('lets no refusal push a held answer out', async () => {
+    const memo = createCompareMemo(2);
+    const counter = counting();
+    const at = (pot: number): CompareRequest => ({ ...BASE, spot: { ...BASE.spot, pot } });
+    await memo.get(at(200), counter.compute);
+    await memo.get(at(201), counter.compute);
+    await assert.rejects(
+      memo.get(at(202), () => Promise.reject(new Error('capped'))),
+      /capped/,
+    );
+    await memo.get(at(200), counter.compute);
+    await memo.get(at(201), counter.compute);
+    assert.equal(counter.calls(), 2, 'a refused request evicted an answer the memo held');
+  });
+
   it('evicts the least recently used answer past its bound', async () => {
     const memo = createCompareMemo(2);
     const counter = counting();
@@ -493,6 +513,11 @@ describe('comparisons on the shared pool', () => {
           ),
         );
         assert.equal(outcomes.filter((outcome) => outcome === 'answered').length, admitted, `size ${size}`);
+        assert.equal(
+          pool.stats().rejected,
+          size + 2 - admitted,
+          `size ${size}: a cap refusal was not counted`,
+        );
         await assert.rejects(
           pool.runCompare({ kind: 'compare', request: cheap(400) }, 1),
           (error: unknown) => {
@@ -501,12 +526,13 @@ describe('comparisons on the shared pool', () => {
             return true;
           },
         );
-        const settled = await Promise.all(
+        await Promise.all(
           Array.from({ length: admitted }, (_, index) =>
             pool.runCompare({ kind: 'compare', request: cheap(500 + index) }),
           ),
+        ).catch((error: unknown) =>
+          assert.fail(`size ${size}: a timed-out comparison kept its slot (${error})`),
         );
-        assert.equal(settled.length, admitted, `size ${size}: a timed-out comparison kept its slot`);
       } finally {
         await pool.close();
       }
