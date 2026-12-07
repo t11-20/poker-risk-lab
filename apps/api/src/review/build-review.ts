@@ -924,13 +924,19 @@ function planAnalysis(
 }
 
 /**
+ * Less than this left counts as none. The pool rounds a task's timeout down to whole ms and Node can fire a
+ * timer up to 1 ms early, so a task cut at the deadline can leave the next one under 2 ms, only to be cut.
+ */
+const MIN_TASK_MS = 2;
+
+/**
  * `timeLeft` is the wall-clock backstop, checked right before the work: null past the deadline, and the
  * rest of the hand gets `analysis: null`. `failed` turns a thrown analysis (including a full queue, an
  * overrun or a dead thread) into one null decision rather than a failed review.
  */
 function timeLeft(request: AnalysisRequest, budget: AnalysisBudget): number | null {
   const remainingMs = budget.deadline - budget.now();
-  if (remainingMs > 0) return remainingMs;
+  if (remainingMs >= MIN_TASK_MS) return remainingMs;
   budget.onSkipped({ sequence: request.sequence, reason: 'the analysis budget was exhausted' });
   return null;
 }
