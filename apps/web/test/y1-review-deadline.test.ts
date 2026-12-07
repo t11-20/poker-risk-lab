@@ -82,6 +82,18 @@ describe('the hand-review deadline covers what the API may spend on it', () => {
           "that setting push the analysis past the client's abort.",
       );
     }
+    // The name proves nothing unless it is the constant held below, not a local of the same name.
+    assert.match(
+      source,
+      /import\s*\{[^}]*\bDEFAULT_ANALYSIS_BUDGET_MS\b(?!\s+as\b)[^}]*\}\s*from\s*'\.\.\/review\/build-review\.ts';/u,
+      'apps/api/src/routes/hands.ts must import DEFAULT_ANALYSIS_BUDGET_MS from ../review/build-review.ts.',
+    );
+    assert.doesNotMatch(
+      source,
+      /\b(?:const|let|var)\s+DEFAULT_ANALYSIS_BUDGET_MS\b/u,
+      'apps/api/src/routes/hands.ts declares its own DEFAULT_ANALYSIS_BUDGET_MS, which shadows the one this ' +
+        'test holds under the client deadline.',
+    );
   });
 
   it('is longer than the analysis budget, one Coach task and the network', () => {
