@@ -154,6 +154,13 @@ describe('loadConfig — invalid values are named', () => {
       1,
       'one value, one problem',
     );
+    for (const low of ['0', '-5', '1000']) {
+      const refused = expectProblem(baseEnv({ MONTE_CARLO_MAX_SAMPLES: low }), 'MONTE_CARLO_MAX_SAMPLES');
+      assert.ok(
+        refused.some((p) => p.includes(`20000 > ${low}`)),
+        `one floor message for ${low}`,
+      );
+    }
     assert.equal(loadConfig(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '20000' })).monteCarloMaxSamples, 20_000);
     expectProblem(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '500001' }), 'MONTE_CARLO_MAX_SAMPLES');
   });

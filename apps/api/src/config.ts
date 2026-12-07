@@ -716,7 +716,9 @@ function checkSignInBudgets(rateLimit: RateLimitConfig, collect: Collector): voi
  */
 function readMonteCarloMaxSamples(env: EnvRecord, collect: Collector): number {
   const fallback = 200_000;
-  const value = readInt(env, 'MONTE_CARLO_MAX_SAMPLES', { min: 1, max: 500_000, fallback }, collect);
+  // No lower bound here, so every value under the floor gets the message that says why.
+  const bounds = { min: Number.NEGATIVE_INFINITY, max: 500_000, fallback };
+  const value = readInt(env, 'MONTE_CARLO_MAX_SAMPLES', bounds, collect);
   if (value < MIN_DEFAULT_SAMPLES) {
     collect.problems.push(
       `MONTE_CARLO_MAX_SAMPLES must be at least ${MIN_DEFAULT_SAMPLES}, got ${value}: every Coach ` +
