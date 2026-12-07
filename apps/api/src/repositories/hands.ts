@@ -24,7 +24,15 @@ import type {
 import { COMMITMENT_VERSION, cardToString } from '@prl/poker-engine';
 import { AppError } from '../errors.ts';
 import { newHandActionId, newHandSeatId } from './ids.ts';
-import { type Db, inOneTransaction, jsonbParam, jsonbParamOrNull, violationError } from './sql.ts';
+import {
+  type Db,
+  inOneTransaction,
+  isTransaction,
+  jsonbParam,
+  jsonbParamOrNull,
+  userLockOrder,
+  violationError,
+} from './sql.ts';
 
 /** 5 board cards + 2 hole cards x 6 seats, from migration 0001. There are no burn cards. */
 export const MAX_PUBLIC_REVEALED_CARDS = 17;
@@ -122,14 +130,15 @@ export interface StartHandInput {
 
 /**
  * Writes the hand and its seats in one transaction, so a partial set of seats is never committed. The
- * board and street are literals because no legal hand starts later.
+ * board and street are literals because no legal hand starts later. Each seat's foreign key holds its
+ * learner's row until commit, so seats go in `userLockOrder`, as `enrolments.lockLearners` locks them.
  */
 export async function start(handle: Db, input: StartHandInput): Promise<HandRow> {
   if (input.seats.length === 0) {
     throw new AppError('internal_error', { logDetail: 'refusing to start a hand with no seats' });
   }
   try {
-    return await inOneTransaction(handle, async (sql) => {
+    return await retryingDeadlock(handle, async (sql) => {
       const rows = await sql<HandRow[]>`
         insert into prl.hands (
           id, room_id, hand_number, button_seat, config,
@@ -150,7 +159,7 @@ export async function start(handle: Db, input: StartHandInput): Promise<HandRow>
         throw new AppError('internal_error', { logDetail: 'hand insert returned no row' });
       }
 
-      for (const seat of input.seats) {
+      for (const seat of inUserLockOrder(input.seats)) {
         await sql`
           insert into prl.hand_seats (
             id, hand_id, seat, user_id, is_bot, starting_stack, hole_cards, net_result, status, showed_down
@@ -254,7 +263,18 @@ export function abandonInterruptedHands(
   roomId: string,
   reason = 'interrupted-by-restart',
 ): Promise<readonly AbandonedHand[]> {
-  return inOneTransaction(handle, async (sql) => {
+  return retryingDeadlock(handle, async (sql) => {
+    // Erasure locks a learner, then their seats in its own scan order, and this sweep holds seats
+    // across hands. Holding the learners first leaves an erasure nothing of ours to wait on.
+    const seated = await sql<{ user_id: string }[]>`
+      select distinct s.user_id
+        from prl.hand_seats s
+        join prl.hands h on h.id = s.hand_id
+       where h.room_id = ${roomId} and h.completed_at is null and s.user_id is not null
+    `;
+    for (const userId of seated.map((row) => row.user_id).sort(userLockOrder)) {
+      await sql`select id from prl.users where id = ${userId} for key share`;
+    }
     const abandoned = await sql<{ id: string; room_id: string; hand_number: number }[]>`
       update prl.hands
          set street = 'complete',
@@ -433,7 +453,7 @@ export interface CompleteHandInput {
 export async function complete(handle: Db, input: CompleteHandInput): Promise<HandRow> {
   assertRevealIsSafe(input.result.reveal);
   try {
-    return await inOneTransaction(handle, async (sql) => {
+    return await retryingDeadlock(handle, async (sql) => {
       const rows = await sql<HandRow[]>`
         update prl.hands
            set street = 'complete',
@@ -735,4 +755,32 @@ function holeCardsFrom(value: unknown): readonly string[] | null {
   if (value === null || value === undefined) return null;
   const cards = cardNotationArray(value);
   return cards.length === 2 ? cards : null;
+}
+
+function inUserLockOrder<T extends { readonly userId: string | null }>(seats: readonly T[]): T[] {
+  // A bot or detached seat locks no learner, so where it goes does not matter.
+  return [...seats].sort((a, b) => userLockOrder(a.userId ?? '', b.userId ?? ''));
+}
+
+const DEADLOCK_DETECTED = '40P01';
+/**
+ * The victim's abort lets the other side commit, so a second attempt queues behind it. A third covers
+ * one more locker arriving meanwhile; past that the cause is not a race, and the error is the answer.
+ */
+const DEADLOCK_ATTEMPTS = 3;
+
+/**
+ * The archive's own transaction is retried when Postgres picks it as a deadlock victim, which commits
+ * nothing, so the hand is not lost. A caller's transaction is already aborted, so it is not retried.
+ */
+async function retryingDeadlock<T>(handle: Db, fn: (sql: Db) => Promise<T>): Promise<T> {
+  if (isTransaction(handle)) return fn(handle);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await inOneTransaction(handle, fn);
+    } catch (error) {
+      const code: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : null;
+      if (code !== DEADLOCK_DETECTED || attempt >= DEADLOCK_ATTEMPTS) throw error;
+    }
+  }
 }

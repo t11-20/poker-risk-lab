@@ -42,6 +42,15 @@ export async function inOneTransaction<T>(handle: Db, fn: (handle: Db) => Promis
 }
 
 /**
+ * The one order any transaction locks several `prl.users` rows in, so two of them never wait on each
+ * other in a cycle. Code-unit order rather than the database collation, so every caller sorts alike.
+ */
+export function userLockOrder(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+/**
  * Runs `fn` in a savepoint so a failing statement does not abort an enclosing transaction.
  *
  * Translating a violation recovers the error, not the transaction. After any failed statement
