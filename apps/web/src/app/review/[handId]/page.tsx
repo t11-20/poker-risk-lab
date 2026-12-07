@@ -15,7 +15,7 @@ import { API_PATHS, apiGet, EXPENSIVE_READ_TIMEOUT_MS, safeFetch } from '../../.
 import { endingChipFor } from '../../../lib/hand-ending.ts';
 import { buildHandReplay } from '../../../lib/hand-replay.ts';
 import { formatTimestamp } from '../../../lib/lab-labels.ts';
-import { legendHandReviewHref } from '../../../lib/legend-links.ts';
+import { legendHandReviewHref, legendsCanCompare } from '../../../lib/legend-links.ts';
 import { netWord } from '../../../lib/net-words.ts';
 import { decisionCount } from '../../../lib/replay-steps.ts';
 import {
@@ -227,11 +227,8 @@ export default async function HandReviewPage({
 
       <nav className="prl-page-nav" aria-label="Hand history">
         <a href="/review">All hands</a>
-        {/* Only a hand of the reader's own (no sample fallback there) that it can compare: a bot played and
-            the hand was not interrupted, the two refusals this page can see. */}
-        {data.state === 'live' &&
-        review.hand.interrupted !== true &&
-        review.seats.some((seat) => seat.isBot) ? (
+        {/* Only a hand of the reader's own (no sample fallback there) that the Legends review can compare. */}
+        {data.state === 'live' && legendsCanCompare(review) ? (
           <a href={legendHandReviewHref(handId)}>{`Review hand ${review.hand.handNumber} in Legends`}</a>
         ) : null}
         <a href="/lab">Scenario Lab</a>

@@ -3,7 +3,7 @@
  * pulls the fixtures into a client bundle and imports through `@/`, which `node --test` cannot resolve.
  */
 
-import type { LegendDifficulty } from '@prl/contracts';
+import type { HandReviewResponse, LegendDifficulty } from '@prl/contracts';
 
 export type SearchParams = Readonly<Record<string, string | string[] | undefined>>;
 
@@ -22,6 +22,11 @@ export const LEGENDS_COMPARE_PATH = '/legends/compare';
 export const LEGENDS_HAND_REVIEW_PATH = '/legends/hand-review';
 /** Read by the hand-review page, built by every link to one hand there. */
 export const HAND_REVIEW_PARAM = 'hand';
+
+/** The two refusals a hand's own review can see: an interrupted hand, and one no bot played. */
+export function legendsCanCompare(review: HandReviewResponse): boolean {
+  return review.hand.interrupted !== true && review.seats.some((seat) => seat.isBot);
+}
 
 export function legendHandReviewHref(handId: string): string {
   return `${LEGENDS_HAND_REVIEW_PATH}?${HAND_REVIEW_PARAM}=${encodeURIComponent(handId)}`;
