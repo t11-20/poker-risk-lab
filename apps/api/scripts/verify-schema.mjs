@@ -13,6 +13,14 @@ import postgres from 'postgres';
 
 const SCHEMA = 'prl';
 
+// Copied from migrate.mjs, as enrolments.mjs does: its tests run a lone copy of migrate.mjs, so it
+// cannot import a sibling module.
+function redact(value) {
+  return String(value ?? '')
+    .replace(/\b(?:postgres|postgresql):\/\/\S*/gi, 'postgres://[redacted]')
+    .replace(/\bpassword=[^\s&;'"]*/gi, 'password=[redacted]');
+}
+
 // Mirrors src/rooms/bot-profile.ts.
 const PERSISTABLE_BOT_PROFILES = [...PROFILES.map((profile) => profile.naming.id), 'unknown'];
 
@@ -128,13 +136,22 @@ if (url === undefined || url === '') {
   process.exit(1);
 }
 
-const sql = postgres(url, {
-  max: 1,
-  connect_timeout: 10,
-  idle_timeout: 2,
-  // postgres.js writes notices to stdout, in the middle of the findings.
-  onnotice: () => undefined,
-});
+// postgres() parses the URL at once, and Node's ERR_INVALID_URL carries the whole string, password
+// included, in `input`. Only the code and the redacted message are printed.
+let sql;
+try {
+  sql = postgres(url, {
+    max: 1,
+    connect_timeout: 10,
+    idle_timeout: 2,
+    // postgres.js writes notices to stdout, in the middle of the findings.
+    onnotice: () => undefined,
+  });
+} catch (error) {
+  const code = typeof error?.code === 'string' ? `${error.code}: ` : '';
+  console.error(`DATABASE_URL was refused: ${code}${redact(error?.message ?? String(error))}`);
+  process.exit(1);
+}
 
 const failures = [];
 const notes = [];
@@ -519,7 +536,7 @@ try {
     );
   }
 } catch (error) {
-  fail('script', error instanceof Error ? error.message : String(error));
+  fail('script', redact(error instanceof Error ? error.message : String(error)));
 } finally {
   await sql.end({ timeout: 5 });
 }
