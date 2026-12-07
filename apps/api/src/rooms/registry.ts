@@ -7,8 +7,9 @@
  * The room record and members are cached here so a state frame costs no query. Writes persist first,
  * then update memory. Archive writes are serialised per room, and a failed one is logged while play
  * continues, so a hand can be missing from the history.
- * A room with no socket, no hand and no queued write for `IDLE_ROOM_RELEASE_MS` is released: dropped from
- * memory with its lease, as a restart would, and re-opened from the durable roster on the next touch.
+ * A room with no socket, no hand and no queued write for `IDLE_ROOM_RELEASE_MS`, whose seats and stacks
+ * the roster still holds, is released: dropped from memory with its lease, as a restart would, and
+ * re-opened from the durable roster by the next hello or `ensureOpen`.
  */
 
 import type { RoomMember, RoomSummary } from '@prl/contracts';
@@ -323,11 +324,14 @@ export class LiveRoom {
   private readonly now: () => number;
   /** Counted per room, not per member: an owner off the roster still holds a socket `require` admits. */
   private sockets = 0;
-  /** Writes queued on either chain. A re-open before they land reads stale stacks and open hand rows. */
+  /**
+   * Archive and seat writes still queued. A re-open before they land would read open hand rows, stale
+   * stacks and the seat of a player who has left.
+   */
   private pendingWrites = 0;
   /**
-   * Set by a failed write. Its hand row stays open, and a re-open would count it `interrupted_by_restart`
-   * with no restart, so the room stays live until one, as it did before rooms were released.
+   * Set by a failed archive or seat write, and kept until a restart: a re-open would count the open hand
+   * row `interrupted_by_restart` with no restart, or re-take the chair whose release was not written.
    */
   private writeFailed = false;
   /** The last socket change, table notice or `require`. Set at build, so a room outlives its first sweep. */
@@ -486,7 +490,6 @@ export class LiveRoom {
     this.activeAt = this.now();
   }
 
-  /** True when releasing this room loses nothing a re-open from the database does not restore. */
   idleFor(graceMs: number): boolean {
     return (
       !this.record.closed &&
@@ -495,6 +498,22 @@ export class LiveRoom {
       this.pendingWrites === 0 &&
       !this.table.handInProgress &&
       this.now() - this.activeAt >= graceMs
+    );
+  }
+
+  /**
+   * A rebuy sits with the starting stack while its row holds 0 until a hand settles. Releasing the room
+   * during that gap would lose the rebuy.
+   */
+  matchesSeatedRoster(rows: readonly roomsRepository.RoomMemberRow[]): boolean {
+    const seats = this.table.snapshot().seats;
+    const byUser = new Map(seats.map((seat) => [seat.userId, seat]));
+    return (
+      rows.length === seats.length &&
+      rows.every((row) => {
+        const seat = byUser.get(row.user_id);
+        return seat !== undefined && seat.seat === row.seat && seat.stack === row.stack;
+      })
     );
   }
 
@@ -1647,22 +1666,45 @@ export class RoomRegistry {
   /** Re-armed from inside the tick, like the heartbeat. Stops when the last room goes. */
   private armIdleSweep(): void {
     if (this.idleSweepTask !== null || this.shuttingDown || this.rooms.size === 0) return;
-    this.idleSweepTask = this.clock.schedule(IDLE_ROOM_SWEEP_MS, () => {
-      this.idleSweepTask = null;
-      this.releaseIdleRooms();
-      this.armIdleSweep();
+    const task = this.clock.schedule(IDLE_ROOM_SWEEP_MS, () => {
+      void this.releaseIdleRooms().finally(() => {
+        if (this.idleSweepTask !== task) return;
+        this.idleSweepTask = null;
+        this.armIdleSweep();
+      });
     });
+    this.idleSweepTask = task;
   }
 
   /**
-   * Synchronous, so a hello either attaches first or finds no room and re-opens it from the roster.
+   * Re-checked after the roster read in one synchronous turn, so a hello either attaches first or finds
+   * no room and re-opens it, and anything that recently touched the room keeps it.
    * A room re-taking its seats is skipped. `opening` settles in the turn `rooms.set` runs, so needs no check.
    */
-  private releaseIdleRooms(): void {
+  private async releaseIdleRooms(): Promise<void> {
+    const releasable = (roomId: string, room: LiveRoom): boolean =>
+      this.rooms.get(roomId) === room && !this.ensuring.has(roomId) && room.idleFor(this.idleReleaseMs);
+    const idle = [...this.rooms].filter(([roomId, room]) => releasable(roomId, room));
+    if (idle.length === 0) return;
+    let roster: readonly roomsRepository.RoomMemberRow[];
+    try {
+      roster = await this.store.membersOfRooms(idle.map(([roomId]) => roomId));
+    } catch {
+      // Kept, which is safe; the next sweep reads again.
+      return;
+    }
+    // Shutdown releases leases only after its drain, and a room it has not closed yet is still idle.
     if (this.shuttingDown) return;
-    for (const [roomId, room] of [...this.rooms]) {
-      if (this.ensuring.has(roomId)) continue;
-      if (room.idleFor(this.idleReleaseMs)) this.close(roomId);
+    const seatedByRoom = new Map<string, roomsRepository.RoomMemberRow[]>();
+    for (const row of roster) {
+      if (row.seat === null) continue;
+      const seated = seatedByRoom.get(row.room_id);
+      if (seated === undefined) seatedByRoom.set(row.room_id, [row]);
+      else seated.push(row);
+    }
+    for (const [roomId, room] of idle) {
+      if (!releasable(roomId, room)) continue;
+      if (room.matchesSeatedRoster(seatedByRoom.get(roomId) ?? [])) this.close(roomId);
     }
   }
 }

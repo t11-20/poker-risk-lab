@@ -97,13 +97,15 @@ function memberRow(roomId: string, userId: string, seat: number | null, stack: n
   };
 }
 
-/** Every room is owned by OWNER (seat 0) with MEMBER at seat 1. Seat writes are recorded, not applied. */
 interface Fakes {
   readonly store: RoomStore;
   readonly writes: string[];
   readonly members: Map<string, RoomMemberRow>;
   readonly rows: Map<string, RoomRow>;
+  holdRoomRead: { readonly roomId: string; readonly promise: Promise<void> } | null;
   holdMemberOf: { promise: Promise<void>; release: () => void } | null;
+  holdRoster: { promise: Promise<void>; release: () => void } | null;
+  holdUnseat: { promise: Promise<void>; release: () => void } | null;
   failUnseat: boolean;
 }
 
@@ -115,15 +117,24 @@ function fakeStore(): Fakes {
     writes,
     members,
     rows,
+    holdRoomRead: null,
     holdMemberOf: null,
+    holdRoster: null,
+    holdUnseat: null,
     failUnseat: false,
     store: {
       create: () => Promise.reject(new Error('not used')),
-      byId: (roomId) => Promise.resolve(rows.get(roomId) ?? null),
+      byId: async (roomId) => {
+        if (fakes.holdRoomRead?.roomId === roomId) await fakes.holdRoomRead.promise;
+        return rows.get(roomId) ?? null;
+      },
       byInviteCode: () => Promise.resolve(null),
       listForUser: () => Promise.resolve([]),
-      membersOfRooms: (roomIds) =>
-        Promise.resolve([...members.values()].filter((member) => roomIds.includes(member.room_id))),
+      membersOfRooms: async (roomIds) => {
+        const roster = [...members.values()].filter((member) => roomIds.includes(member.room_id));
+        if (fakes.holdRoster !== null) await fakes.holdRoster.promise;
+        return roster;
+      },
       memberOf: async (roomId, userId) => {
         if (fakes.holdMemberOf !== null) await fakes.holdMemberOf.promise;
         return members.get(`${roomId}|${userId}`) ?? null;
@@ -131,12 +142,23 @@ function fakeStore(): Fakes {
       addMember: () => Promise.reject(new Error('not used')),
       seatMember: (roomId, userId, seat) => {
         writes.push(`seat ${roomId} ${userId} ${seat}`);
-        return Promise.resolve(`mem_${roomId}_${userId}`);
+        const key = `${roomId}|${userId}`;
+        const row = members.get(key);
+        assert.ok(row !== undefined);
+        members.set(key, { ...row, seat });
+        return Promise.resolve(row.id);
       },
       recordFirstSit: () => Promise.resolve(true),
-      unseatMember: (roomId, userId) => {
+      unseatMember: async (roomId, userId) => {
         writes.push(`unseat ${roomId} ${userId}`);
-        return fakes.failUnseat ? Promise.reject(new Error('the database is gone')) : Promise.resolve();
+        const key = `${roomId}|${userId}`;
+        const row = members.get(key);
+        if (row !== undefined) members.set(key, { ...row, seat: null });
+        if (fakes.holdUnseat !== null) await fakes.holdUnseat.promise;
+        if (fakes.failUnseat) {
+          if (row !== undefined) members.set(key, row);
+          throw new Error('the database is gone');
+        }
       },
       removeMember: (roomId, userId) => {
         writes.push(`remove ${roomId} ${userId}`);
@@ -441,6 +463,51 @@ describe('a room nobody is attached to', () => {
 });
 
 describe('a room a request or a failed write holds', () => {
+  it('keeps a rebuy until the starting stack is recorded by a settled hand', async () => {
+    const test = harness();
+    const roomId = 'room_idle0017';
+    const key = `${roomId}|${MEMBER}`;
+    persistRoom(test.fakes, roomId, { memberSeat: null });
+    test.fakes.members.set(key, memberRow(roomId, MEMBER, null, 0));
+    const room = await test.registry.ensureOpen(roomId);
+    await test.registry.sitAtTable(roomId, { userId: MEMBER, displayName: MEMBER }, 1);
+    assert.equal(test.fakes.members.get(key)?.stack, 0);
+    assert.equal(seatsOf(test, roomId).find(({ userId }) => userId === MEMBER)?.stack, 1_000);
+
+    await pass(test, 2 * GRACE_AND_SWEEP);
+    assert.equal(test.registry.get(roomId), room, 'release would lose the rebought stack');
+    await foldOneHand(test, roomId);
+    const seats = seatsOf(test, roomId);
+    await pass(test, GRACE_AND_SWEEP);
+    assert.equal(test.registry.get(roomId), null);
+    welcomed(await hello(test, MEMBER, roomId));
+    assert.deepEqual(seatsOf(test, roomId), seats);
+  });
+
+  it('waits for a seat release to finish and re-opens without the freed seat', async () => {
+    const test = harness();
+    const roomId = 'room_idle0018';
+    persistRoom(test.fakes, roomId);
+    const room = await test.registry.ensureOpen(roomId);
+    const write = held();
+    test.fakes.holdUnseat = write;
+    const standing = test.registry.standFromTable(roomId, MEMBER);
+    try {
+      await flush();
+      // The matching roster alone cannot tell whether the write promise has settled.
+      assert.equal(test.fakes.members.get(`${roomId}|${MEMBER}`)?.seat, null);
+      assert.equal(room?.table.seatOf(MEMBER), null);
+      await pass(test, 2 * GRACE_AND_SWEEP);
+      assert.equal(test.registry.get(roomId), room, 'released before the seat write finished');
+    } finally {
+      write.release();
+      await standing;
+    }
+    await pass(test, GRACE_AND_SWEEP);
+    assert.equal(test.registry.size, 0, 'kept after the seat write finished');
+    assert.equal(welcomed(await hello(test, MEMBER, roomId)).seat, null);
+  });
+
   it('is not released under a sit that is waiting on the database', async () => {
     const test = harness();
     persistRoom(test.fakes, 'room_idle0011', { memberSeat: null });
@@ -496,6 +563,95 @@ describe('a room a request or a failed write holds', () => {
 });
 
 describe('a released room', () => {
+  it('does not open for erasure, and evicts a learner from the same room after it re-opens', async () => {
+    const test = harness();
+    const roomId = 'room_idle0019';
+    persistRoom(test.fakes, roomId);
+    const previous = await test.registry.ensureOpen(roomId);
+    await pass(test, GRACE_AND_SWEEP);
+    assert.equal(test.registry.size, 0);
+
+    await test.registry.evictErasedUser('usr_observer');
+    assert.equal(test.registry.size, 0);
+    assert.equal(test.lease.acquired.length, 1);
+    welcomed(await hello(test, OWNER, roomId));
+    const current = test.registry.get(roomId);
+    assert.ok(current !== null && current !== previous);
+    assert.equal(current.table.seatOf(MEMBER), 1);
+
+    // Account deletion commits before eviction, so this learner is already off the durable roster.
+    test.fakes.members.delete(`${roomId}|${MEMBER}`);
+    await test.registry.evictErasedUser(MEMBER);
+    assert.equal(current.member(MEMBER), null);
+    assert.equal(current.table.seatOf(MEMBER), null);
+
+    test.fakes.rows.set(roomId, { ...roomRow(roomId), status: 'closed', closed_at: NOW });
+    test.fakes.members.delete(`${roomId}|${OWNER}`);
+    await test.registry.evictErasedUser(OWNER);
+    assert.equal(test.registry.get(roomId), null);
+    assert.equal(await test.registry.ensureOpen(roomId), null);
+  });
+
+  it('keeps the same room when a hello arrives during the roster read', async () => {
+    const test = harness();
+    const roomId = 'room_idle0020';
+    persistRoom(test.fakes, roomId);
+    const room = await test.registry.ensureOpen(roomId);
+    const read = held();
+    test.fakes.holdRoster = read;
+    await pass(test, GRACE_AND_SWEEP);
+    assert.equal(test.registry.get(roomId), room);
+    const socket = await hello(test, MEMBER, roomId);
+    assert.equal(welcomed(socket).seat, 1);
+    test.fakes.holdRoster = null;
+    read.release();
+    await flush();
+    assert.equal(test.registry.get(roomId), room);
+    assert.deepEqual(test.lease.released, []);
+  });
+
+  it('does not treat a closed table as an idle candidate', async () => {
+    const test = harness();
+    const roomId = 'room_idle0021';
+    persistRoom(test.fakes, roomId);
+    const room = await test.registry.ensureOpen(roomId);
+    assert.ok(room !== null);
+    room.close();
+    await pass(test, GRACE_AND_SWEEP);
+    assert.equal(room.idleFor(IDLE_ROOM_RELEASE_MS), false);
+    assert.deepEqual(test.lease.released, []);
+    await test.registry.shutdown();
+    assert.equal(test.lease.released.length, 1);
+  });
+
+  it('leaves lease release to shutdown if a roster read finishes during the drain', async () => {
+    const test = harness();
+    const roomId = 'room_idle0022';
+    persistRoom(test.fakes, roomId);
+    const room = await test.registry.ensureOpen(roomId);
+    const rosterRead = held();
+    test.fakes.holdRoster = rosterRead;
+    await pass(test, GRACE_AND_SWEEP);
+
+    const other = roomRow('room_idle0023');
+    const buildingRead = held();
+    test.fakes.holdRoomRead = { roomId: other.id, promise: buildingRead.promise };
+    const building = test.registry.open({ record: recordFromRow(other), recheckClosed: true });
+    const shutdown = test.registry.shutdown();
+    try {
+      rosterRead.release();
+      await flush();
+      assert.equal(test.registry.get(roomId), room, 'the sweep closed the room before shutdown finished');
+      assert.deepEqual(test.lease.released, []);
+    } finally {
+      buildingRead.release();
+      await Promise.all([building, shutdown]);
+    }
+    assert.equal(test.registry.size, 0);
+    assert.equal(test.lease.released.length, 2);
+    assert.equal(test.clock.pending, 0);
+  });
+
   it('re-opens on the next hello with the seats and stacks a settled hand left', async () => {
     const test = harness();
     persistRoom(test.fakes, 'room_idle0005');

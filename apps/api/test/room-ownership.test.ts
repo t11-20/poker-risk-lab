@@ -25,6 +25,7 @@ import {
 import {
   IDLE_ROOM_RELEASE_MS,
   IDLE_ROOM_SWEEP_MS,
+  postgresRoomStore,
   type RoomRecord,
   RoomRegistry,
 } from '../src/rooms/registry.ts';
@@ -148,6 +149,7 @@ function probe(options: { readonly ownership?: RoomOwnership | null } = {}): Pro
     clock,
     metrics,
     random: createSecureRandom(),
+    store: postgresRoomStore(() => recordingSql().sql),
     ownership: options.ownership === undefined ? ownership : options.ownership,
     onProblem: (message, detail) => problems.push({ message, detail }),
   });
@@ -290,6 +292,7 @@ describe('a registry with no ownership behaves exactly as it did before the leas
     await registry.open({ record: record('room_single02') });
     assert.equal(clock.pending, 1, 'a registry with no lease to renew must hold only the idle sweep');
     clock.advance(IDLE_ROOM_RELEASE_MS + IDLE_ROOM_SWEEP_MS);
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(registry.size, 0, 'the idle room was not released');
     assert.equal(clock.pending, 0, 'a registry with no room and no lease must not hold a timer');
     await registry.shutdown();
