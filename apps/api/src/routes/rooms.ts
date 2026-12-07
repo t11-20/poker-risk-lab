@@ -478,6 +478,10 @@ export function createRoomRoutes(options: RoomRoutesOptions = {}): FastifyPlugin
             board: cardsToString(spot.board),
             pot: spot.pot,
             toCall: spot.toCall,
+            // Only when set, so a spot with nothing in yet echoes the bytes it always did.
+            ...((spot.heroCommittedThisStreet ?? 0) > 0
+              ? { heroCommittedThisStreet: spot.heroCommittedThisStreet }
+              : {}),
             heroStack: spot.heroStack,
             opponentStack: spot.opponentStack,
             bigBlind: spot.bigBlind,
@@ -587,7 +591,7 @@ function spotFor(body: CompareBody): HypotheticalSpot {
   };
 }
 
-function spotFromScenario(scenarioId: string): HypotheticalSpot {
+export function spotFromScenario(scenarioId: string): HypotheticalSpot {
   const scenario = scenarioById(scenarioId);
   if (scenario === null) {
     throw new AppError('content_not_found', { logDetail: `unknown scenario "${scenarioId}"` });
@@ -608,6 +612,7 @@ function spotFromScenario(scenarioId: string): HypotheticalSpot {
     street: scenario.street,
     pot,
     toCall: scenario.toCall,
+    heroCommittedThisStreet: committed[hero.seat] ?? 0,
     heroStack: hero.stack,
     opponentStack: opponent?.stack ?? hero.stack,
     bigBlind: scenario.bigBlind,

@@ -43,6 +43,7 @@ import { commitToKnownDeck, createSecureRandom, orderedDeck, redactFor } from '@
 import {
   type AssumedRange,
   buildCoachReport,
+  type CoachInput,
   deriveContestablePot,
   deriveLegalActions,
   expandAssumedRange,
@@ -465,9 +466,15 @@ export interface HypotheticalSpot {
   /** Chips already in the middle, INCLUDING the bet hero is facing. */
   readonly pot: number;
   readonly toCall: number;
+  /** Hero's chips already in this street, inside `pot`. The bet faced is this plus `toCall`. Absent is 0. */
+  readonly heroCommittedThisStreet?: number;
   readonly heroStack: number;
   readonly opponentStack: number;
   readonly bigBlind: number;
+}
+
+function heroCommittedOf(spot: HypotheticalSpot): number {
+  return spot.heroCommittedThisStreet ?? 0;
 }
 
 const HERO_SEAT = 0;
@@ -498,11 +505,16 @@ export function buildHypotheticalState(spot: HypotheticalSpot): HandState {
       logDetail: 'hypothetical spot had a hero card on the board',
     });
   }
-  const priorStreets = spot.pot - spot.toCall;
+  const heroIn = heroCommittedOf(spot);
+  if (!Number.isSafeInteger(heroIn) || heroIn < 0) {
+    throw new AppError('internal_error', { logDetail: `hero's chips in this street were ${heroIn}` });
+  }
+  const betLevel = heroIn + spot.toCall;
+  const priorStreets = spot.pot - spot.toCall - 2 * heroIn;
   if (priorStreets < 0) {
     throw new AppError('invalid_request', {
       fields: { pot: 'must include the bet you are facing, so it cannot be smaller than toCall' },
-      logDetail: `pot ${spot.pot} is smaller than toCall ${spot.toCall}`,
+      logDetail: `pot ${spot.pot} is smaller than toCall ${spot.toCall} and twice hero's ${heroIn} in`,
     });
   }
 
@@ -544,49 +556,66 @@ export function buildHypotheticalState(spot: HypotheticalSpot): HandState {
   );
 
   const heroPrior = Math.floor(priorStreets / 2);
+  const heroBet: LoggedAction | null =
+    heroIn > 0 && spot.street !== 'preflop'
+      ? {
+          sequence: 1,
+          street: spot.street,
+          seat: HERO_SEAT,
+          playerId: 'hero',
+          action: { type: 'bet', to: heroIn },
+          amountPaid: heroIn,
+          betLevelAfter: heroIn,
+          potAfter: priorStreets + heroIn,
+          wasAutomatic: false,
+          actionId: null,
+        }
+      : null;
   const seats: SeatState[] = [
     {
       seat: HERO_SEAT,
       playerId: 'hero',
       stack: spot.heroStack,
-      committedThisStreet: 0,
-      committedTotal: heroPrior,
+      committedThisStreet: heroIn,
+      committedTotal: heroPrior + heroIn,
       holeCards: heroPair,
       status: 'active',
-      lastActedAtBetLevel: null,
+      // A posted blind is not an action, so the big blind keeps its option to raise.
+      lastActedAtBetLevel: heroBet === null ? null : heroIn,
       isAllInThisHand: false,
     },
     {
       seat: OPPONENT_SEAT,
       playerId: 'opponent',
       stack: spot.opponentStack,
-      committedThisStreet: spot.toCall,
-      committedTotal: priorStreets - heroPrior + spot.toCall,
+      committedThisStreet: betLevel,
+      committedTotal: priorStreets - heroPrior + betLevel,
       holeCards: [opponentFirst, opponentSecond],
       status: 'active',
-      lastActedAtBetLevel: spot.toCall,
+      lastActedAtBetLevel: betLevel,
       isAllInThisHand: false,
     },
   ];
 
-  // `facingAction` is read off the action log, so the bet hero faces needs an entry.
-  const actions: LoggedAction[] =
-    spot.toCall > 0
-      ? [
-          {
-            sequence: 1,
-            street: spot.street,
-            seat: OPPONENT_SEAT,
-            playerId: 'opponent',
-            action: { type: 'bet', to: spot.toCall },
-            amountPaid: spot.toCall,
-            betLevelAfter: spot.toCall,
-            potAfter: spot.pot,
-            wasAutomatic: false,
-            actionId: null,
-          },
-        ]
-      : [];
+  // `facingAction` is read off the action log, so the bet hero faces needs an entry. With chips in
+  // already, hero bet and was raised after the flop; before it, hero posted and the opponent's chips
+  // are a raise only above the big blind.
+  const opponentBet: LoggedAction | null =
+    spot.toCall === 0 || (heroIn > 0 && spot.street === 'preflop' && betLevel <= spot.bigBlind)
+      ? null
+      : {
+          sequence: heroBet === null ? 1 : 2,
+          street: spot.street,
+          seat: OPPONENT_SEAT,
+          playerId: 'opponent',
+          action: { type: heroIn > 0 ? 'raise' : 'bet', to: betLevel },
+          amountPaid: betLevel,
+          betLevelAfter: betLevel,
+          potAfter: spot.pot,
+          wasAutomatic: false,
+          actionId: null,
+        };
+  const actions: LoggedAction[] = [heroBet, opponentBet].filter((entry) => entry !== null);
 
   return {
     handId: 'hand_hypothetical',
@@ -611,8 +640,8 @@ export function buildHypotheticalState(spot: HypotheticalSpot): HandState {
     deckSalts: commitment.secret.salts,
     commitment: commitment.commitment,
     toAct: HERO_SEAT,
-    betLevel: spot.toCall,
-    lastFullRaiseBetLevel: spot.toCall,
+    betLevel,
+    lastFullRaiseBetLevel: betLevel,
     lastFullRaiseIncrement: Math.max(spot.toCall, spot.bigBlind),
     potFromPreviousStreets: priorStreets,
     forcedBets: [],
@@ -677,6 +706,7 @@ export function compareRequestKey(request: CompareRequest): string {
     street: spot.street,
     pot: spot.pot,
     toCall: spot.toCall,
+    heroCommittedThisStreet: heroCommittedOf(spot),
     heroStack: spot.heroStack,
     opponentStack: spot.opponentStack,
     bigBlind: spot.bigBlind,
@@ -780,12 +810,17 @@ export function compareProfilesOnSpot(request: CompareRequest): CompareProfilesR
 }
 
 function coachReportFor(request: CompareRequest): CoachReport {
+  return buildCoachReport(compareCoachInput(request));
+}
+
+export function compareCoachInput(request: CompareRequest): CoachInput {
   const spot = request.spot;
+  const heroCommittedThisStreet = heroCommittedOf(spot);
   const range = opponentRangeFor(request);
-  const opponentStacks = opponentsAtBetLevel({ toCall: spot.toCall, heroCommittedThisStreet: 0 }, [
+  const opponentStacks = opponentsAtBetLevel({ toCall: spot.toCall, heroCommittedThisStreet }, [
     spot.opponentStack,
   ]);
-  return buildCoachReport({
+  return {
     heroCards: spot.heroCards,
     board: spot.board,
     street: spot.street,
@@ -795,24 +830,23 @@ function coachReportFor(request: CompareRequest): CoachReport {
     contestablePot: deriveContestablePot({
       pot: spot.pot,
       toCall: spot.toCall,
-      heroCommittedThisStreet: 0,
+      heroCommittedThisStreet,
       heroStack: spot.heroStack,
       opponentStacks,
     }),
     toCall: spot.toCall,
-    // Earlier streets land in `pot`, so hero has nothing out on this street.
-    heroCommittedThisStreet: 0,
+    heroCommittedThisStreet,
     heroStack: spot.heroStack,
     opponentStacks,
     bigBlind: spot.bigBlind,
     // No `HandState` to ask, so derived.
     legalActions: deriveLegalActions({
       toCall: spot.toCall,
-      heroCommittedThisStreet: 0,
+      heroCommittedThisStreet,
       heroStack: spot.heroStack,
       opponentStacks,
     }),
-  });
+  };
 }
 
 /** Only the bounds of `top:NN` are checked here; the range is expanded against the dead cards later. */

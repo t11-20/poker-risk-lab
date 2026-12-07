@@ -13,11 +13,9 @@ import { ApiRequestError } from '../src/lib/api.ts';
 import {
   decideScenarioComparison,
   parseCompareTarget,
-  SCENARIO_NOT_YET_SENTENCE,
   SCENARIO_UNAVAILABLE_SENTENCES,
   scenarioCaveats,
 } from '../src/lib/compare-scenario.ts';
-import { heroHasChipsInThisStreet } from '../src/lib/lab-compare-link.ts';
 import type { CompareSituation, ComparisonOutcome } from '../src/lib/legends-data.ts';
 import {
   type FetchCall,
@@ -63,18 +61,19 @@ describe('which scenario a compare link names', () => {
     assert.deepEqual(parseCompareTarget(undefined), { kind: 'sample' });
   });
 
-  it('names the scenario for every id in the catalogue, and says which it cannot compare yet', () => {
+  it('names the scenario for every id in the catalogue, hero’s chips in this street or not', () => {
     let named = 0;
-    let notYet = 0;
+    let heroIn = 0;
     for (const scenario of scenarios()) {
       const target = parseCompareTarget(scenario.id);
-      assert.equal(target.kind, heroHasChipsInThisStreet(scenario) ? 'notYet' : 'scenario', scenario.id);
+      assert.equal(target.kind, 'scenario', scenario.id);
       assert.equal('scenario' in target ? target.scenario.id : null, scenario.id);
-      if (target.kind === 'notYet') notYet += 1;
-      else named += 1;
+      named += 1;
+      const hero = scenario.seats.find((seat) => seat.isHero === true);
+      if ((scenario.committedThisStreet?.[hero?.seat ?? -1] ?? 0) > 0) heroIn += 1;
     }
     assert.ok(named >= 30, `only ${named} scenario(s) read; a sweep of nothing is not a pass`);
-    assert.ok(notYet >= 1, 'no scenario the comparison cannot price yet was reached');
+    assert.ok(heroIn >= 1, 'no scenario with hero’s chips already in was reached');
   });
 
   for (const [shape, raw] of [
@@ -277,7 +276,7 @@ function situation(html: string): string {
   return start < 0 ? '' : html.slice(start, html.indexOf('</section>', start));
 }
 
-const live = (spot: CompareSituation | undefined): CompareAnswer =>
+const live = (spot: CompareProfilesResponse['spot']): CompareAnswer =>
   json(200, spot === undefined ? COMPARE_FIXTURE : { ...COMPARE_FIXTURE, spot });
 
 describe('what the comparison request carries', () => {
@@ -367,43 +366,19 @@ describe('what the compare page draws', () => {
     assert.ok(!drawn.includes('This is the Lab scenario'), 'the sample is named as a scenario');
   });
 
-  it('says plainly that a scenario with hero’s chips already in cannot be compared yet, and asks nothing', async () => {
+  it('compares a scenario with hero’s chips already in, and keeps it through both forms', async () => {
     const id = 'rk-high-spr-same-top-pair';
-    const notYet = scenarioById(id);
-    assert.ok(notYet !== null && heroHasChipsInThisStreet(notYet), `${id} no longer has hero's chips in`);
-    const { html, posts } = await renderCompare({ scenario: id }, () => live(ECHOED));
-    assert.equal(posts.length, 0, 'a comparison was requested for a spot it cannot price yet');
-    assert.equal(situation(html), '', 'a spot was drawn');
-    assert.ok(
-      html.includes('<p class="prl-callout__title">This scenario cannot be compared yet</p>'),
-      'no heading says so',
+    const { html, posts } = await renderCompare({ scenario: id }, () =>
+      live({ ...ECHOED, heroCommittedThisStreet: 55 }),
     );
-    assert.ok(html.includes(`<p>${SCENARIO_NOT_YET_SENTENCE}</p>`), 'the sentence is missing');
-    assert.ok(
-      html.includes(`<a href="/lab/${id}">Back to ${notYet.title}</a>`),
-      'no way back to the scenario',
-    );
-  });
-
-  it('names no styles as asked for, promises no analysis and offers no form that repeats the refusal', async () => {
-    const seven = [
-      'calling-station',
-      'volume-grinder',
-      'patient-technician',
-      'disciplined-specialist',
-      'vocal-aggressor',
-      'adaptive-exploiter',
-      'range-narrator',
-    ].join(',');
-    const id = 'rk-high-spr-same-top-pair';
-    const { html, posts } = await renderCompare({ scenario: id, profiles: seven }, () => live(ECHOED));
-    assert.equal(posts.length, 0);
-    assert.ok(!html.includes('were asked for'), 'a notice says styles were asked for, and nothing was');
-    assert.ok(
-      !html.includes('The analysis below'),
-      'the standfirst promises an analysis the page does not draw',
-    );
-    assert.ok(!html.includes(`value="${id}"`), 'a form resubmits the scenario it cannot compare');
+    assert.equal(posts.length, 1, 'no comparison was requested for it');
+    const body = posts[0]?.body as Record<string, unknown>;
+    assert.equal(body['scenarioId'], id);
+    const drawn = situation(html);
+    for (const part of ECHOED_DRAWN) assert.ok(drawn.includes(part), `the echoed spot is not drawn: ${part}`);
+    assert.ok(!html.includes('cannot be compared yet'), 'the page still refuses it');
+    const carried = html.match(new RegExp(`<input[^>]*name="scenario"[^>]*value="${id}"`, 'gu')) ?? [];
+    assert.equal(carried.length, 2, 'a form drops the scenario');
   });
 
   it('promises the analysis only where it draws one', async () => {
@@ -419,13 +394,6 @@ describe('what the compare page draws', () => {
     const { html, posts } = await renderCompare({ scenario: REAL_ID }, missing);
     assert.equal(posts.length, 1);
     assert.ok(html.includes('<h1>Page not found</h1>'), 'not the not-found body');
-  });
-
-  it('says why in one sentence that it cannot compare yet, because of hero’s chips', () => {
-    assert.match(
-      SCENARIO_NOT_YET_SENTENCE,
-      /^This scenario cannot be compared yet, because the comparison does not yet count the chips you have already put in on this street\.$/u,
-    );
   });
 
   for (const raw of ['no-such-scenario', 'flop-flush-draw-price', 'FL-BAD']) {

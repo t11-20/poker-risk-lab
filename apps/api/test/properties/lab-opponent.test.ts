@@ -8,10 +8,11 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { content } from '@prl/content';
 import type { Scenario } from '@prl/contracts';
-import { createSecureRandom } from '@prl/poker-engine';
+import { createSecureRandom, parseCards } from '@prl/poker-engine';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../../src/app.ts';
 import { loadConfig } from '../../src/config.ts';
+import { compareProfilesOnSpot } from '../../src/rooms/bots.ts';
 import type { RoomStore } from '../../src/rooms/registry.ts';
 import { RoomRegistry } from '../../src/rooms/registry.ts';
 import { createManualClock } from '../../src/rooms/timers.ts';
@@ -91,24 +92,49 @@ function bettors(scenario: Scenario) {
 
 describe('property P04: a Lab spot is priced against the live seat that made the bet', () => {
   it('every shipped scenario compares against a seat still in that has out what hero must match, as the same spot given by hand does (proved (exhaustive over every shipped scenario))', async () => {
-    const reach = { scenarios: 0, withFoldedSeats: 0, foldedBeforeBettor: 0 };
+    const reach = { scenarios: 0, withFoldedSeats: 0, foldedBeforeBettor: 0, heroIn: 0 };
     for (const scenario of content().scenarios) {
       const hero = scenario.seats.find((seat) => seat.isHero === true);
       assert.ok(hero !== undefined, scenario.id);
       const chips = Object.values(scenario.committedThisStreet ?? {}).reduce((sum, value) => sum + value, 0);
+      const heroIn = scenario.committedThisStreet?.[hero.seat] ?? 0;
+      // A request's situation cannot carry hero's chips in this street, so that spot is built in process,
+      // which `compare-off-loop.test.ts` holds to the route's bytes.
+      const inProcess = (opponentStack: number): string =>
+        JSON.stringify(
+          compareProfilesOnSpot({
+            spot: {
+              heroCards: parseCards(hero.holeCards ?? ''),
+              board: parseCards(scenario.board),
+              street: scenario.street,
+              pot: scenario.potBeforeStreet + chips,
+              toCall: scenario.toCall,
+              heroCommittedThisStreet: heroIn,
+              heroStack: hero.stack,
+              opponentStack,
+              bigBlind: scenario.bigBlind,
+            },
+            profileIds: ['calling-station'],
+            difficulty: 'educational',
+            trials: 1,
+            namingMode: 'archetype',
+          }).analysis,
+        );
       const byHand = async (opponentStack: number): Promise<string> =>
-        analysisFor({
-          situation: {
-            heroCards: hero.holeCards,
-            board: scenario.board === '' ? undefined : scenario.board,
-            street: scenario.street,
-            pot: scenario.potBeforeStreet + chips,
-            toCall: scenario.toCall,
-            heroStack: hero.stack,
-            opponentStack,
-            bigBlind: scenario.bigBlind,
-          },
-        });
+        heroIn > 0
+          ? inProcess(opponentStack)
+          : analysisFor({
+              situation: {
+                heroCards: hero.holeCards,
+                board: scenario.board === '' ? undefined : scenario.board,
+                street: scenario.street,
+                pot: scenario.potBeforeStreet + chips,
+                toCall: scenario.toCall,
+                heroStack: hero.stack,
+                opponentStack,
+                bigBlind: scenario.bigBlind,
+              },
+            });
       const live = bettors(scenario);
       assert.ok(live.length > 0, `${scenario.id}: no seat still in has out what hero must match`);
       const expected = await Promise.all(live.map((seat) => byHand(seat.stack)));
@@ -121,9 +147,11 @@ describe('property P04: a Lab spot is priced against the live seat that made the
       reach.scenarios += 1;
       if (scenario.seats.some((seat) => seat.folded === true)) reach.withFoldedSeats += 1;
       if (firstOther?.folded === true) reach.foldedBeforeBettor += 1;
+      if (heroIn > 0) reach.heroIn += 1;
     }
     assert.ok(reach.scenarios >= 30, `scenarios: ${reach.scenarios}, floor 30`);
     assert.ok(reach.withFoldedSeats >= 3, `with a folded seat: ${reach.withFoldedSeats}, floor 3`);
+    assert.ok(reach.heroIn >= 5, `with hero's chips in this street: ${reach.heroIn}, floor 5`);
     assert.ok(
       reach.foldedBeforeBettor >= 1,
       `a folded seat listed before the bettor: ${reach.foldedBeforeBettor}, floor 1`,

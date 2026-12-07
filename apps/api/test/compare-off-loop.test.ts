@@ -287,6 +287,13 @@ describe('the comparison memo', () => {
     assert.equal(second, first);
   });
 
+  it('keys a spot with nothing in yet the same whether it says 0 or nothing', () => {
+    assert.equal(
+      compareRequestKey({ ...BASE, spot: { ...BASE.spot, heroCommittedThisStreet: 0 } }),
+      compareRequestKey(BASE),
+    );
+  });
+
   it('misses when any one keyed field changes alone, and keys every field', async () => {
     const spot = BASE.spot;
     const changed: readonly (readonly [string, CompareRequest])[] = [
@@ -295,6 +302,7 @@ describe('the comparison memo', () => {
       ['street', { ...BASE, spot: { ...spot, street: 'turn' } }],
       ['pot', { ...BASE, spot: { ...spot, pot: 211 } }],
       ['toCall', { ...BASE, spot: { ...spot, toCall: 179 } }],
+      ['heroCommittedThisStreet', { ...BASE, spot: { ...spot, heroCommittedThisStreet: 5 } }],
       ['heroStack', { ...BASE, spot: { ...spot, heroStack: 701 } }],
       ['opponentStack', { ...BASE, spot: { ...spot, opponentStack: 701 } }],
       ['bigBlind', { ...BASE, spot: { ...spot, bigBlind: 10 } }],

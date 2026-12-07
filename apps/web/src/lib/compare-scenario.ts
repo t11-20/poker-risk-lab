@@ -7,7 +7,6 @@ import { scenarioById } from '@prl/content';
 import type { CompareProfilesResponse, Scenario } from '@prl/contracts';
 import { PATTERNS } from '@prl/contracts';
 import { isMissingResource } from './api.ts';
-import { heroHasChipsInThisStreet } from './lab-compare-link.ts';
 import type { CompareSituation, ComparisonOutcome } from './legends-data.ts';
 
 const CONTENT_ID = new RegExp(PATTERNS.CONTENT_ID);
@@ -17,8 +16,6 @@ export type CompareTarget =
   | { readonly kind: 'sample' }
   /** Malformed, repeated or not in the catalogue. Nothing is fetched for it. */
   | { readonly kind: 'missing' }
-  /** A scenario the comparison cannot yet price as the Lab shows it. Nothing is fetched for it. */
-  | { readonly kind: 'notYet'; readonly scenario: Scenario }
   | { readonly kind: 'scenario'; readonly scenario: Scenario };
 
 /** A repeated parameter is refused rather than guessed: either guess compares a spot nobody asked for. */
@@ -27,12 +24,8 @@ export function parseCompareTarget(raw: string | string[] | undefined): CompareT
   if (typeof raw !== 'string' || !CONTENT_ID.test(raw)) return { kind: 'missing' };
   const scenario = scenarioById(raw);
   if (scenario === null) return { kind: 'missing' };
-  return heroHasChipsInThisStreet(scenario) ? { kind: 'notYet', scenario } : { kind: 'scenario', scenario };
+  return { kind: 'scenario', scenario };
 }
-
-export const SCENARIO_NOT_YET_SENTENCE =
-  'This scenario cannot be compared yet, because the comparison does not yet count the chips you have ' +
-  'already put in on this street.';
 
 export type ScenarioComparisonCause = 'busy' | 'unreachable' | 'unechoed';
 

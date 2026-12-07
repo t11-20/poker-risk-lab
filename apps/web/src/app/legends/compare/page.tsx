@@ -31,7 +31,6 @@ import { SuitMark } from '@/components/SuitMark.tsx';
 import {
   decideScenarioComparison,
   parseCompareTarget,
-  SCENARIO_NOT_YET_SENTENCE,
   SCENARIO_UNAVAILABLE_SENTENCES,
   scenarioCaveats,
 } from '@/lib/compare-scenario.ts';
@@ -140,8 +139,6 @@ export default async function ComparePage({
       sampleReason: comparison.fallbackReason,
       unavailable: null,
     };
-  } else if (target.kind === 'notYet') {
-    shown = { comparison: null, spot: null, live: false, sampleReason: null, unavailable: null };
   } else {
     const decided = await decideScenarioComparison(target.scenario.id, (scenarioId) =>
       requestComparison({ scenarioId }, profileIds, difficulty),
@@ -164,9 +161,7 @@ export default async function ComparePage({
             unavailable: { text: SCENARIO_UNAVAILABLE_SENTENCES[decided.cause], cause: decided.detail },
           };
   }
-  // A not-yet scenario sends no request, so no notice may say which styles were asked for.
-  const notices = target.kind === 'notYet' ? [] : selectionNotices(selection, profileIds, nameOf, shown.live);
-  // Only a comparable scenario rides along; a not-yet one would make every form submit the same refusal.
+  const notices = selectionNotices(selection, profileIds, nameOf, shown.live);
   const carried =
     target.kind === 'scenario' ? [{ name: COMPARE_SCENARIO_PARAM, value: target.scenario.id }] : [];
 
@@ -220,17 +215,6 @@ export default async function ComparePage({
           <p>
             <FallbackText reason={shown.unavailable} />
           </p>
-          <p>
-            <Link href={`/lab/${encodeURIComponent(target.scenario.id)}`}>
-              {`Back to ${target.scenario.title}`}
-            </Link>
-          </p>
-        </Callout>
-      )}
-
-      {target.kind !== 'notYet' ? null : (
-        <Callout tone="warning" title="This scenario cannot be compared yet">
-          <p>{SCENARIO_NOT_YET_SENTENCE}</p>
           <p>
             <Link href={`/lab/${encodeURIComponent(target.scenario.id)}`}>
               {`Back to ${target.scenario.title}`}
