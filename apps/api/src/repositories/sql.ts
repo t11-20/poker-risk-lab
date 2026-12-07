@@ -32,6 +32,16 @@ export function requireTransaction(
 }
 
 /**
+ * Runs `fn` in the caller's transaction, or a new one when given the pool, which would commit each
+ * statement alone. Boxed because postgres.js types `begin` as `UnwrapPromiseArray<T>`.
+ */
+export async function inOneTransaction<T>(handle: Db, fn: (handle: Db) => Promise<T>): Promise<T> {
+  if (isTransaction(handle)) return fn(handle);
+  const boxed = await handle.begin(async (tx) => ({ value: await fn(tx) }));
+  return boxed.value;
+}
+
+/**
  * Runs `fn` in a savepoint so a failing statement does not abort an enclosing transaction.
  *
  * Translating a violation recovers the error, not the transaction. After any failed statement

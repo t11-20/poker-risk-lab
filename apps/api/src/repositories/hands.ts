@@ -24,7 +24,7 @@ import type {
 import { COMMITMENT_VERSION, cardToString } from '@prl/poker-engine';
 import { AppError } from '../errors.ts';
 import { newHandActionId, newHandSeatId } from './ids.ts';
-import { type Db, isTransaction, jsonbParam, jsonbParamOrNull, violationError } from './sql.ts';
+import { type Db, inOneTransaction, jsonbParam, jsonbParamOrNull, violationError } from './sql.ts';
 
 /** 5 board cards + 2 hole cards x 6 seats, from migration 0001. There are no burn cards. */
 export const MAX_PUBLIC_REVEALED_CARDS = 17;
@@ -734,12 +734,4 @@ function holeCardsFrom(value: unknown): readonly string[] | null {
   if (value === null || value === undefined) return null;
   const cards = cardNotationArray(value);
   return cards.length === 2 ? cards : null;
-}
-
-/** Reuses the caller's transaction, or opens one on the pool, which would commit each statement alone. */
-async function inOneTransaction<T>(handle: Db, fn: (sql: Db) => Promise<T>): Promise<T> {
-  if (isTransaction(handle)) return fn(handle);
-  // Boxed because postgres.js types `begin` as `UnwrapPromiseArray<T>`.
-  const boxed = await handle.begin(async (tx) => ({ value: await fn(tx) }));
-  return boxed.value;
 }
