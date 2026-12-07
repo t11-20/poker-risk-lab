@@ -31,6 +31,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
+import { nextPaintFrame, PAINT_SAMPLE, waitForSettledPaint } from './page-settle.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -1919,103 +1920,10 @@ export function formatExemption({ rule, count, status }) {
 }
 
 /**
- * A reduced-motion transition still paints the old layout on the frame that starts it, so the cap
- * leaves a second at 60Hz for the frame after that paint. The 10s deadline is what stops a hang.
+ * Layout scores geometry, not colour, so two quiet samples suffice. The deadline ends the wait, because the
+ * header's session read can stay busy for seconds; the frame cap, at 16 ms or more a frame, only backs it up.
  */
-const PAINT_FRAME_LIMIT = 60;
-
-const PAINT_DEADLINE_MS = 10_000;
-
-/**
- * `widthSum` moves when a column keeps its old width and the document does not scroll. `busy` names
- * an aria-busy element under `#prl-main`: a static placeholder does not move the widths.
- */
-function readPaintSample(document, window, getComputedStyle) {
-  const root = document.documentElement;
-  const main = document.getElementById('prl-main');
-  let widthSum = 0;
-  const nodes = document.body === null ? [] : document.body.querySelectorAll('*');
-  for (const el of nodes) widthSum += Math.round(el.getBoundingClientRect().width);
-  let animations = 0;
-  for (const animation of document.getAnimations()) {
-    if (animation.playState === 'running') animations += 1;
-  }
-  let busy = null;
-  if (main !== null) {
-    const busyEl =
-      main.getAttribute('aria-busy') === 'true' ? main : main.querySelector('[aria-busy="true"]');
-    if (busyEl !== null) {
-      const id = busyEl.id === '' ? '' : `#${busyEl.id}`;
-      const raw = busyEl.getAttribute('class') ?? '';
-      const classes = raw.trim() === '' ? '' : `.${raw.trim().split(/\s+/u).join('.')}`;
-      busy = `${busyEl.tagName.toLowerCase()}${id}${classes}`;
-    }
-  }
-  return {
-    innerWidth: window.innerWidth,
-    scrollWidth: root.scrollWidth,
-    clientWidth: root.clientWidth,
-    rootFontSize: Number.parseFloat(getComputedStyle(root).fontSize),
-    fonts: document.fonts.status,
-    hydrated: main !== null && Object.keys(main).some((key) => key.startsWith('__reactFiber$')),
-    animations,
-    widthSum,
-    busy,
-  };
-}
-
-/** Chrome evaluates this string. It is the function's own source, so the page and the test cannot drift. */
-export const PAINT_SAMPLE = `(${readPaintSample.toString()})(document, window, getComputedStyle)`;
-
-/**
- * One sample cannot show the layout has stopped, so the first frame is never ready. A page still
- * working names its aria-busy element, and a stable root pinned in px stays ready for the unscaled check.
- */
-export function paintReadiness(sample, previous, expected) {
-  const problems = [];
-  if (expected.width !== null && sample.innerWidth !== expected.width) {
-    problems.push(`viewport is ${sample.innerWidth}px, asked for ${expected.width}px`);
-  }
-  if (sample.fonts !== 'loaded') problems.push(`fonts are ${sample.fonts}`);
-  if (sample.hydrated !== true) problems.push('the page has not hydrated');
-  if (sample.animations !== 0) {
-    problems.push(`${String(sample.animations)} animation(s) still running`);
-  }
-  if (sample.busy !== null) problems.push(`content is still loading: ${sample.busy}`);
-  if (previous === null) {
-    problems.push('layout has been sampled only once');
-  } else if (
-    previous.scrollWidth !== sample.scrollWidth ||
-    previous.clientWidth !== sample.clientWidth ||
-    previous.widthSum !== sample.widthSum ||
-    previous.rootFontSize !== sample.rootFontSize ||
-    previous.animations !== sample.animations ||
-    previous.busy !== sample.busy
-  ) {
-    problems.push('layout moved between frames');
-  }
-  return { ready: problems.length === 0, problems };
-}
-
-/** A cell that cannot be shown to have settled fails the gate instead of being measured. */
-export async function waitForSettledPaint(read, nextFrame, expected, limits = {}) {
-  const frameLimit = limits.frames ?? PAINT_FRAME_LIMIT;
-  const deadlineMs = limits.deadlineMs ?? PAINT_DEADLINE_MS;
-  const started = Date.now();
-  let previous = null;
-  let lastProblems = ['no sample was read'];
-  for (let frame = 0; frame < frameLimit; frame += 1) {
-    if (Date.now() - started > deadlineMs) break;
-    const sample = await read();
-    const verdict = paintReadiness(sample, previous, expected);
-    if (verdict.ready) return sample;
-    lastProblems = verdict.problems;
-    previous = sample;
-    await nextFrame();
-  }
-  const where = expected.width === null ? 'the window' : `${String(expected.width)}px`;
-  throw new Error(`the page was not ready to measure at ${where}: ${lastProblems.join('; ')}`);
-}
+export const LAYOUT_PAINT_LIMITS = { frames: 1_000, deadlineMs: 10_000, quiet: 2 };
 
 export class Page {
   textScale = 1;
@@ -2088,8 +1996,9 @@ export class Page {
     await this.evaluate('document.fonts.ready.then(() => true)');
     await waitForSettledPaint(
       () => this.evaluate(PAINT_SAMPLE),
-      () => this.evaluate('new Promise((resolve) => requestAnimationFrame(() => resolve(true)))'),
-      { width },
+      (remaining) => this.evaluate(`(${nextPaintFrame})(${String(remaining)})`),
+      width,
+      LAYOUT_PAINT_LIMITS,
     );
   }
 

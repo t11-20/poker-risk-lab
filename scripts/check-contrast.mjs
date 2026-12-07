@@ -17,6 +17,7 @@ import { inflateSync } from 'node:zlib';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { hidesItsText } from './contrast-hidden-text.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
+import { settledPaintSource } from './page-settle.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TOKENS = join(REPO_ROOT, 'packages/ui/src/styles/tokens.css');
@@ -1313,125 +1314,6 @@ function uniformColour(image) {
     }
   }
   return first;
-}
-
-// A ceiling that fails loudly, not a measured wait: the spot editor held aria-busy for 0.15-0.3 s after
-// hydration at load averages up to 22 on a 10-core Mac (13 runs, 2026-12-07).
-const PAINT_LIMITS = { frames: 10_000, deadlineMs: 60_000 };
-
-export function readPaintSample(document, window, getComputedStyle) {
-  const root = document.documentElement;
-  const main = document.getElementById('prl-main');
-  let widthSum = 0;
-  const nodes = document.body === null ? [] : document.body.querySelectorAll('*');
-  for (const el of nodes) widthSum += Math.round(el.getBoundingClientRect().width);
-  let animations = 0;
-  for (const animation of document.getAnimations()) {
-    if (animation.pending || animation.playState === 'running') animations += 1;
-  }
-  let busy = null;
-  // The whole document, because the header's session read sits outside main.
-  const busyEl = document.querySelector('[aria-busy="true"]');
-  if (busyEl !== null) {
-    const id = busyEl.id === '' ? '' : `#${busyEl.id}`;
-    const raw = busyEl.getAttribute('class') ?? '';
-    const classes = raw.trim() === '' ? '' : `.${raw.trim().split(/\s+/u).join('.')}`;
-    busy = `${busyEl.tagName.toLowerCase()}${id}${classes}`;
-  }
-  // Save starts disabled while the local library loads. Its active ink transitions after that commit.
-  const editorLoading = main?.querySelector('.prl-spot-editor__bar button[aria-disabled="true"]') != null;
-  return {
-    innerWidth: window.innerWidth,
-    scrollWidth: root.scrollWidth,
-    clientWidth: root.clientWidth,
-    rootFontSize: Number.parseFloat(getComputedStyle(root).fontSize),
-    fonts: document.fonts.status,
-    hydrated: main !== null && Object.keys(main).some((key) => key.startsWith('__reactFiber$')),
-    animations,
-    widthSum,
-    busy,
-    editorLoading,
-  };
-}
-
-export function paintProblems(sample, width) {
-  const problems = [];
-  if (sample.innerWidth !== width) {
-    problems.push(`viewport is ${sample.innerWidth}px, asked for ${width}px`);
-  }
-  if (sample.fonts !== 'loaded') problems.push(`fonts are ${sample.fonts}`);
-  if (sample.hydrated !== true) problems.push('the page has not hydrated');
-  if (sample.animations !== 0) {
-    problems.push(`${String(sample.animations)} animation(s) still running or pending`);
-  }
-  if (sample.busy !== null) problems.push(`content is still loading: ${sample.busy}`);
-  if (sample.editorLoading) problems.push('the spot editor is still loading its saved library');
-  return problems;
-}
-
-export async function waitForSettledPaint(
-  read,
-  nextFrame,
-  width,
-  limits,
-  score,
-  now = () => performance.now(),
-) {
-  const deadline = now() + limits.deadlineMs;
-  let previous = null;
-  let quiet = 0;
-  let lastProblems = ['no sample was read'];
-  for (let frame = 0; frame < limits.frames && now() < deadline; frame += 1) {
-    const sample = read();
-    const problems = paintProblems(sample, width);
-    if (problems.length === 0) {
-      const stable =
-        previous !== null &&
-        previous.scrollWidth === sample.scrollWidth &&
-        previous.clientWidth === sample.clientWidth &&
-        previous.widthSum === sample.widthSum &&
-        previous.rootFontSize === sample.rootFontSize;
-      quiet = stable ? quiet + 1 : 1;
-      // A reduced-motion colour change can start one frame late. Score in the last sample's turn.
-      if (quiet === 3 && now() < deadline) return score();
-      lastProblems = [
-        previous !== null && !stable ? 'layout moved between frames' : 'waiting for a confirming frame',
-      ];
-      previous = sample;
-    } else {
-      lastProblems = problems;
-      quiet = 0;
-      previous = null;
-    }
-    const remaining = deadline - now();
-    if (frame + 1 >= limits.frames || remaining <= 0 || !(await nextFrame(remaining))) break;
-  }
-  throw new Error(`the page was not ready to measure at ${width}px: ${lastProblems.join('; ')}`);
-}
-
-function nextPaintFrame(remaining) {
-  return new Promise((done) => {
-    const frame = requestAnimationFrame(() => {
-      clearTimeout(timer);
-      done(true);
-    });
-    const timer = setTimeout(() => {
-      cancelAnimationFrame(frame);
-      done(false);
-    }, remaining);
-  });
-}
-
-export function settledPaintSource(width, { limits = PAINT_LIMITS, prepare = '', score = 'true' } = {}) {
-  return `(() => {
-    const paintProblems = ${paintProblems};
-    const read = () => {
-      ${prepare}
-      return (${readPaintSample})(document, window, getComputedStyle);
-    };
-    return (${waitForSettledPaint})(read, ${nextPaintFrame}, ${width}, ${JSON.stringify(limits)},
-      () => (${score}));
-  })()`;
 }
 
 class Page {
