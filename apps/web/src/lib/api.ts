@@ -91,8 +91,8 @@ const CONTENT_ROUTE_ID = new RegExp(PATTERNS.CONTENT_ID);
 const RESOURCE_ROUTE_ID = new RegExp(PATTERNS.ID);
 
 /**
- * Fastify drops a path param longer than `maxParamLength` (414) before the schema runs. That cap
- * is the bound `PATTERNS.ID` states. `PATTERNS.CONTENT_ID` allows a longer id, which still 414s.
+ * Fastify routes a path param past `maxParamLength` to the 404 handler before the schema runs.
+ * The cap matches `PATTERNS.ID`. `PATTERNS.CONTENT_ID` allows longer ids.
  */
 function routedParamMaxLength(): number {
   const bound = /\{0,(\d+)\}\$$/u.exec(PATTERNS.ID)?.[1];
@@ -102,12 +102,10 @@ function routedParamMaxLength(): number {
 
 const ROUTED_PARAM_MAX = routedParamMaxLength();
 
-/** A lesson id the content route will look up, rather than refuse as 400 or 414. */
 export function isContentRouteId(id: string): boolean {
   return id.length <= ROUTED_PARAM_MAX && CONTENT_ROUTE_ID.test(id);
 }
 
-/** A hand or profile id the route will look up, rather than refuse as 400 or 414. */
 export function isResourceRouteId(id: string): boolean {
   return RESOURCE_ROUTE_ID.test(id);
 }

@@ -276,34 +276,31 @@ describe('calc/parse.ts — costing a request before running it', () => {
   });
 
   it('assumes an unstated opponent stack matches hero, and refuses a mismatched list', () => {
-    const plan = parseCoachRequest({
+    const request = {
       heroCards: 'Th9h',
       board: 'Ah7h2c',
       opponents: ['AsKs', 'QQ+'],
       pot: 100,
       toCall: 50,
       heroStack: 500,
-      opponentStacks: [],
       bigBlind: 10,
       street: 'flop',
-    });
+    } as const;
+    const plan = parseCoachRequest(request);
     assert.deepEqual(plan.task.opponentStacks, [
       { behind: 500, committedThisStreet: 50 },
       { behind: 500, committedThisStreet: 50 },
     ]);
+    assert.deepEqual(
+      parseCoachRequest({ ...request, opponentStacks: [] }).task.opponentStacks,
+      plan.task.opponentStacks,
+    );
 
     assert.throws(
       () =>
         parseCoachRequest({
-          heroCards: 'Th9h',
-          board: 'Ah7h2c',
-          opponents: ['AsKs', 'QQ+'],
-          pot: 100,
-          toCall: 50,
-          heroStack: 500,
+          ...request,
           opponentStacks: [500],
-          bigBlind: 10,
-          street: 'flop',
         }),
       (error: unknown) => {
         assert.ok(isAppError(error));

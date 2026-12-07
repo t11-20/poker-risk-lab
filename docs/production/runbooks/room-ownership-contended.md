@@ -164,8 +164,8 @@ Three outcomes, and they need different answers:
 - The lease query returns exactly one distinct `owner_id`.
 - `prl_room_ownership_refusals_total` and `prl_room_fencings_total` stop rising. They are counters,
   so they do not go back down; the alerts clear when their windows empty.
-- `prl_rooms_live` is non-zero on the surviving process and there is no second process to compare it
-  with.
+- `prl_rooms_live` rises when a learner opens a table on the surviving process. With nobody playing,
+  the gauge can fall to zero as rooms are released after 10 idle minutes.
 - A learner can open a table that was refused.
 
 ## Escalation

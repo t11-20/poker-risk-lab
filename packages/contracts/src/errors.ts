@@ -77,7 +77,7 @@ export interface ApiError {
     readonly code: ErrorCode;
     /** Human-readable, safe to display. Never contains internal detail. */
     readonly message: string;
-    /** Field-level detail for `invalid_request` only. Keys are dotted paths into the body. */
+    /** `invalid_request` uses dotted paths into the body. `hand_not_comparable` uses `hand` for the refusal. */
     readonly fields?: Readonly<Record<string, string>>;
     /** Correlates a client-visible failure with a server log line, revealing nothing else. */
     readonly requestId: string;

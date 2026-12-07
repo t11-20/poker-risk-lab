@@ -752,9 +752,14 @@ test('the settle reader takes every reading from the live page', {
         assert.equal((await read()).animations, 1);
         await run('window.drain.pause(); await window.drain.ready;');
         assert.equal((await read()).animations, 0);
-        await run('window.drain.play();');
-        assert.equal(await run('return window.drain.pending;'), true);
-        assert.equal((await read()).animations, 1);
+        // A paint between DevTools calls can start the pending animation before it is sampled.
+        assert.deepEqual(
+          await run(`
+            window.drain.play();
+            return [window.drain.pending, (${PAINT_SAMPLE}).animations];
+          `),
+          [true, 1],
+        );
         await run('window.drain.cancel();');
         assert.equal((await read()).animations, 0);
       });

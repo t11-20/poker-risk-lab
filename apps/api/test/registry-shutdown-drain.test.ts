@@ -395,8 +395,8 @@ it('stops the bots and the turn timer of a hand still being played (NEGATIVE CON
   }
   await flush();
   assert.equal(room.table.viewFor(PLAYERS[0])?.toAct, BOT_SEAT, 'the bot must be the one to act');
-  // The lease renewal, the turn deadline and the bot's thinking delay.
-  assert.equal(probe.clock.pending, 3);
+  // The lease renewal, the turn deadline, the bot's thinking delay and the idle sweep.
+  assert.equal(probe.clock.pending, 4);
 
   const shutdown = shutDown(probe);
   await flush();

@@ -25,8 +25,8 @@ export type ReviewState<R> =
   | { readonly state: 'unavailable'; readonly cause: ReviewFallbackCause; readonly detail: string };
 
 /**
- * Which screen one hand id gets. An id outside the hand route's pattern is a 400, or a 414 past the
- * router's cap; neither means the hand was looked up, so the injected fetch is not called.
+ * Skip fetching ids the API refuses before looking up the hand. The router sends a 404 past the
+ * param length cap, and schema validation sends a 400 if the pattern rejects the id.
  */
 export async function decideReview<R>(
   handId: string,
