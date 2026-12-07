@@ -203,14 +203,14 @@ function boardGap(draft: SpotDraft): string | undefined {
   return BOARD_SLOTS.find((_slot, index) => index < Math.max(3, last + 1) && !filled[index]);
 }
 
-/** The seat whose Remove takes the caret after `key`'s: the one before it, while two or more seats are left. */
+/** The seat whose Remove takes the caret after `key`'s: the one before, while two or more seats are left. */
 export function caretAfterRemove(draft: SpotDraft, key: string): string | null {
   const index = draft.opponents.findIndex((opponent) => opponent.key === key);
   const before = index > 0 ? draft.opponents[index - 1] : undefined;
   return before !== undefined && draft.opponents.length > 2 ? before.key : null;
 }
 
-/** The seat whose hand choice a table-level error focuses: the first with no hand, since the rules are about hands. */
+/** The hand choice a table-level error focuses: the first seat with no hand, as those rules are on hands. */
 export function handSeatFor(draft: SpotDraft): string | null {
   return (
     (draft.opponents.find((opponent) => opponent.handKind === 'none') ?? draft.opponents[0])?.key ?? null

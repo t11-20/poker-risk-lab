@@ -4136,7 +4136,7 @@ const SPOTS_KEY = 'prl.lab.spots';
 // Appended to every stored seat key: storage written elsewhere may hold either, and both break a selector.
 const ODD_KEY = '"\\';
 
-// `reset.css` scrolls smoothly, so a caret read after a key is mid-flight; `keyboard-audit.mjs` does the same.
+// `reset.css` scrolls smoothly, so a caret read after a key is mid-flight; as in `keyboard-audit.mjs`.
 const SPOT_EDITOR_READY_JS = `(() => {
   document.documentElement.style.scrollBehavior = 'auto';
   return document.querySelector('.prl-spot-editor button[aria-disabled="false"]') !== null;
@@ -4357,8 +4357,9 @@ const SPOT_EDITOR_CHECKS = [
   {
     id: 'SE1',
     what:
-      "Remove opponent puts the caret on the previous seat's Remove (else Add opponent), and Add opponent, at " +
-      "the five-seat cap too, on the new seat's Name, in view, with seat keys a selector cannot quote",
+      "Remove opponent puts the caret on the previous seat's Remove (else Add opponent), and Add " +
+      "opponent, at the five-seat cap too, on the new seat's Name, in view, with seat keys a selector " +
+      'cannot quote',
     decide: (e) => {
       if (e.spotReady !== true) return fail('the spot editor never finished reading storage');
       const keys = e.spotKeys ?? [];
@@ -4396,7 +4397,11 @@ const SPOT_EDITOR_CHECKS = [
       const astray = steps.filter((step) => !onTarget(step));
       if (astray.length > 0) {
         return fail(
-          `${astray.map((step) => `${describeStep(step)} put the caret on ${placed(step.focus)}, not ${target(step)}`).join('; ')}`,
+          astray
+            .map(
+              (step) => `${describeStep(step)} put the caret on ${placed(step.focus)}, not ${target(step)}`,
+            )
+            .join('; '),
         );
       }
       const walk = steps.map((step) => `${describeStep(step)} to ${placed(step.focus)}`).join('; ');
