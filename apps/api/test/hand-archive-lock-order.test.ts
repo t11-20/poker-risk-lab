@@ -248,15 +248,16 @@ describe('the hand archive against concurrent lockers of prl.users', { skip: DB_
     let seatWhileBlocked = '';
     await holder.begin(async (tx) => {
       const [{ pid } = { pid: 0 }] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
-      // `deleteAccount` locks the learner first; the seat is where its cascade could meet the later hand first.
+      // `deleteAccount` locks the learner first; its cascade could meet the later hand's seat first.
       await tx`select id from prl.users where id = ${hi} for update`;
       await tx`select id from prl.hand_seats where hand_id = ${second.handId} and user_id = ${hi} for update`;
       swept = settled(archive.abandonInterruptedHands(roomId));
       await untilBlockedBy(holder, pid);
       seatWhileBlocked = await tryLock(
         holder,
-        (lock) =>
-          lock`select id from prl.hand_seats where hand_id = ${first.handId} and user_id = ${hi} for update nowait`,
+        (lock) => lock`
+          select id from prl.hand_seats where hand_id = ${first.handId} and user_id = ${hi} for update nowait
+        `,
       );
       assert.notEqual(await deleteAccount(tx, hi), null, 'the learner was erased');
     });

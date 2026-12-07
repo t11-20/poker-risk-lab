@@ -71,6 +71,7 @@ export const SQL_STATE = {
   uniqueViolation: '23505',
   checkViolation: '23514',
   exclusionViolation: '23P01',
+  deadlockDetected: '40P01',
 } as const;
 
 export interface SqlViolation {
@@ -113,6 +114,13 @@ export function isForeignKeyViolation(error: unknown, constraint?: string): bool
   const violation = sqlViolation(error);
   if (violation === null || violation.sqlState !== SQL_STATE.foreignKeyViolation) return false;
   return constraint === undefined || violation.constraint === constraint;
+}
+
+/** Postgres aborted the transaction to break a lock cycle, so nothing it wrote was committed. */
+export function isDeadlock(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && stringField(error, 'code') === SQL_STATE.deadlockDetected
+  );
 }
 
 /** `ReturnType` because the driver's fragment type is internal. */

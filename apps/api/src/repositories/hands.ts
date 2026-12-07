@@ -27,6 +27,7 @@ import { newHandActionId, newHandSeatId } from './ids.ts';
 import {
   type Db,
   inOneTransaction,
+  isDeadlock,
   isTransaction,
   jsonbParam,
   jsonbParamOrNull,
@@ -762,7 +763,6 @@ function inUserLockOrder<T extends { readonly userId: string | null }>(seats: re
   return [...seats].sort((a, b) => userLockOrder(a.userId ?? '', b.userId ?? ''));
 }
 
-const DEADLOCK_DETECTED = '40P01';
 /**
  * The victim's abort lets the other side commit, so a second attempt queues behind it. A third covers
  * one more locker arriving meanwhile; past that the cause is not a race, and the error is the answer.
@@ -779,8 +779,7 @@ async function retryingDeadlock<T>(handle: Db, fn: (sql: Db) => Promise<T>): Pro
     try {
       return await inOneTransaction(handle, fn);
     } catch (error) {
-      const code: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : null;
-      if (code !== DEADLOCK_DETECTED || attempt >= DEADLOCK_ATTEMPTS) throw error;
+      if (!isDeadlock(error) || attempt >= DEADLOCK_ATTEMPTS) throw error;
     }
   }
 }
