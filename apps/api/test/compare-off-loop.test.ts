@@ -1,20 +1,22 @@
 /**
- * `POST /legends/compare` runs on a calculation thread. Inline, the page's request
+ * `POST /legends/compare` runs on a calculation thread and keeps its answers. Inline, the page's request
  * held the event loop 0.27 to 1.38 s while this process also ran every live table. The thread must
  * answer the bytes the in-process comparison does, since the page and its fixtures were built on them.
  */
 
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
+import type { CompareProfilesResponse } from '@prl/contracts';
 import { PROFILES } from '@prl/poker-ai';
 import { createSecureRandom, parseCards } from '@prl/poker-engine';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
-import { type CompareRequest, compareProfilesOnSpot } from '../src/rooms/bots.ts';
+import { type CompareRequest, compareProfilesOnSpot, compareRequestKey } from '../src/rooms/bots.ts';
 import { RoomRegistry } from '../src/rooms/registry.ts';
 import { createManualClock } from '../src/rooms/timers.ts';
 import { createRoomRoutes } from '../src/routes/rooms.ts';
+import { createCompareMemo } from '../src/workers/compare.ts';
 import { closeSharedPool, peekSharedPool } from '../src/workers/pool.ts';
 import { fixedSessionStore, seatingOnlyStore } from './helpers/live-room.ts';
 
@@ -170,6 +172,23 @@ describe('POST /legends/compare off the request thread', () => {
     assert.equal(submitted() - before, 1, 'the comparison was not sent to a thread');
   });
 
+  it('answers a repeated request without a thread, with the same bytes', async () => {
+    const body: Body = {
+      ...PAGE_DEFAULT,
+      situation: { ...PAGE_DEFAULT.situation, pot: 230 },
+      difficulty: 'educational',
+    };
+    const beforeFirst = submitted();
+    const first = await post(body);
+    assert.equal(submitted() - beforeFirst, 1, 'the first request did not take a thread');
+    assert.equal(first.statusCode, 200, first.payload);
+    const before = submitted();
+    const again = await post(body);
+    assert.equal(again.statusCode, 200, again.payload);
+    assert.equal(submitted() - before, 0, 'a repeated request took a calculation thread');
+    assert.equal(again.payload, first.payload);
+  });
+
   it('still refuses a bad spot with its fields, before any thread is asked', async () => {
     const before = submitted();
     const response = await post({
@@ -181,5 +200,155 @@ describe('POST /legends/compare off the request thread', () => {
     const fields = (response.json() as { error: { fields: Record<string, string> } }).error.fields;
     assert.match(fields['heroStack'] ?? '', /with 0 behind you are all in/);
     assert.equal(submitted() - before, 0);
+  });
+});
+
+const BASE: CompareRequest = {
+  spot: {
+    heroCards: parseCards('AhJh'),
+    board: parseCards('Kd7h2h'),
+    street: 'flop',
+    pot: 210,
+    toCall: 180,
+    heroStack: 700,
+    opponentStack: 700,
+    bigBlind: 20,
+  },
+  profileIds: ['reading-pressure-specialist', 'patient-technician'],
+  difficulty: 'educational',
+  trials: 12,
+  namingMode: 'archetype',
+};
+
+function counting(): {
+  readonly calls: () => number;
+  readonly compute: (request: CompareRequest) => Promise<CompareProfilesResponse>;
+} {
+  let calls = 0;
+  return {
+    calls: () => calls,
+    compute: (request) => {
+      calls += 1;
+      return Promise.resolve({
+        analysis: {} as CompareProfilesResponse['analysis'],
+        entries: [],
+        trials: request.trials,
+        takeaway: compareRequestKey(request),
+      });
+    },
+  };
+}
+
+describe('the comparison memo', () => {
+  it('computes an identical request once and hands back the same answer', async () => {
+    const memo = createCompareMemo(8);
+    const counter = counting();
+    const first = await memo.get(BASE, counter.compute);
+    const second = await memo.get(
+      { ...BASE, spot: { ...BASE.spot }, profileIds: [...BASE.profileIds] },
+      counter.compute,
+    );
+    assert.equal(counter.calls(), 1);
+    assert.equal(second, first);
+  });
+
+  it('misses when any one keyed field changes alone, and keys every field', async () => {
+    const spot = BASE.spot;
+    const changed: readonly (readonly [string, CompareRequest])[] = [
+      ['heroCards', { ...BASE, spot: { ...spot, heroCards: parseCards('AhQh') } }],
+      ['board', { ...BASE, spot: { ...spot, board: parseCards('Kd7h3h') } }],
+      ['street', { ...BASE, spot: { ...spot, street: 'turn' } }],
+      ['pot', { ...BASE, spot: { ...spot, pot: 211 } }],
+      ['toCall', { ...BASE, spot: { ...spot, toCall: 179 } }],
+      ['heroStack', { ...BASE, spot: { ...spot, heroStack: 701 } }],
+      ['opponentStack', { ...BASE, spot: { ...spot, opponentStack: 701 } }],
+      ['bigBlind', { ...BASE, spot: { ...spot, bigBlind: 10 } }],
+      ['profileIds', { ...BASE, profileIds: [...BASE.profileIds].reverse() }],
+      ['difficulty', { ...BASE, difficulty: 'expert' }],
+      ['trials', { ...BASE, trials: 13 }],
+      ['namingMode', { ...BASE, namingMode: 'attributed' }],
+      ['opponentRange', { ...BASE, opponentRange: 'top:30' }],
+    ];
+    const key = JSON.parse(compareRequestKey(BASE)) as Record<string, unknown> & {
+      spot: Record<string, unknown>;
+    };
+    const keyed = [...Object.keys(key.spot), ...Object.keys(key).filter((field) => field !== 'spot')];
+    assert.deepEqual(
+      changed.map(([field]) => field).sort(),
+      keyed.sort(),
+      'every keyed field is varied once',
+    );
+
+    const memo = createCompareMemo(64);
+    const counter = counting();
+    await memo.get(BASE, counter.compute);
+    const hits: string[] = [];
+    for (const [field, request] of changed) {
+      const before = counter.calls();
+      await memo.get(request, counter.compute);
+      if (counter.calls() === before) hits.push(field);
+    }
+    assert.deepEqual(hits, [], 'these fields changed and the memo answered from another request');
+    assert.equal(counter.calls(), 1 + changed.length);
+  });
+
+  it('keys trials after the clamp, so 40 and 400 are one request', async () => {
+    const memo = createCompareMemo(8);
+    const counter = counting();
+    await memo.get({ ...BASE, trials: 40 }, counter.compute);
+    await memo.get({ ...BASE, trials: 400 }, counter.compute);
+    assert.equal(counter.calls(), 1);
+  });
+
+  it('sends identical requests in flight to one computation', async () => {
+    const memo = createCompareMemo(8);
+    const counter = counting();
+    const [first, second] = await Promise.all([
+      memo.get(BASE, counter.compute),
+      memo.get(BASE, counter.compute),
+    ]);
+    assert.equal(counter.calls(), 1);
+    assert.equal(first, second);
+  });
+
+  it('does not keep a refusal, so the next identical request computes again', async () => {
+    const memo = createCompareMemo(8);
+    let calls = 0;
+    const refuseOnce = (request: CompareRequest) => {
+      calls += 1;
+      if (calls === 1) return Promise.reject(new Error('queue full'));
+      return counting().compute(request);
+    };
+    await assert.rejects(memo.get(BASE, refuseOnce), /queue full/);
+    await memo.get(BASE, refuseOnce);
+    assert.equal(calls, 2);
+    assert.equal(memo.size(), 1);
+  });
+
+  it('evicts the least recently used answer past its bound', async () => {
+    const memo = createCompareMemo(2);
+    const counter = counting();
+    const at = (pot: number): CompareRequest => ({ ...BASE, spot: { ...BASE.spot, pot } });
+    await memo.get(at(200), counter.compute);
+    await memo.get(at(201), counter.compute);
+    await memo.get(at(200), counter.compute);
+    await memo.get(at(202), counter.compute);
+    assert.equal(memo.size(), 2);
+    assert.equal(counter.calls(), 3);
+    await memo.get(at(200), counter.compute);
+    assert.equal(counter.calls(), 3, 'the answer used most recently was evicted');
+    await memo.get(at(201), counter.compute);
+    assert.equal(counter.calls(), 4, 'the answer used least recently was kept');
+  });
+
+  it('freezes a held answer, because every later caller shares it', async () => {
+    const memo = createCompareMemo(8);
+    const held = await memo.get(BASE, counting().compute);
+    assert.throws(() => {
+      (held as { trials: number }).trials = 1;
+    }, TypeError);
+    assert.throws(() => {
+      (held.entries as unknown[]).push({});
+    }, TypeError);
   });
 });
