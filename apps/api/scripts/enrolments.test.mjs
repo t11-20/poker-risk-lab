@@ -33,6 +33,10 @@ const CLI_SKIP = WRITE_URL
     ? false
     : 'no DATABASE_URL_ADMIN, DATABASE_MIGRATION_URL or DATABASE_URL, so the enrolment CLI was not run';
 
+if (CLI_SKIP !== false) {
+  console.error(`SKIPPED: ${CLI_SKIP}`);
+}
+
 function runCli(args) {
   const result = spawnSync(process.execPath, [CLI, ...args], {
     encoding: 'utf8',
@@ -431,10 +435,8 @@ describe('the enrolment CLI reads a plain end date as the whole of that UTC day'
   });
 });
 
-describe('the enrolment CLI refuses a window that ends before it opens', {
-  skip: CLI_SKIP,
-  concurrency: 1,
-}, () => {
+// Skipped per test rather than per suite, because Node leaves a skipped describe out of its totals.
+describe('the enrolment CLI refuses a window that ends before it opens', { concurrency: 1 }, () => {
   let sql;
   const created = { keys: [], users: [] };
   const key = () => {
@@ -444,6 +446,7 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
   };
 
   before(() => {
+    if (CLI_SKIP !== false) return;
     if (WRITE_URL === undefined) {
       throw new Error('CI has no database URL, so the enrolment CLI cannot be run');
     }
@@ -516,7 +519,7 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     return { bounds, until, now };
   }
 
-  it('cohort-create --dry-run writes no cohort (NEGATIVE CONTROL)', async () => {
+  it('cohort-create --dry-run writes no cohort (NEGATIVE CONTROL)', { skip: CLI_SKIP }, async () => {
     const cohortKey = key();
     const run = runCli([
       'cohort-create',
@@ -557,7 +560,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     assert.equal(await cohortRow(pastKey), null);
   });
 
-  it('cohort-create refuses a key that exists, dry run included, and writes nothing (NEGATIVE CONTROL)', async () => {
+  it('cohort-create refuses a key that exists, dry run included, and writes nothing (NEGATIVE CONTROL)', {
+    skip: CLI_SKIP,
+  }, async () => {
     const cohortKey = key();
     const args = ['cohort-create', '--key', cohortKey, '--name', 'Nit probe', '--starts', '2099-03-01'];
     const first = runCli(args);
@@ -572,7 +577,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     assert.deepEqual(await cohortRow(cohortKey), before);
   });
 
-  it('still writes a plain end as the next UTC midnight, and a later expiry inside it', async () => {
+  it('still writes a plain end as the next UTC midnight, and a later expiry inside it', {
+    skip: CLI_SKIP,
+  }, async () => {
     const cohortKey = key();
     const createdCohort = runCli([
       'cohort-create',
@@ -632,7 +639,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     assert.equal(rows[0].expires_at.toISOString(), '2099-04-02T00:00:00.000Z');
   });
 
-  it('refuses an --ends that is not after --starts, and writes no cohort (NEGATIVE CONTROL)', async () => {
+  it('refuses an --ends that is not after --starts, and writes no cohort (NEGATIVE CONTROL)', {
+    skip: CLI_SKIP,
+  }, async () => {
     const cohortKey = key();
     const run = runCli([
       'cohort-create',
@@ -653,7 +662,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     assert.equal(await cohortRow(cohortKey), null);
   });
 
-  it('refuses a grant whose --expires is already past, including --dry-run (NEGATIVE CONTROL)', async () => {
+  it('refuses a grant whose --expires is already past, including --dry-run (NEGATIVE CONTROL)', {
+    skip: CLI_SKIP,
+  }, async () => {
     const cohortKey = key();
     const createdCohort = runCli([
       'cohort-create',
@@ -694,7 +705,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     }
   });
 
-  it('refuses a grant into a cohort that has already ended, including --dry-run (NEGATIVE CONTROL)', async () => {
+  it('refuses a grant into a cohort that has already ended, including --dry-run (NEGATIVE CONTROL)', {
+    skip: CLI_SKIP,
+  }, async () => {
     const cohortKey = key();
     const createdCohort = runCli([
       'cohort-create',
@@ -732,7 +745,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     }
   });
 
-  it('names both ends when --expires and the cohort end are the same past instant', async () => {
+  it('names both ends when --expires and the cohort end are the same past instant', {
+    skip: CLI_SKIP,
+  }, async () => {
     const cohortKey = key();
     const createdCohort = runCli([
       'cohort-create',
@@ -768,7 +783,7 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     assert.equal((await enrolmentRows(cohortKey)).length, 0);
   });
 
-  it('names --starts when it is after the cohort end (NEGATIVE CONTROL)', async () => {
+  it('names --starts when it is after the cohort end (NEGATIVE CONTROL)', { skip: CLI_SKIP }, async () => {
     const cohortKey = key();
     const createdCohort = runCli([
       'cohort-create',
@@ -810,7 +825,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     }
   });
 
-  it('refuses an ordered window whose end is already past, including --dry-run (NEGATIVE CONTROL)', async () => {
+  it('refuses an ordered window whose end is already past, including --dry-run (NEGATIVE CONTROL)', {
+    skip: CLI_SKIP,
+  }, async () => {
     const cohortKey = key();
     const createdCohort = runCli([
       'cohort-create',
@@ -852,7 +869,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     }
   });
 
-  it('refuses a past --starts into a cohort that has already ended (NEGATIVE CONTROL)', async () => {
+  it('refuses a past --starts into a cohort that has already ended (NEGATIVE CONTROL)', {
+    skip: CLI_SKIP,
+  }, async () => {
     const cohortKey = key();
     const createdCohort = runCli([
       'cohort-create',
@@ -893,7 +912,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     }
   });
 
-  it('stores an instant at the instant named, and leaves an absent end absent (REGRESSION)', async () => {
+  it('stores an instant at the instant named, and leaves an absent end absent (REGRESSION)', {
+    skip: CLI_SKIP,
+  }, async () => {
     const cohortKey = key();
     const run = runCli([
       'cohort-create',
@@ -922,7 +943,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     assert.equal((await cohortRow(openKey))?.ends_at, null);
   });
 
-  it('prints the later start and the earlier end, the same intersection the table uses (REGRESSION)', async () => {
+  it('prints the later start and the earlier end, the same intersection the table uses (REGRESSION)', {
+    skip: CLI_SKIP,
+  }, async () => {
     const cohortKey = key();
     const createdCohort = runCli([
       'cohort-create',
@@ -997,7 +1020,9 @@ describe('the enrolment CLI refuses a window that ends before it opens', {
     assert.ok(from >= started && from <= finished, `${printed[1]} is not when the grant was read`);
   });
 
-  it("writes the RUNBOOK example's last day as the following UTC midnight (REGRESSION)", async () => {
+  it("writes the RUNBOOK example's last day as the following UTC midnight (REGRESSION)", {
+    skip: CLI_SKIP,
+  }, async () => {
     const runbook = readFileSync(new URL('../../../docs/RUNBOOK.md', import.meta.url), 'utf8');
     const example = /cohort-create [^\n]*\\\n\s*--starts (\S+) --ends (\S+)/u.exec(runbook);
     assert.ok(example !== null, 'RUNBOOK.md no longer has a cohort-create example with --starts and --ends');
