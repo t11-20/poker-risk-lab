@@ -727,6 +727,25 @@ function runEnrolmentCli(args) {
   return { ok: result.status === 0, status: result.status, output };
 }
 
+/**
+ * Creates the smoke cohort, or finds it already there. A refused create is followed by `list`, whose exit
+ * status says whether the cohort exists, so the outcome never depends on the wording of the refusal.
+ */
+export function ensureSmokeCohort(run) {
+  const created = run([
+    'cohort-create',
+    '--key',
+    SMOKE_COHORT.key,
+    '--name',
+    SMOKE_COHORT.name,
+    '--starts',
+    '2020-01-01',
+  ]);
+  if (created.ok) return { outcome: 'created' };
+  if (run(['list', '--cohort', SMOKE_COHORT.key]).ok) return { outcome: 'reused' };
+  return { outcome: 'failed', status: created.status, output: created.output };
+}
+
 function lastLine(output) {
   const lines = output.split('\n').filter((line) => line.trim() !== '');
   return (lines.at(-1) ?? '').trim().slice(0, 200);
@@ -1111,17 +1130,9 @@ async function sectionEnrolment(alice, aliceUserId) {
     return { enforced, enrolled: [] };
   }
 
-  const cohort = runEnrolmentCli([
-    'cohort-create',
-    '--key',
-    SMOKE_COHORT.key,
-    '--name',
-    SMOKE_COHORT.name,
-    '--starts',
-    '2020-01-01',
-  ]);
-  if (cohort.ok) note(`created the ${SMOKE_COHORT.key} cohort`);
-  else if (/already taken/i.test(cohort.output)) note(`reusing the existing ${SMOKE_COHORT.key} cohort`);
+  const cohort = ensureSmokeCohort(runEnrolmentCli);
+  if (cohort.outcome === 'created') note(`created the ${SMOKE_COHORT.key} cohort`);
+  else if (cohort.outcome === 'reused') note(`reusing the existing ${SMOKE_COHORT.key} cohort`);
   else {
     bad('enrolment CLI', `cohort-create exited ${cohort.status}: ${lastLine(cohort.output)}`);
     return { enforced, enrolled: [] };
