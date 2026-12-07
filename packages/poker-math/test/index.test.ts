@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as callingRange from '../src/calling-range.ts';
 import * as coach from '../src/coach.ts';
@@ -20,6 +21,7 @@ import * as odds from '../src/odds.ts';
 import * as outs from '../src/outs.ts';
 import * as ranges from '../src/ranges.ts';
 import * as reprice from '../src/reprice.ts';
+import * as sprBand from '../src/spr-band.ts';
 import * as stacks from '../src/stacks.ts';
 import * as strengthTable from '../src/strength-table.ts';
 import * as tableSizing from '../src/table-sizing.ts';
@@ -38,6 +40,7 @@ const PUBLIC_MODULES: readonly (readonly [string, Record<string, unknown>])[] = 
   ['outs.ts', outs],
   ['ranges.ts', ranges],
   ['reprice.ts', reprice],
+  ['spr-band.ts', sprBand],
   ['stacks.ts', stacks],
   ['strength-table.ts', strengthTable],
   ['table-sizing.ts', tableSizing],
@@ -134,4 +137,11 @@ test('the error classes are part of the surface, not implementation detail', () 
       `${name} must be an Error subclass`,
     );
   }
+});
+
+// The layout every route loads formats the band, so anything this module imported would ship to every route.
+test('spr-band.ts imports nothing', () => {
+  const source = readFileSync(new URL('../src/spr-band.ts', import.meta.url), 'utf8');
+  assert.ok(source.includes('export function sprBandFor'), 'read the wrong file');
+  assert.doesNotMatch(source, /^\s*(?:import\b|export\b[^;]*\bfrom\b)/mu);
 });

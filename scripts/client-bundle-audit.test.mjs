@@ -14,6 +14,9 @@ import {
   audit,
   CRYPTO_POLYFILL_MARKERS,
   collectWorkers,
+  NO_ODDS_ROUTES,
+  POKER_MATH_MARKERS,
+  POKER_MATH_WITNESS,
   parseClientManifest,
   REPO_ROOT,
   readBuild,
@@ -21,10 +24,12 @@ import {
 } from './client-bundle-audit.mjs';
 
 const POLYFILL = `!function(){${CRYPTO_POLYFILL_MARKERS.map((m) => JSON.stringify(m)).join(';')}}();`;
+const POKER_MATH = `!function(){${POKER_MATH_MARKERS.map((m) => JSON.stringify(m)).join(';')}}();`;
 const ROOT = ['static/chunks/runtime.js'];
 const ROUTES = [
   '/',
   '/privacy',
+  '/responsible-use',
   '/terms',
   '/lab',
   '/lab/spots/edit',
@@ -36,7 +41,10 @@ const ROUTES = [
   '/review/[handId]',
 ];
 
-/** A clean build: the polyfill sits in a chunk only /review/[handId] loads, and one worker exists. */
+/**
+ * A clean build: the polyfill sits in a chunk only /review/[handId] loads, poker-math in one only /play
+ * loads, and one worker exists.
+ */
 function cleanBuild() {
   const chunks = new Map([
     [
@@ -47,9 +55,11 @@ function cleanBuild() {
     ['static/chunks/w.js', 'worker code'],
     ['static/chunks/turbopack-worker-a.js', 'worker entry'],
     ['static/chunks/proof.js', POLYFILL],
+    ['static/chunks/coach.js', POKER_MATH],
   ]);
   const routes = new Map(ROUTES.map((route) => [route, [...ROOT, 'static/chunks/layout.js']]));
   routes.get('/review/[handId]').push('static/chunks/proof.js');
+  routes.get(POKER_MATH_WITNESS.route).push('static/chunks/coach.js');
   return { expectedRoutes: [...ROUTES], routes, chunks, workers: collectWorkers(chunks) };
 }
 
@@ -153,6 +163,7 @@ describe('client bundle audit', () => {
     build.routes.delete('/terms');
     assert.deepEqual(audit(build).problems, [
       '/terms is a page in the route manifest whose chunks were not read',
+      `/terms does no odds maths (${NO_ODDS_ROUTES.get('/terms')}) but the build has no such route`,
     ]);
     const extra = cleanBuild();
     extra.expectedRoutes = extra.expectedRoutes.filter((route) => route !== '/terms');
@@ -167,6 +178,73 @@ describe('client bundle audit', () => {
       problems.some((p) => p.startsWith('static/chunks/lazy.js carries the crypto polyfill')),
       problems,
     );
+  });
+
+  it('NEGATIVE CONTROL — names every no-odds route when the shared layout ships poker-math', () => {
+    const build = cleanBuild();
+    build.chunks.set('static/chunks/layout.js', POKER_MATH);
+    const { problems } = audit(build);
+    for (const route of NO_ODDS_ROUTES.keys()) {
+      assert.ok(
+        problems.includes(
+          `${route} does no odds maths (${NO_ODDS_ROUTES.get(route)}) yet ships poker-math in static/chunks/layout.js`,
+        ),
+        `${route} not named in:\n${problems.join('\n')}`,
+      );
+    }
+    assert.equal(problems.length, NO_ODDS_ROUTES.size);
+  });
+
+  it('NEGATIVE CONTROL — catches one poker-math marker on its own, not only the full set', () => {
+    for (const marker of POKER_MATH_MARKERS) {
+      const build = cleanBuild();
+      build.chunks.set('static/chunks/layout.js', `x(${JSON.stringify(marker)})`);
+      assert.ok(
+        audit(build).problems.some((p) => p.startsWith('/terms does no odds maths')),
+        marker,
+      );
+    }
+  });
+
+  it('NEGATIVE CONTROL — reads every first-load file of a route, not only its last', () => {
+    const build = cleanBuild();
+    build.chunks.set(ROOT[0], POKER_MATH);
+    assert.ok(
+      audit(build).problems.some((p) => p.startsWith('/terms does no odds maths') && p.includes(ROOT[0])),
+      audit(build).problems.join('\n'),
+    );
+  });
+
+  it('refuses a no-odds route whose first-load JS is empty, rather than passing over nothing', () => {
+    for (const files of [[], ['static/chunks/empty.js']]) {
+      const build = cleanBuild();
+      build.chunks.set('static/chunks/empty.js', '');
+      build.routes.set('/terms', files);
+      assert.deepEqual(audit(build).problems, [
+        `/terms does no odds maths (${NO_ODDS_ROUTES.get('/terms')}) but its first-load JS read as empty, so it is unchecked`,
+      ]);
+    }
+  });
+
+  it('refuses when the witness route stops carrying a poker-math marker, rather than passing over nothing', () => {
+    for (const marker of POKER_MATH_MARKERS) {
+      const build = cleanBuild();
+      build.chunks.set(
+        'static/chunks/coach.js',
+        POKER_MATH_MARKERS.filter((m) => m !== marker)
+          .map((m) => JSON.stringify(m))
+          .join(';'),
+      );
+      const { problems } = audit(build);
+      assert.equal(problems.length, 1, problems.join('\n'));
+      assert.ok(problems[0].includes(`lacks ${JSON.stringify(marker)}: the markers are stale`), problems[0]);
+    }
+    const gone = cleanBuild();
+    gone.routes.delete(POKER_MATH_WITNESS.route);
+    gone.expectedRoutes = gone.expectedRoutes.filter((route) => route !== POKER_MATH_WITNESS.route);
+    assert.deepEqual(audit(gone).problems, [
+      `${POKER_MATH_WITNESS.route} must carry poker-math but the build has no such route`,
+    ]);
   });
 
   it('refuses a worker whose chunk list it could not read', () => {
@@ -188,6 +266,13 @@ describe('client bundle audit', () => {
     assert.ok(problems.includes('the route manifest lists no pages'));
     assert.ok(problems.some((p) => p.startsWith('read no JS chunks')));
     assert.ok(problems.some((p) => p.includes('but the build has no such route')));
+    assert.ok(problems.some((p) => p.startsWith(`${POKER_MATH_WITNESS.route} must carry poker-math`)));
+    for (const route of NO_ODDS_ROUTES.keys()) {
+      assert.ok(
+        problems.some((p) => p.startsWith(`${route} does no odds maths`)),
+        route,
+      );
+    }
   });
 });
 

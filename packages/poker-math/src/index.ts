@@ -161,17 +161,16 @@ export {
   RangeParseError,
 } from './ranges.ts';
 export { type FoldEquityRepricing, type RepricedRow, repriceAtFoldEquity } from './reprice.ts';
+export { type SprBand, sprBandFor } from './spr-band.ts';
 export {
   commitmentThreshold,
   effectiveStack,
   mRatio,
   type SizingOption,
-  type SprBand,
   type SprResult,
   StackError,
   sizingLadder,
   sizingOptionAt,
-  sprBandFor,
   stackInBigBlinds,
   stackToPotRatio,
 } from './stacks.ts';

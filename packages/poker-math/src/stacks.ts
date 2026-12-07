@@ -1,9 +1,9 @@
 /**
  * Stack depth: effective stack, SPR, the sizing ladder, big blinds and M.
  *
- * SPR bands have edges 1, 3, 6, 13 (conventional teaching landmarks). They are lower-inclusive and
- * upper-exclusive, with the top band strictly above 13, and the tests pin the boundaries. The
- * `implication` strings describe what depth does to the decision and never name an action.
+ * SPR bands have edges 1, 3, 6, 13 (conventional teaching landmarks), classified in `spr-band.ts`, and
+ * the tests pin the boundaries. The `implication` strings describe what depth does to the decision and
+ * never name an action.
  *
  * Chips are integers everywhere in this app, so ladder rungs are `floor((pot x num) / den)` and each
  * price is computed from the rounded amount. Prices come from `odds.ts`, never restated here.
@@ -12,6 +12,7 @@
 
 import { chips, percent, ratio } from './format.ts';
 import { type DefenceFrequency, defenceFrequency, priceLaidByBet } from './odds.ts';
+import { type SprBand, sprBandFor } from './spr-band.ts';
 
 export class StackError extends Error {
   override readonly name = 'StackError';
@@ -72,8 +73,6 @@ export function effectiveStack(
   return { effective, explanation: `${core}${multiway}` };
 }
 
-export type SprBand = 'very-low' | 'low' | 'medium' | 'high' | 'very-high';
-
 export interface SprResult {
   readonly effectiveStack: number;
   readonly pot: number;
@@ -81,19 +80,6 @@ export interface SprResult {
   readonly band: SprBand;
   readonly explanation: string;
   readonly implication: string;
-}
-
-/** The band for a ratio, and the only classifier, so no panel can show two bands for one SPR. */
-export function sprBandFor(spr: number): SprBand {
-  return bandOf(spr);
-}
-
-function bandOf(spr: number): SprBand {
-  if (spr < 1) return 'very-low';
-  if (spr < 3) return 'low';
-  if (spr < 6) return 'medium';
-  if (spr <= 13) return 'high';
-  return 'very-high';
 }
 
 /** What the depth does to the decision. A test asserts these strings name no action. */
@@ -116,7 +102,7 @@ export function stackToPotRatio(effectiveStackSize: number, pot: number): SprRes
   requirePositiveChips('pot', pot);
 
   const spr = effectiveStackSize / pot;
-  const band = bandOf(spr);
+  const band = sprBandFor(spr);
 
   return {
     effectiveStack: effectiveStackSize,

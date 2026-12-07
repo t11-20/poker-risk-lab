@@ -22,7 +22,8 @@ import {
 import { defenceFrequency, potOdds, priceLaidByBet, probabilityOfHitting, ruleOf24 } from '../../src/odds.ts';
 import { computeOuts, OutsError } from '../../src/outs.ts';
 import { type Combo, exactRange, type ParsedRange, parseRange } from '../../src/ranges.ts';
-import { sprBandFor, stackToPotRatio } from '../../src/stacks.ts';
+import { sprBandFor } from '../../src/spr-band.ts';
+import { stackToPotRatio } from '../../src/stacks.ts';
 import {
   aggressionValue,
   callValue,

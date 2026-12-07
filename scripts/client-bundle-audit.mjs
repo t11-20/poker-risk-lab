@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Gate: the bundler's Node `crypto` polyfill (about 135 KB gzip) reaches only the routes that hash in
- * the browser. It reads a production build of apps/web, not the source, because whether a barrel
- * import pulls `node:crypto` in is decided by tree-shaking and `"sideEffects"`, which only the bundler
- * knows. Every route's first-load JS, every worker and every lazily loaded chunk are checked.
+ * the browser, and `@prl/poker-math`'s odds code stays off pages that do no odds maths. It reads a
+ * production build of apps/web, not the source, because whether a barrel import pulls a module in is
+ * decided by tree-shaking and `"sideEffects"`, which only the bundler knows. Every route's first-load JS,
+ * every worker and every lazily loaded chunk are checked for the polyfill.
  *
  * Run with:  node scripts/client-bundle-audit.mjs [--dir apps/web/.next] [--json]
  * `pnpm run build` runs it after `next build`.
@@ -30,6 +31,28 @@ export const CRYPTO_POLYFILL_MARKERS = Object.freeze([
 /** Route → why it may ship the polyfill. */
 export const ALLOWED_ROUTES = new Map([
   ['/review/[handId]', '`verifyDeckReveal` needs a synchronous SHA-256 (CommitmentVerifier.tsx)'],
+]);
+
+/** Strings from poker-math's `odds.ts` and `stacks.ts` that survive minification. */
+export const POKER_MATH_MARKERS = Object.freeze([
+  'Pass the number of cards that would win the hand for hero.',
+  'effectiveStack needs at least 1 opponent stack, received an empty list',
+]);
+
+/** A route that must carry every marker, so a marker that goes stale fails instead of matching nothing. */
+export const POKER_MATH_WITNESS = Object.freeze({
+  route: '/play',
+  why: 'the live Coach prices each decision with `@prl/poker-math`',
+});
+
+/**
+ * Route → why it does no odds maths. Each is prose that loads only the shared layout, so poker-math here
+ * means the layout ships it to every route.
+ */
+export const NO_ODDS_ROUTES = new Map([
+  ['/terms', 'the terms of use are legal prose'],
+  ['/privacy', 'the privacy notice is legal prose'],
+  ['/responsible-use', 'the responsible-use page is prose and links'],
 ]);
 
 /** Entry kinds that load with the page; `error`, `not-found` and `global-error` load only on failure. */
@@ -195,6 +218,39 @@ export function audit({ expectedRoutes, routes, chunks, workers }) {
     }
   }
 
+  const witness = routes.get(POKER_MATH_WITNESS.route);
+  if (witness === undefined) {
+    problems.push(`${POKER_MATH_WITNESS.route} must carry poker-math but the build has no such route`);
+  } else {
+    const text = witness.map((file) => chunks.get(file) ?? '').join('\n');
+    const missing = POKER_MATH_MARKERS.filter((marker) => !text.includes(marker));
+    if (missing.length > 0) {
+      problems.push(
+        `${POKER_MATH_WITNESS.route} should carry poker-math (${POKER_MATH_WITNESS.why}) and lacks ` +
+          `${missing.map((m) => JSON.stringify(m)).join(', ')}: the markers are stale. Update this gate; do not delete it.`,
+      );
+    }
+  }
+  for (const [route, why] of NO_ODDS_ROUTES) {
+    const files = routes.get(route);
+    if (files === undefined) {
+      problems.push(`${route} does no odds maths (${why}) but the build has no such route`);
+      continue;
+    }
+    if (files.reduce((sum, file) => sum + (chunks.get(file) ?? '').length, 0) === 0) {
+      problems.push(
+        `${route} does no odds maths (${why}) but its first-load JS read as empty, so it is unchecked`,
+      );
+      continue;
+    }
+    const found = files.filter((file) =>
+      POKER_MATH_MARKERS.some((m) => (chunks.get(file) ?? '').includes(m)),
+    );
+    if (found.length > 0) {
+      problems.push(`${route} does no odds maths (${why}) yet ships poker-math in ${found.join(', ')}`);
+    }
+  }
+
   const sizes = [...routes]
     .map(([route, files]) => {
       const texts = files.map((file) => chunks.get(file) ?? '');
@@ -232,7 +288,8 @@ function main(argv) {
   }
   // stderr, so `--json` output stays one parseable document.
   console.error(
-    `\nclient-bundle-audit: the crypto polyfill reaches only ${[...ALLOWED_ROUTES.keys()].join(', ')}`,
+    `\nclient-bundle-audit: the crypto polyfill reaches only ${[...ALLOWED_ROUTES.keys()].join(', ')}; ` +
+      `poker-math reaches ${POKER_MATH_WITNESS.route} and none of ${[...NO_ODDS_ROUTES.keys()].join(', ')}`,
   );
   return 0;
 }
