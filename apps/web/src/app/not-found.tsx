@@ -24,8 +24,9 @@ export function NotFoundBody(): ReactElement {
       <p className="prl-label prl-label--strong">404</p>
       <h1>Page not found</h1>
       <p>
-        There is nothing at this address. It may have moved, or the link may have been mistyped — here is
-        everything the app can actually show you.
+        There is nothing at this address. It may have moved, or the link may have been mistyped. These are the
+        app's main sections. The documents, and how the numbers are checked, are linked at the foot of this
+        page.
       </p>
 
       <nav aria-label="All sections">
