@@ -45,7 +45,7 @@ function testConfig(): AppConfig {
     SESSION_COOKIE_SECRET: 'Zk7pQ2vR9tX4bN6mL1sD8gH3jF5wC0yA',
     RATE_LIMIT_MAX: '5000',
     RATE_LIMIT_EXPENSIVE_MAX: '5000',
-    // Fourteen guests per run, past the address limit of ten.
+    // Every test signs guests up from one address, past the default limit of ten.
     RATE_LIMIT_GUEST_MAX: '100',
     DATABASE_POOL_MAX: '4',
   });
@@ -354,7 +354,7 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     await shove(room, bob.userId);
     assert.ok(room.table.handInProgress, 'the shove must leave the hand open');
 
-    // The deal's seat rows are written first. An erasure racing that insert is outside this fix.
+    // The deal's seat rows are written first: an erasure racing that insert fails it at the foreign key.
     await room.archiveSettled();
     await erase(bob);
     assert.equal(
@@ -413,7 +413,7 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     await room.table.startHand();
     const handId = room.table.archivedDeal()?.handId;
     assert.ok(handId !== undefined);
-    // The deal's seat rows are written first. An erasure racing that insert is outside this fix.
+    // The deal's seat rows are written first: an erasure racing that insert fails it at the foreign key.
     await room.archiveSettled();
     await erase(bob);
 
@@ -578,7 +578,7 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     const handId = room.table.archivedDeal()?.handId;
     assert.ok(handId !== undefined);
 
-    // The deal's seat rows are written first. An erasure racing that insert is outside this fix.
+    // The deal's seat rows are written first: an erasure racing that insert fails it at the foreign key.
     await room.archiveSettled();
     await erase(dana);
 
@@ -624,7 +624,7 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     await shove(room, dana.userId);
     assert.ok(room.table.handInProgress, 'the shove must leave the hand open');
 
-    // The deal's seat rows are written first. An erasure racing that insert is outside this fix.
+    // The deal's seat rows are written first: an erasure racing that insert fails it at the foreign key.
     await room.archiveSettled();
     await erase(dana);
     await callOrCheck(room, bot);

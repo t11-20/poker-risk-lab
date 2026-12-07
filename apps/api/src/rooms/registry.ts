@@ -1201,8 +1201,8 @@ export class RoomRegistry {
     const evictFrom = (roomId: string, room: LiveRoom): void => {
       // Every room, not only those that seat them: a hand they left mid-hand may still be settling here.
       room.markErased(userId);
-      if (evicted.has(room)) return;
       const owned = room.record.ownerUserId === userId;
+      if (owned && evicted.has(room)) return;
       if (!owned && room.member(userId) === null && room.table.seatOf(userId) === null) return;
       evicted.add(room);
       evictions.push(owned ? this.closeLiveAfterHand(roomId, userId) : this.leaveErased(room, userId));
