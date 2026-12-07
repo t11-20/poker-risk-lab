@@ -11,7 +11,6 @@ import type { CompareProfilesResponse, ErrorCode } from '@prl/contracts';
 import type { ReactElement } from 'react';
 import { ApiRequestError } from '../src/lib/api.ts';
 import {
-  type ComparedSpot,
   decideScenarioComparison,
   parseCompareTarget,
   SCENARIO_NOT_YET_SENTENCE,
@@ -19,7 +18,7 @@ import {
   scenarioCaveats,
 } from '../src/lib/compare-scenario.ts';
 import { heroHasChipsInThisStreet } from '../src/lib/lab-compare-link.ts';
-import type { ComparisonOutcome } from '../src/lib/legends-data.ts';
+import type { CompareSituation, ComparisonOutcome } from '../src/lib/legends-data.ts';
 import {
   type FetchCall,
   importPage,
@@ -214,7 +213,7 @@ const { COMPARE_FIXTURE } = await import('../src/fixtures/legends.ts');
 const { COMPARE_SITUATION, requestComparison } = await import('../src/lib/legends-data.ts');
 
 /** Differs from the sample spot in every field the page draws. */
-const ECHOED: ComparedSpot = {
+const ECHOED: CompareSituation = {
   heroCards: 'QsTs',
   board: '9c 8d 3s 2c',
   pot: 345,
@@ -278,7 +277,7 @@ function situation(html: string): string {
   return start < 0 ? '' : html.slice(start, html.indexOf('</section>', start));
 }
 
-const live = (spot: ComparedSpot | undefined): CompareAnswer =>
+const live = (spot: CompareSituation | undefined): CompareAnswer =>
   json(200, spot === undefined ? COMPARE_FIXTURE : { ...COMPARE_FIXTURE, spot });
 
 describe('what the comparison request carries', () => {
@@ -375,12 +374,51 @@ describe('what the compare page draws', () => {
     const { html, posts } = await renderCompare({ scenario: id }, () => live(ECHOED));
     assert.equal(posts.length, 0, 'a comparison was requested for a spot it cannot price yet');
     assert.equal(situation(html), '', 'a spot was drawn');
-    assert.ok(html.includes('This scenario cannot be compared yet'), 'no heading says so');
+    assert.ok(
+      html.includes('<p class="prl-callout__title">This scenario cannot be compared yet</p>'),
+      'no heading says so',
+    );
     assert.ok(html.includes(`<p>${SCENARIO_NOT_YET_SENTENCE}</p>`), 'the sentence is missing');
     assert.ok(
       html.includes(`<a href="/lab/${id}">Back to ${notYet.title}</a>`),
       'no way back to the scenario',
     );
+  });
+
+  it('names no styles as asked for, promises no analysis and offers no form that repeats the refusal', async () => {
+    const seven = [
+      'calling-station',
+      'volume-grinder',
+      'patient-technician',
+      'disciplined-specialist',
+      'vocal-aggressor',
+      'adaptive-exploiter',
+      'range-narrator',
+    ].join(',');
+    const id = 'rk-high-spr-same-top-pair';
+    const { html, posts } = await renderCompare({ scenario: id, profiles: seven }, () => live(ECHOED));
+    assert.equal(posts.length, 0);
+    assert.ok(!html.includes('were asked for'), 'a notice says styles were asked for, and nothing was');
+    assert.ok(
+      !html.includes('The analysis below'),
+      'the standfirst promises an analysis the page does not draw',
+    );
+    assert.ok(!html.includes(`value="${id}"`), 'a form resubmits the scenario it cannot compare');
+  });
+
+  it('promises the analysis only where it draws one', async () => {
+    assert.ok(
+      (await renderCompare({ scenario: REAL_ID }, () => live(ECHOED))).html.includes('The analysis below'),
+    );
+    assert.ok(!(await renderCompare({ scenario: REAL_ID }, outage)).html.includes('The analysis below'));
+  });
+
+  it('renders the not-found body when the API does not know the scenario', async () => {
+    const missing = () =>
+      json(404, { error: { code: 'not_found', message: 'no such scenario', requestId: 'req_test' } });
+    const { html, posts } = await renderCompare({ scenario: REAL_ID }, missing);
+    assert.equal(posts.length, 1);
+    assert.ok(html.includes('<h1>Page not found</h1>'), 'not the not-found body');
   });
 
   it('says why in one sentence that it cannot compare yet, because of hero’s chips', () => {

@@ -29,7 +29,6 @@ import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
 import { SuitMark } from '@/components/SuitMark.tsx';
 import {
-  type ComparedSpot,
   decideScenarioComparison,
   parseCompareTarget,
   SCENARIO_NOT_YET_SENTENCE,
@@ -53,6 +52,7 @@ import {
 } from '@/lib/legend-links.ts';
 import {
   COMPARE_SITUATION,
+  type CompareSituation,
   DEFAULT_COMPARE_PROFILE_IDS,
   type LegendData,
   loadLegendProfiles,
@@ -100,7 +100,7 @@ function cards(text: string): readonly number[] {
 
 interface Shown {
   readonly comparison: CompareProfilesResponse | null;
-  readonly spot: ComparedSpot | null;
+  readonly spot: CompareSituation | null;
   readonly live: boolean;
   readonly sampleReason: FallbackReason | null;
   /** A requested scenario that was not compared. The sample is never shown in its place. */
@@ -164,9 +164,11 @@ export default async function ComparePage({
             unavailable: { text: SCENARIO_UNAVAILABLE_SENTENCES[decided.cause], cause: decided.detail },
           };
   }
-  const notices = selectionNotices(selection, profileIds, nameOf, shown.live);
-  const scenarioId = 'scenario' in target ? target.scenario.id : null;
-  const carried = scenarioId === null ? [] : [{ name: COMPARE_SCENARIO_PARAM, value: scenarioId }];
+  // A not-yet scenario sends no request, so no notice may say which styles were asked for.
+  const notices = target.kind === 'notYet' ? [] : selectionNotices(selection, profileIds, nameOf, shown.live);
+  // Only a comparable scenario rides along; a not-yet one would make every form submit the same refusal.
+  const carried =
+    target.kind === 'scenario' ? [{ name: COMPARE_SCENARIO_PARAM, value: target.scenario.id }] : [];
 
   return (
     <div className="prl-legend-page">
@@ -177,9 +179,10 @@ export default async function ComparePage({
         </p>
         <h1 className="prl-legend-head__title prl-display-2">One spot, several styles</h1>
         <p className="prl-legend-head__standfirst">
-          The same cards, the same pot and the same price, handed to each style in turn. The analysis below is
-          computed once and is identical for every column, so everything that differs between the columns is
-          the style rather than the situation.
+          The same cards, the same pot and the same price, handed to each style in turn.
+          {shown.comparison === null
+            ? null
+            : ' The analysis below is computed once and is identical for every column, so everything that differs between the columns is the style rather than the situation.'}
         </p>
         <div className="prl-legend-head__meta">
           {shown.comparison === null ? null : (
@@ -311,7 +314,7 @@ function ComparisonBody({
   readonly comparison: CompareProfilesResponse;
   readonly difficulty: LegendDifficulty;
   readonly scenario: Scenario | null;
-  readonly spot: ComparedSpot;
+  readonly spot: CompareSituation;
 }): ReactElement {
   const { analysis, entries, trials, takeaway } = comparison;
   const halfWidth = worstCaseHalfWidthPoints(trials);

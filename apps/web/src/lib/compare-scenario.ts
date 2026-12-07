@@ -4,15 +4,13 @@
  */
 
 import { scenarioById } from '@prl/content';
-import type { CompareProfilesRequest, CompareProfilesResponse, Scenario } from '@prl/contracts';
+import type { CompareProfilesResponse, Scenario } from '@prl/contracts';
 import { PATTERNS } from '@prl/contracts';
 import { isMissingResource } from './api.ts';
 import { heroHasChipsInThisStreet } from './lab-compare-link.ts';
-import type { ComparisonOutcome } from './legends-data.ts';
+import type { CompareSituation, ComparisonOutcome } from './legends-data.ts';
 
 const CONTENT_ID = new RegExp(PATTERNS.CONTENT_ID);
-
-export type ComparedSpot = NonNullable<CompareProfilesRequest['situation']>;
 
 export type CompareTarget =
   /** No parameter: the bundled sample spot. */
@@ -23,7 +21,7 @@ export type CompareTarget =
   | { readonly kind: 'notYet'; readonly scenario: Scenario }
   | { readonly kind: 'scenario'; readonly scenario: Scenario };
 
-/** A repeated parameter is refused rather than guessed, because either guess compares a spot not asked for. */
+/** A repeated parameter is refused rather than guessed: either guess compares a spot nobody asked for. */
 export function parseCompareTarget(raw: string | string[] | undefined): CompareTarget {
   if (raw === undefined) return { kind: 'sample' };
   if (typeof raw !== 'string' || !CONTENT_ID.test(raw)) return { kind: 'missing' };
@@ -42,7 +40,7 @@ export type ScenarioComparisonState =
   | {
       readonly state: 'live';
       readonly comparison: CompareProfilesResponse;
-      readonly spot: ComparedSpot;
+      readonly spot: CompareSituation;
     }
   /** The service's 404: this build's catalogue knows the id and the API's does not. */
   | { readonly state: 'missing' }
