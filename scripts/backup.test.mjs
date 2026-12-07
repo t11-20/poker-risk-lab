@@ -1096,7 +1096,9 @@ const FAKE_TOOLS = {
     '  *server_version*) echo 16.4 ;;',
     '  *information_schema*) [ -n "$FAKE_CENSUS_FAIL" ] && { echo "census refused" >&2; exit 1; }',
     '    if [ -n "$FAKE_FOREIGN_MANIFEST" ]; then',
-    '      for f in "$FAKE_DIR"/*.dump.enc; do printf foreign > "$(strip "$f" "\\.dump\\.enc").manifest.json"; done',
+    '      for f in "$FAKE_DIR"/*.dump.enc; do',
+    '        printf foreign > "$(strip "$f" "\\.dump\\.enc").manifest.json"',
+    '      done',
     '    fi',
     "    echo 'users|3' ;;",
     'esac',
@@ -1105,7 +1107,9 @@ const FAKE_TOOLS = {
     ...HELPERS,
     'case "$*" in',
     '  *--version*)',
-    '    if [ -n "$FAKE_BARRIER" ]; then touch "$FAKE_ROOT/ready-$FAKE_BARRIER"; wait_for "$FAKE_ROOT/go"; fi',
+    '    if [ -n "$FAKE_BARRIER" ]; then',
+    '      touch "$FAKE_ROOT/ready-$FAKE_BARRIER"; wait_for "$FAKE_ROOT/go"',
+    '    fi',
     '    [ -n "$FAKE_START_AFTER_DUMP" ] && wait_for "$FAKE_DIR/*.dump.enc"',
     "    echo 'pg_dump (PostgreSQL) 16.4' ;;",
     '  *)',
@@ -1127,7 +1131,9 @@ const FAKE_TOOLS = {
     '[ -n "$FAKE_DUMPALL_EMPTY" ] && exit 0',
     'if [ -n "$FAKE_DUMPALL_BLOCK" ]; then',
     '  wait_for "$FAKE_DIR/*.globals.sql.enc.partial"',
-    '  for p in "$FAKE_DIR"/*.globals.sql.enc.partial; do mkdir -p "$(strip "$p" "\\.partial")/blocker"; done',
+    '  for p in "$FAKE_DIR"/*.globals.sql.enc.partial; do',
+    '    mkdir -p "$(strip "$p" "\\.partial")/blocker"',
+    '  done',
     'fi',
     "printf 'CREATE ROLE prl_api;\\n'",
   ],
@@ -1251,7 +1257,11 @@ describe('a create that fails before its manifest', () => {
       const human = total < 1024 ? `${total} B` : `${(total / 1024).toFixed(1)} KiB`;
       assert.match(listed.output, new RegExp(`on disk {5}${human.replace('.', '\\.')}\\n`));
 
-      const pruned = box.backup(['prune', '--apply', '--daily', '0', '--weekly', '0', '--monthly', '0']);
+      const retain = ['--daily', '0', '--weekly', '0', '--monthly', '0'];
+      const planned = JSON.parse(box.backup(['prune', '--quiet', '--json', ...retain]).output);
+      assert.equal(planned.applied, false);
+      assert.deepEqual(planned.strays, strays);
+      const pruned = box.backup(['prune', '--apply', ...retain]);
       assert.equal(pruned.status, 0, pruned.output);
       assert.match(pruned.output, /deleted prl-fakedb-20261101T000000Z/);
       for (const stray of strays) assert.match(pruned.output, new RegExp(`left {4}${stray.name}`));
@@ -1330,6 +1340,27 @@ describe('a create that fails before its manifest', () => {
       assert.deepEqual(await leftAfter(box), [...partials].sort());
       for (const name of partials) assert.equal(await readFile(join(box.dir, name), 'utf8'), 'foreign');
     } finally {
+      await box.cleanup();
+    }
+  });
+
+  it('NEGATIVE CONTROL: a file cleanup cannot remove is named on stderr, even with --quiet', async () => {
+    const box = await sandbox();
+    try {
+      const created = box.backup(['create', '--quiet'], { FAKE_DUMPALL_READONLY: '1' });
+      await chmod(box.dir, 0o700);
+      assert.equal(created.status, 1, created.output);
+      const left = await leftAfter(box);
+      // Both are still there, so the removal really failed rather than the test reading a void.
+      assert.equal(left.length, 2, left.join(', '));
+      for (const name of left) assert.match(created.stderr, new RegExp(`could not remove .*${name}\\n`));
+      assert.ok(left.some((name) => name.endsWith('.dump.enc')));
+      assert.ok(left.some((name) => name.endsWith('.globals.sql.enc.partial')));
+      // The cause stays the error, not the cleanup's.
+      assert.match(created.stderr, /pg_dumpall/);
+      assert.equal(created.stdout, '');
+    } finally {
+      await chmod(box.dir, 0o700).catch(() => undefined);
       await box.cleanup();
     }
   });
