@@ -595,18 +595,18 @@ export function buildHypotheticalState(spot: HypotheticalSpot): HandState {
     },
   ];
 
-  // `facingAction` is read off the action log, so the bet hero faces needs an entry. With chips in
-  // already, hero bet and was raised after the flop; before it, hero posted and the opponent's chips
-  // are a raise only above the big blind.
+  // `facingAction` is read off the action log, so the bet hero faces needs an entry. Preflop the
+  // opponent's chips up to the big blind are the forced blind, not a choice; only chips above it raise.
+  const preflop = spot.street === 'preflop';
   const opponentBet: LoggedAction | null =
-    spot.toCall === 0 || (heroIn > 0 && spot.street === 'preflop' && betLevel <= spot.bigBlind)
+    spot.toCall === 0 || (preflop && betLevel <= spot.bigBlind)
       ? null
       : {
           sequence: heroBet === null ? 1 : 2,
           street: spot.street,
           seat: OPPONENT_SEAT,
           playerId: 'opponent',
-          action: { type: heroIn > 0 ? 'raise' : 'bet', to: betLevel },
+          action: { type: heroIn > 0 || preflop ? 'raise' : 'bet', to: betLevel },
           amountPaid: betLevel,
           betLevelAfter: betLevel,
           potAfter: spot.pot,
