@@ -1165,7 +1165,7 @@ const FAKE_TOOLS = {
 // so a test can tell the fallback ran; FAKE_RENAME_FAIL refuses a rename() onto a name with that suffix.
 const NO_LINK_PRELOAD = `
 import { spawnSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
 import fsp from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
@@ -1182,11 +1182,14 @@ fsp.rename = async (from, to) => {
   const suffix = process.env.FAKE_RENAME_FAIL;
   if (suffix && to.endsWith(suffix)) throw refuse('EACCES', 'rename', from, to);
   if (process.env.FAKE_PLAN_BEFORE_MANIFEST && to.endsWith('.manifest.json')) {
+    const published = existsSync(to);
     const result = spawnSync(process.execPath, [
       process.argv[1], 'prune', '--dir', process.env.FAKE_DIR, '--json', '--quiet',
     ], { encoding: 'utf8' });
     if (result.error) throw result.error;
-    appendFileSync(join(process.env.FAKE_ROOT, 'publication-plan'), result.stdout);
+    appendFileSync(join(process.env.FAKE_ROOT, 'publication-plan'), JSON.stringify({
+      published, status: result.status, output: result.stdout,
+    }));
   }
   return rename(from, to);
 };
@@ -1295,7 +1298,10 @@ describe('a create that fails before its manifest', () => {
     try {
       const created = box.backup(['create'], { FAKE_NO_LINK: '1', FAKE_PLAN_BEFORE_MANIFEST: '1' });
       assert.equal(created.status, 0, created.output);
-      const planned = JSON.parse(await readFile(join(box.root, 'publication-plan'), 'utf8'));
+      const before = JSON.parse(await readFile(join(box.root, 'publication-plan'), 'utf8'));
+      assert.equal(before.published, false, 'the final name was visible before publication');
+      assert.equal(before.status, 0, before.output);
+      const planned = JSON.parse(before.output);
       assert.deepEqual(planned.plan.delete, []);
       assert.deepEqual(planned.plan.keep, []);
       assert.ok(planned.strays.some(({ name }) => name.endsWith('.manifest.json.partial')));
