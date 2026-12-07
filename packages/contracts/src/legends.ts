@@ -106,7 +106,7 @@ export interface CreateLegendMatchRequest {
   readonly smallBlind: number;
   readonly bigBlind: number;
   readonly ante?: number;
-  /** Fixes the deal so a session is reproducible. Without it the deal comes from the CSPRNG. */
+  /** Mixed with the room id and seat for bot decisions. Each room has a new id and uses a secure deal. */
   readonly deterministicSeed?: number;
 }
 

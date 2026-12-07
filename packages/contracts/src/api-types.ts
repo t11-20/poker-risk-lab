@@ -302,7 +302,8 @@ export interface CoachRequest {
   readonly pot: number;
   readonly toCall: number;
   readonly heroStack: number;
-  readonly opponentStacks: readonly number[];
+  /** Omit this field or pass an empty array to use the hero's stack for each opponent. */
+  readonly opponentStacks?: readonly number[];
   readonly bigBlind: number;
   readonly street: 'preflop' | 'flop' | 'turn' | 'river';
 }

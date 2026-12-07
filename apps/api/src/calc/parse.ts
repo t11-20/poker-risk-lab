@@ -499,8 +499,7 @@ export function parseCoachRequest(body: CoachRequest, limits: WorkLimits = DEFAU
     );
   }
 
-  // Required by the TypeScript contract but optional in the JSON Schema, so it can be absent.
-  const stacks: readonly number[] = Array.isArray(body.opponentStacks) ? body.opponentStacks : [];
+  const stacks = body.opponentStacks ?? [];
   if (stacks.length > 0 && stacks.length !== situation.opponents.length) {
     throw fieldError(
       {

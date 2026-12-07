@@ -71,7 +71,7 @@ export async function loadLessonList(): Promise<LearnData<LessonListResponse>> {
 
 /** `null` when the API answers 404, or when there is no API and the fixture (9 of 17) lacks the body. */
 export async function loadLesson(lessonId: ContentId): Promise<LearnData<LessonResponse> | null> {
-  // Outside the content pattern, or longer than the router's param cap, the API answers 400 or 414.
+  // Fastify sends a 404 past the param length cap and a 400 if the content pattern rejects the id.
   // Neither is an outage, so the request must not be made and the page gets the missing lesson.
   if (!isContentRouteId(lessonId)) return null;
   const result = await safeFetch<LessonResponse>(() => apiGet<LessonResponse>(API_PATHS.lesson(lessonId)));

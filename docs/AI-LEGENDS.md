@@ -377,11 +377,10 @@ is worse than no scan — the repository looks guarded and is not.
   `createDeterministicRandomForTests(seed)`, `kind: 'deterministic-test-only'`, which refuses
   to run when `NODE_ENV === 'production'`.
 
-The consequences are worth stating because they are what make the rest of this document
-checkable. `CreateLegendMatchRequest.deterministicSeed` fixes the deal so a session can be
-reproduced for teaching. `ProfileStatsResponse.simulationSeed` is reported alongside the
-figures, so anyone can re-run the exact simulation the numbers came from. And a statistical
-regression is reproducible from a seed rather than being a flake that reappears on Tuesdays.
+`CreateLegendMatchRequest.deterministicSeed` is mixed with the new room's id and each bot's
+seat to seed bot decisions. Each match gets a new room id and deals cards with the CSPRNG.
+`ProfileStatsResponse.simulationSeed` is reported alongside the figures so anyone can rerun
+the exact simulation the numbers came from, including a run that found a statistical regression.
 
 Any hand dealt from the deterministic source is permanently labelled in the hand's
 `randomSourceKind`, so a reproducible teaching hand can never be mistaken for a fairly dealt
