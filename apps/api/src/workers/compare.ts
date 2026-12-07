@@ -14,7 +14,7 @@ export const COMPARE_MEMO_ENTRIES = 128;
 
 /**
  * Not `coachTimeoutMs` (3 s by default): the slowest legal request, five profiles at forty expert trials
- * on a flop, took 0.94 to 1.25 s on a warm thread at load 7 on ten cores, and a loaded host doubles that.
+ * on a flop, took 0.94 to 1.25 s on a warm thread at load 7 on ten cores. The rest is for a busier host.
  */
 export const COMPARE_TIMEOUT_MS = 10_000;
 

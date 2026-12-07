@@ -151,6 +151,27 @@ describe('POST /legends/compare off the request thread', () => {
     }
   });
 
+  it('answers the same bytes in the attributed naming mode, which the route reads from the environment', async () => {
+    const pool = peekSharedPool();
+    assert.ok(pool !== null, 'an earlier request should have started the pool');
+    const request: CompareRequest = {
+      ...requestFor({ ...PAGE_DEFAULT, difficulty: 'realistic' }),
+      namingMode: 'attributed',
+    };
+    const answered = await pool.runCompare({ kind: 'compare', request });
+    const inProcess = compareProfilesOnSpot(request);
+    const disclosures = (namingMode: CompareRequest['namingMode']) =>
+      JSON.stringify(
+        compareProfilesOnSpot({ ...request, trials: 1, namingMode }).entries.map((entry) => entry.disclosure),
+      );
+    assert.notEqual(
+      disclosures('attributed'),
+      disclosures('archetype'),
+      'the two modes should disclose differently, or this case proves nothing about the mode',
+    );
+    assert.equal(JSON.stringify(answered), JSON.stringify(inProcess));
+  });
+
   it('holds the request thread for less than the loop budget, however long the comparison runs', async () => {
     // Five profiles at forty expert trials: the slowest legal request, about a second of CPU inline.
     const body: Body = {
