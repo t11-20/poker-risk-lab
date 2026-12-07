@@ -167,8 +167,8 @@ async function erase(learner: Learner): Promise<void> {
   survivors.delete(learner.userId);
 }
 
-/** The first learner owns a table with a chair each, the others join, and each sits in order. */
-async function sharedTable(seated: readonly Learner[]): Promise<string> {
+/** The first learner owns a table with a chair each, the others join, and each but `standing` sits in order. */
+async function sharedTable(seated: readonly Learner[], standing: readonly Learner[] = []): Promise<string> {
   const [owner, ...guests] = seated;
   assert.ok(owner !== undefined);
   const created = await post(owner, '/api/v1/rooms', {
@@ -186,6 +186,7 @@ async function sharedTable(seated: readonly Learner[]): Promise<string> {
     assert.equal((await post(guest, '/api/v1/rooms/join', { inviteCode })).status, 200);
   }
   for (const [seat, learner] of seated.entries()) {
+    if (standing.includes(learner)) continue;
     const sat = await post(learner, `/api/v1/rooms/${roomId}/sit`, { seat });
     assert.equal(sat.status, 200, JSON.stringify(sat.body));
   }
@@ -304,9 +305,14 @@ async function handText(handId: string): Promise<string> {
   return rows[0]?.text ?? '';
 }
 
-async function completedResult(handId: string): Promise<{ showdowns: { playerId: unknown }[] }> {
+interface StoredResult {
+  readonly showdowns: { playerId: unknown }[];
+  readonly awards: { playerId: unknown }[];
+}
+
+async function completedResult(handId: string): Promise<StoredResult> {
   assert.ok(client !== null);
-  const rows = await client<{ result: { showdowns: { playerId: unknown }[] } | null; done: boolean }[]>`
+  const rows = await client<{ result: StoredResult | null; done: boolean }[]>`
     select result, completed_at is not null as done from prl.hands where id = ${handId}
   `;
   assert.equal(rows[0]?.done, true, `hand ${handId} was never settled in the archive`);
@@ -374,6 +380,11 @@ describe('an erased learner leaves every live table', dbOptions, () => {
       1,
       'the erased learner’s showdown entry still carries an id',
     );
+    assert.deepEqual(
+      result.showdowns.filter((entry) => entry.playerId !== null).map((entry) => entry.playerId),
+      [caller],
+      'the caller’s showdown entry lost its id',
+    );
     assert.equal((await handText(handId)).includes(bob.userId), false, 'the settled hand still names Bob');
 
     assert.equal(room.table.seatOf(bob.userId), null, 'the erased learner still holds a chair');
@@ -407,7 +418,16 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     await erase(bob);
 
     await playOut(room, alice.userId, bob.userId);
-    await completedResult(handId);
+    const result = await completedResult(handId);
+    // He folded, so every entry belongs to somebody who still exists and must keep its id.
+    const survivors = [alice.userId, carol.userId];
+    assert.ok(result.awards.length > 0, JSON.stringify(result));
+    for (const entry of [...result.awards, ...result.showdowns]) {
+      assert.ok(
+        survivors.includes(String(entry.playerId)),
+        `a survivor lost their id: ${JSON.stringify(result)}`,
+      );
+    }
     assert.equal((await handText(handId)).includes(bob.userId), false, 'the settled hand still names Bob');
     assert.equal(room.table.seatOf(bob.userId), null, 'the erased learner still holds a chair');
 
@@ -444,7 +464,7 @@ describe('an erased learner leaves every live table', dbOptions, () => {
       await fold(room, actor);
     }
     await playOut(room, alice.userId, bob.userId);
-    const result = (await completedResult(handId)) as unknown as { awards: { playerId: unknown }[] };
+    const result = await completedResult(handId);
     assert.ok(result.awards.length > 0, JSON.stringify(result));
     assert.ok(
       result.awards.every((award) => award.playerId === null),
@@ -473,6 +493,68 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     assert.equal(archiveFailures(), failuresBefore, 'an archive write failed');
   });
 
+  it('the owner of a shared table erased all-in: the hand settles without their id and the room closes', async () => {
+    assert.ok(app !== null);
+    const alice = await signUp(app);
+    const bob = await signUp(app);
+    const carol = await signUp(app);
+    const dave = await signUp(app);
+    const roomId = await sharedTable([alice, bob, carol, dave]);
+    const room = live(roomId);
+
+    await room.table.startHand();
+    const handId = room.table.archivedDeal()?.handId;
+    assert.ok(handId !== undefined);
+    while (toAct(room, bob.userId) !== alice.userId) await callOrCheck(room, String(toAct(room, bob.userId)));
+    await shove(room, alice.userId);
+    assert.ok(room.table.handInProgress, 'the shove must leave the hand open');
+    await room.archiveSettled();
+    await erase(alice);
+
+    const caller = toAct(room, bob.userId);
+    assert.ok(caller !== null && caller !== alice.userId);
+    await callOrCheck(room, caller);
+    for (let folds = 0; folds < 2; folds += 1) {
+      const folder = toAct(room, bob.userId);
+      assert.ok(folder !== null && folder !== alice.userId && folder !== caller);
+      await fold(room, folder);
+    }
+    await playOut(room, bob.userId, alice.userId);
+    const result = await completedResult(handId);
+    // Positive control: she reached the showdown, so the scrub, not a fold, kept her id out.
+    assert.equal(result.showdowns.length, 2, JSON.stringify(result.showdowns));
+    assert.deepEqual(
+      result.showdowns.filter((entry) => entry.playerId !== null).map((entry) => entry.playerId),
+      [caller],
+    );
+    assert.equal(
+      (await handText(handId)).includes(alice.userId),
+      false,
+      'the settled hand still names Alice',
+    );
+    assert.equal(roomRegistry().get(roomId), null, 'the room the erasure closed is still live');
+  });
+
+  it('a member who joined but never sat is no longer a live member', async () => {
+    assert.ok(app !== null);
+    const alice = await signUp(app);
+    const bob = await signUp(app);
+    const carol = await signUp(app);
+    const roomId = await sharedTable([alice, bob, carol], [bob]);
+    const room = live(roomId);
+    // Positive control: he is a member without a chair, the case the eviction must still reach.
+    assert.ok(room.member(bob.userId) !== null);
+    assert.equal(room.table.seatOf(bob.userId), null);
+
+    await erase(bob);
+    assert.equal(room.member(bob.userId), null, 'the erased learner is still a live member');
+    assert.equal(
+      room.memberList().some((member) => member.userId === bob.userId),
+      false,
+      'the room summary still lists the erased learner',
+    );
+  });
+
   it('a practice table the erased learner owned closes, and its hand settles without their id', async () => {
     assert.ok(app !== null);
     assert.ok(client !== null);
@@ -492,13 +574,21 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     if (room.table.seatOf(dana.userId) === null) {
       assert.equal((await post(dana, `/api/v1/rooms/${roomId}/sit`, { seat: 0 })).status, 200);
     }
+    // The bot is played by hand, so it calls her all-in only after the erasure.
+    room.bots.stop();
+    const bot = room.table.snapshot().seats.find((seat) => seat.userId !== dana.userId)?.userId;
+    assert.ok(bot !== undefined);
     await room.table.startHand();
     const handId = room.table.archivedDeal()?.handId;
     assert.ok(handId !== undefined);
+    while (toAct(room, dana.userId) !== dana.userId) await callOrCheck(room, bot);
+    await shove(room, dana.userId);
+    assert.ok(room.table.handInProgress, 'the shove must leave the hand open');
 
     // The deal's seat rows are written first. An erasure racing that insert is outside this fix.
     await room.archiveSettled();
     await erase(dana);
+    await callOrCheck(room, bot);
 
     const deadline = Date.now() + WAIT_MS;
     while (registry.get(roomId) !== null && Date.now() < deadline) {
@@ -508,7 +598,9 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     await room.archiveSettled();
     const status = await client<{ status: string }[]>`select status from prl.rooms where id = ${roomId}`;
     assert.equal(status[0]?.status, 'closed');
-    await completedResult(handId);
+    const result = await completedResult(handId);
+    // Positive control: she reached the showdown, so the scrub, not a fold, kept her id out.
+    assert.deepEqual(result.showdowns.map((entry) => entry.playerId).sort(), [bot, null].sort());
     assert.equal((await handText(handId)).includes(dana.userId), false, 'the settled hand still names Dana');
   });
 });
@@ -758,69 +850,92 @@ describe('an erasure racing a re-open of a table', () => {
   });
 });
 
-describe('POST /me/delete when the eviction fails', () => {
-  it('still answers the erasure, which has already committed', async () => {
-    const token = 'tok_erasure_evict';
-    const user = accountFor('usr_evict_fails', 'Erin');
-    const sessions = {
-      ...fixedSessionStore(new Map([[token, { sessionId: 'ses_evict_fails', user }]])),
-      revoke: () => Promise.resolve(true),
-    };
-    const refuse = (name: string): never => {
-      throw new AppError('internal_error', { logDetail: `this harness has no ${name}` });
-    };
-    const summary = {
-      deleted: { sessions: 1, lessonsCompleted: 0, quizAttempts: 0, scenarioAttempts: 0, roomMemberships: 0 },
-      anonymised: { handSeats: 0, auditEvents: 0, roomsCreated: 0 },
-    };
-    const evicted: string[] = [];
-    const instance = await buildApp({
-      config: testConfig(),
-      database: { ping: async () => ({ ok: true }), close: async () => undefined },
+const ERASED_SUMMARY = {
+  deleted: { sessions: 1, lessonsCompleted: 0, quizAttempts: 0, scenarioAttempts: 0, roomMemberships: 0 },
+  anonymised: { handSeats: 0, auditEvents: 0, roomsCreated: 0 },
+};
+
+/** `POST /me/delete` on stub stores, answering with `deleteAccount`, and the ids the registry was asked to evict. */
+async function deleteThroughRoute(
+  deleteAccount: () => Promise<typeof ERASED_SUMMARY | null>,
+): Promise<{ readonly status: number; readonly body: unknown; readonly evicted: readonly string[] }> {
+  const token = 'tok_erasure_evict';
+  const user = accountFor('usr_evict_fails', 'Erin');
+  const sessions = {
+    ...fixedSessionStore(new Map([[token, { sessionId: 'ses_evict_fails', user }]])),
+    revoke: () => Promise.resolve(true),
+  };
+  const refuse = (name: string): never => {
+    throw new AppError('internal_error', { logDetail: `this harness has no ${name}` });
+  };
+  const evicted: string[] = [];
+  const instance = await buildApp({
+    config: testConfig(),
+    database: { ping: async () => ({ ok: true }), close: async () => undefined },
+  });
+  instance.get('/api/v1/test-csrf-evict', async (_request, reply) => ({ token: reply.generateCsrf() }));
+  await instance.register(
+    createAuthRoutes({
+      store: {
+        sessions,
+        users: {
+          createGuest: () => refuse('createGuest'),
+          findOrCreateOidc: () => refuse('findOrCreateOidc'),
+          readUnits: () => refuse('readUnits'),
+          resetUnits: () => refuse('resetUnits'),
+          deleteAccount,
+        },
+        oidcAttempts: { create: () => refuse('oidc create'), consume: () => refuse('oidc consume') },
+      },
+      tables: {
+        restackForUnitsReset: () => refuse('restackForUnitsReset'),
+        evictErasedUser: (userId: string) => {
+          evicted.push(userId);
+          return Promise.reject(new Error('the registry failed'));
+        },
+      },
+    }),
+    { prefix: '/api/v1' },
+  );
+  try {
+    const seed = await instance.inject({ method: 'GET', url: '/api/v1/test-csrf-evict' });
+    const csrf = seed.cookies.find((entry) => entry.name === 'prl_csrf');
+    assert.ok(csrf !== undefined);
+    const response = await instance.inject({
+      method: 'POST',
+      url: API_PATHS.accountDelete(),
+      headers: {
+        origin: ALLOWED_ORIGIN,
+        'x-csrf-token': String(Reflect.get(seed.json() as object, 'token')),
+      },
+      cookies: { prl_session: instance.signCookie(token), prl_csrf: csrf.value },
+      payload: { confirm: ACCOUNT_DELETE_CONFIRMATION },
     });
-    instance.get('/api/v1/test-csrf-evict', async (_request, reply) => ({ token: reply.generateCsrf() }));
-    await instance.register(
-      createAuthRoutes({
-        store: {
-          sessions,
-          users: {
-            createGuest: () => refuse('createGuest'),
-            findOrCreateOidc: () => refuse('findOrCreateOidc'),
-            readUnits: () => refuse('readUnits'),
-            resetUnits: () => refuse('resetUnits'),
-            deleteAccount: () => Promise.resolve(summary),
-          },
-          oidcAttempts: { create: () => refuse('oidc create'), consume: () => refuse('oidc consume') },
-        },
-        tables: {
-          restackForUnitsReset: () => refuse('restackForUnitsReset'),
-          evictErasedUser: (userId: string) => {
-            evicted.push(userId);
-            return Promise.reject(new Error('the registry failed'));
-          },
-        },
-      }),
-      { prefix: '/api/v1' },
+    return { status: response.statusCode, body: response.json(), evicted };
+  } finally {
+    await instance.close();
+  }
+}
+
+describe('POST /me/delete and the eviction', () => {
+  it('still answers the erasure when the eviction fails, as the erasure has already committed', async () => {
+    const answered = await deleteThroughRoute(() => Promise.resolve(ERASED_SUMMARY));
+    assert.deepEqual(answered.evicted, ['usr_evict_fails'], 'the route never asked the registry');
+    assert.equal(answered.status, 200, JSON.stringify(answered.body));
+    assert.deepEqual(answered.body, ERASED_SUMMARY);
+  });
+
+  it('evicts nobody when the erasure found no account', async () => {
+    const answered = await deleteThroughRoute(() => Promise.resolve(null));
+    assert.equal(answered.status, 401, JSON.stringify(answered.body));
+    assert.deepEqual(answered.evicted, [], 'a learner was evicted although nothing was erased');
+  });
+
+  it('evicts nobody when the erasure fails', async () => {
+    const answered = await deleteThroughRoute(() =>
+      Promise.reject(new AppError('account_deletion_blocked', { logDetail: 'a test refusal' })),
     );
-    try {
-      const seed = await instance.inject({ method: 'GET', url: '/api/v1/test-csrf-evict' });
-      const csrf = seed.cookies.find((entry) => entry.name === 'prl_csrf');
-      assert.ok(csrf !== undefined);
-      const response = await instance.inject({
-        method: 'POST',
-        url: API_PATHS.accountDelete(),
-        headers: {
-          origin: ALLOWED_ORIGIN,
-          'x-csrf-token': String(Reflect.get(seed.json() as object, 'token')),
-        },
-        cookies: { prl_session: instance.signCookie(token), prl_csrf: csrf.value },
-        payload: { confirm: ACCOUNT_DELETE_CONFIRMATION },
-      });
-      assert.deepEqual(evicted, [user.id], 'the route never asked the registry');
-      assert.equal(response.statusCode, 200, response.body);
-      assert.deepEqual(response.json(), summary);
-    } finally {
-      await instance.close();
-    }
+    assert.notEqual(answered.status, 200, JSON.stringify(answered.body));
+    assert.deepEqual(answered.evicted, [], 'a learner was evicted although the erasure rolled back');
   });
 });
