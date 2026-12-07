@@ -145,7 +145,7 @@ describe('the shipped logger options, wired into a real app', () => {
     assert.equal(JSON.stringify(completed).includes('routePattern'), false);
   });
 
-  it('the markers are live: without the req serializer, the scrub and redact they do reach the log', async () => {
+  it('the markers are live: without the req serializer, the scrub and the redact paths, they reach the log', async () => {
     // A probe that could never leak proves nothing about the options that stop it.
     const shipped = shippedOptions(developmentConfig());
     const {

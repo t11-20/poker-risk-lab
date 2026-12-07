@@ -34,6 +34,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { COMPOSE_NAME } from './ci-pinning.mjs';
 import { Gate, REPO_ROOT, runGate } from './lib.mjs';
 
 /** The path the OIDC provider redirects to, carrying `?code=…&state=…`. */
@@ -763,9 +764,6 @@ export const COMPOSE_SOURCES = [
   'docker-compose.staging.yml',
   'docker-compose.observability.yml',
 ];
-
-/** Compose v1 `docker-compose*.yml` and Compose v2 `compose*.yaml`, as ci-pinning.mjs names them. */
-export const COMPOSE_NAME = /^(?:docker-)?compose(\..+)?\.ya?ml$/;
 
 /**
  * Every tracked compose file, from git rather than a list: the disk-exhaustion half of D2 is about

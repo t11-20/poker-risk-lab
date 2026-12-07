@@ -10,16 +10,9 @@
 
 import { PROFILES } from '@prl/poker-ai';
 import postgres from 'postgres';
+import { redact } from './redact.mjs';
 
 const SCHEMA = 'prl';
-
-// Copied from migrate.mjs, as enrolments.mjs does: its tests run a lone copy of migrate.mjs, so it
-// cannot import a sibling module.
-function redact(value) {
-  return String(value ?? '')
-    .replace(/\b(?:postgres|postgresql):\/\/\S*/gi, 'postgres://[redacted]')
-    .replace(/\bpassword=[^\s&;'"]*/gi, 'password=[redacted]');
-}
 
 // Mirrors src/rooms/bot-profile.ts.
 const PERSISTABLE_BOT_PROFILES = [...PROFILES.map((profile) => profile.naming.id), 'unknown'];

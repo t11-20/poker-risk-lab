@@ -25,3 +25,16 @@ describe('verify-schema.mjs — an unparseable DATABASE_URL', () => {
     assert.match(result.stderr, /DATABASE_URL was refused: ERR_INVALID_URL/);
   });
 });
+
+describe('redact', () => {
+  it('removes a connection string and a password= setting from an error message', async () => {
+    const module = new URL('../scripts/redact.mjs', import.meta.url).href;
+    const { redact } = (await import(module)) as { redact: (value: unknown) => string };
+    const said = redact(
+      'connect postgres://u:pw-SECRET@h:5432/db failed, and password=pw-SECRET2 was refused',
+    );
+    assert.equal(said.includes('pw-SECRET'), false, said);
+    assert.match(said, /postgres:\/\/\[redacted\]/);
+    assert.match(said, /password=\[redacted\]/);
+  });
+});
