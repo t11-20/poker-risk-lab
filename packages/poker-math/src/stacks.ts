@@ -14,8 +14,6 @@ import { chips, percent, ratio } from './format.ts';
 import { type DefenceFrequency, defenceFrequency, priceLaidByBet } from './odds.ts';
 import { type SprBand, sprBandFor } from './spr-band.ts';
 
-export { type SprBand, sprBandFor } from './spr-band.ts';
-
 export class StackError extends Error {
   override readonly name = 'StackError';
 }

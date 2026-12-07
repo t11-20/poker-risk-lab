@@ -206,6 +206,15 @@ describe('client bundle audit', () => {
     }
   });
 
+  it('NEGATIVE CONTROL — reads every first-load file of a route, not only its last', () => {
+    const build = cleanBuild();
+    build.chunks.set(ROOT[0], POKER_MATH);
+    assert.ok(
+      audit(build).problems.some((p) => p.startsWith('/terms does no odds maths') && p.includes(ROOT[0])),
+      audit(build).problems.join('\n'),
+    );
+  });
+
   it('refuses a no-odds route whose first-load JS is empty, rather than passing over nothing', () => {
     for (const files of [[], ['static/chunks/empty.js']]) {
       const build = cleanBuild();

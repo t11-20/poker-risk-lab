@@ -36,7 +36,7 @@ export const ALLOWED_ROUTES = new Map([
 /** Strings from poker-math's `odds.ts` and `stacks.ts` that survive minification. */
 export const POKER_MATH_MARKERS = Object.freeze([
   'Pass the number of cards that would win the hand for hero.',
-  'Yours is the shorter stack',
+  'effectiveStack needs at least 1 opponent stack, received an empty list',
 ]);
 
 /** A route that must carry every marker, so a marker that goes stale fails instead of matching nothing. */
