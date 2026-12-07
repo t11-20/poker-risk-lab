@@ -345,6 +345,7 @@ describe('the hand archive against concurrent lockers of prl.users', { skip: DB_
     const locker = await holder.reserve();
     let completed: Promise<string> | null = null;
     let hiWhileBlocked: string;
+    let handWhileBlocked: string;
     try {
       await locker`begin`;
       const [{ pid } = { pid: 0 }] = await locker<{ pid: number }[]>`select pg_backend_pid() as pid`;
@@ -365,6 +366,11 @@ describe('the hand archive against concurrent lockers of prl.users', { skip: DB_
         holder,
         (tx) => tx`select id from prl.users where id = ${hi} for update nowait`,
       );
+      // Learners before the hand row: no writer may hold a hand and then ask for a learner.
+      handWhileBlocked = await tryLock(
+        holder,
+        (tx) => tx`select id from prl.hands where id = ${dealt.handId} for update nowait`,
+      );
     } finally {
       await locker`rollback`;
       locker.release();
@@ -375,6 +381,7 @@ describe('the hand archive against concurrent lockers of prl.users', { skip: DB_
       'free',
       'blocked on the lower id, the settlement holds no lock on the higher one',
     );
+    assert.equal(handWhileBlocked, 'free', 'blocked on a learner, the settlement holds no hand row');
     assert.equal(await completed, 'resolved');
     assert.deepEqual(await stored(holder, dealt.handId), { completed: true, seats: 2, unsettled: 0 });
   });
@@ -527,6 +534,34 @@ function failingTransaction(code: string): { handle: Db; statements: () => numbe
   const handle = Object.assign(tag, { savepoint: () => Promise.resolve(), begin: tag });
   return { handle: handle as unknown as Db, statements: () => statements };
 }
+
+/** A caller's transaction that reads `seated` as the hand's learners and records the order it locks. */
+function recordingTransaction(seated: readonly string[]): { handle: Db; locked: string[] } {
+  const locked: string[] = [];
+  const tag = (strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]> => {
+    const text = strings.join('$');
+    if (text.includes('select distinct')) return Promise.resolve(seated.map((id) => ({ user_id: id })));
+    if (text.includes('for key share')) locked.push(String(values[0]));
+    return Promise.resolve([]);
+  };
+  const handle = Object.assign(tag, { savepoint: () => Promise.resolve() });
+  return { handle: handle as unknown as Db, locked };
+}
+
+describe('the archive sorts the learners it locks itself, whatever order the database returns', () => {
+  it('in abandonInterruptedHands', async () => {
+    const { handle, locked } = recordingTransaction(['user_b', 'user_a']);
+    await abandonInterruptedHands(handle, 'room_stub');
+    assert.deepEqual(locked, ['user_a', 'user_b']);
+  });
+
+  it('in complete', async () => {
+    const { handle, locked } = recordingTransaction(['user_b', 'user_a']);
+    const input = { handId: 'hand_stub', board: [], result: wonBySeatOne('hand_stub', 'user_a'), seats: [] };
+    await assert.rejects(complete(handle, input), { code: 'hand_not_active' });
+    assert.deepEqual(locked, ['user_a', 'user_b']);
+  });
+});
 
 describe('the archive retries a deadlock victim, and nothing else', () => {
   it('begins a deadlocked transaction three times, then gives up', async () => {
