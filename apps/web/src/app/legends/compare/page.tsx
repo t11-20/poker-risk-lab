@@ -29,14 +29,15 @@ import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
 import { SuitMark } from '@/components/SuitMark.tsx';
 import {
-  COMPARE_SCENARIO_PARAM,
   type ComparedSpot,
   decideScenarioComparison,
   parseCompareTarget,
+  SCENARIO_NOT_YET_SENTENCE,
   SCENARIO_UNAVAILABLE_SENTENCES,
   scenarioCaveats,
 } from '@/lib/compare-scenario.ts';
 import type { FallbackReason } from '@/lib/fallback.ts';
+import { COMPARE_SCENARIO_PARAM } from '@/lib/lab-compare-link.ts';
 import {
   LEGENDS_COMPARE_PATH,
   LEGENDS_HAND_REVIEW_PATH,
@@ -139,6 +140,8 @@ export default async function ComparePage({
       sampleReason: comparison.fallbackReason,
       unavailable: null,
     };
+  } else if (target.kind === 'notYet') {
+    shown = { comparison: null, spot: null, live: false, sampleReason: null, unavailable: null };
   } else {
     const decided = await decideScenarioComparison(target.scenario.id, (scenarioId) =>
       requestComparison({ scenarioId }, profileIds, difficulty),
@@ -162,7 +165,7 @@ export default async function ComparePage({
           };
   }
   const notices = selectionNotices(selection, profileIds, nameOf, shown.live);
-  const scenarioId = target.kind === 'scenario' ? target.scenario.id : null;
+  const scenarioId = 'scenario' in target ? target.scenario.id : null;
   const carried = scenarioId === null ? [] : [{ name: COMPARE_SCENARIO_PARAM, value: scenarioId }];
 
   return (
@@ -214,6 +217,17 @@ export default async function ComparePage({
           <p>
             <FallbackText reason={shown.unavailable} />
           </p>
+          <p>
+            <Link href={`/lab/${encodeURIComponent(target.scenario.id)}`}>
+              {`Back to ${target.scenario.title}`}
+            </Link>
+          </p>
+        </Callout>
+      )}
+
+      {target.kind !== 'notYet' ? null : (
+        <Callout tone="warning" title="This scenario cannot be compared yet">
+          <p>{SCENARIO_NOT_YET_SENTENCE}</p>
           <p>
             <Link href={`/lab/${encodeURIComponent(target.scenario.id)}`}>
               {`Back to ${target.scenario.title}`}

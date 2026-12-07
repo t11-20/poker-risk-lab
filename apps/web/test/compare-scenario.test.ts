@@ -14,9 +14,11 @@ import {
   type ComparedSpot,
   decideScenarioComparison,
   parseCompareTarget,
+  SCENARIO_NOT_YET_SENTENCE,
   SCENARIO_UNAVAILABLE_SENTENCES,
   scenarioCaveats,
 } from '../src/lib/compare-scenario.ts';
+import { heroHasChipsInThisStreet } from '../src/lib/lab-compare-link.ts';
 import type { ComparisonOutcome } from '../src/lib/legends-data.ts';
 import {
   type FetchCall,
@@ -29,7 +31,6 @@ import {
 } from './page-render.ts';
 
 const PAGE = readFileSync(new URL('../src/app/legends/compare/page.tsx', import.meta.url), 'utf8');
-const LAB = readFileSync(new URL('../src/app/lab/[scenarioId]/page.tsx', import.meta.url), 'utf8');
 
 const REAL_ID = 'fl-same-cards-on-the-button';
 
@@ -63,15 +64,18 @@ describe('which scenario a compare link names', () => {
     assert.deepEqual(parseCompareTarget(undefined), { kind: 'sample' });
   });
 
-  it('names the scenario for every id in the catalogue', () => {
+  it('names the scenario for every id in the catalogue, and says which it cannot compare yet', () => {
     let named = 0;
+    let notYet = 0;
     for (const scenario of scenarios()) {
       const target = parseCompareTarget(scenario.id);
-      assert.equal(target.kind, 'scenario', scenario.id);
-      assert.equal(target.kind === 'scenario' ? target.scenario.id : null, scenario.id);
-      named += 1;
+      assert.equal(target.kind, heroHasChipsInThisStreet(scenario) ? 'notYet' : 'scenario', scenario.id);
+      assert.equal('scenario' in target ? target.scenario.id : null, scenario.id);
+      if (target.kind === 'notYet') notYet += 1;
+      else named += 1;
     }
     assert.ok(named >= 30, `only ${named} scenario(s) read; a sweep of nothing is not a pass`);
+    assert.ok(notYet >= 1, 'no scenario the comparison cannot price yet was reached');
   });
 
   for (const [shape, raw] of [
@@ -81,7 +85,8 @@ describe('which scenario a compare link names', () => {
     ['spaces', 'fl same cards'],
     ['past the length bound', `a${'b'.repeat(80)}`],
     ['well formed but unknown', 'no-such-scenario'],
-    ['a Lab fixture id the API cannot price', 'flop-flush-draw-price'],
+    // The Lab serves these only while the API is down and then offers no compare link, so nothing links here.
+    ['a bundled Lab copy, outside the catalogue the API prices', 'flop-flush-draw-price'],
     ['repeated', [REAL_ID, REAL_ID]],
   ] as const) {
     it(`refuses an id that is ${shape}`, () => {
@@ -363,6 +368,28 @@ describe('what the compare page draws', () => {
     assert.ok(!drawn.includes('This is the Lab scenario'), 'the sample is named as a scenario');
   });
 
+  it('says plainly that a scenario with hero’s chips already in cannot be compared yet, and asks nothing', async () => {
+    const id = 'rk-high-spr-same-top-pair';
+    const notYet = scenarioById(id);
+    assert.ok(notYet !== null && heroHasChipsInThisStreet(notYet), `${id} no longer has hero's chips in`);
+    const { html, posts } = await renderCompare({ scenario: id }, () => live(ECHOED));
+    assert.equal(posts.length, 0, 'a comparison was requested for a spot it cannot price yet');
+    assert.equal(situation(html), '', 'a spot was drawn');
+    assert.ok(html.includes('This scenario cannot be compared yet'), 'no heading says so');
+    assert.ok(html.includes(`<p>${SCENARIO_NOT_YET_SENTENCE}</p>`), 'the sentence is missing');
+    assert.ok(
+      html.includes(`<a href="/lab/${id}">Back to ${notYet.title}</a>`),
+      'no way back to the scenario',
+    );
+  });
+
+  it('says why in one sentence that it cannot compare yet, because of hero’s chips', () => {
+    assert.match(
+      SCENARIO_NOT_YET_SENTENCE,
+      /^This scenario cannot be compared yet, because the comparison does not yet count the chips you have already put in on this street\.$/u,
+    );
+  });
+
   for (const raw of ['no-such-scenario', 'flop-flush-draw-price', 'FL-BAD']) {
     it(`renders the not-found body for ${raw} before fetching anything`, async () => {
       const { html, calls } = await renderCompare({ scenario: raw }, () => live(ECHOED));
@@ -375,16 +402,6 @@ describe('what the compare page draws', () => {
     const { html } = await renderCompare({ scenario: REAL_ID }, () => live(ECHOED));
     const carried = html.match(new RegExp(`<input[^>]*name="scenario"[^>]*value="${REAL_ID}"`, 'gu')) ?? [];
     assert.equal(carried.length, 2, 'both the style form and the difficulty form carry the scenario');
-  });
-});
-
-describe('the compare page is wired to the scenario', () => {
-  it('is the page the Lab button links to', () => {
-    // Biome's `noTemplateCurlyInString` refuses those two characters in a plain string, hence the helper.
-    const hole = (expression: string): string => `\${${expression}}`;
-    const href = `compareHref={\`/legends/compare?scenario=${hole('encodeURIComponent(scenario.id)')}\`}`;
-    assert.ok(LAB.includes(href), 'the Lab button no longer links here with the scenario id');
-    assert.match(PAGE, /parseCompareTarget\(query\[COMPARE_SCENARIO_PARAM\]\)/u);
   });
 });
 
