@@ -555,7 +555,46 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     );
   });
 
-  it('a practice table the erased learner owned closes, and its hand settles without their id', async () => {
+  it('a practice table the erased learner owned closes, its hand folding them at their turn', async () => {
+    assert.ok(app !== null);
+    assert.ok(client !== null);
+    const dana = await signUp(app);
+    const created = await post(dana, API_PATHS.legendMatches(), {
+      profileIds: ['calling-station'],
+      difficulty: 'educational',
+      startingStack: 1_000,
+      smallBlind: 5,
+      bigBlind: 10,
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const roomId = String(Reflect.get(created.body as object, 'roomId'));
+    roomsMade.add(roomId);
+    const registry = roomRegistry();
+    const room = live(roomId);
+    if (room.table.seatOf(dana.userId) === null) {
+      assert.equal((await post(dana, `/api/v1/rooms/${roomId}/sit`, { seat: 0 })).status, 200);
+    }
+    await room.table.startHand();
+    const handId = room.table.archivedDeal()?.handId;
+    assert.ok(handId !== undefined);
+
+    // The deal's seat rows are written first. An erasure racing that insert is outside this fix.
+    await room.archiveSettled();
+    await erase(dana);
+
+    const deadline = Date.now() + WAIT_MS;
+    while (registry.get(roomId) !== null && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.equal(registry.get(roomId), null, 'the room the erasure closed is still live');
+    await room.archiveSettled();
+    const status = await client<{ status: string }[]>`select status from prl.rooms where id = ${roomId}`;
+    assert.equal(status[0]?.status, 'closed');
+    await completedResult(handId);
+    assert.equal((await handText(handId)).includes(dana.userId), false, 'the settled hand still names Dana');
+  });
+
+  it('a practice table owner erased all-in: the room closes and the hand settles without their id', async () => {
     assert.ok(app !== null);
     assert.ok(client !== null);
     const dana = await signUp(app);
@@ -748,6 +787,22 @@ describe('an erasure racing other work in the process', () => {
     await unrelated;
 
     assert.deepEqual(dealt?.sort(), ['usr_stays', 'usr_third'], 'the deal seated the erased learner');
+    registry.closeAll();
+  });
+
+  it('looks again at every room after the wait, for a join that lands in a room it already passed', async () => {
+    const { registry, release } = registryWithSlowBuild();
+    const room = await liveRoomOf(registry, 'room_joined', ['usr_stays']);
+
+    const unrelated = registry.ensureOpen('room_other');
+    const evicting = registry.evictErasedUser('usr_ghost');
+    // A join whose durable row was written before the erasure reaches the live room only now.
+    room.addMember({ userId: 'usr_ghost', displayName: 'g', isBot: false, botProfile: null });
+    release();
+    await evicting;
+    await unrelated;
+
+    assert.equal(room.member('usr_ghost'), null, 'the erased learner is still a live member');
     registry.closeAll();
   });
 

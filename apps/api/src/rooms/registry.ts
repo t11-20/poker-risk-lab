@@ -1196,15 +1196,15 @@ export class RoomRegistry {
   async evictErasedUser(userId: string): Promise<void> {
     // A build or re-open in flight may have read the row or the roster before the erasure committed.
     const building = [...this.opening.values(), ...this.ensuring.values()];
-    const handled = new Set<LiveRoom>();
+    const evicted = new Set<LiveRoom>();
     const evictions: Promise<void>[] = [];
     const evictFrom = (roomId: string, room: LiveRoom): void => {
-      if (handled.has(room)) return;
-      handled.add(room);
       // Every room, not only those that seat them: a hand they left mid-hand may still be settling here.
       room.markErased(userId);
+      if (evicted.has(room)) return;
       const owned = room.record.ownerUserId === userId;
       if (!owned && room.member(userId) === null && room.table.seatOf(userId) === null) return;
+      evicted.add(room);
       evictions.push(owned ? this.closeLiveAfterHand(roomId, userId) : this.leaveErased(room, userId));
     };
     // No await before this loop: a settlement or a deal in the meantime would still see the learner.
