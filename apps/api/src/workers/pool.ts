@@ -7,12 +7,13 @@
  */
 
 import { Worker } from 'node:worker_threads';
-import type { CoachReport } from '@prl/contracts';
+import type { CoachReport, CompareProfilesResponse } from '@prl/contracts';
 import { combineMonteCarlo, type EquityResult } from '@prl/poker-math';
 import type { AppConfig } from '../config.ts';
 import { AppError } from '../errors.ts';
 import type {
   CoachTask,
+  CompareTask,
   EquityTask,
   WarmupTask,
   WireSpec,
@@ -245,6 +246,17 @@ export class WorkerPool {
     }
     assertReportStaysInsideItsLegalSet(task, response.report);
     return response.report;
+  }
+
+  /** Never sharded, so the response is built by the same code, in the same order, as in process. */
+  async runCompare(task: CompareTask, timeoutMs?: number): Promise<CompareProfilesResponse> {
+    const [response] = await this.runBatch([task], timeoutMs);
+    if (response === undefined || response.kind !== 'compare') {
+      throw new AppError('internal_error', {
+        logDetail: 'calculation thread returned a non-compare reply for a compare task',
+      });
+    }
+    return response.response;
   }
 
   /**

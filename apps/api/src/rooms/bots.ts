@@ -650,12 +650,27 @@ export interface CompareRequest {
 /** Trials per profile. Bounded because each trial runs a policy, and a policy samples equity. */
 export const MAX_COMPARE_TRIALS = 40;
 
+function compareTrials(request: CompareRequest): number {
+  return Math.max(1, Math.min(MAX_COMPARE_TRIALS, request.trials));
+}
+
+/**
+ * Every refusal `compareProfilesOnSpot` can make about the caller's input, in milliseconds, so it is
+ * made on the request thread with its fields. A calculation thread can only report a 500.
+ */
+export function validateCompareRequest(request: CompareRequest): void {
+  buildHypotheticalState(request.spot);
+  for (const profileId of request.profileIds) resolveProfile(profileId, 'profileIds');
+  // The default range cannot be refused, and expanding it builds the strength table on this thread.
+  if (request.opponentRange !== undefined) opponentRangeFor(request);
+}
+
 /** A distribution, because these styles are probabilistic. Seeded per profile, so reproducible. */
 export function compareProfilesOnSpot(request: CompareRequest): CompareProfilesResponse {
   const state = buildHypotheticalState(request.spot);
   const view = redactFor(state, { viewerSeat: HERO_SEAT });
   const settings = DIFFICULTY_SETTINGS[difficultyOf(request.difficulty)];
-  const trials = Math.max(1, Math.min(MAX_COMPARE_TRIALS, request.trials));
+  const trials = compareTrials(request);
 
   const entries: ProfileComparisonEntry[] = request.profileIds.map((profileId, index) => {
     const profile = resolveProfile(profileId, 'profileIds');

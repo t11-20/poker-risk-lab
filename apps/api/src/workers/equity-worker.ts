@@ -1,13 +1,14 @@
 /**
  * The calculator, on its own thread, so long CPU runs never stall the event loop.
- * Imports only maths, the engine and `node:worker_threads`. No database, config or logger, so
- * `worker.terminate()` (which runs no cleanup) is safe and no hidden state can leak out.
+ * Imports the maths, the engine, the policy (through `rooms/bots.ts`) and `node:worker_threads`. Nothing
+ * it loads opens a database, reads config or starts a logger, so `worker.terminate()` (which runs no
+ * cleanup) is safe and no hidden state can leak out.
  * Protocol types live here and `pool.ts` imports them with `import type`.
  * Method, samples and shards are decided in `calc/parse.ts`, never here.
  */
 
 import { type MessagePort, parentPort } from 'node:worker_threads';
-import type { CoachReport } from '@prl/contracts';
+import type { CoachReport, CompareProfilesResponse } from '@prl/contracts';
 import type { Card } from '@prl/poker-engine';
 import {
   buildCoachReport,
@@ -24,6 +25,7 @@ import {
   parseRange,
   topPercentRange,
 } from '@prl/poker-math';
+import { type CompareRequest, compareProfilesOnSpot } from '../rooms/bots.ts';
 
 /** Descriptors, not expanded combos, because every kind expands deterministically on the thread. */
 export type WireRange =
@@ -82,7 +84,13 @@ export interface WarmupTask {
   readonly kind: 'warmup';
 }
 
-export type WorkerTask = EquityTask | CoachTask | WarmupTask;
+/** Validated on the main thread first, so a refusal here is our bug, not the caller's (it becomes a 500). */
+export interface CompareTask {
+  readonly kind: 'compare';
+  readonly request: CompareRequest;
+}
+
+export type WorkerTask = EquityTask | CoachTask | CompareTask | WarmupTask;
 
 export interface WorkerRequest {
   readonly id: number;
@@ -98,6 +106,12 @@ export interface WorkerFailure {
 export type WorkerResponse =
   | { readonly id: number; readonly ok: true; readonly kind: 'equity'; readonly result: EquityResult }
   | { readonly id: number; readonly ok: true; readonly kind: 'coach'; readonly report: CoachReport }
+  | {
+      readonly id: number;
+      readonly ok: true;
+      readonly kind: 'compare';
+      readonly response: CompareProfilesResponse;
+    }
   | {
       readonly id: number;
       readonly ok: true;
@@ -194,6 +208,13 @@ function respond(request: WorkerRequest, port: MessagePort): void {
       reply = { id: request.id, ok: true, kind: 'equity', result: runEquity(request.task) };
     } else if (request.task.kind === 'coach') {
       reply = { id: request.id, ok: true, kind: 'coach', report: runCoach(request.task) };
+    } else if (request.task.kind === 'compare') {
+      reply = {
+        id: request.id,
+        ok: true,
+        kind: 'compare',
+        response: compareProfilesOnSpot(request.task.request),
+      };
     } else {
       // The live Coach default.
       reply = {

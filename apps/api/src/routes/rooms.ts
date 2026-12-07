@@ -53,7 +53,6 @@ import { durableProfile } from '../rooms/bot-profile.ts';
 import {
   botDisplayName,
   botDisplayNames,
-  compareProfilesOnSpot,
   type HypotheticalSpot,
   MAX_COMPARE_TRIALS,
   planLegendSeats,
@@ -68,6 +67,7 @@ import {
   summaryFromRows,
   toRoomSummary,
 } from '../rooms/registry.ts';
+import { compareProfilesOffTheLoop } from '../workers/compare.ts';
 import { createAuthStore } from './auth.ts';
 import { registerLegendStatsRoute } from './legends.ts';
 
@@ -457,16 +457,19 @@ export function createRoomRoutes(options: RoomRoutesOptions = {}): FastifyPlugin
     app.post<{ Body: CompareBody }>(
       '/legends/compare',
       { config: app.expensiveRateLimit, schema: { body: COMPARE_BODY } },
-      (request): CompareProfilesResponse => {
+      (request): Promise<CompareProfilesResponse> => {
         const body = request.body;
         const spot = spotFor(body);
-        return compareProfilesOnSpot({
-          spot,
-          profileIds: body.profileIds,
-          difficulty: body.difficulty,
-          trials: body.trials ?? DEFAULT_COMPARE_TRIALS,
-          namingMode: resolveNamingMode(),
-        });
+        return compareProfilesOffTheLoop(
+          {
+            spot,
+            profileIds: body.profileIds,
+            difficulty: body.difficulty,
+            trials: body.trials ?? DEFAULT_COMPARE_TRIALS,
+            namingMode: resolveNamingMode(),
+          },
+          app.appConfig,
+        );
       },
     );
   };
