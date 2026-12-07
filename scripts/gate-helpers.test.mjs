@@ -315,7 +315,7 @@ describe('Chrome, as each gate launches it', () => {
       script: 'ax-tree-audit.mjs',
       args: (url) => ['--base-url', url, '--no-assertions'],
       port: () => 0,
-      profile: '/tmp/prl-ax-tree-audit-profile',
+      freshProfile: 'prl-ax-tree-audit-',
       flags: ['--window-size=1440,900'],
     },
     {
