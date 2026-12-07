@@ -43,7 +43,7 @@ import {
   traitDistance,
   UNIVERSAL_DISCLAIMER,
 } from '@prl/poker-ai';
-import { parseCards } from '@prl/poker-engine';
+import { cardsToString, parseCards } from '@prl/poker-engine';
 import type { FastifyPluginAsync } from 'fastify';
 import { requireSession, type SessionStore, sessionPlugin } from '../auth/session.ts';
 import { getSql } from '../db.ts';
@@ -460,13 +460,26 @@ export function createRoomRoutes(options: RoomRoutesOptions = {}): FastifyPlugin
       (request): CompareProfilesResponse => {
         const body = request.body;
         const spot = spotFor(body);
-        return compareProfilesOnSpot({
+        const comparison = compareProfilesOnSpot({
           spot,
           profileIds: body.profileIds,
           difficulty: body.difficulty,
           trials: body.trials ?? DEFAULT_COMPARE_TRIALS,
           namingMode: resolveNamingMode(),
         });
+        return {
+          ...comparison,
+          spot: {
+            heroCards: cardsToString(spot.heroCards, ''),
+            board: cardsToString(spot.board),
+            pot: spot.pot,
+            toCall: spot.toCall,
+            heroStack: spot.heroStack,
+            opponentStack: spot.opponentStack,
+            bigBlind: spot.bigBlind,
+            street: spot.street,
+          },
+        };
       },
     );
   };
