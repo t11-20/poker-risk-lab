@@ -9,9 +9,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
-import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
+import { PAINT_SAMPLE } from './page-settle.mjs';
 import {
   AGE_GATE_PAGES,
   ageGateSkipLine,
@@ -44,9 +43,7 @@ import {
   measure,
   NO_HYPHENATION,
   nearestFrame,
-  PAINT_SAMPLE,
   Page,
-  paintReadiness,
   parseArgs,
   parseTextIndent,
   passBlocks,
@@ -58,7 +55,6 @@ import {
   sweepPasses,
   THEMES,
   WIDTHS,
-  waitForSettledPaint,
 } from './text-layout-audit.mjs';
 
 /** Every finding shape the audit reports. */
@@ -2085,7 +2081,6 @@ describe('a page is measured only once it has settled', () => {
   // The numbers are the frame read the instant setDeviceMetricsOverride returned, on a cold profile
   // at 200% text: home scrolled at 472px in a 360px viewport, and the age-check error page still had
   // 14 animations with its gate short of the width it held a frame later.
-  const expected = { width: 360 };
   const stale = {
     innerWidth: 360,
     scrollWidth: 472,
@@ -2109,141 +2104,9 @@ describe('a page is measured only once it has settled', () => {
     busy: null,
   };
 
-  it('rejects the transitional frame, including one that matches the frame before it', () => {
-    const once = paintReadiness(stale, null, expected);
-    assert.equal(once.ready, false);
-    assert.match(once.problems.join(' '), /sampled only once/u);
-    const held = paintReadiness(stale, stale, expected);
-    assert.equal(held.ready, false, 'a frame with animations still running was accepted');
-    assert.match(held.problems.join(' '), /14 animation\(s\) still running/u);
-  });
-
-  it('rejects a settled frame that does not match the frame before it', () => {
-    const moved = paintReadiness(settled, stale, expected);
-    assert.equal(moved.ready, false);
-    assert.match(moved.problems.join(' '), /layout moved between frames/u);
-  });
-
-  it('accepts the second frame of a layout that has stopped moving', () => {
-    assert.equal(paintReadiness(settled, null, expected).ready, false);
-    assert.equal(paintReadiness(settled, settled, expected).ready, true);
-  });
-
-  it('rejects a frame whose fonts are still loading or that has not hydrated', () => {
-    const loading = paintReadiness(
-      { ...settled, fonts: 'loading' },
-      { ...settled, fonts: 'loading' },
-      expected,
-    );
-    assert.equal(loading.ready, false);
-    assert.match(loading.problems.join(' '), /fonts are loading/u);
-    const shell = paintReadiness({ ...settled, hydrated: false }, { ...settled, hydrated: false }, expected);
-    assert.equal(shell.ready, false);
-    assert.match(shell.problems.join(' '), /has not hydrated/u);
-  });
-
-  it('rejects a frame whose viewport is not the one asked for', () => {
-    const wide = paintReadiness({ ...settled, innerWidth: 1920 }, { ...settled, innerWidth: 1920 }, expected);
-    assert.equal(wide.ready, false);
-    assert.match(wide.problems.join(' '), /viewport is 1920px, asked for 360px/u);
-  });
-
-  it('rejects a page that is still loading and names the busy element', () => {
-    const loading = { ...settled, busy: 'section.prl-spot-editor__result' };
-    const verdict = paintReadiness(loading, loading, expected);
-    assert.equal(verdict.ready, false);
-    assert.match(verdict.problems.join(' '), /content is still loading: section\.prl-spot-editor__result/u);
-  });
-
-  for (const [field, value] of [
-    ['scrollWidth', 472],
-    ['clientWidth', 344],
-    ['widthSum', 18000],
-    ['rootFontSize', 16],
-    ['animations', 14],
-    ['busy', 'section.prl-spot-editor__result'],
-  ]) {
-    it(`rejects two frames that differ only in ${field}`, () => {
-      const verdict = paintReadiness(settled, { ...settled, [field]: value }, expected);
-      assert.equal(verdict.ready, false, `${field} was dropped from the comparison`);
-      assert.match(verdict.problems.join(' '), /layout moved between frames/u);
-    });
-  }
-
-  it('accepts a stable root pinned in px, which the unscaled check reports', () => {
-    const pinned = { ...settled, rootFontSize: 10 };
-    assert.equal(paintReadiness(pinned, pinned, expected).ready, true);
-  });
-
-  it('waits past the transitional frame and returns the settled one', async () => {
-    const frames = [stale, settled, settled];
-    let reads = 0;
-    const order = [];
-    const sample = await waitForSettledPaint(
-      () => {
-        const frame = frames[reads];
-        reads += 1;
-        order.push('read');
-        return frame;
-      },
-      () => {
-        order.push('frame');
-        return Promise.resolve();
-      },
-      expected,
-      { frames: 6, deadlineMs: 5_000 },
-    );
-    assert.equal(sample, settled);
-    assert.equal(reads, 3, 'the transitional frame was treated as settled');
-    assert.deepEqual(
-      order,
-      ['read', 'frame', 'read', 'frame', 'read'],
-      'two reads in one frame always match',
-    );
-  });
-
-  it('stops when the deadline passes, before the frame cap', async () => {
-    let reads = 0;
-    await assert.rejects(
-      () =>
-        waitForSettledPaint(
-          async () => {
-            reads += 1;
-            await delay(25);
-            return stale;
-          },
-          async () => {
-            /* The frame clock is the caller's. Nothing to advance here. */
-          },
-          expected,
-          { frames: 30, deadlineMs: 40 },
-        ),
-      /not ready to measure at 360px: 14 animation\(s\) still running/u,
-    );
-    assert.ok(reads < 10, `the deadline did not stop the wait (read ${String(reads)} frames)`);
-  });
-
-  it('fails the gate when the page never settles, instead of measuring it', async () => {
-    await assert.rejects(
-      () =>
-        waitForSettledPaint(
-          async () => stale,
-          async () => {
-            /* The frame clock is the caller's. Nothing to advance here. */
-          },
-          expected,
-          {
-            frames: 4,
-            deadlineMs: 5_000,
-          },
-        ),
-      /not ready to measure at 360px: 14 animation\(s\) still running/u,
-    );
-  });
-
   /** The call sites are observable only if evaluate returns the sample the expression asked for. */
   function scriptedPage(onPaint) {
-    const seen = { paints: 0, order: [] };
+    const seen = { paints: 0, order: [], samplers: new Set() };
     const socket = new AnsweringSocket((call) => {
       if (call.method !== 'Runtime.evaluate') return {};
       const expr = String(call.params?.expression ?? '');
@@ -2255,6 +2118,7 @@ describe('a page is measured only once it has settled', () => {
       }
       if (expr.includes('widthSum')) {
         seen.paints += 1;
+        seen.samplers.add(expr);
         return onPaint(seen.paints);
       }
       if (expr.includes('adoptedStyleSheets')) return 3;
@@ -2281,6 +2145,8 @@ describe('a page is measured only once it has settled', () => {
     await harness.page.goto(spotUrl);
     assert.equal(harness.seen.paints, 3, 'goto returned without two settled samples');
     assertFramesApart(harness.seen.order, 'goto');
+    // The gate must sample with the shared reader, not a variant that, say, asks only main for aria-busy.
+    assert.deepEqual([...harness.seen.samplers], [PAINT_SAMPLE]);
     assert.equal(harness.page.viewportWidth, 360);
   });
 
@@ -2296,6 +2162,7 @@ describe('a page is measured only once it has settled', () => {
     const result = await measure(harness.page, '/lab', 'dark', 360);
     assert.equal(harness.seen.paints, 3, 'measure returned without two settled samples');
     assertFramesApart(harness.seen.order, 'measure');
+    assert.deepEqual([...harness.seen.samplers], [PAINT_SAMPLE]);
     assert.ok(
       harness.seen.order.indexOf('theme') < harness.seen.order.indexOf('paint'),
       'measure sampled the paint before the theme it measures was applied',
@@ -2311,6 +2178,7 @@ describe('a page is measured only once it has settled', () => {
     await injectSheet(harness.page, 'p { color: red }');
     assert.equal(harness.seen.paints, 3, 'injectSheet returned without two settled samples');
     assertFramesApart(harness.seen.order, 'injectSheet');
+    assert.deepEqual([...harness.seen.samplers], [PAINT_SAMPLE]);
     assert.equal(harness.page.viewportWidth, 360);
   });
 
@@ -2321,159 +2189,6 @@ describe('a page is measured only once it has settled', () => {
       () => injectSheet(harness.page, 'p { color: red }'),
       /viewport is 999px, asked for 360px/u,
     );
-  });
-});
-
-function descendants(node) {
-  const out = [];
-  for (const child of node.childNodes) out.push(child, ...descendants(child));
-  return out;
-}
-
-function matches(node, selector) {
-  if (selector === '*') return true;
-  const attr = /^\[([^=]+)="([^"]*)"\]$/u.exec(selector);
-  if (attr !== null) return node.getAttribute(attr[1]) === attr[2];
-  throw new Error(`selector ${selector} is not implemented`);
-}
-
-/** A document the in-page reader can walk. Methods sit on the object; the fiber key is the only extra. */
-function paintElement(tag, props = {}) {
-  const node = {
-    tagName: tag.toUpperCase(),
-    id: props.id ?? '',
-    childNodes: [],
-    width: props.width ?? 0,
-    attrs: props.attrs ?? {},
-    getAttribute(name) {
-      return Object.hasOwn(this.attrs, name) ? this.attrs[name] : null;
-    },
-    getBoundingClientRect() {
-      return { width: this.width };
-    },
-    querySelector(selector) {
-      return descendants(this).find((child) => matches(child, selector)) ?? null;
-    },
-    querySelectorAll(selector) {
-      return descendants(this).filter((child) => matches(child, selector));
-    },
-  };
-  if (props.fiber === true) node['__reactFiber$audit'] = 1;
-  for (const child of props.children ?? []) node.childNodes.push(child);
-  return node;
-}
-
-function paintDocument({
-  mainAttrs = {},
-  mainFiber = true,
-  children = [],
-  extra = [],
-  animations = [],
-  fonts = 'loaded',
-  scrollWidth = 360,
-  clientWidth = 360,
-} = {}) {
-  const main = paintElement('main', {
-    id: 'prl-main',
-    attrs: { class: 'prl-app__main', ...mainAttrs },
-    fiber: mainFiber,
-    width: 100,
-    children,
-  });
-  const body = paintElement('body', { width: 360, children: [main, ...extra] });
-  const html = paintElement('html', { children: [body] });
-  html.scrollWidth = scrollWidth;
-  html.clientWidth = clientWidth;
-  const all = [html, ...descendants(html)];
-  return {
-    documentElement: html,
-    body,
-    fonts: { status: fonts },
-    getElementById(id) {
-      return all.find((node) => node.id === id) ?? null;
-    },
-    getAnimations() {
-      return animations;
-    },
-  };
-}
-
-/** Runs the string Chrome evaluates, not a second copy of the reader. */
-function readPaint(doc, innerWidth = 360, fontSize = '32px') {
-  return vm.runInNewContext(PAINT_SAMPLE, {
-    document: doc,
-    window: { innerWidth },
-    getComputedStyle: () => ({ fontSize }),
-  });
-}
-
-describe('the in-page paint sample', () => {
-  it('reads the viewport, the root box and the font status from the document', () => {
-    const sample = readPaint(
-      paintDocument({ fonts: 'loading', scrollWidth: 400, clientWidth: 345 }),
-      360,
-      '32px',
-    );
-    assert.equal(sample.innerWidth, 360);
-    assert.equal(sample.scrollWidth, 400);
-    assert.equal(sample.clientWidth, 345);
-    assert.equal(sample.rootFontSize, 32);
-    assert.equal(sample.fonts, 'loading');
-  });
-
-  it('sums rounded border boxes, so a subpixel column still moves the total', () => {
-    const sample = readPaint(
-      paintDocument({
-        children: [
-          paintElement('section', { width: 10.4 }),
-          paintElement('p', { width: 0.4 }),
-          paintElement('p', { width: 20.6 }),
-        ],
-      }),
-    );
-    // 100 (main) + 10 + 0 + 21. Main is a descendant of body, so it is in the sum.
-    assert.equal(sample.widthSum, 131);
-  });
-
-  it('counts a running animation and ignores a finished or paused one', () => {
-    const sample = readPaint(
-      paintDocument({
-        animations: [{ playState: 'running' }, { playState: 'finished' }, { playState: 'paused' }],
-      }),
-    );
-    assert.equal(sample.animations, 1);
-  });
-
-  it('is hydrated only when main carries a React fiber', () => {
-    assert.equal(readPaint(paintDocument({ mainFiber: true })).hydrated, true);
-    assert.equal(readPaint(paintDocument({ mainFiber: false })).hydrated, false);
-  });
-
-  it('names an aria-busy element under main and ignores the rest of the document', () => {
-    const inside = readPaint(
-      paintDocument({
-        children: [
-          paintElement('section', {
-            attrs: { class: 'prl-spot-editor__result', 'aria-busy': 'true' },
-          }),
-        ],
-      }),
-    );
-    assert.equal(inside.busy, 'section.prl-spot-editor__result');
-    const onMain = readPaint(paintDocument({ mainAttrs: { 'aria-busy': 'true' } }));
-    assert.equal(onMain.busy, 'main#prl-main.prl-app__main');
-    const notTrue = readPaint(
-      paintDocument({
-        children: [paintElement('section', { attrs: { 'aria-busy': 'false' } })],
-      }),
-    );
-    assert.equal(notTrue.busy, null);
-    const outside = readPaint(
-      paintDocument({
-        extra: [paintElement('footer', { attrs: { 'aria-busy': 'true' } })],
-      }),
-    );
-    assert.equal(outside.busy, null);
   });
 });
 

@@ -34,11 +34,13 @@ import {
   journeysSkippedFor,
   keyboardVerdict,
   landedOnAgeGate,
+  ROUTE_VIEWPORT,
   ROUTES,
   STAMP_FOCUSABLE,
   selectedRoutes,
   withReducedMotion,
 } from './keyboard-audit.mjs';
+import { settledPaintSource } from './page-settle.mjs';
 
 // Not a DOM node, because the matcher also runs stringified in the page.
 const button = (ariaLabel, textContent) => ({
@@ -473,6 +475,7 @@ function scriptedPage({
   bannerAfterFirstTab = false,
 } = {}) {
   const events = [];
+  const settles = [];
   const root = { dataset: {} };
   const body = { tagName: 'BODY', parentElement: root, children: [] };
   root.children = [body];
@@ -502,6 +505,7 @@ function scriptedPage({
   };
   return {
     events,
+    settles,
     goto() {
       events.push('navigate');
     },
@@ -521,6 +525,7 @@ function scriptedPage({
     evaluate(expression) {
       if (expression.includes('async function waitForSettledPaint')) {
         events.push('settle');
+        settles.push(expression);
         settlements += 1;
         if (settlements >= busyFrom)
           throw new Error('content is still loading: section.prl-spot-editor__result');
@@ -563,6 +568,14 @@ test('a control focused before the census stamps it counts on the first walk', a
   assert.equal(page.events.filter((event) => event === 'settle').length, 2);
   assert.equal(page.events.filter((event) => event === 'stamp').length, 2);
   assert.deepEqual(page.events.slice(0, 3), ['settle', 'stamp', 'tab']);
+});
+
+// The settle rule checks the viewport only through the width its source carries into the page.
+test('each settle checks the viewport at the width the route override sets', async () => {
+  const page = scriptedPage();
+  await auditFocusReach(page);
+  assert.equal(page.settles.length, 2);
+  for (const source of page.settles) assert.equal(source, settledPaintSource(ROUTE_VIEWPORT.width));
 });
 
 test('the walk recognises its first stop by stamp after a mount shifts its DOM path', async () => {

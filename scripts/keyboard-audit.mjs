@@ -21,9 +21,9 @@ import {
   AGE_GATE_MINIMUM_CEILING,
   AGE_GATE_PATH,
 } from '../apps/web/src/lib/age-gate.ts';
-import { settledPaintSource } from './check-contrast.mjs';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
+import { settledPaintSource } from './page-settle.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -39,7 +39,7 @@ const API_ORIGIN = flag('--api', process.env['PRL_API_ORIGIN'] ?? 'http://127.0.
 const READY_TIMEOUT_SECONDS = Number(flag('--ready-timeout', '120'));
 // Narrowing is for rechecking routes. The cross-route journeys run only with the full list.
 const ROUTE_LIST = args.includes('--routes') ? flag('--routes', '') : null;
-const ROUTE_VIEWPORT = { width: 1440, height: 900 };
+export const ROUTE_VIEWPORT = { width: 1440, height: 900 };
 
 const RED = '\u001b[31m';
 const GREEN = '\u001b[32m';
