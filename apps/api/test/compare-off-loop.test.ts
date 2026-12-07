@@ -466,4 +466,43 @@ describe('comparisons on the shared pool', () => {
       await pool.close();
     }
   });
+
+  it('admit one fewer than the threads, at least one, and free a slot however one ends', async () => {
+    const cheap = (pot: number): CompareRequest => ({ ...BASE, spot: { ...BASE.spot, pot }, trials: 1 });
+    for (const [size, admitted] of [
+      [1, 1],
+      [2, 1],
+      [4, 3],
+    ] as const) {
+      const pool = new WorkerPool({ size, timeoutMs: COMPARE_TIMEOUT_MS });
+      try {
+        // Admission is decided before the first await, so every call here is counted against the others.
+        const outcomes = await Promise.all(
+          Array.from({ length: size + 2 }, (_, index) =>
+            pool.runCompare({ kind: 'compare', request: cheap(300 + index) }).then(
+              () => 'answered',
+              (error: unknown) => (error instanceof AppError ? error.code : String(error)),
+            ),
+          ),
+        );
+        assert.equal(outcomes.filter((outcome) => outcome === 'answered').length, admitted, `size ${size}`);
+        await assert.rejects(
+          pool.runCompare({ kind: 'compare', request: cheap(400) }, 1),
+          (error: unknown) => {
+            assert.ok(error instanceof AppError);
+            assert.equal(error.code, 'computation_timeout');
+            return true;
+          },
+        );
+        const settled = await Promise.all(
+          Array.from({ length: admitted }, (_, index) =>
+            pool.runCompare({ kind: 'compare', request: cheap(500 + index) }),
+          ),
+        );
+        assert.equal(settled.length, admitted, `size ${size}: a timed-out comparison kept its slot`);
+      } finally {
+        await pool.close();
+      }
+    }
+  });
 });

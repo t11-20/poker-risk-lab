@@ -31,7 +31,7 @@ const QUEUE_SLOTS_PER_WORKER = 3;
 
 /**
  * A comparison holds a thread for about a second, twice the task the queue is sized for, and the live
- * Coach waits behind it. Capped below the thread count, so one thread is always left for the Coach.
+ * Coach waits behind it. From two threads up, one is always left for the Coach; one thread is shared.
  */
 function compareLimitFor(size: number): number {
   return Math.max(1, size - 1);
