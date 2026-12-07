@@ -209,6 +209,30 @@ describe('/legends/[profileId] loads each resource once, all at once', () => {
     assert.ok(!html.includes(PROFILE.disclosure.archetypeName), 'the not-found screen shows the profile');
   });
 
+  it('throws the list fault, and leaves no read it never awaited unhandled, when every read fails', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await withStubbedFetch(
+        (call) => {
+          const p = path(call);
+          if (p === PROFILES_PATH) return apiError(500, 'list_fault');
+          if (p === API_PATHS.legendProfile(PROFILE_ID)) return apiError(500, 'learn_fault');
+          if (p === API_PATHS.legendProfileStats(PROFILE_ID)) return apiError(500, 'stats_fault');
+          return outage();
+        },
+        () => assert.rejects(profilePage.default(profileProps(PROFILE_ID)()), /list_fault/u),
+      );
+      for (let turn = 0; turn < 5; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+    assert.deepEqual(unhandled, [], 'a read the page never awaited was left unhandled');
+  });
+
   it('sends no profile or stats request for an id the API would refuse', async () => {
     const malformed = 'Not An Id!';
     const { calls, html } = await withStubbedFetch(legendsAnswer(malformed, outage), async (calls) => ({

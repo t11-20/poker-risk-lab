@@ -52,7 +52,7 @@ interface RouteParams {
   readonly profileId: string;
 }
 
-/** One load per request for the title and the page, so they cannot disagree about which profile exists. */
+/** One list read per request, so the title and the page name a profile from the same answer. */
 const loadProfilesOnce = cache(loadLegendProfiles);
 
 // No generateStaticParams: it changes the build's static-page count, not the response or the route table.
