@@ -776,6 +776,14 @@ describe('ensureSmokeCohort', () => {
     assert.deepEqual(ensureSmokeCohort(run), { outcome: 'failed', status: 1, output: REFUSED.output });
   });
 
+  it('passes the enrolments CLI only options of the command it runs', async () => {
+    const { parseArgs: parseEnrolmentArgs } = await import('../apps/api/scripts/enrolments.mjs');
+    const { run, calls } = fakeCli({ 'cohort-create': REFUSED, list: { ok: true, status: 0, output: '' } });
+    ensureSmokeCohort(run);
+    assert.equal(calls.length, 2);
+    for (const argv of calls) assert.doesNotThrow(() => parseEnrolmentArgs(argv), argv.join(' '));
+  });
+
   it('creates without probing when the create succeeds', () => {
     const { run, calls } = fakeCli({ 'cohort-create': { ok: true, status: 0, output: '' } });
     assert.deepEqual(ensureSmokeCohort(run), { outcome: 'created' });
