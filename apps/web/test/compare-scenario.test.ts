@@ -101,7 +101,6 @@ describe('what the page shows for a named scenario', () => {
   for (const [cause, outcome] of [
     ['busy', { kind: 'busy', detail: 'slow down' }],
     ['unreachable', { kind: 'unreachable', detail: 'connect ECONNREFUSED' }],
-    ['signedOut', { kind: 'error', error: apiError(401, 'not_authenticated') }],
   ] as const) {
     it(`says the scenario could not be compared when the service is ${cause}, and shows no sample`, async () => {
       const decided = await decideScenarioComparison(REAL_ID, () =>
@@ -120,6 +119,15 @@ describe('what the page shows for a named scenario', () => {
         assert.ok(/not reachable/u.test(sentence) && !/busy/u.test(sentence), sentence);
     });
   }
+
+  it('leaves a 401 to the error boundary, since this route never asks for a session', async () => {
+    await assert.rejects(
+      decideScenarioComparison(REAL_ID, () =>
+        Promise.resolve<ComparisonOutcome>({ kind: 'error', error: apiError(401, 'not_authenticated') }),
+      ),
+      (error: unknown) => error instanceof ApiRequestError && error.status === 401,
+    );
+  });
 
   it('turns the API’s 404 into the not-found page', async () => {
     const decided = await decideScenarioComparison(REAL_ID, () =>

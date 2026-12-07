@@ -6,7 +6,7 @@
 import { scenarioById } from '@prl/content';
 import type { CompareProfilesRequest, CompareProfilesResponse, Scenario } from '@prl/contracts';
 import { PATTERNS } from '@prl/contracts';
-import { isMissingResource, isSignedOut } from './api.ts';
+import { isMissingResource } from './api.ts';
 import type { ComparisonOutcome } from './legends-data.ts';
 
 export const COMPARE_SCENARIO_PARAM = 'scenario';
@@ -30,7 +30,7 @@ export function parseCompareTarget(raw: string | string[] | undefined): CompareT
   return scenario === null ? { kind: 'missing' } : { kind: 'scenario', scenario };
 }
 
-export type ScenarioComparisonCause = 'busy' | 'unreachable' | 'signedOut' | 'unechoed';
+export type ScenarioComparisonCause = 'busy' | 'unreachable' | 'unechoed';
 
 export type ScenarioComparisonState =
   | {
@@ -70,17 +70,12 @@ export async function decideScenarioComparison(
     return { state: 'unavailable', cause: outcome.kind, detail: outcome.detail };
   }
   if (isMissingResource(outcome.error)) return { state: 'missing' };
-  if (isSignedOut(outcome.error)) {
-    return { state: 'unavailable', cause: 'signedOut', detail: outcome.error.message };
-  }
   throw outcome.error;
 }
 
 export const SCENARIO_UNAVAILABLE_SENTENCES: Readonly<Record<ScenarioComparisonCause, string>> = {
   busy: 'This scenario could not be compared now, because the comparison service is busy. Try again in about a minute.',
   unreachable: 'This scenario could not be compared now, because the comparison service is not reachable.',
-  signedOut:
-    'This scenario could not be compared now, because the comparison service did not accept the request.',
   unechoed: 'This scenario could not be compared now, because the answer did not say which spot it priced.',
 };
 
