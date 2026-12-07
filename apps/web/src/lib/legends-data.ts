@@ -157,9 +157,19 @@ export async function requestComparison(
     }),
   );
   if (result.ok) return { kind: 'ok', data: result.data };
-  if (isRateLimited(result.error)) return { kind: 'busy', detail: result.error.message };
+  if (isRateLimited(result.error) || isShedding(result.error)) {
+    return { kind: 'busy', detail: result.error.message };
+  }
   if (isApiUnavailable(result.error)) return { kind: 'unreachable', detail: result.error.message };
   return { kind: 'error', error: result.error };
+}
+
+/**
+ * A 503 that carries the API's own envelope came from a running API refusing for load: its cap on
+ * comparisons, its calculation queue or its feature gate. A 503 without one is a proxy with no API behind it.
+ */
+function isShedding(error: ApiRequestError): boolean {
+  return error.code === 'service_unavailable' && error.requestId !== null;
 }
 
 /** The bundled sample spot's comparison. Its fallback is the sample, which the page labels. */

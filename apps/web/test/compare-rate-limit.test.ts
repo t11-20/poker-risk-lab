@@ -165,15 +165,26 @@ describe('a rate-limited comparison renders the bundled sample', () => {
     });
   });
 
-  it('still uses the unreachable sentence for a 503', async () => {
-    await withCompare({ status: 503, body: envelope('service_unavailable', 'down') }, async () => {
+  // The API caps concurrent comparisons with a 503 so the live Coach keeps a thread; that is busy, not down.
+  it('uses the busy sentence for a 503 the API itself answered', async () => {
+    await withCompare({ status: 503, body: envelope('service_unavailable', 'capped') }, async () => {
       const loaded = await loadProfileComparison(INPUT);
       assert.equal(loaded.source, 'fixture');
       assert.deepEqual(loaded.data, COMPARE_FIXTURE);
       const text = loaded.fallbackReason?.text ?? '';
+      assert.match(text, /busy/u);
+      assert.doesNotMatch(text, /not reachable/u);
+      assert.equal(loaded.fallbackReason?.cause, 'capped');
+    });
+  });
+
+  it('still uses the unreachable sentence for a 503 with no API behind it', async () => {
+    await withCompare({ status: 503, body: '<html>Service Unavailable</html>' }, async () => {
+      const loaded = await loadProfileComparison(INPUT);
+      assert.equal(loaded.source, 'fixture');
+      const text = loaded.fallbackReason?.text ?? '';
       assert.match(text, /not reachable/u);
       assert.doesNotMatch(text, /busy/u);
-      assert.equal(loaded.fallbackReason?.cause, 'down');
     });
   });
 
