@@ -84,7 +84,7 @@ export interface WarmupTask {
   readonly kind: 'warmup';
 }
 
-/** Validated on the main thread first, so a refusal here is our bug, not the caller's (it becomes a 500). */
+/** Validated on the main thread first, so a refusal here is our bug, not the caller's. */
 export interface CompareTask {
   readonly kind: 'compare';
   readonly request: CompareRequest;

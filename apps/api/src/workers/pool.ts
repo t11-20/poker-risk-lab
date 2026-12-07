@@ -24,8 +24,8 @@ import type {
 } from './equity-worker.ts';
 
 /**
- * One slot would refuse a caller whenever every thread is busy. Many would accept work that then
- * times out. With four threads and a half-second task, twelve is about the deepest queue that finishes.
+ * One slot would refuse a caller whenever every thread is busy; many would accept work that then times out.
+ * Four threads drain twelve half-second tasks inside the Coach's 3 s, so second-long comparisons are capped.
  */
 const QUEUE_SLOTS_PER_WORKER = 3;
 
@@ -743,8 +743,7 @@ function builtTheTable(response: Extract<SuccessResponse, { kind: 'warmup' }>): 
 
 /**
  * `EquityError`, `CoachError` and `StackError` are the maths refusing the request (422). Anything
- * else means `calc/parse.ts` and the maths disagree, which is our bug. The thread's message goes
- * only to `logDetail`.
+ * else is our bug. The thread's message goes only to `logDetail`.
  */
 function failureToAppError(failure: WorkerFailure): AppError {
   const rejected =

@@ -656,7 +656,7 @@ function compareTrials(request: CompareRequest): number {
 
 /**
  * Every refusal `compareProfilesOnSpot` can make about the route's input, in milliseconds, so it is
- * made on the request thread with its fields. A calculation thread can only report a 500.
+ * made on the request thread with its fields; from a thread it would lose them, as a 422 or a 500.
  * The route never sets `opponentRange`, and the default range cannot be refused.
  */
 export function validateCompareRequest(request: CompareRequest): void {
