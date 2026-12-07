@@ -53,8 +53,10 @@ import type { CoachTask } from '../workers/equity-worker.ts';
 /**
  * A function, not a `WorkerPool`, so this module touches no pool. The `import type` matters, because
  * `equity-worker.ts` throws if it is loaded on the main thread. Rejections are handled by `failed`.
+ * `remainingMs` is what the review's budget has left, and the task must end by then: the budget only
+ * gates a start, so a task allowed longer could carry the review past the client's deadline.
  */
-export type ReviewAnalyser = (task: CoachTask) => Promise<CoachReport>;
+export type ReviewAnalyser = (task: CoachTask, remainingMs: number) => Promise<CoachReport>;
 
 /**
  * The columns a `HandSummary` reads. `HandRow` extends it, so the list endpoint can pass a narrower
@@ -922,14 +924,15 @@ function planAnalysis(
 }
 
 /**
- * `admits` is the wall-clock backstop, checked right before the work. Past it, the rest of the hand
- * gets `analysis: null`. `failed` turns a thrown analysis (including a full queue, an overrun or a
- * dead thread) into one null decision rather than a failed review.
+ * `timeLeft` is the wall-clock backstop, checked right before the work: null past the deadline, and the
+ * rest of the hand gets `analysis: null`. `failed` turns a thrown analysis (including a full queue, an
+ * overrun or a dead thread) into one null decision rather than a failed review.
  */
-function admits(request: AnalysisRequest, budget: AnalysisBudget): boolean {
-  if (budget.now() < budget.deadline) return true;
+function timeLeft(request: AnalysisRequest, budget: AnalysisBudget): number | null {
+  const remainingMs = budget.deadline - budget.now();
+  if (remainingMs > 0) return remainingMs;
   budget.onSkipped({ sequence: request.sequence, reason: 'the analysis budget was exhausted' });
-  return false;
+  return null;
 }
 
 function failed(request: AnalysisRequest, budget: AnalysisBudget, error: unknown): null {
@@ -942,7 +945,7 @@ function failed(request: AnalysisRequest, budget: AnalysisBudget, error: unknown
 
 /** Runs a planned analysis on this thread. The fixture generator's path, and the tests'. */
 function runAnalysis(request: AnalysisRequest, budget: AnalysisBudget): CoachReport | null {
-  if (!admits(request, budget)) return null;
+  if (timeLeft(request, budget) === null) return null;
   try {
     return analyse(request);
   } catch (error) {
@@ -959,9 +962,10 @@ async function runAnalysisOn(
   budget: AnalysisBudget,
   analyseOffThread: ReviewAnalyser,
 ): Promise<CoachReport | null> {
-  if (!admits(request, budget)) return null;
+  const remainingMs = timeLeft(request, budget);
+  if (remainingMs === null) return null;
   try {
-    const report = await analyseOffThread(coachTaskFor(request));
+    const report = await analyseOffThread(coachTaskFor(request), remainingMs);
     return withReviewAssumption(report, request.situation.opponentStacks.length);
   } catch (error) {
     return failed(request, budget, error);
@@ -972,7 +976,7 @@ async function runAnalysisOn(
  * Runs every planned analysis off this thread, ONE AT A TIME. `runBatch` admits a whole set or none
  * and the queue holds three per thread, so eight at once could lose the whole page. In parallel, one
  * review would also hold every thread. A review's wall clock becomes the sum of its analyses, traded
- * for every other player's action latency. `admits` stops the set once the budget is spent.
+ * for every other player's action latency. `timeLeft` stops the set once the budget is spent.
  */
 async function runPlannedAnalyses(
   planned: readonly AnalysisRequest[],
