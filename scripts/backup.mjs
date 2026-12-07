@@ -31,8 +31,21 @@ import {
   randomBytes,
   timingSafeEqual,
 } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
-import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import {
+  chmod,
+  link,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -174,14 +187,7 @@ export function parseArgs(argv) {
     monthly: DEFAULTS.monthly,
   };
 
-  let index = 0;
-  // Only the first non-option argument is the subcommand. `backup create restore` is a typo.
-  if (argv.length > 0 && !argv[0].startsWith('-')) {
-    options.command = argv[0];
-    index = 1;
-  }
-
-  for (; index < argv.length; index++) {
+  for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
     const next = () => {
       const value = argv[index + 1];
@@ -189,7 +195,16 @@ export function parseArgs(argv) {
       index += 1;
       return value;
     };
+    // pnpm forwards a literal `--`, and the other operator CLIs take options before the subcommand too.
     if (arg === '--') continue;
+    if (!arg.startsWith('-')) {
+      // `backup create restore` is a typo, not two commands.
+      if (options.command !== null) {
+        throw new BackupError(`only one command at a time, got ${arg} after ${options.command}`);
+      }
+      options.command = arg;
+      continue;
+    }
     switch (arg) {
       case '-h':
       case '--help':
@@ -880,6 +895,41 @@ export async function readInventory(directory, material) {
   return backups;
 }
 
+const STRAY_SUFFIXES = ['.enc', '.partial'];
+
+// Payloads no manifest names: from a create that was killed, could not clean up, or is still running.
+// They are reported and never deleted, because the last case is a backup in progress.
+export function strayArchiveFiles(files, backups) {
+  const named = new Set();
+  for (const backup of backups) {
+    for (const file of backup.manifest?.files ?? []) {
+      if (typeof file?.name === 'string') named.add(file.name);
+    }
+  }
+  return files
+    .filter((file) => STRAY_SUFFIXES.some((suffix) => file.name.endsWith(suffix)) && !named.has(file.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const STRAY_DETAIL =
+  'no manifest names this file: a create that is running, was killed or could not clean up. ' +
+  'prune never deletes it; remove it by hand once no create is running';
+
+export async function readStrays(directory, backups) {
+  const files = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (!entry.isFile() || !STRAY_SUFFIXES.some((suffix) => entry.name.endsWith(suffix))) continue;
+    try {
+      files.push({ name: entry.name, bytes: (await stat(join(directory, entry.name))).size });
+    } catch (err) {
+      // Gone between readdir and stat, as a running create's `.partial` is once it is placed. Anything
+      // else would drop a stray from the report and turn a WARN into a PASS.
+      if (err.code !== 'ENOENT') throw err;
+    }
+  }
+  return strayArchiveFiles(files, backups);
+}
+
 export const FRESHNESS_METRIC = 'prl_backup_newest_good_archive_timestamp_seconds';
 
 const labelValue = (value) => value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/"/g, '\\"');
@@ -1123,27 +1173,111 @@ async function ensureDirectory(directory) {
   await chmod(directory, DIR_MODE);
 }
 
-// A `.partial` file renamed only after the tool exits 0, so an interrupted dump never sorts as the
+// Two creates of one database in the same second share every file name, so nothing this run writes may
+// open or replace an existing one: the other run's file would be truncated, replaced or cleaned up.
+const SAME_NAME_DETAIL =
+  'another create of this database started in the same second, or a killed one left it; ' +
+  'this run replaced nothing, so run it again';
+
+async function openNew(path) {
+  try {
+    return await open(path, 'wx', FILE_MODE);
+  } catch (err) {
+    if (err.code === 'EEXIST') throw new BackupError(`${path} already exists`, SAME_NAME_DETAIL);
+    throw err;
+  }
+}
+
+const UNSUPPORTED_LINK_CODES = new Set(['ENOSYS', 'ENOTSUP', 'EOPNOTSUPP', 'EPERM']);
+
+// Every creator holds the same exclusively opened `.partial` for this destination until publication.
+// A fallback can therefore check for an existing destination without exposing an empty manifest to prune.
+async function placeStaged(staging, destination, placed) {
+  try {
+    await link(staging, destination);
+  } catch (err) {
+    if (err.code === 'EEXIST') throw new BackupError(`${destination} already exists`, SAME_NAME_DETAIL);
+    if (!UNSUPPORTED_LINK_CODES.has(err.code)) throw err;
+    const existing = await lstat(destination).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (existing !== null) throw new BackupError(`${destination} already exists`, SAME_NAME_DETAIL);
+    await rename(staging, destination);
+    placed.push(destination);
+    return;
+  }
+  placed.push(destination);
+  await unlink(staging);
+}
+
+// Best effort, on stderr so --quiet cannot hide it: a file that cannot be removed is named, and `list`
+// keeps reporting it as a stray.
+async function removeOwnFile(path) {
+  try {
+    await rm(path, { force: true });
+    return true;
+  } catch (err) {
+    cross(`could not remove ${path}`, `${err.message}; \`backup list\` reports it until it is removed`);
+    return false;
+  }
+}
+
+// Staged as `.partial` and placed only after the tool exits 0, so an interrupted dump never sorts as the
 // newest archive.
-async function writeEncryptedPayload({ ctx, tool, toolArgs, payload, header, material, destination }) {
+async function writeEncryptedPayload({
+  ctx,
+  tool,
+  toolArgs,
+  payload,
+  header,
+  material,
+  destination,
+  placed,
+}) {
   const staging = `${destination}.partial`;
-  const run = startTool(tool, toolArgs, ctx, { stdin: 'ignore' });
+  const handle = await openNew(staging);
   let digest = null;
   try {
+    const run = startTool(tool, toolArgs, ctx, { stdin: 'ignore' });
     await pipeline(
       run.stdout,
       (source) => encryptFrames(source, { material, header, report: (r) => (digest = r) }),
-      createWriteStream(staging, { mode: FILE_MODE }),
+      handle.createWriteStream(),
     );
     await run.settle();
+    // Both tools print a header even for an empty database, so no plaintext means a broken tool.
+    if (digest.plainBytes === 0) throw new BackupError(`${tool} produced no output at all`);
+    await chmod(staging, FILE_MODE);
+    await placeStaged(staging, destination, placed);
   } catch (err) {
-    await rm(staging, { force: true });
+    // Idempotent: the write stream has usually closed it already.
+    await handle.close();
+    await removeOwnFile(staging);
     throw err;
   }
-  if (digest === null) throw new BackupError(`${tool} produced no output at all`);
-  await chmod(staging, FILE_MODE);
-  await rename(staging, destination);
   return { payload, name: basename(destination), ...digest };
+}
+
+async function writeManifest(destination, text, placed) {
+  const staging = `${destination}.partial`;
+  const handle = await openNew(staging);
+  try {
+    await handle.writeFile(text);
+    await handle.close();
+    await chmod(staging, FILE_MODE);
+    await placeStaged(staging, destination, placed);
+  } catch (err) {
+    await handle.close();
+    await removeOwnFile(staging);
+    throw err;
+  }
+}
+
+async function removePlaced(paths) {
+  let removed = 0;
+  for (const path of paths) if (await removeOwnFile(path)) removed += 1;
+  if (removed > 0) bang(`removed the ${removed} file(s) this run wrote before it failed`);
 }
 
 async function commandCreate(options, ctx, material, directory) {
@@ -1177,91 +1311,102 @@ async function commandCreate(options, ctx, material, directory) {
   const headerFor = (payload) => archiveHeader({ archive: id, payload, salt, noncePrefix });
 
   const files = [];
-  const dumpStarted = Date.now();
-  files.push(
-    await writeEncryptedPayload({
-      ctx,
-      tool: 'pg_dump',
-      // No --no-owner and no --no-privileges. RUNBOOK §11.4 measured a restore that then handed the runtime
-      // role ownership of every table.
-      toolArgs: ['--format=custom', '--dbname', ctx.connection.database],
-      payload: 'database',
-      header: headerFor('database'),
-      material,
-      destination: join(directory.path, archiveFileName(id, 'database')),
-    }),
-  );
-  const dumpMs = Date.now() - dumpStarted;
-  tick(
-    `database dumped and encrypted  ${humanBytes(files[0].cipherBytes)} in ${seconds(dumpMs)}`,
-    `${files[0].frames} frames, plaintext ${humanBytes(files[0].plainBytes)}`,
-  );
-
-  if (options.globals) {
+  // A payload a failed run leaves is named by no manifest: prune never deletes it and the freshness gauge
+  // cannot see it, so the run removes what it placed, and only that.
+  const placed = [];
+  let manifest;
+  let manifestPath;
+  try {
+    const dumpStarted = Date.now();
     files.push(
       await writeEncryptedPayload({
         ctx,
-        tool: 'pg_dumpall',
-        // Roles and memberships are not in a single-database dump, so a fresh cluster needs this.
-        toolArgs: ['--globals-only', '--database', ctx.connection.database],
-        payload: 'globals',
-        header: headerFor('globals'),
+        tool: 'pg_dump',
+        // No --no-owner and no --no-privileges. RUNBOOK §11.4 measured a restore that then handed the
+        // runtime role ownership of every table.
+        toolArgs: ['--format=custom', '--dbname', ctx.connection.database],
+        payload: 'database',
+        header: headerFor('database'),
         material,
-        destination: join(directory.path, archiveFileName(id, 'globals')),
+        destination: join(directory.path, archiveFileName(id, 'database')),
+        placed,
       }),
     );
+    const dumpMs = Date.now() - dumpStarted;
     tick(
-      `cluster globals dumped and encrypted  ${humanBytes(files[1].cipherBytes)}`,
-      'contains the login roles and their SCRAM verifiers — this is why the archive is encrypted',
+      `database dumped and encrypted  ${humanBytes(files[0].cipherBytes)} in ${seconds(dumpMs)}`,
+      `${files[0].frames} frames, plaintext ${humanBytes(files[0].plainBytes)}`,
     );
-  } else {
-    bang(
-      'globals NOT captured (--no-globals)',
-      'a full-cluster rebuild from this archive cannot recreate prl_api or prl_deployer',
+
+    if (options.globals) {
+      files.push(
+        await writeEncryptedPayload({
+          ctx,
+          tool: 'pg_dumpall',
+          // Roles and memberships are not in a single-database dump, so a fresh cluster needs this.
+          toolArgs: ['--globals-only', '--database', ctx.connection.database],
+          payload: 'globals',
+          header: headerFor('globals'),
+          material,
+          destination: join(directory.path, archiveFileName(id, 'globals')),
+          placed,
+        }),
+      );
+      tick(
+        `cluster globals dumped and encrypted  ${humanBytes(files[1].cipherBytes)}`,
+        'contains the login roles and their SCRAM verifiers — this is why the archive is encrypted',
+      );
+    } else {
+      bang(
+        'globals NOT captured (--no-globals)',
+        'a full-cluster rebuild from this archive cannot recreate prl_api or prl_deployer',
+      );
+    }
+
+    const rowCounts = await census(ctx, ctx.connection.database);
+    const totalRows = Object.values(rowCounts).reduce((sum, n) => sum + n, 0);
+    tick(
+      `row census taken  ${Object.keys(rowCounts).length} tables, ${totalRows} rows`,
+      'taken immediately after the dump, in its own snapshot — corroboration, not proof',
     );
+
+    const body = {
+      format: FORMAT,
+      id,
+      createdAt: startedAt.toISOString(),
+      source: {
+        database: ctx.connection.database,
+        host: ctx.connection.host,
+        port: ctx.connection.port,
+        serverVersion,
+        pgDumpVersion: dumpVersion,
+      },
+      encryption: {
+        cipher: 'aes-256-gcm',
+        kdf: 'hkdf-sha256',
+        salt: salt.toString('base64'),
+        chunkBytes: CHUNK_BYTES,
+        // Reserved for a KMS-wrapped data key. Null means one static key.
+        keyId: null,
+      },
+      files: files.map((file) => ({
+        name: file.name,
+        payload: file.payload,
+        cipherBytes: file.cipherBytes,
+        cipherSha256: file.cipherSha256,
+        plainBytes: file.plainBytes,
+        plainSha256: file.plainSha256,
+        frames: file.frames,
+      })),
+      rowCounts,
+    };
+    manifest = { ...body, hmac: manifestSignature(material, salt, body) };
+    manifestPath = join(directory.path, manifestFileName(id));
+    await writeManifest(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, placed);
+  } catch (err) {
+    await removePlaced(placed);
+    throw err;
   }
-
-  const rowCounts = await census(ctx, ctx.connection.database);
-  const totalRows = Object.values(rowCounts).reduce((sum, n) => sum + n, 0);
-  tick(
-    `row census taken  ${Object.keys(rowCounts).length} tables, ${totalRows} rows`,
-    'taken immediately after the dump, in its own snapshot — corroboration, not proof',
-  );
-
-  const body = {
-    format: FORMAT,
-    id,
-    createdAt: startedAt.toISOString(),
-    source: {
-      database: ctx.connection.database,
-      host: ctx.connection.host,
-      port: ctx.connection.port,
-      serverVersion,
-      pgDumpVersion: dumpVersion,
-    },
-    encryption: {
-      cipher: 'aes-256-gcm',
-      kdf: 'hkdf-sha256',
-      salt: salt.toString('base64'),
-      chunkBytes: CHUNK_BYTES,
-      // Reserved for a KMS-wrapped data key. Null means one static key.
-      keyId: null,
-    },
-    files: files.map((file) => ({
-      name: file.name,
-      payload: file.payload,
-      cipherBytes: file.cipherBytes,
-      cipherSha256: file.cipherSha256,
-      plainBytes: file.plainBytes,
-      plainSha256: file.plainSha256,
-      frames: file.frames,
-    })),
-    rowCounts,
-  };
-  const manifest = { ...body, hmac: manifestSignature(material, salt, body) };
-  const manifestPath = join(directory.path, manifestFileName(id));
-  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: FILE_MODE });
-  await chmod(manifestPath, FILE_MODE);
   tick('manifest written and signed', `${manifestPath}`);
 
   // Read back from the directory rather than taken from this run, so an archive that does not read
@@ -1723,6 +1868,8 @@ async function commandList(options, _ctx, material, directory) {
   const policy = { daily: options.daily, weekly: options.weekly, monthly: options.monthly };
   const plan = selectForRetention(inventory, policy);
   const keptIds = new Map(plan.keep.map((backup) => [backup.id, backup.reasons]));
+  const strays = await readStrays(directory.path, inventory);
+  const strayBytes = strays.reduce((sum, file) => sum + file.bytes, 0);
 
   for (const backup of inventory) {
     const reasons = keptIds.get(backup.id);
@@ -1734,11 +1881,13 @@ async function commandList(options, _ctx, material, directory) {
     else if (reasons === undefined) say(`  ${dim('·')} ${label}  ${dim('would be pruned')}`);
     else tick(label, reasons.join(', '));
   }
+  for (const stray of strays) bang(`${stray.name}  ${humanBytes(stray.bytes)}`, STRAY_DETAIL);
 
   say(bold('\n  Summary'));
   say(`    archives    ${inventory.length}`);
   say(`    good        ${inventory.filter((backup) => backup.good).length}`);
-  say(`    on disk     ${humanBytes(inventory.reduce((sum, backup) => sum + backup.bytes, 0))}`);
+  say(`    on disk     ${humanBytes(inventory.reduce((sum, backup) => sum + backup.bytes, strayBytes))}`);
+  if (strays.length > 0) say(`    unnamed     ${strays.length} file(s), ${humanBytes(strayBytes)}`);
   say(`    policy      ${policy.daily} daily / ${policy.weekly} weekly / ${policy.monthly} monthly`);
   say(
     `    sources     ${
@@ -1747,7 +1896,11 @@ async function commandList(options, _ctx, material, directory) {
         .join(', ') || '(none)'
     }`,
   );
-  say(`\n  ${inventory.length > 0 ? green(bold('PASS')) : yellow(bold('EMPTY'))} inventory read`);
+  if (strays.length > 0) {
+    say(`\n  ${yellow(bold('WARN'))} inventory read; ${strays.length} file(s) no manifest names`);
+  } else {
+    say(`\n  ${inventory.length > 0 ? green(bold('PASS')) : yellow(bold('EMPTY'))} inventory read`);
+  }
   say(
     dim(
       '\n  "good" means the manifest signature verified and every file it names is present at the\n' +
@@ -1755,7 +1908,7 @@ async function commandList(options, _ctx, material, directory) {
         '  `pnpm run backup verify --deep` for that.\n',
     ),
   );
-  if (options.json) console.log(JSON.stringify({ policy, inventory, plan }));
+  if (options.json) console.log(JSON.stringify({ policy, inventory, plan, strays }));
   return 0;
 }
 
@@ -1774,6 +1927,8 @@ async function commandPrune(options, _ctx, material, directory) {
   const plan = selectForRetention(inventory, policy);
 
   for (const backup of plan.keep) tick(`keep    ${backup.id}`, backup.reasons.join(', '));
+  const strays = await readStrays(directory.path, inventory);
+  for (const stray of strays) bang(`left    ${stray.name}  ${humanBytes(stray.bytes)}`, STRAY_DETAIL);
 
   // Every name in the whole delete set is checked before any unlink, in plan mode too. A path name is
   // evidence of tampering, so it fails the command and leaves the directory as the attacker left it.
@@ -1841,7 +1996,7 @@ async function commandPrune(options, _ctx, material, directory) {
         }\n`,
     ),
   );
-  if (options.json) console.log(JSON.stringify({ policy, applied: options.apply, plan }));
+  if (options.json) console.log(JSON.stringify({ policy, applied: options.apply, plan, strays }));
   return 0;
 }
 
