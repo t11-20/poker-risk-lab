@@ -129,6 +129,13 @@ describe('POST /legends/compare off the request thread', () => {
 
   const submitted = (): number => peekSharedPool()?.stats().submitted ?? 0;
 
+  /** The route adds the spot it priced; everything else must be the thread's answer, byte for byte. */
+  const computed = (payload: string): string => {
+    const { spot, ...rest } = JSON.parse(payload) as { spot?: unknown };
+    assert.ok(spot !== undefined, 'the answer does not say which spot it priced');
+    return JSON.stringify(rest);
+  };
+
   it('answers the bytes the in-process comparison does, at every difficulty and off the page spot', async () => {
     const bodies: Body[] = [
       ...(['educational', 'realistic', 'expert'] as const).map((difficulty) => ({
@@ -148,7 +155,7 @@ describe('POST /legends/compare off the request thread', () => {
       assert.equal(response.statusCode, 200, response.payload);
       assert.equal(submitted() - before, 1, `${body.difficulty}: the comparison was not sent to a thread`);
       assert.equal(
-        response.payload,
+        computed(response.payload),
         JSON.stringify(compareProfilesOnSpot(requestFor(body))),
         body.difficulty,
       );
@@ -172,7 +179,7 @@ describe('POST /legends/compare off the request thread', () => {
     try {
       const response = await post(body);
       assert.equal(response.statusCode, 200, response.payload);
-      assert.equal(response.payload, JSON.stringify(compareProfilesOnSpot(request)));
+      assert.equal(computed(response.payload), JSON.stringify(compareProfilesOnSpot(request)));
     } finally {
       if (previous === undefined) delete process.env['PRL_LEGEND_NAMING'];
       else process.env['PRL_LEGEND_NAMING'] = previous;

@@ -356,4 +356,9 @@ export interface CompareProfilesResponse {
   readonly trials: number;
   /** What the spread across profiles teaches. Points at the disagreement between styles. */
   readonly takeaway: string;
+  /**
+   * The spot the route priced, written back from what it built, so a page names that spot rather than
+   * re-deriving a scenario. Optional only because `compareProfilesOnSpot` returns the rest; the route sets it.
+   */
+  readonly spot?: NonNullable<CompareProfilesRequest['situation']>;
 }

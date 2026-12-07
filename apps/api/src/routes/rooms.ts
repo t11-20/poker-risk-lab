@@ -43,7 +43,7 @@ import {
   traitDistance,
   UNIVERSAL_DISCLAIMER,
 } from '@prl/poker-ai';
-import { parseCards } from '@prl/poker-engine';
+import { cardsToString, parseCards } from '@prl/poker-engine';
 import type { FastifyPluginAsync } from 'fastify';
 import { requireSession, type SessionStore, sessionPlugin } from '../auth/session.ts';
 import { getSql } from '../db.ts';
@@ -457,10 +457,10 @@ export function createRoomRoutes(options: RoomRoutesOptions = {}): FastifyPlugin
     app.post<{ Body: CompareBody }>(
       '/legends/compare',
       { config: app.expensiveRateLimit, schema: { body: COMPARE_BODY } },
-      (request): Promise<CompareProfilesResponse> => {
+      async (request): Promise<CompareProfilesResponse> => {
         const body = request.body;
         const spot = spotFor(body);
-        return compareProfilesOffTheLoop(
+        const comparison = await compareProfilesOffTheLoop(
           {
             spot,
             profileIds: body.profileIds,
@@ -470,6 +470,20 @@ export function createRoomRoutes(options: RoomRoutesOptions = {}): FastifyPlugin
           },
           app.appConfig,
         );
+        // A new object: the memo's answer is frozen and shared between requests.
+        return {
+          ...comparison,
+          spot: {
+            heroCards: cardsToString(spot.heroCards, ''),
+            board: cardsToString(spot.board),
+            pot: spot.pot,
+            toCall: spot.toCall,
+            heroStack: spot.heroStack,
+            opponentStack: spot.opponentStack,
+            bigBlind: spot.bigBlind,
+            street: spot.street,
+          },
+        };
       },
     );
   };

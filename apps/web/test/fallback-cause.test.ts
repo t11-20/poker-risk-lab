@@ -38,7 +38,7 @@ describe('a fallback notice lets its transport message break, and only that', ()
     );
     assert.deepEqual(raw, [], 'these pages print a reason as a bare string');
     const uses = pages.reduce((n, page) => n + (read(page).match(/<FallbackText reason=/gu)?.length ?? 0), 0);
-    assert.equal(uses, 8, 'every notice: the learn index, a lesson, the glossary, and five on Legends');
+    assert.equal(uses, 9, 'every notice: the learn index, a lesson, the glossary, and six on Legends');
   });
 
   it('keeps the words "text (cause)" and puts the cause in the span that may break', () => {

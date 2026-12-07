@@ -12,6 +12,7 @@ import { ScenarioSpotLinks } from '../../../components/ScenarioSpotLinks.tsx';
 import { ScenarioStage } from '../../../components/ScenarioStage.tsx';
 import { LAB_SCENARIO_SUMMARIES } from '../../../fixtures/scenarios.ts';
 import { API_PATHS, apiGet, safeFetch } from '../../../lib/api.ts';
+import { labCompareHref } from '../../../lib/lab-compare-link.ts';
 import { difficultyLabel, topicLabel } from '../../../lib/lab-labels.ts';
 import { nextScenarioHref } from '../../../lib/lab-next.ts';
 import { loadLabScenario, type ScenarioLoad, scenarioPageFor } from '../../../lib/lab-scenario-titles.ts';
@@ -179,7 +180,7 @@ export default async function ScenarioPage({
         seatNames={seatNames}
         glossary={glossary}
         nextHref={await nextHrefAfter(scenario.id, choice.presentation)}
-        compareHref={`/legends/compare?scenario=${encodeURIComponent(scenario.id)}`}
+        compareHref={labCompareHref(scenario, choice.presentation)}
       />
 
       <nav className="prl-page-nav" aria-label="Scenario Lab">

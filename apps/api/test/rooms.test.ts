@@ -6,6 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { scenarios } from '@prl/content';
 import { ERROR_MESSAGES } from '@prl/contracts';
 import { PROFILES, traitDistance } from '@prl/poker-ai';
 import { createSecureRandom } from '@prl/poker-engine';
@@ -1294,6 +1295,74 @@ describe('the Legends endpoints', () => {
     };
     assert.equal(body.analysis.stackContext.effectiveStack, 0);
     assert.match(body.analysis.stackContext.explanation, /^Every opponent is already all in/);
+    await test.app.close();
+  });
+
+  it('writes back the spot it priced for every Lab scenario, read off the scenario as the Lab states it', async () => {
+    // Each scenario is one expensive request, so the window is widened for this test only.
+    const test = await harness({ config: testConfig({ RATE_LIMIT_EXPENSIVE_MAX: '5000' }) });
+    const { token, cookie } = await csrfPair(test.app);
+    const compact = (text: string): string => text.replace(/\s+/g, '');
+    let priced = 0;
+    for (const scenario of scenarios()) {
+      const response = await test.app.inject({
+        method: 'POST',
+        url: '/api/v1/legends/compare',
+        payload: {
+          scenarioId: scenario.id,
+          profileIds: ['calling-station'],
+          difficulty: 'educational',
+          trials: 1,
+        },
+        cookies: { prl_csrf: cookie },
+        headers: { 'x-csrf-token': token, origin: ALLOWED_ORIGIN },
+      });
+      assert.equal(response.statusCode, 200, `${scenario.id}: ${response.payload}`);
+      const spot = (response.json() as { spot?: Record<string, unknown> }).spot;
+      assert.ok(spot !== undefined, `${scenario.id}: the response does not say which spot it priced`);
+      const hero = scenario.seats.find((seat) => seat.isHero === true);
+      const stillIn = scenario.seats.filter((seat) => seat.isHero !== true && seat.folded !== true);
+      let pot = scenario.potBeforeStreet;
+      for (const chips of Object.values(scenario.committedThisStreet ?? {})) pot += chips;
+      assert.equal(spot['heroCards'], compact(hero?.holeCards ?? ''), scenario.id);
+      assert.equal(compact(String(spot['board'])), compact(scenario.board), scenario.id);
+      assert.equal(spot['street'], scenario.street, scenario.id);
+      assert.equal(spot['pot'], pot, scenario.id);
+      assert.equal(spot['toCall'], scenario.toCall, scenario.id);
+      assert.equal(spot['heroStack'], hero?.stack, scenario.id);
+      assert.equal(spot['bigBlind'], scenario.bigBlind, scenario.id);
+      assert.ok(
+        stillIn.some((seat) => seat.stack === spot['opponentStack']),
+        `${scenario.id}: opponentStack ${String(spot['opponentStack'])} is no live opponent's stack`,
+      );
+      priced += 1;
+    }
+    assert.ok(priced >= 30, `only ${priced} scenario(s) priced; a sweep of nothing is not a pass`);
+    await test.app.close();
+  });
+
+  it('writes back an ad-hoc situation as the spot it priced', async () => {
+    const test = await harness();
+    const { token, cookie } = await csrfPair(test.app);
+    const situation = {
+      heroCards: 'AhKh',
+      board: 'Qh 7h 2c',
+      pot: 200,
+      toCall: 100,
+      heroStack: 900,
+      opponentStack: 800,
+      bigBlind: 10,
+      street: 'flop',
+    };
+    const response = await test.app.inject({
+      method: 'POST',
+      url: '/api/v1/legends/compare',
+      payload: { situation, profileIds: ['calling-station'], difficulty: 'educational', trials: 1 },
+      cookies: { prl_csrf: cookie },
+      headers: { 'x-csrf-token': token, origin: ALLOWED_ORIGIN },
+    });
+    assert.equal(response.statusCode, 200, response.payload);
+    assert.deepEqual((response.json() as { spot?: unknown }).spot, situation);
     await test.app.close();
   });
 });
