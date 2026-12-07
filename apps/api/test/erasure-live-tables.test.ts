@@ -16,7 +16,6 @@ import { type AppConfig, loadConfig } from '../src/config.ts';
 import { closeDatabase, configureDatabase, createDatabaseClient, type Sql } from '../src/db.ts';
 import { AppError } from '../src/errors.ts';
 import type { RoomMemberRow, RoomRow } from '../src/repositories/rooms.ts';
-import * as users from '../src/repositories/users.ts';
 import {
   type LiveRoom,
   RoomRegistry,
@@ -24,10 +23,12 @@ import {
   resetRoomRegistryForTests,
   roomRegistry,
 } from '../src/rooms/registry.ts';
+import { createAuthRoutes } from '../src/routes/auth.ts';
 import { registerApiRoutes } from '../src/routes/index.ts';
 import { closeSharedPool } from '../src/workers/pool.ts';
 import { databaseSkip, TEST_DATABASE_URL } from './helpers/database.ts';
-import { seatingOnlyStore } from './helpers/live-room.ts';
+import { deleteFixtures } from './helpers/hands-app.ts';
+import { accountFor, fixedSessionStore, seatingOnlyStore } from './helpers/live-room.ts';
 
 const ALLOWED_ORIGIN = 'http://localhost:3000';
 const WAIT_MS = 10_000;
@@ -40,6 +41,8 @@ function testConfig(): AppConfig {
     SESSION_COOKIE_SECRET: 'Zk7pQ2vR9tX4bN6mL1sD8gH3jF5wC0yA',
     RATE_LIMIT_MAX: '5000',
     RATE_LIMIT_EXPENSIVE_MAX: '5000',
+    // Fourteen guests per run, past the address limit of ten.
+    RATE_LIMIT_GUEST_MAX: '100',
     DATABASE_POOL_MAX: '4',
   });
 }
@@ -62,8 +65,9 @@ const dbOptions = { skip: skipReason };
 
 let app: FastifyInstance | null = null;
 let wsUrl = '';
-/** Accounts still standing at the end, erased through the repository so nothing is left behind. */
+/** Fixtures this run committed, removed at the end as `deleteFixtures` removes the hand-route ones. */
 const survivors = new Set<string>();
+const roomsMade = new Set<string>();
 const sockets: WebSocket[] = [];
 
 before(async () => {
@@ -82,13 +86,12 @@ after(async () => {
     resetRoomRegistryForTests();
     await app.close();
   }
-  if (client !== null) {
-    const pool = client;
-    for (const userId of survivors) {
-      await pool.begin(async (tx) => {
-        await users.deleteAccount(tx, userId);
-      });
-    }
+  if (client !== null && roomsMade.size > 0) {
+    // Read before the rooms go, as the memberships cascade with them.
+    const bots = await client<{ user_id: string }[]>`
+      select user_id from prl.room_members where room_id = any(${[...roomsMade]}::text[]) and is_bot
+    `;
+    await deleteFixtures(client, [...roomsMade], [...survivors, ...bots.map((row) => row.user_id)]);
   }
   await closeSharedPool();
   await closeDatabase(1_000);
@@ -173,6 +176,7 @@ async function sharedTable(seated: readonly Learner[]): Promise<string> {
   });
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const roomId = String(Reflect.get(Reflect.get(created.body as object, 'room') as object, 'id'));
+  roomsMade.add(roomId);
   const inviteCode = String(Reflect.get(created.body as object, 'inviteCode'));
   for (const guest of guests) {
     assert.equal((await post(guest, '/api/v1/rooms/join', { inviteCode })).status, 200);
@@ -412,6 +416,59 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     assert.equal(archiveFailures(), failuresBefore, 'an archive write failed');
   });
 
+  it('erased all-in and folded to: the uncontested award does not carry their id', async () => {
+    assert.ok(app !== null);
+    const alice = await signUp(app);
+    const bob = await signUp(app);
+    const carol = await signUp(app);
+    const roomId = await sharedTable([alice, bob, carol]);
+    const room = live(roomId);
+
+    await room.table.startHand();
+    const handId = room.table.archivedDeal()?.handId;
+    assert.ok(handId !== undefined);
+    while (toAct(room, alice.userId) !== bob.userId)
+      await callOrCheck(room, String(toAct(room, alice.userId)));
+    await shove(room, bob.userId);
+    await room.archiveSettled();
+    await erase(bob);
+
+    // Everybody else folds, so he wins without a showdown and is named only in `awards`.
+    for (let guard = 0; guard < 4 && room.table.handInProgress; guard += 1) {
+      const actor = toAct(room, alice.userId);
+      assert.ok(actor !== null && actor !== bob.userId);
+      await fold(room, actor);
+    }
+    await playOut(room, alice.userId, bob.userId);
+    const result = (await completedResult(handId)) as unknown as { awards: { playerId: unknown }[] };
+    assert.ok(result.awards.length > 0, JSON.stringify(result));
+    assert.ok(
+      result.awards.every((award) => award.playerId === null),
+      `an award still carries an id: ${JSON.stringify(result.awards)}`,
+    );
+    assert.equal((await handText(handId)).includes(bob.userId), false, 'the settled hand still names Bob');
+  });
+
+  it('erased between hands: the next deal has no ghost and every dealt seat is archived', async () => {
+    assert.ok(app !== null);
+    const alice = await signUp(app);
+    const bob = await signUp(app);
+    const carol = await signUp(app);
+    const roomId = await sharedTable([alice, bob, carol]);
+    const room = live(roomId);
+    const failuresBefore = archiveFailures();
+
+    await erase(bob);
+    await room.table.startHand();
+    const next = room.table.archivedDeal();
+    assert.ok(next !== null);
+    const dealt = next.seats.map((seat) => seat.userId).sort();
+    assert.deepEqual(dealt, [alice.userId, carol.userId].sort(), 'the deal seated the erased learner');
+    await room.archiveSettled();
+    assert.deepEqual((await seatedUsers(next.handId)).sort(), dealt, 'the hand is missing a seat row');
+    assert.equal(archiveFailures(), failuresBefore, 'an archive write failed');
+  });
+
   it('a practice table the erased learner owned closes, and its hand settles without their id', async () => {
     assert.ok(app !== null);
     assert.ok(client !== null);
@@ -425,6 +482,7 @@ describe('an erased learner leaves every live table', dbOptions, () => {
     });
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const roomId = String(Reflect.get(created.body as object, 'roomId'));
+    roomsMade.add(roomId);
     const registry = roomRegistry();
     const room = live(roomId);
     if (room.table.seatOf(dana.userId) === null) {
@@ -512,5 +570,72 @@ describe('an erasure racing a re-open of a table', () => {
     // Positive control: the re-open did restore the roster, so the ghost was removed, not never seated.
     assert.equal(room.table.seatOf('usr_stays'), 1);
     registry.closeAll();
+  });
+});
+
+describe('POST /me/delete when the eviction fails', () => {
+  it('still answers the erasure, which has already committed', async () => {
+    const token = 'tok_erasure_evict';
+    const user = accountFor('usr_evict_fails', 'Erin');
+    const sessions = {
+      ...fixedSessionStore(new Map([[token, { sessionId: 'ses_evict_fails', user }]])),
+      revoke: () => Promise.resolve(true),
+    };
+    const refuse = (name: string): never => {
+      throw new AppError('internal_error', { logDetail: `this harness has no ${name}` });
+    };
+    const summary = {
+      deleted: { sessions: 1, lessonsCompleted: 0, quizAttempts: 0, scenarioAttempts: 0, roomMemberships: 0 },
+      anonymised: { handSeats: 0, auditEvents: 0, roomsCreated: 0 },
+    };
+    const evicted: string[] = [];
+    const instance = await buildApp({
+      config: testConfig(),
+      database: { ping: async () => ({ ok: true }), close: async () => undefined },
+    });
+    instance.get('/api/v1/test-csrf-evict', async (_request, reply) => ({ token: reply.generateCsrf() }));
+    await instance.register(
+      createAuthRoutes({
+        store: {
+          sessions,
+          users: {
+            createGuest: () => refuse('createGuest'),
+            findOrCreateOidc: () => refuse('findOrCreateOidc'),
+            readUnits: () => refuse('readUnits'),
+            resetUnits: () => refuse('resetUnits'),
+            deleteAccount: () => Promise.resolve(summary),
+          },
+          oidcAttempts: { create: () => refuse('oidc create'), consume: () => refuse('oidc consume') },
+        },
+        tables: {
+          restackForUnitsReset: () => refuse('restackForUnitsReset'),
+          evictErasedUser: (userId: string) => {
+            evicted.push(userId);
+            return Promise.reject(new Error('the registry failed'));
+          },
+        },
+      }),
+      { prefix: '/api/v1' },
+    );
+    try {
+      const seed = await instance.inject({ method: 'GET', url: '/api/v1/test-csrf-evict' });
+      const csrf = seed.cookies.find((entry) => entry.name === 'prl_csrf');
+      assert.ok(csrf !== undefined);
+      const response = await instance.inject({
+        method: 'POST',
+        url: API_PATHS.accountDelete(),
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          'x-csrf-token': String(Reflect.get(seed.json() as object, 'token')),
+        },
+        cookies: { prl_session: instance.signCookie(token), prl_csrf: csrf.value },
+        payload: { confirm: ACCOUNT_DELETE_CONFIRMATION },
+      });
+      assert.deepEqual(evicted, [user.id], 'the route never asked the registry');
+      assert.equal(response.statusCode, 200, response.body);
+      assert.deepEqual(response.json(), summary);
+    } finally {
+      await instance.close();
+    }
   });
 });
