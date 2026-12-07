@@ -23,6 +23,7 @@ import {
 import {
   blankDraft,
   cardName,
+  foldRateHint,
   type HandKind,
   MAX_OPPONENTS,
   type OpponentDraft,
@@ -546,11 +547,7 @@ function AssumptionsPanel(props: {
       <TextField
         label="Fold rate"
         field="foldRate"
-        hint={
-          draft.neverFolds
-            ? 'Not used while the opponent never folds.'
-            : 'How often a bet or raise wins at once. Leave blank to let the analysis read it from the range.'
-        }
+        hint={foldRateHint(draft)}
         numeric
         suffix="%"
         disabled={draft.neverFolds && draft.foldRate.trim() === ''}

@@ -269,3 +269,39 @@ export function fillRandom(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuff
   crypto.getRandomValues(bytes);
   return bytes;
 }
+
+/**
+ * `DEFAULT_ASSUMED_FOLD_EQUITY` in `@prl/poker-math` as a percent, restated because that package does
+ * not export it. `test/lab-fold-rate-hint.test.ts` holds it to the rate the analysis actually uses.
+ */
+export const ASSUMED_FOLD_RATE_PERCENT = 35;
+
+function chipsOrNull(text: string): number | null {
+  const value = Number(text.trim());
+  return text.trim() === '' || !Number.isFinite(value) ? null : value;
+}
+
+/**
+ * Mirrors `continuingFor` in poker-math's Coach: a blank rate is read from the range only after the
+ * flop, against one seat that is modelled, with something in the pot to win.
+ */
+export function blankFoldRateReadsRange(draft: SpotDraft): boolean {
+  const flopDealt = draft.cards.flop1 !== null && draft.cards.flop2 !== null && draft.cards.flop3 !== null;
+  const [only, ...others] = draft.opponents;
+  if (!flopDealt || only === undefined || others.length > 0 || only.handKind === 'none') return false;
+  const [potBefore, heroStack, heroBet, bet] = [
+    draft.potBefore,
+    draft.heroStack,
+    draft.heroBet,
+    only.bet,
+  ].map(chipsOrNull);
+  if (potBefore == null || heroStack == null || heroBet == null || bet == null) return true;
+  return tablePrice({ potBefore, heroStack, heroBet, bets: [bet] }).winnable > 0;
+}
+
+export function foldRateHint(draft: SpotDraft): string {
+  if (draft.neverFolds) return 'Not used while the opponent never folds.';
+  return blankFoldRateReadsRange(draft)
+    ? 'How often a bet or raise wins at once. Leave blank to let the analysis read it from the range.'
+    : `How often a bet or raise wins at once. Leave blank to assume ${ASSUMED_FOLD_RATE_PERCENT}%. Only a heads-up spot after the flop reads it from the range.`;
+}
