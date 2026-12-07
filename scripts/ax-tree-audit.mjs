@@ -709,7 +709,8 @@ async function withPage(headful, run) {
   const chrome = {
     headful,
     port: 0,
-    profile: '/tmp/prl-ax-tree-audit-profile',
+    // A fixed profile is locked by whichever run holds it, so a second run on the machine exited with code 21.
+    freshProfile: 'prl-ax-tree-audit-',
     flags: ['--window-size=1440,900'],
     dim,
   };
