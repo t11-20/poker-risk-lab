@@ -1,12 +1,14 @@
 /**
  * A hand review must be given longer than the server may spend building it. The route's analysis
  * budget is `requestTimeoutMs / 2` (10 s at the shipped 20 s), and a review can take 6.3 to 7 s, which a
- * 4 s client deadline turns into "there is nothing at this address". The window is
+ * 4 s client deadline turns into "there is nothing at this address". What constrains the budget is
  *
- *     analysis budget  <  the client's deadline for this endpoint  <  the API's request timeout
+ *     analysis budget  <  the client's deadline for this endpoint
  *
- * Both bounds are re-derived from `apps/api` source, so they move with its config. A figure that
- * cannot be located fails the test rather than skipping.
+ * The API's REQUEST_TIMEOUT_MS bounds only receiving the request, so it is not a response deadline;
+ * it matters here because the budget is derived from it. Both figures are re-derived from `apps/api`
+ * source, so they move with its config. A figure that cannot be located fails the test rather than
+ * skipping.
  */
 
 import assert from 'node:assert/strict';
@@ -88,13 +90,14 @@ describe('the hand-review deadline sits inside the window the API defines', () =
     );
   });
 
-  it('is short enough that the SERVER gives up first, with a code and a request id', () => {
-    // A server timeout carries a request id that maps to a log line. A client abort is `transport`.
+  it('stays below the API REQUEST_TIMEOUT_MS the review budget is derived from', () => {
+    // Not a response deadline: Node's requestTimeout bounds only receiving the request, so the server
+    // never gives up first. The budget check above is the constraint that matters.
     assert.ok(
       EXPENSIVE_READ_TIMEOUT_MS < requestTimeoutMs,
-      `The web client waits ${String(EXPENSIVE_READ_TIMEOUT_MS)} ms but the API gives up at ` +
-        `${String(requestTimeoutMs)} ms, so the client would abort a request the server was about to ` +
-        'answer — and would throw away the code and request id that say why.',
+      `The web client waits ${String(EXPENSIVE_READ_TIMEOUT_MS)} ms and the API's REQUEST_TIMEOUT_MS is ` +
+        `${String(requestTimeoutMs)} ms. That setting bounds only receiving the request, not the ` +
+        'response; the review budget is half of it, so recheck the budget assertion before moving either.',
     );
   });
 

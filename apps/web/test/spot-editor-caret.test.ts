@@ -1,6 +1,6 @@
 /**
  * Where the spot editor sends the caret after Remove and after a refused Save or Duplicate, and what
- * the refusal says. The real-Chrome half is SE1 to SE3 in `scripts/ax-assertions.mjs`.
+ * the refusal says. The real-Chrome half is SE1 to SE4 in `scripts/ax-assertions.mjs`.
  */
 
 import assert from 'node:assert/strict';

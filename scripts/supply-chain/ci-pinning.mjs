@@ -53,7 +53,7 @@ const SKIP_DIRS = new Set([
 /** `Dockerfile`, `Dockerfile.api`, and the suffix form `api.Dockerfile`. */
 const DOCKERFILE_NAME = /^(?:Dockerfile(?:\..+)?|.+\.Dockerfile)$/;
 /** Compose v1 `docker-compose*.yml` and Compose v2 `compose*.yaml`. */
-const COMPOSE_NAME = /^(?:docker-)?compose(\..+)?\.ya?ml$/;
+export const COMPOSE_NAME = /^(?:docker-)?compose(\..+)?\.ya?ml$/;
 
 /** Strips YAML/Dockerfile comments. ci.yml's header quotes an unpinned `uses:` as an example. */
 function uncomment(line) {

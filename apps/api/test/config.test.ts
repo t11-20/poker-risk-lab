@@ -142,6 +142,55 @@ describe('loadConfig — invalid values are named', () => {
     expectProblem(baseEnv({ PORT: '70000' }), 'PORT');
   });
 
+  it('refuses a MONTE_CARLO_MAX_SAMPLES below the samples a Coach analysis always draws', () => {
+    // Below the floor, every Coach analysis exceeded the ceiling and equity served under the floor.
+    const problems = expectProblem(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '19999' }), 'MONTE_CARLO_MAX_SAMPLES');
+    assert.ok(
+      problems.some((p) => p.includes('20000 > 19999')),
+      `the refusal should carry the arithmetic. Problems were:\n${problems.join('\n')}`,
+    );
+    assert.equal(
+      problems.filter((p) => p.includes('MONTE_CARLO_MAX_SAMPLES')).length,
+      1,
+      'one value, one problem',
+    );
+    for (const low of ['0', '-5', '1000']) {
+      const refused = expectProblem(baseEnv({ MONTE_CARLO_MAX_SAMPLES: low }), 'MONTE_CARLO_MAX_SAMPLES');
+      assert.ok(
+        refused.some((p) => p.includes(`20000 > ${low}`)),
+        `one floor message for ${low}`,
+      );
+    }
+    assert.equal(loadConfig(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '20000' })).monteCarloMaxSamples, 20_000);
+    assert.equal(loadConfig(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '500000' })).monteCarloMaxSamples, 500_000);
+    assert.deepEqual(
+      expectProblem(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '500001' }), 'MONTE_CARLO_MAX_SAMPLES'),
+      [
+        'MONTE_CARLO_MAX_SAMPLES must be at most 500000, got 500001: the equity request schema accepts no more ' +
+          'than 500000 samples',
+      ],
+    );
+  });
+
+  it('refuses a misspelled PRL_LEGEND_NAMING at boot rather than on the first Legends request', () => {
+    for (const typo of ['attribute', 'true']) {
+      const problems = expectProblem(baseEnv({ PRL_LEGEND_NAMING: typo }), 'PRL_LEGEND_NAMING');
+      assert.ok(
+        problems.some((p) => p.includes(`"${typo}"`)),
+        `the refusal should quote "${typo}". Problems were:\n${problems.join('\n')}`,
+      );
+    }
+    // Collected with the rest, so one boot log names every problem.
+    const problems = expectProblem(baseEnv({ PRL_LEGEND_NAMING: 'true', PORT: 'nope' }), 'PORT');
+    assert.ok(problems.some((p) => p.includes('PRL_LEGEND_NAMING')));
+    for (const accepted of [undefined, '', 'archetype', 'attributed', ' Attributed ']) {
+      assert.doesNotThrow(
+        () => loadConfig(baseEnv({ PRL_LEGEND_NAMING: accepted })),
+        `PRL_LEGEND_NAMING=${String(accepted)} should boot`,
+      );
+    }
+  });
+
   it('rejects a non-boolean TRUST_PROXY', () => {
     expectProblem(baseEnv({ TRUST_PROXY: 'maybe' }), 'TRUST_PROXY');
   });

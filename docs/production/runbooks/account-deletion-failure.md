@@ -13,8 +13,8 @@ Stated here because the runbook is unusable without it, and because "did it work
 | Outcome | What |
 | --- | --- |
 | **Deleted** | `sessions`, `lesson_progress`, `quiz_attempts`, `scenario_attempts`, `room_members` (every seat, live or departed), and the `users` row itself |
-| **Anonymised** | `hand_seats.user_id`, `audit_log.user_id`, `rooms.owner_user_id` — all set to null. The seat, the hand and the room survive; they stop naming anybody |
-| **Retained** | every hand in full, including hands the departing learner played |
+| **Anonymised** | `hand_seats.user_id`, `audit_log.user_id`, `rooms.owner_user_id`, and the `playerId` of the learner's entries in `hands.result` `awards` and `showdowns` — all set to null. The seat, the hand and the room survive; they stop naming anybody |
+| **Retained** | every hand in full apart from that `playerId`, including hands the departing learner played |
 | **Also done** | every room the learner owned is **closed** in the same transaction |
 
 The retention is the part that surprises people, so it must be stated to the learner *before* they confirm — and it is, in the deletion UI and in the route's doc comment. A hand is a shared record: other people were in it, it is in their history, and deleting it would edit theirs.
@@ -34,8 +34,10 @@ Rooms are closed on detachment because a room can now exist with no owner and no
 There is no alert for this and there should not be: the operation is rare, so any rate-based rule would be noise. Detection is a learner report, a 5xx on the route, or a periodic audit.
 
 ```bash
-# Did the route fail? It has its own contract error codes.
-kubectl logs <pod> --since=24h | grep -E '"routePattern":"/api/v1/me/delete"' | grep -v '"statusCode":200'
+# Did the route fail? Every error the API answers writes one line with the route and its contract error
+# code. The status code is only on the "request completed" line, which has no route, so do not filter
+# on it. A request that timed out before any answer writes no such line.
+kubectl logs <pod> --since=24h | grep '"routePattern":"/api/v1/me/delete"' | grep '"apiErrorCode"'
 
 # Was the erasure recorded? It writes an audit event.
 psql "$DATABASE_URL" -c "select event, created_at from prl.audit_log where event = 'auth.account.deleted' order by created_at desc limit 20"
@@ -59,7 +61,9 @@ union all select 'scenarios', count(*) from prl.scenario_attempts  where user_id
 union all select 'members',   count(*) from prl.room_members       where user_id = '<user id>'
 union all select 'seats',     count(*) from prl.hand_seats         where user_id = '<user id>'
 union all select 'rooms',     count(*) from prl.rooms              where owner_user_id = '<user id>'
-union all select 'audit',     count(*) from prl.audit_log          where user_id = '<user id>';
+union all select 'audit',     count(*) from prl.audit_log          where user_id = '<user id>'
+-- The id as a JSON string, quotes included, so a longer id that starts with it does not count.
+union all select 'hands',     count(*) from prl.hands              where position('"<user id>"' in concat(result::text, reveal::text, config::text)) > 0;
 ```
 
 **Revoke the session regardless.** Whatever else failed, the learner asked to leave and must not remain signed in:

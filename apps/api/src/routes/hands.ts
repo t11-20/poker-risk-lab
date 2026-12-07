@@ -478,7 +478,8 @@ const handsRoutes: FastifyPluginAsync = (app: FastifyInstance) => {
       return await buildHandReviewOn(
         { hand, seats, actions, viewerUserId: userId, maxPotAfter: hand.max_pot_after },
         {
-          // Half the request budget, so a review never causes a request timeout.
+          // `requestTimeoutMs` bounds only receiving the request. What this budget must fit is the web's
+          // 15s `EXPENSIVE_READ_TIMEOUT_MS`, pinned by y1-review-deadline.test.ts.
           budgetMs: Math.floor(config.requestTimeoutMs / 2),
           onAnalysisSkipped: (detail) => {
             // Server-side only. Pool refusals land here too and cost one decision its figure.

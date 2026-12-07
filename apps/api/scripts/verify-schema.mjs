@@ -10,6 +10,7 @@
 
 import { PROFILES } from '@prl/poker-ai';
 import postgres from 'postgres';
+import { redact } from './redact.mjs';
 
 const SCHEMA = 'prl';
 
@@ -128,13 +129,22 @@ if (url === undefined || url === '') {
   process.exit(1);
 }
 
-const sql = postgres(url, {
-  max: 1,
-  connect_timeout: 10,
-  idle_timeout: 2,
-  // postgres.js writes notices to stdout, in the middle of the findings.
-  onnotice: () => undefined,
-});
+// postgres() parses the URL at once, and Node's ERR_INVALID_URL carries the whole string, password
+// included, in `input`. Only the code and the redacted message are printed.
+let sql;
+try {
+  sql = postgres(url, {
+    max: 1,
+    connect_timeout: 10,
+    idle_timeout: 2,
+    // postgres.js writes notices to stdout, in the middle of the findings.
+    onnotice: () => undefined,
+  });
+} catch (error) {
+  const code = typeof error?.code === 'string' ? `${error.code}: ` : '';
+  console.error(`DATABASE_URL was refused: ${code}${redact(error?.message ?? String(error))}`);
+  process.exit(1);
+}
 
 const failures = [];
 const notes = [];
@@ -519,7 +529,7 @@ try {
     );
   }
 } catch (error) {
-  fail('script', error instanceof Error ? error.message : String(error));
+  fail('script', redact(error instanceof Error ? error.message : String(error)));
 } finally {
   await sql.end({ timeout: 5 });
 }

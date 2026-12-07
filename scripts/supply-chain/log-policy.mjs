@@ -26,13 +26,15 @@
  *     unbounded without `max-size`, and a full host disk stops Postgres writing.
  *  9. A service capped differently in two files, or a `max-size`/`max-file` Docker would refuse.
  *
- * The two shipped nginx configs are listed and must both exist. Everything else (inline block
- * scalars, `nginx -g`/`-c` arguments, compose services) is discovered, so a new service or config
- * cannot slip past by being absent from a list. Negative controls are in log-policy.test.mjs.
+ * The two shipped nginx configs are listed and must both exist. Everything else (compose files,
+ * inline block scalars, `nginx -g`/`-c` arguments, compose services) is discovered, so a new service
+ * or config cannot slip past by being absent from a list. Negative controls are in log-policy.test.mjs.
  */
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { COMPOSE_NAME } from './ci-pinning.mjs';
 import { Gate, REPO_ROOT, runGate } from './lib.mjs';
 
 /** The path the OIDC provider redirects to, carrying `?code=…&state=…`. */
@@ -756,12 +758,29 @@ export const NGINX_SOURCES = [
   { file: 'docker-compose.yml', read: inlineNginxConfigFrom },
 ];
 
-/** All three compose files. The disk-exhaustion half of D2 is about every container. */
+/** Compose files that must be among those discovered, so a discovery that stops matching them fails. */
 export const COMPOSE_SOURCES = [
   'docker-compose.yml',
   'docker-compose.staging.yml',
   'docker-compose.observability.yml',
 ];
+
+/**
+ * Every tracked compose file, from git rather than a list: the disk-exhaustion half of D2 is about
+ * every container, and a hard-coded list missed deploy/registry. Throws outside a git checkout.
+ */
+export function discoverComposeFiles(root = REPO_ROOT) {
+  const out = execFileSync('git', ['ls-files', '-z'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  return out
+    .split('\0')
+    .filter((path) => path !== '' && COMPOSE_NAME.test(basename(path)))
+    .sort();
+}
 
 /**
  * Every nginx config a compose file carries. `inline` block scalars are audited wherever they are,
@@ -814,8 +833,34 @@ export function crossFileCapFindings(capsByFile) {
 
 const gate = new Gate('log policy');
 
-export function runLogPolicyGate(root = REPO_ROOT, target = gate) {
+export function runLogPolicyGate(root = REPO_ROOT, target = gate, composeFiles = undefined) {
   const audited = new Set();
+  let composeSources = composeFiles;
+  if (composeSources === undefined) {
+    try {
+      composeSources = discoverComposeFiles(root);
+    } catch (error) {
+      composeSources = [];
+      target.fail(
+        'could not list the tracked compose files',
+        `\`git ls-files\` failed in ${root}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  if (composeSources.length === 0) {
+    target.fail(
+      'no compose file was discovered',
+      'a sweep of nothing is not a pass: docker-compose.yml alone defines four services',
+    );
+  }
+  for (const file of COMPOSE_SOURCES) {
+    if (composeSources.length > 0 && !composeSources.includes(file)) {
+      target.fail(
+        `${file} was not discovered`,
+        'it is a shipped compose file, so discovery has stopped matching',
+      );
+    }
+  }
 
   for (const source of NGINX_SOURCES) {
     const path = join(root, source.file);
@@ -840,10 +885,10 @@ export function runLogPolicyGate(root = REPO_ROOT, target = gate) {
   const capsByFile = new Map();
   let discoveredInline = 0;
   let discoveredInvocations = 0;
-  for (const file of COMPOSE_SOURCES) {
+  for (const file of composeSources) {
     const path = join(root, file);
     if (!existsSync(path)) {
-      target.fail(`${file} is missing`, 'a shipped compose file disappeared; this gate checks all three');
+      target.fail(`${file} is missing`, 'git tracks it, so its deletion is not committed yet');
       continue;
     }
     const raw = readFileSync(path, 'utf8');
