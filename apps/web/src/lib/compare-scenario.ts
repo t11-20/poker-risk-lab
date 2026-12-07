@@ -8,6 +8,7 @@ import type { CompareProfilesResponse, Scenario } from '@prl/contracts';
 import { PATTERNS } from '@prl/contracts';
 import { isMissingResource } from './api.ts';
 import type { CompareSituation, ComparisonOutcome } from './legends-data.ts';
+import { scenarioToPlayerView } from './scenario-view.ts';
 
 const CONTENT_ID = new RegExp(PATTERNS.CONTENT_ID);
 
@@ -94,9 +95,11 @@ const POSITION_WORDS: Readonly<Record<string, string>> = {
 export function scenarioCaveats(scenario: Scenario): readonly string[] {
   const caveats: string[] = [];
   const hero = scenario.seats.find((seat) => seat.isHero === true);
+  // Named as the Lab's seat plate names it, so the two pages never give one seat two names.
+  const plate = scenarioToPlayerView(scenario)?.view.seats.find((seat) => seat.isSelf)?.position ?? null;
   if (hero !== undefined && hero.seat !== scenario.buttonSeat) {
-    // The label is free text, so one this table does not know is quoted rather than dropped.
-    const where = POSITION_WORDS[hero.label] ?? `this scenario's seat (${hero.label})`;
+    const where =
+      (plate === null ? undefined : POSITION_WORDS[plate]) ?? `this scenario's seat (${plate ?? hero.label})`;
     caveats.push(
       `The comparison plays this from the button, not from ${where}, so it cannot show what position ` +
         'changes here.',

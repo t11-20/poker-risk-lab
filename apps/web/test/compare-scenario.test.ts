@@ -203,7 +203,6 @@ describe('what the comparison changes about a scenario', () => {
       assert.ok(hero !== undefined, scenario.id);
       const label = positionLabels(scenario.buttonSeat, maxSeats, occupied).get(hero.seat);
       const onButton = label === 'BTN' || label === 'BTN/SB';
-      assert.equal(onButton, hero.label === 'BTN', `${scenario.id}: authored label disagrees with the seats`);
       const said = scenarioCaveats(scenario).filter((caveat) =>
         /^The comparison plays|what position changes/u.test(caveat),
       );
@@ -213,8 +212,10 @@ describe('what the comparison changes about a scenario', () => {
         continue;
       }
       offButton.push(scenario.id);
-      const where = words[hero.label];
-      assert.ok(where !== undefined, `${scenario.id}: no words for ${hero.label}`);
+      // The Lab's seat plate shows the engine's label, so the caveat must name that seat, not the authored one.
+      assert.ok(label !== undefined, `${scenario.id}: the engine gave hero no position`);
+      const where = words[label];
+      assert.ok(where !== undefined, `${scenario.id}: no words for ${label}`);
       assert.deepEqual(
         said,
         [
@@ -229,12 +230,17 @@ describe('what the comparison changes about a scenario', () => {
     assert.ok(onButtonIds.includes('fl-same-cards-on-the-button'), 'its button twin was not reached');
   });
 
-  it('names a seat label it has no words for rather than dropping it', () => {
+  it('names the authored seat, quoted, when the Lab cannot draw the table to name it', () => {
     const base = scenarioById('fl-same-cards-under-the-gun');
     assert.ok(base !== null);
+    // No hole cards: the Lab draws no table, so there is no seat plate to agree with.
     const relabelled = {
       ...base,
-      seats: base.seats.map((seat) => (seat.isHero === true ? { ...seat, label: 'Lojack' } : seat)),
+      seats: base.seats.map((seat) => {
+        if (seat.isHero !== true) return seat;
+        const { holeCards: _dropped, ...rest } = seat;
+        return { ...rest, label: 'Lojack' };
+      }),
     };
     assert.ok(
       scenarioCaveats(relabelled).includes(
