@@ -250,6 +250,7 @@ async function accountFootprint(sql: Db, userId: string): Promise<AccountFootpri
  * `hands_board_is_cards` admits only card strings such as "Ah".
  */
 async function handRecordsNaming(sql: Db, userId: string, handIds: readonly string[]): Promise<number> {
+  if (handIds.length === 0) return 0;
   const quoted = JSON.stringify(userId);
   const rows = await sql<{ n: number }[]>`
     select count(*)::int as n from prl.hands
