@@ -3,9 +3,11 @@
  * but not JSX, so `.tsx` goes through Next's own SWC, as mount-path.ts does.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ReactElement } from 'react';
 
 interface Swc {
@@ -13,19 +15,69 @@ interface Swc {
   transformSync(source: string, options: object): { readonly code: string };
 }
 
-const swc = createRequire(import.meta.url)('next/dist/build/swc') as Swc;
+const require = createRequire(import.meta.url);
+const swc = require('next/dist/build/swc') as Swc;
 await swc.loadBindings();
+
+interface CacheDispatcher {
+  getCacheForType<T>(create: () => T): T;
+  cacheSignal(): null;
+  getOwner(): null;
+}
+
+/**
+ * React's own server `cache()`, which memoises only while a request's dispatcher is installed, as Next
+ * installs one per request. The default build's `cache()` never memoises, so a page could fetch twice.
+ */
+const reactServer = require(join(dirname(require.resolve('react')), 'react.react-server.js')) as {
+  readonly cache: unknown;
+  readonly __SERVER_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: object;
+};
+const request = new AsyncLocalStorage<CacheDispatcher>();
+Object.defineProperty(reactServer.__SERVER_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, 'A', {
+  get: () => request.getStore() ?? null,
+});
+export const serverCache = reactServer.cache as typeof import('react').cache;
+
+const SRC = new URL('../src/', import.meta.url).href;
+/** React with the server `cache()`. Generated: TypeScript refuses `export *` from React's types. */
+const REACT_WITH_SERVER_CACHE = 'prl-test:react-with-server-cache';
+const REACT_WITH_SERVER_CACHE_SOURCE =
+  `export * from ${JSON.stringify(pathToFileURL(require.resolve('react')).href)};\n` +
+  `export { serverCache as cache } from ${JSON.stringify(import.meta.url)};\n`;
+
+/** One server request: everything `cache()` memoises inside `run` is shared, and nothing outside it. */
+export function withRequest<T>(run: () => Promise<T>): Promise<T> {
+  const caches = new Map<() => unknown, unknown>();
+  const dispatcher: CacheDispatcher = {
+    getCacheForType<C>(create: () => C): C {
+      if (!caches.has(create)) caches.set(create, create());
+      return caches.get(create) as C;
+    },
+    cacheSignal: () => null,
+    getOwner: () => null,
+  };
+  return request.run(dispatcher, run);
+}
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.startsWith('@/')) {
       return nextResolve(new URL(`../src/${specifier.slice(2)}`, import.meta.url).href, context);
     }
-    // Next's bare subpath is a CommonJS file with no `exports` map, so ESM resolution needs the extension.
-    if (specifier === 'next/link') return nextResolve('next/link.js', context);
+    // Next's bare subpaths are CommonJS files with no `exports` map, so ESM resolution needs the extension.
+    if (specifier === 'next/link' || specifier === 'next/headers')
+      return nextResolve(`${specifier}.js`, context);
+    // App code only: react-dom and the packages keep the React they were built against.
+    if (specifier === 'react' && context.parentURL?.startsWith(SRC)) {
+      return { url: REACT_WITH_SERVER_CACHE, shortCircuit: true };
+    }
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
+    if (url === REACT_WITH_SERVER_CACHE) {
+      return { format: 'module', source: REACT_WITH_SERVER_CACHE_SOURCE, shortCircuit: true };
+    }
     if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
     if (!url.endsWith('.tsx')) return nextLoad(url, context);
     const filename = fileURLToPath(url);
@@ -56,7 +108,8 @@ export interface FetchCall {
   readonly body: unknown;
 }
 
-export type FetchAnswer = (call: FetchCall) => Response | Error;
+/** A promise holds the answer back, so a test can see which requests were sent before any came back. */
+export type FetchAnswer = (call: FetchCall) => Response | Error | Promise<Response | Error>;
 
 export async function withStubbedFetch<T>(
   answer: FetchAnswer,
@@ -68,8 +121,9 @@ export async function withStubbedFetch<T>(
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
     const call = { url: String(input), method: init?.method ?? 'GET', body };
     calls.push(call);
-    const answered = answer(call);
-    return answered instanceof Error ? Promise.reject(answered) : Promise.resolve(answered);
+    return Promise.resolve(answer(call)).then((answered) =>
+      answered instanceof Error ? Promise.reject(answered) : answered,
+    );
   }) as typeof fetch;
   try {
     return await run(calls);

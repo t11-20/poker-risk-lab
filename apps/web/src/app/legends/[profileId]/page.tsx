@@ -21,13 +21,14 @@ import {
 } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Fragment, type ReactElement } from 'react';
+import { cache, Fragment, type ReactElement } from 'react';
 import { NotFoundBody } from '@/app/not-found.tsx';
 import { FallbackText } from '@/components/FallbackText.tsx';
 import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
 import { ScrollRegion } from '@/components/ScrollRegion.tsx';
 import { TraitBars } from '@/components/TraitBars.tsx';
+import { isResourceRouteId } from '@/lib/api.ts';
 import {
   compareHref,
   LEGENDS_HAND_REVIEW_PATH,
@@ -51,6 +52,9 @@ interface RouteParams {
   readonly profileId: string;
 }
 
+/** One list read per request, so the title and the page name a profile from the same answer. */
+const loadProfilesOnce = cache(loadLegendProfiles);
+
 // No generateStaticParams: it changes the build's static-page count, not the response or the route table.
 const BEST_FOR_WORD: Readonly<Record<LegendProfileCardDto['bestFor'], string>> = {
   'heads-up': 'Best met heads-up',
@@ -68,7 +72,7 @@ export async function generateMetadata({
   readonly params: Promise<RouteParams>;
 }): Promise<Metadata> {
   const { profileId } = await params;
-  const profiles = await loadLegendProfiles();
+  const profiles = await loadProfilesOnce();
   const profile = findProfile(profiles.data.profiles, profileId);
   if (profile === null) return { title: 'Profile not found' };
   return {
@@ -249,12 +253,21 @@ export default async function ProfilePage({
   const query = await searchParams;
   const difficulty = parseDifficulty(query[MATCH_DIFFICULTY_PARAM]);
 
-  const profiles = await loadLegendProfiles();
-  const profile = findProfile(profiles.data.profiles, profileId);
-  const learn = await loadLearnFromProfile(profileId);
-  if (profile === null || learn === null) return <NotFoundBody />;
+  // Started together, awaited in dependency order: the same failure wins, and nothing from stats can reach
+  // a missing profile. A malformed id is never asked for stats, which would answer 400 (learn returns null).
+  const pendingProfiles = loadProfilesOnce();
+  const pendingLearn = loadLearnFromProfile(profileId);
+  const pendingStats = isResourceRouteId(profileId) ? loadProfileStats(profileId) : null;
+  // Handled here, or an earlier read failing or a missing profile would leave these rejections unhandled.
+  pendingLearn.catch(() => undefined);
+  pendingStats?.catch(() => undefined);
 
-  const stats = await loadProfileStats(profileId);
+  const profiles = await pendingProfiles;
+  const profile = findProfile(profiles.data.profiles, profileId);
+  const learn = await pendingLearn;
+  if (profile === null || learn === null || pendingStats === null) return <NotFoundBody />;
+
+  const stats = await pendingStats;
 
   const { disclosure } = profile;
   const signature = profile.axes.filter((axis) => profile.signatureTraits.includes(axis.key));
