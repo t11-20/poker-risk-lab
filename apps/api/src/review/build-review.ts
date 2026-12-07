@@ -129,7 +129,10 @@ export const REVIEW_EQUITY_SAMPLES = 10_000;
 /** Hero decisions analysed per review. Beyond this the later ones report `analysis: null`. */
 export const MAX_ANALYSED_DECISIONS = 8;
 
-/** Backstop wall-clock budget for the whole analysis pass. See the header note. */
+/**
+ * Backstop wall-clock budget for the whole analysis pass, and the one both review routes pass. It must
+ * fit the web's 15s deadline for them; apps/web/test/y1-review-deadline.test.ts holds it there.
+ */
 export const DEFAULT_ANALYSIS_BUDGET_MS = 8_000;
 
 /** Placeholder for a seat whose account was deleted (`hand_seats.user_id` is SET NULL). */

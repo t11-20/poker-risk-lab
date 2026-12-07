@@ -29,7 +29,7 @@ import {
 import type { Db } from '../repositories/sql.ts';
 import { buildLegendComparison } from '../review/build-comparison.ts';
 import type { HandActionRow, HandRow, HandSeatRow, ReviewAnalyser } from '../review/build-review.ts';
-import { buildHandReviewOn, toHandSummary } from '../review/build-review.ts';
+import { buildHandReviewOn, DEFAULT_ANALYSIS_BUDGET_MS, toHandSummary } from '../review/build-review.ts';
 import { closeSharedPool, getSharedPool, type PoolWarning, peekSharedPool } from '../workers/pool.ts';
 
 /** `handListQuerySchema` caps the ask at 50. */
@@ -478,9 +478,9 @@ const handsRoutes: FastifyPluginAsync = (app: FastifyInstance) => {
       return await buildHandReviewOn(
         { hand, seats, actions, viewerUserId: userId, maxPotAfter: hand.max_pot_after },
         {
-          // `requestTimeoutMs` bounds only receiving the request. What this budget must fit is the web's
-          // 15s `EXPENSIVE_READ_TIMEOUT_MS`, pinned by y1-review-deadline.test.ts.
-          budgetMs: Math.floor(config.requestTimeoutMs / 2),
+          // Its own constant, not a share of `requestTimeoutMs`, which bounds only receiving the request.
+          // It must fit the web's 15s `EXPENSIVE_READ_TIMEOUT_MS`, pinned by y1-review-deadline.test.ts.
+          budgetMs: DEFAULT_ANALYSIS_BUDGET_MS,
           onAnalysisSkipped: (detail) => {
             // Server-side only. Pool refusals land here too and cost one decision its figure.
             request.log.debug({ handId: hand.id, ...detail }, 'hand review skipped one analysis');
@@ -525,7 +525,7 @@ const handsRoutes: FastifyPluginAsync = (app: FastifyInstance) => {
         viewerUserId: userId,
         botProfiles,
         namingMode: resolveNamingMode(),
-        budgetMs: Math.floor(config.requestTimeoutMs / 2),
+        budgetMs: DEFAULT_ANALYSIS_BUDGET_MS,
         analyse: analyseOnThread,
         onAnalysisSkipped: (detail) => {
           request.log.debug({ handId: hand.id, ...detail }, 'hand comparison skipped one analysis');

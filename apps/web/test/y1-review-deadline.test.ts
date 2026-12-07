@@ -1,14 +1,14 @@
 /**
- * A hand review must be given longer than the server may spend building it. The route's analysis
- * budget is `requestTimeoutMs / 2` (10 s at the shipped 20 s), and a review can take 6.3 to 7 s, which a
- * 4 s client deadline turns into "there is nothing at this address". What constrains the budget is
+ * A hand review must be given longer than the server may spend building it. Analyses run one at a
+ * time and each is admitted only while the route's analysis budget lasts, so the last one can start
+ * just before it ends and run for a whole Coach task. A review can take 6.3 to 7 s, which a 4 s client
+ * deadline turns into "there is nothing at this address". What constrains the figures is
  *
- *     analysis budget  <  the client's deadline for this endpoint
+ *     analysis budget + one Coach task + the network  <=  the client's deadline for this endpoint
  *
- * The API's REQUEST_TIMEOUT_MS bounds only receiving the request, so it is not a response deadline;
- * it matters here because the budget is derived from it. Both figures are re-derived from `apps/api`
- * source, so they move with its config. A figure that cannot be located fails the test rather than
- * skipping.
+ * The API's REQUEST_TIMEOUT_MS bounds only receiving the request and plays no part. The API figures are
+ * re-derived from `apps/api` source, so they move with it; one that cannot be located fails the test
+ * rather than skipping.
  */
 
 import assert from 'node:assert/strict';
@@ -25,7 +25,10 @@ const WEB_SRC = resolve(HERE, '..', 'src');
 const readRepo = (...parts: readonly string[]): string => readFileSync(join(REPO, ...parts), 'utf8');
 const readWeb = (...parts: readonly string[]): string => readFileSync(join(WEB_SRC, ...parts), 'utf8');
 
-/** `20_000` and `20000` both appear in the source. */
+/** Left for the database reads, serialisation and the transfer after the last analysis finishes. */
+const NETWORK_ROOM_MS = 2_000;
+
+/** `8_000` and `8000` both appear in the source. */
 function asInteger(raw: string, what: string): number {
   const value = Number.parseInt(raw.replaceAll('_', ''), 10);
   assert.ok(
@@ -35,69 +38,63 @@ function asInteger(raw: string, what: string): number {
   return value;
 }
 
-/** The API's request timeout, from the fallback in its config reader, which is what ships. */
-function apiRequestTimeoutMs(): number {
-  const source = readRepo('apps', 'api', 'src', 'config.ts');
-  const match = /requestTimeoutMs:\s*readInt\([\s\S]{0,400}?fallback:\s*([\d_]+)/u.exec(source);
+function constantIn(path: readonly string[], pattern: RegExp, what: string): number {
+  const match = pattern.exec(readRepo(...path));
   assert.ok(
     match?.[1] !== undefined,
-    'Could not find the fallback for REQUEST_TIMEOUT_MS in apps/api/src/config.ts. This test ' +
-      'derives the web client’s hand-review deadline from it, so it must not guess: find where the ' +
-      'API now states its request timeout and update the pattern here.',
+    `Could not find ${what} in ${path.join('/')}. This test holds the web client's hand-review ` +
+      'deadline above it, so it must not guess: find where it is now stated and update the pattern here.',
   );
-  return asInteger(match[1], 'the API’s REQUEST_TIMEOUT_MS fallback');
+  return asInteger(match[1], what);
 }
 
-/** The analysis divisor, read rather than restated, because the route derives its budget from it. */
-function reviewAnalysisBudgetMs(requestTimeoutMs: number): number {
-  const source = readRepo('apps', 'api', 'src', 'routes', 'hands.ts');
-  // The receiver has been spelled two ways, so only the divisor is pinned tightly.
-  const matches = [
-    ...source.matchAll(/budgetMs:\s*Math\.floor\(\s*[A-Za-z.]*requestTimeoutMs\s*\/\s*(\d+)\s*\)/gu),
-  ];
-  assert.ok(
-    matches.length > 0,
-    'Could not find the analysis budget GET /hands/:handId gives itself in apps/api/src/routes/hands.ts. ' +
-      'The web client’s deadline for that endpoint is derived from it and must stay above it; if the ' +
-      'route now expresses its budget differently, update the pattern here rather than deleting the check.',
+const reviewAnalysisBudgetMs = (): number =>
+  constantIn(
+    ['apps', 'api', 'src', 'review', 'build-review.ts'],
+    /export const DEFAULT_ANALYSIS_BUDGET_MS = ([\d_]+);/u,
+    'DEFAULT_ANALYSIS_BUDGET_MS',
   );
 
-  // The hand review and the Legends comparison share one client deadline, so they must agree.
-  const divisors = new Set(matches.map((match) => asInteger(match[1] ?? '', 'a review budget divisor')));
-  assert.equal(
-    divisors.size,
-    1,
-    `apps/api/src/routes/hands.ts states ${divisors.size} different analysis budgets ` +
-      `(divisors ${[...divisors].join(', ')}). The web client has one deadline for these routes, so ` +
-      'it cannot be correct for all of them. Make them agree, or give the client a deadline per route.',
+/** The shipped per-task Coach deadline, which the last admitted analysis may use in full. */
+const coachTimeoutMs = (): number =>
+  constantIn(
+    ['apps', 'api', 'src', 'config.ts'],
+    /'COACH_TIMEOUT_MS',\s*\{[^}]*fallback:\s*([\d_]+)/u,
+    'the COACH_TIMEOUT_MS fallback',
   );
-  const divisor = [...divisors][0] ?? 0;
-  return Math.floor(requestTimeoutMs / divisor);
-}
 
-describe('the hand-review deadline sits inside the window the API defines', () => {
-  const requestTimeoutMs = apiRequestTimeoutMs();
-  const budgetMs = reviewAnalysisBudgetMs(requestTimeoutMs);
-
-  it('is longer than the analysis the server is allowed to perform', () => {
-    // At the shipped configuration this is 15,000 > 10,000.
+describe('the hand-review deadline covers what the API may spend on it', () => {
+  it('gives both review routes the named budget, not one derived from another setting', () => {
+    const source = readRepo('apps', 'api', 'src', 'routes', 'hands.ts');
+    const budgets = [...source.matchAll(/budgetMs:\s*([^,\n]+)/gu)].map((match) => match[1]?.trim());
+    // The hand review and the Legends comparison share one client deadline.
     assert.ok(
-      EXPENSIVE_READ_TIMEOUT_MS > budgetMs,
-      `The web client gives GET /hands/:handId ${String(EXPENSIVE_READ_TIMEOUT_MS)} ms, but the route ` +
-        `may spend ${String(budgetMs)} ms on analysis alone before it starts returning ` +
-        '`analysis: null`. A deadline below that budget aborts healthy work, and the abort is ' +
-        'indistinguishable from an absent API — which is how a hand that exists came to render a 404.',
+      budgets.length >= 2,
+      `Found ${budgets.length} \`budgetMs:\` in apps/api/src/routes/hands.ts; the hand review and the ` +
+        'Legends comparison each pass one.',
     );
+    for (const budget of budgets) {
+      assert.equal(
+        budget,
+        'DEFAULT_ANALYSIS_BUDGET_MS',
+        'Each review route must pass DEFAULT_ANALYSIS_BUDGET_MS, the figure this test holds under the ' +
+          "web client's deadline. A budget derived from REQUEST_TIMEOUT_MS let a deployer who raised " +
+          "that setting push the analysis past the client's abort.",
+      );
+    }
   });
 
-  it('stays below the API REQUEST_TIMEOUT_MS the review budget is derived from', () => {
-    // Not a response deadline: Node's requestTimeout bounds only receiving the request, so the server
-    // never gives up first. The budget check above is the constraint that matters.
+  it('is longer than the analysis budget, one Coach task and the network', () => {
+    const budgetMs = reviewAnalysisBudgetMs();
+    const coachMs = coachTimeoutMs();
+    // At the shipped figures: 8,000 + 3,000 + 2,000 = 13,000 <= 15,000.
     assert.ok(
-      EXPENSIVE_READ_TIMEOUT_MS < requestTimeoutMs,
-      `The web client waits ${String(EXPENSIVE_READ_TIMEOUT_MS)} ms and the API's REQUEST_TIMEOUT_MS is ` +
-        `${String(requestTimeoutMs)} ms. That setting bounds only receiving the request, not the ` +
-        'response; the review budget is half of it, so recheck the budget assertion before moving either.',
+      budgetMs + coachMs + NETWORK_ROOM_MS <= EXPENSIVE_READ_TIMEOUT_MS,
+      `The web client gives GET /hands/:handId ${String(EXPENSIVE_READ_TIMEOUT_MS)} ms, but the route ` +
+        `may admit an analysis up to ${String(budgetMs)} ms in, run it for ${String(coachMs)} ms, and ` +
+        `then needs about ${String(NETWORK_ROOM_MS)} ms to answer. A deadline below that aborts healthy ` +
+        'work, and the abort is indistinguishable from an absent API — which is how a hand that exists ' +
+        'came to render a 404.',
     );
   });
 
