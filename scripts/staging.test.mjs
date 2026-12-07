@@ -766,9 +766,14 @@ function runStaging(args, { compose }) {
         '  compose)',
         '    if [ "$FAKE_COMPOSE" = fail ]; then echo "no such service: apii" >&2; exit 1; fi',
         '    case " $* " in *" logs "*) echo "api-1  | listening" ;; esac',
-        '    if [ "$FAKE_COMPOSE" = api-running ]; then case " $* " in *" ps -q api "*) echo cafe1234 ;; esac; fi',
+        '    if [ "$FAKE_COMPOSE" = api-running ] || [ "$FAKE_COMPOSE" = inspect-fail ]; then',
+        '      case " $* " in *" ps -q api "*) echo cafe1234 ;; esac',
+        '    fi',
         '    exit 0 ;;',
-        "  inspect) printf 'running\\thealthy\\tsha256:feed\\n'; exit 0 ;;",
+        '  inspect)',
+        // Docker prints [] on stdout and the reason on stderr; the reason is what the operator needs.
+        '    if [ "$FAKE_COMPOSE" = inspect-fail ]; then echo "[]"; echo "Error: No such object: cafe1234" >&2; exit 1; fi',
+        "    printf 'running\\thealthy\\tsha256:feed\\n'; exit 0 ;;",
         'esac',
         'echo "unexpected docker $*" >&2',
         'exit 97',
@@ -819,6 +824,18 @@ test("NEGATIVE CONTROL: staging status fails, naming docker's error, when compos
     assert.match(run.stdout, new RegExp(`✗ could not read the state of ${name}\\n +no such service: apii`));
   }
   assert.match(run.stdout, /FAIL — 4 problem\(s\)/);
+});
+
+test('NEGATIVE CONTROL: staging status fails, naming the reason, when docker inspect fails', () => {
+  for (const args of [['status'], ['status', '--json']]) {
+    const run = runStaging(args, { compose: 'inspect-fail' });
+    const out = `${run.stdout}\n${run.stderr}`;
+    assert.match(run.calls, /inspect .*cafe1234/, 'the fake never saw docker inspect');
+    assert.equal(run.status, 1, out);
+    assert.match(out, /could not read the state of api/);
+    assert.match(out, /No such object: cafe1234/);
+    assert.doesNotMatch(out, /staging status: OK/);
+  }
 });
 
 test('NEGATIVE CONTROL: staging status --json records unknown services and exits 1', () => {

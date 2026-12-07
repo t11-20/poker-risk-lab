@@ -24,8 +24,8 @@
  * run the preflight without it.
  *
  * Exit codes:
- *     0  every check passed (the handshake may have been skipped; the report says so)
- *     1  any check failed
+ *     0  every check passed (the handshake may have been skipped; the report says so), or --help
+ *     1  any check failed, or an argument was refused before any check ran
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
