@@ -16,6 +16,7 @@ import {
   auditReviewSeats,
   classifyGuestLimit,
   classifyHostileRefusal,
+  ensureSmokeCohort,
   listIsMissingOrEmpty,
   liveHandTruth,
   originBucketNote,
@@ -729,4 +730,71 @@ describe('a workflow that runs the strict smoke test serves the rendered web ori
       assert.equal(port, expected, 'the web app is not started on the port PRL_WEB_ORIGIN names');
     });
   }
+});
+
+describe('ensureSmokeCohort', () => {
+  // What `enrolments cohort-create` prints, under NO_COLOR, when the cohort already exists.
+  const REFUSAL_LINE = '\u2717 A cohort with key "smoke-test" already exists. Choose another --key.';
+  const REFUSED = {
+    ok: false,
+    status: 1,
+    output: [
+      'Target database "poker_risk_lab" as "prl_migrator"',
+      '  \u00b7 period from 2020-01-01T00:00:00.000Z with no end (UTC)',
+      '',
+      `  ${REFUSAL_LINE}`,
+    ].join('\n'),
+  };
+
+  function fakeCli(results) {
+    const calls = [];
+    const run = (args) => {
+      calls.push(args);
+      return results[args[0]];
+    };
+    return { run, calls };
+  }
+
+  it('the refusal it is fed is the one the CLI throws today', () => {
+    const source = readFileSync(join(REPO_ROOT, 'apps/api/scripts/enrolments.mjs'), 'utf8');
+    const template = `\`A cohort with key "${'$'}{key}" already exists. Choose another --key.\``;
+    assert.ok(source.includes(template), 'the CLI reworded its refusal; update REFUSAL_LINE');
+  });
+
+  it('reuses a cohort that the list probe finds after a refused create', () => {
+    const { run, calls } = fakeCli({ 'cohort-create': REFUSED, list: { ok: true, status: 0, output: '' } });
+    assert.deepEqual(ensureSmokeCohort(run), { outcome: 'reused' });
+    assert.deepEqual(calls[1], ['list', '--cohort', 'smoke-test']);
+  });
+
+  it('NEGATIVE CONTROL: the old reuse test read that refusal as a failure', () => {
+    assert.equal(/already taken/i.test(REFUSED.output), false);
+  });
+
+  it('fails when the probe finds no cohort either, whatever the create printed', () => {
+    const { run } = fakeCli({ 'cohort-create': REFUSED, list: { ok: false, status: 1, output: '' } });
+    assert.deepEqual(ensureSmokeCohort(run), { outcome: 'failed', status: 1, output: REFUSED.output });
+  });
+
+  it("reports the probe's own error last, so a lost connection is not read as 'already exists'", () => {
+    const lost = { ok: false, status: 1, output: '✗ connect ECONNREFUSED 127.0.0.1:5432' };
+    const { run } = fakeCli({ 'cohort-create': REFUSED, list: lost });
+    const result = ensureSmokeCohort(run);
+    assert.equal(result.outcome, 'failed');
+    assert.match(result.output.split('\n').at(-1) ?? '', /ECONNREFUSED/u);
+  });
+
+  it('passes the enrolments CLI only options of the command it runs', async () => {
+    const { parseArgs: parseEnrolmentArgs } = await import('../apps/api/scripts/enrolments.mjs');
+    const { run, calls } = fakeCli({ 'cohort-create': REFUSED, list: { ok: true, status: 0, output: '' } });
+    ensureSmokeCohort(run);
+    assert.equal(calls.length, 2);
+    for (const argv of calls) assert.doesNotThrow(() => parseEnrolmentArgs(argv), argv.join(' '));
+  });
+
+  it('creates without probing when the create succeeds', () => {
+    const { run, calls } = fakeCli({ 'cohort-create': { ok: true, status: 0, output: '' } });
+    assert.deepEqual(ensureSmokeCohort(run), { outcome: 'created' });
+    assert.equal(calls.length, 1);
+  });
 });

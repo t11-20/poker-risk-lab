@@ -130,6 +130,41 @@ function readOption(argv, index, options) {
   return equals === -1 ? index + 1 : index;
 }
 
+// What each command reads. An option another command reads would otherwise be dropped silently.
+const COMMAND_OPTIONS = {
+  cohorts: [],
+  'cohort-create': ['key', 'name', 'starts', 'ends', 'dry-run'],
+  grant: ['cohort', 'by', 'reference', 'starts', 'expires', 'user', 'file', 'skip-unknown', 'dry-run'],
+  revoke: ['cohort', 'by', 'reason', 'user', 'file', 'skip-unknown', 'dry-run'],
+  list: ['cohort', 'all'],
+  show: ['user', 'file', 'skip-unknown', 'dry-run'],
+};
+const COUNTERPARTS = {
+  ends: 'expires',
+  expires: 'ends',
+  key: 'cohort',
+  cohort: 'key',
+  reason: 'reference',
+  reference: 'reason',
+};
+
+function refuseForeignOptions(options) {
+  const allowed = COMMAND_OPTIONS[options.command];
+  // --help wins, so asking for usage is never refused.
+  if (allowed === undefined || options.flags.has('help')) return;
+  const given = [...options.values.keys(), ...options.flags, ...(options.users.length > 0 ? ['user'] : [])];
+  for (const name of given) {
+    if (allowed.includes(name)) continue;
+    const counterpart = COUNTERPARTS[name];
+    const hint = allowed.includes(counterpart) ? ` (did you mean --${counterpart}?)` : '';
+    const takes =
+      allowed.length === 0 ? 'takes no options' : `takes ${allowed.map((o) => `--${o}`).join(', ')}`;
+    throw new OperatorError(
+      `--${name} is not an option of ${options.command}${hint}. ${options.command} ${takes}.`,
+    );
+  }
+}
+
 // Unknown options are refused, so a typo like `--refernce` cannot write rows with no reference.
 export function parseArgs(argv) {
   const options = { command: null, users: [], flags: new Set(), values: new Map() };
@@ -147,6 +182,7 @@ export function parseArgs(argv) {
       throw new OperatorError(`Unexpected argument "${arg}". One command at a time.`);
     }
   }
+  refuseForeignOptions(options);
   return options;
 }
 

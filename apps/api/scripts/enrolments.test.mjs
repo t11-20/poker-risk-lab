@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
@@ -129,6 +130,148 @@ describe('the enrolment CLI argument parser', () => {
     const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
     assert.equal(result.status, 0, output);
     assert.match(output, /Poker Risk Lab cohorts and entitlements/);
+  });
+});
+
+const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+const FLAGS = new Set(['all', 'dry-run', 'skip-unknown', 'help']);
+
+function shellWords(command) {
+  const words = [];
+  for (const match of command.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/gu)) {
+    words.push(match[1] ?? match[2] ?? match[3]);
+  }
+  return words;
+}
+
+// Every `pnpm run enrolments …` in a file, with `\` continuations joined and a trailing `# note` dropped.
+function documentedInvocations(relative) {
+  const lines = readFileSync(join(REPO_ROOT, relative), 'utf8').split('\n');
+  const found = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const at = lines[index].indexOf('pnpm run enrolments');
+    if (at === -1) continue;
+    let text = lines[index].slice(at);
+    while (text.trimEnd().endsWith('\\')) {
+      index += 1;
+      text = `${text.trimEnd().slice(0, -1)} ${lines[index].replace(/^\s*#?\s*/u, '')}`;
+    }
+    text = text.split('`')[0].replace(/\s#\s.*$/u, '');
+    found.push(shellWords(text).slice(3));
+  }
+  return found;
+}
+
+function argvFor(command, names) {
+  return [command, ...names.flatMap((name) => (FLAGS.has(name) ? [`--${name}`] : [`--${name}`, 'x']))];
+}
+
+describe('the enrolment CLI refuses an option that belongs to another command', () => {
+  it('refuses --ends on grant and suggests --expires (NEGATIVE CONTROL)', () => {
+    // grant reads only --starts and --expires; an accepted --ends would leave the grant with no expiry.
+    const argv = ['grant', '--cohort', 'k', '--by', 'Ada', '--reference', 'PO-1', '--ends', '2026-05-01'];
+    assert.throws(
+      () => parseArgs([...argv, '--user', 'usr_a']),
+      /--ends is not an option of grant \(did you mean --expires\?\)/u,
+    );
+  });
+
+  it('refuses --expires on cohort-create and suggests --ends (NEGATIVE CONTROL)', () => {
+    assert.throws(
+      () =>
+        parseArgs(['cohort-create', '--key', 'k', '--name', 'K', '--starts', '2026-03-02', '--expires=x']),
+      /--expires is not an option of cohort-create \(did you mean --ends\?\)/u,
+    );
+  });
+
+  it('suggests only an option the command takes, and names what it does take', () => {
+    assert.throws(() => parseArgs(['revoke', '--reference', 'PO-1']), /did you mean --reason\?/u);
+    assert.throws(() => parseArgs(['grant', '--reason', 'r']), /did you mean --reference\?/u);
+    assert.throws(() => parseArgs(['cohort-create', '--cohort', 'k']), /did you mean --key\?/u);
+    assert.throws(() => parseArgs(['list', '--key', 'k']), /did you mean --cohort\?/u);
+    assert.throws(
+      () => parseArgs(['list', '--cohort', 'k', '--dry-run']),
+      /^OperatorError: --dry-run is not an option of list\. list takes --cohort, --all\.$/u,
+    );
+    assert.throws(
+      () => parseArgs(['cohorts', '--user', 'usr_a']),
+      /--user is not an option of cohorts\. cohorts takes no options\./u,
+    );
+    assert.throws(() => parseArgs(['show', '--user', 'usr_a', '--all']), /--all is not an option of show\./u);
+    // --cohort's counterpart --key is not a show option either, so no suggestion may name it.
+    assert.throws(
+      () => parseArgs(['show', '--user', 'usr_a', '--cohort', 'k']),
+      (error) =>
+        /--cohort is not an option of show/u.test(error.message) && !/did you mean/u.test(error.message),
+    );
+  });
+
+  it('still lets --help through, and leaves an unknown command to its own refusal', () => {
+    assert.equal(parseArgs(['grant', '--ends', 'x', '--help']).flags.has('help'), true);
+    assert.equal(parseArgs(['grnat', '--ends', 'x']).command, 'grnat');
+  });
+
+  it('refuses before it looks for a database', () => {
+    // No connection string, so a run that got past the parser would fail on that instead.
+    const result = spawnSync(
+      process.execPath,
+      [CLI, 'grant', '--cohort', 'k', '--by', 'Ada', '--reference', 'PO-1', '--ends', '2026-05-01'],
+      { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NO_COLOR: '1' } },
+    );
+    const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
+    assert.equal(result.status, 1, output);
+    assert.match(output, /--ends is not an option of grant \(did you mean --expires\?\)/u);
+    assert.doesNotMatch(output, /DATABASE_MIGRATION_URL/u);
+  });
+
+  for (const [file, floor] of [
+    ['docs/RUNBOOK.md', 5],
+    ['docs/production/runbooks/seat-entitlement-refused.md', 7],
+    ['.env.example', 2],
+  ]) {
+    it(`parses every documented invocation in ${file}`, () => {
+      const invocations = documentedInvocations(file);
+      assert.ok(invocations.length >= floor, `found ${invocations.length} invocations, expected ${floor}`);
+      for (const argv of invocations) {
+        assert.doesNotThrow(() => parseArgs(argv), argv.join(' '));
+      }
+    });
+  }
+
+  it('parses every option --help names against the command it names it for', () => {
+    const result = spawnSync(process.execPath, [CLI, '--help'], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH ?? '', NO_COLOR: '1' },
+    });
+    const usage = result.stdout.split('\n');
+    const commands = ['cohorts', 'cohort-create', 'grant', 'revoke', 'list', 'show'];
+    let checked = 0;
+    for (const text of usage) {
+      const command = /^ {2}([a-z-]+) /u.exec(text)?.[1];
+      if (!commands.includes(command)) continue;
+      const names = [...text.matchAll(/--([a-z-]+)/gu)].map((match) => match[1]);
+      assert.doesNotThrow(() => parseArgs(argvFor(command, names)), text);
+      checked += 1;
+    }
+    assert.equal(checked, commands.length, 'a command line is missing from --help');
+
+    const header = usage.findIndex((text) => text.includes('Who to act on, for'));
+    assert.notEqual(header, -1, 'the identifier options section moved');
+    const shared = /for ([a-z/-]+):/u.exec(usage[header])[1].split('/');
+    let options = 0;
+    for (const text of usage.slice(header + 1)) {
+      const name = /^ {4}--([a-z-]+)/u.exec(text)?.[1];
+      if (name === undefined) break;
+      const named = /\(([^)]*)\)/u
+        .exec(text)?.[1]
+        .match(/[a-z-]+/gu)
+        .filter((word) => commands.includes(word));
+      for (const command of named ?? shared) {
+        assert.doesNotThrow(() => parseArgs(argvFor(command, [name])), `${command} ${text.trim()}`);
+      }
+      options += 1;
+    }
+    assert.ok(options >= 4, `read ${options} identifier options`);
   });
 });
 
