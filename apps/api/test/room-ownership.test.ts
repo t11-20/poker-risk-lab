@@ -22,7 +22,12 @@ import {
   type RoomLease,
   type RoomOwnership,
 } from '../src/rooms/ownership.ts';
-import { type RoomRecord, RoomRegistry } from '../src/rooms/registry.ts';
+import {
+  IDLE_ROOM_RELEASE_MS,
+  IDLE_ROOM_SWEEP_MS,
+  type RoomRecord,
+  RoomRegistry,
+} from '../src/rooms/registry.ts';
 import { createManualClock, type ManualClock } from '../src/rooms/timers.ts';
 
 const CONFIG: TableConfig = {
@@ -280,10 +285,13 @@ describe('a registry with no ownership behaves exactly as it did before the leas
     registry.closeAll();
   });
 
-  it('arms no timer at all, so an ownership-free process schedules nothing', async () => {
+  it('arms no lease timer: its one timer is the idle sweep, which stops with the last room', async () => {
     const { registry, clock } = probe({ ownership: null });
     await registry.open({ record: record('room_single02') });
-    assert.equal(clock.pending, 0, 'a registry with no lease to renew must not hold a timer');
+    assert.equal(clock.pending, 1, 'a registry with no lease to renew must hold only the idle sweep');
+    clock.advance(IDLE_ROOM_RELEASE_MS + IDLE_ROOM_SWEEP_MS);
+    assert.equal(registry.size, 0, 'the idle room was not released');
+    assert.equal(clock.pending, 0, 'a registry with no room and no lease must not hold a timer');
     await registry.shutdown();
   });
 });
@@ -294,7 +302,10 @@ describe('opening a room takes the lease', () => {
     await registry.open({ record: record('room_lease001') });
     assert.deepEqual(ownership.acquired, ['room_lease001']);
     assert.equal(registry.leaseFor('room_lease001')?.fence, 1);
-    assert.equal(clock.pending, 1, 'a held lease must be renewed on a timer');
+    assert.equal(clock.pending, 2, 'the lease renewal and the idle sweep');
+    clock.advance(LEASE_HEARTBEAT_INTERVAL_MS);
+    await Promise.resolve();
+    assert.equal(ownership.heartbeats, 1, 'a held lease must be renewed on a timer');
     await registry.shutdown();
   });
 

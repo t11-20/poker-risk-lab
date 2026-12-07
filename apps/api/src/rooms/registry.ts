@@ -7,6 +7,8 @@
  * The room record and members are cached here so a state frame costs no query. Writes persist first,
  * then update memory. Archive writes are serialised per room, and a failed one is logged while play
  * continues, so a hand can be missing from the history.
+ * A room with no socket, no hand and no queued write for `IDLE_ROOM_RELEASE_MS` is released: dropped from
+ * memory with its lease, as a restart would, and re-opened from the durable roster on the next touch.
  */
 
 import type { RoomMember, RoomSummary } from '@prl/contracts';
@@ -40,6 +42,16 @@ import {
   type TableNotice,
 } from './table.ts';
 import { type Clock, type ScheduledTask, systemClock } from './timers.ts';
+
+/**
+ * How long a room must sit with no socket, no hand and no queued write before it is released. Well above
+ * a request (20 s) and a dead socket plus reconnect (two 15 s pings and the 15 s backoff cap), since a
+ * release costs what a restart does: blind debts and the bots' read of each player.
+ */
+export const IDLE_ROOM_RELEASE_MS = 10 * 60_000;
+
+/** How often idle rooms are looked for, so a room is released between the grace and a minute after it. */
+export const IDLE_ROOM_SWEEP_MS = 60_000;
 
 /** The durable facts about a room, as this process holds them. */
 export interface RoomRecord {
@@ -308,6 +320,18 @@ export class LiveRoom {
   private readonly erased = new Set<string>();
   private readonly releaseSeat: ((userId: string) => Promise<void>) | null;
   private unsubscribe: (() => void) | null = null;
+  private readonly now: () => number;
+  /** Counted per room, not per member: an owner off the roster still holds a socket `require` admits. */
+  private sockets = 0;
+  /** Writes queued on either chain. A re-open before they land reads stale stacks and open hand rows. */
+  private pendingWrites = 0;
+  /**
+   * Set by a failed write. Its hand row stays open, and a re-open would count it `interrupted_by_restart`
+   * with no restart, so the room stays live until one, as it did before rooms were released.
+   */
+  private writeFailed = false;
+  /** The last socket change, table notice or `require`. Set at build, so a room outlives its first sweep. */
+  private activeAt: number;
 
   constructor(options: {
     readonly record: RoomRecord;
@@ -321,13 +345,18 @@ export class LiveRoom {
      * `store.unseatMember`. Omitted, a release is in memory only, for table-only tests.
      */
     readonly releaseSeat?: (userId: string) => Promise<void>;
+    /** The registry's clock, for the idle release. */
+    readonly now?: () => number;
   }) {
+    this.now = options.now ?? systemClock.now;
+    this.activeAt = this.now();
     this.record = options.record;
     this.table = options.table;
     this.bots = options.bots;
     this.metrics = options.metrics;
     this.releaseSeat = options.releaseSeat ?? null;
     this.unsubscribe = this.table.subscribe((notice) => {
+      this.touch();
       this.archiveNotice(notice, options.archive, options.onProblem);
       // Both reactions hang off the same notice, so every seat release is handled once, here.
       this.releaseDeparted(notice, options.onProblem);
@@ -408,6 +437,7 @@ export class LiveRoom {
     }
     if (this.releaseSeat === null) return;
     const releaseSeat = this.releaseSeat;
+    this.pendingWrites += 1;
     this.releaseQueue = this.releaseQueue
       .then(async () => {
         // Per seat, so one failure cannot strand the other chairs freed by the same notice.
@@ -422,6 +452,7 @@ export class LiveRoom {
           }
         }
         if (stuck.length === 0) return;
+        this.writeFailed = true;
 
         // Counted at the source, by chairs (`seat-release` is `counted-at-source`). Its own counter,
         // not `archiveFailures`, so a stuck chair does not page the history runbook.
@@ -437,13 +468,34 @@ export class LiveRoom {
       })
       .catch(() => {
         // A backstop against `onProblem` or the counter throwing, so the chain never stays rejected.
+      })
+      .finally(() => {
+        this.pendingWrites -= 1;
       });
   }
 
   noteSocket(userId: string, delta: number): void {
+    this.touch();
+    this.sockets = Math.max(0, this.sockets + delta);
     const member = this.members.get(userId);
     if (member === undefined) return;
     member.sockets = Math.max(0, member.sockets + delta);
+  }
+
+  touch(): void {
+    this.activeAt = this.now();
+  }
+
+  /** True when releasing this room loses nothing a re-open from the database does not restore. */
+  idleFor(graceMs: number): boolean {
+    return (
+      !this.record.closed &&
+      !this.writeFailed &&
+      this.sockets === 0 &&
+      this.pendingWrites === 0 &&
+      !this.table.handInProgress &&
+      this.now() - this.activeAt >= graceMs
+    );
   }
 
   close(): void {
@@ -479,6 +531,7 @@ export class LiveRoom {
     // Completion wins when a hand starts and ends on one notice, so the lobby does not say `playing`.
     const roomStatus = notice.handCompleted ? 'open' : notice.reason === 'handStarted' ? 'playing' : null;
 
+    this.pendingWrites += 1;
     this.archiveQueue = this.archiveQueue
       .then(async () => {
         if (deal !== null) await archive.handStarted(deal);
@@ -494,6 +547,7 @@ export class LiveRoom {
         if (roomStatus !== null) await archive.roomStatusChanged(this.record.id, roomStatus);
       })
       .catch((error: unknown) => {
+        this.writeFailed = true;
         // Not a failed hand, so its own counter, counted here. The `onProblem` consumer does not count it.
         this.metrics.archiveFailures.inc();
         onProblem('a hand could not be archived', {
@@ -501,6 +555,9 @@ export class LiveRoom {
           roomId: this.record.id,
           error: String(error),
         });
+      })
+      .finally(() => {
+        this.pendingWrites -= 1;
       });
   }
 }
@@ -535,6 +592,8 @@ export interface RoomRegistryOptions {
    * exactly when config says `enforced`.
    */
   readonly entitlement?: SeatEntitlement | null;
+  /** `IDLE_ROOM_RELEASE_MS` unless a test needs otherwise. */
+  readonly idleReleaseMs?: number;
 }
 
 /** Why a room was taken away from this process. Both are `prl_room_fencings_total{reason=...}`. */
@@ -597,6 +656,9 @@ export class RoomRegistry {
   private readonly retirementListeners = new Set<(roomId: string) => void>();
   /** The tail of each learner's queue of "replace my practice table". See `replacePracticeTable`. */
   private readonly practiceTableTurns = new Map<string, Promise<void>>();
+  private readonly idleReleaseMs: number;
+  /** The idle sweep, armed only while a room is live. */
+  private idleSweepTask: ScheduledTask | null = null;
 
   constructor(options: RoomRegistryOptions = {}) {
     this.clock = options.clock ?? systemClock;
@@ -610,6 +672,7 @@ export class RoomRegistry {
     this.metrics = options.metrics ?? appMetrics();
     this.ownership = options.ownership ?? null;
     this.entitlement = options.entitlement ?? null;
+    this.idleReleaseMs = options.idleReleaseMs ?? IDLE_ROOM_RELEASE_MS;
     // Read at scrape time, never mirrored, so the gauge cannot drift. One registry per process; a
     // test that builds several passes its own `metrics`.
     this.metrics.roomsLive.setFrom(() => this.rooms.size);
@@ -713,9 +776,11 @@ export class RoomRegistry {
       metrics: this.metrics,
       // Announced when the table frees the chair, not when the player asked, so they cannot drift.
       releaseSeat: (userId) => this.store.unseatMember(request.record.id, userId),
+      now: () => this.clock.now(),
     });
     for (const member of request.members ?? []) room.addMember(member);
     this.rooms.set(request.record.id, room);
+    this.armIdleSweep();
     return room;
   }
 
@@ -762,6 +827,8 @@ export class RoomRegistry {
         logDetail: `caller is not a member of ${roomId}`,
       });
     }
+    // A caller may hold the room across awaits, which the grace outlasts many times over.
+    room.touch();
     return room;
   }
 
@@ -1318,6 +1385,8 @@ export class RoomRegistry {
     for (const roomId of [...this.leases.keys()]) this.releaseLeaseSoon(roomId);
     this.heartbeatTask?.cancel();
     this.heartbeatTask = null;
+    this.idleSweepTask?.cancel();
+    this.idleSweepTask = null;
   }
 
   /**
@@ -1331,6 +1400,8 @@ export class RoomRegistry {
    */
   async shutdown(): Promise<void> {
     this.shuttingDown = true;
+    this.idleSweepTask?.cancel();
+    this.idleSweepTask = null;
     await Promise.allSettled([...this.opening.values()]);
     // Stopped so no notice queues another write, then drained before the pool closes and any lease is
     // released. Left in the map, so an in-flight request finds a closed table instead of building one.
@@ -1415,15 +1486,14 @@ export class RoomRegistry {
    * A renewal that comes back WITHOUT a room is a fencing. One that THROWS says nothing about
    * ownership, so it evicts only once the last confirmed renewal is older than
    * `LEASE_SELF_EVICT_AFTER_MS`. See `ownership.ts` for the numbers.
-   * The verdict applies only to leases whose fence matches `asked`. A room opened, or closed and
-   * re-opened, during the round trip was not in the question; judging it anyway would close a fresh
-   * table as `fenced`, or drop a lease entry so the room is dealt at with nothing renewing it.
-   * Fences, not a clock, because the tests' manual clock never advances.
+   * The verdict applies only to the lease objects in `asked`. A room opened, or closed and re-opened,
+   * during the round trip was not in the question; judging it anyway would close a fresh table as
+   * `fenced`. Not by fence: a released row restarts at fence 1, so a re-open can repeat the asked fence.
    */
   async heartbeatLeases(): Promise<void> {
     const ownership = this.ownership;
     if (ownership === null || this.leases.size === 0) return;
-    const asked = new Map([...this.leases].map(([roomId, lease]) => [roomId, lease.fence]));
+    const asked = new Map(this.leases);
     const roomIds = [...asked.keys()];
     let renewed: readonly string[] | null = null;
     let failure: unknown = null;
@@ -1436,7 +1506,7 @@ export class RoomRegistry {
     const now = this.clock.now();
     const held = renewed === null ? null : new Set(renewed);
     for (const [roomId, lease] of [...this.leases]) {
-      if (asked.get(roomId) !== lease.fence) continue;
+      if (asked.get(roomId) !== lease) continue;
       if (held !== null) {
         if (held.has(roomId)) {
           lease.confirmedAt = now;
@@ -1572,6 +1642,28 @@ export class RoomRegistry {
 
   noteSocket(roomId: string, userId: string, delta: number): void {
     this.rooms.get(roomId)?.noteSocket(userId, delta);
+  }
+
+  /** Re-armed from inside the tick, like the heartbeat. Stops when the last room goes. */
+  private armIdleSweep(): void {
+    if (this.idleSweepTask !== null || this.shuttingDown || this.rooms.size === 0) return;
+    this.idleSweepTask = this.clock.schedule(IDLE_ROOM_SWEEP_MS, () => {
+      this.idleSweepTask = null;
+      this.releaseIdleRooms();
+      this.armIdleSweep();
+    });
+  }
+
+  /**
+   * Synchronous, so a hello either attaches first or finds no room and re-opens it from the roster.
+   * A room re-taking its seats is skipped. `opening` settles in the turn `rooms.set` runs, so needs no check.
+   */
+  private releaseIdleRooms(): void {
+    if (this.shuttingDown) return;
+    for (const [roomId, room] of [...this.rooms]) {
+      if (this.ensuring.has(roomId)) continue;
+      if (room.idleFor(this.idleReleaseMs)) this.close(roomId);
+    }
   }
 }
 
