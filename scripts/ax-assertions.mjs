@@ -4269,6 +4269,79 @@ async function pressRefused(page, pattern) {
   return button.name;
 }
 
+// The first seat's Stack, selected and deleted with a real Backspace, which `page.press` does not carry.
+async function clearFirstStack(page) {
+  const focused = await page.evaluate(
+    `(() => {
+      const input = [...(document.querySelector(${JSON.stringify(OPPONENT)})?.querySelectorAll('input') ?? [])]
+        .find((el) => (el.labels?.[0]?.textContent ?? '').trim() === 'Stack');
+      if (input === undefined) return false;
+      input.focus();
+      input.select();
+      return true;
+    })()`,
+  );
+  if (!focused) return null;
+  const key = { key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 };
+  await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+  await page.settle(100);
+  return page.evaluate(
+    '({ value: document.activeElement?.value ?? null, field: document.activeElement?.dataset?.field ?? null })',
+  );
+}
+
+// The first seat's hand moved to Exact cards with the arrow keys, which leaves both its card slots empty.
+async function exactCardsOnFirstSeat(page) {
+  let kind = null;
+  for (let press = 0; press < 3; press += 1) {
+    kind = await page.evaluate(
+      `(() => {
+        const checked = document.querySelector(${JSON.stringify(`${OPPONENT} input[type="radio"]:checked`)});
+        checked?.focus();
+        return checked?.value ?? null;
+      })()`,
+    );
+    if (kind === null || kind === 'cards') break;
+    await page.press('ArrowRight');
+  }
+  return { kind };
+}
+
+const REFUSAL_SETUPS = { field: clearFirstStack, slot: exactCardsOnFirstSeat };
+
+// From a reload, so the stored odd keys are back and the error set up is the only one; the listener sees
+// a selector that throws inside the click.
+async function refuseForStoredSeat(page, baseUrl, kind) {
+  if (!(await reloadSpotEditor(page, baseUrl))) return { kind, key: null, setUp: null, pressed: null };
+  await page.evaluate(
+    `(() => {
+      window.prlSpotUncaught = [];
+      window.addEventListener('error', (event) => window.prlSpotUncaught.push(String(event.message)));
+      window.addEventListener('unhandledrejection', (event) => window.prlSpotUncaught.push(String(event.reason)));
+    })()`,
+  );
+  const key = await page.evaluate(
+    `document.querySelector(${JSON.stringify(`${OPPONENT} input[type="radio"]`)})?.name.replace(/^hand-/u, '') ?? null`,
+  );
+  const setUp = await REFUSAL_SETUPS[kind](page);
+  const pressed = await pressRefused(page, /^Save$/u);
+  const state = await page.evaluate(SPOT_EDITOR_STATE_JS);
+  const after = await page.evaluate(
+    `(() => {
+      const el = document.activeElement;
+      return {
+        field: el?.dataset?.field ?? null,
+        slot: el?.dataset?.slot ?? null,
+        mounted: document.querySelector('.prl-spot-editor') !== null,
+        uncaught: window.prlSpotUncaught ?? null,
+      };
+    })()`,
+  );
+  const focus = state.focus === null ? null : { ...state.focus, field: after.field, slot: after.slot };
+  return { kind, key, setUp, pressed, focus, mounted: after.mounted, uncaught: after.uncaught };
+}
+
 async function gatherSpotEditor(page, baseUrl) {
   const stored = await page.evaluate(`localStorage.getItem(${JSON.stringify(SPOTS_KEY)})`);
   try {
@@ -4294,7 +4367,7 @@ async function walkSpotEditor(page, baseUrl) {
       steps.push(await pressSpotButton(page, 'add', '.prl-spot-editor', /^Add opponent$/u, 'first'));
     }
   }
-  if (!ready) return { spotReady: false, spotKeys, spotSteps: steps, spotSave: null };
+  if (!ready) return { spotReady: false, spotKeys, spotSteps: steps, spotSave: null, spotRefusals: [] };
   const kinds = await markEveryHandNotModelled(page);
   const pressed = await pressRefused(page, /^Save$/u);
   const state = await page.evaluate(SPOT_EDITOR_STATE_JS);
@@ -4324,11 +4397,16 @@ async function walkSpotEditor(page, baseUrl) {
   }
   const copied = await pressRefused(page, /^Duplicate$/u);
   const copy = { pressed: copied, status: (await page.evaluate(SPOT_EDITOR_STATE_JS)).status };
+  const spotRefusals = [];
+  for (const kind of Object.keys(REFUSAL_SETUPS)) {
+    spotRefusals.push(await refuseForStoredSeat(page, baseUrl, kind));
+  }
   return {
     spotReady: true,
     spotKeys,
     spotSteps: steps,
     spotSave: { kinds, pressed, errors, status: state.status, focus: focused, copy },
+    spotRefusals,
   };
 }
 
@@ -4461,6 +4539,64 @@ const SPOT_EDITOR_CHECKS = [
       }
       if (problems.length > 0) return fail(`"${error}": ${problems.join('; ')}`);
       return pass(`"${save.status}"; caret on ${focus.role} "${focus.name}", described by the error`);
+    },
+  },
+  {
+    // Apart from SE3, which needs the table-level error alone: these are the caret lookups only a seat's
+    // own error reaches, on a seat key read from storage.
+    id: 'SE4',
+    what:
+      "Save refused for a cleared Stack, or for a seat's empty Exact cards, puts the caret on that field " +
+      'or card slot, on a stored seat whose key holds a quote and a backslash, with no page error',
+    decide: (e) => {
+      const refusals = e.spotRefusals ?? [];
+      const kinds = refusals.map((refusal) => refusal.kind);
+      if (kinds.join() !== 'field,slot') {
+        return fail(`Save was refused for [${kinds.join(', ')}], not for a field and then a card slot`);
+      }
+      const problems = [];
+      const said = [];
+      for (const refusal of refusals) {
+        const { kind, key, setUp, focus } = refusal;
+        const where = kind === 'field' ? 'Stack' : 'first card slot';
+        if (typeof key !== 'string' || !key.includes('"') || !key.includes('\\')) {
+          problems.push(
+            `the ${where} was tried on seat key ${JSON.stringify(key)}, which a selector can quote`,
+          );
+          continue;
+        }
+        const wanted = kind === 'field' ? `opponent.${key}.stack` : `opp-${key}-1`;
+        const ready =
+          kind === 'field' ? setUp?.value === '' && setUp?.field === wanted : setUp?.kind === 'cards';
+        if (!ready) {
+          problems.push(`the ${where} error was never set up (${JSON.stringify(setUp)})`);
+          continue;
+        }
+        if (refusal.pressed == null) {
+          problems.push(`there was no Save to press after the ${where} error`);
+          continue;
+        }
+        if (!Array.isArray(refusal.uncaught)) {
+          problems.push(`no error listener was on the page for the ${where}, so a quiet page proves nothing`);
+        } else if (refusal.uncaught.length > 0) {
+          problems.push(`Save threw ${JSON.stringify(refusal.uncaught)} for the ${where}`);
+        }
+        if (refusal.mounted !== true) problems.push(`the editor was gone after Save refused the ${where}`);
+        const landed =
+          focus === null || focus === undefined ? null : kind === 'field' ? focus.field : focus.slot;
+        if (landed !== wanted) {
+          const on = focus === null || focus === undefined ? 'the document' : `"${focus.name}"`;
+          problems.push(
+            `Save refused for the ${where} left the caret on ${on}, not ${JSON.stringify(wanted)}`,
+          );
+        } else if (focus.inView !== true) {
+          problems.push(`the caret reached ${JSON.stringify(wanted)} out of view`);
+        } else {
+          said.push(`${where} to "${focus.name}"`);
+        }
+      }
+      if (problems.length > 0) return fail(problems.join('; '));
+      return pass(`seat ${JSON.stringify(refusals[0].key)}: ${said.join(', ')}`);
     },
   },
 ];
