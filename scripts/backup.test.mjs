@@ -1164,6 +1164,7 @@ const FAKE_TOOLS = {
 // Loaded into the create with --import: FAKE_NO_LINK refuses every link() as exFAT does, and records it
 // so a test can tell the fallback ran; FAKE_RENAME_FAIL refuses a rename() onto a name with that suffix.
 const NO_LINK_PRELOAD = `
+import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import fsp from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
@@ -1172,6 +1173,7 @@ const refuse = (code, call, from, to) =>
   Object.assign(new Error(\`\${code}: refused by the test, \${call} '\${from}' -> '\${to}'\`), { code });
 const { link, rename } = fsp;
 fsp.link = async (from, to) => {
+  if (process.env.FAKE_LINK_IO_ERROR) throw refuse('EIO', 'link', from, to);
   if (!process.env.FAKE_NO_LINK) return link(from, to);
   appendFileSync(join(process.env.FAKE_ROOT, 'links-refused'), \`\${to}\\n\`);
   throw refuse('ENOTSUP', 'link', from, to);
@@ -1179,6 +1181,13 @@ fsp.link = async (from, to) => {
 fsp.rename = async (from, to) => {
   const suffix = process.env.FAKE_RENAME_FAIL;
   if (suffix && to.endsWith(suffix)) throw refuse('EACCES', 'rename', from, to);
+  if (process.env.FAKE_PLAN_BEFORE_MANIFEST && to.endsWith('.manifest.json')) {
+    const result = spawnSync(process.execPath, [
+      process.argv[1], 'prune', '--dir', process.env.FAKE_DIR, '--json', '--quiet',
+    ], { encoding: 'utf8' });
+    if (result.error) throw result.error;
+    appendFileSync(join(process.env.FAKE_ROOT, 'publication-plan'), result.stdout);
+  }
   return rename(from, to);
 };
 syncBuiltinESMExports();
@@ -1249,7 +1258,7 @@ describe('a create that fails before its manifest', () => {
 
   const leftAfter = async (box) => (await readdir(box.dir)).sort();
 
-  // The same guarantees on a filesystem without hard links, where placement reserves the name instead.
+  // Exercise publication with and without hard links.
   const MODES = [
     ['with hard links', {}],
     ['without hard links', { FAKE_NO_LINK: '1' }],
@@ -1281,14 +1290,43 @@ describe('a create that fails before its manifest', () => {
     });
   }
 
-  it('NEGATIVE CONTROL: a rename that fails onto a reservation removes the reservation too', async () => {
+  it('keeps a manifest out of the prune plan until it is ready on a filesystem without hard links', async () => {
+    const box = await sandbox();
+    try {
+      const created = box.backup(['create'], { FAKE_NO_LINK: '1', FAKE_PLAN_BEFORE_MANIFEST: '1' });
+      assert.equal(created.status, 0, created.output);
+      const planned = JSON.parse(await readFile(join(box.root, 'publication-plan'), 'utf8'));
+      assert.deepEqual(planned.plan.delete, []);
+      assert.deepEqual(planned.plan.keep, []);
+      assert.ok(planned.strays.some(({ name }) => name.endsWith('.manifest.json.partial')));
+      const listed = box.backup(['list']);
+      assert.equal(listed.status, 0, listed.output);
+      assert.match(listed.output, /good {8}1/);
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  it('reports an I/O error from link and leaves the directory empty', async () => {
+    const box = await sandbox();
+    try {
+      const created = box.backup(['create'], { FAKE_LINK_IO_ERROR: '1' });
+      assert.equal(created.status, 1, created.output);
+      assert.match(created.stderr, /EIO: refused by the test, link/);
+      assert.deepEqual(await leftAfter(box), []);
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  it('NEGATIVE CONTROL: a failed fallback rename removes the staging file and the published payload', async () => {
     const box = await sandbox();
     try {
       const created = box.backup(['create'], { FAKE_NO_LINK: '1', FAKE_RENAME_FAIL: '.globals.sql.enc' });
       assert.equal(created.status, 1, created.output);
       // The error names the call that failed and its errno, and blames nothing else.
       assert.match(created.stderr, /EACCES: refused by the test, rename .*\.globals\.sql\.enc\.partial'/);
-      assert.match(created.stdout, /removed the 2 file\(s\) this run wrote/);
+      assert.match(created.stdout, /removed the 1 file\(s\) this run wrote/);
       assert.deepEqual(await leftAfter(box), []);
       await assertFallback(box, { FAKE_NO_LINK: '1' }, 2);
     } finally {

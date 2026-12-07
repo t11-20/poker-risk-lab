@@ -35,6 +35,7 @@ import { createReadStream } from 'node:fs';
 import {
   chmod,
   link,
+  lstat,
   mkdir,
   open,
   readdir,
@@ -1187,17 +1188,23 @@ async function openNew(path) {
   }
 }
 
-// Neither path replaces a name another run holds: link() refuses one, and where link() fails (exFAT, FUSE
-// object storage) an O_EXCL reservation does. `placed` takes the path the moment it is this run's file.
+const UNSUPPORTED_LINK_CODES = new Set(['ENOSYS', 'ENOTSUP', 'EOPNOTSUPP', 'EPERM']);
+
+// Every creator holds the same exclusively opened `.partial` for this destination until publication.
+// A fallback can therefore check for an existing destination without exposing an empty manifest to prune.
 async function placeStaged(staging, destination, placed) {
   try {
     await link(staging, destination);
   } catch (err) {
     if (err.code === 'EEXIST') throw new BackupError(`${destination} already exists`, SAME_NAME_DETAIL);
-    const reservation = await openNew(destination);
-    placed.push(destination);
-    await reservation.close();
+    if (!UNSUPPORTED_LINK_CODES.has(err.code)) throw err;
+    const existing = await lstat(destination).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (existing !== null) throw new BackupError(`${destination} already exists`, SAME_NAME_DETAIL);
     await rename(staging, destination);
+    placed.push(destination);
     return;
   }
   placed.push(destination);
