@@ -4274,7 +4274,7 @@ async function gatherSpotEditor(page, baseUrl) {
   try {
     return await walkSpotEditor(page, baseUrl);
   } finally {
-    // The profile outlives the run, and later routes and runs must not find these spots.
+    // Later routes in this run share the profile, and must not find these spots.
     await page.evaluate(
       stored === null
         ? `localStorage.removeItem(${JSON.stringify(SPOTS_KEY)})`
@@ -4550,7 +4550,7 @@ export const ASSERTION_ROUTES = [
     // No row in the certification document covers the editor, so these checks stay out of ASSERTION_IDS.
     key: 'spot-editor',
     title: 'J4 Scenario Lab, the spot editor (not a certification row)',
-    path: '/lab/spots/edit?from=fl-same-cards-under-the-gun',
+    path: SPOT_EDITOR_PATH,
     certified: false,
     gather: gatherSpotEditor,
     checks: SPOT_EDITOR_CHECKS,
