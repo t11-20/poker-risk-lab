@@ -20,6 +20,12 @@ export const MATCH_DIFFICULTY_PARAM = 'difficulty';
 export const LEGENDS_PATH = '/legends';
 export const LEGENDS_COMPARE_PATH = '/legends/compare';
 export const LEGENDS_HAND_REVIEW_PATH = '/legends/hand-review';
+/** Read by the hand-review page, built by every link to one hand there. */
+export const HAND_REVIEW_PARAM = 'hand';
+
+export function legendHandReviewHref(handId: string): string {
+  return `${LEGENDS_HAND_REVIEW_PATH}?${HAND_REVIEW_PARAM}=${encodeURIComponent(handId)}`;
+}
 
 export const DIFFICULTIES: readonly LegendDifficulty[] = ['educational', 'realistic', 'expert'];
 
