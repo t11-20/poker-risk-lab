@@ -1176,26 +1176,27 @@ const SAME_NAME_DETAIL =
   'another create of this database started in the same second, or a killed one left it; ' +
   'this run replaced nothing, so run it again';
 
-async function openStaging(staging) {
+async function openNew(path) {
   try {
-    return await open(staging, 'wx', FILE_MODE);
+    return await open(path, 'wx', FILE_MODE);
   } catch (err) {
-    if (err.code === 'EEXIST') throw new BackupError(`${staging} already exists`, SAME_NAME_DETAIL);
+    if (err.code === 'EEXIST') throw new BackupError(`${path} already exists`, SAME_NAME_DETAIL);
     throw err;
   }
 }
 
-// link() refuses an existing name where rename() would replace it. `placed` takes the path the moment it
-// is this run's file, so a failed run removes exactly what it placed.
+// Neither path replaces a name another run holds: link() refuses one, and where link() fails (exFAT, FUSE
+// object storage) an O_EXCL reservation does. `placed` takes the path the moment it is this run's file.
 async function placeStaged(staging, destination, placed) {
   try {
     await link(staging, destination);
   } catch (err) {
     if (err.code === 'EEXIST') throw new BackupError(`${destination} already exists`, SAME_NAME_DETAIL);
-    throw new BackupError(
-      `could not place ${destination}: ${err.message}`,
-      'the archive directory must be on a filesystem with hard links',
-    );
+    const reservation = await openNew(destination);
+    placed.push(destination);
+    await reservation.close();
+    await rename(staging, destination);
+    return;
   }
   placed.push(destination);
   await unlink(staging);
@@ -1226,7 +1227,7 @@ async function writeEncryptedPayload({
   placed,
 }) {
   const staging = `${destination}.partial`;
-  const handle = await openStaging(staging);
+  const handle = await openNew(staging);
   let digest = null;
   try {
     const run = startTool(tool, toolArgs, ctx, { stdin: 'ignore' });
@@ -1251,7 +1252,7 @@ async function writeEncryptedPayload({
 
 async function writeManifest(destination, text, placed) {
   const staging = `${destination}.partial`;
-  const handle = await openStaging(staging);
+  const handle = await openNew(staging);
   try {
     await handle.writeFile(text);
     await handle.close();

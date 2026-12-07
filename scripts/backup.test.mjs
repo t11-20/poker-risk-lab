@@ -14,6 +14,7 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import {
   archiveHeader,
   archiveStamp,
@@ -1139,6 +1140,29 @@ const FAKE_TOOLS = {
   ],
 };
 
+// Loaded into the create with --import: FAKE_NO_LINK refuses every link() as exFAT does, and records it
+// so a test can tell the fallback ran; FAKE_RENAME_FAIL refuses a rename() onto a name with that suffix.
+const NO_LINK_PRELOAD = `
+import { appendFileSync } from 'node:fs';
+import fsp from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
+import { join } from 'node:path';
+const refuse = (code, call, from, to) =>
+  Object.assign(new Error(\`\${code}: refused by the test, \${call} '\${from}' -> '\${to}'\`), { code });
+const { link, rename } = fsp;
+fsp.link = async (from, to) => {
+  if (!process.env.FAKE_NO_LINK) return link(from, to);
+  appendFileSync(join(process.env.FAKE_ROOT, 'links-refused'), \`\${to}\\n\`);
+  throw refuse('ENOTSUP', 'link', from, to);
+};
+fsp.rename = async (from, to) => {
+  const suffix = process.env.FAKE_RENAME_FAIL;
+  if (suffix && to.endsWith(suffix)) throw refuse('EACCES', 'rename', from, to);
+  return rename(from, to);
+};
+syncBuiltinESMExports();
+`;
+
 describe('a create that fails before its manifest', () => {
   const BACKUP = resolve(import.meta.dirname, 'backup.mjs');
 
@@ -1147,6 +1171,8 @@ describe('a create that fails before its manifest', () => {
     const bin = join(root, 'bin');
     const dir = join(root, 'archives');
     await mkdir(bin);
+    const preload = join(root, 'no-link.mjs');
+    await writeFile(preload, NO_LINK_PRELOAD);
     for (const [tool, lines] of Object.entries(FAKE_TOOLS)) {
       await writeFile(join(bin, tool), `#!/bin/sh\n${lines.join('\n')}\n`);
       await chmod(join(bin, tool), 0o755);
@@ -1160,6 +1186,7 @@ describe('a create that fails before its manifest', () => {
         NO_COLOR: '1',
         FAKE_ROOT: root,
         FAKE_DIR: dir,
+        NODE_OPTIONS: `--import ${pathToFileURL(preload)}`,
         ...extra,
       };
       for (const name of ['PRL_BACKUP_METRICS_FILE', 'PRL_BACKUP_PG_CONTAINER', 'PRL_BACKUP_DIR']) {
@@ -1187,21 +1214,62 @@ describe('a create that fails before its manifest', () => {
         child.stderr.on('data', (chunk) => (output += chunk));
         child.on('close', (status) => resolveRun({ status, output }));
       });
-    return { root, dir, backup, start, cleanup: () => rm(root, { recursive: true, force: true }) };
+    const refusedLinks = async () =>
+      (await readFile(join(root, 'links-refused'), 'utf8').catch(() => '')).split('\n').filter(Boolean);
+    return {
+      root,
+      dir,
+      backup,
+      start,
+      refusedLinks,
+      cleanup: () => rm(root, { recursive: true, force: true }),
+    };
   }
 
-  it('POSITIVE CONTROL: a create that succeeds leaves both payloads and a manifest naming them', async () => {
+  const leftAfter = async (box) => (await readdir(box.dir)).sort();
+
+  // The same guarantees on a filesystem without hard links, where placement reserves the name instead.
+  const MODES = [
+    ['with hard links', {}],
+    ['without hard links', { FAKE_NO_LINK: '1' }],
+  ];
+  const assertFallback = async (box, mode, atLeast) => {
+    const refused = await box.refusedLinks();
+    if (mode.FAKE_NO_LINK) assert.ok(refused.length >= atLeast, `link() refused ${refused.length} time(s)`);
+    else assert.deepEqual(refused, []);
+  };
+
+  for (const [label, mode] of MODES) {
+    it(`POSITIVE CONTROL: a create ${label} leaves both payloads and a manifest naming them`, async () => {
+      const box = await sandbox();
+      try {
+        const created = box.backup(['create'], mode);
+        assert.equal(created.status, 0, created.output);
+        const names = (await readdir(box.dir)).sort();
+        assert.equal(names.length, 3, names.join(', '));
+        assert.ok(names.some((name) => name.endsWith('.manifest.json')));
+        const listed = box.backup(['list']);
+        assert.match(listed.output, /good {8}1/);
+        assert.match(listed.output, /PASS inventory read/);
+        assert.doesNotMatch(listed.output, /no manifest names/);
+        // Both payloads and the manifest went through the fallback, not one of them.
+        await assertFallback(box, mode, 3);
+      } finally {
+        await box.cleanup();
+      }
+    });
+  }
+
+  it('NEGATIVE CONTROL: a rename that fails onto a reservation removes the reservation too', async () => {
     const box = await sandbox();
     try {
-      const created = box.backup(['create']);
-      assert.equal(created.status, 0, created.output);
-      const names = (await readdir(box.dir)).sort();
-      assert.equal(names.length, 3, names.join(', '));
-      assert.ok(names.some((name) => name.endsWith('.manifest.json')));
-      const listed = box.backup(['list']);
-      assert.match(listed.output, /good {8}1/);
-      assert.match(listed.output, /PASS inventory read/);
-      assert.doesNotMatch(listed.output, /no manifest names/);
+      const created = box.backup(['create'], { FAKE_NO_LINK: '1', FAKE_RENAME_FAIL: '.globals.sql.enc' });
+      assert.equal(created.status, 1, created.output);
+      // The error names the call that failed and its errno, and blames nothing else.
+      assert.match(created.stderr, /EACCES: refused by the test, rename .*\.globals\.sql\.enc\.partial'/);
+      assert.match(created.stdout, /removed the 2 file\(s\) this run wrote/);
+      assert.deepEqual(await leftAfter(box), []);
+      await assertFallback(box, { FAKE_NO_LINK: '1' }, 2);
     } finally {
       await box.cleanup();
     }
@@ -1271,8 +1339,6 @@ describe('a create that fails before its manifest', () => {
     }
   });
 
-  const leftAfter = async (box) => (await readdir(box.dir)).sort();
-
   it('NEGATIVE CONTROL: a tool that exits 0 with no output fails the create and leaves nothing', async () => {
     const box = await sandbox();
     try {
@@ -1302,26 +1368,28 @@ describe('a create that fails before its manifest', () => {
     }
   });
 
-  for (const [what, env, suffix, removed] of [
-    ['dump', { FAKE_FOREIGN_DUMP: '1' }, '.dump.enc', 0],
-    ['manifest', { FAKE_FOREIGN_MANIFEST: '1' }, '.manifest.json', 2],
-  ]) {
-    it(`NEGATIVE CONTROL: a file already at the ${what}'s name is neither replaced nor removed`, async () => {
-      const box = await sandbox();
-      try {
-        const created = box.backup(['create'], env);
-        assert.equal(created.status, 1, created.output);
-        const left = await leftAfter(box);
-        assert.equal(left.length, 1, left.join(', '));
-        assert.ok(left[0].endsWith(suffix), left[0]);
-        assert.equal(await readFile(join(box.dir, left[0]), 'utf8'), 'foreign');
-        assert.match(created.stderr, new RegExp(`${left[0]} already exists`));
-        if (removed > 0) assert.match(created.stdout, new RegExp(`removed the ${removed} file\\(s\\)`));
-      } finally {
-        await box.cleanup();
-      }
-    });
-  }
+  for (const [label, mode] of MODES)
+    for (const [what, env, suffix, removed] of [
+      ['dump', { FAKE_FOREIGN_DUMP: '1' }, '.dump.enc', 0],
+      ['manifest', { FAKE_FOREIGN_MANIFEST: '1' }, '.manifest.json', 2],
+    ]) {
+      it(`NEGATIVE CONTROL: ${label}, a file at the ${what}'s name is neither replaced nor removed`, async () => {
+        const box = await sandbox();
+        try {
+          const created = box.backup(['create'], { ...env, ...mode });
+          assert.equal(created.status, 1, created.output);
+          const left = await leftAfter(box);
+          assert.equal(left.length, 1, left.join(', '));
+          assert.ok(left[0].endsWith(suffix), left[0]);
+          assert.equal(await readFile(join(box.dir, left[0]), 'utf8'), 'foreign');
+          assert.match(created.stderr, new RegExp(`${left[0]} already exists`));
+          if (removed > 0) assert.match(created.stdout, new RegExp(`removed the ${removed} file\\(s\\)`));
+          await assertFallback(box, mode, removed + 1);
+        } finally {
+          await box.cleanup();
+        }
+      });
+    }
 
   it('NEGATIVE CONTROL: a leftover .partial of the same name is refused, not truncated', async () => {
     const box = await sandbox();
@@ -1365,41 +1433,44 @@ describe('a create that fails before its manifest', () => {
     }
   });
 
-  it('NEGATIVE CONTROL: a failing create of the same second never removes a passing one', async () => {
-    const box = await sandbox();
-    try {
-      const passing = box.start(['create', '--no-globals'], { FAKE_BARRIER: 'pass' });
-      // Takes its id once the passing run's dump is placed, dumps once that run is done, then fails:
-      // with rename() it replaced that dump and its cleanup deleted it.
-      const failing = box.start(['create'], {
-        FAKE_BARRIER: 'fail',
-        FAKE_START_AFTER_DUMP: '1',
-        FAKE_AFTER_MANIFEST: '1',
-        FAKE_DUMPALL_FAIL: '1',
-      });
-      for (const who of ['pass', 'fail']) {
-        for (let i = 0; i < 1000; i += 1) {
-          if ((await readdir(box.root)).includes(`ready-${who}`)) break;
-          await new Promise((wait) => setTimeout(wait, 10));
+  for (const [label, mode] of MODES)
+    it(`NEGATIVE CONTROL: ${label}, a failing create of the same second never removes a passing one`, async () => {
+      const box = await sandbox();
+      try {
+        const passing = box.start(['create', '--no-globals'], { ...mode, FAKE_BARRIER: 'pass' });
+        // Takes its id once the passing run's dump is placed, dumps once that run is done, then fails:
+        // with rename() it replaced that dump and its cleanup deleted it.
+        const failing = box.start(['create'], {
+          ...mode,
+          FAKE_BARRIER: 'fail',
+          FAKE_START_AFTER_DUMP: '1',
+          FAKE_AFTER_MANIFEST: '1',
+          FAKE_DUMPALL_FAIL: '1',
+        });
+        for (const who of ['pass', 'fail']) {
+          for (let i = 0; i < 1000; i += 1) {
+            if ((await readdir(box.root)).includes(`ready-${who}`)) break;
+            await new Promise((wait) => setTimeout(wait, 10));
+          }
         }
+        // Released just after a second turns, so both take the same id.
+        await new Promise((wait) => setTimeout(wait, 1020 - (Date.now() % 1000)));
+        await writeFile(join(box.root, 'go'), '');
+        const [pass, fail] = await Promise.all([passing, failing]);
+        assert.equal(pass.status, 0, pass.output);
+        assert.match(pass.output, /PASS backup created/);
+        assert.equal(fail.status, 1, fail.output);
+        const left = await leftAfter(box);
+        const id = left.find((name) => name.endsWith('.manifest.json'))?.replace('.manifest.json', '');
+        assert.deepEqual(left, [`${id}.dump.enc`, `${id}.manifest.json`]);
+        // Both runs reached for one name, or this proved nothing about the race.
+        assert.match(fail.output, new RegExp(`${id}\\.dump\\.enc(\\.partial)? already exists`));
+        const listed = box.backup(['list']);
+        assert.match(listed.output, /good {8}1/);
+        assert.match(listed.output, /PASS inventory read/);
+        await assertFallback(box, mode, 3);
+      } finally {
+        await box.cleanup();
       }
-      // Released just after a second turns, so both take the same id.
-      await new Promise((wait) => setTimeout(wait, 1020 - (Date.now() % 1000)));
-      await writeFile(join(box.root, 'go'), '');
-      const [pass, fail] = await Promise.all([passing, failing]);
-      assert.equal(pass.status, 0, pass.output);
-      assert.match(pass.output, /PASS backup created/);
-      assert.equal(fail.status, 1, fail.output);
-      const left = await leftAfter(box);
-      const id = left.find((name) => name.endsWith('.manifest.json'))?.replace('.manifest.json', '');
-      assert.deepEqual(left, [`${id}.dump.enc`, `${id}.manifest.json`]);
-      // Both runs reached for one name, or this proved nothing about the race.
-      assert.match(fail.output, new RegExp(`${id}\\.dump\\.enc(\\.partial)? already exists`));
-      const listed = box.backup(['list']);
-      assert.match(listed.output, /good {8}1/);
-      assert.match(listed.output, /PASS inventory read/);
-    } finally {
-      await box.cleanup();
-    }
-  });
+    });
 });
