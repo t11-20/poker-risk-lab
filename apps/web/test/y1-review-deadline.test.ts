@@ -1,11 +1,12 @@
 /**
- * A hand review must be given longer than the server may spend building it. Analyses run one at a
- * time and each is admitted only while the route's analysis budget lasts, so the last one can start
- * just before it ends and run for a whole Coach task. A review can take 6.3 to 7 s, which a 4 s client
- * deadline turns into "there is nothing at this address". What constrains the figures is
+ * A hand review must be given longer than the server may spend building it, or a client abort turns a
+ * slow review into "there is nothing at this address". Analyses run one at a time inside the route's
+ * analysis budget, and the API cuts one still running when it ends (apps/api/test/review-budget-cap.test.ts).
+ * What constrains the figures is
  *
  *     analysis budget + one Coach task + the network  <=  the client's deadline for this endpoint
  *
+ * where the Coach task is margin rather than a bound, so the budget cannot grow into it unnoticed.
  * The API's REQUEST_TIMEOUT_MS bounds only receiving the request and plays no part. The API figures are
  * re-derived from `apps/api` source, so they move with it; one that cannot be located fails the test
  * rather than skipping.
@@ -25,10 +26,10 @@ const WEB_SRC = resolve(HERE, '..', 'src');
 const readRepo = (...parts: readonly string[]): string => readFileSync(join(REPO, ...parts), 'utf8');
 const readWeb = (...parts: readonly string[]): string => readFileSync(join(WEB_SRC, ...parts), 'utf8');
 
-/** Left for the database reads, serialisation and the transfer after the last analysis finishes. */
+/** An allowance, not a measurement, for the database reads before the analyses and the response. */
 const NETWORK_ROOM_MS = 2_000;
 
-/** `8_000` and `8000` both appear in the source. */
+/** Numeric separators are optional, so `8_000` and `8000` read alike. */
 function asInteger(raw: string, what: string): number {
   const value = Number.parseInt(raw.replaceAll('_', ''), 10);
   assert.ok(
@@ -55,7 +56,7 @@ const reviewAnalysisBudgetMs = (): number =>
     'DEFAULT_ANALYSIS_BUDGET_MS',
   );
 
-/** The shipped per-task Coach deadline, which the last admitted analysis may use in full. */
+/** The shipped per-task Coach deadline, kept as margin above the analysis budget. */
 const coachTimeoutMs = (): number =>
   constantIn(
     ['apps', 'api', 'src', 'config.ts'],
@@ -91,22 +92,21 @@ describe('the hand-review deadline covers what the API may spend on it', () => {
     assert.doesNotMatch(
       source,
       /\b(?:const|let|var)\s+DEFAULT_ANALYSIS_BUDGET_MS\b/u,
-      'apps/api/src/routes/hands.ts declares its own DEFAULT_ANALYSIS_BUDGET_MS, which shadows the one this ' +
-        'test holds under the client deadline.',
+      'apps/api/src/routes/hands.ts declares its own DEFAULT_ANALYSIS_BUDGET_MS, which shadows the ' +
+        'one this test holds under the client deadline.',
     );
   });
 
   it('is longer than the analysis budget, one Coach task and the network', () => {
     const budgetMs = reviewAnalysisBudgetMs();
     const coachMs = coachTimeoutMs();
-    // At the shipped figures: 8,000 + 3,000 + 2,000 = 13,000 <= 15,000.
     assert.ok(
       budgetMs + coachMs + NETWORK_ROOM_MS <= EXPENSIVE_READ_TIMEOUT_MS,
       `The web client gives GET /hands/:handId ${String(EXPENSIVE_READ_TIMEOUT_MS)} ms, but the route ` +
-        `may admit an analysis up to ${String(budgetMs)} ms in, run it for ${String(coachMs)} ms, and ` +
-        `then needs about ${String(NETWORK_ROOM_MS)} ms to answer. A deadline below that aborts healthy ` +
-        'work, and the abort is indistinguishable from an absent API — which is how a hand that exists ' +
-        'came to render a 404.',
+        `may spend ${String(budgetMs)} ms on analyses and needs about ${String(NETWORK_ROOM_MS)} ms to ` +
+        `answer, and the deadline keeps one Coach task (${String(coachMs)} ms) beyond that as margin. ` +
+        'A deadline below that aborts healthy work, and the abort is indistinguishable from an absent ' +
+        'API — which is how a hand that exists came to render a 404.',
     );
   });
 

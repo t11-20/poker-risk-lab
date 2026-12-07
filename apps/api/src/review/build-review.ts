@@ -132,8 +132,8 @@ export const REVIEW_EQUITY_SAMPLES = 10_000;
 export const MAX_ANALYSED_DECISIONS = 8;
 
 /**
- * Backstop wall-clock budget for the whole analysis pass, and the one both review routes pass. It must
- * fit the web's 15s deadline for them; apps/web/test/y1-review-deadline.test.ts holds it there.
+ * Wall-clock budget for the whole analysis pass, and the one both review routes pass. A task still
+ * running when it ends is cut. apps/web/test/y1-review-deadline.test.ts holds it under the web's deadline.
  */
 export const DEFAULT_ANALYSIS_BUDGET_MS = 8_000;
 

@@ -499,7 +499,7 @@ const handsRoutes: FastifyPluginAsync = (app: FastifyInstance) => {
         { hand, seats, actions, viewerUserId: userId, maxPotAfter: hand.max_pot_after },
         {
           // Its own constant, not a share of `requestTimeoutMs`, which bounds only receiving the request.
-          // It must fit the web's 15s `EXPENSIVE_READ_TIMEOUT_MS`, pinned by y1-review-deadline.test.ts.
+          // It must fit the web's `EXPENSIVE_READ_TIMEOUT_MS`, pinned by y1-review-deadline.test.ts.
           budgetMs: DEFAULT_ANALYSIS_BUDGET_MS,
           onAnalysisSkipped: (detail) => {
             // Server-side only. Pool refusals land here too and cost one decision its figure.

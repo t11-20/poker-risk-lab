@@ -119,7 +119,7 @@ kubectl logs <pod> | grep -E 'worker-error|worker-exit|task-timeout|protocol-mis
 | At capacity | reduce `MONTE_CARLO_MAX_SAMPLES` (not below 20000: the server refuses to boot, because every Coach analysis draws that many), or add instances. Do not exceed `cores - 1` workers |
 | Individual analyses too slow | lower `MONTE_CARLO_MAX_SAMPLES`, down to its 20000 floor, which bounds equity only, never the Coach; the exact-then-Monte-Carlo split is `docs/adr/0005` and the sample ceiling is the knob |
 | Threads died | restart the process; then find out why they exited — a worker that crashes repeatedly is a defect |
-| Timeout too tight | `COACH_TIMEOUT_MS` is a wall-clock budget. Raising it trades a refused analysis for a slower one; it does not create capacity |
+| Timeout too tight | `COACH_TIMEOUT_MS` is a wall-clock budget. Raising it trades a refused analysis for a slower one; it does not create capacity. A hand review or Legends comparison stays within its own analysis budget whatever this is set to: a task still running when that budget ends is cut, counted as a task timeout with its thread terminated, and that decision shows no figure |
 
 Never disable the queue bound. An unbounded queue turns a CPU limit into a memory limit and a latency limit into neither — every caller waits, then fails, having consumed a slot anyway.
 
