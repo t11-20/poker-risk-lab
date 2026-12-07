@@ -4225,8 +4225,7 @@ async function markEveryHandNotModelled(page) {
 // quote and a backslash and the page reloaded, so the walk below runs over keys no selector can quote.
 async function seedOddKeys(page, baseUrl) {
   await page.evaluate(`localStorage.removeItem(${JSON.stringify(SPOTS_KEY)})`);
-  await page.goto(`${baseUrl}${SPOT_EDITOR_PATH}`);
-  if (!(await waitInPage(page, SPOT_EDITOR_READY_JS, 10))) return [];
+  if (!(await reloadSpotEditor(page, baseUrl))) return [];
   if ((await focusSpotButton(page, '.prl-spot-editor', /^Save$/u, 'first')) === null) return [];
   await page.press('Enter');
   await page.settle(300);
@@ -4243,11 +4242,20 @@ async function seedOddKeys(page, baseUrl) {
     })()`,
   );
   if (!keyed) return [];
+  if (!(await reloadSpotEditor(page, baseUrl))) return [];
+  // Read off each seat's hand choice, which every version of the editor names after the seat's key.
+  const keys = `[...document.querySelectorAll('.prl-spot-editor__kinds input[type="radio"]:checked')]
+    .map((radio) => radio.name.replace(/^hand-/u, ''))`;
+  // The buttons enable a render before the stored copy replaces the built-in; SE1 names keys that never came.
+  await waitInPage(page, `${keys}.some((key) => key.endsWith(${JSON.stringify(ODD_KEY)}))`, 10);
+  return page.evaluate(keys);
+}
+
+// `goto` to the URL already open returns while the old document still answers, so this waits for a new one.
+async function reloadSpotEditor(page, baseUrl) {
+  await page.evaluate('window.prlSpotEditorLeft = true');
   await page.goto(`${baseUrl}${SPOT_EDITOR_PATH}`);
-  if (!(await waitInPage(page, SPOT_EDITOR_READY_JS, 10))) return [];
-  return page.evaluate(
-    `[...document.querySelectorAll('.prl-spot-editor [data-remove]')].map((b) => b.dataset.remove)`,
-  );
+  return waitInPage(page, `window.prlSpotEditorLeft !== true && ${SPOT_EDITOR_READY_JS}`, 10);
 }
 
 // The card picker has "Remove card" buttons too.
