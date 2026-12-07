@@ -16,6 +16,7 @@ import { promisify } from 'node:util';
 import WebSocket from 'ws';
 import { loadConfig } from '../src/config.ts';
 import { closeDatabase, configureDatabase, getSql, ping, type Sql } from '../src/db.ts';
+import { generateOpaqueSecret } from '../src/repositories/ids.ts';
 import {
   createSchemaGate,
   LEDGER_GRANT_MIGRATION,
@@ -33,10 +34,26 @@ const API_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = join(API_DIR, '..', '..');
 const MIGRATE = join(API_DIR, 'scripts', 'migrate.mjs');
 const SERVER = join(API_DIR, 'src', 'server.ts');
-const SCRATCH = 'prl_schema_guard_scratch';
-const SERVED = 'prl_schema_guard_served';
-const OLDER = 'prl_schema_guard_older';
-const REPLACED = 'prl_schema_guard_replaced';
+/** Unique per run, so two suites on one cluster cannot drop each other's databases mid-test. */
+const RUN = `prl_schema_guard_${process.pid}_${generateOpaqueSecret(6)
+  .toLowerCase()
+  .replace(/[^a-z0-9]/gu, '')}`;
+const SCRATCH = `${RUN}_scratch`;
+const SERVED = `${RUN}_served`;
+const OLDER = `${RUN}_older`;
+const REPLACED = `${RUN}_replaced`;
+const OWN = new RegExp(`^${RUN}_(scratch|served|older|replaced)$`, 'u');
+
+/** Every create, rename and drop goes through this, so none can reach a database this run did not make. */
+function own(name: string): string {
+  assert.match(
+    name,
+    OWN,
+    `refusing to create, rename or drop ${name}: it is not this run's scratch database`,
+  );
+  return name;
+}
+
 const TEST_SECRET = 'Zk7pQ2vR9tX4bN6mL1sD8gH3jF5wC0yA';
 
 const dbOptions = { skip: databaseSkip('the schema guard against a real migration ledger') };
@@ -103,8 +120,7 @@ before(async () => {
   assert.ok(url !== undefined);
   // Not a skip on failure: DATABASE_URL is set, so a cluster that refuses a scratch database fails.
   maintenance = testClientFor(withDatabase(url, 'postgres'));
-  await maintenance`drop database if exists ${maintenance(SCRATCH)} with (force)`;
-  await maintenance`create database ${maintenance(SCRATCH)}`;
+  await maintenance`create database ${maintenance(own(SCRATCH))}`;
   scratchUrl = withDatabase(url, SCRATCH);
 
   const migrated = await execFileAsync(process.execPath, [MIGRATE, 'up'], {
@@ -117,11 +133,8 @@ before(async () => {
 
   // Copies for the swap case, made now because `template` refuses a source with a session open.
   // OLDER is one migration behind.
-  for (const copy of [SERVED, OLDER, REPLACED]) {
-    await maintenance`drop database if exists ${maintenance(copy)} with (force)`;
-  }
-  await maintenance`create database ${maintenance(SERVED)} template ${maintenance(SCRATCH)}`;
-  await maintenance`create database ${maintenance(OLDER)} template ${maintenance(SCRATCH)}`;
+  await maintenance`create database ${maintenance(own(SERVED))} template ${maintenance(SCRATCH)}`;
+  await maintenance`create database ${maintenance(own(OLDER))} template ${maintenance(SCRATCH)}`;
   const older = testClientFor(withDatabase(url, OLDER));
   try {
     await older`delete from prl.schema_migrations where version = ${NEWEST.version}`;
@@ -138,7 +151,7 @@ after(async () => {
   await admin?.end({ timeout: 5 }).catch(() => undefined);
   if (maintenance !== null) {
     for (const name of [SCRATCH, SERVED, OLDER, REPLACED]) {
-      await maintenance`drop database if exists ${maintenance(name)} with (force)`;
+      await maintenance`drop database if exists ${maintenance(own(name))} with (force)`;
     }
     await maintenance.end({ timeout: 5 });
   }
@@ -598,8 +611,8 @@ describe(
         await emptied([SERVED, OLDER]);
         const sql = maintenance;
         assert.ok(sql !== null);
-        await sql`alter database ${sql(SERVED)} rename to ${sql(REPLACED)}`;
-        await sql`alter database ${sql(OLDER)} rename to ${sql(SERVED)}`;
+        await sql`alter database ${sql(own(SERVED))} rename to ${sql(own(REPLACED))}`;
+        await sql`alter database ${sql(own(OLDER))} rename to ${sql(own(SERVED))}`;
         via.open();
 
         // Polled on the feature route alone: the server's own re-check has to find the swap.
