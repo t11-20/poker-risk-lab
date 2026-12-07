@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { discoverContainerFiles } from './ci-pinning.mjs';
 import { Gate } from './lib.mjs';
 import {
   ALLOWED_LOG_VARIABLES,
@@ -28,6 +29,7 @@ import {
   composeServices,
   crossFileCapFindings,
   derivedVariableProblem,
+  discoverComposeFiles,
   discoveredNginxConfigs,
   EXEMPT_SERVICES,
   FORBIDDEN_LOG_VARIABLES,
@@ -54,14 +56,10 @@ const GATE = join(HERE, 'log-policy.mjs');
 const STAGING_CONF = readFileSync(join(REPO_ROOT, 'deploy/staging/nginx.conf'), 'utf8');
 const DEV_COMPOSE = readFileSync(join(REPO_ROOT, 'docker-compose.yml'), 'utf8');
 const STAGING_COMPOSE = readFileSync(join(REPO_ROOT, 'docker-compose.staging.yml'), 'utf8');
-const OBSERVABILITY_COMPOSE = readFileSync(join(REPO_ROOT, 'docker-compose.observability.yml'), 'utf8');
 const DEV_CONF = inlineNginxConfigFrom(DEV_COMPOSE);
 
-const COMPOSE_FILES = [
-  ['docker-compose.yml', DEV_COMPOSE],
-  ['docker-compose.staging.yml', STAGING_COMPOSE],
-  ['docker-compose.observability.yml', OBSERVABILITY_COMPOSE],
-];
+const DISCOVERED_COMPOSE = discoverComposeFiles(REPO_ROOT);
+const COMPOSE_FILES = DISCOVERED_COMPOSE.map((file) => [file, readFileSync(join(REPO_ROOT, file), 'utf8')]);
 
 const SHIPPED = [
   ['deploy/staging/nginx.conf', STAGING_CONF],
@@ -148,7 +146,9 @@ describe('positive control: the shipped configuration passes', () => {
       'docker-compose.staging.yml': ['postgres', 'api', 'web', 'proxy'],
       // `blackbox` was added by somebody else and this list went red until a person agreed.
       'docker-compose.observability.yml': ['prometheus', 'blackbox', 'alertmanager'],
+      'deploy/registry/docker-compose.registry.yml': ['registry'],
     };
+    assert.deepEqual(DISCOVERED_COMPOSE, Object.keys(expected).sort(), 'a compose file came or went');
     for (const [label, compose] of COMPOSE_FILES) {
       assert.deepEqual(
         composeServices(compose).map((service) => service.name),
@@ -173,11 +173,39 @@ describe('positive control: the shipped configuration passes', () => {
     assert.equal(EXEMPT_SERVICES.size, 0, 'an exemption was added — was it argued in the map comment?');
   });
 
-  it('the gate covers all three compose files', () => {
-    assert.deepEqual(
-      COMPOSE_SOURCES,
-      COMPOSE_FILES.map(([label]) => label),
+  it('discovers every tracked compose file, by git, matching a walk of the tree', () => {
+    // A second route to the same set: ci-pinning walks the filesystem, so untracked files are dropped.
+    const tracked = new Set(
+      spawnSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT, encoding: 'utf8' }).stdout.split('\0'),
     );
+    const walked = discoverContainerFiles(REPO_ROOT).composeFiles.filter((file) => tracked.has(file));
+    assert.deepEqual(DISCOVERED_COMPOSE, walked);
+    assert.ok(DISCOVERED_COMPOSE.includes('deploy/registry/docker-compose.registry.yml'), DISCOVERED_COMPOSE);
+    for (const file of COMPOSE_SOURCES)
+      assert.ok(DISCOVERED_COMPOSE.includes(file), `${file} not discovered`);
+  });
+
+  it('the real run reads the registry compose file, which no list names', () => {
+    const run = spawnSync(process.execPath, [GATE], { cwd: REPO_ROOT, encoding: 'utf8' });
+    assert.match(
+      run.stdout,
+      /deploy\/registry\/docker-compose\.registry\.yml — 1 service\(s\) capped: registry/,
+    );
+  });
+
+  it('refuses an empty discovery, a checkout git cannot list, and a shipped file discovery missed', () => {
+    const empty = runLogPolicyGate(REPO_ROOT, new Gate('log policy'), []);
+    assert.ok(
+      complainsAbout(empty.failures, 'no compose file was discovered'),
+      JSON.stringify(empty.failures),
+    );
+    const notGit = runLogPolicyGate(
+      mkdtempSync(join(tmpdir(), 'prl-log-policy-nogit-')),
+      new Gate('log policy'),
+    );
+    assert.ok(complainsAbout(notGit.failures, 'could not list the tracked compose files'));
+    const partial = runLogPolicyGate(REPO_ROOT, new Gate('log policy'), ['docker-compose.yml']);
+    assert.ok(complainsAbout(partial.failures, 'docker-compose.staging.yml was not discovered'));
   });
 
   it('the inline config is actually found in docker-compose.yml', () => {
@@ -404,12 +432,7 @@ describe('the gate reads configuration, not prose', () => {
   });
 });
 
-const GATE_INPUTS = [
-  'deploy/staging/nginx.conf',
-  'docker-compose.yml',
-  'docker-compose.staging.yml',
-  'docker-compose.observability.yml',
-];
+const GATE_INPUTS = ['deploy/staging/nginx.conf', ...DISCOVERED_COMPOSE];
 
 /**
  * Run the real gate against a throwaway copy of the repo. Three of the five bypasses defeated reach,
@@ -417,15 +440,18 @@ const GATE_INPUTS = [
  */
 function gateVerdictFor(mutate) {
   const root = mkdtempSync(join(tmpdir(), 'prl-log-policy-'));
-  mkdirSync(join(root, 'deploy/staging'), { recursive: true });
-  for (const file of GATE_INPUTS) cpSync(join(REPO_ROOT, file), join(root, file));
+  for (const file of GATE_INPUTS) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    cpSync(join(REPO_ROOT, file), join(root, file));
+  }
   const read = (file) => readFileSync(join(root, file), 'utf8');
   const write = (file, text) => {
     assert.notEqual(text, read(file), `the mutation of ${file} did not apply`);
     writeFileSync(join(root, file), text);
   };
   mutate({ read, write });
-  const gate = runLogPolicyGate(root, new Gate('log policy'));
+  // The copy is not a git checkout, so it is handed the set the real tree discovers.
+  const gate = runLogPolicyGate(root, new Gate('log policy'), DISCOVERED_COMPOSE);
   return {
     failures: gate.failures,
     complains: (fragment) => gate.failures.some((failure) => failure.message.includes(fragment)),

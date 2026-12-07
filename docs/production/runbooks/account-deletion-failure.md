@@ -34,8 +34,10 @@ Rooms are closed on detachment because a room can now exist with no owner and no
 There is no alert for this and there should not be: the operation is rare, so any rate-based rule would be noise. Detection is a learner report, a 5xx on the route, or a periodic audit.
 
 ```bash
-# Did the route fail? It has its own contract error codes.
-kubectl logs <pod> --since=24h | grep -E '"routePattern":"/api/v1/me/delete"' | grep -v '"statusCode":200'
+# Did the route fail? Every error the API answers writes one line with the route and its contract error
+# code. The status code is only on the "request completed" line, which has no route, so do not filter
+# on it. A request that timed out before any answer writes no such line.
+kubectl logs <pod> --since=24h | grep '"routePattern":"/api/v1/me/delete"' | grep '"apiErrorCode"'
 
 # Was the erasure recorded? It writes an audit event.
 psql "$DATABASE_URL" -c "select event, created_at from prl.audit_log where event = 'auth.account.deleted' order by created_at desc limit 20"
