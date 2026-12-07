@@ -198,6 +198,12 @@ describe('the enrolment CLI refuses an option that belongs to another command', 
       /--user is not an option of cohorts\. cohorts takes no options\./u,
     );
     assert.throws(() => parseArgs(['show', '--user', 'usr_a', '--all']), /--all is not an option of show\./u);
+    // --cohort's counterpart --key is not a show option either, so no suggestion may name it.
+    assert.throws(
+      () => parseArgs(['show', '--user', 'usr_a', '--cohort', 'k']),
+      (error) =>
+        /--cohort is not an option of show/u.test(error.message) && !/did you mean/u.test(error.message),
+    );
   });
 
   it('still lets --help through, and leaves an unknown command to its own refusal', () => {

@@ -776,6 +776,14 @@ describe('ensureSmokeCohort', () => {
     assert.deepEqual(ensureSmokeCohort(run), { outcome: 'failed', status: 1, output: REFUSED.output });
   });
 
+  it("reports the probe's own error last, so a lost connection is not read as 'already exists'", () => {
+    const lost = { ok: false, status: 1, output: '✗ connect ECONNREFUSED 127.0.0.1:5432' };
+    const { run } = fakeCli({ 'cohort-create': REFUSED, list: lost });
+    const result = ensureSmokeCohort(run);
+    assert.equal(result.outcome, 'failed');
+    assert.match(result.output.split('\n').at(-1) ?? '', /ECONNREFUSED/u);
+  });
+
   it('passes the enrolments CLI only options of the command it runs', async () => {
     const { parseArgs: parseEnrolmentArgs } = await import('../apps/api/scripts/enrolments.mjs');
     const { run, calls } = fakeCli({ 'cohort-create': REFUSED, list: { ok: true, status: 0, output: '' } });

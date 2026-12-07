@@ -742,8 +742,10 @@ export function ensureSmokeCohort(run) {
     '2020-01-01',
   ]);
   if (created.ok) return { outcome: 'created' };
-  if (run(['list', '--cohort', SMOKE_COHORT.key]).ok) return { outcome: 'reused' };
-  return { outcome: 'failed', status: created.status, output: created.output };
+  const probe = run(['list', '--cohort', SMOKE_COHORT.key]);
+  if (probe.ok) return { outcome: 'reused' };
+  // The probe's own error goes last, so a lost connection is not reported as 'already exists'.
+  return { outcome: 'failed', status: created.status, output: `${created.output}\n${probe.output}`.trim() };
 }
 
 function lastLine(output) {
