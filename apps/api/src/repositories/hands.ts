@@ -24,7 +24,7 @@ import type {
 import { COMMITMENT_VERSION, cardToString } from '@prl/poker-engine';
 import { AppError } from '../errors.ts';
 import { newHandActionId, newHandSeatId } from './ids.ts';
-import { type Db, jsonbParam, jsonbParamOrNull, violationError } from './sql.ts';
+import { type Db, isTransaction, jsonbParam, jsonbParamOrNull, violationError } from './sql.ts';
 
 /** 5 board cards + 2 hole cards x 6 seats, from migration 0001. There are no burn cards. */
 export const MAX_PUBLIC_REVEALED_CARDS = 17;
@@ -121,46 +121,48 @@ export interface StartHandInput {
 }
 
 /**
- * Writes the hand and its seats. Call this inside `withTransaction`, so a partial set of seats can
- * never be committed. The board and street are literals because no legal hand starts later.
+ * Writes the hand and its seats in one transaction, so a partial set of seats is never committed. The
+ * board and street are literals because no legal hand starts later.
  */
-export async function start(sql: Db, input: StartHandInput): Promise<HandRow> {
+export async function start(handle: Db, input: StartHandInput): Promise<HandRow> {
   if (input.seats.length === 0) {
     throw new AppError('internal_error', { logDetail: 'refusing to start a hand with no seats' });
   }
   try {
-    const rows = await sql<HandRow[]>`
-      insert into prl.hands (
-        id, room_id, hand_number, button_seat, config,
-        commitment_root, commitment_context, random_source_kind,
-        board, street
-      )
-      values (
-        ${input.handId}, ${input.roomId}, ${input.handNumber}, ${input.buttonSeat},
-        ${jsonbParam(sql, input.config, 'config')},
-        ${input.commitmentRoot}, ${input.commitmentContext}, ${input.randomSourceKind},
-        '[]'::jsonb, 'preflop'
-      )
-      returning id, room_id, hand_number, button_seat, config, commitment_root, commitment_context,
-                random_source_kind, board, street, result, reveal, started_at, completed_at
-    `;
-    const hand = rows[0];
-    if (hand === undefined) {
-      throw new AppError('internal_error', { logDetail: 'hand insert returned no row' });
-    }
-
-    for (const seat of input.seats) {
-      await sql`
-        insert into prl.hand_seats (
-          id, hand_id, seat, user_id, is_bot, starting_stack, hole_cards, net_result, status, showed_down
+    return await inOneTransaction(handle, async (sql) => {
+      const rows = await sql<HandRow[]>`
+        insert into prl.hands (
+          id, room_id, hand_number, button_seat, config,
+          commitment_root, commitment_context, random_source_kind,
+          board, street
         )
         values (
-          ${newHandSeatId()}, ${input.handId}, ${seat.seat}, ${seat.userId}, ${seat.isBot},
-          ${seat.startingStack}, ${notationParamOrNull(sql, seat.holeCards)}, null, ${seat.status}, false
+          ${input.handId}, ${input.roomId}, ${input.handNumber}, ${input.buttonSeat},
+          ${jsonbParam(sql, input.config, 'config')},
+          ${input.commitmentRoot}, ${input.commitmentContext}, ${input.randomSourceKind},
+          '[]'::jsonb, 'preflop'
         )
+        returning id, room_id, hand_number, button_seat, config, commitment_root, commitment_context,
+                  random_source_kind, board, street, result, reveal, started_at, completed_at
       `;
-    }
-    return hand;
+      const hand = rows[0];
+      if (hand === undefined) {
+        throw new AppError('internal_error', { logDetail: 'hand insert returned no row' });
+      }
+
+      for (const seat of input.seats) {
+        await sql`
+          insert into prl.hand_seats (
+            id, hand_id, seat, user_id, is_bot, starting_stack, hole_cards, net_result, status, showed_down
+          )
+          values (
+            ${newHandSeatId()}, ${input.handId}, ${seat.seat}, ${seat.userId}, ${seat.isBot},
+            ${seat.startingStack}, ${notationParamOrNull(sql, seat.holeCards)}, null, ${seat.status}, false
+          )
+        `;
+      }
+      return hand;
+    });
   } catch (error) {
     const mapped = violationError(error, 'starting a hand');
     if (mapped !== null) throw mapped;
@@ -247,24 +249,36 @@ export interface AbandonedHand {
  * Scoped to one room. The registry calls it while re-opening a room this process holds no live table
  * for, and a sweep across rooms could abandon another process's live hand.
  */
-export async function abandonInterruptedHands(
-  sql: Db,
+export function abandonInterruptedHands(
+  handle: Db,
   roomId: string,
   reason = 'interrupted-by-restart',
 ): Promise<readonly AbandonedHand[]> {
-  const abandoned = await sql<{ id: string; room_id: string; hand_number: number }[]>`
-    update prl.hands
-       set street = 'complete',
-           completed_at = now(),
-           result = jsonb_build_object(
-             'showdowns', '[]'::jsonb,
-             'pots', '[]'::jsonb,
-             'awards', '[]'::jsonb,
-             'netBySeat', '{}'::jsonb,
-             'endedByFold', true,
-             'abandoned', true,
-             'abandonedReason', ${reason}::text,
-             'reveal', jsonb_build_object(
+  return inOneTransaction(handle, async (sql) => {
+    const abandoned = await sql<{ id: string; room_id: string; hand_number: number }[]>`
+      update prl.hands
+         set street = 'complete',
+             completed_at = now(),
+             result = jsonb_build_object(
+               'showdowns', '[]'::jsonb,
+               'pots', '[]'::jsonb,
+               'awards', '[]'::jsonb,
+               'netBySeat', '{}'::jsonb,
+               'endedByFold', true,
+               'abandoned', true,
+               'abandonedReason', ${reason}::text,
+               'reveal', jsonb_build_object(
+                 'commitment', jsonb_build_object(
+                   'algorithm', 'sha256',
+                   'version', ${COMMITMENT_VERSION}::text,
+                   'root', commitment_root,
+                   'context', commitment_context
+                 ),
+                 'cards', '[]'::jsonb,
+                 'complete', false
+               )
+             ),
+             reveal = jsonb_build_object(
                'commitment', jsonb_build_object(
                  'algorithm', 'sha256',
                  'version', ${COMMITMENT_VERSION}::text,
@@ -274,33 +288,23 @@ export async function abandonInterruptedHands(
                'cards', '[]'::jsonb,
                'complete', false
              )
-           ),
-           reveal = jsonb_build_object(
-             'commitment', jsonb_build_object(
-               'algorithm', 'sha256',
-               'version', ${COMMITMENT_VERSION}::text,
-               'root', commitment_root,
-               'context', commitment_context
-             ),
-             'cards', '[]'::jsonb,
-             'complete', false
-           )
-     where room_id = ${roomId} and completed_at is null
-    returning id, room_id, hand_number
-  `;
-  for (const hand of abandoned) {
-    // Only unsettled seats, so a recorded net is never overwritten.
-    await sql`
-      update prl.hand_seats
-         set net_result = 0
-       where hand_id = ${hand.id} and net_result is null
+       where room_id = ${roomId} and completed_at is null
+      returning id, room_id, hand_number
     `;
-  }
-  return abandoned.map((hand) => ({
-    handId: hand.id,
-    roomId: hand.room_id,
-    handNumber: hand.hand_number,
-  }));
+    for (const hand of abandoned) {
+      // Only unsettled seats, so a recorded net is never overwritten.
+      await sql`
+        update prl.hand_seats
+           set net_result = 0
+         where hand_id = ${hand.id} and net_result is null
+      `;
+    }
+    return abandoned.map((hand) => ({
+      handId: hand.id,
+      roomId: hand.room_id,
+      handNumber: hand.hand_number,
+    }));
+  });
 }
 
 export interface AppendActionInput {
@@ -422,37 +426,39 @@ export interface CompleteHandInput {
 }
 
 /**
- * Settles a hand. Call this inside `withTransaction`, so a completed hand never has unsettled seats.
- * The reveal is stored in `prl.hands.reveal` and inside `result`, and both pass the same guard.
+ * Settles a hand in one transaction, so a completed hand never has unsettled seats. The reveal is
+ * stored in `prl.hands.reveal` and inside `result`, and both pass the same guard.
  */
-export async function complete(sql: Db, input: CompleteHandInput): Promise<HandRow> {
+export async function complete(handle: Db, input: CompleteHandInput): Promise<HandRow> {
   assertRevealIsSafe(input.result.reveal);
   try {
-    const rows = await sql<HandRow[]>`
-      update prl.hands
-         set street = 'complete',
-             completed_at = now(),
-             board = ${notationParam(sql, input.board)},
-             result = ${jsonbParam(sql, input.result, 'result')},
-             reveal = ${jsonbParam(sql, input.result.reveal, 'reveal')}
-       where id = ${input.handId} and completed_at is null
-      returning id, room_id, hand_number, button_seat, config, commitment_root, commitment_context,
-                random_source_kind, board, street, result, reveal, started_at, completed_at
-    `;
-    const hand = rows[0];
-    if (hand === undefined) {
-      throw new AppError('hand_not_active', {
-        logDetail: `hand ${input.handId} was not open for settlement`,
-      });
-    }
-    for (const seat of input.seats) {
-      await sql`
-        update prl.hand_seats
-           set net_result = ${seat.netResult}, status = ${seat.status}, showed_down = ${seat.showedDown}
-         where hand_id = ${input.handId} and seat = ${seat.seat}
+    return await inOneTransaction(handle, async (sql) => {
+      const rows = await sql<HandRow[]>`
+        update prl.hands
+           set street = 'complete',
+               completed_at = now(),
+               board = ${notationParam(sql, input.board)},
+               result = ${jsonbParam(sql, input.result, 'result')},
+               reveal = ${jsonbParam(sql, input.result.reveal, 'reveal')}
+         where id = ${input.handId} and completed_at is null
+        returning id, room_id, hand_number, button_seat, config, commitment_root, commitment_context,
+                  random_source_kind, board, street, result, reveal, started_at, completed_at
       `;
-    }
-    return hand;
+      const hand = rows[0];
+      if (hand === undefined) {
+        throw new AppError('hand_not_active', {
+          logDetail: `hand ${input.handId} was not open for settlement`,
+        });
+      }
+      for (const seat of input.seats) {
+        await sql`
+          update prl.hand_seats
+             set net_result = ${seat.netResult}, status = ${seat.status}, showed_down = ${seat.showedDown}
+           where hand_id = ${input.handId} and seat = ${seat.seat}
+        `;
+      }
+      return hand;
+    });
   } catch (error) {
     const mapped = violationError(error, 'settling a hand');
     if (mapped !== null) throw mapped;
@@ -728,4 +734,12 @@ function holeCardsFrom(value: unknown): readonly string[] | null {
   if (value === null || value === undefined) return null;
   const cards = cardNotationArray(value);
   return cards.length === 2 ? cards : null;
+}
+
+/** Reuses the caller's transaction, or opens one on the pool, which would commit each statement alone. */
+async function inOneTransaction<T>(handle: Db, fn: (sql: Db) => Promise<T>): Promise<T> {
+  if (isTransaction(handle)) return fn(handle);
+  // Boxed because postgres.js types `begin` as `UnwrapPromiseArray<T>`.
+  const boxed = await handle.begin(async (tx) => ({ value: await fn(tx) }));
+  return boxed.value;
 }
