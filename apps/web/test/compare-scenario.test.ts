@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { scenarioById, scenarios } from '@prl/content';
 import type { CompareProfilesResponse, ErrorCode } from '@prl/contracts';
+import { positionLabels } from '@prl/poker-engine';
 import type { ReactElement } from 'react';
 import { ApiRequestError } from '../src/lib/api.ts';
 import {
@@ -184,6 +185,65 @@ describe('what the comparison changes about a scenario', () => {
     );
   });
 
+  it('says the comparison plays from the button exactly when the scenario seats hero elsewhere', () => {
+    // Which seat is the button comes from the engine's labels; the words come from the authored label.
+    const words: Readonly<Record<string, string>> = {
+      SB: 'the small blind',
+      BB: 'the big blind',
+      UTG: 'under the gun',
+      HJ: 'the hijack',
+      CO: 'the cutoff',
+    };
+    const offButton: string[] = [];
+    const onButtonIds: string[] = [];
+    for (const scenario of scenarios()) {
+      const occupied = scenario.seats.map((seat) => seat.seat).sort((a, b) => a - b);
+      const maxSeats = Math.max(2, Math.min(6, Math.max(...occupied) + 1));
+      const hero = scenario.seats.find((seat) => seat.isHero === true);
+      assert.ok(hero !== undefined, scenario.id);
+      const label = positionLabels(scenario.buttonSeat, maxSeats, occupied).get(hero.seat);
+      const onButton = label === 'BTN' || label === 'BTN/SB';
+      assert.equal(onButton, hero.label === 'BTN', `${scenario.id}: authored label disagrees with the seats`);
+      const said = scenarioCaveats(scenario).filter((caveat) =>
+        /^The comparison plays|what position changes/u.test(caveat),
+      );
+      if (onButton) {
+        assert.deepEqual(said, [], scenario.id);
+        onButtonIds.push(scenario.id);
+        continue;
+      }
+      offButton.push(scenario.id);
+      const where = words[hero.label];
+      assert.ok(where !== undefined, `${scenario.id}: no words for ${hero.label}`);
+      assert.deepEqual(
+        said,
+        [
+          `The comparison plays this from the button, not from ${where}, so it cannot show what position ` +
+            'changes here.',
+        ],
+        scenario.id,
+      );
+    }
+    assert.ok(offButton.length >= 15, `only ${offButton.length} off-button scenario(s); a sweep of nothing`);
+    assert.ok(offButton.includes('fl-same-cards-under-the-gun'), 'the position lesson was not reached');
+    assert.ok(onButtonIds.includes('fl-same-cards-on-the-button'), 'its button twin was not reached');
+  });
+
+  it('names a seat label it has no words for rather than dropping it', () => {
+    const base = scenarioById('fl-same-cards-under-the-gun');
+    assert.ok(base !== null);
+    const relabelled = {
+      ...base,
+      seats: base.seats.map((seat) => (seat.isHero === true ? { ...seat, label: 'Lojack' } : seat)),
+    };
+    assert.ok(
+      scenarioCaveats(relabelled).includes(
+        "The comparison plays this from the button, not from this scenario's seat (Lojack), so it cannot " +
+          'show what position changes here.',
+      ),
+    );
+  });
+
   it('names the scenario’s own range or known hand as the one the maths does not use', () => {
     let exact = 0;
     for (const scenario of scenarios()) {
@@ -330,6 +390,22 @@ describe('what the compare page draws', () => {
     for (const caveat of caveats) {
       assert.ok(drawn.includes(`<p>${caveat.replaceAll("'", '&#x27;')}</p>`), `caveat not drawn: ${caveat}`);
     }
+  });
+
+  it('says a scenario off the button is compared from the button', async () => {
+    const { html } = await renderCompare({ scenario: 'fl-same-cards-under-the-gun' }, () => live(ECHOED));
+    assert.ok(
+      situation(html).includes(
+        '<p>The comparison plays this from the button, not from under the gun, so it cannot show what ' +
+          'position changes here.</p>',
+      ),
+      'the position caveat is not drawn',
+    );
+    assert.ok(
+      !situation((await renderCompare({ scenario: REAL_ID }, () => live(ECHOED))).html).includes(
+        'plays this from the button',
+      ),
+    );
   });
 
   for (const [cause, compare, sentence] of [

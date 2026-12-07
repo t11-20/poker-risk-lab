@@ -76,12 +76,32 @@ export const SCENARIO_UNAVAILABLE_SENTENCES: Readonly<Record<ScenarioComparisonC
   unechoed: 'This scenario could not be compared now, because the answer did not say which spot it priced.',
 };
 
+const POSITION_WORDS: Readonly<Record<string, string>> = {
+  SB: 'the small blind',
+  BB: 'the big blind',
+  UTG: 'under the gun',
+  'UTG+1': 'under the gun plus one',
+  MP: 'middle position',
+  HJ: 'the hijack',
+  CO: 'the cutoff',
+};
+
 /**
  * What the comparison changes about the scenario, one sentence each. The route plays every spot heads-up
- * and prices it against a range of its own, never the scenario's stated range or known hand.
+ * with hero on the button and prices it against a range of its own, never the scenario's stated range or
+ * known hand.
  */
 export function scenarioCaveats(scenario: Scenario): readonly string[] {
   const caveats: string[] = [];
+  const hero = scenario.seats.find((seat) => seat.isHero === true);
+  if (hero !== undefined && hero.seat !== scenario.buttonSeat) {
+    // The label is free text, so one this table does not know is quoted rather than dropped.
+    const where = POSITION_WORDS[hero.label] ?? `this scenario's seat (${hero.label})`;
+    caveats.push(
+      `The comparison plays this from the button, not from ${where}, so it cannot show what position ` +
+        'changes here.',
+    );
+  }
   const stillIn = scenario.seats.filter((seat) => seat.isHero !== true && seat.folded !== true).length;
   if (stillIn > 1) {
     caveats.push(
