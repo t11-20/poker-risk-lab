@@ -116,8 +116,8 @@ kubectl logs <pod> | grep -E 'worker-error|worker-exit|task-timeout|protocol-mis
 
 | Cause | Action |
 | --- | --- |
-| At capacity | reduce `MONTE_CARLO_MAX_SAMPLES`, or add instances. Do not exceed `cores - 1` workers |
-| Individual analyses too slow | lower `MONTE_CARLO_MAX_SAMPLES`; the exact-then-Monte-Carlo split is `docs/adr/0005` and the sample ceiling is the knob |
+| At capacity | reduce `MONTE_CARLO_MAX_SAMPLES` (not below 20000: the server refuses to boot, because every Coach analysis draws that many), or add instances. Do not exceed `cores - 1` workers |
+| Individual analyses too slow | lower `MONTE_CARLO_MAX_SAMPLES`, down to its 20000 floor, which bounds equity only, never the Coach; the exact-then-Monte-Carlo split is `docs/adr/0005` and the sample ceiling is the knob |
 | Threads died | restart the process; then find out why they exited — a worker that crashes repeatedly is a defect |
 | Timeout too tight | `COACH_TIMEOUT_MS` is a wall-clock budget. Raising it trades a refused analysis for a slower one; it does not create capacity |
 

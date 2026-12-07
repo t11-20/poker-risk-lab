@@ -543,7 +543,7 @@ Full list with descriptions in `.env.example`. The ones that matter:
 | `PRL_API_ORIGIN` | web (server) | Where the web app's **server-side renders** fetch the API, e.g. `http://api:3001`. Runtime, read on every boot, never inlined. The browser does not use it: it calls its own origin and the proxy routes `/api/*`. |
 | `PRL_PROXY_API_UPSTREAM` / `PRL_PROXY_WEB_UPSTREAM` | proxy | The proxy's two upstreams, read when it parses its config at start. |
 | `OIDC_*` | api | All-or-nothing. Any one present means all must be present. Omit entirely to run guest-only. `OIDC_REDIRECT_URI` must name the API's own origin and port. |
-| `MONTE_CARLO_MAX_SAMPLES` | api | Server-side ceiling. The schema also caps the request. |
+| `MONTE_CARLO_MAX_SAMPLES` | api | Server-side ceiling, from 20000 to 500000; a value outside refuses the boot. The schema also caps the request. |
 | `TRUST_PROXY` | api | Only enable when the API is reachable **exclusively** through a proxy you control — it makes `X-Forwarded-For` trusted, and therefore spoofable by anyone who can reach the API directly. The local stack leaves it off because it publishes the API port for tooling. |
 | `COHORT_SIZE` / `COHORT_ENTRY` | api | How many learners sign in together from **one** address, and through which door. Changes no limit; makes the server **refuse to boot** when the sign-in limits cannot serve that number. Set it for any deployment serving a class. See §7.1. |
 | `PRL_ENROLMENT_REQUIRED` | api | `off` (default) or `enforced`. `enforced` means a learner needs a live enrolment to **take a seat at a table**; nothing else is gated. Not a boolean — an unrecognised value refuses the boot. See §7.2. |

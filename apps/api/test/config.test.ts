@@ -162,7 +162,14 @@ describe('loadConfig — invalid values are named', () => {
       );
     }
     assert.equal(loadConfig(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '20000' })).monteCarloMaxSamples, 20_000);
-    expectProblem(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '500001' }), 'MONTE_CARLO_MAX_SAMPLES');
+    assert.equal(loadConfig(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '500000' })).monteCarloMaxSamples, 500_000);
+    assert.deepEqual(
+      expectProblem(baseEnv({ MONTE_CARLO_MAX_SAMPLES: '500001' }), 'MONTE_CARLO_MAX_SAMPLES'),
+      [
+        'MONTE_CARLO_MAX_SAMPLES must be at most 500000, got 500001: the equity request schema accepts no more ' +
+          'than 500000 samples',
+      ],
+    );
   });
 
   it('refuses a misspelled PRL_LEGEND_NAMING at boot rather than on the first Legends request', () => {
