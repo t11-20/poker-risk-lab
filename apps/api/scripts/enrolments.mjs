@@ -500,6 +500,10 @@ async function commandGrant(sql, options) {
 
   // One transaction for the whole list, so a closed terminal leaves a class wholly enrolled or not.
   const outcomes = await sql.begin(async (tx) => {
+    await enrolments.lockLearners(
+      tx,
+      resolution.resolved.map(({ user }) => user.id),
+    );
     const results = [];
     for (const { user } of resolution.resolved) {
       const outcome = await enrolments.grant(tx, {
@@ -550,6 +554,10 @@ async function commandRevoke(sql, options) {
   }
 
   const outcomes = await sql.begin(async (tx) => {
+    await enrolments.lockLearners(
+      tx,
+      resolution.resolved.map(({ user }) => user.id),
+    );
     const results = [];
     for (const { user } of resolution.resolved) {
       const record = await enrolments.revoke(tx, {

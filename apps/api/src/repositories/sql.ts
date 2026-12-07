@@ -32,6 +32,25 @@ export function requireTransaction(
 }
 
 /**
+ * Runs `fn` in the caller's transaction, or a new one when given the pool, which would commit each
+ * statement alone. Boxed because postgres.js types `begin` as `UnwrapPromiseArray<T>`.
+ */
+export async function inOneTransaction<T>(handle: Db, fn: (handle: Db) => Promise<T>): Promise<T> {
+  if (isTransaction(handle)) return fn(handle);
+  const boxed = await handle.begin(async (tx) => ({ value: await fn(tx) }));
+  return boxed.value;
+}
+
+/**
+ * The one order any transaction locks several `prl.users` rows in, so two of them never wait on each
+ * other in a cycle. Code-unit order rather than the database collation, so every caller sorts alike.
+ */
+export function userLockOrder(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+/**
  * Runs `fn` in a savepoint so a failing statement does not abort an enclosing transaction.
  *
  * Translating a violation recovers the error, not the transaction. After any failed statement
@@ -52,6 +71,7 @@ export const SQL_STATE = {
   uniqueViolation: '23505',
   checkViolation: '23514',
   exclusionViolation: '23P01',
+  deadlockDetected: '40P01',
 } as const;
 
 export interface SqlViolation {
@@ -94,6 +114,13 @@ export function isForeignKeyViolation(error: unknown, constraint?: string): bool
   const violation = sqlViolation(error);
   if (violation === null || violation.sqlState !== SQL_STATE.foreignKeyViolation) return false;
   return constraint === undefined || violation.constraint === constraint;
+}
+
+/** Postgres aborted the transaction to break a lock cycle, so nothing it wrote was committed. */
+export function isDeadlock(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && stringField(error, 'code') === SQL_STATE.deadlockDetected
+  );
 }
 
 /** `ReturnType` because the driver's fragment type is internal. */
