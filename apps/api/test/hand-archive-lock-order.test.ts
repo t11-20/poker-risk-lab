@@ -269,6 +269,41 @@ describe('the hand archive against concurrent lockers of prl.users', { skip: DB_
     }
   });
 
+  it('abandonInterruptedHands takes seated learners in userLockOrder, not seat order', async () => {
+    const { archive, holder } = ready();
+    const { lo, hi } = await learners(holder);
+    const roomId = await room(holder, lo);
+    const dealt = deal(roomId, 1, hi, lo);
+    await archive.handStarted(dealt);
+
+    const locker = await holder.reserve();
+    let swept: Promise<string> | null = null;
+    let hiWhileBlocked: string;
+    try {
+      await locker`begin`;
+      const [{ pid } = { pid: 0 }] = await locker<{ pid: number }[]>`select pg_backend_pid() as pid`;
+      // How the enrolment CLI holds a class list it has started on.
+      await locker`select id from prl.users where id = ${lo} for update`;
+      swept = settled(archive.abandonInterruptedHands(roomId));
+      await untilBlockedBy(holder, pid);
+      hiWhileBlocked = await tryLock(
+        holder,
+        (tx) => tx`select id from prl.users where id = ${hi} for update nowait`,
+      );
+    } finally {
+      await locker`rollback`;
+      locker.release();
+    }
+
+    assert.equal(
+      hiWhileBlocked,
+      'free',
+      'blocked on the lower id, the sweep holds no lock on the higher one',
+    );
+    assert.equal(await swept, 'resolved');
+    assert.deepEqual(await stored(holder, dealt.handId), { completed: true, seats: 2, unsettled: 0 });
+  });
+
   const commands = [
     {
       command: 'revoke',
