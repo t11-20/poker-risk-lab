@@ -93,3 +93,19 @@ describe('the bet chip (play-06)', () => {
     assert.equal(value(block(css, LANDSCAPE), '.prl-table__centre', 'grid-template-areas'), undefined);
   });
 });
+
+describe('the hand-end centre (play-02)', () => {
+  it('draws a pot with side pots as a rounded card, not a pill whose ends crowd the side-pot row', () => {
+    const pot = '.prl-table__centre .prl-pot:has(.prl-pot__sides)';
+    assert.equal(value(css, pot, 'border-radius'), 'var(--prl-radius-3)');
+    assert.equal(value(css, '.prl-table__centre .prl-pot', 'border-radius'), 'var(--prl-radius-pill)');
+  });
+
+  it('clears a lifted highlighted card from the pot, which the lift met exactly (770 = 770 at 1440)', () => {
+    const lift = value(css, '.prl-card--highlighted', 'translate');
+    assert.equal(lift, '0 calc(var(--prl-space-3) * -1)');
+    assert.equal(value(css, '.prl-table__centre', 'gap'), 'var(--prl-space-3)');
+    // The board's own margin is the clearance: the centre's gap is wholly spent by the lift.
+    assert.equal(value(css, '.prl-table__board', 'margin-block-start'), 'var(--prl-space-3)');
+  });
+});

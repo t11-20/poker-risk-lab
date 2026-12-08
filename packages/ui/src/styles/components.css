@@ -1921,6 +1921,12 @@ p.prl-seat__status {
   border-block-start-color: var(--prl-felt-line);
 }
 
+/** Two lines in a pill put the side-pot row into the curved ends, so a pot with side pots is a card. */
+.prl-table__centre .prl-pot:has(.prl-pot__sides) {
+  padding: var(--prl-space-4) var(--prl-space-6);
+  border-radius: var(--prl-radius-3);
+}
+
 .prl-table__bet {
   grid-area: bet;
   display: inline-flex;
@@ -1940,8 +1946,10 @@ p.prl-seat__status {
 }
 
 /** Five cards on one line inside the felt's inner line at any width, never past 46px. */
+/** The lift of a highlighted card used up the centre's whole gap, so its top met the pot's edge. */
 .prl-table__board {
   grid-area: board;
+  margin-block-start: var(--prl-space-3);
   --prl-board-card-w: min(
     var(--prl-card-board),
     calc((100cqi - var(--prl-felt-inner) * 2 - var(--prl-space-3) * 4) / 5)
