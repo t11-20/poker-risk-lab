@@ -228,8 +228,9 @@ const FLOOR_PER_MEASUREMENT = {
 };
 
 /**
- * About a third of each detector on the default run, including the gated age check and undealt table.
- * The undealt cells add no clip tests, so the floor at 100% stays at 2,000.
+ * About a third of each detector on the default run, which also measures the gated age check.
+ * Clip tests at 100% stay at 2,000: a third of that pass is lower, and only `/` and two Legends
+ * routes produce any.
  */
 const DEFAULT_RUN_FLOORS = {
   main: {

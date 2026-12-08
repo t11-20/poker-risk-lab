@@ -1603,7 +1603,22 @@ describe('a run that did not ask for the gated age check', () => {
       breakTests: 76,
     });
     const started = sweepPasses(parseArgs(['--start'], {}));
-    assert.equal(started[0].floors.pairs, 12111);
+    assert.deepEqual(started[0].floors, {
+      textBoxes: 14308,
+      ownBox: 14308,
+      clipTests: 2000,
+      frameTests: 10165,
+      pairs: 12111,
+      breakTests: 84,
+    });
+    assert.deepEqual(started[1].floors, {
+      textBoxes: 5523,
+      ownBox: 5523,
+      clipTests: 571,
+      frameTests: 3888,
+      pairs: 2221,
+      breakTests: 82,
+    });
     assert.ok(passes[0].floors.pairs < started[0].floors.pairs);
     assert.equal(ageGateSkipLine(parseArgs(['--start'], {})), null);
   });
