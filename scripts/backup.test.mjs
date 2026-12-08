@@ -1606,6 +1606,34 @@ describe('prune archive ownership', () => {
     });
   }
 
+  it('names a symlinked payload once when its manifest lists it twice, on either side', async () => {
+    const box = await sandbox();
+    try {
+      const [older, newer] = createPrunePair(box);
+      await addSignedPruneFile(box, newer, dumpOf(newer));
+      const olderDump = older.files.find((file) => file.payload === 'database');
+      await writePruneManifest(box, { ...older, files: [...older.files, olderDump] });
+      for (const backup of [older, newer]) {
+        await rename(join(box.dir, dumpOf(backup)), join(box.root, dumpOf(backup)));
+        await symlink(join(box.root, dumpOf(backup)), join(box.dir, dumpOf(backup)));
+      }
+
+      const verdict = await assertLinksRefused(
+        box,
+        [
+          { backup: newer, name: dumpOf(newer), kind: 'a symbolic link', kept: true },
+          { backup: older, name: dumpOf(older), kind: 'a symbolic link', kept: false },
+        ],
+        [],
+      );
+      for (const headline of [`kept ${newer.id} names`, `${older.id} would delete`]) {
+        assert.equal(verdict.split(headline).length, 2, verdict);
+      }
+    } finally {
+      await box.cleanup();
+    }
+  });
+
   it('refuses a deletable payload that is a FIFO', async (context) => {
     const box = await sandbox();
     try {
