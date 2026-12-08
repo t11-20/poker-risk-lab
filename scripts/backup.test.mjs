@@ -17,6 +17,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  rename,
   rm,
   stat,
   symlink,
@@ -1174,7 +1175,7 @@ const FAKE_TOOLS = {
 };
 
 // FAKE_ARCHIVE_TIME fixes create times so retention order is deterministic. FAKE_NO_LINK exercises the
-// exFAT fallback, and FAKE_RENAME_FAIL exercises cleanup when publication fails.
+// exFAT fallback, FAKE_RENAME_FAIL cleanup when publication fails, FAKE_LSTAT_EIO a read error in prune.
 const NO_LINK_PRELOAD = `
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync } from 'node:fs';
@@ -1183,7 +1184,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 const refuse = (code, call, from, to) =>
   Object.assign(new Error(\`\${code}: refused by the test, \${call} '\${from}' -> '\${to}'\`), { code });
-const { link, rename } = fsp;
+const { link, lstat, rename } = fsp;
 if (process.env.FAKE_ARCHIVE_TIME) {
   const RealDate = Date;
   globalThis.Date = class extends RealDate {
@@ -1197,6 +1198,11 @@ fsp.link = async (from, to) => {
   if (!process.env.FAKE_NO_LINK) return link(from, to);
   appendFileSync(join(process.env.FAKE_ROOT, 'links-refused'), \`\${to}\\n\`);
   throw refuse('ENOTSUP', 'link', from, to);
+};
+fsp.lstat = async (path, ...rest) => {
+  const suffix = process.env.FAKE_LSTAT_EIO;
+  if (suffix && path.endsWith(suffix)) throw refuse('EIO', 'lstat', path, path);
+  return lstat(path, ...rest);
 };
 fsp.rename = async (from, to) => {
   const suffix = process.env.FAKE_RENAME_FAIL;
@@ -1330,6 +1336,38 @@ describe('prune archive ownership', () => {
     return verdict;
   }
 
+  const LINK_HINT = /holds a link or special file, which create never writes/;
+
+  // Every offence is named exactly once, kept-side ones under the kept manifest that names them.
+  async function assertLinksRefused(box, expected, flags) {
+    const before = await leftAfter(box);
+    const pruned = box.backup(['prune', ...flags, ...retainNewest, '--json']);
+    const lines = pruned.stdout.trim().split('\n');
+    const json = JSON.parse(lines.pop());
+    const verdict = [...lines, pruned.stderr].join('\n');
+    assert.deepEqual(await leftAfter(box), before, verdict);
+    assert.equal(pruned.status, 1, verdict);
+    assert.match(verdict, /FAIL.*prune.*nothing was deleted/);
+    assert.match(verdict, LINK_HINT);
+    assert.equal(json.applied, false);
+    const key = (offence) => [offence.name, offence.manifestPath, offence.reason, offence.kept === true];
+    assert.deepEqual(
+      json.offences.map(key).sort(),
+      expected
+        .map(({ backup, name, kind, kept }) => [
+          name,
+          join(box.dir, `${backup.id}.manifest.json`),
+          `is ${kind}, which create never writes`,
+          kept,
+        ])
+        .sort(),
+    );
+    for (const { name } of expected) assert.ok(verdict.includes(join(box.dir, name)), verdict);
+    return verdict;
+  }
+
+  const dumpOf = (backup) => backup.files.find((file) => file.payload === 'database').name;
+
   for (const flags of [[], ['--apply']]) {
     it(`refuses a kept dump named by an older manifest (${flags[0] ?? 'plan'})`, async () => {
       const box = await sandbox();
@@ -1340,6 +1378,7 @@ describe('prune archive ownership', () => {
         const verdict = await assertPruneRefused(box, older, keptDump.name, `kept backup ${newer.id}`, flags);
         assert.match(verdict, /confirm which backup owns each file/);
         assert.doesNotMatch(verdict, /changed outside this tool/);
+        assert.doesNotMatch(verdict, LINK_HINT);
 
         if (flags.includes('--apply')) {
           await writePruneManifest(box, older);
@@ -1357,8 +1396,8 @@ describe('prune archive ownership', () => {
 
     // Where case folds, `.ENC` is the kept dump itself; elsewhere it is a name create never writes.
     for (const [variant, reason] of [
-      ['enc', 'is named by kept backup'],
-      ['ENC', 'is not a file create writes for'],
+      ['enc', ({ newer }) => `is named by kept backup ${newer.id}`],
+      ['ENC', ({ junkId }) => `is not a file create writes for ${junkId}`],
     ]) {
       it(`refuses a junk manifest naming the kept dump as .${variant} (${flags[0] ?? 'plan'})`, async () => {
         const box = await sandbox();
@@ -1370,7 +1409,7 @@ describe('prune archive ownership', () => {
           const name = `${junkId}.${variant}`;
           await writePruneManifest(box, { id: junkId, files: [{ name }] });
 
-          await assertPruneRefused(box, { id: junkId }, name, reason, flags);
+          await assertPruneRefused(box, { id: junkId }, name, reason({ junkId, newer }), flags);
         } finally {
           await box.cleanup();
         }
@@ -1413,14 +1452,25 @@ describe('prune archive ownership', () => {
       }
     });
 
-    it(`refuses to delete the file a kept backup's symlink points to (${flags[0] ?? 'plan'})`, async () => {
+    it(`refuses a case variant of a backup's own payload name (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [older] = createPrunePair(box);
+        const name = `${older.id}.DUMP.ENC`;
+        await writePruneManifest(box, { ...older, files: [...older.files, { name }] });
+
+        await assertPruneRefused(box, older, name, `is not a file create writes for ${older.id}`, flags);
+      } finally {
+        await box.cleanup();
+      }
+    });
+
+    it(`refuses a kept backup's dump that is a symbolic link (${flags[0] ?? 'plan'})`, async () => {
       const box = await sandbox();
       try {
         const [older, newer] = createPrunePair(box);
-        const keptDump = newer.files.find((file) => file.payload === 'database').name;
-        const name = older.files.find((file) => file.payload === 'database').name;
-        await unlink(join(box.dir, keptDump));
-        await symlink(name, join(box.dir, keptDump));
+        await unlink(join(box.dir, dumpOf(newer)));
+        await symlink(dumpOf(older), join(box.dir, dumpOf(newer)));
         const inventory = await readInventory(box.dir, MATERIAL);
         assert.equal(
           inventory.find((backup) => backup.id === newer.id)?.good,
@@ -1428,13 +1478,73 @@ describe('prune archive ownership', () => {
           'the kept backup is good',
         );
 
-        await assertPruneRefused(
+        const verdict = await assertLinksRefused(
           box,
-          older,
-          name,
-          `is the same file as ${keptDump} of kept backup ${newer.id}`,
+          [{ backup: newer, name: dumpOf(newer), kind: 'a symbolic link', kept: true }],
           flags,
         );
+        assert.ok(verdict.includes(`kept ${newer.id} names a file that is a symbolic link`), verdict);
+      } finally {
+        await box.cleanup();
+      }
+    });
+
+    it(`refuses a deletable dump that is a symbolic link (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [older, newer] = createPrunePair(box);
+        await unlink(join(box.dir, dumpOf(older)));
+        await symlink(dumpOf(newer), join(box.dir, dumpOf(older)));
+
+        await assertLinksRefused(
+          box,
+          [{ backup: older, name: dumpOf(older), kind: 'a symbolic link', kept: false }],
+          flags,
+        );
+      } finally {
+        await box.cleanup();
+      }
+    });
+
+    it(`refuses a two-hop symlink chain through a deletable dump (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [older, newer] = createPrunePair(box);
+        await rename(join(box.dir, dumpOf(newer)), join(box.dir, 'real.bin'));
+        await unlink(join(box.dir, dumpOf(older)));
+        await symlink('real.bin', join(box.dir, dumpOf(older)));
+        await symlink(dumpOf(older), join(box.dir, dumpOf(newer)));
+        const inventory = await readInventory(box.dir, MATERIAL);
+        assert.deepEqual(
+          inventory.map((backup) => [backup.id, backup.good]),
+          [
+            [newer.id, true],
+            [older.id, true],
+          ],
+        );
+
+        await assertLinksRefused(
+          box,
+          [
+            { backup: newer, name: dumpOf(newer), kind: 'a symbolic link', kept: true },
+            { backup: older, name: dumpOf(older), kind: 'a symbolic link', kept: false },
+          ],
+          flags,
+        );
+      } finally {
+        await box.cleanup();
+      }
+    });
+
+    it(`refuses a deletable payload that is a directory (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [older] = createPrunePair(box);
+        const name = older.files.find((file) => file.payload === 'globals').name;
+        await unlink(join(box.dir, name));
+        await mkdir(join(box.dir, name));
+
+        await assertLinksRefused(box, [{ backup: older, name, kind: 'a directory', kept: false }], flags);
       } finally {
         await box.cleanup();
       }
@@ -1551,6 +1661,69 @@ describe('prune archive ownership', () => {
     }
   });
 
+  it('prunes a backup whose dump is missing, and leaves the kept backup whole', async () => {
+    const box = await sandbox();
+    try {
+      const [older, newer] = createPrunePair(box);
+      await unlink(join(box.dir, dumpOf(older)));
+
+      const pruned = box.backup(['prune', '--apply', ...retainNewest]);
+      assert.equal(pruned.status, 0, pruned.output);
+      assert.match(pruned.output, new RegExp(`deleted ${older.id}`));
+      assert.deepEqual(
+        await leftAfter(box),
+        [`${newer.id}.manifest.json`, ...newer.files.map((file) => file.name)].sort(),
+      );
+      const inventory = await readInventory(box.dir, MATERIAL);
+      assert.deepEqual(
+        inventory.map((backup) => [backup.id, backup.good]),
+        [[newer.id, true]],
+      );
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  it('stops the prune on a read error other than a missing file, and names it', async () => {
+    const box = await sandbox();
+    try {
+      const [, newer] = createPrunePair(box);
+      const before = await leftAfter(box);
+
+      const pruned = box.backup(['prune', '--apply', ...retainNewest], { FAKE_LSTAT_EIO: dumpOf(newer) });
+      assert.equal(pruned.status, 1, pruned.output);
+      assert.ok(
+        pruned.output.includes(`prune could not read ${join(box.dir, dumpOf(newer))}: EIO`),
+        pruned.output,
+      );
+      assert.match(pruned.output, /nothing was deleted/);
+      assert.doesNotMatch(pruned.output, /deleted prl-/);
+      assert.deepEqual(await leftAfter(box), before);
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  it('prunes through an archive directory that is itself a symbolic link', async () => {
+    const box = await sandbox();
+    try {
+      const real = join(box.root, 'real-archives');
+      await mkdir(real);
+      await symlink(real, box.dir);
+      const [older, newer] = createPrunePair(box);
+      assert.ok((await readdir(real)).includes(`${older.id}.manifest.json`), 'create wrote through the link');
+
+      const pruned = box.backup(['prune', '--apply', ...retainNewest]);
+      assert.equal(pruned.status, 0, pruned.output);
+      assert.deepEqual(
+        (await readdir(real)).sort(),
+        [`${newer.id}.manifest.json`, ...newer.files.map((file) => file.name)].sort(),
+      );
+    } finally {
+      await box.cleanup();
+    }
+  });
+
   it('tells the operator to inspect the archive directory when a manifest names a path', async () => {
     const box = await sandbox();
     try {
@@ -1561,6 +1734,7 @@ describe('prune archive ownership', () => {
       const verdict = await assertPruneRefused(box, older, name, 'is not a plain file name');
       assert.match(verdict, /archive directory's contents were changed outside this tool/i);
       assert.match(verdict, /inspect the directory before using --apply/i);
+      assert.doesNotMatch(verdict, LINK_HINT);
     } finally {
       await box.cleanup();
     }

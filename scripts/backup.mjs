@@ -851,50 +851,60 @@ export function unsafeArchiveFileNames(backups, kept = []) {
   return offences;
 }
 
-// Spelling cannot see a case or normalisation alias, or a hard link, of a kept file; the inode can. A kept
-// name is also followed, because unlinking a symlink's target loses the kept data the symlink points to.
+const NEVER_WRITTEN = ', which create never writes';
+const fileKind = (info) =>
+  info.isSymbolicLink() ? 'a symbolic link' : info.isDirectory() ? 'a directory' : 'a special file';
+
+// Spelling cannot see a case, normalisation or hard-link alias of a kept file; the inode can. create writes
+// only regular files, so a link is refused, not followed; entries are lstat'd and the directory may be one.
 export async function aliasedArchiveFiles(directory, backups, kept = []) {
-  const identities = async (name, follow) => {
-    const path = join(directory, name);
-    const found = [];
-    for (const read of follow ? [lstat, stat] : [lstat]) {
-      try {
-        const info = await read(path, { bigint: true });
-        found.push(`${info.dev}:${info.ino}`);
-      } catch (err) {
-        if (err.code !== 'ENOENT') throw err;
-      }
+  const identify = async (name) => {
+    try {
+      return await lstat(join(directory, name), { bigint: true });
+    } catch (err) {
+      if (err.code === 'ENOENT') return null;
+      throw new BackupError(
+        `prune could not read ${join(directory, name)}: ${err.code ?? err.message}`,
+        'nothing was deleted; fix the archive directory and run prune again',
+      );
     }
-    return found;
   };
   const archiveNames = (backup) => [
-    basename(backup.manifestPath),
-    ...(backup.manifest?.files ?? []).map((file) => file?.name).filter(isPlainArchiveFileName),
+    ...new Set([
+      basename(backup.manifestPath),
+      ...(backup.manifest?.files ?? []).map((file) => file?.name).filter(isPlainArchiveFileName),
+    ]),
   ];
 
-  const keptFiles = new Map();
-  for (const backup of kept) {
-    const owner = manifestFileId(basename(backup.manifestPath));
-    for (const name of archiveNames(backup)) {
-      for (const identity of await identities(name, true)) {
-        if (!keptFiles.has(identity)) {
-          keptFiles.set(identity, `is the same file as ${name} of kept backup ${owner}`);
-        }
-      }
-    }
-  }
-
   const offences = [];
-  for (const backup of backups) {
-    for (const name of new Set(archiveNames(backup))) {
-      const [identity] = await identities(name, false);
-      if (keptFiles.has(identity)) {
+  const sides = [
+    ...kept.map((backup) => ({ backup, kept: true })),
+    ...backups.map((backup) => ({ backup, kept: false })),
+  ];
+  const identities = new Map();
+  for (const { backup, kept: isKept } of sides) {
+    for (const name of archiveNames(backup)) {
+      const info = await identify(name);
+      if (info === null) continue;
+      if (!info.isFile()) {
         offences.push({
           id: backup.id,
           name,
           manifestPath: backup.manifestPath,
-          reason: keptFiles.get(identity),
+          reason: `is ${fileKind(info)}${NEVER_WRITTEN}`,
+          kept: isKept,
         });
+        continue;
+      }
+      const identity = `${info.dev}:${info.ino}`;
+      const owner = manifestFileId(basename(backup.manifestPath));
+      if (isKept) {
+        if (!identities.has(identity)) {
+          identities.set(identity, `is the same file as ${name} of kept backup ${owner}`);
+        }
+      } else if (identities.has(identity)) {
+        const reason = identities.get(identity);
+        offences.push({ id: backup.id, name, manifestPath: backup.manifestPath, reason });
       }
     }
   }
@@ -2014,13 +2024,24 @@ async function commandPrune(options, _ctx, material, directory) {
   if (offences.length === 0) offences = await aliasedArchiveFiles(directory.path, plan.delete, plan.keep);
   if (offences.length > 0) {
     for (const offence of offences) {
-      cross(
-        `${offence.id} would delete a file that ${offence.reason}: ${offence.name}`,
-        `--apply would have deleted ${join(directory.path, offence.name)}; check ${offence.manifestPath}`,
-      );
+      const path = join(directory.path, offence.name);
+      if (offence.kept) {
+        cross(
+          `kept ${offence.id} names a file that ${offence.reason}: ${offence.name}`,
+          `check ${path}, named by ${offence.manifestPath}`,
+        );
+      } else {
+        cross(
+          `${offence.id} would delete a file that ${offence.reason}: ${offence.name}`,
+          `--apply would have deleted ${path}; check ${offence.manifestPath}`,
+        );
+      }
     }
     say(`\n  ${red(bold('FAIL'))} prune — nothing was deleted\n`);
-    if (offences.some(({ reason }) => reason === NON_PLAIN_ARCHIVE_FILE_NAME)) {
+    if (offences.some(({ reason }) => reason.endsWith(NEVER_WRITTEN))) {
+      say(dim('  The archive directory holds a link or special file, which create never writes.\n'));
+      say(dim('  Inspect the directory before using --apply.\n'));
+    } else if (offences.some(({ reason }) => reason === NON_PLAIN_ARCHIVE_FILE_NAME)) {
       say(dim("  The archive directory's contents were changed outside this tool.\n"));
       say(dim('  Inspect the directory before using --apply.\n'));
     } else {
