@@ -291,9 +291,10 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   cursor: pointer;
 }
 
-/* The outline on the part being shown. One rule per step, keyed on an attribute of the root. */
+/* The outline on the part being shown. One rule per step, keyed on an attribute of the root. The Lab
+   list runs thousands of pixels, so its first row of cards is marked instead of its edge. */
 
-:root[data-tour-showing="pick-scenario"] [data-tour="pick-scenario"],
+:root[data-tour-showing="pick-scenario"] [data-tour="pick-scenario"] > :nth-child(-n + 3),
 :root[data-tour-showing="hand-board"] [data-tour="hand-board"],
 :root[data-tour-showing="run"] [data-tour="run"],
 :root[data-tour-showing="result"] [data-tour="result"],
@@ -301,4 +302,17 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   outline: 2px solid var(--prl-accent-edge);
   outline-offset: var(--prl-space-3);
   border-radius: var(--prl-radius-2);
+}
+
+/* A row is two cards below 900px and one on a phone (`.prl-span-4`). */
+@media (width < 56.25em) {
+  :root[data-tour-showing="pick-scenario"] [data-tour="pick-scenario"] > :nth-child(3) {
+    outline: none;
+  }
+}
+
+@media (width < 37.5em) {
+  :root[data-tour-showing="pick-scenario"] [data-tour="pick-scenario"] > :nth-child(2) {
+    outline: none;
+  }
 }
