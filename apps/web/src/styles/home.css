@@ -331,15 +331,18 @@
   border-block-start: 2px solid var(--prl-text);
 }
 
+/* A step below the section's h2, as a lesson panel's title is: at the h2's size and 800 the three
+   titles outweighed "Three ways in". */
 .prl-home__way-title {
   display: flex;
   gap: var(--prl-space-4);
   align-items: baseline;
   margin: 0;
   font-family: var(--prl-font-display);
-  font-size: var(--prl-type-display-3);
+  font-size: var(--prl-type-heading);
   font-stretch: var(--prl-stretch-display);
-  font-weight: 800;
+  font-weight: var(--prl-weight-bold);
+  letter-spacing: var(--prl-tracking-heading);
 }
 
 .prl-home__way-text {

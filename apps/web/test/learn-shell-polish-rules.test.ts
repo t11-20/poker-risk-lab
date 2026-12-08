@@ -131,3 +131,14 @@ describe('a checked quiz answer (learn-03)', () => {
     assert.doesNotMatch(rule(forced, WRONG_PICK), /Highlight/u);
   });
 });
+
+describe('home: the "Three ways in" titles (learn-05)', () => {
+  it('sets each card title a step below the section heading, not at its size and heavier', () => {
+    const homeCss = style('home.css');
+    const title = rule(homeCss, '.prl-home__way-title');
+    const section = rule(homeCss, '.prl-home__section-title');
+    assert.match(title, /font-size: var\(--prl-type-heading\);/u);
+    assert.match(title, /font-weight: var\(--prl-weight-bold\);/u);
+    assert.match(section, /font-size: var\(--prl-type-display-3\);/u);
+  });
+});
