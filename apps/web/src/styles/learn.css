@@ -1435,6 +1435,11 @@
   .prl-learn-lesson {
     --prl-learn-sheet-x: var(--prl-space-6);
   }
+
+  /* Otherwise a short title sat beside its eyebrow and a long one under it, on three like calculators. */
+  :is(.prl-learn-page, .prl-learn-lesson) .prl-panel__heading > .prl-panel__title {
+    flex-basis: 100%;
+  }
 }
 
 /**
