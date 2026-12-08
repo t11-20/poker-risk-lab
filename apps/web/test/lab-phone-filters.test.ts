@@ -53,6 +53,24 @@ function topLevelRules(source: string): { readonly selector: string; readonly at
   return found;
 }
 
+/** The body of every rule whose selector list names `selector`, at any depth. */
+function rulesNaming(source: string, selector: string): string[] {
+  const bodies: string[] = [];
+  let start = 0;
+  for (let index = 0; index < source.length; index += 1) {
+    if (source[index] === '{') {
+      const head = source.slice(start, index).trim();
+      const close = source.indexOf('}', index);
+      const named = head.split(',').some((one) => one.trim() === selector);
+      if (!head.startsWith('@') && named) bodies.push(source.slice(index + 1, close));
+      start = index + 1;
+    } else if (source[index] === '}') {
+      start = index + 1;
+    }
+  }
+  return bodies;
+}
+
 /** The body of a rule outside every at-rule, so a rule moved into a media query is not found. */
 function topLevelRule(source: string, selector: string): string {
   const found = topLevelRules(source).find((one) => one.selector === selector);
@@ -87,7 +105,10 @@ describe('lab filters on a phone', () => {
       rule(mediaBlock('min-width: 80em'), '.prl-lab-filters__row'),
       /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/u,
     );
-    assert.equal([...code.matchAll(/grid-column:\s*1\s*\/\s*-1/gu)].length, 1, 'Topic spans in one rule');
+    const topic = rulesNaming(code, '.prl-lab-filters__field:first-child');
+    assert.ok(topic.length >= 2, `read ${topic.length} Topic rules`);
+    const spans = topic.filter((body) => /grid-column:\s*1\s*\/\s*-1/u.test(body));
+    assert.equal(spans.length, 1, 'Topic spans in one rule');
     assert.match(
       rule(mediaBlock('width < 80em'), '.prl-lab-filters__field:first-child'),
       /grid-column:\s*1\s*\/\s*-1/u,
