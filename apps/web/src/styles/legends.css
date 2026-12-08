@@ -556,10 +556,7 @@
   gap: var(--prl-space-7);
 }
 
-/**
- * Three-up, the sections share two rows (heading, body) so the lists start on one line, and headings
- * balance so a two-line one breaks evenly.
- */
+/* The sections share a heading row and a body row so the lists start on one line. */
 @media (min-width: 80em) {
   .prl-legend-trio {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -568,10 +565,6 @@
   .prl-legend-trio > .prl-legend-section {
     grid-row: span 2;
     grid-template-rows: subgrid;
-  }
-
-  .prl-legend-trio h2 {
-    text-wrap: balance;
   }
 }
 
