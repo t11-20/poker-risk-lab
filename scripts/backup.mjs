@@ -2028,8 +2028,10 @@ async function commandPrune(options, _ctx, material, directory) {
     for (const offence of offences) {
       const path = join(directory.path, offence.name);
       if (offence.kept) {
+        // The body's id can copy a real backup's; the file name is what the detail line points at.
+        const owner = manifestFileId(basename(offence.manifestPath));
         cross(
-          `kept ${offence.id} names a file that ${offence.reason}: ${offence.name}`,
+          `kept ${owner} names a file that ${offence.reason}: ${offence.name}`,
           `check ${path}, named by ${offence.manifestPath}`,
         );
       } else {

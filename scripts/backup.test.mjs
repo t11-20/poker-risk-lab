@@ -1489,6 +1489,26 @@ describe('prune archive ownership', () => {
       }
     });
 
+    // An unsigned manifest whose body copies the newest id is kept with it; the headline must name the file.
+    it(`names a kept manifest by its file name, not its body's id (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [older, newer] = createPrunePair(box);
+        await symlink(dumpOf(older), join(box.dir, 'junk.dump.enc'));
+        await writePruneManifest(box, { ...newer, files: [{ name: 'junk.dump.enc' }] }, 'junk.manifest.json');
+
+        const verdict = await assertLinksRefused(
+          box,
+          [{ backup: { id: 'junk' }, name: 'junk.dump.enc', kind: 'a symbolic link', kept: true }],
+          flags,
+        );
+        assert.ok(verdict.includes('kept junk names a file that is a symbolic link'), verdict);
+        assert.ok(!verdict.includes(`kept ${newer.id} names`), verdict);
+      } finally {
+        await box.cleanup();
+      }
+    });
+
     it(`refuses a deletable dump that is a symbolic link (${flags[0] ?? 'plan'})`, async () => {
       const box = await sandbox();
       try {
