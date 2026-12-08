@@ -564,8 +564,17 @@
 }
 
 .prl-learn-lesson__foot {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  justify-items: start;
+  gap: var(--prl-space-4);
   padding-block-start: var(--prl-space-8);
   border-block-start: var(--prl-hairline);
+}
+
+.prl-learn-lesson__foot > .prl-btn--primary {
+  grid-column: 1 / -1;
 }
 
 /**
@@ -1453,6 +1462,11 @@
 @media (width < 37.5em) {
   .prl-learn-lesson {
     --prl-learn-sheet-x: var(--prl-space-6);
+  }
+
+  .prl-learn-lesson__foot {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
   }
 
   /* Otherwise a short title sat beside its eyebrow and a long one under it, on three like calculators. */
