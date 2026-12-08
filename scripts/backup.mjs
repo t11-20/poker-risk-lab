@@ -829,9 +829,8 @@ export function unsafeArchiveFileNames(backups, kept = []) {
   const offences = [];
   for (const backup of backups) {
     const manifestName = basename(backup.manifestPath);
-    // The manifest body can claim any id, but create gives the payloads and the manifest the same prefix.
+    // The manifest body can claim any id, but create names the payloads after the manifest filename.
     const id = manifestFileId(manifestName);
-    const prefix = `${id}.`;
     // Byte for byte, because rm resolves names through a filesystem that may fold case or normalisation.
     const payloads = new Set([archiveFileName(id, 'database'), archiveFileName(id, 'globals')]);
     const names = new Set([manifestName]);
@@ -841,7 +840,6 @@ export function unsafeArchiveFileNames(backups, kept = []) {
       if (!isPlainArchiveFileName(name)) reason = NON_PLAIN_ARCHIVE_FILE_NAME;
       else if (keptFiles.has(name)) reason = keptFiles.get(name);
       else if (name !== manifestName && deletedManifests.has(name)) reason = "is another backup's manifest";
-      else if (!name.startsWith(prefix)) reason = `does not start with ${prefix}`;
       else if (name !== manifestName && !payloads.has(name)) reason = `is not a file create writes for ${id}`;
       if (reason !== undefined) {
         offences.push({ id: backup.id, name: String(name), manifestPath: backup.manifestPath, reason });

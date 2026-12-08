@@ -1641,7 +1641,7 @@ describe('prune archive ownership', () => {
       await writeFile(join(box.dir, name), 'foreign');
       await addSignedPruneFile(box, { ...older, id: claimedId }, name, `${older.id}.manifest.json`);
 
-      await assertPruneRefused(box, older, name, `does not start with ${older.id}.`);
+      await assertPruneRefused(box, older, name, `is not a file create writes for ${older.id}`);
     } finally {
       await box.cleanup();
     }
