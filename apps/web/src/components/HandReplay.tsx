@@ -27,9 +27,10 @@ import {
   type PokerTableProps,
   pluralise,
 } from '@prl/ui';
-import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { type EndingFrame, replayTableOutcome } from '../lib/hand-ending.ts';
 import type { HandReplay as Replay, ReplayStep } from '../lib/hand-replay.ts';
+import { revealReplayStage, type TimelineSelectionSource } from '../lib/replay-navigation.ts';
 import {
   automaticAside,
   automaticSentence,
@@ -263,6 +264,7 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
   /** The transport row. `Button` takes no ref, so the rescue queries this row's two buttons. */
   const transportRef = useRef<HTMLDivElement | null>(null);
   const replayRef = useRef<HTMLDivElement | null>(null);
+  const pointerStep = useRef<number | null>(null);
   /** Which transport control the reader last pressed, so a scrub from the timeline moves nothing. */
   const pressed = useRef<'previous' | 'next' | null>(null);
 
@@ -289,6 +291,12 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
   // Clamped, because a shorter `steps` could arrive under a stale index.
   const step = replay.steps[Math.min(stepIndex, total - 1)] ?? replay.steps[0];
 
+  useLayoutEffect(() => {
+    if (pointerStep.current === null || pointerStep.current !== step?.index) return;
+    pointerStep.current = null;
+    revealReplayStage(replayRef.current, transportRef.current, window.innerHeight);
+  }, [step?.index]);
+
   if (step === undefined) {
     return (
       <p className="prl-empty">
@@ -311,18 +319,10 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
     .filter((seat) => seat.showedDown && seat.holeCards !== null && seat.seat !== replay.viewerSeat)
     .map((seat) => seat.displayName);
 
-  /**
-   * A marker picked by pointer from under a table scrolled out of view brings the table back, or the
-   * step changes off screen. A key press does not, so the caret it moved stays in view.
-   */
-  const pickStep = (index: number, via: 'key' | 'pointer'): void => {
+  const pickStep = (index: number, via: TimelineSelectionSource): void => {
+    if (index === step.index) return;
+    pointerStep.current = via === 'pointer' ? index : null;
     setStepIndex(index);
-    if (via !== 'pointer') return;
-    const stage = replayRef.current?.querySelector('.prl-replay__stage');
-    if (stage === null || stage === undefined) return;
-    const box = stage.getBoundingClientRect();
-    const seen = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0);
-    if (seen < Math.min(box.height, window.innerHeight) / 2) stage.scrollIntoView({ block: 'start' });
   };
 
   return (

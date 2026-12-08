@@ -13,6 +13,7 @@ import { createElement, type ReactElement } from 'react';
 import { atRuleBodies, ruleValue as value } from '../../../packages/ui/test/support/css-math.ts';
 import { REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
+import { revealReplayStage, timelineClickSource } from '../src/lib/replay-navigation.ts';
 import { importPage, markup } from './page-render.ts';
 
 // After page-render's hooks, which compile the package's `.tsx`.
@@ -207,14 +208,43 @@ describe('the winning-card mark and the dealer button', () => {
 });
 
 describe('a marker picked under an off-screen table', () => {
-  const timeline = readFileSync(join(HERE, '..', 'src', 'components', 'DecisionTimeline.tsx'), 'utf8');
-  const replay = readFileSync(join(HERE, '..', 'src', 'components', 'HandReplay.tsx'), 'utf8');
+  it('requires a pointer click count for pointer activation', () => {
+    assert.equal(timelineClickSource(0), 'key');
+    assert.equal(timelineClickSource(1), 'pointer');
+    assert.equal(timelineClickSource(2), 'pointer');
+  });
 
-  it('tells a pointer pick from a key press, so only the pick scrolls (REGRESSION)', () => {
-    // At 390 the timeline sits under the table, and a tapped marker changed a table 1,100px above.
-    assert.match(timeline, /onClick=\{\(\) => onSelect\(marker\.index, 'pointer'\)\}/u);
-    assert.match(timeline, /onSelect\(clamped, 'key'\);/u);
-    assert.match(replay, /if \(via !== 'pointer'\) return;[\s\S]*?scrollIntoView\(\{ block: 'start' \}\)/u);
-    assert.match(replay, /onSelect=\{pickStep\}/u);
+  function measureReveal(top: number, height: number) {
+    const calls: { target: string; options: ScrollIntoViewOptions }[] = [];
+    const stage = {
+      getBoundingClientRect: () => ({ top, bottom: top + height, height }),
+      style: { scrollMarginBlockStart: '' },
+      scrollIntoView(options: ScrollIntoViewOptions) {
+        calls.push({ target: 'stage', options });
+      },
+    };
+    const replay = {
+      querySelector: (selector: string) => (selector === '.prl-replay__stage' ? stage : null),
+      scrollIntoView(options: ScrollIntoViewOptions) {
+        calls.push({ target: 'replay', options });
+      },
+    } as unknown as HTMLElement;
+    const transport = { getBoundingClientRect: () => ({ height: 72 }) } as HTMLElement;
+    revealReplayStage(replay, transport, 800);
+    return { calls, margin: stage.style.scrollMarginBlockStart };
+  }
+
+  it('scrolls the stage and clears the transport when less than half the stage is visible', () => {
+    assert.deepEqual(measureReveal(-201, 400), {
+      calls: [{ target: 'stage', options: { block: 'start' } }],
+      margin: '72px',
+    });
+    assert.equal(measureReveal(801, 400).calls.length, 1);
+  });
+
+  it('keeps the page still when at least half the available stage is visible', () => {
+    assert.deepEqual(measureReveal(-200, 400), { calls: [], margin: '' });
+    assert.deepEqual(measureReveal(400, 1_000), { calls: [], margin: '' });
+    assert.deepEqual(measureReveal(50, 400), { calls: [], margin: '' });
   });
 });
