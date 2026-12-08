@@ -2055,7 +2055,8 @@ p.prl-seat__status {
     grid-template-columns: var(--prl-seat-w) minmax(0, 1fr) var(--prl-seat-w);
     /* A floor on the two middle rows, so the felt keeps an oval's height when every seat is short. */
     grid-template-rows: auto repeat(2, minmax(var(--prl-space-13), auto)) auto;
-    row-gap: var(--prl-space-4);
+    /* Over twice the disc-to-plate gap, or a side seat's disc sits 12px from either plate. */
+    row-gap: var(--prl-space-9);
   }
 
   .prl-table__field .prl-seat {

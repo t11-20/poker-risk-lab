@@ -56,6 +56,7 @@ function value(sheet: string, selector: string, property: string): string | unde
 }
 
 const NARROW = '@media (width < 20em)';
+const LANDSCAPE = '@container prl-table (min-width: 42rem)';
 
 describe('the viewer plate (play-04)', () => {
   it('has the opponents 9rem floor as a length, not 100% of an auto track sized by the disc', () => {
@@ -71,5 +72,13 @@ describe('the viewer plate (play-04)', () => {
       value(block(css, NARROW), '.prl-seat--self .prl-seat__plate', 'min-inline-size'),
       'min(100%, calc(var(--prl-space-16) - var(--prl-space-6)))',
     );
+  });
+});
+
+describe('the landscape field (play-05)', () => {
+  it('spaces the seat rows wider than the 12px between a disc and its own plate', () => {
+    // At 8px a side seat's disc sat 12px under the plate above and 12px over its own.
+    assert.equal(value(block(css, LANDSCAPE), '.prl-table__field', 'row-gap'), 'var(--prl-space-9)');
+    assert.equal(value(css, '.prl-seat', 'gap'), 'var(--prl-space-5)');
   });
 });
