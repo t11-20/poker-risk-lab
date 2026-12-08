@@ -63,7 +63,9 @@ function glance(state: ReportState): Glance {
     equity: {
       glyph: inner(equity, 'method'),
       name: /<span class="prl-visually-hidden">, ([^<]*)<\/span>/u.exec(equity)?.[1] ?? null,
-      interval: inner(equity, 'interval'),
+      interval:
+        /<span class="prl-spot-editor__glance-interval"> ?<span>([^<]*)<\/span><\/span>/u.exec(equity)?.[1] ??
+        null,
     },
     state: /<span class="prl-spot-editor__glance-state">([^<]*)<\/span>/u.exec(html)?.[1] ?? null,
     kind: /data-state="([^"]*)"/u.exec(html)?.[1] ?? null,

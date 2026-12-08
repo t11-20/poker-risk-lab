@@ -94,6 +94,21 @@ describe('where the figures sit', () => {
     assert.match(strip, /href=\{`#\$\{NUMBERS_ID\}`\}/u);
   });
 
+  it('lets a sampled interval wrap onto its own line, whole, while the rest of a figure never wraps', () => {
+    const rule = (selector: string): string =>
+      new RegExp(`\\n${selector.replaceAll('.', '\\.')} \\{([^}]*)\\}`, 'u').exec(css)?.[1] ?? '';
+    assert.match(
+      rule('.prl-spot-editor__glance-figure,\n.prl-spot-editor__glance-state'),
+      /white-space: nowrap;/u,
+    );
+    assert.match(rule('.prl-spot-editor__glance-interval'), /white-space: normal;/u);
+    assert.match(rule('.prl-spot-editor__glance-interval > span'), /white-space: nowrap;/u);
+    assert.match(
+      strip,
+      /<span className="prl-spot-editor__glance-interval">\s*\{' '\}\s*<span>\{figure\.interval\}/u,
+    );
+  });
+
   it('sticks under the one-row header on an opaque ground, from 20em only (REGRESSION)', () => {
     const wide = /@media \(min-width: 20em\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
     const glance = /\.prl-spot-editor__glance \{([^}]*)\}/u.exec(wide)?.[1] ?? '';

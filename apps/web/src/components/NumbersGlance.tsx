@@ -34,7 +34,10 @@ export function NumbersGlance({ state }: { readonly state: ReportState }): React
               <span className="prl-spot-editor__glance-value">{` ${figure.value}`}</span>
             )}
             {figure.interval === undefined ? null : (
-              <span className="prl-spot-editor__glance-interval">{` ${figure.interval}`}</span>
+              <span className="prl-spot-editor__glance-interval">
+                {' '}
+                <span>{figure.interval}</span>
+              </span>
             )}
             {figure.method === undefined ? null : (
               <span className="prl-visually-hidden">{`, ${METHOD_CHIP[figure.method].label}`}</span>
