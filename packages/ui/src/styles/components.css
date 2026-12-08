@@ -273,8 +273,11 @@
   gap: var(--prl-space-4);
 }
 
+/** The face is set here, not by the tag: base.css condenses only h1 and h2, so an h3 title came out wide. */
 .prl-panel__title {
   margin: 0;
+  font-family: var(--prl-font-display);
+  font-stretch: var(--prl-stretch-display);
   font-size: var(--prl-type-heading);
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-display-3);
