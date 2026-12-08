@@ -26,9 +26,9 @@ import {
   formatChips,
   HandGlance,
   latestAction,
+  type NetBySeat,
   type PlayerView,
   PokerTable,
-  type SeatResults,
   type StyleWithVars,
   streetSummary,
   type TableAction,
@@ -87,8 +87,8 @@ export interface TableStageProps {
   readonly turnAnnouncement?: string;
   readonly highlightedCards?: readonly number[];
   readonly highlightLabel?: string;
-  /** Only for a view whose `result` is null. A live table's plates read the awards from the view. */
-  readonly seatResults?: SeatResults;
+  /** Only for a view whose `result` is null. A live table's plates read the nets from the view. */
+  readonly netBySeat?: NetBySeat;
   readonly summary?: readonly string[];
   readonly errorMessage?: string;
   /** What the reader's first press will do, shown in the `idle` status. */
@@ -248,7 +248,7 @@ interface TableRegionProps {
   readonly seatNames: Readonly<Record<number, string>> | undefined;
   readonly highlightedCards: readonly number[] | undefined;
   readonly highlightLabel: string | undefined;
-  readonly seatResults: SeatResults | undefined;
+  readonly netBySeat: NetBySeat | undefined;
   readonly announcement: string;
   readonly summary: readonly string[] | undefined;
   readonly errorMessage: string | undefined;
@@ -258,7 +258,7 @@ interface TableRegionProps {
 
 /** The table, or the empty state, the skeleton or the error that stands in for it. Exactly one. */
 function TableRegion(props: TableRegionProps): ReactElement {
-  const { status, view, turn, seatNames, highlightedCards, highlightLabel, seatResults } = props;
+  const { status, view, turn, seatNames, highlightedCards, highlightLabel, netBySeat } = props;
   const { announcement, summary, errorMessage, idleMessage, reviewHref } = props;
   const hasSummary = status === 'complete' && summary !== undefined && summary.length > 0;
 
@@ -295,7 +295,7 @@ function TableRegion(props: TableRegionProps): ReactElement {
           {...(seatNames === undefined ? {} : { seatNames })}
           {...(highlightedCards === undefined ? {} : { highlightedCards })}
           {...(highlightLabel === undefined ? {} : { highlightLabel })}
-          {...(seatResults === undefined ? {} : { seatResults })}
+          {...(netBySeat === undefined ? {} : { netBySeat })}
           turn={turn}
           showLastActions
         />
@@ -721,7 +721,7 @@ export function TableStage(props: TableStageProps): ReactElement {
           seatNames={seatNames}
           highlightedCards={highlightedCards}
           highlightLabel={highlightLabel}
-          seatResults={props.seatResults}
+          netBySeat={props.netBySeat}
           announcement={spoken}
           summary={summary}
           errorMessage={errorMessage}

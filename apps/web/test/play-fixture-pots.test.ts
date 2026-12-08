@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import type { ReactElement } from 'react';
+import { importPage, markup } from './page-render.ts';
 
 // Read as text, because `src/fixtures/table.ts` pulls in `@prl/ui`'s `.tsx`, which Node cannot load.
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -131,7 +133,7 @@ describe('the completed-hand fixture shows the stacks the hand settled to', () =
   });
 });
 
-describe('the completed-hand fixture tells its plates who won', () => {
+describe('the completed-hand fixture tells its plates each seat’s net', () => {
   const awards = /const COMPLETED_HAND_AWARDS = \[([\s\S]*?)\] as const;/u.exec(SOURCE)?.[1] ?? '';
   const paid = [...awards.matchAll(/potIndex: (\d+), seat: (\d+), amount: (\d+)/gu)].map((m) =>
     [m[1], m[2], m[3]].map(Number),
@@ -146,8 +148,30 @@ describe('the completed-hand fixture tells its plates who won', () => {
     assert.match(SOURCE, /Side pot, 600 units: three queens, the balanced bot/u);
   });
 
-  it('passes those results to the table, whose fixture view carries no result of its own', () => {
-    const page = readFileSync(join(HERE, '..', 'src', 'app', 'play', 'page.tsx'), 'utf8');
-    assert.match(page, /seatResults: COMPLETED_HAND_SEAT_RESULTS/u);
+  it('works each seat’s net from those awards, less what it put in', async () => {
+    const { COMPLETED_HAND_NET_BY_SEAT } = await importPage<{
+      COMPLETED_HAND_NET_BY_SEAT: Readonly<Record<number, number>>;
+    }>('../src/fixtures/table.ts');
+    assert.deepEqual(COMPLETED_HAND_NET_BY_SEAT, { 0: 605, 1: 0, 2: 0, 3: 0, 4: -600, 5: -5 });
+  });
+
+  it('shows them on the plates of /play?state=complete, and folded where a seat folded', async () => {
+    const { default: PlayPage } = await importPage<{
+      default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
+    }>('../src/app/play/page.tsx');
+    const html = markup(await PlayPage({ searchParams: Promise.resolve({ state: 'complete' }) }));
+    const plates = [
+      ...html.matchAll(
+        /<p class="prl-seat__name">([^<]*)[\s\S]*?<p class="prl-seat__status"[^>]*>([^<]*)</gu,
+      ),
+    ].map((match) => [match[1], match[2]]);
+    assert.deepEqual(Object.fromEntries(plates), {
+      'Tight-passive bot': 'folded',
+      'Loose-aggressive bot': 'folded',
+      'Balanced bot': 'broke even',
+      'Calling-station bot': 'lost 600',
+      'Nit bot': 'folded',
+      You: 'gained 605',
+    });
   });
 });

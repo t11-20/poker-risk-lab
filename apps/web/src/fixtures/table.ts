@@ -15,7 +15,7 @@
 
 import type { CoachReport } from '@prl/contracts';
 import type { TurnClock } from '@prl/ui';
-import { type PlayerView, parseCardText, type SeatResults, seatResultsFromPots } from '@prl/ui';
+import { type NetBySeat, type PlayerView, parseCardText } from '@prl/ui';
 
 /** Which fixture a request asked for. `decision` is the default and the interesting one. */
 export const TABLE_STATES = ['decision', 'loading', 'error', 'complete'] as const;
@@ -551,25 +551,19 @@ export const COMPLETED_HAND_SUMMARY: readonly string[] = [
 
 export const COMPLETED_HAND_HIGHLIGHT: readonly number[] = HERO_BEST_FIVE;
 
-/**
- * The two awards the summary above states, and each seat's net, worked from them as the engine's `settle`
- * does: what it won less its `committedTotal`. Not a `HandResult`, which would need a fabricated reveal.
- */
+/** The two awards the summary above states. Not a `HandResult`, which would need a fabricated reveal. */
 const COMPLETED_HAND_AWARDS = [
   { potIndex: 0, seat: 0, amount: 905 },
   { potIndex: 1, seat: 3, amount: 600 },
 ] as const;
 
-export const COMPLETED_HAND_SEAT_RESULTS: SeatResults = seatResultsFromPots({
-  pots: COMPLETED_HAND_VIEW.pots,
-  awards: COMPLETED_HAND_AWARDS,
-  netBySeat: Object.fromEntries(
-    COMPLETED_HAND_VIEW.seats.map((seat) => {
-      const won = COMPLETED_HAND_AWARDS.filter((award) => award.seat === seat.seat);
-      return [seat.seat, won.reduce((sum, award) => sum + award.amount, 0) - seat.committedTotal];
-    }),
-  ),
-});
+/** Each seat's net, worked from those awards as the engine's `settle` does: won less `committedTotal`. */
+export const COMPLETED_HAND_NET_BY_SEAT: NetBySeat = Object.fromEntries(
+  COMPLETED_HAND_VIEW.seats.map((seat) => {
+    const won = COMPLETED_HAND_AWARDS.filter((award) => award.seat === seat.seat);
+    return [seat.seat, won.reduce((sum, award) => sum + award.amount, 0) - seat.committedTotal];
+  }),
+);
 
 /** Announced politely by the table's one live region when the completed view arrives. */
 export const COMPLETED_HAND_ANNOUNCEMENT =

@@ -8,9 +8,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { HandReviewResponse } from '@prl/contracts';
+import { netWord } from '../../../packages/ui/src/net-words.ts';
 import { REVIEW_HAND_FOLDED, REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
-import { netWord } from '../src/lib/net-words.ts';
 import { decisionCount, stepCounter } from '../src/lib/replay-steps.ts';
 
 const read = (path: string): string => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
@@ -97,6 +97,7 @@ describe('a net of zero is said in words', () => {
     for (const path of ['app/review/page.tsx', 'app/review/[handId]/page.tsx', 'components/HandReplay.tsx']) {
       const source = read(path);
       assert.match(source, /\{netWord\(net\)\}/u, path);
+      assert.match(source, /import \{[^}]*\bnetWord\b[^}]*\} from '@prl\/ui';/u, path);
       assert.doesNotMatch(source, /: 'level'/u, `${path} still writes its own word for zero`);
     }
   });

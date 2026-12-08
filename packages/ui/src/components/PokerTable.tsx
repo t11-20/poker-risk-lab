@@ -12,8 +12,8 @@ import type { ReactElement } from 'react';
 import { listCardNames } from '../cards.ts';
 import { cx } from '../cx.ts';
 import { formatChips, formatIndex, formatUnits } from '../format.ts';
+import type { NetBySeat } from '../net-words.ts';
 import { lastActionsThisStreet } from '../seat-actions.ts';
-import { type SeatResults, seatResultsFromPots } from '../seat-results.ts';
 import type { PlayerView, PotLayer, SeatView, Street } from '../view-types.ts';
 import { CardRow } from './CardRow.tsx';
 import { PotDisplay } from './PotDisplay.tsx';
@@ -41,10 +41,10 @@ export interface PokerTableProps {
    */
   readonly terminalOutcome?: TableTerminalOutcome;
   /**
-   * What a settled hand did to each seat, keyed by chair. Omit it on a live table, which reads the
-   * awards from `view.result`; a replay or fixture, whose result is null, passes what it knows.
+   * Each seat's net for a settled hand. Omit it on a live table, which reads `view.result`; a replay or
+   * fixture, whose result is null, passes the nets it has.
    */
-  readonly seatResults?: SeatResults;
+  readonly netBySeat?: NetBySeat;
   readonly className?: string;
 }
 
@@ -181,10 +181,10 @@ function potLabel(view: PlayerView, outcome: TableTerminalOutcome | null): strin
   return outcome === 'interrupted' ? 'Pot returned' : 'Pot paid out';
 }
 
-function settledResults(view: PlayerView, given: SeatResults | undefined): SeatResults {
+/** Nets, not awards: an award counts a raiser's own uncalled chips, so a +15 fold-out read "won 115". */
+function settledNets(view: PlayerView, given: NetBySeat | undefined): NetBySeat {
   if (view.street !== 'complete') return {};
-  if (given !== undefined) return given;
-  return view.result === null ? {} : seatResultsFromPots(view.result);
+  return given ?? view.result?.netBySeat ?? {};
 }
 
 /** By position, the name the plates use. Found by chair: the view lists only dealt-in seats. */
@@ -199,7 +199,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
   const { view, title, seatNames, highlightedCards, highlightLabel, terminalOutcome } = props;
   const { turn = null, className, showLastActions = false } = props;
   const lastActions = showLastActions ? lastActionsThisStreet(view) : {};
-  const results = settledResults(view, props.seatResults);
+  const nets = settledNets(view, props.netBySeat);
 
   const seats = rotateToViewer(view.seats, view.viewerSeat);
   const heading = title ?? `Hand ${formatChips(view.handNumber)}`;
@@ -286,7 +286,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
                 ringCount={seats.length}
                 turn={seat.isToAct ? turn : null}
                 lastAction={lastActions[seat.seat] ?? null}
-                result={results[seat.seat] ?? null}
+                net={nets[seat.seat] ?? null}
                 {...highlightProps}
                 as="li"
               />
@@ -304,7 +304,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
               ringCount={seats.length}
               turn={hero.isToAct ? turn : null}
               lastAction={lastActions[hero.seat] ?? null}
-              result={results[hero.seat] ?? null}
+              net={nets[hero.seat] ?? null}
               {...highlightProps}
               as="div"
             />

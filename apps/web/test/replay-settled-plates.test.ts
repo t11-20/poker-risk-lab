@@ -1,51 +1,83 @@
 /**
- * The replay's settled frame tells each plate its net. `HandReplay.tsx` imports `@prl/ui`, which this
- * runner cannot load, so its wiring is read from source; `seatResultsFromNets` is tested in packages/ui.
+ * The replay's settled frame tells each plate its net, from the record's `seats[].net`, keyed by the same
+ * chair as the replay's view. Rendered at a chosen step, because a server render opens on a decision.
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
+import type { HandReviewResponse } from '@prl/contracts';
+import { createElement, type ReactElement } from 'react';
+import { REVIEW_HAND_FOLDED, REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { replayTableOutcome } from '../src/lib/hand-ending.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
+import { importPage, markup } from './page-render.ts';
 
-const SOURCE = readFileSync(new URL('../src/components/HandReplay.tsx', import.meta.url), 'utf8');
+interface ReplayProps {
+  readonly review: HandReviewResponse;
+  readonly replay: ReturnType<typeof buildHandReplay>;
+  readonly initialStepIndex?: number;
+}
+
+const { HandReplay } = await importPage<{ HandReplay: (props: ReplayProps) => ReactElement }>(
+  '../src/components/HandReplay.tsx',
+);
+
+/** Each plate's name with its status line, so the result panel's own net words cannot pass for them. */
+function plates(
+  review: HandReviewResponse,
+  step: (replay: ReplayProps['replay']) => number,
+): Readonly<Record<string, string>> {
+  const replay = buildHandReplay(review);
+  const html = markup(createElement(HandReplay, { review, replay, initialStepIndex: step(replay) }));
+  const found = [
+    ...html.matchAll(/<p class="prl-seat__name">([^<]*)[\s\S]*?<p class="prl-seat__status"[^>]*>([^<]*)</gu),
+  ];
+  assert.equal(found.length, review.seats.length, 'every seat has a plate');
+  return Object.fromEntries(found.map((match) => [match[1] ?? '', match[2] ?? '']));
+}
+
+const last = (replay: ReplayProps['replay']): number => replay.steps.length - 1;
+const NET_WORDS = /gained|lost|broke even/u;
 
 describe('the replay’s settled plates', () => {
-  it('word the record’s nets as nets, because a replay has no awards to say "won" from', () => {
-    assert.match(
-      SOURCE,
-      /seatResultsFromNets\(Object\.fromEntries\(review\.seats\.map\(\(seat\) => \[seat\.seat, seat\.net\]\)\)\)/u,
-    );
-    assert.doesNotMatch(SOURCE, /seatResultsFromPots/u);
+  it('say each seat still in its net, and folded for one that folded', () => {
+    assert.deepEqual(plates(REVIEW_HAND_SHOWDOWN, last), {
+      Ledger: 'folded',
+      Quartile: 'lost 755',
+      You: 'gained 765',
+    });
   });
 
-  it('give them only on the terminal frame of a hand that settled, never an interrupted one', () => {
-    assert.match(
-      SOURCE,
-      /const seatResults =\s*tableOutcome === null \|\| tableOutcome === 'interrupted'\s*\? undefined/u,
-    );
-    assert.match(
-      SOURCE,
-      /const tableOutcome = step\.decision === null \? replayTableOutcome\(replay\) : null;/u,
-    );
-    assert.match(SOURCE, /\{\.\.\.\(seatResults === undefined \? \{\} : \{ seatResults \}\)\}/u);
+  it('say the net of a hand everybody else folded', () => {
+    assert.deepEqual(plates(REVIEW_HAND_FOLDED, last), {
+      Ledger: 'folded',
+      Quartile: 'folded',
+      You: 'gained 30',
+    });
   });
-});
 
-describe('the settled frame the replay builds', () => {
-  it('is complete, with the seats still in the hand as active or all in, so the plates take a net', () => {
-    const replay = buildHandReplay(REVIEW_HAND_SHOWDOWN);
-    const last = replay.steps.at(-1);
-    assert.ok(last !== undefined && last.decision === null, 'the replay has no terminal frame');
-    assert.equal(last.view.street, 'complete');
-    assert.equal(last.view.result, null);
-    assert.notEqual(replayTableOutcome(replay), 'interrupted');
-    const showed = REVIEW_HAND_SHOWDOWN.seats.filter((seat) => seat.showedDown).map((seat) => seat.seat);
-    assert.ok(showed.length >= 2, 'the fixture must reach a showdown');
-    for (const seat of last.view.seats.filter((candidate) => showed.includes(candidate.seat))) {
-      assert.ok(['active', 'allIn'].includes(seat.status), `seat ${seat.seat} is ${seat.status}`);
-    }
+  it('keep the record’s chairs: a net moved to another seat moves on the plates', () => {
+    const swapped: HandReviewResponse = {
+      ...REVIEW_HAND_SHOWDOWN,
+      seats: REVIEW_HAND_SHOWDOWN.seats.map((seat) =>
+        seat.displayName === 'Quartile' ? { ...seat, net: 0 } : seat,
+      ),
+    };
+    assert.equal(plates(swapped, last).Quartile, 'broke even');
+  });
+
+  it('say no net on a frame before the end', () => {
+    const lines = plates(REVIEW_HAND_SHOWDOWN, (replay) => last(replay) - 1);
+    assert.ok(!Object.values(lines).some((line) => NET_WORDS.test(line)), JSON.stringify(lines));
+  });
+
+  it('say no net on the end of an interrupted hand, which settled nothing', () => {
+    const interrupted: HandReviewResponse = {
+      ...REVIEW_HAND_FOLDED,
+      hand: { ...REVIEW_HAND_FOLDED.hand, endedByFold: false, interrupted: true },
+    };
+    assert.equal(replayTableOutcome(buildHandReplay(interrupted)), 'interrupted');
+    const lines = plates(interrupted, last);
+    assert.ok(!Object.values(lines).some((line) => NET_WORDS.test(line)), JSON.stringify(lines));
   });
 });
