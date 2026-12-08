@@ -324,6 +324,23 @@ describe('the phase a finished hand ended on', () => {
     assert.match(showdownWithoutResult, />Showdown</u);
   });
 
+  it('takes the explicit ending over the one the result payload implies', async () => {
+    const showdown = await table({
+      view: view('complete', { result: uncontested }),
+      terminalOutcome: 'showdown',
+    });
+    assert.equal(currentStep(showdown), 'showdown');
+    assert.match(showdown, />Showdown</u);
+    assert.doesNotMatch(showdown, />No showdown</u);
+
+    const interrupted = await table({
+      view: view('complete', { result: uncontested }),
+      terminalOutcome: 'interrupted',
+    });
+    assert.match(interrupted, />Interrupted</u);
+    assert.match(interrupted, />Pot returned</u);
+  });
+
   it('keeps the established showdown fallback for a complete view whose caller supplies no ending', async () => {
     const markup = await table({ view: view('complete') });
     assert.equal(currentStep(markup), 'showdown');
