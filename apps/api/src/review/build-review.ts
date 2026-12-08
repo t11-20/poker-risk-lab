@@ -22,7 +22,9 @@ import type {
   HandReviewResponse,
   HandReviewSeat,
   HandSummary,
+  SettledResult,
 } from '@prl/contracts';
+import { showdownWinners } from '@prl/contracts';
 import type {
   Action,
   Card,
@@ -427,6 +429,36 @@ function endedByFold(result: unknown): boolean {
 export function wasInterrupted(result: unknown): boolean {
   const record = asRecord(result);
   return record !== null && record['abandoned'] === true;
+}
+
+/** Null for anything but a settled result's shape; an erased learner's null `playerId` is not read. */
+function settledResultFromJson(value: unknown): SettledResult | null {
+  const record = asRecord(value);
+  if (record === null || typeof record['endedByFold'] !== 'boolean') return null;
+  const pots: SettledResult['pots'][number][] = [];
+  for (const entry of Array.isArray(record['pots']) ? record['pots'] : []) {
+    const pot = asRecord(entry);
+    const index = pot === null ? null : asInteger(pot['index']);
+    const eligible = pot === null ? null : pot['eligibleSeats'];
+    if (index === null || !Array.isArray(eligible)) return null;
+    const eligibleSeats = eligible.map(asInteger);
+    if (eligibleSeats.some((seat) => seat === null)) return null;
+    pots.push({ index, eligibleSeats: eligibleSeats as number[] });
+  }
+  const awards: SettledResult['awards'][number][] = [];
+  for (const entry of Array.isArray(record['awards']) ? record['awards'] : []) {
+    const award = asRecord(entry);
+    const potIndex = award === null ? null : asInteger(award['potIndex']);
+    const seat = award === null ? null : asInteger(award['seat']);
+    if (potIndex === null || seat === null) return null;
+    awards.push({ potIndex, seat });
+  }
+  return { endedByFold: record['endedByFold'], abandoned: wasInterrupted(value), pots, awards };
+}
+
+function winnersOf(result: unknown): readonly number[] {
+  const settled = settledResultFromJson(result);
+  return settled === null ? [] : showdownWinners(settled);
 }
 
 export interface HandSummaryInput {
@@ -1362,6 +1394,7 @@ function planHandReview(input: BuildHandReviewInput, options: BuildHandReviewOpt
       reveal: revealCheck.reveal,
       verification: revealCheck.verification,
       seats: seats.map((seat) => toResponseSeat(seat)),
+      showdownWinners: winnersOf(hand.result),
       decisions: [...decisions],
     }),
   };

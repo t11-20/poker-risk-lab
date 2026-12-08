@@ -141,7 +141,26 @@ const orThrown = (compute) => {
   }
 };
 
+// A contested main pot, a one-seat pot of uncalled chips, a fold-out and an interrupted hand.
+const SETTLED = [false, true].flatMap((endedByFold) =>
+  [false, true].map((abandoned) => ({
+    endedByFold,
+    abandoned,
+    pots: [
+      { index: 0, eligibleSeats: [0, 1] },
+      { index: 1, eligibleSeats: [2] },
+    ],
+    awards: [
+      { potIndex: 0, seat: 1 },
+      { potIndex: 1, seat: 2 },
+    ],
+  })),
+);
+
 const DIST_PROBES = {
+  '@prl/contracts': {
+    showdownWinners: (contracts) => SETTLED.map((result) => contracts.showdownWinners(result)),
+  },
   '@prl/poker-math': {
     buildCoachReport: (math) => math.buildCoachReport(PROBE),
     deriveLegalActions: (math) => PROBE_SPOTS.map((spot) => math.deriveLegalActions(spot)),
@@ -285,6 +304,19 @@ const reviewSeatRows = (review) =>
     showed_down: seat.showedDown,
   }));
 
+// One contested pot between the seats that showed, paid to the fixture's own winners.
+const storedResult = (review) => ({
+  endedByFold: review.hand.endedByFold,
+  pots: [
+    {
+      index: 0,
+      amount: review.hand.potTotal,
+      eligibleSeats: review.seats.filter((seat) => seat.showedDown).map((seat) => seat.seat),
+    },
+  ],
+  awards: review.showdownWinners.map((seat) => ({ potIndex: 0, seat })),
+});
+
 const rebuildReview = (review) =>
   buildHandReview(
     {
@@ -293,7 +325,7 @@ const rebuildReview = (review) =>
         room_id: review.hand.roomId,
         hand_number: review.hand.handNumber,
         board: [...review.hand.board],
-        result: { endedByFold: review.hand.endedByFold, pots: [{ amount: review.hand.potTotal }] },
+        result: storedResult(review),
         started_at: review.hand.startedAt,
         completed_at: review.hand.completedAt,
         button_seat: REVIEW_BUTTON_SEAT,

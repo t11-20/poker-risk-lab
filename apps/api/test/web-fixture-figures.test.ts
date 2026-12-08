@@ -136,6 +136,19 @@ function reviewSeatRows(review: HandReviewResponse): readonly HandSeatRow[] {
   }));
 }
 
+/**
+ * One contested pot between the seats that showed, paid to the fixture's own winners. Circular for
+ * `showdownWinners`, which review-showdown-winners.test.ts proves on engine-settled results instead.
+ */
+function storedResult(review: HandReviewResponse): unknown {
+  const shown = review.seats.filter((seat) => seat.showedDown).map((seat) => seat.seat);
+  return {
+    endedByFold: review.hand.endedByFold,
+    pots: [{ index: 0, amount: review.hand.potTotal, eligibleSeats: shown }],
+    awards: review.showdownWinners.map((seat) => ({ potIndex: 0, seat })),
+  };
+}
+
 function rebuildReview(review: HandReviewResponse): HandReviewResponse {
   const rebuilt = buildHandReview(
     {
@@ -144,7 +157,7 @@ function rebuildReview(review: HandReviewResponse): HandReviewResponse {
         room_id: review.hand.roomId,
         hand_number: review.hand.handNumber,
         board: [...review.hand.board],
-        result: { endedByFold: review.hand.endedByFold, pots: [{ amount: review.hand.potTotal }] },
+        result: storedResult(review),
         started_at: review.hand.startedAt,
         completed_at: review.hand.completedAt,
         button_seat: REVIEW_BUTTON_SEAT,
