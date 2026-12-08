@@ -186,7 +186,7 @@ describe('prerequisite rows', () => {
       assert.match(links, /\.map\(\(prerequisite\) => \(\s*<Link/u);
       assert.doesNotMatch(links, /','|", "|\{' '\}/u);
     }
-    const gap = /column-gap: (var\(--prl-space-\d+\));/u.exec(
+    const gap = /gap: var\(--prl-space-\d+\) (var\(--prl-space-\d+\));/u.exec(
       rule(learnCss, '.prl-learn-prereq__links'),
     )?.[1];
     assert.ok(gap !== undefined && lengthPx(gap) >= 8, 'adjacent prerequisite titles touch');
@@ -626,24 +626,40 @@ describe('the legal pages’ layout', () => {
 
 describe('the age check’s one way forward', () => {
   const legalCss = style('legal.css');
+  const gateOn = readAgeGateConfig({ PRL_AGE_GATE: 'on', PRL_AGE_GATE_MINIMUM_AGE: '18' });
   const screens = {
     off: markup(createElement(AgeGate, { config: readAgeGateConfig({}), returnPath: '/', declined: false })),
+    question: markup(createElement(AgeGate, { config: gateOn, returnPath: '/', declined: false })),
     declined: markup(
       createElement(AgeGate, {
-        config: readAgeGateConfig({ PRL_AGE_GATE: 'on', PRL_AGE_GATE_MINIMUM_AGE: '18' }),
+        config: gateOn,
         returnPath: '/',
         declined: true,
       }),
     ),
   };
 
-  for (const [name, html] of Object.entries(screens)) {
-    it(`leads a button row with its text link, so the row's pull applies (${name})`, () => {
-      const rows = [...html.matchAll(/<p class="([^"]*)">(<a [^>]*class="prl-gate__link")/gu)];
-      assert.ok(rows.length > 0, 'no paragraph leads with a gate link');
-      for (const [, className] of rows) assert.equal(className, 'prl-btn-row');
-    });
-  }
+  it("leads a button row with its text link, so the row's pull applies (declined)", () => {
+    const rows = [...screens.declined.matchAll(/<p class="([^"]*)">(<a [^>]*class="prl-gate__link")/gu)];
+    assert.ok(rows.length > 0, 'no paragraph leads with a gate link');
+    for (const [, className] of rows) assert.equal(className, 'prl-btn-row');
+  });
+
+  it('leads with "Carry on" as the primary button when the gate is off (REGRESSION)', () => {
+    const row = /<p class="prl-btn-row">(<a [^>]*>[^<]*<\/a>)/u.exec(screens.off)?.[1] ?? '';
+    assert.match(row, /class="prl-btn prl-btn--primary prl-btn--md"/u);
+    assert.match(row, />Carry on</u);
+  });
+
+  it('gives both answers on the gate-on question the same emphasis and target size', () => {
+    const form = /<form[^>]*class="prl-gate__form"[^>]*>(.*?)<\/form>/u.exec(screens.question)?.[1] ?? '';
+    assert.match(form, /<button[^>]*class="prl-btn prl-btn--secondary prl-btn--md"[^>]*>I am 18 or older/u);
+    assert.match(form, /<a[^>]*class="prl-gate__link"[^>]*>I am under 18<\/a>/u);
+    assert.doesNotMatch(form, /\bprl-btn--primary\b/u);
+    const link = rule(legalCss, '.prl-gate__link');
+    assert.match(link, /min-height: var\(--prl-target-min\);/u);
+    assert.match(link, /font-weight: var\(--prl-weight-medium\);/u);
+  });
 
   it('pulls the row out by the link’s own padding, so its text meets the prose', () => {
     const row = rule(topLevel(legalCss), '.prl-btn-row:has(> .prl-gate__link:first-child)');

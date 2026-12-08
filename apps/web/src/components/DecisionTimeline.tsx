@@ -10,7 +10,8 @@
  */
 
 import { formatIndex } from '@prl/ui';
-import { type KeyboardEvent, type ReactElement, useRef } from 'react';
+import { type KeyboardEvent, type ReactElement, useLayoutEffect, useRef } from 'react';
+import { type TimelineSelectionSource, timelineClickSource } from '../lib/replay-navigation.ts';
 
 export interface TimelineMarker {
   readonly index: number;
@@ -35,7 +36,7 @@ export interface DecisionTimelineProps {
   readonly markers: readonly TimelineMarker[];
   readonly streets: readonly TimelineStreet[];
   readonly activeIndex: number;
-  readonly onSelect: (index: number) => void;
+  readonly onSelect: (index: number, via: TimelineSelectionSource) => void;
   readonly instructionsId: string;
   readonly className?: string;
 }
@@ -53,7 +54,7 @@ interface MarkerProps {
   readonly total: number;
   readonly isActive: boolean;
   readonly register: (index: number, node: HTMLButtonElement | null) => void;
-  readonly onSelect: (index: number) => void;
+  readonly onSelect: DecisionTimelineProps['onSelect'];
 }
 
 function Marker({ marker, total, isActive, register, onSelect }: MarkerProps): ReactElement {
@@ -68,7 +69,9 @@ function Marker({ marker, total, isActive, register, onSelect }: MarkerProps): R
         tabIndex={isActive ? 0 : -1}
         aria-current={isActive ? 'step' : undefined}
         ref={(node) => register(marker.index, node)}
-        onClick={() => onSelect(marker.index)}
+        onClick={(event) => {
+          if (!isActive) onSelect(marker.index, timelineClickSource(event.detail));
+        }}
       >
         <span className="prl-timeline__glyph" aria-hidden="true">
           {marker.isTerminal ? '■' : marker.isViewer ? '▸' : '·'}
@@ -99,7 +102,15 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
   const { markers, streets, activeIndex, onSelect, instructionsId, className } = props;
   // Keyed by step index, which need not equal array position once a marker is filtered out.
   const buttons = useRef(new Map<number, HTMLButtonElement>());
+  const focusIndex = useRef<number | null>(null);
   const total = markers.length;
+
+  useLayoutEffect(() => {
+    if (focusIndex.current !== activeIndex) return;
+    focusIndex.current = null;
+    // The table above the timeline can change height when the new step renders.
+    buttons.current.get(activeIndex)?.focus();
+  }, [activeIndex]);
 
   const register = (index: number, node: HTMLButtonElement | null): void => {
     if (node === null) buttons.current.delete(index);
@@ -107,10 +118,11 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
   };
 
   const move = (next: number | null): void => {
-    if (next === null || next === activeIndex) return;
+    if (next === null) return;
     const clamped = Math.max(0, Math.min(total - 1, next));
-    onSelect(clamped);
-    buttons.current.get(clamped)?.focus();
+    if (clamped === activeIndex) return;
+    focusIndex.current = clamped;
+    onSelect(clamped, 'key');
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLFieldSetElement>): void => {

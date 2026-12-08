@@ -477,7 +477,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             </ul>
           </Panel>
 
-          <CoachPanel report={analysis} title="The analysis in full" />
+          <CoachPanel report={analysis} title="The analysis in full" unnestOnPhone />
 
           {glossary.length === 0 ? null : (
             <Panel title="Terms used here" eyebrow="Glossary" index={8} headingLevel={2}>

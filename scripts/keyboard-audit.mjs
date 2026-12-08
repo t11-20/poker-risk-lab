@@ -11,6 +11,9 @@
  *
  * An age declaration cookie is seeded before the first navigation, so a gated deployment can be
  * audited as configured. Landing on `/age-check` anyway is a failure.
+ *
+ * Use `--journey replay-timeline` for just the replay checks. With `--cdp-port`, the audit opens
+ * and closes a tab in a local Chrome already listening on that port.
  */
 
 import { writeFile } from 'node:fs/promises';
@@ -39,6 +42,8 @@ const API_ORIGIN = flag('--api', process.env['PRL_API_ORIGIN'] ?? 'http://127.0.
 const READY_TIMEOUT_SECONDS = Number(flag('--ready-timeout', '120'));
 // Narrowing is for rechecking routes. The cross-route journeys run only with the full list.
 const ROUTE_LIST = args.includes('--routes') ? flag('--routes', '') : null;
+const JOURNEY = args.includes('--journey') ? flag('--journey', '') : null;
+const CDP_PORT = flag('--cdp-port', null);
 export const ROUTE_VIEWPORT = { width: 1440, height: 900 };
 
 const RED = '\u001b[31m';
@@ -1541,11 +1546,97 @@ async function auditCoachPeekOcclusion(page) {
   }
 }
 
-/**
- * Below 600px the open Coach sheet covered y 64 to 844, the clock, cards, price and action row with it,
- * and its reading started 1,205px down (390x844). Opened from the two places a decision leaves the price:
- * held at the top, and at a first call, where it was measured at 537 (390x844) and 472 (360x780).
- */
+async function auditReplayTimeline(page) {
+  const route = '/review/hand-0042';
+  const marker = '.prl-timeline__marker[aria-current="step"]';
+  const active = () =>
+    page.evaluate(`(() => {
+      const selected = document.querySelector('${marker}');
+      const box = selected?.getBoundingClientRect();
+      return {
+        selected: selected?.textContent,
+        focused: selected !== null && document.activeElement === selected,
+        inView: box !== undefined && box.top >= 0 && box.bottom <= innerHeight,
+        scroll: scrollY,
+        top: Math.round(box?.top ?? -1),
+        bottom: Math.round(box?.bottom ?? -1),
+      };
+    })()`);
+  const centreMarker = () =>
+    page.evaluate(`(() => {
+      const selected = document.querySelector('${marker}');
+      selected.scrollIntoView({ block: 'center', behavior: 'instant' });
+      selected.focus({ preventScroll: true });
+    })()`);
+
+  try {
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.goto(`${WEB_ORIGIN}${route}`);
+    await page.evaluate("document.documentElement.style.scrollBehavior = 'auto'");
+    await centreMarker();
+    const initial = await active();
+    await page.press('ArrowRight');
+    await page.evaluate(settledPaintSource(390));
+    if ((await active()).selected === initial.selected) {
+      throw new Error('ArrowRight did not advance the fixture timeline');
+    }
+    for (const key of ['Enter', 'Space']) {
+      await centreMarker();
+      const before = await active();
+      await page.press(key);
+      const after = await active();
+      const label = `${route} at 390x844: ${key} on the current marker`;
+      const detail = `scrollY ${before.scroll} → ${after.scroll}, focus y=${after.top}–${after.bottom}`;
+      if (
+        before.focused &&
+        before.inView &&
+        after.focused &&
+        after.inView &&
+        before.scroll === after.scroll &&
+        before.selected === after.selected
+      ) {
+        ok(label, detail);
+      } else {
+        bad(label, detail);
+      }
+    }
+
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width: 360,
+      height: 640,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.goto(`${WEB_ORIGIN}${route}`);
+    await centreMarker();
+    await page.press('Home');
+    const count = await page.evaluate("document.querySelectorAll('.prl-timeline__marker').length");
+    const clipped = [];
+    for (let i = 0; i < count; i += 1) {
+      await page.evaluate(settledPaintSource(360));
+      const after = await active();
+      if (!after.focused || !after.inView) clipped.push(`${i + 1} (y=${after.top}–${after.bottom})`);
+      if (i + 1 < count) {
+        await page.press('ArrowRight');
+        if ((await active()).selected === after.selected) {
+          throw new Error(`ArrowRight did not advance past step ${i + 1}`);
+        }
+      }
+    }
+    const label = `${route} at 360x640: arrow keys keep all ${count} markers in view`;
+    if (count > 1 && clipped.length === 0) ok(label);
+    else bad(label, `clipped or unfocused steps: ${clipped.join(', ')}`);
+  } finally {
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+}
+
+/** The open sheet leaves the decision band available both at the top and at the first call. */
 async function auditCoachSheetOpen(page) {
   const VIEWPORTS = [
     [360, 780],
@@ -1623,7 +1714,7 @@ async function auditCoachSheetOpen(page) {
         if (open.hidden.length === 0) ok(`${label}: ${open.needed} controls and figures still take a tap`);
         else bad(label, `under the open sheet: ${open.hidden.join(', ')}`);
 
-        // From the last disclosure, scrolled to the bottom: the handle scrolls with the sheet's content.
+        // Close from a disclosure deep in the report to check that focus returns to the handle.
         await page.evaluate(
           `(() => {
             const sheet = document.querySelector('.prl-play__coach');
@@ -2159,6 +2250,36 @@ function portFromOrigin(origin) {
 }
 
 async function withPage(run) {
+  const useTab = async (wsUrl) => {
+    const page = await Page.open(wsUrl);
+    try {
+      await page.send('Page.enable');
+      await page.send('Runtime.enable');
+      await page.send('DOM.enable');
+      await page.send('Network.enable');
+      for (const cookie of ageDeclarationCookies(WEB_ORIGIN)) await page.send('Network.setCookie', cookie);
+      await page.send('Emulation.setDeviceMetricsOverride', {
+        ...ROUTE_VIEWPORT,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await run(page);
+    } finally {
+      page.close();
+    }
+  };
+  if (CDP_PORT !== null) {
+    const origin = `http://127.0.0.1:${CDP_PORT}`;
+    const response = await fetch(`${origin}/json/new?about:blank`, { method: 'PUT' });
+    if (!response.ok) throw new Error(`could not open a Chrome tab on CDP port ${CDP_PORT}`);
+    const tab = await response.json();
+    try {
+      await useTab(tab.webSocketDebuggerUrl);
+    } finally {
+      await fetch(`${origin}/json/close/${tab.id}`);
+    }
+    return;
+  }
   const chrome = {
     headful: HEADFUL,
     port: 0,
@@ -2169,23 +2290,7 @@ async function withPage(run) {
   };
   await withChrome(chrome, async ({ version, openTab }) => {
     console.log(`${DIM}  ${version.Browser} — ${HEADFUL ? 'headful' : 'headless'}${RESET}`);
-    const page = await Page.open(await openTab());
-    await page.send('Page.enable');
-    await page.send('Runtime.enable');
-    await page.send('DOM.enable');
-    // Enabled for `Network.setCookie`.
-    await page.send('Network.enable');
-    for (const cookie of ageDeclarationCookies(WEB_ORIGIN)) await page.send('Network.setCookie', cookie);
-    try {
-      await page.send('Emulation.setDeviceMetricsOverride', {
-        ...ROUTE_VIEWPORT,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
-      await run(page);
-    } finally {
-      page.close();
-    }
+    await useTab(await openTab());
   });
 }
 
@@ -2223,6 +2328,12 @@ async function main() {
   let exitCode = 0;
 
   try {
+    if (JOURNEY !== null && (JOURNEY !== 'replay-timeline' || ROUTE_LIST !== null)) {
+      throw new Error('--journey replay-timeline runs by itself and does not take --routes');
+    }
+    if (CDP_PORT !== null && !/^\d{1,5}$/u.test(CDP_PORT)) {
+      throw new Error('--cdp-port must name a local Chrome debugging port');
+    }
     if (START) {
       for (const url of WITH_API ? [WEB_ORIGIN, API_ORIGIN] : [WEB_ORIGIN]) {
         await refuseOccupiedPort(
@@ -2314,6 +2425,11 @@ async function main() {
 
     let journeys = 0;
     await withPage(async (page) => {
+      if (JOURNEY === 'replay-timeline') {
+        journeys += 1;
+        await auditReplayTimeline(page);
+        return;
+      }
       await withReducedMotion(page, async () => {
         for (const route of routes) {
           journeys += 1;
@@ -2325,7 +2441,12 @@ async function main() {
         }
       });
       if (journeysSkippedFor(ROUTE_LIST)) return;
-      journeys += 11;
+      journeys += 12;
+      try {
+        await auditReplayTimeline(page);
+      } catch (error) {
+        bad('Replay timeline: audit', error instanceof Error ? error.message : String(error));
+      }
       try {
         await auditNarrowViewport(page);
       } catch (error) {

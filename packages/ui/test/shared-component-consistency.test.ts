@@ -98,6 +98,16 @@ describe('an empty state', () => {
   });
 });
 
+describe('an analysis box', () => {
+  for (const selector of ['.prl-callout', '.prl-assumptions', '.prl-formula', '.prl-uncertainty']) {
+    it(`caps ${selector} at the measure plus its padding`, () => {
+      const box = cascaded(everySize, selector);
+      assert.equal(box.get('padding'), 'var(--prl-space-6)');
+      assert.equal(box.get('max-width'), 'calc(var(--prl-measure) + 2 * var(--prl-space-6))');
+    });
+  }
+});
+
 describe('the Coach jump bar', () => {
   it('inks its links as links at rest', () => {
     const link = cascaded(everySize, '.prl-coach__jump-link');

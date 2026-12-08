@@ -10,7 +10,9 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { API_PATHS } from '@prl/contracts';
 import type { ReactElement } from 'react';
+import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 import {
+  directChildTags,
   type FetchCall,
   importPage,
   json,
@@ -91,6 +93,16 @@ describe('the profile glance', () => {
     );
   });
 
+  it('stacked, keys the markers without values, which the bars below repeat (REGRESSION)', () => {
+    const stacked = media('width < 56.25em');
+    assert.match(stacked, /\.prl-legend-key__value \{\s*display: none;/u);
+    // `auto-fill` over a floor, not fixed halves: halves tore words at 200% text on a phone.
+    assert.match(
+      stacked,
+      /\.prl-legend-key \{\s*grid-template-columns: repeat\(auto-fill, minmax\(min\(100%, var\(--prl-space-16\)\), 1fr\)\);/u,
+    );
+  });
+
   it('sets the three short sections three-up from 1280px, and wraps exactly those three (REGRESSION)', () => {
     const trio = /<div className="prl-legend-trio">([\s\S]*?)\n {6}<\/div>/u.exec(page)?.[1] ?? '';
     const headings = [...trio.matchAll(/<h2>([^<]*)<\/h2>/gu)].map((match) => match[1]);
@@ -103,5 +115,31 @@ describe('the profile glance', () => {
       media('min-width: 80em'),
       /\.prl-legend-trio \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/u,
     );
+  });
+
+  it('three-up, the lists start on one shared row and the closing note stays in the body box (REGRESSION)', async () => {
+    const wide = withMedia(css, '(min-width: 80em)');
+    const section = declarationsOf(wide, '.prl-legend-trio > .prl-legend-section');
+    assert.equal(section.get('grid-template-rows'), 'subgrid');
+    const span = Number(/^span (\d+)$/u.exec(section.get('grid-row') ?? '')?.[1]);
+    assert.equal(declarationsOf(wide, '.prl-legend-trio__body').get('display'), 'grid');
+
+    const html = await withStubbedFetch(outage, async () =>
+      markup(
+        await profilePage.default({
+          params: Promise.resolve({ profileId: 'adaptive-exploiter' }),
+          searchParams: Promise.resolve({}),
+        }),
+      ),
+    );
+    const trio = /<div class="prl-legend-trio">([\s\S]*?<\/section>)<\/div>/u.exec(html)?.[1] ?? '';
+    const sections = [...trio.matchAll(/<section class="prl-legend-section">([\s\S]*?)<\/section>/gu)];
+    assert.equal(sections.length, 3, 'the profile trio must render all three sections');
+    for (const [, body = ''] of sections) {
+      const children = directChildTags(body);
+      assert.equal(children.length, span, `a section has ${children.length} children and spans ${span} rows`);
+      assert.match(body, /^<h2>[^<]+<\/h2>(?:<ul|<div class="prl-legend-trio__body"><ul)/u);
+    }
+    assert.match(html, /<div class="prl-legend-trio__body"><ul[^>]*>[\s\S]*?<\/ul><p[^>]*>/u);
   });
 });

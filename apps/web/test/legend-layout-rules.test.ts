@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const css = readFileSync(join(SRC, 'styles', 'legends.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -138,6 +139,31 @@ describe('legends layout rules', () => {
     assert.ok(body !== undefined, 'no card article in LegendCard.tsx');
     const children = body.split('\n').filter((line) => /^ {6}<[A-Za-z]/u.test(line));
     assert.equal(children.length, span, `LegendCard has ${children.length} children and spans ${span} rows`);
+  });
+
+  it('a hand-review step fills only the box of the side that acted (REGRESSION)', () => {
+    const action = '.prl-legend-action';
+    const empty = '.prl-legend-action:has(.prl-legend-action__none)';
+    for (const media of [[], ['(forced-colors: active)']]) {
+      const sheet = withMedia(css, ...media);
+      const filled = declarationsOf(sheet, action);
+      const inactive = declarationsOf(sheet, action, empty);
+      assert.match(filled.get('border') ?? '', /\bsolid\b/u);
+      assert.equal(inactive.get('background-color'), 'transparent');
+      assert.equal(inactive.get('border-style'), 'none', 'forced colours can repaint a transparent border');
+    }
+    assert.match(postHand, /<span className="prl-legend-action__none">Not your decision<\/span>/u);
+    assert.match(postHand, /<span className="prl-legend-action__none">Not the model's decision<\/span>/u);
+  });
+
+  it('side by side, outcome panels hug their content and the wall spans the row (REGRESSION)', () => {
+    const wide =
+      /@media \(min-width: 56\.25em\) \{\s*\.prl-legend-outcome \{([^}]*)\}\s*\.prl-legend-outcome__wall \{([^}]*)\}/u.exec(
+        css,
+      );
+    assert.ok(wide !== null, 'no side-by-side outcome block');
+    assert.match(wide[1] ?? '', /align-items: start;/u);
+    assert.match(wide[2] ?? '', /align-self: stretch;/u);
   });
 
   it('two-column cards put the name under the sigil, so a name has the card’s width', () => {

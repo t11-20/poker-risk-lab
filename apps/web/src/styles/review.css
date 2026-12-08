@@ -706,9 +706,9 @@ span.prl-review-table__cell-label {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--prl-space-5);
-  /* Bounded, so it covers as little of the stage as it can. 40rem holds "Quartile raised to 1,250
-     units." on one line. */
-  max-inline-size: calc(4 * var(--prl-space-16));
+  /* A fixed 40rem, or the column's width below it, so the buttons never move between steps. Capped
+     only, the bar fit its headline and Next's edge moved 48px under the pointer at 1440. */
+  inline-size: min(100%, calc(4 * var(--prl-space-16)));
   margin-inline: auto;
   padding: var(--prl-space-5) var(--prl-space-6);
   /* Sticky over the stage with nothing to lift it, so its edge is the 3:1 one. */
@@ -785,6 +785,11 @@ span.prl-review-table__cell-label {
 
   .prl-replay__position-value {
     font-size: var(--prl-type-metric-sm);
+  }
+
+  /* Two lines held, so the sticky bar's height does not change under the thumb as the headline wraps. */
+  .prl-replay__headline {
+    min-block-size: 2lh;
   }
 
   /* The table's head is compacted so a three-seat table fits under the sticky header and transport:

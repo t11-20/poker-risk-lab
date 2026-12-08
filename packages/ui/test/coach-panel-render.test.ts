@@ -471,6 +471,7 @@ test('no figure the panel renders as a percentage can be impossible, whatever it
     markup.includes('its confidence level or its width is not a possible one'),
     'and the refused interval explains itself rather than claiming there was no sampling error',
   );
+  assert.ok(!markup.includes('Confidence interval: none'), 'a refused interval never reads as exact');
 });
 
 test('the rule-of-2-and-4 figure for a real draw renders as 36.0%', async () => {
@@ -724,7 +725,8 @@ test('the derivation and the uncertainty note count what the equity tile counts 
     }),
   );
   assert.equal(sentenceOf(river, 'Equity came from'), 'Equity came from exact enumeration of 417 showdowns.');
-  assert.match(river, /Every showdown was enumerated, so there is no sampling error in this figure\./u);
+  // A label, as the sampled line is; the summary above it already says there is no sampling error.
+  assert.match(river, /Confidence interval: none, because nothing in this figure was sampled\./u);
   assert.doesNotMatch(river, /Every remaining board/u, 'a complete river has no board to come');
   const sampled = await render(CHECKED_TO);
   assert.equal(

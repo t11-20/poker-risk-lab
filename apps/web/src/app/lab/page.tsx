@@ -174,6 +174,23 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
           anything, and the analysis afterwards shows what every action on the table is worth rather than
           telling you which one was right.
         </p>
+        {/*
+          A link rather than a re-sort, because the first Intro card is #14 (4,574px down at 360x640) and
+          a re-sort would renumber every card and change "Next scenario". Unfiltered views only.
+        */}
+        <nav aria-label="Lab navigation" className="prl-lab-shortcuts">
+          {isFilteredSelection(selection) || introCount === 0 ? null : (
+            <a className="prl-lab-start-link" href={`${ROUTE}?difficulty=intro#${LAB_RESULTS_ID}`}>
+              {`Start with the ${introCount} Intro scenarios`}
+            </a>
+          )}
+          <a className="prl-lab-shortcuts__link" href="/lab/spots/edit">
+            Set up your own spot
+          </a>
+          <a className="prl-lab-shortcuts__link" href="/lab/spots">
+            Saved spots
+          </a>
+        </nav>
       </header>
 
       {fromFixture ? (
@@ -185,24 +202,6 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
           whatever you have actually done.
         </p>
       ) : null}
-
-      {/*
-        A link rather than a re-sort, because the first Intro card is #14 (4,574px down at 360x640) and
-        a re-sort would renumber every card and change "Next scenario". Unfiltered views only.
-      */}
-      <div className="prl-lab-shortcuts">
-        {isFilteredSelection(selection) || introCount === 0 ? null : (
-          <a className="prl-lab-start-link" href={`${ROUTE}?difficulty=intro#${LAB_RESULTS_ID}`}>
-            {`Start with the ${introCount} Intro scenarios`}
-          </a>
-        )}
-        <a className="prl-lab-shortcuts__link" href="/lab/spots/edit">
-          Set up your own spot
-        </a>
-        <a className="prl-lab-shortcuts__link" href="/lab/spots">
-          Saved spots
-        </a>
-      </div>
 
       <ScenarioFilters
         topics={optionsFor(all, selection, 'topic', topicLabel)}

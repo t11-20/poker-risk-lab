@@ -11,8 +11,8 @@
   --prl-measure-display: 22ch;
 }
 
-/* Page opener. The grid gap is the tight eyebrow-to-title value and the standfirst adds its own
-   margin, because proximity is what groups the eyebrow with the title. */
+/* Page opener. Tight spacing groups the eyebrow with the title (the grid gap plus the eyebrow's
+   margin), and the standfirst adds its own margin. */
 
 .prl-page-head {
   display: grid;
@@ -21,7 +21,8 @@
   gap: var(--prl-space-4);
   /* 48px, not 80px. 80px above a 30px title spends a third of the first fold at 1100px. */
   padding-block: var(--prl-space-11) var(--prl-space-9);
-  border-block-end: var(--prl-hairline);
+  /* The shared page-head divider needs more contrast than the 1.44:1 hairline. */
+  border-block-end: var(--prl-hairline-strong);
 }
 
 /**
@@ -31,6 +32,11 @@
  */
 .prl-page-head + :not(.prl-gate) {
   margin-block-start: var(--prl-space-11);
+}
+
+/* 12px from eyebrow to title, as on Legends and Learn, so the title does not move between sections. */
+.prl-page-head > .prl-eyebrow {
+  margin-block-end: var(--prl-space-2);
 }
 
 .prl-page-head__title {
@@ -68,8 +74,17 @@
     grid-column: 2;
     grid-row: 1 / span 6;
     align-self: start;
-    /* One eyebrow line down, level with the title. */
-    margin-block-start: var(--prl-space-8);
+    margin-block-start: var(--prl-space-0);
+  }
+
+  /* The eyebrow's line, bottom margin and grid gap put the title about 32px down. */
+  :where(.prl-page-head:has(> .prl-eyebrow:first-child)) > .prl-page-head__standfirst {
+    margin-block-start: var(--prl-space-9);
+  }
+
+  /* The label can wrap, so the standfirst starts on the title's grid row. */
+  :where(.prl-page-head:has(> .prl-label:first-child)) > .prl-page-head__standfirst {
+    grid-row: 2 / span 5;
   }
 }
 
@@ -121,7 +136,9 @@
 /* Sibling-route links. */
 
 /* A section seam above, only the gap before the footer rule below. */
+/* `max-width: none`, because five pages render this as a `<p>` and the measure cut its rule to 550px. */
 .prl-page-nav {
+  max-width: none;
   display: flex;
   flex-wrap: wrap;
   gap: var(--prl-space-4) var(--prl-space-9);
@@ -157,6 +174,22 @@
 .prl-record > .prl-callout + .prl-panel,
 .prl-record > .prl-empty + .prl-panel {
   margin-block-start: var(--prl-space-8);
+}
+
+/* Keep the existing panel margins so Reset and Delete start level. */
+@media (min-width: 64em) {
+  .prl-record {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--prl-space-8);
+    align-items: start;
+  }
+
+  .prl-record > :not(.prl-panel),
+  .prl-record > .prl-panel:has(.prl-record__figures),
+  .prl-record:not(:has(> .prl-panel ~ .prl-panel)) > .prl-panel {
+    grid-column: 1 / -1;
+  }
 }
 
 /** Each label after the first opens a group, or the three lists read as one block. */

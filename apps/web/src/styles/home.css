@@ -374,6 +374,24 @@
   }
 }
 
+/* One column here drew each way's 2px rule twice as wide as its text, so the title takes a left track.
+   `span 4` is the way's four children: title, text, points and link. */
+@media (37.5em <= width < 56.25em) {
+  .prl-home__way {
+    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+    column-gap: var(--prl-space-9);
+  }
+
+  .prl-home__way-title {
+    grid-row: 1 / span 4;
+    align-self: start;
+  }
+
+  .prl-home__way > :not(.prl-home__way-title) {
+    grid-column: 2;
+  }
+}
+
 @media (min-width: 56.25em) {
   .prl-metrics {
     grid-template-columns: repeat(4, minmax(0, 1fr));

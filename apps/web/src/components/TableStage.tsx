@@ -536,7 +536,21 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
   const dragStart = useRef<number | null>(null);
   const dragMoved = useRef(false);
   const handleRef = useRef<HTMLButtonElement | null>(null);
+  const handleRowRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    const row = handleRowRef.current;
+    if (sheet === null || row === null || typeof ResizeObserver === 'undefined') return;
+    const measure = (): void => {
+      sheet.style.setProperty('--prl-play-handle-height', `${row.getBoundingClientRect().height}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row, { box: 'border-box' });
+    return () => observer.disconnect();
+  }, []);
 
   /** Only where the Coach is a fixed sheet: the open sheet and the row stuck on it hide what is below. */
   useEffect(() => {
@@ -605,7 +619,7 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
     setOpen(true);
   };
 
-  // The handle scrolls with the report, so a sheet closed from deep in it would peek at report text.
+  // Reopen at the start of the analysis even if the reader closed it from deep in the report.
   useEffect(() => {
     if (!open) sheetRef.current?.scrollTo({ top: 0 });
   }, [open]);
@@ -631,7 +645,7 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
       onFocus={onFocusWithin}
       onKeyDown={onKeyDown}
     >
-      <div className="prl-play__handle-row">
+      <div className="prl-play__handle-row" ref={handleRowRef}>
         <button
           ref={handleRef}
           type="button"
@@ -646,11 +660,11 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
           <span className="prl-play__handle-grip" aria-hidden="true" />
           <span className="prl-play__handle-word">{open ? 'Hide the analysis' : 'Show the analysis'}</span>
         </button>
-        <p className="prl-play__handle-note">
-          Every figure in the panel rests on stated assumptions. They are at the bottom of it, and they are
-          never hidden.
-        </p>
       </div>
+      <p className="prl-play__handle-note">
+        Every figure in the panel rests on stated assumptions. They are at the bottom of it, and they are
+        never hidden.
+      </p>
 
       <div className="prl-play__coach-body">
         {body === 'hand-over' ? (

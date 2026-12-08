@@ -75,12 +75,13 @@ export function AgeGate(props: AgeGateProps): ReactElement {
             </code>
             .
           </p>
+          {/* The page's only way forward leads as the primary button; the gate-on decline stays equal. */}
           <p className="prl-btn-row">
+            <Link className="prl-btn prl-btn--primary prl-btn--md" href={returnPath}>
+              Carry on
+            </Link>
             <Link className="prl-gate__link" href={LEGAL_PATHS.responsibleUse}>
               How to use this responsibly
-            </Link>
-            <Link className="prl-gate__link" href={returnPath}>
-              Carry on
             </Link>
           </p>
         </>

@@ -16,6 +16,7 @@ interface Swc {
 }
 
 const require = createRequire(import.meta.url);
+require('next/dist/server/node-environment-baseline');
 const swc = require('next/dist/build/swc') as Swc;
 await swc.loadBindings();
 
@@ -58,6 +59,22 @@ export function withRequest<T>(run: () => Promise<T>): Promise<T> {
     getOwner: () => null,
   };
   return request.run(dispatcher, run);
+}
+
+/** Next's request stores let pages call cookies() as an anonymous reader. */
+export function withAnonymousRequest<T>(route: string, run: () => Promise<T>): Promise<T> {
+  const { workAsyncStorage } = require('next/dist/server/app-render/work-async-storage.external') as {
+    workAsyncStorage: AsyncLocalStorage<{ route: string }>;
+  };
+  const { workUnitAsyncStorage } =
+    require('next/dist/server/app-render/work-unit-async-storage.external') as {
+      workUnitAsyncStorage: AsyncLocalStorage<object>;
+    };
+  return workAsyncStorage.run({ route }, () =>
+    workUnitAsyncStorage.run({ type: 'request', phase: 'render', cookies: { get: () => undefined } }, () =>
+      withRequest(run),
+    ),
+  );
 }
 
 registerHooks({
@@ -148,3 +165,24 @@ export function sessionAnswer(): Response {
 export const outage = (): Error => new TypeError('connect ECONNREFUSED');
 
 export const markup = (element: ReactElement): string => renderToStaticMarkup(element);
+
+const VOID_TAGS = new Set('area base br col embed hr img input link meta param source track wbr'.split(' '));
+
+/** Direct element children of a fragment of React's server-rendered markup. */
+export function directChildTags(html: string): string[] {
+  const children: string[] = [];
+  let depth = 0;
+  for (const [tag, closing, name = ''] of html.matchAll(
+    /<!--[\s\S]*?-->|<(\/?)([a-z][\w:-]*)(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>/giu,
+  )) {
+    if (name === '') continue;
+    if (closing === '/') {
+      depth -= 1;
+    } else {
+      if (depth === 0) children.push(name);
+      if (!VOID_TAGS.has(name) && !tag.endsWith('/>')) depth += 1;
+    }
+  }
+  if (depth !== 0) throw new Error('unbalanced server-rendered fragment');
+  return children;
+}
