@@ -10,8 +10,8 @@ import {
   Callout,
   Chip,
   formatChips,
-  formatPoints,
   formatProbability,
+  formatSpread,
   Metric,
   NOT_A_PROBABILITY,
   Panel,
@@ -179,7 +179,8 @@ function ObservedTable({
   readonly caption: string;
   readonly note: string;
 }): ReactElement {
-  const halfWidth = formatPoints(observed.confidenceHalfWidth * 100);
+  // The same binomial interval /legends/compare prints for its weights, so at the same two decimals.
+  const halfWidth = formatSpread(observed.confidenceHalfWidth * 100);
   return (
     <div className="prl-stack">
       <p className="prl-legend-observed__note">

@@ -14,6 +14,7 @@ import {
   CoachPanel,
   Formula,
   formatChips,
+  formatSpread,
   formatUnits,
   parseCardText,
   withKeys,
@@ -348,8 +349,8 @@ function ComparisonBody({
         </p>
         <Formula
           eyebrow="Sampling interval"
-          expression={`half-width = ${Z_95} x sqrt(p(1 - p) / ${formatChips(trials)}) <= ${formatChips(halfWidth, { decimals: 2 })} points`}
-          explanation={`Every weight below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a weight near 50% — the 95% interval is ${formatChips(halfWidth, { decimals: 2 })} points either side. Two weights closer together than that are not two different answers.`}
+          expression={`half-width = ${Z_95} x sqrt(p(1 - p) / ${formatChips(trials)}) <= ${formatSpread(halfWidth)}`}
+          explanation={`Every weight below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a weight near 50% — the 95% interval is ${formatSpread(halfWidth)} either side. Two weights closer together than that are not two different answers.`}
         />
         <div className="prl-legend-columns">
           {entries.map((entry) => (
