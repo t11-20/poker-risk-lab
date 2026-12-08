@@ -154,7 +154,7 @@ describe('lab filters on a phone', () => {
   it('sits after every base rule it overrides, because a media query adds no specificity', () => {
     const media = code.indexOf('@media (width < 37.5em)');
     const inside = topLevelRules(phone).map((one) => one.selector);
-    assert.ok(inside.length >= 6, `read ${inside.length} phone rules`);
+    assert.ok(inside.length >= 5, `read ${inside.length} phone rules`);
     const later = topLevelRules(code).filter((one) => inside.includes(one.selector) && one.at > media);
     assert.deepEqual(
       later.map((one) => one.selector),

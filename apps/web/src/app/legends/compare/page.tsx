@@ -73,7 +73,6 @@ export const metadata: Metadata = {
 const Z_95 = 1.96;
 
 const PICKER_HEADING_ID = 'change-comparison';
-/** The columns start four screens down at 1440 and six on a phone, after the whole Coach. */
 const COLUMNS_HEADING_ID = 'what-each-style-does';
 
 const PICKER_NOTE_ID = 'compare-choice-note';
@@ -190,8 +189,7 @@ export default async function ComparePage({
           <Chip>{`Setting: ${difficulty}`}</Chip>
         </div>
         <nav aria-label="Legends navigation" className="prl-legend-nav">
-          {/* Plain anchors, so fragment navigation scrolls and moves focus. The picker is fourteen screens
-              down on a phone. */}
+          {/* Plain anchors, so fragment navigation scrolls and moves focus. */}
           {shown.comparison === null || shown.spot === null ? null : (
             <a href={`#${COLUMNS_HEADING_ID}`}>What each style does</a>
           )}

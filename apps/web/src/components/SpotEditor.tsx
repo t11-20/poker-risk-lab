@@ -196,9 +196,7 @@ function AnalysisBody({
   readonly waiting: string | null;
 }): ReactNode {
   if (state.kind === 'idle') {
-    return (
-      <p className="prl-note">{waiting ?? 'Fix the marked fields and the numbers appear here.'}</p>
-    );
+    return <p className="prl-note">{waiting ?? 'Fix the marked fields and the numbers appear here.'}</p>;
   }
   if (state.kind === 'refused') return <p className="prl-field__error">{state.message}</p>;
   const report = state.kind === 'ready' ? state.report : state.previous;
