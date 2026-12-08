@@ -212,10 +212,6 @@ describe('prerequisite rows', () => {
       /grid-template-columns: minmax\(0, 1fr\);/u,
     );
   });
-
-  it('closes the row gap in "Terms this lesson uses", whose links are already 44px tall', () => {
-    assert.match(rule(learnCss, '.prl-learn-terms__list'), /row-gap: 0;/u);
-  });
 });
 
 describe('a calculator on a phone', () => {

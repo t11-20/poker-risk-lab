@@ -349,9 +349,8 @@
   list-style: none;
 }
 
-/* Each link is already 44px tall, so a row gap on top read as two separate groups at 390. */
 .prl-learn-terms__list {
-  row-gap: 0;
+  gap: var(--prl-space-3) var(--prl-space-4);
 }
 
 /* Onboarding. A panel, not an overlay. Nothing dims the page or traps focus. */
@@ -1021,6 +1020,9 @@
 }
 
 .prl-term__related-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--prl-target-min);
   font-size: var(--prl-type-body-sm);
 }
 
@@ -1438,7 +1440,9 @@
    pill: a two-line title made a 56px capsule. */
 .prl-learn-entry__prereq-link,
 .prl-learn-lesson__prereq a,
-.prl-learn-glossary__related-btn {
+.prl-learn-glossary__related-btn,
+.prl-learn-terms__list a,
+.prl-term__related-link {
   padding-block: var(--prl-space-3);
   padding-inline: var(--prl-space-5);
   border: 1px solid var(--prl-line);
@@ -1449,7 +1453,9 @@
 
 .prl-learn-entry__prereq-link:hover,
 .prl-learn-lesson__prereq a:hover,
-.prl-learn-glossary__related-btn:hover {
+.prl-learn-glossary__related-btn:hover,
+.prl-learn-terms__list a:hover,
+.prl-term__related-link:hover {
   background-color: var(--prl-surface-hover);
 }
 

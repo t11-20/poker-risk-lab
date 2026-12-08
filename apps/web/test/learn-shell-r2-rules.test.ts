@@ -386,6 +386,8 @@ describe('prerequisite and related links', () => {
     '.prl-learn-entry__prereq-link',
     '.prl-learn-lesson__prereq a',
     '.prl-learn-glossary__related-btn',
+    '.prl-learn-terms__list a',
+    '.prl-term__related-link',
   ];
 
   // Wrapped, two titles 44px apart read as two lists; outlined 44px tiles read as one set.
@@ -406,7 +408,11 @@ describe('prerequisite and related links', () => {
       const target = tile.get('min-block-size') ?? tile.get('min-height');
       assert.equal(target, 'var(--prl-target-min)', link);
     }
-    for (const list of ['.prl-learn-prereq__links', '.prl-learn-glossary__related-list']) {
+    for (const list of [
+      '.prl-learn-prereq__links',
+      '.prl-learn-glossary__related-list',
+      '.prl-learn-terms__list',
+    ]) {
       assert.equal(declared(rule(learn, list), 'gap').split(' ')[0], 'var(--prl-space-3)', list);
     }
   });
