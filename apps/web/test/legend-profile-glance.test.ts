@@ -91,6 +91,16 @@ describe('the profile glance', () => {
     );
   });
 
+  it('stacked, keys the markers without values, which the bars below repeat (REGRESSION)', () => {
+    const stacked = media('width < 56.25em');
+    assert.match(stacked, /\.prl-legend-key__value \{\s*display: none;/u);
+    // `auto-fill` over a floor, not fixed halves: halves tore words at 200% text on a phone.
+    assert.match(
+      stacked,
+      /\.prl-legend-key \{\s*grid-template-columns: repeat\(auto-fill, minmax\(min\(100%, var\(--prl-space-16\)\), 1fr\)\);/u,
+    );
+  });
+
   it('sets the three short sections three-up from 1280px, and wraps exactly those three (REGRESSION)', () => {
     const trio = /<div className="prl-legend-trio">([\s\S]*?)\n {6}<\/div>/u.exec(page)?.[1] ?? '';
     const headings = [...trio.matchAll(/<h2>([^<]*)<\/h2>/gu)].map((match) => match[1]);
