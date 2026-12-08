@@ -461,13 +461,13 @@ span.prl-review-table__cell-label {
 }
 
 /**
- * A raised well, because the figures are part of the header. Rules between them,
- * not gaps, make one readout with four fields.
+ * A raised well, because the figures are part of the header. A grid, since a wrapped flex row
+ * cannot tell which items share a row and drew rules that divided nothing.
  */
 .prl-review-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--prl-space-6) var(--prl-space-0);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--prl-space-6) var(--prl-space-8);
   margin: 0;
   padding: var(--prl-space-6) var(--prl-space-7);
   border: 1px solid var(--prl-line);
@@ -480,34 +480,20 @@ span.prl-review-table__cell-label {
   display: grid;
   gap: var(--prl-space-3);
   align-content: start;
-  padding-inline: var(--prl-space-8);
+  min-width: 0;
 }
 
-.prl-review-summary > li:first-child {
-  padding-inline-start: var(--prl-space-0);
-}
-
-.prl-review-summary > li + li {
-  border-inline-start: var(--prl-hairline);
-}
-
-/**
- * One figure a row below 20em, with the rule between rows. Each wrapped item kept its 1.5rem inline
- * padding, so at 360px with 200% text "Ending ⇄showdown" needed 376px of 322px.
- */
+/* One figure a row only where large text leaves no useful second column. */
 @media (width < 20em) {
   .prl-review-summary {
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .prl-review-summary > li {
-    padding-inline: var(--prl-space-0);
-  }
-
-  .prl-review-summary > li + li {
-    padding-block-start: var(--prl-space-6);
-    border-inline-start: 0;
-    border-block-start: var(--prl-hairline);
+@media (min-width: 45em) {
+  .prl-review-summary {
+    grid-template-columns: repeat(4, max-content);
+    justify-content: start;
   }
 }
 
@@ -584,6 +570,12 @@ span.prl-review-table__cell-label {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.prl-timeline__streets > li,
+.prl-timeline__markers > li,
+.prl-verifier__card-list > li {
+  margin-block-end: 0;
 }
 
 /* The containing block of each marker's visually hidden label. */
@@ -682,7 +674,8 @@ span.prl-review-table__cell-label {
 
 /* 60rem holds two 19rem Coach columns. Full width at 1440 left each prose box more than half empty. */
 .prl-replay > .prl-coach,
-.prl-replay > .prl-panel {
+.prl-replay > .prl-panel,
+.prl-replay > .prl-timeline {
   max-inline-size: calc(6 * var(--prl-space-16));
 }
 
@@ -954,6 +947,11 @@ span.prl-review-table__cell-label {
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-panel);
+}
+
+/* After the verifier's own rule so the cascade reads in source order. */
+.prl-replay > .prl-verifier {
+  max-inline-size: calc(6 * var(--prl-space-16));
 }
 
 .prl-verifier__head {
