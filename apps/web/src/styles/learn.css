@@ -1149,9 +1149,11 @@
   padding: var(--prl-space-6) var(--prl-space-7);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-3);
+  /* The box ends at the options' edge and the text at the measure: uncapped, lines ran to 157 characters. */
+  padding-inline-end: max(var(--prl-space-7), 100% - var(--prl-measure) - var(--prl-space-7));
   max-width: none;
   background-color: var(--prl-surface-raised);
-  /* The options' size and edge: at the question's 18px it was the loudest text and ended 42px short. */
+  /* At the question's 18px it was the loudest text on the panel. */
   font-size: var(--prl-type-body);
   line-height: var(--prl-leading-body);
   text-wrap: pretty;
