@@ -35,6 +35,16 @@ describe('one page head across Lab and Legends', () => {
     assert.equal(border.exec(declarations(legends, '.prl-legend-head'))?.[1], 'var(--prl-hairline-strong)');
   });
 
+  it('the eyebrow sits 12px over the title in both heads (REGRESSION)', () => {
+    // The page head's 8px gap plus the eyebrow's margin; Legends' head spaces its children 12px.
+    assert.match(declarations(page, '.prl-page-head'), /gap: var\(--prl-space-4\);/u);
+    assert.match(
+      declarations(page, '.prl-page-head > .prl-eyebrow'),
+      /margin-block-end: var\(--prl-space-2\);/u,
+    );
+    assert.match(declarations(legends, '.prl-legend-head'), /gap: var\(--prl-space-5\);/u);
+  });
+
   it("/lab's section links sit inside its head, as Legends' do (REGRESSION)", () => {
     const source = read('app', 'lab', 'page.tsx');
     const open = source.indexOf('<header className="prl-page-head">');

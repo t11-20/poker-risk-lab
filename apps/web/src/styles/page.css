@@ -34,6 +34,11 @@
   margin-block-start: var(--prl-space-11);
 }
 
+/* 12px from eyebrow to title, as on Legends and Learn, so the title does not move between sections. */
+.prl-page-head > .prl-eyebrow {
+  margin-block-end: var(--prl-space-2);
+}
+
 .prl-page-head__title {
   margin: 0;
   max-width: var(--prl-measure-display);
