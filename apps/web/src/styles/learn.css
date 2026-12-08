@@ -265,6 +265,19 @@
   line-height: var(--prl-leading-body);
 }
 
+/** Meta, not controls: a strong-edged capsule 8px under the summary read as the card's buttons. */
+.prl-learn-entry__chips,
+.prl-learn-lesson__chips {
+  gap: var(--prl-space-3);
+  margin-block-start: var(--prl-space-2);
+}
+
+.prl-learn-entry__chips .prl-chip[data-tone="neutral"],
+.prl-learn-lesson__chips .prl-chip[data-tone="neutral"],
+.prl-learn-glossary__topics .prl-chip[data-tone="neutral"] {
+  border-color: var(--prl-line);
+}
+
 .prl-learn-entry__prereq,
 .prl-learn-entry__pending {
   display: block;
