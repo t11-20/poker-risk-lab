@@ -1172,6 +1172,14 @@ import { join } from 'node:path';
 const refuse = (code, call, from, to) =>
   Object.assign(new Error(\`\${code}: refused by the test, \${call} '\${from}' -> '\${to}'\`), { code });
 const { link, rename } = fsp;
+if (process.env.FAKE_ARCHIVE_TIME) {
+  const RealDate = Date;
+  globalThis.Date = class extends RealDate {
+    constructor(...args) {
+      super(...(args.length ? args : [process.env.FAKE_ARCHIVE_TIME]));
+    }
+  };
+}
 fsp.link = async (from, to) => {
   if (process.env.FAKE_LINK_IO_ERROR) throw refuse('EIO', 'link', from, to);
   if (!process.env.FAKE_NO_LINK) return link(from, to);
@@ -1260,6 +1268,114 @@ describe('a create that fails before its manifest', () => {
   }
 
   const leftAfter = async (box) => (await readdir(box.dir)).sort();
+
+  const retainNewest = ['--daily', '0', '--weekly', '0', '--monthly', '0'];
+
+  function createPrunePair(box) {
+    return ['2026-11-01T00:00:00Z', '2026-12-01T00:00:00Z'].map((time) => {
+      const created = box.backup(['create', '--quiet', '--json', '--with-globals'], {
+        FAKE_ARCHIVE_TIME: time,
+      });
+      assert.equal(created.status, 0, created.output);
+      return JSON.parse(created.stdout);
+    });
+  }
+
+  const writePruneManifest = (box, manifest) =>
+    writeFile(join(box.dir, `${manifest.id}.manifest.json`), JSON.stringify(manifest));
+
+  async function assertPruneRefused(box, manifest, name, reason, flags = []) {
+    const before = await leftAfter(box);
+    const pruned = box.backup(['prune', ...flags, ...retainNewest, '--json']);
+    const lines = pruned.stdout.trim().split('\n');
+    const jsonLine = lines.pop();
+    const verdict = [...lines, pruned.stderr].join('\n');
+    assert.deepEqual(await leftAfter(box), before, verdict);
+    assert.equal(pruned.status, 1, verdict);
+    assert.match(verdict, /FAIL.*prune.*nothing was deleted/);
+    const manifestPath = join(box.dir, `${manifest.id}.manifest.json`);
+    for (const detail of [manifestPath, name, reason]) assert.ok(verdict.includes(detail), verdict);
+
+    const json = JSON.parse(jsonLine);
+    assert.equal(json.applied, false);
+    assert.equal(json.offences.length, 1);
+    const [offence] = json.offences;
+    assert.equal(offence.manifestPath, manifestPath);
+    assert.equal(offence.name, name);
+    assert.ok(offence.reason.includes(reason), offence.reason);
+  }
+
+  for (const flags of [[], ['--apply']]) {
+    it(`refuses a kept dump named by an older manifest (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [older, newer] = createPrunePair(box);
+        const keptDump = newer.files.find((file) => file.payload === 'database');
+        await writePruneManifest(box, { ...older, files: [...older.files, keptDump] });
+        await assertPruneRefused(box, older, keptDump.name, `kept backup ${newer.id}`, flags);
+
+        if (flags.includes('--apply')) {
+          await writePruneManifest(box, older);
+          const ordinary = box.backup(['prune', '--apply', ...retainNewest]);
+          assert.equal(ordinary.status, 0, ordinary.output);
+          assert.deepEqual(
+            await leftAfter(box),
+            [`${newer.id}.manifest.json`, ...newer.files.map((file) => file.name)].sort(),
+          );
+        }
+      } finally {
+        await box.cleanup();
+      }
+    });
+  }
+
+  it('refuses a file named by a kept manifest even when its name matches the older archive id', async () => {
+    const box = await sandbox();
+    try {
+      const [older, newer] = createPrunePair(box);
+      const shared = older.files[0];
+      const { hmac: _hmac, ...body } = newer;
+      body.files = [...body.files, shared];
+      const hmac = manifestSignature(MATERIAL, Buffer.from(body.encryption.salt, 'base64'), body);
+      await writePruneManifest(box, { ...body, hmac });
+
+      await assertPruneRefused(box, older, shared.name, `kept backup ${newer.id}`);
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  it('uses the manifest filename to check the archive id of a payload', async () => {
+    const box = await sandbox();
+    try {
+      const [older] = createPrunePair(box);
+      const claimedId = `${older.id}-copy`;
+      const name = `${claimedId}.dump.enc`;
+      await writeFile(join(box.dir, name), 'foreign');
+      await writeFile(
+        join(box.dir, `${older.id}.manifest.json`),
+        JSON.stringify({ ...older, id: claimedId, files: [...older.files, { name }] }),
+      );
+
+      await assertPruneRefused(box, older, name, `does not start with ${older.id}.`);
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  it('refuses another deletable manifest with a name that starts with the older archive id', async () => {
+    const box = await sandbox();
+    try {
+      const [older] = createPrunePair(box);
+      const name = `${older.id}.copy.manifest.json`;
+      await writeFile(join(box.dir, name), '{ not json');
+      await writePruneManifest(box, { ...older, files: [...older.files, { name }] });
+
+      await assertPruneRefused(box, older, name, "is another backup's manifest");
+    } finally {
+      await box.cleanup();
+    }
+  });
 
   // Exercise publication with and without hard links.
   const MODES = [

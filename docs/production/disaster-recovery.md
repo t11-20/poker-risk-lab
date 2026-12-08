@@ -373,6 +373,7 @@ A recovery plan nobody has executed is a hypothesis. Three habits, in decreasing
 * **Weekly, automatically:** `prl-backup-verify.timer` runs `verify --all`, then
   `verify --deep` (a real restore into a scratch database), then `prune --apply`. Nothing is
   pruned unless verification passed.
+  Prune refuses the whole plan if it would remove a manifest that names another backup's file.
 * **Per release:** the pre-deployment checklist in `backup-restore.md` §10.
 * **Quarterly, by a human:** rehearse §5.4 end to end against a *copy* of production, to the
   standard in `backup-restore.md` §7 — `db:verify` exit 0, ownership checked by hand, the API

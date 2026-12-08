@@ -791,7 +791,9 @@ export function isSafeDatabaseName(name) {
 }
 
 const archiveFileName = (id, payload) => (payload === 'globals' ? `${id}.globals.sql.enc` : `${id}.dump.enc`);
-const manifestFileName = (id) => `${id}.manifest.json`;
+const MANIFEST_SUFFIX = '.manifest.json';
+const manifestFileName = (id) => `${id}${MANIFEST_SUFFIX}`;
+const manifestFileId = (name) => name.slice(0, -MANIFEST_SUFFIX.length);
 
 /**
  * True only for a plain basename, the only shape `archiveFileName` writes, because `prune --apply`
@@ -809,12 +811,35 @@ export function isPlainArchiveFileName(name) {
 }
 
 // Checked over the whole delete set before any unlink, so a tampered manifest cannot half-apply a prune.
-export function unsafeArchiveFileNames(backups) {
+export function unsafeArchiveFileNames(backups, kept = []) {
+  const keptFiles = new Map();
+  for (const backup of kept) {
+    const manifestName = basename(backup.manifestPath);
+    const owner = manifestFileId(manifestName);
+    keptFiles.set(manifestName, `is the manifest of kept backup ${owner}`);
+    for (const file of backup.manifest?.files ?? []) {
+      if (typeof file?.name === 'string' && !keptFiles.has(file.name)) {
+        keptFiles.set(file.name, `is named by kept backup ${owner}`);
+      }
+    }
+  }
+
+  const deletedManifests = new Set(backups.map((backup) => basename(backup.manifestPath)));
   const offences = [];
   for (const backup of backups) {
-    for (const file of backup.manifest?.files ?? []) {
-      if (!isPlainArchiveFileName(file?.name)) {
-        offences.push({ id: backup.id, name: String(file?.name), manifestPath: backup.manifestPath });
+    const manifestName = basename(backup.manifestPath);
+    // The manifest body can claim any id, but create gives the payloads and the manifest the same prefix.
+    const prefix = `${manifestFileId(manifestName)}.`;
+    const names = new Set([manifestName]);
+    for (const file of backup.manifest?.files ?? []) names.add(file?.name);
+    for (const name of names) {
+      let reason;
+      if (!isPlainArchiveFileName(name)) reason = 'is not a plain file name';
+      else if (keptFiles.has(name)) reason = keptFiles.get(name);
+      else if (name !== manifestName && deletedManifests.has(name)) reason = "is another backup's manifest";
+      else if (!name.startsWith(prefix)) reason = `does not start with ${prefix}`;
+      if (reason !== undefined) {
+        offences.push({ id: backup.id, name: String(name), manifestPath: backup.manifestPath, reason });
       }
     }
   }
@@ -835,7 +860,7 @@ export async function readInventory(directory, material) {
   }
   const backups = [];
   for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.manifest.json')) continue;
+    if (!entry.isFile() || !entry.name.endsWith(MANIFEST_SUFFIX)) continue;
     const path = join(directory, entry.name);
     const problems = [];
     let manifest = null;
@@ -875,7 +900,7 @@ export async function readInventory(directory, material) {
     }
     const createdAt = manifest?.createdAt ?? null;
     backups.push({
-      id: manifest?.id ?? entry.name.replace(/\.manifest\.json$/, ''),
+      id: manifest?.id ?? manifestFileId(entry.name),
       createdAt,
       createdAtMs: createdAt === null ? Number.NaN : Date.parse(createdAt),
       manifestPath: path,
@@ -1930,25 +1955,16 @@ async function commandPrune(options, _ctx, material, directory) {
   const strays = await readStrays(directory.path, inventory);
   for (const stray of strays) bang(`left    ${stray.name}  ${humanBytes(stray.bytes)}`, STRAY_DETAIL);
 
-  // Every name in the whole delete set is checked before any unlink, in plan mode too. A path name is
-  // evidence of tampering, so it fails the command and leaves the directory as the attacker left it.
-  const offences = unsafeArchiveFileNames(plan.delete);
+  const offences = unsafeArchiveFileNames(plan.delete, plan.keep);
   if (offences.length > 0) {
     for (const offence of offences) {
       cross(
-        `${offence.id} names a payload that is not a plain file name: ${offence.name}`,
-        `--apply would have deleted ${join(directory.path, offence.name)}; ` +
-          `${offence.manifestPath} has been tampered with`,
+        `${offence.id} would delete a file that ${offence.reason}: ${offence.name}`,
+        `--apply would have deleted ${join(directory.path, offence.name)}; check ${offence.manifestPath}`,
       );
     }
     say(`\n  ${red(bold('FAIL'))} prune — nothing was deleted\n`);
-    say(
-      dim(
-        '  Do not run this with --apply. Somebody who can write to the archive directory wrote a\n' +
-          '  path traversal into a manifest; treat the whole directory as untrusted and look at\n' +
-          '  who has write access to it before anything else.\n',
-      ),
-    );
+    say(dim('  Inspect the reported manifests and confirm which backup owns each file before retrying.\n'));
     if (options.json) console.log(JSON.stringify({ policy, applied: false, offences }));
     return 1;
   }
