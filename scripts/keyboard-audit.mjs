@@ -1216,7 +1216,7 @@ async function auditStickyBarOcclusion(page) {
  * Default motion on purpose: Chrome's smooth focus scroll ignores a control's scroll margin, so only this
  * mode shows a field parked under the spot editor's sticky glance.
  */
-export const SPOT_GLANCE_CELLS = [
+const SPOT_GLANCE_CELLS = [
   { width: 1024, textScale: 1 },
   { width: 1440, textScale: 1 },
   { width: 768, textScale: 2 },
@@ -1225,7 +1225,7 @@ export const SPOT_GLANCE_CELLS = [
 const EDGES = { header: '.prl-shell__header', glance: '.prl-spot-editor__glance' };
 
 /** Shift+Tab from each opponent's Stack back to its Name, which starts just under the header or the strip. */
-export async function auditSpotGlanceOcclusion(page) {
+async function auditSpotGlanceOcclusion(page) {
   section(
     `Spot editor — a Shift+Tabbed field clears the sticky glance  ${DIM}default motion, 640 tall${RESET}`,
   );
