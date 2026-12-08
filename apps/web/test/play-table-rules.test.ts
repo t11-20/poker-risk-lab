@@ -57,3 +57,22 @@ describe('the sticky action row on a phone (play-08)', () => {
     assert.equal(value(css, '.prl-play .prl-action-btn--primary', 'flex-grow'), '1.6');
   });
 });
+
+describe('the Coach rail from 900px (play-09)', () => {
+  const RAIL = '@media (min-width: 56.25em)';
+
+  it('frames the scroller itself, so a clipped rail still has a bottom edge', () => {
+    // The border was on the card inside the scroller, so at 1440x900 the rail ended mid-sentence.
+    const rail = block(css, RAIL);
+    assert.equal(value(rail, '.prl-play__coach', 'border'), '1px solid var(--prl-line)');
+    assert.equal(value(rail, '.prl-play__coach', 'overflow-y'), 'auto');
+    assert.equal(value(rail, '.prl-play__coach', 'scrollbar-gutter'), 'stable');
+    assert.equal(value(rail, '.prl-play__coach > .prl-coach', 'border'), '0');
+  });
+
+  it('paints the rail after the 600px rule that clears the sheet, so its fill is not transparent', () => {
+    const fill = css.lastIndexOf('background-color: var(--prl-surface-panel);\n    scrollbar-gutter');
+    const cleared = css.indexOf('background-color: transparent', css.indexOf('@media (min-width: 37.5em)'));
+    assert.ok(fill > cleared && cleared > 0, 'the rail fill must come after the transparent sheet rule');
+  });
+});
