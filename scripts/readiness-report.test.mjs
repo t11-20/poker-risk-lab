@@ -125,15 +125,27 @@ describe('the readiness report cannot drift from the release manifest', () => {
     }
   });
 
-  it('keeps the superseded digests visible rather than deleting the mistake', { skip: SKIP_REASON }, () => {
+  it('the comparison would reject a digest the manifest does not hold (NEGATIVE CONTROL)', {
+    skip: SKIP_REASON,
+  }, () => {
+    const foreign = `sha256:${'0'.repeat(64)}`;
+    assert.equal(
+      new Set(manifestDigests().values()).has(foreign),
+      false,
+      'a foreign digest would be accepted',
+    );
+  });
+});
+
+// These read only the report, so they run on every clone and in CI, where the manifest never exists.
+describe('the readiness report keeps its superseded digests and can see one', () => {
+  it('keeps the superseded digests visible rather than deleting the mistake', () => {
     for (const [digest, why] of SUPERSEDED) {
       assert.ok(REPORT.includes(digest), `${digest} is exempted as "${why}" but is no longer in the report`);
     }
   });
 
-  it('frames the superseded digests as superseded, in the same paragraph (NEGATIVE CONTROL)', {
-    skip: SKIP_REASON,
-  }, () => {
+  it('frames the superseded digests as superseded, in the same paragraph (NEGATIVE CONTROL)', () => {
     // The 400 characters before the first one must disclaim it.
     const first = [...SUPERSEDED.keys()][0];
     const at = REPORT.indexOf(first);
@@ -145,13 +157,13 @@ describe('the readiness report cannot drift from the release manifest', () => {
     );
   });
 
-  it('the digest sweep can actually see a wrong digest (NEGATIVE CONTROL)', { skip: SKIP_REASON }, () => {
-    // A foreign digest must be found, or the regex matches nothing.
+  it('the digest sweep can actually see a digest in a table row (NEGATIVE CONTROL)', () => {
     const foreign = `sha256:${'0'.repeat(64)}`;
-    const found = digestsIn(`| api | \`${foreign}\` |`);
-    assert.deepEqual(found, [foreign], 'the parser cannot see a digest stated in a table row');
-    const known = new Set(manifestDigests().values());
-    assert.equal(known.has(foreign), false, 'the comparison would have accepted a foreign digest');
+    assert.deepEqual(
+      digestsIn(`| api | \`${foreign}\` |`),
+      [foreign],
+      'the parser cannot see a digest in a table row',
+    );
   });
 });
 
