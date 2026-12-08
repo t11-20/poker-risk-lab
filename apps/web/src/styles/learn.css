@@ -841,8 +841,11 @@
   gap: var(--prl-space-6);
 }
 
-/* A grid item stretches to its row, so beside a taller bucket with two rows of cards the other one
-   spread its own lines apart. */
+/* An empty bucket ends after its own content, even when its neighbour has several rows. */
+.prl-learn-calc .prl-outs__buckets {
+  align-items: start;
+}
+
 .prl-learn-calc .prl-outs__bucket {
   align-content: start;
 }
