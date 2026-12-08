@@ -1,5 +1,5 @@
 /**
- * The Scenario Lab's filters, a plain GET form with native `<select>`s and no JavaScript. The URL is
+ * The Scenario Lab's filters, a plain GET form with native `<select>`s. The URL is
  * linkable and it works before hydration. A submit replaces the document, so no live region can
  * announce the new count. The `<title>` built in `app/lab/page.tsx` carries it instead.
  * Each option's count is computed against the other two filters, so an empty combination shows first.
@@ -9,6 +9,7 @@ import { Tip, type TipCopy } from '@prl/ui';
 import type { ReactElement } from 'react';
 import { FILTER_ANY, type FilterOption, LAB_RESULTS_ID } from '../lib/lab-filters.ts';
 import { WEB_TIPS } from '../lib/tips.ts';
+import { TopicSelect } from './TopicSelect.tsx';
 
 export interface ScenarioFilterSelection {
   readonly topic: string;
@@ -50,13 +51,23 @@ interface FilterFieldProps {
   readonly id: string;
   readonly name: string;
   readonly label: string;
-  readonly anyLabel: string;
+  readonly anyCount: number;
   readonly options: readonly FilterOption[];
   readonly value: string;
   readonly tip: TipCopy;
 }
 
-function FilterField({ id, name, label, anyLabel, options, value, tip }: FilterFieldProps): ReactElement {
+function FilterField({ id, name, label, anyCount, options, value, tip }: FilterFieldProps): ReactElement {
+  const items = (
+    <>
+      <option value={FILTER_ANY}>{`All (${anyCount})`}</option>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {`${option.label} (${option.count})`}
+        </option>
+      ))}
+    </>
+  );
   return (
     <p className="prl-field prl-lab-filters__field" data-tip-subject="">
       {/* Beside the label, not in it, so the select's name stays one word. The bubble keeps off it all. */}
@@ -66,14 +77,15 @@ function FilterField({ id, name, label, anyLabel, options, value, tip }: FilterF
         </label>
         <Tip tip={tip} />
       </span>
-      <select className="prl-select" id={id} name={name} defaultValue={value}>
-        <option value={FILTER_ANY}>{anyLabel}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {`${option.label} (${option.count})`}
-          </option>
-        ))}
-      </select>
+      {name === 'topic' ? (
+        <TopicSelect id={id} name={name} value={value}>
+          {items}
+        </TopicSelect>
+      ) : (
+        <select className="prl-select" id={id} name={name} defaultValue={value}>
+          {items}
+        </select>
+      )}
     </p>
   );
 }
@@ -87,14 +99,14 @@ export function ScenarioFilters(props: ScenarioFiltersProps): ReactElement {
     // 360x640 the first result loaded below the fold.
     <form className="prl-lab-filters" method="get" action={`${action}#${LAB_RESULTS_ID}`}>
       <fieldset className="prl-lab-filters__set">
-        <legend className="prl-lab-filters__legend">Filter the scenarios</legend>
+        <legend className="prl-lab-filters__legend">Filters</legend>
 
         <div className="prl-lab-filters__row">
           <FilterField
             id="prl-filter-topic"
             name="topic"
             label="Topic"
-            anyLabel={`Every topic (${anyCounts.topic})`}
+            anyCount={anyCounts.topic}
             options={topics}
             value={selected.topic}
             tip={WEB_TIPS.labTopic}
@@ -103,7 +115,7 @@ export function ScenarioFilters(props: ScenarioFiltersProps): ReactElement {
             id="prl-filter-difficulty"
             name="difficulty"
             label="Difficulty"
-            anyLabel={`Every level (${anyCounts.difficulty})`}
+            anyCount={anyCounts.difficulty}
             options={difficulties}
             value={selected.difficulty}
             tip={WEB_TIPS.labDifficulty}
@@ -112,7 +124,7 @@ export function ScenarioFilters(props: ScenarioFiltersProps): ReactElement {
             id="prl-filter-street"
             name="street"
             label="Street"
-            anyLabel={`Every street (${anyCounts.street})`}
+            anyCount={anyCounts.street}
             options={streets}
             value={selected.street}
             tip={WEB_TIPS.labStreet}

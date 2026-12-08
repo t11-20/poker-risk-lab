@@ -1088,10 +1088,8 @@ async function auditNarrowViewport(page) {
 }
 
 /**
- * A keyboard-focused control must not land under the sticky bar. `scroll-padding-block-start` is
- * derived from `--prl-pillbar-h`, and the bar wrapped to 129px below 382px against a 92px padding.
- * 360x640 is the lowest width of the one-row band. The walk goes backwards from the bottom so every
- * stop scrolls. The skip link is excluded because it paints over the bar.
+ * Walk backwards from the bottom at the narrowest supported width so each stop needs to scroll.
+ * The skip link is excluded because it paints over the bar.
  */
 async function auditStickyBarOcclusion(page) {
   section(`Narrow viewport — nothing focusable lands under the bar  ${DIM}360x640${RESET}`);
@@ -1365,9 +1363,8 @@ async function auditSpotGlanceOcclusion(page) {
 }
 
 /**
- * From 860px the root's scroll padding assumes a one-row bar (`--prl-pillbar-h` in nav.css), so a
- * second row would hide 52px of every control scrolled to. The balance is written as 999,999, because
- * a six-figure balance is the widest the bar is sized for, and the default 1,000 hid a wrap at 860.
+ * A second row can hide scrolled-to controls under the header. Use a six-figure balance because
+ * the default 1,000 fit at 860px even when a wider balance wrapped.
  */
 async function auditBarHoldsOneRow(page) {
   section(`Wide viewport — the bar holds one row  ${DIM}860 to 1440, balance 999,999${RESET}`);
@@ -1385,7 +1382,7 @@ async function auditBarHoldsOneRow(page) {
       const bar = await page.evaluate(
         `(async () => {
           const header = document.querySelector('.prl-shell__header');
-          // The balance is read from storage after hydration, so the figure can arrive after load.
+          // The balance can arrive after load if the session read is still in flight.
           for (let i = 0; i < 30 && !header?.querySelector('.prl-units__figure'); i += 1) {
             await new Promise((resolve) => setTimeout(resolve, 100));
           }
@@ -1393,10 +1390,15 @@ async function auditBarHoldsOneRow(page) {
           const tour = header?.querySelector('.prl-shell__header-tools > .prl-tour-button');
           if (!header || !figure || !tour) return null;
           figure.textContent = '999,999';
-          const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockStart);
+          const ruler = document.createElement('div');
+          ruler.style.position = 'absolute';
+          ruler.style.blockSize = 'var(--prl-pillbar-row-h)';
+          document.body.append(ruler);
+          const oneRowHeight = ruler.getBoundingClientRect().height;
+          ruler.remove();
           return {
             height: Math.round(header.getBoundingClientRect().height),
-            padding: Math.round(padding),
+            oneRowHeight: Math.round(oneRowHeight),
             tour: tour.getBoundingClientRect().width,
           };
         })()`,
@@ -1406,12 +1408,11 @@ async function auditBarHoldsOneRow(page) {
         return;
       }
       if (bar.tour < 44) wrapped.push(`${width}px: "How to use" is ${bar.tour}px wide, not shown`);
-      // The padding is the bar, its 1px edge aside, plus a 16px step; a second row adds 52px.
-      if (bar.height > bar.padding - 15)
-        wrapped.push(`${width}px: bar ${bar.height}px, padding ${bar.padding}px`);
+      if (bar.height > bar.oneRowHeight)
+        wrapped.push(`${width}px: bar ${bar.height}px, one-row budget ${bar.oneRowHeight}px`);
     }
     if (wrapped.length === 0) ok(`The bar holds one row at ${widths.join(', ')}px with a six-figure balance`);
-    else bad('Bar row', `the bar is taller than the scroll padding assumes: ${wrapped.join('; ')}`);
+    else bad('Bar row', `the bar exceeds its one-row budget: ${wrapped.join('; ')}`);
   } finally {
     await page.send('Emulation.clearDeviceMetricsOverride');
   }

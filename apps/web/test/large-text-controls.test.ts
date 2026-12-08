@@ -15,18 +15,14 @@ const read = (path: string, ...conditions: readonly string[]): string => withMed
 const components = read('../../../packages/ui/src/styles/components.css');
 const tokens = read('../../../packages/ui/src/styles/tokens.css');
 const learn = read('../src/styles/learn.css');
-/** The bar from 20em: every width at 100% text, and 640px and up at 200%. */
 const navFrom20em = read('../src/styles/nav.css', '(min-width: 20em)');
-const oneRowNav = read(
-  '../src/styles/nav.css',
-  '(min-width: 20em)',
-  '(22.5em <= width < 25.75em), (min-width: 53.75em)',
-);
 const narrowNav = read('../src/styles/nav.css', '(width < 20em)');
+const wrappedNav = read('../src/styles/nav.css', '(width < 20em)', '(width < 11.25em)');
+const longBalance = ':root:has(.prl-shell__header[data-long-balance])';
 
 /** The root tokens with rem resolved against `root` px, so a length comes out in px. */
-function tokensAt(root: number, bar = navFrom20em): Map<string, string> {
-  const found = new Map([...declarationsOf(tokens, ':root'), ...declarationsOf(bar, ':root')]);
+function tokensAt(root: number, bar: string, selector: string): Map<string, string> {
+  const found = new Map([...declarationsOf(tokens, ':root'), ...declarationsOf(bar, ':root', selector)]);
   return new Map(
     [...found].map(([name, value]) => [
       name,
@@ -35,8 +31,8 @@ function tokensAt(root: number, bar = navFrom20em): Map<string, string> {
   );
 }
 
-const px = (expression: string, root: number, bar = navFrom20em): number =>
-  evaluateCss(expression, tokensAt(root, bar));
+const px = (expression: string, root: number, bar = navFrom20em, selector = ':root'): number =>
+  evaluateCss(expression, tokensAt(root, bar, selector));
 
 /** A one-line `.prl-btn`: its line box, its block padding and its 1px edges. */
 function buttonHeight(root: number): number {
@@ -67,41 +63,41 @@ describe('a control at 200% text', () => {
     assert.equal(px('var(--prl-pill-h)', 32).toFixed(1), buttonHeight(32).toFixed(1));
   });
 
-  it('a header pill stays 44px below 20em, where the bar wraps and a taller pill costs a row', () => {
+  it('a header pill stays 44px below 20em so the phone controls fit a single row at 200%', () => {
     assert.equal(px('var(--prl-pill-h)', 32, narrowNav), 44);
   });
 });
 
 describe('scroll padding follows the sticky header at large text sizes', () => {
-  for (const [rows, bar] of [
-    [1, oneRowNav],
-    [2, navFrom20em],
+  for (const [root, bar, height, gap] of [
+    [16, navFrom20em, 77, 16],
+    [32, narrowNav, 109, 32],
+    [32, navFrom20em, 132.6, 32],
   ] as const) {
-    it(`counts the grown pills in the ${rows}-row header and its scroll padding`, () => {
-      const root = 32;
-      const expectedHeight =
-        rows * buttonHeight(root) +
-        2 * px('var(--prl-pillbar-pad-block)', root, bar) +
-        (rows - 1) * px('var(--prl-space-4)', root, bar);
-      assert.equal(px('var(--prl-pillbar-h)', root, bar).toFixed(1), expectedHeight.toFixed(1));
+    it(`reserves ${height}px for the measured one-row header at a ${root}px root size`, () => {
+      assert.equal(px('var(--prl-pillbar-h)', root, bar).toFixed(1), height.toFixed(1));
       const scrollPad = declarationsOf(bar, ':root').get('scroll-padding-block-start');
       assert.ok(scrollPad);
-      assert.equal(
-        px(scrollPad, root, bar).toFixed(1),
-        (expectedHeight + px('var(--prl-space-6)', root, bar)).toFixed(1),
-      );
+      assert.equal(px(scrollPad, root, bar).toFixed(1), (height + gap).toFixed(1));
     });
   }
 
   for (const [root, wrappedHeight] of [
-    [32, 225],
-    [40, 251.5],
-    [48, 283.6],
+    [40, 192.5],
+    [48, 271.59375],
   ] as const) {
-    it(`clears the fully wrapped header at a ${root}px root size below 20em`, () => {
-      const scrollPad = declarationsOf(narrowNav, ':root').get('scroll-padding-block-start');
-      assert.ok(scrollPad);
-      assert.ok(px(scrollPad, root, narrowNav) >= wrappedHeight);
+    it(`clears the wrapped 360px header at a ${root}px root size`, () => {
+      assert.ok(px('var(--prl-pillbar-h)', root, wrappedNav) >= wrappedHeight);
     });
   }
+
+  it('keeps space for a long balance to wrap at 360px with 200% text', () => {
+    const bar = read('../src/styles/nav.css', '(width < 20em)', '(11.25em <= width < 13.125em)');
+    assert.ok(px('var(--prl-pillbar-h)', 32, bar, longBalance) >= 217);
+  });
+
+  it('keeps space for a long balance to wrap at 320px with default text', () => {
+    const bar = read('../src/styles/nav.css', '(min-width: 20em)', '(20em <= width < 22.5em)');
+    assert.equal(px('var(--prl-pillbar-h)', 16, bar, longBalance), 129);
+  });
 });

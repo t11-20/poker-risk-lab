@@ -115,7 +115,7 @@ function ReviewUnavailable({
         </div>
         <div>
           <dt className="prl-label">What happened</dt>
-          <dd className="prl-mono">{detail}</dd>
+          <dd>{detail}</dd>
         </div>
       </dl>
       {/* The slow-answer note is false for a 429, which answered at once. */}

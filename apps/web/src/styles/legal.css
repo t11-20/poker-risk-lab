@@ -104,10 +104,9 @@
 
 .prl-legal__meta dt {
   color: var(--prl-text-faint);
-  font-size: var(--prl-type-label-sm);
+  font-size: var(--prl-type-label);
   font-weight: var(--prl-weight-medium);
-  letter-spacing: var(--prl-tracking-label-sm);
-  text-transform: uppercase;
+  letter-spacing: var(--prl-tracking-label);
 }
 
 /** `--prl-numeric` is restated so the figures stay tabular outside the document default (base.css). */
@@ -321,6 +320,11 @@ p.prl-legal-flag__mark {
   padding-inline: var(--prl-space-5);
   font-size: var(--prl-type-body);
   font-weight: var(--prl-weight-medium);
+}
+
+/* Only the gate-off aside. The gate-on decline keeps the button's size and weight by guardrail. */
+.prl-gate__link--aside {
+  padding-inline: var(--prl-space-0);
 }
 
 /* A row that leads with a text link starts at the prose's edge, its 44px target kept: the link's 12px

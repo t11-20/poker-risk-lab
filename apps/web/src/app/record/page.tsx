@@ -59,7 +59,13 @@ function RecordList({
 /** Shown in every state. Its number is the page's, because it is 01 when it is the only panel. */
 function ResetPanel({ index }: { readonly index: number }): ReactElement {
   return (
-    <Panel title="Reset your units" eyebrow="Always available" index={index} headingLevel={2}>
+    <Panel
+      title="Reset your units"
+      eyebrow="Always available"
+      index={index}
+      headingLevel={2}
+      id="reset-units"
+    >
       <p className="prl-prose">
         Units are free practice counters with no value of any kind: they cannot be bought, transferred,
         redeemed or cashed out. Resetting them puts your balance back to the starting amount and puts every

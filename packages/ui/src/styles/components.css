@@ -1724,6 +1724,11 @@ p.prl-seat__status {
   list-style: none;
 }
 
+.prl-table__meta > li,
+.prl-table__opponents > li {
+  margin-block-end: 0;
+}
+
 /** Ink, weight and an underline, plus `aria-current`. The underline survives forced colors. */
 .prl-table__spine {
   display: flex;
@@ -2337,6 +2342,11 @@ p.prl-seat__status {
   --prl-turn-size: var(--prl-space-9);
 }
 
+/* Three digits fill the small ring's hole edge to edge; the floor on digit size is 13px. */
+.prl-hand-glance__now .prl-turn-timer:has([data-digits="3"]) {
+  --prl-turn-size: var(--prl-space-10);
+}
+
 .prl-hand-glance__latest {
   min-width: 0;
   color: var(--prl-text-secondary);
@@ -2503,7 +2513,19 @@ p.prl-seat__status {
   flex: 1 1 max-content;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--prl-space-3);
+}
+
+/* At phone width the tip otherwise wrapped alone: 302px of row in 290px at 390. */
+@media (width < 37.5em) {
+  .prl-sizer__presets {
+    gap: var(--prl-space-2);
+  }
+
+  .prl-sizer__presets .prl-preset {
+    padding-inline: var(--prl-space-3);
+  }
 }
 
 .prl-preset {
@@ -3482,7 +3504,8 @@ td.prl-candidates__ev,
   .prl-panel,
   .prl-callout,
   .prl-formula,
-  .prl-assumptions {
+  .prl-assumptions,
+  .prl-empty {
     padding-inline: var(--prl-space-3);
   }
 }

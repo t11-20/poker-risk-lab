@@ -118,6 +118,10 @@
     grid-row: 1 / span 6;
     align-self: start;
   }
+
+  .prl-legend-head:has(> .prl-eyebrow:first-child) > .prl-legend-head__standfirst {
+    margin-block-start: var(--prl-space-9);
+  }
 }
 
 .prl-legend-head__meta {
@@ -150,6 +154,11 @@
   display: grid;
   align-content: start;
   gap: var(--prl-space-7);
+}
+
+/* The page grid already leaves the section gap; the first heading must not double it. */
+.prl-legend-head + .prl-legend-section > h2:first-child {
+  margin-block-start: 0;
 }
 
 /**
@@ -674,6 +683,32 @@
   min-height: var(--prl-space-5);
 }
 
+/* The panel-coloured gap reads as a separation even where two segments share a series fill. */
+.prl-legend-dist .prl-bar__segment:not(:last-child) {
+  border-inline-end: 2px solid var(--prl-surface-raised);
+}
+
+/* Repeat patterns keep the verb's colour while distinguishing the size in both the bar and swatch. */
+.prl-legend-dist [data-series="b"][data-repeat="true"] {
+  --prl-fill-pattern:
+    repeating-linear-gradient(
+      45deg,
+      var(--prl-pattern-gap) 0 var(--prl-space-1),
+      transparent var(--prl-space-1) var(--prl-space-4)
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      var(--prl-pattern-gap) 0 var(--prl-space-1),
+      transparent var(--prl-space-1) var(--prl-space-4)
+    );
+}
+
+.prl-legend-dist [data-series="c"][data-repeat="true"] {
+  --prl-fill-pattern: repeating-conic-gradient(var(--prl-pattern-gap) 0% 25%, transparent 0% 50%);
+
+  background-size: var(--prl-space-4) var(--prl-space-4);
+}
+
 .prl-legend-dist__legend {
   display: grid;
   gap: var(--prl-space-3);
@@ -793,14 +828,13 @@
 }
 
 /**
- * The dot stays small. `base.css` gives every `input` a 44px `min-height`, wrong for a radio, and the
- * `<label>` around the option is the WCAG 2.5.8 target. It sits on the name's row, or above it below 15rem.
+ * The `<label>` around the option is the WCAG 2.5.8 target. The control starts on the name's first line:
+ * centred, it drifted when the neighbouring card's name wrapped differently.
  */
 .prl-legend-difficulty__control {
   grid-row: 1;
-  align-self: center;
-  min-height: 0;
-  margin: 0;
+  align-self: start;
+  margin: 0.125em 0 0;
 }
 
 /**
@@ -939,11 +973,6 @@
 .prl-legend-picker__option:has(input:checked) {
   border-color: var(--prl-accent-edge);
   background-color: var(--prl-surface-active);
-}
-
-.prl-legend-picker__control {
-  min-height: 0;
-  margin: 0;
 }
 
 /**

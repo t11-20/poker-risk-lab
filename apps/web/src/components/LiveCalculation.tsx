@@ -29,7 +29,6 @@ import {
   type MetricProps,
   NOT_A_PROBABILITY,
   Panel,
-  pluralise,
 } from '@prl/ui';
 import { type ReactElement, useEffect, useMemo, useState } from 'react';
 import {
@@ -177,10 +176,7 @@ function Inputs(props: { readonly inputs: readonly CalculationInput[] }): ReactE
   );
 }
 
-/**
- * The clean/dirty split, with a solid or hatched swatch, the word and a count, because hue cannot be
- * relied on (§6.2). Mirrors `CoachPanel`'s internal outs bucket.
- */
+/** Names and swatches distinguish the buckets, while the figures above give the counts. */
 function OutsDetail(props: { readonly detail: Extract<CalculationDetail, { kind: 'outs' }> }): ReactElement {
   const { detail } = props;
   const buckets = [
@@ -188,13 +184,11 @@ function OutsDetail(props: { readonly detail: Extract<CalculationDetail, { kind:
       kind: 'clean' as const,
       cards: detail.clean,
       word: 'Clean',
-      meaning: 'These win the pot against the holding assumed below if they arrive.',
     },
     {
       kind: 'dirty' as const,
       cards: detail.dirty,
       word: 'Dirty',
-      meaning: 'These improve your hand and can still lose — the same card can complete something better.',
     },
   ];
   const notes = [...detail.clean, ...detail.dirty];
@@ -208,8 +202,6 @@ function OutsDetail(props: { readonly detail: Extract<CalculationDetail, { kind:
               <span className="prl-outs__swatch" aria-hidden="true" />
               <span className="prl-outs__bucket-label">{bucket.word}</span>
             </div>
-            <p className="prl-outs__count">{pluralise(bucket.cards.length, 'card')}</p>
-            <p className="prl-outs__meaning">{bucket.meaning}</p>
             <CardRow
               cards={bucket.cards.map((outcome) => outcome.card)}
               label={`${bucket.word.toLowerCase()} outs`}

@@ -108,9 +108,9 @@ export interface TableState {
   readonly room: RoomSummary | null;
   readonly userId: string | null;
   readonly seat: number | null;
-  /** Kept between hands so a finished hand stays readable. */
+  /** A finished hand is kept across a reconnect's null snapshot; otherwise null means undealt. */
   readonly view: PlayerView | null;
-  /** The most recent `state` carried `view: null`. */
+  /** The most recent `state` has no hand in progress. */
   readonly betweenHands: boolean;
   readonly deadlineMs: number | null;
   readonly serverTimeMs: number;
@@ -444,12 +444,14 @@ function onStateFrame(state: TableState, frame: Extract<WsServerMessage, { type:
   // An out-of-order frame would draw the past over the present.
   if (frame.revision <= state.revision) return state;
 
-  const view = frame.view ?? state.view;
+  // Null means the replacement in-memory table has not dealt. A completed hand this tab holds still
+  // exists in the archive; an unfinished one died with that table and cannot be acted on.
+  const view = frame.view ?? (state.view?.street === 'complete' ? state.view : null);
   const key = decisionKey(view);
   const movedOn = key !== decisionKey(state.view);
   // Mirrors `LiveTable.handInProgress` in `rooms/table.ts`. A finished hand still carries a view, so
   // "no view" alone would leave "Deal the next hand" disabled forever.
-  const betweenHands = frame.view === null || frame.view.street === 'complete';
+  const betweenHands = view === null || view.street === 'complete';
   // The edge, not the level, keyed on the decision key. Two consecutive decisions of the reader's
   // (closing preflop, first to act on the flop) have no frame between them, so "was their turn last
   // frame" would re-speak the dead sentence.

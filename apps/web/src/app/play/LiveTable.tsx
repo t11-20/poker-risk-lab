@@ -87,16 +87,14 @@ const STATUS_LEDE: Readonly<Record<TableSocketStatus, string>> = {
   closed: 'Not connected.',
 };
 
-/**
- * `idle` is not `loading`. Before the first press nothing is on its way, so a skeleton would never
- * resolve. `complete` also covers the gap between hands, where the server sends `view: null` and the
- * finished hand stays on screen.
- */
-function stageStatusOf(live: LiveTableModel): TableStageStatus {
+export function stageStatusOf(
+  live: Pick<LiveTableModel, 'closed' | 'phase' | 'status' | 'table'>,
+): TableStageStatus {
   if (live.closed !== null && !live.closed.retryable) return 'error';
   if (live.phase === 'failed') return 'error';
   if (live.phase === 'idle') return 'idle';
-  if (live.table.view === null) return live.status === 'live' ? 'ready' : 'loading';
+  // A welcome opens the transport. Only a state frame can confirm there is no hand yet.
+  if (live.table.view === null) return live.table.revision > 0 ? 'undealt' : 'loading';
   if (live.table.betweenHands || live.table.view.street === 'complete') return 'complete';
   return 'ready';
 }
@@ -139,22 +137,24 @@ function statusSentence(live: LiveTableModel, inLegendMatch: boolean): string {
   return live.status === null ? 'Ready to connect.' : STATUS_LEDE[live.status];
 }
 
-function hintSentence(live: LiveTableModel): string {
+export function hintSentence(live: HintInput): string {
   if (live.phase !== 'ready' || live.status !== 'live') return 'The table opens once connected.';
   if (live.dealingIn) {
     return live.table.seat === null && live.readerSeat !== null
-      ? `Taking seat ${String(live.readerSeat + 1)} and dealing your first hand.`
-      : 'Dealing your first hand.';
+      ? `Taking seat ${String(live.readerSeat + 1)} and dealing a hand.`
+      : 'Dealing a hand.';
   }
   if (live.outOfUnits) {
     return 'You have no units left at this seat, so the server deals every hand without you.';
   }
+  if (live.table.revision === 0 && live.table.view === null) return 'Loading the table…';
   if (live.table.seat === null) {
     // Not a constant seat. At a room reached by invite code seat 1 is the owner's.
     return live.readerSeat === null
       ? 'Every seat is taken.'
       : `Seat ${String(live.readerSeat + 1)} is open — take it to join.`;
   }
+  if (live.table.view === null) return 'No hand is in progress.';
   if (live.table.betweenHands) {
     return 'Between hands. Deal when ready.';
   }
@@ -216,7 +216,7 @@ function ConnectionNotices({ live }: ConnectionPanelProps): ReactElement {
             amount to play on.
           </p>
           <p>
-            <Link href="/record">Reset your units on your record page</Link>
+            <Link href="/record#reset-units">Reset your units on your record page</Link>
           </p>
           <p>
             This notice goes once the table shows units at your seat. If it is still here after a reset, stand
@@ -243,6 +243,7 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
   return [
     live.phase,
     live.status ?? 'none',
+    live.table.revision > 0 ? 'snapshot' : 'no-snapshot',
     live.closed?.action ?? 'none',
     live.table.seat !== null ? 'seated' : 'standing',
     live.readerSeat === null ? 'full' : 'free',
@@ -257,7 +258,7 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
 
 function dealNextOf(live: LiveTableModel): ReturnType<typeof dealNextState> {
   return dealNextState({
-    live: live.status === 'live',
+    live: live.status === 'live' && live.table.revision > 0,
     dealingIn: live.dealingIn,
     seated: live.table.seat !== null,
     betweenHands: live.table.betweenHands,
@@ -270,7 +271,7 @@ function dealNextOf(live: LiveTableModel): ReturnType<typeof dealNextState> {
  * status line. The private-table flows sit inside the same rescue, because "Start a private table…"
  * unmounts too.
  */
-function ConnectionControls({
+export function ConnectionControls({
   live,
   inLegendMatch = false,
   fallbackRef,
@@ -278,7 +279,7 @@ function ConnectionControls({
   const { phase, closed, table } = live;
   const isLive = live.status === 'live';
   const seated = table.seat !== null;
-  const manual = isLive && !live.dealingIn;
+  const manual = isLive && table.revision > 0 && !live.dealingIn;
   const deal = dealNextOf(live);
 
   const signature = controlsSignature(live);
@@ -323,7 +324,7 @@ function ConnectionControls({
 
         {deal === null ? null : (
           <Button variant="primary" onClick={live.deal} disabled={deal.disabled}>
-            Deal the next hand
+            {table.view === null ? 'Deal a hand' : 'Deal the next hand'}
           </Button>
         )}
 
@@ -661,7 +662,7 @@ function OutOfUnitsAtTheTable(): ReactElement {
         practice counters: reset them to the starting amount to play on.
       </p>
       <p>
-        <Link href="/record">Reset your units on your record page</Link>
+        <Link href="/record#reset-units">Reset your units on your record page</Link>
       </p>
     </Callout>
   );
@@ -848,7 +849,7 @@ export function LiveTable({
         decisionRef={decisionRef}
         {...(live.outOfUnits ? { decisionNotice: <OutOfUnitsAtTheTable /> } : {})}
         {...(deal === null ? {} : { dealNext: { onDeal: live.deal, disabled: deal.disabled } })}
-        idleMessage={IDLE_TABLE_MESSAGE}
+        idleMessage={idleMessageFor(live, status)}
         {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
         {...(status === 'complete' ? { reviewHref: reviewHrefFor(table.view) } : {})}
         {...(highlighted.length === 0
@@ -866,4 +867,30 @@ export function LiveTable({
       />
     </>
   );
+}
+
+type UndealtInput = Pick<LiveTableModel, 'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status'> & {
+  readonly table: Pick<LiveTableModel['table'], 'seat'>;
+};
+
+type HintInput = Pick<
+  LiveTableModel,
+  'dealingIn' | 'isMyTurn' | 'outOfUnits' | 'phase' | 'readerSeat' | 'status'
+> & {
+  readonly table: Pick<LiveTableModel['table'], 'betweenHands' | 'revision' | 'seat' | 'view'>;
+};
+
+export function undealtMessage(live: UndealtInput): string {
+  if (live.status !== 'live') return 'The table continues once connected.';
+  if (live.dealingIn) {
+    return live.table.seat === null ? 'Taking your seat and dealing a hand.' : 'Dealing a hand.';
+  }
+  if (live.outOfUnits) return 'Reset your units to be dealt in.';
+  if (live.table.seat !== null) return 'Deal a hand when ready.';
+  if (live.readerSeat !== null) return 'Take a seat to be dealt in.';
+  return 'All seats are taken. You can watch once a hand is dealt.';
+}
+
+export function idleMessageFor(live: UndealtInput, status: TableStageStatus): string {
+  return status === 'undealt' ? undealtMessage(live) : IDLE_TABLE_MESSAGE;
 }

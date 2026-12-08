@@ -120,7 +120,7 @@ describe('where the figures sit', () => {
     );
     const base = /\n\.prl-spot-editor__glance \{([^}]*)\}/u.exec(css)?.[1] ?? '';
     assert.match(base, /background-color: var\(--prl-surface-page\);/u);
-    assert.doesNotMatch(base, /position: sticky/u, 'sticky below 20em, where the header alone is 225px');
+    assert.doesNotMatch(base, /position: sticky/u, 'sticky below 20em, where the header can wrap');
   });
 
   it('clears its measured height from the root, which smooth focus scrolling honours (REGRESSION)', () => {

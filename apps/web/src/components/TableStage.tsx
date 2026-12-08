@@ -59,8 +59,8 @@ import { spokenDecision } from '@/lib/use-live-table.ts';
 const SWIPE_SLOP_PX = 6;
 const SWIPE_COMMIT_PX = 28;
 
-/** `idle` means nothing has been asked for. It must never render as `loading` (see `IdleTable`). */
-export type TableStageStatus = 'idle' | 'loading' | 'ready' | 'error' | 'complete';
+/** `idle` is the lobby. `undealt` is an open table with no hand in progress. */
+export type TableStageStatus = 'idle' | 'loading' | 'undealt' | 'ready' | 'error' | 'complete';
 
 /**
  * A decision the caller sent, and what became of it. Only meaningful alongside `onAct`.
@@ -91,7 +91,7 @@ export interface TableStageProps {
   readonly netBySeat?: NetBySeat;
   readonly summary?: readonly string[];
   readonly errorMessage?: string;
-  /** What the reader's first press will do, shown in the `idle` status. */
+  /** What the reader can do before there is a hand to show. */
   readonly idleMessage?: string;
   /** Omit for the fixture path. Acting then disables the controls and says nothing was sent. */
   readonly onAct?: (action: TableAction) => void;
@@ -124,19 +124,25 @@ function StageSkeleton(): ReactElement {
 }
 
 /** The table before anybody asked for one. An empty state, not a skeleton, since nothing is loading. */
-function IdleTable({ message }: { readonly message: string | undefined }): ReactElement {
+function IdleTable({
+  message,
+  undealt,
+}: {
+  readonly message: string | undefined;
+  readonly undealt: boolean;
+}): ReactElement {
   return (
     <div className="prl-play__idle">
       <div aria-hidden="true" className="prl-play__idle-table">
         {IDLE_SEATS.map((seat) => (
           <span className="prl-play__idle-seat" data-seat={seat} key={seat}>
-            {seat === 'you' ? 'You' : null}
+            {seat === 'you' && !undealt ? 'You' : null}
           </span>
         ))}
       </div>
       <div className="prl-play__idle-text">
-        <p className="prl-play__idle-title">No table yet</p>
-        <p>{message ?? 'Nothing has been dealt yet.'}</p>
+        <p className="prl-play__idle-title">{undealt ? 'No hand in progress' : 'No table yet'}</p>
+        <p>{message ?? (undealt ? 'No hand is in progress.' : 'Nothing has been dealt yet.')}</p>
       </div>
     </div>
   );
@@ -272,7 +278,9 @@ function TableRegion(props: TableRegionProps): ReactElement {
         {announcement}
       </div>
 
-      {status === 'idle' ? <IdleTable message={idleMessage} /> : null}
+      {status === 'idle' || status === 'undealt' ? (
+        <IdleTable message={idleMessage} undealt={status === 'undealt'} />
+      ) : null}
       {status === 'loading' ? <StageSkeleton /> : null}
 
       {/*
@@ -388,6 +396,56 @@ function handGlanceFor(
   );
 }
 
+interface DecisionControlsProps {
+  readonly status: TableStageStatus;
+  readonly view: PlayerView | null;
+  readonly turn: TurnClock | null;
+  readonly seatNames: Readonly<Record<number, string>> | undefined;
+  readonly pending: boolean;
+  readonly dealOffer: NonNullable<TableStageProps['dealNext']> | undefined;
+  readonly onAct: (action: TableAction) => void;
+}
+
+function DecisionControls({
+  status,
+  view,
+  turn,
+  seatNames,
+  pending,
+  dealOffer,
+  onAct,
+}: DecisionControlsProps): ReactElement | null {
+  if (status === 'undealt') return null;
+  if (view === null) {
+    return (
+      <p className="prl-play__decision-idle">
+        {NO_VIEW_LINE[status === 'error' || status === 'idle' ? status : 'waiting']}
+      </p>
+    );
+  }
+  return (
+    <ActionBar
+      legalActions={view.legalActions}
+      onAct={onAct}
+      pot={view.potTotal}
+      toCall={view.amountToCall}
+      committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
+      disabled={pending}
+      context={handGlanceFor(view, turn, seatNames)}
+      idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
+      {...(dealOffer === undefined
+        ? {}
+        : {
+            idleAction: (
+              <Button variant="primary" onClick={dealOffer.onDeal} disabled={dealOffer.disabled}>
+                Deal the next hand
+              </Button>
+            ),
+          })}
+    />
+  );
+}
+
 /** The last block in the table column. Never pinned, see the module comment. */
 function DecisionBand(props: DecisionBandProps): ReactElement {
   const { status, view, turn, seatNames, submission, turnAnnouncement, isLive, onAct, autoActed } = props;
@@ -446,34 +504,18 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
 
       {view === null ? null : <HeroReadout view={view} />}
 
-      {view === null ? (
-        <p className="prl-play__decision-idle">
-          {NO_VIEW_LINE[status === 'error' || status === 'idle' ? status : 'waiting']}
-        </p>
-      ) : (
-        <ActionBar
-          legalActions={view.legalActions}
-          onAct={(action) => {
-            focus.claim();
-            onAct(action);
-          }}
-          pot={view.potTotal}
-          toCall={view.amountToCall}
-          committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
-          disabled={pending}
-          context={handGlanceFor(view, turn, seatNames)}
-          idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
-          {...(offeringDeal
-            ? {
-                idleAction: (
-                  <Button variant="primary" onClick={dealNext.onDeal} disabled={dealNext.disabled}>
-                    Deal the next hand
-                  </Button>
-                ),
-              }
-            : {})}
-        />
-      )}
+      <DecisionControls
+        status={status}
+        view={view}
+        turn={turn}
+        seatNames={seatNames}
+        pending={pending}
+        dealOffer={offeringDeal ? dealNext : undefined}
+        onAct={(action) => {
+          focus.claim();
+          onAct(action);
+        }}
+      />
 
       {props.notice}
 

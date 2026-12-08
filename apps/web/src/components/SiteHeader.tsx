@@ -172,7 +172,12 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
           shell, so it IS a banner, and `banner` supports `aria-label`. The rule assumes the
           `generic` mapping, which it cannot distinguish from markup alone; an explicit
           `role="banner"` trades this for a different false positive from `noInteractiveElementToNoninteractiveRole`. */}
-      <header aria-label="Site" className="prl-shell__header" data-stuck={stuck ? 'true' : 'false'}>
+      <header
+        aria-label="Site"
+        className="prl-shell__header"
+        data-stuck={stuck ? 'true' : 'false'}
+        data-long-balance={units.state !== 'unknown' && units.units >= 100_000 ? true : undefined}
+      >
         <div className="prl-shell__header-inner prl-pillbar prl-container">
           <Link className="prl-shell__brand prl-pillbar__brand" href="/">
             {/* Ace over diamond is the mark. It identifies the app below 1280px, where the name hides. */}

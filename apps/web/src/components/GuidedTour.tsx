@@ -222,7 +222,7 @@ export function GuidedTour(): ReactElement | null {
       tabIndex={-1}
     >
       <div className="prl-tour__head">
-        <p className="prl-tour__title">How to use the Lab</p>
+        <p className="prl-tour__title">How to use Poker Risk Lab</p>
         <button
           className="prl-btn prl-btn--ghost prl-btn--sm prl-tour__close"
           onClick={() => close('button')}

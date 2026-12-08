@@ -204,7 +204,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
               {`The next lesson, “${unreadableNext}”, needs the content service, which this page could not reach. It is in the curriculum, and it will open once the service answers.`}
             </p>
           )}
-          <div className="prl-btn-row prl-learn-lesson__foot">
+          <div className="prl-learn-lesson__foot">
             {nextStep === null ? null : (
               <Link
                 className="prl-btn prl-btn--primary prl-btn--md prl-learn-titled-btn"

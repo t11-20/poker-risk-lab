@@ -188,7 +188,7 @@ function ErrorLine({
 }
 
 /** `waiting` names what is still missing while no field is marked, so an untouched spot says what to do. */
-function AnalysisBody({
+export function AnalysisBody({
   state,
   waiting,
 }: {
@@ -196,13 +196,7 @@ function AnalysisBody({
   readonly waiting: string | null;
 }): ReactNode {
   if (state.kind === 'idle') {
-    return (
-      <p className="prl-note">
-        {waiting === null
-          ? 'Fix the marked fields and the numbers appear here.'
-          : `No numbers yet. ${waiting}`}
-      </p>
-    );
+    return <p className="prl-note">{waiting ?? 'Fix the marked fields and the numbers appear here.'}</p>;
   }
   if (state.kind === 'refused') return <p className="prl-field__error">{state.message}</p>;
   const report = state.kind === 'ready' ? state.report : state.previous;
@@ -265,6 +259,7 @@ function OpponentFields(props: {
         {HAND_KINDS.map((choice) => (
           <label className="prl-spot-editor__kind" key={choice.kind}>
             <input
+              className="prl-choice__control"
               type="radio"
               name={`hand-${opponent.key}`}
               value={choice.kind}
@@ -527,6 +522,7 @@ function AssumptionsPanel(props: {
     <Panel title="Assumptions" headingLevel={2}>
       <label className="prl-spot-editor__check">
         <input
+          className="prl-choice__control"
           type="checkbox"
           checked={draft.neverFolds}
           onChange={(event) =>

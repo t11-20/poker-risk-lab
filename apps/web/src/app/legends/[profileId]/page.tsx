@@ -300,7 +300,7 @@ export default async function ProfilePage({
         </div>
         <div className="prl-legend-head__meta">
           <Chip>{BEST_FOR_WORD[profile.bestFor]}</Chip>
-          <Chip tone="accent">{`Setting: ${difficulty}`}</Chip>
+          <Chip>{`Setting: ${difficulty}`}</Chip>
         </div>
         {/* Also in the masthead, because the bottom copy is at y=11,328 of 13,883px at 360px. */}
         <div className="prl-legend-card__actions">

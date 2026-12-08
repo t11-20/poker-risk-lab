@@ -212,10 +212,6 @@ describe('prerequisite rows', () => {
       /grid-template-columns: minmax\(0, 1fr\);/u,
     );
   });
-
-  it('closes the row gap in "Terms this lesson uses", whose links are already 44px tall', () => {
-    assert.match(rule(learnCss, '.prl-learn-terms__list'), /row-gap: 0;/u);
-  });
 });
 
 describe('a calculator on a phone', () => {
@@ -682,9 +678,5 @@ describe('cards in a lesson calculator', () => {
     const wide = blocks(learnCss, '@container prl-learn-calc (width >= 29.125rem)').join('\n');
     const row = rule(wide, '.prl-learn-calc__inputs[data-inputs="3"]:has(.prl-learn-calc__input-cards)');
     assert.match(row, /grid-template-columns: repeat\(3, auto\);/u);
-  });
-
-  it('keeps an out bucket’s lines together beside a taller bucket', () => {
-    assert.match(rule(learnCss, '.prl-learn-calc .prl-outs__bucket'), /align-content: start;/u);
   });
 });

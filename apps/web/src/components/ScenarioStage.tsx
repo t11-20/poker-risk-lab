@@ -195,8 +195,8 @@ function Verdict({
             {unpricedChip(judgement)}
           </Chip>
         ) : (
-          <Chip tone={consistent ? 'favourable' : 'caution'} glyph={consistent ? '=' : '≠'}>
-            {consistent ? 'consistent with the analysis' : 'not the line the analysis leans towards'}
+          <Chip tone={consistent ? 'accent' : 'caution'} glyph={consistent ? '=' : '≠'}>
+            {consistent ? 'Consistent with the analysis' : 'Not the line the analysis leans towards'}
           </Chip>
         )}
         <span className="prl-note">
@@ -352,16 +352,17 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
     <div className="prl-stage">
       {/* 1. The assumptions. Before the decision, unconditionally, never collapsed. */}
       <Panel title="What this analysis assumes" eyebrow="Read first" index={1} tone="inset" headingLevel={2}>
-        <p className="prl-prose">
-          Every number in this scenario depends on the statements below, so they come before the decision: a
-          figure whose assumptions you have not read is one you cannot disagree with.
-        </p>
-        {/* The intro is stated because this list comes before every figure on the page. */}
-        <AssumptionList
-          items={scenario.assumptions}
-          headingLevel={3}
-          intro="Change any of these and the figures in the analysis below change with it."
-        />
+        <div className="prl-stage__assumptions">
+          <p className="prl-prose">
+            Every number in this scenario depends on the statements below, so they come before the decision: a
+            figure whose assumptions you have not read is one you cannot disagree with.
+          </p>
+          <AssumptionList
+            items={scenario.assumptions}
+            headingLevel={3}
+            intro="Change any of these and the figures in the analysis below change with it."
+          />
+        </div>
       </Panel>
 
       {/* 2. The situation. The question and title are already the page's standfirst and heading. */}

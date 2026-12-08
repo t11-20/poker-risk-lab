@@ -63,6 +63,23 @@ function renderCompare(searchParams: Record<string, string>, comparison: () => R
 }
 
 describe('the style columns', () => {
+  for (const [source, comparison] of [
+    ['bundled', outage],
+    [
+      'live',
+      () => json(200, { ...COMPARE_FIXTURE, takeaway: 'The maths above is identical for all of them.' }),
+    ],
+  ] as const) {
+    it(`puts the ${source} columns and shared maths above the takeaway and picker`, async () => {
+      const html = await renderCompare({}, comparison);
+      const columns = html.indexOf('<div class="prl-legend-columns">');
+      const maths = html.indexOf('The maths for this spot, computed once');
+      const takeaway = html.indexOf('What the disagreement is telling you');
+      const picker = html.indexOf('id="change-comparison"');
+      assert.ok(columns >= 0 && columns < maths && maths < takeaway && takeaway < picker);
+    });
+  }
+
   it('links from the head to one focusable columns heading when the comparison is present (REGRESSION)', async () => {
     const html = await renderCompare({}, outage);
     const nav = /<nav aria-label="Legends navigation"[^>]*>([\s\S]*?)<\/nav>/u.exec(html);
