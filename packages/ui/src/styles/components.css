@@ -1471,9 +1471,13 @@ p.prl-seat__status {
   --prl-skeleton-h: var(--prl-space-11);
 }
 
-/** Empty is not an error: a hairline box, a sentence, and at most one action. */
+/**
+ * Empty is not an error: a hairline box, a sentence, and at most one action. Capped like `.prl-error`:
+ * full width it drew a 1,248px band round 476px of text.
+ */
 .prl-empty {
   display: grid;
+  max-width: calc(var(--prl-measure) + 2 * var(--prl-space-9));
   justify-items: start;
   gap: var(--prl-space-4);
   padding: var(--prl-space-9);
@@ -1489,6 +1493,11 @@ p.prl-seat__status {
  * The name is an h2, under the page's one h1. The default h2 is a display size and would rival
  * that title inside a box that only holds a sentence, so it takes the panel-title size instead.
  */
+/* A grid does not collapse margins, so the last paragraph's left the box 49px below and 33px above. */
+.prl-empty > :last-child {
+  margin-block-end: 0;
+}
+
 .prl-empty > h2 {
   margin: 0;
   font-size: var(--prl-type-heading);
