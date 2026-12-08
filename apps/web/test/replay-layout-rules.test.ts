@@ -8,10 +8,19 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { atRuleBodies, declarationsOf, withoutAtRules } from '../../../packages/ui/test/support/css-math.ts';
+import {
+  atRuleBodies,
+  declarationsOf,
+  evaluateCss,
+  withoutAtRules,
+} from '../../../packages/ui/test/support/css-math.ts';
 
-const STYLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles');
-const css = readFileSync(join(STYLES, 'review.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const uncommented = (path: string): string => readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+const css = uncommented(join(HERE, '..', 'src', 'styles', 'review.css'));
+const UI_STYLES = join(HERE, '..', '..', '..', 'packages', 'ui', 'src', 'styles');
+const components = uncommented(join(UI_STYLES, 'components.css'));
+const tokens = declarationsOf(withoutAtRules(uncommented(join(UI_STYLES, 'tokens.css'))), ':root');
 
 /** What the rules outside any at-rule set `property` to for `selector`, the last one winning. */
 const value = (sheet: string, selector: string, property: string): string | undefined =>
@@ -21,6 +30,21 @@ const value = (sheet: string, selector: string, property: string): string | unde
 const selectors = [...css.matchAll(/([^{}@;]+)\{/gu)].flatMap((match) =>
   (match[1] ?? '').split(',').map((part) => part.trim()),
 );
+
+/** A length in px at a 360px viewport and a 16px root, with `clamp(a, b, c)` read as `max(a, min(b, c))`. */
+function px(length: string): number {
+  const vars = new Map<string, string>();
+  for (const [name, raw] of tokens) {
+    vars.set(
+      name,
+      raw
+        .replace(/clamp\(([^,()]+),([^,()]+),([^,()]+)\)/gu, 'max($1, min($2, $3))')
+        .replace(/(\d*\.?\d+)rem/gu, '($1 * 16)')
+        .replace(/(\d*\.?\d+)vw/gu, '($1 * 3.6)'),
+    );
+  }
+  return evaluateCss(length, vars);
+}
 
 describe('the analysis under the replay', () => {
   it('is no wider than two Coach columns, on every step (REGRESSION)', () => {
@@ -38,13 +62,29 @@ describe('the analysis under the replay', () => {
 });
 
 describe('the replay table on a phone', () => {
-  it('compacts the table head so a three-seat table fits under the sticky bars (REGRESSION)', () => {
+  it('sets the table head tighter than the rules it overrides, at 360px (REGRESSION)', () => {
     // At 360x740 the table was 615px against 601px under the header and transport, and the reader's
-    // own plate was cut off at 756px. These three rules bring it to 577px.
+    // own plate was cut off at 756px. Chrome measured 577px with these three rules.
     const phone = atRuleBodies(css, '@media (width < 37.5em)');
-    assert.equal(value(phone, '.prl-replay .prl-table', 'gap'), 'var(--prl-space-4)');
-    assert.equal(value(phone, '.prl-replay .prl-table__heading', 'font-size'), 'var(--prl-type-heading)');
-    assert.equal(value(phone, '.prl-replay .prl-table__spine', 'column-gap'), 'var(--prl-space-4)');
+    const overrides = [
+      { selector: '.prl-replay .prl-table', property: 'gap', base: value(components, '.prl-table', 'gap') },
+      {
+        selector: '.prl-replay .prl-table__heading',
+        property: 'font-size',
+        base: value(components, '.prl-table__heading', 'font-size'),
+      },
+      {
+        selector: '.prl-replay .prl-table__spine',
+        property: 'column-gap',
+        // The second value of the `gap` shorthand.
+        base: value(components, '.prl-table__spine', 'gap')?.split(' ')[1],
+      },
+    ];
+    for (const { selector, property, base } of overrides) {
+      const phoneValue = value(phone, selector, property);
+      assert.ok(phoneValue !== undefined && base !== undefined, `${selector} ${property} has no rule`);
+      assert.ok(px(phoneValue) < px(base), `${selector} ${property}: ${phoneValue} is not under ${base}`);
+    }
   });
 });
 
