@@ -191,7 +191,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--prl-space-2) var(--prl-space-7);
+  gap: var(--prl-space-4) var(--prl-space-7);
   /* Inside the head, under the title, like Legends' links: the head's 8px gap plus this makes 12px. */
   margin-block-start: var(--prl-space-2);
 }
@@ -436,10 +436,6 @@
  * Difficulty and Street share a row from 380px up.
  */
 @media (width < 37.5em) {
-  .prl-lab-shortcuts {
-    gap: var(--prl-space-1) var(--prl-space-5);
-  }
-
   .prl-lab-filters {
     margin-block: var(--prl-space-5);
   }

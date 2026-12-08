@@ -118,6 +118,10 @@
     grid-row: 1 / span 6;
     align-self: start;
   }
+
+  .prl-legend-head:has(> .prl-eyebrow:first-child) > .prl-legend-head__standfirst {
+    margin-block-start: var(--prl-space-9);
+  }
 }
 
 .prl-legend-head__meta {
