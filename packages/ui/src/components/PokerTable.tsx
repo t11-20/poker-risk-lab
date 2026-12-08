@@ -13,6 +13,7 @@ import { listCardNames } from '../cards.ts';
 import { cx } from '../cx.ts';
 import { formatChips, formatIndex, formatUnits } from '../format.ts';
 import { lastActionsThisStreet } from '../seat-actions.ts';
+import { type SeatResults, seatResultsFromPots } from '../seat-results.ts';
 import type { PlayerView, PotLayer, SeatView, Street } from '../view-types.ts';
 import { CardRow } from './CardRow.tsx';
 import { PotDisplay } from './PotDisplay.tsx';
@@ -39,6 +40,11 @@ export interface PokerTableProps {
    * from `street`, `board` and `result`, and a replay passes it because its result is always null.
    */
   readonly terminalOutcome?: TableTerminalOutcome;
+  /**
+   * What a settled hand did to each seat, keyed by chair. Omit it on a live table, which reads the
+   * awards from `view.result`; a replay or fixture, whose result is null, passes what it knows.
+   */
+  readonly seatResults?: SeatResults;
   readonly className?: string;
 }
 
@@ -175,6 +181,12 @@ function potLabel(view: PlayerView, outcome: TableTerminalOutcome | null): strin
   return outcome === 'interrupted' ? 'Pot returned' : 'Pot paid out';
 }
 
+function settledResults(view: PlayerView, given: SeatResults | undefined): SeatResults {
+  if (view.street !== 'complete') return {};
+  if (given !== undefined) return given;
+  return view.result === null ? {} : seatResultsFromPots(view.result);
+}
+
 /** By position, the name the plates use. Found by chair: the view lists only dealt-in seats. */
 export function toActText(view: Pick<PlayerView, 'toAct' | 'viewerSeat' | 'seats'>): string {
   if (view.toAct === null) return '';
@@ -187,6 +199,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
   const { view, title, seatNames, highlightedCards, highlightLabel, terminalOutcome } = props;
   const { turn = null, className, showLastActions = false } = props;
   const lastActions = showLastActions ? lastActionsThisStreet(view) : {};
+  const results = settledResults(view, props.seatResults);
 
   const seats = rotateToViewer(view.seats, view.viewerSeat);
   const heading = title ?? `Hand ${formatChips(view.handNumber)}`;
@@ -273,6 +286,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
                 ringCount={seats.length}
                 turn={seat.isToAct ? turn : null}
                 lastAction={lastActions[seat.seat] ?? null}
+                result={results[seat.seat] ?? null}
                 {...highlightProps}
                 as="li"
               />
@@ -290,6 +304,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
               ringCount={seats.length}
               turn={hero.isToAct ? turn : null}
               lastAction={lastActions[hero.seat] ?? null}
+              result={results[hero.seat] ?? null}
               {...highlightProps}
               as="div"
             />

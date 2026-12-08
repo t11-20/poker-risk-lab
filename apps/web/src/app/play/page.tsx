@@ -13,6 +13,7 @@ import { TableStage, type TableStageStatus } from '@/components/TableStage.tsx';
 import {
   COMPLETED_HAND_ANNOUNCEMENT,
   COMPLETED_HAND_HIGHLIGHT,
+  COMPLETED_HAND_SEAT_RESULTS,
   COMPLETED_HAND_SUMMARY,
   COMPLETED_HAND_VIEW,
   FLOP_DECISION_ANNOUNCEMENT,
@@ -174,6 +175,7 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
           ? {
               highlightedCards: COMPLETED_HAND_HIGHLIGHT,
               highlightLabel: 'part of the winning hand',
+              seatResults: COMPLETED_HAND_SEAT_RESULTS,
               summary: COMPLETED_HAND_SUMMARY,
             }
           : {})}

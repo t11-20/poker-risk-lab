@@ -246,6 +246,7 @@ describe('a finished hand’s pot', () => {
     showdowns: [{ seat: 0, bestFive: [] }],
     awards: [],
     pots,
+    netBySeat: {},
   } as unknown as PlayerView['result'];
   const potFigure = (markup: string): string =>
     /<div class="prl-pot">.*?aria-live="polite"[^>]*>([^<]*)</u.exec(markup)?.[1] ?? '<none>';
@@ -286,11 +287,17 @@ const currentStep = (markup: string): string =>
   )?.[1] ?? '<none>';
 
 describe('the phase a finished hand ended on', () => {
-  const uncontested = { showdowns: [], awards: [], pots: [] } as unknown as PlayerView['result'];
+  const uncontested = {
+    showdowns: [],
+    awards: [],
+    pots: [],
+    netBySeat: {},
+  } as unknown as PlayerView['result'];
   const contested = {
     showdowns: [{ seat: 0, bestFive: [] }],
     awards: [],
     pots: [],
+    netBySeat: {},
   } as unknown as PlayerView['result'];
 
   it('is the street the betting stopped on when the pot was won uncontested', async () => {

@@ -130,3 +130,24 @@ describe('the completed-hand fixture shows the stacks the hand settled to', () =
     }
   });
 });
+
+describe('the completed-hand fixture tells its plates who won', () => {
+  const awards = /const COMPLETED_HAND_AWARDS = \[([\s\S]*?)\] as const;/u.exec(SOURCE)?.[1] ?? '';
+  const paid = [...awards.matchAll(/potIndex: (\d+), seat: (\d+), amount: (\d+)/gu)].map((m) =>
+    [m[1], m[2], m[3]].map(Number),
+  );
+
+  it('awards the main pot to you and the side pot to the balanced bot, as its summary says', () => {
+    assert.deepEqual(paid, [
+      [0, 0, 905],
+      [1, 3, 600],
+    ]);
+    assert.match(SOURCE, /Main pot, 905 units: your ace-high flush/u);
+    assert.match(SOURCE, /Side pot, 600 units: three queens, the balanced bot/u);
+  });
+
+  it('passes those results to the table, whose fixture view carries no result of its own', () => {
+    const page = readFileSync(join(HERE, '..', 'src', 'app', 'play', 'page.tsx'), 'utf8');
+    assert.match(page, /seatResults: COMPLETED_HAND_SEAT_RESULTS/u);
+  });
+});

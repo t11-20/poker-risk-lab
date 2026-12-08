@@ -5,7 +5,8 @@
  * 2. The seat to act has three cues (a second outline, the words "to act", the turn ring), so each
  *    survives forced colors or reduced motion removing another.
  * 3. On `complete` the status is past tense, because the engine still sends last statuses after the pot
- *    is awarded. `showdown` is not settled. "All in" is said on the status line, never as a badge.
+ *    is awarded, and a seat still in says what the hand did to it ("won 905") when the caller knows.
+ *    `showdown` is not settled. "All in" is said on the status line, never as a badge.
  * 4. Folded seats swap the outline and the ink, never the opacity, which would take a 4.5:1 label under
  *    the floor.
  * The plate (`__plate`) is the box with the words in it, under a round disc that shows the seat
@@ -17,6 +18,7 @@
 import type { ReactElement } from 'react';
 import { cx } from '../cx.ts';
 import { formatChips } from '../format.ts';
+import { type SeatResult, seatResultText } from '../seat-results.ts';
 import type { SeatStatus, SeatView, Street } from '../view-types.ts';
 import { CardRow } from './CardRow.tsx';
 import { type TurnClock, TurnTimer } from './TurnTimer.tsx';
@@ -37,6 +39,8 @@ export interface SeatProps {
   readonly highlightLabel?: string;
   /** The status line while the seat is live (`../seat-actions.ts`). Ignored once settled. */
   readonly lastAction?: string | null;
+  /** What the settled hand did to this seat. Ignored before `complete` and for a seat that sat out. */
+  readonly result?: SeatResult | null;
   readonly as?: 'li' | 'div';
   readonly className?: string;
 }
@@ -88,7 +92,15 @@ export function seatSlot(index: number, count: number): SeatSlot {
   return SLOTS_BY_COUNT[count]?.[index] ?? SLOTS_BY_COUNT[6]?.[index] ?? 'top';
 }
 
-function statusLine(status: SeatStatus, settled: boolean, lastAction: string | null): string {
+function statusLine(
+  status: SeatStatus,
+  settled: boolean,
+  lastAction: string | null,
+  result: SeatResult | null,
+): string {
+  // A folded seat's chips are lost by folding, which the plate already says.
+  if (settled && result !== null && (status === 'active' || status === 'allIn'))
+    return seatResultText(result);
   if (settled) return SETTLED_STATUS_TEXT[status];
   return lastAction !== null && status !== 'sittingOut' ? lastAction : STATUS_TEXT[status];
 }
@@ -98,8 +110,13 @@ function statusLine(status: SeatStatus, settled: boolean, lastAction: string | n
  * The chips are added unless the action already names them, so no live seat's commitment is dropped.
  * One shared line, because a seat box has no height for a separate row.
  */
-function seatLine(seat: SeatView, settled: boolean, lastAction: string | null): string {
-  const status = statusLine(seat.status, settled, lastAction);
+function seatLine(
+  seat: SeatView,
+  settled: boolean,
+  lastAction: string | null,
+  result: SeatResult | null,
+): string {
+  const status = statusLine(seat.status, settled, lastAction, result);
   // Settled chips are in the winners' stacks, and a figure beside "went all in" read as a stake still out.
   if (settled || seat.committedThisStreet <= 0) return status;
   const amount = formatChips(seat.committedThisStreet);
@@ -173,11 +190,11 @@ function seatClassName(seat: SeatView, marked: boolean, className: string | unde
 
 export function Seat(props: SeatProps): ReactElement {
   const { seat, street, name, ringIndex, ringCount, turn = null, highlightedCards, highlightLabel } = props;
-  const { as = 'li', className, lastAction = null } = props;
+  const { as = 'li', className, lastAction = null, result = null } = props;
 
   const Tag = as;
   const settled = isSettled(street);
-  const status = seatLine(seat, settled, lastAction);
+  const status = seatLine(seat, settled, lastAction, result);
   const holeCards = seat.holeCards;
 
   /** The seat-level mark for a seat holding ringed cards. Not `--won`: review marks cards for other reasons. */
