@@ -56,6 +56,13 @@
   margin-block-start: var(--prl-space-5);
 }
 
+/* 16px, not the panel's 20px: at 390px that leaves the picker 324px, enough for the seven-across deck. */
+@media (width < 37.5em) {
+  .prl-panel.prl-spot-editor__cards {
+    padding-inline: var(--prl-space-6);
+  }
+}
+
 /**
  * Name takes a row, so four amounts go 2 + 2 and an opponent's two go side by side, never 2 + 1. At
  * 30rem an opponent's columns are about 12rem, inside its fieldset.
