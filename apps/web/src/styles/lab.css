@@ -25,13 +25,6 @@
   padding-block: var(--prl-space-9) var(--prl-space-7);
 }
 
-.prl-assumptions__item {
-  display: grid;
-  gap: var(--prl-space-4);
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-}
-
 /* Filters. A real `<form method="get">` with native selects. The panel border is
    `--prl-line-strong`, because it marks where the controls begin. */
 

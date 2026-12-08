@@ -3405,14 +3405,14 @@ td.prl-candidates__ev,
   list-style: none;
 }
 
+/* A hanging index, so a wrapped sentence keeps one left edge. The gap keeps "01" off the sentence. */
 .prl-assumptions__item {
+  display: grid;
+  gap: var(--prl-space-4);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
   margin: 0;
   max-width: var(--prl-measure);
-}
-
-/* Without a gap the index and sentence rendered as "01The hand is played to the river". */
-.prl-assumptions__index {
-  margin-inline-end: var(--prl-space-3);
 }
 
 .prl-uncertainty {

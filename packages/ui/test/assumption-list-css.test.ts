@@ -6,8 +6,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { withoutAtRules } from './support/css-math.ts';
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+/** Rules that hold at every size; comments go first, because one names `@prl/ui`. */
+const everySize = (css: string): string => withoutAtRules(css.replace(/\/\*[\s\S]*?\*\//g, ''));
 const componentsCss = read('../src/styles/components.css');
 const ROUTE_SHEETS = {
   lab: read('../../../apps/web/src/styles/lab.css'),
@@ -54,6 +57,23 @@ describe('the assumptions list', () => {
   for (const [route, sheet] of Object.entries(ROUTE_SHEETS)) {
     it(`draws no marker of its own on /${route}`, () => {
       assert.deepEqual(cascaded('.prl-assumptions__list', componentsCss, sheet), LIST);
+    });
+  }
+});
+
+describe("an assumption's hanging index", () => {
+  // Compare, hand review and /play load neither route sheet, so a grid kept there wrapped under "01".
+  it('is a grid this package draws, with the gap in place of the index margin', () => {
+    const item = declarationsOf(everySize(componentsCss), '.prl-assumptions__item');
+    assert.equal(item.get('display'), 'grid');
+    assert.equal(item.get('grid-template-columns'), 'auto minmax(0, 1fr)');
+    assert.equal(item.get('align-items'), 'baseline');
+    assert.equal(declarationsOf(componentsCss, '.prl-assumptions__index').has('margin-inline-end'), false);
+  });
+
+  for (const [route, sheet] of Object.entries(ROUTE_SHEETS)) {
+    it(`is not restated at every size by ${route}.css`, () => {
+      assert.equal(declarationsOf(everySize(sheet), '.prl-assumptions__item').size, 0);
     });
   }
 });

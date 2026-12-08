@@ -25,15 +25,6 @@
   --prl-measure: 52ch;
 }
 
-/* A repair to `@prl/ui` */
-
-.prl-assumptions__item {
-  display: grid;
-  gap: var(--prl-space-4);
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-}
-
 /* Page frame, shared by the curriculum index and the glossary. The lesson has its own below. */
 
 .prl-learn-page,
