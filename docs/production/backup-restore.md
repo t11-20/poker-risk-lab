@@ -237,6 +237,8 @@ A backup to be deleted may remove only its own manifest, `<id>.dump.enc` and `<i
 spelled exactly, where `<id>` comes from its manifest filename. In both modes prune refuses the whole
 plan before deleting anything if a name fails that check, is another backup's manifest, or is a kept
 backup's manifest or a file it lists, whether by that name or as the same file on disk under another.
+It also refuses if a file it would delete, or a kept backup's manifest or a file it lists, is a symbolic
+link or anything else but a regular file, since create writes nothing else.
 
 ---
 
