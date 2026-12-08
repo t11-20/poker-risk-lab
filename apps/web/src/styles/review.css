@@ -575,26 +575,20 @@ span.prl-review-table__cell-label {
   letter-spacing: var(--prl-tracking-label);
 }
 
-/**
- * No rule joins the markers: drawn across a wrapping row, it ran between rows or through one. The
- * street's own left border is the axis.
- */
+/* The street's left border is the axis. A rule across the markers would cross their wrapped rows. */
 .prl-timeline__markers {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--prl-space-3);
-  width: fit-content;
-  max-width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* The containing block of each marker's visually hidden label. */
 .prl-timeline__slot {
   position: relative;
-  z-index: var(--prl-z-raised);
   display: flex;
 }
 
