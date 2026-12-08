@@ -233,6 +233,10 @@ simply cannot protect themselves or displace something that works.
 `verify --deep`, then `prune --apply`, in that order, as a `Type=oneshot` service that aborts
 on the first failure — so a prune never runs after a failed verification.
 
+Both modes check that each file to be removed has a plain filename starting with the `<id>.`
+prefix from its backup's manifest filename. Prune refuses the whole plan before deleting anything
+if a name fails that check, is another backup's manifest, or is listed by a backup that will be kept.
+
 ---
 
 ## 5. RPO and RTO

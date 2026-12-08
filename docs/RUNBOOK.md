@@ -1208,7 +1208,7 @@ restored database tells you which release it belongs to.
 > [docs/production/backup-restore.md](production/backup-restore.md); the scenarios and what this
 > architecture genuinely cannot recover are in
 > [docs/production/disaster-recovery.md](production/disaster-recovery.md).
-> Prune refuses the whole plan if it would remove a manifest that names another backup's file.
+> See [prune's file ownership checks](production/backup-restore.md#prune-deletes-nothing-unless-told-to).
 >
 > What is still true: `db:verify` inside `pnpm run verify` runs against the *development*
 > database, so the `verify` gate proves the checks work rather than proving any particular dump

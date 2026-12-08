@@ -794,6 +794,7 @@ const archiveFileName = (id, payload) => (payload === 'globals' ? `${id}.globals
 const MANIFEST_SUFFIX = '.manifest.json';
 const manifestFileName = (id) => `${id}${MANIFEST_SUFFIX}`;
 const manifestFileId = (name) => name.slice(0, -MANIFEST_SUFFIX.length);
+const NON_PLAIN_ARCHIVE_FILE_NAME = 'is not a plain file name';
 
 /**
  * True only for a plain basename, the only shape `archiveFileName` writes, because `prune --apply`
@@ -834,7 +835,7 @@ export function unsafeArchiveFileNames(backups, kept = []) {
     for (const file of backup.manifest?.files ?? []) names.add(file?.name);
     for (const name of names) {
       let reason;
-      if (!isPlainArchiveFileName(name)) reason = 'is not a plain file name';
+      if (!isPlainArchiveFileName(name)) reason = NON_PLAIN_ARCHIVE_FILE_NAME;
       else if (keptFiles.has(name)) reason = keptFiles.get(name);
       else if (name !== manifestName && deletedManifests.has(name)) reason = "is another backup's manifest";
       else if (!name.startsWith(prefix)) reason = `does not start with ${prefix}`;
@@ -1964,7 +1965,12 @@ async function commandPrune(options, _ctx, material, directory) {
       );
     }
     say(`\n  ${red(bold('FAIL'))} prune — nothing was deleted\n`);
-    say(dim('  Inspect the reported manifests and confirm which backup owns each file before retrying.\n'));
+    if (offences.some(({ reason }) => reason === NON_PLAIN_ARCHIVE_FILE_NAME)) {
+      say(dim("  The archive directory's contents were changed outside this tool.\n"));
+      say(dim('  Inspect the directory before using --apply.\n'));
+    } else {
+      say(dim('  Inspect the reported manifests and confirm which backup owns each file before retrying.\n'));
+    }
     if (options.json) console.log(JSON.stringify({ policy, applied: false, offences }));
     return 1;
   }

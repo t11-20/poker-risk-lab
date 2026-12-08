@@ -1161,8 +1161,8 @@ const FAKE_TOOLS = {
   ],
 };
 
-// Loaded into the create with --import: FAKE_NO_LINK refuses every link() as exFAT does, and records it
-// so a test can tell the fallback ran; FAKE_RENAME_FAIL refuses a rename() onto a name with that suffix.
+// FAKE_ARCHIVE_TIME fixes create times so retention order is deterministic. FAKE_NO_LINK exercises the
+// exFAT fallback, and FAKE_RENAME_FAIL exercises cleanup when publication fails.
 const NO_LINK_PRELOAD = `
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync } from 'node:fs';
@@ -1204,71 +1204,71 @@ fsp.rename = async (from, to) => {
 syncBuiltinESMExports();
 `;
 
-describe('a create that fails before its manifest', () => {
-  const BACKUP = resolve(import.meta.dirname, 'backup.mjs');
+const BACKUP = resolve(import.meta.dirname, 'backup.mjs');
 
-  async function sandbox() {
-    const root = await mkdtemp(join(tmpdir(), 'prl-backup-create-'));
-    const bin = join(root, 'bin');
-    const dir = join(root, 'archives');
-    await mkdir(bin);
-    const preload = join(root, 'no-link.mjs');
-    await writeFile(preload, NO_LINK_PRELOAD);
-    for (const [tool, lines] of Object.entries(FAKE_TOOLS)) {
-      await writeFile(join(bin, tool), `#!/bin/sh\n${lines.join('\n')}\n`);
-      await chmod(join(bin, tool), 0o755);
-    }
-    const environment = (extra) => {
-      const env = {
-        ...process.env,
-        PATH: `${bin}:${process.env.PATH}`,
-        PRL_BACKUP_KEY: MATERIAL.toString('base64url'),
-        DATABASE_URL: 'postgres://fake:fake@127.0.0.1:1/fakedb',
-        NO_COLOR: '1',
-        FAKE_ROOT: root,
-        FAKE_DIR: dir,
-        NODE_OPTIONS: `--import ${pathToFileURL(preload)}`,
-        ...extra,
-      };
-      for (const name of ['PRL_BACKUP_METRICS_FILE', 'PRL_BACKUP_PG_CONTAINER', 'PRL_BACKUP_DIR']) {
-        delete env[name];
-      }
-      return env;
-    };
-    const backup = (args, extra = {}) => {
-      const result = spawnSync(process.execPath, [BACKUP, ...args, '--dir', dir], {
-        env: environment(extra),
-        encoding: 'utf8',
-      });
-      return {
-        status: result.status,
-        stdout: result.stdout,
-        stderr: result.stderr,
-        output: `${result.stdout}${result.stderr}`,
-      };
-    };
-    const start = (args, extra = {}) =>
-      new Promise((resolveRun) => {
-        const child = spawn(process.execPath, [BACKUP, ...args, '--dir', dir], { env: environment(extra) });
-        let output = '';
-        child.stdout.on('data', (chunk) => (output += chunk));
-        child.stderr.on('data', (chunk) => (output += chunk));
-        child.on('close', (status) => resolveRun({ status, output }));
-      });
-    const refusedLinks = async () =>
-      (await readFile(join(root, 'links-refused'), 'utf8').catch(() => '')).split('\n').filter(Boolean);
-    return {
-      root,
-      dir,
-      backup,
-      start,
-      refusedLinks,
-      cleanup: () => rm(root, { recursive: true, force: true }),
-    };
+async function sandbox() {
+  const root = await mkdtemp(join(tmpdir(), 'prl-backup-create-'));
+  const bin = join(root, 'bin');
+  const dir = join(root, 'archives');
+  await mkdir(bin);
+  const preload = join(root, 'no-link.mjs');
+  await writeFile(preload, NO_LINK_PRELOAD);
+  for (const [tool, lines] of Object.entries(FAKE_TOOLS)) {
+    await writeFile(join(bin, tool), `#!/bin/sh\n${lines.join('\n')}\n`);
+    await chmod(join(bin, tool), 0o755);
   }
+  const environment = (extra) => {
+    const env = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      PRL_BACKUP_KEY: MATERIAL.toString('base64url'),
+      DATABASE_URL: 'postgres://fake:fake@127.0.0.1:1/fakedb',
+      NO_COLOR: '1',
+      FAKE_ROOT: root,
+      FAKE_DIR: dir,
+      NODE_OPTIONS: `--import ${pathToFileURL(preload)}`,
+      ...extra,
+    };
+    for (const name of ['PRL_BACKUP_METRICS_FILE', 'PRL_BACKUP_PG_CONTAINER', 'PRL_BACKUP_DIR']) {
+      delete env[name];
+    }
+    return env;
+  };
+  const backup = (args, extra = {}) => {
+    const result = spawnSync(process.execPath, [BACKUP, ...args, '--dir', dir], {
+      env: environment(extra),
+      encoding: 'utf8',
+    });
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      output: `${result.stdout}${result.stderr}`,
+    };
+  };
+  const start = (args, extra = {}) =>
+    new Promise((resolveRun) => {
+      const child = spawn(process.execPath, [BACKUP, ...args, '--dir', dir], { env: environment(extra) });
+      let output = '';
+      child.stdout.on('data', (chunk) => (output += chunk));
+      child.stderr.on('data', (chunk) => (output += chunk));
+      child.on('close', (status) => resolveRun({ status, output }));
+    });
+  const refusedLinks = async () =>
+    (await readFile(join(root, 'links-refused'), 'utf8').catch(() => '')).split('\n').filter(Boolean);
+  return {
+    root,
+    dir,
+    backup,
+    start,
+    refusedLinks,
+    cleanup: () => rm(root, { recursive: true, force: true }),
+  };
+}
 
-  const leftAfter = async (box) => (await readdir(box.dir)).sort();
+const leftAfter = async (box) => (await readdir(box.dir)).sort();
 
+describe('prune archive ownership', () => {
   const retainNewest = ['--daily', '0', '--weekly', '0', '--monthly', '0'];
 
   function createPrunePair(box) {
@@ -1281,8 +1281,20 @@ describe('a create that fails before its manifest', () => {
     });
   }
 
-  const writePruneManifest = (box, manifest) =>
-    writeFile(join(box.dir, `${manifest.id}.manifest.json`), JSON.stringify(manifest));
+  const writePruneManifest = (box, manifest, fileName = `${manifest.id}.manifest.json`) =>
+    writeFile(join(box.dir, fileName), JSON.stringify(manifest));
+
+  async function addSignedPruneFile(box, manifest, name, fileName = `${manifest.id}.manifest.json`) {
+    const { hmac: _hmac, ...body } = manifest;
+    const { size: cipherBytes } = await stat(join(box.dir, name));
+    body.files = [...body.files, { name, cipherBytes }];
+    const hmac = manifestSignature(MATERIAL, Buffer.from(body.encryption.salt, 'base64'), body);
+    await writePruneManifest(box, { ...body, hmac }, fileName);
+
+    const inventory = await readInventory(box.dir, MATERIAL);
+    const entry = inventory.find((backup) => backup.manifestPath === join(box.dir, fileName));
+    assert.equal(entry?.good, true, `${fileName} must be good: ${entry?.problems.join(', ')}`);
+  }
 
   async function assertPruneRefused(box, manifest, name, reason, flags = []) {
     const before = await leftAfter(box);
@@ -1303,6 +1315,7 @@ describe('a create that fails before its manifest', () => {
     assert.equal(offence.manifestPath, manifestPath);
     assert.equal(offence.name, name);
     assert.ok(offence.reason.includes(reason), offence.reason);
+    return verdict;
   }
 
   for (const flags of [[], ['--apply']]) {
@@ -1327,19 +1340,44 @@ describe('a create that fails before its manifest', () => {
         await box.cleanup();
       }
     });
+
+    it(`refuses a kept backup's manifest even when its name matches the older archive id (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [older, newer] = createPrunePair(box);
+        const owner = `${older.id}.copy`;
+        const name = `${owner}.manifest.json`;
+        await writePruneManifest(box, newer, name);
+        await addSignedPruneFile(box, older, name);
+
+        await assertPruneRefused(box, older, name, `is the manifest of kept backup ${owner}`, flags);
+      } finally {
+        await box.cleanup();
+      }
+    });
   }
 
   it('refuses a file named by a kept manifest even when its name matches the older archive id', async () => {
     const box = await sandbox();
     try {
       const [older, newer] = createPrunePair(box);
-      const shared = older.files[0];
-      const { hmac: _hmac, ...body } = newer;
-      body.files = [...body.files, shared];
-      const hmac = manifestSignature(MATERIAL, Buffer.from(body.encryption.salt, 'base64'), body);
-      await writePruneManifest(box, { ...body, hmac });
+      const name = older.files[0].name;
+      await addSignedPruneFile(box, newer, name);
 
-      await assertPruneRefused(box, older, shared.name, `kept backup ${newer.id}`);
+      await assertPruneRefused(box, older, name, `is named by kept backup ${newer.id}`);
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  it('refuses to delete its own manifest when a kept backup names it', async () => {
+    const box = await sandbox();
+    try {
+      const [older, newer] = createPrunePair(box);
+      const name = `${older.id}.manifest.json`;
+      await addSignedPruneFile(box, newer, name);
+
+      await assertPruneRefused(box, older, name, `is named by kept backup ${newer.id}`, ['--apply']);
     } finally {
       await box.cleanup();
     }
@@ -1352,10 +1390,7 @@ describe('a create that fails before its manifest', () => {
       const claimedId = `${older.id}-copy`;
       const name = `${claimedId}.dump.enc`;
       await writeFile(join(box.dir, name), 'foreign');
-      await writeFile(
-        join(box.dir, `${older.id}.manifest.json`),
-        JSON.stringify({ ...older, id: claimedId, files: [...older.files, { name }] }),
-      );
+      await addSignedPruneFile(box, { ...older, id: claimedId }, name, `${older.id}.manifest.json`);
 
       await assertPruneRefused(box, older, name, `does not start with ${older.id}.`);
     } finally {
@@ -1369,7 +1404,7 @@ describe('a create that fails before its manifest', () => {
       const [older] = createPrunePair(box);
       const name = `${older.id}.copy.manifest.json`;
       await writeFile(join(box.dir, name), '{ not json');
-      await writePruneManifest(box, { ...older, files: [...older.files, { name }] });
+      await addSignedPruneFile(box, older, name);
 
       await assertPruneRefused(box, older, name, "is another backup's manifest");
     } finally {
@@ -1377,6 +1412,23 @@ describe('a create that fails before its manifest', () => {
     }
   });
 
+  it('tells the operator to inspect the archive directory when a manifest names a path', async () => {
+    const box = await sandbox();
+    try {
+      const [older] = createPrunePair(box);
+      const name = `./${older.files[0].name}`;
+      await writePruneManifest(box, { ...older, files: [...older.files, { name }] });
+
+      const verdict = await assertPruneRefused(box, older, name, 'is not a plain file name');
+      assert.match(verdict, /archive directory's contents were changed outside this tool/i);
+      assert.match(verdict, /inspect the directory before using --apply/i);
+    } finally {
+      await box.cleanup();
+    }
+  });
+});
+
+describe('a create that fails before its manifest', () => {
   // Exercise publication with and without hard links.
   const MODES = [
     ['with hard links', {}],
