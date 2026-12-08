@@ -35,7 +35,8 @@ export interface DecisionTimelineProps {
   readonly markers: readonly TimelineMarker[];
   readonly streets: readonly TimelineStreet[];
   readonly activeIndex: number;
-  readonly onSelect: (index: number) => void;
+  /** `via` says whether a pointer picked the marker or a key moved to it. */
+  readonly onSelect: (index: number, via: 'key' | 'pointer') => void;
   readonly instructionsId: string;
   readonly className?: string;
 }
@@ -53,7 +54,7 @@ interface MarkerProps {
   readonly total: number;
   readonly isActive: boolean;
   readonly register: (index: number, node: HTMLButtonElement | null) => void;
-  readonly onSelect: (index: number) => void;
+  readonly onSelect: (index: number, via: 'key' | 'pointer') => void;
 }
 
 function Marker({ marker, total, isActive, register, onSelect }: MarkerProps): ReactElement {
@@ -68,7 +69,7 @@ function Marker({ marker, total, isActive, register, onSelect }: MarkerProps): R
         tabIndex={isActive ? 0 : -1}
         aria-current={isActive ? 'step' : undefined}
         ref={(node) => register(marker.index, node)}
-        onClick={() => onSelect(marker.index)}
+        onClick={() => onSelect(marker.index, 'pointer')}
       >
         <span className="prl-timeline__glyph" aria-hidden="true">
           {marker.isTerminal ? '■' : marker.isViewer ? '▸' : '·'}
@@ -109,7 +110,7 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
   const move = (next: number | null): void => {
     if (next === null || next === activeIndex) return;
     const clamped = Math.max(0, Math.min(total - 1, next));
-    onSelect(clamped);
+    onSelect(clamped, 'key');
     buttons.current.get(clamped)?.focus();
   };
 

@@ -262,6 +262,7 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
   const instructionsId = useId();
   /** The transport row. `Button` takes no ref, so the rescue queries this row's two buttons. */
   const transportRef = useRef<HTMLDivElement | null>(null);
+  const replayRef = useRef<HTMLDivElement | null>(null);
   /** Which transport control the reader last pressed, so a scrub from the timeline moves nothing. */
   const pressed = useRef<'previous' | 'next' | null>(null);
 
@@ -310,8 +311,22 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
     .filter((seat) => seat.showedDown && seat.holeCards !== null && seat.seat !== replay.viewerSeat)
     .map((seat) => seat.displayName);
 
+  /**
+   * A marker picked by pointer from under a table scrolled out of view brings the table back, or the
+   * step changes off screen. A key press does not, so the caret it moved stays in view.
+   */
+  const pickStep = (index: number, via: 'key' | 'pointer'): void => {
+    setStepIndex(index);
+    if (via !== 'pointer') return;
+    const stage = replayRef.current?.querySelector('.prl-replay__stage');
+    if (stage === null || stage === undefined) return;
+    const box = stage.getBoundingClientRect();
+    const seen = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0);
+    if (seen < Math.min(box.height, window.innerHeight) / 2) stage.scrollIntoView({ block: 'start' });
+  };
+
   return (
-    <div className="prl-replay">
+    <div className="prl-replay" ref={replayRef}>
       <div className="prl-replay__transport" ref={transportRef}>
         <Button
           variant="secondary"
@@ -410,7 +425,7 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
         markers={markers}
         streets={streets}
         activeIndex={step.index}
-        onSelect={setStepIndex}
+        onSelect={pickStep}
         instructionsId={instructionsId}
       />
 

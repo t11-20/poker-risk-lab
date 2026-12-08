@@ -205,3 +205,16 @@ describe('the winning-card mark and the dealer button', () => {
     assert.equal(value(components, '.prl-seat__cluster', 'gap'), 'var(--prl-space-5)');
   });
 });
+
+describe('a marker picked under an off-screen table', () => {
+  const timeline = readFileSync(join(HERE, '..', 'src', 'components', 'DecisionTimeline.tsx'), 'utf8');
+  const replay = readFileSync(join(HERE, '..', 'src', 'components', 'HandReplay.tsx'), 'utf8');
+
+  it('tells a pointer pick from a key press, so only the pick scrolls (REGRESSION)', () => {
+    // At 390 the timeline sits under the table, and a tapped marker changed a table 1,100px above.
+    assert.match(timeline, /onClick=\{\(\) => onSelect\(marker\.index, 'pointer'\)\}/u);
+    assert.match(timeline, /onSelect\(clamped, 'key'\);/u);
+    assert.match(replay, /if \(via !== 'pointer'\) return;[\s\S]*?scrollIntoView\(\{ block: 'start' \}\)/u);
+    assert.match(replay, /onSelect=\{pickStep\}/u);
+  });
+});
