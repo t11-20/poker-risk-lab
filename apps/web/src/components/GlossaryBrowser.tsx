@@ -45,14 +45,13 @@ function groupByLetter(entries: readonly GlossaryEntry[]): readonly LetterGroup[
 
 export function searchGlossary(
   entries: readonly GlossaryEntry[],
-  needle: string,
+  query: string,
 ): { readonly named: readonly GlossaryEntry[]; readonly mentioned: readonly GlossaryEntry[] } {
+  const needle = query.trim().toLowerCase();
   if (needle === '') return { named: [], mentioned: entries };
 
   const escaped = needle.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-  const wordStart = `(?:^|[^\\p{L}\\p{N}\\p{M}_])${escaped}`;
-  const nameMatch = new RegExp(wordStart, 'u');
-  const definitionMatch = new RegExp(`${wordStart}(?![\\p{L}\\p{N}\\p{M}_])`, 'iu');
+  const wordStart = new RegExp(`(?:^|[^\\p{L}\\p{N}\\p{M}_])${escaped}`, 'iu');
   const named: { entry: GlossaryEntry; rank: number }[] = [];
   const mentioned: GlossaryEntry[] = [];
 
@@ -63,8 +62,8 @@ export function searchGlossary(
     );
     if (names.includes(needle)) named.push({ entry, rank: 0 });
     else if (names.some((name) => name.startsWith(needle))) named.push({ entry, rank: 1 });
-    else if (names.some((name) => nameMatch.test(name))) named.push({ entry, rank: 2 });
-    else if (definitionMatch.test(entry.definition)) mentioned.push(entry);
+    else if (names.some((name) => wordStart.test(name))) named.push({ entry, rank: 2 });
+    else if (wordStart.test(entry.definition)) mentioned.push(entry);
   }
   named.sort((a, b) => a.rank - b.rank || a.entry.term.localeCompare(b.entry.term));
   return { named: named.map(({ entry }) => entry), mentioned };
@@ -88,14 +87,13 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
   }, [entries]);
 
   const trimmedQuery = query.trim();
-  const needle = trimmedQuery.toLowerCase();
   const { named, mentioned } = useMemo(
     () =>
       searchGlossary(
         entries.filter((entry) => topic === '' || entry.topics.some((value) => value === topic)),
-        needle,
+        query,
       ),
-    [entries, needle, topic],
+    [entries, query, topic],
   );
   const groups = useMemo(() => groupByLetter(mentioned), [mentioned]);
   const resultCount = named.length + mentioned.length;
