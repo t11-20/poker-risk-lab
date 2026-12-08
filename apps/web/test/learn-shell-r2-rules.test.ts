@@ -94,7 +94,7 @@ function declared(declarations: ReadonlyMap<string, string>, property: string): 
   return value;
 }
 
-/** [ids, classes, types] for the selectors these tests compare; `:is`, `:not` and `:has` take their argument. */
+/** [ids, classes, types]; `:is`, `:not` and `:has` count their most specific argument. */
 function specificity(selector: string): [number, number, number] {
   const counts: [number, number, number] = [0, 0, 0];
   const rest = selector
@@ -134,17 +134,35 @@ describe('a legal page head at 1000px and wider', () => {
 
   // The sheets load in an order neither file controls, so the override has to win on specificity alone.
   it('outranks the shared two-column head it overrides', () => {
-    for (const [shared, own, property] of [
-      ['.prl-page-head', head, 'grid-template-columns'],
-      ['.prl-page-head__standfirst', standfirst, 'grid-column'],
+    for (const [shared, property, wanted] of [
+      ['.prl-page-head', 'grid-template-columns', 'minmax(0, 1fr)'],
+      ['.prl-page-head__standfirst', 'grid-column', '1'],
     ] as const) {
-      const theirs = declared(rule(page, shared, WIDE), property);
-      const ours = declared(rule(legal, own, WIDE), property);
-      assert.notEqual(ours, theirs, `${own} overrides nothing`);
-      assert.ok(compare(specificity(own), specificity(shared)) > 0, `${own} does not outrank ${shared}`);
+      const rivals = [
+        ...setters(page, (selector) => selector === shared, property),
+        ...setters(legal, (selector) => selector.endsWith(` ${shared}`), property),
+      ].sort((a, b) => compare(b.specificity, a.specificity));
+      assert.ok(rivals.length >= 2, `${shared}: a sweep of nothing is not a pass`);
+      const [winner, next] = rivals;
+      assert.equal(winner?.value, wanted, `${shared}: ${winner?.selector ?? 'nothing'} wins`);
+      assert.ok(
+        compare(winner.specificity, next?.specificity ?? [0, 0, 0]) > 0,
+        `${shared}: a tie, so load order`,
+      );
     }
   });
 });
+
+/** Each selector in `css` from 1000px matching `keep` that sets `property`, and its specificity. */
+function setters(css: string, keep: (selector: string) => boolean, property: string) {
+  return [...withMedia(css, WIDE).matchAll(/([^{}]+)\{([^{}]*)\}/gu)].flatMap(([, list = '', body = '']) => {
+    const value = new RegExp(`(?:^|[;\\s])${property}: ([^;]+);`, 'u').exec(body)?.[1]?.trim();
+    if (value === undefined) return [];
+    return selectorsOf(list)
+      .filter(keep)
+      .map((selector) => ({ selector, value, specificity: specificity(selector) }));
+  });
+}
 
 describe('the boxes in a lesson', () => {
   const learn = style('learn.css');
