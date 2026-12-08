@@ -23,6 +23,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cache, Fragment, type ReactElement } from 'react';
 import { NotFoundBody } from '@/app/not-found.tsx';
+import { ArchetypeName } from '@/components/ArchetypeName.tsx';
 import { FallbackText } from '@/components/FallbackText.tsx';
 import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
@@ -288,7 +289,9 @@ export default async function ProfilePage({
         <div className="prl-legend-identity">
           <LegendSigil profileId={profile.id} size="lg" />
           <div className="prl-legend-identity__names">
-            <h1 className="prl-legend-head__title prl-display-2">{disclosure.archetypeName}</h1>
+            <h1 className="prl-legend-head__title prl-display-2">
+              <ArchetypeName name={disclosure.archetypeName} />
+            </h1>
             {/* Beneath the `h1`, at label size. The server's string carries "(modelled style)". */}
             {disclosure.attributed ? (
               <span className="prl-legend-identity__attributed prl-label">{disclosure.displayName}</span>

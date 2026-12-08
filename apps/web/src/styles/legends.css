@@ -327,6 +327,17 @@
 
 .prl-legend-identity__archetype {
   margin: 0;
+  text-wrap: balance;
+}
+
+/**
+ * A hyphenated compound stays on one line, so a name breaks between words and never at "Read- / Based".
+ * Not below 20em, where with 200% text "Fundamentals-First" alone is wider than a card's name.
+ */
+@media (min-width: 20em) {
+  .prl-legend-compound {
+    white-space: nowrap;
+  }
 }
 
 .prl-legend-identity__attributed {
