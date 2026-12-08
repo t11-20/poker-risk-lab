@@ -23,6 +23,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Fragment, type ReactElement } from 'react';
 import { ActionDistribution } from '@/components/ActionDistribution.tsx';
+import { ArchetypeName } from '@/components/ArchetypeName.tsx';
 import { CompareChoiceLimit } from '@/components/CompareChoiceLimit.tsx';
 import { DifficultyPicker } from '@/components/DifficultyPicker.tsx';
 import { FallbackText } from '@/components/FallbackText.tsx';
@@ -360,7 +361,7 @@ function ComparisonBody({
                 <div className="prl-legend-identity__names">
                   <h3 className="prl-legend-identity__archetype">
                     <Link href={profileHref(entry.profileId, difficulty)}>
-                      {entry.disclosure.archetypeName}
+                      <ArchetypeName name={entry.disclosure.archetypeName} />
                     </Link>
                   </h3>
                   {entry.disclosure.attributed ? (

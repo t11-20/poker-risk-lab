@@ -47,4 +47,11 @@ describe('spot editor field grids', () => {
     const wide = /@media \(min-width: 64rem\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
     assert.match(wide, /\.prl-spot-editor__result-title \{\s*margin-block-start: 0;/u);
   });
+
+  /* At 390px the Cards panel's 20px padding left the picker 316px, under the 320px seven-across deck. */
+  it('pads the Cards panel 16px on a phone, so a 390px picker is wide enough to fold (REGRESSION)', () => {
+    const phone = /@media \(width < 37\.5em\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
+    assert.match(phone, /\.prl-panel\.prl-spot-editor__cards \{\s*padding-inline: var\(--prl-space-6\);/u);
+    assert.match(editor, /<Panel title="Cards" headingLevel=\{2\} className="prl-spot-editor__cards">/u);
+  });
 });

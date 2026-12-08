@@ -1,0 +1,138 @@
+/**
+ * The spot editor keeps its headline figures in view while the inputs scroll, so a change and what it
+ * did are on one screen. Below 64rem the Numbers start about 4,700px under the inputs at 834.
+ */
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import type { CoachReport } from '@prl/contracts';
+import { NOT_A_PROBABILITY } from '@prl/ui/probability';
+import { GLANCE_HEIGHT, spotGlance, trackGlanceHeight } from '../src/lib/spot-glance.ts';
+
+const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+const editor = readFileSync(join(SRC, 'components', 'SpotEditor.tsx'), 'utf8');
+const strip = readFileSync(join(SRC, 'components', 'NumbersGlance.tsx'), 'utf8');
+const css = readFileSync(join(SRC, 'styles', 'spot-editor.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+
+function report(heroEquity: number, breakEvenEquity: number, oddsRatio: number | null): CoachReport {
+  return {
+    equity: { heroEquity },
+    potOdds: { breakEvenEquity, oddsRatio },
+  } as unknown as CoachReport;
+}
+
+describe('the figures kept in view', () => {
+  it('shows the panel’s equity and break-even, and says the numbers are current', () => {
+    assert.deepEqual(spotGlance({ kind: 'ready', report: report(0.2843, 0.4, 1.5), ms: 12 }), {
+      figures: [
+        { label: 'Equity', value: '28.4%' },
+        { label: 'Break-even', value: '40.0%' },
+      ],
+      state: 'Up to date',
+    });
+  });
+
+  it('keeps the last figures while a new answer is worked out, marked as updating', () => {
+    const glance = spotGlance({ kind: 'working', previous: report(0.5, 0.25, 3) });
+    assert.deepEqual(
+      glance.figures.map((figure) => figure.value),
+      ['50.0%', '25.0%'],
+    );
+    assert.equal(glance.state, 'Updating');
+    assert.deepEqual(spotGlance({ kind: 'working', previous: null }), { figures: [], state: 'Updating' });
+  });
+
+  it('shows no figure where the panel shows none', () => {
+    assert.deepEqual(spotGlance({ kind: 'idle' }), { figures: [], state: 'No numbers yet' });
+    assert.deepEqual(spotGlance({ kind: 'refused', message: 'x' }), {
+      figures: [],
+      state: 'No numbers for this spot',
+    });
+  });
+
+  it('words a free call instead of pricing it, and never prints a value that is not a probability', () => {
+    const free = spotGlance({ kind: 'ready', report: report(0.3, 0, null), ms: 1 });
+    assert.deepEqual(free.figures[1], { label: 'Nothing to call', value: '' });
+    const stale = spotGlance({ kind: 'ready', report: report(1.6, -0.2, 2), ms: 1 });
+    assert.deepEqual(
+      stale.figures.map((figure) => figure.value),
+      [NOT_A_PROBABILITY, NOT_A_PROBABILITY],
+    );
+  });
+});
+
+describe('where the figures sit', () => {
+  it('is the first thing in the inputs column, so it unsticks when the Numbers arrive (REGRESSION)', () => {
+    assert.match(editor, /<div className="prl-spot-editor__inputs">\s*<NumbersGlance state=\{report\} \/>/u);
+    assert.match(editor, /<section\s+className="prl-spot-editor__result"\s+id=\{NUMBERS_ID\}/u);
+    assert.match(strip, /href=\{`#\$\{NUMBERS_ID\}`\}/u);
+  });
+
+  it('sticks under the one-row header on an opaque ground, from 20em only (REGRESSION)', () => {
+    const wide = /@media \(min-width: 20em\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
+    const glance = /\.prl-spot-editor__glance \{([^}]*)\}/u.exec(wide)?.[1] ?? '';
+    assert.match(glance, /position: sticky;/u);
+    assert.match(glance, /z-index: var\(--prl-z-sticky\);/u);
+    assert.match(
+      glance,
+      /inset-block-start: calc\(var\(--prl-pill-h\) \+ 2 \* var\(--prl-pillbar-pad-block\) \+ 1px\);/u,
+    );
+    const base = /\n\.prl-spot-editor__glance \{([^}]*)\}/u.exec(css)?.[1] ?? '';
+    assert.match(base, /background-color: var\(--prl-surface-page\);/u);
+    assert.doesNotMatch(base, /position: sticky/u, 'sticky below 20em, where the header alone is 225px');
+  });
+
+  it('clears its measured height from the root, which smooth focus scrolling honours (REGRESSION)', () => {
+    const wide = /@media \(min-width: 20em\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
+    const root = /:root:has\(\.prl-spot-editor__glance\) \{([^}]*)\}/u.exec(wide)?.[1] ?? '';
+    assert.match(
+      root.replace(/\s+/gu, ' '),
+      /scroll-padding-block-start: calc\( var\(--prl-pillbar-h\) \+ var\(--prl-space-6\) \+ var\(--prl-spot-glance-h, calc\(var\(--prl-target-min\) \+ 2 \* var\(--prl-space-2\) \+ 1px\)\) \);/u,
+    );
+    // A per-control margin is what Chrome dropped under `scroll-behavior: smooth`, and it would add to this.
+    assert.doesNotMatch(css, /scroll-margin-block-start: var\(--prl-spot-glance-h/u);
+    assert.match(strip, /trackGlanceHeight\(strip, document\.documentElement\)/u);
+  });
+});
+
+describe('the measured height', () => {
+  class FakeObserver {
+    static last: FakeObserver | null = null;
+    readonly observed: Element[] = [];
+    disconnected = false;
+    readonly callback: () => void;
+    constructor(callback: () => void) {
+      this.callback = callback;
+      FakeObserver.last = this;
+    }
+    observe(target: Element): void {
+      this.observed.push(target);
+    }
+    disconnect(): void {
+      this.disconnected = true;
+    }
+  }
+
+  it('observes the strip and publishes its height on the root, then takes it back (REGRESSION)', () => {
+    const strip = { getBoundingClientRect: () => ({ height: 53.2 }) } as unknown as Element;
+    const props = new Map<string, string>();
+    const root = {
+      style: {
+        setProperty: (name: string, value: string) => props.set(name, value),
+        removeProperty: (name: string) => props.delete(name),
+      },
+    } as unknown as ElementCSSInlineStyle;
+    const stop = trackGlanceHeight(strip, root, FakeObserver as unknown as typeof ResizeObserver);
+    const observer = FakeObserver.last;
+    assert.ok(observer !== null);
+    assert.deepEqual(observer.observed, [strip], 'the strip is never observed, so its height is never read');
+    observer.callback();
+    assert.equal(props.get(GLANCE_HEIGHT), '54px');
+    stop();
+    assert.equal(observer.disconnected, true);
+    assert.equal(props.has(GLANCE_HEIGHT), false);
+  });
+});

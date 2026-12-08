@@ -286,6 +286,22 @@ describe('the steps', () => {
     }
   });
 
+  /* The list is 3,137px tall at 1440, so its frame ran off screen with no bottom and singled nothing out. */
+  it('outlines the first row of scenarios rather than the whole list (REGRESSION)', () => {
+    const css = read('../src/styles/tour.css').replace(/\/\*[\s\S]*?\*\//gu, '');
+    const list = ':root[data-tour-showing="pick-scenario"] [data-tour="pick-scenario"]';
+    assert.doesNotMatch(css, /\[data-tour="pick-scenario"\]\s*[,{]/u, 'the list itself is outlined');
+    assert.ok(css.includes(`${list} > :nth-child(-n + 3),`), 'no outline on the first three cards');
+    // A row is one card on a phone and two from 600px, as `.prl-span-4` lays them out.
+    const hidden = (query: string, child: string): boolean =>
+      new RegExp(
+        `@media \\(${query}\\) \\{\\s*${list.replace(/[[\]()]/gu, '\\$&')} > ${child.replace(/[()+]/gu, '\\$&')} \\{\\s*outline: none;`,
+        'u',
+      ).test(css);
+    assert.ok(hidden('width < 56\\.25em', ':nth-child(3)'), 'a third card is marked below 900px');
+    assert.ok(hidden('width < 37\\.5em', ':nth-child(2)'), 'a second card is marked on a phone');
+  });
+
   it('marks the two targets this app owns', () => {
     assert.match(read('../src/app/lab/page.tsx'), /data-tour="pick-scenario"/u);
     assert.match(read('../src/app/review/page.tsx'), /data-tour="review"/u);

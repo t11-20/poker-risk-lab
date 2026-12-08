@@ -7,6 +7,7 @@
 
 import type { LearnFromProfileResponse, LegendProfileCardDto, ProfileObservedStats } from '@prl/contracts';
 import {
+  axisMarker,
   Callout,
   Chip,
   formatChips,
@@ -328,8 +329,11 @@ export default async function ProfilePage({
         </Callout>
       )}
 
-      {/* `--wide` is layout only, two capped columns above 900px. Nothing is hidden. */}
-      <ProfileDisclaimers className="prl-legend-disclaimers--wide" disclosure={disclosure} />
+      {/* `--wide` is layout only, two capped columns above 900px, so it waits for a second item. */}
+      <ProfileDisclaimers
+        {...(disclosure.disclaimers.length > 1 ? { className: 'prl-legend-disclaimers--wide' } : {})}
+        disclosure={disclosure}
+      />
 
       <section className="prl-legend-section">
         <h2>The style, at a glance</h2>
@@ -346,12 +350,27 @@ export default async function ProfilePage({
             />
           ))}
         </div>
-        <RadarChart
-          axes={profile.axes}
-          axisLabels="index"
-          className="prl-legend-radar prl-legend-radar--lg"
-          label={`${disclosure.archetypeName}, sixteen trait axes`}
-        />
+        <div className="prl-legend-glance">
+          <RadarChart
+            axes={profile.axes}
+            axisLabels="index"
+            className="prl-legend-radar prl-legend-radar--lg"
+            label={`${disclosure.archetypeName}, sixteen trait axes`}
+          />
+          {/* What the markers mean, in sight of them. Hidden from a screen reader, which the chart's own
+              table already gives the same sixteen values. */}
+          <ol aria-hidden="true" className="prl-legend-key">
+            {profile.axes.map((axis, index) => (
+              <li className="prl-legend-key__row" key={axis.key}>
+                <span className="prl-index">{axisMarker(index)}</span>
+                <span className="prl-legend-key__label">{axis.label}</span>
+                <span className="prl-legend-key__value">
+                  {formatChips(axis.value, { decimals: TRAIT_DECIMALS })}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       <section className="prl-legend-section">
@@ -365,38 +384,45 @@ export default async function ProfilePage({
         <TraitBars axes={profile.axes} signature={profile.signatureTraits} />
       </section>
 
-      <section className="prl-legend-section">
-        <h2>What can I learn from this style?</h2>
-        <ul className="prl-prose">
-          {withKeys(learn.data.learnFrom, 'learn').map((entry) => (
-            <li key={entry.key}>{entry.value}</li>
-          ))}
-        </ul>
-      </section>
+      <div className="prl-legend-trio">
+        <section className="prl-legend-section">
+          <h2>What can I learn from this style?</h2>
+          <ul className="prl-prose">
+            {withKeys(learn.data.learnFrom, 'learn').map((entry) => (
+              <li key={entry.key}>{entry.value}</li>
+            ))}
+          </ul>
+        </section>
 
-      <section className="prl-legend-section">
-        <h2>How the style shows up at the table</h2>
-        <ul className="prl-prose">
-          {withKeys(profile.styleNotes, 'style').map((entry) => (
-            <li key={entry.key}>{entry.value}</li>
-          ))}
-        </ul>
-      </section>
+        <section className="prl-legend-section">
+          <h2>How the style shows up at the table</h2>
+          <ul className="prl-prose">
+            {withKeys(profile.styleNotes, 'style').map((entry) => (
+              <li key={entry.key}>{entry.value}</li>
+            ))}
+          </ul>
+        </section>
 
-      <section className="prl-legend-section">
-        <h2>How to play against it</h2>
-        <p className="prl-prose">
-          Included deliberately, and not as an afterthought: an opponent you cannot form a plan against
-          teaches nothing.
-        </p>
-        <ul className="prl-prose">
-          {withKeys(learn.data.counterStrategy, 'counter').map((entry) => (
-            <li key={entry.key}>{entry.value}</li>
-          ))}
-        </ul>
-      </section>
+        <section className="prl-legend-section">
+          <h2>How to play against it</h2>
+          <p className="prl-prose">
+            Included deliberately, and not as an afterthought: an opponent you cannot form a plan against
+            teaches nothing.
+          </p>
+          <ul className="prl-prose">
+            {withKeys(learn.data.counterStrategy, 'counter').map((entry) => (
+              <li key={entry.key}>{entry.value}</li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
-      <Panel eyebrow="Provenance" title="Where these numbers came from" tone="inset">
+      <Panel
+        className="prl-legend-provenance"
+        eyebrow="Provenance"
+        title="Where these numbers came from"
+        tone="inset"
+      >
         <p>{profile.modelBasis}</p>
         <p>
           They are design parameters chosen to produce a specific, contrasting teaching style. They are not

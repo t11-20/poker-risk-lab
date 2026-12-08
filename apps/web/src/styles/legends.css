@@ -208,13 +208,24 @@
 /* Disclaimers. Inline, full body size, never collapsed. No `max-height`, line clamp or
    `overflow: hidden` here, because a clamp hides a disclaimer while appearing to render it. */
 
+/** No wider than its capped prose, its padding and its border; one item filled 550px of a 1,248px box. */
 .prl-legend-disclaimers {
   display: grid;
   gap: var(--prl-space-5);
+  max-inline-size: calc(var(--prl-measure) + 2 * (var(--prl-space-7) + 1px));
   padding: var(--prl-space-6) var(--prl-space-7);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
   background-color: var(--prl-surface-inset);
+}
+
+.prl-legend-disclaimers--wide {
+  max-inline-size: none;
+}
+
+/** The profile's Provenance panel: two capped paragraphs, so the same cap as a disclaimer box. */
+.prl-legend-provenance {
+  max-inline-size: calc(var(--prl-measure) + 2 * (var(--prl-space-7) + 1px));
 }
 
 .prl-legend-disclaimers__title {
@@ -316,6 +327,17 @@
 
 .prl-legend-identity__archetype {
   margin: 0;
+  text-wrap: balance;
+}
+
+/**
+ * A hyphenated compound stays on one line, so a name breaks between words and never at "Read- / Based".
+ * From 360px: at 320 "Fundamentals-First" (177px) is wider than a card's name (174px).
+ */
+@media (min-width: 22.5em) {
+  .prl-legend-compound {
+    white-space: nowrap;
+  }
 }
 
 .prl-legend-identity__attributed {
@@ -453,6 +475,61 @@
 .prl-legend-radar--lg {
   max-inline-size: var(--prl-legend-card-min);
   margin-inline: 0;
+}
+
+/** The profile's radar and the key to its 01-16 markers, under it and from 900px beside it. */
+.prl-legend-glance {
+  display: grid;
+  align-items: center;
+  gap: var(--prl-space-8) var(--prl-space-11);
+}
+
+@media (min-width: 56.25em) {
+  .prl-legend-glance {
+    grid-template-columns: var(--prl-legend-card-min) minmax(0, var(--prl-legend-card-min));
+  }
+}
+
+.prl-legend-key {
+  display: grid;
+  gap: var(--prl-space-2);
+  max-inline-size: var(--prl-legend-card-min);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/** `margin: 0`, because base.css spaces every list item but the last. */
+.prl-legend-key__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--prl-space-4);
+  margin: 0;
+}
+
+.prl-legend-key__label {
+  color: var(--prl-text-secondary);
+  font-size: var(--prl-type-body-sm);
+}
+
+.prl-legend-key__value {
+  color: var(--prl-text);
+  font-size: var(--prl-type-body-sm);
+  font-variant-numeric: var(--prl-numeric);
+}
+
+/** Three short bullet sections, stacked until each column holds a readable line, three-up from 1280px. */
+.prl-legend-trio {
+  display: grid;
+  align-items: start;
+  gap: var(--prl-space-11) var(--prl-space-10);
+}
+
+@media (min-width: 80em) {
+  .prl-legend-trio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .prl-legend-card__actions {
