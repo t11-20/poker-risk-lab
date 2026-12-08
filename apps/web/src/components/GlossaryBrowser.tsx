@@ -4,7 +4,7 @@
  * The glossary, filterable, with every entry addressable as `/learn/glossary#<id>`. Filters start
  * empty so an arriving fragment always has a target. A `seeAlso` is a button, not a fragment link,
  * because a filtered-out target is not rendered. It clears the filters and focuses the target's
- * `tabIndex={-1}` heading. Filtering is a substring match over entries already on the page.
+ * `tabIndex={-1}` heading.
  */
 
 import type { GlossaryEntry } from '@prl/contracts';
@@ -43,6 +43,33 @@ function groupByLetter(entries: readonly GlossaryEntry[]): readonly LetterGroup[
     }));
 }
 
+export function searchGlossary(
+  entries: readonly GlossaryEntry[],
+  needle: string,
+): { readonly named: readonly GlossaryEntry[]; readonly mentioned: readonly GlossaryEntry[] } {
+  if (needle === '') return { named: [], mentioned: entries };
+
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const wordStart = `(?:^|[^\\p{L}\\p{N}\\p{M}_])${escaped}`;
+  const nameMatch = new RegExp(wordStart, 'u');
+  const definitionMatch = new RegExp(`${wordStart}(?![\\p{L}\\p{N}\\p{M}_])`, 'iu');
+  const named: { entry: GlossaryEntry; rank: number }[] = [];
+  const mentioned: GlossaryEntry[] = [];
+
+  for (const entry of entries) {
+    // A merged entry's old id is still a name a reader may search for.
+    const names = [entry.term, ...(entry.aliases ?? []).map((alias) => alias.replaceAll('-', ' '))].map(
+      (name) => name.toLowerCase(),
+    );
+    if (names.includes(needle)) named.push({ entry, rank: 0 });
+    else if (names.some((name) => name.startsWith(needle))) named.push({ entry, rank: 1 });
+    else if (names.some((name) => nameMatch.test(name))) named.push({ entry, rank: 2 });
+    else if (definitionMatch.test(entry.definition)) mentioned.push(entry);
+  }
+  named.sort((a, b) => a.rank - b.rank || a.entry.term.localeCompare(b.entry.term));
+  return { named: named.map(({ entry }) => entry), mentioned };
+}
+
 export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
   const { entries } = props;
   const [query, setQuery] = useState('');
@@ -60,23 +87,30 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
     return [...ordered, ...extra.sort()];
   }, [entries]);
 
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return entries.filter((entry) => {
-      // Widened, not asserted into the union, so an unknown topic simply does not match.
-      const topics: readonly string[] = entry.topics;
-      if (topic !== '' && !topics.includes(topic)) return false;
-      if (needle === '') return true;
-      // A merged entry's old id is still a name a reader may search for.
-      const names = [entry.term, ...(entry.aliases ?? []).map((alias) => alias.replace(/-/g, ' '))];
-      return (
-        names.some((name) => name.toLowerCase().includes(needle)) ||
-        entry.definition.toLowerCase().includes(needle)
-      );
+  const trimmedQuery = query.trim();
+  const needle = trimmedQuery.toLowerCase();
+  const { named, mentioned } = useMemo(
+    () =>
+      searchGlossary(
+        entries.filter((entry) => topic === '' || entry.topics.some((value) => value === topic)),
+        needle,
+      ),
+    [entries, needle, topic],
+  );
+  const groups = useMemo(() => groupByLetter(mentioned), [mentioned]);
+  const resultCount = named.length + mentioned.length;
+  const resultGroups = groups.map((group) => ({
+    id: `glossary-letter-${group.letter}`,
+    label: group.letter,
+    entries: group.entries,
+  }));
+  if (named.length > 0) {
+    resultGroups.unshift({
+      id: 'glossary-matches',
+      label: `Terms matching “${trimmedQuery}”`,
+      entries: named,
     });
-  }, [entries, query, topic]);
-
-  const groups = useMemo(() => groupByLetter(filtered), [filtered]);
+  }
 
   const jumpTo = (id: string): void => {
     setQuery('');
@@ -130,12 +164,12 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
       </div>
 
       <p className="prl-note" aria-live="polite">
-        {filtered.length === entries.length
+        {resultCount === entries.length
           ? `${pluralise(entries.length, 'term')}, ${pluralise(topicsPresent.length, 'topic')}.`
-          : `${pluralise(filtered.length, 'term')} of ${entries.length} shown.`}
+          : `${pluralise(resultCount, 'term')} of ${entries.length} shown.`}
       </p>
 
-      {groups.length === 0 ? (
+      {resultCount === 0 ? (
         <div className="prl-empty">
           <p>
             Nothing matches that. The glossary covers the vocabulary the lessons use, so a term from somewhere
@@ -147,22 +181,24 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
         </div>
       ) : (
         <>
-          <nav className="prl-learn-glossary__jump" aria-label="Jump to a letter">
-            {groups.map((group) => (
-              <a
-                className="prl-learn-glossary__jump-link"
-                href={`#glossary-letter-${group.letter}`}
-                key={group.letter}
-              >
-                {group.letter}
-              </a>
-            ))}
-          </nav>
+          {groups.length === 0 ? null : (
+            <nav className="prl-learn-glossary__jump" aria-label="Jump to a letter">
+              {groups.map((group) => (
+                <a
+                  className="prl-learn-glossary__jump-link"
+                  href={`#glossary-letter-${group.letter}`}
+                  key={group.letter}
+                >
+                  {group.letter}
+                </a>
+              ))}
+            </nav>
+          )}
 
-          {groups.map((group) => (
-            <section className="prl-learn-glossary__group" key={group.letter}>
-              <h2 className="prl-learn-glossary__letter" id={`glossary-letter-${group.letter}`}>
-                {group.letter}
+          {resultGroups.map((group) => (
+            <section className="prl-learn-glossary__group" key={group.id}>
+              <h2 className="prl-learn-glossary__letter" id={group.id}>
+                {group.label}
               </h2>
               {/* Not a `<dl>`, because `dt` forbids headings and heading navigation is how readers move. */}
               <div className="prl-learn-glossary__entries">
