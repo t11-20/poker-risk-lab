@@ -297,10 +297,7 @@
   overflow-wrap: anywhere;
 }
 
-/**
- * Ink like the Lab card titles. The underline stays: only the title opens the spot, beside three buttons,
- * and touch has no hover to reveal a link.
- */
+/* The underline identifies the title as a link even when a touch screen has no hover. */
 .prl-spot-list__title a {
   color: var(--prl-text);
 }

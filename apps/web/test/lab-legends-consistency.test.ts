@@ -134,5 +134,6 @@ describe('a saved spot is drawn as a Lab card', () => {
     const link = declarations(spots, '.prl-spot-list__title a');
     assert.match(link, /color: var\(--prl-text\);/u);
     assert.doesNotMatch(link, /text-decoration/u);
+    assert.equal(pick(spots, '.prl-spot-list__title a:hover', 'color'), 'var(--prl-accent-text)');
   });
 });
