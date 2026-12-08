@@ -134,8 +134,8 @@ export function playHand(hand: PlayedHand): Played {
 const ABANDONED_RESULT = { pots: [], awards: [] } as const;
 
 /**
- * The review the API sends for a hand dealt and acted on only this far: still in play, or closed by a
- * restart. Neither settled, so every net reads 0 and only your own cards are shown.
+ * The hand, seats and winners of the review the API sends for a hand acted on only this far: still in
+ * play, or closed by a restart. Neither settled, so every net reads 0 and only your own cards show.
  */
 export function unsettledReview(hand: PlayedHand, ending: 'in-play' | 'interrupted'): HandReviewResponse {
   const state = dealAndAct(hand);

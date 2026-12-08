@@ -146,9 +146,9 @@ describe('the hand review’s showdownWinners', () => {
         (copy) => Reflect.set(uncalled(copy), 'eligibleSeats', 0),
       ],
       [
-        'a contested pot with a half seat',
+        'an uncalled pot with a half seat',
         COVERING_LOSS,
-        (copy) => Reflect.set(record(copy.pots[0]), 'eligibleSeats', [0, 1, 1.5]),
+        (copy) => Reflect.set(uncalled(copy), 'eligibleSeats', [0, 1.5]),
       ],
       ['an uncalled award that is not a record', COVERING_LOSS, (copy) => copy.awards.splice(1, 1, 7)],
       [

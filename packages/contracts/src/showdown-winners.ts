@@ -6,7 +6,7 @@ export interface SettledResult {
 
 /**
  * The seats that won at showdown, ascending. A pot with one eligible seat was contested by nobody: every
- * pot of a fold-out or an interrupted hand, a seat's own uncalled bet, or a folded rival's chips.
+ * pot of a fold-out, a seat's own uncalled bet, or a folded rival's chips. An interrupted hand stores none.
  */
 export function showdownWinners(result: SettledResult): readonly number[] {
   const contested = new Set(
