@@ -156,6 +156,11 @@
   gap: var(--prl-space-7);
 }
 
+/* The page grid already leaves the section gap; the first heading must not double it. */
+.prl-legend-head + .prl-legend-section > h2:first-child {
+  margin-block-start: 0;
+}
+
 /**
  * "Start a match" (`LegendQuickStart.tsx`) is an inset control group, so the cards stay the only
  * bordered objects. The row is capped at two card floors, because uncapped the select ran to 1,100px.
