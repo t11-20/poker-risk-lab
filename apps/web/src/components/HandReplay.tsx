@@ -312,21 +312,6 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
 
   return (
     <div className="prl-replay">
-      <p className="prl-note" id={instructionsId}>
-        Use the left and right arrow keys to step through the hand one decision at a time, Page Up and Page
-        Down to jump a street, and Home or End for the first and last. The replay opens on your own first
-        decision; Home goes back to the start of the hand. The table, the pot and the analysis all follow the
-        marker you are on.
-      </p>
-
-      <DecisionTimeline
-        markers={markers}
-        streets={streets}
-        activeIndex={step.index}
-        onSelect={setStepIndex}
-        instructionsId={instructionsId}
-      />
-
       <div className="prl-replay__transport" ref={transportRef}>
         <Button
           variant="secondary"
@@ -412,6 +397,22 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
 
         <StepMetrics step={step} />
       </div>
+
+      {/* After the table, so the table is on the first screen and every scrub changes what is in view. */}
+      <p className="prl-note" id={instructionsId}>
+        Use the left and right arrow keys to step through the hand one decision at a time, Page Up and Page
+        Down to jump a street, and Home or End for the first and last. The replay opens on your own first
+        decision; Home goes back to the start of the hand. The table, the pot and the analysis all follow the
+        marker you are on.
+      </p>
+
+      <DecisionTimeline
+        markers={markers}
+        streets={streets}
+        activeIndex={step.index}
+        onSelect={setStepIndex}
+        instructionsId={instructionsId}
+      />
 
       {analysis !== null ? (
         <CoachPanel report={analysis} title="Your decision, analysed" />
