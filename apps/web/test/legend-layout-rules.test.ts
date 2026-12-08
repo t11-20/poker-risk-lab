@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const css = readFileSync(join(SRC, 'styles', 'legends.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -158,9 +159,16 @@ describe('legends layout rules', () => {
   });
 
   it('a hand-review step fills only the box of the side that acted (REGRESSION)', () => {
-    const empty = rule('.prl-legend-action:has(.prl-legend-action__none)');
-    assert.match(empty, /background-color: transparent;/u);
-    assert.match(empty, /border-color: transparent;/u);
+    const action = '.prl-legend-action';
+    const empty = '.prl-legend-action:has(.prl-legend-action__none)';
+    for (const media of [[], ['(forced-colors: active)']]) {
+      const sheet = withMedia(css, ...media);
+      const filled = declarationsOf(sheet, action);
+      const inactive = declarationsOf(sheet, action, empty);
+      assert.match(filled.get('border') ?? '', /\bsolid\b/u);
+      assert.equal(inactive.get('background-color'), 'transparent');
+      assert.equal(inactive.get('border-style'), 'none', 'forced colours can repaint a transparent border');
+    }
     assert.match(postHand, /<span className="prl-legend-action__none">Not your decision<\/span>/u);
     assert.match(postHand, /<span className="prl-legend-action__none">Not the model's decision<\/span>/u);
   });

@@ -1099,13 +1099,10 @@
   line-height: var(--prl-leading-tight);
 }
 
-/**
- * The side that did not act loses its box, so the one filled box marks who acted. The words stay for
- * screen readers and forced colours; the block padding keeps both labels on one line.
- */
+/* A single frame marks who acted. Forced colours can repaint a transparent border. */
 .prl-legend-action:has(.prl-legend-action__none) {
   padding-inline: 0;
-  border-color: transparent;
+  border-style: none;
   background-color: transparent;
 }
 
