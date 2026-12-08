@@ -69,7 +69,10 @@ describe('lab filters on a phone', () => {
       rule(phone, '.prl-lab-filters__row'),
       /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/u,
     );
-    assert.match(rule(phone, '.prl-lab-filters__field:first-child'), /grid-column:\s*1\s*\/\s*-1/u);
+    assert.match(
+      rule(mediaBlock('width < 80em'), '.prl-lab-filters__field:first-child'),
+      /grid-column:\s*1\s*\/\s*-1/u,
+    );
     // The span is the first field. Topic's options are the long ones, so it has to be first.
     assert.match(filters, /label="Topic"[\s\S]*?label="Difficulty"[\s\S]*?label="Street"/u);
   });
@@ -84,10 +87,13 @@ describe('lab filters on a phone', () => {
       rule(mediaBlock('min-width: 80em'), '.prl-lab-filters__row'),
       /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/u,
     );
+    assert.equal([...code.matchAll(/grid-column:\s*1\s*\/\s*-1/gu)].length, 1, 'Topic spans in one rule');
     assert.match(
-      rule(mediaBlock('37.5em <= width < 80em'), '.prl-lab-filters__field:first-child'),
+      rule(mediaBlock('width < 80em'), '.prl-lab-filters__field:first-child'),
       /grid-column:\s*1\s*\/\s*-1/u,
     );
+    // Equal specificity, so the stacked layout's `grid-column: auto` below 380 must come later.
+    assert.ok(code.indexOf('@media (width < 80em)') < code.indexOf('@media (width < 23.75em)'));
     assert.doesNotMatch(mediaBlock('min-width: 80em'), /grid-column:\s*1\s*\/\s*-1/u);
     // Each field is a `<p>`, which base.css caps at the measure; a spanned select ran 476px of 717.
     assert.match(topLevelRule(code, '.prl-lab-filters__field'), /max-width:\s*none/u);

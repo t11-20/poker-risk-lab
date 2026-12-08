@@ -429,8 +429,7 @@
 /* Responsive (§10). See `.prl-lab-filters__row` for why the fields are placed, not auto-fitted. */
 
 /*
- * Phone only. It sits after the base rules because a media query adds no specificity. Topic stays
- * full width: "Fold equity and bluffing (2)" is 187px and a half column has 136px of text room at 390.
+ * Phone only. It sits after the base rules because a media query adds no specificity.
  * Difficulty and Street share a row from 380px up. The shortcuts' top margin only spaces them from the
  * bundled-copy note: straight after the page head, page.css's 48px head gap wins, as on every page.
  */
@@ -454,11 +453,6 @@
     gap: var(--prl-space-4);
   }
 
-  /* First field is Topic. See the comment on this media block. */
-  .prl-lab-filters__field:first-child {
-    grid-column: 1 / -1;
-  }
-
   /* 113px wide, so "Apply filters" and "Showing N scenarios." share a line at 390 (they were 9px short). */
   .prl-lab-filters .prl-btn {
     padding-inline: var(--prl-space-5);
@@ -467,6 +461,16 @@
   /* The start only: the end padding keeps the arrow clear of the capsule's curve. */
   .prl-lab-filters .prl-select {
     padding-inline-start: var(--prl-space-4);
+  }
+}
+
+/*
+ * Topic, the first field, takes its own row while the row is two-up: its longest option is 187px against
+ * 136px of half column at 390, and from 600 Street sat alone under it. Before the reset below 380.
+ */
+@media (width < 80em) {
+  .prl-lab-filters__field:first-child {
+    grid-column: 1 / -1;
   }
 }
 
@@ -492,13 +496,6 @@
   /* Pushed to the end only from 600px. Below that a lone right-aligned count reads as a mistake. */
   .prl-lab-filters__summary {
     margin-inline-start: auto;
-  }
-}
-
-/* Two-up, Topic takes its own row as on a phone, or Street sat alone under it beside an empty half. */
-@media (37.5em <= width < 80em) {
-  .prl-lab-filters__field:first-child {
-    grid-column: 1 / -1;
   }
 }
 
