@@ -339,7 +339,7 @@ function ComparisonBody({
       </section>
 
       {/* The full Coach panel, not a summary. None of its parts may be dropped to save room. */}
-      <CoachPanel report={analysis} title="The maths for this spot, computed once" />
+      <CoachPanel report={analysis} title="The maths for this spot, computed once" unnestOnPhone />
 
       <section className="prl-legend-section">
         <h2>What each style does with it</h2>

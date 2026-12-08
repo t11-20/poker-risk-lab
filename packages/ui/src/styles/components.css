@@ -3501,17 +3501,17 @@ td.prl-candidates__ev,
 
 /*
  * At 390 the Coach, its sections and their stat boxes nested four edges deep, leaving section text 250px.
- * As with the lesson calculators, the Coach drops its own box; the /play rail and the replay keep theirs.
+ * Hosts that already draw a frame can drop the Coach’s outer box to give that text more room.
  */
 @media (20em <= width < 37.5em) {
-  :is(.prl-legend-page, .prl-spot-editor, .prl-stage) .prl-coach {
+  .prl-coach[data-unnest-on-phone] {
     padding-inline: 0;
     border-inline: 0;
     border-radius: 0;
     background-color: transparent;
   }
 
-  :is(.prl-legend-page, .prl-spot-editor, .prl-stage) .prl-coach__section {
+  .prl-coach[data-unnest-on-phone] .prl-coach__section {
     padding-inline: var(--prl-space-5);
   }
 }
