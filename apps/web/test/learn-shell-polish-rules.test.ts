@@ -234,3 +234,12 @@ describe('the legal pages’ layout (learn-11)', () => {
   });
 });
 
+describe('the age check’s action row (play-12)', () => {
+  it('starts a row that leads with a text link at the prose’s edge', () => {
+    const legalCss = style('legal.css');
+    const row = rule(legalCss, '.prl-btn-row:has(> .prl-gate__link:first-child)');
+    assert.match(row, /margin-inline-start: calc\(-1 \* var\(--prl-space-5\)\);/u);
+    // The pull is the link's own padding, so the ink lands on the edge and the target stays whole.
+    assert.match(rule(legalCss, '.prl-gate__link'), /padding-inline: var\(--prl-space-5\);/u);
+  });
+});
