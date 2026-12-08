@@ -261,3 +261,16 @@ describe('cards in a lesson calculator (learn skeptic, missed item 1)', () => {
     assert.match(row, /grid-template-columns: repeat\(3, auto\);/u);
   });
 });
+
+describe('follow-ups measured on the running build', () => {
+  it('keeps an out bucket’s lines together beside a taller bucket (cards at md, 1440)', () => {
+    assert.match(rule(style('learn.css'), '.prl-learn-calc .prl-outs__bucket'), /align-content: start;/u);
+  });
+
+  it('keeps the legal pages’ lists at the measure now the body is as wide as the head (learn-11)', () => {
+    assert.match(
+      rule(style('legal.css'), '.prl-legal :is(ul, ol, dl):not(.prl-legal__meta)'),
+      /max-width: var\(--prl-measure\);/u,
+    );
+  });
+});

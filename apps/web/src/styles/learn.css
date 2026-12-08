@@ -812,6 +812,12 @@
   gap: var(--prl-space-6);
 }
 
+/* A grid item stretches to its row, so beside a taller bucket with two rows of cards the other one
+   spread its own lines apart. */
+.prl-learn-calc .prl-outs__bucket {
+  align-content: start;
+}
+
 .prl-learn-calc__cards {
   display: grid;
   gap: var(--prl-space-4);
