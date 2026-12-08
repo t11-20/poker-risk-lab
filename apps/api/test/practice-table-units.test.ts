@@ -986,8 +986,10 @@ describe('only a table the reader has sat at holds units', dbOptions, () => {
 
   it('a retire racing a re-open of the same table does not leave it live', async () => {
     await inRollback(async (tx) => {
-      // Holds `ensureOpen` after it reads the row as open, while the retire runs to completion.
+      // Holds `ensureOpen` after it reads the row as open and before its build, while the retire runs to the
+      // end. The route reads the row first and the build re-reads it under the lease, so read 2 is held.
       let gate: string | null = null;
+      let reads = 0;
       let release: () => void = () => undefined;
       const released = new Promise<void>((resolve) => {
         release = resolve;
@@ -999,13 +1001,13 @@ describe('only a table the reader has sat at holds units', dbOptions, () => {
       const test = await harness(tx, {
         wrap: (store) => ({
           ...store,
-          membersOfRooms: async (ids) => {
-            if (gate !== null && ids.length === 1 && ids[0] === gate) {
-              gate = null;
+          byId: async (roomId) => {
+            const row = await store.byId(roomId);
+            if (roomId === gate && ++reads === 2) {
               reached();
               await released;
             }
-            return store.membersOfRooms(ids);
+            return row;
           },
         }),
       });
@@ -1022,6 +1024,7 @@ describe('only a table the reader has sat at holds units', dbOptions, () => {
       assert.equal(read.status, 404, `a closed room was served: ${JSON.stringify(read.body)}`);
       assert.equal(test.registry.get(match), null, 'the re-open published a live table for a closed row');
       assert.equal(await statusOf(tx, match), 'closed');
+      assert.equal(reads, 3, 'the build did not re-read the row after the retire, so this proved nothing');
 
       await test.registry.shutdown();
       await test.app.close();
