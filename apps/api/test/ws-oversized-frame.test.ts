@@ -95,7 +95,7 @@ async function startHub(idPrefix: string): Promise<Harness> {
   const roomId = `room_${idPrefix}`;
   const userId = `usr_${idPrefix}`;
   const token = `tok_oversize_${idPrefix}_abcdefghijklmnop`;
-  await registry.open({
+  const room = await registry.open({
     record: {
       id: roomId,
       name: 'Oversize table',
@@ -105,8 +105,8 @@ async function startHub(idPrefix: string): Promise<Harness> {
       createdAt: '2026-08-17T12:00:00.000Z',
       closed: false,
     },
-    members: [{ userId, displayName: 'Ada', isBot: false, botProfile: null }],
   });
+  room.addMember({ userId, displayName: 'Ada', isBot: false, botProfile: null });
   const sessions = new Map([[token, { sessionId: `ses_${idPrefix}`, user: accountFor(userId, 'Ada') }]]);
   await registerRoutes(app, [createWsHub({ registry, sessionStore: fixedSessionStore(sessions), metrics })]);
   await app.listen({ port: 0, host: '127.0.0.1' });

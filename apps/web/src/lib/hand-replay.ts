@@ -44,7 +44,7 @@ export interface HandReplay {
   readonly forcedBetsApproximate: boolean;
   /** Decided once here, so every string on the terminal frame comes from the same answer. */
   readonly ending: HandEnding;
-  /** False while the hand is still live, when the last replay frame is a latest state rather than a result. */
+  /** False while the hand is still live: the last replay frame is then a latest state, not a result. */
   readonly finished: boolean;
 }
 

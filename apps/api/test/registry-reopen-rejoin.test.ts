@@ -15,6 +15,7 @@ import { AppError } from '../src/errors.ts';
 import { AppMetrics } from '../src/observability/metrics.ts';
 import { recordProblem } from '../src/observability/telemetry.ts';
 import type { RoomMemberRow, RoomRow } from '../src/repositories/rooms.ts';
+import type { RoomOwnership } from '../src/rooms/ownership.ts';
 import { type HandArchive, noopArchive, RoomRegistry, type RoomStore } from '../src/rooms/registry.ts';
 import { createManualClock, type ManualClock } from '../src/rooms/timers.ts';
 import { compileFrameValidator } from '../src/ws/hub.ts';
@@ -149,7 +150,12 @@ interface Harness {
 }
 
 function harness(
-  options: { readonly entitled?: (userId: string) => boolean | Promise<boolean> } = {},
+  options: {
+    readonly entitled?: (userId: string) => boolean | Promise<boolean>;
+    readonly ownership?: RoomOwnership;
+    /** Throws after the room is published: `restoreSeats` catches a seat's failure, not its own hook's. */
+    readonly throwOnProblem?: string;
+  } = {},
 ): Harness {
   const fake = fakeStore();
   const metrics = new AppMetrics();
@@ -162,6 +168,7 @@ function harness(
     store: fake.store,
     archive: settlingArchive(fake),
     metrics,
+    ...(options.ownership === undefined ? {} : { ownership: options.ownership }),
     ...(entitled === undefined
       ? {}
       : { entitlement: { entitledToSit: async (userId: string) => await entitled(userId) } }),
@@ -169,6 +176,7 @@ function harness(
     onProblem: (_message, detail) => {
       problems.push({ event: detail.event, seat: (detail as { seat?: unknown }).seat });
       recordProblem(detail.event, metrics);
+      if (detail.event === options.throwOnProblem) throw new Error(`onProblem threw on ${detail.event}`);
     },
   });
   return { fake, registry, metrics, clock, problems };
@@ -331,6 +339,28 @@ describe('a room re-opened by two callers at once re-seats each recorded chair o
     await assert.rejects(test.registry.ensureOpen(ROOM_ID), /transient/u);
     assert.ok((await test.registry.ensureOpen(ROOM_ID)) !== null, 'the room stayed unopenable');
     assert.equal(seating(test.registry), '0:usr_a 1:usr_b 2:usr_c');
+  });
+
+  it('a re-open that throws after the room is live closes it and releases its lease', async () => {
+    const released: string[] = [];
+    const ownership: RoomOwnership = {
+      ownerId: 'api_test_1_aaaaaaaa',
+      acquire: (roomId) => Promise.resolve({ roomId, fence: 1, acquiredAt: new Date() }),
+      heartbeat: (roomIds) => Promise.resolve(roomIds),
+      release: (roomId) => {
+        released.push(roomId);
+        return Promise.resolve(true);
+      },
+      holderOf: () => Promise.resolve(null),
+    };
+    const test = harness({ ownership, throwOnProblem: 'seat-retake' });
+    seatDurably(test.fake, { usr_a: 0, usr_b: 1, usr_c: 1 });
+    await assert.rejects(test.registry.ensureOpen(ROOM_ID), /onProblem threw on seat-retake/u);
+    await turns();
+    // A live room whose lease is gone is the next process's to open too, and two tables deal one room.
+    assert.equal(test.registry.get(ROOM_ID), null, 'room left live after failed build');
+    assert.equal(test.registry.size, 0);
+    assert.deepEqual(released, [ROOM_ID]);
   });
 
   it('a caller arriving while the seats are being re-taken waits for them', async () => {

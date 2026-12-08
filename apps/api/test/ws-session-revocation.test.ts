@@ -146,7 +146,7 @@ async function harness(sessionTtlMs = 60 * 60_000, heartbeatIntervalMs?: number)
     botThinkingDelayMs: 0,
     onProblem: () => undefined,
   });
-  await registry.open({
+  const room = await registry.open({
     record: {
       id: ROOM,
       name: 'Revocation table',
@@ -156,8 +156,8 @@ async function harness(sessionTtlMs = 60 * 60_000, heartbeatIntervalMs?: number)
       createdAt: '2026-08-17T12:00:00.000Z',
       closed: false,
     },
-    members: [{ userId: LEARNER, displayName: 'Ada', isBot: false, botProfile: null }],
   });
+  room.addMember({ userId: LEARNER, displayName: 'Ada', isBot: false, botProfile: null });
   await registerRoutes(app, [
     createAuthRoutes({ store }),
     createWsHub({

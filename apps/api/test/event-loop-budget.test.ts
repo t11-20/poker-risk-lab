@@ -381,11 +381,9 @@ async function socketHarness(options: { readonly analyseCoach?: CoachAnalyser })
       createdAt: '2026-08-17T12:00:00.000Z',
       closed: false,
     },
-    members: [
-      { userId: 'usr_a', displayName: 'Ada', isBot: false, botProfile: null },
-      { userId: 'usr_b', displayName: 'Bo', isBot: false, botProfile: null },
-    ],
   });
+  room.addMember({ userId: 'usr_a', displayName: 'Ada', isBot: false, botProfile: null });
+  room.addMember({ userId: 'usr_b', displayName: 'Bo', isBot: false, botProfile: null });
   await room.table.sit({ userId: 'usr_a', displayName: 'Ada', seat: 0, stack: 1_000 });
   await room.table.sit({ userId: 'usr_b', displayName: 'Bo', seat: 1, stack: 1_000 });
 

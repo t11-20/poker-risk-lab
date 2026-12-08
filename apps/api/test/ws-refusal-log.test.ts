@@ -100,7 +100,7 @@ async function harness(entitlement: SeatEntitlement): Promise<Harness> {
     metrics,
     entitlement,
   });
-  await registry.open({
+  const room = await registry.open({
     record: {
       id: ROOM_ID,
       name: 'Refusal table',
@@ -110,8 +110,8 @@ async function harness(entitlement: SeatEntitlement): Promise<Harness> {
       createdAt: '2026-08-17T12:00:00.000Z',
       closed: false,
     },
-    members: [{ userId: ADA, displayName: 'Ada', isBot: false, botProfile: null }],
   });
+  room.addMember({ userId: ADA, displayName: 'Ada', isBot: false, botProfile: null });
   let wired: WsRouter | null = null;
   await registerRoutes(app, [
     createWsHub({
