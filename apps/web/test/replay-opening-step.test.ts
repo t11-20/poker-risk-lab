@@ -100,7 +100,7 @@ describe('the components use them', () => {
     assert.ok(files.length > 50, `read only ${String(files.length)} source files under ${src}`);
     const passing = files.filter(
       (path) =>
-        !path.endsWith('HandReplay.tsx') &&
+        path !== join('components', 'HandReplay.tsx') &&
         readFileSync(join(src, path), 'utf8').includes('initialStepIndex'),
     );
     assert.deepEqual(
