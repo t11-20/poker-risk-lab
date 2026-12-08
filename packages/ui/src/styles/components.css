@@ -3407,15 +3407,13 @@ td.prl-candidates__ev,
   font-weight: var(--prl-weight-semibold);
 }
 
-/** A `Chip`, so it takes the chip's wrapping and its corner. */
+/**
+ * A `Chip`, so it keeps the chip's layout, edge and tone, as `.prl-coach__method` does. An `inline-block`
+ * here dropped the gap and set the glyph against the label.
+ */
 .prl-uncertainty__method {
-  display: inline-block;
-  padding-inline: var(--prl-space-4);
-  border: 1px solid var(--prl-text-secondary);
-  color: var(--prl-text-secondary);
   font-family: var(--prl-font-mono);
-  font-size: var(--prl-type-label);
-  font-weight: var(--prl-weight-medium);
+  letter-spacing: normal;
 }
 
 .prl-uncertainty__summary {

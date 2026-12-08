@@ -74,7 +74,7 @@ import { Metric } from './Metric.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 import { StatTile } from './StatTile.tsx';
 import { Tip } from './Tip.tsx';
-import { UncertaintyNote } from './UncertaintyNote.tsx';
+import { METHOD_CHIP, UncertaintyNote } from './UncertaintyNote.tsx';
 
 export interface CoachPanelProps {
   readonly report: CoachReport;
@@ -94,14 +94,6 @@ const CONFIDENCE_WORD: Readonly<Record<CoachSuggestion['confidence'], string>> =
   low: 'low confidence',
   moderate: 'moderate confidence',
   reasonable: 'reasonable confidence',
-};
-
-/** Rule 1. Never conditional. */
-const METHOD_CHIP: Readonly<
-  Record<EquitySummary['method'], { readonly label: string; readonly glyph: string }>
-> = {
-  'exact-enumeration': { label: 'exact', glyph: '=' },
-  'monte-carlo': { label: 'monte carlo', glyph: '≈' },
 };
 
 /**
@@ -321,11 +313,7 @@ function EquitySection({ id, equity, interval, surplus }: EquitySectionProps): R
           <Tip tip={UI_TIPS.equity} />
         </div>
         <div className="prl-tip-row">
-          <Chip
-            className="prl-coach__method"
-            tone={equity.method === 'exact-enumeration' ? 'accent' : 'info'}
-            glyph={method.glyph}
-          >
+          <Chip className="prl-coach__method" tone={method.tone} glyph={method.glyph}>
             {method.label}
           </Chip>
           <Tip tip={UI_TIPS.method} />

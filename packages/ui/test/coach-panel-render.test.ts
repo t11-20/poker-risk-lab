@@ -942,3 +942,24 @@ test('every jump link lands on an element of its own panel, and two panels share
   );
   assert.equal(new Set(hrefs).size, 10);
 });
+
+/** Text with its tags stripped, so a chip's glyph and label read as one string. */
+const plain = (element: MarkupElement): string => element.inner.replace(/<[^>]+>/gu, '').trim();
+
+test('the equity chip and the uncertainty chip name the method in the same words', async () => {
+  for (const report of [NINE_OUT_DRAW, CHECKED_TO]) {
+    const tree = markupTree(await render(report));
+    const [equity] = findAll(tree, (element) => hasClass(element, 'prl-coach__method'));
+    const [note] = findAll(tree, (element) => hasClass(element, 'prl-uncertainty__method'));
+    assert.ok(equity !== undefined && note !== undefined, 'both method chips render');
+    assert.equal(plain(equity), plain(note));
+  }
+});
+
+test('the interval sentence keeps the two decimals the figure beside the equity shows', async () => {
+  const tree = markupTree(await render(CHECKED_TO));
+  const [sentence] = findAll(tree, (element) => hasClass(element, 'prl-uncertainty__interval'));
+  assert.ok(sentence !== undefined, 'the interval sentence renders');
+  assert.equal(plain(sentence), '95% confidence interval: ± 0.35 points.');
+  assert.ok(tree.inner.includes('± 0.35 points'), 'and the figure beside the equity agrees');
+});
