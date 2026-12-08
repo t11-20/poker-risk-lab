@@ -626,11 +626,13 @@ describe('the legal pages’ layout', () => {
 
 describe('the age check’s one way forward', () => {
   const legalCss = style('legal.css');
+  const gateOn = readAgeGateConfig({ PRL_AGE_GATE: 'on', PRL_AGE_GATE_MINIMUM_AGE: '18' });
   const screens = {
     off: markup(createElement(AgeGate, { config: readAgeGateConfig({}), returnPath: '/', declined: false })),
+    question: markup(createElement(AgeGate, { config: gateOn, returnPath: '/', declined: false })),
     declined: markup(
       createElement(AgeGate, {
-        config: readAgeGateConfig({ PRL_AGE_GATE: 'on', PRL_AGE_GATE_MINIMUM_AGE: '18' }),
+        config: gateOn,
         returnPath: '/',
         declined: true,
       }),
@@ -644,10 +646,19 @@ describe('the age check’s one way forward', () => {
   });
 
   it('leads with "Carry on" as the primary button when the gate is off (REGRESSION)', () => {
-    // It was a text link of the same weight as "How to use this responsibly", the page's side road.
     const row = /<p class="prl-btn-row">(<a [^>]*>[^<]*<\/a>)/u.exec(screens.off)?.[1] ?? '';
     assert.match(row, /class="prl-btn prl-btn--primary prl-btn--md"/u);
     assert.match(row, />Carry on</u);
+  });
+
+  it('gives both answers on the gate-on question the same emphasis and target size', () => {
+    const form = /<form[^>]*class="prl-gate__form"[^>]*>(.*?)<\/form>/u.exec(screens.question)?.[1] ?? '';
+    assert.match(form, /<button[^>]*class="prl-btn prl-btn--secondary prl-btn--md"[^>]*>I am 18 or older/u);
+    assert.match(form, /<a[^>]*class="prl-gate__link"[^>]*>I am under 18<\/a>/u);
+    assert.doesNotMatch(form, /\bprl-btn--primary\b/u);
+    const link = rule(legalCss, '.prl-gate__link');
+    assert.match(link, /min-height: var\(--prl-target-min\);/u);
+    assert.match(link, /font-weight: var\(--prl-weight-medium\);/u);
   });
 
   it('pulls the row out by the link’s own padding, so its text meets the prose', () => {
