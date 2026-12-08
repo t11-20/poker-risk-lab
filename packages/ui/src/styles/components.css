@@ -2639,11 +2639,11 @@ p.prl-seat__status {
   font-size: var(--prl-type-body-lg);
 }
 
-/** A quiet strip of in-page links. The rail makes it sticky (`play.css`). */
+/** A strip of in-page links. The rail makes it sticky (`play.css`); its 22rem holds the five on a line. */
 .prl-coach__jump-list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--prl-space-1) var(--prl-space-2);
+  gap: var(--prl-space-1) var(--prl-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2659,11 +2659,14 @@ p.prl-seat__status {
   min-height: var(--prl-space-9);
   padding: var(--prl-space-2) var(--prl-space-3);
   border-radius: var(--prl-radius-1);
-  color: var(--prl-text-secondary);
+  /* Inked as every other text link here: in secondary text with no underline they read as a caption. */
+  color: var(--prl-accent-text);
   font-size: var(--prl-type-label);
   font-weight: var(--prl-weight-medium);
   letter-spacing: var(--prl-tracking-label);
-  text-decoration: none;
+  text-decoration-line: underline;
+  text-decoration-color: var(--prl-accent-edge);
+  text-underline-offset: 0.2em;
 }
 
 .prl-coach__jump-link:hover {
