@@ -28,9 +28,6 @@
   grid-template-columns: minmax(0, 1fr);
   /* The section seam is wider than the paragraph gap, or fourteen sections read as one column. */
   gap: var(--prl-space-12);
-  /* `none`, so the boxes and section rules meet the page head's edge 64px further out. `base.css` still
-     caps each paragraph at the measure. */
-  max-width: none;
   /* No top padding: the 48px under the page head is `.prl-page-head`'s gap in page.css. */
   padding-block: var(--prl-space-0) var(--prl-space-10);
 }
