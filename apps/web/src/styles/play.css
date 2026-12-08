@@ -844,13 +844,16 @@
    HUD there would draw the plate twice. */
 
 @container prl-play-column (min-width: 46rem) {
+  /* The gap is the plate's margin, not the grid's: a hidden or absent plate left an empty 0px column
+     whose 24px gap still indented the controls from 802 to 899px. */
   .prl-play__decision {
     grid-template-columns: auto minmax(0, 1fr);
-    column-gap: var(--prl-space-8);
+    column-gap: var(--prl-space-0);
     align-items: start;
   }
 
   .prl-play__hud {
+    margin-inline-end: var(--prl-space-8);
     flex-direction: column;
     align-items: start;
     gap: var(--prl-space-5);
