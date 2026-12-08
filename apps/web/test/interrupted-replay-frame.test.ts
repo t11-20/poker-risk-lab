@@ -112,6 +112,24 @@ describe('the terminal frame of an interrupted hand', () => {
     assert.deepEqual(stepCounter(last, replay), { label: 'State', value: 'In progress' });
   });
 
+  it('says in progress or no result in every string, and never that it settled or is over', () => {
+    const frame = IN_PROGRESS_FRAME;
+    const strings = [
+      frame.streetLabel,
+      frame.counter,
+      frame.headline,
+      frame.announcement,
+      frame.tableWord,
+      frame.caption,
+      frame.resultTitle,
+    ];
+    assert.equal(strings.length, Object.keys(IN_PROGRESS_FRAME).length, 'a string was not read');
+    for (const text of strings) {
+      assert.match(text, /in progress|no result/iu, text);
+      assert.doesNotMatch(text, /settled|paid out|showdown|is over/iu, text);
+    }
+  });
+
   it('keeps the last recorded bet on the current street of an unfinished hand', () => {
     const live = {
       ...REVIEW_HAND_SHOWDOWN,
