@@ -834,7 +834,6 @@
 .prl-legend-difficulty__control {
   grid-row: 1;
   align-self: start;
-  min-height: 0;
   margin: 0.125em 0 0;
 }
 
