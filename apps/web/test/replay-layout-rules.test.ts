@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { declarationsOf, withoutAtRules } from '../../../packages/ui/test/support/css-math.ts';
+import { atRuleBodies, declarationsOf, withoutAtRules } from '../../../packages/ui/test/support/css-math.ts';
 
 const STYLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles');
 const css = readFileSync(join(STYLES, 'review.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -52,6 +52,17 @@ describe('a past turn on the replay table', () => {
       ),
       'var(--prl-line-strong)',
     );
+  });
+});
+
+describe('the replay table on a phone', () => {
+  it('compacts the table head so a three-seat table fits under the sticky bars (REGRESSION)', () => {
+    // At 360x740 the table was 615px against 601px under the header and transport, and the reader's
+    // own plate was cut off at 756px. These three rules bring it to 577px.
+    const phone = atRuleBodies(css, '@media (width < 37.5em)');
+    assert.equal(value(phone, '.prl-replay .prl-table', 'gap'), 'var(--prl-space-4)');
+    assert.equal(value(phone, '.prl-replay .prl-table__heading', 'font-size'), 'var(--prl-type-heading)');
+    assert.equal(value(phone, '.prl-replay .prl-table__spine', 'column-gap'), 'var(--prl-space-4)');
   });
 });
 
