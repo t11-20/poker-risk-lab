@@ -1,6 +1,6 @@
 /**
- * Lab and Legends draw one page head: the same top padding, the same strong rule, and the section links
- * inside the head above that rule. Lab's title sat 20px higher, under a paler rule, with its links below it.
+ * Lab and Legends draw sibling parts alike: one page head (padding, strong rule, section links inside it),
+ * and a saved spot boxed like a Lab card. Each drifted after round 1 fixed only one of the pair.
  */
 
 import assert from 'node:assert/strict';
@@ -42,5 +42,28 @@ describe('one page head across Lab and Legends', () => {
     const links = source.indexOf('className="prl-lab-shortcuts"');
     assert.ok(open >= 0 && close > open, 'the /lab head has moved; this needs updating');
     assert.ok(links > open && links < close, 'the shortcuts are outside the page head');
+  });
+});
+
+describe('a saved spot is drawn as a Lab card', () => {
+  const lab = read('styles', 'lab.css');
+  const spots = read('styles', 'spot-editor.css');
+  const pick = (css: string, selector: string, property: string): string | undefined =>
+    new RegExp(`${property}: ([^;]+);`, 'u').exec(declarations(css, selector))?.[1];
+
+  // The Lab card's own bottom padding is 0 because its footer bleeds; its top and sides are the value.
+  it('with the Lab card padding and radius (REGRESSION)', () => {
+    const labPadding = pick(lab, '.prl-lab-card', 'padding')?.split(' ')[0];
+    assert.equal(pick(spots, '.prl-spot-list__item', 'padding'), labPadding);
+    assert.equal(
+      pick(spots, '.prl-spot-list__item', 'border-radius'),
+      pick(lab, '.prl-lab-card', 'border-radius'),
+    );
+  });
+
+  it('with an ink title that keeps its underline (REGRESSION)', () => {
+    const link = declarations(spots, '.prl-spot-list__title a');
+    assert.match(link, /color: var\(--prl-text\);/u);
+    assert.doesNotMatch(link, /text-decoration/u);
   });
 });
