@@ -583,6 +583,11 @@
     border-block-end: 1px solid var(--prl-line-strong);
     background-color: var(--prl-surface-panel);
   }
+
+  /* 8rem clears the pinned row (107px at 390, 128px at 360), so Shift+Tab never stops under it. */
+  .prl-play__coach {
+    scroll-padding-block-start: var(--prl-space-15);
+  }
 }
 
 /** A real `<button>` with `aria-expanded`, so tap and Enter work and the swipe is an enhancement. */
@@ -1315,6 +1320,11 @@
 
   .prl-play__handle {
     display: none;
+  }
+
+  /* A static sheet has no scroller of its own, so a sticky row would pin to the page. */
+  .prl-play__handle-row {
+    position: static;
   }
 
   .prl-play__coach[data-open="false"] .prl-play__handle-note {
