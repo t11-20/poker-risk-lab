@@ -1,4 +1,4 @@
-/** Plays a hand on the real engine from a stacked deck, so a test reads pots and awards the engine settled. */
+/** Plays a hand on the real engine from a stacked deck, so a test reads the engine's own settlement. */
 
 import {
   type Action,

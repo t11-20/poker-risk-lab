@@ -349,7 +349,14 @@ describe('the replay’s settled frame and the live table', () => {
       ...review,
       hand: { ...review.hand, board: review.hand.board?.slice(0, 4) ?? null },
     };
+    // Two winners, so dropping one winner's cards cannot pass for ringing nobody.
+    const chop = HEADS_UP_CHOP.review;
+    const oneCardless: HandReviewResponse = {
+      ...chop,
+      seats: chop.seats.map((seat) => (seat.seat === 0 ? { ...seat, holeCards: null } : seat)),
+    };
     assert.deepEqual(ringed(cardless), []);
+    assert.deepEqual(ringed(oneCardless), []);
     assert.deepEqual(ringed(shortBoard), []);
   });
 });

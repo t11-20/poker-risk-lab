@@ -1,4 +1,4 @@
-/** The parts of a settled `HandResult` the rule reads. Structural, so a scrubbed stored result fits it too. */
+/** The parts of a settled `HandResult` the rule reads, structural so a scrubbed stored result fits. */
 export interface SettledResult {
   readonly endedByFold: boolean;
   /** Set on a hand a restart closed; it never reached a showdown. */

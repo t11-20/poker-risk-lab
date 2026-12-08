@@ -171,4 +171,25 @@ describe('the hand review’s showdownWinners', () => {
     };
     assert.deepEqual(review(COVERING_LOSS, noEligible).showdownWinners, []);
   });
+
+  it('names nobody from a stored result it cannot read in full', () => {
+    const edited =
+      (edit: (copy: Record<string, unknown>) => Record<string, unknown>) =>
+      (stored: unknown): unknown =>
+        edit(JSON.parse(JSON.stringify(stored)) as Record<string, unknown>);
+    const pots = (copy: Record<string, unknown>): Record<string, unknown>[] =>
+      copy['pots'] as Record<string, unknown>[];
+    const awards = (copy: Record<string, unknown>): Record<string, unknown>[] =>
+      copy['awards'] as Record<string, unknown>[];
+    const unreadable = [
+      edited(({ endedByFold: _, ...copy }) => copy),
+      edited((copy) => ({ ...copy, pots: pots(copy).map(({ index: _, ...pot }) => pot) })),
+      edited((copy) => ({ ...copy, pots: pots(copy).map((pot) => ({ ...pot, eligibleSeats: [0, 1.5] })) })),
+      edited((copy) => ({ ...copy, awards: awards(copy).map(({ seat: _, ...award }) => award) })),
+      edited((copy) => ({ ...copy, awards: awards(copy).map(({ potIndex: _, ...award }) => award) })),
+    ];
+    for (const [index, edit] of unreadable.entries()) {
+      assert.deepEqual(review(COVERING_LOSS, edit).showdownWinners, [], `edit ${index}`);
+    }
+  });
 });

@@ -535,6 +535,14 @@ describe('the reveal is verified, and an empty one is a pass', () => {
   });
 });
 
+describe('the review names the showdown winners from the stored result', () => {
+  it('names the queens that won the showdown, and nobody in a fold-out', () => {
+    assert.deepEqual(reviewAs(showdownHand(), ALICE, { maxAnalysedDecisions: 0 }).showdownWinners, [2]);
+    assert.deepEqual(reviewAs(allInPreflopHand(), ALICE, { maxAnalysedDecisions: 0 }).showdownWinners, [1]);
+    assert.deepEqual(reviewAs(foldOutHand(), ALICE, { maxAnalysedDecisions: 0 }).showdownWinners, []);
+  });
+});
+
 describe('the hand summary', () => {
   const bareHand: HandRow = {
     id: 'hand_summarybareaaaaaaaaaa',
@@ -914,6 +922,7 @@ describe('GET /hands/:handId', { skip: DB_SKIP_REASON }, () => {
     assert.equal(body.hand.id, context.soloHandId);
     assert.equal(body.verification.ok, true, body.verification.reason);
     assert.equal(body.verification.verifiedPositions, 0, 'a fold-out hand proves nothing, correctly');
+    assert.deepEqual(body.showdownWinners, [], 'a fold-out has no showdown winner');
     assert.deepEqual(
       body.seats.map((seat) => seat.holeCards),
       [['Ah', 'Ks'], null],
