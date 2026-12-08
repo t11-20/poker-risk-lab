@@ -791,7 +791,10 @@ export function isSafeDatabaseName(name) {
 }
 
 const archiveFileName = (id, payload) => (payload === 'globals' ? `${id}.globals.sql.enc` : `${id}.dump.enc`);
-const manifestFileName = (id) => `${id}.manifest.json`;
+const MANIFEST_SUFFIX = '.manifest.json';
+const manifestFileName = (id) => `${id}${MANIFEST_SUFFIX}`;
+const manifestFileId = (name) => name.slice(0, -MANIFEST_SUFFIX.length);
+const NON_PLAIN_ARCHIVE_FILE_NAME = 'is not a plain file name';
 
 /**
  * True only for a plain basename, the only shape `archiveFileName` writes, because `prune --apply`
@@ -809,12 +812,97 @@ export function isPlainArchiveFileName(name) {
 }
 
 // Checked over the whole delete set before any unlink, so a tampered manifest cannot half-apply a prune.
-export function unsafeArchiveFileNames(backups) {
+export function unsafeArchiveFileNames(backups, kept = []) {
+  const keptFiles = new Map();
+  for (const backup of kept) {
+    const manifestName = basename(backup.manifestPath);
+    const owner = manifestFileId(manifestName);
+    keptFiles.set(manifestName, `is the manifest of kept backup ${owner}`);
+    for (const file of backup.manifest?.files ?? []) {
+      if (typeof file?.name === 'string' && !keptFiles.has(file.name)) {
+        keptFiles.set(file.name, `is named by kept backup ${owner}`);
+      }
+    }
+  }
+
+  const deletedManifests = new Set(backups.map((backup) => basename(backup.manifestPath)));
   const offences = [];
   for (const backup of backups) {
-    for (const file of backup.manifest?.files ?? []) {
-      if (!isPlainArchiveFileName(file?.name)) {
-        offences.push({ id: backup.id, name: String(file?.name), manifestPath: backup.manifestPath });
+    const manifestName = basename(backup.manifestPath);
+    // The manifest body can claim any id, but create names the payloads after the manifest filename.
+    const id = manifestFileId(manifestName);
+    // Byte for byte, because rm resolves names through a filesystem that may fold case or normalisation.
+    const payloads = new Set([archiveFileName(id, 'database'), archiveFileName(id, 'globals')]);
+    const names = new Set([manifestName]);
+    for (const file of backup.manifest?.files ?? []) names.add(file?.name);
+    for (const name of names) {
+      let reason;
+      if (!isPlainArchiveFileName(name)) reason = NON_PLAIN_ARCHIVE_FILE_NAME;
+      else if (keptFiles.has(name)) reason = keptFiles.get(name);
+      else if (name !== manifestName && deletedManifests.has(name)) reason = "is another backup's manifest";
+      else if (name !== manifestName && !payloads.has(name)) reason = `is not a file create writes for ${id}`;
+      if (reason !== undefined) {
+        offences.push({ id: backup.id, name: String(name), manifestPath: backup.manifestPath, reason });
+      }
+    }
+  }
+  return offences;
+}
+
+const NEVER_WRITTEN = ', which create never writes';
+const fileKind = (info) =>
+  info.isSymbolicLink() ? 'a symbolic link' : info.isDirectory() ? 'a directory' : 'a special file';
+
+// Spelling cannot see a case, normalisation or hard-link alias of a kept file; the inode can. create writes
+// only regular files, so a link is refused, not followed; entries are lstat'd and the directory may be one.
+export async function aliasedArchiveFiles(directory, backups, kept = []) {
+  const identify = async (name) => {
+    try {
+      return await lstat(join(directory, name), { bigint: true });
+    } catch (err) {
+      if (err.code === 'ENOENT') return null;
+      throw new BackupError(
+        `prune could not read ${join(directory, name)}: ${err.code ?? err.message}`,
+        'nothing was deleted; fix the archive directory and run prune again',
+      );
+    }
+  };
+  const archiveNames = (backup) => [
+    ...new Set([
+      basename(backup.manifestPath),
+      ...(backup.manifest?.files ?? []).map((file) => file?.name).filter(isPlainArchiveFileName),
+    ]),
+  ];
+
+  const offences = [];
+  const sides = [
+    ...kept.map((backup) => ({ backup, kept: true })),
+    ...backups.map((backup) => ({ backup, kept: false })),
+  ];
+  const identities = new Map();
+  for (const { backup, kept: isKept } of sides) {
+    for (const name of archiveNames(backup)) {
+      const info = await identify(name);
+      if (info === null) continue;
+      if (!info.isFile()) {
+        offences.push({
+          id: backup.id,
+          name,
+          manifestPath: backup.manifestPath,
+          reason: `is ${fileKind(info)}${NEVER_WRITTEN}`,
+          kept: isKept,
+        });
+        continue;
+      }
+      const identity = `${info.dev}:${info.ino}`;
+      const owner = manifestFileId(basename(backup.manifestPath));
+      if (isKept) {
+        if (!identities.has(identity)) {
+          identities.set(identity, `is the same file as ${name} of kept backup ${owner}`);
+        }
+      } else if (identities.has(identity)) {
+        const reason = identities.get(identity);
+        offences.push({ id: backup.id, name, manifestPath: backup.manifestPath, reason });
       }
     }
   }
@@ -835,14 +923,18 @@ export async function readInventory(directory, material) {
   }
   const backups = [];
   for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.manifest.json')) continue;
+    if (!entry.name.endsWith(MANIFEST_SUFFIX)) continue;
     const path = join(directory, entry.name);
     const problems = [];
     let manifest = null;
-    try {
-      manifest = JSON.parse(await readFile(path, 'utf8'));
-    } catch (err) {
-      problems.push(`manifest is unreadable: ${err.message}`);
+    // Listed rather than skipped, so prune refuses it instead of keeping an older backup as the newest.
+    if (!entry.isFile()) problems.push(`manifest is ${fileKind(entry)}${NEVER_WRITTEN}`);
+    else {
+      try {
+        manifest = JSON.parse(await readFile(path, 'utf8'));
+      } catch (err) {
+        problems.push(`manifest is unreadable: ${err.message}`);
+      }
     }
     let signatureOk = false;
     if (manifest !== null) {
@@ -875,7 +967,7 @@ export async function readInventory(directory, material) {
     }
     const createdAt = manifest?.createdAt ?? null;
     backups.push({
-      id: manifest?.id ?? entry.name.replace(/\.manifest\.json$/, ''),
+      id: manifest?.id ?? manifestFileId(entry.name),
       createdAt,
       createdAtMs: createdAt === null ? Number.NaN : Date.parse(createdAt),
       manifestPath: path,
@@ -1930,25 +2022,35 @@ async function commandPrune(options, _ctx, material, directory) {
   const strays = await readStrays(directory.path, inventory);
   for (const stray of strays) bang(`left    ${stray.name}  ${humanBytes(stray.bytes)}`, STRAY_DETAIL);
 
-  // Every name in the whole delete set is checked before any unlink, in plan mode too. A path name is
-  // evidence of tampering, so it fails the command and leaves the directory as the attacker left it.
-  const offences = unsafeArchiveFileNames(plan.delete);
+  let offences = unsafeArchiveFileNames(plan.delete, plan.keep);
+  if (offences.length === 0) offences = await aliasedArchiveFiles(directory.path, plan.delete, plan.keep);
   if (offences.length > 0) {
     for (const offence of offences) {
-      cross(
-        `${offence.id} names a payload that is not a plain file name: ${offence.name}`,
-        `--apply would have deleted ${join(directory.path, offence.name)}; ` +
-          `${offence.manifestPath} has been tampered with`,
-      );
+      const path = join(directory.path, offence.name);
+      if (offence.kept) {
+        // The body's id can copy a real backup's; the file name is what the detail line points at.
+        const owner = manifestFileId(basename(offence.manifestPath));
+        cross(
+          `kept ${owner} names a file that ${offence.reason}: ${offence.name}`,
+          `check ${path}, named by ${offence.manifestPath}`,
+        );
+      } else {
+        cross(
+          `${offence.id} would delete a file that ${offence.reason}: ${offence.name}`,
+          `--apply would have deleted ${path}; check ${offence.manifestPath}`,
+        );
+      }
     }
     say(`\n  ${red(bold('FAIL'))} prune — nothing was deleted\n`);
-    say(
-      dim(
-        '  Do not run this with --apply. Somebody who can write to the archive directory wrote a\n' +
-          '  path traversal into a manifest; treat the whole directory as untrusted and look at\n' +
-          '  who has write access to it before anything else.\n',
-      ),
-    );
+    if (offences.some(({ reason }) => reason.endsWith(NEVER_WRITTEN))) {
+      say(dim('  The archive directory holds a link or special file, which create never writes.\n'));
+      say(dim('  Inspect the directory before using --apply.\n'));
+    } else if (offences.some(({ reason }) => reason === NON_PLAIN_ARCHIVE_FILE_NAME)) {
+      say(dim("  The archive directory's contents were changed outside this tool.\n"));
+      say(dim('  Inspect the directory before using --apply.\n'));
+    } else {
+      say(dim('  Inspect the reported manifests and confirm which backup owns each file before retrying.\n'));
+    }
     if (options.json) console.log(JSON.stringify({ policy, applied: false, offences }));
     return 1;
   }

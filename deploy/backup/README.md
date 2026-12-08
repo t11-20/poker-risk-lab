@@ -15,6 +15,8 @@ decision tree is in
 | `backup.env.example` | the environment the units read — key, destination, database identity |
 | `crontab.example` | the fallback for hosts without systemd, and what it costs — installed to `/etc/cron.d/`, running as root |
 
+See [prune's file ownership checks](../../docs/production/backup-restore.md#prune-deletes-nothing-unless-told-to).
+
 ## Why systemd timers, and not the other three options
 
 This repository ships a `docker-compose.yml` whose own header says it is a developer's

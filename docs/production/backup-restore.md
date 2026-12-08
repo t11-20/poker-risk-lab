@@ -233,6 +233,14 @@ simply cannot protect themselves or displace something that works.
 `verify --deep`, then `prune --apply`, in that order, as a `Type=oneshot` service that aborts
 on the first failure — so a prune never runs after a failed verification.
 
+A backup to be deleted may remove only its own manifest, `<id>.dump.enc` and `<id>.globals.sql.enc`,
+spelled exactly, where `<id>` comes from its manifest filename. In both modes prune refuses the whole
+plan before deleting anything if a name fails that check, is another backup's manifest, or is a kept
+backup's manifest or a file it lists, whether by that name or as the same file on disk under another.
+It also refuses if a file it would delete, or a file a kept backup's manifest lists, is a symbolic link
+or anything else but a regular file, since create writes nothing else. A manifest that is one is listed
+as not good, so its backup is one prune would delete, and prune refuses.
+
 ---
 
 ## 5. RPO and RTO
