@@ -140,8 +140,8 @@ describe('/review at large text on a phone', () => {
 
   it('puts one summary figure on each row, without the inline padding (REGRESSION)', () => {
     const phone = mediaBlocks('width < 20em');
-    assert.match(rule(phone, '.prl-review-summary'), /flex-direction:\s*column/u);
-    assert.match(rule(phone, '.prl-review-summary > li'), /padding-inline:\s*var\(--prl-space-0\)/u);
+    assert.match(rule(phone, '.prl-review-summary'), /grid-template-columns:\s*minmax\(0, 1fr\);/u);
+    assert.doesNotMatch(phone, /\.prl-review-summary > li/u);
   });
 
   it('wraps a timeline marker rather than tearing the name in it (REGRESSION)', () => {

@@ -49,7 +49,7 @@ export function AgeGate(props: AgeGateProps): ReactElement {
   const sectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    sectionRef.current?.focus();
+    sectionRef.current?.focus({ preventScroll: true });
   }, []);
 
   const threshold = String(config.minimumAge);
@@ -80,7 +80,7 @@ export function AgeGate(props: AgeGateProps): ReactElement {
             <Link className="prl-btn prl-btn--primary prl-btn--md" href={returnPath}>
               Carry on
             </Link>
-            <Link className="prl-gate__link" href={LEGAL_PATHS.responsibleUse}>
+            <Link className="prl-gate__link prl-gate__link--aside" href={LEGAL_PATHS.responsibleUse}>
               How to use this responsibly
             </Link>
           </p>
