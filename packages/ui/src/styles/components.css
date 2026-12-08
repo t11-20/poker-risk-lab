@@ -1825,8 +1825,8 @@ p.prl-seat__status {
 }
 
 /**
- * The pot pill, the bet to match, then the board. On a narrow field the three stack. From 42rem the
- * bet sits on the felt to the left of the board and the pot stays centred above it.
+ * The pot pill, the bet to match, then the board, stacked at every width. Beside the board the bet sat in
+ * front of whichever seats were on that side, and read as their chips.
  */
 .prl-table__centre {
   grid-area: 3 / 1 / 4 / -1;
@@ -2083,12 +2083,9 @@ p.prl-seat__status {
     grid-area: 4 / 1 / 5 / -1;
   }
 
-  /* The middle column already sits inside the inner line. The bet moves beside the board. */
+  /* The middle column already sits inside the inner line. */
   .prl-table__centre {
     grid-area: 2 / 2 / 4 / 3;
-    grid-template-areas:
-      ". pot ."
-      "bet board .";
     padding-inline: var(--prl-space-0);
   }
 }

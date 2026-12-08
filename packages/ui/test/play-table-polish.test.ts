@@ -82,3 +82,14 @@ describe('the landscape field (play-05)', () => {
     assert.equal(value(css, '.prl-seat', 'gap'), 'var(--prl-space-5)');
   });
 });
+
+describe('the bet chip (play-06)', () => {
+  it('stays under the pot at every width, never beside the board in front of seats that did not bet', () => {
+    assert.equal(
+      value(css, '.prl-table__centre', 'grid-template-areas'),
+      '"pot pot pot" "bet bet bet" "board board board"',
+    );
+    // From 42rem it was "bet board .", which put "Bet 35" in front of folded seats 2 and 3.
+    assert.equal(value(block(css, LANDSCAPE), '.prl-table__centre', 'grid-template-areas'), undefined);
+  });
+});
