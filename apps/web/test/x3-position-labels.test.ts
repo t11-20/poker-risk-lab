@@ -71,6 +71,7 @@ function reviewOf(
     reveal: null,
     verification: { ok: true, verifiedPositions: 0 },
     seats: seatsOf(seats),
+    showdownWinners: [],
     decisions,
   };
 }

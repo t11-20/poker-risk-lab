@@ -8,7 +8,7 @@
 
 import type { CoachReport, HandReviewDecision, HandReviewResponse } from '@prl/contracts';
 import type { PlayerView, SeatStatus, SeatView, Street } from '@prl/poker-engine';
-import { orderFrom, parseCards, positionLabels } from '@prl/poker-engine';
+import { bestFiveCards, orderFrom, parseCards, positionLabels } from '@prl/poker-engine';
 import { ENDING_FRAME, type HandEnding, handEnding, IN_PROGRESS_FRAME } from './hand-ending.ts';
 
 const BOARD_LENGTH: Readonly<Record<string, number>> = { preflop: 0, flop: 3, turn: 4, river: 5 };
@@ -46,6 +46,8 @@ export interface HandReplay {
   readonly ending: HandEnding;
   /** False while the hand is still live: the last replay frame is then a latest state, not a result. */
   readonly finished: boolean;
+  /** The winning hands' five cards, ringed on the terminal frame as on the live table. */
+  readonly winningCards: readonly number[];
 }
 
 interface Tally {
@@ -533,7 +535,20 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
     forcedBetsApproximate: forced.approximate,
     ending,
     finished,
+    winningCards: showdownWinningCards(review, board),
   };
+}
+
+/**
+ * Each winner the API names, ringed with its best five. The engine also pays a seat its own uncalled
+ * chips, so the winners come from the stored settlement rather than from anything the replay can see.
+ */
+function showdownWinningCards(review: HandReviewResponse, board: readonly number[]): readonly number[] {
+  const winners = new Set<number>(review.showdownWinners);
+  const hands = review.seats.filter((seat) => winners.has(seat.seat)).map((seat) => holePair(seat.holeCards));
+  // A winner without its cards, or a board short of five, rings nobody rather than a guess.
+  if (board.length !== 5 || hands.some((hole) => hole === null)) return [];
+  return hands.flatMap((hole) => (hole === null ? [] : bestFiveCards([...hole, ...board])));
 }
 
 function groupStreets(steps: readonly ReplayStep[], terminalLabel: string): readonly ReplayStreet[] {

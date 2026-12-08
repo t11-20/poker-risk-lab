@@ -201,6 +201,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
       showedDown: true,
     },
   ],
+  showdownWinners: [0],
   decisions: [
     {
       sequence: 1,
@@ -1058,6 +1059,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
       showedDown: false,
     },
   ],
+  showdownWinners: [],
   decisions: [
     {
       sequence: 1,

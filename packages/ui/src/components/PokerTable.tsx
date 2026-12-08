@@ -45,6 +45,11 @@ export interface PokerTableProps {
    * fixture, whose result is null, passes the nets it has.
    */
   readonly netBySeat?: NetBySeat;
+  /**
+   * A recorded state, not one waiting for input. The header names who was to act and drops the caution
+   * tone, so a replay's past decision does not read as "Your turn" now.
+   */
+  readonly history?: boolean;
   readonly className?: string;
 }
 
@@ -188,16 +193,16 @@ function settledNets(view: PlayerView, given: NetBySeat | undefined): NetBySeat 
 }
 
 /** By position, the name the plates use. Found by chair: the view lists only dealt-in seats. */
-export function toActText(view: Pick<PlayerView, 'toAct' | 'viewerSeat' | 'seats'>): string {
+export function toActText(view: Pick<PlayerView, 'toAct' | 'viewerSeat' | 'seats'>, history = false): string {
   if (view.toAct === null) return '';
-  if (view.toAct === view.viewerSeat) return 'Your turn';
+  if (view.toAct === view.viewerSeat) return history ? 'You to act' : 'Your turn';
   const seat = view.seats.find((candidate) => candidate.seat === view.toAct);
   return seat?.position == null ? `Seat ${String(view.toAct + 1)} to act` : `${seat.position} to act`;
 }
 
 export function PokerTable(props: PokerTableProps): ReactElement {
   const { view, title, seatNames, highlightedCards, highlightLabel, terminalOutcome } = props;
-  const { turn = null, className, showLastActions = false } = props;
+  const { turn = null, className, showLastActions = false, history = false } = props;
   const lastActions = showLastActions ? lastActionsThisStreet(view) : {};
   const nets = settledNets(view, props.netBySeat);
 
@@ -223,7 +228,10 @@ export function PokerTable(props: PokerTableProps): ReactElement {
   };
 
   return (
-    <section className={cx('prl-table', className)} aria-labelledby={headingId}>
+    <section
+      className={cx('prl-table', history && 'prl-table--history', className)}
+      aria-labelledby={headingId}
+    >
       <div className="prl-table__header">
         <h2 className="prl-table__heading" id={headingId}>
           {heading}
@@ -235,9 +243,11 @@ export function PokerTable(props: PokerTableProps): ReactElement {
           <li className="prl-badge">
             {`Blinds ${formatChips(view.config.smallBlind)}/${formatChips(view.config.bigBlind)}`}
           </li>
-          {view.toAct === null ? null : <li className="prl-badge">{toActText(view)}</li>}
+          {view.toAct === null ? null : <li className="prl-badge">{toActText(view, history)}</li>}
           {view.amountToCall > 0 ? (
-            <li className="prl-badge prl-badge--caution">{`${formatUnits(view.amountToCall)} to call`}</li>
+            <li className={cx('prl-badge', !history && 'prl-badge--caution')}>
+              {`${formatUnits(view.amountToCall)} to call`}
+            </li>
           ) : null}
         </ul>
         <PhaseSpine view={view} outcome={outcome} />

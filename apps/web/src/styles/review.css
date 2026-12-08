@@ -575,36 +575,20 @@ span.prl-review-table__cell-label {
   letter-spacing: var(--prl-tracking-label);
 }
 
-/**
- * The spine is a `::before` at the row's vertical centre, not an element in the accessibility tree.
- * `width: fit-content` keeps it as long as the markers, where stretching ran it 60px past the last one.
- */
+/* The street's left border is the axis. A rule across the markers would cross their wrapped rows. */
 .prl-timeline__markers {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--prl-space-3);
-  width: fit-content;
-  max-width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.prl-timeline__markers::before {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset-block-start: 50%;
-  inset-inline: 0;
-  /* A border, so width and colour come from the token. Strong, because the spine is the axis. */
-  border-block-start: var(--prl-hairline-strong);
-}
-
+/* The containing block of each marker's visually hidden label. */
 .prl-timeline__slot {
   position: relative;
-  z-index: var(--prl-z-raised);
   display: flex;
 }
 
@@ -694,6 +678,17 @@ span.prl-review-table__cell-label {
   display: grid;
   gap: var(--prl-space-8);
   margin-block: var(--prl-space-8);
+}
+
+/* 60rem holds two 19rem Coach columns. Full width at 1440 left each prose box more than half empty. */
+.prl-replay > .prl-coach,
+.prl-replay > .prl-panel {
+  max-inline-size: calc(6 * var(--prl-space-16));
+}
+
+/* A two-line section keeps its own height instead of stretching 300px to match its neighbour. */
+.prl-replay .prl-coach__grid {
+  align-items: start;
 }
 
 /**
@@ -790,6 +785,22 @@ span.prl-review-table__cell-label {
 
   .prl-replay__position-value {
     font-size: var(--prl-type-metric-sm);
+  }
+
+  /* The table's head is compacted so a three-seat table fits under the sticky header and transport:
+     615px against 601px of room at 360x740 left the reader's own plate cut off while stepping. */
+  .prl-replay .prl-table {
+    gap: var(--prl-space-4);
+  }
+
+  /* The size of the other panel titles. The transport already says the street, in the same words. */
+  .prl-replay .prl-table__heading {
+    font-size: var(--prl-type-heading);
+  }
+
+  /* Five phases on one row at 360px instead of two. */
+  .prl-replay .prl-table__spine {
+    column-gap: var(--prl-space-4);
   }
 }
 
