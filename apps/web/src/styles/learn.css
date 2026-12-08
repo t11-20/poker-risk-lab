@@ -846,10 +846,6 @@
   align-items: start;
 }
 
-.prl-learn-calc .prl-outs__bucket {
-  align-content: start;
-}
-
 .prl-learn-calc__cards {
   display: grid;
   gap: var(--prl-space-4);

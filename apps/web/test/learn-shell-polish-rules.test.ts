@@ -679,8 +679,4 @@ describe('cards in a lesson calculator', () => {
     const row = rule(wide, '.prl-learn-calc__inputs[data-inputs="3"]:has(.prl-learn-calc__input-cards)');
     assert.match(row, /grid-template-columns: repeat\(3, auto\);/u);
   });
-
-  it('keeps an out bucket’s lines together beside a taller bucket', () => {
-    assert.match(rule(learnCss, '.prl-learn-calc .prl-outs__bucket'), /align-content: start;/u);
-  });
 });
