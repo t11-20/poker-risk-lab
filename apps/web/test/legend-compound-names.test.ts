@@ -8,7 +8,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createElement, type ReactElement } from 'react';
 import { nameWords } from '../src/lib/name-words.ts';
+import { importPage, markup } from './page-render.ts';
+
+const { ArchetypeName } = await importPage<{ ArchetypeName(props: { name: string }): ReactElement }>(
+  '../src/components/ArchetypeName.tsx',
+);
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...path: string[]): string => readFileSync(join(SRC, ...path), 'utf8');
@@ -51,9 +57,14 @@ describe('hyphenated profile names', () => {
   });
 
   it('renders card and compare names through ArchetypeName, one element so a flex link keeps its spaces', () => {
-    const component = read('components', 'ArchetypeName.tsx');
-    assert.match(component, /<span className="prl-legend-name">/u);
-    assert.match(component, /<span className="prl-legend-compound">\{word\.value\.text\}<\/span>/u);
+    for (const name of ['Foundational Read-Based Player', 'Heads-Up Pressure Expert', 'Calling Station']) {
+      const html = markup(createElement(ArchetypeName, { name }));
+      assert.equal(html.replace(/<[^>]*>/gu, ''), name, 'the words lost a space between them');
+      assert.equal(/^<span>[\s\S]*<\/span>$/u.test(html), true, 'not one element');
+      for (const word of nameWords(name).filter((one) => one.compound)) {
+        assert.match(html, new RegExp(`<span class="prl-legend-compound">${word.text}</span>`, 'u'));
+      }
+    }
     assert.match(
       read('components', 'LegendCard.tsx'),
       /<Heading className="prl-legend-identity__archetype">\s*<ArchetypeName name=\{disclosure\.archetypeName\} \/>/u,

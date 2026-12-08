@@ -9,9 +9,28 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { API_PATHS } from '@prl/contracts';
+import type { ReactElement } from 'react';
+import {
+  type FetchCall,
+  importPage,
+  json,
+  markup,
+  outage,
+  withRequest,
+  withStubbedFetch,
+} from './page-render.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const page = readFileSync(join(SRC, 'app', 'legends', '[profileId]', 'page.tsx'), 'utf8');
+const { LEGEND_PROFILES_FIXTURE, learnFromFixture } = await import('../src/fixtures/legends.ts');
+type ProfileProps = {
+  readonly params: Promise<{ readonly profileId: string }>;
+  readonly searchParams: Promise<Record<string, string>>;
+};
+const profilePage = await importPage<{ default(props: ProfileProps): Promise<ReactElement> }>(
+  '../src/app/legends/[profileId]/page.tsx',
+);
 const css = readFileSync(join(SRC, 'styles', 'legends.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
 
 /** Every block with this query, joined: legends.css keeps each beside the rules it extends. */
@@ -31,6 +50,39 @@ describe('the profile glance', () => {
     assert.match(glance, /profile\.axes\.map\(\(axis, index\) =>/u);
     assert.match(glance, /<span className="prl-index">\{axisMarker\(index\)\}<\/span>/u);
     assert.match(glance, /\{axis\.label\}/u);
+  });
+
+  it('shows each axis in the key with the value the radar’s table gives it (REGRESSION)', async () => {
+    const profile = LEGEND_PROFILES_FIXTURE.profiles[0];
+    assert.ok(profile !== undefined, 'no bundled profile');
+    const answer = (call: FetchCall): Response | Error => {
+      const path = new URL(call.url).pathname;
+      if (path === API_PATHS.legendProfiles()) return json(200, LEGEND_PROFILES_FIXTURE);
+      if (path === API_PATHS.legendProfile(profile.id)) return json(200, learnFromFixture(profile.id));
+      return outage();
+    };
+    const html = await withStubbedFetch(answer, () =>
+      withRequest(async () =>
+        markup(
+          await profilePage.default({
+            params: Promise.resolve({ profileId: profile.id }),
+            searchParams: Promise.resolve({}),
+          }),
+        ),
+      ),
+    );
+    const key = [
+      ...html.matchAll(
+        /<li class="prl-legend-key__row"><span class="prl-index">([^<]*)<\/span><span class="prl-legend-key__label">([^<]*)<\/span><span class="prl-legend-key__value">([^<]*)<\/span><\/li>/gu,
+      ),
+    ].map((match) => match.slice(1));
+    const table =
+      /<table class="prl-visually-hidden">[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/u.exec(html)?.[1] ?? '';
+    const radar = [
+      ...table.matchAll(/<tr><td>([^<]*)<\/td><th scope="row">([^<]*)<\/th><td>([^<]*)<\/td><\/tr>/gu),
+    ].map((match) => match.slice(1));
+    assert.ok(radar.length >= 8, `read ${radar.length} radar rows; a sweep of nothing is not a pass`);
+    assert.deepEqual(key, radar);
   });
 
   it('sets the radar and its key side by side from 900px, the radar at its own width', () => {

@@ -6,7 +6,7 @@ import { nameWords } from '@/lib/name-words.ts';
 export function ArchetypeName({ name }: { readonly name: string }): ReactElement {
   const words = withKeys(nameWords(name), 'word');
   return (
-    <span className="prl-legend-name">
+    <span>
       {words.map((word, index) => (
         <Fragment key={word.key}>
           {index > 0 ? ' ' : null}
