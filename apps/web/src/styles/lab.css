@@ -279,6 +279,12 @@
   margin-block: var(--prl-space-9);
 }
 
+.prl-stage__assumptions {
+  display: grid;
+  align-items: start;
+  gap: var(--prl-space-6);
+}
+
 /** A panel with a strong edge, because this block is the reader's own decision. */
 .prl-stage__chosen {
   display: flex;
@@ -513,6 +519,11 @@
 @media (min-width: 80em) {
   .prl-lab-filters__row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .prl-stage__assumptions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--prl-space-9);
   }
 }
 
