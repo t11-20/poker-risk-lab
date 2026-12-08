@@ -45,7 +45,7 @@ const plain = (html: string): string =>
 const HALF_WIDTH_BEFORE = /(?:±|<=|≤) ?$|\binterval (?:is|of) ±? ?$/u;
 const HALF_WIDTH_AFTER = /^(?:-point interval| points? (?:wide|either side))/u;
 const OTHER_BEFORE = /(?:[+−-]|\bby |\bturns on |\bno change, )$/u;
-const OTHER_AFTER = /^ points? (?:short|under|over|above|below)\b/u;
+const OTHER_AFTER = /^ points? (?:short|under|over|above|below|surplus|deficit)\b/u;
 
 /**
  * Every half-width in `text`, whatever its phrasing. Each "N point(s)" figure must read as a half-width
