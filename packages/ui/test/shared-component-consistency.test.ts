@@ -99,12 +99,11 @@ describe('an empty state', () => {
 });
 
 describe('an analysis box', () => {
-  // Full width at 1440 they drew 1,206px around text that the measure stops at about 480px.
-  for (const selector of ['.prl-assumptions', '.prl-formula', '.prl-uncertainty']) {
-    it(`caps ${selector} at the measure plus its padding, as \`.prl-callout\` is`, () => {
+  for (const selector of ['.prl-callout', '.prl-assumptions', '.prl-formula', '.prl-uncertainty']) {
+    it(`caps ${selector} at the measure plus its padding`, () => {
       const box = cascaded(everySize, selector);
       assert.equal(box.get('padding'), 'var(--prl-space-6)');
-      assert.equal(box.get('max-width'), cascaded(everySize, '.prl-callout').get('max-width'));
+      assert.equal(box.get('max-width'), 'calc(var(--prl-measure) + 2 * var(--prl-space-6))');
     });
   }
 });
