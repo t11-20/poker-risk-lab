@@ -97,16 +97,29 @@ function declared(declarations: ReadonlyMap<string, string>, property: string): 
 /** [ids, classes, types]; `:is`, `:not` and `:has` count their most specific argument. */
 function specificity(selector: string): [number, number, number] {
   const counts: [number, number, number] = [0, 0, 0];
-  const rest = selector
-    .replace(/:where\([^()]*\)/gu, '')
-    .replace(/:(?:is|not|has)\(([^()]*)\)/gu, (_, inner: string) => {
-      const best = selectorsOf(inner)
-        .map((part) => specificity(part.replace(/^[>+~]\s*/u, '')))
-        .sort(compare)
-        .at(-1) ?? [0, 0, 0];
-      for (const i of [0, 1, 2] as const) counts[i] += best[i];
-      return '';
-    });
+  let rest = '';
+  for (let i = 0; i < selector.length; i += 1) {
+    const fn = /^:(is|not|has|where)\(/u.exec(selector.slice(i));
+    if (fn === null) {
+      rest += selector[i];
+      continue;
+    }
+    let depth = 0;
+    let close = i + fn[0].length - 1;
+    for (; close < selector.length; close += 1) {
+      if (selector[close] === '(') depth += 1;
+      if (selector[close] === ')' && --depth === 0) break;
+    }
+    const best =
+      fn[1] === 'where'
+        ? [0, 0, 0]
+        : (selectorsOf(selector.slice(i + fn[0].length, close))
+            .map((part) => specificity(part.replace(/^[>+~]\s*/u, '')))
+            .sort(compare)
+            .at(-1) ?? [0, 0, 0]);
+    for (const k of [0, 1, 2] as const) counts[k] += best[k] ?? 0;
+    i = close;
+  }
   counts[0] += (rest.match(/#[\w-]+/gu) ?? []).length;
   counts[1] += (rest.match(/\.[\w-]+|\[[^\]]*\]|(?<!:):[\w-]+/gu) ?? []).length;
   counts[2] += (rest.match(/(?:^|[\s>+~])[a-z][\w-]*|::[\w-]+/giu) ?? []).length;
