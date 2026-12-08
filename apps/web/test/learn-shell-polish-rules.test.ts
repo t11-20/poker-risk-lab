@@ -173,3 +173,22 @@ describe('the mobile menu’s current destination (learn-08)', () => {
     assert.match(current, /padding-inline-start: var\(--prl-space-5\);/u);
   });
 });
+
+describe('the 404 (learn-09)', () => {
+  const page = read('app', 'not-found.tsx');
+  const navCss = style('nav.css');
+
+  it('offers one main action above its list', () => {
+    const action = page.indexOf('className="prl-btn prl-btn--primary prl-btn--md" href="/"');
+    assert.ok(action > 0, 'no primary link to the home page');
+    assert.ok(action < page.indexOf('<nav aria-label="All sections">'), 'the action is below the list');
+  });
+
+  it('uses its own list, not the footer’s, with each name larger than its description', () => {
+    assert.doesNotMatch(page, /prl-footer__/u);
+    const link = rule(navCss, '.prl-notfound__link');
+    assert.match(link, /font-size: var\(--prl-type-heading\);/u);
+    assert.match(link, /min-height: var\(--prl-target-min\);/u);
+    assert.match(rule(navCss, '.prl-notfound__summary'), /font-size: var\(--prl-type-body-sm\);/u);
+  });
+});

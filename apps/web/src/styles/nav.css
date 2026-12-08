@@ -544,6 +544,47 @@
   }
 }
 
+/**
+ * The 404's sections. Its own list, not the footer's: there each name was 13px over a 14px description,
+ * so the thing to click was the smallest text on the page and the list read as a copy of the footer.
+ */
+.prl-notfound__list {
+  display: grid;
+  gap: var(--prl-space-8) var(--prl-space-9);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-space-16) + var(--prl-space-12)), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prl-notfound__item {
+  display: grid;
+  align-content: start;
+  gap: var(--prl-space-1);
+  margin: 0;
+}
+
+.prl-notfound__link {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: var(--prl-space-4);
+  min-height: var(--prl-target-min);
+  font-family: var(--prl-font-display);
+  font-size: var(--prl-type-heading);
+  font-stretch: var(--prl-stretch-display);
+  font-weight: var(--prl-weight-semibold);
+  letter-spacing: var(--prl-tracking-heading);
+  line-height: var(--prl-leading-heading);
+}
+
+.prl-notfound__summary {
+  max-width: var(--prl-measure);
+  color: var(--prl-text-muted);
+  font-size: var(--prl-type-body-sm);
+  line-height: var(--prl-leading-snug);
+}
+
 /* Forced colors. Fills are discarded, so the current page and the call to action get `Highlight`. */
 
 @media (forced-colors: active) {
