@@ -153,7 +153,7 @@ function harness(
   options: {
     readonly entitled?: (userId: string) => boolean | Promise<boolean>;
     readonly ownership?: RoomOwnership;
-    /** The one way left to throw after the room is published: a hook failing inside `restoreSeats`. */
+    /** Throws after the room is published: `restoreSeats` catches a seat's failure, not its own hook's. */
     readonly throwOnProblem?: string;
   } = {},
 ): Harness {
