@@ -186,7 +186,7 @@ describe('prerequisite rows', () => {
       assert.match(links, /\.map\(\(prerequisite\) => \(\s*<Link/u);
       assert.doesNotMatch(links, /','|", "|\{' '\}/u);
     }
-    const gap = /column-gap: (var\(--prl-space-\d+\));/u.exec(
+    const gap = /gap: var\(--prl-space-\d+\) (var\(--prl-space-\d+\));/u.exec(
       rule(learnCss, '.prl-learn-prereq__links'),
     )?.[1];
     assert.ok(gap !== undefined && lengthPx(gap) >= 8, 'adjacent prerequisite titles touch');

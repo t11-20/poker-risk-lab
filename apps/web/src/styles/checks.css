@@ -71,6 +71,15 @@
   }
 }
 
+/* From 1000px the page head splits into two equal columns, so the rows take the same two: the evidence
+   then starts under the standfirst rather than 210px left of it. Each claim still fits on one line. */
+@media (min-width: 62.5em) {
+  .prl-checks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--prl-space-11);
+  }
+}
+
 /* The rule spans the rows above it, and the measure is on the text. */
 .prl-checks__source {
   padding-block-start: var(--prl-space-8);
