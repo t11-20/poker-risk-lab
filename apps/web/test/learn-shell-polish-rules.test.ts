@@ -6,6 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,11 @@ const { AgeGate } = await importPage<{ AgeGate(props: Record<string, unknown>): 
 );
 const { NotFoundBody } = await importPage<{ NotFoundBody(): ReactElement }>('../src/app/not-found.tsx');
 const { readAgeGateConfig } = await import('../src/lib/age-gate.ts');
+const swc = createRequire(import.meta.url)('next/dist/build/swc') as {
+  loadBindings(): Promise<void>;
+  parse(source: string, options: object): Promise<unknown>;
+};
+await swc.loadBindings();
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
@@ -86,6 +92,68 @@ function lengthPx(expression: string): number {
   return Number(match[1] ?? 1) * tokenPx(match[2] ?? '');
 }
 
+interface AstNode {
+  readonly type: string;
+  readonly [key: string]: unknown;
+}
+
+const isNode = (value: unknown): value is AstNode =>
+  typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string';
+
+/** A source file's syntax tree, from the SWC parser Next compiles it with. */
+async function parseTsx(...parts: readonly string[]): Promise<AstNode> {
+  const tree = await swc.parse(read(...parts), { filename: parts.at(-1), isModule: true });
+  assert.ok(isNode(tree), `cannot parse ${parts.join('/')}`);
+  return tree;
+}
+
+/** Every node under `root`. A member's property name is a name, not a reference, so it is skipped. */
+function nodes(root: unknown): AstNode[] {
+  const found: AstNode[] = [];
+  const visit = (value: unknown): void => {
+    if (typeof value !== 'object' || value === null) return;
+    if (isNode(value)) found.push(value);
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'property' && isNode(child) && child.type === 'Identifier') continue;
+      visit(child);
+    }
+  };
+  visit(root);
+  return found;
+}
+
+function attribute(element: AstNode, name: string): unknown {
+  const attributes = (element.opening as AstNode).attributes as readonly AstNode[];
+  return attributes.find((entry) => entry.type === 'JSXAttribute' && (entry.name as AstNode).value === name)
+    ?.value;
+}
+
+function classOf(element: AstNode): string | undefined {
+  const value = attribute(element, 'className');
+  return isNode(value) && value.type === 'StringLiteral' ? String(value.value) : undefined;
+}
+
+function elementsWithClass(root: unknown, className: string): AstNode[] {
+  return nodes(root).filter((node) => node.type === 'JSXElement' && classOf(node) === className);
+}
+
+/** The classes of an element's child elements, looking through `{test ? <x /> : null}` but not into x. */
+function childClasses(element: AstNode): (string | undefined)[] {
+  const found: (string | undefined)[] = [];
+  const take = (value: unknown): void => {
+    if (!isNode(value)) return;
+    if (value.type === 'JSXElement') found.push(classOf(value));
+    else if (value.type === 'JSXExpressionContainer' || value.type === 'ParenthesisExpression') {
+      take(value.expression);
+    } else if (value.type === 'ConditionalExpression') {
+      take(value.consequent);
+      take(value.alternate);
+    } else if (value.type === 'BinaryExpression' && value.operator === '&&') take(value.right);
+  };
+  for (const child of element.children as readonly unknown[]) take(child);
+  return found;
+}
+
 /** The em range a `@media` prelude allows, for the `width` forms this file writes. */
 function emRange(prelude: string): readonly [number, number] {
   let low = 0;
@@ -124,12 +192,16 @@ describe('prerequisite rows', () => {
     assert.ok(gap !== undefined && lengthPx(gap) >= 8, 'adjacent prerequisite titles touch');
   });
 
-  it('spans the "not marked read" note across both columns of the row it sits in', () => {
+  it('spans the "not marked read" note across both columns of the row it sits in', async () => {
     // In the max-content label column, the note's own width would set the column and squeeze the links.
-    assert.match(
-      read('app', 'learn', 'page.tsx'),
-      /<p className="prl-learn-entry__prereq">[\s\S]*?<span className="prl-learn-entry__prereq-note">[\s\S]*?<\/p>/u,
-    );
+    // Its grid-column only applies to a child of the grid, so the note must not sit in the links wrapper.
+    const rows = elementsWithClass(await parseTsx('app', 'learn', 'page.tsx'), 'prl-learn-entry__prereq');
+    assert.equal(rows.length, 1, 'a sweep of nothing is not a pass');
+    assert.deepEqual(childClasses(at(rows, 0)), [
+      'prl-label',
+      'prl-learn-prereq__links',
+      'prl-learn-entry__prereq-note',
+    ]);
     assert.match(rule(topLevel(learnCss), '.prl-learn-entry__prereq-note'), /grid-column: 1 \/ -1;/u);
   });
 
@@ -311,6 +383,9 @@ describe('a checked quiz answer', () => {
   const answered = renderedOptions(render({ kind: 'choice', index: 0 }));
   /** The radio has since moved to option 2, which nobody has checked yet. */
   const pending = answered.map((option, index) => ({ ...option, checked: index === 2 }));
+  /** Option 1, the lesson's answer, was checked, so it carries both the pick and the answer marks. */
+  const right = renderedOptions(render({ kind: 'choice', index: 1 }));
+  const rightPending = right.map((option, index) => ({ ...option, checked: index === 2 }));
 
   it('styles the option itself only at every width and in forced colours, as applied here', () => {
     assert.ok(screen.length >= 4, 'a sweep of nothing is not a pass');
@@ -332,15 +407,42 @@ describe('a checked quiz answer', () => {
     assert.match(feedback[0] ?? '', /<span class="prl-chip"[^>]*>.*?what you picked<\/span>/u);
     assert.match(feedback[1] ?? '', /data-tone="accent"[^>]*>.*?the answer this lesson gives<\/span>/u);
     for (const option of renderedOptions(render(undefined))) assert.equal(option.attrs.size, 0);
+    assert.deepEqual(
+      right.map((option) => Object.fromEntries(option.attrs)),
+      [{}, { 'data-picked': 'true', 'data-lesson-answer': 'true' }, {}, {}],
+    );
   });
 
-  it('keys the pick on the checked answer, not on the radio the arrow keys move', () => {
-    const runner = read('components', 'QuizRunner.tsx');
-    assert.match(runner, /const isChoice = chosen === index;/u);
-    assert.match(
-      runner,
-      /<div\s+className="prl-learn-quiz__option"[^>]*data-picked=\{isChoice \? 'true' : undefined\}/u,
+  // A server render seeds the radio from the checked answer, so it cannot produce a pending pick. This
+  // part is a check on the source: what data-picked reads, through any local it is named by.
+  it('keys the pick on the checked answer, not the radio the arrow keys move (a source check)', async () => {
+    const runner = await parseTsx('components', 'QuizRunner.tsx');
+    const component = nodes(runner).find(
+      (node) =>
+        node.type === 'FunctionDeclaration' && (node.identifier as AstNode).value === 'MultipleChoice',
     );
+    assert.ok(component !== undefined, 'no MultipleChoice');
+    const locals = new Map(
+      nodes(component)
+        .filter((node) => node.type === 'VariableDeclarator' && (node.id as AstNode).type === 'Identifier')
+        .map((node) => [String((node.id as AstNode).value), node.init]),
+    );
+    const options = elementsWithClass(component, 'prl-learn-quiz__option');
+    assert.equal(options.length, 1, 'a sweep of nothing is not a pass');
+    const picked = attribute(at(options, 0), 'data-picked');
+    assert.ok(picked !== undefined, 'no data-picked');
+    const reads = new Set<string>();
+    const follow = (expression: unknown): void => {
+      for (const node of nodes(expression)) {
+        const name = node.type === 'Identifier' ? String(node.value) : '';
+        if (name === '' || reads.has(name)) continue;
+        reads.add(name);
+        follow(locals.get(name));
+      }
+    };
+    follow(picked);
+    assert.ok(reads.has('answer') && reads.has('index'), `data-picked reads ${[...reads].join(', ')}`);
+    assert.ok(!reads.has('selected'), 'data-picked follows the radio, not the checked answer');
   });
 
   it('draws the accent edge on the lesson’s answer and not on a wrong pick', () => {
@@ -350,6 +452,15 @@ describe('a checked quiz answer', () => {
     assert.equal(answer?.outline, '1px solid var(--prl-accent-edge)');
     assert.equal(answer?.['outline-offset'], 'calc(-1 * var(--prl-space-1))');
     assert.equal(other?.['border-color'], 'var(--prl-line-subtle)');
+  });
+
+  it('keeps the accent edge on a correct pick, checked or with the radio moved on', () => {
+    for (const state of [right, rightPending]) {
+      const answer = cascade(screen, at(state, 1));
+      assert.equal(answer['border-color'], 'var(--prl-accent-edge)');
+      assert.equal(answer.outline, '1px solid var(--prl-accent-edge)');
+    }
+    assert.equal(cascade(screen, at(rightPending, 2))['border-color'], 'var(--prl-accent-edge)');
   });
 
   it('keeps the checked style on a new pick until it is checked', () => {
@@ -363,6 +474,15 @@ describe('a checked quiz answer', () => {
     assert.equal(answer['border-color'], 'Highlight');
     assert.equal(answer['border-width'], 'var(--prl-focus-width)');
     assert.equal(answer.outline, 'none');
+  });
+
+  it('in forced colours, draws a correct pick as the lesson’s answer, checked or not', () => {
+    for (const state of [right, rightPending]) {
+      const answer = cascade(forced, at(state, 1));
+      assert.equal(answer['border-color'], 'Highlight');
+      assert.equal(answer['border-width'], 'var(--prl-focus-width)');
+      assert.equal(answer.outline, 'none');
+    }
   });
 
   it('in forced colours, draws a wrong pick plain and keeps Highlight for a pending pick', () => {
