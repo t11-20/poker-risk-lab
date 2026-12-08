@@ -9,7 +9,7 @@
 
 import type { GlossaryEntry } from '@prl/contracts';
 import { TOPICS } from '@prl/contracts';
-import { Chip, pluralise } from '@prl/ui';
+import { Button, Chip, pluralise } from '@prl/ui';
 import { type ReactElement, useMemo, useRef, useState } from 'react';
 import { topicLabel } from '@/lib/learn-curriculum.ts';
 
@@ -48,6 +48,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
   const [query, setQuery] = useState('');
   const [topic, setTopic] = useState('');
   const headings = useRef(new Map<string, HTMLHeadingElement>());
+  const search = useRef<HTMLInputElement>(null);
 
   const byId = useMemo(() => new Map(entries.map((entry) => [entry.id, entry])), [entries]);
 
@@ -84,6 +85,13 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
     queueMicrotask(() => headings.current.get(id)?.focus());
   };
 
+  // The button unmounts with the empty state it sits in, so focus goes to the search, not to `<body>`.
+  const clearFilters = (): void => {
+    setQuery('');
+    setTopic('');
+    queueMicrotask(() => search.current?.focus());
+  };
+
   return (
     <div className="prl-learn-glossary">
       <div className="prl-learn-glossary__controls">
@@ -94,6 +102,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
           <input
             className="prl-input"
             id="glossary-search"
+            ref={search}
             type="search"
             value={query}
             placeholder="equity, alpha, SPR…"
@@ -132,6 +141,9 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
             Nothing matches that. The glossary covers the vocabulary the lessons use, so a term from somewhere
             else may genuinely not be here.
           </p>
+          <Button variant="secondary" onClick={clearFilters}>
+            Clear search and topic
+          </Button>
         </div>
       ) : (
         <>

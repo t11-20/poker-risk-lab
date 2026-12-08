@@ -192,3 +192,29 @@ describe('the 404 (learn-09)', () => {
     assert.match(rule(navCss, '.prl-notfound__summary'), /font-size: var\(--prl-type-body-sm\);/u);
   });
 });
+
+describe('the glossary with nothing matching (learn-10)', () => {
+  const browser = read('components', 'GlossaryBrowser.tsx');
+  const learnCss = style('learn.css');
+
+  it('offers a way out in the empty state itself', () => {
+    const empty = /<div className="prl-empty">[\s\S]*?<\/div>/u.exec(browser)?.[0] ?? '';
+    assert.match(empty, /<Button variant="secondary" onClick=\{clearFilters\}>\s*Clear search and topic/u);
+  });
+
+  it('clears both filters and puts focus on the search, since the button unmounts itself', () => {
+    const handler = /const clearFilters = \(\): void => \{[\s\S]*?\n {2}\};/u.exec(browser)?.[0] ?? '';
+    assert.match(handler, /setQuery\(''\);/u);
+    assert.match(handler, /setTopic\(''\);/u);
+    assert.match(handler, /search\.current\?\.focus\(\)/u);
+    assert.match(browser, /id="glossary-search"\s*ref=\{search\}/u);
+  });
+
+  it('caps the box near its text and lets no paragraph margin unbalance it', () => {
+    assert.match(
+      rule(learnCss, '.prl-learn-glossary .prl-empty'),
+      /max-inline-size: calc\(var\(--prl-measure\) \+ 2 \* var\(--prl-space-9\)\);/u,
+    );
+    assert.match(rule(learnCss, '.prl-learn-glossary .prl-empty > p'), /margin: 0;/u);
+  });
+});

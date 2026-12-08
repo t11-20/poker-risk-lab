@@ -1348,6 +1348,16 @@
  * The links wrap in their own column with no row gap, so a second line aligns under the first link.
  * The label is a target's height, so it centres on the first row.
  */
+/* Capped at the measure plus its padding: full width it drew a 1000px box around 470px of text. The
+   paragraph's own margin left the box 49px below and 33px above. */
+.prl-learn-glossary .prl-empty {
+  max-inline-size: calc(var(--prl-measure) + 2 * var(--prl-space-9));
+}
+
+.prl-learn-glossary .prl-empty > p {
+  margin: 0;
+}
+
 .prl-learn-glossary__related {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
