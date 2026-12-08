@@ -78,9 +78,7 @@
   line-height: var(--prl-leading-body);
 }
 
-/* Live, the head shrinks at every width. A phone kept the full head, and the felt started at 871px of
-   an 844px screen. Below 600px the room's lede goes, as the panel's live line says the same thing; a
-   Legends lede names the Coach setting and the seat label, so it stays. */
+/* The panel's live line covers the room's lede, while the Legends lede names the Coach setting. */
 .prl-play:has(.prl-play__connection--live) .prl-play__title {
   font-size: var(--prl-type-display-3);
   letter-spacing: var(--prl-tracking-display-3);

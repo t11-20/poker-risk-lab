@@ -124,6 +124,7 @@ describe('the live head', () => {
     assert.equal(value(play, `${LIVE} .prl-play__title`, 'font-size'), 'var(--prl-type-display-3)');
     assert.equal(value(play, `${LIVE} .prl-play__lede`, 'font-size'), 'var(--prl-type-body-sm)');
     assert.equal(value(play, '.prl-play__connection--live .prl-play__facts', 'display'), 'flex');
+    assert.equal(value(play, '.prl-play__connection--live .prl-play__facts', 'flex-wrap'), 'wrap');
   });
 
   it('drops the room’s lede on a phone, and keeps a Legends lede, which names the Coach setting', () => {
