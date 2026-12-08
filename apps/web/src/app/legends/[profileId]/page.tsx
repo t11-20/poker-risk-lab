@@ -327,8 +327,11 @@ export default async function ProfilePage({
         </Callout>
       )}
 
-      {/* `--wide` is layout only, two capped columns above 900px. Nothing is hidden. */}
-      <ProfileDisclaimers className="prl-legend-disclaimers--wide" disclosure={disclosure} />
+      {/* `--wide` is layout only, two capped columns above 900px, so it waits for a second item. */}
+      <ProfileDisclaimers
+        {...(disclosure.disclaimers.length > 1 ? { className: 'prl-legend-disclaimers--wide' } : {})}
+        disclosure={disclosure}
+      />
 
       <section className="prl-legend-section">
         <h2>The style, at a glance</h2>
@@ -395,7 +398,12 @@ export default async function ProfilePage({
         </ul>
       </section>
 
-      <Panel eyebrow="Provenance" title="Where these numbers came from" tone="inset">
+      <Panel
+        className="prl-legend-provenance"
+        eyebrow="Provenance"
+        title="Where these numbers came from"
+        tone="inset"
+      >
         <p>{profile.modelBasis}</p>
         <p>
           They are design parameters chosen to produce a specific, contrasting teaching style. They are not

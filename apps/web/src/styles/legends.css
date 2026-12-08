@@ -208,13 +208,24 @@
 /* Disclaimers. Inline, full body size, never collapsed. No `max-height`, line clamp or
    `overflow: hidden` here, because a clamp hides a disclaimer while appearing to render it. */
 
+/** No wider than its capped prose, its padding and its border; one item filled 550px of a 1,248px box. */
 .prl-legend-disclaimers {
   display: grid;
   gap: var(--prl-space-5);
+  max-inline-size: calc(var(--prl-measure) + 2 * (var(--prl-space-7) + 1px));
   padding: var(--prl-space-6) var(--prl-space-7);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
   background-color: var(--prl-surface-inset);
+}
+
+.prl-legend-disclaimers--wide {
+  max-inline-size: none;
+}
+
+/** The profile's Provenance panel: two capped paragraphs, so the same cap as a disclaimer box. */
+.prl-legend-provenance {
+  max-inline-size: calc(var(--prl-measure) + 2 * (var(--prl-space-7) + 1px));
 }
 
 .prl-legend-disclaimers__title {

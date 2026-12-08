@@ -299,4 +299,34 @@ describe('legends layout rules', () => {
   it('the hand-review board is drawn at the size of the other boards, not beside its label at 32px', () => {
     assert.match(postHand, /label="Community cards" size="md"/u);
   });
+
+  /* At 1440 a one-item disclaimer and the Provenance panel each sat in a 1,248px box around 550px of text. */
+  describe('a box of capped prose is no wider than its prose', () => {
+    const profilePage = readFileSync(join(SRC, 'app', 'legends', '[profileId]', 'page.tsx'), 'utf8');
+    const cap = /max-inline-size: calc\(var\(--prl-measure\) \+ 2 \* \(var\(--prl-space-7\) \+ 1px\)\);/u;
+
+    it('caps a disclaimer box at its prose and padding, but not the two-column one (REGRESSION)', () => {
+      const box = rule('.prl-legend-disclaimers');
+      assert.match(
+        box,
+        /padding: var\(--prl-space-6\) var\(--prl-space-7\);/u,
+        'the cap assumes this padding',
+      );
+      assert.match(box, cap);
+      assert.match(rule('.prl-legend-disclaimers--wide'), /max-inline-size: none;/u);
+      assert.match(rule('.prl-legend-disclaimers__item'), /max-width: var\(--prl-measure\);/u);
+    });
+
+    it('asks for two columns only when a profile has two disclaimers to put in them (REGRESSION)', () => {
+      assert.match(
+        profilePage,
+        /<ProfileDisclaimers\s+\{\.\.\.\(disclosure\.disclaimers\.length > 1 \? \{ className: 'prl-legend-disclaimers--wide' \}/u,
+      );
+    });
+
+    it('caps the Provenance panel the same way (REGRESSION)', () => {
+      assert.match(profilePage, /<Panel\s+className="prl-legend-provenance"\s+eyebrow="Provenance"/u);
+      assert.match(rule('.prl-legend-provenance'), cap);
+    });
+  });
 });
