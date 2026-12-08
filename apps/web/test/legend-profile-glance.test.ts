@@ -114,4 +114,25 @@ describe('the profile glance', () => {
       /\.prl-legend-trio \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/u,
     );
   });
+
+  it('three-up, the lists start on one shared row, with nothing between heading and list (REGRESSION)', () => {
+    assert.match(
+      media('min-width: 80em'),
+      /\.prl-legend-trio > \.prl-legend-section \{\s*grid-row: span 3;\s*grid-template-rows: subgrid;/u,
+    );
+    const trio = /<div className="prl-legend-trio">([\s\S]*?)\n {6}<\/div>/u.exec(page)?.[1] ?? '';
+    const sections = [...trio.matchAll(/<section[^>]*>([\s\S]*?)<\/section>/gu)].map(
+      (match) => match[1] ?? '',
+    );
+    assert.equal(sections.length, 3, 'the trio has changed; this needs updating');
+    for (const section of sections) {
+      const children = section.split('\n').filter((line) => /^ {10}<[A-Za-z]/u.test(line));
+      assert.match(
+        children[1] ?? '',
+        /^ {10}<ul/u,
+        `a section's second child is not its list: ${children[1]}`,
+      );
+      assert.ok(children.length <= 3, 'a section has more children than the three shared rows');
+    }
+  });
 });
