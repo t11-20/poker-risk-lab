@@ -7,7 +7,7 @@
  */
 
 import type { CoachReport, HandReviewDecision, HandReviewResponse } from '@prl/contracts';
-import type { PlayerView, SeatState, SeatStatus, SeatView, Street } from '@prl/poker-engine';
+import type { PlayerView, SeatShowdown, SeatState, SeatStatus, SeatView, Street } from '@prl/poker-engine';
 import {
   awardPots,
   buildPotLayers,
@@ -565,31 +565,87 @@ interface SettlementInput {
   readonly maxSeats: number;
 }
 
-/** Bounds the split search on a server render: 4,999 chips of blinds took 34 ms heads-up. Above, no ring. */
+/** Splits tried one by one up to here: 4,999 chips of blinds took 34 ms heads-up on a server render. */
 const MAX_BLIND_SPLITS = 5_000;
+
+/**
+ * The small blind's post as the betting implies it, for blinds too big to try every split. A blind
+ * that folded won nothing, so its net is all it put in. One that called or checked preflop ended on
+ * the preflop level, and with no other seat setting a level both blinds ended level with each other.
+ */
+function impliedSmallBlinds(
+  input: SettlementInput,
+  posted: number,
+  blinds: { readonly small: number; readonly big: number },
+): number[] {
+  const preflop = input.decisions.filter((decision) => decision.street === 'preflop');
+  const paidPreflop = (seat: number): number =>
+    preflop
+      .filter((decision) => decision.seat === seat)
+      .reduce((sum, decision) => sum + decision.amountPaid, 0);
+  const paidInHand = (seat: number): number =>
+    input.decisions
+      .filter((decision) => decision.seat === seat)
+      .reduce((sum, entry) => sum + entry.amountPaid, 0);
+  const lastPreflop = (seat: number): string | undefined =>
+    preflop.filter((decision) => decision.seat === seat).at(-1)?.action;
+  const net = (seat: number): number | undefined =>
+    input.review.seats.find((entry) => entry.seat === seat)?.net;
+
+  const implied: number[] = [];
+  const smallNet = net(blinds.small);
+  const bigNet = net(blinds.big);
+  if (lastPreflop(blinds.small) === 'fold' && smallNet !== undefined) {
+    implied.push(-smallNet - paidInHand(blinds.small));
+  }
+  if (lastPreflop(blinds.big) === 'fold' && bigNet !== undefined) {
+    implied.push(posted + bigNet + paidInHand(blinds.big));
+  }
+  const raisedTo = Math.max(0, ...preflop.map((decision) => decision.to ?? 0));
+  const limpedTo = Math.max(
+    0,
+    ...preflop
+      .filter((decision) => decision.seat !== blinds.small && decision.seat !== blinds.big)
+      .map((decision) => paidPreflop(decision.seat)),
+  );
+  const level = Math.max(raisedTo, limpedTo);
+  const matched = (seat: number): boolean => ['call', 'check'].includes(lastPreflop(seat) ?? '');
+  if (level > 0) {
+    if (matched(blinds.small)) implied.push(level - paidPreflop(blinds.small));
+    if (matched(blinds.big)) implied.push(posted - (level - paidPreflop(blinds.big)));
+  } else if (matched(blinds.small) && matched(blinds.big)) {
+    const both = posted + paidPreflop(blinds.small) + paidPreflop(blinds.big);
+    if (both % 2 === 0) implied.push(both / 2 - paidPreflop(blinds.small));
+  }
+  return [...new Set(implied)];
+}
 
 /**
  * Every seat's total commitment the payload allows. What each blind posted is unknown, only their sum
  * (the first `potBefore`, with antes at zero), so this is every split of it that leaves the big blind
- * a chip. A seat that won nothing pins its own figure through the net check.
+ * a chip, or above `MAX_BLIND_SPLITS` the splits the betting implies.
  */
 function commitmentCandidates(input: SettlementInput): Map<number, number>[] {
   const first = input.decisions[0];
   if (input.blindSeats === null || first === undefined) return [];
   const posted = first.potBefore;
-  if (posted < 1 || posted > MAX_BLIND_SPLITS) return [];
-  const { bigBlindSeat } = input.blindSeats;
-  const smallBlindSeat = previousDealt(bigBlindSeat, input.maxSeats, input.occupied);
+  const big = input.blindSeats.bigBlindSeat;
+  const small = previousDealt(big, input.maxSeats, input.occupied);
 
   const paid = new Map<number, number>();
   for (const decision of input.decisions) {
     paid.set(decision.seat, (paid.get(decision.seat) ?? 0) + decision.amountPaid);
   }
-  const splits = smallBlindSeat === null ? 1 : posted;
-  return Array.from({ length: splits }, (_, small) => {
+  const splits =
+    small === null
+      ? [0]
+      : posted <= MAX_BLIND_SPLITS
+        ? Array.from({ length: posted }, (_, split) => split)
+        : impliedSmallBlinds(input, posted, { small, big }).filter((split) => split >= 0 && split < posted);
+  return splits.map((split) => {
     const committed = new Map(paid);
-    committed.set(bigBlindSeat, (committed.get(bigBlindSeat) ?? 0) + posted - small);
-    if (smallBlindSeat !== null) committed.set(smallBlindSeat, (committed.get(smallBlindSeat) ?? 0) + small);
+    committed.set(big, (committed.get(big) ?? 0) + posted - split);
+    if (small !== null) committed.set(small, (committed.get(small) ?? 0) + split);
     return committed;
   });
 }
@@ -622,45 +678,38 @@ function showdownWinningCards(input: SettlementInput): readonly number[] {
       isAllInThisHand: false,
     }));
 
-  let winners: ReadonlySet<number> | null = null;
-  let bestFive: ReadonlyMap<number, readonly number[]> = new Map();
+  let showdowns: readonly SeatShowdown[];
   try {
-    const showdowns = computeShowdowns({
+    showdowns = computeShowdowns({
       seats: seatStates(new Map()),
       board,
       buttonSeat: input.buttonSeat,
       maxSeats: input.maxSeats,
     });
-    bestFive = new Map(showdowns.map((showdown) => [showdown.seat, showdown.bestFive]));
-    const scores = new Map(showdowns.map((showdown) => [showdown.seat, showdown.score]));
-    for (const committed of commitmentCandidates(input)) {
-      const seats = seatStates(committed);
-      const { pots, returns } = buildPotLayers(seats);
-      const awards = awardPots({
-        pots,
-        scores,
-        seats,
-        buttonSeat: input.buttonSeat,
-        maxSeats: input.maxSeats,
-      });
-      const won = new Map<number, number>();
-      for (const entry of [...awards, ...returns])
-        won.set(entry.seat, (won.get(entry.seat) ?? 0) + entry.amount);
-      const reproduces = review.seats.every(
-        (seat) => (won.get(seat.seat) ?? 0) - (committed.get(seat.seat) ?? 0) === seat.net,
-      );
-      if (!reproduces) continue;
-      const awarded = new Set(awards.map((award) => award.seat));
-      if (winners !== null && !sameMembers(winners, awarded)) return [];
-      winners = awarded;
-    }
   } catch {
-    // Malformed cards or a board short of five: the engine refuses it, and so does the ring.
+    // A shown hand without its cards, or a board short of five: the engine refuses it, and so does the ring.
     return [];
   }
-  if (winners === null) return [];
-  const awarded = winners;
-  return review.seats.flatMap((seat) => (awarded.has(seat.seat) ? (bestFive.get(seat.seat) ?? []) : []));
+  const scores = new Map(showdowns.map((showdown) => [showdown.seat, showdown.score]));
+
+  let winners: ReadonlySet<number> | null = null;
+  for (const committed of commitmentCandidates(input)) {
+    const seats = seatStates(committed);
+    const { pots, returns } = buildPotLayers(seats);
+    const awards = awardPots({ pots, scores, seats, buttonSeat: input.buttonSeat, maxSeats: input.maxSeats });
+    const won = new Map<number, number>();
+    for (const entry of [...awards, ...returns])
+      won.set(entry.seat, (won.get(entry.seat) ?? 0) + entry.amount);
+    const reproduces = review.seats.every(
+      (seat) => (won.get(seat.seat) ?? 0) - (committed.get(seat.seat) ?? 0) === seat.net,
+    );
+    if (!reproduces) continue;
+    const awarded = new Set(awards.map((award) => award.seat));
+    if (winners !== null && !sameMembers(winners, awarded)) return [];
+    winners = awarded;
+  }
+  const paid = winners ?? new Set<number>();
+  return showdowns.filter((showdown) => paid.has(showdown.seat)).flatMap((showdown) => showdown.bestFive);
 }
 
 function sameMembers(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {

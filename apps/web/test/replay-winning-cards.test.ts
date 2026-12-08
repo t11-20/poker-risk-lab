@@ -160,6 +160,52 @@ const UNKNOWABLE_SPLIT = playHand({
   viewerSeat: 0,
 });
 
+/** Too many chips of blinds to try every split, so the replay reads each blind's post off the betting. */
+const BIG_BLINDS = [10_000, 20_000] as const;
+
+const BIG_HEADS_UP_CHOP = playHand({
+  stacks: [400_000, 400_000],
+  blinds: BIG_BLINDS,
+  buttonSeat: 0,
+  hole: { 0: '9h 8h', 1: '9s 8s' },
+  board: 'Ac Kd Qh 5c 4s',
+  actions: [[0, call], [1, check], ...checkedDown([1, 0])],
+  viewerSeat: 1,
+});
+
+/** The button raises, the small blind folds and the big blind calls and loses. */
+const BIG_RAISED = playHand({
+  stacks: [400_000, 400_000, 400_000],
+  blinds: BIG_BLINDS,
+  buttonSeat: 0,
+  hole: { 0: 'Ad Kc', 1: '7c 6c', 2: 'As Qd' },
+  board: 'Ah 8d 5c 3s 2h',
+  actions: [[0, raise(60_000)], [1, fold], [2, call], ...checkedDown([2, 0])],
+  viewerSeat: 2,
+});
+
+/** `UNKNOWABLE_SPLIT` at stakes where the betting, not a search, says the small blind posted its stack. */
+const BIG_ALL_IN_BLIND = playHand({
+  stacks: [400_000, 10_000, 400_000],
+  blinds: BIG_BLINDS,
+  buttonSeat: 0,
+  hole: { 0: '3c 2c', 1: '4d 3h', 2: '7s 6s' },
+  board: 'Ah Kd Qc Js Tc',
+  actions: [[0, call], [2, check], ...checkedDown([2, 0])],
+  viewerSeat: 0,
+});
+
+/** Both blinds are all in as they post, so no decision is recorded to anchor the blinds on. */
+const NO_DECISIONS = playHand({
+  stacks: [1, 2],
+  blinds: [1, 2],
+  buttonSeat: 0,
+  hole: { 0: 'Ad Kc', 1: '7c 6c' },
+  board: 'Ah 8d 5c 3s 2h',
+  actions: [],
+  viewerSeat: 0,
+});
+
 /** A round of checks in `order` on each of `streets` streets, from the flop. */
 function checkedDown(order: readonly number[], streets = 3): (readonly [number, typeof check])[] {
   return Array.from({ length: streets }, () => order.map((seat) => [seat, check] as const)).flat();
@@ -266,5 +312,37 @@ describe('the replay’s settled frame', () => {
   it('rings nothing when the blinds’ split leaves who was paid open', () => {
     assert.deepEqual(netsOf(UNKNOWABLE_SPLIT), [0, 0, 0]);
     assert.deepEqual(ringed(UNKNOWABLE_SPLIT.review), []);
+  });
+  it('reads each blind’s post off the betting when the blinds are too big to search', () => {
+    for (const played of [BIG_HEADS_UP_CHOP, BIG_RAISED, BIG_ALL_IN_BLIND]) {
+      assert.ok((played.review.decisions[0]?.potBefore ?? 0) > 5_000, 'below the split search cap');
+      assert.ok(liveTableRing(played).length >= 5, 'the live table rang nothing');
+      assert.deepEqual(ringed(played.review), liveTableRing(played));
+    }
+  });
+
+  it('rings nothing, and does not throw, when a shown hand, a river card or the preflop is missing', () => {
+    const { review } = KICKER;
+    const cardless: HandReviewResponse = {
+      ...review,
+      seats: review.seats.map((seat) => (seat.seat === 0 ? { ...seat, holeCards: null } : seat)),
+    };
+    const shortBoard: HandReviewResponse = {
+      ...review,
+      hand: { ...review.hand, board: review.hand.board?.slice(0, 4) ?? null },
+    };
+    const noPreflop: HandReviewResponse = {
+      ...HEADS_UP_CHOP.review,
+      decisions: HEADS_UP_CHOP.review.decisions.filter((decision) => decision.street !== 'preflop'),
+    };
+    assert.deepEqual(ringed(cardless), []);
+    assert.deepEqual(ringed(shortBoard), []);
+    assert.deepEqual(ringed(noPreflop), [], 'no preflop decision to find the blinds from');
+  });
+
+  it('rings nothing when no decision says where the blinds sat', () => {
+    assert.equal(NO_DECISIONS.review.decisions.length, 0);
+    assert.ok(liveTableRing(NO_DECISIONS).length > 0, 'the engine settled no showdown');
+    assert.deepEqual(ringed(NO_DECISIONS.review), []);
   });
 });
