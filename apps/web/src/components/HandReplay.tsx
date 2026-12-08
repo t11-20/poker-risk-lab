@@ -43,6 +43,8 @@ import { DecisionTimeline, type TimelineMarker, type TimelineStreet } from './De
 export interface HandReplayProps {
   readonly review: HandReviewResponse;
   readonly replay: Replay;
+  /** For tests: a server render opens on a decision, so the terminal frame is otherwise unreachable. */
+  readonly initialStepIndex?: number;
 }
 
 /** Past tense, because a replay describes what happened rather than what is on offer. */
@@ -243,9 +245,9 @@ function TerminalPanel({
   );
 }
 
-export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
+export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps): ReactElement {
   // Opens on the reader's first decision, computed from props so hydration agrees.
-  const [stepIndex, setStepIndex] = useState(() => openingStepIndex(replay));
+  const [stepIndex, setStepIndex] = useState(() => initialStepIndex ?? openingStepIndex(replay));
   const instructionsId = useId();
   /** The transport row. `Button` takes no ref, so the rescue queries this row's two buttons. */
   const transportRef = useRef<HTMLDivElement | null>(null);

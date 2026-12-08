@@ -1,18 +1,20 @@
 /**
  * The replay's terminal frame of an interrupted hand says it was interrupted everywhere it names the
  * ending: the timeline, the counter, the announcement, the table title, the caption and the result
- * panel. `HandReplay.tsx` imports `@prl/ui`, which this runner cannot load, so its wiring is read from
- * source; the strings it takes come from `endingFrame(replay)`, tested here by behaviour.
+ * panel. Where each string lands is read from `HandReplay.tsx`; what the terminal frame shows for a
+ * finished and an unfinished hand is checked by rendering it.
  */
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { HandReviewResponse } from '@prl/contracts';
+import { createElement, type ReactElement } from 'react';
 import { REVIEW_HAND_FOLDED, REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { ENDING_FRAME, IN_PROGRESS_FRAME, replayTableOutcome } from '../src/lib/hand-ending.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
 import { endingFrame, markerShort, stepCounter } from '../src/lib/replay-steps.ts';
+import { importPage, markup } from './page-render.ts';
 
 /** How the API sends one: `endedByFold` false and the flag set. */
 const INTERRUPTED: HandReviewResponse = {
@@ -198,10 +200,41 @@ describe('HandReplay takes every terminal string from that frame', () => {
       /\{\.\.\.\(tableOutcome === null \? \{\} : \{ terminalOutcome: tableOutcome \}\)\}/u,
     );
   });
+});
 
-  it('does not print placeholder net rows for a hand still in progress', () => {
-    assert.match(source, /function TerminalPanel\(/u);
-    assert.match(source, /if \(!replay\.finished\) \{/u);
-    assert.match(source, /The table above is the latest\s+recorded state, not a settlement\./u);
+interface ReplayProps {
+  readonly review: HandReviewResponse;
+  readonly replay: ReturnType<typeof buildHandReplay>;
+  readonly initialStepIndex?: number;
+}
+
+const { HandReplay } = await importPage<{ HandReplay: (props: ReplayProps) => ReactElement }>(
+  '../src/components/HandReplay.tsx',
+);
+
+function renderAt(review: HandReviewResponse, pick: (replay: ReplayProps['replay']) => number): string {
+  const replay = buildHandReplay(review);
+  return markup(createElement(HandReplay, { review, replay, initialStepIndex: pick(replay) }));
+}
+
+const lastStep = (replay: ReplayProps['replay']): number => replay.steps.length - 1;
+const netRows = (html: string): number => html.match(/class="prl-replay__result-row"/gu)?.length ?? 0;
+const NO_NET_FIGURES = 'This hand has not finished, so there are no final net figures.';
+
+describe('the rendered terminal frame', () => {
+  it('prints no net rows for a hand still in progress, and says there is no result yet', () => {
+    const live = { ...REVIEW_HAND_SHOWDOWN, hand: { ...REVIEW_HAND_SHOWDOWN.hand, completedAt: null } };
+    const html = renderAt(live, lastStep);
+    assert.equal(netRows(html), 0);
+    assert.doesNotMatch(html, /class="prl-replay__result"/u);
+    assert.match(html, new RegExp(NO_NET_FIGURES, 'u'));
+    assert.match(html, />No result yet</u);
+  });
+
+  it('prints a net row per seat once the hand settled', () => {
+    const html = renderAt(REVIEW_HAND_SHOWDOWN, lastStep);
+    assert.ok(REVIEW_HAND_SHOWDOWN.seats.length > 0);
+    assert.equal(netRows(html), REVIEW_HAND_SHOWDOWN.seats.length);
+    assert.doesNotMatch(html, new RegExp(NO_NET_FIGURES, 'u'));
   });
 });
