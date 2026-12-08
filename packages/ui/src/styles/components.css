@@ -3711,5 +3711,6 @@ td.prl-candidates__ev,
   /* The marker is painted as a fill, which forced colours turn to Canvas on Canvas. */
   .prl-disclose__summary::before {
     background-color: CanvasText;
+    forced-color-adjust: none;
   }
 }

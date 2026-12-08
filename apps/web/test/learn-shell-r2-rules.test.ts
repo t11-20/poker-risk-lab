@@ -317,7 +317,7 @@ describe('a disclosure row', () => {
       declared(rule(components, marker, FORCED), 'background-color'),
       /^(?:CanvasText|ButtonText)$/u,
     );
-    assert.equal(rule(components, marker, FORCED).get('forced-color-adjust') ?? 'auto', 'auto');
+    assert.equal(declared(rule(components, marker, FORCED), 'forced-color-adjust'), 'none');
   });
 });
 
