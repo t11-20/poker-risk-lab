@@ -6,7 +6,13 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { conditionalBlocks, conditionsOf, declarationsOf, withMedia } from './support/css-math.ts';
+import {
+  conditionalBlocks,
+  conditionPaths,
+  conditionsOf,
+  declarationsOf,
+  withMedia,
+} from './support/css-math.ts';
 
 const SHEET = `
 .a { font-size: 1rem; }
@@ -36,6 +42,15 @@ describe('css-math conditions', () => {
       '@container card (width >= 40rem)',
       '@supports (display: grid)',
       '(width < 20em)',
+    ]);
+  });
+
+  it('gives a nested condition with the one enclosing it', () => {
+    assert.deepEqual(conditionPaths(SHEET), [
+      ['@container card (width >= 40rem)'],
+      ['@supports (display: grid)'],
+      ['@supports (display: grid)', '(width < 20em)'],
+      ['(width < 20em)'],
     ]);
   });
 

@@ -6,12 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import {
-  conditionalBlocks,
-  conditionsOf,
-  declarationsOf,
-  withMedia,
-} from '../../../packages/ui/test/support/css-math.ts';
+import { conditionPaths, declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 
 const sheet = (name: string): string =>
   readFileSync(new URL(`../src/styles/${name}.css`, import.meta.url), 'utf8').replace(
@@ -45,27 +40,18 @@ describe('card titles across the Lab family', () => {
 describe('the quiz question', () => {
   it('sits one step under its panel title at every width, not above it', () => {
     const learn = sheet('learn');
-    const queries = conditionsOf(learn);
-    assert.ok(queries.length > 0, 'learn.css has no conditions to read');
+    const paths = conditionPaths(learn);
+    assert.ok(paths.length > 0, 'learn.css has no conditions to read');
     assert.ok(
-      queries.some((query) => query.startsWith('@container')),
+      paths.some((path) => path.some((condition) => condition.startsWith('@container'))),
       'read no container query, so a container-scoped override would go unseen',
     );
-    // Each condition is applied alone, so one nested in another would never be read.
-    const topLevel = conditionalBlocks(learn).filter((block) => block.body !== '');
-    assert.deepEqual(
-      queries,
-      [...new Set(topLevel.map((block) => block.condition))],
-      'a condition is nested',
-    );
-    for (const query of [undefined, ...queries]) {
-      const heading = declarations(
-        learn,
-        '.prl-learn-quiz__heading',
-        ...(query === undefined ? [] : [query]),
-      );
-      assert.equal(heading.get('font-size'), 'var(--prl-type-body-lg)', `under ${query ?? 'no query'}`);
-      assert.equal(heading.get('font-weight'), 'var(--prl-weight-semibold)', `under ${query ?? 'no query'}`);
+    // A nested condition is applied with the ones enclosing it, as it only holds when they do.
+    for (const path of [[], ...paths]) {
+      const heading = declarations(learn, '.prl-learn-quiz__heading', ...path);
+      const where = path.length === 0 ? 'no query' : path.join(' > ');
+      assert.equal(heading.get('font-size'), 'var(--prl-type-body-lg)', `under ${where}`);
+      assert.equal(heading.get('font-weight'), 'var(--prl-weight-semibold)', `under ${where}`);
     }
   });
 });

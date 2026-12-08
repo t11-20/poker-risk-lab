@@ -73,15 +73,20 @@ export function mediaBlocks(sheet: string): ConditionalBlock[] {
   return conditionalBlocks(sheet).filter((block) => block.condition === block.prelude);
 }
 
-/** Every condition a rule in `sheet` can sit under, nested ones included, each once. */
-export function conditionsOf(sheet: string): string[] {
-  const found = new Set<string>();
+/** Every condition a rule in `sheet` can sit under, with the ones enclosing it first, each path once. */
+export function conditionPaths(sheet: string, enclosing: readonly string[] = []): string[][] {
+  const found = new Map<string, string[]>();
   for (const block of conditionalBlocks(sheet)) {
     if (block.body === '') continue;
-    found.add(block.condition);
-    for (const inner of conditionsOf(block.body)) found.add(inner);
+    const path = [...enclosing, block.condition];
+    for (const inner of [path, ...conditionPaths(block.body, path)]) found.set(inner.join('\n'), inner);
   }
-  return [...found];
+  return [...found.values()];
+}
+
+/** Every condition a rule in `sheet` can sit under, nested ones included, each once. */
+export function conditionsOf(sheet: string): string[] {
+  return [...new Set(conditionPaths(sheet).flat())];
 }
 
 /**
