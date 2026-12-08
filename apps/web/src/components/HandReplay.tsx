@@ -18,6 +18,7 @@ import {
   Button,
   browserAbandonedFocus,
   CoachPanel,
+  formatHalfWidth,
   formatUnits,
   Metric,
   Panel,
@@ -139,7 +140,7 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
   const interval =
     analysis === null || analysis.equity.confidenceHalfWidthPoints === null
       ? undefined
-      : `± ${analysis.equity.confidenceHalfWidthPoints.toFixed(2)} points`;
+      : formatHalfWidth(analysis.equity.confidenceHalfWidthPoints);
   const method =
     analysis === null
       ? undefined

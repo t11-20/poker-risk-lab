@@ -6,7 +6,7 @@
 import type { UncertaintyNote as UncertaintyNoteData } from '@prl/contracts';
 import type { ReactElement } from 'react';
 import { cx } from '../cx.ts';
-import { formatPoints } from '../format.ts';
+import { formatHalfWidth } from '../format.ts';
 import { withKeys } from '../keys.ts';
 import { isProbabilityFraction, isProbabilityPoints } from '../probability.ts';
 import type { HeadingLevel } from './AssumptionList.tsx';
@@ -45,9 +45,7 @@ function intervalSentence(note: UncertaintyNoteData): string {
     const spreadIsReal = isProbabilityPoints(interval.halfWidthPoints);
     if (levelIsReal && spreadIsReal) {
       const level = Math.round(interval.level * 100);
-      // Two decimals, as the figure beside the equity: `± 0.35` rounded to `± 0.4` misstates it.
-      const spread = formatPoints(Math.abs(interval.halfWidthPoints), { decimals: 2 });
-      return `${level}% confidence interval: ± ${spread}.`;
+      return `${level}% confidence interval: ${formatHalfWidth(interval.halfWidthPoints)}.`;
     }
     return (
       'An interval was reported with this figure, but its confidence level or its width is not a ' +

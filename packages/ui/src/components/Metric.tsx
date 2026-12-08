@@ -42,7 +42,7 @@ export interface MetricProps {
   readonly decimals?: number;
   /** `null` renders no unit at all. */
   readonly unit?: string | null;
-  /** A pre-formatted interval such as `"± 0.4 points"`. A sampled figure must pass one (§6.2). */
+  /** A pre-formatted interval such as `"± 0.42 points"`. A sampled figure must pass one (§6.2). */
   readonly interval?: string;
   readonly note?: string;
   readonly delta?: MetricDelta;

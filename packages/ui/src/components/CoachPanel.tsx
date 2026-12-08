@@ -42,6 +42,7 @@ import { cx } from '../cx.ts';
 import {
   describeSpr,
   formatChips,
+  formatHalfWidth,
   formatOdds,
   formatPoints,
   formatSignedUnits,
@@ -712,8 +713,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
     reportedHalfWidth !== null && isProbabilityPoints(reportedHalfWidth) ? reportedHalfWidth : null;
   const intervalWasRefused = reportedHalfWidth !== null && halfWidth === null;
 
-  /** Rule 2. Two decimals, because rounding `± 0.35` to `± 0.4` misstates the uncertainty. */
-  const intervalText = halfWidth === null ? null : `± ${formatPoints(Math.abs(halfWidth), { decimals: 2 })}`;
+  const intervalText = halfWidth === null ? null : formatHalfWidth(halfWidth);
 
   const outs = report.outs;
   const notes = withKeys(report.teachingNotes, 'teaching-note');

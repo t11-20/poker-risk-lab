@@ -81,6 +81,15 @@ export function formatPoints(points: number, options: PercentOptions = {}): stri
   return `${sign ? '+' : ''}${body} ${magnitude === 1 ? 'point' : 'points'}`;
 }
 
+/**
+ * An interval's half-width, `"± 0.35 points"`. Always two decimals, so a screen never prints one spread
+ * twice at two precisions, and because `± 0.35` rounded to `± 0.4` misstates it.
+ */
+export function formatHalfWidth(halfWidthPoints: number): string {
+  assertNumber(halfWidthPoints, 'halfWidthPoints');
+  return `± ${formatPoints(Math.abs(halfWidthPoints), { decimals: 2 })}`;
+}
+
 export interface UnitsOptions {
   readonly decimals?: number;
 }

@@ -11,6 +11,7 @@ import {
   FormatError,
   formatChips,
   formatConfidenceInterval,
+  formatHalfWidth,
   formatIndex,
   formatOdds,
   formatPercent,
@@ -223,6 +224,19 @@ describe('formatConfidenceInterval', () => {
 
   it('treats a non-finite half-width as a missing interval', () => {
     assert.equal(formatConfidenceInterval(0.5, Number.NaN), '50.0% (no interval reported)');
+  });
+});
+
+describe('formatHalfWidth', () => {
+  it('prints two decimals, so 0.35 is not rounded to 0.4 and 0.87 is not 0.9', () => {
+    assert.equal(formatHalfWidth(0.35), '± 0.35 points');
+    assert.equal(formatHalfWidth(0.870472729869626), '± 0.87 points');
+    assert.equal(formatHalfWidth(0.9), '± 0.90 points');
+  });
+
+  it('drops a sign and keeps the singular for exactly one point', () => {
+    assert.equal(formatHalfWidth(-1.1), '± 1.10 points');
+    assert.equal(formatHalfWidth(1), '± 1.00 point');
   });
 });
 

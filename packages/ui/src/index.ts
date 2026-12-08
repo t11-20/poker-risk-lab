@@ -92,6 +92,7 @@ export {
   FormatError,
   formatChips,
   formatConfidenceInterval,
+  formatHalfWidth,
   formatIndex,
   formatOdds,
   formatPercent,
