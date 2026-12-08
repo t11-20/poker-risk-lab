@@ -513,7 +513,7 @@
 
 /* 4. THE COACH: A BOTTOM SHEET BY DEFAULT
    Under 600px the Coach is pinned to the bottom with a grab handle. It moves by `translateY` only,
-   never `max-height`. Closed is `100% - peek`, so the handle row and its caveat stay on screen. */
+   never `max-height`. Closed is `100% - peek`, so the handle stays on screen. */
 
 .prl-play__coach {
   position: fixed;
@@ -521,7 +521,7 @@
   inset-block-end: 0;
   inset-inline: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   max-block-size: var(--prl-play-sheet-open);
   padding-inline: var(--prl-gutter);
   padding-block-end: var(--prl-space-6);
@@ -568,8 +568,6 @@
 }
 
 .prl-play__handle-row {
-  display: grid;
-  gap: var(--prl-space-2);
   padding-block: var(--prl-space-4);
 }
 
@@ -578,15 +576,15 @@
 @media (width < 37.5em) {
   .prl-play__handle-row {
     position: sticky;
-    z-index: var(--prl-z-raised);
+    z-index: var(--prl-z-sticky);
     inset-block-start: var(--prl-space-0);
     border-block-end: 1px solid var(--prl-line-strong);
     background-color: var(--prl-surface-panel);
   }
 
-  /* 8rem clears the pinned row (107px at 390, 128px at 360), so Shift+Tab never stops under it. */
+  /* Keep reverse tabbing clear of the handle even when its label wraps. */
   .prl-play__coach {
-    scroll-padding-block-start: var(--prl-space-15);
+    scroll-padding-block-start: calc(var(--prl-play-handle-height, var(--prl-space-12)) + var(--prl-space-2));
   }
 }
 
@@ -627,13 +625,12 @@
 
 /** Shown whenever the panel's figures are, so no number here is ever seen without its caveats. */
 .prl-play__handle-note {
-  margin: 0;
+  margin: var(--prl-space-2) 0 var(--prl-space-4);
   color: var(--prl-text-muted);
   font-size: var(--prl-type-body-sm);
 }
 
-/* The peek ends about 8px into the caveat, so a closed sheet showed a cut-off sliver of it at 360px.
-   Closed, the sheet shows no figure for it to qualify. */
+/* The peek shows the handle, and there is no visible figure for the caveat to qualify. */
 .prl-play__coach[data-open="false"] .prl-play__handle-note {
   visibility: hidden;
 }
@@ -764,7 +761,8 @@
     transform: none;
   }
 
-  .prl-play__handle-row {
+  .prl-play__handle-row,
+  .prl-play__handle-note {
     display: none;
   }
 }
@@ -1325,6 +1323,8 @@
   /* A static sheet has no scroller of its own, so a sticky row would pin to the page. */
   .prl-play__handle-row {
     position: static;
+    padding-block: 0;
+    border-block-end: 0;
   }
 
   .prl-play__coach[data-open="false"] .prl-play__handle-note {

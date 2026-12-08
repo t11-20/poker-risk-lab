@@ -93,6 +93,20 @@ describe('the phone Coach sheet', () => {
     assert.equal(value(phone, '.prl-play__handle-row', 'background-color'), 'var(--prl-surface-panel)');
     assert.equal(value(play, '.prl-play__coach', 'background-color'), 'var(--prl-surface-panel)');
   });
+
+  it('keeps focused controls below the pinned handle in the paint order', () => {
+    assert.equal(value(atRuleBodies(play, PHONE), '.prl-play__handle-row', 'z-index'), 'var(--prl-z-sticky)');
+  });
+
+  it('reserves the handle’s measured height for reverse tabbing', () => {
+    const padding = value(atRuleBodies(play, PHONE), '.prl-play__coach', 'scroll-padding-block-start');
+    assert.match(padding ?? '', /var\(--prl-play-handle-height,/u);
+  });
+
+  it('leaves the handle row static in the no-script fallback', () => {
+    const noScript = atRuleBodies(play, '@media (scripting: none)');
+    assert.equal(value(noScript, '.prl-play__handle-row', 'position'), 'static');
+  });
 });
 
 describe('the decision band from 46rem of column', () => {
