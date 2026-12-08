@@ -1606,6 +1606,24 @@ describe('prune archive ownership', () => {
     });
   }
 
+  it('refuses a deletable payload that is a FIFO', async (context) => {
+    const box = await sandbox();
+    try {
+      const [older] = createPrunePair(box);
+      const name = older.files.find((file) => file.payload === 'globals').name;
+      await unlink(join(box.dir, name));
+      const made = spawnSync('mkfifo', [join(box.dir, name)], { encoding: 'utf8' });
+      if (made.error !== undefined || made.status !== 0) {
+        context.skip(`mkfifo failed (${made.error?.code ?? made.stderr.trim()}), so no FIFO. NOT a pass.`);
+        return;
+      }
+
+      await assertLinksRefused(box, [{ backup: older, name, kind: 'a special file', kept: false }], []);
+    } finally {
+      await box.cleanup();
+    }
+  });
+
   it("refuses a deletable payload that is a hard link to a kept backup's manifest", async () => {
     const box = await sandbox();
     try {
