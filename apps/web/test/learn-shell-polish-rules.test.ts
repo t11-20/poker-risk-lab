@@ -142,3 +142,20 @@ describe('home: the "Three ways in" titles (learn-05)', () => {
     assert.match(section, /font-size: var\(--prl-type-display-3\);/u);
   });
 });
+
+describe('the units note (learn-06)', () => {
+  const navCss = style('nav.css');
+  const NOTE = '.prl-shell__units .prl-units__note';
+
+  it('hangs below the bar’s bottom edge from the pill, at and above 860px', () => {
+    assert.match(
+      rule(navCss, NOTE),
+      /inset-block-start: calc\(100% \+ var\(--prl-pillbar-pad-block\) \+ var\(--prl-space-4\)\);/u,
+    );
+  });
+
+  it('hangs below the header itself under 860px, however many rows the bar has', () => {
+    const narrow = blocks(navCss, '@media (width < 53.75em)').join('\n');
+    assert.match(rule(narrow, NOTE), /inset-block-start: calc\(100% \+ var\(--prl-space-4\)\);/u);
+  });
+});

@@ -247,11 +247,14 @@
   font-size: var(--prl-type-body);
 }
 
-/** Absolutely positioned, so opening the note does not make the sticky bar taller. */
+/**
+ * Absolutely positioned, so opening the note does not make the sticky bar taller. It hangs 8px under
+ * the bar's bottom edge: 6px under the pill, it straddled that hairline.
+ */
 .prl-shell__units .prl-units__note {
   position: absolute;
   z-index: var(--prl-z-raised);
-  inset-block-start: calc(var(--prl-pill-h) + var(--prl-space-3));
+  inset-block-start: calc(100% + var(--prl-pillbar-pad-block) + var(--prl-space-4));
   inset-inline-end: 0;
   width: max-content;
   max-width: min(var(--prl-measure), calc(100vw - 2 * var(--prl-space-6)));
@@ -270,7 +273,7 @@
   }
 
   .prl-shell__units .prl-units__note {
-    inset-block-start: calc(var(--prl-pillbar-pad-block) + var(--prl-pill-h) + var(--prl-space-3));
+    inset-block-start: calc(100% + var(--prl-space-4));
     inset-inline-start: auto;
     inset-inline-end: var(--prl-space-6);
     max-width: min(var(--prl-measure), calc(100% - 2 * var(--prl-space-6)));
