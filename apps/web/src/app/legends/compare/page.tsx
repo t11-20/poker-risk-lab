@@ -261,7 +261,7 @@ export default async function ComparePage({
               {profiles.data.profiles.map((profile) => (
                 <label className="prl-legend-picker__option" key={profile.id}>
                   <input
-                    className="prl-legend-picker__control"
+                    className="prl-choice__control"
                     defaultChecked={profileIds.includes(profile.id)}
                     name="profiles"
                     type="checkbox"

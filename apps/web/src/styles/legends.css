@@ -797,14 +797,14 @@
 }
 
 /**
- * The dot stays small. `base.css` gives every `input` a 44px `min-height`, wrong for a radio, and the
- * `<label>` around the option is the WCAG 2.5.8 target. It sits on the name's row, or above it below 15rem.
+ * The `<label>` around the option is the WCAG 2.5.8 target. The control starts on the name's first line:
+ * centred, it drifted when the neighbouring card's name wrapped differently.
  */
 .prl-legend-difficulty__control {
   grid-row: 1;
-  align-self: center;
+  align-self: start;
   min-height: 0;
-  margin: 0;
+  margin: 0.125em 0 0;
 }
 
 /**
@@ -943,11 +943,6 @@
 .prl-legend-picker__option:has(input:checked) {
   border-color: var(--prl-accent-edge);
   background-color: var(--prl-surface-active);
-}
-
-.prl-legend-picker__control {
-  min-height: 0;
-  margin: 0;
 }
 
 /**

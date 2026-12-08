@@ -261,6 +261,7 @@ function OpponentFields(props: {
         {HAND_KINDS.map((choice) => (
           <label className="prl-spot-editor__kind" key={choice.kind}>
             <input
+              className="prl-choice__control"
               type="radio"
               name={`hand-${opponent.key}`}
               value={choice.kind}
@@ -523,6 +524,7 @@ function AssumptionsPanel(props: {
     <Panel title="Assumptions" headingLevel={2}>
       <label className="prl-spot-editor__check">
         <input
+          className="prl-choice__control"
           type="checkbox"
           checked={draft.neverFolds}
           onChange={(event) =>
