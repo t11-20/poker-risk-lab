@@ -431,7 +431,7 @@
 
 /*
  * Phone only. It sits after the base rules because a media query adds no specificity. Topic stays
- * full width: "Fold equity and bluffing (2)" is 187px and a half column has 136px of text room at 390.
+ * full width: "Fold equity and bluffing (2)" is 187px and a half column has 128px of text room at 390.
  * Difficulty and Street share a row from 380px up. The shortcuts' top margin only spaces them from the
  * bundled-copy note: straight after the page head, page.css's 48px head gap wins, as on every page.
  */
@@ -465,14 +465,14 @@
     padding-inline: var(--prl-space-5);
   }
 
-  /* The start only: the end padding keeps the arrow clear of the capsule's curve. */
+  /* The start only: the end padding holds the caret. */
   .prl-lab-filters .prl-select {
     padding-inline-start: var(--prl-space-4);
   }
 }
 
 /*
- * "Every street (36)" has 13px to spare in a half column at 380, and about 3px at 360, so below
+ * "Every street (36)" is 118px: a half column has 123px of text room at 380 and 113px at 360, so below
  * 380 the three selects stack. The face stays the body size.
  */
 @media (width < 23.75em) {

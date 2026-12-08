@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { declarationsOf, evaluateCss, withMedia } from './support/css-math.ts';
 
 const css = readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8').replace(
   /\/\*[\s\S]*?\*\//g,
@@ -63,6 +64,14 @@ function cascaded(sheet: string, selector: string): Map<string, string> {
 }
 
 const everySize = withoutMedia(css);
+const tokenSheet = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
+/** The root tokens with `rem` dropped: the space scale is all rem, so lengths come out in rem. */
+const remTokens = new Map(
+  [...declarationsOf(withMedia(tokenSheet.replace(/\/\*[\s\S]*?\*\//g, '')), ':root')].map(
+    ([name, value]) => [name, value.replace(/(\d*\.?\d+)rem/gu, '$1')],
+  ),
+);
+const rem = (value: string): number => evaluateCss(value, remTokens);
 
 describe('a panel title', () => {
   it('takes the display face whatever its heading level, so an h3 title matches an h2 one', () => {
@@ -77,20 +86,33 @@ describe('a select', () => {
 
   it('draws its own caret inside the end padding, not the platform arrow in the curve', () => {
     assert.equal(select.get('appearance'), 'none');
-    assert.match(
-      select.get('background-image') ?? '',
-      /linear-gradient\(45deg[\s\S]*linear-gradient\(135deg/u,
+    // The stop order is the shape: the 45deg tile is lit below its diagonal, the 135deg tile above it.
+    assert.equal(
+      select.get('background-image'),
+      'linear-gradient(45deg, transparent 50%, currentColor 50%),\n' +
+        '    linear-gradient(135deg, currentColor 50%, transparent 50%)',
     );
     assert.equal(select.get('background-repeat'), 'no-repeat');
-    assert.match(select.get('padding-inline-end') ?? '', /var\(--prl-control-pad-field\)/u);
   });
 
-  it('offsets the caret halves by exactly one tile, so they meet in a point', () => {
+  it('sets the caret at the end, two tiles meeting in a point, clear of the text and the curve', () => {
     const size = select.get('background-size') ?? '';
     const tile = /^(var\(--prl-space-\d+\)) \1$/u.exec(size)?.[1];
     assert.ok(tile !== undefined, `the caret tiles are not square: ${size}`);
-    const position = select.get('background-position') ?? '';
-    assert.ok(position.includes(`calc(var(--prl-control-pad-field) + ${tile})`), position);
+    const position = (select.get('background-position') ?? '').replace(/\s+/gu, ' ');
+    const inset =
+      /^right calc\((var\(--prl-space-\d+\)) \+ (var\(--prl-space-\d+\))\) center, right \1 center$/u.exec(
+        position,
+      );
+    assert.ok(
+      inset !== null && inset[2] === tile,
+      `the halves are not one tile apart at the end: ${position}`,
+    );
+    const inner = rem(`calc(${inset[1]} + 2 * ${tile})`);
+    const end = rem(select.get('padding-inline-end') ?? '');
+    // Chrome's own arrow sat 4px from the border, in the curve; the text needs a gap before the caret.
+    assert.ok(rem(inset[1] ?? '') * 16 > 4, `the caret is ${rem(inset[1] ?? '') * 16}px from the border`);
+    assert.ok((end - inner) * 16 >= 4, `the caret ends ${(end - inner) * 16}px before the text`);
   });
 
   it('hands the arrow back to the platform in forced colours, where a gradient is dropped', () => {

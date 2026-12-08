@@ -16,6 +16,43 @@ export function declarationsOf(sheet: string, selector: string): Map<string, str
   return found;
 }
 
+/** Each `@media` block in source order: its prelude, its body, and where the whole block starts and ends. */
+export function mediaBlocks(sheet: string): { prelude: string; body: string; start: number; end: number }[] {
+  const blocks: { prelude: string; body: string; start: number; end: number }[] = [];
+  for (let start = sheet.indexOf('@media'); start >= 0; start = sheet.indexOf('@media', start + 1)) {
+    const open = sheet.indexOf('{', start);
+    let depth = 1;
+    let end = open + 1;
+    for (; end < sheet.length && depth > 0; end += 1) {
+      if (sheet[end] === '{') depth += 1;
+      if (sheet[end] === '}') depth -= 1;
+    }
+    if (depth !== 0) throw new Error(`${sheet.slice(start, open)} is never closed`);
+    blocks.push({
+      prelude: sheet.slice(start + 6, open).trim(),
+      body: sheet.slice(open + 1, end - 1),
+      start,
+      end,
+    });
+    start = end - 1;
+  }
+  return blocks;
+}
+
+/**
+ * The sheet as it cascades when exactly the `applying` media queries match: their bodies stay where the
+ * block sat, so source order still decides between rules of equal specificity, and every other block goes.
+ */
+export function withMedia(sheet: string, ...applying: readonly string[]): string {
+  let out = '';
+  let at = 0;
+  for (const block of mediaBlocks(sheet)) {
+    out += sheet.slice(at, block.start) + (applying.includes(block.prelude) ? block.body : '');
+    at = block.end;
+  }
+  return out + sheet.slice(at);
+}
+
 /** `scale(<expr>)` and `translate(<x>, <y>)`, split at their top-level comma. */
 export function argumentsOf(value: string, fn: string): string[] {
   if (!value.startsWith(`${fn}(`) || !value.endsWith(')')) throw new Error(`${value} is not a ${fn}()`);

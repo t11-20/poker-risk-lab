@@ -1,7 +1,7 @@
 /**
  * Phone layout for the Scenario Lab filters. At 390×844 with the guide dismissed the first card
  * started at 1150px, and the three stacked selects were 254px of that. Topic stays alone: "Fold
- * equity and bluffing (2)" is 187px and a half column has 136px of text room at 390. Difficulty and Street
+ * equity and bluffing (2)" is 187px and a half column has 128px of text room at 390. Difficulty and Street
  * share the next row. From 600px the row is the one it was.
  */
 
