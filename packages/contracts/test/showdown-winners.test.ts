@@ -137,6 +137,32 @@ const BIG_BLINDS_SHORT_CALL = playHand({
   ],
 });
 
+/** Aces are all in for 100; kings bet the queens' 300 off them on the flop and lose the main pot. */
+const SIDE_POT_FOLDED = playHand({
+  stacks: [100, 1000, 1000],
+  blinds: [1, 2],
+  buttonSeat: 0,
+  hole: { 0: 'Ad As', 1: 'Kc Kd', 2: '7c 2d' },
+  board: '7h 3c 9s 4d 5h',
+  actions: [
+    [0, raise(100)],
+    [1, raise(300)],
+    [2, call],
+    [1, bet(400)],
+    [2, fold],
+  ],
+});
+
+/** Aces in seat 2, all in for 200, take the main pot, paid first; kings beat queens for the side pot. */
+const MAIN_POT_TO_HIGHER_SEAT = playHand({
+  stacks: [1000, 1000, 200],
+  blinds: [1, 2],
+  buttonSeat: 0,
+  hole: { 0: 'Qc Qd', 1: 'Kc Kd', 2: 'Ad As' },
+  board: '7h 2c 9s 4d 3h',
+  actions: [[0, raise(200)], [1, call], [2, call], [1, bet(20)], [0, call], ...checkedDown([1, 0], 2)],
+});
+
 /** As `abandonInterruptedHands` writes it. */
 const STORED_INTERRUPTED = {
   showdowns: [],
@@ -169,6 +195,29 @@ describe('showdownWinners', () => {
     assert.deepEqual(showdownWinners(SIDE_POT), [0, 1]);
   });
 
+  it('never names a seat paid a folded rival’s chips from a pot nobody contested', () => {
+    assert.deepEqual(
+      SIDE_POT_FOLDED.pots.map((pot) => [pot.amount, pot.eligibleSeats]),
+      [
+        [300, [0, 1]],
+        [800, [1]],
+      ],
+      'the one-seat pot holds 200 of the folder’s chips',
+    );
+    assert.deepEqual(nets(SIDE_POT_FOLDED, 3), [200, 100, -300]);
+    assert.deepEqual(awarded(SIDE_POT_FOLDED), [0, 1]);
+    assert.deepEqual(showdownWinners(SIDE_POT_FOLDED), [0]);
+  });
+
+  it('names the winners in ascending seat order, whatever order the pots were paid in', () => {
+    assert.deepEqual(
+      MAIN_POT_TO_HIGHER_SEAT.awards.map((award) => award.seat),
+      [2, 1],
+      'the engine no longer pays seat 2 first, so this no longer tests the order',
+    );
+    assert.deepEqual(showdownWinners(MAIN_POT_TO_HIGHER_SEAT), [1, 2]);
+  });
+
   it('names both seats of a heads-up chop', () => {
     assert.deepEqual(nets(HEADS_UP_CHOP, 2), [0, 0]);
     assert.deepEqual(showdownWinners(HEADS_UP_CHOP), [0, 1]);
@@ -188,15 +237,8 @@ describe('showdownWinners', () => {
     assert.deepEqual(showdownWinners(RIVER_FOLD_OUT), []);
   });
 
-  it('names nobody when a hand is marked folded out, whatever its pots say', () => {
-    // Synthetic: the engine never pays a contested pot in a fold-out, so only this input needs the flag.
-    assert.deepEqual(showdownWinners({ ...KICKER, endedByFold: true }), []);
-  });
-
-  it('names nobody in an interrupted hand, as stored or with a settled result beside the marker', () => {
+  it('names nobody in an interrupted hand as it is stored', () => {
     assert.deepEqual(showdownWinners(STORED_INTERRUPTED), []);
-    // Synthetic: the stored row has no awards, so only this input needs the marker.
-    assert.deepEqual(showdownWinners({ ...KICKER, endedByFold: false, abandoned: true }), []);
   });
 
   it('names the right seat with antes', () => {

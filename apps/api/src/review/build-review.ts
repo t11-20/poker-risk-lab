@@ -453,7 +453,7 @@ function settledResultFromJson(value: unknown): SettledResult | null {
     if (potIndex === null || seat === null) return null;
     awards.push({ potIndex, seat });
   }
-  return { endedByFold: record['endedByFold'], abandoned: wasInterrupted(value), pots, awards };
+  return { pots, awards };
 }
 
 function winnersOf(result: unknown): readonly number[] {

@@ -1,18 +1,14 @@
 /** The parts of a settled `HandResult` the rule reads, structural so a scrubbed stored result fits. */
 export interface SettledResult {
-  readonly endedByFold: boolean;
-  /** Set on a hand a restart closed; it never reached a showdown. */
-  readonly abandoned?: boolean;
   readonly pots: readonly { readonly index: number; readonly eligibleSeats: readonly number[] }[];
   readonly awards: readonly { readonly potIndex: number; readonly seat: number }[];
 }
 
 /**
- * The seats that won at showdown, ascending. A pot with one eligible seat is chips nobody contested,
- * often the seat's own uncalled bet, so being paid from it is never a win.
+ * The seats that won at showdown, ascending. A pot with one eligible seat was contested by nobody: every
+ * pot of a fold-out or an interrupted hand, a seat's own uncalled bet, or a folded rival's chips.
  */
 export function showdownWinners(result: SettledResult): readonly number[] {
-  if (result.endedByFold || result.abandoned === true) return [];
   const contested = new Set(
     result.pots.filter((pot) => pot.eligibleSeats.length >= 2).map((pot) => pot.index),
   );
