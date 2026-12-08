@@ -16,6 +16,35 @@ export function declarationsOf(sheet: string, selector: string): Map<string, str
   return found;
 }
 
+/** Where the block opened by the first `{` after `from` closes, braces balanced. */
+function blockEnd(sheet: string, from: number): number {
+  let depth = 0;
+  for (let index = sheet.indexOf('{', from); index >= 0 && index < sheet.length; index += 1) {
+    if (sheet[index] === '{') depth += 1;
+    else if (sheet[index] === '}' && --depth === 0) return index;
+  }
+  throw new Error(`the block after ${from} never closes`);
+}
+
+/** The bodies of every block whose head is `head` (an at-rule such as `@media (width < 20em)`), joined. */
+export function atRuleBodies(sheet: string, head: string): string {
+  const bodies: string[] = [];
+  for (let at = sheet.indexOf(`${head} {`); at >= 0; at = sheet.indexOf(`${head} {`, at + 1)) {
+    bodies.push(sheet.slice(sheet.indexOf('{', at) + 1, blockEnd(sheet, at)));
+  }
+  if (bodies.length === 0) throw new Error(`no "${head}" block`);
+  return bodies.join('\n');
+}
+
+/** `sheet` with every at-rule block removed, so only rules that apply at every size remain. */
+export function withoutAtRules(sheet: string): string {
+  let out = sheet;
+  for (let head = out.indexOf('@'); head >= 0; head = out.indexOf('@')) {
+    out = out.slice(0, head) + out.slice(blockEnd(out, head) + 1);
+  }
+  return out;
+}
+
 /** `scale(<expr>)` and `translate(<x>, <y>)`, split at their top-level comma. */
 export function argumentsOf(value: string, fn: string): string[] {
   if (!value.startsWith(`${fn}(`) || !value.endsWith(')')) throw new Error(`${value} is not a ${fn}()`);
