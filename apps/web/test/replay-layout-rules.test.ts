@@ -37,6 +37,24 @@ describe('the analysis under the replay', () => {
   });
 });
 
+describe('a past turn on the replay table', () => {
+  it('drops the caution rim of a live prompt from the plate that was to act (REGRESSION)', () => {
+    // The live table's caution rim made a decision already taken look like one waiting for input.
+    assert.equal(
+      value(css, '.prl-table--history .prl-seat.prl-seat--to-act .prl-seat__plate', 'border-color'),
+      'var(--prl-line)',
+    );
+    assert.equal(
+      value(
+        css,
+        '.prl-table--history .prl-seat.prl-seat--self.prl-seat--to-act .prl-seat__plate',
+        'border-color',
+      ),
+      'var(--prl-line-strong)',
+    );
+  });
+});
+
 describe('the decision timeline', () => {
   it('draws no rule across the marker list, which wraps (REGRESSION)', () => {
     // One `::before` at 50% of a wrapped list ran under the first preflop row at 1440 and beside

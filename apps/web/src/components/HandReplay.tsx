@@ -382,6 +382,7 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
             view={step.view}
             seatNames={replay.seatNames}
             title={`Hand ${review.hand.handNumber} — ${step.decision === null ? frame.tableWord : step.decision.street}`}
+            history
             {...(tableOutcome === null ? {} : { terminalOutcome: tableOutcome })}
             {...(netBySeat === undefined ? {} : { netBySeat })}
           />
