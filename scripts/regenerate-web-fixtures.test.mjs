@@ -52,8 +52,8 @@ for (const [, clause, pkg] of readFileSync(REVIEW, 'utf8').matchAll(
 }
 
 describe('fixtures:check and a workspace dist that disagrees with its src', () => {
-  it('still has the reason to look: the hand review reaches both packages through dist', () => {
-    assert.deepEqual([...REVIEW_IMPORTS.keys()].sort(), ['poker-engine', 'poker-math']);
+  it('still has the reason to look: the hand review reaches each package through dist', () => {
+    assert.deepEqual([...REVIEW_IMPORTS.keys()].sort(), ['contracts', 'poker-engine', 'poker-math']);
     for (const pkg of REVIEW_IMPORTS.keys()) {
       assert.equal(pathToFileURL(createRequire(REVIEW).resolve(`@prl/${pkg}`)).href, distOf(pkg));
     }

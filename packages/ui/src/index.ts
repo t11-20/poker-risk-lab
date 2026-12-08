@@ -73,7 +73,7 @@ export {
 } from './components/Metric.tsx';
 export { Panel, type PanelProps, type PanelTone } from './components/Panel.tsx';
 export { type CardSize, PlayingCard, type PlayingCardProps } from './components/PlayingCard.tsx';
-export { PokerTable, type PokerTableProps } from './components/PokerTable.tsx';
+export { PokerTable, type PokerTableProps, type TableTerminalOutcome } from './components/PokerTable.tsx';
 export { PotDisplay, type PotDisplayProps } from './components/PotDisplay.tsx';
 export { type RadarAxisLabels, RadarChart, type RadarChartProps } from './components/RadarChart.tsx';
 export { Reveal, type RevealProps } from './components/Reveal.tsx';
@@ -81,7 +81,7 @@ export { Seat, type SeatProps, type SeatSlot, seatSlot } from './components/Seat
 export { StatTile, type StatTileProps, type StatTone } from './components/StatTile.tsx';
 export { Tip, type TipProps } from './components/Tip.tsx';
 export { type TurnClock, TurnTimer, type TurnTimerProps } from './components/TurnTimer.tsx';
-export { UncertaintyNote, type UncertaintyNoteProps } from './components/UncertaintyNote.tsx';
+export { METHOD_CHIP, UncertaintyNote, type UncertaintyNoteProps } from './components/UncertaintyNote.tsx';
 export { UNITS_EXPLANATION, UnitsBadge, type UnitsBadgeProps } from './components/UnitsBadge.tsx';
 export { cx, type StyleWithVars } from './cx.ts';
 export { useChangeWatch, useFocusOnChange } from './focus-on-change.ts';
@@ -92,11 +92,13 @@ export {
   FormatError,
   formatChips,
   formatConfidenceInterval,
+  formatHalfWidth,
   formatIndex,
   formatOdds,
   formatPercent,
   formatPoints,
   formatSignedUnits,
+  formatSpread,
   formatUnits,
   NOT_AVAILABLE,
   type PercentOptions,
@@ -140,6 +142,7 @@ export {
   useReveal,
   watchForReveal,
 } from './motion/index.ts';
+export { type NetBySeat, netWord } from './net-words.ts';
 // The render-boundary guards are exported so `apps/web` never keeps a second, drifting copy.
 export { ALREADY_AHEAD_EQUITY, countsAsOuts } from './outs-count.ts';
 export {

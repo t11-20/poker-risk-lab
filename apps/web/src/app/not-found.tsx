@@ -29,24 +29,30 @@ export function NotFoundBody(): ReactElement {
         page.
       </p>
 
+      <p className="prl-btn-row">
+        <Link className="prl-btn prl-btn--primary prl-btn--md" href="/">
+          Go to the home page
+        </Link>
+      </p>
+
       <nav aria-label="All sections">
-        <ul className="prl-footer__list prl-footer__list--described">
+        <ul className="prl-notfound__list">
           {NAV_DESTINATIONS.map((destination) => (
-            <li className="prl-footer__item" key={destination.href}>
-              <Link className="prl-footer__link" href={destination.href}>
+            <li className="prl-notfound__item" key={destination.href}>
+              <Link className="prl-notfound__link" href={destination.href}>
                 <SuitMark area={destination.area ?? null} />
-                <span className="prl-footer__link-label">{destination.label}</span>
+                <span>{destination.label}</span>
               </Link>
-              <span className="prl-footer__summary">{destination.summary}</span>
+              <span className="prl-notfound__summary">{destination.summary}</span>
             </li>
           ))}
           {/* After the five and unmarked: see `RECORD_DESTINATION`. */}
-          <li className="prl-footer__item">
-            <Link className="prl-footer__link" href={RECORD_DESTINATION.href}>
+          <li className="prl-notfound__item">
+            <Link className="prl-notfound__link" href={RECORD_DESTINATION.href}>
               <SuitMark area={null} />
-              <span className="prl-footer__link-label">{RECORD_DESTINATION.label}</span>
+              <span>{RECORD_DESTINATION.label}</span>
             </Link>
-            <span className="prl-footer__summary">{RECORD_DESTINATION.summary}</span>
+            <span className="prl-notfound__summary">{RECORD_DESTINATION.summary}</span>
           </li>
         </ul>
       </nav>

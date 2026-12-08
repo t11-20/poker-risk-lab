@@ -8,7 +8,7 @@
 
 import type { HandListResponse, HandSort, HandSummary } from '@prl/contracts';
 import { DEFAULT_HAND_SORT, HAND_SORTS } from '@prl/contracts';
-import { Chip, formatSignedUnits, formatUnits, PlayingCard, parseCardText, Tip } from '@prl/ui';
+import { Chip, formatSignedUnits, formatUnits, netWord, PlayingCard, parseCardText, Tip } from '@prl/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { ScrollRegion } from '../../components/ScrollRegion.tsx';
@@ -17,7 +17,6 @@ import { API_PATHS, apiGet, isApiUnavailable, isRejectedCursor, isSignedOut } fr
 import { endingChipFor } from '../../lib/hand-ending.ts';
 import { historyCaption } from '../../lib/hand-history-caption.ts';
 import { formatTimestamp } from '../../lib/lab-labels.ts';
-import { netWord } from '../../lib/net-words.ts';
 import { readerCallOptions } from '../../lib/server-session.ts';
 import { WEB_TIPS } from '../../lib/tips.ts';
 import '../../styles/page.css';

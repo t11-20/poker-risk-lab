@@ -8,4 +8,5 @@ export * from './legends.ts';
 export * from './narration.ts';
 export * from './quiz-tolerance.ts';
 export * from './schemas.ts';
+export * from './showdown-winners.ts';
 export * from './ws-protocol.ts';

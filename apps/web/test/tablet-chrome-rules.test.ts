@@ -130,6 +130,34 @@ describe('the replay transport', () => {
   });
 });
 
+describe('the replay stage', () => {
+  const component = read('../src/components/HandReplay.tsx');
+
+  it('keeps the table first and the figures supporting it, rather than competing above it', () => {
+    const table = component.indexOf('<div className="prl-replay__table-column">');
+    const metrics = component.indexOf('<StepMetrics step={step} />');
+    assert.ok(table >= 0 && metrics >= 0, 'the stage is not split into table and metrics');
+    assert.ok(table < metrics, 'the metrics come before the table in reading order');
+    assert.match(rule(REVIEW, '.prl-replay__table-column'), /min-width: 0;/u);
+  });
+
+  it('makes the figures a narrow rail only at laptop widths, with one column and a separating rule', () => {
+    const wide = blocks(REVIEW, '@media (min-width: 64em)').join('\n');
+    assert.match(
+      rule(wide, '.prl-replay__stage'),
+      /grid-template-columns: minmax\(0, 1fr\) minmax\(12rem, 15rem\);/u,
+    );
+    const metrics = rule(wide, '.prl-replay__metrics');
+    assert.match(metrics, /grid-template-columns: 1fr;/u);
+    assert.match(metrics, /border-inline-start: var\(--prl-hairline\);/u);
+    assert.doesNotMatch(
+      rule(REVIEW, '.prl-replay__metrics'),
+      /grid-template-columns: 1fr;/u,
+      'below the laptop breakpoint the metrics use their own compact grid after the table',
+    );
+  });
+});
+
 describe('a scenario that could not load', () => {
   const page = read('../src/app/lab/[scenarioId]/page.tsx');
 

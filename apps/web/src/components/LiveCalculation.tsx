@@ -165,7 +165,7 @@ function Inputs(props: { readonly inputs: readonly CalculationInput[] }): ReactE
                       : `${input.label}, holding ${String(position + 1)}`
                   }
                   showLabel={false}
-                  size="sm"
+                  size="md"
                   tight
                 />
               ))}
@@ -214,7 +214,7 @@ function OutsDetail(props: { readonly detail: Extract<CalculationDetail, { kind:
               cards={bucket.cards.map((outcome) => outcome.card)}
               label={`${bucket.word.toLowerCase()} outs`}
               showLabel={false}
-              size="sm"
+              size="md"
               tight
               emptyText="none"
             />

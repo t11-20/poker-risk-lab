@@ -417,6 +417,8 @@ export interface HandReviewResponse {
     readonly verifiedPositions: number;
   };
   readonly seats: readonly HandReviewSeat[];
+  /** `showdownWinners` of the stored result: empty unless the hand settled at a showdown. */
+  readonly showdownWinners: readonly number[];
   readonly decisions: readonly HandReviewDecision[];
 }
 

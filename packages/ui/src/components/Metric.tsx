@@ -15,7 +15,7 @@ import type { ReactElement } from 'react';
 import { cx } from '../cx.ts';
 import { formatChips, formatOdds, formatPoints, formatUnits, NOT_AVAILABLE } from '../format.ts';
 import { useCountUp } from '../motion/useCountUp.ts';
-import { NOT_A_PROBABILITY, normaliseProbability } from '../probability.ts';
+import { NOT_A_PROBABILITY, PERCENT_DECIMALS, percentFigure } from '../probability.ts';
 import type { TipCopy } from '../tips.ts';
 import { Tip } from './Tip.tsx';
 
@@ -42,7 +42,7 @@ export interface MetricProps {
   readonly decimals?: number;
   /** `null` renders no unit at all. */
   readonly unit?: string | null;
-  /** A pre-formatted interval such as `"± 0.4 points"`. A sampled figure must pass one (§6.2). */
+  /** A pre-formatted interval such as `"± 0.42 points"`. A sampled figure must pass one (§6.2). */
   readonly interval?: string;
   readonly note?: string;
   readonly delta?: MetricDelta;
@@ -56,7 +56,7 @@ export interface MetricProps {
 
 const DEFAULT_DECIMALS: Readonly<Record<MetricFormat, number>> = {
   number: 0,
-  percent: 1,
+  percent: PERCENT_DECIMALS,
   units: 0,
   points: 1,
   odds: 1,
@@ -113,11 +113,11 @@ const SIZE_CLASS: Readonly<Record<MetricSize, string>> = {
 function valueText(value: number, format: MetricFormat, decimals: number): string {
   if (format === 'odds') return formatOdds(value, { decimals });
   if (format === 'percent') {
-    const normalised = normaliseProbability(value);
-    if (normalised === null) {
+    const figure = percentFigure(value, decimals);
+    if (figure === null) {
       return Number.isFinite(value) ? NOT_A_PROBABILITY : formatChips(value, { decimals });
     }
-    return formatChips(normalised * 100, { decimals });
+    return figure;
   }
   return formatChips(value, { decimals });
 }

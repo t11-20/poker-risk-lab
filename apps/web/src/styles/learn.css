@@ -265,6 +265,19 @@
   line-height: var(--prl-leading-body);
 }
 
+/** Meta, not controls: a strong-edged capsule 8px under the summary read as the card's buttons. */
+.prl-learn-entry__chips,
+.prl-learn-lesson__chips {
+  gap: var(--prl-space-3);
+  margin-block-start: var(--prl-space-2);
+}
+
+.prl-learn-entry__chips .prl-chip[data-tone="neutral"],
+.prl-learn-lesson__chips .prl-chip[data-tone="neutral"],
+.prl-learn-glossary__topics .prl-chip[data-tone="neutral"] {
+  border-color: var(--prl-line);
+}
+
 .prl-learn-entry__prereq,
 .prl-learn-entry__pending {
   display: block;
@@ -276,15 +289,28 @@
 }
 
 /**
- * One flex item per link, its comma trailing it, so 44px links wrap as whole rows. As inline boxes in
- * a sentence they left a comma stranded at a line end and a link indented under the first.
+ * The label hangs in its own column and the links wrap beside it, so a wrapped link starts under the
+ * first rather than under the label.
  */
 .prl-learn-entry__prereq,
 .prl-learn-lesson__prereq {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--prl-space-4);
+}
+
+.prl-learn-entry__prereq > .prl-label,
+.prl-learn-lesson__prereq > .prl-label {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--prl-target-min);
+}
+
+.prl-learn-prereq__links {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--prl-space-3);
+  column-gap: var(--prl-space-5);
 }
 
 /**
@@ -305,7 +331,9 @@
   min-block-size: var(--prl-target-min);
 }
 
+/* Across both columns: in the `max-content` label column its width would squeeze the links. */
 .prl-learn-entry__prereq-note {
+  grid-column: 1 / -1;
   color: var(--prl-text-faint);
 }
 
@@ -325,6 +353,11 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Each link is already 44px tall, so a row gap on top read as two separate groups at 390. */
+.prl-learn-terms__list {
+  row-gap: 0;
 }
 
 /* Onboarding. A panel, not an overlay. Nothing dims the page or traps focus. */
@@ -735,6 +768,13 @@
   .prl-learn-calc__inputs[data-inputs="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  /* Cards size their own tracks: three md board cards (152px) wrapped in an equal 146px third at 1440,
+     while two hole cards need 100. Each track still shrinks to one card, so nothing overflows. */
+  .prl-learn-calc__inputs[data-inputs="3"]:has(.prl-learn-calc__input-cards) {
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+  }
 }
 
 @container prl-learn-calc (width >= 38.625rem) {
@@ -784,6 +824,12 @@
 .prl-learn-calc__skeleton {
   display: grid;
   gap: var(--prl-space-6);
+}
+
+/* A grid item stretches to its row, so beside a taller bucket with two rows of cards the other one
+   spread its own lines apart. */
+.prl-learn-calc .prl-outs__bucket {
+  align-content: start;
 }
 
 .prl-learn-calc__cards {
@@ -968,13 +1014,13 @@
 /* The quiz. No score, tally or right/wrong colour. An option is a recessed well that lifts when
    chosen. Only the numeric field's `aria-invalid` border goes adverse, for a malformed number. */
 
-/** `display-3`, so the question is the loudest thing in its panel. It stays an `h3`. */
+/** One step under the 20px panel title it sits in: at `display-3` it was 34px under its own label. */
 .prl-learn-quiz__heading {
   margin: 0;
   max-width: var(--prl-measure);
-  font-size: var(--prl-type-display-3);
+  font-size: var(--prl-type-body-lg);
   font-weight: var(--prl-weight-semibold);
-  letter-spacing: var(--prl-tracking-display-3);
+  letter-spacing: var(--prl-tracking-heading);
   line-height: var(--prl-leading-heading);
   text-wrap: balance;
 }
@@ -1043,6 +1089,20 @@
 .prl-learn-quiz__option:has(.prl-choice__control:checked) {
   border-color: var(--prl-accent-edge);
   background-color: var(--prl-surface-active);
+}
+
+/* Once answered, the accent edge marks the lesson's answer. An outline inside the border shifts nothing,
+   and unlike an inset shadow the note's hairline does not paint across it. */
+.prl-learn-quiz__option[data-lesson-answer="true"] {
+  border-color: var(--prl-accent-edge);
+  outline: 1px solid var(--prl-accent-edge);
+  outline-offset: calc(-1 * var(--prl-space-1));
+}
+
+/* A submitted pick that is not the lesson's answer keeps its chip but not the accent edge, which read as
+   right. It ties the checked rule on specificity, so it stays after it; a pending pick keeps that rule. */
+.prl-learn-quiz__option[data-picked="true"]:not([data-lesson-answer="true"]) {
+  border-color: var(--prl-line-strong);
 }
 
 /**
@@ -1312,6 +1372,11 @@
   margin: 0;
 }
 
+/* The paragraph's own margin left the box 49px below its text and 33px above. */
+.prl-learn-glossary .prl-empty > p {
+  margin: 0;
+}
+
 /**
  * The links wrap in their own column with no row gap, so a second line aligns under the first link.
  * The label is a target's height, so it centres on the first row.
@@ -1367,6 +1432,23 @@
 }
 
 /**
+ * A calculator sat four boxes deep on a phone, and its assumptions got 248px of 390. Below 20em
+ * `components.css` sets tighter insets, which 12px here would double at 200% text.
+ */
+@media (20em <= width < 37.5em) {
+  .prl-learn-calc,
+  .prl-learn-calc .prl-learn-calc__inputs {
+    padding-inline: var(--prl-space-5);
+  }
+
+  .prl-learn-calc .prl-assumptions {
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+  }
+}
+
+/**
  * Below 20em, 320px at the default size and 640px at 200% text. At 360/200% the number's column left a
  * card's text 141-172px, the radio left a quiz answer 110px, and one long word sat past its heading.
  */
@@ -1380,6 +1462,12 @@
   .prl-learn-glossary__entry,
   .prl-learn-glossary__formula {
     padding-inline: var(--prl-space-3);
+  }
+
+  /* Beside a 115px label, a prerequisite's title had 83px; the links go under the label instead. */
+  .prl-learn-entry__prereq,
+  .prl-learn-lesson__prereq {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* An assumption's index stacks too: beside it, "approximation," (212px) had 154px. */
@@ -1530,6 +1618,19 @@
   .prl-learn-quiz__option:has(.prl-choice__control:checked) {
     border-color: Highlight;
     border-width: var(--prl-focus-width);
+  }
+
+  /* The wider `Highlight` border in place of the outline, which forced colours would draw in CanvasText. */
+  .prl-learn-quiz__option[data-lesson-answer="true"] {
+    border-color: Highlight;
+    border-width: var(--prl-focus-width);
+    outline: none;
+  }
+
+  /* The plain border, so a wrong pick is not drawn as the lesson's answer is. After the checked rule. */
+  .prl-learn-quiz__option[data-picked="true"]:not([data-lesson-answer="true"]) {
+    border-color: CanvasText;
+    border-width: 1px;
   }
 
   .prl-term__trigger[aria-expanded="true"] {

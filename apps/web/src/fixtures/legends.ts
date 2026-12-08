@@ -1286,8 +1286,8 @@ const TURN_ANALYSIS: CoachReport = {
     action: 'call',
     confidence: 'low',
     reason:
-      'The call clears its price by 1.3 points and the sampling interval on the equity figure is 1.1 points ' +
-      'wide, so the margin is roughly the size of the measurement. This is a suggestion at low confidence, ' +
+      'The call clears its price by 1.3 points and the sampling interval on the equity figure is ± 1.10 ' +
+      'points, so the margin is roughly the size of the measurement. This is a suggestion at low confidence, ' +
       'not a conclusion: a slightly tighter assumed all-in range would flip it.',
     whatWouldChangeIt: [
       'A tighter assumed all-in range lowers the equity figure below the 31.3% the price needs.',
@@ -1311,7 +1311,7 @@ const TURN_ANALYSIS: CoachReport = {
   uncertainty: {
     method: 'monte-carlo',
     summary:
-      'Sampled over 12,000 run-outs. The interval is 1.1 points wide and the decision turns on 1.3 points, so ' +
+      'Sampled over 12,000 run-outs. The interval is ± 1.10 points and the decision turns on 1.3 points, so ' +
       'the figure and the margin are almost the same size.',
     confidenceInterval: { level: 0.95, halfWidthPoints: 1.1 },
     limitations: [
@@ -1831,7 +1831,7 @@ const COMPARE_ANALYSIS: CoachReport = {
   uncertainty: {
     method: 'monte-carlo',
     summary:
-      'Equity is sampled over 12,000 run-outs against the assumed betting range, with a 1.0-point interval. The ' +
+      'Equity is sampled over 12,000 run-outs against the assumed betting range, with an interval of ± 1.00 points. The ' +
       'fold-equity assumption is not sampled at all — it is an assumption, and it moves the raise more than the ' +
       'sampling error moves anything.',
     confidenceInterval: { level: 0.95, halfWidthPoints: 1 },

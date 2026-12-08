@@ -14,6 +14,7 @@ import {
   CoachPanel,
   Formula,
   formatChips,
+  formatSpread,
   formatUnits,
   parseCardText,
   withKeys,
@@ -22,6 +23,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Fragment, type ReactElement } from 'react';
 import { ActionDistribution } from '@/components/ActionDistribution.tsx';
+import { ArchetypeName } from '@/components/ArchetypeName.tsx';
 import { CompareChoiceLimit } from '@/components/CompareChoiceLimit.tsx';
 import { DifficultyPicker } from '@/components/DifficultyPicker.tsx';
 import { FallbackText } from '@/components/FallbackText.tsx';
@@ -348,8 +350,8 @@ function ComparisonBody({
         </p>
         <Formula
           eyebrow="Sampling interval"
-          expression={`half-width = ${Z_95} x sqrt(p(1 - p) / ${formatChips(trials)}) <= ${formatChips(halfWidth, { decimals: 1 })} points`}
-          explanation={`Every weight below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a weight near 50% — the 95% interval is ${formatChips(halfWidth, { decimals: 1 })} points either side. Two weights closer together than that are not two different answers.`}
+          expression={`half-width = ${Z_95} x sqrt(p(1 - p) / ${formatChips(trials)}) <= ${formatSpread(halfWidth)}`}
+          explanation={`Every weight below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a weight near 50% — the 95% interval is ${formatSpread(halfWidth)} either side. Two weights closer together than that are not two different answers.`}
         />
         <div className="prl-legend-columns">
           {entries.map((entry) => (
@@ -359,7 +361,7 @@ function ComparisonBody({
                 <div className="prl-legend-identity__names">
                   <h3 className="prl-legend-identity__archetype">
                     <Link href={profileHref(entry.profileId, difficulty)}>
-                      {entry.disclosure.archetypeName}
+                      <ArchetypeName name={entry.disclosure.archetypeName} />
                     </Link>
                   </h3>
                   {entry.disclosure.attributed ? (

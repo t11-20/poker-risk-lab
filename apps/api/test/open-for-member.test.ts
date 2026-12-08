@@ -250,8 +250,9 @@ interface Case {
 
 const REFUSED: Answer = { refused: 'room_not_found_or_not_permitted' };
 const OPENED: Answer = { opened: ROOM_ID };
-/** `ensureOpen`'s read, its roster load, and the build's own recheck of the row. */
-const ROSTER_LOAD = [`byId:${ROOM_ID}`, `membersOfRooms:${ROOM_ID}`, `byId:${ROOM_ID}`];
+/** The first room read and the recheck under the lease, before loading the roster. */
+const ROOM_RECHECK = [`byId:${ROOM_ID}`, `byId:${ROOM_ID}`];
+const ROSTER_LOAD = [...ROOM_RECHECK, `membersOfRooms:${ROOM_ID}`];
 
 const CASES: readonly Case[] = [
   {
@@ -309,7 +310,7 @@ const CASES: readonly Case[] = [
     userId: MEMBER,
     expected: {
       answer: REFUSED,
-      reads: [`byId:${ROOM_ID}`, `memberOf:${MEMBER}`, ...ROSTER_LOAD],
+      reads: [`byId:${ROOM_ID}`, `memberOf:${MEMBER}`, ...ROOM_RECHECK],
       liveTables: 0,
     },
   },

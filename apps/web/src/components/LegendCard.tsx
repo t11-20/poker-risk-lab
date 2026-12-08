@@ -9,6 +9,7 @@
 import type { LegendDifficulty, LegendProfileCardDto, LegendTraitAxis } from '@prl/contracts';
 import { Chip, cx, type HeadingLevel, Metric, RadarChart } from '@prl/ui';
 import type { ReactElement } from 'react';
+import { ArchetypeName } from './ArchetypeName.tsx';
 import { LegendPlayLink, LegendProfileLink } from './LegendDifficultyScope.tsx';
 import { LegendSigil } from './LegendSigil.tsx';
 import { ProfileDisclaimers } from './ProfileDisclaimers.tsx';
@@ -54,7 +55,9 @@ export function LegendCard(props: LegendCardProps): ReactElement {
       <header className="prl-legend-identity">
         <LegendSigil profileId={profile.id} />
         <div className="prl-legend-identity__names">
-          <Heading className="prl-legend-identity__archetype">{disclosure.archetypeName}</Heading>
+          <Heading className="prl-legend-identity__archetype">
+            <ArchetypeName name={disclosure.archetypeName} />
+          </Heading>
           {disclosure.attributed ? (
             <span className="prl-legend-identity__attributed prl-label">{disclosure.displayName}</span>
           ) : null}

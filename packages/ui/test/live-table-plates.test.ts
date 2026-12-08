@@ -206,6 +206,7 @@ function view(street: PlayerView['street'], extra: Partial<PlayerView> = {}): Pl
 interface PokerTableProps {
   readonly view: PlayerView;
   readonly showLastActions?: boolean;
+  readonly terminalOutcome?: 'interrupted' | 'uncontested' | 'showdown';
 }
 
 async function table(props: PokerTableProps): Promise<string> {
@@ -245,6 +246,7 @@ describe('a finished hand’s pot', () => {
     showdowns: [{ seat: 0, bestFive: [] }],
     awards: [],
     pots,
+    netBySeat: {},
   } as unknown as PlayerView['result'];
   const potFigure = (markup: string): string =>
     /<div class="prl-pot">.*?aria-live="polite"[^>]*>([^<]*)</u.exec(markup)?.[1] ?? '<none>';
@@ -260,6 +262,12 @@ describe('a finished hand’s pot', () => {
     const markup = await table({ view: view('complete') });
     assert.equal(potFigure(markup), 'Pot paid out: 100 units');
     assert.match(markup, />Pot paid out</u);
+  });
+
+  it('says an interrupted pot was returned, never paid out (REGRESSION)', async () => {
+    const markup = await table({ view: view('complete'), terminalOutcome: 'interrupted' });
+    assert.equal(potFigure(markup), 'Pot returned: 100 units');
+    assert.doesNotMatch(markup, /Pot paid out/u);
   });
 
   it('at showdown, before the award, is still the pot', async () => {
@@ -279,11 +287,17 @@ const currentStep = (markup: string): string =>
   )?.[1] ?? '<none>';
 
 describe('the phase a finished hand ended on', () => {
-  const uncontested = { showdowns: [], awards: [], pots: [] } as unknown as PlayerView['result'];
+  const uncontested = {
+    showdowns: [],
+    awards: [],
+    pots: [],
+    netBySeat: {},
+  } as unknown as PlayerView['result'];
   const contested = {
     showdowns: [{ seat: 0, bestFive: [] }],
     awards: [],
     pots: [],
+    netBySeat: {},
   } as unknown as PlayerView['result'];
 
   it('is the street the betting stopped on when the pot was won uncontested', async () => {
@@ -301,6 +315,56 @@ describe('the phase a finished hand ended on', () => {
       currentStep(await table({ view: view('complete', { board: [1, 2, 3, 4, 5], result: contested }) })),
       'showdown',
     );
+  });
+
+  it('uses the ending a replay supplies when the view has no result payload (REGRESSION)', async () => {
+    const interrupted = await table({ view: view('complete'), terminalOutcome: 'interrupted' });
+    assert.equal(currentStep(interrupted), 'turn', 'the fixture board has four cards');
+    assert.match(interrupted, />Interrupted</u);
+
+    const uncontestedWithoutResult = await table({ view: view('complete'), terminalOutcome: 'uncontested' });
+    assert.equal(currentStep(uncontestedWithoutResult), 'turn');
+    assert.match(uncontestedWithoutResult, />No showdown</u);
+
+    const showdownWithoutResult = await table({ view: view('complete'), terminalOutcome: 'showdown' });
+    assert.equal(currentStep(showdownWithoutResult), 'showdown');
+    assert.match(showdownWithoutResult, />Showdown</u);
+  });
+
+  it('takes the explicit ending over the one the result payload implies', async () => {
+    const showdown = await table({
+      view: view('complete', { result: uncontested }),
+      terminalOutcome: 'showdown',
+    });
+    assert.equal(currentStep(showdown), 'showdown');
+    assert.match(showdown, />Showdown</u);
+    assert.doesNotMatch(showdown, />No showdown</u);
+
+    const interrupted = await table({
+      view: view('complete', { result: uncontested }),
+      terminalOutcome: 'interrupted',
+    });
+    assert.match(interrupted, />Interrupted</u);
+    assert.match(interrupted, />Pot returned</u);
+  });
+
+  it('gives each ending its own badge tone, so an interrupted hand is not painted as showdown', async () => {
+    const badgeClass = (markup: string, label: string): string =>
+      new RegExp(`<li class="([^"]*)">${label}</li>`, 'u').exec(markup)?.[1] ?? '<no badge>';
+    for (const [outcome, label, className] of [
+      ['interrupted', 'Interrupted', 'prl-badge prl-badge--caution'],
+      ['uncontested', 'No showdown', 'prl-badge'],
+      ['showdown', 'Showdown', 'prl-badge prl-badge--accent'],
+    ] as const) {
+      const markup = await table({ view: view('complete'), terminalOutcome: outcome });
+      assert.equal(badgeClass(markup, label), className, outcome);
+    }
+  });
+
+  it('keeps the established showdown fallback for a complete view whose caller supplies no ending', async () => {
+    const markup = await table({ view: view('complete') });
+    assert.equal(currentStep(markup), 'showdown');
+    assert.doesNotMatch(markup, />Showdown</u, 'the outcome badge is the replay-only explicit contract');
   });
 
   it('NEGATIVE CONTROL: a live hand still marks its own street as the current phase', async () => {

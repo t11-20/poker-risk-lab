@@ -52,8 +52,104 @@
   container: prl-spot-inputs / inline-size;
 }
 
+/**
+ * The headline figures, kept in view over the inputs while they scroll. Opaque, with the 3:1 edge, because
+ * the inputs pass under it.
+ */
+.prl-spot-editor__glance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--prl-space-5);
+  padding-block: var(--prl-space-2);
+  border-block-end: 1px solid var(--prl-line-strong);
+  background-color: var(--prl-surface-page);
+}
+
+.prl-spot-editor__glance-figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--prl-space-5);
+  min-width: 0;
+  margin: 0;
+  color: var(--prl-text-secondary);
+  font-size: var(--prl-type-body-sm);
+  font-variant-numeric: var(--prl-numeric);
+}
+
+.prl-spot-editor__glance-figure,
+.prl-spot-editor__glance-state {
+  white-space: nowrap;
+}
+
+.prl-spot-editor__glance-value {
+  color: var(--prl-text);
+  font-weight: var(--prl-weight-semibold);
+}
+
+/* The Coach chip's glyph, in its face; the method's name is in visually hidden text after the figure. */
+.prl-spot-editor__glance-method {
+  font-family: var(--prl-font-mono);
+}
+
+/* It may take a line of its own, whole: at 200% text on a phone the sampled figure was 347px of 328. */
+.prl-spot-editor__glance-interval {
+  color: var(--prl-text-muted);
+  font-size: var(--prl-type-label);
+  white-space: normal;
+}
+
+.prl-spot-editor__glance-interval > span {
+  white-space: nowrap;
+}
+
+/* The last answer, shown while the next is worked out, so it is not drawn as current. */
+.prl-spot-editor__glance-figures[data-state="working"] .prl-spot-editor__glance-value {
+  color: var(--prl-text-secondary);
+}
+
+.prl-spot-editor__to-numbers {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--prl-target-min);
+  font-size: var(--prl-type-body-sm);
+}
+
+/**
+ * Sticky under the one-row header, as the replay transport is. Not below 20em: with 200% text at 360px
+ * the header alone is 225px of 640.
+ */
+@media (min-width: 20em) {
+  /* One row: the figures wrap beside the link, so on a phone the glance is the link's 44px, not 74. */
+  .prl-spot-editor__glance {
+    position: sticky;
+    z-index: var(--prl-z-sticky);
+    isolation: isolate;
+    inset-block-start: calc(var(--prl-pill-h) + 2 * var(--prl-pillbar-pad-block) + 1px);
+    flex-wrap: nowrap;
+  }
+
+  /* On the root, not as each control's margin: Chrome's smooth focus scroll ignored the margin. */
+  :root:has(.prl-spot-editor__glance) {
+    scroll-padding-block-start: calc(
+      var(--prl-scroll-pad-start) +
+      var(--prl-spot-glance-h, calc(var(--prl-target-min) + 2 * var(--prl-space-2) + 1px))
+    );
+  }
+}
+
 .prl-spot-editor__card-tools {
   margin-block-start: var(--prl-space-5);
+}
+
+/* 16px, not the panel's 20px: at 390px that leaves the picker 324px, enough for the seven-across deck. */
+@media (width < 37.5em) {
+  .prl-panel.prl-spot-editor__cards {
+    padding-inline: var(--prl-space-6);
+  }
 }
 
 /**

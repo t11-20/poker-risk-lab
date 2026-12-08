@@ -563,6 +563,43 @@ describe('a room a request or a failed write holds', () => {
 });
 
 describe('a released room', () => {
+  it('restores stacks written by the previous holder before giving up its lease', async () => {
+    const test = harness();
+    const roomId = 'room_idle0024';
+    persistRoom(test.fakes, roomId);
+    const requested = held();
+    const released = held();
+    const registry = new RoomRegistry({
+      clock: test.clock,
+      store: test.fakes.store,
+      archive: test.archive.archive,
+      ownership: {
+        ...test.lease,
+        acquire: async (id) => {
+          requested.release();
+          await released.promise;
+          return test.lease.acquire(id);
+        },
+      },
+    });
+    try {
+      const pending = registry.ensureOpen(roomId);
+      await requested.promise;
+      // The hand settles after the new holder starts opening the room, before it gets the lease.
+      test.fakes.members.set(`${roomId}|${MEMBER}`, memberRow(roomId, MEMBER, 1, 1_125));
+      test.fakes.members.set(`${roomId}|${OWNER}`, memberRow(roomId, OWNER, 0, 875));
+      released.release();
+      const room = await pending;
+      assert.ok(room !== null);
+      const stacks = new Map(room.table.snapshot().seats.map((seat) => [seat.userId, seat.stack]));
+      assert.equal(stacks.get(MEMBER), 1_125);
+      assert.equal(stacks.get(OWNER), 875);
+    } finally {
+      released.release();
+      await registry.shutdown();
+    }
+  });
+
   it('does not open for erasure, and evicts a learner from the same room after it re-opens', async () => {
     const test = harness();
     const roomId = 'room_idle0019';

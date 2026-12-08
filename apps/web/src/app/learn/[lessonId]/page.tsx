@@ -124,12 +124,13 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
         {prerequisites.length === 0 ? null : (
           <p className="prl-learn-lesson__prereq">
             <span className="prl-label">Read first</span>
-            {prerequisites.map((prerequisite, position) => (
-              <span key={prerequisite.id}>
-                <Link href={lessonHref(prerequisite.id)}>{prerequisite.title}</Link>
-                {position === prerequisites.length - 1 ? '' : ','}
-              </span>
-            ))}
+            <span className="prl-learn-prereq__links">
+              {prerequisites.map((prerequisite) => (
+                <Link key={prerequisite.id} href={lessonHref(prerequisite.id)}>
+                  {prerequisite.title}
+                </Link>
+              ))}
+            </span>
           </p>
         )}
       </header>

@@ -12,12 +12,16 @@ import type { ReactElement } from 'react';
 import { listCardNames } from '../cards.ts';
 import { cx } from '../cx.ts';
 import { formatChips, formatIndex, formatUnits } from '../format.ts';
+import type { NetBySeat } from '../net-words.ts';
 import { lastActionsThisStreet } from '../seat-actions.ts';
 import type { PlayerView, PotLayer, SeatView, Street } from '../view-types.ts';
 import { CardRow } from './CardRow.tsx';
 import { PotDisplay } from './PotDisplay.tsx';
 import { Seat } from './Seat.tsx';
 import type { TurnClock } from './TurnTimer.tsx';
+
+/** How a complete hand ended, when the caller knows it but `PlayerView.result` cannot say. */
+export type TableTerminalOutcome = 'interrupted' | 'uncontested' | 'showdown';
 
 export interface PokerTableProps {
   readonly view: PlayerView;
@@ -31,6 +35,21 @@ export interface PokerTableProps {
   readonly turn?: TurnClock | null;
   /** Off by default. Review and the Lab already narrate a hand step by step. */
   readonly showLastActions?: boolean;
+  /**
+   * The ending a complete hand had. Omit it on live and Lab tables: those infer the same semantics
+   * from `street`, `board` and `result`, and a replay passes it because its result is always null.
+   */
+  readonly terminalOutcome?: TableTerminalOutcome;
+  /**
+   * Each seat's net for a settled hand. Omit it on a live table, which reads `view.result`; a replay or
+   * fixture, whose result is null, passes the nets it has.
+   */
+  readonly netBySeat?: NetBySeat;
+  /**
+   * A recorded state, not one waiting for input. The header names who was to act and drops the caution
+   * tone, so a replay's past decision does not read as "Your turn" now.
+   */
+  readonly history?: boolean;
   readonly className?: string;
 }
 
@@ -70,24 +89,25 @@ function boardName(board: readonly number[]): string {
 }
 
 interface PhaseSpineProps {
-  readonly view: Pick<PlayerView, 'street' | 'board' | 'result'>;
+  readonly view: Pick<PlayerView, 'street' | 'board'>;
+  readonly outcome: TableTerminalOutcome | null;
 }
 
 const PHASE_OF_BOARD: readonly Phase[] = ['preflop', 'preflop', 'preflop', 'flop', 'turn', 'river'];
 
 /**
- * The spine step a hand is on, or for a finished hand the step it ended on. A hand won uncontested
- * (`result.showdowns` empty) ends on the street its board length implies, not on showdown.
+ * The spine step a hand is on, or for a finished hand the step it ended on. Only a showdown reaches
+ * the last step; a pot won uncontested or returned after an interruption ends where betting stopped.
  */
-function phaseOf(view: PhaseSpineProps['view']): Phase {
-  if (view.street === 'complete' && view.result !== null && view.result.showdowns.length === 0) {
+function phaseOf(view: PhaseSpineProps['view'], outcome: TableTerminalOutcome | null): Phase {
+  if (view.street === 'complete' && outcome !== null && outcome !== 'showdown') {
     return PHASE_OF_BOARD[view.board.length] ?? 'river';
   }
   return PHASE_OF_STREET[view.street];
 }
 
-function PhaseSpine({ view }: PhaseSpineProps): ReactElement {
-  const current = phaseOf(view);
+function PhaseSpine({ view, outcome }: PhaseSpineProps): ReactElement {
+  const current = phaseOf(view, outcome);
   const currentAt = PHASES.indexOf(current);
   const over = view.street === 'complete';
 
@@ -139,18 +159,52 @@ function currentBet(view: Pick<PlayerView, 'seats' | 'street'>): number {
   return Math.max(0, ...view.seats.map((seat) => seat.committedThisStreet));
 }
 
+const OUTCOME_BADGE: Readonly<
+  Record<TableTerminalOutcome, { readonly label: string; readonly className: string }>
+> = {
+  interrupted: { label: 'Interrupted', className: 'prl-badge--caution' },
+  uncontested: { label: 'No showdown', className: '' },
+  showdown: { label: 'Showdown', className: 'prl-badge--accent' },
+};
+
+/**
+ * A caller's explicit ending wins. Without one the table keeps its established inference, because a
+ * Lab fixture or an old consumer can send a complete view with no result payload.
+ */
+function outcomeOf(
+  view: PlayerView,
+  explicit: TableTerminalOutcome | undefined,
+): TableTerminalOutcome | null {
+  if (view.street !== 'complete') return null;
+  if (explicit !== undefined) return explicit;
+  if (view.result !== null && view.result.showdowns.length === 0) return 'uncontested';
+  return 'showdown';
+}
+
+function potLabel(view: PlayerView, outcome: TableTerminalOutcome | null): string {
+  if (view.street !== 'complete') return 'Pot';
+  return outcome === 'interrupted' ? 'Pot returned' : 'Pot paid out';
+}
+
+/** Nets, not awards: an award counts a raiser's own uncalled chips, so a +15 fold-out read "won 115". */
+function settledNets(view: PlayerView, given: NetBySeat | undefined): NetBySeat {
+  if (view.street !== 'complete') return {};
+  return given ?? view.result?.netBySeat ?? {};
+}
+
 /** By position, the name the plates use. Found by chair: the view lists only dealt-in seats. */
-export function toActText(view: Pick<PlayerView, 'toAct' | 'viewerSeat' | 'seats'>): string {
+export function toActText(view: Pick<PlayerView, 'toAct' | 'viewerSeat' | 'seats'>, history = false): string {
   if (view.toAct === null) return '';
-  if (view.toAct === view.viewerSeat) return 'Your turn';
+  if (view.toAct === view.viewerSeat) return history ? 'You to act' : 'Your turn';
   const seat = view.seats.find((candidate) => candidate.seat === view.toAct);
   return seat?.position == null ? `Seat ${String(view.toAct + 1)} to act` : `${seat.position} to act`;
 }
 
 export function PokerTable(props: PokerTableProps): ReactElement {
-  const { view, title, seatNames, highlightedCards, highlightLabel } = props;
-  const { turn = null, className, showLastActions = false } = props;
+  const { view, title, seatNames, highlightedCards, highlightLabel, terminalOutcome } = props;
+  const { turn = null, className, showLastActions = false, history = false } = props;
   const lastActions = showLastActions ? lastActionsThisStreet(view) : {};
+  const nets = settledNets(view, props.netBySeat);
 
   const seats = rotateToViewer(view.seats, view.viewerSeat);
   const heading = title ?? `Hand ${formatChips(view.handNumber)}`;
@@ -158,6 +212,10 @@ export function PokerTable(props: PokerTableProps): ReactElement {
   const board = [...view.board];
   const shown = potsShown(view);
   const bet = currentBet(view);
+  const outcome = outcomeOf(view, terminalOutcome);
+  // The badge belongs to the explicit replay contract. Inferring one on a live table would add a
+  // visual element there too, when the prop was meant to leave those consumers unchanged.
+  const outcomeBadge = terminalOutcome === undefined || outcome === null ? null : OUTCOME_BADGE[outcome];
 
   // The viewer's plate sits outside the opponents list, so the list holds only the other players.
   // Found rather than indexed, because `!` is banned repo-wide.
@@ -170,21 +228,29 @@ export function PokerTable(props: PokerTableProps): ReactElement {
   };
 
   return (
-    <section className={cx('prl-table', className)} aria-labelledby={headingId}>
+    <section
+      className={cx('prl-table', history && 'prl-table--history', className)}
+      aria-labelledby={headingId}
+    >
       <div className="prl-table__header">
         <h2 className="prl-table__heading" id={headingId}>
           {heading}
         </h2>
         <ul className="prl-table__meta">
+          {outcomeBadge === null ? null : (
+            <li className={cx('prl-badge', outcomeBadge.className)}>{outcomeBadge.label}</li>
+          )}
           <li className="prl-badge">
             {`Blinds ${formatChips(view.config.smallBlind)}/${formatChips(view.config.bigBlind)}`}
           </li>
-          {view.toAct === null ? null : <li className="prl-badge">{toActText(view)}</li>}
+          {view.toAct === null ? null : <li className="prl-badge">{toActText(view, history)}</li>}
           {view.amountToCall > 0 ? (
-            <li className="prl-badge prl-badge--caution">{`${formatUnits(view.amountToCall)} to call`}</li>
+            <li className={cx('prl-badge', !history && 'prl-badge--caution')}>
+              {`${formatUnits(view.amountToCall)} to call`}
+            </li>
           ) : null}
         </ul>
-        <PhaseSpine view={view} />
+        <PhaseSpine view={view} outcome={outcome} />
       </div>
 
       <div className="prl-table__field">
@@ -193,7 +259,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
           <PotDisplay
             total={shown.total}
             pots={shown.pots}
-            label={view.street === 'complete' ? 'Pot paid out' : 'Pot'}
+            label={potLabel(view, outcome)}
             {...(seatNames === undefined ? {} : { seatNames })}
           />
           {bet > 0 ? (
@@ -230,6 +296,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
                 ringCount={seats.length}
                 turn={seat.isToAct ? turn : null}
                 lastAction={lastActions[seat.seat] ?? null}
+                net={nets[seat.seat] ?? null}
                 {...highlightProps}
                 as="li"
               />
@@ -247,6 +314,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
               ringCount={seats.length}
               turn={hero.isToAct ? turn : null}
               lastAction={lastActions[hero.seat] ?? null}
+              net={nets[hero.seat] ?? null}
               {...highlightProps}
               as="div"
             />

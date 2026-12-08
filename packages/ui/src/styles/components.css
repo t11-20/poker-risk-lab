@@ -273,8 +273,11 @@
   gap: var(--prl-space-4);
 }
 
+/** The face is set here, not by the tag: base.css condenses only h1 and h2, so an h3 title came out wide. */
 .prl-panel__title {
   margin: 0;
+  font-family: var(--prl-font-display);
+  font-stretch: var(--prl-stretch-display);
   font-size: var(--prl-type-heading);
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-display-3);
@@ -550,10 +553,30 @@
   text-align: end;
 }
 
-/** The platform arrow stays. `appearance: none` would mean drawing one. */
+/**
+ * A drawn caret, because Chrome puts the platform arrow 4px from the border, inside the capsule's curve.
+ * The 1.5rem end is the arrow's 1rem + 16px at 200% text: 2.5rem cut the Lab's half-column defaults at 390.
+ */
 .prl-select {
-  /* On a capsule the arrow lands in the end cap's curve, so end padding is a step wider. */
-  padding-inline-end: var(--prl-space-6);
+  padding-inline-end: var(--prl-space-8);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right calc(var(--prl-space-4) + var(--prl-space-3)) center,
+    right var(--prl-space-4) center;
+  background-size: var(--prl-space-3) var(--prl-space-3);
+  background-repeat: no-repeat;
+  appearance: none;
+}
+
+/* Forced colours drop background images, so the platform arrow comes back. */
+@media (forced-colors: active) {
+  .prl-select {
+    padding-inline-end: var(--prl-space-6);
+    background-image: none;
+    appearance: auto;
+  }
 }
 
 /** Always paired with a number input, because a slider cannot express an exact amount. */
@@ -930,8 +953,10 @@ p.prl-seat__status {
   grid-area: disc;
 }
 
+/** The opponents' floor as a length: `100%` of an auto track sized by the disc made "You" a 53px tower. */
 .prl-seat--self .prl-seat__plate {
   grid-area: plate;
+  min-inline-size: calc(var(--prl-space-16) - var(--prl-space-6));
   border-width: 2px;
   border-color: var(--prl-line-strong);
 }
@@ -945,6 +970,15 @@ p.prl-seat__status {
 .prl-seat--self.prl-seat--marked .prl-seat__plate {
   outline: 2px solid var(--prl-favourable);
   outline-offset: 2px;
+}
+
+/* A past turn keeps its outline and its words "to act", but not the caution rim of a live prompt. */
+.prl-table--history .prl-seat.prl-seat--to-act .prl-seat__plate {
+  border-color: var(--prl-line);
+}
+
+.prl-table--history .prl-seat.prl-seat--self.prl-seat--to-act .prl-seat__plate {
+  border-color: var(--prl-line-strong);
 }
 
 .prl-seat--self .prl-seat__cards {
@@ -1448,9 +1482,13 @@ p.prl-seat__status {
   --prl-skeleton-h: var(--prl-space-11);
 }
 
-/** Empty is not an error: a hairline box, a sentence, and at most one action. */
+/**
+ * Empty is not an error: a hairline box, a sentence, and at most one action. Capped like `.prl-error`:
+ * full width it drew a 1,248px band round 476px of text.
+ */
 .prl-empty {
   display: grid;
+  max-width: calc(var(--prl-measure) + 2 * var(--prl-space-9));
   justify-items: start;
   gap: var(--prl-space-4);
   padding: var(--prl-space-9);
@@ -1472,6 +1510,11 @@ p.prl-seat__status {
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-display-3);
   line-height: var(--prl-leading-snug);
+}
+
+/* A grid does not collapse margins, so the last paragraph's left the box 49px below and 33px above. */
+.prl-empty > :last-child {
+  margin-block-end: 0;
 }
 
 /** The markup also carries the word "error" and a glyph, so it survives forced colors. */
@@ -1823,8 +1866,8 @@ p.prl-seat__status {
 }
 
 /**
- * The pot pill, the bet to match, then the board. On a narrow field the three stack. From 42rem the
- * bet sits on the felt to the left of the board and the pot stays centred above it.
+ * The pot pill, the bet to match, then the board, stacked at every width. Beside the board the bet sat in
+ * front of whichever seats were on that side, and read as their chips.
  */
 .prl-table__centre {
   grid-area: 3 / 1 / 4 / -1;
@@ -1919,6 +1962,12 @@ p.prl-seat__status {
   border-block-start-color: var(--prl-felt-line);
 }
 
+/** Two lines in a pill put the side-pot row into the curved ends, so a pot with side pots is a card. */
+.prl-table__centre .prl-pot:has(.prl-pot__sides) {
+  padding: var(--prl-space-4) var(--prl-space-6);
+  border-radius: var(--prl-radius-3);
+}
+
 .prl-table__bet {
   grid-area: bet;
   display: inline-flex;
@@ -1938,8 +1987,10 @@ p.prl-seat__status {
 }
 
 /** Five cards on one line inside the felt's inner line at any width, never past 46px. */
+/** The lift of a highlighted card used up the centre's whole gap, so its top met the pot's edge. */
 .prl-table__board {
   grid-area: board;
+  margin-block-start: var(--prl-space-3);
   --prl-board-card-w: min(
     var(--prl-card-board),
     calc((100cqi - var(--prl-felt-inner) * 2 - var(--prl-space-3) * 4) / 5)
@@ -2053,7 +2104,8 @@ p.prl-seat__status {
     grid-template-columns: var(--prl-seat-w) minmax(0, 1fr) var(--prl-seat-w);
     /* A floor on the two middle rows, so the felt keeps an oval's height when every seat is short. */
     grid-template-rows: auto repeat(2, minmax(var(--prl-space-13), auto)) auto;
-    row-gap: var(--prl-space-4);
+    /* Over twice the disc-to-plate gap, or a side seat's disc sits 12px from either plate. */
+    row-gap: var(--prl-space-9);
   }
 
   .prl-table__field .prl-seat {
@@ -2080,12 +2132,9 @@ p.prl-seat__status {
     grid-area: 4 / 1 / 5 / -1;
   }
 
-  /* The middle column already sits inside the inner line. The bet moves beside the board. */
+  /* The middle column already sits inside the inner line. */
   .prl-table__centre {
     grid-area: 2 / 2 / 4 / 3;
-    grid-template-areas:
-      ". pot ."
-      "bet board .";
     padding-inline: var(--prl-space-0);
   }
 }
@@ -2148,6 +2197,11 @@ p.prl-seat__status {
 
   .prl-seat__plate {
     padding-inline: var(--prl-space-2);
+  }
+
+  /* 9rem beside the large cards ran 43px past a 360px window at 200% text. */
+  .prl-seat--self .prl-seat__plate {
+    min-inline-size: min(100%, calc(var(--prl-space-16) - var(--prl-space-6)));
   }
 
   /* Cards beside the disc set it 52-62px off its plate in a whole-row seat, so they go above it. */
@@ -2397,8 +2451,8 @@ p.prl-seat__status {
 }
 
 .prl-sizer__controls {
-  /* Unwrapped or not at all: the slider's floor, the number field and its label on one line. */
-  flex: 1 1 max-content;
+  /* A line of its own: sharing one with the bounds left the slider 151px in a 615px sizer at 1440. */
+  flex: 1 1 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2616,11 +2670,11 @@ p.prl-seat__status {
   font-size: var(--prl-type-body-lg);
 }
 
-/** A quiet strip of in-page links. The rail makes it sticky (`play.css`). */
+/** A strip of in-page links. The rail makes it sticky (`play.css`); its 22rem holds the five on a line. */
 .prl-coach__jump-list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--prl-space-1) var(--prl-space-2);
+  gap: var(--prl-space-1) var(--prl-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2636,11 +2690,14 @@ p.prl-seat__status {
   min-height: var(--prl-space-9);
   padding: var(--prl-space-2) var(--prl-space-3);
   border-radius: var(--prl-radius-1);
-  color: var(--prl-text-secondary);
+  /* Inked as every other text link here: in secondary text with no underline they read as a caption. */
+  color: var(--prl-accent-text);
   font-size: var(--prl-type-label);
   font-weight: var(--prl-weight-medium);
   letter-spacing: var(--prl-tracking-label);
-  text-decoration: none;
+  text-decoration-line: underline;
+  text-decoration-color: var(--prl-accent-edge);
+  text-underline-offset: 0.2em;
 }
 
 .prl-coach__jump-link:hover {
@@ -2687,8 +2744,12 @@ p.prl-seat__status {
   gap: var(--prl-space-3);
 }
 
-/** Never absent. A bare percentage with no method is a bug. Monospaced because it labels a computation. */
-.prl-coach__method {
+/**
+ * Never absent: a bare percentage with no method is a bug. Monospaced because it labels a computation, and
+ * one rule for both chips, because the uncertainty note names the same method beside the same figure.
+ */
+.prl-coach__method,
+.prl-uncertainty__method {
   font-family: var(--prl-font-mono);
   letter-spacing: normal;
 }
@@ -3332,14 +3393,15 @@ td.prl-candidates__ev,
   font-size: var(--prl-type-body);
 }
 
-/* The list draws its own index, so a marker would put a bullet before every "01". */
+/* The list draws its own index, so a marker would put a bullet before every "01". Body leading, as the
+   prose around it: at 1.3 the list read cramped beside 1.5. */
 .prl-assumptions__list {
   display: grid;
-  gap: var(--prl-space-3);
+  gap: var(--prl-space-4);
   margin: 0;
   padding-inline-start: 0;
   font-size: var(--prl-type-body);
-  line-height: var(--prl-leading-snug);
+  line-height: var(--prl-leading-body);
   list-style: none;
 }
 
@@ -3370,17 +3432,6 @@ td.prl-candidates__ev,
   margin: 0;
   font-size: var(--prl-type-body);
   font-weight: var(--prl-weight-semibold);
-}
-
-/** A `Chip`, so it takes the chip's wrapping and its corner. */
-.prl-uncertainty__method {
-  display: inline-block;
-  padding-inline: var(--prl-space-4);
-  border: 1px solid var(--prl-text-secondary);
-  color: var(--prl-text-secondary);
-  font-family: var(--prl-font-mono);
-  font-size: var(--prl-type-label);
-  font-weight: var(--prl-weight-medium);
 }
 
 .prl-uncertainty__summary {

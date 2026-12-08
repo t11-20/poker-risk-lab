@@ -138,13 +138,22 @@ describe('every form keeps 44px targets', () => {
   /* The face, the button's padding on both sides, and its 1px border on both sides. */
   const cell = token('prl-space-10') + 2 * gap + 2;
 
-  function threshold(columns: number): number {
+  /** The threshold as written, `Npx` or `calc(Npx + Mrem)`, and its value at a 16px root. */
+  function written(columns: number): { readonly text: string; readonly px: number; readonly rem: number } {
     const block = new RegExp(
-      `@container prl-picker \\(min-width: (\\d+)px\\) \\{\\s*\\.prl-picker__deck \\{\\s*--prl-picker-cols: ${columns};`,
+      `@container prl-picker \\(min-width: ([^)]*?\\)?)\\) \\{\\s*\\.prl-picker__deck \\{\\s*--prl-picker-cols: ${columns};`,
       'u',
     ).exec(css);
-    assert.ok(block !== null, `no px container query sets ${columns} columns`);
-    return Number(block[1]);
+    assert.ok(block !== null, `no container query sets ${columns} columns`);
+    const text = block[1] ?? '';
+    const parts = /^(?:calc\()?(\d+)px(?: \+ ([\d.]+)rem\))?$/u.exec(text);
+    assert.ok(parts !== null, `not \`Npx\` or \`calc(Npx + Mrem)\`: ${text}`);
+    return { text, px: Number(parts[1]), rem: Number(parts[2] ?? 0) };
+  }
+
+  function threshold(columns: number): number {
+    const { px, rem } = written(columns);
+    return px + rem * 16;
   }
 
   it('thirteen across starts where thirteen 44px cells fit with no gap', () => {
@@ -152,15 +161,29 @@ describe('every form keeps 44px targets', () => {
     assert.equal(threshold(DECK_RANKS), DECK_RANKS * target);
   });
 
-  it('the folded deck starts where seven whole cards and their gaps fit', () => {
+  /*
+   * Seven 44px targets and six rem gaps, so the threshold grows with the text as the gaps do. At 334px a
+   * 390px phone's 316px picker fell back to thirteen rows of four, 830px of deck.
+   */
+  it('the folded deck starts where seven 44px targets and their rem gaps fit (REGRESSION)', () => {
     assert.ok(cell >= target, `a hugging cell is ${cell}px`);
-    assert.equal(threshold(DECK_FOLD), DECK_FOLD * cell + (DECK_FOLD - 1) * gap);
+    const { px, rem } = written(DECK_FOLD);
+    assert.equal(px, DECK_FOLD * target, 'the px part is not seven targets');
+    assert.equal(rem * 16, (DECK_FOLD - 1) * gap, 'the rem part is not six gaps');
+    assert.equal(threshold(DECK_FOLD), 320);
+    assert.ok(
+      threshold(DECK_FOLD) <= 390 - 2 * 16 - 2 - 2 * token('prl-space-6'),
+      'no fold at a 390px phone',
+    );
   });
 
   it('spaces the folded suits only below thirteen across, where no reset could outrank the selector', () => {
-    const spaced = [...css.matchAll(/@container prl-picker \(([^)]*)\) \{[^@]*margin-block-start/gu)];
+    const spaced = [...css.matchAll(/@container prl-picker \((.*?)\) \{[^@]*margin-block-start/gu)];
     assert.equal(spaced.length, 1, 'expected one container query that spaces the suits');
-    assert.equal(spaced[0]?.[1], `${threshold(DECK_FOLD)}px <= width < ${threshold(DECK_RANKS)}px`);
+    assert.equal(
+      spaced[0]?.[1],
+      `min-width: ${written(DECK_FOLD).text}) and (width < ${written(DECK_RANKS).text}`,
+    );
   });
 
   it('the folded deck hugs its cards, and keeps 44px cells inside the panel at any root font size', () => {
@@ -169,7 +192,20 @@ describe('every form keeps 44px targets', () => {
       /grid-template-columns: repeat\(var\(--prl-picker-cols\), minmax\(var\(--prl-target-min\), max-content\)\);/u,
     );
     const capped =
-      /@container prl-picker \(min-width: \d+px\) \{[^@]*?--prl-picker-cols: 7;[^@]*?\.prl-picker__card \.prl-card \{\s*--prl-card-w: min\(\s*var\(--prl-space-10\),\s*calc\(\(100cqi - 6 \* var\(--prl-space-1\)\) \/ 7/u;
+      /@container prl-picker \(min-width: [^{]*?\) \{[^@]*?--prl-picker-cols: 7;[^@]*?\.prl-picker__card \.prl-card \{\s*--prl-card-w: min\(\s*var\(--prl-space-10\),\s*calc\(\(100cqi - 6 \* var\(--prl-space-1\)\) \/ 7/u;
     assert.match(css, capped, 'the folded face is not capped by the picker width');
+  });
+});
+
+/*
+ * The greyed face is a stacking context (`opacity`), so a static label over its foot painted under it
+ * and the corner index showed through "Hole 1". Positioned, the label paints after it in DOM order.
+ */
+describe('the in-use label over a greyed card', () => {
+  it('is positioned, so it paints above the faded image (REGRESSION)', () => {
+    const used = /\n\.prl-picker__used \{([^}]*)\}/u.exec(css)?.[1] ?? '';
+    assert.match(used, /grid-area: face;/u, 'no base rule for .prl-picker__used');
+    assert.match(used, /position: relative;/u);
+    assert.match(css, /\.prl-picker__card\[aria-disabled="true"\] \.prl-card__image \{\s*opacity:/u);
   });
 });

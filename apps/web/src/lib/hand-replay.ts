@@ -1,5 +1,5 @@
 /**
- * Reconstructs a finished hand, decision by decision, as a sequence of `PlayerView`s.
+ * Reconstructs a recorded hand, decision by decision, as a sequence of `PlayerView`s.
  * Runs on the server and ships plain data, so the engine never enters the client bundle.
  * The review payload lacks the viewer seat, the blinds, the button and the forced bets, so each is
  * recovered below. The pot readout always uses the server's `potBefore`, and
@@ -8,10 +8,11 @@
 
 import type { CoachReport, HandReviewDecision, HandReviewResponse } from '@prl/contracts';
 import type { PlayerView, SeatStatus, SeatView, Street } from '@prl/poker-engine';
-import { orderFrom, parseCards, positionLabels } from '@prl/poker-engine';
-import { ENDING_FRAME, type HandEnding, handEnding } from './hand-ending.ts';
+import { bestFiveCards, orderFrom, parseCards, positionLabels } from '@prl/poker-engine';
+import { ENDING_FRAME, type HandEnding, handEnding, IN_PROGRESS_FRAME } from './hand-ending.ts';
 
 const BOARD_LENGTH: Readonly<Record<string, number>> = { preflop: 0, flop: 3, turn: 4, river: 5 };
+const STREET_BY_BOARD_LENGTH: readonly Street[] = ['preflop', 'preflop', 'preflop', 'flop', 'turn', 'river'];
 
 const BETTING_STREETS: readonly Street[] = ['preflop', 'flop', 'turn', 'river'];
 
@@ -43,6 +44,10 @@ export interface HandReplay {
   readonly forcedBetsApproximate: boolean;
   /** Decided once here, so every string on the terminal frame comes from the same answer. */
   readonly ending: HandEnding;
+  /** False while the hand is still live: the last replay frame is then a latest state, not a result. */
+  readonly finished: boolean;
+  /** The winning hands' five cards, ringed on the terminal frame as on the live table. */
+  readonly winningCards: readonly number[];
 }
 
 interface Tally {
@@ -324,7 +329,7 @@ interface WalkInput {
 interface WalkResult {
   readonly steps: readonly ReplayStep[];
   readonly street: Street;
-  readonly potInMiddle: number;
+  readonly betLevel: number;
   readonly disagrees: boolean;
 }
 
@@ -380,7 +385,7 @@ function walkDecisions(input: WalkInput): WalkResult {
     }
   }
 
-  return { steps, street, potInMiddle, disagrees };
+  return { steps, street, betLevel, disagrees };
 }
 
 /**
@@ -470,7 +475,6 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
   }
 
   const street: Street = decisions[0] === undefined ? 'preflop' : narrowStreet(decisions[0].street);
-  let potInMiddle = 0;
   let betLevel = 0;
   for (const tally of tallies.values()) betLevel = Math.max(betLevel, tally.committedThisStreet);
 
@@ -479,7 +483,7 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
     decisions,
     tallies,
     street,
-    potInMiddle,
+    potInMiddle: 0,
     betLevel,
     board,
     viewerSeat,
@@ -490,11 +494,15 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
   });
   const steps: ReplayStep[] = [...walk.steps];
   const disagrees = walk.disagrees;
-  potInMiddle = walk.potInMiddle;
 
-  // The terminal frame is the only place the reader sees the final stacks, settled by `settleTallies`.
-  potInMiddle += sweepStreet(tallies);
-  const terminalStreet: Street = review.hand.completedAt === null ? walk.street : 'complete';
+  const finished = review.hand.completedAt !== null;
+  // A board card can arrive before any decision is recorded on that street.
+  const latestStreet =
+    board.length > (BOARD_LENGTH[walk.street] ?? 0)
+      ? (STREET_BY_BOARD_LENGTH[board.length] ?? walk.street)
+      : walk.street;
+  const terminalStreet: Street = finished ? 'complete' : latestStreet;
+  if (terminalStreet !== walk.street) sweepStreet(tallies);
   steps.push({
     index: steps.length,
     decision: null,
@@ -510,7 +518,7 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
       blinds,
       maxSeats,
       board,
-      betLevel: 0,
+      betLevel: terminalStreet === walk.street ? walk.betLevel : 0,
       actionSequence: decisions.length,
     }),
     isViewerDecision: false,
@@ -520,16 +528,27 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
   const ending = handEnding(review.hand);
   return {
     steps,
-    streets: groupStreets(
-      steps,
-      review.hand.completedAt === null ? 'IN PROGRESS' : ENDING_FRAME[ending].streetLabel,
-    ),
+    streets: groupStreets(steps, finished ? ENDING_FRAME[ending].streetLabel : IN_PROGRESS_FRAME.streetLabel),
     viewerSeat,
     seatNames,
     potDerivationDisagrees: disagrees,
     forcedBetsApproximate: forced.approximate,
     ending,
+    finished,
+    winningCards: showdownWinningCards(review, board),
   };
+}
+
+/**
+ * Each winner the API names, ringed with its best five. The engine also pays a seat its own uncalled
+ * chips, so the winners come from the stored settlement rather than from anything the replay can see.
+ */
+function showdownWinningCards(review: HandReviewResponse, board: readonly number[]): readonly number[] {
+  const winners = new Set<number>(review.showdownWinners);
+  const hands = review.seats.filter((seat) => winners.has(seat.seat)).map((seat) => holePair(seat.holeCards));
+  // A winner without its cards, or a board short of five, rings nobody rather than a guess.
+  if (board.length !== 5 || hands.some((hole) => hole === null)) return [];
+  return hands.flatMap((hole) => (hole === null ? [] : bestFiveCards([...hole, ...board])));
 }
 
 function groupStreets(steps: readonly ReplayStep[], terminalLabel: string): readonly ReplayStreet[] {

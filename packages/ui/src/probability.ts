@@ -6,7 +6,7 @@
  * Pot fractions (bet size over pot, bar widths) can exceed 1 and must not come through here.
  */
 
-import { formatPercent, type PercentOptions } from './format.ts';
+import { formatChips, formatPercent, type PercentOptions } from './format.ts';
 
 /** Not "—" or "n/a", which read as missing. This value arrived and was rejected. */
 export const NOT_A_PROBABILITY = 'not a probability';
@@ -59,4 +59,16 @@ export function formatProbability(fraction: number, options: PercentOptions = {}
   if (normalised === null) return null;
   // The snapped value, so the output does not depend on how many decimals were asked for.
   return formatPercent(normalised, options);
+}
+
+/** `Metric`'s precision for a percentage. */
+export const PERCENT_DECIMALS = 1;
+
+/**
+ * A probability's figure as `Metric` prints it, before the `%` it sets as a separate unit, so a copy of
+ * a Coach panel figure elsewhere cannot round differently. `null` for a non-probability.
+ */
+export function percentFigure(fraction: number, decimals: number = PERCENT_DECIMALS): string | null {
+  const normalised = normaliseProbability(fraction);
+  return normalised === null ? null : formatChips(normalised * 100, { decimals });
 }

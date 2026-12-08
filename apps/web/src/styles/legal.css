@@ -28,7 +28,6 @@
   grid-template-columns: minmax(0, 1fr);
   /* The section seam is wider than the paragraph gap, or fourteen sections read as one column. */
   gap: var(--prl-space-12);
-  max-width: var(--prl-measure);
   /* No top padding: the 48px under the page head is `.prl-page-head`'s gap in page.css. */
   padding-block: var(--prl-space-0) var(--prl-space-10);
 }
@@ -47,6 +46,11 @@
 
 .prl-legal__section h2 {
   margin: 0;
+  max-width: var(--prl-measure);
+}
+
+/* `base.css` caps paragraphs only, so with the body at the head's width the lists ran 610px. */
+.prl-legal :is(ul, ol, dl):not(.prl-legal__meta) {
   max-width: var(--prl-measure);
 }
 
@@ -100,6 +104,21 @@
   font-size: var(--prl-type-body-sm);
   font-variant-numeric: var(--prl-numeric);
   line-height: var(--prl-leading-snug);
+}
+
+/* One column on a phone: an equal gap everywhere made five label and value pairs read as ten lines. */
+@media (width < 37.5em) {
+  .prl-legal__meta {
+    row-gap: 0;
+  }
+
+  .prl-legal__meta dd {
+    margin-block-end: var(--prl-space-5);
+  }
+
+  .prl-legal__meta dd:last-of-type {
+    margin-block-end: 0;
+  }
 }
 
 @media (min-width: 37.5em) {
@@ -263,6 +282,12 @@ p.prl-legal-flag__mark {
   padding-inline: var(--prl-space-5);
   font-size: var(--prl-type-body);
   font-weight: var(--prl-weight-medium);
+}
+
+/* A row that leads with a text link starts at the prose's edge, its 44px target kept: the link's 12px
+   padding set its text in from the paragraph above. */
+.prl-btn-row:has(> .prl-gate__link:first-child) {
+  margin-inline-start: calc(-1 * var(--prl-space-5));
 }
 
 .prl-gate__problems {

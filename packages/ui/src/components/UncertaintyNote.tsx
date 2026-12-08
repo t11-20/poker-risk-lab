@@ -6,7 +6,7 @@
 import type { UncertaintyNote as UncertaintyNoteData } from '@prl/contracts';
 import type { ReactElement } from 'react';
 import { cx } from '../cx.ts';
-import { formatPoints } from '../format.ts';
+import { formatHalfWidth } from '../format.ts';
 import { withKeys } from '../keys.ts';
 import { isProbabilityFraction, isProbabilityPoints } from '../probability.ts';
 import type { HeadingLevel } from './AssumptionList.tsx';
@@ -19,8 +19,11 @@ export interface UncertaintyNoteProps {
   readonly className?: string;
 }
 
-/** The glyphs carry the method in shape alone, `=` for exact and `≈` for sampled (§6.2). */
-const METHOD_CHIP: Readonly<
+/**
+ * The glyphs carry the method in shape alone, `=` for exact and `≈` for sampled (§6.2). The Coach's
+ * equity chip reads this too, so one analysis never names its method in two ways.
+ */
+export const METHOD_CHIP: Readonly<
   Record<
     UncertaintyNoteData['method'],
     { readonly label: string; readonly tone: ChipTone; readonly glyph: string }
@@ -42,7 +45,7 @@ function intervalSentence(note: UncertaintyNoteData): string {
     const spreadIsReal = isProbabilityPoints(interval.halfWidthPoints);
     if (levelIsReal && spreadIsReal) {
       const level = Math.round(interval.level * 100);
-      return `${level}% confidence interval: ± ${formatPoints(Math.abs(interval.halfWidthPoints))}.`;
+      return `${level}% confidence interval: ${formatHalfWidth(interval.halfWidthPoints)}.`;
     }
     return (
       'An interval was reported with this figure, but its confidence level or its width is not a ' +

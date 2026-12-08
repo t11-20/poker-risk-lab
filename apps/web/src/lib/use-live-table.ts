@@ -18,6 +18,7 @@ import {
   type ErrorCode,
   inSecondPerson,
   type RoomSummary,
+  showdownWinners,
   WS_CLOSE,
   type WsServerMessage,
 } from '@prl/contracts';
@@ -882,11 +883,11 @@ function namesFor(room: RoomSummary | null): Readonly<Record<number, string>> {
   return names;
 }
 
-/** Empty unless the hand reached showdown. */
-function winningCards(view: PlayerView | null): readonly number[] {
+/** Each showdown winner's best five; a seat paid only from pots it alone was eligible for lost. */
+export function winningCards(view: PlayerView | null): readonly number[] {
   const result = view?.result ?? null;
   if (result === null) return [];
-  const winners = new Set(result.awards.map((award) => award.seat));
+  const winners = new Set(showdownWinners(result));
   return result.showdowns.filter((showdown) => winners.has(showdown.seat)).flatMap((s) => [...s.bestFive]);
 }
 

@@ -1,6 +1,6 @@
 /**
  * CardPicker. The deck has three forms, each of 44px targets: thirteen across from 572px (13 x 44), each
- * suit on a line of seven and one of six from 334px (7 x 46 + 6 x 2), and four suit columns below that.
+ * suit on a line of seven and one of six from 320px (7 x 44 + 6 rem gaps), and four suit columns below.
  * The component reads `--prl-picker-cols` to aim the arrow keys. Pixels, because the target is 44px.
  */
 
@@ -173,6 +173,8 @@
 
 /** Over the foot of the greyed face, since a line under every card costs a row. No wider than the face. */
 .prl-picker__used {
+  /* Positioned, so it paints above the faded image, whose `opacity` makes it a layer of its own. */
+  position: relative;
   grid-area: face;
   align-self: end;
   padding-inline: var(--prl-space-1);
@@ -189,11 +191,10 @@
 }
 
 /**
- * Tracks hug the 46px card, so the deck stays a compact block rather than seven stretched cells. The
- * face is capped and the track floored because the card is in rem and this threshold is not: at a 20px
- * root the deck overflowed at 480px, and at 13px the cells were 38px.
+ * Tracks hug the card, so the deck stays a compact block rather than seven stretched cells. The face is
+ * capped and the track floored at 44px; the gaps are rem, so the threshold carries them in rem too.
  */
-@container prl-picker (min-width: 334px) {
+@container prl-picker (min-width: calc(308px + 0.75rem)) {
   .prl-picker__deck {
     --prl-picker-cols: 7;
 
@@ -217,7 +218,7 @@
 }
 
 /* Bounded, because this selector outranks any reset in the wider form. Four suits, not eight lines. */
-@container prl-picker (334px <= width < 572px) {
+@container prl-picker (min-width: calc(308px + 0.75rem)) and (width < 572px) {
   .prl-picker__card:nth-child(n + 14):is(
     :nth-child(13n + 1),
     :nth-child(13n + 2),

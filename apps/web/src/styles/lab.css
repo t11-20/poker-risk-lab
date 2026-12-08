@@ -61,16 +61,18 @@
 
 /**
  * Explicit columns, not `auto-fit`. An 8rem auto-fit track clipped the longest option mid-word at
- * 390px. From 380 to 599 Topic is full width and the other two share a row; below 380 they stack.
- * Two columns from 600, three from 1280.
+ * 390px. From 380 to 1279 Topic is full width and the other two share a row; below 380 they stack.
+ * Three columns from 1280.
  */
 .prl-lab-filters__row {
   display: grid;
   gap: var(--prl-space-6);
 }
 
+/** No measure: each field is a `<p>`, and base.css's cap left a spanned select short of its row. */
 .prl-lab-filters__field {
   margin: 0;
+  max-width: none;
 }
 
 /** The result count shares the action row, so Apply and its result are one glance. */
@@ -150,8 +152,11 @@
   font-variant-numeric: var(--prl-numeric);
 }
 
+/** The panel title's face by role, not by the h2 tag, so the Legend and Lab cards match. */
 .prl-lab-card__title {
   margin: 0;
+  font-family: var(--prl-font-display);
+  font-stretch: var(--prl-stretch-display);
   font-size: var(--prl-type-heading);
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-heading);
@@ -427,8 +432,7 @@
 /* Responsive (§10). See `.prl-lab-filters__row` for why the fields are placed, not auto-fitted. */
 
 /*
- * Phone only. It sits after the base rules because a media query adds no specificity. Topic stays
- * full width: "Fold equity and bluffing (2)" is 187px and a half column has 136px of text room at 390.
+ * Phone only. It sits after the base rules because a media query adds no specificity.
  * Difficulty and Street share a row from 380px up. The shortcuts' top margin only spaces them from the
  * bundled-copy note: straight after the page head, page.css's 48px head gap wins, as on every page.
  */
@@ -452,24 +456,29 @@
     gap: var(--prl-space-4);
   }
 
-  /* First field is Topic. See the comment on this media block. */
-  .prl-lab-filters__field:first-child {
-    grid-column: 1 / -1;
-  }
-
   /* 113px wide, so "Apply filters" and "Showing N scenarios." share a line at 390 (they were 9px short). */
   .prl-lab-filters .prl-btn {
     padding-inline: var(--prl-space-5);
   }
 
-  /* The start only: the end padding keeps the arrow clear of the capsule's curve. */
+  /* The start only: the end padding holds the caret. */
   .prl-lab-filters .prl-select {
     padding-inline-start: var(--prl-space-4);
   }
 }
 
 /*
- * "Every street (36)" has 13px to spare in a half column at 380, and about 3px at 360, so below
+ * Topic, the first field, takes its own row while the row is two-up: its longest option is 187px against
+ * 128px of text room in a half column at 390. Before the reset below 380, which has equal specificity.
+ */
+@media (width < 80em) {
+  .prl-lab-filters__field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/*
+ * "Every street (36)" is 118px: a half column has 123px of text room at 380 and 113px at 360, so below
  * 380 the three selects stack. The face stays the body size.
  */
 @media (width < 23.75em) {

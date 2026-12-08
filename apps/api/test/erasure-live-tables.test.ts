@@ -697,8 +697,9 @@ async function liveRoomOf(
 ): Promise<LiveRoom> {
   const room = await registry.open({
     record: recordFromRow(roomRow(roomId)),
-    members: userIds.map((userId) => ({ userId, displayName: userId, isBot: false, botProfile: null })),
   });
+  for (const userId of userIds)
+    room.addMember({ userId, displayName: userId, isBot: false, botProfile: null });
   for (const [seat, userId] of userIds.entries()) {
     await room.table.sit({ userId, displayName: userId, seat, stack: 1_000 });
   }

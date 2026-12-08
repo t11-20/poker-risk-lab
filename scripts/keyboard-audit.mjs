@@ -1213,6 +1213,153 @@ async function auditStickyBarOcclusion(page) {
 }
 
 /**
+ * Default motion on purpose: Chrome's smooth focus scroll ignores a control's scroll margin, so only this
+ * mode shows a field parked under the spot editor's sticky glance.
+ */
+const SPOT_GLANCE_CELLS = [
+  { width: 1024, textScale: 1 },
+  { width: 1440, textScale: 1 },
+  { width: 768, textScale: 2 },
+];
+
+const EDGES = { header: '.prl-shell__header', glance: '.prl-spot-editor__glance' };
+
+/** Shift+Tab from each opponent's Stack back to its Name, which starts just under the header or the strip. */
+async function auditSpotGlanceOcclusion(page) {
+  section(
+    `Spot editor — a Shift+Tabbed field clears the sticky glance  ${DIM}default motion, 640 tall${RESET}`,
+  );
+  await page.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+  });
+  try {
+    for (const { width, textScale } of SPOT_GLANCE_CELLS) {
+      const cell = `${width}x640${textScale === 1 ? '' : ` at ${textScale * 100}% text`}`;
+      await page.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height: 640,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      // Real font scaling, as the layout gate does: an inline root size would leave em queries at 16px.
+      await page.send('Page.setFontSizes', {
+        fontSizes: { standard: 16 * textScale, fixed: 13 * textScale },
+      });
+      await page.goto(`${WEB_ORIGIN}/lab/spots/edit?from=fl-same-cards-under-the-gun`);
+      // Until the figures are in, the strip is a row shorter than the one the padding must clear.
+      let setup = null;
+      for (let wait = 0; wait < 100; wait += 1) {
+        setup = await page.evaluate(
+          `(() => ({
+            behavior: getComputedStyle(document.documentElement).scrollBehavior,
+            seats: document.querySelectorAll('.prl-spot-editor__opponent').length,
+            ready: document.querySelector('.prl-spot-editor__glance [data-state="ready"]') !== null,
+          }))()`,
+        );
+        if (setup.seats > 0 && setup.ready) break;
+        await delay(100);
+      }
+      await delay(200);
+      // Under reduced motion this journey passes on the broken stylesheet, so it refuses to run there.
+      if (setup.behavior !== 'smooth' || setup.seats === 0 || !setup.ready) {
+        bad(`Spot glance: ${cell}`, `nothing to prove: ${JSON.stringify(setup)}`);
+        continue;
+      }
+      const offenders = [];
+      const skipped = [];
+      let stops = 0;
+      for (let seat = 0; seat < setup.seats; seat += 1) {
+        for (const under of Object.keys(EDGES)) {
+          const placed = await page.evaluate(
+            `(() => {
+              const [name, stack] = document.querySelectorAll('.prl-spot-editor__opponent')[${seat}]
+                .querySelectorAll('input');
+              const edge = document.querySelector(${JSON.stringify(EDGES[under])});
+              const top = edge.getBoundingClientRect().bottom - 18;
+              const by = name.getBoundingClientRect().top - top;
+              window.scrollTo({ top: window.scrollY + by, behavior: 'instant' });
+              stack.focus({ preventScroll: true });
+              window.__prlName = name;
+              return document.activeElement === stack;
+            })()`,
+          );
+          if (placed !== true) {
+            skipped.push(`opponent ${seat + 1} from under the ${under}: Stack did not take focus`);
+            continue;
+          }
+          await delay(100);
+          await page.press('Tab', { shift: true });
+          // A smooth scroll runs for a few hundred ms; three equal reads 100ms apart is settled.
+          let last = Number.NaN;
+          for (let read = 0, same = 0; read < 60 && same < 3; read += 1) {
+            await delay(100);
+            const y = await page.evaluate('window.scrollY');
+            same = y === last ? same + 1 : 0;
+            last = y;
+          }
+          const stop = await page.evaluate(
+            `(() => {
+              const field = document.activeElement;
+              const strip = document.querySelector('.prl-spot-editor__glance').getBoundingClientRect();
+              const box = field.getBoundingClientRect();
+              return {
+                onName: field === window.__prlName,
+                label:
+                  field.labels?.[0]?.textContent ||
+                  field.getAttribute('aria-label') ||
+                  '<' + field.tagName.toLowerCase() + ' class="' + field.className + '">',
+                top: Math.round(box.top),
+                bottom: Math.round(box.bottom),
+                stripBottom: Math.round(strip.bottom),
+                viewportBottom: innerHeight,
+              };
+            })()`,
+          );
+          if (!stop.onName) {
+            skipped.push(`opponent ${seat + 1} from under the ${under}: Shift+Tab landed on ${stop.label}`);
+            continue;
+          }
+          stops += 1;
+          // Too much padding scrolls the field off the bottom instead, which hides it just the same.
+          if (stop.top < stop.stripBottom || stop.bottom > stop.viewportBottom) {
+            offenders.push({ seat: seat + 1, under, ...stop });
+          }
+        }
+      }
+      const expected = setup.seats * Object.keys(EDGES).length;
+      if (stops !== expected) {
+        bad(
+          `Spot glance: ${cell}`,
+          `${stops} of ${expected} seat and edge pairs were checked; skipped ${skipped.join('; ')}`,
+        );
+      }
+      if (offenders.length > 0) {
+        bad(
+          `Spot glance: ${cell}`,
+          `${offenders.length} of ${stops} Name field(s) landed outside the band between the sticky glance ` +
+            'and the bottom of the viewport (see `:root:has(.prl-spot-editor__glance)` in ' +
+            'apps/web/src/styles/spot-editor.css): ' +
+            offenders
+              .slice(0, 3)
+              .map(
+                (o) =>
+                  `opponent ${o.seat} from under the ${o.under}: top ${o.top}, bottom ${o.bottom}, ` +
+                  `strip ends ${o.stripBottom}, viewport ends ${o.viewportBottom}`,
+              )
+              .join('; '),
+        );
+      } else if (stops === expected) {
+        ok(`Spot glance: ${cell} — all ${stops} Name fields Shift+Tabbed to, between the strip and the fold`);
+      }
+    }
+  } finally {
+    await page.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+    await page.send('Emulation.setEmulatedMedia', { features: [] });
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+}
+
+/**
  * From 860px the root's scroll padding assumes a one-row bar (`--prl-pillbar-h` in nav.css), so a
  * second row would hide 52px of every control scrolled to. The balance is written as 999,999, because
  * a six-figure balance is the widest the bar is sized for, and the default 1,000 hid a wrap at 860.
@@ -2178,7 +2325,7 @@ async function main() {
         }
       });
       if (journeysSkippedFor(ROUTE_LIST)) return;
-      journeys += 10;
+      journeys += 11;
       try {
         await auditNarrowViewport(page);
       } catch (error) {
@@ -2188,6 +2335,11 @@ async function main() {
         await auditStickyBarOcclusion(page);
       } catch (error) {
         bad('Sticky bar: audit', error instanceof Error ? error.message : String(error));
+      }
+      try {
+        await auditSpotGlanceOcclusion(page);
+      } catch (error) {
+        bad('Spot glance: audit', error instanceof Error ? error.message : String(error));
       }
       try {
         await auditBarHoldsOneRow(page);

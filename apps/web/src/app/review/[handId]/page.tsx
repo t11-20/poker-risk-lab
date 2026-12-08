@@ -6,7 +6,7 @@
  */
 
 import type { HandReviewResponse } from '@prl/contracts';
-import { Chip, formatSignedUnits, formatUnits } from '@prl/ui';
+import { Chip, formatSignedUnits, formatUnits, netWord } from '@prl/ui';
 import type { Metadata } from 'next';
 import { cache, type ReactElement } from 'react';
 import { HandReplay } from '../../../components/HandReplay.tsx';
@@ -16,7 +16,6 @@ import { endingChipFor } from '../../../lib/hand-ending.ts';
 import { buildHandReplay } from '../../../lib/hand-replay.ts';
 import { formatTimestamp } from '../../../lib/lab-labels.ts';
 import { legendHandReviewHref, legendsCanCompare } from '../../../lib/legend-links.ts';
-import { netWord } from '../../../lib/net-words.ts';
 import { decisionCount } from '../../../lib/replay-steps.ts';
 import {
   decideReview,
