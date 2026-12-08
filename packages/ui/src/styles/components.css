@@ -1595,8 +1595,10 @@ p.prl-seat__status {
 .prl-card--highlighted::after {
   content: "";
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+  /* Inside the face, so a margin of card white parts it from the felt. Flush, the #1e5c40 notch met
+     the #23503c dark felt at 1.1:1 and read as a cut-off corner. */
+  inset-block-start: var(--prl-space-1);
+  inset-inline-end: var(--prl-space-1);
   border-block-start: calc(var(--prl-card-w) / 4) solid var(--prl-card-mark);
   border-inline-start: calc(var(--prl-card-w) / 4) solid transparent;
 }
@@ -2217,6 +2219,13 @@ p.prl-seat__status {
 .prl-table__field [data-slot="top"] .prl-badge--dealer {
   inset-inline-start: auto;
   inset-inline-end: calc(var(--prl-space-4) * -1);
+}
+
+/* A right-hand disc has its cards on the felt side, where the badge sat 4px over the second card. A
+   column gap, so cards wrapped above the disc stay centred. */
+.prl-table__field [data-slot="right-high"] .prl-seat__cluster,
+.prl-table__field [data-slot="right-low"] .prl-seat__cluster {
+  column-gap: var(--prl-space-8);
 }
 
 .prl-table__field [data-slot="hero"] .prl-badge--dealer {
