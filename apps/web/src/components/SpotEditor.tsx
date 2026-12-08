@@ -47,7 +47,7 @@ import {
   withSlotCard,
 } from '../lib/spot-editing.ts';
 import { editorTarget, savedFor, spotAddress } from '../lib/spot-editor-url.ts';
-import { spotGlance, statusText, trackGlanceHeight } from '../lib/spot-glance.ts';
+import { statusText } from '../lib/spot-glance.ts';
 import { askingOn, type Removal, type Said, stillTrue } from '../lib/spot-prompt.ts';
 import {
   duplicateDraft,
@@ -75,6 +75,7 @@ import {
 import { useSpotLibrary } from '../lib/use-spot-library.ts';
 import { moveCaret, useSpotPrompt } from '../lib/use-spot-prompt.ts';
 import { type ReportState, useSpotReport } from '../lib/use-spot-report.ts';
+import { NUMBERS_ID, NumbersGlance } from './NumbersGlance.tsx';
 
 export interface BuiltInOriginal {
   readonly title: string;
@@ -383,37 +384,6 @@ function EditorBar(props: {
         </Button>
       ) : null}
       <p className="prl-spot-editor__state">{dirty ? 'Not saved yet' : 'Saved'}</p>
-    </div>
-  );
-}
-
-/** One editor per page, so a fixed id: the glance's link and the tour both land on the Numbers. */
-const NUMBERS_ID = 'spot-numbers';
-
-/** The headline figures, kept in view while the inputs scroll. Not a live region: it changes per key. */
-function NumbersGlance({ state }: { readonly state: ReportState }): ReactElement {
-  const ref = useRef<HTMLDivElement>(null);
-  const glance = spotGlance(state);
-  useEffect(() => {
-    const strip = ref.current;
-    return strip == null ? undefined : trackGlanceHeight(strip, document.documentElement);
-  }, []);
-  return (
-    <div className="prl-spot-editor__glance" ref={ref}>
-      <p className="prl-spot-editor__glance-figures" data-state={state.kind}>
-        {glance.figures.map((figure) => (
-          <span className="prl-spot-editor__glance-figure" key={figure.label}>
-            {figure.label}
-            {figure.value === '' ? null : (
-              <span className="prl-spot-editor__glance-value">{` ${figure.value}`}</span>
-            )}
-          </span>
-        ))}
-        <span className="prl-spot-editor__glance-state">{glance.state}</span>
-      </p>
-      <a className="prl-spot-editor__to-numbers" href={`#${NUMBERS_ID}`}>
-        All numbers
-      </a>
     </div>
   );
 }

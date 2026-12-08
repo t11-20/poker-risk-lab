@@ -1,0 +1,36 @@
+'use client';
+
+import { type ReactElement, useEffect, useRef } from 'react';
+import { spotGlance, trackGlanceHeight } from '../lib/spot-glance.ts';
+import type { ReportState } from '../lib/use-spot-report.ts';
+
+/** One editor per page, so a fixed id for the glance's link to land on. */
+export const NUMBERS_ID = 'spot-numbers';
+
+/** The headline figures, kept in view while the inputs scroll. Not a live region: it changes per key. */
+export function NumbersGlance({ state }: { readonly state: ReportState }): ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  const glance = spotGlance(state);
+  useEffect(() => {
+    const strip = ref.current;
+    return strip == null ? undefined : trackGlanceHeight(strip, document.documentElement);
+  }, []);
+  return (
+    <div className="prl-spot-editor__glance" ref={ref}>
+      <p className="prl-spot-editor__glance-figures" data-state={state.kind}>
+        {glance.figures.map((figure) => (
+          <span className="prl-spot-editor__glance-figure" key={figure.label}>
+            {figure.label}
+            {figure.value === '' ? null : (
+              <span className="prl-spot-editor__glance-value">{` ${figure.value}`}</span>
+            )}
+          </span>
+        ))}
+        <span className="prl-spot-editor__glance-state">{glance.state}</span>
+      </p>
+      <a className="prl-spot-editor__to-numbers" href={`#${NUMBERS_ID}`}>
+        All numbers
+      </a>
+    </div>
+  );
+}

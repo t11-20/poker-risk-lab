@@ -15,6 +15,7 @@ import { GLANCE_HEIGHT, spotGlance, trackGlanceHeight } from '../src/lib/spot-gl
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const editor = readFileSync(join(SRC, 'components', 'SpotEditor.tsx'), 'utf8');
+const strip = readFileSync(join(SRC, 'components', 'NumbersGlance.tsx'), 'utf8');
 const css = readFileSync(join(SRC, 'styles', 'spot-editor.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
 
 function report(heroEquity: number, breakEvenEquity: number, oddsRatio: number | null): CoachReport {
@@ -68,7 +69,7 @@ describe('where the figures sit', () => {
   it('is the first thing in the inputs column, so it unsticks when the Numbers arrive (REGRESSION)', () => {
     assert.match(editor, /<div className="prl-spot-editor__inputs">\s*<NumbersGlance state=\{report\} \/>/u);
     assert.match(editor, /<section\s+className="prl-spot-editor__result"\s+id=\{NUMBERS_ID\}/u);
-    assert.match(editor, /href=\{`#\$\{NUMBERS_ID\}`\}/u);
+    assert.match(strip, /href=\{`#\$\{NUMBERS_ID\}`\}/u);
   });
 
   it('sticks under the one-row header on an opaque ground, from 20em only (REGRESSION)', () => {
@@ -94,7 +95,7 @@ describe('where the figures sit', () => {
     );
     // A per-control margin is what Chrome dropped under `scroll-behavior: smooth`, and it would add to this.
     assert.doesNotMatch(css, /scroll-margin-block-start: var\(--prl-spot-glance-h/u);
-    assert.match(editor, /trackGlanceHeight\(strip, document\.documentElement\)/u);
+    assert.match(strip, /trackGlanceHeight\(strip, document\.documentElement\)/u);
   });
 });
 

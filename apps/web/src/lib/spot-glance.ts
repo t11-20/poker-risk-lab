@@ -1,5 +1,5 @@
 import type { CoachReport } from '@prl/contracts';
-import { formatProbability, NOT_A_PROBABILITY } from '@prl/ui/probability';
+import { NOT_A_PROBABILITY, percentFigure } from '@prl/ui/probability';
 import type { ReportState } from './use-spot-report.ts';
 
 export function statusText(state: ReportState): string {
@@ -15,12 +15,17 @@ export interface SpotGlance {
   readonly state: string;
 }
 
+/** Through `Metric`'s own formatter, so the glance and the panel cannot round differently. */
+function percent(fraction: number): string {
+  const figure = percentFigure(fraction);
+  return figure === null ? NOT_A_PROBABILITY : `${figure}%`;
+}
+
 function figuresOf(report: CoachReport): SpotGlance['figures'] {
-  const equity = { label: 'Equity', value: formatProbability(report.equity.heroEquity) ?? NOT_A_PROBABILITY };
+  const equity = { label: 'Equity', value: percent(report.equity.heroEquity) };
   // `oddsRatio` is null only when the call is free, which the panel also words instead of pricing.
   if (report.potOdds.oddsRatio === null) return [equity, { label: 'Nothing to call', value: '' }];
-  const breakEven = formatProbability(report.potOdds.breakEvenEquity) ?? NOT_A_PROBABILITY;
-  return [equity, { label: 'Break-even', value: breakEven }];
+  return [equity, { label: 'Break-even', value: percent(report.potOdds.breakEvenEquity) }];
 }
 
 /** While a new answer is worked out, the last one stays up, marked by the state word as out of date. */
