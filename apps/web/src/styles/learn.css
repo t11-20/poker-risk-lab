@@ -265,6 +265,19 @@
   line-height: var(--prl-leading-body);
 }
 
+/** Meta, not controls: a strong-edged capsule 8px under the summary read as the card's buttons. */
+.prl-learn-entry__chips,
+.prl-learn-lesson__chips {
+  gap: var(--prl-space-3);
+  margin-block-start: var(--prl-space-2);
+}
+
+.prl-learn-entry__chips .prl-chip[data-tone="neutral"],
+.prl-learn-lesson__chips .prl-chip[data-tone="neutral"],
+.prl-learn-glossary__topics .prl-chip[data-tone="neutral"] {
+  border-color: var(--prl-line);
+}
+
 .prl-learn-entry__prereq,
 .prl-learn-entry__pending {
   display: block;
@@ -1001,13 +1014,13 @@
 /* The quiz. No score, tally or right/wrong colour. An option is a recessed well that lifts when
    chosen. Only the numeric field's `aria-invalid` border goes adverse, for a malformed number. */
 
-/** `display-3`, so the question is the loudest thing in its panel. It stays an `h3`. */
+/** One step under the 20px panel title it sits in: at `display-3` it was 34px under its own label. */
 .prl-learn-quiz__heading {
   margin: 0;
   max-width: var(--prl-measure);
-  font-size: var(--prl-type-display-3);
+  font-size: var(--prl-type-body-lg);
   font-weight: var(--prl-weight-semibold);
-  letter-spacing: var(--prl-tracking-display-3);
+  letter-spacing: var(--prl-tracking-heading);
   line-height: var(--prl-leading-heading);
   text-wrap: balance;
 }

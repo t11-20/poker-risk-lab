@@ -26,7 +26,7 @@ import {
   stackToPotRatio,
 } from '@prl/poker-math';
 import type { MetricFormat } from '@prl/ui';
-import { formatChips, formatPoints, formatUnits } from '@prl/ui/format';
+import { formatChips, formatHalfWidth, formatUnits } from '@prl/ui/format';
 import { formatProbability, NOT_A_PROBABILITY } from '@prl/ui/probability';
 import type { QuizUnit as LeafQuizUnit } from './quiz-tolerance.ts';
 import {
@@ -60,7 +60,7 @@ export interface CalculationFigure {
   /** `null` renders no unit. Otherwise overrides the format's default word. */
   readonly unit?: string | null;
   readonly decimals?: number;
-  /** Pre-formatted error bar, e.g. `"± 0.4 points"`. Present on every sampled figure. */
+  /** Pre-formatted error bar, e.g. `"± 0.42 points"`. Present on every sampled figure. */
   readonly interval?: string;
   /** One line: the caveat, the comparison, the thing the number does not say. */
   readonly note?: string;
@@ -566,7 +566,7 @@ function resolveEquity(calculation: Extract<LiveCalculation, { kind: 'equity' }>
   const hero = result.players[0];
   if (hero === undefined) throw new Error('an equity result with no players cannot be rendered');
   const interval =
-    result.confidence === null ? undefined : `± ${formatPoints(result.confidence.halfWidthPoints)}`;
+    result.confidence === null ? undefined : formatHalfWidth(result.confidence.halfWidthPoints);
   const inputs: CalculationInput[] = [cardInput('Your cards', calculation.heroCards)];
   if (calculation.board !== undefined) inputs.push(cardInput('Board', calculation.board));
   inputs.push({

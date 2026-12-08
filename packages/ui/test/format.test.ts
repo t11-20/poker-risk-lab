@@ -11,12 +11,14 @@ import {
   FormatError,
   formatChips,
   formatConfidenceInterval,
+  formatHalfWidth,
   formatIndex,
   formatOdds,
   formatPercent,
   formatPoints,
   formatSignedChips,
   formatSignedUnits,
+  formatSpread,
   formatUnits,
   NOT_AVAILABLE,
   pluralise,
@@ -206,23 +208,27 @@ describe('formatOdds', () => {
 
 describe('formatConfidenceInterval', () => {
   it('shows the centre, the half-width and the level', () => {
-    assert.equal(formatConfidenceInterval(0.6237, 0.82), '62.4% ± 0.8 points (95% interval)');
+    assert.equal(formatConfidenceInterval(0.6237, 0.82), '62.4% ± 0.82 points (95% interval)');
   });
 
   it('uses the supplied level', () => {
-    assert.equal(formatConfidenceInterval(0.5, 1.5, { level: 0.99 }), '50.0% ± 1.5 points (99% interval)');
-    assert.equal(formatConfidenceInterval(0.5, 1.5, { level: 0.9 }), '50.0% ± 1.5 points (90% interval)');
+    assert.equal(formatConfidenceInterval(0.5, 1.5, { level: 0.99 }), '50.0% ± 1.50 points (99% interval)');
+    assert.equal(formatConfidenceInterval(0.5, 1.5, { level: 0.9 }), '50.0% ± 1.50 points (90% interval)');
   });
 
-  it('honours decimals on both halves of the figure', () => {
+  it("sets the centre's decimals and prints the half-width at formatSpread's two", () => {
     assert.equal(
       formatConfidenceInterval(0.6237, 0.824, { decimals: 2 }),
       '62.37% ± 0.82 points (95% interval)',
     );
+    assert.equal(
+      formatConfidenceInterval(0.6237, 0.824, { decimals: 0 }),
+      '62% ± 0.82 points (95% interval)',
+    );
   });
 
   it('takes the absolute value of a half-width, since an interval has no direction', () => {
-    assert.equal(formatConfidenceInterval(0.5, -0.8), '50.0% ± 0.8 points (95% interval)');
+    assert.equal(formatConfidenceInterval(0.5, -0.8), '50.0% ± 0.80 points (95% interval)');
   });
 
   it('says the interval is MISSING, never that the figure is exact', () => {
@@ -233,6 +239,27 @@ describe('formatConfidenceInterval', () => {
 
   it('treats a non-finite half-width as a missing interval', () => {
     assert.equal(formatConfidenceInterval(0.5, Number.NaN), '50.0% (no interval reported)');
+  });
+});
+
+describe('formatSpread', () => {
+  it('is the half-width without its sign, at the same two decimals', () => {
+    assert.equal(formatSpread(15.4952), '15.50 points');
+    assert.equal(formatSpread(-1), '1.00 point');
+    assert.equal(formatHalfWidth(15.4952), `± ${formatSpread(15.4952)}`);
+  });
+});
+
+describe('formatHalfWidth', () => {
+  it('prints two decimals, so 0.35 is not rounded to 0.4 and 0.87 is not 0.9', () => {
+    assert.equal(formatHalfWidth(0.35), '± 0.35 points');
+    assert.equal(formatHalfWidth(0.870472729869626), '± 0.87 points');
+    assert.equal(formatHalfWidth(0.9), '± 0.90 points');
+  });
+
+  it('drops a sign and keeps the singular for exactly one point', () => {
+    assert.equal(formatHalfWidth(-1.1), '± 1.10 points');
+    assert.equal(formatHalfWidth(1), '± 1.00 point');
   });
 });
 

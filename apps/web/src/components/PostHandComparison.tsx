@@ -21,8 +21,8 @@ import {
   cx,
   Formula,
   formatChips,
+  formatHalfWidth,
   formatIndex,
-  formatPoints,
   formatProbability,
   formatSignedUnits,
   formatUnits,
@@ -87,7 +87,7 @@ function boardCards(board: readonly string[]): readonly number[] {
 function intervalFor(report: CoachReport): string | null {
   const half = report.equity.confidenceHalfWidthPoints;
   if (half === null) return null;
-  return `± ${formatPoints(Math.abs(half))}`;
+  return formatHalfWidth(half);
 }
 
 function DecisionMaths({

@@ -273,8 +273,11 @@
   gap: var(--prl-space-4);
 }
 
+/** The face is set here, not by the tag: base.css condenses only h1 and h2, so an h3 title came out wide. */
 .prl-panel__title {
   margin: 0;
+  font-family: var(--prl-font-display);
+  font-stretch: var(--prl-stretch-display);
   font-size: var(--prl-type-heading);
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-display-3);
@@ -550,10 +553,30 @@
   text-align: end;
 }
 
-/** The platform arrow stays. `appearance: none` would mean drawing one. */
+/**
+ * A drawn caret, because Chrome puts the platform arrow 4px from the border, inside the capsule's curve.
+ * The 1.5rem end is the arrow's 1rem + 16px at 200% text: 2.5rem cut the Lab's half-column defaults at 390.
+ */
 .prl-select {
-  /* On a capsule the arrow lands in the end cap's curve, so end padding is a step wider. */
-  padding-inline-end: var(--prl-space-6);
+  padding-inline-end: var(--prl-space-8);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right calc(var(--prl-space-4) + var(--prl-space-3)) center,
+    right var(--prl-space-4) center;
+  background-size: var(--prl-space-3) var(--prl-space-3);
+  background-repeat: no-repeat;
+  appearance: none;
+}
+
+/* Forced colours drop background images, so the platform arrow comes back. */
+@media (forced-colors: active) {
+  .prl-select {
+    padding-inline-end: var(--prl-space-6);
+    background-image: none;
+    appearance: auto;
+  }
 }
 
 /** Always paired with a number input, because a slider cannot express an exact amount. */
@@ -1459,9 +1482,13 @@ p.prl-seat__status {
   --prl-skeleton-h: var(--prl-space-11);
 }
 
-/** Empty is not an error: a hairline box, a sentence, and at most one action. */
+/**
+ * Empty is not an error: a hairline box, a sentence, and at most one action. Capped like `.prl-error`:
+ * full width it drew a 1,248px band round 476px of text.
+ */
 .prl-empty {
   display: grid;
+  max-width: calc(var(--prl-measure) + 2 * var(--prl-space-9));
   justify-items: start;
   gap: var(--prl-space-4);
   padding: var(--prl-space-9);
@@ -1483,6 +1510,11 @@ p.prl-seat__status {
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-display-3);
   line-height: var(--prl-leading-snug);
+}
+
+/* A grid does not collapse margins, so the last paragraph's left the box 49px below and 33px above. */
+.prl-empty > :last-child {
+  margin-block-end: 0;
 }
 
 /** The markup also carries the word "error" and a glyph, so it survives forced colors. */
@@ -2638,11 +2670,11 @@ p.prl-seat__status {
   font-size: var(--prl-type-body-lg);
 }
 
-/** A quiet strip of in-page links. The rail makes it sticky (`play.css`). */
+/** A strip of in-page links. The rail makes it sticky (`play.css`); its 22rem holds the five on a line. */
 .prl-coach__jump-list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--prl-space-1) var(--prl-space-2);
+  gap: var(--prl-space-1) var(--prl-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2658,11 +2690,14 @@ p.prl-seat__status {
   min-height: var(--prl-space-9);
   padding: var(--prl-space-2) var(--prl-space-3);
   border-radius: var(--prl-radius-1);
-  color: var(--prl-text-secondary);
+  /* Inked as every other text link here: in secondary text with no underline they read as a caption. */
+  color: var(--prl-accent-text);
   font-size: var(--prl-type-label);
   font-weight: var(--prl-weight-medium);
   letter-spacing: var(--prl-tracking-label);
-  text-decoration: none;
+  text-decoration-line: underline;
+  text-decoration-color: var(--prl-accent-edge);
+  text-underline-offset: 0.2em;
 }
 
 .prl-coach__jump-link:hover {
@@ -2709,8 +2744,12 @@ p.prl-seat__status {
   gap: var(--prl-space-3);
 }
 
-/** Never absent. A bare percentage with no method is a bug. Monospaced because it labels a computation. */
-.prl-coach__method {
+/**
+ * Never absent: a bare percentage with no method is a bug. Monospaced because it labels a computation, and
+ * one rule for both chips, because the uncertainty note names the same method beside the same figure.
+ */
+.prl-coach__method,
+.prl-uncertainty__method {
   font-family: var(--prl-font-mono);
   letter-spacing: normal;
 }
@@ -3393,17 +3432,6 @@ td.prl-candidates__ev,
   margin: 0;
   font-size: var(--prl-type-body);
   font-weight: var(--prl-weight-semibold);
-}
-
-/** A `Chip`, so it takes the chip's wrapping and its corner. */
-.prl-uncertainty__method {
-  display: inline-block;
-  padding-inline: var(--prl-space-4);
-  border: 1px solid var(--prl-text-secondary);
-  color: var(--prl-text-secondary);
-  font-family: var(--prl-font-mono);
-  font-size: var(--prl-type-label);
-  font-weight: var(--prl-weight-medium);
 }
 
 .prl-uncertainty__summary {
