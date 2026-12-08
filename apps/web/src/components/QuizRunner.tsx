@@ -105,7 +105,7 @@ function verdictMarkAttributes(matched: boolean): { 'data-matched': string; 'dat
 
 // Multiple choice
 
-function MultipleChoice(props: {
+export function MultipleChoice(props: {
   readonly question: Extract<QuizQuestion, { kind: 'multipleChoice' }>;
   readonly answer: Answer | undefined;
   readonly server: QuizVerdict;
@@ -145,7 +145,7 @@ function MultipleChoice(props: {
             <div
               className="prl-learn-quiz__option"
               key={entry.key}
-              data-answered={answered ? 'true' : undefined}
+              data-picked={isChoice ? 'true' : undefined}
               data-lesson-answer={answered && isLessonAnswer ? 'true' : undefined}
             >
               <label className="prl-choice">
