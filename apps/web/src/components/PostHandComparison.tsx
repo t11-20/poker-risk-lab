@@ -300,18 +300,18 @@ function DecisionBlock({ decision }: { readonly decision: ComparedDecision }): R
         <section className="prl-stack prl-stack--tight">
           <h4>How this decision looked on the maths</h4>
           <div className="prl-legend-head__meta">
-            <Chip tone={BAND_TONE[quality.band]}>{BAND_WORD[quality.band]}</Chip>
+            <Chip
+              tone={BAND_TONE[quality.band]}
+              glyph={quality.band === 'consistent-with-analysis' ? '=' : '≠'}
+            >
+              {BAND_WORD[quality.band]}
+            </Chip>
           </div>
           <Metric
             decimals={EV_DECIMALS}
-            delta={{
-              value: quality.evGivenUp,
-              label: 'against the best action the analysis priced',
-              direction: quality.evGivenUp < 0 ? 'down' : 'flat',
-            }}
             format="units"
             label="Expected value given up"
-            note="Computed from the analysis above, before the run-out was known. It cannot move when the cards do."
+            note="Against the best action the analysis priced before the run-out was known. The cards that came next cannot change this figure."
             size="sm"
             value={quality.evGivenUp}
           />
@@ -420,18 +420,18 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
           tone="raised"
         >
           <div className="prl-legend-head__meta">
-            <Chip tone={BAND_TONE[decisionQuality.band]}>{BAND_WORD[decisionQuality.band]}</Chip>
+            <Chip
+              tone={BAND_TONE[decisionQuality.band]}
+              glyph={decisionQuality.band === 'consistent-with-analysis' ? '=' : '≠'}
+            >
+              {BAND_WORD[decisionQuality.band]}
+            </Chip>
           </div>
           <Metric
             decimals={EV_DECIMALS}
-            delta={{
-              value: decisionQuality.evGivenUp,
-              label: 'against the best the analysis priced at each point',
-              direction: decisionQuality.evGivenUp < 0 ? 'down' : 'flat',
-            }}
             format="units"
             label="Expected value given up"
-            note={bandScaleNote(bigBlind)}
+            note={`Against the best the analysis priced at each decision. ${bandScaleNote(bigBlind)}`}
             size="lg"
             value={decisionQuality.evGivenUp}
           />

@@ -195,8 +195,8 @@ function Verdict({
             {unpricedChip(judgement)}
           </Chip>
         ) : (
-          <Chip tone={consistent ? 'favourable' : 'caution'} glyph={consistent ? '=' : '≠'}>
-            {consistent ? 'consistent with the analysis' : 'not the line the analysis leans towards'}
+          <Chip tone={consistent ? 'accent' : 'caution'} glyph={consistent ? '=' : '≠'}>
+            {consistent ? 'Consistent with the analysis' : 'Not the line the analysis leans towards'}
           </Chip>
         )}
         <span className="prl-note">
