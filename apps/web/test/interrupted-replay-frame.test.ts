@@ -237,4 +237,22 @@ describe('the rendered terminal frame', () => {
     assert.equal(netRows(html), REVIEW_HAND_SHOWDOWN.seats.length);
     assert.doesNotMatch(html, new RegExp(NO_NET_FIGURES, 'u'));
   });
+
+  it('shows no equity tile, because nobody decided anything on it', () => {
+    for (const review of [REVIEW_HAND_SHOWDOWN, INTERRUPTED]) {
+      assert.doesNotMatch(renderAt(review, lastStep), /Your equity/u);
+    }
+  });
+
+  it("NEGATIVE CONTROL: an opponent's decision shows the equity tile with its reason", () => {
+    const html = renderAt(REVIEW_HAND_SHOWDOWN, (replay) => {
+      const step = replay.steps.find(
+        (candidate) => candidate.decision !== null && !candidate.isViewerDecision,
+      );
+      assert.ok(step !== undefined, 'the fixture has no opponent decision');
+      return step.index;
+    });
+    assert.match(html, /Your equity/u);
+    assert.match(html, /Computed for your own decisions only/u);
+  });
 });
