@@ -117,7 +117,7 @@ describe('a checked quiz answer (learn-03)', () => {
     const answer = rule(learnCss, '.prl-learn-quiz__option[data-lesson-answer="true"]');
     assert.match(answer, /border-color: var\(--prl-accent-edge\);/u);
     assert.match(answer, /outline: 1px solid var\(--prl-accent-edge\);/u);
-    assert.match(answer, /outline-offset: -2px;/u);
+    assert.match(answer, /outline-offset: calc\(-1 \* var\(--prl-space-1\)\);/u);
   });
 
   it('takes the accent edge off a pick that is not the lesson’s answer', () => {
