@@ -1,6 +1,5 @@
 /**
- * Round-3 play, record, review and age-check rules. The measurements behind them are in
- * `uiaudit-r3.json`; each assertion names the visible defect it guards.
+ * Round-3 play, record, review and age-check rules. Each assertion names the visible defect it guards.
  */
 
 import assert from 'node:assert/strict';
@@ -8,7 +7,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createElement, type ReactElement } from 'react';
 import { atRuleBodies, ruleValue as value } from '../../../packages/ui/test/support/css-math.ts';
+import { importPage, markup } from './page-render.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const uncommented = (path: string): string => readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -31,12 +32,26 @@ describe('the busted learner’s route back to units', () => {
     assert.match(record, /<Panel[^>]*id="reset-units"/u);
   });
 
-  it('offers the table after a reset, outside the polite status sentence', () => {
+  it('offers the table only after a real reset, outside the polite status sentence', async () => {
     const reset = source(join('app', 'record', 'UnitsReset.tsx'));
     assert.match(reset, /href="\/play"[^>]*>\s*Back to your table\s*<\//u);
-    const statusEnd = reset.indexOf('</p>');
+    const statusAt = reset.indexOf('role="status"');
+    const statusEnd = reset.indexOf('</p>', statusAt);
     const linkAt = reset.indexOf('Back to your table');
-    assert.ok(statusEnd >= 0 && linkAt > statusEnd, 'the action must not be part of role=status');
+    assert.ok(statusAt >= 0 && statusEnd > statusAt, 'the status paragraph itself must be found');
+    assert.ok(linkAt > statusEnd, 'the action must not be part of role=status');
+    assert.match(
+      reset,
+      /\{reset\.state === 'done' \? \(\s*<p className="prl-btn-row">\s*<Link[^>]*href="\/play"/u,
+      'the link must be guarded by the done state itself, not always shown or shown after a failure',
+    );
+
+    const { UnitsReset } = await importPage<{ UnitsReset: () => ReactElement }>(
+      '../src/app/record/UnitsReset.tsx',
+    );
+    const initial = markup(createElement(UnitsReset));
+    assert.match(initial, /role="status"/u);
+    assert.doesNotMatch(initial, /Back to your table/u);
   });
 });
 
