@@ -181,10 +181,13 @@
 .prl-lab-card:has(.prl-lab-card__link:focus-visible) {
   outline: var(--prl-focus-width) solid var(--prl-focus-color);
   outline-offset: var(--prl-focus-offset);
+  box-shadow: var(--prl-focus-ring);
 }
 
+/* The halo moves with the ring: left on the title it painted a solid slab behind the text. */
 .prl-lab-card__link:focus-visible {
   outline: none;
+  --prl-focus-ring: 0 0 transparent;
 }
 
 .prl-lab-shortcuts {
