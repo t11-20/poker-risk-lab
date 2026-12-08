@@ -147,13 +147,14 @@ describe('a legal page head at 1000px and wider', () => {
 
   // The sheets load in an order neither file controls, so the override has to win on specificity alone.
   it('outranks the shared two-column head it overrides', () => {
-    for (const [shared, property, wanted] of [
-      ['.prl-page-head', 'grid-template-columns', 'minmax(0, 1fr)'],
-      ['.prl-page-head__standfirst', 'grid-column', '1'],
+    // Only the legal pages' own rule competes; the age check's override in legal.css cannot reach them.
+    for (const [shared, own, property, wanted] of [
+      ['.prl-page-head', head, 'grid-template-columns', 'minmax(0, 1fr)'],
+      ['.prl-page-head__standfirst', standfirst, 'grid-column', '1'],
     ] as const) {
       const rivals = [
         ...setters(page, (selector) => selector === shared, property),
-        ...setters(legal, (selector) => selector.endsWith(` ${shared}`), property),
+        ...setters(legal, (selector) => selector === own, property),
       ].sort((a, b) => compare(b.specificity, a.specificity));
       assert.ok(rivals.length >= 2, `${shared}: a sweep of nothing is not a pass`);
       const [winner, next] = rivals;
