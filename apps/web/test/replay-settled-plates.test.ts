@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { HandReviewResponse } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
+import { plateStatuses } from '../../../packages/ui/test/support/plate-status.ts';
 import { REVIEW_HAND_FOLDED, REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { replayTableOutcome } from '../src/lib/hand-ending.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
@@ -22,29 +23,27 @@ const { HandReplay } = await importPage<{ HandReplay: (props: ReplayProps) => Re
   '../src/components/HandReplay.tsx',
 );
 
-/** Each plate's name with its status line, so the result panel's own net words cannot pass for them. */
+/** Each plate's name with its drawn status line, so the result panel's own net words cannot pass for them. */
 function plates(
   review: HandReviewResponse,
   step: (replay: ReplayProps['replay']) => number,
 ): Readonly<Record<string, string>> {
   const replay = buildHandReplay(review);
   const html = markup(createElement(HandReplay, { review, replay, initialStepIndex: step(replay) }));
-  const found = [
-    ...html.matchAll(/<p class="prl-seat__name">([^<]*)[\s\S]*?<p class="prl-seat__status"[^>]*>([^<]*)</gu),
-  ];
-  assert.equal(found.length, review.seats.length, 'every seat has a plate');
-  return Object.fromEntries(found.map((match) => [match[1] ?? '', match[2] ?? '']));
+  const found = plateStatuses(html);
+  assert.equal(found.size, review.seats.length, 'every seat has a plate');
+  return Object.fromEntries([...found].map(([name, line]) => [name, line.shown]));
 }
 
 const last = (replay: ReplayProps['replay']): number => replay.steps.length - 1;
-const NET_WORDS = /gained|lost|broke even/u;
+const NET_WORDS = /\bnet\b|gained|lost|broke even/u;
 
 describe('the replay’s settled plates', () => {
   it('say each seat still in its net, and folded for one that folded', () => {
     assert.deepEqual(plates(REVIEW_HAND_SHOWDOWN, last), {
       Ledger: 'folded',
-      Quartile: 'lost 755',
-      You: 'gained 765',
+      Quartile: 'net -755',
+      You: 'net +765',
     });
   });
 
@@ -52,7 +51,7 @@ describe('the replay’s settled plates', () => {
     assert.deepEqual(plates(REVIEW_HAND_FOLDED, last), {
       Ledger: 'folded',
       Quartile: 'folded',
-      You: 'gained 30',
+      You: 'net +30',
     });
   });
 
@@ -65,7 +64,7 @@ describe('the replay’s settled plates', () => {
         .map((seat) => (seat.displayName === 'Quartile' ? { ...seat, net: 0 } : seat)),
     };
     assert.notEqual(reordered.seats[0]?.seat, 0, 'the first listed seat is not chair 0');
-    assert.deepEqual(plates(reordered, last), { Ledger: 'folded', Quartile: 'broke even', You: 'gained 765' });
+    assert.deepEqual(plates(reordered, last), { Ledger: 'folded', Quartile: 'net 0', You: 'net +765' });
   });
 
   it('say no net on a frame before the end', () => {

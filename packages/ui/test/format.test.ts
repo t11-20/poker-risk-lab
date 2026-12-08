@@ -15,6 +15,7 @@ import {
   formatOdds,
   formatPercent,
   formatPoints,
+  formatSignedChips,
   formatSignedUnits,
   formatUnits,
   NOT_AVAILABLE,
@@ -130,6 +131,15 @@ describe('formatUnits', () => {
 
   it('returns the marker with no unit word when there is no figure', () => {
     assert.equal(formatUnits(Number.NaN), NOT_AVAILABLE);
+  });
+});
+
+describe('formatSignedChips', () => {
+  it('is formatSignedUnits without the unit word: grouped, ASCII signs, zero unsigned', () => {
+    assert.equal(formatSignedChips(1505), '+1,505');
+    assert.equal(formatSignedChips(-600), '-600');
+    assert.deepEqual([formatSignedChips(0), formatSignedChips(-0), formatSignedChips(-0.4)], ['0', '0', '0']);
+    assert.equal(formatSignedChips(Number.NaN), NOT_AVAILABLE);
   });
 });
 

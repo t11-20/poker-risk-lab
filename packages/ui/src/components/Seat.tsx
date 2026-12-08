@@ -5,7 +5,7 @@
  * 2. The seat to act has three cues (a second outline, the words "to act", the turn ring), so each
  *    survives forced colors or reduced motion removing another.
  * 3. On `complete` the status is past tense, because the engine still sends last statuses after the pot
- *    is awarded, and a seat still in says its net ("gained 605") when the caller knows it.
+ *    is awarded, and a seat still in says its net ("net +605") when the caller knows it.
  *    `showdown` is not settled. "All in" is said on the status line, never as a badge.
  * 4. Folded seats swap the outline and the ink, never the opacity, which would take a 4.5:1 label under
  *    the floor.
@@ -18,7 +18,7 @@
 import type { ReactElement } from 'react';
 import { cx } from '../cx.ts';
 import { formatChips } from '../format.ts';
-import { netText } from '../net-words.ts';
+import { plateNet } from '../net-words.ts';
 import type { SeatStatus, SeatView, Street } from '../view-types.ts';
 import { CardRow } from './CardRow.tsx';
 import { type TurnClock, TurnTimer } from './TurnTimer.tsx';
@@ -92,14 +92,13 @@ export function seatSlot(index: number, count: number): SeatSlot {
   return SLOTS_BY_COUNT[count]?.[index] ?? SLOTS_BY_COUNT[6]?.[index] ?? 'top';
 }
 
-function statusLine(
-  status: SeatStatus,
-  settled: boolean,
-  lastAction: string | null,
-  net: number | null,
-): string {
+/** The net a settled seat still in says instead of its status, or null. */
+function shownNet(status: SeatStatus, settled: boolean, net: number | null): number | null {
   // A folded seat lost what it put in before folding, which "folded" already says.
-  if (settled && net !== null && (status === 'active' || status === 'allIn')) return netText(net);
+  return settled && net !== null && (status === 'active' || status === 'allIn') ? net : null;
+}
+
+function statusLine(status: SeatStatus, settled: boolean, lastAction: string | null): string {
   if (settled) return SETTLED_STATUS_TEXT[status];
   return lastAction !== null && status !== 'sittingOut' ? lastAction : STATUS_TEXT[status];
 }
@@ -109,8 +108,8 @@ function statusLine(
  * The chips are added unless the action already names them, so no live seat's commitment is dropped.
  * One shared line, because a seat box has no height for a separate row.
  */
-function seatLine(seat: SeatView, settled: boolean, lastAction: string | null, net: number | null): string {
-  const status = statusLine(seat.status, settled, lastAction, net);
+function seatLine(seat: SeatView, settled: boolean, lastAction: string | null): string {
+  const status = statusLine(seat.status, settled, lastAction);
   // Settled chips are in the winners' stacks, and a figure beside "went all in" read as a stake still out.
   if (settled || seat.committedThisStreet <= 0) return status;
   const amount = formatChips(seat.committedThisStreet);
@@ -132,6 +131,17 @@ function StatusLine({ text }: { readonly text: string }): ReactElement {
     </p>
   ) : (
     <p className="prl-seat__status">{text}</p>
+  );
+}
+
+/** The sign is drawn and the unit is spoken: the plate's figures are chips, a reader hears what kind. */
+function NetLine({ net }: { readonly net: number }): ReactElement {
+  const { shown, spoken } = plateNet(net);
+  return (
+    <p className="prl-seat__status">
+      <span aria-hidden="true">{shown}</span>
+      <span className="prl-visually-hidden">{spoken}</span>
+    </p>
   );
 }
 
@@ -188,7 +198,8 @@ export function Seat(props: SeatProps): ReactElement {
 
   const Tag = as;
   const settled = isSettled(street);
-  const status = seatLine(seat, settled, lastAction, net);
+  const status = seatLine(seat, settled, lastAction);
+  const settledNet = shownNet(seat.status, settled, net);
   const holeCards = seat.holeCards;
 
   /** The seat-level mark for a seat holding ringed cards. Not `--won`: review marks cards for other reasons. */
@@ -254,7 +265,7 @@ export function Seat(props: SeatProps): ReactElement {
           </div>
         </dl>
 
-        <StatusLine text={status} />
+        {settledNet === null ? <StatusLine text={status} /> : <NetLine net={settledNet} />}
       </div>
 
       {seat.isSelf ? hole : null}

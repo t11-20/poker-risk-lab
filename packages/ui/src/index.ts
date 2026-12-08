@@ -140,7 +140,7 @@ export {
   useReveal,
   watchForReveal,
 } from './motion/index.ts';
-export { type NetBySeat, netText, netWord } from './net-words.ts';
+export { type NetBySeat, netWord } from './net-words.ts';
 // The render-boundary guards are exported so `apps/web` never keeps a second, drifting copy.
 export { ALREADY_AHEAD_EQUITY, countsAsOuts } from './outs-count.ts';
 export {

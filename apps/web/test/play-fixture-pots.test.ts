@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { ReactElement } from 'react';
+import { plateStatuses, shownByName } from '../../../packages/ui/test/support/plate-status.ts';
 import { importPage, markup } from './page-render.ts';
 
 // The literals are read as text; values the fixture computes are loaded through `importPage`.
@@ -160,18 +161,15 @@ describe('the completed-hand fixture tells its plates each seat’s net', () => 
       default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
     }>('../src/app/play/page.tsx');
     const html = markup(await PlayPage({ searchParams: Promise.resolve({ state: 'complete' }) }));
-    const plates = [
-      ...html.matchAll(
-        /<p class="prl-seat__name">([^<]*)[\s\S]*?<p class="prl-seat__status"[^>]*>([^<]*)</gu,
-      ),
-    ].map((match) => [match[1], match[2]]);
-    assert.deepEqual(Object.fromEntries(plates), {
+    assert.deepEqual(shownByName(html), {
       'Tight-passive bot': 'folded',
       'Loose-aggressive bot': 'folded',
-      'Balanced bot': 'broke even',
-      'Calling-station bot': 'lost 600',
+      'Balanced bot': 'net 0',
+      'Calling-station bot': 'net -600',
       'Nit bot': 'folded',
-      You: 'gained 605',
+      You: 'net +605',
     });
+    // Beside "side pot, 600 units: the balanced bot", only the word net says why this one reads 0.
+    assert.equal(plateStatuses(html).get('Balanced bot')?.spoken, 'net result of this hand, 0 units');
   });
 });

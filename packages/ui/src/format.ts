@@ -102,15 +102,18 @@ export function formatUnits(units: number, options: UnitsOptions = {}): string {
 }
 
 /** Zero is unsigned, because `+0` reads as a win. The sign alone tells gain from loss, without colour. */
-export function formatSignedUnits(delta: number, options: UnitsOptions = {}): string {
+export function formatSignedChips(delta: number, options: UnitsOptions = {}): string {
   assertNumber(delta, 'delta');
   if (!isRenderable(delta)) return NOT_AVAILABLE;
-  const decimals = options.decimals ?? 0;
-  const body = formatFixed(delta, decimals);
-  const numeric = Number(body.replace(/,/g, ''));
-  const isOne = Math.abs(numeric) === 1;
-  const sign = numeric > 0 ? '+' : '';
-  return `${sign}${body} ${isOne ? 'unit' : 'units'}`;
+  const body = formatFixed(delta, options.decimals ?? 0);
+  return Number(body.replace(/,/g, '')) > 0 ? `+${body}` : body;
+}
+
+export function formatSignedUnits(delta: number, options: UnitsOptions = {}): string {
+  const body = formatSignedChips(delta, options);
+  if (body === NOT_AVAILABLE) return body;
+  const isOne = Math.abs(Number(body.replace(/,/g, ''))) === 1;
+  return `${body} ${isOne ? 'unit' : 'units'}`;
 }
 
 /**
