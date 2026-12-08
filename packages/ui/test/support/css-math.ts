@@ -1,5 +1,5 @@
 /**
- * Enough of a stylesheet for the CSS tests: a selector's declarations, media blocks, a transform's
+ * Enough of a stylesheet for the CSS tests: a selector's declarations, conditional blocks, a transform's
  * arguments, and the CSS math in them. Anything it cannot read throws rather than guesses.
  */
 
@@ -19,38 +19,82 @@ export function declarationsOf(sheet: string, ...selectors: readonly string[]): 
   return found;
 }
 
-/** Each `@media` block in source order: its prelude, its body, and where the whole block starts and ends. */
-export function mediaBlocks(sheet: string): { prelude: string; body: string; start: number; end: number }[] {
-  const blocks: { prelude: string; body: string; start: number; end: number }[] = [];
-  for (let start = sheet.indexOf('@media'); start >= 0; start = sheet.indexOf('@media', start + 1)) {
-    const open = sheet.indexOf('{', start);
-    let depth = 1;
+export interface ConditionalBlock {
+  /** A media query's bare prelude, or `@container …` / `@supports …` in full. */
+  readonly condition: string;
+  readonly prelude: string;
+  readonly body: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+const CONDITIONAL = new Set(['media', 'container', 'supports']);
+/** At-rules that hold no style rule for an element, so leaving them out changes no cascade. */
+const INERT = new Set(['keyframes', 'font-face', 'property', 'counter-style', 'page']);
+
+/**
+ * Each top-level conditional group in source order. Any other at-rule with a block throws, because
+ * `@layer` or `@scope` would change the cascade in a way `declarationsOf` does not model.
+ */
+export function conditionalBlocks(sheet: string): ConditionalBlock[] {
+  const blocks: ConditionalBlock[] = [];
+  let depth = 0;
+  for (let at = 0; at < sheet.length; at += 1) {
+    if (sheet[at] === '{') depth += 1;
+    if (sheet[at] === '}') depth -= 1;
+    if (sheet[at] !== '@' || depth !== 0) continue;
+    const keyword = /^@([a-z-]+)/u.exec(sheet.slice(at))?.[1] ?? '';
+    const open = sheet.indexOf('{', at);
+    const semicolon = sheet.indexOf(';', at);
+    if (open < 0 || (semicolon >= 0 && semicolon < open)) continue;
+    let level = 1;
     let end = open + 1;
-    for (; end < sheet.length && depth > 0; end += 1) {
-      if (sheet[end] === '{') depth += 1;
-      if (sheet[end] === '}') depth -= 1;
+    for (; end < sheet.length && level > 0; end += 1) {
+      if (sheet[end] === '{') level += 1;
+      if (sheet[end] === '}') level -= 1;
     }
-    if (depth !== 0) throw new Error(`${sheet.slice(start, open)} is never closed`);
-    blocks.push({
-      prelude: sheet.slice(start + 6, open).trim(),
-      body: sheet.slice(open + 1, end - 1),
-      start,
-      end,
-    });
-    start = end - 1;
+    if (level !== 0) throw new Error(`${sheet.slice(at, open)} is never closed`);
+    if (CONDITIONAL.has(keyword)) {
+      const prelude = sheet.slice(at + keyword.length + 1, open).trim();
+      const condition = keyword === 'media' ? prelude : `@${keyword} ${prelude}`;
+      blocks.push({ condition, prelude, body: sheet.slice(open + 1, end - 1), start: at, end });
+    } else if (INERT.has(keyword)) {
+      blocks.push({ condition: `@${keyword}`, prelude: '', body: '', start: at, end });
+    } else {
+      throw new Error(`cannot read @${keyword}`);
+    }
+    at = end - 1;
   }
   return blocks;
 }
 
+/** Each top-level `@media` block in source order: its prelude, its body, and where the block sits. */
+export function mediaBlocks(sheet: string): ConditionalBlock[] {
+  return conditionalBlocks(sheet).filter((block) => block.condition === block.prelude);
+}
+
+/** Every condition a rule in `sheet` can sit under, nested ones included, each once. */
+export function conditionsOf(sheet: string): string[] {
+  const found = new Set<string>();
+  for (const block of conditionalBlocks(sheet)) {
+    if (block.body === '') continue;
+    found.add(block.condition);
+    for (const inner of conditionsOf(block.body)) found.add(inner);
+  }
+  return [...found];
+}
+
 /**
- * The sheet as it cascades when exactly the `applying` media queries match: their bodies stay where the
- * block sat, so source order still decides between rules of equal specificity, and every other block goes.
+ * The sheet as it cascades when exactly the `applying` conditions hold: their bodies stay where the
+ * block sat, so source order still decides between rules of equal specificity, and every other block
+ * goes, a container or feature query as much as a media query.
  */
 export function withMedia(sheet: string, ...applying: readonly string[]): string {
   let out = '';
   let at = 0;
-  for (const block of mediaBlocks(sheet)) {
-    out += sheet.slice(at, block.start) + (applying.includes(block.prelude) ? block.body : '');
+  for (const block of conditionalBlocks(sheet)) {
+    const body = applying.includes(block.condition) ? withMedia(block.body, ...applying) : '';
+    out += sheet.slice(at, block.start) + body;
     at = block.end;
   }
   return out + sheet.slice(at);

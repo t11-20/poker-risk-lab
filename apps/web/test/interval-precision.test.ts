@@ -1,6 +1,7 @@
 /**
- * A sampled figure's interval is printed at the Coach's two decimals wherever it appears, in a figure or
- * in prose. Pages printed `± 0.9 points` beside `± 0.90 points`, and `1.0-point interval` beside `± 1.00 point`.
+ * A sampled figure's interval is printed at the Coach's two decimals wherever it appears, in a figure
+ * or in prose. Pages printed `± 0.9 points` beside `± 0.90 points`, and `1.0-point interval` beside
+ * `± 1.00 point`.
  */
 
 import assert from 'node:assert/strict';

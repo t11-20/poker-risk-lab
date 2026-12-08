@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { declarationsOf, mediaBlocks, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import { conditionsOf, declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 
 const sheet = (name: string): string =>
   readFileSync(new URL(`../src/styles/${name}.css`, import.meta.url), 'utf8').replace(
@@ -14,9 +14,9 @@ const sheet = (name: string): string =>
     '',
   );
 
-/** The rules that apply at every width, `selector`'s declarations among them, later ones winning. */
-function declarations(css: string, selector: string, ...media: readonly string[]): Map<string, string> {
-  const found = declarationsOf(withMedia(css, ...media), selector);
+/** `selector`'s declarations when exactly `conditions` hold, none meaning every width; later ones win. */
+function declarations(css: string, selector: string, ...conditions: readonly string[]): Map<string, string> {
+  const found = declarationsOf(withMedia(css, ...conditions), selector);
   assert.ok(found.size > 0, `no rule for ${selector}`);
   return found;
 }
@@ -40,8 +40,12 @@ describe('card titles across the Lab family', () => {
 describe('the quiz question', () => {
   it('sits one step under its panel title at every width, not above it', () => {
     const learn = sheet('learn');
-    const queries = [...new Set(mediaBlocks(learn).map((block) => block.prelude))];
-    assert.ok(queries.length > 0, 'learn.css has no media queries to read');
+    const queries = conditionsOf(learn);
+    assert.ok(queries.length > 0, 'learn.css has no conditions to read');
+    assert.ok(
+      queries.some((query) => query.startsWith('@container')),
+      'read no container query, so a container-scoped override would go unseen',
+    );
     for (const query of [undefined, ...queries]) {
       const heading = declarations(
         learn,
