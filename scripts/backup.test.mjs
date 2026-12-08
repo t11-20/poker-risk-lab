@@ -1325,7 +1325,9 @@ describe('prune archive ownership', () => {
         const [older, newer] = createPrunePair(box);
         const keptDump = newer.files.find((file) => file.payload === 'database');
         await writePruneManifest(box, { ...older, files: [...older.files, keptDump] });
-        await assertPruneRefused(box, older, keptDump.name, `kept backup ${newer.id}`, flags);
+        const verdict = await assertPruneRefused(box, older, keptDump.name, `kept backup ${newer.id}`, flags);
+        assert.match(verdict, /confirm which backup owns each file/);
+        assert.doesNotMatch(verdict, /changed outside this tool/);
 
         if (flags.includes('--apply')) {
           await writePruneManifest(box, older);
