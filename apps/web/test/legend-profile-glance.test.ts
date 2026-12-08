@@ -115,7 +115,7 @@ describe('the profile glance', () => {
     );
   });
 
-  it('three-up, the lists start on one shared row, with nothing between heading and list (REGRESSION)', () => {
+  it('three-up, the lists start on one shared row (REGRESSION)', () => {
     assert.match(
       media('min-width: 80em'),
       /\.prl-legend-trio > \.prl-legend-section \{\s*grid-row: span 2;\s*grid-template-rows: subgrid;/u,

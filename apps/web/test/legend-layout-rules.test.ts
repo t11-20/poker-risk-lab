@@ -165,7 +165,7 @@ describe('legends layout rules', () => {
     assert.match(postHand, /<span className="prl-legend-action__none">Not the model's decision<\/span>/u);
   });
 
-  it('side by side, the hand-review outcome panels hug their content and the wall spans the row (REGRESSION)', () => {
+  it('side by side, outcome panels hug their content and the wall spans the row (REGRESSION)', () => {
     const wide =
       /@media \(min-width: 56\.25em\) \{\s*\.prl-legend-outcome \{([^}]*)\}\s*\.prl-legend-outcome__wall \{([^}]*)\}/u.exec(
         css,

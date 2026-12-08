@@ -11,8 +11,8 @@
   --prl-measure-display: 22ch;
 }
 
-/* Page opener. The grid gap is the tight eyebrow-to-title value and the standfirst adds its own
-   margin, because proximity is what groups the eyebrow with the title. */
+/* Page opener. Tight spacing groups the eyebrow with the title (the grid gap plus the eyebrow's
+   margin), and the standfirst adds its own margin. */
 
 .prl-page-head {
   display: grid;
@@ -74,8 +74,8 @@
     grid-column: 2;
     grid-row: 1 / span 6;
     align-self: start;
-    /* One eyebrow line down, level with the title. */
-    margin-block-start: var(--prl-space-8);
+    /* One eyebrow line and its 12px down, level with the title. */
+    margin-block-start: var(--prl-space-9);
   }
 }
 
