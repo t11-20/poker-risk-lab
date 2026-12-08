@@ -3,8 +3,8 @@ import { it } from 'node:test';
 import { lessonById } from '@prl/content';
 import { createElement, type ReactElement } from 'react';
 import { declarationsOf } from '../../../packages/ui/test/support/css-math.ts';
-import { importPage, markup } from './page-render.ts';
 import { styles } from './learn-shell-r3-support.ts';
+import { importPage, markup } from './page-render.ts';
 
 it('shows outs figures once while keeping the cards and card-by-card notes', async () => {
   const { LiveCalculation } = await importPage<{
