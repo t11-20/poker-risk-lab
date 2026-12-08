@@ -8,6 +8,7 @@
 
 import { API_PATHS, type ResetUnitsResponse } from '@prl/contracts';
 import { Button, formatUnits } from '@prl/ui';
+import Link from 'next/link';
 import { type ReactElement, useState } from 'react';
 import { apiSend, fetchSession, safeFetch } from '@/lib/api.ts';
 
@@ -69,6 +70,13 @@ export function UnitsReset(): ReactElement {
             ? reset.message
             : ''}
       </p>
+      {reset.state === 'done' ? (
+        <p className="prl-btn-row">
+          <Link className="prl-btn prl-btn--secondary prl-btn--sm" href="/play">
+            Back to your table
+          </Link>
+        </p>
+      ) : null}
     </div>
   );
 }

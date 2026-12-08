@@ -87,16 +87,14 @@ const STATUS_LEDE: Readonly<Record<TableSocketStatus, string>> = {
   closed: 'Not connected.',
 };
 
-/**
- * `idle` is not `loading`. Before the first press nothing is on its way, so a skeleton would never
- * resolve. `complete` also covers the gap between hands, where the server sends `view: null` and the
- * finished hand stays on screen.
- */
-function stageStatusOf(live: LiveTableModel): TableStageStatus {
+export function stageStatusOf(
+  live: Pick<LiveTableModel, 'closed' | 'phase' | 'status' | 'table'>,
+): TableStageStatus {
   if (live.closed !== null && !live.closed.retryable) return 'error';
   if (live.phase === 'failed') return 'error';
   if (live.phase === 'idle') return 'idle';
-  if (live.table.view === null) return live.status === 'live' ? 'ready' : 'loading';
+  // A welcome opens the transport. Only a state frame can confirm there is no hand yet.
+  if (live.table.view === null) return live.table.revision > 0 ? 'undealt' : 'loading';
   if (live.table.betweenHands || live.table.view.street === 'complete') return 'complete';
   return 'ready';
 }
@@ -155,6 +153,8 @@ function hintSentence(live: LiveTableModel): string {
       ? 'Every seat is taken.'
       : `Seat ${String(live.readerSeat + 1)} is open — take it to join.`;
   }
+  if (live.table.revision === 0 && live.table.view === null) return 'Loading the table…';
+  if (live.table.view === null) return 'No hand has been dealt yet.';
   if (live.table.betweenHands) {
     return 'Between hands. Deal when ready.';
   }
@@ -216,7 +216,7 @@ function ConnectionNotices({ live }: ConnectionPanelProps): ReactElement {
             amount to play on.
           </p>
           <p>
-            <Link href="/record">Reset your units on your record page</Link>
+            <Link href="/record#reset-units">Reset your units on your record page</Link>
           </p>
           <p>
             This notice goes once the table shows units at your seat. If it is still here after a reset, stand
@@ -243,6 +243,7 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
   return [
     live.phase,
     live.status ?? 'none',
+    live.table.revision > 0 ? 'snapshot' : 'no-snapshot',
     live.closed?.action ?? 'none',
     live.table.seat !== null ? 'seated' : 'standing',
     live.readerSeat === null ? 'full' : 'free',
@@ -257,7 +258,7 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
 
 function dealNextOf(live: LiveTableModel): ReturnType<typeof dealNextState> {
   return dealNextState({
-    live: live.status === 'live',
+    live: live.status === 'live' && live.table.revision > 0,
     dealingIn: live.dealingIn,
     seated: live.table.seat !== null,
     betweenHands: live.table.betweenHands,
@@ -278,7 +279,7 @@ function ConnectionControls({
   const { phase, closed, table } = live;
   const isLive = live.status === 'live';
   const seated = table.seat !== null;
-  const manual = isLive && !live.dealingIn;
+  const manual = isLive && table.revision > 0 && !live.dealingIn;
   const deal = dealNextOf(live);
 
   const signature = controlsSignature(live);
@@ -323,7 +324,7 @@ function ConnectionControls({
 
         {deal === null ? null : (
           <Button variant="primary" onClick={live.deal} disabled={deal.disabled}>
-            Deal the next hand
+            {table.view === null ? 'Deal the first hand' : 'Deal the next hand'}
           </Button>
         )}
 
@@ -661,7 +662,7 @@ function OutOfUnitsAtTheTable(): ReactElement {
         practice counters: reset them to the starting amount to play on.
       </p>
       <p>
-        <Link href="/record">Reset your units on your record page</Link>
+        <Link href="/record#reset-units">Reset your units on your record page</Link>
       </p>
     </Callout>
   );
@@ -848,7 +849,7 @@ export function LiveTable({
         decisionRef={decisionRef}
         {...(live.outOfUnits ? { decisionNotice: <OutOfUnitsAtTheTable /> } : {})}
         {...(deal === null ? {} : { dealNext: { onDeal: live.deal, disabled: deal.disabled } })}
-        idleMessage={IDLE_TABLE_MESSAGE}
+        idleMessage={status === 'undealt' ? undealtMessage(live) : IDLE_TABLE_MESSAGE}
         {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
         {...(status === 'complete' ? { reviewHref: reviewHrefFor(table.view) } : {})}
         {...(highlighted.length === 0
@@ -866,4 +867,11 @@ export function LiveTable({
       />
     </>
   );
+}
+
+function undealtMessage(live: LiveTableModel): string {
+  if (live.outOfUnits) return 'Reset your units to be dealt in.';
+  if (live.table.seat !== null) return 'Deal the first hand when ready.';
+  if (live.readerSeat !== null) return 'Take a seat to be dealt in.';
+  return 'All seats are taken. You can watch once a hand is dealt.';
 }

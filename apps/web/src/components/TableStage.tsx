@@ -59,8 +59,8 @@ import { spokenDecision } from '@/lib/use-live-table.ts';
 const SWIPE_SLOP_PX = 6;
 const SWIPE_COMMIT_PX = 28;
 
-/** `idle` means nothing has been asked for. It must never render as `loading` (see `IdleTable`). */
-export type TableStageStatus = 'idle' | 'loading' | 'ready' | 'error' | 'complete';
+/** `idle` is the lobby. `undealt` is an open table before its first hand. */
+export type TableStageStatus = 'idle' | 'loading' | 'undealt' | 'ready' | 'error' | 'complete';
 
 /**
  * A decision the caller sent, and what became of it. Only meaningful alongside `onAct`.
@@ -91,7 +91,7 @@ export interface TableStageProps {
   readonly netBySeat?: NetBySeat;
   readonly summary?: readonly string[];
   readonly errorMessage?: string;
-  /** What the reader's first press will do, shown in the `idle` status. */
+  /** What the reader can do before there is a hand to show. */
   readonly idleMessage?: string;
   /** Omit for the fixture path. Acting then disables the controls and says nothing was sent. */
   readonly onAct?: (action: TableAction) => void;
@@ -124,18 +124,24 @@ function StageSkeleton(): ReactElement {
 }
 
 /** The table before anybody asked for one. An empty state, not a skeleton, since nothing is loading. */
-function IdleTable({ message }: { readonly message: string | undefined }): ReactElement {
+function IdleTable({
+  message,
+  undealt,
+}: {
+  readonly message: string | undefined;
+  readonly undealt: boolean;
+}): ReactElement {
   return (
     <div className="prl-play__idle">
       <div aria-hidden="true" className="prl-play__idle-table">
         {IDLE_SEATS.map((seat) => (
           <span className="prl-play__idle-seat" data-seat={seat} key={seat}>
-            {seat === 'you' ? 'You' : null}
+            {seat === 'you' && !undealt ? 'You' : null}
           </span>
         ))}
       </div>
       <div className="prl-play__idle-text">
-        <p className="prl-play__idle-title">No table yet</p>
+        <p className="prl-play__idle-title">{undealt ? 'No hand dealt yet' : 'No table yet'}</p>
         <p>{message ?? 'Nothing has been dealt yet.'}</p>
       </div>
     </div>
@@ -272,7 +278,9 @@ function TableRegion(props: TableRegionProps): ReactElement {
         {announcement}
       </div>
 
-      {status === 'idle' ? <IdleTable message={idleMessage} /> : null}
+      {status === 'idle' || status === 'undealt' ? (
+        <IdleTable message={idleMessage} undealt={status === 'undealt'} />
+      ) : null}
       {status === 'loading' ? <StageSkeleton /> : null}
 
       {/*
@@ -446,7 +454,7 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
 
       {view === null ? null : <HeroReadout view={view} />}
 
-      {view === null ? (
+      {status === 'undealt' ? null : view === null ? (
         <p className="prl-play__decision-idle">
           {NO_VIEW_LINE[status === 'error' || status === 'idle' ? status : 'waiting']}
         </p>

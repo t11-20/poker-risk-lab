@@ -18,7 +18,7 @@ import type { TurnClock } from '@prl/ui';
 import { type NetBySeat, type PlayerView, parseCardText } from '@prl/ui';
 
 /** Which fixture a request asked for. `decision` is the default and the interesting one. */
-export const TABLE_STATES = ['decision', 'loading', 'error', 'complete'] as const;
+export const TABLE_STATES = ['decision', 'loading', 'error', 'complete', 'undealt'] as const;
 export type TableStateName = (typeof TABLE_STATES)[number];
 
 export function isTableStateName(value: unknown): value is TableStateName {

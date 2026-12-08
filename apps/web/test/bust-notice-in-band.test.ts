@@ -39,7 +39,7 @@ describe('the out-of-units notice is where the reader is looking', () => {
   it('says the reader is out, and links to the reset', () => {
     const words = bandNotice(read('app', 'play', 'LiveTable.tsx'));
     assert.match(words, /title="You are out of units"/u);
-    assert.match(words, /<Link href="\/record">Reset your units on your record page<\/Link>/u);
+    assert.match(words, /<Link href="\/record#reset-units">Reset your units on your record page<\/Link>/u);
   });
 
   it('is not a live region: the bust was narrated as it happened, and an alert would say it twice', () => {

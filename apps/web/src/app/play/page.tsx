@@ -55,6 +55,7 @@ const STATE_LEDE: Readonly<Record<TableStateName, string>> = {
   decision: 'A fixed flop decision priced by the Coach: equity, pot odds, and expected value.',
   loading: 'Waiting for the table. The blocks below match the size of the content that replaces them.',
   error: 'The table is unreachable. Nothing was staked and nothing was sent.',
+  undealt: 'An open table before its first hand: the felt is present, with the next step stated.',
   complete:
     'The hand is over, with three hands shown and the pot split into two layers. There is no decision ' +
     'left for the Coach to price; the useful feedback is in the hand’s review, not in the result.',
@@ -76,6 +77,7 @@ function stagePropsFor(state: TableStateName): {
 } {
   if (state === 'loading') return { status: 'loading', view: null, report: null };
   if (state === 'error') return { status: 'error', view: null, report: null };
+  if (state === 'undealt') return { status: 'undealt', view: null, report: null };
   if (state === 'complete') {
     return { status: 'complete', view: COMPLETED_HAND_VIEW, report: null };
   }
@@ -180,6 +182,7 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
             }
           : {})}
         {...(state === 'error' ? { errorMessage: TABLE_ERROR_MESSAGE } : {})}
+        {...(state === 'undealt' ? { idleMessage: 'Take a seat to be dealt in.' } : {})}
       />
 
       <details className="prl-disclose">
