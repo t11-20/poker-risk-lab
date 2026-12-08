@@ -1194,10 +1194,7 @@
   background-color: var(--prl-surface-panel);
 }
 
-/**
- * Six shared rows, as the profile cards: a name that wraps no longer drops one column's rows 4px and
- * ends its disclaimer 96px short. `6` is the column's child count in `compare/page.tsx`.
- */
+/* Share one row per child so wrapped names and different disclaimer heights stay aligned. */
 .prl-legend-columns > .prl-legend-column {
   grid-row: span 6;
   grid-template-rows: subgrid;

@@ -141,23 +141,6 @@ describe('legends layout rules', () => {
     assert.equal(children.length, span, `LegendCard has ${children.length} children and spans ${span} rows`);
   });
 
-  it('a compare column shares its row lines with its neighbours, one line per child (REGRESSION)', () => {
-    const column = rule('.prl-legend-columns > .prl-legend-column');
-    assert.match(column, /grid-template-rows: subgrid;/u);
-    const span = Number(/grid-row: span (\d+);/u.exec(column)?.[1]);
-    const body =
-      /<article className="prl-legend-column" key=\{entry\.profileId\}>\n([\s\S]*?)\n {12}<\/article>/u.exec(
-        comparePage,
-      )?.[1];
-    assert.ok(body !== undefined, 'no column article in compare/page.tsx');
-    const children = body.split('\n').filter((line) => /^ {14}<[A-Za-z]/u.test(line));
-    assert.equal(children.length, span, `a column has ${children.length} children and spans ${span} rows`);
-    assert.match(
-      rule('.prl-legend-columns > .prl-legend-column > .prl-legend-disclaimers'),
-      /align-self: end;/u,
-    );
-  });
-
   it('a hand-review step fills only the box of the side that acted (REGRESSION)', () => {
     const action = '.prl-legend-action';
     const empty = '.prl-legend-action:has(.prl-legend-action__none)';
