@@ -15,9 +15,14 @@ const read = (path: string, ...conditions: readonly string[]): string => withMed
 const components = read('../../../packages/ui/src/styles/components.css');
 const tokens = read('../../../packages/ui/src/styles/tokens.css');
 const learn = read('../src/styles/learn.css');
-const nav = read('../src/styles/nav.css');
 /** The bar from 20em: every width at 100% text, and 640px and up at 200%. */
 const navFrom20em = read('../src/styles/nav.css', '(min-width: 20em)');
+const oneRowNav = read(
+  '../src/styles/nav.css',
+  '(min-width: 20em)',
+  '(22.5em <= width < 25.75em), (min-width: 53.75em)',
+);
+const narrowNav = read('../src/styles/nav.css', '(width < 20em)');
 
 /** The root tokens with rem resolved against `root` px, so a length comes out in px. */
 function tokensAt(root: number, bar = navFrom20em): Map<string, string> {
@@ -53,12 +58,50 @@ describe('a control at 200% text', () => {
     });
   }
 
+  it('lets the padded onboarding keys wrap instead of widening the page', () => {
+    assert.equal(declarationsOf(learn, '.prl-learn-onboarding__steps').get('flex-wrap'), 'wrap');
+  });
+
   it('a header pill is 44px at 100% and as tall as a one-line button at 200%', () => {
     assert.equal(px('var(--prl-pill-h)', 16), 44);
     assert.equal(px('var(--prl-pill-h)', 32).toFixed(1), buttonHeight(32).toFixed(1));
   });
 
   it('a header pill stays 44px below 20em, where the bar wraps and a taller pill costs a row', () => {
-    assert.equal(px('var(--prl-pill-h)', 32, nav), 44);
+    assert.equal(px('var(--prl-pill-h)', 32, narrowNav), 44);
   });
+});
+
+describe('scroll padding follows the sticky header at large text sizes', () => {
+  for (const [rows, bar] of [
+    [1, oneRowNav],
+    [2, navFrom20em],
+  ] as const) {
+    it(`counts the grown pills in the ${rows}-row header and its scroll padding`, () => {
+      const root = 32;
+      const expectedHeight =
+        rows * buttonHeight(root) +
+        2 * px('var(--prl-pillbar-pad-block)', root, bar) +
+        (rows - 1) * px('var(--prl-space-4)', root, bar);
+      assert.equal(px('var(--prl-pillbar-h)', root, bar).toFixed(1), expectedHeight.toFixed(1));
+      const scrollPad = declarationsOf(bar, ':root').get('scroll-padding-block-start');
+      assert.ok(scrollPad);
+      assert.equal(
+        px(scrollPad, root, bar).toFixed(1),
+        (expectedHeight + px('var(--prl-space-6)', root, bar)).toFixed(1),
+      );
+    });
+  }
+
+  for (const [root, wrappedHeight] of [
+    [32, 225],
+    [40, 251.5],
+    [48, 283.6],
+  ] as const) {
+    it(`clears the fully wrapped header at a ${root}px root size below 20em`, () => {
+      const scrollPad = declarationsOf(narrowNav, ':root').get('scroll-padding-block-start');
+      assert.ok(scrollPad);
+      assert.ok(px(scrollPad, root, narrowNav) >= wrappedHeight);
+    });
+  }
 });

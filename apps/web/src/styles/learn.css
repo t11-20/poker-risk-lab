@@ -378,6 +378,7 @@
 
 .prl-learn-onboarding__steps {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--prl-space-2);
   margin: 0;
   padding: 0;
