@@ -136,7 +136,9 @@
 /* Sibling-route links. */
 
 /* A section seam above, only the gap before the footer rule below. */
+/* `max-width: none`, because five pages render this as a `<p>` and the measure cut its rule to 550px. */
 .prl-page-nav {
+  max-width: none;
   display: flex;
   flex-wrap: wrap;
   gap: var(--prl-space-4) var(--prl-space-9);
@@ -172,6 +174,22 @@
 .prl-record > .prl-callout + .prl-panel,
 .prl-record > .prl-empty + .prl-panel {
   margin-block-start: var(--prl-space-8);
+}
+
+/* Keep the existing panel margins so Reset and Delete start level. */
+@media (min-width: 64em) {
+  .prl-record {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--prl-space-8);
+    align-items: start;
+  }
+
+  .prl-record > :not(.prl-panel),
+  .prl-record > .prl-panel:has(.prl-record__figures),
+  .prl-record:not(:has(> .prl-panel ~ .prl-panel)) > .prl-panel {
+    grid-column: 1 / -1;
+  }
 }
 
 /** Each label after the first opens a group, or the three lists read as one block. */

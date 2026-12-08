@@ -78,6 +78,22 @@
   line-height: var(--prl-leading-body);
 }
 
+/* The panel's live line covers the room's lede, while the Legends lede names the Coach setting. */
+.prl-play:has(.prl-play__connection--live) .prl-play__title {
+  font-size: var(--prl-type-display-3);
+  letter-spacing: var(--prl-tracking-display-3);
+}
+
+.prl-play:has(.prl-play__connection--live) .prl-play__lede {
+  font-size: var(--prl-type-body-sm);
+}
+
+@media (width < 37.5em) {
+  .prl-play:has(.prl-play__connection--live) .prl-play__head:not(:has(.prl-play__framing)) .prl-play__lede {
+    display: none;
+  }
+}
+
 /* 1.1  THE CONNECTION PANEL
    The room's facts are a stat row from 600px up, each `dt` over its `dd` inside its own `div`. */
 
@@ -133,8 +149,11 @@
   gap: var(--prl-space-4);
 }
 
-/* Label beside value, so the three facts read as one line of metadata. */
+/* Label beside value, so the three facts read as one line of metadata. Flex below 600px too, where
+   they stacked one per row. */
 .prl-play__connection--live .prl-play__facts {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--prl-space-2) var(--prl-space-8);
 }
 
@@ -492,7 +511,7 @@
 
 /* 4. THE COACH: A BOTTOM SHEET BY DEFAULT
    Under 600px the Coach is pinned to the bottom with a grab handle. It moves by `translateY` only,
-   never `max-height`. Closed is `100% - peek`, so the handle row and its caveat stay on screen. */
+   never `max-height`. Closed is `100% - peek`, so the handle stays on screen. */
 
 .prl-play__coach {
   position: fixed;
@@ -500,7 +519,7 @@
   inset-block-end: 0;
   inset-inline: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   max-block-size: var(--prl-play-sheet-open);
   padding-inline: var(--prl-gutter);
   padding-block-end: var(--prl-space-6);
@@ -547,9 +566,24 @@
 }
 
 .prl-play__handle-row {
-  display: grid;
-  gap: var(--prl-space-2);
   padding-block: var(--prl-space-4);
+}
+
+/* Pinned inside the open sheet's scroller, so the way out never scrolls away. A touch reader has no
+   Escape key, and the sheet's top edge cut through a figure once scrolled. */
+@media (width < 37.5em) {
+  .prl-play__handle-row {
+    position: sticky;
+    z-index: var(--prl-z-sticky);
+    inset-block-start: var(--prl-space-0);
+    border-block-end: 1px solid var(--prl-line-strong);
+    background-color: var(--prl-surface-panel);
+  }
+
+  /* Keep reverse tabbing clear of the handle even when its label wraps. */
+  .prl-play__coach {
+    scroll-padding-block-start: calc(var(--prl-play-handle-height, var(--prl-space-12)) + var(--prl-space-2));
+  }
 }
 
 /** A real `<button>` with `aria-expanded`, so tap and Enter work and the swipe is an enhancement. */
@@ -589,13 +623,12 @@
 
 /** Shown whenever the panel's figures are, so no number here is ever seen without its caveats. */
 .prl-play__handle-note {
-  margin: 0;
+  margin: var(--prl-space-2) 0 var(--prl-space-4);
   color: var(--prl-text-muted);
   font-size: var(--prl-type-body-sm);
 }
 
-/* The peek ends about 8px into the caveat, so a closed sheet showed a cut-off sliver of it at 360px.
-   Closed, the sheet shows no figure for it to qualify. */
+/* The peek shows the handle, and there is no visible figure for the caveat to qualify. */
 .prl-play__coach[data-open="false"] .prl-play__handle-note {
   visibility: hidden;
 }
@@ -726,7 +759,8 @@
     transform: none;
   }
 
-  .prl-play__handle-row {
+  .prl-play__handle-row,
+  .prl-play__handle-note {
     display: none;
   }
 }
@@ -787,14 +821,8 @@
     margin-block-end: var(--prl-space-0);
   }
 
-  .prl-play:has(.prl-play__connection--live) .prl-play__title {
-    font-size: var(--prl-type-display-3);
-    letter-spacing: var(--prl-tracking-display-3);
-  }
-
   .prl-play:has(.prl-play__connection--live) .prl-play__lede {
     flex: 1 1 var(--prl-play-rail);
-    font-size: var(--prl-type-body-sm);
   }
 
   .prl-play:has(.prl-play__connection--live) .prl-play__framing {
@@ -832,13 +860,16 @@
    HUD there would draw the plate twice. */
 
 @container prl-play-column (min-width: 46rem) {
+  /* The gap is the plate's margin, not the grid's: a hidden or absent plate left an empty 0px column
+     whose 24px gap still indented the controls from 802 to 899px. */
   .prl-play__decision {
     grid-template-columns: auto minmax(0, 1fr);
-    column-gap: var(--prl-space-8);
+    column-gap: var(--prl-space-0);
     align-items: start;
   }
 
   .prl-play__hud {
+    margin-inline-end: var(--prl-space-8);
     flex-direction: column;
     align-items: start;
     gap: var(--prl-space-5);
@@ -1285,6 +1316,13 @@
 
   .prl-play__handle {
     display: none;
+  }
+
+  /* A static sheet has no scroller of its own, so a sticky row would pin to the page. */
+  .prl-play__handle-row {
+    position: static;
+    padding-block: 0;
+    border-block-end: 0;
   }
 
   .prl-play__coach[data-open="false"] .prl-play__handle-note {

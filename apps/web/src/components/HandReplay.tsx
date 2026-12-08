@@ -27,9 +27,10 @@ import {
   type PokerTableProps,
   pluralise,
 } from '@prl/ui';
-import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { type EndingFrame, replayTableOutcome } from '../lib/hand-ending.ts';
 import type { HandReplay as Replay, ReplayStep } from '../lib/hand-replay.ts';
+import { revealReplayStage, type TimelineSelectionSource } from '../lib/replay-navigation.ts';
 import {
   automaticAside,
   automaticSentence,
@@ -262,6 +263,8 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
   const instructionsId = useId();
   /** The transport row. `Button` takes no ref, so the rescue queries this row's two buttons. */
   const transportRef = useRef<HTMLDivElement | null>(null);
+  const replayRef = useRef<HTMLDivElement | null>(null);
+  const pointerStep = useRef<number | null>(null);
   /** Which transport control the reader last pressed, so a scrub from the timeline moves nothing. */
   const pressed = useRef<'previous' | 'next' | null>(null);
 
@@ -288,6 +291,12 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
   // Clamped, because a shorter `steps` could arrive under a stale index.
   const step = replay.steps[Math.min(stepIndex, total - 1)] ?? replay.steps[0];
 
+  useLayoutEffect(() => {
+    if (pointerStep.current === null || pointerStep.current !== step?.index) return;
+    pointerStep.current = null;
+    revealReplayStage(replayRef.current, transportRef.current, window.innerHeight);
+  }, [step?.index]);
+
   if (step === undefined) {
     return (
       <p className="prl-empty">
@@ -310,23 +319,14 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
     .filter((seat) => seat.showedDown && seat.holeCards !== null && seat.seat !== replay.viewerSeat)
     .map((seat) => seat.displayName);
 
+  const pickStep = (index: number, via: TimelineSelectionSource): void => {
+    if (index === step.index) return;
+    pointerStep.current = via === 'pointer' ? index : null;
+    setStepIndex(index);
+  };
+
   return (
-    <div className="prl-replay">
-      <p className="prl-note" id={instructionsId}>
-        Use the left and right arrow keys to step through the hand one decision at a time, Page Up and Page
-        Down to jump a street, and Home or End for the first and last. The replay opens on your own first
-        decision; Home goes back to the start of the hand. The table, the pot and the analysis all follow the
-        marker you are on.
-      </p>
-
-      <DecisionTimeline
-        markers={markers}
-        streets={streets}
-        activeIndex={step.index}
-        onSelect={setStepIndex}
-        instructionsId={instructionsId}
-      />
-
+    <div className="prl-replay" ref={replayRef}>
       <div className="prl-replay__transport" ref={transportRef}>
         <Button
           variant="secondary"
@@ -412,6 +412,22 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
 
         <StepMetrics step={step} />
       </div>
+
+      {/* After the table, so the table is on the first screen and every scrub changes what is in view. */}
+      <p className="prl-note" id={instructionsId}>
+        Use the left and right arrow keys to step through the hand one decision at a time, Page Up and Page
+        Down to jump a street, and Home or End for the first and last. The replay opens on your own first
+        decision; Home goes back to the start of the hand. The table, the pot and the analysis all follow the
+        marker you are on.
+      </p>
+
+      <DecisionTimeline
+        markers={markers}
+        streets={streets}
+        activeIndex={step.index}
+        onSelect={pickStep}
+        instructionsId={instructionsId}
+      />
 
       {analysis !== null ? (
         <CoachPanel report={analysis} title="Your decision, analysed" />

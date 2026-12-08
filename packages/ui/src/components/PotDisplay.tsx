@@ -41,7 +41,9 @@ export function PotDisplay(props: PotDisplayProps): ReactElement {
   const noteProps =
     sides.length === 0 || main === undefined
       ? {}
-      : { note: `Main pot ${formatUnits(main.amount)}, plus the side pots below.` };
+      : {
+          note: `Main pot ${formatUnits(main.amount)}, plus the side ${sides.length === 1 ? 'pot' : 'pots'} below.`,
+        };
 
   return (
     <div className={cx('prl-pot', className)}>
