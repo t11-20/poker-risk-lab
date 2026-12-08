@@ -476,8 +476,7 @@
 }
 
 /*
- * "Every street (36)" is 118px: a half column has 123px of text room at 380 and 113px at 360, so below
- * 380 the three selects stack. The face stays the body size.
+ * The half column loses 10px of label room between 380 and 360, so stack the full controls below 380.
  */
 @media (width < 23.75em) {
   .prl-lab-filters__row {
@@ -486,6 +485,21 @@
 
   .prl-lab-filters__field:first-child {
     grid-column: auto;
+  }
+}
+
+@media (width < 20em) {
+  .prl-lab-filters__set {
+    padding-inline: var(--prl-space-3);
+  }
+
+  /* At 200% the native select has to fit the whole label and count on one line. */
+  .prl-lab-filters .prl-select {
+    padding-inline: var(--prl-space-2) var(--prl-space-5);
+    background-position:
+      right var(--prl-space-3) center,
+      right var(--prl-space-2) center;
+    background-size: var(--prl-space-2) var(--prl-space-2);
   }
 }
 
