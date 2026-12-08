@@ -9,7 +9,7 @@ interface TopicSelectProps {
   readonly children: ReactNode;
 }
 
-/** The native picker handles input and submission. Its closed value needs a wrapping face at narrow widths. */
+/** The native picker handles input and submission. Its closed value needs room to wrap. */
 export function TopicSelect({ id, name, value, children }: TopicSelectProps): ReactElement {
   const [label, setLabel] = useState<string | null>(null);
   const readSelection = useCallback((select: HTMLSelectElement | null): void => {
