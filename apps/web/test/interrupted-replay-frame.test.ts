@@ -219,7 +219,9 @@ function renderAt(review: HandReviewResponse, pick: (replay: ReplayProps['replay
 
 const lastStep = (replay: ReplayProps['replay']): number => replay.steps.length - 1;
 const netRows = (html: string): number => html.match(/class="prl-replay__result-row"/gu)?.length ?? 0;
-const NO_NET_FIGURES = 'This hand has not finished, so there are no final net figures.';
+const NO_NET_FIGURES =
+  'This hand has not finished, so there are no final net figures. The table above is the latest\\s+' +
+  'recorded state, not a settlement\\.';
 
 describe('the rendered terminal frame', () => {
   it('prints no net rows for a hand still in progress, and says there is no result yet', () => {
