@@ -18,7 +18,7 @@ const tokens = new Map([
 ]);
 const lab = read('../src/styles/lab.css');
 
-/** Text widths in Archivo at 16px, measured in Chrome on 2026-12-08 with a canvas in the select's font. */
+/** Text widths in Archivo at 16px, measured in Chrome on 2026-12-08 with a span in the select's font. */
 const DEFAULTS = { 'Every level (36)': 109.9, 'Every street (36)': 117.5 } as const;
 
 function declared(sheet: string, selector: string, property: string): string {
