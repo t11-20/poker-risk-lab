@@ -17,18 +17,11 @@
 
   --prl-pillbar-pad-block: var(--prl-space-6);
 
-  /**
-   * The tallest the bar can be at this width. Two rows by default, because the tools wrap (129px up
-   * to 381px, measured with scripting off). 129px is `2 * 44 + 8 + 2 * 16` plus the 1px edge. A
-   * one-row 92px leaves 37px of a scrolled-to control behind the bar.
-   */
+  /* Budget for two rows until SiteHeader measures the bar. */
   --prl-pillbar-h: calc(2 * var(--prl-pill-h) + var(--prl-space-4) + 2 * var(--prl-pillbar-pad-block));
 }
 
-/**
- * From 20em a pill is as tall as a one-line `.prl-btn`, still 44px at 100%: at 200% text a 44px pill held a
- * 48px line. Below 20em the bar wraps, and 68px pills took it from 225px to 296px at 360, so they stay 44px.
- */
+/* From 20em a pill grows with its text to match a one-line button. */
 @media (min-width: 20em) {
   :root {
     --prl-pill-h: max(
@@ -38,7 +31,7 @@
   }
 }
 
-/* Allow separate rows for the units figure, info button and Menu when both flex groups wrap. */
+/* Before measurement, allow wrapping for long balances or very large text. */
 @media (width < 20em) {
   :root {
     --prl-pillbar-h: calc(
@@ -515,6 +508,39 @@
 }
 
 /* Responsive. 53.75em (860px) is mirrored by `NAV_SHEET_QUERY` in `src/lib/nav.ts`. */
+
+@media (width < 20em) {
+  :root {
+    --prl-pill-gap: var(--prl-space-2);
+  }
+
+  /* The gutter doubles with the text and leaves too little of a phone for controls that may not shrink. */
+  .prl-shell__header-inner.prl-container {
+    width: calc(100% - 2 * var(--prl-space-4));
+  }
+
+  .prl-pillbar__brand {
+    justify-content: center;
+    min-inline-size: var(--prl-target-min);
+  }
+
+  /* Keep the two glyphs inside the fixed-height mark at large text sizes. */
+  .prl-shell__brand-rank {
+    font-size: min(var(--prl-type-body-lg), var(--prl-pill-h) * 0.5);
+  }
+
+  .prl-shell__brand-suit {
+    font-size: min(var(--prl-type-body-sm), var(--prl-pill-h) * 0.35);
+  }
+
+  .prl-shell__units {
+    gap: var(--prl-space-1);
+  }
+
+  .prl-pillbar .prl-units__value {
+    padding-inline: var(--prl-space-2);
+  }
+}
 
 @media (min-width: 37.5em) {
   /** The full name, with the ` Lab` `globals.css` drops below 860px, fits below 860 and above 1280. */
