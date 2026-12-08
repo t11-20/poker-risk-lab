@@ -176,13 +176,14 @@ async function startHub(options: {
       createdAt: '2026-08-17T12:00:00.000Z',
       closed: false,
     },
-    members: options.players.map((player) => ({
+  });
+  for (const player of options.players)
+    room.addMember({
       userId: player.userId,
       displayName: player.displayName,
       isBot: false,
       botProfile: null,
-    })),
-  });
+    });
 
   const sessions = new Map(
     options.players.map((player) => [

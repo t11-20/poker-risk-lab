@@ -78,7 +78,7 @@ async function harness(): Promise<Harness> {
   const app = await appWithValidator();
   const clock = createManualClock();
   const registry = new RoomRegistry({ clock, random: createSecureRandom(), store: seatingOnlyStore() });
-  await registry.open({
+  const room = await registry.open({
     record: {
       id: ROOM_ID,
       name: 'Coach limit table',
@@ -88,8 +88,8 @@ async function harness(): Promise<Harness> {
       createdAt: '2026-08-17T12:00:00.000Z',
       closed: false,
     },
-    members: [{ userId: USER, displayName: 'Ada', isBot: false, botProfile: null }],
   });
+  room.addMember({ userId: USER, displayName: 'Ada', isBot: false, botProfile: null });
   const router = new WsRouter({
     registry,
     clock,

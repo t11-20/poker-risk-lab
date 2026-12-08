@@ -633,8 +633,6 @@ export interface RoomPrincipal {
 
 export interface OpenRoomRequest {
   readonly record: RoomRecord;
-  /** Members already known to the caller. */
-  readonly members?: readonly Omit<RoomMemberRecord, 'sockets'>[];
   /** Re-read the row under the lease and refuse a closed room. Set by `ensureOpen`; see `buildOwnedRoom`. */
   readonly recheckClosed?: boolean;
   /** Read the seats and stacks under the lease, after the previous holder has finished writing them. */
@@ -802,7 +800,6 @@ export class RoomRegistry {
       releaseSeat: (userId) => this.store.unseatMember(request.record.id, userId),
       now: () => this.clock.now(),
     });
-    for (const member of request.members ?? []) room.addMember(member);
     for (const member of roster ?? []) {
       room.addMember({
         userId: member.user_id,

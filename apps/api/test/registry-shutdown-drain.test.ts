@@ -10,7 +10,13 @@ import type { TableConfig } from '@prl/poker-engine';
 import { AppMetrics } from '../src/observability/metrics.ts';
 import type { Db } from '../src/repositories/sql.ts';
 import type { RoomLease, RoomOwnership } from '../src/rooms/ownership.ts';
-import { noopArchive, postgresArchive, RoomRegistry, type RoomStore } from '../src/rooms/registry.ts';
+import {
+  type LiveRoom,
+  noopArchive,
+  postgresArchive,
+  RoomRegistry,
+  type RoomStore,
+} from '../src/rooms/registry.ts';
 import { createManualClock } from '../src/rooms/timers.ts';
 
 const CONFIG: TableConfig = { smallBlind: 5, bigBlind: 10, ante: 0, maxSeats: 3, actionTimeoutSeconds: 30 };
@@ -187,7 +193,7 @@ function harness(options: {
   };
 }
 
-function openRequest(roomId = ROOM, players: readonly string[] = PLAYERS) {
+function openRequest(roomId = ROOM) {
   return {
     record: {
       id: roomId,
@@ -198,12 +204,17 @@ function openRequest(roomId = ROOM, players: readonly string[] = PLAYERS) {
       createdAt: '2026-08-17T12:00:00.000Z',
       closed: false,
     },
-    members: players.map((userId) => ({ userId, displayName: userId, isBot: false, botProfile: null })),
   };
 }
 
+function addPlayers(room: LiveRoom, players: readonly string[] = PLAYERS): LiveRoom {
+  for (const userId of players)
+    room.addMember({ userId, displayName: userId, isBot: false, botProfile: null });
+  return room;
+}
+
 async function seatEveryone(registry: RoomRegistry, roomId = ROOM, players: readonly string[] = PLAYERS) {
-  const room = await registry.open(openRequest(roomId, players));
+  const room = addPlayers(await registry.open(openRequest(roomId)), players);
   for (const [seat, userId] of players.entries()) {
     await registry.sitAtTable(roomId, { userId, displayName: userId }, seat);
   }
@@ -363,7 +374,7 @@ it('stops the bots and the turn timer of a hand still being played (NEGATIVE CON
 }, async () => {
   const hold = held();
   const probe = harness({ holdHandStarted: hold });
-  const room = await probe.registry.open(openRequest());
+  const room = addPlayers(await probe.registry.open(openRequest()));
   const BOT_SEAT = 1;
   await probe.registry.seatBot(
     ROOM,
@@ -452,13 +463,13 @@ it('stops a room whose build finishes while shutdown waits for it (NEGATIVE CONT
   const building = held();
   const probe = harness({ holdStack: hold, holdAcquire: { roomId: SECOND_ROOM, hold: building } });
   await foldOutOneHand(await seatEveryone(probe.registry));
-  const opening = probe.registry.open(openRequest(SECOND_ROOM, SECOND_PLAYERS));
+  const opening = probe.registry.open(openRequest(SECOND_ROOM));
   await flush();
 
   const shutdown = shutDown(probe);
   await flush();
   building.resolve();
-  const late = await opening;
+  const late = addPlayers(await opening, SECOND_PLAYERS);
   await flush();
   assert.equal(shutdown.resolved(), false, 'shutdown resolved with the first room still being written');
   assert.equal(late.record.closed, true, 'a room built during the shutdown is still serving');

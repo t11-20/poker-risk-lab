@@ -95,11 +95,9 @@ describe('an erased learner put back into a room during the eviction wait', () =
     const registry = new RoomRegistry({ store, onProblem: () => undefined });
     const room = await registry.open({
       record: recordFromRow({ ...ROW, id: 'room_join' }),
-      members: [
-        { userId: 'usr_stays', displayName: 's', isBot: false, botProfile: null },
-        { userId: 'usr_ghost', displayName: 'g', isBot: false, botProfile: null },
-      ],
     });
+    room.addMember({ userId: 'usr_stays', displayName: 's', isBot: false, botProfile: null });
+    room.addMember({ userId: 'usr_ghost', displayName: 'g', isBot: false, botProfile: null });
     const unrelated = registry.ensureOpen('room_other');
     const evicting = registry.evictErasedUser('usr_ghost');
     assert.equal(room.member('usr_ghost'), null, 'the first pass did not remove the member');

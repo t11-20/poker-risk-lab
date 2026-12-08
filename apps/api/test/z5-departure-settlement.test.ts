@@ -272,13 +272,9 @@ describe('standing up mid-hand releases the durable seat when the hand settles',
     try {
       const room = await registry.open({
         record: recordFor('room_z5_seat', PLAYERS[0]),
-        members: [...PLAYERS, 'usr_d'].map((userId) => ({
-          userId,
-          displayName: userId,
-          isBot: false,
-          botProfile: null,
-        })),
       });
+      for (const userId of [...PLAYERS, 'usr_d'])
+        room.addMember({ userId, displayName: userId, isBot: false, botProfile: null });
       for (const [seat, userId] of PLAYERS.entries()) {
         await registry.sitAtTable('room_z5_seat', { userId, displayName: userId }, seat);
       }
@@ -396,13 +392,9 @@ describe('leaving the room mid-hand drops the membership when the hand settles',
       // The owner is not a player, because `require` admits an owner regardless of membership.
       const room = await registry.open({
         record: recordFor('room_z5_leave', 'usr_owner'),
-        members: PLAYERS.map((userId) => ({
-          userId,
-          displayName: userId,
-          isBot: false,
-          botProfile: null,
-        })),
       });
+      for (const userId of PLAYERS)
+        room.addMember({ userId, displayName: userId, isBot: false, botProfile: null });
       for (const [seat, userId] of PLAYERS.entries()) {
         await registry.sitAtTable('room_z5_leave', { userId, displayName: userId }, seat);
       }
@@ -445,8 +437,8 @@ describe('leaving the room mid-hand drops the membership when the hand settles',
     try {
       const room = await registry.open({
         record: recordFor('room_z5_spectator', 'usr_owner'),
-        members: [{ userId: PLAYERS[0], displayName: PLAYERS[0], isBot: false, botProfile: null }],
       });
+      room.addMember({ userId: PLAYERS[0], displayName: PLAYERS[0], isBot: false, botProfile: null });
       // No seat means no `departed` notice is coming, which `beginRoomExit` handles.
       await registry.leaveRoom('room_z5_spectator', PLAYERS[0]);
       assert.equal(room.member(PLAYERS[0]), null, 'an unseated member leaves immediately');
@@ -483,13 +475,9 @@ describe('a seat that could not be released is reported as its own kind of failu
     try {
       const room = await registry.open({
         record: recordFor('room_z5_stuck', 'usr_owner'),
-        members: PLAYERS.map((userId) => ({
-          userId,
-          displayName: userId,
-          isBot: false,
-          botProfile: null,
-        })),
       });
+      for (const userId of PLAYERS)
+        room.addMember({ userId, displayName: userId, isBot: false, botProfile: null });
       for (const [seat, userId] of PLAYERS.entries()) {
         await registry.sitAtTable('room_z5_stuck', { userId, displayName: userId }, seat);
       }

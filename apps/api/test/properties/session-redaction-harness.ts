@@ -155,8 +155,8 @@ export async function tableHarness(options: {
     botThinkingDelayMs: 0,
     metrics: appMetrics(),
   });
-  if (options.live !== false)
-    await registry.open({
+  if (options.live !== false) {
+    const room = await registry.open({
       record: {
         id: options.roomId,
         name: 'Property table',
@@ -172,8 +172,9 @@ export async function tableHarness(options: {
         createdAt: '2026-08-17T12:00:00.000Z',
         closed: false,
       },
-      members: options.members.map((member) => ({ ...member, isBot: false, botProfile: null })),
     });
+    for (const member of options.members) room.addMember({ ...member, isBot: false, botProfile: null });
+  }
   const coach = scriptedCoach();
   const router = new WsRouter({
     registry,
@@ -544,8 +545,8 @@ export async function hubHarness(options: {
       createdAt: '2026-08-17T12:00:00.000Z',
       closed: false,
     },
-    members: options.members.map((member) => ({ ...member, isBot: false, botProfile: null })),
   });
+  for (const member of options.members) room.addMember({ ...member, isBot: false, botProfile: null });
   for (const [seat, member] of options.members.slice(0, 2).entries()) {
     await room.table.sit({ userId: member.userId, displayName: member.displayName, seat, stack: 1_000 });
   }
