@@ -326,6 +326,9 @@
   gap: var(--prl-space-1) var(--prl-space-5);
   grid-template-columns: auto 1fr;
   padding-block: var(--prl-space-6);
+  /* The current row's 2px accent bar plus its padding, so every label starts at one x. A transparent
+     border instead would be painted on every row in forced colours. */
+  padding-inline-start: calc(var(--prl-space-1) + var(--prl-space-5));
   color: var(--prl-text);
   text-decoration: none;
   transition: background-color var(--prl-dur-instant) var(--prl-ease-hover);

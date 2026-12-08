@@ -159,3 +159,17 @@ describe('the units note (learn-06)', () => {
     assert.match(rule(narrow, NOTE), /inset-block-start: calc\(100% \+ var\(--prl-space-4\)\);/u);
   });
 });
+
+describe('the mobile menu’s current destination (learn-08)', () => {
+  const globals = strip(read('app', 'globals.css'));
+
+  it('insets every row by the accent bar plus its padding, so the current label does not jog right', () => {
+    assert.match(
+      rule(globals, '.prl-sheet__link'),
+      /padding-inline-start: calc\(var\(--prl-space-1\) \+ var\(--prl-space-5\)\);/u,
+    );
+    const current = rule(globals, '.prl-sheet__link[aria-current="page"]');
+    assert.match(current, /border-inline-start: var\(--prl-space-1\) solid var\(--prl-accent-edge\);/u);
+    assert.match(current, /padding-inline-start: var\(--prl-space-5\);/u);
+  });
+});
