@@ -88,6 +88,11 @@
   }
 }
 
+.prl-page-head > .prl-review-summary {
+  grid-column: 1 / -1;
+  max-inline-size: 100%;
+}
+
 .prl-crumb {
   color: var(--prl-accent-text);
   text-decoration: none;
@@ -166,6 +171,17 @@
 @media (width < 37.5em) {
   .prl-record__figures {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Five fit from about 56em. Before that 4 + 1 left the signed figure alone beside three empty cells. */
+@media (min-width: 37.5em) and (max-width: 55.99em) {
+  .prl-record__figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .prl-record__figures > :last-child {
+    grid-column: span 2;
   }
 }
 
