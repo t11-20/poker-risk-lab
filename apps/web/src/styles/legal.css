@@ -323,6 +323,11 @@ p.prl-legal-flag__mark {
   font-weight: var(--prl-weight-medium);
 }
 
+/* Only the gate-off aside. The gate-on decline keeps the button's size and weight by guardrail. */
+.prl-gate__link--aside {
+  padding-inline: var(--prl-space-0);
+}
+
 /* A row that leads with a text link starts at the prose's edge, its 44px target kept: the link's 12px
    padding set its text in from the paragraph above. */
 .prl-btn-row:has(> .prl-gate__link:first-child) {
