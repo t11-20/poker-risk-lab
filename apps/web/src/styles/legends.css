@@ -386,6 +386,12 @@
   border-color: var(--prl-accent-edge);
 }
 
+/** A card title takes the panel title's face whatever its tag: as an h3 it was wide beside the Lab's. */
+.prl-legend-card .prl-legend-identity__archetype {
+  font-family: var(--prl-font-display);
+  font-stretch: var(--prl-stretch-display);
+}
+
 /**
  * Each card spans six rows of the grid and shares them with its neighbours, so names, metrics, radars
  * and actions sit on common lines. `6` is `LegendCard`'s child count. Subgrid is Safari 16, Chrome 117.

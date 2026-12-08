@@ -150,8 +150,11 @@
   font-variant-numeric: var(--prl-numeric);
 }
 
+/** The panel title's face by role, not by the h2 tag, so the Legend and Lab cards match. */
 .prl-lab-card__title {
   margin: 0;
+  font-family: var(--prl-font-display);
+  font-stretch: var(--prl-stretch-display);
   font-size: var(--prl-type-heading);
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-heading);
