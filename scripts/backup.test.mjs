@@ -1570,7 +1570,7 @@ describe('prune archive ownership', () => {
       }
     });
 
-    it(`refuses the newest backup's manifest when it is a symbolic link (${flags[0] ?? 'plan'})`, async () => {
+    it(`refuses a newest manifest that is a symbolic link (${flags[0] ?? 'plan'})`, async () => {
       const box = await sandbox();
       try {
         const [, newer] = createPrunePair(box);
@@ -1582,6 +1582,12 @@ describe('prune archive ownership', () => {
         assert.ok(
           listed.output.includes('manifest is a symbolic link, which create never writes'),
           listed.output,
+        );
+        const verified = box.backup(['verify', '--all']);
+        assert.equal(verified.status, 1, verified.output);
+        assert.match(
+          verified.output,
+          /manifest unreadable\n.*manifest is a symbolic link, which create never/,
         );
 
         await assertLinksRefused(box, [{ backup: newer, name, kind: 'a symbolic link', kept: false }], flags);
