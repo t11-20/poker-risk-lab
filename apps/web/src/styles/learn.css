@@ -395,6 +395,8 @@
   justify-content: center;
   min-width: var(--prl-target-min);
   min-height: var(--prl-target-min);
+  /* Under the 44px floor at 100%; at 200% text the 48px line had no room inside it. */
+  padding: var(--prl-space-3);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
   background-color: var(--prl-surface-inset);
@@ -1277,6 +1279,7 @@
   justify-content: center;
   min-width: var(--prl-target-min);
   min-height: var(--prl-target-min);
+  padding: var(--prl-space-3);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
   background-color: var(--prl-surface-inset);

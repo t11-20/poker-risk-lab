@@ -313,6 +313,8 @@
   gap: var(--prl-space-4);
   min-height: var(--prl-control-h);
   min-width: var(--prl-control-h);
+  /* The fields' block padding, so at 200% text a button grows beside them; one line stays 44px at 100%. */
+  padding-block: var(--prl-space-3);
   padding-inline: var(--prl-control-pad-x);
   border: 1px solid transparent;
   border-radius: var(--prl-control-radius);

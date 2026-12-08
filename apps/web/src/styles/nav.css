@@ -26,6 +26,19 @@
 }
 
 /**
+ * From 20em a pill is as tall as a one-line `.prl-btn`, still 44px at 100%: at 200% text a 44px pill held a
+ * 48px line. Below 20em the bar wraps, and 68px pills took it from 225px to 296px at 360, so they stay 44px.
+ */
+@media (min-width: 20em) {
+  :root {
+    --prl-pill-h: max(
+      var(--prl-target-min),
+      calc(var(--prl-type-body) * var(--prl-leading-snug) + 2 * var(--prl-space-3) + 2px)
+    );
+  }
+}
+
+/**
  * One row from 360 to 411 (the trigger is a 44px circle below 412px) and from 860 up. At 360 the bar
  * measured one row with balances up to 10,000,000 units, and two rows of padding cost every anchor
  * 67px. Nothing caps a balance, so this band is a trade. Every other width keeps the two-row default,
