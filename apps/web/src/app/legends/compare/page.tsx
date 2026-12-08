@@ -290,14 +290,6 @@ export default async function ComparePage({
           selected={difficulty}
         />
       </section>
-
-      {shown.comparison === null ? null : (
-        <CoachPanel
-          report={shown.comparison.analysis}
-          title="The maths for this spot, computed once"
-          unnestOnPhone
-        />
-      )}
     </div>
   );
 }
@@ -423,6 +415,8 @@ function ComparisonBody({
           ))}
         </div>
       </section>
+
+      <CoachPanel report={comparison.analysis} title="The maths for this spot, computed once" unnestOnPhone />
 
       {/* One column has no disagreement to describe; `selectionNotices` says so above instead. */}
       {entries.length < MIN_COMPARE_PROFILES ? null : (
