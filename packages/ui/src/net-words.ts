@@ -1,6 +1,6 @@
 import { formatSignedChips, formatSignedUnits } from './format.ts';
 
-/** Zero is "broke even", not "level", which read as a setting. One definition for every result view. */
+/** Zero is "broke even", not "level", which read as a setting. For the hand list, summary and result panel. */
 export function netWord(net: number): 'gained' | 'lost' | 'broke even' {
   if (net > 0) return 'gained';
   if (net < 0) return 'lost';
@@ -11,13 +11,10 @@ export function netWord(net: number): 'gained' | 'lost' | 'broke even' {
 export type NetBySeat = Readonly<Record<number, number>>;
 
 /**
- * A plate's net, labelled and signed ("net +605", "net -600", "net 0"), because the pot banner and the
- * hand-end note beside it give gross awards: "broke even" beside "side pot 600 to" the same seat read as a
- * contradiction. `spoken` adds the unit and the hand, which the plate leaves to its neighbours.
+ * A plate's net, labelled and signed ("net +605", "net 0"), because the pot banner and hand-end note beside it
+ * give gross awards. `heard` is what only a screen reader gets after it: " units, this hand".
  */
-export function plateNet(net: number): { readonly shown: string; readonly spoken: string } {
-  return {
-    shown: `net ${formatSignedChips(net)}`,
-    spoken: `net result of this hand, ${formatSignedUnits(net)}`,
-  };
+export function plateNet(net: number): { readonly shown: string; readonly heard: string } {
+  const figure = formatSignedChips(net);
+  return { shown: `net ${figure}`, heard: `${formatSignedUnits(net).slice(figure.length)}, this hand` };
 }

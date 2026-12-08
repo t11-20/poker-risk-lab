@@ -170,6 +170,6 @@ describe('the completed-hand fixture tells its plates each seat’s net', () => 
       You: 'net +605',
     });
     // Beside "side pot, 600 units: the balanced bot", only the word net says why this one reads 0.
-    assert.equal(plateStatuses(html).get('Balanced bot')?.spoken, 'net result of this hand, 0 units');
+    assert.equal(plateStatuses(html).get('Balanced bot')?.spoken, 'net 0 units, this hand');
   });
 });

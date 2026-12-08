@@ -187,20 +187,29 @@ describe('a folded seat', () => {
 });
 
 describe('a net plate', () => {
-  it('is named as the net result of this hand, in units, while it draws only the signed figure', async () => {
+  it('draws the signed figure and says it in units, for this hand, once', async () => {
     const state = settle([1000, 1000, 300], [raise(0, 600), call(1), call(2)], deck(ANN_BEST, DRY));
     const view = { ...(redactFor(state, { viewerSeat: 0 }) as unknown as PlayerView), result: null };
     const lines = plateStatuses(await render({ view, netBySeat: { 0: 1505, 1: -1, 2: 0 } }));
     assert.deepEqual(Object.fromEntries([...lines].map(([name, line]) => [name, line.spoken])), {
-      Ben: 'net result of this hand, -1 unit',
-      Cy: 'net result of this hand, 0 units',
-      Ann: 'net result of this hand, +1,505 units',
+      Ben: 'net -1 unit, this hand',
+      Cy: 'net 0 units, this hand',
+      Ann: 'net +1,505 units, this hand',
     });
     assert.equal(lines.get('Ann')?.shown, 'net +1,505');
   });
 
+  it('is refused by the plate reader when hidden from a screen reader or put in a live region', () => {
+    const plate = (attributes: string): string =>
+      `<p class="prl-seat__name">Ann</p><p class="prl-seat__status"${attributes}>net +5` +
+      '<span class="prl-visually-hidden"> units, this hand</span></p>';
+    assert.equal(plateStatuses(plate('')).get('Ann')?.spoken, 'net +5 units, this hand');
+    assert.throws(() => plateStatuses(plate(' aria-hidden="true"')), /aria-hidden/u);
+    assert.throws(() => plateStatuses(plate(' role="status" aria-live="polite"')), /aria-live/u);
+  });
+
   it('comes from plateNet, signed by the format module, so +0 never reads as a win', () => {
-    assert.deepEqual(plateNet(-600), { shown: 'net -600', spoken: 'net result of this hand, -600 units' });
+    assert.deepEqual(plateNet(-600), { shown: 'net -600', heard: ' units, this hand' });
     assert.equal(plateNet(-0).shown, 'net 0');
   });
 });

@@ -134,13 +134,13 @@ function StatusLine({ text }: { readonly text: string }): ReactElement {
   );
 }
 
-/** The sign is drawn and the unit is spoken: the plate's figures are chips, a reader hears what kind. */
+/** The figure is drawn as text the layout audit measures; only the unit and the hand are hidden words. */
 function NetLine({ net }: { readonly net: number }): ReactElement {
-  const { shown, spoken } = plateNet(net);
+  const { shown, heard } = plateNet(net);
   return (
     <p className="prl-seat__status">
-      <span aria-hidden="true">{shown}</span>
-      <span className="prl-visually-hidden">{spoken}</span>
+      {shown}
+      <span className="prl-visually-hidden">{heard}</span>
     </p>
   );
 }
