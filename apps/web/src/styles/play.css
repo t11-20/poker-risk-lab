@@ -1208,17 +1208,20 @@
    land on clears the strip's 41px (32px link, 8px padding, 1px edge) by scroll padding and margin. */
 
 @media (min-width: 56.25em) {
-  /* The frame is on the scroller, not the card inside it: a clipped card ended mid-sentence with no
-     bottom edge at 1440x900 (796px shown of 3,740) and read as a rendering fault, not a panel. */
   .prl-play__coach {
     scroll-padding-block-start: var(--prl-space-11);
+  }
+
+  /* The report's frame is on the scroller, not the card inside it: a clipped card ended mid-sentence
+     with no bottom edge at 1440x900 (796px shown of 3,740) and read as a rendering fault. */
+  .prl-play__coach:has(> .prl-play__coach-body > .prl-coach) {
     border: 1px solid var(--prl-line);
     border-radius: var(--prl-radius-3);
     background-color: var(--prl-surface-panel);
     scrollbar-gutter: stable;
   }
 
-  .prl-play__coach > .prl-coach {
+  .prl-play__coach-body > .prl-coach {
     border: 0;
   }
 

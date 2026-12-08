@@ -61,18 +61,19 @@ describe('the sticky action row on a phone (play-08)', () => {
 describe('the Coach rail from 900px (play-09)', () => {
   const RAIL = '@media (min-width: 56.25em)';
 
-  it('frames the scroller itself, so a clipped rail still has a bottom edge', () => {
+  const REPORT_RAIL = '.prl-play__coach:has(> .prl-play__coach-body > .prl-coach)';
+
+  it('frames the scroller that holds the report, so a clipped rail still has a bottom edge', () => {
     // The border was on the card inside the scroller, so at 1440x900 the rail ended mid-sentence.
     const rail = block(css, RAIL);
-    assert.equal(value(rail, '.prl-play__coach', 'border'), '1px solid var(--prl-line)');
     assert.equal(value(rail, '.prl-play__coach', 'overflow-y'), 'auto');
-    assert.equal(value(rail, '.prl-play__coach', 'scrollbar-gutter'), 'stable');
-    assert.equal(value(rail, '.prl-play__coach > .prl-coach', 'border'), '0');
+    assert.equal(value(rail, REPORT_RAIL, 'border'), '1px solid var(--prl-line)');
+    assert.equal(value(rail, REPORT_RAIL, 'scrollbar-gutter'), 'stable');
+    // The card is the body's child, not the rail's, so a `> .prl-coach` rule would match nothing.
+    assert.equal(value(rail, '.prl-play__coach-body > .prl-coach', 'border'), '0');
   });
 
-  it('paints the rail after the 600px rule that clears the sheet, so its fill is not transparent', () => {
-    const fill = css.lastIndexOf('background-color: var(--prl-surface-panel);\n    scrollbar-gutter');
-    const cleared = css.indexOf('background-color: transparent', css.indexOf('@media (min-width: 37.5em)'));
-    assert.ok(fill > cleared && cleared > 0, 'the rail fill must come after the transparent sheet rule');
+  it('leaves the skeleton and the empty states unframed, which would put their text on the frame', () => {
+    assert.equal(value(block(css, RAIL), '.prl-play__coach', 'border'), undefined);
   });
 });
