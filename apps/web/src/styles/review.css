@@ -686,6 +686,17 @@ span.prl-review-table__cell-label {
   margin-block: var(--prl-space-8);
 }
 
+/* 60rem holds two 19rem Coach columns. Full width at 1440 left each prose box more than half empty. */
+.prl-replay > .prl-coach,
+.prl-replay > .prl-panel {
+  max-inline-size: calc(6 * var(--prl-space-16));
+}
+
+/* A two-line section keeps its own height instead of stretching 300px to match its neighbour. */
+.prl-replay .prl-coach__grid {
+  align-items: start;
+}
+
 /**
  * The transport is sticky, so the step buttons stay on screen over a 1,100px stage. Opaque, so the
  * content scrolled under it never reads through.

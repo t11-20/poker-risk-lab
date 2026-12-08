@@ -8,14 +8,34 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { declarationsOf, withoutAtRules } from '../../../packages/ui/test/support/css-math.ts';
 
 const STYLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles');
 const css = readFileSync(join(STYLES, 'review.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+
+/** What the rules outside any at-rule set `property` to for `selector`, the last one winning. */
+const value = (sheet: string, selector: string, property: string): string | undefined =>
+  declarationsOf(withoutAtRules(sheet), selector).get(property);
 
 /** Every selector in the sheet, at-rules included, so a rule inside a media query is not missed. */
 const selectors = [...css.matchAll(/([^{}@;]+)\{/gu)].flatMap((match) =>
   (match[1] ?? '').split(',').map((part) => part.trim()),
 );
+
+describe('the analysis under the replay', () => {
+  it('is no wider than two Coach columns, on every step (REGRESSION)', () => {
+    // 1,248px at 1440, with prose stopping near 680px. The step panels share the cap, so the box
+    // does not change width as the reader steps from their own decision to an opponent's.
+    for (const selector of ['.prl-replay > .prl-coach', '.prl-replay > .prl-panel']) {
+      assert.equal(value(css, selector, 'max-inline-size'), 'calc(6 * var(--prl-space-16))', selector);
+    }
+  });
+
+  it('lets a short section keep its own height (REGRESSION)', () => {
+    // "Outs" held two lines and stretched to 400px beside "Stack context".
+    assert.equal(value(css, '.prl-replay .prl-coach__grid', 'align-items'), 'start');
+  });
+});
 
 describe('the decision timeline', () => {
   it('draws no rule across the marker list, which wraps (REGRESSION)', () => {
