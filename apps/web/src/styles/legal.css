@@ -52,6 +52,11 @@
   max-width: var(--prl-measure);
 }
 
+/* `base.css` caps paragraphs only, so with the body at the head's width the lists ran 610px. */
+.prl-legal :is(ul, ol, dl):not(.prl-legal__meta) {
+  max-width: var(--prl-measure);
+}
+
 .prl-legal__section h3 {
   margin-block: var(--prl-space-7) 0;
 }
