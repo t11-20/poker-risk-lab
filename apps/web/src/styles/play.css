@@ -552,6 +552,18 @@
   padding-block: var(--prl-space-4);
 }
 
+/* Pinned inside the open sheet's scroller, so the way out never scrolls away. A touch reader has no
+   Escape key, and the sheet's top edge cut through a figure once scrolled. */
+@media (width < 37.5em) {
+  .prl-play__handle-row {
+    position: sticky;
+    z-index: var(--prl-z-raised);
+    inset-block-start: var(--prl-space-0);
+    border-block-end: var(--prl-hairline);
+    background-color: var(--prl-surface-panel);
+  }
+}
+
 /** A real `<button>` with `aria-expanded`, so tap and Enter work and the swipe is an enhancement. */
 .prl-play__handle {
   display: flex;
