@@ -1,5 +1,5 @@
 /**
- * The Scenario Lab's filters, a plain GET form with native `<select>`s and no JavaScript. The URL is
+ * The Scenario Lab's filters, a plain GET form with native `<select>`s. The URL is
  * linkable and it works before hydration. A submit replaces the document, so no live region can
  * announce the new count. The `<title>` built in `app/lab/page.tsx` carries it instead.
  * Each option's count is computed against the other two filters, so an empty combination shows first.
@@ -9,19 +9,7 @@ import { Tip, type TipCopy } from '@prl/ui';
 import type { ReactElement } from 'react';
 import { FILTER_ANY, type FilterOption, LAB_RESULTS_ID } from '../lib/lab-filters.ts';
 import { WEB_TIPS } from '../lib/tips.ts';
-
-// A native select cannot wrap its chosen value. The cards retain the full topic names.
-const COMPACT_TOPIC_LABELS: Readonly<Record<string, string>> = {
-  'bet-sizing-and-spr': 'Bet sizing',
-  'fold-equity-and-bluffing': 'Fold equity',
-  'hand-reading-and-outs': 'Hands & outs',
-  'positions-and-blinds': 'Position',
-  'pot-odds-and-ev': 'Pot odds',
-  'probability-and-equity': 'Equity',
-  'risk-psychology': 'Risk habits',
-  'rules-and-flow': 'Rules & flow',
-  'variance-and-bankroll': 'Variance',
-};
+import { TopicSelect } from './TopicSelect.tsx';
 
 export interface ScenarioFilterSelection {
   readonly topic: string;
@@ -70,6 +58,16 @@ interface FilterFieldProps {
 }
 
 function FilterField({ id, name, label, anyCount, options, value, tip }: FilterFieldProps): ReactElement {
+  const items = (
+    <>
+      <option value={FILTER_ANY}>{`All (${anyCount})`}</option>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {`${option.label} (${option.count})`}
+        </option>
+      ))}
+    </>
+  );
   return (
     <p className="prl-field prl-lab-filters__field" data-tip-subject="">
       {/* Beside the label, not in it, so the select's name stays one word. The bubble keeps off it all. */}
@@ -79,14 +77,15 @@ function FilterField({ id, name, label, anyCount, options, value, tip }: FilterF
         </label>
         <Tip tip={tip} />
       </span>
-      <select className="prl-select" id={id} name={name} defaultValue={value}>
-        <option value={FILTER_ANY}>{`All (${anyCount})`}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {`${option.label} (${option.count})`}
-          </option>
-        ))}
-      </select>
+      {name === 'topic' ? (
+        <TopicSelect id={id} name={name} value={value}>
+          {items}
+        </TopicSelect>
+      ) : (
+        <select className="prl-select" id={id} name={name} defaultValue={value}>
+          {items}
+        </select>
+      )}
     </p>
   );
 }
@@ -94,10 +93,6 @@ function FilterField({ id, name, label, anyCount, options, value, tip }: FilterF
 export function ScenarioFilters(props: ScenarioFiltersProps): ReactElement {
   const { topics, difficulties, streets, selected, matching, totalAvailable, anyCounts, action } = props;
   const isFiltered = isFilteredSelection(selected);
-  const topicOptions = topics.map((option) => ({
-    ...option,
-    label: COMPACT_TOPIC_LABELS[option.value] ?? option.label,
-  }));
 
   return (
     // A GET submit keeps the action's fragment, so the new page opens at the count. Without it, at
@@ -112,7 +107,7 @@ export function ScenarioFilters(props: ScenarioFiltersProps): ReactElement {
             name="topic"
             label="Topic"
             anyCount={anyCounts.topic}
-            options={topicOptions}
+            options={topics}
             value={selected.topic}
             tip={WEB_TIPS.labTopic}
           />

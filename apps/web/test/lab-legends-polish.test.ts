@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
+import { scenarios } from '@prl/content';
 import type { HandComparison } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
 import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 import type { ActionDistributionProps } from '../src/components/ActionDistribution.tsx';
 import type { ScenarioFiltersProps } from '../src/components/ScenarioFilters.tsx';
+import { optionsFor } from '../src/lib/lab-filters.ts';
+import { topicLabel } from '../src/lib/lab-labels.ts';
 import { importPage, markup } from './page-render.ts';
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -63,13 +66,16 @@ it('recovers narrow reading room while keeping the Lab card footer full bleed', 
   assert.ok(footer.get('margin')?.includes(`calc(-1 * ${inset})`));
 });
 
-it('keeps count-bearing filter options compact with their GET values intact', () => {
+it('keeps every counted Topic option in the shared vocabulary and alphabetical order', () => {
+  const selected = { topic: 'probability-and-equity', difficulty: 'any', street: 'any' };
+  const catalog = scenarios().map((scenario) => ({ ...scenario, attempted: false }));
+  const topics = optionsFor(catalog, selected, 'topic', topicLabel);
   const html = markup(
     createElement(ScenarioFilters, {
-      topics: [{ label: 'Probability and equity', value: 'probability-and-equity', count: 12 }],
+      topics,
       difficulties: [{ label: 'Intro', value: 'intro', count: 12 }],
       streets: [{ label: 'Turn', value: 'turn', count: 12 }],
-      selected: { topic: 'probability-and-equity', difficulty: 'any', street: 'any' },
+      selected,
       matching: 12,
       totalAvailable: 36,
       anyCounts: { topic: 36, difficulty: 12, street: 12 },
@@ -81,9 +87,27 @@ it('keeps count-bearing filter options compact with their GET values intact', ()
     ['All (36)', 'All (12)', 'All (12)'],
   );
   assert.match(html, /<legend[^>]*>Filters<\/legend>/u);
-  assert.match(html, /<option value="probability-and-equity" selected="">Equity \(12\)<\/option>/u);
+  const topicSelect = /<select[^>]*name="topic"[^>]*>([\s\S]*?)<\/select>/u.exec(html)?.[1] ?? '';
+  const options = [...topicSelect.matchAll(/<option value="([^"]+)"([^>]*)>([^<]+)<\/option>/gu)];
+  assert.deepEqual(
+    options.slice(1).map(([, value, attributes, label]) => [value, attributes, label]),
+    topics.map(({ value, label, count }) => [
+      value,
+      value === selected.topic ? ' selected=""' : '',
+      `${label} (${count})`,
+    ]),
+  );
   const set = declarationsOf(withMedia(lab, '(width < 20em)'), '.prl-lab-filters__set');
   assert.equal(set.get('padding-inline'), 'var(--prl-space-3)');
+});
+
+it('gives the narrow Topic value a wrapping face over the native picker', () => {
+  const face = '.prl-lab-filters__topic-value';
+  assert.equal(declarationsOf(withMedia(lab), face).get('display'), 'none');
+  const narrow = withMedia(lab, '(width < 20em)');
+  assert.equal(declarationsOf(narrow, '.prl-lab-filters__topic').get('display'), 'grid');
+  assert.equal(declarationsOf(narrow, '.prl-lab-filters__topic > *').get('grid-area'), '1 / 1');
+  assert.equal(declarationsOf(narrow, face).get('pointer-events'), 'none');
 });
 
 it('tells a learner what to fill in below the blank Numbers status', () => {

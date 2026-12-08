@@ -1,6 +1,6 @@
 /**
- * The Lab's Difficulty and Street selects share a row on a phone, so their defaults must fit a half
- * column after the select's own padding. Large text also stacks the fields below 23.75em.
+ * Difficulty and Street share a row on a phone. Every option must fit a half column after the
+ * select's own padding. Large text also stacks the fields below 23.75em.
  */
 
 import assert from 'node:assert/strict';
@@ -10,6 +10,8 @@ import { scenarios } from '@prl/content';
 import { createElement, type ReactElement } from 'react';
 import { declarationsOf, evaluateCss, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 import type { ScenarioFiltersProps } from '../src/components/ScenarioFilters.tsx';
+import { FILTER_ANY, optionsFor } from '../src/lib/lab-filters.ts';
+import { difficultyLabel, streetLabel } from '../src/lib/lab-labels.ts';
 import { importPage, markup } from './page-render.ts';
 
 const read = (path: string): string =>
@@ -27,36 +29,49 @@ const { ScenarioFilters } = await importPage<{ ScenarioFilters(props: ScenarioFi
 );
 
 /**
- * Archivo at 16px in the select's font, measured in Chrome on 2026-12-08. Its digits are tabular, and a
- * label measured whole came within 0.05px of its prefix plus its digits, so a longer count is priced too.
+ * Archivo at 16px in the select's font, rounded up from Chrome measurements. The digit allowance
+ * also covers different counts when another facet is active.
  */
-const PREFIX_WIDTH = new Map([['All ()', 32.8]]);
-const DIGIT_WIDTH = 9.11;
+const PREFIX_WIDTH = new Map([
+  ['All ()', 33],
+  ['Intro ()', 48],
+  ['Core ()', 50],
+  ['Advanced ()', 86],
+  ['Preflop ()', 66],
+  ['Flop ()', 46],
+  ['Turn ()', 47],
+  ['River ()', 52],
+]);
+const DIGIT_WIDTH = 9.2;
 
-/** The two half-column defaults as the Lab renders them over the full catalog the API serves. */
-function halfColumnDefaults(): { text: string; needs: number }[] {
+function longestHalfColumnOptions(): { text: string; needs: number }[] {
+  const catalog = scenarios().map((scenario) => ({ ...scenario, attempted: false }));
+  const selected = { topic: FILTER_ANY, difficulty: FILTER_ANY, street: FILTER_ANY };
   const total = scenarios().length;
   const html = markup(
     createElement(ScenarioFilters, {
       topics: [],
-      difficulties: [],
-      streets: [],
-      selected: { topic: 'any', difficulty: 'any', street: 'any' },
+      difficulties: optionsFor(catalog, selected, 'difficulty', difficultyLabel),
+      streets: optionsFor(catalog, selected, 'street', streetLabel),
+      selected,
       matching: total,
       totalAvailable: total,
       anyCounts: { topic: total, difficulty: total, street: total },
       action: '/lab',
     }),
   );
-  const needs: { text: string; needs: number }[] = [];
-  for (const id of ['prl-filter-difficulty', 'prl-filter-street']) {
-    const label = new RegExp(`id="${id}"[^>]*>\\s*<option[^>]*>([^<]*)</option>`, 'u').exec(html)?.[1];
-    assert.ok(label !== undefined, `#${id} renders no default option`);
-    const prefix = PREFIX_WIDTH.get(label.replace(/\d+/gu, ''));
-    assert.ok(prefix !== undefined, `"${label}" was never measured`);
-    needs.push({ text: label, needs: prefix + (label.match(/\d/gu) ?? []).length * DIGIT_WIDTH });
-  }
-  return needs;
+  return ['prl-filter-difficulty', 'prl-filter-street'].map((id) => {
+    const select = new RegExp(`id="${id}"[^>]*>([^]*?)</select>`, 'u').exec(html)?.[1] ?? '';
+    const options = [...select.matchAll(/<option[^>]*>([^<]+)<\/option>/gu)];
+    assert.ok(options.length > 1, `#${id} renders no choices beyond its default`);
+    return options
+      .map(([, text = '']) => {
+        const prefix = PREFIX_WIDTH.get(text.replace(/\d+/gu, ''));
+        assert.ok(prefix !== undefined, `"${text}" was never measured`);
+        return { text, needs: prefix + (text.match(/\d/gu) ?? []).length * DIGIT_WIDTH };
+      })
+      .reduce((longest, option) => (option.needs > longest.needs ? option : longest));
+  });
 }
 
 function declared(sheet: string, selector: string, property: string): string {
@@ -113,13 +128,28 @@ describe('the Lab filters on a phone', () => {
   });
 
   for (const width of [pairedFrom, 390, 414]) {
-    it(`fits each half-column default at ${width}px`, () => {
+    it(`fits each longest half-column option at ${width}px`, () => {
       const room = halfColumnTextRoom(width);
-      for (const { text, needs } of halfColumnDefaults()) {
+      for (const { text, needs } of longestHalfColumnOptions()) {
+        assert.doesNotMatch(text, /^All /u, 'the widest option must exercise a real choice');
         assert.ok(room >= needs, `"${text}" needs ${needs}px and has ${room.toFixed(1)}px at ${width}`);
       }
     });
   }
+
+  it('joins both caret halves edge to edge at enlarged phone text', () => {
+    const narrow = withMedia(lab, '(width < 20em)');
+    const select = '.prl-lab-filters .prl-select';
+    const positions = declared(narrow, select, 'background-position');
+    const offsets = [...positions.matchAll(/right (.*?) center/gu)].map((match) => px(match[1] ?? '', 360));
+    const sizes = declared(narrow, select, 'background-size');
+    const tiles = [...sizes.matchAll(/var\(--[\w-]+\)/gu)].map((match) => px(match[0], 360));
+    assert.deepEqual(
+      offsets.map((offset) => offset - (offsets[1] ?? 0)),
+      [tiles[0], 0],
+    );
+    assert.equal(tiles[0], tiles[1]);
+  });
 
   it('control: the arithmetic is the one Chrome lays out', () => {
     // Measured in Chrome at 390: the select is 162px, with 1px borders and 8px start padding.

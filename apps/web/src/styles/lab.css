@@ -63,6 +63,14 @@
   max-width: none;
 }
 
+.prl-lab-filters__topic-value {
+  display: none;
+}
+
+.prl-lab-filters__topic {
+  display: block;
+}
+
 /** The result count shares the action row, so Apply and its result are one glance. */
 .prl-lab-filters__actions {
   display: flex;
@@ -478,7 +486,7 @@
 }
 
 /*
- * The half column loses 10px of label room between 380 and 360, so stack the full controls below 380.
+ * Stack below 23.75em so enlarged Difficulty and Street values get a full row.
  */
 @media (width < 23.75em) {
   .prl-lab-filters__row {
@@ -495,13 +503,43 @@
     padding-inline: var(--prl-space-3);
   }
 
-  /* At 200% the native select has to fit the whole label and count on one line. */
+  /* Smaller caret tiles leave more room for native values at enlarged text sizes. */
   .prl-lab-filters .prl-select {
     padding-inline: var(--prl-space-2) var(--prl-space-5);
     background-position:
-      right var(--prl-space-3) center,
+      right calc(2 * var(--prl-space-2)) center,
       right var(--prl-space-2) center;
     background-size: var(--prl-space-2) var(--prl-space-2);
+  }
+
+  .prl-lab-filters__topic {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prl-lab-filters__topic > * {
+    grid-area: 1 / 1;
+  }
+
+  .prl-lab-filters__topic > .prl-select {
+    padding-inline-start: var(--prl-space-4);
+    border-radius: var(--prl-radius-2);
+  }
+
+  /* Cover just the native text area so the real border, focus ring and arrow stay visible. */
+  .prl-lab-filters__topic-value {
+    display: block;
+    z-index: 1;
+    align-self: center;
+    margin: var(--prl-space-3) calc(var(--prl-space-5) + 1px) var(--prl-space-3)
+      calc(var(--prl-space-4) + 1px);
+    background-color: var(--prl-surface-inset);
+    font-size: var(--prl-type-body);
+    pointer-events: none;
+  }
+
+  .prl-lab-filters__topic > .prl-select:hover + .prl-lab-filters__topic-value {
+    background-color: var(--prl-surface-hover);
   }
 }
 
