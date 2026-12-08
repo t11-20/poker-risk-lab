@@ -1065,6 +1065,19 @@
 }
 
 /**
+ * Once answered the accent edge moves to the lesson's answer, and a pick that is not it keeps only the
+ * fill and its "what you picked" chip: green on a wrong pick read as right. Inset, so nothing shifts.
+ */
+.prl-learn-quiz__option[data-lesson-answer="true"] {
+  border-color: var(--prl-accent-edge);
+  box-shadow: inset 0 0 0 1px var(--prl-accent-edge);
+}
+
+.prl-learn-quiz__option[data-answered="true"]:not([data-lesson-answer]):has(.prl-choice__control:checked) {
+  border-color: var(--prl-line-strong);
+}
+
+/**
  * A hairline, not a gap, marks the note as the response. The inline padding aligns it with the label,
  * `--prl-space-6` plus the control and its gap (`--prl-space-7` + `--prl-space-5`).
  */
@@ -1572,6 +1585,18 @@
   .prl-learn-quiz__option:has(.prl-choice__control:checked) {
     border-color: Highlight;
     border-width: var(--prl-focus-width);
+  }
+
+  /* Box shadows are dropped here, so the lesson's answer takes the wider border and the wrong pick
+     goes back to the plain one. */
+  .prl-learn-quiz__option[data-lesson-answer="true"] {
+    border-color: Highlight;
+    border-width: var(--prl-focus-width);
+  }
+
+  .prl-learn-quiz__option[data-answered="true"]:not([data-lesson-answer]):has(.prl-choice__control:checked) {
+    border-color: CanvasText;
+    border-width: 1px;
   }
 
   .prl-term__trigger[aria-expanded="true"] {

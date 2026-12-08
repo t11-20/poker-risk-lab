@@ -99,3 +99,35 @@ describe('a calculator on a phone (learn-02)', () => {
     assert.doesNotMatch(blocks(learnCss, '@media (width < 37.5em)').join('\n'), /prl-learn-calc/u);
   });
 });
+
+describe('a checked quiz answer (learn-03)', () => {
+  const learnCss = style('learn.css');
+  const runner = read('components', 'QuizRunner.tsx');
+  const WRONG_PICK =
+    '.prl-learn-quiz__option[data-answered="true"]:not([data-lesson-answer]):has(.prl-choice__control:checked)';
+
+  it('marks each option answered, and the lesson’s answer as such, once Check answer is pressed', () => {
+    assert.match(runner, /data-answered=\{answered \? 'true' : undefined\}/u);
+    assert.match(runner, /data-lesson-answer=\{answered && isLessonAnswer \? 'true' : undefined\}/u);
+    // The text cue stays: the lesson's answer is named, not only coloured.
+    assert.match(runner, /tone="accent">\s*the answer this lesson gives\s*<\/Chip>/u);
+  });
+
+  it('moves the accent edge to the lesson’s answer, inset so nothing shifts', () => {
+    const answer = rule(learnCss, '.prl-learn-quiz__option[data-lesson-answer="true"]');
+    assert.match(answer, /border-color: var\(--prl-accent-edge\);/u);
+    assert.match(answer, /box-shadow: inset 0 0 0 1px var\(--prl-accent-edge\);/u);
+  });
+
+  it('takes the accent edge off a pick that is not the lesson’s answer', () => {
+    assert.match(rule(learnCss, WRONG_PICK), /border-color: var\(--prl-line-strong\);/u);
+  });
+
+  it('restates both in forced colours, where the inset shadow is dropped', () => {
+    const forced = blocks(learnCss, '@media (forced-colors: active)').join('\n');
+    const answer = rule(forced, '.prl-learn-quiz__option[data-lesson-answer="true"]');
+    assert.match(answer, /border-color: Highlight;/u);
+    assert.match(answer, /border-width: var\(--prl-focus-width\);/u);
+    assert.doesNotMatch(rule(forced, WRONG_PICK), /Highlight/u);
+  });
+});

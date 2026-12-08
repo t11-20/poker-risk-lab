@@ -142,7 +142,12 @@ function MultipleChoice(props: {
           const isLessonAnswer = index === question.correctIndex;
           const note = question.optionNotes?.[index];
           return (
-            <div className="prl-learn-quiz__option" key={entry.key}>
+            <div
+              className="prl-learn-quiz__option"
+              key={entry.key}
+              data-answered={answered ? 'true' : undefined}
+              data-lesson-answer={answered && isLessonAnswer ? 'true' : undefined}
+            >
               <label className="prl-choice">
                 <input
                   className="prl-choice__control"
@@ -160,7 +165,9 @@ function MultipleChoice(props: {
                 <div className="prl-learn-quiz__option-feedback">
                   <span className="prl-row">
                     {isLessonAnswer ? (
-                      <Chip glyph={CHOICE_MARKER.lesson}>the answer this lesson gives</Chip>
+                      <Chip glyph={CHOICE_MARKER.lesson} tone="accent">
+                        the answer this lesson gives
+                      </Chip>
                     ) : null}
                     {isChoice && !isLessonAnswer ? (
                       <Chip glyph={CHOICE_MARKER.yours}>what you picked</Chip>
