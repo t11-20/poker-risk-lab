@@ -437,19 +437,28 @@ describe('the 404', () => {
     assert.match(rule(navCss, '.prl-notfound__summary'), /font-size: var\(--prl-type-body-sm\);/u);
   });
 
-  it('sets its sections in even rows in the widest container, 3 + 3 rather than 5 + 1', () => {
+  it('sets its sections in full rows at every container width, 3 + 3 at the widest', () => {
     const items = markup(NotFoundBody()).match(/<li class="prl-notfound__item"/gu)?.length ?? 0;
     const list = rule(topLevel(navCss), '.prl-notfound__list');
     const track = /grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, ([^)]*\))\), 1fr\)\);/u.exec(
       list,
     );
     assert.ok(track !== null, 'the list does not set auto-fit tracks with a minimum');
+    const minimum = lengthPx(track[1] ?? '');
     const columnGap = lengthPx(/gap: \S+ (var\([^)]*\));/u.exec(list)?.[1] ?? '');
-    const container =
+    const widest =
       Number(/--prl-container: min\(100% - 2 \* var\(--prl-gutter\), ([\d.]+)rem\);/u.exec(TOKENS)?.[1]) * 16;
-    const columns = Math.floor((container + columnGap) / (lengthPx(track[1] ?? '') + columnGap));
+    const columnsAt = (width: number): number =>
+      Math.max(1, Math.floor((width + columnGap) / (Math.min(width, minimum) + columnGap)));
     assert.equal(items, 6);
-    assert.ok(columns > 1 && items % columns === 0, `${items} sections in ${columns} columns`);
+    assert.equal(columnsAt(widest), 3);
+    for (let width = 288; width <= widest; width += 8) {
+      assert.equal(
+        items % columnsAt(width),
+        0,
+        `${items} sections in ${columnsAt(width)} columns at ${width}px`,
+      );
+    }
   });
 });
 
