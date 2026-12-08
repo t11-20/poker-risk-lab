@@ -830,7 +830,10 @@ export function unsafeArchiveFileNames(backups, kept = []) {
   for (const backup of backups) {
     const manifestName = basename(backup.manifestPath);
     // The manifest body can claim any id, but create gives the payloads and the manifest the same prefix.
-    const prefix = `${manifestFileId(manifestName)}.`;
+    const id = manifestFileId(manifestName);
+    const prefix = `${id}.`;
+    // Byte for byte, because rm resolves names through a filesystem that may fold case or normalisation.
+    const payloads = new Set([archiveFileName(id, 'database'), archiveFileName(id, 'globals')]);
     const names = new Set([manifestName]);
     for (const file of backup.manifest?.files ?? []) names.add(file?.name);
     for (const name of names) {
@@ -839,8 +842,59 @@ export function unsafeArchiveFileNames(backups, kept = []) {
       else if (keptFiles.has(name)) reason = keptFiles.get(name);
       else if (name !== manifestName && deletedManifests.has(name)) reason = "is another backup's manifest";
       else if (!name.startsWith(prefix)) reason = `does not start with ${prefix}`;
+      else if (name !== manifestName && !payloads.has(name)) reason = `is not a file create writes for ${id}`;
       if (reason !== undefined) {
         offences.push({ id: backup.id, name: String(name), manifestPath: backup.manifestPath, reason });
+      }
+    }
+  }
+  return offences;
+}
+
+// Spelling cannot see a case or normalisation alias, or a hard link, of a kept file; the inode can. A kept
+// name is also followed, because unlinking a symlink's target loses the kept data the symlink points to.
+export async function aliasedArchiveFiles(directory, backups, kept = []) {
+  const identities = async (name, follow) => {
+    const path = join(directory, name);
+    const found = [];
+    for (const read of follow ? [lstat, stat] : [lstat]) {
+      try {
+        const info = await read(path, { bigint: true });
+        found.push(`${info.dev}:${info.ino}`);
+      } catch (err) {
+        if (err.code !== 'ENOENT') throw err;
+      }
+    }
+    return found;
+  };
+  const archiveNames = (backup) => [
+    basename(backup.manifestPath),
+    ...(backup.manifest?.files ?? []).map((file) => file?.name).filter(isPlainArchiveFileName),
+  ];
+
+  const keptFiles = new Map();
+  for (const backup of kept) {
+    const owner = manifestFileId(basename(backup.manifestPath));
+    for (const name of archiveNames(backup)) {
+      for (const identity of await identities(name, true)) {
+        if (!keptFiles.has(identity)) {
+          keptFiles.set(identity, `is the same file as ${name} of kept backup ${owner}`);
+        }
+      }
+    }
+  }
+
+  const offences = [];
+  for (const backup of backups) {
+    for (const name of new Set(archiveNames(backup))) {
+      const [identity] = await identities(name, false);
+      if (keptFiles.has(identity)) {
+        offences.push({
+          id: backup.id,
+          name,
+          manifestPath: backup.manifestPath,
+          reason: keptFiles.get(identity),
+        });
       }
     }
   }
@@ -1956,7 +2010,8 @@ async function commandPrune(options, _ctx, material, directory) {
   const strays = await readStrays(directory.path, inventory);
   for (const stray of strays) bang(`left    ${stray.name}  ${humanBytes(stray.bytes)}`, STRAY_DETAIL);
 
-  const offences = unsafeArchiveFileNames(plan.delete, plan.keep);
+  let offences = unsafeArchiveFileNames(plan.delete, plan.keep);
+  if (offences.length === 0) offences = await aliasedArchiveFiles(directory.path, plan.delete, plan.keep);
   if (offences.length > 0) {
     for (const offence of offences) {
       cross(

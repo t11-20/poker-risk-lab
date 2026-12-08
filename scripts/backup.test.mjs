@@ -10,7 +10,19 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  link,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -1343,6 +1355,76 @@ describe('prune archive ownership', () => {
       }
     });
 
+    // Where case folds, `.ENC` is the kept dump itself; elsewhere it is a name create never writes.
+    for (const [variant, reason] of [
+      ['enc', 'is named by kept backup'],
+      ['ENC', 'is not a file create writes for'],
+    ]) {
+      it(`refuses a junk manifest naming the kept dump as .${variant} (${flags[0] ?? 'plan'})`, async () => {
+        const box = await sandbox();
+        try {
+          const [, newer] = createPrunePair(box);
+          const junkId = newer.files
+            .find((file) => file.payload === 'database')
+            .name.slice(0, -'.enc'.length);
+          const name = `${junkId}.${variant}`;
+          await writePruneManifest(box, { id: junkId, files: [{ name }] });
+
+          await assertPruneRefused(box, { id: junkId }, name, reason, flags);
+        } finally {
+          await box.cleanup();
+        }
+      });
+    }
+
+    it(`refuses a hard link to a kept dump under the older dump's name (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [older, newer] = createPrunePair(box);
+        const keptDump = newer.files.find((file) => file.payload === 'database').name;
+        const name = older.files.find((file) => file.payload === 'database').name;
+        await unlink(join(box.dir, name));
+        await link(join(box.dir, keptDump), join(box.dir, name));
+
+        await assertPruneRefused(
+          box,
+          older,
+          name,
+          `is the same file as ${keptDump} of kept backup ${newer.id}`,
+          flags,
+        );
+      } finally {
+        await box.cleanup();
+      }
+    });
+
+    it(`refuses to delete the file a kept backup's symlink points to (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [older, newer] = createPrunePair(box);
+        const keptDump = newer.files.find((file) => file.payload === 'database').name;
+        const name = older.files.find((file) => file.payload === 'database').name;
+        await unlink(join(box.dir, keptDump));
+        await symlink(name, join(box.dir, keptDump));
+        const inventory = await readInventory(box.dir, MATERIAL);
+        assert.equal(
+          inventory.find((backup) => backup.id === newer.id)?.good,
+          true,
+          'the kept backup is good',
+        );
+
+        await assertPruneRefused(
+          box,
+          older,
+          name,
+          `is the same file as ${keptDump} of kept backup ${newer.id}`,
+          flags,
+        );
+      } finally {
+        await box.cleanup();
+      }
+    });
+
     it(`refuses a kept backup's manifest even when its name matches the older archive id (${flags[0] ?? 'plan'})`, async () => {
       const box = await sandbox();
       try {
@@ -1358,6 +1440,46 @@ describe('prune archive ownership', () => {
       }
     });
   }
+
+  it("refuses a deletable payload that is a hard link to a kept backup's manifest", async () => {
+    const box = await sandbox();
+    try {
+      const [older, newer] = createPrunePair(box);
+      const keptManifest = `${newer.id}.manifest.json`;
+      const name = older.files.find((file) => file.payload === 'globals').name;
+      await unlink(join(box.dir, name));
+      await link(join(box.dir, keptManifest), join(box.dir, name));
+
+      await assertPruneRefused(
+        box,
+        older,
+        name,
+        `is the same file as ${keptManifest} of kept backup ${newer.id}`,
+      );
+    } finally {
+      await box.cleanup();
+    }
+  });
+
+  it("refuses a deletable manifest that is a hard link to a kept backup's dump", async () => {
+    const box = await sandbox();
+    try {
+      const [older, newer] = createPrunePair(box);
+      const keptDump = newer.files.find((file) => file.payload === 'database').name;
+      const name = `${older.id}.manifest.json`;
+      await unlink(join(box.dir, name));
+      await link(join(box.dir, keptDump), join(box.dir, name));
+
+      await assertPruneRefused(
+        box,
+        older,
+        name,
+        `is the same file as ${keptDump} of kept backup ${newer.id}`,
+      );
+    } finally {
+      await box.cleanup();
+    }
+  });
 
   it('refuses a file named by a kept manifest even when its name matches the older archive id', async () => {
     const box = await sandbox();
