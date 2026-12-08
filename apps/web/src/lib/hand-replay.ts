@@ -544,8 +544,7 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
  * chips, so the winners come from the stored settlement rather than from anything the replay can see.
  */
 function showdownWinningCards(review: HandReviewResponse, board: readonly number[]): readonly number[] {
-  // An API older than the field sends none, and then nothing is ringed.
-  const winners = new Set<number>(review.showdownWinners ?? []);
+  const winners = new Set<number>(review.showdownWinners);
   const hands = review.seats.filter((seat) => winners.has(seat.seat)).map((seat) => holePair(seat.holeCards));
   // A winner without its cards, or a board short of five, rings nobody rather than a guess.
   if (board.length !== 5 || hands.some((hole) => hole === null)) return [];

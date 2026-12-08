@@ -883,7 +883,7 @@ function namesFor(room: RoomSummary | null): Readonly<Record<number, string>> {
   return names;
 }
 
-/** Each showdown winner's best five; a seat paid only its own uncalled chips lost. */
+/** Each showdown winner's best five; a seat paid only from pots it alone was eligible for lost. */
 export function winningCards(view: PlayerView | null): readonly number[] {
   const result = view?.result ?? null;
   if (result === null) return [];

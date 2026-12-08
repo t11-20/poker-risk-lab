@@ -53,7 +53,7 @@ function stackedDeck(hand: PlayedHand): number[] {
   return [...sequence, ...orderedDeck().filter((card) => !used.has(card))];
 }
 
-export function playHand(hand: PlayedHand): Played {
+function dealAndAct(hand: PlayedHand): HandState {
   const [smallBlind, bigBlind] = hand.blinds;
   let state = startHand({
     handId: 'hand-engine',
@@ -70,6 +70,26 @@ export function playHand(hand: PlayedHand): Played {
       throw new Error(`action ${index}: seat ${String(state.toAct)} is to act, not ${seat}`);
     state = applyAction(state, seat, action).state;
   }
+  return state;
+}
+
+function decisionsOf(state: HandState): HandReviewResponse['decisions'] {
+  return state.actions.map((logged) => ({
+    sequence: logged.sequence,
+    street: logged.street,
+    seat: logged.seat,
+    action: logged.action.type,
+    to: 'to' in logged.action ? logged.action.to : null,
+    amountPaid: logged.amountPaid,
+    potBefore: logged.potAfter - logged.amountPaid,
+    wasAutomatic: false,
+    automaticReason: null,
+    analysis: null,
+  }));
+}
+
+export function playHand(hand: PlayedHand): Played {
+  const state = dealAndAct(hand);
   const result = state.result;
   if (result === null) throw new Error('the hand did not settle');
 
@@ -105,20 +125,52 @@ export function playHand(hand: PlayedHand): Played {
     })),
     // As the API computes it from the stored result.
     showdownWinners: showdownWinners(result),
-    decisions: state.actions.map((logged) => ({
-      sequence: logged.sequence,
-      street: logged.street,
-      seat: logged.seat,
-      action: logged.action.type,
-      to: 'to' in logged.action ? logged.action.to : null,
-      amountPaid: logged.amountPaid,
-      potBefore: logged.potAfter - logged.amountPaid,
-      wasAutomatic: false,
-      automaticReason: null,
-      analysis: null,
-    })),
+    decisions: decisionsOf(state),
   };
   return { state, review };
+}
+
+/** The pots and awards `abandonInterruptedHands` stores for a hand a restart closed. */
+const ABANDONED_RESULT = { pots: [], awards: [] } as const;
+
+/**
+ * The review the API sends for a hand dealt and acted on only this far: still in play, or closed by a
+ * restart. Neither settled, so every net reads 0 and only your own cards are shown.
+ */
+export function unsettledReview(hand: PlayedHand, ending: 'in-play' | 'interrupted'): HandReviewResponse {
+  const state = dealAndAct(hand);
+  if (state.result !== null) throw new Error('the hand settled');
+  const interrupted = ending === 'interrupted';
+  return {
+    hand: {
+      id: state.handId,
+      roomId: state.roomId,
+      handNumber: state.handNumber,
+      startedAt: '2026-12-01T10:00:00.000Z',
+      completedAt: interrupted ? '2026-12-01T10:01:00.000Z' : null,
+      board: state.board.map(cardToString),
+      heroNet: interrupted ? 0 : null,
+      endedByFold: false,
+      ...(interrupted ? { interrupted: true as const } : {}),
+      potTotal: state.seats.reduce((sum, seat) => sum + seat.committedTotal, 0),
+    },
+    commitmentRoot: state.commitment.root,
+    commitmentContext: state.commitment.context,
+    reveal: null,
+    verification: { ok: true, verifiedPositions: 0 },
+    seats: state.seats.map((seat) => ({
+      seat: seat.seat,
+      displayName: seat.seat === hand.viewerSeat ? 'You' : `Bot ${seat.seat}`,
+      isBot: seat.seat !== hand.viewerSeat,
+      startingStack: hand.stacks[seat.seat] ?? 0,
+      net: 0,
+      holeCards: seat.seat === hand.viewerSeat ? (seat.holeCards?.map(cardToString) ?? null) : null,
+      showedDown: false,
+    })),
+    // The API reads no stored result for a hand in play, and the abandoned one for an interrupted hand.
+    showdownWinners: interrupted ? showdownWinners(ABANDONED_RESULT) : [],
+    decisions: decisionsOf(state),
+  };
 }
 
 export const fold: Action = { type: 'fold' };

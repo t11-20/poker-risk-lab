@@ -11,7 +11,17 @@ import { createElement, type ReactElement } from 'react';
 import { REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
 import { winningCards } from '../src/lib/use-live-table.ts';
-import { bet, call, check, fold, type Played, playHand, raise } from './engine-review.ts';
+import {
+  bet,
+  call,
+  check,
+  fold,
+  type Played,
+  type PlayedHand,
+  playHand,
+  raise,
+  unsettledReview,
+} from './engine-review.ts';
 import { importPage, markup } from './page-render.ts';
 
 interface ReplayProps {
@@ -108,7 +118,7 @@ const BOARD_PLAYS = playHand({
 });
 
 /** A-K against A-Q on an ace-high board: the king plays, the queen does not. */
-const KICKER = playHand({
+const KICKER_HAND: PlayedHand = {
   stacks: [200, 200, 200],
   blinds: [1, 2],
   buttonSeat: 0,
@@ -116,7 +126,8 @@ const KICKER = playHand({
   board: 'Ah 8d 5c 3s 2h',
   actions: [[0, raise(6)], [1, call], [2, fold], ...checkedDown([1, 0])],
   viewerSeat: 1,
-});
+};
+const KICKER = playHand(KICKER_HAND);
 
 /** You bet the river and everybody folds: your cards are known, and nobody showed. */
 const RIVER_FOLD_OUT = playHand({
@@ -224,26 +235,6 @@ function checkedDown(order: readonly number[], streets = 3): (readonly [number, 
   return Array.from({ length: streets }, () => order.map((seat) => [seat, check] as const)).flat();
 }
 
-/** As the API sends a hand a restart closed: no showdown, every net 0, only your own cards. */
-function interrupted(review: HandReviewResponse): HandReviewResponse {
-  return {
-    ...review,
-    showdownWinners: [],
-    hand: { ...review.hand, endedByFold: false, interrupted: true, heroNet: 0 },
-    seats: review.seats.map((seat) => ({
-      ...seat,
-      net: 0,
-      showedDown: false,
-      holeCards: seat.displayName === 'You' ? seat.holeCards : null,
-    })),
-  };
-}
-
-/** As the API sends a hand still being played: not completed, no showdown, nets not yet settled. */
-function inProgress(review: HandReviewResponse): HandReviewResponse {
-  return { ...interrupted(review), hand: { ...review.hand, completedAt: null, heroNet: null } };
-}
-
 /** The replay's ring and the live table's, which must both be `cards`. */
 function assertRings(played: Played, cards: readonly string[]): void {
   assert.deepEqual(sorted(ringed(played.review)), sorted(cards), 'the replay');
@@ -324,19 +315,24 @@ describe('the replay’s settled frame and the live table', () => {
     assertRings(RIVER_FOLD_OUT, []);
   });
 
-  it('rings nothing in an interrupted hand or one still being played', () => {
-    assert.deepEqual(ringed(interrupted(KICKER.review)), []);
-    assert.deepEqual(ringed(inProgress(KICKER.review)), []);
+  it('rings nothing in a hand stopped with the river dealt, interrupted or still in play', () => {
+    const onTheRiver = {
+      ...KICKER_HAND,
+      actions: [...KICKER_HAND.actions.slice(0, 3), ...checkedDown([1, 0], 2)],
+    };
+    for (const ending of ['interrupted', 'in-play'] as const) {
+      const review = unsettledReview(onTheRiver, ending);
+      assert.equal(review.hand.board?.length, 5, `${ending}: the river was not dealt`);
+      assert.deepEqual(ringed(review), [], ending);
+    }
   });
 
-  it('rings exactly the seats the API names, and nothing from an API that names none', () => {
+  it('rings exactly the seats the API names', () => {
     const { review } = KICKER;
     assert.deepEqual(
       sorted(ringed({ ...review, showdownWinners: [1] })),
       sorted(['As', 'Qd', 'Ah', '8d', '5c']),
     );
-    const { showdownWinners: _, ...older } = review;
-    assert.deepEqual(ringed(older as HandReviewResponse), []);
   });
 
   it('rings nothing, and does not throw, when a winner’s cards or a river card is missing', () => {
