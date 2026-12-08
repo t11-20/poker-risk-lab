@@ -1,13 +1,16 @@
-/**
- * Lab and Legends draw sibling parts alike: one page head (padding, strong rule, section links inside it),
- * and a saved spot boxed like a Lab card. Each drifted after round 1 fixed only one of the pair.
- */
-
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import type { ReactElement } from 'react';
+import {
+  conditionPaths,
+  declarationsOf,
+  evaluateCss,
+  withMedia,
+} from '../../../packages/ui/test/support/css-math.ts';
+import { importPage, markup, outage, withAnonymousRequest, withStubbedFetch } from './page-render.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
@@ -25,8 +28,59 @@ describe('one page head across Lab and Legends', () => {
   const page = read('styles', 'page.css');
   const legends = read('styles', 'legends.css');
 
-  it('Lab keeps the shared head padding rather than its own (REGRESSION)', () => {
-    assert.doesNotMatch(uncomment(lab), /\.prl-lab-page \.prl-page-head \{/u);
+  it('Lab inherits the shared head padding across the route styles (REGRESSION)', () => {
+    const head = '.prl-page-head';
+    const css = uncomment(`${page}\n${lab}`);
+    for (const conditions of [[], ...conditionPaths(css)]) {
+      const active = withMedia(css, ...conditions);
+      assert.ok(declarationsOf(active, head).has('padding-block'), 'the shared head needs block padding');
+      for (const [, list = ''] of active.matchAll(/([^{}]+)\{[^{}]*\}/gu)) {
+        for (const selector of list.split(',').map((part) => part.trim())) {
+          const subject = selector.split(/[\s>+~]+/u).at(-1) ?? '';
+          if (selector === head || !/\.prl-page-head(?![\w-])|^header\b/u.test(subject)) continue;
+          const overrides = [...declarationsOf(active, selector).keys()].filter((key) =>
+            /^padding(?:-|$)/u.test(key),
+          );
+          assert.deepEqual(overrides, [], `${selector} overrides shared head padding`);
+        }
+      }
+    }
+  });
+
+  it('at desktop width the standfirst starts on the title line (REGRESSION)', () => {
+    const uiStyle = (name: string) =>
+      uncomment(read('..', '..', '..', 'packages', 'ui', 'src', 'styles', name));
+    const tokens = declarationsOf(uiStyle('tokens.css'), ':root');
+    for (const [name, value] of tokens) {
+      tokens.set(
+        name,
+        value.replace(/([\d.]+)rem\b/gu, (_, rem: string) => `${16 * Number(rem)}px`),
+      );
+    }
+    const px = (value: string | undefined): number => {
+      assert.ok(value, 'a rule that determines the title position is missing');
+      return evaluateCss(value, tokens);
+    };
+    const desktop = withMedia(uncomment(page), '(min-width: 62.5em)');
+    const standfirst = '.prl-page-head__standfirst';
+    const plain = declarationsOf(desktop, standfirst);
+    assert.equal(px(plain.get('margin-block-start')), 0, 'a title-first head starts on the first row');
+    assert.match(plain.get('grid-row') ?? '', /^1 \//u);
+
+    const eyebrow = declarationsOf(uiStyle('components.css'), '.prl-eyebrow');
+    const inheritedLineHeight = declarationsOf(uiStyle('base.css'), 'body').get('line-height');
+    const titleTop =
+      px(eyebrow.get('font-size')) * px(eyebrow.get('line-height') ?? inheritedLineHeight) +
+      px(declarationsOf(desktop, '.prl-page-head > .prl-eyebrow').get('margin-block-end')) +
+      px(declarationsOf(desktop, '.prl-page-head').get('gap'));
+    const eyebrowHead = `:where(.prl-page-head:has(> .prl-eyebrow:first-child)) > ${standfirst}`;
+    const offset = px(declarationsOf(desktop, standfirst, eyebrowHead).get('margin-block-start'));
+    assert.ok(Math.abs(offset - titleTop) <= 1, `standfirst at ${offset}px, title at ${titleTop}px`);
+
+    const labelHead = `:where(.prl-page-head:has(> .prl-label:first-child)) > ${standfirst}`;
+    const labelled = declarationsOf(desktop, standfirst, labelHead);
+    assert.match(labelled.get('grid-row') ?? '', /^2 \//u, 'a label-first head puts the title in row two');
+    assert.equal(px(labelled.get('margin-block-start')), 0);
   });
 
   it('the page head and the Legends head close on the same strong rule (REGRESSION)', () => {
@@ -45,13 +99,18 @@ describe('one page head across Lab and Legends', () => {
     assert.match(declarations(legends, '.prl-legend-head'), /gap: var\(--prl-space-5\);/u);
   });
 
-  it("/lab's section links sit inside its head, as Legends' do (REGRESSION)", () => {
-    const source = read('app', 'lab', 'page.tsx');
-    const open = source.indexOf('<header className="prl-page-head">');
-    const close = source.indexOf('</header>', open);
-    const links = source.indexOf('className="prl-lab-shortcuts"');
-    assert.ok(open >= 0 && close > open, 'the /lab head has moved; this needs updating');
-    assert.ok(links > open && links < close, 'the shortcuts are outside the page head');
+  it('puts the Lab navigation landmark and its shortcuts inside the head (REGRESSION)', async () => {
+    const { default: labPage } = await importPage<{
+      default(props: { searchParams: Promise<Record<string, string>> }): Promise<ReactElement>;
+    }>('../src/app/lab/page.tsx');
+    const html = await withStubbedFetch(outage, () =>
+      withAnonymousRequest('/lab', async () => markup(await labPage({ searchParams: Promise.resolve({}) }))),
+    );
+    const header = /<header class="prl-page-head">([\s\S]*?)<\/header>/u.exec(html)?.[1] ?? '';
+    const nav = /<nav aria-label="Lab navigation"[^>]*>([\s\S]*?)<\/nav>/u.exec(header)?.[1];
+    assert.ok(nav, 'no Lab navigation landmark inside the page head');
+    assert.match(nav, /href="\/lab\/spots\/edit"/u);
+    assert.match(nav, /href="\/lab\/spots"/u);
   });
 });
 

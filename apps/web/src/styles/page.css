@@ -21,7 +21,7 @@
   gap: var(--prl-space-4);
   /* 48px, not 80px. 80px above a 30px title spends a third of the first fold at 1100px. */
   padding-block: var(--prl-space-11) var(--prl-space-9);
-  /* Strong, as `.prl-legend-head`: the pale hairline was 1.44:1, and Lab and Legends now draw one head. */
+  /* The shared page-head divider needs more contrast than the 1.44:1 hairline. */
   border-block-end: var(--prl-hairline-strong);
 }
 
@@ -74,8 +74,17 @@
     grid-column: 2;
     grid-row: 1 / span 6;
     align-self: start;
-    /* One eyebrow line and its 12px down, level with the title. */
+    margin-block-start: var(--prl-space-0);
+  }
+
+  /* The eyebrow's line, bottom margin and grid gap put the title about 32px down. */
+  :where(.prl-page-head:has(> .prl-eyebrow:first-child)) > .prl-page-head__standfirst {
     margin-block-start: var(--prl-space-9);
+  }
+
+  /* The label can wrap, so the standfirst starts on the title's grid row. */
+  :where(.prl-page-head:has(> .prl-label:first-child)) > .prl-page-head__standfirst {
+    grid-row: 2 / span 5;
   }
 }
 
