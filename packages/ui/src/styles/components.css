@@ -949,6 +949,15 @@ p.prl-seat__status {
   outline-offset: 2px;
 }
 
+/* A past turn keeps its outline and its words "to act", but not the caution rim of a live prompt. */
+.prl-table--history .prl-seat.prl-seat--to-act .prl-seat__plate {
+  border-color: var(--prl-line);
+}
+
+.prl-table--history .prl-seat.prl-seat--self.prl-seat--to-act .prl-seat__plate {
+  border-color: var(--prl-line-strong);
+}
+
 .prl-seat--self .prl-seat__cards {
   grid-area: cards;
   align-self: end;

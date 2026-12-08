@@ -4,12 +4,14 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { redactFor } from '../../poker-engine/src/index.ts';
 import { deal } from '../../poker-engine/test/helpers.ts';
 import type { PlayerView } from '../src/view-types.ts';
+import { declarationsOf, withoutAtRules } from './support/css-math.ts';
 import { loadComponent } from './support/render-component.ts';
 
 type View = { toAct: number | null; viewerSeat: number; seats: unknown };
@@ -74,5 +76,24 @@ describe('a recorded table', () => {
       'prl-badge: You to act',
       'prl-badge: 10 units to call',
     ]);
+  });
+});
+
+describe('the rim of a past turn', () => {
+  const sheet = (path: string): string =>
+    withoutAtRules(readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, ''));
+  const components = sheet('../src/styles/components.css');
+  const rim = (selector: string): string | undefined =>
+    declarationsOf(components, selector).get('border-color');
+
+  it('drops the caution rim of a live prompt, beside the rules that draw it (REGRESSION)', () => {
+    // A decision already taken looked like one waiting for input. The rule ships with the class that
+    // `history` sets, so any page that passes the prop gets it.
+    assert.equal(rim('.prl-seat--to-act .prl-seat__plate'), 'var(--prl-caution)');
+    assert.equal(rim('.prl-table--history .prl-seat.prl-seat--to-act .prl-seat__plate'), 'var(--prl-line)');
+    assert.equal(
+      rim('.prl-table--history .prl-seat.prl-seat--self.prl-seat--to-act .prl-seat__plate'),
+      'var(--prl-line-strong)',
+    );
   });
 });

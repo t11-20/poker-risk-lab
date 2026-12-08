@@ -821,15 +821,6 @@ span.prl-review-table__cell-label {
   min-width: 0;
 }
 
-/* A past turn keeps its outline and its words "to act", but not the caution rim of a live prompt. */
-.prl-table--history .prl-seat.prl-seat--to-act .prl-seat__plate {
-  border-color: var(--prl-line);
-}
-
-.prl-table--history .prl-seat.prl-seat--self.prl-seat--to-act .prl-seat__plate {
-  border-color: var(--prl-line-strong);
-}
-
 @keyframes prl-replay-step {
   from {
     opacity: 0;
