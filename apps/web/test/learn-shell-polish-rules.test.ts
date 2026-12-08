@@ -116,14 +116,15 @@ describe('a checked quiz answer (learn-03)', () => {
   it('moves the accent edge to the lesson’s answer, inset so nothing shifts', () => {
     const answer = rule(learnCss, '.prl-learn-quiz__option[data-lesson-answer="true"]');
     assert.match(answer, /border-color: var\(--prl-accent-edge\);/u);
-    assert.match(answer, /box-shadow: inset 0 0 0 1px var\(--prl-accent-edge\);/u);
+    assert.match(answer, /outline: 1px solid var\(--prl-accent-edge\);/u);
+    assert.match(answer, /outline-offset: -2px;/u);
   });
 
   it('takes the accent edge off a pick that is not the lesson’s answer', () => {
     assert.match(rule(learnCss, WRONG_PICK), /border-color: var\(--prl-line-strong\);/u);
   });
 
-  it('restates both in forced colours, where the inset shadow is dropped', () => {
+  it('restates both in forced colours, with a wider border in place of the outline', () => {
     const forced = blocks(learnCss, '@media (forced-colors: active)').join('\n');
     const answer = rule(forced, '.prl-learn-quiz__option[data-lesson-answer="true"]');
     assert.match(answer, /border-color: Highlight;/u);
