@@ -1,136 +1,59 @@
 /**
  * `showdownWinners` on the hand review, built from the stored `prl.hands.result` of hands the real
- * engine settled. Pure: rows are built here, so no database is needed.
+ * engine settled. Pure: `persistHand` builds the rows, so no database is needed.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { HandReviewResponse } from '@prl/contracts';
-import {
-  type Action,
-  applyAction,
-  cardToString,
-  createDeterministicRandomForTests,
-  orderedDeck,
-  orderFrom,
-  parseCards,
-  startHand,
-} from '@prl/poker-engine';
-import { buildHandReview, type HandRow } from '../src/review/build-review.ts';
+import { buildHandReview } from '../src/review/build-review.ts';
+import { type PersistedHand, persistHand } from './helpers/hand-rows.ts';
 
-const MAX_SEATS = 6;
 const user = (seat: number): string => `usr_winnersreviewseat${seat}aaaa`;
 
-interface Spec {
-  readonly stacks: readonly number[];
-  readonly blinds: readonly [number, number];
-  readonly hole: Readonly<Record<number, string>>;
-  readonly board: string;
-  readonly actions: readonly (readonly [number, Action])[];
-}
-
-/** Hole cards dealt twice round from left of button seat 0, then the board. */
-function stackedDeck(spec: Spec): number[] {
-  const order = orderFrom(
-    0,
-    MAX_SEATS,
-    spec.stacks.map((_, seat) => seat),
-  );
-  const dealt = [0, 1].flatMap((round) => order.map((seat) => parseCards(spec.hole[seat] ?? '')[round]));
-  const sequence = [...dealt, ...parseCards(spec.board)].map((card) => {
-    if (card === undefined) throw new Error('every seat needs two hole cards');
-    return card;
-  });
-  return [...sequence, ...orderedDeck().filter((card) => !sequence.includes(card))];
-}
-
-function review(spec: Spec, result?: (stored: unknown) => unknown): HandReviewResponse {
-  const config = {
-    smallBlind: spec.blinds[0],
-    bigBlind: spec.blinds[1],
-    ante: 0,
-    maxSeats: MAX_SEATS,
-    actionTimeoutSeconds: 30,
-  };
-  let state = startHand({
-    handId: 'hand_winnersreviewaaaaaaaaaa',
-    roomId: 'room_winnersreviewaaaaaaaaaa',
-    handNumber: 1,
-    config,
-    buttonSeat: 0,
-    seats: spec.stacks.map((stack, seat) => ({ seat, playerId: user(seat), stack })),
-    random: createDeterministicRandomForTests(3),
-    fixedDeck: stackedDeck(spec),
-  }).state;
-  for (const [seat, action] of spec.actions) state = applyAction(state, seat, action).state;
-  assert.ok(state.result !== null, 'the hand did not settle');
-  const stored: unknown = JSON.parse(JSON.stringify(state.result));
-  const shown = new Set(state.result.showdowns.map((showdown) => showdown.seat));
-  const startedAt = new Date('2026-12-01T09:00:00.000Z');
-  const hand: HandRow = {
-    id: state.handId,
-    room_id: state.roomId,
-    hand_number: 1,
-    button_seat: 0,
-    config,
-    commitment_root: state.commitment.root,
-    commitment_context: state.commitment.context,
-    random_source_kind: state.randomSourceKind,
-    board: state.board.map(cardToString),
-    street: state.street,
-    result: result === undefined ? stored : result(stored),
-    reveal: null,
-    started_at: startedAt,
-    completed_at: new Date(startedAt.getTime() + 60_000),
-  };
+function review(fixture: PersistedHand, edit?: (stored: unknown) => unknown): HandReviewResponse {
+  const hand = edit === undefined ? fixture.hand : { ...fixture.hand, result: edit(fixture.hand.result) };
   return buildHandReview(
     {
       hand,
-      seats: state.seats.map((seat) => ({
-        seat: seat.seat,
-        user_id: user(seat.seat),
-        display_name: `Seat ${seat.seat}`,
-        is_bot: false,
-        starting_stack: spec.stacks[seat.seat] ?? 0,
-        hole_cards: seat.holeCards?.map(cardToString) ?? null,
-        net_result: state.result?.netBySeat[seat.seat] ?? 0,
-        status: seat.status,
-        showed_down: shown.has(seat.seat),
-      })),
-      actions: [],
+      seats: fixture.seats,
+      actions: fixture.actions,
       viewerUserId: user(0),
-      maxPotAfter: null,
+      maxPotAfter: fixture.hand.max_pot_after,
     },
     { maxAnalysedDecisions: 0 },
   );
 }
 
-const call: Action = { type: 'call' };
-const fold: Action = { type: 'fold' };
-const raise = (to: number): Action => ({ type: 'raise', to });
+const seats = (stacks: readonly number[]) =>
+  stacks.map((stack, seat) => ({ seat, userId: user(seat), displayName: `Seat ${seat}`, stack }));
 
 /** The bigger stack raises and loses to a short all-in call; the engine pays it back its 300 uncalled. */
-const COVERING_LOSS: Spec = {
-  stacks: [1000, 300],
-  blinds: [5, 10],
-  hole: { 0: '7c 2d', 1: 'Ah Kh' },
+const COVERING_LOSS = persistHand({
+  handId: 'hand_winnersreviewaaaaaaaaaa',
+  roomId: 'room_winnersreviewaaaaaaaaaa',
+  seats: seats([1000, 300]),
+  smallBlind: 5,
+  bigBlind: 10,
+  holeCards: { 0: '7c 2d', 1: 'Ah Kh' },
   board: 'As Kd 9c 4s 3h',
-  actions: [
-    [0, raise(600)],
-    [1, call],
+  steps: [
+    { seat: 0, action: { type: 'raise', to: 600 } },
+    { seat: 1, action: { type: 'call' } },
   ],
-};
+});
 
-const FOLD_OUT: Spec = {
-  stacks: [200, 200],
-  blinds: [1, 2],
-  hole: { 0: 'Ah Kh', 1: '7c 2d' },
+const FOLD_OUT = persistHand({
+  handId: 'hand_winnersfoldoutaaaaaaaaa',
+  roomId: 'room_winnersreviewaaaaaaaaaa',
+  seats: seats([200, 200]),
+  holeCards: { 0: 'Ah Kh', 1: '7c 2d' },
   board: 'As Kd 9c 4s 3h',
-  actions: [
-    [0, raise(6)],
-    [1, fold],
+  steps: [
+    { seat: 0, action: { type: 'raise', to: 6 } },
+    { seat: 1, action: { type: 'fold' } },
   ],
-};
+});
 
 describe('the hand review’s showdownWinners', () => {
   it('names the short stack that won, not the covering stack paid its own chips back', () => {
