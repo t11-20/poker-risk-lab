@@ -3,7 +3,7 @@
  * it, so a replay test reads nets, pots and odd chips the engine settled rather than ones typed in.
  */
 
-import type { HandReviewResponse } from '@prl/contracts';
+import { type HandReviewResponse, showdownWinners } from '@prl/contracts';
 import {
   type Action,
   applyAction,
@@ -19,6 +19,7 @@ import {
 export interface PlayedHand {
   readonly stacks: readonly number[];
   readonly blinds: readonly [small: number, big: number];
+  readonly ante?: number;
   readonly buttonSeat: number;
   /** Seat → two cards, e.g. `'9h 8h'`. */
   readonly hole: Readonly<Record<number, string>>;
@@ -58,7 +59,7 @@ export function playHand(hand: PlayedHand): Played {
     handId: 'hand-engine',
     roomId: 'room-engine',
     handNumber: 1,
-    config: { smallBlind, bigBlind, ante: 0, maxSeats: MAX_SEATS, actionTimeoutSeconds: 30 },
+    config: { smallBlind, bigBlind, ante: hand.ante ?? 0, maxSeats: MAX_SEATS, actionTimeoutSeconds: 30 },
     buttonSeat: hand.buttonSeat,
     seats: hand.stacks.map((stack, seat) => ({ seat, playerId: `p${seat}`, stack })),
     random: createDeterministicRandomForTests(1),
@@ -102,6 +103,8 @@ export function playHand(hand: PlayedHand): Played {
           : null,
       showedDown: shown.has(seat.seat),
     })),
+    // As the API computes it from the stored result.
+    showdownWinners: showdownWinners(result),
     decisions: state.actions.map((logged) => ({
       sequence: logged.sequence,
       street: logged.street,

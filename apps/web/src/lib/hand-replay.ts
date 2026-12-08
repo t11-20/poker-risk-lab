@@ -7,15 +7,8 @@
  */
 
 import type { CoachReport, HandReviewDecision, HandReviewResponse } from '@prl/contracts';
-import type { PlayerView, SeatShowdown, SeatState, SeatStatus, SeatView, Street } from '@prl/poker-engine';
-import {
-  awardPots,
-  buildPotLayers,
-  computeShowdowns,
-  orderFrom,
-  parseCards,
-  positionLabels,
-} from '@prl/poker-engine';
+import type { PlayerView, SeatStatus, SeatView, Street } from '@prl/poker-engine';
+import { bestFiveCards, orderFrom, parseCards, positionLabels } from '@prl/poker-engine';
 import { ENDING_FRAME, type HandEnding, handEnding, IN_PROGRESS_FRAME } from './hand-ending.ts';
 
 const BOARD_LENGTH: Readonly<Record<string, number>> = { preflop: 0, flop: 3, turn: 4, river: 5 };
@@ -542,178 +535,21 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
     forcedBetsApproximate: forced.approximate,
     ending,
     finished,
-    winningCards: showdownWinningCards({
-      review,
-      decisions,
-      board,
-      blindSeats,
-      occupied,
-      buttonSeat,
-      maxSeats,
-    }),
+    winningCards: showdownWinningCards(review, board),
   };
 }
 
-interface SettlementInput {
-  readonly review: HandReviewResponse;
-  /** In sequence order. */
-  readonly decisions: readonly HandReviewDecision[];
-  readonly board: readonly number[];
-  readonly blindSeats: BlindSeats | null;
-  readonly occupied: readonly number[];
-  readonly buttonSeat: number;
-  readonly maxSeats: number;
-}
-
-/** Splits tried one by one up to here: 4,999 chips of blinds took 34 ms heads-up on a server render. */
-const MAX_BLIND_SPLITS = 5_000;
-
 /**
- * The small blind's post as the betting implies it, for blinds too big to try every split. A blind
- * that folded won nothing, so its net is all it put in. One that called or checked preflop ended on
- * the preflop level, and with no other seat setting a level both blinds ended level with each other.
+ * Each winner the API names, ringed with its best five. The engine also pays a seat its own uncalled
+ * chips, so the winners come from the stored settlement rather than from anything the replay can see.
  */
-function impliedSmallBlinds(
-  input: SettlementInput,
-  posted: number,
-  blinds: { readonly small: number; readonly big: number },
-): number[] {
-  const preflop = input.decisions.filter((decision) => decision.street === 'preflop');
-  const paidPreflop = (seat: number): number =>
-    preflop
-      .filter((decision) => decision.seat === seat)
-      .reduce((sum, decision) => sum + decision.amountPaid, 0);
-  const paidInHand = (seat: number): number =>
-    input.decisions
-      .filter((decision) => decision.seat === seat)
-      .reduce((sum, entry) => sum + entry.amountPaid, 0);
-  const lastPreflop = (seat: number): string | undefined =>
-    preflop.filter((decision) => decision.seat === seat).at(-1)?.action;
-  const net = (seat: number): number | undefined =>
-    input.review.seats.find((entry) => entry.seat === seat)?.net;
-
-  const implied: number[] = [];
-  const smallNet = net(blinds.small);
-  const bigNet = net(blinds.big);
-  if (lastPreflop(blinds.small) === 'fold' && smallNet !== undefined) {
-    implied.push(-smallNet - paidInHand(blinds.small));
-  }
-  if (lastPreflop(blinds.big) === 'fold' && bigNet !== undefined) {
-    implied.push(posted + bigNet + paidInHand(blinds.big));
-  }
-  const raisedTo = Math.max(0, ...preflop.map((decision) => decision.to ?? 0));
-  const limpedTo = Math.max(
-    0,
-    ...preflop
-      .filter((decision) => decision.seat !== blinds.small && decision.seat !== blinds.big)
-      .map((decision) => paidPreflop(decision.seat)),
-  );
-  const level = Math.max(raisedTo, limpedTo);
-  const matched = (seat: number): boolean => ['call', 'check'].includes(lastPreflop(seat) ?? '');
-  if (level > 0) {
-    if (matched(blinds.small)) implied.push(level - paidPreflop(blinds.small));
-    if (matched(blinds.big)) implied.push(posted - (level - paidPreflop(blinds.big)));
-  } else if (matched(blinds.small) && matched(blinds.big)) {
-    const both = posted + paidPreflop(blinds.small) + paidPreflop(blinds.big);
-    if (both % 2 === 0) implied.push(both / 2 - paidPreflop(blinds.small));
-  }
-  return [...new Set(implied)];
-}
-
-/**
- * Every seat's total commitment the payload allows. What each blind posted is unknown, only their sum
- * (the first `potBefore`, with antes at zero), so this is every split of it that leaves the big blind
- * a chip, or above `MAX_BLIND_SPLITS` the splits the betting implies.
- */
-function commitmentCandidates(input: SettlementInput): Map<number, number>[] {
-  const first = input.decisions[0];
-  if (input.blindSeats === null || first === undefined) return [];
-  const posted = first.potBefore;
-  const big = input.blindSeats.bigBlindSeat;
-  const small = previousDealt(big, input.maxSeats, input.occupied);
-
-  const paid = new Map<number, number>();
-  for (const decision of input.decisions) {
-    paid.set(decision.seat, (paid.get(decision.seat) ?? 0) + decision.amountPaid);
-  }
-  const splits =
-    small === null
-      ? [0]
-      : posted <= MAX_BLIND_SPLITS
-        ? Array.from({ length: posted }, (_, split) => split)
-        : impliedSmallBlinds(input, posted, { small, big }).filter((split) => split >= 0 && split < posted);
-  return splits.map((split) => {
-    const committed = new Map(paid);
-    committed.set(big, (committed.get(big) ?? 0) + posted - split);
-    if (small !== null) committed.set(small, (committed.get(small) ?? 0) + split);
-    return committed;
-  });
-}
-
-/**
- * Each awarded showdown seat's best five, from the engine's own settlement re-run on the recovered
- * commitments, as the live table rings `result.awards`. A wrong ring names a wrong winner, so nothing
- * is ringed unless a re-run reproduces every recorded net and every such re-run awards the same seats.
- */
-function showdownWinningCards(input: SettlementInput): readonly number[] {
-  const { review, board } = input;
-  const folded = new Set(
-    input.decisions.filter((entry) => entry.action === 'fold').map((entry) => entry.seat),
-  );
-  const live = review.seats.filter((seat) => seat.startingStack > 0 && !folded.has(seat.seat));
-  // The server marks a seat as shown only at a settled showdown, so this also stops a fold-out, an
-  // interrupted hand and one still being played.
-  if (live.some((seat) => !seat.showedDown)) return [];
-
-  const seatStates = (committed: ReadonlyMap<number, number>): SeatState[] =>
-    review.seats.map((seat) => ({
-      seat: seat.seat,
-      playerId: `review-seat-${seat.seat}`,
-      stack: 0,
-      committedThisStreet: 0,
-      committedTotal: committed.get(seat.seat) ?? 0,
-      holeCards: holePair(seat.holeCards),
-      status: seat.startingStack <= 0 ? 'sittingOut' : folded.has(seat.seat) ? 'folded' : 'active',
-      lastActedAtBetLevel: null,
-      isAllInThisHand: false,
-    }));
-
-  let showdowns: readonly SeatShowdown[];
-  try {
-    showdowns = computeShowdowns({
-      seats: seatStates(new Map()),
-      board,
-      buttonSeat: input.buttonSeat,
-      maxSeats: input.maxSeats,
-    });
-  } catch {
-    // A shown hand without its cards, or a board short of five: the engine refuses it, and so does the ring.
-    return [];
-  }
-  const scores = new Map(showdowns.map((showdown) => [showdown.seat, showdown.score]));
-
-  let winners: ReadonlySet<number> | null = null;
-  for (const committed of commitmentCandidates(input)) {
-    const seats = seatStates(committed);
-    const { pots, returns } = buildPotLayers(seats);
-    const awards = awardPots({ pots, scores, seats, buttonSeat: input.buttonSeat, maxSeats: input.maxSeats });
-    const won = new Map<number, number>();
-    for (const entry of [...awards, ...returns])
-      won.set(entry.seat, (won.get(entry.seat) ?? 0) + entry.amount);
-    const reproduces = review.seats.every(
-      (seat) => (won.get(seat.seat) ?? 0) - (committed.get(seat.seat) ?? 0) === seat.net,
-    );
-    if (!reproduces) continue;
-    const awarded = new Set(awards.map((award) => award.seat));
-    if (winners !== null && !sameMembers(winners, awarded)) return [];
-    winners = awarded;
-  }
-  const paid = winners ?? new Set<number>();
-  return showdowns.filter((showdown) => paid.has(showdown.seat)).flatMap((showdown) => showdown.bestFive);
-}
-
-function sameMembers(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
-  return a.size === b.size && [...a].every((member) => b.has(member));
+function showdownWinningCards(review: HandReviewResponse, board: readonly number[]): readonly number[] {
+  // An API older than the field sends none, and then nothing is ringed.
+  const winners = new Set<number>(review.showdownWinners ?? []);
+  const hands = review.seats.filter((seat) => winners.has(seat.seat)).map((seat) => holePair(seat.holeCards));
+  // A winner without its cards, or a board short of five, rings nobody rather than a guess.
+  if (board.length !== 5 || hands.some((hole) => hole === null)) return [];
+  return hands.flatMap((hole) => (hole === null ? [] : bestFiveCards([...hole, ...board])));
 }
 
 function groupStreets(steps: readonly ReplayStep[], terminalLabel: string): readonly ReplayStreet[] {
