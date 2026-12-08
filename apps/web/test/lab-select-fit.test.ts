@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import { scenarios } from '@prl/content';
 import { createElement, type ReactElement } from 'react';
 import { declarationsOf, evaluateCss, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import type { ScenarioFiltersProps } from '../src/components/ScenarioFilters.tsx';
 import { importPage, markup } from './page-render.ts';
 
 const read = (path: string): string =>
@@ -21,7 +22,7 @@ const tokens = new Map([
 ]);
 const lab = read('../src/styles/lab.css');
 
-const { ScenarioFilters } = await importPage<{ ScenarioFilters(props: object): ReactElement }>(
+const { ScenarioFilters } = await importPage<{ ScenarioFilters(props: ScenarioFiltersProps): ReactElement }>(
   '../src/components/ScenarioFilters.tsx',
 );
 
