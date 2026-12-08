@@ -549,9 +549,16 @@
   gap: var(--prl-space-11) var(--prl-space-10);
 }
 
+/** A list and its closing note, one grid item so the section keeps two rows. Gap as `.prl-legend-section`. */
+.prl-legend-trio__body {
+  display: grid;
+  align-content: start;
+  gap: var(--prl-space-7);
+}
+
 /**
- * Three-up, the sections share rows (heading, list, closing note) so the lists start on one line, and
- * headings balance so a two-line one breaks evenly.
+ * Three-up, the sections share two rows (heading, body) so the lists start on one line, and headings
+ * balance so a two-line one breaks evenly.
  */
 @media (min-width: 80em) {
   .prl-legend-trio {
@@ -559,7 +566,7 @@
   }
 
   .prl-legend-trio > .prl-legend-section {
-    grid-row: span 3;
+    grid-row: span 2;
     grid-template-rows: subgrid;
   }
 

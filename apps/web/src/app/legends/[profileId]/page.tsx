@@ -405,16 +405,18 @@ export default async function ProfilePage({
 
         <section className="prl-legend-section">
           <h2>How to play against it</h2>
-          <ul className="prl-prose">
-            {withKeys(learn.data.counterStrategy, 'counter').map((entry) => (
-              <li key={entry.key}>{entry.value}</li>
-            ))}
-          </ul>
-          {/* After the list, so all three lists start on one line in the three-up row. */}
-          <p className="prl-prose">
-            Included deliberately, and not as an afterthought: an opponent you cannot form a plan against
-            teaches nothing.
-          </p>
+          {/* The note follows the list, so all three lists start on one line in the three-up row. */}
+          <div className="prl-legend-trio__body">
+            <ul className="prl-prose">
+              {withKeys(learn.data.counterStrategy, 'counter').map((entry) => (
+                <li key={entry.key}>{entry.value}</li>
+              ))}
+            </ul>
+            <p className="prl-prose">
+              Included deliberately, and not as an afterthought: an opponent you cannot form a plan against
+              teaches nothing.
+            </p>
+          </div>
         </section>
       </div>
 

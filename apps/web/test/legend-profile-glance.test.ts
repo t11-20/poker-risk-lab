@@ -118,7 +118,7 @@ describe('the profile glance', () => {
   it('three-up, the lists start on one shared row, with nothing between heading and list (REGRESSION)', () => {
     assert.match(
       media('min-width: 80em'),
-      /\.prl-legend-trio > \.prl-legend-section \{\s*grid-row: span 3;\s*grid-template-rows: subgrid;/u,
+      /\.prl-legend-trio > \.prl-legend-section \{\s*grid-row: span 2;\s*grid-template-rows: subgrid;/u,
     );
     const trio = /<div className="prl-legend-trio">([\s\S]*?)\n {6}<\/div>/u.exec(page)?.[1] ?? '';
     const sections = [...trio.matchAll(/<section[^>]*>([\s\S]*?)<\/section>/gu)].map(
@@ -126,13 +126,15 @@ describe('the profile glance', () => {
     );
     assert.equal(sections.length, 3, 'the trio has changed; this needs updating');
     for (const section of sections) {
+      // Two rows: the heading, then the list, alone or opening the body that also holds a closing note.
       const children = section.split('\n').filter((line) => /^ {10}<[A-Za-z]/u.test(line));
+      assert.equal(children.length, 2, `a section has ${children.length} children for two shared rows`);
+      const body = section.slice(section.indexOf(children[1] ?? ''));
       assert.match(
-        children[1] ?? '',
-        /^ {10}<ul/u,
-        `a section's second child is not its list: ${children[1]}`,
+        body,
+        /^ {10}(?:<ul|<div className="prl-legend-trio__body">\s*<ul)/u,
+        'the list is not first',
       );
-      assert.ok(children.length <= 3, 'a section has more children than the three shared rows');
     }
   });
 });
