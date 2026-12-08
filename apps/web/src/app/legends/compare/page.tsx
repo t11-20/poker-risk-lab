@@ -292,6 +292,14 @@ export default async function ComparePage({
           selected={difficulty}
         />
       </section>
+
+      {shown.comparison === null ? null : (
+        <CoachPanel
+          report={shown.comparison.analysis}
+          title="The maths for this spot, computed once"
+          unnestOnPhone
+        />
+      )}
     </div>
   );
 }
@@ -307,7 +315,7 @@ function ComparisonBody({
   readonly scenario: Scenario | null;
   readonly spot: CompareSituation;
 }): ReactElement {
-  const { analysis, entries, trials, takeaway } = comparison;
+  const { entries, trials, takeaway } = comparison;
   const halfWidth = worstCaseHalfWidthPoints(trials);
   return (
     <>
@@ -342,9 +350,6 @@ function ComparisonBody({
           <Chip>{`Their stack ${formatUnits(spot.opponentStack)}`}</Chip>
         </div>
       </section>
-
-      {/* The full Coach panel, not a summary. None of its parts may be dropped to save room. */}
-      <CoachPanel report={analysis} title="The maths for this spot, computed once" unnestOnPhone />
 
       <section className="prl-legend-section">
         <h2 id={COLUMNS_HEADING_ID} tabIndex={-1}>
