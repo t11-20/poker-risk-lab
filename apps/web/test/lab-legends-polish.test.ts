@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { it } from 'node:test';
+import { scenarios } from '@prl/content';
+import type { HandComparison } from '@prl/contracts';
+import { type Context, createElement, type ReactElement, type ReactNode } from 'react';
+import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import type { ActionDistributionProps } from '../src/components/ActionDistribution.tsx';
+import type { ScenarioFiltersProps } from '../src/components/ScenarioFilters.tsx';
+import type { SpotEditorProps } from '../src/components/SpotEditor.tsx';
+import { optionsFor } from '../src/lib/lab-filters.ts';
+import { topicLabel } from '../src/lib/lab-labels.ts';
+import type { ReportState } from '../src/lib/use-spot-report.ts';
+import { importPage, markup } from './page-render.ts';
+
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+const css = (path: string): string => read(path).replace(/\/\*[\s\S]*?\*\//gu, '');
+const lab = css('../src/styles/lab.css');
+const legends = css('../src/styles/legends.css');
+const components = css('../../../packages/ui/src/styles/components.css');
+const stage = read('../src/components/ScenarioStage.tsx');
+const { demoHandComparison } = await import('../src/lib/legends-data.ts');
+
+const { PostHandComparison } = await importPage<{
+  PostHandComparison(props: { comparison: HandComparison }): ReactElement;
+}>('../src/components/PostHandComparison.tsx');
+const { ScenarioFilters } = await importPage<{
+  ScenarioFilters(props: ScenarioFiltersProps): ReactElement;
+}>('../src/components/ScenarioFilters.tsx');
+const { ActionDistribution } = await importPage<{
+  ActionDistribution(props: ActionDistributionProps): ReactElement;
+}>('../src/components/ActionDistribution.tsx');
+const { AnalysisBody, SpotEditor } = await importPage<{
+  AnalysisBody(props: { state: ReportState; waiting: string | null }): ReactNode;
+  SpotEditor(props: SpotEditorProps): ReactElement;
+}>('../src/components/SpotEditor.tsx');
+const { SearchParamsContext } = createRequire(import.meta.url)(
+  'next/dist/shared/lib/hooks-client-context.shared-runtime',
+) as { SearchParamsContext: Context<URLSearchParams | null> };
+
+it('shows the pre-run-out value shortfall once, with its benchmark in the note', () => {
+  const html = markup(createElement(PostHandComparison, { comparison: demoHandComparison() }));
+  const metrics = [
+    ...html.matchAll(
+      /<div class="prl-metric[^"]*"[^>]*>\s*<span[^>]*>Expected value given up<\/span>[\s\S]*?<\/div>/gu,
+    ),
+  ];
+  assert.ok(metrics.length > 1, 'both the hand and its decisions have expected value');
+  for (const [body] of metrics) {
+    assert.doesNotMatch(body, /prl-metric__delta/u);
+    assert.match(body, /prl-metric__value[^>]*>-?\d+\.\d<\/span>/u);
+    assert.match(body, /prl-metric__unit[^>]*>units<\/span>/u);
+    assert.match(body, /prl-metric__note[^>]*>Against the best/u);
+  }
+});
+
+it('puts the Legends standfirst on the title line when its eyebrow precedes the title', () => {
+  const desktop = withMedia(legends, '(min-width: 56.25em)');
+  const standfirst = '.prl-legend-head:has(> .prl-eyebrow:first-child) > .prl-legend-head__standfirst';
+  assert.equal(declarationsOf(desktop, standfirst).get('margin-block-start'), 'var(--prl-space-9)');
+  const links = declarationsOf(withMedia(lab, '(width < 37.5em)'), '.prl-lab-shortcuts');
+  assert.equal(links.get('gap'), declarationsOf(legends, '.prl-legend-nav').get('gap'));
+});
+
+it('recovers narrow reading room while keeping the Lab card footer full bleed', () => {
+  const narrow = '(width < 20em)';
+  const empty = declarationsOf(withMedia(components, narrow), '.prl-empty');
+  assert.equal(empty.get('padding-inline'), 'var(--prl-space-3)');
+  const card = declarationsOf(withMedia(lab, narrow), '.prl-lab-card');
+  const footer = declarationsOf(withMedia(lab, narrow), '.prl-lab-card__state');
+  const inset = 'var(--prl-lab-card-inset)';
+  assert.equal(card.get('--prl-lab-card-inset'), 'var(--prl-space-3)');
+  assert.match(card.get('padding') ?? '', /var\(--prl-lab-card-inset\)/u);
+  assert.match(footer.get('padding') ?? '', /var\(--prl-lab-card-inset\)/u);
+  assert.ok(footer.get('margin')?.includes(`calc(-1 * ${inset})`));
+});
+
+it('keeps every counted Topic option in the shared vocabulary and alphabetical order', () => {
+  const selected = { topic: 'probability-and-equity', difficulty: 'any', street: 'any' };
+  const catalog = scenarios().map((scenario) => ({ ...scenario, attempted: false }));
+  const topics = optionsFor(catalog, selected, 'topic', topicLabel);
+  const html = markup(
+    createElement(ScenarioFilters, {
+      topics,
+      difficulties: [{ label: 'Intro', value: 'intro', count: 12 }],
+      streets: [{ label: 'Turn', value: 'turn', count: 12 }],
+      selected,
+      matching: 12,
+      totalAvailable: 36,
+      anyCounts: { topic: 36, difficulty: 12, street: 12 },
+      action: '/lab',
+    }),
+  );
+  assert.deepEqual(
+    [...html.matchAll(/<option value="any"[^>]*>([^<]+)<\/option>/gu)].map((m) => m[1]),
+    ['All (36)', 'All (12)', 'All (12)'],
+  );
+  assert.match(html, /<legend[^>]*>Filters<\/legend>/u);
+  const topicSelect = /<select[^>]*name="topic"[^>]*>([\s\S]*?)<\/select>/u.exec(html)?.[1] ?? '';
+  const options = [...topicSelect.matchAll(/<option value="([^"]+)"([^>]*)>([^<]+)<\/option>/gu)];
+  assert.deepEqual(
+    options.slice(1).map(([, value, attributes, label]) => [value, attributes, label]),
+    topics.map(({ value, label, count }) => [
+      value,
+      value === selected.topic ? ' selected=""' : '',
+      `${label} (${count})`,
+    ]),
+  );
+  const set = declarationsOf(withMedia(lab, '(width < 20em)'), '.prl-lab-filters__set');
+  assert.equal(set.get('padding-inline'), 'var(--prl-space-3)');
+});
+
+it('gives the narrow Topic value a wrapping face over the native picker', () => {
+  const face = '.prl-lab-filters__topic-value';
+  assert.equal(declarationsOf(withMedia(lab), face).get('display'), 'none');
+  const narrow = withMedia(lab, '(width < 20em)');
+  assert.equal(declarationsOf(narrow, '.prl-lab-filters__topic').get('display'), 'grid');
+  assert.equal(declarationsOf(narrow, '.prl-lab-filters__topic > *').get('grid-area'), '1 / 1');
+  assert.equal(declarationsOf(narrow, face).get('pointer-events'), 'none');
+});
+
+it('tells a learner what to fill in below the blank Numbers status', () => {
+  const html = markup(
+    createElement(
+      SearchParamsContext,
+      { value: new URLSearchParams() },
+      createElement(SpotEditor, { originals: {} }),
+    ),
+  );
+  const numbers = /<section class="prl-spot-editor__result"[\s\S]*?<\/section>/u.exec(html)?.[0] ?? '';
+  assert.match(numbers, /data-state="idle">No numbers yet/u);
+  assert.match(numbers, /<p class="prl-note">Pick both of your hole cards\.<\/p>/u);
+});
+
+it('points back to marked fields when Numbers is idle without a waiting message', () => {
+  const html = markup(createElement(AnalysisBody, { state: { kind: 'idle' }, waiting: null }));
+  assert.match(html, /<p class="prl-note">Fix the marked fields and the numbers appear here\.<\/p>/u);
+});
+
+it('uses the same accent and equals glyph for a consistent priced decision', () => {
+  const html = markup(createElement(PostHandComparison, { comparison: demoHandComparison() }));
+  assert.match(html, /data-tone="accent"[^>]*><span[^>]*>=<\/span>Consistent with the analysis/u);
+  assert.match(
+    html,
+    /data-tone="caution"[^>]*><span class="prl-chip__glyph" aria-hidden="true">≠<\/span>Slightly off the best-priced action<\/span>/u,
+  );
+  assert.match(stage, /tone=\{consistent \? 'accent' : 'caution'\} glyph=\{consistent \? '=' : '≠'\}/u);
+  assert.match(stage, /'Consistent with the analysis'/u);
+  const profile = read('../src/app/legends/[profileId]/page.tsx');
+  assert.match(profile, /<Chip>\{`Setting: \$\{difficulty\}`\}<\/Chip>/u);
+});
+
+it('groups the scenario intro and assumptions across a wide panel', () => {
+  assert.match(stage, /className="prl-stage__assumptions"[^>]*>[\s\S]*?<AssumptionList/u);
+  const wide = declarationsOf(withMedia(lab, '(min-width: 80em)'), '.prl-stage__assumptions');
+  assert.equal(wide.get('grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
+});
+
+it('reuses the native choice size on editor radios, Legends radios and compare checkboxes', () => {
+  const source = [
+    read('../src/components/SpotEditor.tsx'),
+    read('../src/components/DifficultyPicker.tsx'),
+    read('../src/app/legends/compare/page.tsx'),
+  ].join('\n');
+  assert.match(source, /className="prl-choice__control"\s+type="radio"/u);
+  assert.match(source, /className="prl-choice__control"\s+type="checkbox"/u);
+  assert.match(source, /className="prl-choice__control prl-legend-difficulty__control"/u);
+  assert.match(source, /className="prl-choice__control"\s+defaultChecked=\{profileIds/u);
+  assert.equal(declarationsOf(legends, '.prl-legend-difficulty__control').get('align-self'), 'start');
+});
+
+it('uses the page gap alone before the first Legends section heading', () => {
+  const section = declarationsOf(legends, '.prl-legend-head + .prl-legend-section > h2:first-child');
+  assert.equal(section.get('margin-block-start'), '0');
+});
+
+it('marks each repeated bet and raise on both its bar segment and swatch', () => {
+  const html = markup(
+    createElement(ActionDistribution, {
+      label: 'Action weights',
+      entries: [
+        { action: 'check', probability: 0.3 },
+        { action: 'bet 60', probability: 0.3 },
+        { action: 'bet 90', probability: 0.2 },
+        { action: 'raise 180', probability: 0.1 },
+        { action: 'raise 300', probability: 0.1 },
+      ],
+    }),
+  );
+  for (const series of ['b', 'c']) {
+    for (const element of ['prl-bar__segment', 'prl-legend-dist__swatch']) {
+      const markers = [
+        ...html.matchAll(new RegExp(`class="${element} prl-fill" data-series="${series}"([^>]*)>`, 'gu')),
+      ];
+      assert.deepEqual(
+        markers.map((match) => match[1]?.includes('data-repeat="true"')),
+        [false, true],
+      );
+    }
+  }
+  const segment = declarationsOf(legends, '.prl-legend-dist .prl-bar__segment:not(:last-child)');
+  assert.equal(segment.get('border-inline-end'), '2px solid var(--prl-surface-raised)');
+});
+
+it('keeps all six series and both repeated-size fill patterns pairwise distinct', () => {
+  const selectors = [
+    ...Array.from('abcdef', (series) => [components, `[data-series="${series}"]`] as const),
+    ...Array.from(
+      'bc',
+      (series) => [legends, `.prl-legend-dist [data-series="${series}"][data-repeat="true"]`] as const,
+    ),
+  ];
+  const patterns = new Map<string, string>();
+  for (const [sheet, selector] of selectors) {
+    const pattern = declarationsOf(sheet, selector).get('--prl-fill-pattern')?.replace(/\s+/gu, '');
+    assert.ok(pattern, `${selector} needs a fill pattern`);
+    assert.ok(!patterns.has(pattern), `${selector} has the same fill as ${patterns.get(pattern)}`);
+    patterns.set(pattern, selector);
+  }
+});

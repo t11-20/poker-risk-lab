@@ -2,7 +2,7 @@
  * The distribution a policy sampled its action from, as a bar plus a printed legend. The styles are
  * probabilistic, so the spread is shown rather than its mode. Every probability is printed as text,
  * because the bar alone would convey value by length. The series comes from the verb, so an action
- * keeps its colour and fill pattern (`[data-series]` in `components.css`) in every compare column.
+ * keeps its colour in every compare column; a repeated bet or raise has its own pattern.
  * A sum other than 1 is reported, never normalised away. Server-render safe.
  */
 
@@ -52,9 +52,23 @@ const SUM_TOLERANCE = 0.005;
 
 const SHARE_DECIMALS = 1;
 
+function verbOf(action: string): string {
+  return action.trim().toLowerCase().split(' ')[0] ?? '';
+}
+
 export function seriesForAction(action: string): string {
-  const verb = action.trim().toLowerCase().split(' ')[0] ?? '';
-  return SERIES_BY_VERB[verb] ?? UNKNOWN_SERIES;
+  return SERIES_BY_VERB[verbOf(action)] ?? UNKNOWN_SERIES;
+}
+
+/** Every entry after a verb's first one, so the same fill does not stand for two sizes unmarked. */
+function repeatedVerbs(entries: readonly ActionShare[]): boolean[] {
+  const seen = new Set<string>();
+  return entries.map((entry) => {
+    const verb = verbOf(entry.action);
+    const repeated = seen.has(verb);
+    seen.add(verb);
+    return repeated;
+  });
 }
 
 export function ActionDistribution(props: ActionDistributionProps): ReactElement {
@@ -81,6 +95,7 @@ export function ActionDistribution(props: ActionDistributionProps): ReactElement
     entries.map((entry) => entry.action),
     'action',
   );
+  const repeated = repeatedVerbs(entries);
 
   return (
     <div className={cx('prl-legend-dist', className)}>
@@ -98,6 +113,7 @@ export function ActionDistribution(props: ActionDistributionProps): ReactElement
             <span
               className="prl-bar__segment prl-fill"
               data-series={seriesForAction(entry.action)}
+              data-repeat={repeated[index] ? 'true' : undefined}
               key={keyed[index]?.key ?? entry.action}
               style={style}
             />
@@ -115,6 +131,7 @@ export function ActionDistribution(props: ActionDistributionProps): ReactElement
               aria-hidden="true"
               className="prl-legend-dist__swatch prl-fill"
               data-series={seriesForAction(entry.action)}
+              data-repeat={repeated[index] ? 'true' : undefined}
             />
             <span className="prl-legend-dist__action">
               {entry.action}

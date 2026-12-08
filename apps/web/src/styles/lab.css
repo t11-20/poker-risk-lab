@@ -63,6 +63,14 @@
   max-width: none;
 }
 
+.prl-lab-filters__topic-value {
+  display: none;
+}
+
+.prl-lab-filters__topic {
+  display: block;
+}
+
 /** The result count shares the action row, so Apply and its result are one glance. */
 .prl-lab-filters__actions {
   display: flex;
@@ -110,12 +118,14 @@
  * (auto-flow put card 02's chips 21px above card 01's). The state line is a full-bleed footer.
  */
 .prl-lab-card {
+  --prl-lab-card-inset: var(--prl-space-8);
+
   position: relative;
   display: grid;
   flex: 1 1 auto;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   gap: var(--prl-space-5);
-  padding: var(--prl-space-8) var(--prl-space-8) 0;
+  padding: var(--prl-space-8) var(--prl-lab-card-inset) 0;
   border: 1px solid var(--prl-line);
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -189,7 +199,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--prl-space-2) var(--prl-space-7);
+  gap: var(--prl-space-4) var(--prl-space-7);
   /* Inside the head, under the title, like Legends' links: the head's 8px gap plus this makes 12px. */
   margin-block-start: var(--prl-space-2);
 }
@@ -246,9 +256,9 @@
 .prl-lab-card__state {
   /* `none`, because `base.css` caps every `<p>` at the measure and the strip stopped short of the edge. */
   max-width: none;
-  margin: var(--prl-space-4) calc(-1 * var(--prl-space-8)) 0;
+  margin: var(--prl-space-4) calc(-1 * var(--prl-lab-card-inset)) 0;
   align-self: end;
-  padding: var(--prl-space-5) var(--prl-space-8);
+  padding: var(--prl-space-5) var(--prl-lab-card-inset);
   border-block-start: var(--prl-hairline);
   border-end-start-radius: var(--prl-radius-3);
   border-end-end-radius: var(--prl-radius-3);
@@ -275,6 +285,12 @@
   display: grid;
   gap: var(--prl-space-9);
   margin-block: var(--prl-space-9);
+}
+
+.prl-stage__assumptions {
+  display: grid;
+  align-items: start;
+  gap: var(--prl-space-6);
 }
 
 /** A panel with a strong edge, because this block is the reader's own decision. */
@@ -423,15 +439,17 @@
 
 /* Responsive (§10). See `.prl-lab-filters__row` for why the fields are placed, not auto-fitted. */
 
+@media (width < 20em) {
+  .prl-lab-card {
+    --prl-lab-card-inset: var(--prl-space-3);
+  }
+}
+
 /*
  * Phone only. It sits after the base rules because a media query adds no specificity.
  * Difficulty and Street share a row from 380px up.
  */
 @media (width < 37.5em) {
-  .prl-lab-shortcuts {
-    gap: var(--prl-space-1) var(--prl-space-5);
-  }
-
   .prl-lab-filters {
     margin-block: var(--prl-space-5);
   }
@@ -468,8 +486,7 @@
 }
 
 /*
- * "Every street (36)" is 118px: a half column has 123px of text room at 380 and 113px at 360, so below
- * 380 the three selects stack. The face stays the body size.
+ * Stack below 23.75em so enlarged Difficulty and Street values get a full row.
  */
 @media (width < 23.75em) {
   .prl-lab-filters__row {
@@ -478,6 +495,51 @@
 
   .prl-lab-filters__field:first-child {
     grid-column: auto;
+  }
+}
+
+@media (width < 20em) {
+  .prl-lab-filters__set {
+    padding-inline: var(--prl-space-3);
+  }
+
+  /* Smaller caret tiles leave more room for native values at enlarged text sizes. */
+  .prl-lab-filters .prl-select {
+    padding-inline: var(--prl-space-2) var(--prl-space-5);
+    background-position:
+      right calc(2 * var(--prl-space-2)) center,
+      right var(--prl-space-2) center;
+    background-size: var(--prl-space-2) var(--prl-space-2);
+  }
+
+  .prl-lab-filters__topic {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prl-lab-filters__topic > * {
+    grid-area: 1 / 1;
+  }
+
+  .prl-lab-filters__topic > .prl-select {
+    padding-inline-start: var(--prl-space-4);
+    border-radius: var(--prl-radius-2);
+  }
+
+  /* Cover just the native text area so the real border, focus ring and arrow stay visible. */
+  .prl-lab-filters__topic-value {
+    display: block;
+    z-index: 1;
+    align-self: center;
+    margin: var(--prl-space-3) calc(var(--prl-space-5) + 1px) var(--prl-space-3)
+      calc(var(--prl-space-4) + 1px);
+    background-color: var(--prl-surface-inset);
+    font-size: var(--prl-type-body);
+    pointer-events: none;
+  }
+
+  .prl-lab-filters__topic > .prl-select:hover + .prl-lab-filters__topic-value {
+    background-color: var(--prl-surface-hover);
   }
 }
 
@@ -495,6 +557,11 @@
 @media (min-width: 80em) {
   .prl-lab-filters__row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .prl-stage__assumptions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--prl-space-9);
   }
 }
 

@@ -83,7 +83,7 @@ registerHooks({
       return nextResolve(new URL(`../src/${specifier.slice(2)}`, import.meta.url).href, context);
     }
     // Next's bare subpaths are CommonJS files with no `exports` map, so ESM resolution needs the extension.
-    if (specifier === 'next/link' || specifier === 'next/headers')
+    if (specifier === 'next/link' || specifier === 'next/headers' || specifier === 'next/navigation')
       return nextResolve(`${specifier}.js`, context);
     // App code only: react-dom and the packages keep the React they were built against.
     if (specifier === 'react' && context.parentURL?.startsWith(SRC)) {

@@ -62,7 +62,7 @@ export function DifficultyPicker(props: DifficultyPickerProps): ReactElement {
             return (
               <label className="prl-legend-difficulty__option" key={difficulty.id}>
                 <input
-                  className="prl-legend-difficulty__control"
+                  className="prl-choice__control prl-legend-difficulty__control"
                   defaultChecked={isSelected}
                   name={MATCH_DIFFICULTY_PARAM}
                   type="radio"

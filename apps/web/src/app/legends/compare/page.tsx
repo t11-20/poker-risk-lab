@@ -73,7 +73,6 @@ export const metadata: Metadata = {
 const Z_95 = 1.96;
 
 const PICKER_HEADING_ID = 'change-comparison';
-/** The columns start four screens down at 1440 and six on a phone, after the whole Coach. */
 const COLUMNS_HEADING_ID = 'what-each-style-does';
 
 const PICKER_NOTE_ID = 'compare-choice-note';
@@ -190,8 +189,7 @@ export default async function ComparePage({
           <Chip>{`Setting: ${difficulty}`}</Chip>
         </div>
         <nav aria-label="Legends navigation" className="prl-legend-nav">
-          {/* Plain anchors, so fragment navigation scrolls and moves focus. The picker is fourteen screens
-              down on a phone. */}
+          {/* Plain anchors, so fragment navigation scrolls and moves focus. */}
           {shown.comparison === null || shown.spot === null ? null : (
             <a href={`#${COLUMNS_HEADING_ID}`}>What each style does</a>
           )}
@@ -261,7 +259,7 @@ export default async function ComparePage({
               {profiles.data.profiles.map((profile) => (
                 <label className="prl-legend-picker__option" key={profile.id}>
                   <input
-                    className="prl-legend-picker__control"
+                    className="prl-choice__control"
                     defaultChecked={profileIds.includes(profile.id)}
                     name="profiles"
                     type="checkbox"
@@ -307,7 +305,7 @@ function ComparisonBody({
   readonly scenario: Scenario | null;
   readonly spot: CompareSituation;
 }): ReactElement {
-  const { analysis, entries, trials, takeaway } = comparison;
+  const { entries, trials, takeaway } = comparison;
   const halfWidth = worstCaseHalfWidthPoints(trials);
   return (
     <>
@@ -342,9 +340,6 @@ function ComparisonBody({
           <Chip>{`Their stack ${formatUnits(spot.opponentStack)}`}</Chip>
         </div>
       </section>
-
-      {/* The full Coach panel, not a summary. None of its parts may be dropped to save room. */}
-      <CoachPanel report={analysis} title="The maths for this spot, computed once" unnestOnPhone />
 
       <section className="prl-legend-section">
         <h2 id={COLUMNS_HEADING_ID} tabIndex={-1}>
@@ -420,6 +415,8 @@ function ComparisonBody({
           ))}
         </div>
       </section>
+
+      <CoachPanel report={comparison.analysis} title="The maths for this spot, computed once" unnestOnPhone />
 
       {/* One column has no disagreement to describe; `selectionNotices` says so above instead. */}
       {entries.length < MIN_COMPARE_PROFILES ? null : (

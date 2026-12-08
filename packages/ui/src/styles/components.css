@@ -3482,7 +3482,8 @@ td.prl-candidates__ev,
   .prl-panel,
   .prl-callout,
   .prl-formula,
-  .prl-assumptions {
+  .prl-assumptions,
+  .prl-empty {
     padding-inline: var(--prl-space-3);
   }
 }
