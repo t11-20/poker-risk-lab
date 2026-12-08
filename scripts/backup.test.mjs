@@ -1377,6 +1377,21 @@ describe('prune archive ownership', () => {
       });
     }
 
+    it(`refuses a case variant of a kept manifest's name (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [older, newer] = createPrunePair(box);
+        const owner = `${older.id}.copy`;
+        await writePruneManifest(box, newer, `${owner}.manifest.json`);
+        const name = `${owner}.MANIFEST.JSON`;
+        await writePruneManifest(box, { ...older, files: [...older.files, { name }] });
+
+        await assertPruneRefused(box, older, name, `is not a file create writes for ${older.id}`, flags);
+      } finally {
+        await box.cleanup();
+      }
+    });
+
     it(`refuses a hard link to a kept dump under the older dump's name (${flags[0] ?? 'plan'})`, async () => {
       const box = await sandbox();
       try {
