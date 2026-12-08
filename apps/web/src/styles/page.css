@@ -121,7 +121,9 @@
 /* Sibling-route links. */
 
 /* A section seam above, only the gap before the footer rule below. */
+/* `max-width: none`, because five pages render this as a `<p>` and the measure cut its rule to 550px. */
 .prl-page-nav {
+  max-width: none;
   display: flex;
   flex-wrap: wrap;
   gap: var(--prl-space-4) var(--prl-space-9);
