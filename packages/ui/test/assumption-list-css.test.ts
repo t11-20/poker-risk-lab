@@ -68,6 +68,7 @@ describe("an assumption's hanging index", () => {
     assert.equal(item.get('display'), 'grid');
     assert.equal(item.get('grid-template-columns'), 'auto minmax(0, 1fr)');
     assert.equal(item.get('align-items'), 'baseline');
+    assert.equal(item.get('gap'), 'var(--prl-space-4)');
     assert.equal(declarationsOf(componentsCss, '.prl-assumptions__index').has('margin-inline-end'), false);
   });
 
