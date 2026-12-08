@@ -23,6 +23,7 @@ import {
   netWord,
   Panel,
   PokerTable,
+  type PokerTableProps,
   pluralise,
 } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
@@ -245,6 +246,15 @@ function TerminalPanel({
   );
 }
 
+/** The settled frame rings the winning cards, as the live table does; a decision step rings none. */
+function winningHighlight(
+  step: ReplayStep,
+  replay: Replay,
+): Pick<PokerTableProps, 'highlightedCards' | 'highlightLabel'> {
+  if (step.decision !== null || replay.winningCards.length === 0) return {};
+  return { highlightedCards: replay.winningCards, highlightLabel: 'part of the winning hand' };
+}
+
 export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps): ReactElement {
   // Opens on the reader's first decision, computed from props so hydration agrees.
   const [stepIndex, setStepIndex] = useState(() => initialStepIndex ?? openingStepIndex(replay));
@@ -385,6 +395,7 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
             history
             {...(tableOutcome === null ? {} : { terminalOutcome: tableOutcome })}
             {...(netBySeat === undefined ? {} : { netBySeat })}
+            {...winningHighlight(step, replay)}
           />
 
           {shownSeats.length === 0 ? null : (

@@ -8,7 +8,7 @@
 
 import type { CoachReport, HandReviewDecision, HandReviewResponse } from '@prl/contracts';
 import type { PlayerView, SeatStatus, SeatView, Street } from '@prl/poker-engine';
-import { orderFrom, parseCards, positionLabels } from '@prl/poker-engine';
+import { bestFiveCards, orderFrom, parseCards, positionLabels } from '@prl/poker-engine';
 import { ENDING_FRAME, type HandEnding, handEnding, IN_PROGRESS_FRAME } from './hand-ending.ts';
 
 const BOARD_LENGTH: Readonly<Record<string, number>> = { preflop: 0, flop: 3, turn: 4, river: 5 };
@@ -46,6 +46,8 @@ export interface HandReplay {
   readonly ending: HandEnding;
   /** False while the hand is still live: the last replay frame is then a latest state, not a result. */
   readonly finished: boolean;
+  /** The winning hands' five cards, ringed on the terminal frame as on the live table. */
+  readonly winningCards: readonly number[];
 }
 
 interface Tally {
@@ -533,7 +535,25 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
     forcedBetsApproximate: forced.approximate,
     ending,
     finished,
+    winningCards: showdownWinningCards(review, board, ending, finished),
   };
+}
+
+/**
+ * Each showdown winner's best five. A winner is a seat that showed and finished up, so a split that
+ * broke even goes unmarked rather than guessed at.
+ */
+function showdownWinningCards(
+  review: HandReviewResponse,
+  board: readonly number[],
+  ending: HandEnding,
+  finished: boolean,
+): readonly number[] {
+  if (!finished || ending !== 'showdown' || board.length < 3) return [];
+  return review.seats.flatMap((seat) => {
+    const hole = seat.showedDown && seat.net > 0 ? holePair(seat.holeCards) : null;
+    return hole === null ? [] : bestFiveCards([...hole, ...board]);
+  });
 }
 
 function groupStreets(steps: readonly ReplayStep[], terminalLabel: string): readonly ReplayStreet[] {
