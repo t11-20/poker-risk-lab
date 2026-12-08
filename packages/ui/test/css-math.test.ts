@@ -7,11 +7,14 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
+  atRuleBodies,
   conditionalBlocks,
   conditionPaths,
   conditionsOf,
   declarationsOf,
+  ruleValue,
   withMedia,
+  withoutAtRules,
 } from './support/css-math.ts';
 
 const SHEET = `
@@ -56,6 +59,22 @@ describe('css-math conditions', () => {
 
   it('refuses an at-rule that would change the cascade', () => {
     assert.throws(() => conditionalBlocks('@layer base { .a { color: red; } }'), /cannot read @layer/u);
+  });
+
+  it('refuses it through every helper, so no rule test reads past it', () => {
+    const layered = `${SHEET} @scope (.card) { .a { color: red; } }`;
+    assert.throws(() => withoutAtRules(layered), /cannot read @scope/u);
+    assert.throws(() => ruleValue(layered, '.a', 'color'), /cannot read @scope/u);
+    assert.throws(() => atRuleBodies(layered, '@media (width < 20em)'), /cannot read @scope/u);
+  });
+
+  it('finds a block by its head at any depth, and the rules outside every block', () => {
+    assert.equal(
+      atRuleBodies(SHEET, '@media (width < 20em)'),
+      ' .a { color: blue; } \n .a { font-size: 3rem; } ',
+    );
+    assert.equal(ruleValue(SHEET, '.a', 'font-size'), '1rem');
+    assert.equal(ruleValue(SHEET, '.a', 'color'), undefined);
   });
 
   it('reads every stylesheet in the app and the package without refusing one', () => {
