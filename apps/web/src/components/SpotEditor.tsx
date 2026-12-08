@@ -47,6 +47,7 @@ import {
   withSlotCard,
 } from '../lib/spot-editing.ts';
 import { editorTarget, savedFor, spotAddress } from '../lib/spot-editor-url.ts';
+import { spotGlance, statusText } from '../lib/spot-glance.ts';
 import { askingOn, type Removal, type Said, stillTrue } from '../lib/spot-prompt.ts';
 import {
   duplicateDraft,
@@ -206,13 +207,6 @@ function AnalysisBody({
   const report = state.kind === 'ready' ? state.report : state.previous;
   if (report === null) return <p className="prl-note">Working out the numbers.</p>;
   return <CoachPanel report={report} title="The analysis" />;
-}
-
-function statusText(state: ReportState): string {
-  if (state.kind === 'idle') return 'No numbers yet';
-  if (state.kind === 'refused') return 'No numbers for this spot';
-  if (state.kind === 'working') return 'Updating';
-  return 'Up to date';
 }
 
 function seatLegend(opponent: OpponentDraft, index: number): string {
@@ -393,6 +387,49 @@ function EditorBar(props: {
   );
 }
 
+/** One editor per page, so a fixed id: the glance's link and the tour both land on the Numbers. */
+const NUMBERS_ID = 'spot-numbers';
+
+/** Read by the stylesheet, so a control scrolled into view clears the glance as well as the header. */
+const GLANCE_HEIGHT = '--prl-spot-glance-h';
+
+/** The headline figures, kept in view while the inputs scroll. Not a live region: it changes per key. */
+function NumbersGlance({ state }: { readonly state: ReportState }): ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  const glance = spotGlance(state);
+  useEffect(() => {
+    const strip = ref.current;
+    const editor = strip?.closest<HTMLElement>('.prl-spot-editor');
+    if (strip == null || editor == null) return;
+    const observer = new ResizeObserver(() => {
+      editor.style.setProperty(GLANCE_HEIGHT, `${Math.ceil(strip.getBoundingClientRect().height)}px`);
+    });
+    observer.observe(strip);
+    return () => {
+      observer.disconnect();
+      editor.style.removeProperty(GLANCE_HEIGHT);
+    };
+  }, []);
+  return (
+    <div className="prl-spot-editor__glance" ref={ref}>
+      <p className="prl-spot-editor__glance-figures" data-state={state.kind}>
+        {glance.figures.map((figure) => (
+          <span className="prl-spot-editor__glance-figure" key={figure.label}>
+            {figure.label}
+            {figure.value === '' ? null : (
+              <span className="prl-spot-editor__glance-value">{` ${figure.value}`}</span>
+            )}
+          </span>
+        ))}
+        <span className="prl-spot-editor__glance-state">{glance.state}</span>
+      </p>
+      <a className="prl-spot-editor__to-numbers" href={`#${NUMBERS_ID}`}>
+        All numbers
+      </a>
+    </div>
+  );
+}
+
 function ResultSection({
   state,
   waiting,
@@ -404,6 +441,7 @@ function ResultSection({
   return (
     <section
       className="prl-spot-editor__result"
+      id={NUMBERS_ID}
       aria-labelledby={titleId}
       aria-busy={state.kind === 'working'}
       data-tour="result"
@@ -999,6 +1037,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
 
           <div className="prl-spot-editor__layout">
             <div className="prl-spot-editor__inputs">
+              <NumbersGlance state={report} />
               <Panel title="Cards" headingLevel={2} className="prl-spot-editor__cards">
                 <div data-tour="hand-board">
                   {/* Above the slots, because below the 52-card deck it sat a screen away from them at 390px. */}

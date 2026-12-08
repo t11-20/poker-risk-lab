@@ -52,6 +52,75 @@
   container: prl-spot-inputs / inline-size;
 }
 
+/**
+ * The headline figures over the inputs. Below 64rem the Numbers were 4,700px under them at 834, and at
+ * 1440 the equity left the screen once Opponents was in view. Opaque with the 3:1 edge, as it sticks.
+ */
+.prl-spot-editor__glance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--prl-space-5);
+  padding-block: var(--prl-space-2);
+  border-block-end: 1px solid var(--prl-line-strong);
+  background-color: var(--prl-surface-page);
+}
+
+.prl-spot-editor__glance-figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--prl-space-5);
+  min-width: 0;
+  margin: 0;
+  color: var(--prl-text-secondary);
+  font-size: var(--prl-type-body-sm);
+  font-variant-numeric: var(--prl-numeric);
+}
+
+.prl-spot-editor__glance-figure,
+.prl-spot-editor__glance-state {
+  white-space: nowrap;
+}
+
+.prl-spot-editor__glance-value {
+  color: var(--prl-text);
+  font-weight: var(--prl-weight-semibold);
+}
+
+/* The last answer, shown while the next is worked out, so it is not drawn as current. */
+.prl-spot-editor__glance-figures[data-state="working"] .prl-spot-editor__glance-value {
+  color: var(--prl-text-secondary);
+}
+
+.prl-spot-editor__to-numbers {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--prl-target-min);
+  font-size: var(--prl-type-body-sm);
+}
+
+/**
+ * Sticky under the one-row header, as the replay transport is. Not below 20em: with 200% text at 360px
+ * the header alone is 225px of 640. Each control scrolled to keeps the glance's measured height clear.
+ */
+@media (min-width: 20em) {
+  /* One row: the figures wrap beside the link, so on a phone the glance is the link's 44px, not 74. */
+  .prl-spot-editor__glance {
+    position: sticky;
+    z-index: var(--prl-z-sticky);
+    isolation: isolate;
+    inset-block-start: calc(var(--prl-pill-h) + 2 * var(--prl-pillbar-pad-block) + 1px);
+    flex-wrap: nowrap;
+  }
+
+  .prl-spot-editor__inputs * {
+    scroll-margin-block-start: var(--prl-spot-glance-h, var(--prl-target-min));
+  }
+}
+
 .prl-spot-editor__card-tools {
   margin-block-start: var(--prl-space-5);
 }
