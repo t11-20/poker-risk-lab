@@ -1,6 +1,7 @@
 /**
- * Learn and shell polish, held as the rules and markup that fixed each audited defect. `test:layout`
- * measures glyphs, not whether a row reads as one group, so these pin the shape of each fix.
+ * Learn and shell layout, held as the rendered markup and the rules that style it. `test:layout`
+ * measures glyphs, not whether a row reads as one group, and it does not see the 404 or a signed-in
+ * learner's prerequisite note.
  */
 
 import assert from 'node:assert/strict';
@@ -8,11 +9,25 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createElement, type ReactElement } from 'react';
+import { importPage, markup } from './page-render.ts';
+
+const { MultipleChoice } = await importPage<{ MultipleChoice(props: Record<string, unknown>): ReactElement }>(
+  '../src/components/QuizRunner.tsx',
+);
+const { AgeGate } = await importPage<{ AgeGate(props: Record<string, unknown>): ReactElement }>(
+  '../src/components/AgeGate.tsx',
+);
+const { NotFoundBody } = await importPage<{ NotFoundBody(): ReactElement }>('../src/app/not-found.tsx');
+const { readAgeGateConfig } = await import('../src/lib/age-gate.ts');
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
 const strip = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//gu, '');
 const style = (file: string): string => strip(read('styles', file));
+const TOKENS = strip(
+  readFileSync(join(SRC, '..', '..', '..', 'packages', 'ui', 'src', 'styles', 'tokens.css'), 'utf8'),
+);
 
 /** The body of the first rule whose selector list is exactly `selector`, at any nesting depth. */
 function rule(css: string, selector: string): string {
@@ -22,25 +37,67 @@ function rule(css: string, selector: string): string {
   return match[1] ?? '';
 }
 
-/** The body of each block opened by `opener`, braces balanced. */
-function blocks(css: string, opener: string): string[] {
-  const bodies: string[] = [];
-  for (let at = css.indexOf(`${opener} {`); at >= 0; at = css.indexOf(`${opener} {`, at + 1)) {
+interface Block {
+  readonly prelude: string;
+  readonly body: string;
+}
+
+/** Every at-rule block at the top level of `css`, braces balanced. */
+function atBlocks(css: string): Block[] {
+  const found: Block[] = [];
+  for (let at = css.indexOf('@'); at >= 0; ) {
     const open = css.indexOf('{', at);
     let depth = 0;
-    for (let i = open; i < css.length; i += 1) {
-      if (css[i] === '{') depth += 1;
-      else if (css[i] === '}' && --depth === 0) {
-        bodies.push(css.slice(open + 1, i));
-        break;
-      }
+    let close = open;
+    for (; close < css.length; close += 1) {
+      if (css[close] === '{') depth += 1;
+      else if (css[close] === '}' && --depth === 0) break;
     }
+    found.push({ prelude: css.slice(at, open).trim(), body: css.slice(open + 1, close) });
+    at = css.indexOf('@', close);
   }
-  assert.ok(bodies.length > 0, `no "${opener}" block`);
+  return found;
+}
+
+/** The body of each top-level block whose prelude is exactly `prelude`. */
+function blocks(css: string, prelude: string): string[] {
+  const bodies = atBlocks(css)
+    .filter((block) => block.prelude === prelude)
+    .map((block) => block.body);
+  assert.ok(bodies.length > 0, `no "${prelude}" block`);
   return bodies;
 }
 
-describe('prerequisite rows (learn-01)', () => {
+/** `css` with every at-rule block removed, so a rule found here applies at every width. */
+const topLevel = (css: string): string =>
+  atBlocks(css).reduce((rest, block) => rest.replace(`${block.prelude} {${block.body}}`, ''), css);
+
+/** A token's value in px, from `tokens.css`. */
+function tokenPx(name: string): number {
+  const value = new RegExp(`${name}: ([\\d.]+)rem;`, 'u').exec(TOKENS)?.[1];
+  assert.ok(value !== undefined, `no rem value for ${name}`);
+  return Number(value) * 16;
+}
+
+/** A length written as `var(--t)` or `N * var(--t)`, in px. */
+function lengthPx(expression: string): number {
+  const match = /^(?:([\d.]+) \* )?var\((--[\w-]+)\)$/u.exec(expression.trim());
+  assert.ok(match !== null, `cannot evaluate "${expression}"`);
+  return Number(match[1] ?? 1) * tokenPx(match[2] ?? '');
+}
+
+/** The em range a `@media` prelude allows, for the `width` forms this file writes. */
+function emRange(prelude: string): readonly [number, number] {
+  let low = 0;
+  let high = Number.POSITIVE_INFINITY;
+  for (const [, lower] of prelude.matchAll(/\(([\d.]+)em <= width/gu)) low = Number(lower);
+  for (const [, upper] of prelude.matchAll(/width < ([\d.]+)em\)/gu)) high = Number(upper);
+  for (const [, lower] of prelude.matchAll(/min-width: ([\d.]+)em/gu)) low = Number(lower);
+  for (const [, upper] of prelude.matchAll(/max-width: ([\d.]+)em/gu)) high = Number(upper);
+  return [low, high];
+}
+
+describe('prerequisite rows', () => {
   const learnCss = style('learn.css');
   const pages = [read('app', 'learn', 'page.tsx'), read('app', 'learn', '[lessonId]', 'page.tsx')];
 
@@ -55,11 +112,25 @@ describe('prerequisite rows (learn-01)', () => {
     assert.match(rule(learnCss, '.prl-learn-prereq__links'), /flex-wrap: wrap;/u);
   });
 
-  it('puts the links in one wrapper and joins no comma to them, on the index and the lesson head', () => {
+  it('puts the links in one wrapper with nothing between them, so only its gap separates two titles', () => {
     for (const page of pages) {
-      assert.match(page, /className="prl-learn-prereq__links"/u);
-      assert.doesNotMatch(page, /prerequisites\.length - 1 \? '' : ','/u);
+      const links = /<span className="prl-learn-prereq__links">([\s\S]*?)<\/span>/u.exec(page)?.[1] ?? '';
+      assert.match(links, /\.map\(\(prerequisite\) => \(\s*<Link/u);
+      assert.doesNotMatch(links, /','|", "|\{' '\}/u);
     }
+    const gap = /column-gap: (var\(--prl-space-\d+\));/u.exec(
+      rule(learnCss, '.prl-learn-prereq__links'),
+    )?.[1];
+    assert.ok(gap !== undefined && lengthPx(gap) >= 8, 'adjacent prerequisite titles touch');
+  });
+
+  it('spans the "not marked read" note across both columns of the row it sits in', () => {
+    // In the max-content label column, the note's own width would set the column and squeeze the links.
+    assert.match(
+      read('app', 'learn', 'page.tsx'),
+      /<p className="prl-learn-entry__prereq">[\s\S]*?<span className="prl-learn-entry__prereq-note">[\s\S]*?<\/p>/u,
+    );
+    assert.match(rule(topLevel(learnCss), '.prl-learn-entry__prereq-note'), /grid-column: 1 \/ -1;/u);
   });
 
   it('stacks the links under the label where the label left a title 83px (360px, 200% text)', () => {
@@ -75,65 +146,238 @@ describe('prerequisite rows (learn-01)', () => {
   });
 });
 
-describe('a calculator on a phone (learn-02)', () => {
+describe('a calculator on a phone', () => {
   const learnCss = style('learn.css');
-  // Read inside each test, so a missing block fails every test rather than the suite's collection.
-  const phone = (): string => blocks(learnCss, '@media (20em <= width < 37.5em)').join('\n');
+  const calcBlocks = atBlocks(learnCss).filter(
+    (block) => block.prelude.startsWith('@media') && /\.prl-learn-calc\b/u.test(block.body),
+  );
 
-  it('drops the calculator and its inputs box to 12px insets between 320px and 600px', () => {
-    assert.match(
-      rule(phone(), '.prl-learn-calc,\n  .prl-learn-calc .prl-learn-calc__inputs'),
-      /padding-inline: var\(--prl-space-5\);/u,
+  it('drops the calculator and its inputs box to 12px insets from 320px to 600px, and not below', () => {
+    // Below 20em components.css sets tighter insets, which a 12px inset here would double at 200% text.
+    const insets = calcBlocks.filter((block) =>
+      /\.prl-learn-calc,\n\s*\.prl-learn-calc \.prl-learn-calc__inputs \{[^}]*padding-inline: var\(--prl-space-5\);/u.test(
+        block.body,
+      ),
     );
+    assert.equal(insets.length, 1, 'one media block sets the phone insets');
+    assert.deepEqual(emRange(insets[0]?.prelude ?? ''), [20, 37.5]);
   });
 
-  it('keeps only the dashed top and bottom rules of the assumptions box there', () => {
-    const box = rule(phone(), '.prl-learn-calc .prl-assumptions');
+  it('keeps only the dashed top and bottom rules of the assumptions box, square at their ends', () => {
+    const phone = blocks(learnCss, '@media (20em <= width < 37.5em)').join('\n');
+    const box = rule(phone, '.prl-learn-calc .prl-assumptions');
     assert.match(box, /padding-inline: 0;/u);
     assert.match(box, /border-inline: 0;/u);
     assert.doesNotMatch(box, /border-block/u);
-  });
-
-  it('leaves 360px at 200% text to the tighter 20em rule in components.css', () => {
-    // A 12px inset there would be 24px at 200% text, wider than the 12px components.css gives.
-    assert.doesNotMatch(blocks(learnCss, '@media (width < 37.5em)').join('\n'), /prl-learn-calc/u);
+    // With no side borders a radius would curl each dashed rule's ends.
+    assert.match(box, /border-radius: 0;/u);
   });
 });
 
-describe('a checked quiz answer (learn-03)', () => {
+/** An option `<div>` as rendered: its `data-*` attributes and whether its radio is checked. */
+interface OptionState {
+  readonly attrs: ReadonlyMap<string, string>;
+  readonly checked: boolean;
+}
+
+function at<T>(list: readonly T[], index: number): T {
+  const item = list[index];
+  assert.ok(item !== undefined, `no option ${index}`);
+  return item;
+}
+
+function renderedOptions(html: string): OptionState[] {
+  const parts = html.split('<div class="prl-learn-quiz__option"').slice(1);
+  assert.ok(parts.length >= 3, 'a sweep of nothing is not a pass');
+  return parts.map((part) => {
+    const open = part.slice(0, part.indexOf('>'));
+    const attrs = new Map(
+      [...open.matchAll(/ (data-[\w-]+)="([^"]*)"/gu)].map(([, k = '', v = '']) => [k, v]),
+    );
+    const radio = /<input class="prl-choice__control"[^>]*>/u.exec(part)?.[0] ?? '';
+    return { attrs, checked: / checked=""/u.test(radio) };
+  });
+}
+
+/** Splits a compound selector into its simple parts, keeping each `:not(...)`/`:has(...)` whole. */
+function simpleParts(compound: string): string[] {
+  const parts: string[] = [];
+  for (let i = 0; i < compound.length; ) {
+    let j = i + 1;
+    if (compound[i] === '[') j = compound.indexOf(']', i) + 1;
+    else {
+      while (j < compound.length && !'.[:('.includes(compound[j] ?? '')) j += 1;
+      if (compound[j] === '(') {
+        let depth = 0;
+        for (; j < compound.length; j += 1) {
+          if (compound[j] === '(') depth += 1;
+          else if (compound[j] === ')' && --depth === 0) break;
+        }
+        j += 1;
+      }
+    }
+    parts.push(compound.slice(i, j));
+    i = j;
+  }
+  return parts;
+}
+
+/** Matches the compound selectors the quiz option rules use; any other pseudo-class (`:hover`) is off. */
+function matches(compound: string, option: OptionState): boolean {
+  return simpleParts(compound).every((part) => {
+    if (part === '.prl-learn-quiz__option') return true;
+    const attribute = /^\[([\w-]+)(?:="([^"]*)")?\]$/u.exec(part);
+    if (attribute !== null) {
+      const value = option.attrs.get(attribute[1] ?? '');
+      return attribute[2] === undefined ? value !== undefined : value === attribute[2];
+    }
+    if (part === ':has(.prl-choice__control:checked)') return option.checked;
+    const negated = /^:not\((.*)\)$/u.exec(part);
+    if (negated !== null) return !matches(`.prl-learn-quiz__option${negated[1]}`, option);
+    return false;
+  });
+}
+
+const specificity = (compound: string): number =>
+  simpleParts(compound).reduce((sum, part) => {
+    const inner = /^:(?:not|has)\((.*)\)$/u.exec(part)?.[1];
+    return sum + (inner === undefined ? 1 : simpleParts(inner).length);
+  }, 0);
+
+interface OptionRule {
+  readonly prelude: string;
+  readonly selector: string;
+  readonly body: string;
+}
+
+/** Every rule whose selector is a compound on the option itself, with the block it sits in. */
+function optionRules(css: string): OptionRule[] {
+  const scopes = [{ prelude: '', body: topLevel(css) }, ...atBlocks(css)];
+  return scopes.flatMap(({ prelude, body }) =>
+    [...body.matchAll(/(?:^|\n)\s*([^{}@]+?) \{([^}]*)\}/gu)].flatMap(
+      ([, selectors = '', declarations = '']) =>
+        selectors
+          .split(',')
+          .map((selector) => selector.trim())
+          .filter((selector) => /^\.prl-learn-quiz__option(?![\w-])\S*$/u.test(selector))
+          .map((selector) => ({ prelude, selector, body: declarations })),
+    ),
+  );
+}
+
+/** The cascaded value of each property: specificity first, then source order within the sheet. */
+function cascade(rules: readonly OptionRule[], option: OptionState): Record<string, string> {
+  const winners = rules
+    .map((entry, order) => ({ ...entry, order }))
+    .filter((entry) => matches(entry.selector, option))
+    .sort((a, b) => specificity(a.selector) - specificity(b.selector) || a.order - b.order);
+  const values: Record<string, string> = {};
+  for (const { body } of winners) {
+    for (const [, property = '', value = ''] of body.matchAll(/([\w-]+): ([^;]+);/gu)) {
+      if (property === 'border') {
+        const [width = '', , color = ''] = value.split(' ');
+        values['border-width'] = width;
+        values['border-color'] = color;
+      } else values[property] = value;
+    }
+  }
+  return values;
+}
+
+describe('a checked quiz answer', () => {
   const learnCss = style('learn.css');
-  const runner = read('components', 'QuizRunner.tsx');
-  const WRONG_PICK =
-    '.prl-learn-quiz__option[data-answered="true"]:not([data-lesson-answer]):has(.prl-choice__control:checked)';
+  const rules = optionRules(learnCss);
+  const screen = rules.filter((entry) => entry.prelude === '');
+  const forced = rules.filter((entry) => ['', '@media (forced-colors: active)'].includes(entry.prelude));
+  const question = {
+    id: 'pot-odds-q1',
+    kind: 'multipleChoice',
+    prompt: 'What price are you getting?',
+    options: ['2 to 1', '3 to 1', '4 to 1', '5 to 1'],
+    correctIndex: 1,
+    explanation: 'Because.',
+    optionNotes: ['a', 'b', 'c', 'd'],
+  };
+  const render = (answer: object | undefined): string =>
+    markup(
+      createElement(MultipleChoice, {
+        question,
+        answer,
+        server: { state: 'idle' },
+        onAnswer: () => undefined,
+      }),
+    );
+  /** Option 0 was checked and is not the lesson's answer, which is option 1. */
+  const answered = renderedOptions(render({ kind: 'choice', index: 0 }));
+  /** The radio has since moved to option 2, which nobody has checked yet. */
+  const pending = answered.map((option, index) => ({ ...option, checked: index === 2 }));
 
-  it('marks each option answered, and the lesson’s answer as such, once Check answer is pressed', () => {
-    assert.match(runner, /data-answered=\{answered \? 'true' : undefined\}/u);
-    assert.match(runner, /data-lesson-answer=\{answered && isLessonAnswer \? 'true' : undefined\}/u);
-    // The text cue stays: the lesson's answer is named, not only coloured.
-    assert.match(runner, /tone="accent">\s*the answer this lesson gives\s*<\/Chip>/u);
+  it('styles the option itself only at every width and in forced colours, as applied here', () => {
+    assert.ok(screen.length >= 4, 'a sweep of nothing is not a pass');
+    const elsewhere = rules.filter((entry) => !forced.includes(entry));
+    assert.deepEqual(
+      elsewhere.map((entry) => `${entry.prelude} ${entry.selector}`),
+      [],
+      'a rule this test does not apply',
+    );
   });
 
-  it('moves the accent edge to the lesson’s answer, inset so nothing shifts', () => {
-    const answer = rule(learnCss, '.prl-learn-quiz__option[data-lesson-answer="true"]');
-    assert.match(answer, /border-color: var\(--prl-accent-edge\);/u);
-    assert.match(answer, /outline: 1px solid var\(--prl-accent-edge\);/u);
-    assert.match(answer, /outline-offset: calc\(-1 \* var\(--prl-space-1\)\);/u);
+  it('marks the submitted pick and the lesson’s answer on the option, and names each in text', () => {
+    assert.deepEqual(
+      answered.map((option) => Object.fromEntries(option.attrs)),
+      [{ 'data-picked': 'true' }, { 'data-lesson-answer': 'true' }, {}, {}],
+    );
+    const html = render({ kind: 'choice', index: 0 });
+    const feedback = html.split('<div class="prl-learn-quiz__option"').slice(1);
+    assert.match(feedback[0] ?? '', /<span class="prl-chip"[^>]*>.*?what you picked<\/span>/u);
+    assert.match(feedback[1] ?? '', /data-tone="accent"[^>]*>.*?the answer this lesson gives<\/span>/u);
+    for (const option of renderedOptions(render(undefined))) assert.equal(option.attrs.size, 0);
   });
 
-  it('takes the accent edge off a pick that is not the lesson’s answer', () => {
-    assert.match(rule(learnCss, WRONG_PICK), /border-color: var\(--prl-line-strong\);/u);
+  it('keys the pick on the checked answer, not on the radio the arrow keys move', () => {
+    const runner = read('components', 'QuizRunner.tsx');
+    assert.match(runner, /const isChoice = chosen === index;/u);
+    assert.match(
+      runner,
+      /<div\s+className="prl-learn-quiz__option"[^>]*data-picked=\{isChoice \? 'true' : undefined\}/u,
+    );
   });
 
-  it('restates both in forced colours, with a wider border in place of the outline', () => {
-    const forced = blocks(learnCss, '@media (forced-colors: active)').join('\n');
-    const answer = rule(forced, '.prl-learn-quiz__option[data-lesson-answer="true"]');
-    assert.match(answer, /border-color: Highlight;/u);
-    assert.match(answer, /border-width: var\(--prl-focus-width\);/u);
-    assert.doesNotMatch(rule(forced, WRONG_PICK), /Highlight/u);
+  it('draws the accent edge on the lesson’s answer and not on a wrong pick', () => {
+    const [picked, answer, other] = answered.map((option) => cascade(screen, option));
+    assert.equal(picked?.['border-color'], 'var(--prl-line-strong)');
+    assert.equal(answer?.['border-color'], 'var(--prl-accent-edge)');
+    assert.equal(answer?.outline, '1px solid var(--prl-accent-edge)');
+    assert.equal(answer?.['outline-offset'], 'calc(-1 * var(--prl-space-1))');
+    assert.equal(other?.['border-color'], 'var(--prl-line-subtle)');
+  });
+
+  it('keeps the checked style on a new pick until it is checked', () => {
+    const [picked, , next] = pending.map((option) => cascade(screen, option));
+    assert.equal(next?.['border-color'], 'var(--prl-accent-edge)');
+    assert.equal(picked?.['border-color'], 'var(--prl-line-strong)');
+  });
+
+  it('in forced colours, draws the lesson’s answer with a wider Highlight border and no outline', () => {
+    const answer = cascade(forced, at(answered, 1));
+    assert.equal(answer['border-color'], 'Highlight');
+    assert.equal(answer['border-width'], 'var(--prl-focus-width)');
+    assert.equal(answer.outline, 'none');
+  });
+
+  it('in forced colours, draws a wrong pick plain and keeps Highlight for a pending pick', () => {
+    for (const state of [answered, pending]) {
+      const picked = cascade(forced, at(state, 0));
+      assert.equal(picked['border-color'], 'CanvasText');
+      assert.equal(picked['border-width'], '1px');
+    }
+    const next = cascade(forced, at(pending, 2));
+    assert.equal(next['border-color'], 'Highlight');
+    assert.equal(next['border-width'], 'var(--prl-focus-width)');
   });
 });
 
-describe('home: the "Three ways in" titles (learn-05)', () => {
+describe('home: the "Three ways in" titles', () => {
   it('sets each card title a step below the section heading, not at its size and heavier', () => {
     const homeCss = style('home.css');
     const title = rule(homeCss, '.prl-home__way-title');
@@ -144,7 +388,7 @@ describe('home: the "Three ways in" titles (learn-05)', () => {
   });
 });
 
-describe('the units note (learn-06)', () => {
+describe('the units note', () => {
   const navCss = style('nav.css');
   const NOTE = '.prl-shell__units .prl-units__note';
 
@@ -161,7 +405,7 @@ describe('the units note (learn-06)', () => {
   });
 });
 
-describe('the mobile menu’s current destination (learn-08)', () => {
+describe('the mobile menu’s current destination', () => {
   const globals = strip(read('app', 'globals.css'));
 
   it('insets every row by the accent bar plus its padding, so the current label does not jog right', () => {
@@ -175,7 +419,7 @@ describe('the mobile menu’s current destination (learn-08)', () => {
   });
 });
 
-describe('the 404 (learn-09)', () => {
+describe('the 404', () => {
   const page = read('app', 'not-found.tsx');
   const navCss = style('nav.css');
 
@@ -192,9 +436,24 @@ describe('the 404 (learn-09)', () => {
     assert.match(link, /min-height: var\(--prl-target-min\);/u);
     assert.match(rule(navCss, '.prl-notfound__summary'), /font-size: var\(--prl-type-body-sm\);/u);
   });
+
+  it('sets its sections in even rows in the widest container, 3 + 3 rather than 5 + 1', () => {
+    const items = markup(NotFoundBody()).match(/<li class="prl-notfound__item"/gu)?.length ?? 0;
+    const list = rule(topLevel(navCss), '.prl-notfound__list');
+    const track = /grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, ([^)]*\))\), 1fr\)\);/u.exec(
+      list,
+    );
+    assert.ok(track !== null, 'the list does not set auto-fit tracks with a minimum');
+    const columnGap = lengthPx(/gap: \S+ (var\([^)]*\));/u.exec(list)?.[1] ?? '');
+    const container =
+      Number(/--prl-container: min\(100% - 2 \* var\(--prl-gutter\), ([\d.]+)rem\);/u.exec(TOKENS)?.[1]) * 16;
+    const columns = Math.floor((container + columnGap) / (lengthPx(track[1] ?? '') + columnGap));
+    assert.equal(items, 6);
+    assert.ok(columns > 1 && items % columns === 0, `${items} sections in ${columns} columns`);
+  });
 });
 
-describe('the glossary with nothing matching (learn-10)', () => {
+describe('the glossary with nothing matching', () => {
   const browser = read('components', 'GlossaryBrowser.tsx');
   const learnCss = style('learn.css');
 
@@ -220,11 +479,15 @@ describe('the glossary with nothing matching (learn-10)', () => {
   });
 });
 
-describe('the legal pages’ layout (learn-11)', () => {
+describe('the legal pages’ layout', () => {
   const legalCss = style('legal.css');
 
-  it('lets the document body fill the page head’s column, so their edges meet', () => {
-    assert.match(rule(legalCss, '.prl-legal'), /max-width: none;/u);
+  it('lets the document body fill the page head’s column, and keeps its lists at the measure', () => {
+    assert.doesNotMatch(rule(legalCss, '.prl-legal'), /max-width/u);
+    assert.match(
+      rule(legalCss, '.prl-legal :is(ul, ol, dl):not(.prl-legal__meta)'),
+      /max-width: var\(--prl-measure\);/u,
+    );
   });
 
   it('sets each metadata label on its value on a phone, with the space between pairs', () => {
@@ -235,17 +498,35 @@ describe('the legal pages’ layout (learn-11)', () => {
   });
 });
 
-describe('the age check’s action row (play-12)', () => {
-  it('starts a row that leads with a text link at the prose’s edge', () => {
-    const legalCss = style('legal.css');
-    const row = rule(legalCss, '.prl-btn-row:has(> .prl-gate__link:first-child)');
+describe('the age check’s one way forward', () => {
+  const legalCss = style('legal.css');
+  const screens = {
+    off: markup(createElement(AgeGate, { config: readAgeGateConfig({}), returnPath: '/', declined: false })),
+    declined: markup(
+      createElement(AgeGate, {
+        config: readAgeGateConfig({ PRL_AGE_GATE: 'on', PRL_AGE_GATE_MINIMUM_AGE: '18' }),
+        returnPath: '/',
+        declined: true,
+      }),
+    ),
+  };
+
+  for (const [name, html] of Object.entries(screens)) {
+    it(`leads a button row with its text link, so the row's pull applies (${name})`, () => {
+      const rows = [...html.matchAll(/<p class="([^"]*)">(<a [^>]*class="prl-gate__link")/gu)];
+      assert.ok(rows.length > 0, 'no paragraph leads with a gate link');
+      for (const [, className] of rows) assert.equal(className, 'prl-btn-row');
+    });
+  }
+
+  it('pulls the row out by the link’s own padding, so its text meets the prose', () => {
+    const row = rule(topLevel(legalCss), '.prl-btn-row:has(> .prl-gate__link:first-child)');
     assert.match(row, /margin-inline-start: calc\(-1 \* var\(--prl-space-5\)\);/u);
-    // The pull is the link's own padding, so the ink lands on the edge and the target stays whole.
     assert.match(rule(legalCss, '.prl-gate__link'), /padding-inline: var\(--prl-space-5\);/u);
   });
 });
 
-describe('cards in a lesson calculator (learn skeptic, missed item 1)', () => {
+describe('cards in a lesson calculator', () => {
   const calc = read('components', 'LiveCalculation.tsx');
   const learnCss = style('learn.css');
 
@@ -255,22 +536,13 @@ describe('cards in a lesson calculator (learn skeptic, missed item 1)', () => {
     for (const row of rows) assert.match(row, /size="md"/u);
   });
 
-  it('lets three card inputs size their tracks to the cards, so a board is not wrapped in an equal third', () => {
+  it('sizes three card inputs’ tracks to the cards, not a board in an equal third', () => {
     const wide = blocks(learnCss, '@container prl-learn-calc (width >= 29.125rem)').join('\n');
     const row = rule(wide, '.prl-learn-calc__inputs[data-inputs="3"]:has(.prl-learn-calc__input-cards)');
     assert.match(row, /grid-template-columns: repeat\(3, auto\);/u);
   });
-});
 
-describe('follow-ups measured on the running build', () => {
-  it('keeps an out bucket’s lines together beside a taller bucket (cards at md, 1440)', () => {
-    assert.match(rule(style('learn.css'), '.prl-learn-calc .prl-outs__bucket'), /align-content: start;/u);
-  });
-
-  it('keeps the legal pages’ lists at the measure now the body is as wide as the head (learn-11)', () => {
-    assert.match(
-      rule(style('legal.css'), '.prl-legal :is(ul, ol, dl):not(.prl-legal__meta)'),
-      /max-width: var\(--prl-measure\);/u,
-    );
+  it('keeps an out bucket’s lines together beside a taller bucket', () => {
+    assert.match(rule(learnCss, '.prl-learn-calc .prl-outs__bucket'), /align-content: start;/u);
   });
 });
