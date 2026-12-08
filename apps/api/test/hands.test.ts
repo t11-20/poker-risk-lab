@@ -672,6 +672,8 @@ interface Fixtures {
   readonly roomId: string;
   readonly soloHandId: string;
   readonly sharedHandId: string;
+  readonly carlaToken: string;
+  readonly showdownHandId: string;
 }
 
 let fixtures: Fixtures | null = null;
@@ -690,12 +692,15 @@ before(async () => {
   const roomId = newRoomId();
   const soloHandId = newHandId();
   const sharedHandId = newHandId();
-  created.userIds.push(aliceId, borysId, botId);
+  const carlaId = newUserId();
+  const showdownHandId = newHandId();
+  created.userIds.push(aliceId, borysId, botId, carlaId);
   created.roomIds.push(roomId);
 
   await insertGuest(sql, aliceId, 'Alice');
   await insertGuest(sql, borysId, 'Borys');
   await insertGuest(sql, botId, 'Rock');
+  await insertGuest(sql, carlaId, 'Carla');
   await insertRoom(sql, roomId, aliceId);
 
   await insertHand(
@@ -728,12 +733,36 @@ before(async () => {
       startedAt: new Date('2026-08-17T11:00:00.222222Z'),
     }),
   );
+  // Carla's alone, so Alice's and Borys's lists stay as the list tests expect.
+  await insertHand(
+    sql,
+    persistHand({
+      handId: showdownHandId,
+      roomId,
+      handNumber: 3,
+      seats: [
+        { seat: 0, userId: carlaId, displayName: 'Carla', stack: 1000 },
+        { seat: 1, userId: botId, displayName: 'Rock', stack: 300, isBot: true },
+      ],
+      smallBlind: 5,
+      bigBlind: 10,
+      holeCards: { 0: '7c2d', 1: 'AhKh' },
+      board: 'As Kd 9c 4s 3h',
+      steps: [
+        { seat: 0, action: { type: 'raise', to: 600 } },
+        { seat: 1, action: { type: 'call' } },
+      ],
+      startedAt: new Date('2026-08-17T12:00:00.333333Z'),
+    }),
+  );
 
   const aliceToken = 'alice-token-for-the-hand-route-tests';
   const borysToken = 'borys-token-for-the-hand-route-tests';
+  const carlaToken = 'carla-token-for-the-hand-route-tests';
   const accounts = new Map<string, SessionAccount>([
     [aliceToken, accountFor(aliceId, 'Alice')],
     [borysToken, accountFor(borysId, 'Borys')],
+    [carlaToken, accountFor(carlaId, 'Carla')],
   ]);
 
   const harness = await buildHandsApp({ config, accounts });
@@ -749,6 +778,8 @@ before(async () => {
     roomId,
     soloHandId,
     sharedHandId,
+    carlaToken,
+    showdownHandId,
   };
 });
 
@@ -935,6 +966,22 @@ describe('GET /hands/:handId', { skip: DB_SKIP_REASON }, () => {
     assert.equal(body.decisions.length, 1);
     assert.ok(body.decisions[0]?.analysis !== null, 'the fold was Alice’s own decision');
     assert.equal(body.decisions[0]?.analysis?.toCall, 1);
+  });
+
+  it('names the showdown winner from the stored result, not the covering stack paid its chips back', async () => {
+    const context = live();
+    const response = await context.app.inject({
+      method: 'GET',
+      url: `/api/v1/hands/${context.showdownHandId}`,
+      headers: { cookie: context.cookieFor(context.carlaToken) },
+    });
+    assert.equal(response.statusCode, 200);
+    const body = response.json<HandReviewResponse>();
+    assert.deepEqual(
+      body.seats.map((seat) => seat.net),
+      [-300, 300],
+    );
+    assert.deepEqual(body.showdownWinners, [1]);
   });
 
   it('answers hand_not_found for somebody else’s hand', async () => {
