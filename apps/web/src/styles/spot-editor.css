@@ -118,10 +118,7 @@
   font-size: var(--prl-type-body-sm);
 }
 
-/**
- * Sticky under the one-row header, as the replay transport is. Not below 20em: with 200% text at 360px
- * the header alone is 225px of 640.
- */
+/* Below 20em the glance scrolls away so it cannot stack with a wrapped header on short screens. */
 @media (min-width: 20em) {
   /* One row: the figures wrap beside the link, so on a phone the glance is the link's 44px, not 74. */
   .prl-spot-editor__glance {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { declarationsOf } from '../../../packages/ui/test/support/css-math.ts';
-import { NARROW, read, styles } from './learn-shell-r3-support.ts';
+import { NARROW, styles } from './learn-shell-r3-support.ts';
 
 it('fits narrow header controls together without reducing the home link’s target', () => {
   const nav = styles('nav', NARROW);
@@ -16,12 +16,4 @@ it('fits narrow header controls together without reducing the home link’s targ
     declarationsOf(nav, '.prl-shell__header-inner.prl-container').get('width'),
     'calc(100% - 2 * var(--prl-space-4))',
   );
-});
-
-it('keeps the scroll padding based on the measured border-box height of the sticky header', () => {
-  const header = read('../src/components/SiteHeader.tsx');
-  assert.match(header, /new ResizeObserver\(measure\)/u);
-  assert.match(header, /header\.getBoundingClientRect\(\)\.height/u);
-  assert.match(header, /setProperty\('--prl-pillbar-h'/u);
-  assert.match(header, /observer\.disconnect\(\)/u);
 });

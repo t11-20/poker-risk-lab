@@ -17,8 +17,13 @@
 
   --prl-pillbar-pad-block: var(--prl-space-6);
 
-  /* Budget for two rows until SiteHeader measures the bar. */
-  --prl-pillbar-h: calc(2 * var(--prl-pill-h) + var(--prl-space-4) + 2 * var(--prl-pillbar-pad-block));
+  --prl-pillbar-row-h: calc(
+    max(var(--prl-pill-h), var(--prl-type-body-sm) * var(--prl-leading-snug) + 2px) +
+    2 *
+    var(--prl-pillbar-pad-block) +
+    1px
+  );
+  --prl-pillbar-h: var(--prl-pillbar-row-h);
 }
 
 /* From 20em a pill grows with its text to match a one-line button. */
@@ -31,31 +36,31 @@
   }
 }
 
-/* Before measurement, allow wrapping for long balances or very large text. */
+/* Very narrow layouts can place the units value, disclosure and menu on separate rows. */
 @media (width < 20em) {
   :root {
-    --prl-pillbar-h: calc(
-      2 *
-      var(--prl-pill-h) +
-      max(var(--prl-pill-h), var(--prl-type-body-sm) * var(--prl-leading-snug) + 2px) +
-      var(--prl-space-3) +
-      var(--prl-space-4) +
-      2 *
-      var(--prl-pillbar-pad-block)
-    );
+    --prl-pillbar-wrap-h: calc(var(--prl-pillbar-row-h) + 2 * (var(--prl-pill-h) + var(--prl-space-4)));
   }
 }
 
-/**
- * One row from 360 to 411 (the trigger is a 44px circle below 412px) and from 860 up. At 360 the bar
- * measured one row with balances up to 10,000,000 units, and two rows of padding cost every anchor
- * 67px. Nothing caps a balance, so this band is a trade. Every other width keeps the two-row default,
- * the safe side, because a bar taller than its padding hides the target. `test:keyboard` fails a
- * control landing under the bar at 360x640.
- */
-@media (22.5em <= width < 25.75em), (min-width: 53.75em) {
+/* The compact controls fit a typical balance at 360px with 200% text. */
+@media (width < 11.25em) {
   :root {
-    --prl-pillbar-h: calc(var(--prl-pill-h) + 2 * var(--prl-pillbar-pad-block));
+    --prl-pillbar-h: var(--prl-pillbar-wrap-h);
+  }
+}
+
+/* Six or more digits can still wrap on a compact phone at large text sizes. */
+@media (11.25em <= width < 13.125em) {
+  :root:has(.prl-shell__header[data-long-balance]) {
+    --prl-pillbar-h: var(--prl-pillbar-wrap-h);
+  }
+}
+
+/* The wider controls can take a second row with a long balance at 320px to 359px at default text. */
+@media (20em <= width < 22.5em) {
+  :root:has(.prl-shell__header[data-long-balance]) {
+    --prl-pillbar-h: calc(var(--prl-pillbar-row-h) + var(--prl-pill-h) + var(--prl-space-4));
   }
 }
 

@@ -86,30 +86,12 @@ export interface SiteHeaderProps {
 export function SiteHeader(props: SiteHeaderProps): ReactElement {
   const { fallbackUnits } = props;
   const pathname = usePathname();
-  const headerRef = useRef<HTMLElement>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const [stuck, setStuck] = useState(false);
   const [units, setUnits] = useState<UnitsReadout>({ state: 'assumed', units: fallbackUnits });
   // Busy from the first render, so the pre-fetch readout never looks settled before the read starts.
   const [reading, setReading] = useState(true);
   const [scenarioCount, setScenarioCount] = useState<number | null>(cachedScenarioCount);
-
-  useEffect(() => {
-    const header = headerRef.current;
-    if (header === null || typeof ResizeObserver !== 'function') return;
-    const root = document.documentElement;
-    const measure = (): void => {
-      root.style.setProperty('--prl-pillbar-h', `${header.getBoundingClientRect().height}px`);
-    };
-    // Follow wraps from text size or an updated balance so anchors clear the actual header.
-    const observer = new ResizeObserver(measure);
-    observer.observe(header, { box: 'border-box' });
-    measure();
-    return () => {
-      observer.disconnect();
-      root.style.removeProperty('--prl-pillbar-h');
-    };
-  }, []);
 
   useEffect(() => {
     const node = sentinelRef.current;
@@ -194,7 +176,7 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
         aria-label="Site"
         className="prl-shell__header"
         data-stuck={stuck ? 'true' : 'false'}
-        ref={headerRef}
+        data-long-balance={units.state !== 'unknown' && units.units >= 100_000 ? true : undefined}
       >
         <div className="prl-shell__header-inner prl-pillbar prl-container">
           <Link className="prl-shell__brand prl-pillbar__brand" href="/">
