@@ -310,7 +310,7 @@
 .prl-learn-prereq__links {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--prl-space-5);
+  gap: var(--prl-space-3) var(--prl-space-4);
 }
 
 /**
@@ -1412,7 +1412,7 @@
 .prl-learn-glossary__related-list {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--prl-space-2);
+  gap: var(--prl-space-3) var(--prl-space-4);
 }
 
 /** A `<button>`, because following it may first clear a filter so the target exists. */
@@ -1430,6 +1430,24 @@
 }
 
 .prl-learn-glossary__related-btn:hover {
+  background-color: var(--prl-surface-hover);
+}
+
+/* Each 44px target is drawn as a tile, because bare titles wrapped 44px apart read as two lists. Not a
+   pill: a two-line title made a 56px capsule. */
+.prl-learn-entry__prereq-link,
+.prl-learn-lesson__prereq a,
+.prl-learn-glossary__related-btn {
+  padding-block: var(--prl-space-3);
+  padding-inline: var(--prl-space-5);
+  border: 1px solid var(--prl-line);
+  border-radius: var(--prl-radius-2);
+  color: var(--prl-accent-text);
+  text-decoration: none;
+}
+
+.prl-learn-entry__prereq-link:hover,
+.prl-learn-lesson__prereq a:hover {
   background-color: var(--prl-surface-hover);
 }
 
