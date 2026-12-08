@@ -115,6 +115,12 @@ describe('the Coach jump bar', () => {
 });
 
 describe('the uncertainty method chip', () => {
+  it('sets the monospace face on both method chips from a rule of their own', () => {
+    for (const method of ['.prl-coach__method', '.prl-uncertainty__method']) {
+      assert.equal(cascaded(everySize, method).get('font-family'), 'var(--prl-font-mono)', method);
+    }
+  });
+
   it("comes out as the Coach's method chip, and keeps the chip's own box", () => {
     const chip = cascaded(everySize, '.prl-chip');
     const coach = cascaded(everySize, '.prl-chip', '.prl-coach__method');
