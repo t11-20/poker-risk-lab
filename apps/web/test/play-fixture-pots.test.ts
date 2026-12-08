@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import type { ReactElement } from 'react';
 import { importPage, markup } from './page-render.ts';
 
-// Read as text, because `src/fixtures/table.ts` pulls in `@prl/ui`'s `.tsx`, which Node cannot load.
+// The literals are read as text; values the fixture computes are loaded through `importPage`.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SOURCE = readFileSync(join(HERE, '..', 'src', 'fixtures', 'table.ts'), 'utf8');
 

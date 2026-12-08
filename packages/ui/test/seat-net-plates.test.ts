@@ -166,6 +166,7 @@ describe('the nets a replay or fixture passes', () => {
       view: { ...recorded, street: 'showdown' },
       netBySeat: { 0: 900, 1: -600, 2: 0 },
     });
+    assert.equal(Object.keys(lines).length, 3, 'every seat has a plate');
     assert.ok(
       !Object.values(lines).some((line) => /gained|lost|even/u.test(line)),
       Object.values(lines).join(' | '),
