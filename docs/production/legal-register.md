@@ -963,7 +963,7 @@ surrounding course change that analysis?**
 * Content is policed by an automated phrase blocklist that fails the build on "real money",
   "cash out", "withdraw", "deposit", a currency symbol or a daily-bonus/streak framing
   (`packages/content/test/scenarios.test.ts:268-282`), and the UI cannot render a bare number
-  without the word "units" (`packages/ui/src/format.ts:89-102`).
+  without the word "units" (`packages/ui/src/format.ts:103-116`).
 * The product refuses the mechanics that make gambling products what they are: no score, no streak,
   no leaderboard, no daily reward — and **no column any of them could be stored in**
   (`db/migrations/0001_initial.sql:781-783`, `docs/PRODUCT-GUARDRAILS.md:37-58`).

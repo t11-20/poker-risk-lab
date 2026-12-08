@@ -31,7 +31,7 @@ process exists to keep out of the repository. The wording is counsel's; this sup
 **What it is.** An educational, play-money No-Limit Hold'em lab — probability, expected value,
 variance and risk. A learner reads lessons, answers quiz questions, plays decisions in a scenario
 lab, and plays hands at private tables against bots. Chips are called *units*: free, resettable at
-will, and valueless. `packages/ui/src/format.ts:89-102` will not render a bare number without the
+will, and valueless. `packages/ui/src/format.ts:103-116` will not render a bare number without the
 word "units"; `packages/content/test/scenarios.test.ts:268-282` fails the build on "real money",
 "cash out", "withdraw", "deposit", a currency symbol, or a daily-bonus framing.
 
@@ -508,7 +508,7 @@ Question 3 did not exist when this entry was written and is the one thing in it 
 | No advertising, no affiliate or referral link, no gambling operator anywhere; the content-security policy has no host for a third party | `apps/web/src/lib/csp.ts:24,63` |
 | No score, no streak, no leaderboard, no daily reward — **and no column any of them could be stored in** | `db/migrations/0001_initial.sql:781-783`; `docs/PRODUCT-GUARDRAILS.md:37-58` |
 | Prohibited outright: purchases, deposits, top-ups or subscriptions **tied to units**. A course fee is not tied to units | `docs/PRODUCT-GUARDRAILS.md:14-19` |
-| Content is policed by an automated phrase blocklist failing the build on "real money", "cash out", "withdraw", "deposit", a currency symbol or a daily-bonus framing; the UI cannot render a bare number without the word "units" | `packages/content/test/scenarios.test.ts:268-282`; `packages/ui/src/format.ts:89-102` |
+| Content is policed by an automated phrase blocklist failing the build on "real money", "cash out", "withdraw", "deposit", a currency symbol or a daily-bonus framing; the UI cannot render a bare number without the word "units" | `packages/content/test/scenarios.test.ts:268-282`; `packages/ui/src/format.ts:103-116` |
 | The one claim the product makes about transfer of skill is a constant with a test on it, so it cannot be softened by somebody improving the copy | `apps/web/src/lib/legal-config.ts:40-46` |
 | **New since this entry was written:** a live enrolment can be made a condition of taking a seat. Nothing about the table, the units or the absence of a stake changes; what changes is that access to it can sit behind an out-of-band grant | `apps/api/src/rooms/registry.ts:979-990`; `docs/production/go-live.md:185` |
 
