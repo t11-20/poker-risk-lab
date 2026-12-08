@@ -1417,22 +1417,13 @@
   gap: var(--prl-space-3) var(--prl-space-4);
 }
 
-/** A `<button>`, because following it may first clear a filter so the target exists. */
+/** A `<button>`, because following it may first clear a filter so the target exists. Its tile is below. */
 .prl-learn-glossary__related-btn {
   min-height: var(--prl-target-min);
-  padding: var(--prl-space-2) var(--prl-space-3);
-  border: 0;
   background: none;
-  color: var(--prl-accent-text);
   font: inherit;
   font-size: var(--prl-type-body-sm);
-  text-decoration: underline;
-  text-underline-offset: var(--prl-space-1);
   cursor: pointer;
-}
-
-.prl-learn-glossary__related-btn:hover {
-  background-color: var(--prl-surface-hover);
 }
 
 /* Each 44px target is drawn as a tile, because bare titles wrapped 44px apart read as two lists. Not a
@@ -1449,7 +1440,8 @@
 }
 
 .prl-learn-entry__prereq-link:hover,
-.prl-learn-lesson__prereq a:hover {
+.prl-learn-lesson__prereq a:hover,
+.prl-learn-glossary__related-btn:hover {
   background-color: var(--prl-surface-hover);
 }
 
