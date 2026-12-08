@@ -1386,6 +1386,23 @@
 }
 
 /**
+ * A calculator sat four boxes deep on a phone, and its assumptions got 248px of 390. Its insets drop to
+ * 12px and the assumptions keep only their dashed rules. Below 20em `components.css` sets tighter ones.
+ */
+@media (20em <= width < 37.5em) {
+  .prl-learn-calc,
+  .prl-learn-calc .prl-learn-calc__inputs {
+    padding-inline: var(--prl-space-5);
+  }
+
+  .prl-learn-calc .prl-assumptions {
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+  }
+}
+
+/**
  * Below 20em, 320px at the default size and 640px at 200% text. At 360/200% the number's column left a
  * card's text 141-172px, the radio left a quiz answer 110px, and one long word sat past its heading.
  */

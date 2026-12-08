@@ -74,3 +74,27 @@ describe('prerequisite rows (learn-01)', () => {
     assert.match(rule(learnCss, '.prl-learn-terms__list'), /row-gap: 0;/u);
   });
 });
+
+describe('a calculator on a phone (learn-02)', () => {
+  const learnCss = style('learn.css');
+  const phone = blocks(learnCss, '@media (20em <= width < 37.5em)').join('\n');
+
+  it('drops the calculator and its inputs box to 12px insets between 320px and 600px', () => {
+    assert.match(
+      rule(phone, '.prl-learn-calc,\n  .prl-learn-calc .prl-learn-calc__inputs'),
+      /padding-inline: var\(--prl-space-5\);/u,
+    );
+  });
+
+  it('keeps only the dashed top and bottom rules of the assumptions box there', () => {
+    const box = rule(phone, '.prl-learn-calc .prl-assumptions');
+    assert.match(box, /padding-inline: 0;/u);
+    assert.match(box, /border-inline: 0;/u);
+    assert.doesNotMatch(box, /border-block/u);
+  });
+
+  it('leaves 360px at 200% text to the tighter 20em rule in components.css', () => {
+    // A 12px inset there would be 24px at 200% text, wider than the 12px components.css gives.
+    assert.doesNotMatch(blocks(learnCss, '@media (width < 37.5em)').join('\n'), /prl-learn-calc/u);
+  });
+});
