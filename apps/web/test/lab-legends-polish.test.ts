@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { it } from 'node:test';
 import { scenarios } from '@prl/content';
 import type { HandComparison } from '@prl/contracts';
-import { createElement, type ReactElement } from 'react';
+import { type Context, createElement, type ReactElement, type ReactNode } from 'react';
 import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 import type { ActionDistributionProps } from '../src/components/ActionDistribution.tsx';
 import type { ScenarioFiltersProps } from '../src/components/ScenarioFilters.tsx';
+import type { SpotEditorProps } from '../src/components/SpotEditor.tsx';
 import { optionsFor } from '../src/lib/lab-filters.ts';
 import { topicLabel } from '../src/lib/lab-labels.ts';
+import type { ReportState } from '../src/lib/use-spot-report.ts';
 import { importPage, markup } from './page-render.ts';
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -28,6 +31,14 @@ const { ScenarioFilters } = await importPage<{
 const { ActionDistribution } = await importPage<{
   ActionDistribution(props: ActionDistributionProps): ReactElement;
 }>('../src/components/ActionDistribution.tsx');
+
+const { AnalysisBody, SpotEditor } = await importPage<{
+  AnalysisBody(props: { state: ReportState; waiting: string | null }): ReactNode;
+  SpotEditor(props: SpotEditorProps): ReactElement;
+}>('../src/components/SpotEditor.tsx');
+const { SearchParamsContext } = createRequire(import.meta.url)(
+  'next/dist/shared/lib/hooks-client-context.shared-runtime',
+) as { SearchParamsContext: Context<URLSearchParams | null> };
 
 it('shows the pre-run-out value shortfall once, with its benchmark in the note', () => {
   const html = markup(createElement(PostHandComparison, { comparison: demoHandComparison() }));
@@ -111,9 +122,21 @@ it('gives the narrow Topic value a wrapping face over the native picker', () => 
 });
 
 it('tells a learner what to fill in below the blank Numbers status', () => {
-  const editor = read('../src/components/SpotEditor.tsx');
-  assert.match(editor, /state.kind === 'idle'[\s\S]*?<p className="prl-note">\{waiting \?\?/u);
-  assert.doesNotMatch(editor, /No numbers yet/u);
+  const html = markup(
+    createElement(
+      SearchParamsContext,
+      { value: new URLSearchParams() },
+      createElement(SpotEditor, { originals: {} }),
+    ),
+  );
+  const numbers = /<section class="prl-spot-editor__result"[\s\S]*?<\/section>/u.exec(html)?.[0] ?? '';
+  assert.match(numbers, /data-state="idle">No numbers yet/u);
+  assert.match(numbers, /<p class="prl-note">Pick both of your hole cards\.<\/p>/u);
+});
+
+it('points back to marked fields when Numbers is idle without a waiting message', () => {
+  const html = markup(createElement(AnalysisBody, { state: { kind: 'idle' }, waiting: null }));
+  assert.match(html, /<p class="prl-note">Fix the marked fields and the numbers appear here\.<\/p>/u);
 });
 
 it('uses the same accent and equals glyph for a consistent priced decision', () => {

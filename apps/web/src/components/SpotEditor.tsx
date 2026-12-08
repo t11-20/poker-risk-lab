@@ -188,7 +188,7 @@ function ErrorLine({
 }
 
 /** `waiting` names what is still missing while no field is marked, so an untouched spot says what to do. */
-function AnalysisBody({
+export function AnalysisBody({
   state,
   waiting,
 }: {
