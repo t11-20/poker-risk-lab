@@ -161,10 +161,7 @@
   margin-block-start: var(--prl-space-8);
 }
 
-/**
- * From 1024px Reset and Delete share a row. Full width, each was a 1,248px box with its prose in the left
- * 45%. The `+ .prl-panel` margins above stay, so the two cells of that row start level.
- */
+/* Keep the existing panel margins so Reset and Delete start level. */
 @media (min-width: 64em) {
   .prl-record {
     display: grid;
@@ -174,7 +171,8 @@
   }
 
   .prl-record > :not(.prl-panel),
-  .prl-record > .prl-panel:has(.prl-record__figures) {
+  .prl-record > .prl-panel:has(.prl-record__figures),
+  .prl-record:not(:has(> .prl-panel ~ .prl-panel)) > .prl-panel {
     grid-column: 1 / -1;
   }
 }

@@ -138,9 +138,16 @@ describe('the live head', () => {
 describe('/record from 1024px', () => {
   it('sets Reset and Delete side by side instead of as 1,248px boxes (REGRESSION)', () => {
     const wide = atRuleBodies(page, '@media (min-width: 64em)');
+    assert.equal(value(wide, '.prl-record', 'display'), 'grid');
     assert.equal(value(wide, '.prl-record', 'grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
     assert.equal(value(wide, '.prl-record > :not(.prl-panel)', 'grid-column'), '1 / -1');
     assert.equal(value(wide, '.prl-record > .prl-panel:has(.prl-record__figures)', 'grid-column'), '1 / -1');
+  });
+
+  it('spans both tracks when Reset is the only panel', () => {
+    const wide = atRuleBodies(page, '@media (min-width: 64em)');
+    const lone = '.prl-record:not(:has(> .prl-panel ~ .prl-panel)) > .prl-panel';
+    assert.equal(value(wide, lone, 'grid-column'), '1 / -1');
   });
 });
 
