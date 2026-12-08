@@ -268,7 +268,10 @@
 
 .prl-learn-entry__chips .prl-chip[data-tone="neutral"],
 .prl-learn-lesson__chips .prl-chip[data-tone="neutral"],
-.prl-learn-glossary__topics .prl-chip[data-tone="neutral"] {
+.prl-learn-glossary__topics .prl-chip[data-tone="neutral"],
+.prl-learn-start .prl-chip[data-tone="neutral"],
+.prl-learn-calc .prl-chip[data-tone="neutral"],
+.prl-term .prl-chip[data-tone="neutral"] {
   border-color: var(--prl-line);
 }
 
