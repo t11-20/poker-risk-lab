@@ -12,6 +12,7 @@ import {
   atRuleBodies,
   declarationsOf,
   evaluateCss,
+  ruleValue as value,
   withoutAtRules,
 } from '../../../packages/ui/test/support/css-math.ts';
 
@@ -21,10 +22,6 @@ const css = uncommented(join(HERE, '..', 'src', 'styles', 'review.css'));
 const UI_STYLES = join(HERE, '..', '..', '..', 'packages', 'ui', 'src', 'styles');
 const components = uncommented(join(UI_STYLES, 'components.css'));
 const tokens = declarationsOf(withoutAtRules(uncommented(join(UI_STYLES, 'tokens.css'))), ':root');
-
-/** What the rules outside any at-rule set `property` to for `selector`, the last one winning. */
-const value = (sheet: string, selector: string, property: string): string | undefined =>
-  declarationsOf(withoutAtRules(sheet), selector).get(property);
 
 /** Every selector in the sheet, at-rules included, so a rule inside a media query is not missed. */
 const selectors = [...css.matchAll(/([^{}@;]+)\{/gu)].flatMap((match) =>
