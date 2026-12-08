@@ -57,13 +57,15 @@ describe('the replay’s settled plates', () => {
   });
 
   it('keep the record’s chairs: a net moved to another seat moves on the plates', () => {
-    const swapped: HandReviewResponse = {
+    // Reversed, so no seat's index in `seats` is its chair: nets keyed by index land on the wrong plate.
+    const reordered: HandReviewResponse = {
       ...REVIEW_HAND_SHOWDOWN,
-      seats: REVIEW_HAND_SHOWDOWN.seats.map((seat) =>
-        seat.displayName === 'Quartile' ? { ...seat, net: 0 } : seat,
-      ),
+      seats: [...REVIEW_HAND_SHOWDOWN.seats]
+        .reverse()
+        .map((seat) => (seat.displayName === 'Quartile' ? { ...seat, net: 0 } : seat)),
     };
-    assert.equal(plates(swapped, last).Quartile, 'broke even');
+    assert.notEqual(reordered.seats[0]?.seat, 0, 'the first listed seat is not chair 0');
+    assert.deepEqual(plates(reordered, last), { Ledger: 'folded', Quartile: 'broke even', You: 'gained 765' });
   });
 
   it('say no net on a frame before the end', () => {
