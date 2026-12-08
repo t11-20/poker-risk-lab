@@ -23,6 +23,7 @@ import {
   Panel,
   PokerTable,
   pluralise,
+  seatResultsFromNets,
 } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
 import { type EndingFrame, replayTableOutcome } from '../lib/hand-ending.ts';
@@ -288,6 +289,11 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
   const counter = stepCounter(step, replay);
   const frame = endingFrame(replay);
   const tableOutcome = step.decision === null ? replayTableOutcome(replay) : null;
+  // The record keeps each seat's net, not its awards, so the settled plates say a net, never "won".
+  const seatResults =
+    tableOutcome === null || tableOutcome === 'interrupted'
+      ? undefined
+      : seatResultsFromNets(Object.fromEntries(review.seats.map((seat) => [seat.seat, seat.net])));
   // Named on screen, so the reader knows why an opponent's cards show from step one.
   const shownSeats = review.seats
     .filter((seat) => seat.showedDown && seat.holeCards !== null && seat.seat !== replay.viewerSeat)
@@ -377,6 +383,7 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
             seatNames={replay.seatNames}
             title={`Hand ${review.hand.handNumber} — ${step.decision === null ? frame.tableWord : step.decision.street}`}
             {...(tableOutcome === null ? {} : { terminalOutcome: tableOutcome })}
+            {...(seatResults === undefined ? {} : { seatResults })}
           />
 
           {shownSeats.length === 0 ? null : (
