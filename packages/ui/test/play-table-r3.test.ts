@@ -1,6 +1,5 @@
 /**
- * Round-3 table and sizer rules, each pinned to Chrome measurements in `uiaudit-r3.json`.
- * The figures come from `/play?state=decision` at 390, 834 and 1440.
+ * Round-3 table and sizer rules. The figures come from `/play?state=decision` at 390, 834 and 1440.
  */
 
 import assert from 'node:assert/strict';
