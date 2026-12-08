@@ -109,3 +109,13 @@ describe('the hand-end centre (play-02)', () => {
     assert.equal(value(css, '.prl-table__board', 'margin-block-start'), 'var(--prl-space-3)');
   });
 });
+
+describe('the bet-size slider (play-07)', () => {
+  it('gives the slider and the number field a line of their own, so the slider takes the free width', () => {
+    // On a shared line with the min/max text the slider was 151px in a 615px sizer at 1440.
+    assert.equal(value(css, '.prl-sizer__controls', 'flex'), '1 1 100%');
+    // Still wrapping, or a phone's number field joins the slider's line and the slider drops to 128px.
+    assert.equal(value(css, '.prl-sizer__controls', 'flex-wrap'), 'wrap');
+    assert.equal(value(css, '.prl-sizer__slider', 'flex'), '1 1 var(--prl-space-15)');
+  });
+});

@@ -2410,8 +2410,8 @@ p.prl-seat__status {
 }
 
 .prl-sizer__controls {
-  /* Unwrapped or not at all: the slider's floor, the number field and its label on one line. */
-  flex: 1 1 max-content;
+  /* A line of its own: sharing one with the bounds left the slider 151px in a 615px sizer at 1440. */
+  flex: 1 1 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
