@@ -1146,6 +1146,19 @@
 }
 
 /**
+ * Six shared rows, as the profile cards: a name that wraps no longer drops one column's rows 4px and
+ * ends its disclaimer 96px short. `6` is the column's child count in `compare/page.tsx`.
+ */
+.prl-legend-columns > .prl-legend-column {
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+}
+
+.prl-legend-columns > .prl-legend-column > .prl-legend-disclaimers {
+  align-self: end;
+}
+
+/**
  * The Coach's lists at the measure their prose already has. Scoped to these pages because the Coach on
  * /play is being redesigned; at full width on compare they ran 88 characters a line.
  */
