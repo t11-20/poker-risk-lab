@@ -576,8 +576,8 @@ span.prl-review-table__cell-label {
 }
 
 /**
- * The spine is a `::before` at the row's vertical centre, not an element in the accessibility tree.
- * `width: fit-content` keeps it as long as the markers, where stretching ran it 60px past the last one.
+ * No rule joins the markers: drawn across a wrapping row, it ran between rows or through one. The
+ * street's own left border is the axis.
  */
 .prl-timeline__markers {
   position: relative;
@@ -590,16 +590,6 @@ span.prl-review-table__cell-label {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.prl-timeline__markers::before {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  inset-block-start: 50%;
-  inset-inline: 0;
-  /* A border, so width and colour come from the token. Strong, because the spine is the axis. */
-  border-block-start: var(--prl-hairline-strong);
 }
 
 .prl-timeline__slot {
