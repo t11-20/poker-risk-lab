@@ -55,6 +55,36 @@ const FOLD_OUT = persistHand({
   ],
 });
 
+/** The board plays a royal flush, so the two seats split the only pot. */
+const CHOP = persistHand({
+  handId: 'hand_winnerschopaaaaaaaaaaaa',
+  roomId: 'room_winnersreviewaaaaaaaaaa',
+  seats: seats([200, 200]),
+  holeCards: { 0: '2c 3d', 1: '2d 3c' },
+  board: 'As Ks Qs Js Ts',
+  steps: [
+    { seat: 0, action: { type: 'call' } },
+    { seat: 1, action: { type: 'check' } },
+    ...[0, 1, 2].flatMap(() => [
+      { seat: 1, action: { type: 'check' } } as const,
+      { seat: 0, action: { type: 'check' } } as const,
+    ]),
+  ],
+});
+
+interface Stored {
+  pots: unknown[];
+  awards: unknown[];
+}
+
+function record(value: unknown): object {
+  assert.ok(typeof value === 'object' && value !== null, 'the stored entry is not a record');
+  return value;
+}
+
+/** COVERING_LOSS's one-seat pot of the 300 the short stack could not call. */
+const uncalled = (copy: Stored): object => record(copy.pots[1]);
+
 describe('the hand review’s showdownWinners', () => {
   it('names the short stack that won, not the covering stack paid its own chips back', () => {
     const built = review(COVERING_LOSS);
@@ -95,24 +125,55 @@ describe('the hand review’s showdownWinners', () => {
     assert.deepEqual(review(COVERING_LOSS, noEligible).showdownWinners, []);
   });
 
-  it('names nobody from a stored result it cannot read in full', () => {
-    const edited =
-      (edit: (copy: Record<string, unknown>) => Record<string, unknown>) =>
-      (stored: unknown): unknown =>
-        edit(JSON.parse(JSON.stringify(stored)) as Record<string, unknown>);
-    const pots = (copy: Record<string, unknown>): Record<string, unknown>[] =>
-      copy['pots'] as Record<string, unknown>[];
-    const awards = (copy: Record<string, unknown>): Record<string, unknown>[] =>
-      copy['awards'] as Record<string, unknown>[];
-    const unreadable = [
-      edited(({ endedByFold: _, ...copy }) => copy),
-      edited((copy) => ({ ...copy, pots: pots(copy).map(({ index: _, ...pot }) => pot) })),
-      edited((copy) => ({ ...copy, pots: pots(copy).map((pot) => ({ ...pot, eligibleSeats: [0, 1.5] })) })),
-      edited((copy) => ({ ...copy, awards: awards(copy).map(({ seat: _, ...award }) => award) })),
-      edited((copy) => ({ ...copy, awards: awards(copy).map(({ potIndex: _, ...award }) => award) })),
+  it('names nobody from a stored result it cannot read in full, not the winners of the entries it can', () => {
+    // Each edit breaks one pot or award that names no winner, so skipping it would still name one.
+    const unreadable: readonly (readonly [string, PersistedHand, (copy: Stored) => void])[] = [
+      ['no endedByFold', COVERING_LOSS, (copy) => Reflect.deleteProperty(copy, 'endedByFold')],
+      ['an uncalled pot that is not a record', COVERING_LOSS, (copy) => copy.pots.splice(1, 1, 7)],
+      [
+        'an uncalled pot with no index',
+        COVERING_LOSS,
+        (copy) => Reflect.deleteProperty(uncalled(copy), 'index'),
+      ],
+      [
+        'an uncalled pot with no seats',
+        COVERING_LOSS,
+        (copy) => Reflect.deleteProperty(uncalled(copy), 'eligibleSeats'),
+      ],
+      [
+        'an uncalled pot whose seats are a number',
+        COVERING_LOSS,
+        (copy) => Reflect.set(uncalled(copy), 'eligibleSeats', 0),
+      ],
+      [
+        'a contested pot with a half seat',
+        COVERING_LOSS,
+        (copy) => Reflect.set(record(copy.pots[0]), 'eligibleSeats', [0, 1, 1.5]),
+      ],
+      ['an uncalled award that is not a record', COVERING_LOSS, (copy) => copy.awards.splice(1, 1, 7)],
+      [
+        'an uncalled award with no pot',
+        COVERING_LOSS,
+        (copy) => Reflect.deleteProperty(record(copy.awards[1]), 'potIndex'),
+      ],
+      [
+        'one award of a chop with no seat',
+        CHOP,
+        (copy) => Reflect.deleteProperty(record(copy.awards[0]), 'seat'),
+      ],
     ];
-    for (const [index, edit] of unreadable.entries()) {
-      assert.deepEqual(review(COVERING_LOSS, edit).showdownWinners, [], `edit ${index}`);
+    assert.deepEqual(review(COVERING_LOSS).showdownWinners, [1]);
+    assert.deepEqual(review(CHOP).showdownWinners, [0, 1]);
+    const stored = COVERING_LOSS.hand.result as Stored;
+    assert.deepEqual(Reflect.get(uncalled(stored), 'eligibleSeats'), [0], 'pots[1] is not the uncalled pot');
+    assert.equal(Reflect.get(record(stored.awards[1]), 'potIndex'), 1, 'awards[1] does not pay it');
+    const named: Record<string, readonly number[]> = {};
+    for (const [label, fixture, edit] of unreadable) {
+      const copy = JSON.parse(JSON.stringify(fixture.hand.result)) as Stored;
+      edit(copy);
+      assert.notEqual(JSON.stringify(copy), JSON.stringify(fixture.hand.result), `${label} changed nothing`);
+      named[label] = review(fixture, () => copy).showdownWinners;
     }
+    assert.deepEqual(named, Object.fromEntries(unreadable.map(([label]) => [label, []])));
   });
 });
