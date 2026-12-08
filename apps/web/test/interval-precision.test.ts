@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { HandComparison, HandReviewResponse } from '@prl/contracts';
+import { API_PATHS, type HandComparison, type HandReviewResponse } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
 import { importPage, json, markup, outage, sessionAnswer, withStubbedFetch } from './page-render.ts';
 
@@ -22,7 +22,15 @@ const { REVIEW_HAND_SHOWDOWN } = await import('../src/fixtures/review.ts');
 const comparePage = await importPage<{
   default(props: { searchParams: Promise<Record<string, string>> }): Promise<ReactElement>;
 }>('../src/app/legends/compare/page.tsx');
-const { COMPARE_FIXTURE } = await import('../src/fixtures/legends.ts');
+const { COMPARE_FIXTURE, LEGEND_PROFILES_FIXTURE, learnFromFixture, profileFixtureById } = await import(
+  '../src/fixtures/legends.ts'
+);
+const profilePage = await importPage<{
+  default(props: {
+    params: Promise<{ profileId: string }>;
+    searchParams: Promise<Record<string, string>>;
+  }): Promise<ReactElement>;
+}>('../src/app/legends/[profileId]/page.tsx');
 
 /** `value` with every half-width replaced by `half`, as an unrounded API answer carries it. */
 function withHalfWidth<T>(value: T, half: number): T {
@@ -164,5 +172,58 @@ describe('the profile comparison prints its intervals at one precision', () => {
       const text = new RegExp(`<${part}[^>]*>([\\s\\S]*?)</${part}>`, 'u').exec(weights[0] ?? '')?.[1];
       assertTwoDecimals(halfWidths(plain(text ?? '')), `the weights formula's ${part}`);
     }
+  });
+});
+
+describe('a profile page prints its frequency interval as /legends/compare prints its weights', () => {
+  it('states the interval in the note and the table at two decimals', async () => {
+    const profile = LEGEND_PROFILES_FIXTURE.profiles[0];
+    const card = profile === undefined ? null : profileFixtureById(profile.id);
+    const learn = profile === undefined ? null : learnFromFixture(profile.id);
+    assert.ok(profile !== undefined && card !== null && learn !== null, 'no bundled profile to render');
+    // Every profile the API serves carries this half-width: 1.549 points, which one decimal rounds to 1.5.
+    const simulated = {
+      handsObserved: 4_000,
+      vpip: 0.276,
+      pfr: 0.25,
+      threeBetFrequency: 0.274,
+      aggressionFrequency: 0.492,
+      bluffFrequency: 0.36,
+      wentToShowdown: 0.301,
+      foldToBetFrequency: 0.559,
+      averageBetSizeAsPotFraction: 0.66,
+      confidenceHalfWidth: 0.01549487582010615,
+    };
+    const stats = {
+      profileId: profile.id,
+      disclosure: learn.disclosure,
+      declaredTraits: card.traits,
+      simulated,
+      simulationHands: 4_000,
+      simulationSeed: 1,
+      simulationDifficulty: 'educational',
+      referenceProfileId: 'reference',
+      referenceName: 'Reference',
+      divergences: [],
+    };
+    const html = await withStubbedFetch(
+      (call) => {
+        const path = new URL(call.url).pathname;
+        if (path === API_PATHS.legendProfiles()) return json(200, LEGEND_PROFILES_FIXTURE);
+        if (path === API_PATHS.legendProfile(profile.id)) return json(200, learn);
+        if (path === API_PATHS.legendProfileStats(profile.id)) return json(200, stats);
+        return outage();
+      },
+      async () =>
+        markup(
+          await profilePage.default({
+            params: Promise.resolve({ profileId: profile.id }),
+            searchParams: Promise.resolve({}),
+          }),
+        ),
+    );
+    const spreads = halfWidths(plain(html));
+    assertTwoDecimals(spreads, `/legends/${profile.id}`);
+    assert.ok(spreads.length >= 2, `read ${spreads.length} interval(s), not the note and the table`);
   });
 });
