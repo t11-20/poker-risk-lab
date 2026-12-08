@@ -81,6 +81,7 @@ export interface CoachPanelProps {
   readonly report: CoachReport;
   readonly title?: string;
   readonly className?: string;
+  readonly unnestOnPhone?: boolean;
 }
 
 const ACTION_WORD: Readonly<Record<ActionCandidate['action'], string>> = {
@@ -699,7 +700,7 @@ function RuleOfThumbLine({ rule }: { readonly rule: EquitySummary['ruleOfThumb']
 }
 
 export function CoachPanel(props: CoachPanelProps): ReactElement {
-  const { report, title = 'Coach analysis', className } = props;
+  const { report, title = 'Coach analysis', className, unnestOnPhone = false } = props;
   const equity = report.equity;
   const interval = report.uncertainty.confidenceInterval;
   const reportedHalfWidth = equity.confidenceHalfWidthPoints ?? interval?.halfWidthPoints ?? null;
@@ -730,7 +731,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
   };
 
   return (
-    <div className={cx('prl-coach', className)}>
+    <div className={cx('prl-coach', className)} data-unnest-on-phone={unnestOnPhone || undefined}>
       {/*
         A `<div>`, not a `<header>`, which outside a sectioning element maps to a second `banner`
         landmark (axe `landmark-unique`). Pages own landmarks.

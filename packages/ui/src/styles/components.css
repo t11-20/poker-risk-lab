@@ -313,6 +313,8 @@
   gap: var(--prl-space-4);
   min-height: var(--prl-control-h);
   min-width: var(--prl-control-h);
+  /* The fields' block padding, so at 200% text a button grows beside them; one line stays 44px at 100%. */
+  padding-block: var(--prl-space-3);
   padding-inline: var(--prl-control-pad-x);
   border: 1px solid transparent;
   border-radius: var(--prl-control-radius);
@@ -3315,8 +3317,11 @@ td.prl-candidates__ev,
 
 /* Formula */
 
+/* Capped like `.prl-callout`, as are the assumptions and the uncertainty note: full width at 1440 each
+   drew a 1,206px box round text the measure stops at about 480px. */
 .prl-formula {
   display: grid;
+  max-width: calc(var(--prl-measure) + 2 * var(--prl-space-6));
   gap: var(--prl-space-3);
   margin: 0;
   padding: var(--prl-space-6);
@@ -3371,6 +3376,7 @@ td.prl-candidates__ev,
 /** Never collapsible. A number whose assumptions are a click away is presented as fact. */
 .prl-assumptions {
   display: grid;
+  max-width: calc(var(--prl-measure) + 2 * var(--prl-space-6));
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
   border: 1px dashed var(--prl-line-strong);
@@ -3404,18 +3410,19 @@ td.prl-candidates__ev,
   list-style: none;
 }
 
+/* A hanging index, so a wrapped sentence keeps one left edge. The gap keeps "01" off the sentence. */
 .prl-assumptions__item {
+  display: grid;
+  gap: var(--prl-space-4);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
   margin: 0;
   max-width: var(--prl-measure);
 }
 
-/* Without a gap the index and sentence rendered as "01The hand is played to the river". */
-.prl-assumptions__index {
-  margin-inline-end: var(--prl-space-3);
-}
-
 .prl-uncertainty {
   display: grid;
+  max-width: calc(var(--prl-measure) + 2 * var(--prl-space-6));
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
   border: 1px solid var(--prl-line-strong);
@@ -3440,10 +3447,12 @@ td.prl-candidates__ev,
   line-height: var(--prl-leading-body);
 }
 
+/* Metadata under the summary, so secondary and medium: semibold at the smaller size read as a heading. */
 .prl-uncertainty__interval {
   margin: 0;
+  color: var(--prl-text-secondary);
   font-size: var(--prl-type-body-sm);
-  font-weight: var(--prl-weight-semibold);
+  font-weight: var(--prl-weight-medium);
   font-variant-numeric: var(--prl-numeric);
 }
 
@@ -3486,6 +3495,23 @@ td.prl-candidates__ev,
   .prl-suggestion__changes,
   .prl-uncertainty__limitations {
     padding-inline-start: var(--prl-space-5);
+  }
+}
+
+/*
+ * At 390 the Coach, its sections and their stat boxes nested four edges deep, leaving section text 250px.
+ * Hosts that already draw a frame can drop the Coach’s outer box to give that text more room.
+ */
+@media (20em <= width < 37.5em) {
+  .prl-coach[data-unnest-on-phone] {
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+    background-color: transparent;
+  }
+
+  .prl-coach[data-unnest-on-phone] .prl-coach__section {
+    padding-inline: var(--prl-space-5);
   }
 }
 

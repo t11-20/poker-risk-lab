@@ -207,7 +207,7 @@ function AnalysisBody({
   if (state.kind === 'refused') return <p className="prl-field__error">{state.message}</p>;
   const report = state.kind === 'ready' ? state.report : state.previous;
   if (report === null) return <p className="prl-note">Working out the numbers.</p>;
-  return <CoachPanel report={report} title="The analysis" />;
+  return <CoachPanel report={report} title="The analysis" unnestOnPhone />;
 }
 
 function seatLegend(opponent: OpponentDraft, index: number): string {

@@ -25,15 +25,6 @@
   --prl-measure: 52ch;
 }
 
-/* A repair to `@prl/ui` */
-
-.prl-assumptions__item {
-  display: grid;
-  gap: var(--prl-space-4);
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-}
-
 /* Page frame, shared by the curriculum index and the glossary. The lesson has its own below. */
 
 .prl-learn-page,
@@ -251,10 +242,13 @@
 .prl-learn-entry:has(.prl-learn-entry__link:focus-visible) {
   outline: var(--prl-focus-width) solid var(--prl-focus-color);
   outline-offset: var(--prl-focus-offset);
+  box-shadow: var(--prl-focus-ring);
 }
 
+/* The halo moves with the ring: left on the title it painted a solid slab behind the text. */
 .prl-learn-entry__link:focus-visible {
   outline: none;
+  --prl-focus-ring: 0 0 transparent;
 }
 
 .prl-learn-entry__summary {
@@ -384,6 +378,7 @@
 
 .prl-learn-onboarding__steps {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--prl-space-2);
   margin: 0;
   padding: 0;
@@ -401,6 +396,8 @@
   justify-content: center;
   min-width: var(--prl-target-min);
   min-height: var(--prl-target-min);
+  /* Under the 44px floor at 100%; at 200% text the 48px line had no room inside it. */
+  padding: var(--prl-space-3);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
   background-color: var(--prl-surface-inset);
@@ -1299,6 +1296,7 @@
   justify-content: center;
   min-width: var(--prl-target-min);
   min-height: var(--prl-target-min);
+  padding: var(--prl-space-3);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
   background-color: var(--prl-surface-inset);
