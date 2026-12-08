@@ -50,7 +50,7 @@ describe('hyphenated profile names', () => {
     );
   });
 
-  it('renders every name heading through ArchetypeName, inside one element so a flex link keeps its spaces', () => {
+  it('renders card and compare names through ArchetypeName, one element so a flex link keeps its spaces', () => {
     const component = read('components', 'ArchetypeName.tsx');
     assert.match(component, /<span className="prl-legend-name">/u);
     assert.match(component, /<span className="prl-legend-compound">\{word\.value\.text\}<\/span>/u);
@@ -62,9 +62,10 @@ describe('hyphenated profile names', () => {
       read('app', 'legends', 'compare', 'page.tsx'),
       /<Link href=\{profileHref\(entry\.profileId, difficulty\)\}>\s*<ArchetypeName name=\{entry\.disclosure\.archetypeName\} \/>/u,
     );
+    // At display size an unbroken "Fundamentals-First" made the profile page 366px wide at 360.
     assert.match(
       read('app', 'legends', '[profileId]', 'page.tsx'),
-      /<h1 className="prl-legend-head__title prl-display-2">\s*<ArchetypeName name=\{disclosure\.archetypeName\} \/>/u,
+      /<h1 className="prl-legend-head__title prl-display-2">\{disclosure\.archetypeName\}<\/h1>/u,
     );
   });
 });
