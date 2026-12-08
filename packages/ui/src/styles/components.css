@@ -3707,4 +3707,9 @@ td.prl-candidates__ev,
   .prl-skeleton {
     border: 1px solid GrayText;
   }
+
+  /* The marker is painted as a fill, which forced colours turn to Canvas on Canvas. */
+  .prl-disclose__summary::before {
+    background-color: CanvasText;
+  }
 }
