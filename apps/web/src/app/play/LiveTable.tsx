@@ -137,24 +137,24 @@ function statusSentence(live: LiveTableModel, inLegendMatch: boolean): string {
   return live.status === null ? 'Ready to connect.' : STATUS_LEDE[live.status];
 }
 
-function hintSentence(live: LiveTableModel): string {
+export function hintSentence(live: HintInput): string {
   if (live.phase !== 'ready' || live.status !== 'live') return 'The table opens once connected.';
   if (live.dealingIn) {
     return live.table.seat === null && live.readerSeat !== null
-      ? `Taking seat ${String(live.readerSeat + 1)} and dealing your first hand.`
-      : 'Dealing your first hand.';
+      ? `Taking seat ${String(live.readerSeat + 1)} and dealing a hand.`
+      : 'Dealing a hand.';
   }
   if (live.outOfUnits) {
     return 'You have no units left at this seat, so the server deals every hand without you.';
   }
+  if (live.table.revision === 0 && live.table.view === null) return 'Loading the table…';
   if (live.table.seat === null) {
     // Not a constant seat. At a room reached by invite code seat 1 is the owner's.
     return live.readerSeat === null
       ? 'Every seat is taken.'
       : `Seat ${String(live.readerSeat + 1)} is open — take it to join.`;
   }
-  if (live.table.revision === 0 && live.table.view === null) return 'Loading the table…';
-  if (live.table.view === null) return 'No hand has been dealt yet.';
+  if (live.table.view === null) return 'No hand is in progress.';
   if (live.table.betweenHands) {
     return 'Between hands. Deal when ready.';
   }
@@ -271,7 +271,7 @@ function dealNextOf(live: LiveTableModel): ReturnType<typeof dealNextState> {
  * status line. The private-table flows sit inside the same rescue, because "Start a private table…"
  * unmounts too.
  */
-function ConnectionControls({
+export function ConnectionControls({
   live,
   inLegendMatch = false,
   fallbackRef,
@@ -324,7 +324,7 @@ function ConnectionControls({
 
         {deal === null ? null : (
           <Button variant="primary" onClick={live.deal} disabled={deal.disabled}>
-            {table.view === null ? 'Deal the first hand' : 'Deal the next hand'}
+            {table.view === null ? 'Deal a hand' : 'Deal the next hand'}
           </Button>
         )}
 
@@ -849,7 +849,7 @@ export function LiveTable({
         decisionRef={decisionRef}
         {...(live.outOfUnits ? { decisionNotice: <OutOfUnitsAtTheTable /> } : {})}
         {...(deal === null ? {} : { dealNext: { onDeal: live.deal, disabled: deal.disabled } })}
-        idleMessage={status === 'undealt' ? undealtMessage(live) : IDLE_TABLE_MESSAGE}
+        idleMessage={idleMessageFor(live, status)}
         {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
         {...(status === 'complete' ? { reviewHref: reviewHrefFor(table.view) } : {})}
         {...(highlighted.length === 0
@@ -869,9 +869,28 @@ export function LiveTable({
   );
 }
 
-function undealtMessage(live: LiveTableModel): string {
+type UndealtInput = Pick<LiveTableModel, 'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status'> & {
+  readonly table: Pick<LiveTableModel['table'], 'seat'>;
+};
+
+type HintInput = Pick<
+  LiveTableModel,
+  'dealingIn' | 'isMyTurn' | 'outOfUnits' | 'phase' | 'readerSeat' | 'status'
+> & {
+  readonly table: Pick<LiveTableModel['table'], 'betweenHands' | 'revision' | 'seat' | 'view'>;
+};
+
+export function undealtMessage(live: UndealtInput): string {
+  if (live.status !== 'live') return 'The table continues once connected.';
+  if (live.dealingIn) {
+    return live.table.seat === null ? 'Taking your seat and dealing a hand.' : 'Dealing a hand.';
+  }
   if (live.outOfUnits) return 'Reset your units to be dealt in.';
-  if (live.table.seat !== null) return 'Deal the first hand when ready.';
+  if (live.table.seat !== null) return 'Deal a hand when ready.';
   if (live.readerSeat !== null) return 'Take a seat to be dealt in.';
   return 'All seats are taken. You can watch once a hand is dealt.';
+}
+
+export function idleMessageFor(live: UndealtInput, status: TableStageStatus): string {
+  return status === 'undealt' ? undealtMessage(live) : IDLE_TABLE_MESSAGE;
 }

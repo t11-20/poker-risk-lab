@@ -1,13 +1,25 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { RoomSummary, WsServerMessage } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
+import type { LiveTable as LiveTableModel, TableState } from '../src/lib/use-live-table.ts';
 import { importPage, markup } from './page-render.ts';
 
 const { COMPLETED_HAND_VIEW, FLOP_DECISION_VIEW } = await import('../src/fixtures/table.ts');
 const { EMPTY_TABLE_STATE, tableReducer } = await import('../src/lib/use-live-table.ts');
+const { reviewHrefFor } = await import('../src/lib/coach-body.ts');
 type Table = typeof EMPTY_TABLE_STATE;
 type View = Table['view'];
+type UndealtInput = Pick<LiveTableModel, 'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status'> & {
+  readonly table: Pick<TableState, 'seat'>;
+};
+type HintInput = Pick<
+  LiveTableModel,
+  'dealingIn' | 'isMyTurn' | 'outOfUnits' | 'phase' | 'readerSeat' | 'status'
+> & {
+  readonly table: Pick<TableState, 'betweenHands' | 'revision' | 'seat' | 'view'>;
+};
 
 const userId = 'usr_reader';
 const room: RoomSummary = {
@@ -48,10 +60,94 @@ function snapshot(table: Table, view: View): Table {
 
 const liveModule = await importPage<{
   stageStatusOf?: (live: { phase: 'ready'; status: 'live'; closed: null; table: Table }) => string;
+  hintSentence?: (live: HintInput) => string;
+  idleMessageFor?: (live: UndealtInput, status: string) => string;
+  undealtMessage?: (live: UndealtInput) => string;
+  ConnectionControls?: (props: { live: LiveTableModel; fallbackRef: { current: null } }) => ReactElement;
 }>('../src/app/play/LiveTable.tsx');
 const { TableStage } = await importPage<{
   TableStage: (props: { status: string; view: View; report: null; idleMessage?: string }) => ReactElement;
 }>('../src/components/TableStage.tsx');
+
+function undealtInput(
+  overrides: Partial<UndealtInput> & {
+    readonly seat?: number | null;
+    readonly readerSeat?: number | null;
+  } = {},
+): UndealtInput {
+  const { seat = null, readerSeat = null, ...rest } = overrides;
+  return {
+    status: 'live',
+    dealingIn: false,
+    outOfUnits: false,
+    readerSeat,
+    table: { seat },
+    ...rest,
+  };
+}
+
+function hintInput(
+  overrides: Partial<HintInput> & {
+    readonly seat?: number | null;
+    readonly revision?: number;
+    readonly view?: View;
+  } = {},
+): HintInput {
+  const { seat = null, revision = 1, view = null, ...rest } = overrides;
+  return {
+    phase: 'ready',
+    status: 'live',
+    dealingIn: false,
+    outOfUnits: false,
+    readerSeat: null,
+    isMyTurn: false,
+    table: { seat, revision, view, betweenHands: true },
+    ...rest,
+  };
+}
+
+const noop = (): undefined => undefined;
+function liveModel(table: Table, overrides: Partial<LiveTableModel> = {}): LiveTableModel {
+  return {
+    phase: 'ready',
+    resuming: false,
+    status: 'live',
+    closed: null,
+    setupError: null,
+    displayName: 'Reader',
+    inviteCode: null,
+    join: { state: 'idle' },
+    table,
+    turn: null,
+    report: null,
+    coachProblem: null,
+    coachOff: null,
+    seatNames: {},
+    highlightedCards: [],
+    isMyTurn: false,
+    readerSeat: table.seat === null ? 0 : null,
+    dealingIn: false,
+    outOfUnits: false,
+    switchWarning: null,
+    start: noop,
+    confirmSwitch: noop,
+    keepOtherTable: noop,
+    stayAtOtherTable: noop,
+    startFreshTable: noop,
+    startPrivateTable: noop,
+    joinByInviteCode: noop,
+    sit: noop,
+    stand: noop,
+    deal: noop,
+    act: noop,
+    askCoach: noop,
+    ...overrides,
+  };
+}
+
+function tableAtSnapshot(seat: number | null, revision: number): Table {
+  return { ...EMPTY_TABLE_STATE, room, userId, seat, revision, betweenHands: true };
+}
 
 describe('the first table snapshot after a reload', () => {
   it('distinguishes a welcome from undealt, active and finished snapshots', () => {
@@ -65,23 +161,129 @@ describe('the first table snapshot after a reload', () => {
     assert.equal(status(snapshot(welcomed, COMPLETED_HAND_VIEW)), 'complete');
   });
 
-  it('replaces an old hand when the new socket sends an authoritative null view', () => {
-    const inHand = snapshot(welcome(), FLOP_DECISION_VIEW);
-    const undealt = snapshot(welcome(inHand), null);
-    assert.equal(undealt.view, null);
-    assert.equal(undealt.betweenHands, true);
-    assert.equal(undealt.turnAnnouncement, '');
+  it('keeps a finished hand and its review state across a reconnect', () => {
+    const { stageStatusOf } = liveModule;
+    assert.ok(stageStatusOf);
+    const finished = snapshot(welcome(), COMPLETED_HAND_VIEW);
+    const reconnected = snapshot(welcome(finished), null);
+    assert.equal(reconnected.view, COMPLETED_HAND_VIEW);
+    assert.equal(reconnected.betweenHands, true);
+    assert.equal(reviewHrefFor(reconnected.view), '/review/fixture-hand-0013');
+    assert.equal(
+      stageStatusOf({ phase: 'ready', status: 'live', closed: null, table: reconnected }),
+      'complete',
+    );
   });
 
-  it('draws the empty felt with the relevant next step and no waiting message', () => {
-    for (const idleMessage of ['Deal the first hand when ready.', 'Take a seat to be dealt in.']) {
+  it('does not resurrect an unfinished hand the server can no longer continue', () => {
+    const { stageStatusOf } = liveModule;
+    assert.ok(stageStatusOf);
+    const inHand = snapshot(welcome(), FLOP_DECISION_VIEW);
+    const reconnected = snapshot(welcome(inHand), null);
+    assert.equal(reconnected.view, null);
+    assert.equal(reconnected.betweenHands, true);
+    assert.equal(
+      stageStatusOf({ phase: 'ready', status: 'live', closed: null, table: reconnected }),
+      'undealt',
+    );
+  });
+
+  it('draws the empty felt with the relevant next step and neither waiting nor loading copy', () => {
+    for (const idleMessage of ['Deal a hand when ready.', 'Take a seat to be dealt in.']) {
       const html = markup(
         createElement(TableStage, { status: 'undealt', view: null, report: null, idleMessage }),
       );
       assert.match(html, /class="prl-play__idle-table"/u);
-      assert.match(html, /No hand dealt yet/u);
+      assert.match(html, /No hand in progress/u);
       assert.ok(html.includes(idleMessage));
-      assert.doesNotMatch(html, /Waiting for the table\.|>You<|No table yet/u);
+      assert.doesNotMatch(
+        html,
+        /Waiting for the table\.|Loading the table\.|prl-play__skeletons|>You<|No table yet|first hand/u,
+      );
     }
+  });
+
+  it('renders the undealt fixture route with the same neutral copy', async () => {
+    const { default: PlayPage } = await importPage<{
+      default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
+    }>('../src/app/play/page.tsx');
+    const html = markup(await PlayPage({ searchParams: Promise.resolve({ state: 'undealt' }) }));
+    assert.match(html, /No hand in progress/u);
+    assert.match(html, /Take a seat to be dealt in\./u);
+    assert.doesNotMatch(html, /first hand|Waiting for the table\.|Loading the table\.|prl-play__skeletons/u);
+  });
+});
+
+describe('the undealt felt follows the state of the connection and the deal-in flow', () => {
+  it('never asks for a deal while the socket is not live', () => {
+    const { undealtMessage } = liveModule;
+    assert.ok(undealtMessage);
+    assert.equal(
+      undealtMessage(undealtInput({ status: 'reconnecting', seat: 0 })),
+      'The table continues once connected.',
+    );
+  });
+
+  it('says what "Deal me in" is doing instead of asking for it again', () => {
+    const { undealtMessage } = liveModule;
+    assert.ok(undealtMessage);
+    assert.equal(
+      undealtMessage(undealtInput({ dealingIn: true, readerSeat: 1 })),
+      'Taking your seat and dealing a hand.',
+    );
+    assert.equal(undealtMessage(undealtInput({ dealingIn: true, seat: 1 })), 'Dealing a hand.');
+  });
+
+  it('chooses the seated, unseated, full and busted next steps', () => {
+    const { undealtMessage } = liveModule;
+    assert.ok(undealtMessage);
+    assert.equal(undealtMessage(undealtInput({ seat: 0 })), 'Deal a hand when ready.');
+    assert.equal(undealtMessage(undealtInput({ readerSeat: 2 })), 'Take a seat to be dealt in.');
+    assert.equal(undealtMessage(undealtInput()), 'All seats are taken. You can watch once a hand is dealt.');
+    assert.equal(
+      undealtMessage(undealtInput({ seat: 0, outOfUnits: true })),
+      'Reset your units to be dealt in.',
+    );
+  });
+
+  it('wires those messages only to the undealt state', () => {
+    const { idleMessageFor } = liveModule;
+    assert.ok(idleMessageFor);
+    const seated = undealtInput({ seat: 0 });
+    assert.equal(idleMessageFor(seated, 'undealt'), 'Deal a hand when ready.');
+    assert.equal(idleMessageFor(seated, 'idle'), 'Your table appears here once you are dealt in.');
+    const source = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
+    assert.match(source, /idleMessage=\{idleMessageFor\(live, status\)\}/u);
+  });
+});
+
+describe('the connection hint and controls wait for the first snapshot', () => {
+  it('keeps first-deal claims out of the hint and follows the deal-in round trip', () => {
+    const { hintSentence } = liveModule;
+    assert.ok(hintSentence);
+    assert.equal(hintSentence(hintInput({ revision: 0 })), 'Loading the table…');
+    assert.equal(hintSentence(hintInput({ seat: 0 })), 'No hand is in progress.');
+    assert.equal(
+      hintSentence(hintInput({ dealingIn: true, readerSeat: 1 })),
+      'Taking seat 2 and dealing a hand.',
+    );
+    assert.equal(hintSentence(hintInput({ dealingIn: true, seat: 1 })), 'Dealing a hand.');
+  });
+
+  it('draws neither the seat nor deal control between welcome and the first state frame', () => {
+    const { ConnectionControls } = liveModule;
+    assert.ok(ConnectionControls);
+    const render = (table: Table): string =>
+      markup(createElement(ConnectionControls, { live: liveModel(table), fallbackRef: { current: null } }));
+
+    const standingWelcome = render(tableAtSnapshot(null, 0));
+    assert.doesNotMatch(standingWelcome, /Take seat 1/u);
+    const standingSnapshot = render(tableAtSnapshot(null, 1));
+    assert.match(standingSnapshot, /Take seat 1/u);
+
+    const seatedWelcome = render(tableAtSnapshot(0, 0));
+    assert.doesNotMatch(seatedWelcome, /Deal a hand/u);
+    const seatedSnapshot = render(tableAtSnapshot(0, 1));
+    assert.match(seatedSnapshot, /Deal a hand/u);
   });
 });

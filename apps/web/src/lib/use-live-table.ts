@@ -108,7 +108,7 @@ export interface TableState {
   readonly room: RoomSummary | null;
   readonly userId: string | null;
   readonly seat: number | null;
-  /** The latest hand view, including a finished hand, or null in an undealt room. */
+  /** A finished hand is kept across a reconnect's null snapshot; otherwise null means undealt. */
   readonly view: PlayerView | null;
   /** The most recent `state` has no hand in progress. */
   readonly betweenHands: boolean;
@@ -444,7 +444,9 @@ function onStateFrame(state: TableState, frame: Extract<WsServerMessage, { type:
   // An out-of-order frame would draw the past over the present.
   if (frame.revision <= state.revision) return state;
 
-  const view = frame.view;
+  // Null means the replacement in-memory table has not dealt. A completed hand this tab holds still
+  // exists in the archive; an unfinished one died with that table and cannot be acted on.
+  const view = frame.view ?? (state.view?.street === 'complete' ? state.view : null);
   const key = decisionKey(view);
   const movedOn = key !== decisionKey(state.view);
   // Mirrors `LiveTable.handInProgress` in `rooms/table.ts`. A finished hand still carries a view, so

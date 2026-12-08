@@ -59,7 +59,7 @@ import { spokenDecision } from '@/lib/use-live-table.ts';
 const SWIPE_SLOP_PX = 6;
 const SWIPE_COMMIT_PX = 28;
 
-/** `idle` is the lobby. `undealt` is an open table before its first hand. */
+/** `idle` is the lobby. `undealt` is an open table with no hand in progress. */
 export type TableStageStatus = 'idle' | 'loading' | 'undealt' | 'ready' | 'error' | 'complete';
 
 /**
@@ -141,8 +141,8 @@ function IdleTable({
         ))}
       </div>
       <div className="prl-play__idle-text">
-        <p className="prl-play__idle-title">{undealt ? 'No hand dealt yet' : 'No table yet'}</p>
-        <p>{message ?? 'Nothing has been dealt yet.'}</p>
+        <p className="prl-play__idle-title">{undealt ? 'No hand in progress' : 'No table yet'}</p>
+        <p>{message ?? (undealt ? 'No hand is in progress.' : 'Nothing has been dealt yet.')}</p>
       </div>
     </div>
   );

@@ -55,7 +55,7 @@ const STATE_LEDE: Readonly<Record<TableStateName, string>> = {
   decision: 'A fixed flop decision priced by the Coach: equity, pot odds, and expected value.',
   loading: 'Waiting for the table. The blocks below match the size of the content that replaces them.',
   error: 'The table is unreachable. Nothing was staked and nothing was sent.',
-  undealt: 'An open table before its first hand: the felt is present, with the next step stated.',
+  undealt: 'An open table with no hand in progress: the felt is present, with the next step stated.',
   complete:
     'The hand is over, with three hands shown and the pot split into two layers. There is no decision ' +
     'left for the Coach to price; the useful feedback is in the hand’s review, not in the result.',

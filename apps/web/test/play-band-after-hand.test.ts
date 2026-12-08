@@ -53,7 +53,7 @@ const bandDeals = (source: string): boolean => {
 };
 
 const bothFromOneState = (source: string): boolean =>
-  /\{deal === null \? null : \(\s*<Button variant="primary" onClick=\{live\.deal\} disabled=\{deal\.disabled\}>\s*\{table\.view === null \? 'Deal the first hand' : 'Deal the next hand'\}/u.test(
+  /\{deal === null \? null : \(\s*<Button variant="primary" onClick=\{live\.deal\} disabled=\{deal\.disabled\}>\s*\{table\.view === null \? 'Deal a hand' : 'Deal the next hand'\}/u.test(
     source,
   ) &&
   /\{\.\.\.\(deal === null \? \{\} : \{ dealNext: \{ onDeal: live\.deal, disabled: deal\.disabled \} \}\)\}/u.test(
