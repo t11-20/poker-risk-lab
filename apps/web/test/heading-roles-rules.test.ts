@@ -6,7 +6,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { conditionsOf, declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import {
+  conditionalBlocks,
+  conditionsOf,
+  declarationsOf,
+  withMedia,
+} from '../../../packages/ui/test/support/css-math.ts';
 
 const sheet = (name: string): string =>
   readFileSync(new URL(`../src/styles/${name}.css`, import.meta.url), 'utf8').replace(
@@ -45,6 +50,13 @@ describe('the quiz question', () => {
     assert.ok(
       queries.some((query) => query.startsWith('@container')),
       'read no container query, so a container-scoped override would go unseen',
+    );
+    // Each condition is applied alone, so one nested in another would never be read.
+    const topLevel = conditionalBlocks(learn).filter((block) => block.body !== '');
+    assert.deepEqual(
+      queries,
+      [...new Set(topLevel.map((block) => block.condition))],
+      'a condition is nested',
     );
     for (const query of [undefined, ...queries]) {
       const heading = declarations(
