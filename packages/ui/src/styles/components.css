@@ -930,8 +930,10 @@ p.prl-seat__status {
   grid-area: disc;
 }
 
+/** The opponents' floor as a length: `100%` of an auto track sized by the disc made "You" a 53px tower. */
 .prl-seat--self .prl-seat__plate {
   grid-area: plate;
+  min-inline-size: calc(var(--prl-space-16) - var(--prl-space-6));
   border-width: 2px;
   border-color: var(--prl-line-strong);
 }
@@ -1823,8 +1825,8 @@ p.prl-seat__status {
 }
 
 /**
- * The pot pill, the bet to match, then the board. On a narrow field the three stack. From 42rem the
- * bet sits on the felt to the left of the board and the pot stays centred above it.
+ * The pot pill, the bet to match, then the board, stacked at every width. Beside the board the bet sat in
+ * front of whichever seats were on that side, and read as their chips.
  */
 .prl-table__centre {
   grid-area: 3 / 1 / 4 / -1;
@@ -1919,6 +1921,12 @@ p.prl-seat__status {
   border-block-start-color: var(--prl-felt-line);
 }
 
+/** Two lines in a pill put the side-pot row into the curved ends, so a pot with side pots is a card. */
+.prl-table__centre .prl-pot:has(.prl-pot__sides) {
+  padding: var(--prl-space-4) var(--prl-space-6);
+  border-radius: var(--prl-radius-3);
+}
+
 .prl-table__bet {
   grid-area: bet;
   display: inline-flex;
@@ -1938,8 +1946,10 @@ p.prl-seat__status {
 }
 
 /** Five cards on one line inside the felt's inner line at any width, never past 46px. */
+/** The lift of a highlighted card used up the centre's whole gap, so its top met the pot's edge. */
 .prl-table__board {
   grid-area: board;
+  margin-block-start: var(--prl-space-3);
   --prl-board-card-w: min(
     var(--prl-card-board),
     calc((100cqi - var(--prl-felt-inner) * 2 - var(--prl-space-3) * 4) / 5)
@@ -2053,7 +2063,8 @@ p.prl-seat__status {
     grid-template-columns: var(--prl-seat-w) minmax(0, 1fr) var(--prl-seat-w);
     /* A floor on the two middle rows, so the felt keeps an oval's height when every seat is short. */
     grid-template-rows: auto repeat(2, minmax(var(--prl-space-13), auto)) auto;
-    row-gap: var(--prl-space-4);
+    /* Over twice the disc-to-plate gap, or a side seat's disc sits 12px from either plate. */
+    row-gap: var(--prl-space-9);
   }
 
   .prl-table__field .prl-seat {
@@ -2080,12 +2091,9 @@ p.prl-seat__status {
     grid-area: 4 / 1 / 5 / -1;
   }
 
-  /* The middle column already sits inside the inner line. The bet moves beside the board. */
+  /* The middle column already sits inside the inner line. */
   .prl-table__centre {
     grid-area: 2 / 2 / 4 / 3;
-    grid-template-areas:
-      ". pot ."
-      "bet board .";
     padding-inline: var(--prl-space-0);
   }
 }
@@ -2148,6 +2156,11 @@ p.prl-seat__status {
 
   .prl-seat__plate {
     padding-inline: var(--prl-space-2);
+  }
+
+  /* 9rem beside the large cards ran 43px past a 360px window at 200% text. */
+  .prl-seat--self .prl-seat__plate {
+    min-inline-size: min(100%, calc(var(--prl-space-16) - var(--prl-space-6)));
   }
 
   /* Cards beside the disc set it 52-62px off its plate in a whole-row seat, so they go above it. */
@@ -2397,8 +2410,8 @@ p.prl-seat__status {
 }
 
 .prl-sizer__controls {
-  /* Unwrapped or not at all: the slider's floor, the number field and its label on one line. */
-  flex: 1 1 max-content;
+  /* A line of its own: sharing one with the bounds left the slider 151px in a 615px sizer at 1440. */
+  flex: 1 1 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

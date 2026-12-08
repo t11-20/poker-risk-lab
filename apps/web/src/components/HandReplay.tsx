@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The hand replay: a scrubbable reconstruction of a finished hand, with the analysis for each of the
+ * The hand replay: a scrubbable reconstruction of a recorded hand, with the analysis for each of the
  * reader's own decisions.
  *
  * The only state here is the step index. Each step's `PlayerView` is rebuilt on the server by
@@ -20,13 +20,14 @@ import {
   CoachPanel,
   formatUnits,
   Metric,
+  netWord,
   Panel,
   PokerTable,
   pluralise,
 } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
+import { type EndingFrame, replayTableOutcome } from '../lib/hand-ending.ts';
 import type { HandReplay as Replay, ReplayStep } from '../lib/hand-replay.ts';
-import { netWord } from '../lib/net-words.ts';
 import {
   automaticAside,
   automaticSentence,
@@ -42,6 +43,8 @@ import { DecisionTimeline, type TimelineMarker, type TimelineStreet } from './De
 export interface HandReplayProps {
   readonly review: HandReviewResponse;
   readonly replay: Replay;
+  /** For tests: a server render opens on a decision, so the terminal frame is otherwise unreachable. */
+  readonly initialStepIndex?: number;
 }
 
 /** Past tense, because a replay describes what happened rather than what is on offer. */
@@ -82,8 +85,8 @@ function markerDescription(step: ReplayStep, replay: Replay): string {
  * Who did what, for the transport. Not a live region, because J6.2 fails a step announced twice.
  * "To act:" because a step is positioned before its decision, with the bet not yet in.
  */
-function stepHeadline(step: ReplayStep, names: Readonly<Record<number, string>>): string {
-  if (step.decision === null) return 'The hand is over.';
+function stepHeadline(step: ReplayStep, names: Readonly<Record<number, string>>, frame: EndingFrame): string {
+  if (step.decision === null) return frame.headline;
   const automatic = automaticAside(step);
   return `To act: ${markerActor(step, names) ?? ''} — ${actionPhrase(step)}${automatic}.`;
 }
@@ -114,7 +117,7 @@ function buildMarkers(replay: Replay): readonly TimelineMarker[] {
     index: step.index,
     street: step.decision === null ? 'settled' : step.decision.street,
     actor: markerActor(step, replay.seatNames),
-    short: markerShort(step),
+    short: markerShort(step, replay),
     description: markerDescription(step, replay),
     isViewer: step.isViewerDecision,
     hasAnalysis: step.analysis !== null,
@@ -153,17 +156,7 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
       {seat === undefined ? null : (
         <Metric label="Your stack" value={seat.stack} format="units" countUp size="md" />
       )}
-      {analysis === null ? (
-        <Metric
-          label="Your equity"
-          value={Number.NaN}
-          format="percent"
-          size="md"
-          // `null`, because "— %" reads as a broken figure and the note carries the reason.
-          unit={null}
-          note="Computed for your own decisions only — see the panel below."
-        />
-      ) : (
+      {analysis !== null ? (
         <Metric
           label="Your equity"
           value={analysis.equity.heroEquity}
@@ -173,7 +166,17 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
           {...(interval === undefined ? {} : { interval })}
           {...(method === undefined ? {} : { note: method })}
         />
-      )}
+      ) : step.decision !== null ? (
+        <Metric
+          label="Your equity"
+          value={Number.NaN}
+          format="percent"
+          size="md"
+          // `null`, because "— %" reads as a broken figure and the note carries the reason.
+          unit={null}
+          note="Computed for your own decisions only — see the panel below."
+        />
+      ) : null}
     </div>
   );
 }
@@ -200,9 +203,51 @@ function ResultRow({
   );
 }
 
-export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
+/** Net rows exist only once the server settled them; a live hand's zeroes are placeholders, not results. */
+function TerminalPanel({
+  review,
+  replay,
+  frame,
+}: {
+  readonly review: HandReviewResponse;
+  readonly replay: Replay;
+  readonly frame: EndingFrame;
+}): ReactElement {
+  if (!replay.finished) {
+    return (
+      <Panel title={frame.resultTitle} eyebrow="Result" headingLevel={2}>
+        <p className="prl-prose">
+          This hand has not finished, so there are no final net figures. The table above is the latest
+          recorded state, not a settlement.
+        </p>
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel title={frame.resultTitle} eyebrow="Result" headingLevel={2}>
+      <dl className="prl-replay__result">
+        {review.seats.map((seat) => (
+          <ResultRow
+            key={seat.seat}
+            // The replay's names, so the reader's seat is "You" as on the table.
+            name={replay.seatNames[seat.seat] ?? seat.displayName}
+            isBot={seat.isBot}
+            net={seat.net}
+          />
+        ))}
+      </dl>
+      <p className="prl-note">
+        Net is the change across the whole hand, blinds included. The sign is in the number and the word
+        beside it, so it does not depend on noticing a colour.
+      </p>
+    </Panel>
+  );
+}
+
+export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps): ReactElement {
   // Opens on the reader's first decision, computed from props so hydration agrees.
-  const [stepIndex, setStepIndex] = useState(() => openingStepIndex(replay));
+  const [stepIndex, setStepIndex] = useState(() => initialStepIndex ?? openingStepIndex(replay));
   const instructionsId = useId();
   /** The transport row. `Button` takes no ref, so the rescue queries this row's two buttons. */
   const transportRef = useRef<HTMLDivElement | null>(null);
@@ -244,6 +289,11 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
   const analysis = step.analysis;
   const counter = stepCounter(step, replay);
   const frame = endingFrame(replay);
+  const tableOutcome = step.decision === null ? replayTableOutcome(replay) : null;
+  const netBySeat =
+    tableOutcome === null || tableOutcome === 'interrupted'
+      ? undefined
+      : Object.fromEntries(review.seats.map((seat) => [seat.seat, seat.net]));
   // Named on screen, so the reader knows why an opponent's cards show from step one.
   const shownSeats = review.seats
     .filter((seat) => seat.showedDown && seat.holeCards !== null && seat.seat !== replay.viewerSeat)
@@ -288,7 +338,7 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
               <span className="prl-label prl-replay__street">{stepStreet(step)}</span>
             )}
           </p>
-          <p className="prl-replay__headline">{stepHeadline(step, replay.seatNames)}</p>
+          <p className="prl-replay__headline">{stepHeadline(step, replay.seatNames, frame)}</p>
         </div>
         <Button
           variant="secondary"
@@ -327,46 +377,33 @@ export function HandReplay({ review, replay }: HandReplayProps): ReactElement {
 
       {/* Keyed on the step, so a change replays the transform/opacity keyframe. */}
       <div className="prl-replay__stage" key={step.index}>
+        <div className="prl-replay__table-column">
+          <PokerTable
+            view={step.view}
+            seatNames={replay.seatNames}
+            title={`Hand ${review.hand.handNumber} — ${step.decision === null ? frame.tableWord : step.decision.street}`}
+            {...(tableOutcome === null ? {} : { terminalOutcome: tableOutcome })}
+            {...(netBySeat === undefined ? {} : { netBySeat })}
+          />
+
+          {shownSeats.length === 0 ? null : (
+            <p className="prl-replay__caption">
+              {`${shownSeats.join(' and ')} ${shownSeats.length === 1 ? 'showed' : 'showed'} at the end of this hand, so ${
+                shownSeats.length === 1 ? 'their cards are' : 'those cards are'
+              } visible from the first step of the replay rather than appearing at the showdown — the server has already disclosed them, and hiding them again would be theatre. The analysis does NOT use them: it models every opponent with one stated range, because a range is what you had to decide against at the time.`}
+            </p>
+          )}
+
+          {step.decision === null ? <p className="prl-replay__caption">{frame.caption}</p> : null}
+        </div>
+
         <StepMetrics step={step} />
-
-        <PokerTable
-          view={step.view}
-          seatNames={replay.seatNames}
-          title={`Hand ${review.hand.handNumber} — ${step.decision === null ? frame.tableWord : step.decision.street}`}
-        />
-
-        {shownSeats.length === 0 ? null : (
-          <p className="prl-replay__caption">
-            {`${shownSeats.join(' and ')} ${shownSeats.length === 1 ? 'showed' : 'showed'} at the end of this hand, so ${
-              shownSeats.length === 1 ? 'their cards are' : 'those cards are'
-            } visible from the first step of the replay rather than appearing at the showdown — the server has already disclosed them, and hiding them again would be theatre. The analysis does NOT use them: it models every opponent with one stated range, because a range is what you had to decide against at the time.`}
-          </p>
-        )}
-
-        {/* The terminal frame only. For a decision the transport headline says it. */}
-        {step.decision === null ? <p className="prl-replay__caption">{frame.caption}</p> : null}
       </div>
 
       {analysis !== null ? (
         <CoachPanel report={analysis} title="Your decision, analysed" />
       ) : step.decision === null ? (
-        <Panel title={frame.resultTitle} eyebrow="Result" headingLevel={2}>
-          <dl className="prl-replay__result">
-            {review.seats.map((seat) => (
-              <ResultRow
-                key={seat.seat}
-                // The replay's names, so the reader's seat is "You" as on the table.
-                name={replay.seatNames[seat.seat] ?? seat.displayName}
-                isBot={seat.isBot}
-                net={seat.net}
-              />
-            ))}
-          </dl>
-          <p className="prl-note">
-            Net is the change across the whole hand, blinds included. The sign is in the number and the word
-            beside it, so it does not depend on noticing a colour.
-          </p>
-        </Panel>
+        <TerminalPanel review={review} replay={replay} frame={frame} />
       ) : step.isViewerDecision ? (
         <Panel title="No analysis for this decision" eyebrow="Coach" headingLevel={2}>
           <p className="prl-prose">

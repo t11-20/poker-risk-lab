@@ -8,8 +8,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import type { ReactElement } from 'react';
+import { plateStatuses, shownByName } from '../../../packages/ui/test/support/plate-status.ts';
+import { importPage, markup } from './page-render.ts';
 
-// Read as text, because `src/fixtures/table.ts` pulls in `@prl/ui`'s `.tsx`, which Node cannot load.
+// The literals are read as text; values the fixture computes are loaded through `importPage`.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SOURCE = readFileSync(join(HERE, '..', 'src', 'fixtures', 'table.ts'), 'utf8');
 
@@ -128,5 +131,45 @@ describe('the completed-hand fixture shows the stacks the hand settled to', () =
           `${start - committed + won} — not ${stack}`,
       );
     }
+  });
+});
+
+describe('the completed-hand fixture tells its plates each seat’s net', () => {
+  const awards = /const COMPLETED_HAND_AWARDS = \[([\s\S]*?)\] as const;/u.exec(SOURCE)?.[1] ?? '';
+  const paid = [...awards.matchAll(/potIndex: (\d+), seat: (\d+), amount: (\d+)/gu)].map((m) =>
+    [m[1], m[2], m[3]].map(Number),
+  );
+
+  it('awards the main pot to you and the side pot to the balanced bot, as its summary says', () => {
+    assert.deepEqual(paid, [
+      [0, 0, 905],
+      [1, 3, 600],
+    ]);
+    assert.match(SOURCE, /Main pot, 905 units: your ace-high flush/u);
+    assert.match(SOURCE, /Side pot, 600 units: three queens, the balanced bot/u);
+  });
+
+  it('works each seat’s net from those awards, less what it put in', async () => {
+    const { COMPLETED_HAND_NET_BY_SEAT } = await importPage<{
+      COMPLETED_HAND_NET_BY_SEAT: Readonly<Record<number, number>>;
+    }>('../src/fixtures/table.ts');
+    assert.deepEqual(COMPLETED_HAND_NET_BY_SEAT, { 0: 605, 1: 0, 2: 0, 3: 0, 4: -600, 5: -5 });
+  });
+
+  it('shows them on the plates of /play?state=complete, and folded where a seat folded', async () => {
+    const { default: PlayPage } = await importPage<{
+      default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
+    }>('../src/app/play/page.tsx');
+    const html = markup(await PlayPage({ searchParams: Promise.resolve({ state: 'complete' }) }));
+    assert.deepEqual(shownByName(html), {
+      'Tight-passive bot': 'folded',
+      'Loose-aggressive bot': 'folded',
+      'Balanced bot': 'net 0',
+      'Calling-station bot': 'net -600',
+      'Nit bot': 'folded',
+      You: 'net +605',
+    });
+    // Beside "side pot, 600 units: the balanced bot", only the word net says why this one reads 0.
+    assert.equal(plateStatuses(html).get('Balanced bot')?.spoken, 'net 0 units, this hand');
   });
 });

@@ -4,7 +4,7 @@
  * cannot load.
  */
 
-import { ENDING_FRAME, type EndingFrame } from './hand-ending.ts';
+import { ENDING_FRAME, type EndingFrame, IN_PROGRESS_FRAME } from './hand-ending.ts';
 import type { HandReplay, ReplayStep } from './hand-replay.ts';
 
 /** "You", the seat's name, or "Seat N" when the review carries no name. */
@@ -15,10 +15,13 @@ export function markerActor(step: ReplayStep, names: Readonly<Record<number, str
   return names[decision.seat] ?? `Seat ${decision.seat + 1}`;
 }
 
-/** Amounts are what left the stack, which is what a reader tracks. */
-export function markerShort(step: ReplayStep): string {
+/**
+ * Amounts are what left the stack, which is what a reader tracks. A live hand's last frame is its
+ * latest state, so calling that marker END would claim a finish that has not happened.
+ */
+export function markerShort(step: ReplayStep, replay: Pick<HandReplay, 'finished'>): string {
   const decision = step.decision;
-  if (decision === null) return 'END';
+  if (decision === null) return replay.finished ? 'END' : 'LATEST';
   const word = decision.action.toUpperCase();
   if (decision.action === 'raise' && decision.to !== null) return `${word} ${decision.to}`;
   if (decision.amountPaid > 0) return `${word} ${decision.amountPaid}`;
@@ -41,15 +44,17 @@ export function decisionCount(replay: Pick<HandReplay, 'steps'>): number {
  */
 export function stepCounter(
   step: Pick<ReplayStep, 'index' | 'decision'>,
-  replay: Pick<HandReplay, 'steps' | 'ending'>,
+  replay: Pick<HandReplay, 'steps' | 'ending' | 'finished'>,
 ): { readonly label: string; readonly value: string } {
-  if (step.decision === null) return { label: 'Result', value: endingFrame(replay).counter };
+  if (step.decision === null) {
+    return { label: replay.finished ? 'Result' : 'State', value: endingFrame(replay).counter };
+  }
   return { label: 'Decision', value: `${step.index + 1} / ${decisionCount(replay)}` };
 }
 
-/** The terminal frame's strings, for this hand's ending. */
-export function endingFrame(replay: Pick<HandReplay, 'ending'>): EndingFrame {
-  return ENDING_FRAME[replay.ending];
+/** The terminal frame's strings, for this hand's ending or for a hand still being played. */
+export function endingFrame(replay: Pick<HandReplay, 'ending' | 'finished'>): EndingFrame {
+  return replay.finished ? ENDING_FRAME[replay.ending] : IN_PROGRESS_FRAME;
 }
 
 /**

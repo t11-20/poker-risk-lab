@@ -46,6 +46,12 @@ describe('the ending of an interrupted hand', () => {
       label: 'showdown',
     });
   });
+
+  it('shows an unfinished hand as in progress when the result flag has its default value', () => {
+    const hand = { ...REVIEW_HAND_SHOWDOWN.hand, completedAt: null };
+    assert.equal(endingChipFor(hand).label, 'in progress');
+  });
+
   it('is painted by the history fixture on its first page, so the layout and contrast gates see it', () => {
     const newestFirst = [...REVIEW_HAND_SUMMARIES].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
     const firstPage = newestFirst.slice(0, HAND_PAGE_SIZE);

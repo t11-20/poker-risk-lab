@@ -62,7 +62,7 @@ const ACCOUNTED_FOR = [
     gate: 'requireEntitledToSit',
   },
   {
-    method: 'reopenFromRoster',
+    method: 'restoreSeats',
     reached: 'a person, given their chair back when a room re-opens after a restart (`ensureOpen`)',
     gate: 'entitledToResumeSeat',
   },

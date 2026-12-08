@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { ruleValue } from './support/css-math.ts';
 
 const strip = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '');
 const css = strip(readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8'));
@@ -33,32 +34,8 @@ function px(value: string): number {
   return Number(unit[1]) * (unit[2] === 'rem' ? ROOT_PX : 1);
 }
 
-/** `sheet` with every at-rule block removed, so only rules that apply at every size remain. */
-function everySize(sheet: string): string {
-  let out = sheet;
-  for (let head = out.indexOf('@'); head >= 0; head = out.indexOf('@')) {
-    let depth = 0;
-    let end = out.indexOf('{', head);
-    do {
-      if (out[end] === '{') depth += 1;
-      if (out[end] === '}') depth -= 1;
-      end += 1;
-    } while (depth > 0 && end < out.length);
-    out = out.slice(0, head) + out.slice(end);
-  }
-  return out;
-}
-
-const always = everySize(css);
-
-/** What the rules outside any at-rule set `property` to for `selector`, the last one winning. */
 function value(selector: string, property: string): string {
-  let found: string | undefined;
-  for (const [, list = '', body = ''] of always.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!list.split(',').some((part) => part.trim() === selector)) continue;
-    const hit = new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+);`).exec(body)?.[1];
-    if (hit !== undefined) found = hit.trim();
-  }
+  const found = ruleValue(css, selector, property);
   assert.ok(found !== undefined, `no rule sets ${selector} ${property}`);
   return found;
 }

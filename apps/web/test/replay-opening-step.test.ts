@@ -1,16 +1,20 @@
 /**
  * The replay names who acted on every marker, and opens on the reader's own first decision. Both
  * fixture hands open on the reader's decision, so the cases drop the opening step to get the live
- * shape where somebody else acts first. The component checks read source, because `node --test`
- * cannot load `.tsx` and the defect was in the wiring.
+ * shape where somebody else acts first.
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import type { HandReviewResponse } from '@prl/contracts';
+import { createElement, type ReactElement } from 'react';
 import { REVIEW_HAND_FOLDED, REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { buildHandReplay, type ReplayStep } from '../src/lib/hand-replay.ts';
 import { markerActor, markerShort, openingStepIndex } from '../src/lib/replay-steps.ts';
+import { importPage, markup } from './page-render.ts';
 
 const showdown = buildHandReplay(REVIEW_HAND_SHOWDOWN);
 
@@ -64,7 +68,7 @@ describe('a marker', () => {
 
   it('keeps the compressed action it always had', () => {
     assert.deepEqual(
-      showdown.steps.slice(0, 3).map(markerShort),
+      showdown.steps.slice(0, 3).map((step) => markerShort(step, showdown)),
       ['RAISE 60', 'FOLD', 'CALL 40'],
       'the first three markers of hand 42',
     );
@@ -75,9 +79,35 @@ describe('the components use them', () => {
   const replay = readFileSync(new URL('../src/components/HandReplay.tsx', import.meta.url), 'utf8');
   const timeline = readFileSync(new URL('../src/components/DecisionTimeline.tsx', import.meta.url), 'utf8');
 
-  it('HandReplay opens on openingStepIndex, not on 0 (REGRESSION)', () => {
-    assert.match(replay, /useState\(\(\) => openingStepIndex\(replay\)\)/u);
-    assert.doesNotMatch(replay, /useState\(0\)/u);
+  it('HandReplay opens on openingStepIndex, not on 0 (REGRESSION)', async () => {
+    const { HandReplay } = await importPage<{
+      HandReplay: (props: { review: HandReviewResponse; replay: typeof showdown }) => ReactElement;
+    }>('../src/components/HandReplay.tsx');
+    const opening = openingStepIndex({ steps: notFirst });
+    assert.notEqual(opening, 0, 'a replay opening on 0 would pass otherwise');
+    const html = markup(
+      createElement(HandReplay, { review: REVIEW_HAND_SHOWDOWN, replay: { ...showdown, steps: notFirst } }),
+    );
+    const shown = /role="status" aria-live="polite">Step (\d+) of /u.exec(html)?.[1];
+    assert.equal(shown, String(opening + 1), `opening step ${String(opening + 1)}`);
+  });
+
+  it('initialStepIndex is for tests: no file under src passes it to HandReplay', () => {
+    const src = fileURLToPath(new URL('../src', import.meta.url));
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((path) =>
+      /\.tsx?$/u.test(path),
+    );
+    assert.ok(files.length > 50, `read only ${String(files.length)} source files under ${src}`);
+    const passing = files.filter(
+      (path) =>
+        path !== join('components', 'HandReplay.tsx') &&
+        readFileSync(join(src, path), 'utf8').includes('initialStepIndex'),
+    );
+    assert.deepEqual(
+      passing,
+      [],
+      'a page passing initialStepIndex opens the replay somewhere but the first decision',
+    );
   });
 
   it('DecisionTimeline renders the actor beside the action (REGRESSION)', () => {
