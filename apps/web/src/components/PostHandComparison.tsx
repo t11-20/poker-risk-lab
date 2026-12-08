@@ -57,6 +57,12 @@ const BAND_TONE: Readonly<Record<DecisionQuality['band'], 'accent' | 'caution'>>
   'materially-off': 'caution',
 };
 
+const BAND_GLYPH: Readonly<Record<DecisionQuality['band'], string>> = {
+  'consistent-with-analysis': '=',
+  'slightly-off': '≠',
+  'materially-off': '≠',
+};
+
 const ACTION_PAST: Readonly<Record<string, string>> = {
   fold: 'folded',
   check: 'checked',
@@ -300,10 +306,7 @@ function DecisionBlock({ decision }: { readonly decision: ComparedDecision }): R
         <section className="prl-stack prl-stack--tight">
           <h4>How this decision looked on the maths</h4>
           <div className="prl-legend-head__meta">
-            <Chip
-              tone={BAND_TONE[quality.band]}
-              glyph={quality.band === 'consistent-with-analysis' ? '=' : '≠'}
-            >
+            <Chip tone={BAND_TONE[quality.band]} glyph={BAND_GLYPH[quality.band]}>
               {BAND_WORD[quality.band]}
             </Chip>
           </div>
@@ -420,10 +423,7 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
           tone="raised"
         >
           <div className="prl-legend-head__meta">
-            <Chip
-              tone={BAND_TONE[decisionQuality.band]}
-              glyph={decisionQuality.band === 'consistent-with-analysis' ? '=' : '≠'}
-            >
+            <Chip tone={BAND_TONE[decisionQuality.band]} glyph={BAND_GLYPH[decisionQuality.band]}>
               {BAND_WORD[decisionQuality.band]}
             </Chip>
           </div>

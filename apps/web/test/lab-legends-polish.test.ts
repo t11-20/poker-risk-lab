@@ -142,6 +142,10 @@ it('points back to marked fields when Numbers is idle without a waiting message'
 it('uses the same accent and equals glyph for a consistent priced decision', () => {
   const html = markup(createElement(PostHandComparison, { comparison: demoHandComparison() }));
   assert.match(html, /data-tone="accent"[^>]*><span[^>]*>=<\/span>Consistent with the analysis/u);
+  assert.match(
+    html,
+    /data-tone="caution"[^>]*><span class="prl-chip__glyph" aria-hidden="true">≠<\/span>Slightly off the best-priced action<\/span>/u,
+  );
   assert.match(stage, /tone=\{consistent \? 'accent' : 'caution'\} glyph=\{consistent \? '=' : '≠'\}/u);
   assert.match(stage, /'Consistent with the analysis'/u);
   const profile = read('../src/app/legends/[profileId]/page.tsx');
