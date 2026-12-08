@@ -165,6 +165,7 @@ describe('/checks', () => {
 
 it('the 404 sets each description nearer its own link than the next', () => {
   assert.match(source('app', 'not-found.tsx'), /<ul className="prl-notfound__list">/u);
+  assert.doesNotMatch(source('components', 'SiteFooter.tsx'), /prl-footer__list--described/u);
   const nav = style('nav.css');
   // Measured: 19px from a description up to its label, and 18px plus the row gap down to the next.
   const [rowGap = ''] = declared(rule(nav, '.prl-notfound__list'), 'gap').split(' ');
