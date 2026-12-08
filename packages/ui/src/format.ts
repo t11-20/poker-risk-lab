@@ -82,12 +82,17 @@ export function formatPoints(points: number, options: PercentOptions = {}): stri
 }
 
 /**
- * An interval's half-width, `"± 0.35 points"`. Always two decimals, so a screen never prints one spread
- * twice at two precisions, and because `± 0.35` rounded to `± 0.4` misstates it.
+ * An interval's half-width in prose, `"0.35 points"`. Always two decimals, as the Coach prints it, so a
+ * screen never prints one spread twice at two precisions, and because `0.35` rounded to `0.4` misstates it.
  */
-export function formatHalfWidth(halfWidthPoints: number): string {
+export function formatSpread(halfWidthPoints: number): string {
   assertNumber(halfWidthPoints, 'halfWidthPoints');
-  return `± ${formatPoints(Math.abs(halfWidthPoints), { decimals: 2 })}`;
+  return formatPoints(Math.abs(halfWidthPoints), { decimals: 2 });
+}
+
+/** The half-width beside a figure, `"± 0.35 points"`. */
+export function formatHalfWidth(halfWidthPoints: number): string {
+  return `± ${formatSpread(halfWidthPoints)}`;
 }
 
 export interface UnitsOptions {
@@ -138,11 +143,12 @@ export function formatOdds(ratio: number | null, options: { readonly decimals?: 
 export interface ConfidenceIntervalOptions {
   /** As a fraction. `@prl/poker-math` always reports 0.95. */
   readonly level?: number;
+  /** The centre's. The half-width is always `formatSpread`'s two. */
   readonly decimals?: number;
 }
 
 /**
- * `"62.4% ± 0.8 points (95% interval)"`. A null half-width says the interval is missing, never that
+ * `"62.4% ± 0.82 points (95% interval)"`. A null half-width says the interval is missing, never that
  * the figure is exact, because a Monte Carlo number without its interval is the most misleading output.
  */
 export function formatConfidenceInterval(
@@ -158,7 +164,7 @@ export function formatConfidenceInterval(
   if (!isRenderable(halfWidthPoints)) return `${centre} (no interval reported)`;
   const level = options.level ?? 0.95;
   const levelText = isRenderable(level) ? `${trimTrailingZeros(formatFixed(level * 100, 1))}%` : '';
-  const spread = formatPoints(Math.abs(halfWidthPoints), { decimals });
+  const spread = formatSpread(halfWidthPoints);
   return levelText === '' ? `${centre} ± ${spread}` : `${centre} ± ${spread} (${levelText} interval)`;
 }
 

@@ -98,6 +98,7 @@ export {
   formatPercent,
   formatPoints,
   formatSignedUnits,
+  formatSpread,
   formatUnits,
   NOT_AVAILABLE,
   type PercentOptions,
