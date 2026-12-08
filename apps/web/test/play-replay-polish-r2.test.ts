@@ -153,14 +153,14 @@ describe('/age-check', () => {
 });
 
 describe('the pot at hand end', () => {
-  const sidePot = { amount: 600, eligibleSeats: [3, 4] };
+  const sidePot = { amount: 600, eligibleSeats: [3, 4], capPerSeat: 500 };
 
   it('says "side pot" when there is exactly one (REGRESSION)', () => {
     const html = markup(
       createElement(PotDisplay, {
         total: 1505,
         pots: [
-          { index: 0, amount: 905, eligibleSeats: [0, 3, 4] },
+          { index: 0, amount: 905, eligibleSeats: [0, 3, 4], capPerSeat: 300 },
           { index: 1, ...sidePot },
         ],
       }),
@@ -173,9 +173,9 @@ describe('the pot at hand end', () => {
       createElement(PotDisplay, {
         total: 1805,
         pots: [
-          { index: 0, amount: 905, eligibleSeats: [0, 3, 4] },
+          { index: 0, amount: 905, eligibleSeats: [0, 3, 4], capPerSeat: 300 },
           { index: 1, ...sidePot },
-          { index: 2, amount: 300, eligibleSeats: [4] },
+          { index: 2, amount: 300, eligibleSeats: [4], capPerSeat: 800 },
         ],
       }),
     );
