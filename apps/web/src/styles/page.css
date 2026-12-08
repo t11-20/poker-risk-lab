@@ -159,6 +159,24 @@
   margin-block-start: var(--prl-space-8);
 }
 
+/**
+ * From 1024px Reset and Delete share a row. Full width, each was a 1,248px box with its prose in the left
+ * 45%. The `+ .prl-panel` margins above stay, so the two cells of that row start level.
+ */
+@media (min-width: 64em) {
+  .prl-record {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--prl-space-8);
+    align-items: start;
+  }
+
+  .prl-record > :not(.prl-panel),
+  .prl-record > .prl-panel:has(.prl-record__figures) {
+    grid-column: 1 / -1;
+  }
+}
+
 /** Each label after the first opens a group, or the three lists read as one block. */
 .prl-record__lists dd + dt {
   margin-block-start: var(--prl-space-5);
