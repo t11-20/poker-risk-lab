@@ -98,6 +98,12 @@
   align-items: center;
 }
 
+@media (width < 37.5em) {
+  .prl-home__actions > .prl-btn {
+    flex: 1 1 100%;
+  }
+}
+
 /** The disclosure stays at reading size in the hero, not in a box. One only at the page foot is missed. */
 .prl-home__guardrail {
   margin: 0;

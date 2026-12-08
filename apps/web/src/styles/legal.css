@@ -104,10 +104,9 @@
 
 .prl-legal__meta dt {
   color: var(--prl-text-faint);
-  font-size: var(--prl-type-label-sm);
+  font-size: var(--prl-type-label);
   font-weight: var(--prl-weight-medium);
-  letter-spacing: var(--prl-tracking-label-sm);
-  text-transform: uppercase;
+  letter-spacing: var(--prl-tracking-label);
 }
 
 /** `--prl-numeric` is restated so the figures stay tabular outside the document default (base.css). */
