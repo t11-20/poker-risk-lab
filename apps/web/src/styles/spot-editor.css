@@ -284,9 +284,10 @@
   gap: var(--prl-space-4);
   min-width: 0;
   margin: 0;
-  padding: var(--prl-space-6);
+  /* The Lab card's padding and radius, so a saved spot reads as one of the Lab's own cards. */
+  padding: var(--prl-space-8);
   border: 1px solid var(--prl-line);
-  border-radius: var(--prl-radius-2);
+  border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-panel);
 }
 
@@ -294,6 +295,15 @@
   margin: 0;
   font-size: var(--prl-type-heading);
   overflow-wrap: anywhere;
+}
+
+/* The underline identifies the title as a link even when a touch screen has no hover. */
+.prl-spot-list__title a {
+  color: var(--prl-text);
+}
+
+.prl-spot-list__title a:hover {
+  color: var(--prl-accent-text);
 }
 
 .prl-spot-list__cards {

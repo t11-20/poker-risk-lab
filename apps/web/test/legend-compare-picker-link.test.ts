@@ -1,12 +1,22 @@
 /**
  * The control that chooses which styles `/legends/compare` puts side by side can be found from the
- * top of the page (it sat fourteen screens down on a phone). The page imports CSS and cannot load
- * under `node --test`, so it is held to its source.
+ * top of the page. The columns also need a jump link when a comparison is available.
  */
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import type { ReactElement } from 'react';
+import { ruleValue } from '../../../packages/ui/test/support/css-math.ts';
+import {
+  directChildTags,
+  importPage,
+  json,
+  markup,
+  outage,
+  sessionAnswer,
+  withStubbedFetch,
+} from './page-render.ts';
 
 const PAGE = readFileSync(new URL('../src/app/legends/compare/page.tsx', import.meta.url), 'utf8');
 
@@ -33,5 +43,72 @@ describe('the compare picker is linked from the top of the page', () => {
     assert.ok(heading >= 0, 'the target heading is not focusable, or has lost its id');
     assert.ok(form > heading, 'the target is not the heading of the picker');
     assert.equal(PAGE.match(/id=\{PICKER_HEADING_ID\}/gu)?.length, 1, 'one target, not two');
+  });
+});
+
+const { default: comparePage } = await importPage<{
+  default(props: { searchParams: Promise<Record<string, string>> }): Promise<ReactElement>;
+}>('../src/app/legends/compare/page.tsx');
+const { COMPARE_FIXTURE } = await import('../src/fixtures/legends.ts');
+
+function renderCompare(searchParams: Record<string, string>, comparison: () => Response | Error) {
+  return withStubbedFetch(
+    (call) => {
+      if (call.url.endsWith('/auth/session')) return sessionAnswer();
+      if (call.method === 'POST' && call.url.endsWith('/legends/compare')) return comparison();
+      return outage();
+    },
+    async () => markup(await comparePage({ searchParams: Promise.resolve(searchParams) })),
+  );
+}
+
+describe('the style columns', () => {
+  it('links from the head to one focusable columns heading when the comparison is present (REGRESSION)', async () => {
+    const html = await renderCompare({}, outage);
+    const nav = /<nav aria-label="Legends navigation"[^>]*>([\s\S]*?)<\/nav>/u.exec(html);
+    assert.ok(nav && nav.index < html.indexOf('<section'), 'no Legends navigation in the page head');
+    const href = /<a href="#([a-z-]+)">What each style does<\/a>/u.exec(nav[1] ?? '')?.[1];
+    assert.ok(href, 'no jump link to the columns');
+    const targets = [...html.matchAll(new RegExp(`<h2\\b[^>]* id="${href}"[^>]*>`, 'gu'))];
+    assert.equal(targets.length, 1, 'the jump link needs one target heading');
+    const [target] = targets;
+    assert.match(target?.[0] ?? '', /\btabindex="-1"/u);
+    const columns = html.indexOf('<div class="prl-legend-columns">');
+    const headingAt = target?.index ?? html.length;
+    assert.ok(
+      columns > headingAt && columns < html.indexOf('</section>', headingAt),
+      'the target must head the section that contains the style columns',
+    );
+  });
+
+  it('omits both the jump link and target when a named scenario is unavailable (REGRESSION)', async () => {
+    const html = await renderCompare({ scenario: 'fl-same-cards-on-the-button' }, outage);
+    assert.match(html, /This scenario could not be compared now/u);
+    assert.doesNotMatch(html, /<a[^>]*>What each style does<\/a>|id="what-each-style-does"/u);
+  });
+
+  it('shares one subgrid row for each rendered child, including conditional children (REGRESSION)', async () => {
+    const css = readFileSync(new URL('../src/styles/legends.css', import.meta.url), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//gu,
+      '',
+    );
+    const column = '.prl-legend-columns > .prl-legend-column';
+    assert.equal(ruleValue(css, column, 'grid-template-rows'), 'subgrid');
+    assert.equal(ruleValue(css, `${column} > .prl-legend-disclaimers`, 'align-self'), 'end');
+    const span = Number(/^span (\d+)$/u.exec(ruleValue(css, column, 'grid-row') ?? '')?.[1]);
+
+    const entries = COMPARE_FIXTURE.entries.map((entry, index) => ({
+      ...entry,
+      disclosure: { ...entry.disclosure, attributed: index === 0 },
+    }));
+    const html = await renderCompare({}, () => json(200, { ...COMPARE_FIXTURE, entries }));
+    const columns = [...html.matchAll(/<article class="prl-legend-column">([\s\S]*?)<\/article>/gu)];
+    assert.ok(columns.length > 1, 'the rendered comparison needs multiple columns');
+    assert.equal(columns.length, entries.length);
+    assert.match(html, /prl-legend-identity__attributed/u, 'the attributed branch must render');
+    for (const [, body = ''] of columns) {
+      const children = directChildTags(body);
+      assert.equal(children.length, span, `a column has ${children.length} children and spans ${span} rows`);
+    }
   });
 });

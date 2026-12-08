@@ -73,6 +73,8 @@ export const metadata: Metadata = {
 const Z_95 = 1.96;
 
 const PICKER_HEADING_ID = 'change-comparison';
+/** The columns start four screens down at 1440 and six on a phone, after the whole Coach. */
+const COLUMNS_HEADING_ID = 'what-each-style-does';
 
 const PICKER_NOTE_ID = 'compare-choice-note';
 
@@ -188,8 +190,11 @@ export default async function ComparePage({
           <Chip>{`Setting: ${difficulty}`}</Chip>
         </div>
         <nav aria-label="Legends navigation" className="prl-legend-nav">
-          {/* The picker is fourteen screens down on a phone. A plain anchor, so fragment navigation
-              scrolls and moves focus. */}
+          {/* Plain anchors, so fragment navigation scrolls and moves focus. The picker is fourteen screens
+              down on a phone. */}
+          {shown.comparison === null || shown.spot === null ? null : (
+            <a href={`#${COLUMNS_HEADING_ID}`}>What each style does</a>
+          )}
           <a href={`#${PICKER_HEADING_ID}`}>Change the styles</a>
           <Link href={LEGENDS_PATH}>All profiles</Link>
           <Link href={LEGENDS_HAND_REVIEW_PATH}>A finished hand, reviewed</Link>
@@ -342,7 +347,9 @@ function ComparisonBody({
       <CoachPanel report={analysis} title="The maths for this spot, computed once" />
 
       <section className="prl-legend-section">
-        <h2>What each style does with it</h2>
+        <h2 id={COLUMNS_HEADING_ID} tabIndex={-1}>
+          What each style does with it
+        </h2>
         <p className="prl-prose">
           Each column is one style's weights over the legal actions, before it sampled one. They are
           tendencies rather than rules, so a column showing 46% on a raise is not a style that raises here —

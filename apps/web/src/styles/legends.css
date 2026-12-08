@@ -526,6 +526,22 @@
   font-variant-numeric: var(--prl-numeric);
 }
 
+/**
+ * Stacked, the key is a legend for the markers only: "All sixteen axes" sets the same values as bars just
+ * below it. A 10rem floor gives two columns at 390 and one at 200% text, where fixed halves tore words.
+ */
+@media (width < 56.25em) {
+  .prl-legend-key {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--prl-space-16)), 1fr));
+    column-gap: var(--prl-space-8);
+    max-inline-size: none;
+  }
+
+  .prl-legend-key__value {
+    display: none;
+  }
+}
+
 /** Three short bullet sections, stacked until each column holds a readable line, three-up from 1280px. */
 .prl-legend-trio {
   display: grid;
@@ -533,9 +549,22 @@
   gap: var(--prl-space-11) var(--prl-space-10);
 }
 
+/** A list and its closing note, one grid item so the section keeps two rows. Gap as `.prl-legend-section`. */
+.prl-legend-trio__body {
+  display: grid;
+  align-content: start;
+  gap: var(--prl-space-7);
+}
+
+/* The sections share a heading row and a body row so the lists start on one line. */
 @media (min-width: 80em) {
   .prl-legend-trio {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .prl-legend-trio > .prl-legend-section {
+    grid-row: span 2;
+    grid-template-rows: subgrid;
   }
 }
 
@@ -945,10 +974,16 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Each panel hugs its content: stretched, Chip result left ~290px of empty panel. The wall spans the row. */
 @media (min-width: 56.25em) {
   .prl-legend-outcome {
     grid-template-areas: "result wall quality";
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .prl-legend-outcome__wall {
+    align-self: stretch;
   }
 }
 
@@ -1057,6 +1092,13 @@
   line-height: var(--prl-leading-tight);
 }
 
+/* A single frame marks who acted. Forced colours can repaint a transparent border. */
+.prl-legend-action:has(.prl-legend-action__none) {
+  padding-inline: 0;
+  border-style: none;
+  background-color: transparent;
+}
+
 /** Said in words, because a bare dash read as an empty metric. */
 .prl-legend-action__none {
   color: var(--prl-text-muted);
@@ -1143,6 +1185,16 @@
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-panel);
+}
+
+/* Share one row per child so wrapped names and different disclaimer heights stay aligned. */
+.prl-legend-columns > .prl-legend-column {
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+}
+
+.prl-legend-columns > .prl-legend-column > .prl-legend-disclaimers {
+  align-self: end;
 }
 
 /**
