@@ -1128,6 +1128,11 @@
   white-space: normal;
 }
 
+/* An option with no chip renders an empty row, whose grid gap set its note 21px under the hairline. */
+.prl-learn-quiz__option-feedback > .prl-row:empty {
+  display: none;
+}
+
 /**
  * The verdict is in the DOM from first render, so the `aria-live` region exists before its content
  * changes. Several screen readers miss a region inserted with its text. Box styles are on `:not(:empty)`.
@@ -1144,9 +1149,12 @@
   padding: var(--prl-space-6) var(--prl-space-7);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-3);
+  max-width: none;
   background-color: var(--prl-surface-raised);
-  font-size: var(--prl-type-body-lg);
+  /* The options' size and edge: at the question's 18px it was the loudest text and ended 42px short. */
+  font-size: var(--prl-type-body);
   line-height: var(--prl-leading-body);
+  text-wrap: pretty;
 }
 
 .prl-learn-quiz__verdict:empty {
