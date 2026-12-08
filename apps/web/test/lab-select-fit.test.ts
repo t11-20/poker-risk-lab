@@ -1,6 +1,6 @@
 /**
- * Difficulty and Street share a row on a phone. Every option must fit a half column after the
- * select's own padding. Large text also stacks the fields below 23.75em.
+ * Difficulty and Street each need room for their widest option and the select padding when they share a row.
+ * Large text stacks the fields below 23.75em.
  */
 
 import assert from 'node:assert/strict';

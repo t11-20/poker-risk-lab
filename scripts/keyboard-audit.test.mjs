@@ -34,6 +34,7 @@ import {
   journeysSkippedFor,
   keyboardVerdict,
   landedOnAgeGate,
+  playManualStepsByKeyboard,
   ROUTE_VIEWPORT,
   ROUTES,
   STAMP_FOCUSABLE,
@@ -60,6 +61,7 @@ const NOT_ACTIONS = [
   'Folding costs nothing and gives up any claim on the pot.',
   'Deal me in',
   'Play with somebody you know',
+  'Deal a hand',
   'Deal the next hand',
   'Take seat 3',
   'Stand up',
@@ -253,13 +255,18 @@ describe('every route says what it expects to find', () => {
       assert.ok(route.path.startsWith('/'), `${route.path} is not a route on this origin`);
     }
   });
+
+  it('sweeps the undealt table and checks its fixture disclosure (REGRESSION)', () => {
+    const route = ROUTES.find(({ path }) => path === '/play?state=undealt');
+    assert.equal(route?.extra?.name, 'checkDisclosures');
+  });
 });
 
 describe('the verdict main() exits on', () => {
   it('refuses a run in which no check passed, though none failed [empty subject: verdict]', () => {
     assert.equal(keyboardVerdict({ passed: 0, failed: 0 }), 'no check ran at all, so nothing was proven.');
-    assert.equal(keyboardVerdict({ passed: 169, failed: 0 }), null);
-    assert.equal(keyboardVerdict({ passed: 169, failed: 1 }), '1 check(s) failed.');
+    assert.equal(keyboardVerdict({ passed: 1, failed: 0 }), null);
+    assert.equal(keyboardVerdict({ passed: 1, failed: 1 }), '1 check(s) failed.');
   });
 });
 
@@ -604,6 +611,40 @@ const logSince = (start) => ({
   record: auditLog.record.slice(start.record),
 });
 const logMark = () => ({ warnings: auditLog.warnings.length, record: auditLog.record.length });
+
+test('the manual keyboard drive deals when "Deal a hand" is the only deal control (REGRESSION)', async () => {
+  const label = 'Deal a hand';
+  const decoys = ['Deal a hand later', 'deal a hand'];
+  const pressed = [];
+  let names = [...decoys, label, 'Stand up'];
+  let inProgress = false;
+  const activateByLabel = (pattern) => {
+    const name = names.find((candidate) => pattern.test(candidate));
+    if (name === undefined) return { activated: false };
+    pressed.push(name);
+    if (name === 'Stand up') names = ['Take seat 1'];
+    if (name === 'Take seat 1') names = [...decoys, label];
+    if (name === label) inProgress = true;
+    return { activated: true, name };
+  };
+  const waitFor = (expression) => {
+    const document = {
+      body: { innerText: inProgress ? 'A hand is in progress.' : names.join('\n') },
+      querySelectorAll: () => names.map((name) => ({ ...button(null, name), disabled: false })),
+    };
+    const ready = runInNewContext(expression, { document });
+    assert.equal(ready, true, `the wait did not recognise ${document.body.innerText}`);
+    return ready;
+  };
+  const mark = logMark();
+  await playManualStepsByKeyboard(activateByLabel, waitFor);
+  assert.deepEqual(pressed, ['Stand up', 'Take seat 1', label]);
+  assert.deepEqual(logSince(mark).record.at(-1), {
+    level: 'pass',
+    label: 'Private table: "Deal a hand", pressed with Enter, dealt a hand',
+    detail: '',
+  });
+});
 
 test('a narrowed run puts the skipped journeys in the Summary and the --json record', () => {
   const mark = logMark();

@@ -73,8 +73,8 @@ that scrolls sideways, and a root font size that ignores the reader's text size 
 layouts with doubled text. Those windows still hold content up to 768px wide, so the same pass also
 measures `LARGE_TEXT_PHONE_ROUTES` at 360px, the routes clean there today, with `hyphens: manual`
 injected so a local Chrome and CI's, which may have no hyphenation dictionary, measure the same page.
-Every route in `ROUTES` is on that list today. There are no exemptions; the machinery
-stays, and a rule a full pass never uses fails the gate. The run with none of `--routes`,
+Every route in `ROUTES`, including `/play?state=undealt`, is on that list today. There are no exemptions;
+the machinery stays, and a rule a full pass never uses fails the gate. The run with none of `--routes`,
 `--widths`, `--themes` or `--text-scale` is held to coverage floors of its own, which the summary
 prints. A narrowed run is held to floors scaled to its size, never zero.
 
@@ -114,7 +114,7 @@ nothing and `verify` did not list it, for one mechanical reason — it had no `-
 `docs/RUNBOOK.md` told a person to bring up a production build and an API by hand first. A gate that
 needs somebody to remember is not a gate. It now starts its own servers (web on **3464**, API on
 **3001** — the API port is not a free choice, see the script's header on the frozen `/api/*` rewrite)
-and reports its check count at the end of the run (169 on 2026-11-19; read it off the run).
+and reports its check count at the end of the run.
 
 `pnpm run test:ax` runs **three web apps** off one build, and the second and third are fixtures
 rather than duplication. 8.2 needs the WEB SERVER's own fetch to fail, so one runs on :3459 with

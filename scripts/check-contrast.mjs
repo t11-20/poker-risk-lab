@@ -565,12 +565,13 @@ function runPass(label, files, note) {
  * component tree with no database behind it, so this gate fails on a contrast defect and never
  * on Postgres being down.
  */
-const PAINTED_ROUTES = [
+export const PAINTED_ROUTES = [
   '/',
   '/learn',
   '/learn/pot-odds',
   // Its assumptions draw cards in prose (`CardText`) in both suit colours.
   '/learn/counting-outs',
+  '/play?state=undealt',
   '/play?state=decision',
   '/play?state=complete',
   '/lab',

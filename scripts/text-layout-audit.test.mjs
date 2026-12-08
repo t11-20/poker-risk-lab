@@ -10,6 +10,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { JOURNEYS } from './ax-tree-audit.mjs';
+import { PAINTED_ROUTES } from './check-contrast.mjs';
 import { nextPaintFrame, PAINT_SAMPLE } from './page-settle.mjs';
 import {
   AGE_GATE_PAGES,
@@ -1012,8 +1014,8 @@ describe('a word broken letter by letter', () => {
     const deadPieces = measurement([box({ broken: [{ text: 'Result', pieces: ['Result'] }] })]);
     assert.equal(findTextDefects(deadPieces, {}).counts.breakTests, 0);
     const problems = coverageFailures({
-      ...FULL_DEFAULT_RUN,
-      detector: { ...FULL_DEFAULT_RUN.detector, breakTests: 0 },
+      ...FULL_UNGATED_RUN,
+      detector: { ...FULL_UNGATED_RUN.detector, breakTests: 0 },
     });
     assert.match(problems.join('\n'), /only 0 words on two lines or more judged/u);
     // A torn word is reported once, and the words after it are still counted.
@@ -1260,14 +1262,14 @@ describe('an exemption above a text size, held to the clipper it names', () => {
   });
 });
 
-/** The tally of the default run (every route, both themes, five widths, 100% text) on 2026-11-26. */
-const FULL_DEFAULT_RUN = {
-  measurements: 210,
-  measurementsWanted: 210,
-  textBoxes: 39486,
-  detector: { ownBox: 39486, clipTests: 4280, frameTests: 28806, pairs: 33528, breakTests: 236 },
-  routesLoaded: 42,
-  routesWanted: 42,
+/** The 100% text pass of the 2026-12-08 sweep without gated age-check servers. */
+const FULL_UNGATED_RUN = {
+  measurements: 230,
+  measurementsWanted: 230,
+  textBoxes: 44098,
+  detector: { ownBox: 44098, clipTests: 4280, frameTests: 32194, pairs: 36520, breakTests: 224 },
+  routesLoaded: 46,
+  routesWanted: 46,
   usedExemptions: new Set(),
 };
 
@@ -1283,7 +1285,7 @@ const ONE_WIDTH_ONE_THEME = {
 };
 
 describe('a sweep of nothing is not a pass', () => {
-  const healthy = FULL_DEFAULT_RUN;
+  const healthy = FULL_UNGATED_RUN;
 
   it('a full sweep of this app clears every floor', () => {
     assert.deepEqual(coverageFailures(healthy), []);
@@ -1292,7 +1294,7 @@ describe('a sweep of nothing is not a pass', () => {
   it('the default run is held at least as hard as main held it, in both passes (REGRESSION)', () => {
     // verify passes --start, which is the run these floors were measured on.
     const passes = sweepPasses(parseArgs(['--start'], {}));
-    assert.deepEqual(passCoverageFailures(passes, [FULL_DEFAULT_RUN, LARGE_TEXT_RUN]), []);
+    assert.deepEqual(passCoverageFailures(passes, [FULL_UNGATED_RUN, LARGE_TEXT_RUN]), []);
     // 5% of the pairs and 20% of the clip and frame tests cleared the per-measurement rates.
     const thinned = (run, share) => ({
       ...run,
@@ -1304,16 +1306,16 @@ describe('a sweep of nothing is not a pass', () => {
       },
     });
     const problems = passCoverageFailures(passes, [
-      thinned(FULL_DEFAULT_RUN, 0.2),
+      thinned(FULL_UNGATED_RUN, 0.2),
       thinned(LARGE_TEXT_RUN, 0.2),
     ]);
     assert.equal(problems.length, 6, problems.join('\n'));
     assert.match(problems[0], /^100% text pass: only 856 text blocks .*clipping ancestor \(floor 2000 /u);
-    assert.match(problems.join('\n'), /100% text pass: only 1676 pairs .*\(floor 11939 /u);
+    assert.match(problems.join('\n'), /100% text pass: only 1826 pairs .*\(floor 12111 /u);
     // main's fixed floors for the full 100% sweep, before they were scaled.
     const main = { textBoxes: 5000, ownBox: 8000, clipTests: 2000, frameTests: 8000, pairs: 8000 };
     for (const [key, floor] of Object.entries(main)) {
-      const held = coverageChecks(FULL_DEFAULT_RUN, passes[0].floors).find((c) => c.key === key);
+      const held = coverageChecks(FULL_UNGATED_RUN, passes[0].floors).find((c) => c.key === key);
       assert.ok(
         held.floor >= floor,
         `${key} is held to ${String(held.floor)}, below main's ${String(floor)}`,
@@ -1356,7 +1358,7 @@ describe('a sweep of nothing is not a pass', () => {
     const problems = coverageFailures({ ...healthy, measurements: 2, textBoxes: 40 });
     assert.equal(problems.length, 2);
     for (const problem of problems) assert.match(problem, /a sweep of nothing is not a pass/u);
-    assert.match(problems[0], /only 2 of 210 page measurement/u);
+    assert.match(problems[0], /only 2 of 230 page measurement/u);
   });
 
   it('refuses a sweep that asked for nothing, or reports no matrix at all [empty subject: verdict]', () => {
@@ -1375,10 +1377,11 @@ describe('a sweep of nothing is not a pass', () => {
   });
 
   it('a run that measured less than it asked cannot lower its own floor', () => {
-    // Twelve of 210 pages measured, each one rich: the floors still follow the 210 asked for.
-    const short = { ...healthy, measurements: 12, textBoxes: 9000 };
+    // Twelve rich measurements still have to meet the floor based on the matrix asked for.
+    const short = { ...healthy, measurements: 12, textBoxes: 10000 };
     const problems = coverageFailures(short);
-    assert.match(problems[0], /only 12 of 210/u);
+    assert.match(problems[0], /only 12 of 230/u);
+    assert.match(problems[1], /floor 10350 for 230 measurement/u);
   });
 
   it('refuses a run where a detector examined nothing, even with pages measured', () => {
@@ -1417,7 +1420,7 @@ describe('a sweep of nothing is not a pass', () => {
   it('refuses a run where a route never loaded', () => {
     const problems = coverageFailures({ ...healthy, routesLoaded: 30 });
     assert.equal(problems.length, 1);
-    assert.match(problems[0], /12 route\(s\) never loaded/u);
+    assert.match(problems[0], /16 route\(s\) never loaded/u);
   });
 });
 
@@ -1458,6 +1461,17 @@ describe('the scope of the sweep', () => {
     assert.ok(ROUTES.includes('/play?state=decision'), 'the route the defect was on must be swept');
     assert.ok(ROUTES.includes('/play?state=complete'));
     assert.ok(ROUTES.length >= 12, `only ${String(ROUTES.length)} route(s) are swept`);
+  });
+
+  it('covers the undealt table in layout, painted contrast and the accessibility tree (REGRESSION)', () => {
+    const path = '/play?state=undealt';
+    assert.ok(ROUTES.includes(path), 'the undealt table is missing from layout');
+    assert.ok(LARGE_TEXT_PHONE_ROUTES.includes(path), 'the undealt table is missing at 360px and 200% text');
+    assert.ok(PAINTED_ROUTES.includes(path), 'the undealt table is missing from painted contrast');
+    const table = JOURNEYS.find(({ key }) => key === 'table');
+    const route = table?.routes.find((route) => route.path === path);
+    assert.ok(route, 'the undealt table is missing from the accessibility tree journey');
+    assert.ok(!route.cards && !route.interact, 'the undealt table has neither cards nor a decision');
   });
 
   it('the matrix is every combination, and a narrowed one is smaller', () => {
@@ -1573,31 +1587,31 @@ describe('a run that did not ask for the gated age check', () => {
   it('holds that run to the floors from before those cells existed, not the higher table', () => {
     const passes = sweepPasses(parseArgs([], {}));
     assert.deepEqual(passes[0].floors, {
-      textBoxes: 13650,
-      ownBox: 13650,
+      textBoxes: 13798,
+      ownBox: 13798,
       clipTests: 2000,
-      frameTests: 9900,
-      pairs: 11450,
+      frameTests: 9947,
+      pairs: 11622,
       breakTests: 78,
     });
     assert.deepEqual(passes[1].floors, {
-      textBoxes: 5300,
-      ownBox: 5300,
+      textBoxes: 5352,
+      ownBox: 5352,
       clipTests: 570,
-      frameTests: 3800,
-      pairs: 2150,
+      frameTests: 3811,
+      pairs: 2157,
       breakTests: 76,
     });
     const started = sweepPasses(parseArgs(['--start'], {}));
-    assert.equal(started[0].floors.pairs, 11939);
+    assert.equal(started[0].floors.pairs, 12111);
     assert.ok(passes[0].floors.pairs < started[0].floors.pairs);
     assert.equal(ageGateSkipLine(parseArgs(['--start'], {})), null);
   });
 
   it('scales the floors by the share of gated states the caller named', () => {
     // One state is the misread setting; two are the question and the refusal.
-    assert.equal(runFloors('main', 1).pairs, 11613);
-    assert.equal(runFloors('main', 2).pairs, 11776);
+    assert.equal(runFloors('main', 1).pairs, 11785);
+    assert.equal(runFloors('main', 2).pairs, 11948);
     assert.equal(runFloors('large-text', 1).clipTests, 570);
     assert.equal(runFloors('large-text', 2).breakTests, 80);
     for (const passId of ['main', 'large-text']) {
@@ -1662,15 +1676,14 @@ function originBlank(options) {
   );
 }
 
-// The large-text pass of the default run on 2026-11-26, before the assumption list stacked (224 break
-// tests after): ROUTES, light, 768, 1024 and 1440, and the twenty phone routes at 360, 200%, no hyphens.
+// The 200% text pass of the 2026-12-08 sweep without gated age-check servers.
 const LARGE_TEXT_RUN = {
-  measurements: 83,
-  measurementsWanted: 83,
-  textBoxes: 15227,
-  detector: { ownBox: 15227, clipTests: 1712, frameTests: 11036, pairs: 6457, breakTests: 228 },
-  routesLoaded: 41,
-  routesWanted: 41,
+  measurements: 92,
+  measurementsWanted: 92,
+  textBoxes: 17051,
+  detector: { ownBox: 17051, clipTests: 1712, frameTests: 12369, pairs: 6805, breakTests: 200 },
+  routesLoaded: 46,
+  routesWanted: 46,
 };
 
 describe('the large-text pass', () => {
@@ -1707,7 +1720,7 @@ describe('the large-text pass', () => {
       AGE_GATE_PAGES.map((page) => page.state),
     );
     assert.ok(phone.every((cell) => cell.theme === 'light' && cell.scale === 2));
-    // Every route clean at 360px and 200% text with hyphenation off, the API down, on 2026-11-26.
+    // Every route has to fit at 360px and 200% text with hyphenation off.
     for (const route of [
       '/',
       '/learn',
@@ -1715,6 +1728,7 @@ describe('the large-text pass', () => {
       '/learn/counting-outs',
       '/learn/glossary',
       '/play',
+      '/play?state=undealt',
       '/play?state=decision',
       '/play?state=complete',
       '/lab',
@@ -1811,10 +1825,10 @@ describe('the large-text pass', () => {
   it('cannot borrow coverage from the 100% pass (REGRESSION)', () => {
     const passes = sweepPasses(parseArgs(['--start'], {}));
     const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 0 } };
-    const problems = passCoverageFailures(passes, [FULL_DEFAULT_RUN, unclipped]);
+    const problems = passCoverageFailures(passes, [FULL_UNGATED_RUN, unclipped]);
     assert.equal(problems.length, 1, '4,280 clip tests at 100% must not cover a pass with none');
-    assert.match(problems[0], /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 571 for 83 /u);
-    assert.deepEqual(passCoverageFailures(passes, [FULL_DEFAULT_RUN, LARGE_TEXT_RUN]), []);
+    assert.match(problems[0], /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 571 for 92 /u);
+    assert.deepEqual(passCoverageFailures(passes, [FULL_UNGATED_RUN, LARGE_TEXT_RUN]), []);
   });
 
   it('is a large size Chrome can set, in a theme and widths the audit knows', () => {
@@ -1830,9 +1844,9 @@ describe('the large-text pass', () => {
     const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 100 } };
     assert.match(
       coverageFailures(unclipped, floors)[0],
-      /only 100 text blocks .*clipping ancestor \(floor 571 for 83 /u,
+      /only 100 text blocks .*clipping ancestor \(floor 571 for 92 /u,
     );
-    assert.match(coverageFailures(unclipped)[0], /\(floor 332 for 83 /u, 'the same cells, narrowed');
+    assert.match(coverageFailures(unclipped)[0], /\(floor 368 for 92 /u, 'the same cells, narrowed');
   });
 });
 

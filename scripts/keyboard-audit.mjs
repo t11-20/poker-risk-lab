@@ -27,6 +27,7 @@ import {
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { settledPaintSource } from './page-settle.mjs';
+import { DEAL_CONTROL, MANUAL_CONTROLS, tableControlExpression } from './table-controls.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -2020,10 +2021,7 @@ async function playOneHandByKeyboard(page) {
   }
   ok('Private table: "Deal me in" reached and activated by keyboard');
 
-  const liveSocket = await waitFor(
-    '/Take seat|Deal the next hand|Stand up/.test(document.body.innerText)',
-    25,
-  );
+  const liveSocket = await waitFor(tableControlExpression(MANUAL_CONTROLS), 25);
   if (!liveSocket) {
     unproven('Private table', 'the socket did not go live within 25s; the rest of this journey is unproven');
     return;
@@ -2142,11 +2140,9 @@ async function playOneHandByKeyboard(page) {
 
 // Stand up, sit back and deal, proven between hands because "Deal me in" does all three for the
 // first hand. Each run opens a fresh Legends match, so the dealt hand is left to the turn timer.
-async function playManualStepsByKeyboard(activateByLabel, waitFor) {
-  const between = await waitFor(
-    `[...document.querySelectorAll('button')].some((b) => /^Deal the next hand$/.test(b.textContent.trim()) && !b.disabled)`,
-    90,
-  );
+export async function playManualStepsByKeyboard(activateByLabel, waitFor) {
+  const enabledDeal = tableControlExpression([DEAL_CONTROL], { enabled: true });
+  const between = await waitFor(enabledDeal, 90);
   if (!between) {
     unproven(
       'Private table',
@@ -2170,16 +2166,15 @@ async function playManualStepsByKeyboard(activateByLabel, waitFor) {
   }
   ok(`Private table: "${seated.name.trim()}" reached and activated by keyboard`);
 
-  await waitFor('/Deal the next hand/.test(document.body.innerText)', 20);
-  const dealt = await activateByLabel(/^deal the next hand$/i);
+  await waitFor(enabledDeal, 20);
+  const dealt = await activateByLabel(DEAL_CONTROL);
   if (!dealt.activated) {
-    bad('Private table: manual steps', 'could not reach and activate "Deal the next hand" by keyboard');
+    bad('Private table: manual steps', 'could not reach and activate the deal control by keyboard');
     return;
   }
   const started = await waitFor('/A hand is in progress/.test(document.body.innerText)', 20);
-  if (started) ok('Private table: "Deal the next hand", pressed with Enter, dealt a hand');
-  else
-    bad('Private table: manual steps', '"Deal the next hand" was activated by keyboard and no hand started');
+  if (started) ok(`Private table: "${dealt.name}", pressed with Enter, dealt a hand`);
+  else bad('Private table: manual steps', `"${dealt.name}" was activated by keyboard and no hand started`);
 }
 
 /** Paths in `filter` (comma-separated) select routes; null keeps all of them and an empty filter none. */
@@ -2240,6 +2235,7 @@ export const ROUTES = [
   },
   // Before anybody sits there is nothing to decide. `playOneHandByKeyboard` covers the seated case.
   { title: 'Poker table (live)', path: '/play', extra: checkPokerActions, actionControls: 'until-seated' },
+  { title: 'Poker table (undealt)', path: '/play?state=undealt', extra: checkDisclosures },
   { title: 'Poker table (hand complete)', path: '/play?state=complete', extra: checkCardText },
   { title: 'Hand review', path: '/review', extra: checkDisclosures },
   { title: 'Your record', path: '/record' },
