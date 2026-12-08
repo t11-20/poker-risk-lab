@@ -99,7 +99,7 @@ export function AgeGate(props: AgeGateProps): ReactElement {
             wagering of any kind in them. <Link href="/learn">Start reading</Link>, or read{' '}
             <Link href={LEGAL_PATHS.responsibleUse}>what this product is for</Link>.
           </p>
-          <p className="prl-prose">
+          <p className="prl-btn-row">
             <Link className="prl-gate__link" href={reconsiderHref(returnPath)}>
               Go back to the question
             </Link>
