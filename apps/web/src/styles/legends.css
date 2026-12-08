@@ -332,10 +332,17 @@
 
 /**
  * A hyphenated compound stays on one line, so a name breaks between words and never at "Read- / Based".
- * From 360px: at 320 "Fundamentals-First" (177px) is wider than a card's name (174px).
+ * Measured on "Fundamentals-First": a compare column's wide face is 177px in a 182px name at 328px, and a
+ * card's condensed face 122px in 234px at 284px (136px in 174px at 320).
  */
-@media (min-width: 22.5em) {
+@media (min-width: 20.5em) {
   .prl-legend-compound {
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 17.75em) {
+  .prl-legend-card .prl-legend-compound {
     white-space: nowrap;
   }
 }

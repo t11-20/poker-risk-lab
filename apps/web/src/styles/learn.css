@@ -1372,11 +1372,6 @@
   margin: 0;
 }
 
-/* Capped at the measure plus its padding: full width it drew a 1000px box around 470px of text. */
-.prl-learn-glossary .prl-empty {
-  max-inline-size: calc(var(--prl-measure) + 2 * var(--prl-space-9));
-}
-
 /* The paragraph's own margin left the box 49px below its text and 33px above. */
 .prl-learn-glossary .prl-empty > p {
   margin: 0;

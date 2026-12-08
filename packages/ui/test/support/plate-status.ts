@@ -4,7 +4,7 @@ export interface StatusText {
   readonly spoken: string;
 }
 
-/** A net line is drawn text then visually hidden words; any other markup inside a status line is a bug here. */
+/** A net line is drawn text then visually hidden words; any other markup in a status line is a bug. */
 export function statusText(inner: string): StatusText {
   const net = /^([^<]+)<span class="prl-visually-hidden">([^<]*)<\/span>$/u.exec(inner);
   if (net !== null) return { shown: net[1] ?? '', spoken: `${net[1] ?? ''}${net[2] ?? ''}` };

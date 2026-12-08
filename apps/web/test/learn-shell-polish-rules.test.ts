@@ -599,12 +599,9 @@ describe('the glossary with nothing matching', () => {
     assert.match(browser, /id="glossary-search"\s*ref=\{search\}/u);
   });
 
-  it('caps the box near its text and lets no paragraph margin unbalance it', () => {
-    assert.match(
-      rule(learnCss, '.prl-learn-glossary .prl-empty'),
-      /max-inline-size: calc\(var\(--prl-measure\) \+ 2 \* var\(--prl-space-9\)\);/u,
-    );
+  it('lets no paragraph margin unbalance the box, and leaves its cap to `.prl-empty`', () => {
     assert.match(rule(learnCss, '.prl-learn-glossary .prl-empty > p'), /margin: 0;/u);
+    assert.doesNotMatch(learnCss, /\.prl-empty \{[^}]*max-(?:inline-size|width)/u);
   });
 });
 

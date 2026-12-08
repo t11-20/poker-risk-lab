@@ -1,5 +1,6 @@
 'use client';
 
+import { METHOD_CHIP } from '@prl/ui';
 import { type ReactElement, useEffect, useRef } from 'react';
 import { spotGlance, trackGlanceHeight } from '../lib/spot-glance.ts';
 import type { ReportState } from '../lib/use-spot-report.ts';
@@ -21,8 +22,25 @@ export function NumbersGlance({ state }: { readonly state: ReportState }): React
         {glance.figures.map((figure) => (
           <span className="prl-spot-editor__glance-figure" key={figure.label}>
             {figure.label}
+            {figure.method === undefined ? null : (
+              <>
+                {' '}
+                <span className="prl-spot-editor__glance-method" aria-hidden="true">
+                  {METHOD_CHIP[figure.method].glyph}
+                </span>
+              </>
+            )}
             {figure.value === '' ? null : (
               <span className="prl-spot-editor__glance-value">{` ${figure.value}`}</span>
+            )}
+            {figure.interval === undefined ? null : (
+              <span className="prl-spot-editor__glance-interval">
+                {' '}
+                <span>{figure.interval}</span>
+              </span>
+            )}
+            {figure.method === undefined ? null : (
+              <span className="prl-visually-hidden">{`, ${METHOD_CHIP[figure.method].label}`}</span>
             )}
           </span>
         ))}

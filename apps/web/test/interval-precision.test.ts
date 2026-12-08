@@ -52,7 +52,9 @@ const plain = (html: string): string =>
     .replace(/\s+/gu, ' ');
 
 const HALF_WIDTH_BEFORE = /(?:±|<=|≤) ?$|\binterval (?:is|of) ±? ?$/u;
-const HALF_WIDTH_AFTER = /^(?:-point interval| points? (?:wide|either side))/u;
+const HALF_WIDTH_AFTER = /^ points? either side/u;
+/** A half-width read as a width: "a 1.00-point interval" or "1.10 points wide" is a band of 2.00 or 2.20. */
+const WIDTH_AFTER = /^(?:-point interval| points? wide)/u;
 const OTHER_BEFORE = /(?:[+−-]|\bby |\bturns on |\bno change, )$/u;
 const OTHER_AFTER = /^ points? (?:short|under|over|above|below|surplus|deficit)\b/u;
 
@@ -68,6 +70,8 @@ function halfWidths(text: string): string[] {
       .slice(match.index + match[0].length)
       .replace(/^ percentage/u, '')
       .slice(0, 30);
+    if (WIDTH_AFTER.test(after))
+      assert.fail(`"${match[0]}${after}" states a half-width as the interval's width`);
     if (HALF_WIDTH_BEFORE.test(before) || HALF_WIDTH_AFTER.test(after)) found.push(match[1] ?? '');
     else if (!(OTHER_BEFORE.test(before) || OTHER_AFTER.test(after)))
       assert.fail(`"${before}${match[0]}${after}" is neither a half-width nor a known margin`);

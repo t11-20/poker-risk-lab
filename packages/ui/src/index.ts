@@ -81,7 +81,7 @@ export { Seat, type SeatProps, type SeatSlot, seatSlot } from './components/Seat
 export { StatTile, type StatTileProps, type StatTone } from './components/StatTile.tsx';
 export { Tip, type TipProps } from './components/Tip.tsx';
 export { type TurnClock, TurnTimer, type TurnTimerProps } from './components/TurnTimer.tsx';
-export { UncertaintyNote, type UncertaintyNoteProps } from './components/UncertaintyNote.tsx';
+export { METHOD_CHIP, UncertaintyNote, type UncertaintyNoteProps } from './components/UncertaintyNote.tsx';
 export { UNITS_EXPLANATION, UnitsBadge, type UnitsBadgeProps } from './components/UnitsBadge.tsx';
 export { cx, type StyleWithVars } from './cx.ts';
 export { useChangeWatch, useFocusOnChange } from './focus-on-change.ts';

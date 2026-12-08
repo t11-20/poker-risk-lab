@@ -1,5 +1,6 @@
 import type { CoachReport } from '@prl/contracts';
-import { NOT_A_PROBABILITY, percentFigure } from '@prl/ui/probability';
+import { formatHalfWidth } from '@prl/ui/format';
+import { isProbabilityPoints, NOT_A_PROBABILITY, percentFigure } from '@prl/ui/probability';
 import type { ReportState } from './use-spot-report.ts';
 
 export function statusText(state: ReportState): string {
@@ -10,8 +11,16 @@ export function statusText(state: ReportState): string {
 }
 
 /** The headline the editor keeps in view: the panel's equity and break-even figures, and its state. */
+export interface GlanceFigure {
+  readonly label: string;
+  readonly value: string;
+  /** On the equity only: a percentage with no method is a bug (design system §6.2). */
+  readonly method?: CoachReport['equity']['method'];
+  readonly interval?: string;
+}
+
 export interface SpotGlance {
-  readonly figures: readonly { readonly label: string; readonly value: string }[];
+  readonly figures: readonly GlanceFigure[];
   readonly state: string;
 }
 
@@ -21,8 +30,21 @@ function percent(fraction: number): string {
   return figure === null ? NOT_A_PROBABILITY : `${figure}%`;
 }
 
+/** The half-width `CoachPanel` prints beside the equity, by its rule: none unless it is in points. */
+function intervalOf(report: CoachReport): string | undefined {
+  const reported =
+    report.equity.confidenceHalfWidthPoints ?? report.uncertainty.confidenceInterval?.halfWidthPoints ?? null;
+  return reported !== null && isProbabilityPoints(reported) ? formatHalfWidth(reported) : undefined;
+}
+
 function figuresOf(report: CoachReport): SpotGlance['figures'] {
-  const equity = { label: 'Equity', value: percent(report.equity.heroEquity) };
+  const interval = intervalOf(report);
+  const equity: GlanceFigure = {
+    label: 'Equity',
+    value: percent(report.equity.heroEquity),
+    method: report.equity.method,
+    ...(interval === undefined ? {} : { interval }),
+  };
   // `oddsRatio` is null only when the call is free, which the panel also words instead of pricing.
   if (report.potOdds.oddsRatio === null) return [equity, { label: 'Nothing to call', value: '' }];
   return [equity, { label: 'Break-even', value: percent(report.potOdds.breakEvenEquity) }];

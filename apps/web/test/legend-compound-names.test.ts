@@ -1,6 +1,6 @@
 /**
  * A profile name must not break at a compound's hyphen ("Foundational Read- / Based Player"), which reads
- * as a typo. Each compound is kept on one line, from 360px (22.5em) up only.
+ * as a typo. Each compound is kept on one line from the width where its face fits.
  */
 
 import assert from 'node:assert/strict';
@@ -45,11 +45,20 @@ describe('hyphenated profile names', () => {
     }
   });
 
-  it('keeps a compound on one line from 22.5em, not below, where it is wider than a card (REGRESSION)', () => {
-    const nowrap =
-      /@media \(min-width: 22\.5em\) \{\s*\.prl-legend-compound \{\s*white-space: nowrap;\s*\}\s*\}/u;
-    assert.match(css, nowrap);
-    assert.equal([...css.matchAll(/\.prl-legend-compound \{/gu)].length, 1, 'a second compound rule');
+  it('keeps a compound on one line only where its face fits: 20.5em, or 17.75em condensed in a card', () => {
+    const nowrap = (width: string, selector: string): RegExp =>
+      new RegExp(
+        `@media \\(min-width: ${width.replace('.', '\\.')}em\\) \\{\\s*${selector.replaceAll('.', '\\.')} \\{\\s*white-space: nowrap;\\s*\\}\\s*\\}`,
+        'u',
+      );
+    assert.match(css, nowrap('20.5', '.prl-legend-compound'));
+    assert.match(css, nowrap('17.75', '.prl-legend-card .prl-legend-compound'));
+    assert.equal([...css.matchAll(/\.prl-legend-compound \{/gu)].length, 2, 'a third compound rule');
+    assert.match(
+      /\n\.prl-legend-card \.prl-legend-identity__archetype \{([^}]*)\}/u.exec(css)?.[1] ?? '',
+      /font-stretch: var\(--prl-stretch-display\);/u,
+      'the card breakpoint was measured in the condensed face',
+    );
     assert.match(
       /\n\.prl-legend-identity__archetype \{([^}]*)\}/u.exec(css)?.[1] ?? '',
       /text-wrap: balance;/u,

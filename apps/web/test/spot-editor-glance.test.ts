@@ -18,9 +18,19 @@ const strip = readFileSync(join(SRC, 'components', 'NumbersGlance.tsx'), 'utf8')
 const css = readFileSync(join(SRC, 'styles', 'spot-editor.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
 const nav = readFileSync(join(SRC, 'styles', 'nav.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
 
-function report(heroEquity: number, breakEvenEquity: number, oddsRatio: number | null): CoachReport {
+function report(
+  heroEquity: number,
+  breakEvenEquity: number,
+  oddsRatio: number | null,
+  halfWidthPoints: number | null = null,
+): CoachReport {
   return {
-    equity: { heroEquity },
+    equity: {
+      heroEquity,
+      method: halfWidthPoints === null ? 'exact-enumeration' : 'monte-carlo',
+      confidenceHalfWidthPoints: halfWidthPoints,
+    },
+    uncertainty: { confidenceInterval: null },
     potOdds: { breakEvenEquity, oddsRatio },
   } as unknown as CoachReport;
 }
@@ -29,11 +39,23 @@ describe('the figures kept in view', () => {
   it('shows the panel’s equity and break-even, and says the numbers are current', () => {
     assert.deepEqual(spotGlance({ kind: 'ready', report: report(0.2843, 0.4, 1.5), ms: 12 }), {
       figures: [
-        { label: 'Equity', value: '28.4%' },
+        { label: 'Equity', value: '28.4%', method: 'exact-enumeration' },
         { label: 'Break-even', value: '40.0%' },
       ],
       state: 'Up to date',
     });
+  });
+
+  it('names the equity’s method, and gives a sampled one its half-width unless it is not in points', () => {
+    const sampled = spotGlance({ kind: 'ready', report: report(0.2843, 0.4, 1.5, 1.9427), ms: 1 });
+    assert.deepEqual(sampled.figures[0], {
+      label: 'Equity',
+      value: '28.4%',
+      method: 'monte-carlo',
+      interval: '± 1.94 points',
+    });
+    const refused = spotGlance({ kind: 'ready', report: report(0.2843, 0.4, 1.5, 160), ms: 1 });
+    assert.deepEqual(refused.figures[0], { label: 'Equity', value: '28.4%', method: 'monte-carlo' });
   });
 
   it('keeps the last figures while a new answer is worked out, marked as updating', () => {
@@ -70,6 +92,21 @@ describe('where the figures sit', () => {
     assert.match(editor, /<div className="prl-spot-editor__inputs">\s*<NumbersGlance state=\{report\} \/>/u);
     assert.match(editor, /<section\s+className="prl-spot-editor__result"\s+id=\{NUMBERS_ID\}/u);
     assert.match(strip, /href=\{`#\$\{NUMBERS_ID\}`\}/u);
+  });
+
+  it('lets a sampled interval wrap onto its own line, whole, while the rest of a figure never wraps', () => {
+    const rule = (selector: string): string =>
+      new RegExp(`\\n${selector.replaceAll('.', '\\.')} \\{([^}]*)\\}`, 'u').exec(css)?.[1] ?? '';
+    assert.match(
+      rule('.prl-spot-editor__glance-figure,\n.prl-spot-editor__glance-state'),
+      /white-space: nowrap;/u,
+    );
+    assert.match(rule('.prl-spot-editor__glance-interval'), /white-space: normal;/u);
+    assert.match(rule('.prl-spot-editor__glance-interval > span'), /white-space: nowrap;/u);
+    assert.match(
+      strip,
+      /<span className="prl-spot-editor__glance-interval">\s*\{' '\}\s*<span>\{figure\.interval\}/u,
+    );
   });
 
   it('sticks under the one-row header on an opaque ground, from 20em only (REGRESSION)', () => {

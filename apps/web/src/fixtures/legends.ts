@@ -1831,7 +1831,7 @@ const COMPARE_ANALYSIS: CoachReport = {
   uncertainty: {
     method: 'monte-carlo',
     summary:
-      'Equity is sampled over 12,000 run-outs against the assumed betting range, with a 1.00-point interval. The ' +
+      'Equity is sampled over 12,000 run-outs against the assumed betting range, with an interval of ± 1.00 points. The ' +
       'fold-equity assumption is not sampled at all — it is an assumption, and it moves the raise more than the ' +
       'sampling error moves anything.',
     confidenceInterval: { level: 0.95, halfWidthPoints: 1 },
