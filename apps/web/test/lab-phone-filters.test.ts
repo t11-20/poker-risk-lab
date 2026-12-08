@@ -77,7 +77,7 @@ describe('lab filters on a phone', () => {
     assert.match(filters, /label="Topic"[\s\S]*?label="Difficulty"[\s\S]*?label="Street"/u);
   });
 
-  /* Two-up from 600 to 1279 left Street alone under Topic with the right half of the row empty. */
+  /* Two-up from 600 to 1279, a Topic beside nothing would leave Street alone on the next row. */
   it('spans Topic while the row is two-up, and not once it is three-up (REGRESSION)', () => {
     assert.match(
       rule(mediaBlock('min-width: 37.5em'), '.prl-lab-filters__row'),

@@ -53,8 +53,8 @@
 }
 
 /**
- * The headline figures over the inputs. Below 64rem the Numbers were 4,700px under them at 834, and at
- * 1440 the equity left the screen once Opponents was in view. Opaque with the 3:1 edge, as it sticks.
+ * The headline figures, kept in view over the inputs while they scroll. Opaque, with the 3:1 edge, because
+ * the inputs pass under it.
  */
 .prl-spot-editor__glance {
   display: flex;

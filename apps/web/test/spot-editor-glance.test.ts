@@ -1,7 +1,6 @@
 /**
- * The spot editor keeps its headline figures in view while the inputs scroll. Below 64rem the Numbers
- * heading sat at y=4,733 at 834px and y=6,688 at 390px, and at 1440 the equity tile left the screen once
- * Opponents was in view, so a change and what it did were never on one screen.
+ * The spot editor keeps its headline figures in view while the inputs scroll, so a change and what it
+ * did are on one screen. Below 64rem the Numbers start about 4,700px under the inputs at 834.
  */
 
 import assert from 'node:assert/strict';

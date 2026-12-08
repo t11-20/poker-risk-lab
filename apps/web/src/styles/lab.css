@@ -466,7 +466,7 @@
 
 /*
  * Topic, the first field, takes its own row while the row is two-up: its longest option is 187px against
- * 136px of half column at 390, and from 600 Street sat alone under it. Before the reset below 380.
+ * 136px of half column at 390. Before the reset below 380, which has equal specificity.
  */
 @media (width < 80em) {
   .prl-lab-filters__field:first-child {

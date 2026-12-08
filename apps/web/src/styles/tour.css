@@ -291,7 +291,7 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   cursor: pointer;
 }
 
-/* The outline on the part being shown. One rule per step, keyed on an attribute of the root. The Lab
+/* The outline on the part being shown, one rule per step keyed on an attribute of the root. The Lab
    list runs thousands of pixels, so its first row of cards is marked instead of its edge. */
 
 :root[data-tour-showing="pick-scenario"] [data-tour="pick-scenario"] > :nth-child(-n + 3),

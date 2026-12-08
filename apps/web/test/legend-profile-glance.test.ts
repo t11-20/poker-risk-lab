@@ -1,7 +1,6 @@
 /**
- * The profile's glance and the three short sections after it. At 1440 the radar sat alone at the left
- * with ~860px empty beside it and its 01-16 markers had no key in sight, and three two-bullet sections
- * were stacked in one column for ~1,300px of scroll.
+ * The profile's radar, with a key to its 01-16 markers in sight of them, and the three short sections
+ * after it set side by side where a column still holds a readable line.
  */
 
 import assert from 'node:assert/strict';

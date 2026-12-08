@@ -1,6 +1,6 @@
 /**
- * Profile names that hold a hyphenated compound broke inside it at 1440 ("Foundational Read- / Based
- * Player"), which reads as a typo. Each compound is kept on one line, from 360px (22.5em) up only.
+ * A profile name must not break at a compound's hyphen ("Foundational Read- / Based Player"), which reads
+ * as a typo. Each compound is kept on one line, from 360px (22.5em) up only.
  */
 
 import assert from 'node:assert/strict';

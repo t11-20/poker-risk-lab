@@ -1213,14 +1213,16 @@ async function auditStickyBarOcclusion(page) {
 }
 
 /**
- * Default motion on purpose: under `scroll-behavior: smooth` Chrome's focus scroll ignored the inputs'
- * scroll margin and parked an opponent's Name under the editor's sticky glance, while reduced motion did not.
+ * Default motion on purpose: Chrome's smooth focus scroll ignores a control's scroll margin, so only this
+ * mode shows a field parked under the spot editor's sticky glance.
  */
 export const SPOT_GLANCE_CELLS = [
   { width: 1024, textScale: 1 },
   { width: 1440, textScale: 1 },
   { width: 768, textScale: 2 },
 ];
+
+const EDGES = { header: '.prl-shell__header', glance: '.prl-spot-editor__glance' };
 
 /** Shift+Tab from each opponent's Stack back to its Name, which starts just under the header or the strip. */
 export async function auditSpotGlanceOcclusion(page) {
@@ -1250,7 +1252,7 @@ export async function auditSpotGlanceOcclusion(page) {
           };
         })()`,
       );
-      // Under reduced motion this journey passed on the broken stylesheet, so it refuses to run there.
+      // Under reduced motion this journey passes on the broken stylesheet, so it refuses to run there.
       if (setup.behavior !== 'smooth' || !setup.glance || setup.seats === 0) {
         bad(`Spot glance: ${cell}`, `nothing to prove: ${JSON.stringify(setup)}`);
         continue;
@@ -1259,14 +1261,15 @@ export async function auditSpotGlanceOcclusion(page) {
       const offenders = [];
       let stops = 0;
       for (let seat = 0; seat < setup.seats; seat += 1) {
-        for (const under of ['header', 'glance']) {
+        for (const under of Object.keys(EDGES)) {
           const placed = await page.evaluate(
             `(() => {
               const [name, stack] = document.querySelectorAll('.prl-spot-editor__opponent')[${seat}]
                 .querySelectorAll('input');
-              const edge = document.querySelector(${JSON.stringify(under === 'header' ? '.prl-shell__header' : '.prl-spot-editor__glance')});
+              const edge = document.querySelector(${JSON.stringify(EDGES[under])});
               const top = edge.getBoundingClientRect().bottom - 18;
-              window.scrollTo({ top: window.scrollY + name.getBoundingClientRect().top - top, behavior: 'instant' });
+              const by = name.getBoundingClientRect().top - top;
+              window.scrollTo({ top: window.scrollY + by, behavior: 'instant' });
               stack.focus({ preventScroll: true });
               window.__prlName = name;
               return document.activeElement === stack;
