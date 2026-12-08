@@ -68,8 +68,10 @@ function halfColumnTextRoom(width: number): number {
 describe('the Lab filters on a phone', () => {
   const pairedFrom = 23.75 * 16;
 
-  it('reads the stack breakpoint this test assumes', () => {
+  it('reads the stack breakpoint and the drawn caret this test assumes', () => {
     assert.match(lab, /@media \(width < 23\.75em\)/u);
+    // The platform arrow takes room beyond the padding, so the arithmetic holds only without it.
+    assert.equal(declared(components, '.prl-select', 'appearance'), 'none');
   });
 
   for (const width of [pairedFrom, 390, 414]) {
