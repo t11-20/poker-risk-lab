@@ -6,7 +6,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { scenarios } from '@prl/content';
+import { createElement, type ReactElement } from 'react';
 import { declarationsOf, evaluateCss, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import { importPage, markup } from './page-render.ts';
 
 const read = (path: string): string =>
   readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -18,8 +21,45 @@ const tokens = new Map([
 ]);
 const lab = read('../src/styles/lab.css');
 
-/** Text widths in Archivo at 16px, measured in Chrome on 2026-12-08 with a span in the select's font. */
-const DEFAULTS = { 'Every level (36)': 109.9, 'Every street (36)': 117.5 } as const;
+const { ScenarioFilters } = await importPage<{ ScenarioFilters(props: object): ReactElement }>(
+  '../src/components/ScenarioFilters.tsx',
+);
+
+/**
+ * Archivo at 16px in the select's font, measured in Chrome on 2026-12-08. Its digits are tabular, and a
+ * label measured whole came within 0.05px of its prefix plus its digits, so a longer count is priced too.
+ */
+const PREFIX_WIDTH = new Map([
+  ['Every level ()', 91.75],
+  ['Every street ()', 99.36],
+]);
+const DIGIT_WIDTH = 9.11;
+
+/** The two half-column defaults as the Lab renders them over the full catalog the API serves. */
+function halfColumnDefaults(): Map<string, number> {
+  const total = scenarios().length;
+  const html = markup(
+    createElement(ScenarioFilters, {
+      topics: [],
+      difficulties: [],
+      streets: [],
+      selected: { topic: 'any', difficulty: 'any', street: 'any' },
+      matching: total,
+      totalAvailable: total,
+      anyCounts: { topic: total, difficulty: total, street: total },
+      action: '/lab',
+    }),
+  );
+  const needs = new Map<string, number>();
+  for (const id of ['prl-filter-difficulty', 'prl-filter-street']) {
+    const label = new RegExp(`id="${id}"[^>]*>\\s*<option[^>]*>([^<]*)</option>`, 'u').exec(html)?.[1];
+    assert.ok(label !== undefined, `#${id} renders no default option`);
+    const prefix = PREFIX_WIDTH.get(label.replace(/\d+/gu, ''));
+    assert.ok(prefix !== undefined, `"${label}" was never measured`);
+    needs.set(label, prefix + (label.match(/\d/gu) ?? []).length * DIGIT_WIDTH);
+  }
+  return needs;
+}
 
 function declared(sheet: string, selector: string, property: string): string {
   const value = declarationsOf(sheet, selector).get(property);
@@ -77,7 +117,7 @@ describe('the Lab filters on a phone', () => {
   for (const width of [pairedFrom, 390, 414]) {
     it(`fits each half-column default at ${width}px`, () => {
       const room = halfColumnTextRoom(width);
-      for (const [text, needs] of Object.entries(DEFAULTS)) {
+      for (const [text, needs] of halfColumnDefaults()) {
         assert.ok(room >= needs, `"${text}" needs ${needs}px and has ${room.toFixed(1)}px at ${width}`);
       }
     });
