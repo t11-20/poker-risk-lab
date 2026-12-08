@@ -89,6 +89,16 @@
   font-weight: var(--prl-weight-semibold);
 }
 
+/* The Coach chip's glyph, in its face; the method's name is in visually hidden text after the figure. */
+.prl-spot-editor__glance-method {
+  font-family: var(--prl-font-mono);
+}
+
+.prl-spot-editor__glance-interval {
+  color: var(--prl-text-muted);
+  font-size: var(--prl-type-label);
+}
+
 /* The last answer, shown while the next is worked out, so it is not drawn as current. */
 .prl-spot-editor__glance-figures[data-state="working"] .prl-spot-editor__glance-value {
   color: var(--prl-text-secondary);

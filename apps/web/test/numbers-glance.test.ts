@@ -28,11 +28,21 @@ function reportFor(id: string): CoachReport {
 
 const PRICED = reportFor('fl-same-cards-under-the-gun');
 const FREE = reportFor('fl-big-blind-option-limped-pot');
+const EXACT = reportFor('fl-gutshot-facing-turn-bet');
+assert.equal(PRICED.equity.method, 'monte-carlo', 'the priced spot is no longer sampled');
+assert.equal(EXACT.equity.method, 'exact-enumeration', 'the exact spot is now sampled');
 assert.notEqual(PRICED.potOdds.oddsRatio, null, 'the priced spot now has nothing to call');
 assert.equal(FREE.potOdds.oddsRatio, null, 'the free spot now has a price');
 
+interface Method {
+  readonly glyph: string | null;
+  readonly name: string | null;
+  readonly interval: string | null;
+}
+
 interface Glance {
   readonly figures: readonly (readonly [string, string | null])[];
+  readonly equity: Method;
   readonly state: string | null;
   readonly kind: string | null;
   readonly html: string;
@@ -40,13 +50,21 @@ interface Glance {
 
 function glance(state: ReportState): Glance {
   const html = markup(createElement(NumbersGlance, { state }));
-  const figures = [
-    ...html.matchAll(
-      /<span class="prl-spot-editor__glance-figure">([^<]*)(?:<span class="prl-spot-editor__glance-value"> ([^<]*)<\/span>)?<\/span>/gu,
-    ),
-  ].map((match) => [match[1] ?? '', match[2] ?? null] as const);
+  const chunks = html.split('<span class="prl-spot-editor__glance-figure">').slice(1);
+  const inner = (chunk: string, name: string): string | null =>
+    new RegExp(`<span class="prl-spot-editor__glance-${name}"[^>]*> ?([^<]*)</span>`, 'u').exec(chunk)?.[1] ??
+    null;
+  const figures = chunks.map(
+    (chunk) => [(/^[^<]*/u.exec(chunk)?.[0] ?? '').trim(), inner(chunk, 'value')] as const,
+  );
+  const equity = chunks[0] ?? '';
   return {
     figures,
+    equity: {
+      glyph: inner(equity, 'method'),
+      name: /<span class="prl-visually-hidden">, ([^<]*)<\/span>/u.exec(equity)?.[1] ?? null,
+      interval: inner(equity, 'interval'),
+    },
     state: /<span class="prl-spot-editor__glance-state">([^<]*)<\/span>/u.exec(html)?.[1] ?? null,
     kind: /data-state="([^"]*)"/u.exec(html)?.[1] ?? null,
     html,
@@ -66,7 +84,36 @@ function panelFigure(report: CoachReport, label: string): string {
   return `${figure[1]}${figure[2]}`;
 }
 
+/** The method chip and the interval the panel draws beside its equity. */
+function panelMethod(report: CoachReport): Method {
+  const html = markup(createElement(CoachPanel, { report, title: 'The analysis' }));
+  const chip =
+    /<span class="prl-chip prl-coach__method"[^>]*><span class="prl-chip__glyph" aria-hidden="true">([^<]*)<\/span>([^<]*)<\/span>/u.exec(
+      html,
+    );
+  assert.ok(chip !== null, 'the panel has no method chip');
+  const after = html.slice(html.indexOf('>Your share of the pot</span>'));
+  const figure =
+    /<span class="prl-metric__figure">(?:<span class="prl-metric__(?:value|unit|interval)[^>]*>[^<]*<\/span>)*/u.exec(
+      after,
+    )?.[0] ?? '';
+  const interval = /<span class="prl-metric__interval[^>]*>([^<]*)<\/span>/u.exec(figure)?.[1] ?? null;
+  return { glyph: chip[1] ?? null, name: chip[2] ?? null, interval };
+}
+
 describe('the glance as rendered', () => {
+  for (const [name, report] of [
+    ['a sampled', PRICED],
+    ['an exact', EXACT],
+  ] as const) {
+    it(`names ${name} equity's method and interval as the panel does (REGRESSION)`, () => {
+      const shown = glance({ kind: 'ready', report, ms: 1 });
+      assert.deepEqual(shown.equity, panelMethod(report));
+      assert.notEqual(shown.equity.glyph, null, 'a bare percentage with no method');
+      assert.equal(shown.equity.interval === null, report.equity.method === 'exact-enumeration');
+    });
+  }
+
   for (const [kind, state] of [
     ['ready', { kind: 'ready', report: PRICED, ms: 1 }],
     ['working', { kind: 'working', previous: PRICED }],
