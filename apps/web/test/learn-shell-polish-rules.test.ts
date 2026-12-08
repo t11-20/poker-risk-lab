@@ -243,3 +243,20 @@ describe('the age check’s action row (play-12)', () => {
     assert.match(rule(legalCss, '.prl-gate__link'), /padding-inline: var\(--prl-space-5\);/u);
   });
 });
+
+describe('cards in a lesson calculator (learn skeptic, missed item 1)', () => {
+  const calc = read('components', 'LiveCalculation.tsx');
+  const learnCss = style('learn.css');
+
+  it('draws the input cards and the out lists at md, where a 32px card’s index was 5px tall', () => {
+    const rows = calc.match(/<CardRow[\s\S]*?\/>/gu) ?? [];
+    assert.ok(rows.length >= 2, 'a sweep of nothing is not a pass');
+    for (const row of rows) assert.match(row, /size="md"/u);
+  });
+
+  it('lets three card inputs size their tracks to the cards, so a board is not wrapped in an equal third', () => {
+    const wide = blocks(learnCss, '@container prl-learn-calc (width >= 29.125rem)').join('\n');
+    const row = rule(wide, '.prl-learn-calc__inputs[data-inputs="3"]:has(.prl-learn-calc__input-cards)');
+    assert.match(row, /grid-template-columns: repeat\(3, auto\);/u);
+  });
+});

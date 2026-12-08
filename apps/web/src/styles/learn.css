@@ -754,6 +754,13 @@
   .prl-learn-calc__inputs[data-inputs="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  /* Cards size their own tracks: three md board cards (152px) wrapped in an equal 146px third at 1440,
+     while two hole cards need 100. Each track still shrinks to one card, so nothing overflows. */
+  .prl-learn-calc__inputs[data-inputs="3"]:has(.prl-learn-calc__input-cards) {
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+  }
 }
 
 @container prl-learn-calc (width >= 38.625rem) {
