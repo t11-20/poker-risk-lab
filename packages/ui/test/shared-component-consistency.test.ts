@@ -98,6 +98,17 @@ describe('an empty state', () => {
   });
 });
 
+describe('an analysis box', () => {
+  // Full width at 1440 they drew 1,206px around text that the measure stops at about 480px.
+  for (const selector of ['.prl-assumptions', '.prl-formula', '.prl-uncertainty']) {
+    it(`caps ${selector} at the measure plus its padding, as \`.prl-callout\` is`, () => {
+      const box = cascaded(everySize, selector);
+      assert.equal(box.get('padding'), 'var(--prl-space-6)');
+      assert.equal(box.get('max-width'), cascaded(everySize, '.prl-callout').get('max-width'));
+    });
+  }
+});
+
 describe('the Coach jump bar', () => {
   it('inks its links as links at rest', () => {
     const link = cascaded(everySize, '.prl-coach__jump-link');
