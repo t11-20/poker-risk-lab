@@ -28,7 +28,7 @@ export function HomeSpot({ spot }: { readonly spot: Spot }): ReactElement {
           <p className="prl-spot__who">Their hand, face up for this example</p>
           <div className="prl-spot__cards">
             {spot.theirs.map((card) => (
-              <PlayingCard card={card} key={card} size="sm" />
+              <PlayingCard card={card} key={card} size="md" />
             ))}
           </div>
         </div>
