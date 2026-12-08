@@ -76,7 +76,7 @@ describe('the components use them', () => {
   const timeline = readFileSync(new URL('../src/components/DecisionTimeline.tsx', import.meta.url), 'utf8');
 
   it('HandReplay opens on openingStepIndex, not on 0 (REGRESSION)', () => {
-    assert.match(replay, /useState\(\(\) => openingStepIndex\(replay\)\)/u);
+    assert.match(replay, /useState\(\(\) => initialStepIndex \?\? openingStepIndex\(replay\)\)/u);
     assert.doesNotMatch(replay, /useState\(0\)/u);
   });
 
