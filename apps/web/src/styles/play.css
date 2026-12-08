@@ -580,7 +580,7 @@
     position: sticky;
     z-index: var(--prl-z-raised);
     inset-block-start: var(--prl-space-0);
-    border-block-end: var(--prl-hairline);
+    border-block-end: 1px solid var(--prl-line-strong);
     background-color: var(--prl-surface-panel);
   }
 }
