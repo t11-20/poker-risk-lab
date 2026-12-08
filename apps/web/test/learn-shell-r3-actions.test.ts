@@ -6,6 +6,8 @@ import { PHONE, styles } from './learn-shell-r3-support.ts';
 it('gives the next lesson its own row and lets all lesson and home actions fill a phone', () => {
   const desktopFoot = declarationsOf(styles('learn'), '.prl-learn-lesson__foot');
   assert.equal(desktopFoot.get('display'), 'grid');
+  assert.equal(desktopFoot.get('grid-template-columns'), 'repeat(2, auto)');
+  assert.equal(desktopFoot.get('justify-content'), 'start');
   assert.equal(desktopFoot.get('justify-items'), 'start');
   assert.equal(
     declarationsOf(styles('learn'), '.prl-learn-lesson__foot > .prl-btn--primary').get('grid-column'),
