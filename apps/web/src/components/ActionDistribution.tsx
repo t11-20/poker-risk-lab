@@ -2,7 +2,7 @@
  * The distribution a policy sampled its action from, as a bar plus a printed legend. The styles are
  * probabilistic, so the spread is shown rather than its mode. Every probability is printed as text,
  * because the bar alone would convey value by length. The series comes from the verb, so an action
- * keeps its colour in every compare column; a repeated size turns or shifts the hatch with `data-repeat`.
+ * keeps its colour in every compare column; a repeated bet or raise has its own pattern.
  * A sum other than 1 is reported, never normalised away. Server-render safe.
  */
 

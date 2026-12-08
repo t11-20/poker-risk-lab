@@ -688,18 +688,25 @@
   border-inline-end: 2px solid var(--prl-surface-raised);
 }
 
-/* A repeated size keeps its verb's colour but turns the diagonal hatch the other way. */
+/* Repeat patterns keep the verb's colour while distinguishing the size in both the bar and swatch. */
 .prl-legend-dist [data-series="b"][data-repeat="true"] {
-  --prl-fill-pattern: repeating-linear-gradient(
-    -45deg,
-    var(--prl-pattern-gap) 0 var(--prl-space-1),
-    transparent var(--prl-space-1) var(--prl-space-3)
-  );
+  --prl-fill-pattern:
+    repeating-linear-gradient(
+      45deg,
+      var(--prl-pattern-gap) 0 var(--prl-space-1),
+      transparent var(--prl-space-1) var(--prl-space-4)
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      var(--prl-pattern-gap) 0 var(--prl-space-1),
+      transparent var(--prl-space-1) var(--prl-space-4)
+    );
 }
 
-/* Mirroring a vertical hatch is geometrically identical, so a repeated raise shifts its phase instead. */
 .prl-legend-dist [data-series="c"][data-repeat="true"] {
-  background-position: var(--prl-space-2) 0;
+  --prl-fill-pattern: repeating-conic-gradient(var(--prl-pattern-gap) 0% 25%, transparent 0% 50%);
+
+  background-size: var(--prl-space-4) var(--prl-space-4);
 }
 
 .prl-legend-dist__legend {

@@ -31,7 +31,6 @@ const { ScenarioFilters } = await importPage<{
 const { ActionDistribution } = await importPage<{
   ActionDistribution(props: ActionDistributionProps): ReactElement;
 }>('../src/components/ActionDistribution.tsx');
-
 const { AnalysisBody, SpotEditor } = await importPage<{
   AnalysisBody(props: { state: ReportState; waiting: string | null }): ReactNode;
   SpotEditor(props: SpotEditorProps): ReactElement;
@@ -176,22 +175,47 @@ it('uses the page gap alone before the first Legends section heading', () => {
   assert.equal(section.get('margin-block-start'), '0');
 });
 
-it('marks the repeated bet size on both its bar segment and swatch', () => {
+it('marks each repeated bet and raise on both its bar segment and swatch', () => {
   const html = markup(
     createElement(ActionDistribution, {
       label: 'Action weights',
       entries: [
-        { action: 'check', probability: 0.4 },
+        { action: 'check', probability: 0.3 },
         { action: 'bet 60', probability: 0.3 },
         { action: 'bet 90', probability: 0.2 },
         { action: 'raise 180', probability: 0.1 },
+        { action: 'raise 300', probability: 0.1 },
       ],
     }),
   );
-  assert.equal(html.match(/data-series="b" data-repeat="true"/gu)?.length, 2);
-  assert.equal(html.match(/data-repeat="true"/gu)?.length, 2);
+  for (const series of ['b', 'c']) {
+    for (const element of ['prl-bar__segment', 'prl-legend-dist__swatch']) {
+      const markers = [
+        ...html.matchAll(new RegExp(`class="${element} prl-fill" data-series="${series}"([^>]*)>`, 'gu')),
+      ];
+      assert.deepEqual(
+        markers.map((match) => match[1]?.includes('data-repeat="true"')),
+        [false, true],
+      );
+    }
+  }
   const segment = declarationsOf(legends, '.prl-legend-dist .prl-bar__segment:not(:last-child)');
   assert.equal(segment.get('border-inline-end'), '2px solid var(--prl-surface-raised)');
-  const repeat = declarationsOf(legends, '.prl-legend-dist [data-series="b"][data-repeat="true"]');
-  assert.match(repeat.get('--prl-fill-pattern') ?? '', /repeating-linear-gradient\(\s*-45deg/u);
+});
+
+it('keeps all six series and both repeated-size fill patterns pairwise distinct', () => {
+  const selectors = [
+    ...Array.from('abcdef', (series) => [components, `[data-series="${series}"]`] as const),
+    ...Array.from(
+      'bc',
+      (series) => [legends, `.prl-legend-dist [data-series="${series}"][data-repeat="true"]`] as const,
+    ),
+  ];
+  const patterns = new Map<string, string>();
+  for (const [sheet, selector] of selectors) {
+    const pattern = declarationsOf(sheet, selector).get('--prl-fill-pattern')?.replace(/\s+/gu, '');
+    assert.ok(pattern, `${selector} needs a fill pattern`);
+    assert.ok(!patterns.has(pattern), `${selector} has the same fill as ${patterns.get(pattern)}`);
+    patterns.set(pattern, selector);
+  }
 });
