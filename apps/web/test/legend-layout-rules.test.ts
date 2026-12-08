@@ -157,6 +157,24 @@ describe('legends layout rules', () => {
     );
   });
 
+  it('a hand-review step fills only the box of the side that acted (REGRESSION)', () => {
+    const empty = rule('.prl-legend-action:has(.prl-legend-action__none)');
+    assert.match(empty, /background-color: transparent;/u);
+    assert.match(empty, /border-color: transparent;/u);
+    assert.match(postHand, /<span className="prl-legend-action__none">Not your decision<\/span>/u);
+    assert.match(postHand, /<span className="prl-legend-action__none">Not the model's decision<\/span>/u);
+  });
+
+  it('side by side, the hand-review outcome panels hug their content and the wall spans the row (REGRESSION)', () => {
+    const wide =
+      /@media \(min-width: 56\.25em\) \{\s*\.prl-legend-outcome \{([^}]*)\}\s*\.prl-legend-outcome__wall \{([^}]*)\}/u.exec(
+        css,
+      );
+    assert.ok(wide !== null, 'no side-by-side outcome block');
+    assert.match(wide[1] ?? '', /align-items: start;/u);
+    assert.match(wide[2] ?? '', /align-self: stretch;/u);
+  });
+
   it('two-column cards put the name under the sigil, so a name has the card’s width', () => {
     assert.match(
       css,

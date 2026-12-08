@@ -961,10 +961,16 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Each panel hugs its content: stretched, Chip result left ~290px of empty panel. The wall spans the row. */
 @media (min-width: 56.25em) {
   .prl-legend-outcome {
     grid-template-areas: "result wall quality";
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .prl-legend-outcome__wall {
+    align-self: stretch;
   }
 }
 
@@ -1071,6 +1077,16 @@
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-metric);
   line-height: var(--prl-leading-tight);
+}
+
+/**
+ * The side that did not act loses its box, so the one filled box marks who acted. The words stay for
+ * screen readers and forced colours; the block padding keeps both labels on one line.
+ */
+.prl-legend-action:has(.prl-legend-action__none) {
+  padding-inline: 0;
+  border-color: transparent;
+  background-color: transparent;
 }
 
 /** Said in words, because a bare dash read as an empty metric. */
