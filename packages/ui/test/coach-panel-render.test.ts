@@ -953,6 +953,9 @@ test('the equity chip and the uncertainty chip name the method in the same words
     const [note] = findAll(tree, (element) => hasClass(element, 'prl-uncertainty__method'));
     assert.ok(equity !== undefined && note !== undefined, 'both method chips render');
     assert.equal(plain(equity), plain(note));
+    // The tone too, or one method is tinted two ways in one panel.
+    assert.ok(equity.attributes.has('data-tone'), 'the equity chip has a tone');
+    assert.equal(equity.attributes.get('data-tone'), note.attributes.get('data-tone'));
   }
 });
 
@@ -961,5 +964,8 @@ test('the interval sentence keeps the two decimals the figure beside the equity 
   const [sentence] = findAll(tree, (element) => hasClass(element, 'prl-uncertainty__interval'));
   assert.ok(sentence !== undefined, 'the interval sentence renders');
   assert.equal(plain(sentence), '95% confidence interval: ± 0.35 points.');
-  assert.ok(tree.inner.includes('± 0.35 points'), 'and the figure beside the equity agrees');
+  // The equity Metric's own interval, not the whole panel: the sentence above already holds that text.
+  const figures = findAll(tree, (element) => hasClass(element, 'prl-metric__interval'));
+  assert.ok(figures.length > 0, 'the equity figure carries an interval');
+  for (const figure of figures) assert.equal(plain(figure), '± 0.35 points');
 });
