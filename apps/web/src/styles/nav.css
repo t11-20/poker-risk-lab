@@ -551,7 +551,8 @@
 .prl-notfound__list {
   display: grid;
   gap: var(--prl-space-8) var(--prl-space-9);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-space-16) + var(--prl-space-12)), 1fr));
+  /* 20rem, so the six sections fall 3 + 3 in the 1248px column. At 14rem they fell 5 + 1. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 2 * var(--prl-space-16)), 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
