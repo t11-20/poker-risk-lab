@@ -1216,7 +1216,7 @@ async function auditStickyBarOcclusion(page) {
  * Default motion on purpose: Chrome's smooth focus scroll ignores a control's scroll margin, so only this
  * mode shows a field parked under the spot editor's sticky glance.
  */
-export const SPOT_GLANCE_CELLS = [
+const SPOT_GLANCE_CELLS = [
   { width: 1024, textScale: 1 },
   { width: 1440, textScale: 1 },
   { width: 768, textScale: 2 },
@@ -1225,7 +1225,7 @@ export const SPOT_GLANCE_CELLS = [
 const EDGES = { header: '.prl-shell__header', glance: '.prl-spot-editor__glance' };
 
 /** Shift+Tab from each opponent's Stack back to its Name, which starts just under the header or the strip. */
-export async function auditSpotGlanceOcclusion(page) {
+async function auditSpotGlanceOcclusion(page) {
   section(
     `Spot editor — a Shift+Tabbed field clears the sticky glance  ${DIM}default motion, 640 tall${RESET}`,
   );
@@ -1266,6 +1266,7 @@ export async function auditSpotGlanceOcclusion(page) {
         continue;
       }
       const offenders = [];
+      const skipped = [];
       let stops = 0;
       for (let seat = 0; seat < setup.seats; seat += 1) {
         for (const under of Object.keys(EDGES)) {
@@ -1282,7 +1283,10 @@ export async function auditSpotGlanceOcclusion(page) {
               return document.activeElement === stack;
             })()`,
           );
-          if (placed !== true) continue;
+          if (placed !== true) {
+            skipped.push(`opponent ${seat + 1} from under the ${under}: Stack did not take focus`);
+            continue;
+          }
           await delay(100);
           await page.press('Tab', { shift: true });
           // A smooth scroll runs for a few hundred ms; three equal reads 100ms apart is settled.
@@ -1300,34 +1304,52 @@ export async function auditSpotGlanceOcclusion(page) {
               const box = field.getBoundingClientRect();
               return {
                 onName: field === window.__prlName,
-                label: field.labels?.[0]?.textContent ?? field.name,
+                label:
+                  field.labels?.[0]?.textContent ||
+                  field.getAttribute('aria-label') ||
+                  '<' + field.tagName.toLowerCase() + ' class="' + field.className + '">',
                 top: Math.round(box.top),
+                bottom: Math.round(box.bottom),
                 stripBottom: Math.round(strip.bottom),
+                viewportBottom: innerHeight,
               };
             })()`,
           );
-          if (!stop.onName) continue;
+          if (!stop.onName) {
+            skipped.push(`opponent ${seat + 1} from under the ${under}: Shift+Tab landed on ${stop.label}`);
+            continue;
+          }
           stops += 1;
-          if (stop.top < stop.stripBottom) offenders.push({ seat: seat + 1, under, ...stop });
+          // Too much padding scrolls the field off the bottom instead, which hides it just the same.
+          if (stop.top < stop.stripBottom || stop.bottom > stop.viewportBottom) {
+            offenders.push({ seat: seat + 1, under, ...stop });
+          }
         }
       }
-      if (stops === 0) {
-        bad(`Spot glance: ${cell}`, 'Shift+Tab never reached an opponent Name, so nothing was checked');
-      } else if (offenders.length === 0) {
-        ok(`Spot glance: ${cell} — ${stops} Name field(s) Shift+Tabbed to, all below the strip`);
-      } else {
+      const expected = setup.seats * Object.keys(EDGES).length;
+      if (stops !== expected) {
         bad(
           `Spot glance: ${cell}`,
-          `${offenders.length} of ${stops} Name field(s) landed under the sticky glance (see ` +
-            '`:root:has(.prl-spot-editor__glance)` in apps/web/src/styles/spot-editor.css): ' +
+          `${stops} of ${expected} seat and edge pairs were checked; skipped ${skipped.join('; ')}`,
+        );
+      }
+      if (offenders.length > 0) {
+        bad(
+          `Spot glance: ${cell}`,
+          `${offenders.length} of ${stops} Name field(s) landed outside the band between the sticky glance ` +
+            'and the bottom of the viewport (see `:root:has(.prl-spot-editor__glance)` in ' +
+            'apps/web/src/styles/spot-editor.css): ' +
             offenders
               .slice(0, 3)
               .map(
                 (o) =>
-                  `opponent ${o.seat} from under the ${o.under}: top ${o.top}, strip ends ${o.stripBottom}`,
+                  `opponent ${o.seat} from under the ${o.under}: top ${o.top}, bottom ${o.bottom}, ` +
+                  `strip ends ${o.stripBottom}, viewport ends ${o.viewportBottom}`,
               )
               .join('; '),
         );
+      } else if (stops === expected) {
+        ok(`Spot glance: ${cell} — all ${stops} Name fields Shift+Tabbed to, between the strip and the fold`);
       }
     }
   } finally {

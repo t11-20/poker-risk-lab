@@ -119,8 +119,7 @@
   /* On the root, not as each control's margin: Chrome's smooth focus scroll ignored the margin. */
   :root:has(.prl-spot-editor__glance) {
     scroll-padding-block-start: calc(
-      var(--prl-pillbar-h) +
-      var(--prl-space-6) +
+      var(--prl-scroll-pad-start) +
       var(--prl-spot-glance-h, calc(var(--prl-target-min) + 2 * var(--prl-space-2) + 1px))
     );
   }

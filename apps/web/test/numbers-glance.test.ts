@@ -71,7 +71,7 @@ describe('the glance as rendered', () => {
     ['ready', { kind: 'ready', report: PRICED, ms: 1 }],
     ['working', { kind: 'working', previous: PRICED }],
   ] as const) {
-    it(`shows the panel's own equity and break-even while ${kind} (REGRESSION)`, () => {
+    it(`shows the panel's own equity and break-even while ${kind}`, () => {
       assert.deepEqual(glance(state).figures, [
         ['Equity', panelFigure(PRICED, 'Your share of the pot')],
         ['Break-even', panelFigure(PRICED, 'Break-even equity')],
