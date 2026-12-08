@@ -1,6 +1,6 @@
 /**
  * Profile names that hold a hyphenated compound broke inside it at 1440 ("Foundational Read- / Based
- * Player"), which reads as a typo. Each compound is kept on one line, from 20em up only.
+ * Player"), which reads as a typo. Each compound is kept on one line, from 360px (22.5em) up only.
  */
 
 import assert from 'node:assert/strict';
@@ -39,9 +39,9 @@ describe('hyphenated profile names', () => {
     }
   });
 
-  it('keeps a compound on one line from 20em, never below, where it is wider than a card (REGRESSION)', () => {
+  it('keeps a compound on one line from 22.5em, not below, where it is wider than a card (REGRESSION)', () => {
     const nowrap =
-      /@media \(min-width: 20em\) \{\s*\.prl-legend-compound \{\s*white-space: nowrap;\s*\}\s*\}/u;
+      /@media \(min-width: 22\.5em\) \{\s*\.prl-legend-compound \{\s*white-space: nowrap;\s*\}\s*\}/u;
     assert.match(css, nowrap);
     assert.equal([...css.matchAll(/\.prl-legend-compound \{/gu)].length, 1, 'a second compound rule');
     assert.match(
