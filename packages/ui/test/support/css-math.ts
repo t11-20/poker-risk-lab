@@ -1,13 +1,16 @@
 /**
- * Enough of a stylesheet to evaluate the radar rules: one selector's declarations, a transform's
+ * Enough of a stylesheet for the CSS tests: a selector's declarations, media blocks, a transform's
  * arguments, and the CSS math in them. Anything it cannot read throws rather than guesses.
  */
 
-/** The declarations of one selector in a comment-stripped sheet; later ones win, as in the cascade. */
-export function declarationsOf(sheet: string, selector: string): Map<string, string> {
+/**
+ * The declarations of the rules naming any of `selectors` in a comment-stripped sheet, later ones winning,
+ * as the cascade does for one element carrying those classes when they are of equal specificity.
+ */
+export function declarationsOf(sheet: string, ...selectors: readonly string[]): Map<string, string> {
   const found = new Map<string, string>();
   for (const [, list = '', body = ''] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!list.split(',').some((part) => part.trim() === selector)) continue;
+    if (!list.split(',').some((part) => selectors.includes(part.trim()))) continue;
     for (const declaration of body.split(';')) {
       const [property = '', ...value] = declaration.split(':');
       if (value.length > 0) found.set(property.trim(), value.join(':').replace(/\s+/g, ' ').trim());

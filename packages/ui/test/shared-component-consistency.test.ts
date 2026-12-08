@@ -7,63 +7,21 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { declarationsOf, evaluateCss, withMedia } from './support/css-math.ts';
+import { declarationsOf, evaluateCss, mediaBlocks, withMedia } from './support/css-math.ts';
 
 const css = readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8').replace(
   /\/\*[\s\S]*?\*\//g,
   '',
 );
 
-/** The body of every `@media` block whose prelude is exactly `prelude`, joined. */
-function mediaBody(sheet: string, prelude: string): string {
-  const bodies: string[] = [];
-  for (let head = sheet.indexOf(`@media ${prelude} {`); head >= 0; ) {
-    const start = sheet.indexOf('{', head) + 1;
-    let depth = 1;
-    let end = start;
-    for (; end < sheet.length && depth > 0; end += 1) {
-      if (sheet[end] === '{') depth += 1;
-      if (sheet[end] === '}') depth -= 1;
-    }
-    bodies.push(sheet.slice(start, end - 1));
-    head = sheet.indexOf(`@media ${prelude} {`, end);
-  }
-  assert.ok(bodies.length > 0, `no @media ${prelude} block`);
-  return bodies.join('\n');
-}
-
-function withoutMedia(sheet: string): string {
-  let out = sheet;
-  for (let head = out.indexOf('@media'); head >= 0; head = out.indexOf('@media')) {
-    let depth = 0;
-    let end = out.indexOf('{', head);
-    do {
-      if (out[end] === '{') depth += 1;
-      if (out[end] === '}') depth -= 1;
-      end += 1;
-    } while (depth > 0 && end < out.length);
-    out = out.slice(0, head) + out.slice(end);
-  }
-  return out;
-}
-
 /** Later declarations win, as they do for selectors of equal specificity. */
-function cascaded(sheet: string, selector: string): Map<string, string> {
-  const declarations = new Map<string, string>();
-  let matched = 0;
-  for (const [, list = '', body = ''] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!list.split(',').some((part) => part.trim() === selector)) continue;
-    matched += 1;
-    for (const declaration of body.split(';')) {
-      const [property = '', ...value] = declaration.split(':');
-      if (value.length > 0) declarations.set(property.trim(), value.join(':').trim());
-    }
-  }
-  assert.ok(matched > 0, `no rule for ${selector}`);
+function cascaded(sheet: string, ...selectors: readonly string[]): Map<string, string> {
+  const declarations = declarationsOf(sheet, ...selectors);
+  assert.ok(declarations.size > 0, `no rule for ${selectors.join(', ')}`);
   return declarations;
 }
 
-const everySize = withoutMedia(css);
+const everySize = withMedia(css);
 const tokenSheet = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
 /** The root tokens with `rem` dropped: the space scale is all rem, so lengths come out in rem. */
 const remTokens = new Map(
@@ -89,8 +47,8 @@ describe('a select', () => {
     // The stop order is the shape: the 45deg tile is lit below its diagonal, the 135deg tile above it.
     assert.equal(
       select.get('background-image'),
-      'linear-gradient(45deg, transparent 50%, currentColor 50%),\n' +
-        '    linear-gradient(135deg, currentColor 50%, transparent 50%)',
+      'linear-gradient(45deg, transparent 50%, currentColor 50%), ' +
+        'linear-gradient(135deg, currentColor 50%, transparent 50%)',
     );
     assert.equal(select.get('background-repeat'), 'no-repeat');
   });
@@ -99,7 +57,7 @@ describe('a select', () => {
     const size = select.get('background-size') ?? '';
     const tile = /^(var\(--prl-space-\d+\)) \1$/u.exec(size)?.[1];
     assert.ok(tile !== undefined, `the caret tiles are not square: ${size}`);
-    const position = (select.get('background-position') ?? '').replace(/\s+/gu, ' ');
+    const position = select.get('background-position') ?? '';
     const inset =
       /^right calc\((var\(--prl-space-\d+\)) \+ (var\(--prl-space-\d+\))\) center, right \1 center$/u.exec(
         position,
@@ -116,7 +74,13 @@ describe('a select', () => {
   });
 
   it('hands the arrow back to the platform in forced colours, where a gradient is dropped', () => {
-    const forced = cascaded(mediaBody(css, '(forced-colors: active)'), '.prl-select');
+    const blocks = mediaBlocks(css).filter((block) => block.prelude === '(forced-colors: active)');
+    assert.ok(
+      blocks.some((block) => /\.prl-select\s*\{/u.test(block.body)),
+      'no forced-colours select rule',
+    );
+    // The whole sheet in source order, so a block placed before the base rule loses to it, as in Chrome.
+    const forced = cascaded(withMedia(css, '(forced-colors: active)'), '.prl-select');
     assert.equal(forced.get('appearance'), 'auto');
     assert.equal(forced.get('background-image'), 'none');
     assert.equal(forced.get('padding-inline-end'), 'var(--prl-space-6)');
@@ -151,10 +115,14 @@ describe('the Coach jump bar', () => {
 });
 
 describe('the uncertainty method chip', () => {
-  it("keeps the chip's own display, padding and border, as the Coach's method chip does", () => {
-    const method = cascaded(everySize, '.prl-uncertainty__method');
-    for (const property of ['display', 'padding-inline', 'border']) {
-      assert.equal(method.get(property), undefined, `.prl-uncertainty__method overrides ${property}`);
+  it("comes out as the Coach's method chip, and keeps the chip's own box", () => {
+    const chip = cascaded(everySize, '.prl-chip');
+    const coach = cascaded(everySize, '.prl-chip', '.prl-coach__method');
+    const note = cascaded(everySize, '.prl-chip', '.prl-uncertainty__method');
+    assert.deepEqual(note, coach);
+    for (const [property, value] of note) {
+      if (property === 'font-family' || property === 'letter-spacing') continue;
+      assert.equal(value, chip.get(property), `the method chip changes the chip's ${property}`);
     }
   });
 });

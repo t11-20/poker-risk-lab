@@ -1493,17 +1493,17 @@ p.prl-seat__status {
  * The name is an h2, under the page's one h1. The default h2 is a display size and would rival
  * that title inside a box that only holds a sentence, so it takes the panel-title size instead.
  */
-/* A grid does not collapse margins, so the last paragraph's left the box 49px below and 33px above. */
-.prl-empty > :last-child {
-  margin-block-end: 0;
-}
-
 .prl-empty > h2 {
   margin: 0;
   font-size: var(--prl-type-heading);
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-display-3);
   line-height: var(--prl-leading-snug);
+}
+
+/* A grid does not collapse margins, so the last paragraph's left the box 49px below and 33px above. */
+.prl-empty > :last-child {
+  margin-block-end: 0;
 }
 
 /** The markup also carries the word "error" and a glyph, so it survives forced colors. */
@@ -2722,8 +2722,12 @@ p.prl-seat__status {
   gap: var(--prl-space-3);
 }
 
-/** Never absent. A bare percentage with no method is a bug. Monospaced because it labels a computation. */
-.prl-coach__method {
+/**
+ * Never absent: a bare percentage with no method is a bug. Monospaced because it labels a computation, and
+ * one rule for both chips, because the uncertainty note names the same method beside the same figure.
+ */
+.prl-coach__method,
+.prl-uncertainty__method {
   font-family: var(--prl-font-mono);
   letter-spacing: normal;
 }
@@ -3405,15 +3409,6 @@ td.prl-candidates__ev,
   margin: 0;
   font-size: var(--prl-type-body);
   font-weight: var(--prl-weight-semibold);
-}
-
-/**
- * A `Chip`, so it keeps the chip's layout, edge and tone, as `.prl-coach__method` does. An `inline-block`
- * here dropped the gap and set the glyph against the label.
- */
-.prl-uncertainty__method {
-  font-family: var(--prl-font-mono);
-  letter-spacing: normal;
 }
 
 .prl-uncertainty__summary {

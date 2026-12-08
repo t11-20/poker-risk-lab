@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { declarationsOf, mediaBlocks, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 
 const sheet = (name: string): string =>
   readFileSync(new URL(`../src/styles/${name}.css`, import.meta.url), 'utf8').replace(
@@ -13,35 +14,10 @@ const sheet = (name: string): string =>
     '',
   );
 
-/** `css` with every at-rule block removed, so only rules that apply at every size remain. */
-function topLevel(css: string): string {
-  let out = css;
-  for (let head = out.indexOf('@'); head >= 0; head = out.indexOf('@')) {
-    let depth = 0;
-    let end = out.indexOf('{', head);
-    do {
-      if (out[end] === '{') depth += 1;
-      if (out[end] === '}') depth -= 1;
-      end += 1;
-    } while (depth > 0 && end < out.length);
-    out = out.slice(0, head) + out.slice(end);
-  }
-  return out;
-}
-
-/** Every declaration of every top-level rule whose selector list contains exactly `selector`. */
-function declarations(css: string, selector: string): Map<string, string> {
-  const found = new Map<string, string>();
-  let matched = 0;
-  for (const [, list = '', body = ''] of topLevel(css).matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
-    if (!list.split(',').some((part) => part.trim() === selector)) continue;
-    matched += 1;
-    for (const declaration of body.split(';')) {
-      const [property = '', ...value] = declaration.split(':');
-      if (value.length > 0) found.set(property.trim(), value.join(':').trim());
-    }
-  }
-  assert.ok(matched > 0, `no top-level rule for ${selector}`);
+/** The rules that apply at every width, `selector`'s declarations among them, later ones winning. */
+function declarations(css: string, selector: string, ...media: readonly string[]): Map<string, string> {
+  const found = declarationsOf(withMedia(css, ...media), selector);
+  assert.ok(found.size > 0, `no rule for ${selector}`);
   return found;
 }
 
@@ -62,10 +38,19 @@ describe('card titles across the Lab family', () => {
 });
 
 describe('the quiz question', () => {
-  it('sits one step under its panel title, not above it', () => {
-    const heading = declarations(sheet('learn'), '.prl-learn-quiz__heading');
-    assert.equal(heading.get('font-size'), 'var(--prl-type-body-lg)');
-    assert.equal(heading.get('font-weight'), 'var(--prl-weight-semibold)');
+  it('sits one step under its panel title at every width, not above it', () => {
+    const learn = sheet('learn');
+    const queries = [...new Set(mediaBlocks(learn).map((block) => block.prelude))];
+    assert.ok(queries.length > 0, 'learn.css has no media queries to read');
+    for (const query of [undefined, ...queries]) {
+      const heading = declarations(
+        learn,
+        '.prl-learn-quiz__heading',
+        ...(query === undefined ? [] : [query]),
+      );
+      assert.equal(heading.get('font-size'), 'var(--prl-type-body-lg)', `under ${query ?? 'no query'}`);
+      assert.equal(heading.get('font-weight'), 'var(--prl-weight-semibold)', `under ${query ?? 'no query'}`);
+    }
   });
 });
 
@@ -78,8 +63,11 @@ describe('the lesson meta chips', () => {
     });
   }
 
-  it('sets the row clear of the summary above it', () => {
-    const rule = declarations(learn, '.prl-learn-entry__chips');
-    assert.equal(rule.get('margin-block-start'), 'var(--prl-space-2)');
-  });
+  for (const row of ['.prl-learn-entry__chips', '.prl-learn-lesson__chips']) {
+    it(`${row} sets its chips apart and clear of the summary above it`, () => {
+      const rule = declarations(learn, row);
+      assert.equal(rule.get('gap'), 'var(--prl-space-3)');
+      assert.equal(rule.get('margin-block-start'), 'var(--prl-space-2)');
+    });
+  }
 });
