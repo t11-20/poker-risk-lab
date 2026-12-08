@@ -41,9 +41,11 @@
 /**
  * Anchors and focused controls land below the bar plus a step of air. Restated here because the value
  * derives from this bar, not from base.css's 80px. `test:keyboard` asserts it at 360x640.
+ * A property, so a page that adds a sticky strip of its own adds to this rather than copying it.
  */
 :root {
-  scroll-padding-block-start: calc(var(--prl-pillbar-h) + var(--prl-space-6));
+  --prl-scroll-pad-start: calc(var(--prl-pillbar-h) + var(--prl-space-6));
+  scroll-padding-block-start: var(--prl-scroll-pad-start);
 }
 
 .prl-shell__header {
