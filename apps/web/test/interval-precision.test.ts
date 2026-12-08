@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { API_PATHS, type HandComparison, type HandReviewResponse } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
@@ -225,5 +226,28 @@ describe('a profile page prints its frequency interval as /legends/compare print
     const spreads = halfWidths(plain(html));
     assertTwoDecimals(spreads, `/legends/${profile.id}`);
     assert.ok(spreads.length >= 2, `read ${spreads.length} interval(s), not the note and the table`);
+  });
+});
+
+describe('the web fixtures, as the API would print them', () => {
+  /** Every string in `value`, prose a page may never render among them. */
+  function stringsIn(value: unknown, out: string[] = []): string[] {
+    if (typeof value === 'string') out.push(value);
+    else if (Array.isArray(value)) for (const item of value) stringsIn(item, out);
+    else if (value !== null && typeof value === 'object')
+      for (const item of Object.values(value)) stringsIn(item, out);
+    return out;
+  }
+
+  it('state every half-width at two decimals', async () => {
+    const directory = new URL('../src/fixtures/', import.meta.url);
+    const files = readdirSync(directory).filter((name) => name.endsWith('.ts'));
+    assert.ok(files.length > 0, 'read no fixture files');
+    const spreads: string[] = [];
+    for (const file of files) {
+      const strings = stringsIn(Object.values(await import(new URL(file, directory).href)));
+      for (const text of strings) spreads.push(...halfWidths(text));
+    }
+    assertTwoDecimals(spreads, 'the web fixtures');
   });
 });
