@@ -20,11 +20,6 @@
   font-size: var(--prl-type-body-lg);
 }
 
-/* The guided How to use tour opens above /lab until dismissed, so the title needs less padding above it. */
-.prl-lab-page .prl-page-head {
-  padding-block: var(--prl-space-9) var(--prl-space-7);
-}
-
 .prl-assumptions__item {
   display: grid;
   gap: var(--prl-space-4);
@@ -199,7 +194,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--prl-space-2) var(--prl-space-7);
-  margin-block-start: var(--prl-space-6);
+  /* Inside the head, under the title, like Legends' links: the head's 8px gap plus this makes 12px. */
+  margin-block-start: var(--prl-space-2);
 }
 
 /** A full `--prl-target-min` target. Unpadded, the link is 271x17. */
@@ -433,12 +429,10 @@
 
 /*
  * Phone only. It sits after the base rules because a media query adds no specificity.
- * Difficulty and Street share a row from 380px up. The shortcuts' top margin only spaces them from the
- * bundled-copy note: straight after the page head, page.css's 48px head gap wins, as on every page.
+ * Difficulty and Street share a row from 380px up.
  */
 @media (width < 37.5em) {
   .prl-lab-shortcuts {
-    margin-block-start: var(--prl-space-4);
     gap: var(--prl-space-1) var(--prl-space-5);
   }
 

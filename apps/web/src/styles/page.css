@@ -21,7 +21,8 @@
   gap: var(--prl-space-4);
   /* 48px, not 80px. 80px above a 30px title spends a third of the first fold at 1100px. */
   padding-block: var(--prl-space-11) var(--prl-space-9);
-  border-block-end: var(--prl-hairline);
+  /* Strong, as `.prl-legend-head`: the pale hairline was 1.44:1, and Lab and Legends now draw one head. */
+  border-block-end: var(--prl-hairline-strong);
 }
 
 /**
