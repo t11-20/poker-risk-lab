@@ -1213,6 +1213,120 @@ async function auditStickyBarOcclusion(page) {
 }
 
 /**
+ * Default motion on purpose: under `scroll-behavior: smooth` Chrome's focus scroll ignored the inputs'
+ * scroll margin and parked an opponent's Name under the editor's sticky glance, while reduced motion did not.
+ */
+export const SPOT_GLANCE_CELLS = [
+  { width: 1024, textScale: 1 },
+  { width: 1440, textScale: 1 },
+  { width: 768, textScale: 2 },
+];
+
+/** Shift+Tab from each opponent's Stack back to its Name, which starts just under the header or the strip. */
+export async function auditSpotGlanceOcclusion(page) {
+  section(
+    `Spot editor — a Shift+Tabbed field clears the sticky glance  ${DIM}default motion, 640 tall${RESET}`,
+  );
+  await page.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+  });
+  try {
+    for (const { width, textScale } of SPOT_GLANCE_CELLS) {
+      const cell = `${width}x640${textScale === 1 ? '' : ` at ${textScale * 100}% text`}`;
+      await page.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height: 640,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await page.goto(`${WEB_ORIGIN}/lab/spots/edit?from=fl-same-cards-under-the-gun`);
+      const setup = await page.evaluate(
+        `(() => {
+          document.documentElement.style.fontSize = '${textScale * 100}%';
+          return {
+            behavior: getComputedStyle(document.documentElement).scrollBehavior,
+            seats: document.querySelectorAll('.prl-spot-editor__opponent').length,
+            glance: document.querySelector('.prl-spot-editor__glance') !== null,
+          };
+        })()`,
+      );
+      // Under reduced motion this journey passed on the broken stylesheet, so it refuses to run there.
+      if (setup.behavior !== 'smooth' || !setup.glance || setup.seats === 0) {
+        bad(`Spot glance: ${cell}`, `nothing to prove: ${JSON.stringify(setup)}`);
+        continue;
+      }
+      await delay(300);
+      const offenders = [];
+      let stops = 0;
+      for (let seat = 0; seat < setup.seats; seat += 1) {
+        for (const under of ['header', 'glance']) {
+          const placed = await page.evaluate(
+            `(() => {
+              const [name, stack] = document.querySelectorAll('.prl-spot-editor__opponent')[${seat}]
+                .querySelectorAll('input');
+              const edge = document.querySelector(${JSON.stringify(under === 'header' ? '.prl-shell__header' : '.prl-spot-editor__glance')});
+              const top = edge.getBoundingClientRect().bottom - 18;
+              window.scrollTo({ top: window.scrollY + name.getBoundingClientRect().top - top, behavior: 'instant' });
+              stack.focus({ preventScroll: true });
+              window.__prlName = name;
+              return document.activeElement === stack;
+            })()`,
+          );
+          if (placed !== true) continue;
+          await delay(100);
+          await page.press('Tab', { shift: true });
+          // A smooth scroll runs for a few hundred ms; three equal reads 100ms apart is settled.
+          let last = Number.NaN;
+          for (let read = 0, same = 0; read < 60 && same < 3; read += 1) {
+            await delay(100);
+            const y = await page.evaluate('window.scrollY');
+            same = y === last ? same + 1 : 0;
+            last = y;
+          }
+          const stop = await page.evaluate(
+            `(() => {
+              const field = document.activeElement;
+              const strip = document.querySelector('.prl-spot-editor__glance').getBoundingClientRect();
+              const box = field.getBoundingClientRect();
+              return {
+                onName: field === window.__prlName,
+                label: field.labels?.[0]?.textContent ?? field.name,
+                top: Math.round(box.top),
+                stripBottom: Math.round(strip.bottom),
+              };
+            })()`,
+          );
+          if (!stop.onName) continue;
+          stops += 1;
+          if (stop.top < stop.stripBottom) offenders.push({ seat: seat + 1, under, ...stop });
+        }
+      }
+      if (stops === 0) {
+        bad(`Spot glance: ${cell}`, 'Shift+Tab never reached an opponent Name, so nothing was checked');
+      } else if (offenders.length === 0) {
+        ok(`Spot glance: ${cell} — ${stops} Name field(s) Shift+Tabbed to, all below the strip`);
+      } else {
+        bad(
+          `Spot glance: ${cell}`,
+          `${offenders.length} of ${stops} Name field(s) landed under the sticky glance (see ` +
+            '`:root:has(.prl-spot-editor__glance)` in apps/web/src/styles/spot-editor.css): ' +
+            offenders
+              .slice(0, 3)
+              .map(
+                (o) =>
+                  `opponent ${o.seat} from under the ${o.under}: top ${o.top}, strip ends ${o.stripBottom}`,
+              )
+              .join('; '),
+        );
+      }
+    }
+  } finally {
+    await page.send('Emulation.setEmulatedMedia', { features: [] });
+    await page.send('Emulation.clearDeviceMetricsOverride');
+  }
+}
+
+/**
  * From 860px the root's scroll padding assumes a one-row bar (`--prl-pillbar-h` in nav.css), so a
  * second row would hide 52px of every control scrolled to. The balance is written as 999,999, because
  * a six-figure balance is the widest the bar is sized for, and the default 1,000 hid a wrap at 860.
@@ -2178,7 +2292,7 @@ async function main() {
         }
       });
       if (journeysSkippedFor(ROUTE_LIST)) return;
-      journeys += 10;
+      journeys += 11;
       try {
         await auditNarrowViewport(page);
       } catch (error) {
@@ -2188,6 +2302,11 @@ async function main() {
         await auditStickyBarOcclusion(page);
       } catch (error) {
         bad('Sticky bar: audit', error instanceof Error ? error.message : String(error));
+      }
+      try {
+        await auditSpotGlanceOcclusion(page);
+      } catch (error) {
+        bad('Spot glance: audit', error instanceof Error ? error.message : String(error));
       }
       try {
         await auditBarHoldsOneRow(page);

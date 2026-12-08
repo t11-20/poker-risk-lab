@@ -104,7 +104,7 @@
 
 /**
  * Sticky under the one-row header, as the replay transport is. Not below 20em: with 200% text at 360px
- * the header alone is 225px of 640. Each control scrolled to keeps the glance's measured height clear.
+ * the header alone is 225px of 640.
  */
 @media (min-width: 20em) {
   /* One row: the figures wrap beside the link, so on a phone the glance is the link's 44px, not 74. */
@@ -116,8 +116,13 @@
     flex-wrap: nowrap;
   }
 
-  .prl-spot-editor__inputs * {
-    scroll-margin-block-start: var(--prl-spot-glance-h, var(--prl-target-min));
+  /* On the root, not as each control's margin: Chrome's smooth focus scroll ignored the margin. */
+  :root:has(.prl-spot-editor__glance) {
+    scroll-padding-block-start: calc(
+      var(--prl-pillbar-h) +
+      var(--prl-space-6) +
+      var(--prl-spot-glance-h, calc(var(--prl-target-min) + 2 * var(--prl-space-2) + 1px))
+    );
   }
 }
 

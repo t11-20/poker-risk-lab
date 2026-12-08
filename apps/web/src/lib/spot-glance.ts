@@ -28,3 +28,22 @@ export function spotGlance(state: ReportState): SpotGlance {
   const report = state.kind === 'ready' ? state.report : state.kind === 'working' ? state.previous : null;
   return { figures: report === null ? [] : figuresOf(report), state: statusText(state) };
 }
+
+/** Read by the stylesheet, so the root's scroll padding clears the glance as well as the header. */
+export const GLANCE_HEIGHT = '--prl-spot-glance-h';
+
+/** Publishes the strip's height on the root while it is mounted, and returns the cleanup. */
+export function trackGlanceHeight(
+  strip: Element,
+  root: ElementCSSInlineStyle,
+  Observer: typeof ResizeObserver = ResizeObserver,
+): () => void {
+  const observer = new Observer(() => {
+    root.style.setProperty(GLANCE_HEIGHT, `${Math.ceil(strip.getBoundingClientRect().height)}px`);
+  });
+  observer.observe(strip);
+  return () => {
+    observer.disconnect();
+    root.style.removeProperty(GLANCE_HEIGHT);
+  };
+}

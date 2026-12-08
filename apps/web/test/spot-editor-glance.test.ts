@@ -11,7 +11,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { CoachReport } from '@prl/contracts';
 import { NOT_A_PROBABILITY } from '@prl/ui/probability';
-import { spotGlance } from '../src/lib/spot-glance.ts';
+import { GLANCE_HEIGHT, spotGlance, trackGlanceHeight } from '../src/lib/spot-glance.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const editor = readFileSync(join(SRC, 'components', 'SpotEditor.tsx'), 'utf8');
@@ -85,14 +85,54 @@ describe('where the figures sit', () => {
     assert.doesNotMatch(base, /position: sticky/u, 'sticky below 20em, where the header alone is 225px');
   });
 
-  it('keeps a scrolled-to control clear of it, by its measured height (REGRESSION)', () => {
+  it('clears its measured height from the root, which smooth focus scrolling honours (REGRESSION)', () => {
     const wide = /@media \(min-width: 20em\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
+    const root = /:root:has\(\.prl-spot-editor__glance\) \{([^}]*)\}/u.exec(wide)?.[1] ?? '';
     assert.match(
-      wide,
-      /\.prl-spot-editor__inputs \* \{\s*scroll-margin-block-start: var\(--prl-spot-glance-h, var\(--prl-target-min\)\);/u,
+      root.replace(/\s+/gu, ' '),
+      /scroll-padding-block-start: calc\( var\(--prl-pillbar-h\) \+ var\(--prl-space-6\) \+ var\(--prl-spot-glance-h, calc\(var\(--prl-target-min\) \+ 2 \* var\(--prl-space-2\) \+ 1px\)\) \);/u,
     );
-    assert.match(editor, /new ResizeObserver\(/u);
-    assert.match(editor, /setProperty\(GLANCE_HEIGHT, /u);
-    assert.match(editor, /const GLANCE_HEIGHT = '--prl-spot-glance-h';/u);
+    // A per-control margin is what Chrome dropped under `scroll-behavior: smooth`, and it would add to this.
+    assert.doesNotMatch(css, /scroll-margin-block-start: var\(--prl-spot-glance-h/u);
+    assert.match(editor, /trackGlanceHeight\(strip, document\.documentElement\)/u);
+  });
+});
+
+describe('the measured height', () => {
+  class FakeObserver {
+    static last: FakeObserver | null = null;
+    readonly observed: Element[] = [];
+    disconnected = false;
+    readonly callback: () => void;
+    constructor(callback: () => void) {
+      this.callback = callback;
+      FakeObserver.last = this;
+    }
+    observe(target: Element): void {
+      this.observed.push(target);
+    }
+    disconnect(): void {
+      this.disconnected = true;
+    }
+  }
+
+  it('observes the strip and publishes its height on the root, then takes it back (REGRESSION)', () => {
+    const strip = { getBoundingClientRect: () => ({ height: 53.2 }) } as unknown as Element;
+    const props = new Map<string, string>();
+    const root = {
+      style: {
+        setProperty: (name: string, value: string) => props.set(name, value),
+        removeProperty: (name: string) => props.delete(name),
+      },
+    } as unknown as ElementCSSInlineStyle;
+    const stop = trackGlanceHeight(strip, root, FakeObserver as unknown as typeof ResizeObserver);
+    const observer = FakeObserver.last;
+    assert.ok(observer !== null);
+    assert.deepEqual(observer.observed, [strip], 'the strip is never observed, so its height is never read');
+    observer.callback();
+    assert.equal(props.get(GLANCE_HEIGHT), '54px');
+    stop();
+    assert.equal(observer.disconnected, true);
+    assert.equal(props.has(GLANCE_HEIGHT), false);
   });
 });
