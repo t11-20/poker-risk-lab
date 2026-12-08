@@ -1241,23 +1241,30 @@ export async function auditSpotGlanceOcclusion(page) {
         deviceScaleFactor: 1,
         mobile: false,
       });
+      // Real font scaling, as the layout gate does: an inline root size would leave em queries at 16px.
+      await page.send('Page.setFontSizes', {
+        fontSizes: { standard: 16 * textScale, fixed: 13 * textScale },
+      });
       await page.goto(`${WEB_ORIGIN}/lab/spots/edit?from=fl-same-cards-under-the-gun`);
-      const setup = await page.evaluate(
-        `(() => {
-          document.documentElement.style.fontSize = '${textScale * 100}%';
-          return {
+      // Until the figures are in, the strip is a row shorter than the one the padding must clear.
+      let setup = null;
+      for (let wait = 0; wait < 100; wait += 1) {
+        setup = await page.evaluate(
+          `(() => ({
             behavior: getComputedStyle(document.documentElement).scrollBehavior,
             seats: document.querySelectorAll('.prl-spot-editor__opponent').length,
-            glance: document.querySelector('.prl-spot-editor__glance') !== null,
-          };
-        })()`,
-      );
+            ready: document.querySelector('.prl-spot-editor__glance [data-state="ready"]') !== null,
+          }))()`,
+        );
+        if (setup.seats > 0 && setup.ready) break;
+        await delay(100);
+      }
+      await delay(200);
       // Under reduced motion this journey passes on the broken stylesheet, so it refuses to run there.
-      if (setup.behavior !== 'smooth' || !setup.glance || setup.seats === 0) {
+      if (setup.behavior !== 'smooth' || setup.seats === 0 || !setup.ready) {
         bad(`Spot glance: ${cell}`, `nothing to prove: ${JSON.stringify(setup)}`);
         continue;
       }
-      await delay(300);
       const offenders = [];
       let stops = 0;
       for (let seat = 0; seat < setup.seats; seat += 1) {
@@ -1324,6 +1331,7 @@ export async function auditSpotGlanceOcclusion(page) {
       }
     }
   } finally {
+    await page.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
     await page.send('Emulation.setEmulatedMedia', { features: [] });
     await page.send('Emulation.clearDeviceMetricsOverride');
   }
