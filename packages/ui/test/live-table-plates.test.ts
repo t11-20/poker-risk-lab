@@ -341,6 +341,19 @@ describe('the phase a finished hand ended on', () => {
     assert.match(interrupted, />Pot returned</u);
   });
 
+  it('gives each ending its own badge tone, so an interrupted hand is not painted as a showdown', async () => {
+    const badgeClass = (markup: string, label: string): string =>
+      new RegExp(`<li class="([^"]*)">${label}</li>`, 'u').exec(markup)?.[1] ?? '<no badge>';
+    for (const [outcome, label, className] of [
+      ['interrupted', 'Interrupted', 'prl-badge prl-badge--caution'],
+      ['uncontested', 'No showdown', 'prl-badge'],
+      ['showdown', 'Showdown', 'prl-badge prl-badge--accent'],
+    ] as const) {
+      const markup = await table({ view: view('complete'), terminalOutcome: outcome });
+      assert.equal(badgeClass(markup, label), className, outcome);
+    }
+  });
+
   it('keeps the established showdown fallback for a complete view whose caller supplies no ending', async () => {
     const markup = await table({ view: view('complete') });
     assert.equal(currentStep(markup), 'showdown');
