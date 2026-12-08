@@ -35,11 +35,11 @@ function cascaded(selector: string, ...sheets: readonly string[]): Record<string
 
 const LIST = {
   display: 'grid',
-  gap: 'var(--prl-space-3)',
+  gap: 'var(--prl-space-4)',
   margin: '0',
   'padding-inline-start': '0',
   'font-size': 'var(--prl-type-body)',
-  'line-height': 'var(--prl-leading-snug)',
+  'line-height': 'var(--prl-leading-body)',
   'list-style': 'none',
 };
 

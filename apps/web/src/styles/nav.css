@@ -247,11 +247,14 @@
   font-size: var(--prl-type-body);
 }
 
-/** Absolutely positioned, so opening the note does not make the sticky bar taller. */
+/**
+ * Absolutely positioned, so opening the note does not make the sticky bar taller. It hangs 8px under
+ * the bar's bottom edge, clear of the bar's hairline.
+ */
 .prl-shell__units .prl-units__note {
   position: absolute;
   z-index: var(--prl-z-raised);
-  inset-block-start: calc(var(--prl-pill-h) + var(--prl-space-3));
+  inset-block-start: calc(100% + var(--prl-pillbar-pad-block) + var(--prl-space-4));
   inset-inline-end: 0;
   width: max-content;
   max-width: min(var(--prl-measure), calc(100vw - 2 * var(--prl-space-6)));
@@ -270,7 +273,7 @@
   }
 
   .prl-shell__units .prl-units__note {
-    inset-block-start: calc(var(--prl-pillbar-pad-block) + var(--prl-pill-h) + var(--prl-space-3));
+    inset-block-start: calc(100% + var(--prl-space-4));
     inset-inline-start: auto;
     inset-inline-end: var(--prl-space-6);
     max-width: min(var(--prl-measure), calc(100% - 2 * var(--prl-space-6)));
@@ -539,6 +542,48 @@
   .prl-nav--pill .prl-nav__link {
     padding-inline: var(--prl-space-6);
   }
+}
+
+/**
+ * The 404's sections. Its own list, not the footer's: there each name was 13px over a 14px description,
+ * so the thing to click was the smallest text on the page and the list read as a copy of the footer.
+ */
+.prl-notfound__list {
+  display: grid;
+  gap: var(--prl-space-8) var(--prl-space-9);
+  /* 20rem, so the six sections fall 3 + 3 in the 1248px column, not 5 + 1. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 2 * var(--prl-space-16)), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prl-notfound__item {
+  display: grid;
+  align-content: start;
+  gap: var(--prl-space-1);
+  margin: 0;
+}
+
+.prl-notfound__link {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: var(--prl-space-4);
+  min-height: var(--prl-target-min);
+  font-family: var(--prl-font-display);
+  font-size: var(--prl-type-heading);
+  font-stretch: var(--prl-stretch-display);
+  font-weight: var(--prl-weight-semibold);
+  letter-spacing: var(--prl-tracking-heading);
+  line-height: var(--prl-leading-heading);
+}
+
+.prl-notfound__summary {
+  max-width: var(--prl-measure);
+  color: var(--prl-text-muted);
+  font-size: var(--prl-type-body-sm);
+  line-height: var(--prl-leading-snug);
 }
 
 /* Forced colors. Fills are discarded, so the current page and the call to action get `Highlight`. */

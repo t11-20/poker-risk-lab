@@ -164,12 +164,10 @@ describe('/checks', () => {
 });
 
 it('the 404 sets each description nearer its own link than the next', () => {
-  assert.match(
-    source('app', 'not-found.tsx'),
-    /<ul className="prl-footer__list prl-footer__list--described">/u,
-  );
-  assert.doesNotMatch(source('components', 'SiteFooter.tsx'), /prl-footer__list--described/u);
-  const globals = stripComments(source('app', 'globals.css'));
-  // Measured: 19px from a description up to its label, and 18px plus (gap - 2px) down to the next.
-  assert.ok(rem(declared(rule(globals, '.prl-footer__list--described'), 'gap')) >= 1);
+  assert.match(source('app', 'not-found.tsx'), /<ul className="prl-notfound__list">/u);
+  const nav = style('nav.css');
+  // Measured: 19px from a description up to its label, and 18px plus the row gap down to the next.
+  const [rowGap = ''] = declared(rule(nav, '.prl-notfound__list'), 'gap').split(' ');
+  assert.ok(rem(rowGap) >= 1);
+  assert.ok(rem(declared(rule(nav, '.prl-notfound__item'), 'gap')) < rem(rowGap));
 });

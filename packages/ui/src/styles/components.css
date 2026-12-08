@@ -3354,14 +3354,15 @@ td.prl-candidates__ev,
   font-size: var(--prl-type-body);
 }
 
-/* The list draws its own index, so a marker would put a bullet before every "01". */
+/* The list draws its own index, so a marker would put a bullet before every "01". Body leading, as the
+   prose around it: at 1.3 the list read cramped beside 1.5. */
 .prl-assumptions__list {
   display: grid;
-  gap: var(--prl-space-3);
+  gap: var(--prl-space-4);
   margin: 0;
   padding-inline-start: 0;
   font-size: var(--prl-type-body);
-  line-height: var(--prl-leading-snug);
+  line-height: var(--prl-leading-body);
   list-style: none;
 }
 
