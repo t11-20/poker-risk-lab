@@ -70,22 +70,25 @@ function EntryCard({
         {entry.prerequisites.length === 0 ? null : (
           <p className="prl-learn-entry__prereq">
             <span className="prl-label">Read first</span>
-            {entry.prerequisites.map((prerequisite, position) => (
-              <span key={prerequisite.id}>
-                <Link className="prl-learn-entry__prereq-link" href={lessonHref(prerequisite.id)}>
+            <span className="prl-learn-prereq__links">
+              {entry.prerequisites.map((prerequisite) => (
+                <Link
+                  key={prerequisite.id}
+                  className="prl-learn-entry__prereq-link"
+                  href={lessonHref(prerequisite.id)}
+                >
                   {prerequisite.title}
                 </Link>
-                {position === entry.prerequisites.length - 1 ? '' : ','}
-              </span>
-            ))}
+              ))}
+            </span>
             {/* `false` only. `unlocked` is `null` when nobody checked. */}
             {entry.unlocked === false ? (
               <span className="prl-learn-entry__prereq-note">
                 {entry.prerequisites.length === 1
-                  ? ' — not marked read yet. Nothing stops you reading this one now.'
+                  ? 'Not marked read yet. Nothing stops you reading this one now.'
                   : entry.outstandingPrerequisites.length === 1
-                    ? ' — one of those is not marked read. Nothing stops you reading this one now.'
-                    : ` — ${entry.outstandingPrerequisites.length} of those are not marked read. Nothing stops you reading this one now.`}
+                    ? 'One of those is not marked read. Nothing stops you reading this one now.'
+                    : `${entry.outstandingPrerequisites.length} of those are not marked read. Nothing stops you reading this one now.`}
               </span>
             ) : null}
           </p>

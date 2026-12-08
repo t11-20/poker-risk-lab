@@ -276,15 +276,28 @@
 }
 
 /**
- * One flex item per link, its comma trailing it, so 44px links wrap as whole rows. As inline boxes in
- * a sentence they left a comma stranded at a line end and a link indented under the first.
+ * The label hangs in its own column and the links wrap beside it, so a wrapped link starts under the
+ * first rather than under the label. One flex row of label and comma-joined links broke three ways.
  */
 .prl-learn-entry__prereq,
 .prl-learn-lesson__prereq {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--prl-space-4);
+}
+
+.prl-learn-entry__prereq > .prl-label,
+.prl-learn-lesson__prereq > .prl-label {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--prl-target-min);
+}
+
+.prl-learn-prereq__links {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--prl-space-3);
+  column-gap: var(--prl-space-5);
 }
 
 /**
@@ -306,6 +319,7 @@
 }
 
 .prl-learn-entry__prereq-note {
+  grid-column: 1 / -1;
   color: var(--prl-text-faint);
 }
 
@@ -325,6 +339,11 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Each link is already 44px tall, so a row gap on top read as two separate groups at 390. */
+.prl-learn-terms__list {
+  row-gap: 0;
 }
 
 /* Onboarding. A panel, not an overlay. Nothing dims the page or traps focus. */
@@ -1380,6 +1399,12 @@
   .prl-learn-glossary__entry,
   .prl-learn-glossary__formula {
     padding-inline: var(--prl-space-3);
+  }
+
+  /* Beside a 115px label, a prerequisite's title had 83px; the links go under the label instead. */
+  .prl-learn-entry__prereq,
+  .prl-learn-lesson__prereq {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* An assumption's index stacks too: beside it, "approximation," (212px) had 154px. */
