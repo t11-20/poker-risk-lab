@@ -1,0 +1,75 @@
+/**
+ * Table layout rules from the play-table audit, each pinned to the measurement that made it a defect.
+ * The figures are what Chrome reported on `/play?state=decision` and `/play?state=complete`.
+ */
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+
+const strip = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '');
+const css = strip(readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8'));
+
+/** The bodies of every at-rule block whose head is `head`, joined in source order. */
+function block(sheet: string, head: string): string {
+  const bodies: string[] = [];
+  for (let at = sheet.indexOf(head); at >= 0; at = sheet.indexOf(head, at + 1)) {
+    let depth = 0;
+    const open = sheet.indexOf('{', at);
+    let end = open;
+    do {
+      if (sheet[end] === '{') depth += 1;
+      if (sheet[end] === '}') depth -= 1;
+      end += 1;
+    } while (depth > 0 && end < sheet.length);
+    bodies.push(sheet.slice(open + 1, end - 1));
+  }
+  assert.ok(bodies.length > 0, `no block "${head}"`);
+  return bodies.join('\n');
+}
+
+/** `sheet` with every at-rule block removed, so only rules that apply at every size remain. */
+function everySize(sheet: string): string {
+  let out = sheet;
+  for (let head = out.indexOf('@'); head >= 0; head = out.indexOf('@')) {
+    let depth = 0;
+    let end = out.indexOf('{', head);
+    do {
+      if (out[end] === '{') depth += 1;
+      if (out[end] === '}') depth -= 1;
+      end += 1;
+    } while (depth > 0 && end < out.length);
+    out = out.slice(0, head) + out.slice(end);
+  }
+  return out;
+}
+
+/** What the plain rules of `sheet` set `property` to for `selector`, the last one winning. */
+function value(sheet: string, selector: string, property: string): string | undefined {
+  let found: string | undefined;
+  for (const [, list = '', body = ''] of everySize(sheet).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!list.split(',').some((part) => part.trim() === selector)) continue;
+    const hit = new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+);`).exec(body)?.[1];
+    if (hit !== undefined) found = hit.trim().replace(/\s+/g, ' ');
+  }
+  return found;
+}
+
+const NARROW = '@media (width < 20em)';
+
+describe('the viewer plate (play-04)', () => {
+  it('has the opponents 9rem floor as a length, not 100% of an auto track sized by the disc', () => {
+    // `min(100%, 9rem)` resolved against the disc's track: "You" was a 53x82px tower beside 144px plates.
+    assert.equal(
+      value(css, '.prl-seat--self .prl-seat__plate', 'min-inline-size'),
+      'calc(var(--prl-space-16) - var(--prl-space-6))',
+    );
+  });
+
+  it('keeps the shrinking floor below 20em, where 9rem ran 43px past a 360px window at 200% text', () => {
+    assert.equal(
+      value(block(css, NARROW), '.prl-seat--self .prl-seat__plate', 'min-inline-size'),
+      'min(100%, calc(var(--prl-space-16) - var(--prl-space-6)))',
+    );
+  });
+});

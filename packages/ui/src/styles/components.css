@@ -930,8 +930,10 @@ p.prl-seat__status {
   grid-area: disc;
 }
 
+/** The opponents' floor as a length: `100%` of an auto track sized by the disc made "You" a 53px tower. */
 .prl-seat--self .prl-seat__plate {
   grid-area: plate;
+  min-inline-size: calc(var(--prl-space-16) - var(--prl-space-6));
   border-width: 2px;
   border-color: var(--prl-line-strong);
 }
@@ -2148,6 +2150,11 @@ p.prl-seat__status {
 
   .prl-seat__plate {
     padding-inline: var(--prl-space-2);
+  }
+
+  /* 9rem beside the large cards ran 43px past a 360px window at 200% text. */
+  .prl-seat--self .prl-seat__plate {
+    min-inline-size: min(100%, calc(var(--prl-space-16) - var(--prl-space-6)));
   }
 
   /* Cards beside the disc set it 52-62px off its plate in a whole-row seat, so they go above it. */
