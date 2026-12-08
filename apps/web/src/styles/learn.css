@@ -277,7 +277,7 @@
 
 /**
  * The label hangs in its own column and the links wrap beside it, so a wrapped link starts under the
- * first rather than under the label. One flex row of label and comma-joined links broke three ways.
+ * first rather than under the label.
  */
 .prl-learn-entry__prereq,
 .prl-learn-lesson__prereq {
@@ -318,6 +318,7 @@
   min-block-size: var(--prl-target-min);
 }
 
+/* Across both columns: in the `max-content` label column its width would squeeze the links. */
 .prl-learn-entry__prereq-note {
   grid-column: 1 / -1;
   color: var(--prl-text-faint);
@@ -1358,20 +1359,20 @@
   margin: 0;
 }
 
-/**
- * The links wrap in their own column with no row gap, so a second line aligns under the first link.
- * The label is a target's height, so it centres on the first row.
- */
-/* Capped at the measure plus its padding: full width it drew a 1000px box around 470px of text. The
-   paragraph's own margin left the box 49px below and 33px above. */
+/* Capped at the measure plus its padding: full width it drew a 1000px box around 470px of text. */
 .prl-learn-glossary .prl-empty {
   max-inline-size: calc(var(--prl-measure) + 2 * var(--prl-space-9));
 }
 
+/* The paragraph's own margin left the box 49px below its text and 33px above. */
 .prl-learn-glossary .prl-empty > p {
   margin: 0;
 }
 
+/**
+ * The links wrap in their own column with no row gap, so a second line aligns under the first link.
+ * The label is a target's height, so it centres on the first row.
+ */
 .prl-learn-glossary__related {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -1423,8 +1424,8 @@
 }
 
 /**
- * A calculator sat four boxes deep on a phone, and its assumptions got 248px of 390. Its insets drop to
- * 12px and the assumptions keep only their dashed rules. Below 20em `components.css` sets tighter ones.
+ * A calculator sat four boxes deep on a phone, and its assumptions got 248px of 390. Below 20em
+ * `components.css` sets tighter insets, which 12px here would double at 200% text.
  */
 @media (20em <= width < 37.5em) {
   .prl-learn-calc,

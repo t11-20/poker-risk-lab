@@ -33,7 +33,6 @@ function cascaded(selector: string, ...sheets: readonly string[]): Record<string
   return Object.fromEntries(sheets.flatMap((css) => [...declarationsOf(css, selector)]));
 }
 
-/** Body leading and an 8px gap, matching the prose around it (learn-02). */
 const LIST = {
   display: 'grid',
   gap: 'var(--prl-space-4)',
