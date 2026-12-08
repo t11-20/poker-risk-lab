@@ -233,9 +233,11 @@ simply cannot protect themselves or displace something that works.
 `verify --deep`, then `prune --apply`, in that order, as a `Type=oneshot` service that aborts
 on the first failure — so a prune never runs after a failed verification.
 
-Both modes check that each file to be removed has a plain filename starting with the `<id>.`
-prefix from its backup's manifest filename. Prune refuses the whole plan before deleting anything
-if a name fails that check, is another backup's manifest, or is listed by a backup that will be kept.
+Both modes check each file to be removed against the backup that names it. A backup to be deleted
+may remove only its own manifest, `<id>.dump.enc` and `<id>.globals.sql.enc`, spelled exactly,
+where `<id>` comes from its manifest filename. Prune refuses the whole plan before deleting anything
+if a name fails that check, is another backup's manifest, is a kept backup's manifest or a file it
+lists, or is the same file on disk as any of those under another name.
 
 ---
 
