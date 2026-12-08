@@ -507,6 +507,12 @@
   background-color: var(--prl-surface-panel);
 }
 
+/* Every box spans the sheet with its text at the measure, as the calculators do: a capped callout ended
+   193px short of them at 834. The shared caps are for wide pages, where a box would span 1200px. */
+.prl-learn-lesson__blocks :is(.prl-callout, .prl-formula, .prl-assumptions) {
+  max-width: none;
+}
+
 /** More space above a heading than below it, and a hairline marks where the previous section ends. */
 .prl-learn-lesson__heading {
   display: grid;
