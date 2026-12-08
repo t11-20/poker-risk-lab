@@ -683,6 +683,25 @@
   min-height: var(--prl-space-5);
 }
 
+/* The panel-coloured gap reads as a separation even where two segments share a series fill. */
+.prl-legend-dist .prl-bar__segment:not(:last-child) {
+  border-inline-end: 2px solid var(--prl-surface-raised);
+}
+
+/* A repeated size keeps its verb's colour but turns the diagonal hatch the other way. */
+.prl-legend-dist [data-series="b"][data-repeat="true"] {
+  --prl-fill-pattern: repeating-linear-gradient(
+    -45deg,
+    var(--prl-pattern-gap) 0 var(--prl-space-1),
+    transparent var(--prl-space-1) var(--prl-space-3)
+  );
+}
+
+/* Mirroring a vertical hatch is geometrically identical, so a repeated raise shifts its phase instead. */
+.prl-legend-dist [data-series="c"][data-repeat="true"] {
+  background-position: var(--prl-space-2) 0;
+}
+
 .prl-legend-dist__legend {
   display: grid;
   gap: var(--prl-space-3);
