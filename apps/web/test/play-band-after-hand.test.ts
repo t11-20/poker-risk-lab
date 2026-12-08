@@ -42,15 +42,12 @@ describe('dealNextState, shared by the card and the band', () => {
   });
 });
 
-const bandDeals = (source: string): boolean => {
-  const band = /function DecisionBand\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
-  return (
-    /const offeringDeal = status === 'complete' && dealNext !== undefined;/u.test(band) &&
-    /idleAction: \(\s*<Button variant="primary" onClick=\{dealNext\.onDeal\} disabled=\{dealNext\.disabled\}>\s*Deal the next hand\s*<\/Button>/u.test(
-      band,
-    )
+const bandDeals = (source: string): boolean =>
+  /const offeringDeal = status === 'complete' && dealNext !== undefined;/u.test(source) &&
+  /dealOffer=\{offeringDeal \? dealNext : undefined\}/u.test(source) &&
+  /idleAction: \(\s*<Button variant="primary" onClick=\{dealOffer\.onDeal\} disabled=\{dealOffer\.disabled\}>\s*Deal the next hand\s*<\/Button>/u.test(
+    source,
   );
-};
 
 const bothFromOneState = (source: string): boolean =>
   /\{deal === null \? null : \(\s*<Button variant="primary" onClick=\{live\.deal\} disabled=\{deal\.disabled\}>\s*\{table\.view === null \? 'Deal a hand' : 'Deal the next hand'\}/u.test(

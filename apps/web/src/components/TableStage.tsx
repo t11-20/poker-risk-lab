@@ -396,6 +396,56 @@ function handGlanceFor(
   );
 }
 
+interface DecisionControlsProps {
+  readonly status: TableStageStatus;
+  readonly view: PlayerView | null;
+  readonly turn: TurnClock | null;
+  readonly seatNames: Readonly<Record<number, string>> | undefined;
+  readonly pending: boolean;
+  readonly dealOffer: NonNullable<TableStageProps['dealNext']> | undefined;
+  readonly onAct: (action: TableAction) => void;
+}
+
+function DecisionControls({
+  status,
+  view,
+  turn,
+  seatNames,
+  pending,
+  dealOffer,
+  onAct,
+}: DecisionControlsProps): ReactElement | null {
+  if (status === 'undealt') return null;
+  if (view === null) {
+    return (
+      <p className="prl-play__decision-idle">
+        {NO_VIEW_LINE[status === 'error' || status === 'idle' ? status : 'waiting']}
+      </p>
+    );
+  }
+  return (
+    <ActionBar
+      legalActions={view.legalActions}
+      onAct={onAct}
+      pot={view.potTotal}
+      toCall={view.amountToCall}
+      committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
+      disabled={pending}
+      context={handGlanceFor(view, turn, seatNames)}
+      idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
+      {...(dealOffer === undefined
+        ? {}
+        : {
+            idleAction: (
+              <Button variant="primary" onClick={dealOffer.onDeal} disabled={dealOffer.disabled}>
+                Deal the next hand
+              </Button>
+            ),
+          })}
+    />
+  );
+}
+
 /** The last block in the table column. Never pinned, see the module comment. */
 function DecisionBand(props: DecisionBandProps): ReactElement {
   const { status, view, turn, seatNames, submission, turnAnnouncement, isLive, onAct, autoActed } = props;
@@ -454,34 +504,18 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
 
       {view === null ? null : <HeroReadout view={view} />}
 
-      {status === 'undealt' ? null : view === null ? (
-        <p className="prl-play__decision-idle">
-          {NO_VIEW_LINE[status === 'error' || status === 'idle' ? status : 'waiting']}
-        </p>
-      ) : (
-        <ActionBar
-          legalActions={view.legalActions}
-          onAct={(action) => {
-            focus.claim();
-            onAct(action);
-          }}
-          pot={view.potTotal}
-          toCall={view.amountToCall}
-          committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
-          disabled={pending}
-          context={handGlanceFor(view, turn, seatNames)}
-          idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
-          {...(offeringDeal
-            ? {
-                idleAction: (
-                  <Button variant="primary" onClick={dealNext.onDeal} disabled={dealNext.disabled}>
-                    Deal the next hand
-                  </Button>
-                ),
-              }
-            : {})}
-        />
-      )}
+      <DecisionControls
+        status={status}
+        view={view}
+        turn={turn}
+        seatNames={seatNames}
+        pending={pending}
+        dealOffer={offeringDeal ? dealNext : undefined}
+        onAct={(action) => {
+          focus.claim();
+          onAct(action);
+        }}
+      />
 
       {props.notice}
 
