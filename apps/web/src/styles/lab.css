@@ -61,16 +61,18 @@
 
 /**
  * Explicit columns, not `auto-fit`. An 8rem auto-fit track clipped the longest option mid-word at
- * 390px. From 380 to 599 Topic is full width and the other two share a row; below 380 they stack.
- * Two columns from 600, three from 1280.
+ * 390px. From 380 to 1279 Topic is full width and the other two share a row; below 380 they stack.
+ * Three columns from 1280.
  */
 .prl-lab-filters__row {
   display: grid;
   gap: var(--prl-space-6);
 }
 
+/** No measure: each field is a `<p>`, and base.css's cap left a spanned select short of its row. */
 .prl-lab-filters__field {
   margin: 0;
+  max-width: none;
 }
 
 /** The result count shares the action row, so Apply and its result are one glance. */
@@ -490,6 +492,13 @@
   /* Pushed to the end only from 600px. Below that a lone right-aligned count reads as a mistake. */
   .prl-lab-filters__summary {
     margin-inline-start: auto;
+  }
+}
+
+/* Two-up, Topic takes its own row as on a phone, or Street sat alone under it beside an empty half. */
+@media (37.5em <= width < 80em) {
+  .prl-lab-filters__field:first-child {
+    grid-column: 1 / -1;
   }
 }
 

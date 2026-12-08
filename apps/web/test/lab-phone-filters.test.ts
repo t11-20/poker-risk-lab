@@ -2,7 +2,7 @@
  * Phone layout for the Scenario Lab filters. At 390×844 with the guide dismissed the first card
  * started at 1150px, and the three stacked selects were 254px of that. Topic stays alone: "Fold
  * equity and bluffing (2)" is 187px and a half column has 136px of text room at 390. Difficulty and Street
- * share the next row. From 600px the row is the one it was.
+ * share the next row, and they keep doing so while the row is two-up, to 1279px.
  */
 
 import assert from 'node:assert/strict';
@@ -74,7 +74,8 @@ describe('lab filters on a phone', () => {
     assert.match(filters, /label="Topic"[\s\S]*?label="Difficulty"[\s\S]*?label="Street"/u);
   });
 
-  it('does not apply that span from 600px up (REGRESSION)', () => {
+  /* Two-up from 600 to 1279 left Street alone under Topic with the right half of the row empty. */
+  it('spans Topic while the row is two-up, and not once it is three-up (REGRESSION)', () => {
     assert.match(
       rule(mediaBlock('min-width: 37.5em'), '.prl-lab-filters__row'),
       /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/u,
@@ -83,8 +84,13 @@ describe('lab filters on a phone', () => {
       rule(mediaBlock('min-width: 80em'), '.prl-lab-filters__row'),
       /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/u,
     );
-    assert.doesNotMatch(mediaBlock('min-width: 37.5em'), /grid-column:\s*1\s*\/\s*-1/u);
+    assert.match(
+      rule(mediaBlock('37.5em <= width < 80em'), '.prl-lab-filters__field:first-child'),
+      /grid-column:\s*1\s*\/\s*-1/u,
+    );
     assert.doesNotMatch(mediaBlock('min-width: 80em'), /grid-column:\s*1\s*\/\s*-1/u);
+    // Each field is a `<p>`, which base.css caps at the measure; a spanned select ran 476px of 717.
+    assert.match(topLevelRule(code, '.prl-lab-filters__field'), /max-width:\s*none/u);
   });
 
   it('stacks the selects below 380px, where the half column clips (REGRESSION)', () => {
