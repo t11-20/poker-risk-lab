@@ -188,6 +188,8 @@ describe('the boxes in a lesson', () => {
       '.prl-learn-lesson__blocks :is(.prl-callout, .prl-formula, .prl-assumptions)',
     );
     assert.equal(declared(uncapped, 'max-width'), 'none');
+    // The quiz's working sits outside the lesson blocks, and its formula ended short of the box around it.
+    assert.equal(declared(rule(learn, '.prl-learn-quiz__working > .prl-formula'), 'max-width'), 'none');
     for (const text of ['.prl-callout__body', '.prl-formula__explanation', '.prl-assumptions__item']) {
       assert.equal(declared(rule(components, text), 'max-width'), 'var(--prl-measure)', text);
     }
