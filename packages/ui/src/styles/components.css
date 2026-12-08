@@ -553,10 +553,30 @@
   text-align: end;
 }
 
-/** The platform arrow stays. `appearance: none` would mean drawing one. */
+/**
+ * A drawn caret, because Chrome puts the platform arrow 4px from the border, inside the capsule's curve,
+ * whatever the padding. Two square gradient tiles, the second one tile further in, meet in a point.
+ */
 .prl-select {
-  /* On a capsule the arrow lands in the end cap's curve, so end padding is a step wider. */
-  padding-inline-end: var(--prl-space-6);
+  padding-inline-end: calc(var(--prl-control-pad-field) + var(--prl-space-8));
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right calc(var(--prl-control-pad-field) + var(--prl-space-3)) center,
+    right var(--prl-control-pad-field) center;
+  background-size: var(--prl-space-3) var(--prl-space-3);
+  background-repeat: no-repeat;
+  appearance: none;
+}
+
+/* Forced colours drop background images, so the platform arrow comes back. */
+@media (forced-colors: active) {
+  .prl-select {
+    padding-inline-end: var(--prl-space-6);
+    background-image: none;
+    appearance: auto;
+  }
 }
 
 /** Always paired with a number input, because a slider cannot express an exact amount. */
