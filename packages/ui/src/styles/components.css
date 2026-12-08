@@ -3498,6 +3498,23 @@ td.prl-candidates__ev,
 }
 
 /*
+ * At 390 the Coach, its sections and their stat boxes nested four edges deep, leaving section text 250px.
+ * As with the lesson calculators, the Coach drops its own box; the /play rail and the replay keep theirs.
+ */
+@media (20em <= width < 37.5em) {
+  :is(.prl-legend-page, .prl-spot-editor, .prl-stage) .prl-coach {
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+    background-color: transparent;
+  }
+
+  :is(.prl-legend-page, .prl-spot-editor, .prl-stage) .prl-coach__section {
+    padding-inline: var(--prl-space-5);
+  }
+}
+
+/*
  * At 360px with 200% text "measurement" (197px) broke mid-word in the 180px beside the index. Below 20em
  * the sentence spans the row under it (244px), so it holds whatever tracks a page's stylesheet sets.
  */
