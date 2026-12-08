@@ -223,12 +223,38 @@ p.prl-legal-flag__mark {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-7);
-  max-width: var(--prl-measure);
+  /* The container already holds the measure plus padding; a second cap ended the panel 64px short of
+     the head and the link row. */
+  max-width: none;
   margin-block: var(--prl-space-10);
   padding: var(--prl-space-10);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-panel);
+}
+
+/* 40px sides left 276px of text under a 358px head at 390. Before the 20em block, which must win. */
+@media (width < 37.5em) {
+  .prl-gate {
+    padding: var(--prl-space-7);
+  }
+}
+
+/* The column is one measure wide, so the head's two halves squeezed the standfirst to 283px beside the
+   title. Every child is reset, or the standfirst's own column and row would make an implicit track. */
+@media (min-width: 62.5em) {
+  .prl-container:has(> .prl-gate) .prl-page-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prl-container:has(> .prl-gate) .prl-page-head > * {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .prl-container:has(> .prl-gate) .prl-page-head__standfirst {
+    margin-block-start: var(--prl-space-5);
+  }
 }
 
 .prl-gate__title {

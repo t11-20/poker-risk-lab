@@ -637,13 +637,18 @@ describe('the age check’s one way forward', () => {
     ),
   };
 
-  for (const [name, html] of Object.entries(screens)) {
-    it(`leads a button row with its text link, so the row's pull applies (${name})`, () => {
-      const rows = [...html.matchAll(/<p class="([^"]*)">(<a [^>]*class="prl-gate__link")/gu)];
-      assert.ok(rows.length > 0, 'no paragraph leads with a gate link');
-      for (const [, className] of rows) assert.equal(className, 'prl-btn-row');
-    });
-  }
+  it("leads a button row with its text link, so the row's pull applies (declined)", () => {
+    const rows = [...screens.declined.matchAll(/<p class="([^"]*)">(<a [^>]*class="prl-gate__link")/gu)];
+    assert.ok(rows.length > 0, 'no paragraph leads with a gate link');
+    for (const [, className] of rows) assert.equal(className, 'prl-btn-row');
+  });
+
+  it('leads with "Carry on" as the primary button when the gate is off (REGRESSION)', () => {
+    // It was a text link of the same weight as "How to use this responsibly", the page's side road.
+    const row = /<p class="prl-btn-row">(<a [^>]*>[^<]*<\/a>)/u.exec(screens.off)?.[1] ?? '';
+    assert.match(row, /class="prl-btn prl-btn--primary prl-btn--md"/u);
+    assert.match(row, />Carry on</u);
+  });
 
   it('pulls the row out by the link’s own padding, so its text meets the prose', () => {
     const row = rule(topLevel(legalCss), '.prl-btn-row:has(> .prl-gate__link:first-child)');
