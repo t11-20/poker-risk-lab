@@ -8,14 +8,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { atRuleBodies, declarationsOf, withoutAtRules } from '../../../packages/ui/test/support/css-math.ts';
+import { atRuleBodies, ruleValue as value } from '../../../packages/ui/test/support/css-math.ts';
 
 const STYLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles');
 const css = readFileSync(join(STYLES, 'play.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
-
-/** What the rules outside any at-rule set `property` to for `selector`, the last one winning. */
-const value = (sheet: string, selector: string, property: string): string | undefined =>
-  declarationsOf(withoutAtRules(sheet), selector).get(property);
 
 const NARROW_COLUMN = '@container prl-play-column (width < 46rem)';
 

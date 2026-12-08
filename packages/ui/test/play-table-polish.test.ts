@@ -6,14 +6,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { atRuleBodies, declarationsOf, withoutAtRules } from './support/css-math.ts';
+import { atRuleBodies, ruleValue as value } from './support/css-math.ts';
 
 const strip = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '');
 const css = strip(readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8'));
-
-/** What the rules outside any at-rule set `property` to for `selector`, the last one winning. */
-const value = (sheet: string, selector: string, property: string): string | undefined =>
-  declarationsOf(withoutAtRules(sheet), selector).get(property);
 
 const NARROW = '@media (width < 20em)';
 const LANDSCAPE = '@container prl-table (min-width: 42rem)';

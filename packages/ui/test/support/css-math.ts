@@ -1,6 +1,6 @@
 /**
- * Enough of a stylesheet to evaluate the radar rules: one selector's declarations, a transform's
- * arguments, and the CSS math in them. Anything it cannot read throws rather than guesses.
+ * Enough of a stylesheet for the rule tests in both packages: one selector's declarations, inside or
+ * outside an at-rule, a transform's arguments, and the CSS math in them. What it cannot read, it throws on.
  */
 
 /** The declarations of one selector in a comment-stripped sheet; later ones win, as in the cascade. */
@@ -43,6 +43,11 @@ export function withoutAtRules(sheet: string): string {
     out = out.slice(0, head) + out.slice(blockEnd(out, head) + 1);
   }
   return out;
+}
+
+/** What the rules outside any at-rule set `property` to for `selector`, the last one winning. */
+export function ruleValue(sheet: string, selector: string, property: string): string | undefined {
+  return declarationsOf(withoutAtRules(sheet), selector).get(property);
 }
 
 /** `scale(<expr>)` and `translate(<x>, <y>)`, split at their top-level comma. */
