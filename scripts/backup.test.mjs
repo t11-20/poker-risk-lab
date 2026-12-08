@@ -1550,6 +1550,26 @@ describe('prune archive ownership', () => {
       }
     });
 
+    it(`refuses the newest backup's manifest when it is a symbolic link (${flags[0] ?? 'plan'})`, async () => {
+      const box = await sandbox();
+      try {
+        const [, newer] = createPrunePair(box);
+        const name = `${newer.id}.manifest.json`;
+        await rename(join(box.dir, name), join(box.root, name));
+        await symlink(join(box.root, name), join(box.dir, name));
+        const listed = box.backup(['list']);
+        assert.equal(listed.status, 0, listed.output);
+        assert.ok(
+          listed.output.includes('manifest is a symbolic link, which create never writes'),
+          listed.output,
+        );
+
+        await assertLinksRefused(box, [{ backup: newer, name, kind: 'a symbolic link', kept: false }], flags);
+      } finally {
+        await box.cleanup();
+      }
+    });
+
     it(`refuses a kept backup's manifest even when its name matches the older archive id (${flags[0] ?? 'plan'})`, async () => {
       const box = await sandbox();
       try {

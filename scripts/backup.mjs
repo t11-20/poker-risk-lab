@@ -923,14 +923,18 @@ export async function readInventory(directory, material) {
   }
   const backups = [];
   for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith(MANIFEST_SUFFIX)) continue;
+    if (!entry.name.endsWith(MANIFEST_SUFFIX)) continue;
     const path = join(directory, entry.name);
     const problems = [];
     let manifest = null;
-    try {
-      manifest = JSON.parse(await readFile(path, 'utf8'));
-    } catch (err) {
-      problems.push(`manifest is unreadable: ${err.message}`);
+    // Listed rather than skipped, so prune refuses it instead of keeping an older backup as the newest.
+    if (!entry.isFile()) problems.push(`manifest is ${fileKind(entry)}${NEVER_WRITTEN}`);
+    else {
+      try {
+        manifest = JSON.parse(await readFile(path, 'utf8'));
+      } catch (err) {
+        problems.push(`manifest is unreadable: ${err.message}`);
+      }
     }
     let signatureOk = false;
     if (manifest !== null) {
