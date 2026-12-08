@@ -7,8 +7,15 @@
  */
 
 import type { CoachReport, HandReviewDecision, HandReviewResponse } from '@prl/contracts';
-import type { PlayerView, SeatStatus, SeatView, Street } from '@prl/poker-engine';
-import { bestFiveCards, orderFrom, parseCards, positionLabels } from '@prl/poker-engine';
+import type { PlayerView, SeatState, SeatStatus, SeatView, Street } from '@prl/poker-engine';
+import {
+  awardPots,
+  buildPotLayers,
+  computeShowdowns,
+  orderFrom,
+  parseCards,
+  positionLabels,
+} from '@prl/poker-engine';
 import { ENDING_FRAME, type HandEnding, handEnding, IN_PROGRESS_FRAME } from './hand-ending.ts';
 
 const BOARD_LENGTH: Readonly<Record<string, number>> = { preflop: 0, flop: 3, turn: 4, river: 5 };
@@ -535,25 +542,129 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
     forcedBetsApproximate: forced.approximate,
     ending,
     finished,
-    winningCards: showdownWinningCards(review, board, ending, finished),
+    winningCards: showdownWinningCards({
+      review,
+      decisions,
+      board,
+      blindSeats,
+      occupied,
+      buttonSeat,
+      maxSeats,
+    }),
   };
 }
 
+interface SettlementInput {
+  readonly review: HandReviewResponse;
+  /** In sequence order. */
+  readonly decisions: readonly HandReviewDecision[];
+  readonly board: readonly number[];
+  readonly blindSeats: BlindSeats | null;
+  readonly occupied: readonly number[];
+  readonly buttonSeat: number;
+  readonly maxSeats: number;
+}
+
+/** Bounds the split search on a server render: 4,999 chips of blinds took 34 ms heads-up. Above, no ring. */
+const MAX_BLIND_SPLITS = 5_000;
+
 /**
- * Each showdown winner's best five. A winner is a seat that showed and finished up, so a split that
- * broke even goes unmarked rather than guessed at.
+ * Every seat's total commitment the payload allows. What each blind posted is unknown, only their sum
+ * (the first `potBefore`, with antes at zero), so this is every split of it that leaves the big blind
+ * a chip. A seat that won nothing pins its own figure through the net check.
  */
-function showdownWinningCards(
-  review: HandReviewResponse,
-  board: readonly number[],
-  ending: HandEnding,
-  finished: boolean,
-): readonly number[] {
-  if (!finished || ending !== 'showdown' || board.length < 3) return [];
-  return review.seats.flatMap((seat) => {
-    const hole = seat.showedDown && seat.net > 0 ? holePair(seat.holeCards) : null;
-    return hole === null ? [] : bestFiveCards([...hole, ...board]);
+function commitmentCandidates(input: SettlementInput): Map<number, number>[] {
+  const first = input.decisions[0];
+  if (input.blindSeats === null || first === undefined) return [];
+  const posted = first.potBefore;
+  if (posted < 1 || posted > MAX_BLIND_SPLITS) return [];
+  const { bigBlindSeat } = input.blindSeats;
+  const smallBlindSeat = previousDealt(bigBlindSeat, input.maxSeats, input.occupied);
+
+  const paid = new Map<number, number>();
+  for (const decision of input.decisions) {
+    paid.set(decision.seat, (paid.get(decision.seat) ?? 0) + decision.amountPaid);
+  }
+  const splits = smallBlindSeat === null ? 1 : posted;
+  return Array.from({ length: splits }, (_, small) => {
+    const committed = new Map(paid);
+    committed.set(bigBlindSeat, (committed.get(bigBlindSeat) ?? 0) + posted - small);
+    if (smallBlindSeat !== null) committed.set(smallBlindSeat, (committed.get(smallBlindSeat) ?? 0) + small);
+    return committed;
   });
+}
+
+/**
+ * Each awarded showdown seat's best five, from the engine's own settlement re-run on the recovered
+ * commitments, as the live table rings `result.awards`. A wrong ring names a wrong winner, so nothing
+ * is ringed unless a re-run reproduces every recorded net and every such re-run awards the same seats.
+ */
+function showdownWinningCards(input: SettlementInput): readonly number[] {
+  const { review, board } = input;
+  const folded = new Set(
+    input.decisions.filter((entry) => entry.action === 'fold').map((entry) => entry.seat),
+  );
+  const live = review.seats.filter((seat) => seat.startingStack > 0 && !folded.has(seat.seat));
+  // The server marks a seat as shown only at a settled showdown, so this also stops a fold-out, an
+  // interrupted hand and one still being played.
+  if (live.some((seat) => !seat.showedDown)) return [];
+
+  const seatStates = (committed: ReadonlyMap<number, number>): SeatState[] =>
+    review.seats.map((seat) => ({
+      seat: seat.seat,
+      playerId: `review-seat-${seat.seat}`,
+      stack: 0,
+      committedThisStreet: 0,
+      committedTotal: committed.get(seat.seat) ?? 0,
+      holeCards: holePair(seat.holeCards),
+      status: seat.startingStack <= 0 ? 'sittingOut' : folded.has(seat.seat) ? 'folded' : 'active',
+      lastActedAtBetLevel: null,
+      isAllInThisHand: false,
+    }));
+
+  let winners: ReadonlySet<number> | null = null;
+  let bestFive: ReadonlyMap<number, readonly number[]> = new Map();
+  try {
+    const showdowns = computeShowdowns({
+      seats: seatStates(new Map()),
+      board,
+      buttonSeat: input.buttonSeat,
+      maxSeats: input.maxSeats,
+    });
+    bestFive = new Map(showdowns.map((showdown) => [showdown.seat, showdown.bestFive]));
+    const scores = new Map(showdowns.map((showdown) => [showdown.seat, showdown.score]));
+    for (const committed of commitmentCandidates(input)) {
+      const seats = seatStates(committed);
+      const { pots, returns } = buildPotLayers(seats);
+      const awards = awardPots({
+        pots,
+        scores,
+        seats,
+        buttonSeat: input.buttonSeat,
+        maxSeats: input.maxSeats,
+      });
+      const won = new Map<number, number>();
+      for (const entry of [...awards, ...returns])
+        won.set(entry.seat, (won.get(entry.seat) ?? 0) + entry.amount);
+      const reproduces = review.seats.every(
+        (seat) => (won.get(seat.seat) ?? 0) - (committed.get(seat.seat) ?? 0) === seat.net,
+      );
+      if (!reproduces) continue;
+      const awarded = new Set(awards.map((award) => award.seat));
+      if (winners !== null && !sameMembers(winners, awarded)) return [];
+      winners = awarded;
+    }
+  } catch {
+    // Malformed cards or a board short of five: the engine refuses it, and so does the ring.
+    return [];
+  }
+  if (winners === null) return [];
+  const awarded = winners;
+  return review.seats.flatMap((seat) => (awarded.has(seat.seat) ? (bestFive.get(seat.seat) ?? []) : []));
+}
+
+function sameMembers(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
+  return a.size === b.size && [...a].every((member) => b.has(member));
 }
 
 function groupStreets(steps: readonly ReplayStep[], terminalLabel: string): readonly ReplayStreet[] {
