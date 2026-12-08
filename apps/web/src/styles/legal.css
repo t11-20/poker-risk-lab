@@ -19,6 +19,19 @@
   width: min(100% - 2 * var(--prl-gutter), calc(var(--prl-measure) + 2 * var(--prl-space-9)));
 }
 
+/* page.css splits the head in two from 1000px, which in this 614px column put the title on four lines. */
+@media (min-width: 62.5em) {
+  .prl-container:has(> .prl-legal) > .prl-page-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prl-container:has(> .prl-legal) > .prl-page-head > .prl-page-head__standfirst {
+    grid-column: 1;
+    grid-row: auto;
+    margin-block-start: var(--prl-space-5);
+  }
+}
+
 .prl-legal {
   display: grid;
   /*
