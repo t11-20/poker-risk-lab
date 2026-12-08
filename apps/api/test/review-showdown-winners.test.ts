@@ -125,7 +125,7 @@ describe('the hand review’s showdownWinners', () => {
     assert.deepEqual(review(COVERING_LOSS, noEligible).showdownWinners, []);
   });
 
-  it('names nobody from a stored result it cannot read in full, not the winners of the entries it can', () => {
+  it('names nobody from a result it cannot read in full, not who its readable entries name', () => {
     // Each edit breaks one pot or award that names no winner, so skipping it would still name one.
     const unreadable: readonly (readonly [string, PersistedHand, (copy: Stored) => void])[] = [
       ['no endedByFold', COVERING_LOSS, (copy) => Reflect.deleteProperty(copy, 'endedByFold')],

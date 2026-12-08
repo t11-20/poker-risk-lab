@@ -968,7 +968,7 @@ describe('GET /hands/:handId', { skip: DB_SKIP_REASON }, () => {
     assert.equal(body.decisions[0]?.analysis?.toCall, 1);
   });
 
-  it('names the showdown winner from the stored result, not the covering stack paid its chips back', async () => {
+  it('names the showdown winner read back from the database, not the stack paid its own chips', async () => {
     const context = live();
     const response = await context.app.inject({
       method: 'GET',
