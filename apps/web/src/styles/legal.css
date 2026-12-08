@@ -28,7 +28,9 @@
   grid-template-columns: minmax(0, 1fr);
   /* The section seam is wider than the paragraph gap, or fourteen sections read as one column. */
   gap: var(--prl-space-12);
-  max-width: var(--prl-measure);
+  /* `none`, so the boxes and section rules meet the page head's edge 64px further out. `base.css` still
+     caps each paragraph at the measure. */
+  max-width: none;
   /* No top padding: the 48px under the page head is `.prl-page-head`'s gap in page.css. */
   padding-block: var(--prl-space-0) var(--prl-space-10);
 }
@@ -100,6 +102,21 @@
   font-size: var(--prl-type-body-sm);
   font-variant-numeric: var(--prl-numeric);
   line-height: var(--prl-leading-snug);
+}
+
+/* One column on a phone: an equal gap everywhere made five label and value pairs read as ten lines. */
+@media (width < 37.5em) {
+  .prl-legal__meta {
+    row-gap: 0;
+  }
+
+  .prl-legal__meta dd {
+    margin-block-end: var(--prl-space-5);
+  }
+
+  .prl-legal__meta dd:last-of-type {
+    margin-block-end: 0;
+  }
 }
 
 @media (min-width: 37.5em) {

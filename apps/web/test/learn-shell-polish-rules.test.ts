@@ -218,3 +218,19 @@ describe('the glossary with nothing matching (learn-10)', () => {
     assert.match(rule(learnCss, '.prl-learn-glossary .prl-empty > p'), /margin: 0;/u);
   });
 });
+
+describe('the legal pages’ layout (learn-11)', () => {
+  const legalCss = style('legal.css');
+
+  it('lets the document body fill the page head’s column, so their edges meet', () => {
+    assert.match(rule(legalCss, '.prl-legal'), /max-width: none;/u);
+  });
+
+  it('sets each metadata label on its value on a phone, with the space between pairs', () => {
+    const phone = blocks(legalCss, '@media (width < 37.5em)').join('\n');
+    assert.match(rule(phone, '.prl-legal__meta'), /row-gap: 0;/u);
+    assert.match(rule(phone, '.prl-legal__meta dd'), /margin-block-end: var\(--prl-space-5\);/u);
+    assert.match(rule(phone, '.prl-legal__meta dd:last-of-type'), /margin-block-end: 0;/u);
+  });
+});
+
