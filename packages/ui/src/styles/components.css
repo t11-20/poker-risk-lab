@@ -1398,15 +1398,15 @@ p.prl-seat__status {
   border-block-start: var(--prl-hairline);
 }
 
+/* Body text with the marker before it: a 13px grey label with its triangle 400px away read as a caption. */
 .prl-disclose__summary {
   display: flex;
   align-items: center;
   gap: var(--prl-space-4);
   min-height: var(--prl-target-min);
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-label);
-  font-weight: var(--prl-weight-medium);
-  letter-spacing: var(--prl-tracking-label);
+  color: var(--prl-text);
+  font-size: var(--prl-type-body-sm);
+  font-weight: var(--prl-weight-semibold);
   list-style: none;
   cursor: pointer;
 }
@@ -1416,12 +1416,11 @@ p.prl-seat__status {
   display: none;
 }
 
-.prl-disclose__summary::after {
+.prl-disclose__summary::before {
   content: "";
   flex: 0 0 auto;
-  width: var(--prl-space-4);
-  height: var(--prl-space-4);
-  margin-inline-start: auto;
+  width: var(--prl-space-5);
+  height: var(--prl-space-5);
   background-color: currentcolor;
   clip-path: polygon(25% 0, 100% 50%, 25% 100%);
   transition: transform var(--prl-dur-quick) var(--prl-ease-standard);
@@ -1431,7 +1430,7 @@ p.prl-seat__status {
   color: var(--prl-accent-text);
 }
 
-.prl-disclose[open] .prl-disclose__summary::after {
+.prl-disclose[open] .prl-disclose__summary::before {
   transform: rotate(90deg);
 }
 
