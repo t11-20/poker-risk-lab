@@ -3446,10 +3446,12 @@ td.prl-candidates__ev,
   line-height: var(--prl-leading-body);
 }
 
+/* Metadata under the summary, so secondary and medium: semibold at the smaller size read as a heading. */
 .prl-uncertainty__interval {
   margin: 0;
+  color: var(--prl-text-secondary);
   font-size: var(--prl-type-body-sm);
-  font-weight: var(--prl-weight-semibold);
+  font-weight: var(--prl-weight-medium);
   font-variant-numeric: var(--prl-numeric);
 }
 

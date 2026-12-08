@@ -53,7 +53,8 @@ function intervalSentence(note: UncertaintyNoteData): string {
     );
   }
   if (note.method === 'exact-enumeration') {
-    return 'Every showdown was enumerated, so there is no sampling error in this figure.';
+    // Labelled like the sampled line, because the summary above it already says "no sampling error".
+    return 'Confidence interval: none, because nothing in this figure was sampled.';
   }
   return 'This figure was sampled but no interval was reported with it, so treat it as approximate rather than precise.';
 }
