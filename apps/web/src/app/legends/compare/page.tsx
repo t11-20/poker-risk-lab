@@ -361,7 +361,7 @@ function ComparisonBody({
               <header className="prl-legend-identity">
                 <LegendSigil profileId={entry.profileId} />
                 <div className="prl-legend-identity__names">
-                  <h3 className="prl-legend-identity__archetype">
+                  <h3 className="prl-legend-identity__archetype prl-legend-profile-name">
                     <Link href={profileHref(entry.profileId, difficulty)}>
                       <ArchetypeName name={entry.disclosure.archetypeName} />
                     </Link>

@@ -28,6 +28,16 @@ it('keeps the action weights and trait figures within the prose measure', () => 
   }
 });
 
+it('shares the same condensed profile-name style in comparisons and profile contrasts', () => {
+  const profile = readFileSync(join(SRC, 'app', 'legends', '[profileId]', 'page.tsx'), 'utf8');
+  assert.match(comparePage, /<h3 className="prl-legend-identity__archetype prl-legend-profile-name">/u);
+  assert.match(profile, /<h3 className="prl-legend-contrast__title prl-legend-profile-name">/u);
+  const name = declarationsOf(withMedia(css), '.prl-legend-profile-name');
+  assert.equal(name.get('font-family'), 'var(--prl-font-display)');
+  assert.equal(name.get('font-stretch'), 'var(--prl-stretch-display)');
+  assert.equal(name.get('font-size'), 'var(--prl-type-body-lg)');
+});
+
 /** A `calc()` of `--prl-space-*` tokens, sums and products only, in rem. */
 function rem(expression: string): number {
   const resolved = expression.replace(/var\((--prl-space-\d+)\)/gu, (_, name: string) => {
@@ -202,7 +212,7 @@ describe('legends layout rules', () => {
       return bodies.map((m) => m[1] ?? '').join('\n');
     };
     assert.match(
-      inside(':is(.prl-legend-card, .prl-legend-column) .prl-legend-identity__archetype'),
+      inside('.prl-legend-card .prl-legend-identity__archetype'),
       /font-size: var\(--prl-type-body-lg\);/u,
     );
     // The class is also a hand review's h2, which must stay above its h3s; it keeps the heading size.
