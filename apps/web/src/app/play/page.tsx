@@ -6,10 +6,11 @@
  */
 
 import type { LegendDifficulty, LegendDifficultyDto } from '@prl/contracts';
+import type { TableRoster } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
-import { TableStage, type TableStageStatus } from '@/components/TableStage.tsx';
+import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import {
   COMPLETED_HAND_ANNOUNCEMENT,
   COMPLETED_HAND_HIGHLIGHT,
@@ -22,11 +23,13 @@ import {
   FLOP_DECISION_VIEW,
   isTableStateName,
   SEAT_NAMES,
+  SEATED_OUT_ANNOUNCEMENT,
   SEATED_OUT_ROSTER,
   SEATED_OUT_VIEW,
   TABLE_ERROR_MESSAGE,
   TABLE_STATES,
   type TableStateName,
+  UNDEALT_READER_ANNOUNCEMENT,
   UNDEALT_READER_ROSTER,
   UNDEALT_ROSTER,
 } from '@/fixtures/table.ts';
@@ -75,6 +78,26 @@ const LIVE_LEDE =
   'A play-money table dealt and settled by the server: five bots to practise against, or a private ' +
   'table with seats kept for people you invite. Every card, every stack, every pot and every legal ' +
   'action on this screen arrived over the socket — nothing here is decided in your browser.';
+
+const FIXTURE_ROSTERS: Partial<Record<TableStateName, TableRoster>> = {
+  undealt: UNDEALT_ROSTER,
+  'undealt-reader': UNDEALT_READER_ROSTER,
+  'seated-out': SEATED_OUT_ROSTER,
+};
+
+const FIXTURE_ANNOUNCEMENTS: Partial<Record<TableStateName, string>> = {
+  complete: COMPLETED_HAND_ANNOUNCEMENT,
+  'undealt-reader': UNDEALT_READER_ANNOUNCEMENT,
+  'seated-out': SEATED_OUT_ANNOUNCEMENT,
+};
+
+function fixtureStageShape(status: TableStageStatus, roster: TableRoster | undefined): TableStageStatusShape {
+  if (status === 'undealt') {
+    if (roster === undefined) throw new Error('undealt fixture arrived without its roster');
+    return { status, roster };
+  }
+  return roster === undefined ? { status } : { status, roster };
+}
 
 function stagePropsFor(state: TableStateName): {
   readonly status: TableStageStatus;
@@ -150,18 +173,7 @@ function FixtureLinks({ current }: { readonly current: TableStateName | null }):
 function FixturePage({ state }: { readonly state: TableStateName }): ReactElement {
   const stage = stagePropsFor(state);
   const isComplete = state === 'complete';
-  const roster =
-    state === 'undealt-reader'
-      ? UNDEALT_READER_ROSTER
-      : state === 'seated-out'
-        ? SEATED_OUT_ROSTER
-        : state === 'undealt'
-          ? UNDEALT_ROSTER
-          : undefined;
-  const stageShape =
-    stage.status === 'undealt'
-      ? { status: stage.status, roster: roster ?? UNDEALT_ROSTER }
-      : { status: stage.status, ...(roster === undefined ? {} : { roster }) };
+  const stageShape = fixtureStageShape(stage.status, FIXTURE_ROSTERS[state]);
 
   return (
     <div className="prl-play">
@@ -193,7 +205,7 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
         report={stage.report}
         seatNames={state === 'seated-out' ? {} : SEAT_NAMES}
         turn={state === 'decision' ? FLOP_DECISION_TURN : null}
-        announcement={isComplete ? COMPLETED_HAND_ANNOUNCEMENT : FLOP_DECISION_ANNOUNCEMENT}
+        announcement={FIXTURE_ANNOUNCEMENTS[state] ?? FLOP_DECISION_ANNOUNCEMENT}
         {...(isComplete
           ? {
               highlightedCards: COMPLETED_HAND_HIGHLIGHT,

@@ -252,11 +252,18 @@ export function PokerTable(props: PokerTableProps): ReactElement {
   const nets = settledNets(view, props.netBySeat);
 
   const seats = rotateToViewer(view.seats, view.viewerSeat);
-  // This filter decides only whether the felt keeps the compact dealt-seats ring or uses every chair
-  // in the room. The render loop, not the filter, decides which plate a dealt chair shows.
+  // `missing` both chooses the full room ring and supplies the undealt plates. Identity wins over the
+  // chair, because a finished hand still belongs to a player who has taken another seat.
   const missing =
     roster?.room.members.filter(
-      (member) => member.seat !== null && !view.seats.some((seat) => seat.seat === member.seat),
+      (member) =>
+        member.seat !== null &&
+        !view.seats.some(
+          (seat) =>
+            seat.seat === member.seat ||
+            seat.playerId === member.userId ||
+            (seat.isSelf && member.userId === roster.viewerId),
+        ),
     ) ?? [];
   const chairs =
     roster !== undefined && missing.length > 0
@@ -272,8 +279,8 @@ export function PokerTable(props: PokerTableProps): ReactElement {
   // visual element there too, when the prop was meant to leave those consumers unchanged.
   const outcomeBadge = terminalOutcome === undefined || outcome === null ? null : OUTCOME_BADGE[outcome];
 
-  // The viewer's plate sits outside the opponents list, so the list holds only the other players.
-  // Found rather than indexed, because `!` is banned repo-wide.
+  // A dealt-in viewer's plate sits outside the opponents list. A seated reader the hand skipped stays
+  // inside it as a roster plate, so the ring can start there.
   const hero = seats.find((seat) => seat.isSelf) ?? null;
 
   const highlightProps = {

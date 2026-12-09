@@ -22,7 +22,7 @@ import {
 } from '@prl/ui';
 import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
-import { TableStage, type TableStageStatus } from '@/components/TableStage.tsx';
+import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach-body.ts';
 import { dealNextState } from '@/lib/deal-next.ts';
 import { sizerFollowDelta, type WatchGeometry, watchDelta } from '@/lib/follow-the-table.ts';
@@ -108,6 +108,15 @@ function tableRoster(table: Pick<LiveTableModel['table'], 'room' | 'userId'>): T
 function requiredRoster(roster: TableRoster | undefined): TableRoster {
   if (roster === undefined) throw new Error('undealt table state arrived without its room');
   return roster;
+}
+
+export function liveStageShape(
+  status: TableStageStatus,
+  table: Pick<LiveTableModel['table'], 'room' | 'userId'>,
+): TableStageStatusShape {
+  const roster = tableRoster(table);
+  if (status === 'undealt') return { status, roster: requiredRoster(roster) };
+  return roster === undefined ? { status } : { status, roster };
 }
 
 interface ConnectionPanelProps {
@@ -871,7 +880,7 @@ export function LiveTable({
   const status = stageStatusOf(live);
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
-  const roster = tableRoster(table);
+  const stageShape = liveStageShape(status, table);
 
   const act = (action: TableAction): void => live.act(action);
   const deal = dealNextOf(live);
@@ -883,11 +892,11 @@ export function LiveTable({
       <ConnectionPanel live={live} inLegendMatch={legendMatch !== undefined} />
 
       <TableStage
-        {...(status === 'undealt'
-          ? { status, roster: requiredRoster(roster) }
-          : roster === undefined
-            ? { status }
-            : { status, roster })}
+        {...(stageShape.status === 'undealt'
+          ? { status: stageShape.status, roster: stageShape.roster }
+          : stageShape.roster === undefined
+            ? { status: stageShape.status }
+            : { status: stageShape.status, roster: stageShape.roster })}
         view={tableViewForSeat(table)}
         report={live.report}
         seatNames={live.seatNames}

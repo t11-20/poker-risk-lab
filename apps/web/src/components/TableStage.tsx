@@ -118,11 +118,11 @@ interface TableStagePropsBase {
 }
 
 /** `undealt` draws the room itself, so it cannot be typed without the roster it draws. */
-export type TableStageProps = TableStagePropsBase &
-  (
-    | { readonly status: 'undealt'; readonly roster: TableRoster }
-    | { readonly status: Exclude<TableStageStatus, 'undealt'>; readonly roster?: TableRoster }
-  );
+export type TableStageStatusShape =
+  | { readonly status: 'undealt'; readonly roster: TableRoster }
+  | { readonly status: Exclude<TableStageStatus, 'undealt'>; readonly roster?: TableRoster };
+
+export type TableStageProps = TableStagePropsBase & TableStageStatusShape;
 
 /** Skeletons at the real content's dimensions, so nothing reflows when the data lands. */
 function StageSkeleton(): ReactElement {
@@ -293,11 +293,7 @@ interface TableRegionPropsBase {
   readonly reviewHref: string | undefined;
 }
 
-type TableRegionProps = TableRegionPropsBase &
-  (
-    | { readonly status: 'undealt'; readonly roster: TableRoster }
-    | { readonly status: Exclude<TableStageStatus, 'undealt'>; readonly roster?: TableRoster }
-  );
+type TableRegionProps = TableRegionPropsBase & TableStageStatusShape;
 
 /** The table, or the empty state, the skeleton or the error that stands in for it. Exactly one. */
 function TableRegion(props: TableRegionProps): ReactElement {

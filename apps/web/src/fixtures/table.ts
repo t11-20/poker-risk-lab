@@ -290,12 +290,23 @@ export const UNDEALT_READER_ROSTER: TableRoster = {
 export const SEATED_OUT_VIEW: PlayerView = {
   ...FLOP_DECISION_VIEW,
   viewerSeat: null,
-  toAct: null,
   amountToCall: 0,
   legalActions: [],
   seats: FLOP_DECISION_VIEW.seats
     .filter(({ seat }) => seat !== 3)
-    .map((seat) => ({ ...seat, isSelf: false, holeCards: null, isToAct: false })),
+    .map((seat) => {
+      const spectator = { ...seat, isSelf: false, holeCards: null };
+      if (seat.seat !== 2) return spectator;
+      return {
+        ...spectator,
+        stack: 935,
+        committedThisStreet: 35,
+        committedTotal: 65,
+        status: 'active' as const,
+        position: 'CO' as const,
+      };
+    }),
+  pots: [{ amount: 100, eligibleSeats: [0, 2], capPerSeat: 65, index: 0 }],
 };
 
 export const SEATED_OUT_ROSTER: TableRoster = {
@@ -645,6 +656,10 @@ export const COMPLETED_HAND_ANNOUNCEMENT =
   'Hand complete. Main pot 905 units to you with an ace-high flush, side pot 600 units to the balanced bot with three queens.';
 
 export const FLOP_DECISION_ANNOUNCEMENT = 'The balanced bot bet 35 units on the flop. It is your decision.';
+
+/* Both sentences already exist on this screen; a fixture must not claim a decision the reader lacks. */
+export const UNDEALT_READER_ANNOUNCEMENT = 'No hand is in progress.';
+export const SEATED_OUT_ANNOUNCEMENT = 'Waiting for another player to act.';
 
 /** What the error state says when the table cannot be reached. */
 export const TABLE_ERROR_MESSAGE =

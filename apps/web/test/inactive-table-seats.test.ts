@@ -11,6 +11,7 @@ const { TableStage } = await importPage<{
     view: typeof FLOP_DECISION_VIEW | null;
     report: null;
     roster?: { room: Pick<RoomSummary, 'maxSeats' | 'members'>; viewerId: string | null };
+    seatNames?: Readonly<Record<number, string>>;
   }) => ReactElement;
 }>('../src/components/TableStage.tsx');
 
@@ -70,10 +71,10 @@ it('keeps occupied chairs missing from the hand visible with their roster status
     inactive[0] ?? '',
     /data-slot="left-low".*?Patient Technician 1<.*?prl-seat__stat-value">0<.*?prl-seat__status">busted</u,
   );
-  assert.match(
-    inactive[1] ?? '',
-    /data-slot="left-high".*?Calling Station<.*?prl-seat__stat-value">1,000<.*?prl-seat__status">sitting out</u,
-  );
+  assert.match(inactive[1] ?? '', /data-slot="left-high"/u);
+  assert.match(inactive[1] ?? '', /Calling Station</u);
+  assert.match(inactive[1] ?? '', /prl-seat__stat-value">1,000</u);
+  assert.match(inactive[1] ?? '', /prl-seat__status">sitting out</u);
   assert.match(
     inactive[2] ?? '',
     /data-slot="top".*?Resumed Regular<.*?prl-seat__stat-value">1,000<.*?prl-seat__status">sitting out</u,
@@ -88,14 +89,17 @@ it('keeps the compact ring when the roster has nobody outside the hand', () => {
     ...FLOP_DECISION_VIEW,
     seats: FLOP_DECISION_VIEW.seats.filter(({ seat }) => seat <= 2),
   };
-  const compactMembers = view.seats.map((seat) => ({
-    ...bot,
-    userId: `compact-${seat.seat}`,
-    seat: seat.seat,
-    displayName: `Compact ${seat.seat + 1}`,
-    stack: seat.stack,
-    isBot: seat.seat !== 0,
-  }));
+  const compactMembers = [
+    ...view.seats.map((seat) => ({
+      ...bot,
+      userId: `compact-${seat.seat}`,
+      seat: seat.seat,
+      displayName: `Compact ${seat.seat + 1}`,
+      stack: seat.stack,
+      isBot: seat.seat !== 0,
+    })),
+    { ...bot, userId: 'compact-watcher', seat: null, displayName: 'Watcher' },
+  ];
   const compactRoster = { room: { maxSeats: 6, members: compactMembers }, viewerId: 'compact-0' };
   const withRoster = markup(
     createElement(TableStage, { status: 'ready', view, report: null, roster: compactRoster }),
@@ -149,6 +153,37 @@ it('starts the full ring at a seated reader the hand has not dealt in', () => {
   assert.match(heroPlate, /prl-seat__avatar[^>]*>4<\/span>/u);
   assert.match(heroPlate, /prl-seat__status">sitting out</u);
   assert.match(topPlate, /Seat 1/u);
+});
+
+it('does not draw a reader who changed chairs once in the hand and once outside it', () => {
+  const view = {
+    ...FLOP_DECISION_VIEW,
+    street: 'complete' as const,
+    seats: FLOP_DECISION_VIEW.seats.filter(({ seat }) => seat !== 3),
+  };
+  const reseatedRoster = {
+    room: {
+      maxSeats: 6,
+      members: [
+        { ...bot, userId: 'newcomer', seat: 0, displayName: 'Newcomer', isBot: false },
+        { ...bot, userId: 'fixture-user', seat: 3, displayName: 'Reader', isBot: false },
+      ],
+    },
+    viewerId: 'fixture-user',
+  };
+  const html = markup(
+    createElement(TableStage, {
+      status: 'complete',
+      view,
+      report: null,
+      roster: reseatedRoster,
+      seatNames: { 0: 'Reader' },
+    }),
+  );
+
+  assert.equal((html.match(/\(you\)/gu) ?? []).length, 1);
+  assert.match(html, /prl-table__hero[\s\S]*Reader<span[^>]*> \(you\)/u);
+  assert.equal(seatPlates(html).filter((plate) => plate.includes('prl-seat--sitting-out')).length, 0);
 });
 
 it('marks a busted seat and a seat waiting for the big blind before a deal', () => {
