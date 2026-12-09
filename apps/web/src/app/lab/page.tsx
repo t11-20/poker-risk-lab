@@ -14,7 +14,7 @@ import {
   scenarioCountPhrase,
 } from '../../components/ScenarioFilters.tsx';
 import { scenarioListFixture } from '../../fixtures/scenarios.ts';
-import { API_PATHS, apiGet, isApiUnavailable } from '../../lib/api.ts';
+import { API_PATHS, apiGet } from '../../lib/api.ts';
 import {
   anyCountFor,
   FILTER_ANY,
@@ -24,6 +24,7 @@ import {
   optionsFor,
 } from '../../lib/lab-filters.ts';
 import { difficultyLabel, streetLabel, topicLabel } from '../../lib/lab-labels.ts';
+import { listFallsBackToBundle } from '../../lib/lab-scenario-titles.ts';
 import { readerCallOptions } from '../../lib/server-session.ts';
 import '../../styles/page.css';
 import '../../styles/lab.css';
@@ -65,9 +66,9 @@ const loadScenarios = cache(async (): Promise<LabData> => {
       fromFixture: false,
     };
   } catch (error) {
-    // Only an absent API selects the fixture. A 404 or auth failure is rethrown, so a wrong path
-    // cannot pass the fixture's few scenarios off as the real list.
-    if (!isApiUnavailable(error)) throw error;
+    // A 404 or auth failure is rethrown, so a wrong path cannot pass the fixture's few scenarios off
+    // as the real list.
+    if (!listFallsBackToBundle(error)) throw error;
     // The fixture hard-codes attempt marks that belong to nobody, so they are dropped.
     const bundled = scenarioListFixture();
     return {
