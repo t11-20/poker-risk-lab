@@ -85,8 +85,12 @@ const FIXTURE_ROSTERS: Partial<Record<TableStateName, TableRoster>> = {
   'seated-out': SEATED_OUT_ROSTER,
 };
 
-const FIXTURE_ANNOUNCEMENTS: Partial<Record<TableStateName, string>> = {
+const FIXTURE_ANNOUNCEMENTS: Record<TableStateName, string> = {
+  decision: FLOP_DECISION_ANNOUNCEMENT,
+  loading: '',
+  error: '',
   complete: COMPLETED_HAND_ANNOUNCEMENT,
+  undealt: UNDEALT_READER_ANNOUNCEMENT,
   'undealt-reader': UNDEALT_READER_ANNOUNCEMENT,
   'seated-out': SEATED_OUT_ANNOUNCEMENT,
 };
@@ -205,7 +209,7 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
         report={stage.report}
         seatNames={state === 'seated-out' ? {} : SEAT_NAMES}
         turn={state === 'decision' ? FLOP_DECISION_TURN : null}
-        announcement={FIXTURE_ANNOUNCEMENTS[state] ?? FLOP_DECISION_ANNOUNCEMENT}
+        announcement={FIXTURE_ANNOUNCEMENTS[state]}
         {...(isComplete
           ? {
               highlightedCards: COMPLETED_HAND_HIGHLIGHT,

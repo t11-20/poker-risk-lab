@@ -287,6 +287,21 @@ describe('the first table snapshot after a reload', () => {
     }
   });
 
+  for (const [state, announcement] of [
+    ['undealt', 'No hand is in progress.'],
+    ['loading', ''],
+    ['error', ''],
+  ] as const) {
+    it(`announces the ${state} fixture without claiming a decision`, async () => {
+      const { default: PlayPage } = await importPage<{
+        default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
+      }>('../src/app/play/page.tsx');
+      const html = markup(await PlayPage({ searchParams: Promise.resolve({ state }) }));
+      const narration = html.match(/class="prl-live-region" role="status">([^<]*)<\/div>/u)?.[1];
+      assert.equal(narration, announcement);
+    });
+  }
+
   it('keeps the seated-out fixture inside the rules of a real hand', () => {
     const { seats, pots, potTotal } = SEATED_OUT_VIEW;
     const active = seats.filter((seat) => seat.status === 'active' || seat.status === 'allIn');
