@@ -181,13 +181,14 @@ function HoleCards(props: {
   );
 }
 
-function seatClassName(seat: SeatView, marked: boolean, className: string | undefined): string {
+function seatClassName(seat: SeatView, marked: boolean, won: boolean, className: string | undefined): string {
   return cx(
     'prl-seat',
     STATUS_CLASS[seat.status],
     seat.isSelf && 'prl-seat--self',
     seat.isToAct && 'prl-seat--to-act',
     marked && 'prl-seat--marked',
+    won && 'prl-seat--won',
     className,
   );
 }
@@ -202,7 +203,7 @@ export function Seat(props: SeatProps): ReactElement {
   const settledNet = shownNet(seat.status, settled, net);
   const holeCards = seat.holeCards;
 
-  /** The seat-level mark for a seat holding ringed cards. Not `--won`: review marks cards for other reasons. */
+  /** Replay can highlight cards independently of the final net. */
   const marked =
     highlightedCards !== undefined &&
     highlightedCards.length > 0 &&
@@ -219,7 +220,7 @@ export function Seat(props: SeatProps): ReactElement {
 
   return (
     <Tag
-      className={seatClassName(seat, marked, className)}
+      className={seatClassName(seat, marked, settledNet !== null && settledNet > 0, className)}
       data-slot={seatSlot(ringIndex, ringCount)}
       data-status={seat.status}
       data-to-act={seat.isToAct ? 'true' : 'false'}

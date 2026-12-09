@@ -931,8 +931,9 @@ p.prl-seat__status {
   outline-offset: 2px;
 }
 
-/** Marked cards are named as such, so the line is a reinforcement, not the message. */
-.prl-seat--marked .prl-seat__plate {
+/** The ring reinforces the card names or the signed net on the plate. */
+.prl-seat--marked .prl-seat__plate,
+.prl-seat--won .prl-seat__plate {
   outline: 2px solid var(--prl-favourable);
   outline-offset: 2px;
 }
@@ -3726,7 +3727,8 @@ td.prl-candidates__ev,
   }
 
   .prl-seat--to-act .prl-seat__plate,
-  .prl-seat--marked .prl-seat__plate {
+  .prl-seat--marked .prl-seat__plate,
+  .prl-seat--won .prl-seat__plate {
     border-color: Highlight;
     outline: var(--prl-focus-width) solid Highlight;
     outline-offset: var(--prl-focus-offset);
