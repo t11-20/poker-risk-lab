@@ -10,6 +10,7 @@
 
 import {
   API_PATHS,
+  type TableView,
   WS_CLOSE,
   WS_LIMITS,
   WS_PROTOCOL_VERSION,
@@ -23,7 +24,7 @@ import {
   type WsState,
   type WsWelcome,
 } from '@prl/contracts';
-import type { LegalAction, PlayerView, PotLayer, SeatView, TableAction } from '@prl/ui';
+import type { LegalAction, PotLayer, TableAction } from '@prl/ui';
 import { checkHoleCardEntitlement, describeUnentitledSeats } from './hole-card-entitlement.ts';
 
 /** Just enough of `Location` to build the URL, so this is testable without a DOM. */
@@ -212,11 +213,12 @@ function isHoleCards(value: unknown): boolean {
   return value === null || (Array.isArray(value) && value.length === 2 && value.every(isCard));
 }
 
-function isSeatView(value: unknown): value is SeatView {
+function isSeatView(value: unknown): value is TableView['seats'][number] {
   if (!isObject(value)) return false;
   return (
     isSeatIndex(value['seat']) &&
     isString(value['playerId']) &&
+    (value['displayName'] === undefined || isString(value['displayName'])) &&
     isNumber(value['stack']) &&
     isNumber(value['committedThisStreet']) &&
     isNumber(value['committedTotal']) &&
@@ -314,7 +316,7 @@ function hasViewScalars(value: JsonObject): boolean {
  * Shape only. Consistency is the server's job. The hole-card entitlement check lives in `narrowState`,
  * so a rejection can say whether shape or content failed.
  */
-export function isPlayerView(value: unknown): value is PlayerView {
+export function isPlayerView(value: unknown): value is TableView {
   if (!isObject(value)) return false;
   return (
     hasViewScalars(value) &&

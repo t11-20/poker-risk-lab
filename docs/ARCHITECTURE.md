@@ -135,6 +135,8 @@ a comment.
 ## 6. The redaction boundary
 
 `redactFor(state, { viewerSeat })` is the only exit from the server's inner trust zone.
+The live table's `viewFor` then adds one public field to each dealt seat, the `displayName` it
+was dealt with (an erased account's becomes its seat label), which makes the contracts' `TableView`.
 
 It **constructs** a `PlayerView` rather than filtering a `HandState`. The distinction is
 the whole design:

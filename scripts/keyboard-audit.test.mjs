@@ -68,6 +68,14 @@ describe('the wrapped select verdict', () => {
     assert.match(wrappedSelectVerdict({ ...snapshot, ariaHidden: null }, expected), /assistive technology/u);
     assert.match(wrappedSelectVerdict({ ...snapshot, name: '' }, expected), /expected accessible name/u);
   });
+
+  it('names the page that rendered instead of the select', () => {
+    const missing = { missing: true, heading: 'This screen did not load' };
+    assert.equal(
+      wrappedSelectVerdict(missing, expected),
+      'no select on the page, which shows "This screen did not load"',
+    );
+  });
 });
 
 // Not a DOM node, because the matcher also runs stringified in the page.

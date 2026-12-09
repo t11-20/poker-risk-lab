@@ -50,6 +50,7 @@ import {
 } from '@prl/poker-engine';
 import type { Street as BettingStreetName, CoachAction, OpponentStack, ParsedRange } from '@prl/poker-math';
 import { buildCoachReport, deriveLegalActions, opponentStackAt, parseRange } from '@prl/poker-math';
+import { seatLabel } from '../rooms/seat-label.ts';
 import type { CoachTask } from '../workers/equity-worker.ts';
 
 /**
@@ -138,9 +139,6 @@ export const MAX_ANALYSED_DECISIONS = 8;
  * running when it ends is cut. apps/web/test/y1-review-deadline.test.ts holds it under the web's deadline.
  */
 export const DEFAULT_ANALYSIS_BUDGET_MS = 8_000;
-
-/** Placeholder for a seat whose account was deleted (`hand_seats.user_id` is SET NULL). */
-const DETACHED_SEAT_NAME = 'Seat';
 
 /** Board cards in play on each betting street. Streets outside this map are not decision points. */
 const BOARD_LENGTH_BY_STREET: Readonly<Record<string, number>> = {
@@ -258,7 +256,8 @@ function toReviewSeat(row: HandSeatRow, viewerUserId: string): ReviewSeat {
   return {
     seat: row.seat,
     userId: row.user_id,
-    displayName: asNonEmptyString(row.display_name) ?? `${DETACHED_SEAT_NAME} ${row.seat}`,
+    // A deleted account's seat (`hand_seats.user_id` is SET NULL), labelled as the live table labelled it.
+    displayName: asNonEmptyString(row.display_name) ?? seatLabel(row.seat),
     isBot: row.is_bot,
     startingStack: row.starting_stack,
     netResult: row.net_result,

@@ -127,14 +127,22 @@ export interface WsWelcome {
   readonly serverTimeMs: number;
 }
 
-/**
- * The authoritative table state, redacted for this recipient. `view` is null between hands.
- * `deadlineMs` is absolute server time for the player to act. The client counts down from it.
- */
+export interface TableView extends Omit<PlayerView, 'seats'> {
+  readonly seats: readonly (PlayerView['seats'][number] & {
+    /**
+     * Captured at the deal because a retained hand can outlast its room roster. An erased account's is
+     * "Seat N".
+     */
+    readonly displayName?: string;
+  })[];
+}
+
+/** The authoritative table state, redacted for this recipient. `view` is null before the first deal. */
 export interface WsState {
   readonly type: 'state';
-  readonly view: PlayerView | null;
+  readonly view: TableView | null;
   readonly room: RoomSummary;
+  /** Absolute server time for the player to act, so the client can count down. */
   readonly deadlineMs: number | null;
   readonly serverTimeMs: number;
   /** Monotonic per-socket, so a client can discard an out-of-order frame. */
