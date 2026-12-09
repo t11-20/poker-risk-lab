@@ -1401,8 +1401,8 @@ const DECISIONS: readonly ComparedDecision[] = [
       chosenEv: PREFLOP_RAISE_60_EV,
       bestEv: PREFLOP_RAISE_100_EV,
       note: (shortfall, bigBlinds) =>
-        `Raising to 60 was priced ${units(shortfall)} units behind raising to 100, the best of the actions the ` +
-        `analysis priced — ${bigBlinds} big blinds, on the range and fold-equity assumptions stated in that ` +
+        `Raising to 60 was priced ${units(shortfall)} units behind raising to 100, the Coach’s reading — ` +
+        `${bigBlinds} big blinds, on the range and fold-equity assumptions stated in that ` +
         "report. That is inside the 0.5 big blinds this band allows, which is the analysis's own resolution — " +
         'the two are not distinguishable here.',
     }),
@@ -1519,8 +1519,8 @@ const DECISIONS: readonly ComparedDecision[] = [
       chosenEv: FLOP_BET_90_EV,
       bestEv: FLOP_BET_135_EV,
       note: (shortfall, bigBlinds) =>
-        `Betting 90 was priced ${units(shortfall)} units behind betting 135, the best of the actions the ` +
-        `analysis priced — ${bigBlinds} big blinds, on the range and fold-equity assumptions stated in that ` +
+        `Betting 90 was priced ${units(shortfall)} units behind betting 135, the Coach’s reading — ` +
+        `${bigBlinds} big blinds, on the range and fold-equity assumptions stated in that ` +
         'report. That is past the half a big blind this app treats as indistinguishable and well inside the two ' +
         'big blinds beyond it, so it reads as slightly off rather than as a different plan. The gap is entirely ' +
         'the size chosen; the decision to bet was the same one the table makes.',
@@ -1619,8 +1619,8 @@ const DECISIONS: readonly ComparedDecision[] = [
       chosenEv: TURN_CALL_EV,
       bestEv: TURN_CALL_EV,
       note: () =>
-        'Calling was the best-priced action in the analysis, giving up nothing against the alternatives it ' +
-        'considered, on the range and fold-equity assumptions stated in that report. That is inside the 0.5 big ' +
+        'Calling was the Coach’s reading, giving up nothing against it, ' +
+        'on the range and fold-equity assumptions stated in that report. That is inside the 0.5 big ' +
         "blinds this band allows, which is the analysis's own resolution — the two are not distinguishable here.",
     }),
     commentary:
@@ -1647,8 +1647,8 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
     evGivenUp: -HAND_SHORTFALL,
     band: bandFor(HAND_SHORTFALL),
     note:
-      `Across 3 scored decisions this hand, the actions taken were ${units(HAND_SHORTFALL)} units behind the ` +
-      `best the analysis priced at each point — ${(HAND_SHORTFALL / BIG_BLIND).toFixed(2)} big blinds in total, ` +
+      `Across 3 scored decisions this hand, the actions taken gave up ${units(HAND_SHORTFALL)} units against the ` +
+      `Coach’s reading, decision by decision — ${(HAND_SHORTFALL / BIG_BLIND).toFixed(2)} big blinds in total, ` +
       'summed rather than averaged, because a cost paid on three streets is paid three times. All of it is bet ' +
       'sizing: the line — raise, bet, call — is the line the analysis prices best at every one of the three. ' +
       'Every figure here comes from the analysis at each decision and none of it comes from how the hand ended.',

@@ -55,7 +55,7 @@ it('shows the pre-run-out value shortfall once, with its benchmark in the note',
     assert.doesNotMatch(body, /prl-metric__delta/u);
     assert.match(body, /prl-metric__value[^>]*>-?\d+\.\d<\/span>/u);
     assert.match(body, /prl-metric__unit[^>]*>units<\/span>/u);
-    assert.match(body, /prl-metric__note[^>]*>Against the best/u);
+    assert.match(body, /prl-metric__note[^>]*>Against the Coach’s reading/u);
   }
 });
 
@@ -103,6 +103,11 @@ it('renders 0.0 units given up when the AA shove beats the Coach reading against
   const metric = /Expected value given up<\/span>([\s\S]*?)<\/div>/u.exec(decisionHtml)?.[1] ?? '';
   const displayed = /class="prl-metric__value"[^>]*>([^<]+)<\/span>/u.exec(metric)?.[1];
   assert.equal(displayed, '0.0');
+  assert.match(metric, /Against the Coach’s reading, priced before the run-out was known\./u);
+  assert.doesNotMatch(
+    html,
+    /best-priced action|best the analysis|best action the analysis|best of the actions/u,
+  );
   assert.match(metric, /class="prl-metric__unit[^"]*"[^>]*>units<\/span>/u);
 });
 
@@ -236,7 +241,12 @@ it('uses the same accent and equals glyph for a consistent priced decision', () 
   assert.match(html, /data-tone="accent"[^>]*><span[^>]*>=<\/span>Consistent with the analysis/u);
   assert.match(
     html,
-    /data-tone="caution"[^>]*><span class="prl-chip__glyph" aria-hidden="true">≠<\/span>Slightly off the best-priced action<\/span>/u,
+    /data-tone="caution"[^>]*><span class="prl-chip__glyph" aria-hidden="true">≠<\/span>Slightly off the Coach’s reading<\/span>/u,
+  );
+  assert.match(html, /Against the Coach’s reading at each decision\./u);
+  assert.doesNotMatch(
+    html,
+    /best-priced action|best the analysis|best action the analysis|best of the actions/u,
   );
   assert.match(stage, /tone=\{consistent \? 'accent' : 'caution'\} glyph=\{consistent \? '=' : '≠'\}/u);
   assert.match(stage, /'Consistent with the analysis'/u);

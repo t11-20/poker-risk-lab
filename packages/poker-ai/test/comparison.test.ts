@@ -379,6 +379,8 @@ test('scoreDecisionQuality scores the top of the reading range against that row'
   assert.equal(quality.bestAvailableEv, 30);
   assert.equal(quality.chosenEv, 30);
   assert.equal(quality.evGivenUp, 0);
+  assert.match(quality.note, /^Raising to 60 was the Coach’s reading, giving up nothing against it,/u);
+  assert.match(quality.note, /the two are not distinguishable here\.$/u);
 });
 
 test('scoreDecisionQuality gives zero shortfall to a row that beats the reading', () => {
@@ -391,6 +393,32 @@ test('scoreDecisionQuality gives zero shortfall to a row that beats the reading'
   assert.equal(quality.chosenEv, 103.5);
   assert.equal(quality.evGivenUp, 0);
   assert.equal(quality.band, 'consistent-with-analysis');
+  assert.match(
+    quality.note,
+    /^Raising to 400 was priced 73\.5 units ahead of raising to 60, the Coach’s reading/u,
+  );
+  assert.match(quality.note, /36\.75 big blinds/u);
+  assert.match(quality.note, /so the two are distinguishable/u);
+  assert.doesNotMatch(quality.note, /not distinguishable|best/u);
+});
+
+test('scoreDecisionQuality keeps a gain inside the resolution indistinguishable from the reading', () => {
+  const report = raiseProbeReport();
+  const analysis = {
+    ...report,
+    candidates: report.candidates.map((row) => (row.to === 400 ? { ...row, ev: 30.6 } : row)),
+  };
+  const quality = scoreDecisionQuality({
+    analysis,
+    chosenAction: { type: 'raise', to: 400 },
+    bigBlind: BIG_BLIND,
+  });
+  assert.equal(quality.evGivenUp, 0);
+  assert.match(
+    quality.note,
+    /^Raising to 400 was priced 0\.6 units ahead of raising to 60, the Coach’s reading/u,
+  );
+  assert.match(quality.note, /the two are not distinguishable here\.$/u);
 });
 
 test('scoreDecisionQuality still scores a smaller size behind the reading range', () => {
@@ -404,7 +432,8 @@ test('scoreDecisionQuality still scores a smaller size behind the reading range'
   assert.equal(quality.chosenEv, 19);
   assert.equal(quality.evGivenUp, -11);
   assert.equal(quality.band, 'materially-off');
-  assert.match(quality.note, /behind raising to 60/u);
+  assert.match(quality.note, /behind raising to 60, the Coach’s reading — 5\.50 big blinds/u);
+  assert.doesNotMatch(quality.note, /best/u);
 });
 
 test('scoreDecisionQuality still scores folding a priced call behind the reading', () => {
@@ -631,11 +660,23 @@ test('the outcome-versus-quality note appears on a scored hand where the two dis
   assert.ok(Object.is(wellPlayedLoss.decisionQuality.evGivenUp, 0), 'the scored hand must produce +0');
   assert.ok(wellPlayedLoss.outcomeVersusQualityNote !== null);
   assert.match(wellPlayedLoss.outcomeVersusQualityNote, /Both of those are true at the same time/);
+  assert.match(
+    wellPlayedLoss.outcomeVersusQualityNote,
+    /no more than 0\.0 units behind the Coach’s reading/u,
+  );
+  assert.match(wellPlayedLoss.decisionQuality.note, /gave up 0\.0 units against the Coach’s reading/u);
 
   const badlyPlayedWin = buildHandComparison({ ...base, chipResult: 180, analyse: analyseWithGap(4) });
   assert.equal(badlyPlayedWin.decisionQuality.band, 'materially-off');
   assert.ok(badlyPlayedWin.outcomeVersusQualityNote !== null);
   assert.match(badlyPlayedWin.outcomeVersusQualityNote, /does not settle that/);
+  assert.match(badlyPlayedWin.outcomeVersusQualityNote, /expected value against the Coach’s reading/u);
+  for (const note of [wellPlayedLoss, badlyPlayedWin].flatMap((hand) => [
+    hand.decisionQuality.note,
+    hand.outcomeVersusQualityNote ?? '',
+  ])) {
+    assert.doesNotMatch(note, /best/u);
+  }
 
   const agreeing = buildHandComparison({ ...base, chipResult: 180, analyse: analyseWithGap(0) });
   assert.equal(agreeing.outcomeVersusQualityNote, null);

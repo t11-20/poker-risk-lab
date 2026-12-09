@@ -90,20 +90,38 @@ function bandNote(input: {
   readonly band: DecisionQuality['band'];
   readonly shortfallUnits: number;
   readonly shortfallBigBlinds: number;
+  /** The uncapped amount the chosen row is priced above the reading; zero when it is not above. */
+  readonly gainUnits: number;
+  readonly bigBlind: number;
+  readonly isReading: boolean;
   readonly chosenLabel: string;
-  readonly bestLabel: string;
+  readonly readingLabel: string;
   readonly sizeNote: string;
 }): string {
-  // A zero shortfall gets its own sentence rather than "0.0 units behind itself".
+  const assumptions = `on the range and fold-equity assumptions stated in that report.${input.sizeNote}`;
+  const gainBigBlinds = input.gainUnits / input.bigBlind;
+  // A zero gap gets its own sentence rather than "0.0 units behind itself".
   const measured =
-    input.shortfallUnits < 0.05
-      ? `${input.chosenLabel} was the best-priced action in the analysis, giving up nothing against the ` +
-        `alternatives it considered, on the range and fold-equity assumptions stated in that report.${input.sizeNote}`
-      : `${input.chosenLabel} was priced ${formatUnits(input.shortfallUnits)} units behind ${input.bestLabel}, ` +
-        `the best of the actions the analysis priced — ${input.shortfallBigBlinds.toFixed(2)} big blinds, on the ` +
-        `range and fold-equity assumptions stated in that report.${input.sizeNote}`;
+    input.shortfallUnits >= 0.05
+      ? `${input.chosenLabel} was priced ${formatUnits(input.shortfallUnits)} units behind ${input.readingLabel}, ` +
+        `the Coach’s reading — ${input.shortfallBigBlinds.toFixed(2)} big blinds, ${assumptions}`
+      : input.gainUnits >= 0.05
+        ? `${input.chosenLabel} was priced ${formatUnits(input.gainUnits)} units ahead of ${input.readingLabel}, ` +
+          `the Coach’s reading — ${gainBigBlinds.toFixed(2)} big blinds, ${assumptions}`
+        : input.isReading
+          ? `${input.chosenLabel} was the Coach’s reading, giving up nothing against it, ${assumptions}`
+          : `${input.chosenLabel} was priced level with ${input.readingLabel}, the Coach’s reading, giving up ` +
+            `nothing against it, ${assumptions}`;
   switch (input.band) {
     case 'consistent-with-analysis':
+      if (gainBigBlinds > QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis + BAND_EPSILON) {
+        return (
+          `${measured} That is more than the ${QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis} big blinds ` +
+          'that is the analysis’s own resolution, so the two are distinguishable: this action priced higher than ' +
+          'the reading. A decision is scored only on what it gives up against the reading, so a higher price ' +
+          'counts as nothing given up and lands in this band.'
+        );
+      }
       return (
         `${measured} That is inside the ${QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis} big blinds this ` +
         'band allows, which is the analysis’s own resolution — the two are not distinguishable here.'
@@ -198,8 +216,11 @@ export function scoreDecisionQuality(input: {
       band,
       shortfallUnits,
       shortfallBigBlinds,
+      gainUnits: Math.max(0, chosen.ev - benchmark.ev),
+      bigBlind,
+      isReading: chosen === benchmark,
       chosenLabel: capitalise(nameChosen(chosenAction)),
-      bestLabel: nameAction(benchmark.action, benchmark.to ?? null),
+      readingLabel: nameAction(benchmark.action, benchmark.to ?? null),
       sizeNote,
     }),
   };
@@ -311,8 +332,8 @@ function aggregateQuality(totals: ScoredTotals, bigBlind: number): DecisionQuali
     evGivenUp: normalizeZero(-shortfallUnits),
     band,
     note: publishCommentary(
-      `Across ${totals.count} scored ${plural} this hand, the actions taken were ${formatUnits(shortfallUnits)} ` +
-        `units behind the best the analysis priced at each point — ${shortfallBigBlinds.toFixed(2)} big blinds in ` +
+      `Across ${totals.count} scored ${plural} this hand, the actions taken gave up ${formatUnits(shortfallUnits)} ` +
+        `units against the Coach’s reading, decision by decision — ${shortfallBigBlinds.toFixed(2)} big blinds in ` +
         'total, summed rather than averaged, because a cost paid on three streets is paid three times. Every ' +
         'figure here comes from the analysis at each decision and none of it comes from how the hand ended.',
       'aggregateQuality.scored',
