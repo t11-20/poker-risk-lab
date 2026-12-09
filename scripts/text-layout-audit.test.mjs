@@ -1546,6 +1546,22 @@ describe('the scope of the sweep', () => {
     assert.ok(!route.cards && !route.interact, 'the undealt table has neither cards nor a decision');
   });
 
+  it('covers both seated-reader fixture states in the browser gates', () => {
+    const table = JOURNEYS.find(({ key }) => key === 'table');
+    for (const [path, cards] of [
+      ['/play?state=undealt-reader', false],
+      ['/play?state=seated-out', true],
+    ]) {
+      assert.ok(ROUTES.includes(path), `${path} is missing from layout`);
+      assert.ok(LARGE_TEXT_PHONE_ROUTES.includes(path), `${path} is missing at 360px and 200% text`);
+      assert.ok(PAINTED_ROUTES.includes(path), `${path} is missing from painted contrast`);
+      const route = table?.routes.find((entry) => entry.path === path);
+      assert.ok(route, `${path} is missing from the accessibility tree journey`);
+      assert.equal(Boolean(route.cards), cards, `${path} has the wrong card audit`);
+      assert.ok(!route.interact, `${path} has no decision to drive`);
+    }
+  });
+
   it('the matrix is every combination, and a narrowed one is smaller', () => {
     const full = sweepMatrix(parseArgs(['--start'], {})).filter((cell) => cell.scale === 1);
     const plain = full.filter((cell) => cell.state === undefined);
@@ -1816,6 +1832,8 @@ describe('the large-text pass', () => {
       '/learn/glossary',
       '/play',
       '/play?state=undealt',
+      '/play?state=undealt-reader',
+      '/play?state=seated-out',
       '/play?state=decision',
       '/play?state=complete',
       '/lab',

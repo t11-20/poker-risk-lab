@@ -41,6 +41,8 @@ export const JOURNEYS = [
     title: 'Poker table and Coach',
     routes: [
       { path: '/play?state=undealt' },
+      { path: '/play?state=undealt-reader' },
+      { path: '/play?state=seated-out', cards: true },
       { path: '/play?state=decision', cards: true, interact: true },
       { path: '/play?state=complete', cards: true },
     ],
