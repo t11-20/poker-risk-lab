@@ -403,6 +403,7 @@ test('scoreDecisionQuality still scores a smaller size behind the reading range'
   assert.equal(quality.chosenEv, 19);
   assert.equal(quality.evGivenUp, -11);
   assert.equal(quality.band, 'materially-off');
+  assert.match(quality.note, /behind raising to 60/u);
 });
 
 test('scoreDecisionQuality still scores folding a priced call behind the reading', () => {
