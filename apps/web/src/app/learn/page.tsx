@@ -17,6 +17,7 @@ import {
   type CurriculumEntry,
   DIFFICULTY_GLYPHS,
   DIFFICULTY_LABELS,
+  readerCompletionKnown,
   startHereNote,
   topicLabel,
 } from '@/lib/learn-curriculum.ts';
@@ -71,26 +72,25 @@ function EntryCard({
           <p className="prl-learn-entry__prereq">
             <span className="prl-label">Read first</span>
             <span className="prl-learn-prereq__links">
-              {entry.prerequisites.map((prerequisite) => (
-                <Link
-                  key={prerequisite.id}
-                  className="prl-learn-entry__prereq-link"
-                  href={lessonHref(prerequisite.id)}
-                >
-                  {prerequisite.title}
-                </Link>
-              ))}
+              {entry.prerequisites.map((prerequisite) => {
+                const read = prerequisite.completed === true;
+                return (
+                  <Link
+                    key={prerequisite.id}
+                    className="prl-learn-entry__prereq-link"
+                    href={lessonHref(prerequisite.id)}
+                  >
+                    {read ? (
+                      <span className="prl-learn-entry__prereq-mark" aria-hidden="true">
+                        ✓
+                      </span>
+                    ) : null}
+                    {prerequisite.title}
+                    {read ? <span className="prl-visually-hidden">, read</span> : null}
+                  </Link>
+                );
+              })}
             </span>
-            {/* `false` only. `unlocked` is `null` when nobody checked. */}
-            {entry.unlocked === false ? (
-              <span className="prl-learn-entry__prereq-note">
-                {entry.prerequisites.length === 1
-                  ? 'Not marked read yet. Nothing stops you reading this one now.'
-                  : entry.outstandingPrerequisites.length === 1
-                    ? 'One of those is not marked read. Nothing stops you reading this one now.'
-                    : `${entry.outstandingPrerequisites.length} of those are not marked read. Nothing stops you reading this one now.`}
-              </span>
-            ) : null}
           </p>
         )}
         {entry.readable ? null : (
@@ -110,8 +110,7 @@ export default async function LearnPage(): Promise<ReactElement> {
   const curriculum = buildCurriculum(lessons.data.lessons, {
     // Fixture coverage, so only for a fixture list. With a live list it flagged nine working lessons.
     ...(lessons.source === 'fixture' ? { readableIds: READABLE_LESSON_IDS } : {}),
-    // Without a cookie the API answers `false` for everybody, which means unknown, not unread.
-    completionKnown: lessons.source === 'api' && reader.cookie !== undefined,
+    completionKnown: readerCompletionKnown(lessons.source, reader.cookie),
   });
   const start = curriculum.startHere;
 
@@ -125,8 +124,7 @@ export default async function LearnPage(): Promise<ReactElement> {
         <h1 className="prl-display-2">The curriculum</h1>
         <p className="prl-learn-page__lead">
           Seventeen lessons, numbered in the order the ideas depend on one another, and the Next button at the
-          end of each lesson follows the same numbers. Each one states what it assumes you have read, and none
-          of them is locked — the numbering is a route through the material, not a gate across it.
+          end of each lesson follows the same numbers. Prerequisites are suggestions. Every lesson is open.
         </p>
         <p className="prl-learn-page__lead">
           Every figure inside a lesson is computed while you read it, from the situation the lesson describes,
@@ -182,7 +180,9 @@ export default async function LearnPage(): Promise<ReactElement> {
           index={start.position}
           actions={<DifficultyChip difficulty={start.summary.difficulty} />}
         >
-          <p className="prl-learn-start__summary">{start.summary.summary}</p>
+          {curriculum.completionKnown ? (
+            <p className="prl-learn-start__summary">{start.summary.summary}</p>
+          ) : null}
           <p className="prl-note">{startHereNote(start)}</p>
           <Link className="prl-btn prl-btn--primary prl-btn--lg" href={lessonHref(start.summary.id)}>
             {`Read lesson ${formatIndex(start.position)}`}

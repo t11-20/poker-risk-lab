@@ -167,7 +167,10 @@ function emRange(prelude: string): readonly [number, number] {
 
 describe('prerequisite rows', () => {
   const learnCss = style('learn.css');
-  const pages = [read('app', 'learn', 'page.tsx'), read('app', 'learn', '[lessonId]', 'page.tsx')];
+  const pages = [
+    ['app', 'learn', 'page.tsx'],
+    ['app', 'learn', '[lessonId]', 'page.tsx'],
+  ];
 
   it('hangs the label in its own column, so a wrapped link starts under the first link', () => {
     const row = rule(learnCss, '.prl-learn-entry__prereq,\n.prl-learn-lesson__prereq');
@@ -180,11 +183,18 @@ describe('prerequisite rows', () => {
     assert.match(rule(learnCss, '.prl-learn-prereq__links'), /flex-wrap: wrap;/u);
   });
 
-  it('puts the links in one wrapper with nothing between them, so only its gap separates two titles', () => {
+  it('puts the links in one wrapper with nothing between them, so only its gap separates two titles', async () => {
     for (const page of pages) {
-      const links = /<span className="prl-learn-prereq__links">([\s\S]*?)<\/span>/u.exec(page)?.[1] ?? '';
-      assert.match(links, /\.map\(\(prerequisite\) => \(\s*<Link/u);
-      assert.doesNotMatch(links, /','|", "|\{' '\}/u);
+      const wrappers = elementsWithClass(await parseTsx(...page), 'prl-learn-prereq__links');
+      assert.equal(wrappers.length, 1);
+      const wrapperChildren = (at(wrappers, 0).children as AstNode[]).filter(
+        (child) => child.type !== 'JSXText' || String(child.value).trim() !== '',
+      );
+      assert.equal(wrapperChildren.length, 1, 'only the mapped links belong in the wrapper');
+      const mapped = nodes(at(wrapperChildren, 0)).find(
+        (node) => node.type === 'JSXElement' || node.type === 'JSXFragment',
+      );
+      assert.equal(((mapped?.opening as AstNode | undefined)?.name as AstNode | undefined)?.value, 'Link');
     }
     const gap = /gap: var\(--prl-space-\d+\) (var\(--prl-space-\d+\));/u.exec(
       rule(learnCss, '.prl-learn-prereq__links'),
@@ -192,17 +202,10 @@ describe('prerequisite rows', () => {
     assert.ok(gap !== undefined && lengthPx(gap) >= 8, 'adjacent prerequisite titles touch');
   });
 
-  it('spans the "not marked read" note across both columns of the row it sits in', async () => {
-    // In the max-content label column, the note's own width would set the column and squeeze the links.
-    // Its grid-column only applies to a child of the grid, so the note must not sit in the links wrapper.
+  it('uses the two prerequisite columns for the label and links', async () => {
     const rows = elementsWithClass(await parseTsx('app', 'learn', 'page.tsx'), 'prl-learn-entry__prereq');
     assert.equal(rows.length, 1, 'a sweep of nothing is not a pass');
-    assert.deepEqual(childClasses(at(rows, 0)), [
-      'prl-label',
-      'prl-learn-prereq__links',
-      'prl-learn-entry__prereq-note',
-    ]);
-    assert.match(rule(topLevel(learnCss), '.prl-learn-entry__prereq-note'), /grid-column: 1 \/ -1;/u);
+    assert.deepEqual(childClasses(at(rows, 0)), ['prl-label', 'prl-learn-prereq__links']);
   });
 
   it('stacks the links under the label where the label left a title 83px (360px, 200% text)', () => {

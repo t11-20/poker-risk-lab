@@ -19,6 +19,11 @@ export function activeHeading(
   return active;
 }
 
+export function headingActivationLine(scrollPadding: number): number {
+  // Fragment scrolling rounds to a pixel while the heading and header can have fractional positions.
+  return scrollPadding + 2;
+}
+
 /**
  * A root of everything above `line`, so a heading's intersection flips exactly when its top crosses
  * the line, in either direction and even across a jump. Observing the viewport only fired on entering

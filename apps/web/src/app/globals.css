@@ -465,6 +465,14 @@
   list-style: none;
 }
 
+@media (width < 37.5em) {
+  .prl-footer__list {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--prl-space-9);
+  }
+}
+
 .prl-footer__item {
   display: grid;
   gap: var(--prl-space-1);
@@ -594,7 +602,7 @@
   }
 
   /* Its own row is the container's width, and "No reminder" needs a sixth of it. */
-  .prl-footer__inner .prl-select {
+  .prl-footer__inner .prl-select-wrap {
     max-inline-size: calc(2 * var(--prl-space-16));
   }
 }

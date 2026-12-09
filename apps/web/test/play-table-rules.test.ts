@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { atRuleBodies, ruleValue as value } from '../../../packages/ui/test/support/css-math.ts';
+import { atRuleBodies, ruleValue as value, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 
 const STYLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles');
 const css = readFileSync(join(STYLES, 'play.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -22,6 +22,21 @@ describe('the sticky action row on a phone', () => {
       value(atRuleBodies(css, NARROW_COLUMN), '.prl-play .prl-action-btn', 'flex'),
       '1 1 max-content',
     );
+  });
+
+  it('pins the row and reserves its scroll margin only when there is room for the sizer', () => {
+    const tall = '(height > 34em)';
+    const room = '@container prl-play-column (14rem <= width < 46rem)';
+    const row = '.prl-play .prl-action-bar__actions';
+    const field = '.prl-play .prl-sizer input';
+    for (const conditions of [[NARROW_COLUMN], [NARROW_COLUMN, tall], [NARROW_COLUMN, room]]) {
+      const applied = withMedia(css, ...conditions);
+      assert.equal(value(applied, row, 'position'), undefined);
+      assert.equal(value(applied, field, 'scroll-margin-block-end'), undefined);
+    }
+    const applied = withMedia(css, NARROW_COLUMN, tall, room);
+    assert.equal(value(applied, row, 'position'), 'sticky');
+    assert.ok(value(applied, field, 'scroll-margin-block-end'));
   });
 });
 
@@ -43,4 +58,22 @@ describe('the Coach rail from 900px', () => {
   it('leaves the skeleton and the empty states unframed, which would put their text on the frame', () => {
     assert.equal(value(atRuleBodies(css, RAIL), '.prl-play__coach', 'border'), undefined);
   });
+});
+
+it('hides an empty phone Coach sheet in the lobby, undealt and error states', () => {
+  const phone = atRuleBodies(css, '@media (width < 37.5em)');
+  const hidden =
+    /\.prl-play__stage:is\(([^)]+)\)\s+\.prl-play__coach:has\(> \.prl-play__coach-body > \.prl-empty\)\s*\{\s*display: none;/u.exec(
+      phone,
+    );
+  const states = [...(hidden?.[1] ?? '').matchAll(/\[data-state="([^"]+)"\]/gu)].map((match) => match[1]);
+  assert.deepEqual(states, ['idle', 'undealt', 'error']);
+});
+
+it('lets the finished-hand cards meet the edge of the play column', () => {
+  const callout = '.prl-play__table > .prl-callout';
+  assert.equal(value(css, callout, 'max-width'), 'none');
+  assert.equal(value(css, callout, 'border-radius'), 'var(--prl-radius-3)');
+  const stacked = atRuleBodies(css, '@media (width < 56.25em)');
+  assert.equal(value(stacked, '.prl-play__coach-body > .prl-empty', 'max-width'), 'none');
 });

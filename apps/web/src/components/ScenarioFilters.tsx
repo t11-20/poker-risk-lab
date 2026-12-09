@@ -5,11 +5,10 @@
  * Each option's count is computed against the other two filters, so an empty combination shows first.
  */
 
-import { Tip, type TipCopy } from '@prl/ui';
+import { SelectWithValue, Tip, type TipCopy } from '@prl/ui';
 import type { ReactElement } from 'react';
 import { FILTER_ANY, type FilterOption, LAB_RESULTS_ID } from '../lib/lab-filters.ts';
 import { WEB_TIPS } from '../lib/tips.ts';
-import { TopicSelect } from './TopicSelect.tsx';
 
 export interface ScenarioFilterSelection {
   readonly topic: string;
@@ -77,15 +76,9 @@ function FilterField({ id, name, label, anyCount, options, value, tip }: FilterF
         </label>
         <Tip tip={tip} />
       </span>
-      {name === 'topic' ? (
-        <TopicSelect id={id} name={name} value={value}>
-          {items}
-        </TopicSelect>
-      ) : (
-        <select className="prl-select" id={id} name={name} defaultValue={value}>
-          {items}
-        </select>
-      )}
+      <SelectWithValue id={id} name={name} defaultValue={value}>
+        {items}
+      </SelectWithValue>
     </p>
   );
 }

@@ -8,7 +8,16 @@
 
 import type { HandListResponse, HandSort, HandSummary } from '@prl/contracts';
 import { DEFAULT_HAND_SORT, HAND_SORTS } from '@prl/contracts';
-import { Chip, formatSignedUnits, formatUnits, netWord, PlayingCard, parseCardText, Tip } from '@prl/ui';
+import {
+  CardRun,
+  Chip,
+  formatSignedUnits,
+  formatUnits,
+  netWord,
+  parseCardText,
+  SelectWithValue,
+  Tip,
+} from '@prl/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { ScrollRegion } from '../../components/ScrollRegion.tsx';
@@ -171,7 +180,7 @@ function BoardCells({ board }: { readonly board: readonly string[] }): ReactElem
             </span>
           );
         }
-        return <PlayingCard card={card} size="sm" key={notation} />;
+        return <CardRun cards={[card]} key={notation} />;
       })}
     </span>
   );
@@ -307,13 +316,13 @@ export default async function ReviewIndexPage({
                 Order
               </label>
               <Tip tip={WEB_TIPS.reviewOrder} />
-              <select className="prl-select" id={SORT_SELECT_ID} name="sort" defaultValue={sort}>
+              <SelectWithValue id={SORT_SELECT_ID} name="sort" defaultValue={sort}>
                 {SORTS.map((candidate) => (
                   <option key={candidate} value={candidate}>
                     {SORT_LABEL[candidate]}
                   </option>
                 ))}
-              </select>
+              </SelectWithValue>
               <button className="prl-btn prl-btn--secondary" type="submit">
                 Sort
               </button>

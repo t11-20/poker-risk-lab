@@ -266,6 +266,27 @@ function dealNextOf(live: LiveTableModel): ReturnType<typeof dealNextState> {
   });
 }
 
+type TakeSeatInput = Pick<LiveTableModel, 'status' | 'dealingIn' | 'readerSeat' | 'sit'> & {
+  readonly table: Pick<LiveTableModel['table'], 'revision' | 'seat'>;
+};
+
+export function takeSeatOffer({
+  status,
+  dealingIn,
+  readerSeat,
+  sit,
+  table,
+}: TakeSeatInput): ReactElement | undefined {
+  if (status !== 'live' || table.revision <= 0 || dealingIn || table.seat !== null || readerSeat === null) {
+    return undefined;
+  }
+  return (
+    <Button variant="primary" onClick={sit}>
+      {`Take seat ${String(readerSeat + 1)}`}
+    </Button>
+  );
+}
+
 /**
  * Every control here is conditional, so pressing one usually unmounts it. Focus then goes to the panel's
  * status line. The private-table flows sit inside the same rescue, because "Start a private table…"
@@ -279,7 +300,6 @@ export function ConnectionControls({
   const { phase, closed, table } = live;
   const isLive = live.status === 'live';
   const seated = table.seat !== null;
-  const manual = isLive && table.revision > 0 && !live.dealingIn;
   const deal = dealNextOf(live);
 
   const signature = controlsSignature(live);
@@ -316,11 +336,7 @@ export function ConnectionControls({
         ) : null}
 
         {/* Hidden while "Deal me in" runs, so they cannot send a second `sit` or deal. */}
-        {manual && !seated && live.readerSeat !== null ? (
-          <Button variant="primary" onClick={live.sit}>
-            {`Take seat ${String(live.readerSeat + 1)}`}
-          </Button>
-        ) : null}
+        {takeSeatOffer(live)}
 
         {deal === null ? null : (
           <Button variant="primary" onClick={live.deal} disabled={deal.disabled}>
@@ -758,7 +774,9 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
   // Set on the edge, so it changes once per turn, not per frame.
   const turnEdge = live.table.turnAnnouncement;
   const handEdge =
-    view !== null && view.viewerSeat !== null ? `${view.handId}:${String(view.street === 'complete')}` : null;
+    live.table.seat !== null && view !== null && view.viewerSeat !== null
+      ? `${view.handId}:${String(view.street === 'complete')}`
+      : null;
   const watchEdge = turnEdge === '' ? handEdge : null;
   /** The hand edge at the reader's last sized decision, while the band keeps that decision's height. */
   const held = useRef<string | null>(null);
@@ -812,6 +830,23 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
   }, [watchEdge, band, reduced]);
 }
 
+/** The room can release a seat while its finished hand still carries the old viewer. */
+export function tableViewForSeat({
+  seat,
+  view,
+}: Pick<LiveTableModel['table'], 'seat' | 'view'>): LiveTableModel['table']['view'] {
+  if (seat !== null || view?.street !== 'complete' || view.viewerSeat === null) return view;
+
+  const publicCards = view.result?.showdowns.find((showdown) => showdown.seat === view.viewerSeat)?.holeCards;
+  return {
+    ...view,
+    viewerSeat: null,
+    seats: view.seats.map((entry) =>
+      entry.isSelf ? { ...entry, isSelf: false, holeCards: publicCards ?? null } : entry,
+    ),
+  };
+}
+
 export function LiveTable({
   legendMatch,
 }: {
@@ -837,7 +872,7 @@ export function LiveTable({
 
       <TableStage
         status={status}
-        view={table.view}
+        view={tableViewForSeat(table)}
         report={live.report}
         seatNames={live.seatNames}
         turn={live.turn}
@@ -849,6 +884,7 @@ export function LiveTable({
         decisionRef={decisionRef}
         {...(live.outOfUnits ? { decisionNotice: <OutOfUnitsAtTheTable /> } : {})}
         {...(deal === null ? {} : { dealNext: { onDeal: live.deal, disabled: deal.disabled } })}
+        idleAction={status === 'complete' ? takeSeatOffer(live) : undefined}
         idleMessage={idleMessageFor(live, status)}
         {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
         {...(status === 'complete' ? { reviewHref: reviewHrefFor(table.view) } : {})}

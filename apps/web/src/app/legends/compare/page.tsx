@@ -29,7 +29,6 @@ import { DifficultyPicker } from '@/components/DifficultyPicker.tsx';
 import { FallbackText } from '@/components/FallbackText.tsx';
 import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
-import { SuitMark } from '@/components/SuitMark.tsx';
 import {
   decideScenarioComparison,
   parseCompareTarget,
@@ -172,8 +171,9 @@ export default async function ComparePage({
     <div className="prl-legend-page">
       <div className="prl-legend-head">
         <p className="prl-eyebrow">
-          <SuitMark area="legends" />
-          Legends
+          <Link className="prl-crumb" href={LEGENDS_PATH}>
+            AI Legends
+          </Link>
         </p>
         <h1 className="prl-legend-head__title prl-display-2">One spot, several styles</h1>
         <p className="prl-legend-head__standfirst">
@@ -323,7 +323,7 @@ function ComparisonBody({
             ))}
           </div>
         )}
-        <div className="prl-legend-maths">
+        <div className="prl-legend-situation">
           <CardRow cards={cards(spot.heroCards)} label="Your cards" size="md" />
           <CardRow
             cards={cards(spot.board ?? '')}
@@ -361,7 +361,7 @@ function ComparisonBody({
               <header className="prl-legend-identity">
                 <LegendSigil profileId={entry.profileId} />
                 <div className="prl-legend-identity__names">
-                  <h3 className="prl-legend-identity__archetype">
+                  <h3 className="prl-legend-identity__archetype prl-legend-profile-name">
                     <Link href={profileHref(entry.profileId, difficulty)}>
                       <ArchetypeName name={entry.disclosure.archetypeName} />
                     </Link>

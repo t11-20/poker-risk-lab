@@ -62,6 +62,25 @@ function cascaded(sheet: string, ...selectors: readonly string[]): Map<string, s
 
 const everySize = withoutMedia(css);
 
+describe('a button label at large text', () => {
+  const button = cascaded(everySize, '.prl-btn');
+
+  it('keeps a one-line capsule without letting a wrapped label become an ellipse', () => {
+    assert.equal(button.get('border-radius'), 'min(var(--prl-radius-pill), 1.6em)');
+  });
+
+  it('balances a wrapped label instead of stranding one word on the second line', () => {
+    assert.equal(button.get('text-wrap'), 'balance');
+  });
+
+  it('spends less of a narrow large-text phone on horizontal padding', () => {
+    const narrow = mediaBody(css, '(width < 20em)');
+    for (const selector of ['.prl-btn', '.prl-btn--md', '.prl-btn--lg']) {
+      assert.equal(cascaded(narrow, selector).get('padding-inline'), 'var(--prl-space-6)', selector);
+    }
+  });
+});
+
 describe('a chip at large text', () => {
   const chip = cascaded(everySize, '.prl-chip');
 

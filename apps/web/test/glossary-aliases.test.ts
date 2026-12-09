@@ -7,10 +7,11 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { glossary } from '@prl/content';
+import { ruleValue } from '../../../packages/ui/test/support/css-math.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const BROWSER = readFileSync(join(SRC, 'components', 'GlossaryBrowser.tsx'), 'utf8');
-const CSS = readFileSync(join(SRC, 'styles', 'learn.css'), 'utf8');
+const CSS = readFileSync(join(SRC, 'styles', 'learn.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
 
 describe('a merged glossary id', () => {
   it('ships, so this cannot pass by finding nothing', () => {
@@ -32,7 +33,15 @@ describe('a merged glossary id', () => {
   it('takes no room in the card, clears the sticky header, and lights the card as a target', () => {
     const rule = /\.prl-learn-glossary__alias \{([^}]*)\}/u.exec(CSS)?.[1] ?? '';
     assert.match(rule, /position: absolute;/u, 'an in-flow anchor adds a grid row and a gap to the card');
-    assert.match(rule, /scroll-margin-block-start: var\(--prl-learn-sticky-top\);/u);
+    const card = '.prl-learn-glossary__entry';
+    const padding = ruleValue(CSS, card, 'padding');
+    const borderWidth = ruleValue(CSS, card, 'border')?.split(' ')[0];
+    assert.ok(padding && borderWidth, 'the entry needs a measured padding and border');
+    assert.equal(
+      ruleValue(CSS, '.prl-learn-glossary__alias:target', 'scroll-margin-block-start'),
+      `calc(${padding} + ${borderWidth})`,
+      'an alias starts at the content edge, so its scroll margin must include both insets',
+    );
     assert.match(CSS, /\.prl-learn-glossary__entry:has\(> \.prl-learn-glossary__alias:target\)/u);
   });
 });

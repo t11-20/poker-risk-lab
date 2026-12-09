@@ -74,6 +74,9 @@ describe('a filter tip opens off the select it explains', () => {
     assert.ok(field !== null, 'found the filter field');
     assert.match(field[1] ?? '', /data-tip-subject=""/u);
     const body = field[2] ?? '';
-    assert.ok(body.indexOf('<Tip') >= 0 && body.indexOf('<select') > body.indexOf('<Tip'), 'tip then select');
+    assert.ok(
+      body.indexOf('<Tip') >= 0 && body.indexOf('<SelectWithValue') > body.indexOf('<Tip'),
+      'tip then select',
+    );
   });
 });

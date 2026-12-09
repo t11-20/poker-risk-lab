@@ -9,7 +9,7 @@
 
 import type { GlossaryEntry } from '@prl/contracts';
 import { TOPICS } from '@prl/contracts';
-import { Button, Chip, pluralise } from '@prl/ui';
+import { Button, Chip, pluralise, SelectWithValue } from '@prl/ui';
 import { type ReactElement, useMemo, useRef, useState } from 'react';
 import { topicLabel } from '@/lib/learn-curriculum.ts';
 
@@ -145,8 +145,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
           <label className="prl-field__label" htmlFor="glossary-topic">
             Filter by topic
           </label>
-          <select
-            className="prl-select"
+          <SelectWithValue
             id="glossary-topic"
             value={topic}
             onChange={(event) => setTopic(event.target.value)}
@@ -157,7 +156,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
                 {topicLabel(value)}
               </option>
             ))}
-          </select>
+          </SelectWithValue>
         </div>
       </div>
 

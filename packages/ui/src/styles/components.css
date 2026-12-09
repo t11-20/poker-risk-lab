@@ -317,7 +317,8 @@
   padding-block: var(--prl-space-3);
   padding-inline: var(--prl-control-pad-x);
   border: 1px solid transparent;
-  border-radius: var(--prl-control-radius);
+  /* At 100%, 1.6em is 22.4px on the small button, just over half its 44px floor (22px). */
+  border-radius: min(var(--prl-radius-pill), 1.6em);
   color: var(--prl-text);
   font-size: var(--prl-type-body);
   font-weight: var(--prl-weight-medium);
@@ -325,6 +326,7 @@
   line-height: var(--prl-leading-snug);
   text-align: center;
   text-decoration: none;
+  text-wrap: balance;
   /** No `box-shadow` here or in any state: it would out-rank base.css's focus halo and delete it. */
   transition:
     background-color var(--prl-dur-fast) var(--prl-ease-material),
@@ -352,6 +354,15 @@
   padding-inline: var(--prl-space-10);
   font-size: var(--prl-type-body-lg);
   font-weight: var(--prl-weight-semibold);
+}
+
+/* At 200% text the wide padding spent most of a phone button before its label. */
+@media (width < 20em) {
+  .prl-btn,
+  .prl-btn--md,
+  .prl-btn--lg {
+    padding-inline: var(--prl-space-6);
+  }
 }
 
 /** Filled and semibold, where the secondary is outlined, so the primary action is not told by hue. */
@@ -555,12 +566,8 @@
   text-align: end;
 }
 
-/**
- * A drawn caret, because Chrome puts the platform arrow 4px from the border, inside the capsule's curve.
- * The 1.5rem end is the arrow's 1rem + 16px at 200% text: 2.5rem cut the Lab's half-column defaults at 390.
- */
+/** A drawn caret, because Chrome puts the platform arrow 4px from the border, inside the capsule's curve. */
 .prl-select {
-  padding-inline-end: var(--prl-space-8);
   background-image:
     linear-gradient(45deg, transparent 50%, currentColor 50%),
     linear-gradient(135deg, currentColor 50%, transparent 50%);
@@ -572,12 +579,69 @@
   appearance: none;
 }
 
+.prl-select-wrap {
+  /* The 1.5rem end clears the caret by 4px: 2.5rem cut the Lab's half-column defaults at 390 and 200% text. */
+  --prl-select-wrap-start: var(--prl-control-pad-field);
+  --prl-select-wrap-end: var(--prl-space-8);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.prl-select-wrap > * {
+  grid-area: 1 / 1;
+}
+
+.prl-select-wrap > .prl-select {
+  padding-inline: var(--prl-select-wrap-start) var(--prl-select-wrap-end);
+}
+
+/* Cover only the closed value so the border, caret and focus ring stay visible. */
+.prl-select-wrap__value {
+  z-index: 1;
+  align-self: center;
+  margin: var(--prl-space-3) calc(var(--prl-select-wrap-end) + 1px) var(--prl-space-3)
+    calc(var(--prl-select-wrap-start) + 1px);
+  background-color: var(--prl-surface-inset);
+  font-size: var(--prl-type-body);
+  line-height: var(--prl-leading-snug);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  transition: background-color var(--prl-dur-fast) var(--prl-ease-material);
+}
+
+/* The focused native control is raised, but the wrapped value still needs to paint over its fill. */
+.prl-select-wrap > .prl-select:focus-visible + .prl-select-wrap__value {
+  z-index: calc(var(--prl-z-raised) + 1);
+}
+
+.prl-select-wrap > .prl-select:hover:not(:disabled) + .prl-select-wrap__value {
+  background-color: var(--prl-surface-hover);
+}
+
 /* Forced colours drop background images, so the platform arrow comes back. */
 @media (forced-colors: active) {
   .prl-select {
-    padding-inline-end: var(--prl-space-6);
     background-image: none;
     appearance: auto;
+  }
+
+  .prl-select-wrap {
+    --prl-select-wrap-end: var(--prl-space-6);
+  }
+}
+
+@media (width < 20em) {
+  .prl-select-wrap {
+    --prl-select-wrap-start: var(--prl-space-4);
+    --prl-select-wrap-end: var(--prl-space-7);
+  }
+
+  .prl-select-wrap > .prl-select {
+    border-radius: var(--prl-radius-2);
+    background-position:
+      right calc(var(--prl-space-2) + var(--prl-space-3)) center,
+      right var(--prl-space-2) center;
   }
 }
 
@@ -931,8 +995,9 @@ p.prl-seat__status {
   outline-offset: 2px;
 }
 
-/** Marked cards are named as such, so the line is a reinforcement, not the message. */
-.prl-seat--marked .prl-seat__plate {
+/** The ring reinforces the card names or the signed net on the plate. */
+.prl-seat--marked .prl-seat__plate,
+.prl-seat--won .prl-seat__plate {
   outline: 2px solid var(--prl-favourable);
   outline-offset: 2px;
 }
@@ -2279,7 +2344,13 @@ p.prl-seat__status {
 }
 
 .prl-action-bar__idle-action {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.prl-action-bar__idle-action > .prl-btn {
+  max-inline-size: 100%;
 }
 
 /*
@@ -2509,18 +2580,24 @@ p.prl-seat__status {
 }
 
 .prl-sizer__presets {
+  --prl-preset-mark-size: var(--prl-space-6);
+  --prl-preset-row-gap: var(--prl-space-3);
+  --prl-preset-column-gap: calc(var(--prl-preset-mark-size) / 2);
+
   /* Unwrapped or not at all: five pills on one line, or a line of their own. */
   flex: 1 1 max-content;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--prl-space-3);
+  gap: var(--prl-preset-row-gap) var(--prl-preset-column-gap);
 }
 
 /* At phone width the tip otherwise wrapped alone: 302px of row in 290px at 390. */
 @media (width < 37.5em) {
   .prl-sizer__presets {
-    gap: var(--prl-space-2);
+    --prl-preset-mark-size: var(--prl-space-5);
+    --prl-preset-row-gap: var(--prl-space-2);
+    --prl-preset-column-gap: var(--prl-space-2);
   }
 
   .prl-sizer__presets .prl-preset {
@@ -2556,12 +2633,13 @@ p.prl-seat__status {
  */
 .prl-preset__mark {
   position: absolute;
-  inset-block-start: calc(var(--prl-space-2) * -1);
-  inset-inline-end: calc(var(--prl-space-1) * -1);
+  /* Any more overhang would cross the gap into the pill above or beside it. */
+  inset-block-start: calc(-1 * var(--prl-preset-row-gap));
+  inset-inline-end: calc(-1 * var(--prl-preset-column-gap));
   display: grid;
   place-items: center;
-  width: var(--prl-space-6);
-  height: var(--prl-space-6);
+  width: var(--prl-preset-mark-size);
+  height: var(--prl-preset-mark-size);
   border-radius: var(--prl-radius-pill);
   background-color: var(--prl-accent-fill);
   color: var(--prl-text-on-accent);
@@ -3712,7 +3790,8 @@ td.prl-candidates__ev,
   }
 
   .prl-seat--to-act .prl-seat__plate,
-  .prl-seat--marked .prl-seat__plate {
+  .prl-seat--marked .prl-seat__plate,
+  .prl-seat--won .prl-seat__plate {
     border-color: Highlight;
     outline: var(--prl-focus-width) solid Highlight;
     outline-offset: var(--prl-focus-offset);

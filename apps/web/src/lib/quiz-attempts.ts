@@ -43,6 +43,10 @@ export function gradedAnswer(verdict: QuizVerdict): GradedAnswer | null {
   return null;
 }
 
+export function wasRecorded(verdict: QuizVerdict): boolean {
+  return verdict.state === 'live';
+}
+
 /**
  * Null for a `decision` question (no recorded answer) and for a `revealed` answer, which would record
  * an answer the learner declined to give. A mismatched question and answer kind is never built.

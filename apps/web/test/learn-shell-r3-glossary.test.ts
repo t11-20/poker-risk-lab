@@ -137,6 +137,12 @@ describe('the rendered glossary', () => {
     return markup(createElement(GlossaryBrowser, { entries }));
   };
 
+  it('wraps the visible value of the labelled topic filter', () => {
+    const html = render();
+    assert.match(html, /<label[^>]* for="glossary-topic">Filter by topic<\/label>/u);
+    assert.match(html, /<span class="prl-select-wrap"><select[^>]* id="glossary-topic"/u);
+  });
+
   it('initially shows every term under its letter and announces the full count', () => {
     const html = render();
     assert.match(html, /aria-live="polite">3 terms, 0 topics\.<\/p>/u);

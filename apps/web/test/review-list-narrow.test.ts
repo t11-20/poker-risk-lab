@@ -68,10 +68,7 @@ describe('/review at every width', () => {
 
   it('offers a one-row GET form with every ordering on a phone, and only there (REGRESSION)', () => {
     assert.match(page, /<form className="prl-review-sorts__form" method="get" action=\{ROUTE\}>/u);
-    assert.match(
-      page,
-      /<select className="prl-select" id=\{SORT_SELECT_ID\} name="sort" defaultValue=\{sort\}>/u,
-    );
+    assert.match(page, /<SelectWithValue id=\{SORT_SELECT_ID\} name="sort" defaultValue=\{sort\}>/u);
     assert.match(page, /\{SORTS\.map\(\(candidate\) => \(\s*<option key=\{candidate\} value=\{candidate\}>/u);
     const phone = mediaBlock('width < 37.5em');
     assert.match(rule(phone, '.prl-review-sorts__form'), /display:\s*flex/u);
@@ -88,7 +85,10 @@ describe('/review at every width', () => {
     // 360px with 200% text: the label, select and button needed 398px of 296px.
     assert.match(rule(code, '.prl-review-sorts__form'), /flex-wrap:\s*wrap/u);
     // The select's width is 100%, so an `auto` basis would put it on a row of its own at every size.
-    assert.match(rule(code, '.prl-review-sorts__form .prl-select'), /flex:\s*1 1 var\(--prl-space-\d+\)/u);
+    assert.match(
+      rule(code, '.prl-review-sorts__form .prl-select-wrap'),
+      /flex:\s*1 1 var\(--prl-space-\d+\)/u,
+    );
   });
 });
 

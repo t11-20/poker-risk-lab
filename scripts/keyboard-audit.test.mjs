@@ -24,6 +24,7 @@ import {
   auditLog,
   auditRoute,
   cardElementVerdict,
+  checkDisclosures,
   computedOnVerdict,
   DESCRIBE_ACTIVE,
   DESCRIBE_TAB_STOP,
@@ -34,13 +35,40 @@ import {
   journeysSkippedFor,
   keyboardVerdict,
   landedOnAgeGate,
+  playManualStepsByKeyboard,
   ROUTE_VIEWPORT,
   ROUTES,
   STAMP_FOCUSABLE,
   selectedRoutes,
   withReducedMotion,
+  wrappedSelectVerdict,
 } from './keyboard-audit.mjs';
 import { settledPaintSource } from './page-settle.mjs';
+
+describe('the wrapped select verdict', () => {
+  const expected = { value: 'fold-equity-and-bluffing', name: 'Topic' };
+  const snapshot = {
+    ...expected,
+    selected: 'Fold equity and bluffing (2)',
+    overlay: 'Fold equity and bluffing (2)',
+    ariaHidden: 'true',
+  };
+
+  it('accepts the named control and its matching, hidden copy', () => {
+    assert.equal(wrappedSelectVerdict(snapshot, expected), null);
+  });
+
+  it('rejects a stale or missing overlay after the native selection changes', () => {
+    assert.match(wrappedSelectVerdict({ ...snapshot, overlay: 'All (36)' }, expected), /got "All \(36\)"/u);
+    assert.match(wrappedSelectVerdict({ ...snapshot, overlay: undefined }, expected), /missing overlay/u);
+  });
+
+  it('rejects a selection that did not change, a duplicate in the accessibility tree or a lost name', () => {
+    assert.match(wrappedSelectVerdict({ ...snapshot, value: 'any' }, expected), /expected selection/u);
+    assert.match(wrappedSelectVerdict({ ...snapshot, ariaHidden: null }, expected), /assistive technology/u);
+    assert.match(wrappedSelectVerdict({ ...snapshot, name: '' }, expected), /expected accessible name/u);
+  });
+});
 
 // Not a DOM node, because the matcher also runs stringified in the page.
 const button = (ariaLabel, textContent) => ({
@@ -60,6 +88,7 @@ const NOT_ACTIONS = [
   'Folding costs nothing and gives up any claim on the pot.',
   'Deal me in',
   'Play with somebody you know',
+  'Deal a hand',
   'Deal the next hand',
   'Take seat 3',
   'Stand up',
@@ -229,9 +258,16 @@ describe('which card elements a reader has to be able to name', () => {
   });
 });
 
+const extrasOf = (route) => {
+  if (route.extra === undefined) return [];
+  return Array.isArray(route.extra) ? route.extra : [route.extra];
+};
+
 describe('every route says what it expects to find', () => {
   it('declares actionControls wherever the poker check runs', () => {
-    const checked = ROUTES.filter((route) => route.extra?.name === 'checkPokerActions');
+    const checked = ROUTES.filter((route) =>
+      extrasOf(route).some((check) => check.name === 'checkPokerActions'),
+    );
     assert.ok(checked.length > 0, 'no route runs the poker-action check at all, so it proves nothing');
     for (const route of checked) {
       assert.ok(
@@ -246,6 +282,16 @@ describe('every route says what it expects to find', () => {
     );
   });
 
+  it('keeps the disclosure check on a route that renders disclosures', () => {
+    const checked = ROUTES.filter((route) =>
+      extrasOf(route).some((check) => check.name === 'checkDisclosures'),
+    );
+    assert.ok(
+      checked.some((route) => route.path === '/play?state=decision'),
+      'no route with real disclosures runs the disclosure check, so it proves nothing',
+    );
+  });
+
   it('holds enough routes to be a journey audit', () => {
     assert.ok(ROUTES.length >= 12, `only ${ROUTES.length} route(s) are audited`);
     for (const route of ROUTES) {
@@ -253,13 +299,33 @@ describe('every route says what it expects to find', () => {
       assert.ok(route.path.startsWith('/'), `${route.path} is not a route on this origin`);
     }
   });
+
+  it('sweeps the undealt table and checks its fixture disclosure (REGRESSION)', () => {
+    const route = ROUTES.find(({ path }) => path === '/play?state=undealt');
+    assert.equal(route?.extra?.name, 'checkDisclosures');
+  });
+});
+
+describe('a wired route with no disclosure', () => {
+  it('fails loudly instead of returning as though it had checked one', async () => {
+    const page = {
+      evaluate: (source) => {
+        if (source === "document.querySelectorAll('details > summary').length") return 0;
+        throw new Error(`unexpected evaluation: ${source}`);
+      },
+    };
+    await checkDisclosures(page, { title: 'Disclosure fixture' });
+    const entry = auditLog.record.findLast((item) => item.label === 'Disclosure fixture: disclosure');
+    assert.equal(entry?.level, 'fail');
+    assert.match(entry?.detail ?? '', /no <details>/u);
+  });
 });
 
 describe('the verdict main() exits on', () => {
   it('refuses a run in which no check passed, though none failed [empty subject: verdict]', () => {
     assert.equal(keyboardVerdict({ passed: 0, failed: 0 }), 'no check ran at all, so nothing was proven.');
-    assert.equal(keyboardVerdict({ passed: 169, failed: 0 }), null);
-    assert.equal(keyboardVerdict({ passed: 169, failed: 1 }), '1 check(s) failed.');
+    assert.equal(keyboardVerdict({ passed: 1, failed: 0 }), null);
+    assert.equal(keyboardVerdict({ passed: 1, failed: 1 }), '1 check(s) failed.');
   });
 });
 
@@ -605,6 +671,40 @@ const logSince = (start) => ({
 });
 const logMark = () => ({ warnings: auditLog.warnings.length, record: auditLog.record.length });
 
+test('the manual keyboard drive deals when "Deal a hand" is the only deal control (REGRESSION)', async () => {
+  const label = 'Deal a hand';
+  const decoys = ['Deal a hand later', 'deal a hand'];
+  const pressed = [];
+  let names = [...decoys, label, 'Stand up'];
+  let inProgress = false;
+  const activateByLabel = (pattern) => {
+    const name = names.find((candidate) => pattern.test(candidate));
+    if (name === undefined) return { activated: false };
+    pressed.push(name);
+    if (name === 'Stand up') names = ['Take seat 1'];
+    if (name === 'Take seat 1') names = [...decoys, label];
+    if (name === label) inProgress = true;
+    return { activated: true, name };
+  };
+  const waitFor = (expression) => {
+    const document = {
+      body: { innerText: inProgress ? 'A hand is in progress.' : names.join('\n') },
+      querySelectorAll: () => names.map((name) => ({ ...button(null, name), disabled: false })),
+    };
+    const ready = runInNewContext(expression, { document });
+    assert.equal(ready, true, `the wait did not recognise ${document.body.innerText}`);
+    return ready;
+  };
+  const mark = logMark();
+  await playManualStepsByKeyboard(activateByLabel, waitFor);
+  assert.deepEqual(pressed, ['Stand up', 'Take seat 1', label]);
+  assert.deepEqual(logSince(mark).record.at(-1), {
+    level: 'pass',
+    label: 'Private table: "Deal a hand", pressed with Enter, dealt a hand',
+    detail: '',
+  });
+});
+
 test('a narrowed run puts the skipped journeys in the Summary and the --json record', () => {
   const mark = logMark();
   assert.equal(journeysSkippedFor(null), false);
@@ -650,6 +750,21 @@ test('the route audit names the busy region and never starts a Tab walk when set
     /content is still loading: section\.prl-spot-editor__result/u,
   );
   assert.deepEqual(page.events, ['navigate', 'settle']);
+});
+
+test('the route audit calls every extra in order with the page and route', async () => {
+  const page = scriptedPage();
+  const calls = [];
+  const route = {
+    title: 'Fixture',
+    path: '/fixture',
+    extra: [(...args) => calls.push(['first', ...args]), (...args) => calls.push(['second', ...args])],
+  };
+  await auditRoute(page, route);
+  assert.deepEqual(calls, [
+    ['first', page, route],
+    ['second', page, route],
+  ]);
 });
 
 test('the route audits run under reduced motion, which is cleared even when one throws', async () => {

@@ -372,6 +372,13 @@
   font-weight: var(--prl-weight-semibold);
 }
 
+.prl-home__way-link a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--prl-target-min);
+  max-inline-size: 100%;
+}
+
 /* Responsive. Two columns at 600px and more at 900px, per design system section 10. */
 
 @media (min-width: 37.5em) {
@@ -422,7 +429,13 @@
 
   .prl-home__ways {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--prl-space-9);
+    grid-template-rows: repeat(4, auto);
+    gap: var(--prl-space-5) var(--prl-space-9);
+  }
+
+  .prl-home__way {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
   }
 }
 

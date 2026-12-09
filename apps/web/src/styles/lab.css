@@ -63,14 +63,6 @@
   max-width: none;
 }
 
-.prl-lab-filters__topic-value {
-  display: none;
-}
-
-.prl-lab-filters__topic {
-  display: block;
-}
-
 /** The result count shares the action row, so Apply and its result are one glance. */
 .prl-lab-filters__actions {
   display: flex;
@@ -470,8 +462,8 @@
   }
 
   /* The start only: the end padding holds the caret. */
-  .prl-lab-filters .prl-select {
-    padding-inline-start: var(--prl-space-4);
+  .prl-lab-filters .prl-select-wrap {
+    --prl-select-wrap-start: var(--prl-space-4);
   }
 }
 
@@ -501,45 +493,6 @@
 @media (width < 20em) {
   .prl-lab-filters__set {
     padding-inline: var(--prl-space-3);
-  }
-
-  /* Smaller caret tiles leave more room for native values at enlarged text sizes. */
-  .prl-lab-filters .prl-select {
-    padding-inline: var(--prl-space-2) var(--prl-space-5);
-    background-position:
-      right calc(2 * var(--prl-space-2)) center,
-      right var(--prl-space-2) center;
-    background-size: var(--prl-space-2) var(--prl-space-2);
-  }
-
-  .prl-lab-filters__topic {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .prl-lab-filters__topic > * {
-    grid-area: 1 / 1;
-  }
-
-  .prl-lab-filters__topic > .prl-select {
-    padding-inline-start: var(--prl-space-4);
-    border-radius: var(--prl-radius-2);
-  }
-
-  /* Cover just the native text area so the real border, focus ring and arrow stay visible. */
-  .prl-lab-filters__topic-value {
-    display: block;
-    z-index: 1;
-    align-self: center;
-    margin: var(--prl-space-3) calc(var(--prl-space-5) + 1px) var(--prl-space-3)
-      calc(var(--prl-space-4) + 1px);
-    background-color: var(--prl-surface-inset);
-    font-size: var(--prl-type-body);
-    pointer-events: none;
-  }
-
-  .prl-lab-filters__topic > .prl-select:hover + .prl-lab-filters__topic-value {
-    background-color: var(--prl-surface-hover);
   }
 }
 

@@ -12,8 +12,8 @@
  * An age declaration cookie is seeded before the first navigation, so a gated deployment can be
  * audited as configured. Landing on `/age-check` anyway is a failure.
  *
- * Use `--journey replay-timeline` for just the replay checks. With `--cdp-port`, the audit opens
- * and closes a tab in a local Chrome already listening on that port.
+ * Use `--journey replay-timeline`, `learn-recording` or `wrapped-select` to run one journey. With
+ * `--cdp-port`, the audit opens and closes a tab in a local Chrome already listening on that port.
  */
 
 import { writeFile } from 'node:fs/promises';
@@ -24,9 +24,11 @@ import {
   AGE_GATE_MINIMUM_CEILING,
   AGE_GATE_PATH,
 } from '../apps/web/src/lib/age-gate.ts';
+import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { settledPaintSource } from './page-settle.mjs';
+import { DEAL_CONTROL, MANUAL_CONTROLS, tableControlExpression } from './table-controls.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -215,7 +217,15 @@ class Page {
       Home: { windowsVirtualKeyCode: 36 },
       End: { windowsVirtualKeyCode: 35 },
     };
-    const spec = KEYS[key];
+    const spec =
+      KEYS[key] ??
+      (/^[a-z]$/u.test(key)
+        ? {
+            windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0),
+            code: `Key${key.toUpperCase()}`,
+            text: key,
+          }
+        : undefined);
     if (spec === undefined) throw new Error(`no key spec for ${key}`);
     const base = {
       key: spec.keyName ?? key,
@@ -608,12 +618,21 @@ export async function auditRoute(page, route) {
   if (back.path !== forward.path) ok(`${route.title}: Shift+Tab moves backwards`);
   else bad(`${route.title}: Shift+Tab`, `focus stayed on ${forward.path}, so it cannot be left backwards`);
 
-  if (route.extra !== undefined) await route.extra(page, route);
+  if (route.extra !== undefined) {
+    const extras = Array.isArray(route.extra) ? route.extra : [route.extra];
+    for (const extra of extras) await extra(page, route);
+  }
 }
 
-async function checkDisclosures(page, route) {
+export async function checkDisclosures(page, route) {
   const count = await page.evaluate(`document.querySelectorAll('details > summary').length`);
-  if (count === 0) return;
+  if (count === 0) {
+    bad(
+      `${route.title}: disclosure`,
+      'wired for disclosures, but the render has no <details> with a <summary>',
+    );
+    return;
+  }
   const worked = await page.evaluate(
     `(() => { const s = document.querySelector('details > summary'); if (s === null) return false; s.focus(); return document.activeElement === s; })()`,
   );
@@ -1885,6 +1904,185 @@ async function auditQuizBackPlace(page) {
   }
 }
 
+async function auditLessonContents(page) {
+  const path = '/learn/pot-odds';
+  await page.send('Emulation.setDeviceMetricsOverride', {
+    ...ROUTE_VIEWPORT,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await page.goto(`${WEB_ORIGIN}${path}`);
+  const target = await page.evaluate(`(() => {
+    const link = document.querySelectorAll('.prl-learn-contents__link')[1];
+    if (!link || link.getAttribute('aria-current') === 'true') return null;
+    link.focus();
+    return document.activeElement === link ? link.hash : null;
+  })()`);
+  if (!target) {
+    bad('Lesson contents', 'could not focus an inactive second entry');
+    return;
+  }
+  await page.press('Enter');
+  const current = `(() => {
+    const links = document.querySelectorAll('.prl-learn-contents__link[aria-current="true"]');
+    return links.length === 1 && links[0].hash === ${JSON.stringify(target)} &&
+      location.hash === links[0].hash;
+  })()`;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (await page.evaluate(current)) {
+      ok(`Lesson contents: pressing Enter makes ${target} current`);
+      return;
+    }
+    await delay(100);
+  }
+  bad('Lesson contents', `pressing Enter did not make ${target} the current entry`);
+}
+
+const RECORDING_LESSON = '/learn/pot-odds';
+const READ_STATUS = '.prl-learn-read [role="status"]';
+const QUIZ_RECORD_NOTE = '.prl-learn-quiz .prl-note:has(a[href="/record"])';
+
+async function waitForLearnState(page, condition, description) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (await page.evaluate(condition)) return;
+    await delay(100);
+  }
+  throw new Error(`timed out waiting for ${description}`);
+}
+
+async function focusLearnControl(page, selector) {
+  const focused = await page.evaluate(`(() => {
+    const control = document.querySelector(${JSON.stringify(selector)});
+    if (!control || control.disabled) return false;
+    control.focus();
+    return document.activeElement === control;
+  })()`);
+  if (!focused) throw new Error(`could not focus ${selector}`);
+}
+
+async function auditLessonReadRecording(page, recorded) {
+  const url = `${WEB_ORIGIN}${RECORDING_LESSON}?read-audit=${String(recorded)}`;
+  await page.goto(url);
+  await waitForLearnState(page, `location.href === ${JSON.stringify(url)}`, 'the lesson navigation');
+  await focusLearnControl(page, '.prl-learn-read button');
+  await page.press('Enter');
+  const note = `document.querySelector(${JSON.stringify(READ_STATUS)})`;
+  if (recorded) {
+    await waitForLearnState(page, `${note}?.textContent.includes('Recorded.')`, 'the completion receipt');
+    await waitForLearnState(page, `document.activeElement === ${note}`, 'focus on the completion status');
+    ok('Lesson read: pressing Enter and recording completion moves focus to its status');
+  } else {
+    await waitForLearnState(
+      page,
+      `${note}?.textContent.includes('Nothing was recorded')`,
+      'the anonymous completion notice',
+    );
+    if (await page.evaluate(`Boolean(${note}?.querySelector('a[href="/play"]'))`)) {
+      ok('Lesson read: the anonymous completion notice links to Play');
+    } else {
+      bad('Lesson read', 'the anonymous completion notice has no link to Play');
+    }
+  }
+}
+
+async function auditQuizReviewRecording(page) {
+  const url = `${WEB_ORIGIN}${RECORDING_LESSON}?quiz-audit=recording`;
+  await page.goto(url);
+  await waitForLearnState(page, `location.href === ${JSON.stringify(url)}`, 'the quiz navigation');
+  await focusLearnControl(page, '.prl-learn-quiz__options input[type=radio]');
+  await page.press('Space');
+
+  const verdict = 'document.querySelector(".prl-learn-quiz [role=status]")?.textContent';
+  for (const receipt of ['Recorded on your record', 'Nothing was recorded']) {
+    await focusLearnControl(page, '.prl-learn-quiz__check');
+    await page.press('Enter');
+    await waitForLearnState(page, `${verdict}?.includes(${JSON.stringify(receipt)})`, receipt);
+  }
+
+  await page.evaluate('window.prlAuditBeforeReload = true');
+  const note = `document.querySelector(${JSON.stringify(QUIZ_RECORD_NOTE)})`;
+  const step = '.prl-learn-quiz__nav button:last-of-type';
+  for (let press = 0; press < 12; press += 1) {
+    if (await page.evaluate(`Boolean(${note})`)) break;
+    await focusLearnControl(page, step);
+    await page.press('Enter');
+  }
+  await waitForLearnState(page, `Boolean(${note})`, 'the quiz review and its record link');
+  const confirmed = await page.evaluate(`/at least one answer.*was recorded/i.test(${note}.textContent)`);
+  if (confirmed) {
+    ok('Quiz review: a later unrecorded answer leaves the earlier recording confirmed');
+  } else {
+    bad('Quiz review', 'a later unrecorded answer erased the confirmation');
+  }
+
+  await page.send('Page.reload');
+  await waitForLearnState(
+    page,
+    `window.prlAuditBeforeReload === undefined && Boolean(${note})`,
+    'the quiz review after a reload',
+  );
+  if (await page.evaluate(String.raw`/\b(?:recorded|stored|confirmed)\b/i.test(${note}.textContent)`)) {
+    bad('Quiz review on reload', 'claims to know whether an answer was recorded before the reload');
+  } else {
+    ok('Quiz review on reload: points to the record without claiming prior recording results');
+  }
+}
+
+async function auditLearnRecording(page) {
+  section(`Lesson and quiz recording  ${DIM}${RECORDING_LESSON}${RESET}`);
+  let lessonRecorded = false;
+  let attempts = 0;
+  // The response controls drive both outcomes without writing progress on anyone's record.
+  const stamp = '2026-08-19T11:00:00.000Z';
+  const replies = new Map([
+    [API_PATHS.session(), () => ({ user: null, csrfToken: 'keyboard-audit', protocolVersion: 1 })],
+    [
+      API_PATHS.lessonRead('pot-odds'),
+      () => ({
+        lessonId: 'pot-odds',
+        completedAt: lessonRecorded ? stamp : null,
+        lastViewedAt: stamp,
+      }),
+    ],
+    [
+      API_PATHS.quizAttempt('quiz-pot-odds'),
+      () => ({
+        correct: false,
+        explanation: 'Keyboard audit response.',
+        recorded: attempts++ === 0,
+      }),
+    ],
+  ]);
+  const off = page.on('Fetch.requestPaused', ({ requestId, request }) => {
+    const reply = replies.get(new URL(request.url).pathname);
+    page
+      .send('Fetch.fulfillRequest', {
+        requestId,
+        responseCode: reply === undefined ? 404 : 200,
+        responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+        body: Buffer.from(JSON.stringify(reply?.() ?? {})).toString('base64'),
+      })
+      .catch((error) => bad('Learn recording', `could not send the controlled reply: ${String(error)}`));
+  });
+  try {
+    await page.send('Fetch.enable', {
+      patterns: [...replies.keys()].map((path) => ({ urlPattern: `${WEB_ORIGIN}${path}` })),
+    });
+    for (const recorded of [false, true]) {
+      lessonRecorded = recorded;
+      try {
+        await auditLessonReadRecording(page, recorded);
+      } catch (error) {
+        bad('Lesson read', String(error));
+      }
+    }
+    await auditQuizReviewRecording(page);
+  } finally {
+    await page.send('Fetch.disable');
+    off();
+  }
+}
+
 /** Turbopack's worker entry, which every worker loads first; blocking it is a worker that cannot start. */
 export const WORKER_ENTRY_PATTERN = '*turbopack-worker-*';
 
@@ -2020,10 +2218,7 @@ async function playOneHandByKeyboard(page) {
   }
   ok('Private table: "Deal me in" reached and activated by keyboard');
 
-  const liveSocket = await waitFor(
-    '/Take seat|Deal the next hand|Stand up/.test(document.body.innerText)',
-    25,
-  );
+  const liveSocket = await waitFor(tableControlExpression(MANUAL_CONTROLS), 25);
   if (!liveSocket) {
     unproven('Private table', 'the socket did not go live within 25s; the rest of this journey is unproven');
     return;
@@ -2142,11 +2337,9 @@ async function playOneHandByKeyboard(page) {
 
 // Stand up, sit back and deal, proven between hands because "Deal me in" does all three for the
 // first hand. Each run opens a fresh Legends match, so the dealt hand is left to the turn timer.
-async function playManualStepsByKeyboard(activateByLabel, waitFor) {
-  const between = await waitFor(
-    `[...document.querySelectorAll('button')].some((b) => /^Deal the next hand$/.test(b.textContent.trim()) && !b.disabled)`,
-    90,
-  );
+export async function playManualStepsByKeyboard(activateByLabel, waitFor) {
+  const enabledDeal = tableControlExpression([DEAL_CONTROL], { enabled: true });
+  const between = await waitFor(enabledDeal, 90);
   if (!between) {
     unproven(
       'Private table',
@@ -2170,16 +2363,15 @@ async function playManualStepsByKeyboard(activateByLabel, waitFor) {
   }
   ok(`Private table: "${seated.name.trim()}" reached and activated by keyboard`);
 
-  await waitFor('/Deal the next hand/.test(document.body.innerText)', 20);
-  const dealt = await activateByLabel(/^deal the next hand$/i);
+  await waitFor(enabledDeal, 20);
+  const dealt = await activateByLabel(DEAL_CONTROL);
   if (!dealt.activated) {
-    bad('Private table: manual steps', 'could not reach and activate "Deal the next hand" by keyboard');
+    bad('Private table: manual steps', 'could not reach and activate the deal control by keyboard');
     return;
   }
   const started = await waitFor('/A hand is in progress/.test(document.body.innerText)', 20);
-  if (started) ok('Private table: "Deal the next hand", pressed with Enter, dealt a hand');
-  else
-    bad('Private table: manual steps', '"Deal the next hand" was activated by keyboard and no hand started');
+  if (started) ok(`Private table: "${dealt.name}", pressed with Enter, dealt a hand`);
+  else bad('Private table: manual steps', `"${dealt.name}" was activated by keyboard and no hand started`);
 }
 
 /** Paths in `filter` (comma-separated) select routes; null keeps all of them and an empty filter none. */
@@ -2220,34 +2412,172 @@ export function journeysSkippedFor(routeList) {
 // `keyboard-audit.test.mjs` asserts every route wired to `checkPokerActions` declares `actionControls`.
 export const ROUTES = [
   { title: 'Onboarding (home)', path: '/' },
-  { title: 'Learn index', path: '/learn', extra: checkDisclosures },
-  { title: 'Guided practice (lesson)', path: '/learn/pot-odds', extra: checkFocusSurvivesUpdate },
-  { title: 'Scenario Lab', path: '/lab', extra: checkDisclosures },
-  { title: 'Scenario Lab (a spot)', path: '/lab/fl-same-cards-under-the-gun', extra: checkSliders },
+  { title: 'Learn index', path: '/learn' },
+  {
+    title: 'Guided practice (lesson)',
+    path: '/learn/pot-odds',
+    extra: [checkFocusSurvivesUpdate, checkDisclosures],
+  },
+  { title: 'Scenario Lab', path: '/lab' },
+  {
+    title: 'Scenario Lab (a spot)',
+    path: '/lab/fl-same-cards-under-the-gun',
+    extra: [checkSliders, checkDisclosures],
+  },
   { title: 'Your spots', path: '/lab/spots' },
   { title: 'Spot editor', path: '/lab/spots/edit?from=fl-same-cards-under-the-gun' },
-  { title: 'AI Legends', path: '/legends', extra: checkDisclosures },
+  { title: 'AI Legends', path: '/legends' },
   { title: 'AI Legends (a profile)', path: '/legends/adaptive-exploiter' },
   { title: 'Legends hand review', path: '/legends/hand-review' },
-  { title: 'Legends hand review (demo)', path: '/legends/hand-review/demo', extra: checkCardText },
+  {
+    title: 'Legends hand review (demo)',
+    path: '/legends/hand-review/demo',
+    extra: [checkCardText, checkDisclosures],
+  },
   // The fixture of a table waiting on the learner, with every control enabled. A missing decision
   // row here is a defect.
   {
     title: 'Poker table + Coach (decision)',
     path: '/play?state=decision',
-    extra: checkPokerActions,
+    extra: [checkPokerActions, checkDisclosures],
     actionControls: 'required',
   },
   // Before anybody sits there is nothing to decide. `playOneHandByKeyboard` covers the seated case.
-  { title: 'Poker table (live)', path: '/play', extra: checkPokerActions, actionControls: 'until-seated' },
-  { title: 'Poker table (hand complete)', path: '/play?state=complete', extra: checkCardText },
-  { title: 'Hand review', path: '/review', extra: checkDisclosures },
+  {
+    title: 'Poker table (live)',
+    path: '/play',
+    extra: [checkPokerActions, checkDisclosures],
+    actionControls: 'until-seated',
+  },
+  { title: 'Poker table (undealt)', path: '/play?state=undealt', extra: checkDisclosures },
+  {
+    title: 'Poker table (hand complete)',
+    path: '/play?state=complete',
+    extra: [checkCardText, checkDisclosures],
+  },
+  { title: 'Hand review', path: '/review' },
   { title: 'Your record', path: '/record' },
 ];
 
 function portFromOrigin(origin) {
   const port = new URL(origin).port;
   return port === '' ? '3000' : port;
+}
+
+export function wrappedSelectVerdict(snapshot, { value, name }) {
+  if (snapshot?.value !== value || !snapshot.selected) {
+    return `expected selection "${value}", got "${snapshot?.value ?? '(missing select)'}"`;
+  }
+  if (snapshot.overlay !== snapshot.selected) {
+    return `expected overlay "${snapshot.selected}", got "${snapshot.overlay ?? '(missing overlay)'}"`;
+  }
+  if (snapshot.ariaHidden !== 'true') return 'the visible duplicate is exposed to assistive technology';
+  if (snapshot.name !== name) return `expected accessible name "${name}", got "${snapshot.name ?? ''}"`;
+  return null;
+}
+
+async function readWrappedSelect(page, id) {
+  const selector = `#${id}`;
+  const snapshot = await page.evaluate(`(() => {
+    const select = document.querySelector(${JSON.stringify(selector)});
+    if (!select) return null;
+    const sibling = select.nextElementSibling;
+    const overlay = sibling?.matches('.prl-select-wrap__value') ? sibling : null;
+    const style = getComputedStyle(select);
+    const range = document.createRange();
+    if (overlay) range.selectNodeContents(overlay);
+    return {
+      value: select.value,
+      selected: select.selectedOptions[0]?.label,
+      overlay: overlay?.textContent,
+      ariaHidden: overlay?.getAttribute('aria-hidden'),
+      lines: range.getClientRects().length,
+      focusVisible: select.matches(':focus-visible'),
+      selectZ: Number(style.zIndex),
+      overlayZ: overlay ? Number(getComputedStyle(overlay).zIndex) : null,
+      outline: style.outlineStyle,
+      halo: style.boxShadow,
+    };
+  })()`);
+  if (snapshot === null) return null;
+  const { root } = await page.send('DOM.getDocument', { depth: 0 });
+  const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+  const { nodes } = await page.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+  return { ...snapshot, name: nodes.find((node) => node.role?.value === 'combobox')?.name?.value };
+}
+
+async function auditWrappedSelect(page) {
+  section('Wrapped native selects');
+  const labId = 'prl-filter-topic';
+  const glossaryId = 'glossary-topic';
+  const topic = 'fold-equity-and-bluffing';
+  const checked = async (label, id, value, name) => {
+    const snapshot = await readWrappedSelect(page, id);
+    const problem = wrappedSelectVerdict(snapshot, { value, name });
+    if (problem === null) ok(label, snapshot.overlay);
+    else bad(label, problem);
+    return snapshot;
+  };
+  await page.send('Emulation.setDeviceMetricsOverride', {
+    width: 360,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await page.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+  try {
+    await page.goto(`${WEB_ORIGIN}/lab`);
+    await checked('Lab topic: initial value', labId, 'any', 'Topic');
+    await page.evaluate(
+      'document.querySelector(\'label[for="prl-filter-topic"]\').parentElement.querySelector("button").focus()',
+    );
+    await page.press('Tab');
+    // Native type-ahead also selects an option on platforms where ArrowDown opens the OS picker.
+    await page.press('f');
+    const focused = await checked('Lab topic: keyboard change', labId, topic, 'Topic');
+    if (
+      focused?.focusVisible &&
+      focused.lines > 1 &&
+      focused.overlayZ > focused.selectZ &&
+      focused.outline === 'solid' &&
+      focused.halo !== 'none'
+    ) {
+      ok('Lab topic: focus keeps the wrapped value, outline and halo visible');
+    } else {
+      bad('Lab topic: focused wrap', JSON.stringify(focused));
+    }
+
+    for (const value of ['any', topic]) {
+      // Seed the native state a history traversal can restore without a change event or React render.
+      await page.evaluate(`(() => {
+        document.querySelector('#prl-filter-topic').value = ${JSON.stringify(value)};
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        return new Promise(requestAnimationFrame);
+      })()`);
+      await checked(`Lab topic: pageshow restores ${value}`, labId, value, 'Topic');
+    }
+
+    await page.goto(`${WEB_ORIGIN}/learn/glossary`);
+    await page.evaluate(`(() => {
+      const select = document.querySelector('#glossary-topic');
+      select.value = ${JSON.stringify(topic)};
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('#glossary-search').focus();
+    })()`);
+    await checked('Glossary topic: selected filter', glossaryId, topic, 'Filter by topic');
+    await page.send('Input.insertText', { text: 'zzzz-no-glossary-match' });
+    await page.evaluate(`Array.from(document.querySelectorAll('main button'))
+      .find((button) => button.textContent === 'Clear search and topic')?.focus()`);
+    await page.press('Enter');
+    await checked('Glossary topic: clearing the filter updates its value', glossaryId, '', 'Filter by topic');
+  } finally {
+    await page.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      ...ROUTE_VIEWPORT,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  }
 }
 
 async function withPage(run) {
@@ -2329,8 +2659,15 @@ async function main() {
   let exitCode = 0;
 
   try {
-    if (JOURNEY !== null && (JOURNEY !== 'replay-timeline' || ROUTE_LIST !== null)) {
-      throw new Error('--journey replay-timeline runs by itself and does not take --routes');
+    const requestedJourney = new Map([
+      ['replay-timeline', auditReplayTimeline],
+      ['learn-recording', auditLearnRecording],
+      ['wrapped-select', auditWrappedSelect],
+    ]).get(JOURNEY);
+    if (JOURNEY !== null && (requestedJourney === undefined || ROUTE_LIST !== null)) {
+      throw new Error(
+        '--journey takes replay-timeline, learn-recording or wrapped-select and runs without --routes',
+      );
     }
     if (CDP_PORT !== null && !/^\d{1,5}$/u.test(CDP_PORT)) {
       throw new Error('--cdp-port must name a local Chrome debugging port');
@@ -2426,9 +2763,9 @@ async function main() {
 
     let journeys = 0;
     await withPage(async (page) => {
-      if (JOURNEY === 'replay-timeline') {
+      if (requestedJourney !== undefined) {
         journeys += 1;
-        await auditReplayTimeline(page);
+        await requestedJourney(page);
         return;
       }
       await withReducedMotion(page, async () => {
@@ -2442,7 +2779,12 @@ async function main() {
         }
       });
       if (journeysSkippedFor(ROUTE_LIST)) return;
-      journeys += 12;
+      journeys += 15;
+      try {
+        await auditWrappedSelect(page);
+      } catch (error) {
+        bad('Wrapped selects: audit', error instanceof Error ? error.message : String(error));
+      }
       try {
         await auditReplayTimeline(page);
       } catch (error) {
@@ -2497,6 +2839,16 @@ async function main() {
         await auditQuizBackPlace(page);
       } catch (error) {
         bad('Quiz Back: audit', error instanceof Error ? error.message : String(error));
+      }
+      try {
+        await auditLessonContents(page);
+      } catch (error) {
+        bad('Lesson contents: audit', error instanceof Error ? error.message : String(error));
+      }
+      try {
+        await auditLearnRecording(page);
+      } catch (error) {
+        bad('Learn recording: audit', error instanceof Error ? error.message : String(error));
       }
       try {
         await auditDeferredOnWorker(page);

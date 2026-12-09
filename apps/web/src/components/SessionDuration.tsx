@@ -13,7 +13,7 @@
  * `sessionStorage`. It reuses the footer's classes and adds no CSS.
  */
 
-import { Button, pluralise } from '@prl/ui';
+import { Button, pluralise, SelectWithValue } from '@prl/ui';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import {
   HIDDEN_KEY,
@@ -99,10 +99,9 @@ export function SessionDuration(): ReactElement | null {
         <label className="prl-field__label" htmlFor="prl-session-reminder">
           Remind me after
         </label>
-        <select
-          className="prl-select"
+        <SelectWithValue
           id="prl-session-reminder"
-          ref={reminderRef}
+          selectRef={reminderRef}
           onChange={(event) => chooseReminder(Number(event.target.value))}
           value={String(reminderMinutes)}
         >
@@ -111,7 +110,7 @@ export function SessionDuration(): ReactElement | null {
               {minutes === 0 ? 'No reminder' : pluralise(minutes, 'minute')}
             </option>
           ))}
-        </select>
+        </SelectWithValue>
       </div>
 
       {/* Mounted empty. The first reminder is at least fifteen minutes later, so it is announced. */}

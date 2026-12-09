@@ -179,6 +179,7 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
               highlightLabel: 'part of the winning hand',
               netBySeat: COMPLETED_HAND_NET_BY_SEAT,
               summary: COMPLETED_HAND_SUMMARY,
+              dealNext: { disabled: true },
             }
           : {})}
         {...(state === 'error' ? { errorMessage: TABLE_ERROR_MESSAGE } : {})}

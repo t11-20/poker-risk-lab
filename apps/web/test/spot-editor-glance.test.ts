@@ -116,7 +116,7 @@ describe('where the figures sit', () => {
     assert.match(glance, /z-index: var\(--prl-z-sticky\);/u);
     assert.match(
       glance,
-      /inset-block-start: calc\(var\(--prl-pill-h\) \+ 2 \* var\(--prl-pillbar-pad-block\) \+ 1px\);/u,
+      /inset-block-start: calc\(var\(--prl-sticky-header-h\) \+ var\(--prl-header-inset\)\);/u,
     );
     const base = /\n\.prl-spot-editor__glance \{([^}]*)\}/u.exec(css)?.[1] ?? '';
     assert.match(base, /background-color: var\(--prl-surface-page\);/u);
@@ -128,11 +128,14 @@ describe('where the figures sit', () => {
     const root = /:root:has\(\.prl-spot-editor__glance\) \{([^}]*)\}/u.exec(wide)?.[1] ?? '';
     assert.match(
       root.replace(/\s+/gu, ' '),
-      /scroll-padding-block-start: calc\( var\(--prl-scroll-pad-start\) \+ var\(--prl-spot-glance-h, calc\(var\(--prl-target-min\) \+ 2 \* var\(--prl-space-2\) \+ 1px\)\) \);/u,
+      /scroll-padding-block-start: calc\( var\(--prl-scroll-pad-start\) \+ var\(--prl-header-sticks\) \* var\(--prl-spot-glance-h, calc\(var\(--prl-target-min\) \+ 2 \* var\(--prl-space-2\) \+ 1px\)\) \);/u,
     );
     // The header's share is nav.css's own value, so a change there reaches this page too.
     const navRoot = [...nav.matchAll(/\n:root \{([^}]*)\}/gu)].map((rule) => rule[1]).join('');
-    assert.match(navRoot, /--prl-scroll-pad-start: calc\(var\(--prl-pillbar-h\) \+ var\(--prl-space-6\)\);/u);
+    assert.match(
+      navRoot,
+      /--prl-scroll-pad-start: calc\(var\(--prl-sticky-header-h\) \+ var\(--prl-space-6\)\);/u,
+    );
     assert.match(navRoot, /scroll-padding-block-start: var\(--prl-scroll-pad-start\);/u);
     // A per-control margin is what Chrome dropped under `scroll-behavior: smooth`, and it would add to this.
     assert.doesNotMatch(css, /scroll-margin-block-start: var\(--prl-spot-glance-h/u);

@@ -1,6 +1,6 @@
 /**
  * The document title for `/review/[handId]`, following the same `ReviewState` the page renders, so a
- * 404 is never announced as "Hand replay". A leaf module, because the page imports CSS.
+ * missing hand is never announced as "Hand replay". A leaf module, because the page imports CSS.
  */
 
 export type ReviewTitleInput =
@@ -8,7 +8,6 @@ export type ReviewTitleInput =
   | { readonly state: 'missing' }
   | { readonly state: 'unavailable'; readonly cause: 'unreachable' | 'signedOut' | 'busy' };
 
-/** The 404 body says "Page not found". The title says which kind of page it was. */
 export const HAND_NOT_FOUND_TITLE = 'Hand not found';
 
 export function reviewPageMetadata(input: ReviewTitleInput): {

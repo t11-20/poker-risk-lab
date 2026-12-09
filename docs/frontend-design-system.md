@@ -407,12 +407,11 @@ of `components.css` and spent by section 6 as well:
 | | |
 |---|---|
 | `--prl-control-h` | `--prl-target-min` (44px) — buttons, inputs, selects |
-| `--prl-control-radius` | `--prl-radius-pill` — every single-line control |
-| `--prl-control-pad-x` | `--prl-space-8` — a button's label is centred and short |
+| `--prl-control-radius` | `--prl-radius-pill` for fields and input-like controls. Buttons cap the pill radius at `1.6em` (§6.4). |
+| `--prl-control-pad-x` | Default button padding is `--prl-space-8`. Below `20em`, default, medium and large buttons use `--prl-space-6`. |
 | `--prl-control-pad-field` | `--prl-space-6` — a field's content is start-aligned and can be the longest `<option>` in a `<select>` |
 
-One set of names is what makes a row of mixed controls line up, and what stops a later change to
-the shape moving the buttons without the fields.
+The shared height and block padding keep rows of buttons and fields aligned.
 
 **Borders.** `--prl-hairline: 1px solid var(--prl-line-subtle)`. Hairlines, not shadows,
 are how surfaces separate.
@@ -610,8 +609,9 @@ hard limits on what may be hidden:
 
 ### 6.4 Buttons
 
-All three families are `--prl-control-radius` capsules on `--prl-control-h`; see the **Radii** block
-in §4 for why, and for the metric tokens they share with the form controls in §6.4a.
+All three families share the `--prl-control-h` target floor with form controls (§6.4a). Buttons
+use `min(var(--prl-radius-pill), 1.6em)` for their radius. One-line labels keep a capsule shape.
+Wrapped labels get rounded corners that scale with the text and leave room for the extra lines.
 
 * **Primary** — one flat accent fill on a `::before` plate, `--prl-text-on-accent` (§2.3 rule 1),
   semibold. Hover darkens the fill to `--prl-accent-fill-hover`. One per view. Filled and semibold

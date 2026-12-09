@@ -90,7 +90,7 @@
   gap: var(--prl-space-4);
   max-block-size: min(
     50dvh,
-    calc(100dvh - var(--prl-pillbar-h) - var(--prl-target-min) - 4 * var(--prl-space-6))
+    calc(100dvh - var(--prl-sticky-header-h) - var(--prl-target-min) - 4 * var(--prl-space-6))
   );
   padding: var(--prl-space-5) var(--prl-space-6) calc(var(--prl-space-5) + env(safe-area-inset-bottom, 0px));
   border: 1px solid var(--prl-line-strong);
@@ -120,6 +120,35 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   padding: var(--prl-space-2);
   overflow-y: auto;
   overscroll-behavior-block: contain;
+}
+
+.prl-tour[data-scroll-cue],
+.prl-tour__body[data-scroll-cue] {
+  scroll-padding-block-end: var(--prl-space-7);
+}
+
+/* The cue takes no layout space, so reaching the end can remove it without changing scroll height. */
+.prl-tour[data-scroll-cue]::after,
+.prl-tour__body[data-scroll-cue]::after {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  display: block;
+  flex: none;
+  block-size: var(--prl-space-7);
+  margin-block-start: calc(-1 * var(--prl-space-7));
+  background: linear-gradient(to bottom, transparent, var(--prl-surface-panel));
+  pointer-events: none;
+  content: "";
+}
+
+.prl-tour[data-scroll-cue]::after {
+  inset-block-end: calc(-1 * (var(--prl-space-5) + env(safe-area-inset-bottom, 0px)));
+  margin-block-start: calc(-1 * (var(--prl-space-7) + var(--prl-space-4)));
+}
+
+.prl-tour__body[data-scroll-cue]::after {
+  inset-block-end: calc(-1 * var(--prl-space-2));
 }
 
 /**

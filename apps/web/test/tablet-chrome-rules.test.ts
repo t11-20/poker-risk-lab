@@ -75,7 +75,7 @@ describe('the footer', () => {
       rule(tablet, '.prl-footer__inner > .prl-footer__statement:last-child'),
       /grid-column: 1 \/ -1;/u,
     );
-    assert.match(rule(tablet, '.prl-footer__inner .prl-select'), /max-inline-size: /u);
+    assert.match(rule(tablet, '.prl-footer__inner .prl-select-wrap'), /max-inline-size: /u);
   });
 
   it('puts all four on one row from 1000px', () => {
@@ -124,8 +124,8 @@ describe('the replay transport', () => {
     assert.match(header, /padding-block: var\(--prl-pillbar-pad-block\);/u);
     assert.match(header, /border-block-end: 1px solid/u);
     assert.match(
-      rule(REVIEW, '.prl-replay__transport'),
-      /inset-block-start: calc\(var\(--prl-pill-h\) \+ 2 \* var\(--prl-pillbar-pad-block\) \+ 1px\);/u,
+      rule(REVIEW, '.prl-replay__transport-column'),
+      /inset-block-start: var\(--prl-sticky-header-h\);/u,
     );
   });
 });
