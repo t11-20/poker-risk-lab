@@ -2602,8 +2602,10 @@ const HEADER_CELLS = [
     route: '/learn',
     scale: 3,
     offline: true,
+    // Not 338px: it over-reserves 50.7px, the safe direction, because one estimate must fit every stack font.
     viewports: [
       { width: 320, height: 1100, sticky: true },
+      { width: 342, height: 1100, sticky: true },
       { width: 360, height: 1100, sticky: true },
     ],
   },
@@ -2626,6 +2628,52 @@ const HEADER_CELLS = [
       { width: 640, height: 231, sticky: true },
     ],
   },
+  ...[99_999, 999_999].map((balance) => ({
+    route: '/learn',
+    scale: 1,
+    balance,
+    viewports: [
+      { width: 319, height: 800, sticky: true },
+      { width: 320, height: 800, sticky: true },
+      { width: 360, height: 800, sticky: true },
+      { width: 360, height: 230, sticky: false },
+    ],
+  })),
+  ...[99_999, 999_999].map((balance) => ({
+    route: '/learn',
+    scale: 2,
+    balance,
+    viewports: [
+      { width: 300, height: 640, sticky: false },
+      ...[300, 320, 360, 382, 640].map((width) => ({ width, height: 1200, sticky: true })),
+    ],
+  })),
+  {
+    route: '/learn',
+    scale: 3,
+    balance: 9_999,
+    viewports: [300, 310].map((width) => ({ width, height: 1500, sticky: true })),
+  },
+  {
+    route: '/learn',
+    scale: 3,
+    balance: 99_999,
+    balanceControl: 'balance glyph spill',
+    viewports: [
+      { width: 300, height: 640, sticky: false },
+      ...[360, 383, 384, 396, 426, 482, 320].map((width) => ({ width, height: 1500, sticky: true })),
+    ],
+  },
+  {
+    route: '/learn',
+    scale: 3,
+    balance: 999_999,
+    balanceControl: 'balance under-reservation',
+    viewports: [
+      { width: 320, height: 640, sticky: false },
+      ...[360, 410, 539, 540, 320].map((width) => ({ width, height: 1500, sticky: true })),
+    ],
+  },
 ];
 
 export function headerCellsFor(routes) {
@@ -2645,6 +2693,34 @@ async function headerGeometry(page) {
     const box = header.getBoundingClientRect();
     const style = getComputedStyle(header);
     const glance = document.querySelector('.prl-spot-editor__glance')?.getBoundingClientRect();
+    const pill = header.querySelector('.prl-units__value');
+    const figure = pill?.querySelector('.prl-units__figure');
+    const word = pill?.querySelector('.prl-units__word');
+    let balance = null;
+    if (figure && word) {
+      const range = document.createRange();
+      range.selectNodeContents(figure);
+      const figures = Array.from(range.getClientRects());
+      range.selectNodeContents(word);
+      const words = Array.from(range.getClientRects());
+      if (figures.length && words.length) {
+        const rect = pill.getBoundingClientRect();
+        const border = getComputedStyle(pill);
+        const left = rect.left + parseFloat(border.borderLeftWidth);
+        const right = rect.right - parseFloat(border.borderRightWidth);
+        const top = rect.top + parseFloat(border.borderTopWidth);
+        const bottom = rect.bottom - parseFloat(border.borderBottomWidth);
+        const spill = Math.max(0, ...[...figures, ...words].map((glyph) =>
+          Math.max(left - glyph.left, glyph.right - right, top - glyph.top, glyph.bottom - bottom)));
+        // An unconstrained copy gives the width the pill wants, so a squeeze that only eats padding shows.
+        const copy = pill.cloneNode(true);
+        copy.style.cssText = 'position: absolute; width: max-content; visibility: hidden';
+        pill.parentNode.append(copy);
+        const squeeze = copy.getBoundingClientRect().width - rect.width;
+        copy.remove();
+        balance = { figure: figure.textContent, word: word.textContent, spill, squeeze };
+      }
+    }
     return {
       width: innerWidth,
       height: innerHeight,
@@ -2657,11 +2733,16 @@ async function headerGeometry(page) {
       glanceBottom: glance?.bottom ?? null,
       scrollPadding: Number.parseFloat(root.scrollPaddingBlockStart),
       unitsOffline: header.querySelector('.prl-shell__units')?.querySelector('.prl-units__toggle') === null,
+      balance,
     };
   })()`);
 }
 
 const HEADER_CLEARANCE_TOLERANCE = 0.25;
+const balanceLabel = (balance) => balance.toLocaleString('en-US');
+const BALANCE_SPILL = 'balance glyphs cross the pill border';
+const BALANCE_SQUEEZE = 'balance pill is narrower than its contents';
+const HEADER_PADDING = 'scroll padding differs from the sticky clearance';
 
 export function headerViolations(geometry, cell, viewport) {
   const { width, height, headerHeight, headerTop, glanceBottom, scrollPadding, gap, scrollY } = geometry;
@@ -2671,12 +2752,21 @@ export function headerViolations(geometry, cell, viewport) {
   }
   if (headerHeight <= 0 || scrollY < 1000) violations.push('did not scroll past the header');
   if (cell.offline && !geometry.unitsOffline) violations.push('the units readout did not go offline');
+  if (cell.balance !== undefined) {
+    const balance = geometry.balance;
+    if (balance?.figure !== balanceLabel(cell.balance) || balance?.word !== 'units') {
+      violations.push('the fixture balance did not paint');
+    } else {
+      if (!(balance.spill <= 1 / 64)) violations.push(BALANCE_SPILL);
+      if (!(balance.squeeze <= 1 / 64)) violations.push(BALANCE_SQUEEZE);
+    }
+  }
   if (viewport.sticky ? Math.abs(headerTop) > HEADER_CLEARANCE_TOLERANCE : headerTop + headerHeight > 0) {
     violations.push(viewport.sticky ? 'header did not stick' : 'header still visible');
   }
   const expectedPadding = gap + (viewport.sticky ? headerHeight : 0);
   if (!(Math.abs(scrollPadding - expectedPadding) <= HEADER_CLEARANCE_TOLERANCE)) {
-    violations.push('scroll padding differs from the sticky clearance');
+    violations.push(HEADER_PADDING);
   }
   if (cell.spotGlance && !(glanceBottom !== null && glanceBottom <= 0)) {
     violations.push('spot glance missing or still visible');
@@ -2705,8 +2795,10 @@ async function waitForHeaderHydration(page) {
 }
 
 const headerViewportLabel = ({ width, height }) => `${String(width)}x${String(height)}`;
-const headerCellLabel = ({ route, scale, offline }) =>
-  `${route}, ${textSizeLabel(scale)}${offline ? ', offline' : ''}`;
+const headerCellLabel = ({ route, scale, offline, balance }) => {
+  const state = balance === undefined ? (offline ? ', offline' : '') : `, ${balanceLabel(balance)} units`;
+  return `${route}, ${textSizeLabel(scale)}${state}`;
+};
 
 async function sampleHeaderCell(page, options, cell, scripts) {
   await page.setTextScale(cell.scale);
@@ -2740,7 +2832,7 @@ async function releasedHeaderControl(page, cell) {
   );
   const geometry = await headerGeometry(page);
   const problems = headerViolations(geometry, cell, cell.viewports.at(-1));
-  const wanted = ['header still visible', 'scroll padding differs from the sticky clearance'];
+  const wanted = ['header still visible', HEADER_PADDING];
   if (cell.spotGlance) wanted.push('spot glance missing or still visible');
   return { caught: wanted.every((problem) => problems.includes(problem)), geometry };
 }
@@ -2756,7 +2848,7 @@ async function stickyHeaderControl(page, cell) {
   );
   const geometry = await headerGeometry(page);
   const problems = headerViolations(geometry, cell, viewport);
-  const wanted = ['header did not stick', 'scroll padding differs from the sticky clearance'];
+  const wanted = ['header did not stick', HEADER_PADDING];
   return { caught: wanted.every((problem) => problems.includes(problem)), geometry };
 }
 
@@ -2783,11 +2875,34 @@ async function headerResizeControl(page, cell, withoutScripts) {
   return { caught: !sameHeaderGeometry(withoutScripts.at(-1), geometry), geometry };
 }
 
-export async function withHeaderSession(page, { baseUrl, label, offline }, failures, run) {
+async function balanceHeaderControl(page, cell) {
+  const viewport = cell.viewports.at(-1);
+  const spill = cell.balanceControl === 'balance glyph spill';
+  const css = spill
+    ? '.prl-pillbar .prl-units__value { grid-auto-flow: column !important; }'
+    : ':root { --prl-pillbar-h: var(--prl-pillbar-row-h) !important; }';
+  await injectSheet(page, css);
+  const geometry = await headerGeometry(page);
+  const problems = headerViolations(geometry, cell, viewport);
+  const wanted = spill ? [BALANCE_SPILL, BALANCE_SQUEEZE] : [HEADER_PADDING];
+  return { caught: wanted.every((problem) => problems.includes(problem)), geometry, problems };
+}
+
+export async function withHeaderSession(page, { baseUrl, label, offline, balance }, failures, run) {
   // Each hydrated load needs its own fixture because a failed session read also clears aria-busy.
+  const user =
+    balance === undefined
+      ? null
+      : {
+          id: 'b34e7640-803a-44db-98ce-63985d5afe4a',
+          kind: 'guest',
+          displayName: 'Layout fixture',
+          units: balance,
+          createdAt: '2025-01-01T00:00:00.000Z',
+        };
   const response = offline
     ? {}
-    : { user: null, csrfToken: null, oidcEnabled: false, protocolVersion: PROTOCOL_VERSION };
+    : { user, csrfToken: null, oidcEnabled: false, protocolVersion: PROTOCOL_VERSION };
   let fulfilled = 0;
   const replies = [];
   const stop = page.on('Fetch.requestPaused', ({ requestId }) => {
@@ -2831,15 +2946,18 @@ async function auditHeaders(page, options, failures, controlResults) {
   }
   const recordControl = (id, cell, where, result) => {
     controlResults.push({ id, route: cell.route, scale: cell.scale, ...result });
-    if (result.caught) console.log(green(`  CAUGHT ${id}: ${where}`));
-    else
+    if (result.caught) {
+      const details = result.problems === undefined ? '' : ` — ${result.problems.join(', ')}`;
+      console.log(green(`  CAUGHT ${id}: ${where}${details}`));
+    } else
       failures.push(`negative control "${id}" was NOT caught: ${where}: ${JSON.stringify(result.geometry)}`);
   };
 
   let sessionRequests = 0;
   for (const cell of included) {
     const where = headerCellLabel(cell);
-    const withoutScripts = cell.offline ? null : await sampleHeaderCell(page, options, cell, false);
+    const hasSessionFixture = cell.offline || cell.balance !== undefined;
+    const withoutScripts = hasSessionFixture ? null : await sampleHeaderCell(page, options, cell, false);
     if (options.selfTest && cell.releaseControl) {
       recordControl('released header', cell, where, await releasedHeaderControl(page, cell));
     }
@@ -2848,7 +2966,7 @@ async function auditHeaders(page, options, failures, controlResults) {
     }
     const hydrated = await withHeaderSession(
       page,
-      { baseUrl: options.baseUrl, label: where, offline: cell.offline },
+      { baseUrl: options.baseUrl, label: where, offline: cell.offline, balance: cell.balance },
       failures,
       () => sampleHeaderCell(page, options, cell, true),
     );
@@ -2879,6 +2997,9 @@ async function auditHeaders(page, options, failures, controlResults) {
         where,
         await headerResizeControl(page, cell, withoutScripts),
       );
+    }
+    if (options.selfTest && cell.balanceControl) {
+      recordControl(cell.balanceControl, cell, where, await balanceHeaderControl(page, cell));
     }
     console.log(`  checked header: ${where} (${cell.viewports.map(headerViewportLabel).join(', ')})`);
   }

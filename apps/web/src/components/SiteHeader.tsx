@@ -176,6 +176,7 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
         aria-label="Site"
         className="prl-shell__header"
         data-stuck={stuck ? 'true' : 'false'}
+        data-wide-balance={units.state !== 'unknown' && units.units >= 10_000 ? true : undefined}
         data-long-balance={units.state !== 'unknown' && units.units >= 100_000 ? true : undefined}
       >
         <div className="prl-shell__header-inner prl-pillbar prl-container">

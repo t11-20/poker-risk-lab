@@ -41,17 +41,34 @@
     /* The two borders and a fractional baseline-alignment excess need 3px above the line box. */
     --prl-balance-h: max(var(--prl-pill-h), calc(var(--prl-type-body-sm) * var(--prl-leading-snug) + 3px));
     --prl-balance-w: calc(5rem + 2px);
+    --prl-stacked-balance-h: max(
+      var(--prl-pill-h),
+      calc(
+        (var(--prl-type-body-sm) + var(--prl-type-label)) *
+        var(--prl-leading-snug) +
+        var(--prl-space-2) +
+        2px
+      )
+    );
     --prl-disclosure-gap: var(--prl-space-1);
     --prl-disclosure-control-w: calc(var(--prl-disclosure-gap) + var(--prl-pill-h));
     --prl-disclosure-row-h: calc(var(--prl-pill-h) + var(--prl-disclosure-gap));
   }
 
-  /* Without a disclosure toggle, a wrapped readout needs a second line of label text. */
+  /* The offline label needs its own width budget because it can wrap without a toggle. */
   :root:has(.prl-shell__header .prl-shell__units):not(:has(.prl-shell__header .prl-units__toggle)) {
     --prl-offline-line-h: calc(var(--prl-type-label) * var(--prl-leading-snug));
     --prl-balance-h: max(var(--prl-pill-h), calc(var(--prl-offline-line-h) + 2px));
+    --prl-offline-inline-pad: 0.1875rem;
+    --prl-balance-w: calc(4.5rem + 2 * var(--prl-offline-inline-pad) + 2px);
+    --prl-disclosure-gap: 0px;
     --prl-disclosure-control-w: 0px;
     --prl-disclosure-row-h: var(--prl-offline-line-h);
+  }
+
+  /* Five digits need 5.43rem; the 5rem default kept the toggle beside the pill and squeezed it 12px. */
+  :root:has(.prl-shell__header[data-wide-balance]) {
+    --prl-balance-w: calc(5.5rem + 2px);
   }
 
   :root:has(.prl-shell__header[data-long-balance]) {
@@ -61,22 +78,27 @@
 
 @media (width < 11.25em) {
   :root:has(.prl-shell__header[data-long-balance]) {
-    --prl-balance-h: max(
-      var(--prl-pill-h),
-      calc(
-        (var(--prl-type-body-sm) + var(--prl-type-label)) *
-        var(--prl-leading-snug) +
-        var(--prl-space-2) +
-        2px
-      )
-    );
+    --prl-balance-h: var(--prl-stacked-balance-h);
     --prl-balance-w: calc(4rem + 2px);
+    --prl-balance-flow: row;
   }
+}
 
-  /* A six-figure readout is wider than the whole large-text phone on one line. */
-  .prl-shell__header[data-long-balance] .prl-units__value {
-    grid-auto-flow: row;
-    justify-items: center;
+/* The two glyph runs can outgrow the whole tools column once both buttons have moved down. */
+@media (width < 8em) {
+  :root:has(.prl-shell__header[data-wide-balance]) {
+    --prl-balance-h: var(--prl-stacked-balance-h);
+    --prl-balance-w: calc(4rem + 2px);
+    --prl-balance-flow: row;
+  }
+}
+
+/* Below 7.25em even the default 1,000 units spilled 8px past its pill side by side at 300px and 300% text. */
+@media (width < 7.25em) {
+  :root:has(.prl-shell__header .prl-units__toggle) {
+    --prl-balance-h: var(--prl-stacked-balance-h);
+    --prl-balance-w: calc(4rem + 2px);
+    --prl-balance-flow: row;
   }
 }
 
@@ -618,8 +640,20 @@
   }
 
   .prl-pillbar .prl-units__value {
+    grid-auto-flow: var(--prl-balance-flow, column);
+    justify-items: center;
     min-height: var(--prl-balance-h);
     padding-inline: var(--prl-space-2);
+  }
+
+  /* Tighter padding gives fallback fonts the full label budget when the estimate holds one line. */
+  /* Archivo fits either way, so no gate cell can fail without it; the font sweeps are its evidence. */
+  .prl-shell__units:not(:has(.prl-units__toggle)) .prl-units__value {
+    padding-inline: calc(
+      var(--prl-offline-inline-pad) +
+      (var(--prl-space-2) - var(--prl-offline-inline-pad)) *
+      var(--prl-disclosure-wrap, 1)
+    );
   }
 
   /* The same row decisions place the controls and reserve their height, even before fonts load. */

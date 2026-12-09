@@ -88,10 +88,10 @@ describe('header checks', () => {
 
   it('reports every omitted cell, even when no header route was requested', () => {
     const full = headerCellsFor(null);
-    assert.equal(full.included.length, 5);
+    assert.equal(full.included.length, 12);
     assert.deepEqual(full.skipped, []);
     const learn = headerCellsFor(['/learn']);
-    assert.equal(learn.included.length, 4);
+    assert.equal(learn.included.length, 11);
     assert.deepEqual(
       learn.skipped.map(({ route }) => route),
       ['/lab/spots/edit?from=fl-same-cards-under-the-gun'],
@@ -110,6 +110,7 @@ describe('header checks', () => {
           offline: true,
           viewports: [
             { width: 320, height: 1100, sticky: true },
+            { width: 342, height: 1100, sticky: true },
             { width: 360, height: 1100, sticky: true },
           ],
         },
@@ -118,6 +119,36 @@ describe('header checks', () => {
     assert.deepEqual(headerViolations(stickyGeometry, { scale: 1, offline: true }, stickyViewport), [
       'the units readout did not go offline',
     ]);
+  });
+
+  it('paints a four-digit balance at 300% text where only the toggle rule stacks it', () => {
+    const narrow = headerCellsFor(null).included.filter(
+      ({ scale, balance, viewports }) =>
+        scale === 3 && balance < 10_000 && viewports.some(({ width, sticky }) => sticky && width < 7.25 * 48),
+    );
+    assert.deepEqual(
+      narrow.flatMap(({ viewports }) => viewports.map(({ width }) => width)),
+      [300, 310],
+    );
+  });
+
+  it('requires both parts of the fixture balance to paint inside the pill', () => {
+    const cell = { ...stickyCell, balance: 99_999 };
+    const balance = { figure: '99,999', word: 'units', spill: 0, squeeze: 0 };
+    assert.deepEqual(headerViolations({ ...stickyGeometry, balance }, cell, stickyViewport), []);
+    for (const absent of [null, { ...balance, figure: '1,000' }, { ...balance, word: '' }]) {
+      assert.deepEqual(headerViolations({ ...stickyGeometry, balance: absent }, cell, stickyViewport), [
+        'the fixture balance did not paint',
+      ]);
+    }
+    assert.deepEqual(
+      headerViolations({ ...stickyGeometry, balance: { ...balance, spill: 0.125 } }, cell, stickyViewport),
+      ['balance glyphs cross the pill border'],
+    );
+    assert.deepEqual(
+      headerViolations({ ...stickyGeometry, balance: { ...balance, squeeze: 0.125 } }, cell, stickyViewport),
+      ['balance pill is narrower than its contents'],
+    );
   });
 
   it('reports a hydrated load with no fixture reply even if another load had two', async () => {
