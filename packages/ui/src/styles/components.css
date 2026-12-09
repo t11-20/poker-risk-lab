@@ -317,7 +317,7 @@
   padding-block: var(--prl-space-3);
   padding-inline: var(--prl-control-pad-x);
   border: 1px solid transparent;
-  border-radius: var(--prl-control-radius);
+  border-radius: min(var(--prl-radius-pill), 1.6em);
   color: var(--prl-text);
   font-size: var(--prl-type-body);
   font-weight: var(--prl-weight-medium);
@@ -325,6 +325,7 @@
   line-height: var(--prl-leading-snug);
   text-align: center;
   text-decoration: none;
+  text-wrap: balance;
   /** No `box-shadow` here or in any state: it would out-rank base.css's focus halo and delete it. */
   transition:
     background-color var(--prl-dur-fast) var(--prl-ease-material),
@@ -352,6 +353,15 @@
   padding-inline: var(--prl-space-10);
   font-size: var(--prl-type-body-lg);
   font-weight: var(--prl-weight-semibold);
+}
+
+/* At 200% text the wide padding spent most of a phone button before its label. */
+@media (width < 20em) {
+  .prl-btn,
+  .prl-btn--md,
+  .prl-btn--lg {
+    padding-inline: var(--prl-space-6);
+  }
 }
 
 /** Filled and semibold, where the secondary is outlined, so the primary action is not told by hue. */
