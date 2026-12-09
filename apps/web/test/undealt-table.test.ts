@@ -12,6 +12,7 @@ import { importPage, markup } from './page-render.ts';
 const { COMPLETED_HAND_VIEW, FLOP_DECISION_VIEW, SEATED_OUT_ROSTER, SEATED_OUT_VIEW } = await import(
   '../src/fixtures/table.ts'
 );
+const { STARTING_UNITS } = await import('../src/fixtures/session.ts');
 const { EMPTY_TABLE_STATE, tableReducer } = await import('../src/lib/use-live-table.ts');
 const { reviewHrefFor } = await import('../src/lib/coach-body.ts');
 type Table = typeof EMPTY_TABLE_STATE;
@@ -287,27 +288,32 @@ describe('the first table snapshot after a reload', () => {
   });
 
   it('keeps the seated-out fixture inside the rules of a real hand', () => {
-    const active = SEATED_OUT_VIEW.seats.filter(
-      (seat) => seat.status === 'active' || seat.status === 'allIn',
-    );
+    const { seats, pots, potTotal } = SEATED_OUT_VIEW;
+    const active = seats.filter((seat) => seat.status === 'active' || seat.status === 'allIn');
     assert.deepEqual(
       active.map((seat) => seat.seat),
       [0, 2],
     );
     assert.equal(SEATED_OUT_VIEW.viewerSeat, null);
-    assert.ok(SEATED_OUT_VIEW.seats.every((seat) => !seat.isSelf));
-    const toAct = SEATED_OUT_VIEW.seats.find((seat) => seat.seat === SEATED_OUT_VIEW.toAct);
+    assert.ok(seats.every((seat) => !seat.isSelf));
+    const toAct = seats.find((seat) => seat.seat === SEATED_OUT_VIEW.toAct);
     assert.equal(toAct?.status, 'active');
     assert.equal(toAct?.isSelf, false);
     assert.equal(toAct?.position, 'BB');
     assert.equal(active.find((seat) => seat.seat !== SEATED_OUT_VIEW.toAct)?.position, 'CO');
-    assert.ok(SEATED_OUT_VIEW.seats.every((seat) => seat.playerId !== 'fixture-user'));
-    for (const pot of SEATED_OUT_VIEW.pots) {
-      assert.ok(
-        pot.eligibleSeats.every((seat) => SEATED_OUT_VIEW.seats.some((entry) => entry.seat === seat)),
-      );
-      assert.ok(!pot.eligibleSeats.includes(3));
+    assert.ok(seats.every((seat) => seat.playerId !== 'fixture-user'));
+    for (const seat of seats) {
+      assert.equal(seat.stack + seat.committedTotal, STARTING_UNITS, `starting stack at seat ${seat.seat}`);
     }
+    assert.equal(pots.length, 1, 'the fixture has a single pot');
+    // The folded small blind's chips are also in the main pot.
+    const committed = seats.reduce((sum, seat) => sum + seat.committedTotal, 0);
+    for (const pot of pots) {
+      assert.ok(pot.eligibleSeats.every((seat) => seats.some((entry) => entry.seat === seat)));
+      assert.ok(!pot.eligibleSeats.includes(3));
+      assert.equal(pot.amount, committed, 'the pot contains every committed chip');
+    }
+    assert.equal(potTotal, committed);
   });
 
   it('draws seated members, their stacks and the free chair from the room snapshot', () => {
