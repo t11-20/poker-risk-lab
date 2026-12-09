@@ -104,13 +104,13 @@ function bandNote(input: {
   const measured =
     input.shortfallUnits >= 0.05
       ? `${input.chosenLabel} was priced ${formatUnits(input.shortfallUnits)} units behind ${input.readingLabel}, ` +
-        `the Coach’s reading — ${input.shortfallBigBlinds.toFixed(2)} big blinds, ${assumptions}`
+        `the row the Coach’s reading stands on — ${input.shortfallBigBlinds.toFixed(2)} big blinds, ${assumptions}`
       : input.gainUnits >= 0.05
         ? `${input.chosenLabel} was priced ${formatUnits(input.gainUnits)} units ahead of ${input.readingLabel}, ` +
-          `the Coach’s reading — ${gainBigBlinds.toFixed(2)} big blinds, ${assumptions}`
+          `the row the Coach’s reading stands on — ${gainBigBlinds.toFixed(2)} big blinds, ${assumptions}`
         : input.isReading
-          ? `${input.chosenLabel} was the Coach’s reading, giving up nothing against it, ${assumptions}`
-          : `${input.chosenLabel} was priced level with ${input.readingLabel}, the Coach’s reading, giving up ` +
+          ? `${input.chosenLabel} was the row the Coach’s reading stands on, giving up nothing against it, ${assumptions}`
+          : `${input.chosenLabel} was priced level with ${input.readingLabel}, the row the Coach’s reading stands on, giving up ` +
             `nothing against it, ${assumptions}`;
   switch (input.band) {
     case 'consistent-with-analysis':
@@ -218,7 +218,8 @@ export function scoreDecisionQuality(input: {
       shortfallBigBlinds,
       gainUnits: Math.max(0, chosen.ev - benchmark.ev),
       bigBlind,
-      isReading: chosen === benchmark,
+      // A size matched to the nearest priced row is not that row, so it is "level with" it.
+      isReading: chosen === benchmark && sizeNote === '',
       chosenLabel: capitalise(nameChosen(chosenAction)),
       readingLabel: nameAction(benchmark.action, benchmark.to ?? null),
       sizeNote,

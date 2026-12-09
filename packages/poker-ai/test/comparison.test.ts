@@ -379,7 +379,10 @@ test('scoreDecisionQuality scores the top of the reading range against that row'
   assert.equal(quality.bestAvailableEv, 30);
   assert.equal(quality.chosenEv, 30);
   assert.equal(quality.evGivenUp, 0);
-  assert.match(quality.note, /^Raising to 60 was the Coach’s reading, giving up nothing against it,/u);
+  assert.match(
+    quality.note,
+    /^Raising to 60 was the row the Coach’s reading stands on, giving up nothing against it,/u,
+  );
   assert.match(quality.note, /the two are not distinguishable here\.$/u);
 });
 
@@ -395,7 +398,7 @@ test('scoreDecisionQuality gives zero shortfall to a row that beats the reading'
   assert.equal(quality.band, 'consistent-with-analysis');
   assert.match(
     quality.note,
-    /^Raising to 400 was priced 73\.5 units ahead of raising to 60, the Coach’s reading/u,
+    /^Raising to 400 was priced 73\.5 units ahead of raising to 60, the row the Coach’s reading stands on/u,
   );
   assert.match(quality.note, /36\.75 big blinds/u);
   assert.match(quality.note, /so the two are distinguishable/u);
@@ -416,7 +419,7 @@ test('scoreDecisionQuality keeps a gain inside the resolution indistinguishable 
   assert.equal(quality.evGivenUp, 0);
   assert.match(
     quality.note,
-    /^Raising to 400 was priced 0\.6 units ahead of raising to 60, the Coach’s reading/u,
+    /^Raising to 400 was priced 0\.6 units ahead of raising to 60, the row the Coach’s reading stands on/u,
   );
   assert.match(quality.note, /the two are not distinguishable here\.$/u);
 });
@@ -434,8 +437,22 @@ test('scoreDecisionQuality names a different row priced level with the reading a
   });
   assert.match(
     quality.note,
-    /^Raising to 400 was priced level with raising to 60, the Coach’s reading, giving up/u,
+    /^Raising to 400 was priced level with raising to 60, the row the Coach’s reading stands on, giving up/u,
   );
+});
+
+test('scoreDecisionQuality does not call an unpriced size matched to the reading row the reading', () => {
+  const quality = scoreDecisionQuality({
+    analysis: raiseProbeReport(),
+    chosenAction: { type: 'raise', to: 55 },
+    bigBlind: BIG_BLIND,
+  });
+  assert.equal(quality.evGivenUp, 0);
+  assert.match(
+    quality.note,
+    /^Raising to 55 was priced level with raising to 60, the row the Coach’s reading/u,
+  );
+  assert.match(quality.note, /nearest to the 55 taken was 60/u);
 });
 
 test('scoreDecisionQuality still scores a smaller size behind the reading range', () => {
@@ -449,7 +466,10 @@ test('scoreDecisionQuality still scores a smaller size behind the reading range'
   assert.equal(quality.chosenEv, 19);
   assert.equal(quality.evGivenUp, -11);
   assert.equal(quality.band, 'materially-off');
-  assert.match(quality.note, /behind raising to 60, the Coach’s reading — 5\.50 big blinds/u);
+  assert.match(
+    quality.note,
+    /behind raising to 60, the row the Coach’s reading stands on — 5\.50 big blinds/u,
+  );
   assert.doesNotMatch(quality.note, /best/u);
 });
 

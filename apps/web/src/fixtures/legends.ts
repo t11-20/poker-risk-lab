@@ -1401,7 +1401,7 @@ const DECISIONS: readonly ComparedDecision[] = [
       chosenEv: PREFLOP_RAISE_60_EV,
       bestEv: PREFLOP_RAISE_100_EV,
       note: (shortfall, bigBlinds) =>
-        `Raising to 60 was priced ${units(shortfall)} units behind raising to 100, the Coach’s reading — ` +
+        `Raising to 60 was priced ${units(shortfall)} units behind raising to 100, the row the Coach’s reading stands on — ` +
         `${bigBlinds} big blinds, on the range and fold-equity assumptions stated in that ` +
         "report. That is inside the 0.5 big blinds this band allows, which is the analysis's own resolution — " +
         'the two are not distinguishable here.',
@@ -1519,7 +1519,7 @@ const DECISIONS: readonly ComparedDecision[] = [
       chosenEv: FLOP_BET_90_EV,
       bestEv: FLOP_BET_135_EV,
       note: (shortfall, bigBlinds) =>
-        `Betting 90 was priced ${units(shortfall)} units behind betting 135, the Coach’s reading — ` +
+        `Betting 90 was priced ${units(shortfall)} units behind betting 135, the row the Coach’s reading stands on — ` +
         `${bigBlinds} big blinds, on the range and fold-equity assumptions stated in that ` +
         'report. That is past the half a big blind this app treats as indistinguishable and well inside the two ' +
         'big blinds beyond it, so it reads as slightly off rather than as a different plan. The gap is entirely ' +
@@ -1619,7 +1619,7 @@ const DECISIONS: readonly ComparedDecision[] = [
       chosenEv: TURN_CALL_EV,
       bestEv: TURN_CALL_EV,
       note: () =>
-        'Calling was the Coach’s reading, giving up nothing against it, ' +
+        'Calling was the row the Coach’s reading stands on, giving up nothing against it, ' +
         'on the range and fold-equity assumptions stated in that report. That is inside the 0.5 big ' +
         "blinds this band allows, which is the analysis's own resolution — the two are not distinguishable here.",
     }),
