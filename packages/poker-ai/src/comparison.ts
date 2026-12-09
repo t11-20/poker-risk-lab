@@ -116,10 +116,10 @@ function bandNote(input: {
     case 'consistent-with-analysis':
       if (gainBigBlinds > QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis + BAND_EPSILON) {
         return (
-          `${measured} That is more than the ${QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis} big blinds ` +
-          'that is the analysis’s own resolution, so the two are distinguishable: this action priced higher than ' +
-          'the reading. A decision is scored only on what it gives up against the reading, so a higher price ' +
-          'counts as nothing given up and lands in this band.'
+          `${measured} That is more than ${QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis} big blinds, the ` +
+          'analysis’s own resolution, so the two are distinguishable: this action is priced higher than the ' +
+          'reading. A decision is scored only on what it gives up against the reading, so a higher price counts ' +
+          'as nothing given up and lands in this band.'
         );
       }
       return (
