@@ -182,7 +182,9 @@ export default async function LearnPage(): Promise<ReactElement> {
           index={start.position}
           actions={<DifficultyChip difficulty={start.summary.difficulty} />}
         >
-          <p className="prl-learn-start__summary">{start.summary.summary}</p>
+          {curriculum.completionKnown ? (
+            <p className="prl-learn-start__summary">{start.summary.summary}</p>
+          ) : null}
           <p className="prl-note">{startHereNote(start)}</p>
           <Link className="prl-btn prl-btn--primary prl-btn--lg" href={lessonHref(start.summary.id)}>
             {`Read lesson ${formatIndex(start.position)}`}

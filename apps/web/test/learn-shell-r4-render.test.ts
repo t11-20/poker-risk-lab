@@ -129,3 +129,13 @@ it('offers the table as an inline link in the anonymous read notice', () => {
   const read = source('../src/components/LessonRead.tsx');
   assert.match(read, /outcome\.state === 'anonymous'[\s\S]*?<Link href="\/play">/u);
 });
+
+it('keeps the first lesson action but shows the panel summary only for a known curriculum', async () => {
+  await withStubbedFetch(liveResponses, async () => {
+    const anonymous = await withReaderRequest('/learn', {}, async () => markup(await learn.default()));
+    assert.match(anonymous, />Read lesson 01<\/a>/u);
+    assert.doesNotMatch(anonymous, /class="prl-learn-start__summary"/u);
+    const known = await withReaderRequest('/learn', member, async () => markup(await learn.default()));
+    assert.match(known, /class="prl-learn-start__summary"/u);
+  });
+});
