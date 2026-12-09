@@ -46,7 +46,24 @@
 /* The compact controls fit a typical balance at 360px with 200% text. */
 @media (width < 11.25em) {
   :root {
+    /* The units disclosure wraps inside its badge, so that row uses the badge's smaller gap. */
+    --prl-pillbar-h: calc(
+      var(--prl-pillbar-row-h) +
+      2 *
+      var(--prl-pill-h) +
+      var(--prl-space-1) +
+      var(--prl-space-4)
+    );
+  }
+
+  :root:has(.prl-shell__header[data-long-balance]) {
     --prl-pillbar-h: var(--prl-pillbar-wrap-h);
+  }
+
+  /* A six-figure readout is wider than the whole large-text phone on one line. */
+  .prl-shell__header[data-long-balance] .prl-units__value {
+    grid-auto-flow: row;
+    justify-items: center;
   }
 }
 
@@ -64,17 +81,24 @@
   }
 }
 
-/**
- * Anchors and focused controls land below the bar plus a step of air. Restated here because the value
- * derives from this bar, not from base.css's 80px. `test:keyboard` asserts it at 360x640.
- * A property, so a page that adds a sticky strip of its own adds to this rather than copying it.
- */
 :root {
-  --prl-scroll-pad-start: calc(var(--prl-pillbar-h) + var(--prl-space-6));
+  --prl-header-sticks: 1;
+  --prl-sticky-header-h: calc(var(--prl-pillbar-h) * var(--prl-header-sticks));
+  --prl-header-inset: calc((var(--prl-header-sticks) - 1) * (100lvh + var(--prl-pillbar-h)));
+  --prl-scroll-pad-start: calc(var(--prl-sticky-header-h) + var(--prl-space-6));
   scroll-padding-block-start: var(--prl-scroll-pad-start);
 }
 
+/* The small viewport keeps the quarter-screen budget steady as phone browser controls move. */
+@supports (opacity: sign(1px - 1svh)) {
+  :root {
+    --prl-header-sticks: calc(1 - max(0, sign(var(--prl-pillbar-h) - 25svh)));
+  }
+}
+
 .prl-shell__header {
+  /* An off-screen sticky edge lets an oversized header scroll away and still anchor its units note. */
+  inset-block-start: var(--prl-header-inset);
   padding-block: var(--prl-pillbar-pad-block);
   border-block-end: 1px solid var(--prl-line);
 }
@@ -480,7 +504,7 @@
 .prl-pending {
   position: fixed;
   z-index: var(--prl-z-toast);
-  inset-block-start: calc(var(--prl-pillbar-h) + var(--prl-space-3));
+  inset-block-start: calc(var(--prl-sticky-header-h) + var(--prl-space-3));
   inset-inline: var(--prl-space-6);
   display: flex;
   justify-content: center;
@@ -527,6 +551,16 @@
   .prl-pillbar__brand {
     justify-content: center;
     min-inline-size: var(--prl-target-min);
+  }
+
+  /* Large text otherwise puts the glyph and bars outside circles that keep the 44px target floor. */
+  .prl-pillbar .prl-units__toggle {
+    font-size: min(var(--prl-type-body), var(--prl-pill-h) * 0.45);
+  }
+
+  .prl-nav-trigger__bars {
+    width: min(var(--prl-space-6), var(--prl-pill-h) * 0.45);
+    height: min(var(--prl-space-4), var(--prl-pill-h) * 0.25);
   }
 
   /* Keep the two glyphs inside the fixed-height mark at large text sizes. */

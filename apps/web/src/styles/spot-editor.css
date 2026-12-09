@@ -125,7 +125,7 @@
     position: sticky;
     z-index: var(--prl-z-sticky);
     isolation: isolate;
-    inset-block-start: calc(var(--prl-pill-h) + 2 * var(--prl-pillbar-pad-block) + 1px);
+    inset-block-start: calc(var(--prl-sticky-header-h) + var(--prl-header-inset));
     flex-wrap: nowrap;
   }
 
@@ -133,6 +133,7 @@
   :root:has(.prl-spot-editor__glance) {
     scroll-padding-block-start: calc(
       var(--prl-scroll-pad-start) +
+      var(--prl-header-sticks) *
       var(--prl-spot-glance-h, calc(var(--prl-target-min) + 2 * var(--prl-space-2) + 1px))
     );
   }

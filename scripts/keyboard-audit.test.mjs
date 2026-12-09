@@ -24,6 +24,7 @@ import {
   auditLog,
   auditRoute,
   cardElementVerdict,
+  checkDisclosures,
   computedOnVerdict,
   DESCRIBE_ACTIVE,
   DESCRIBE_TAB_STOP,
@@ -257,9 +258,16 @@ describe('which card elements a reader has to be able to name', () => {
   });
 });
 
+const extrasOf = (route) => {
+  if (route.extra === undefined) return [];
+  return Array.isArray(route.extra) ? route.extra : [route.extra];
+};
+
 describe('every route says what it expects to find', () => {
   it('declares actionControls wherever the poker check runs', () => {
-    const checked = ROUTES.filter((route) => route.extra?.name === 'checkPokerActions');
+    const checked = ROUTES.filter((route) =>
+      extrasOf(route).some((check) => check.name === 'checkPokerActions'),
+    );
     assert.ok(checked.length > 0, 'no route runs the poker-action check at all, so it proves nothing');
     for (const route of checked) {
       assert.ok(
@@ -274,6 +282,16 @@ describe('every route says what it expects to find', () => {
     );
   });
 
+  it('keeps the disclosure check on a route that renders disclosures', () => {
+    const checked = ROUTES.filter((route) =>
+      extrasOf(route).some((check) => check.name === 'checkDisclosures'),
+    );
+    assert.ok(
+      checked.some((route) => route.path === '/play?state=decision'),
+      'no route with real disclosures runs the disclosure check, so it proves nothing',
+    );
+  });
+
   it('holds enough routes to be a journey audit', () => {
     assert.ok(ROUTES.length >= 12, `only ${ROUTES.length} route(s) are audited`);
     for (const route of ROUTES) {
@@ -285,6 +303,21 @@ describe('every route says what it expects to find', () => {
   it('sweeps the undealt table and checks its fixture disclosure (REGRESSION)', () => {
     const route = ROUTES.find(({ path }) => path === '/play?state=undealt');
     assert.equal(route?.extra?.name, 'checkDisclosures');
+  });
+});
+
+describe('a wired route with no disclosure', () => {
+  it('fails loudly instead of returning as though it had checked one', async () => {
+    const page = {
+      evaluate: (source) => {
+        if (source === "document.querySelectorAll('details > summary').length") return 0;
+        throw new Error(`unexpected evaluation: ${source}`);
+      },
+    };
+    await checkDisclosures(page, { title: 'Disclosure fixture' });
+    const entry = auditLog.record.findLast((item) => item.label === 'Disclosure fixture: disclosure');
+    assert.equal(entry?.level, 'fail');
+    assert.match(entry?.detail ?? '', /no <details>/u);
   });
 });
 
@@ -717,6 +750,21 @@ test('the route audit names the busy region and never starts a Tab walk when set
     /content is still loading: section\.prl-spot-editor__result/u,
   );
   assert.deepEqual(page.events, ['navigate', 'settle']);
+});
+
+test('the route audit calls every extra in order with the page and route', async () => {
+  const page = scriptedPage();
+  const calls = [];
+  const route = {
+    title: 'Fixture',
+    path: '/fixture',
+    extra: [(...args) => calls.push(['first', ...args]), (...args) => calls.push(['second', ...args])],
+  };
+  await auditRoute(page, route);
+  assert.deepEqual(calls, [
+    ['first', page, route],
+    ['second', page, route],
+  ]);
 });
 
 test('the route audits run under reduced motion, which is cleared even when one throws', async () => {
