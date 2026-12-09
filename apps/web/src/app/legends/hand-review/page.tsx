@@ -10,7 +10,6 @@ import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { NotFoundBody } from '@/app/not-found.tsx';
 import { PostHandComparison } from '@/components/PostHandComparison.tsx';
-import { SuitMark } from '@/components/SuitMark.tsx';
 import {
   HAND_REVIEW_PARAM,
   LEGENDS_COMPARE_PATH,
@@ -42,8 +41,9 @@ export function HandReviewHeader(): ReactElement {
   return (
     <div className="prl-legend-head">
       <p className="prl-eyebrow">
-        <SuitMark area="legends" />
-        Legends
+        <Link className="prl-crumb" href={LEGENDS_PATH}>
+          AI Legends
+        </Link>
       </p>
       <h1 className="prl-legend-head__title prl-display-2">A finished hand, reviewed</h1>
       <p className="prl-legend-head__standfirst">

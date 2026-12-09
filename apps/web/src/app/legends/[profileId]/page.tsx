@@ -290,6 +290,11 @@ export default async function ProfilePage({
   return (
     <div className="prl-legend-page">
       <div className="prl-legend-head">
+        <p className="prl-eyebrow">
+          <Link className="prl-crumb" href={LEGENDS_PATH}>
+            AI Legends
+          </Link>
+        </p>
         <div className="prl-legend-identity">
           <LegendSigil profileId={profile.id} size="lg" />
           <div className="prl-legend-identity__names">
