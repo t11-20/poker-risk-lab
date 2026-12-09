@@ -164,6 +164,14 @@ describe('the sibling-links row', () => {
     // 549.8px on /record, /age-check and the legal pages; full width on /review and /lab.
     assert.equal(value(page, '.prl-page-nav', 'max-width'), 'none');
   });
+
+  it('underlines links at rest and keeps their full target', () => {
+    const link = '.prl-page-nav a';
+    assert.equal(value(page, link, 'text-decoration'), 'underline');
+    assert.equal(value(page, link, 'font-size'), 'var(--prl-type-body-sm)');
+    assert.equal(value(page, link, 'min-height'), 'var(--prl-target-min)');
+    assert.equal(value(page, `${link}:hover`, 'text-decoration-thickness'), '2px');
+  });
 });
 
 describe('/age-check', () => {

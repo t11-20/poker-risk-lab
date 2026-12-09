@@ -152,6 +152,14 @@ export default async function RecordPage(): Promise<ReactElement> {
             ))}
           </div>
 
+          {record.progress.handsPlayed > 0 ? (
+            <p className="prl-btn-row">
+              <Link className="prl-btn prl-btn--secondary prl-btn--sm" href="/review">
+                Replay your hands
+              </Link>
+            </p>
+          ) : null}
+
           {lists === null ? null : (
             <dl className="prl-stat__pair prl-record__lists">
               <dt className="prl-label">Topics touched</dt>

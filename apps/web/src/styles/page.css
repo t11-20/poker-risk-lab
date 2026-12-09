@@ -157,14 +157,16 @@
   align-items: center;
   min-height: var(--prl-target-min);
   color: var(--prl-accent-text);
-  font-size: var(--prl-type-label);
+  font-size: var(--prl-type-body-sm);
   font-weight: var(--prl-weight-medium);
   letter-spacing: var(--prl-tracking-label);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 
 .prl-page-nav a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
 /** Below 600px each /record figure takes the row. Two 140px tracks wrapped notes to 13 lines at 390. */
