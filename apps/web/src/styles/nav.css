@@ -100,7 +100,8 @@
 
   @media (orientation: landscape) {
     :root {
-      /* A third lets the 77px row stay sticky with the browser toolbar open on a 320px-tall phone. */
+      /* 1.75 targets is the default 77px row; the fixed cap makes larger text release in landscape. */
+      /* A third lets that row stay sticky with browser controls open on a 320px-tall phone. */
       --prl-header-budget: max(25svh, min(calc(100svh / 3), calc(1.75 * var(--prl-target-min))));
     }
   }

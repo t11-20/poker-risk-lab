@@ -243,6 +243,10 @@ describe('a short viewport releases oversized sticky bars', () => {
     assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(231)), 77);
     assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(230)), 0);
     assert.equal(evaluateCss('var(--prl-sticky-header-h)', viewportLengths(32, bar, { small: 500 })), 0);
+
+    const oneRowAt125Percent = viewportLengths(20, bar, { width: 640, small: 264 });
+    assert.equal(evaluateCss('var(--prl-pillbar-h)', oneRowAt125Percent), 85);
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', oneRowAt125Percent), 0);
   });
 
   it('releases the wrapped 300% phone header on a short viewport and keeps it on a tall one', () => {
