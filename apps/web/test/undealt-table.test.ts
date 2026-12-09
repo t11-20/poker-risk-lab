@@ -372,6 +372,14 @@ describe('the undealt felt follows the state of the connection and the deal-in f
     for (const status of ['ready', 'complete', 'idle', 'loading', 'error'] as const) {
       assert.deepEqual(liveStageShape(status, seated), { status, roster: expectedRoster });
     }
+    assert.deepEqual(liveStageShape('ready', { ...seated, userId: 'usr_other' }), {
+      status: 'ready',
+      roster: { room: seatedRoom, viewerId: 'usr_other' },
+    });
+    assert.deepEqual(liveStageShape('ready', { ...seated, userId: null }), {
+      status: 'ready',
+      roster: { room: seatedRoom, viewerId: null },
+    });
 
     const noRoom = { ...EMPTY_TABLE_STATE, room: null, userId };
     assert.throws(() => liveStageShape('undealt', noRoom), /without its room/u);
