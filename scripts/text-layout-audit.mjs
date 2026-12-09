@@ -2602,6 +2602,7 @@ const HEADER_CELLS = [
     route: '/learn',
     scale: 3,
     offline: true,
+    // Not 338px: it over-reserves 50.7px, the safe direction, because one estimate must fit every stack font.
     viewports: [
       { width: 320, height: 1100, sticky: true },
       { width: 342, height: 1100, sticky: true },
@@ -2647,6 +2648,12 @@ const HEADER_CELLS = [
       ...[300, 320, 360, 382, 640].map((width) => ({ width, height: 1200, sticky: true })),
     ],
   })),
+  {
+    route: '/learn',
+    scale: 3,
+    balance: 9_999,
+    viewports: [300, 310].map((width) => ({ width, height: 1500, sticky: true })),
+  },
   {
     route: '/learn',
     scale: 3,

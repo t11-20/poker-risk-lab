@@ -66,10 +66,6 @@
     --prl-disclosure-row-h: var(--prl-offline-line-h);
   }
 
-  :root:has(.prl-shell__header[data-wide-balance]) {
-    --prl-balance-w: calc(5.5rem + 2px);
-  }
-
   :root:has(.prl-shell__header[data-long-balance]) {
     --prl-balance-w: calc(6rem + 2px);
   }
@@ -92,6 +88,7 @@
   }
 }
 
+/* Below 7.25em even the default 1,000 units spilled 8px past its pill side by side at 300px and 300% text. */
 @media (width < 7.25em) {
   :root:has(.prl-shell__header .prl-units__toggle) {
     --prl-balance-h: var(--prl-stacked-balance-h);
@@ -645,6 +642,7 @@
   }
 
   /* Tighter padding gives fallback fonts the full label budget when the estimate holds one line. */
+  /* Archivo fits either way, so no gate cell can fail without it; the font sweeps are its evidence. */
   .prl-shell__units:not(:has(.prl-units__toggle)) .prl-units__value {
     padding-inline: calc(
       var(--prl-offline-inline-pad) +

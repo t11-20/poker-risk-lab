@@ -74,7 +74,8 @@ Every released viewport must let the header scroll away and give back its cleara
 cell also checks that its glance scrolls away. One cell checks sticky clearance at 300% text after
 the session read fails, including a width where the offline label used to reserve an extra line.
 Six more cells paint 99,999 and 999,999 units at 100%, 200% and 300% text. They check clearance
-and whether the glyphs fit inside the pill across the compact header's wrap decisions.
+and whether the glyphs fit inside the pill across the compact header's wrap decisions. A seventh
+paints 9,999 units at 300% text on 300 and 310px, where only the toggle rule stacks a short balance.
 Unless `--widths`, `--themes` or `--text-scale` names another matrix, the text sweep repeats at
 200% text, light, at 768, 1024 and 1440: with em breakpoints those are the 384, 512 and 720px
 layouts with doubled text. Those windows still hold content up to 768px wide, so the same pass also
@@ -116,7 +117,7 @@ If you write a layout check, measure the glyphs.
 
 Its negative controls run on every invocation that includes their route: stylesheets injected into
 real pages, one of them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be
-caught. The full matrix has 11 header cells and 26 negative controls, including balance glyphs
+caught. The full matrix has 12 header cells and 26 negative controls, including balance glyphs
 crossing the pill border and clearance shorter than a sticky balance header. A detector that stops
 working fails the gate instead of going quiet.
 
