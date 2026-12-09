@@ -333,6 +333,8 @@ function frameShapes(known: Known): Readonly<Record<string, Shape>> {
         fields: {
           seat: 'seat',
           playerId: user,
+          // The room summary already sends these public member names to every socket in the room.
+          displayName: oneOf(...names),
           stack: 'nonNegative',
           committedThisStreet: 'nonNegative',
           committedTotal: 'nonNegative',
@@ -343,6 +345,7 @@ function frameShapes(known: Known): Readonly<Record<string, Shape>> {
           isButton: 'boolean',
           isToAct: 'boolean',
         },
+        optional: ['displayName'],
       }),
       toAct: nullable('seat'),
       betLevel: 'nonNegative',

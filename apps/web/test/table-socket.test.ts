@@ -85,6 +85,19 @@ function fakeScheduler(): Scheduler & {
 }
 
 const ROOM = 'room_test0001';
+const VIEWER_SEAT = {
+  seat: 0,
+  playerId: 'usr_a',
+  stack: 990,
+  committedThisStreet: 0,
+  committedTotal: 10,
+  status: 'active',
+  position: 'BTN',
+  holeCards: [51, 50],
+  isSelf: true,
+  isButton: true,
+  isToAct: true,
+};
 
 /** A `state` frame the narrower accepts, so a test can vary one member at a time. */
 function stateFrame(overrides: Record<string, unknown> = {}): string {
@@ -96,21 +109,7 @@ function stateFrame(overrides: Record<string, unknown> = {}): string {
     street: 'flop',
     board: [0, 13, 26],
     buttonSeat: 0,
-    seats: [
-      {
-        seat: 0,
-        playerId: 'usr_a',
-        stack: 990,
-        committedThisStreet: 0,
-        committedTotal: 10,
-        status: 'active',
-        position: 'BTN',
-        holeCards: [51, 50],
-        isSelf: true,
-        isButton: true,
-        isToAct: true,
-      },
-    ],
+    seats: [VIEWER_SEAT],
     toAct: 0,
     betLevel: 0,
     minimumRaiseTo: 20,
@@ -180,6 +179,17 @@ test('a well-formed state frame is accepted and its view survives narrowing', ()
   if (outcome.frame.type !== 'state') return;
   assert.equal(outcome.frame.view?.actionSequence, 4);
   assert.equal(outcome.frame.revision, 1);
+});
+
+test('a dealt seat display name survives narrowing and must be a string when present', () => {
+  const withName = (displayName: unknown) =>
+    readServerMessage(stateFrame({ seats: [{ ...VIEWER_SEAT, displayName }] }));
+
+  const outcome = withName('Ada');
+  assert.ok(outcome.ok);
+  assert.equal(outcome.frame.type, 'state');
+  assert.equal(outcome.frame.view?.seats[0]?.displayName, 'Ada');
+  assert.equal(withName({ label: 'Ada' }).ok, false);
 });
 
 test('a state frame whose view has a member of the wrong type is refused, not coerced', () => {
