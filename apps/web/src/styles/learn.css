@@ -1730,3 +1730,33 @@
     text-decoration-color: Highlight;
   }
 }
+
+/* Below 10em the sheet, boxes and link tiles keep their 200% physical insets rather than scaling past
+   the words they frame. Long tiles may shrink; a tile that cannot is the width of the page. */
+@media (width < 10em) {
+  .prl-learn-lesson {
+    --prl-learn-sheet-x: 12px;
+  }
+
+  .prl-learn-onboarding,
+  .prl-learn-glossary__entry,
+  .prl-learn-glossary__formula,
+  .prl-learn-scenario {
+    padding-inline: 12px;
+  }
+
+  .prl-learn-titled-btn {
+    padding-inline: 16px;
+  }
+
+  .prl-learn-entry__prereq-link,
+  .prl-learn-lesson__prereq a,
+  .prl-learn-glossary__related-btn,
+  .prl-learn-terms__list a,
+  .prl-term__related-link {
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 12px;
+    overflow-wrap: anywhere;
+  }
+}

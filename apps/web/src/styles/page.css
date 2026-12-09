@@ -222,3 +222,10 @@
   margin: 0;
   padding-inline-start: var(--prl-space-8);
 }
+
+/* The fixture aside keeps its 200% physical inset at 300%, when its long path has the whole column. */
+@media (width < 10em) {
+  .prl-source-note {
+    padding-inline: 12px;
+  }
+}

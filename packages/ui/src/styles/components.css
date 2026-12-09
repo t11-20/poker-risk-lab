@@ -367,10 +367,6 @@
   .prl-btn--lg {
     padding-inline: var(--prl-space-6);
   }
-
-  .prl-chip {
-    padding-inline: var(--prl-space-3);
-  }
 }
 
 /** Filled and semibold, where the secondary is outlined, so the primary action is not told by hue. */
@@ -3793,6 +3789,74 @@ td.prl-candidates__ev,
   color: var(--prl-text-secondary);
   font-size: var(--prl-type-body-sm);
   line-height: var(--prl-leading-snug);
+}
+
+/*
+ * Below 10em (a 360-390px phone at 300% text) even the 20em padding leaves only a few glyphs in a
+ * line. These are the same insets those rules compute at 200%, capped there rather than still growing.
+ */
+@media (width < 10em) {
+  .prl-btn,
+  .prl-btn--md,
+  .prl-btn--lg {
+    display: block;
+    padding-inline: 32px;
+    text-align: center;
+  }
+
+  .prl-chip {
+    padding-inline: 12px;
+  }
+
+  .prl-panel,
+  .prl-callout,
+  .prl-formula,
+  .prl-assumptions,
+  .prl-empty,
+  .prl-coach,
+  .prl-coach__section,
+  .prl-suggestion,
+  .prl-uncertainty,
+  .prl-stat,
+  .prl-action-bar,
+  .prl-sizer {
+    padding-inline: 12px;
+  }
+
+  .prl-coach__list,
+  .prl-suggestion__changes,
+  .prl-uncertainty__limitations {
+    padding-inline-start: 24px;
+  }
+
+  /* At 300% the rail's rem width is 42px; 64px is the inset the same arithmetic has at 200%. */
+  .prl-table__field {
+    --prl-felt-inner: 64px;
+  }
+
+  .prl-table__centre .prl-pot:has(.prl-pot__sides) {
+    padding-inline: 32px;
+  }
+
+  /* The index, amount and seats cannot share a row once the amount itself fills a phone. */
+  .prl-pot__side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prl-pot__side-seats {
+    grid-column: 1;
+  }
+
+  .prl-pot__side-amount {
+    white-space: normal;
+  }
+}
+
+/* This block follows the chip's own rule: in the button block above it the declaration lost. */
+@media (width < 20em) {
+  .prl-chip {
+    padding-inline: var(--prl-space-3);
+  }
 }
 
 /* Forced colors. Fills go and every border is CanvasText. Each rule restates a lost state. */

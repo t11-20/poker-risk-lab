@@ -356,3 +356,11 @@
 .prl-spot-editor__opponent > .prl-btn {
   justify-self: start;
 }
+
+/* A fieldset has no shared narrow-padding rule, and at 300% text its rem padding consumed half the card. */
+@media (width < 10em) {
+  .prl-panel.prl-spot-editor__cards,
+  .prl-spot-editor__opponent {
+    padding-inline: 12px;
+  }
+}
