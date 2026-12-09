@@ -167,6 +167,16 @@ describe('scroll padding follows the sticky header at large text sizes', () => {
     assert.equal(evaluateCss('var(--prl-pillbar-h)', at(414)).toFixed(1), '216.3');
   });
 
+  for (const width of [360, 376] as const) {
+    it(`moves the menu down for a six-figure balance at ${width}px with 200% text`, () => {
+      const at = viewportLengths(32, compactBudgetNav, { width, small: 1000 }, longBalance);
+      assert.equal(evaluateCss('var(--prl-balance-w)', at), 194);
+      assert.equal(evaluateCss('var(--prl-menu-wrap)', at), 1);
+      assert.equal(evaluateCss('var(--prl-disclosure-wrap)', at), 0);
+      assert.equal(evaluateCss('var(--prl-pillbar-h)', at), 169);
+    });
+  }
+
   it('gives a long balance room for one row at 320px with default text', () => {
     const bar = read('../src/styles/nav.css', '(min-width: 20em)', '(20em <= width < 22.5em)');
     assert.equal(px('var(--prl-pillbar-h)', 16, bar, longBalance), 77);
