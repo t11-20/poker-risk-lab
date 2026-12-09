@@ -59,7 +59,8 @@
   :root:has(.prl-shell__header .prl-shell__units):not(:has(.prl-shell__header .prl-units__toggle)) {
     --prl-offline-line-h: calc(var(--prl-type-label) * var(--prl-leading-snug));
     --prl-balance-h: max(var(--prl-pill-h), calc(var(--prl-offline-line-h) + 2px));
-    --prl-balance-w: calc(4.875rem + 2px);
+    --prl-offline-inline-pad: 0.1875rem;
+    --prl-balance-w: calc(4.5rem + 2 * var(--prl-offline-inline-pad) + 2px);
     --prl-disclosure-gap: 0px;
     --prl-disclosure-control-w: 0px;
     --prl-disclosure-row-h: var(--prl-offline-line-h);
@@ -641,6 +642,15 @@
     justify-items: center;
     min-height: var(--prl-balance-h);
     padding-inline: var(--prl-space-2);
+  }
+
+  /* Tighter padding gives fallback fonts the full label budget when the estimate holds one line. */
+  .prl-shell__units:not(:has(.prl-units__toggle)) .prl-units__value {
+    padding-inline: calc(
+      var(--prl-offline-inline-pad) +
+      (var(--prl-space-2) - var(--prl-offline-inline-pad)) *
+      var(--prl-disclosure-wrap, 1)
+    );
   }
 
   /* The same row decisions place the controls and reserve their height, even before fonts load. */
