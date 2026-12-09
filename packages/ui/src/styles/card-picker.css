@@ -287,3 +287,10 @@
     border-color: Highlight;
   }
 }
+
+/* Card faces are graphics; at 300% text their rem width otherwise outgrows the four-column deck. */
+@media (width < 10em) {
+  .prl-picker__card .prl-card {
+    --prl-card-w: 64px;
+  }
+}

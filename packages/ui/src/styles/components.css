@@ -3869,6 +3869,11 @@ td.prl-candidates__ev,
   .prl-callout__marker {
     display: inline-block;
   }
+
+  /* Grouped figures may emergency-break; an unbroken nine-digit count is wider than a 300% phone. */
+  .prl-metric__value {
+    overflow-wrap: anywhere;
+  }
 }
 
 /* This block follows the chip's own rule: in the button block above it the declaration lost. */
