@@ -15,6 +15,7 @@ import type {
   SeatIndex,
   SeatShowdown,
 } from '@prl/poker-engine';
+import { seatLabel } from './seat-label.ts';
 
 export type NameOf = (seat: SeatIndex) => string;
 
@@ -25,10 +26,7 @@ export function amount(value: number): string {
   return GROUPED.format(value);
 }
 
-/** What a seat is called when it has no name to show, as the table's plates count: from one. */
-export function seatLabel(seat: SeatIndex): string {
-  return `Seat ${String(seat + 1)}`;
-}
+export { seatLabel };
 
 /** A name lookup over the dealt roster, falling back to the seat's label. */
 export function namesFrom(names: ReadonlyMap<SeatIndex, string>): NameOf {

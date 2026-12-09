@@ -50,7 +50,7 @@ import {
 } from '@prl/poker-engine';
 import type { Street as BettingStreetName, CoachAction, OpponentStack, ParsedRange } from '@prl/poker-math';
 import { buildCoachReport, deriveLegalActions, opponentStackAt, parseRange } from '@prl/poker-math';
-import { seatLabel } from '../rooms/narration.ts';
+import { seatLabel } from '../rooms/seat-label.ts';
 import type { CoachTask } from '../workers/equity-worker.ts';
 
 /**
