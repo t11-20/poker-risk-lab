@@ -2912,7 +2912,7 @@ async function main() {
   const failures = [];
   const findings = [];
   const controlResults = [];
-  let headerCells = { checked: 0, skipped: 0 };
+  let headerCells = { checked: 0, skipped: 0, sessionRequests: 0 };
   const suppressed = {};
   const servers = [];
   let exitCode = 0;
