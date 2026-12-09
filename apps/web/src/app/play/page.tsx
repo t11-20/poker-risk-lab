@@ -22,9 +22,12 @@ import {
   FLOP_DECISION_VIEW,
   isTableStateName,
   SEAT_NAMES,
+  SEATED_OUT_ROSTER,
+  SEATED_OUT_VIEW,
   TABLE_ERROR_MESSAGE,
   TABLE_STATES,
   type TableStateName,
+  UNDEALT_READER_ROSTER,
   UNDEALT_ROSTER,
 } from '@/fixtures/table.ts';
 import { disclaimerFraming } from '@/lib/disclaimer-framing.ts';
@@ -57,6 +60,8 @@ const STATE_LEDE: Readonly<Record<TableStateName, string>> = {
   loading: 'Waiting for the table. The blocks below match the size of the content that replaces them.',
   error: 'The table is unreachable. Nothing was staked and nothing was sent.',
   undealt: 'An open table with no hand in progress: the felt is present, with the next step stated.',
+  'undealt-reader': 'An open table with the reader seated at chair 4 before the next hand.',
+  'seated-out': 'A hand in progress with the reader seated at chair 4 but not dealt in.',
   complete:
     'The hand is over, with three hands shown and the pot split into two layers. There is no decision ' +
     'left for the Coach to price; the useful feedback is in the hand’s review, not in the result.',
@@ -78,10 +83,13 @@ function stagePropsFor(state: TableStateName): {
 } {
   if (state === 'loading') return { status: 'loading', view: null, report: null };
   if (state === 'error') return { status: 'error', view: null, report: null };
-  if (state === 'undealt') return { status: 'undealt', view: null, report: null };
+  if (state === 'undealt' || state === 'undealt-reader') {
+    return { status: 'undealt', view: null, report: null };
+  }
   if (state === 'complete') {
     return { status: 'complete', view: COMPLETED_HAND_VIEW, report: null };
   }
+  if (state === 'seated-out') return { status: 'ready', view: SEATED_OUT_VIEW, report: null };
   return { status: 'ready', view: FLOP_DECISION_VIEW, report: FLOP_DECISION_REPORT };
 }
 
@@ -142,8 +150,18 @@ function FixtureLinks({ current }: { readonly current: TableStateName | null }):
 function FixturePage({ state }: { readonly state: TableStateName }): ReactElement {
   const stage = stagePropsFor(state);
   const isComplete = state === 'complete';
+  const roster =
+    state === 'undealt-reader'
+      ? UNDEALT_READER_ROSTER
+      : state === 'seated-out'
+        ? SEATED_OUT_ROSTER
+        : state === 'undealt'
+          ? UNDEALT_ROSTER
+          : undefined;
   const stageShape =
-    stage.status === 'undealt' ? { status: stage.status, roster: UNDEALT_ROSTER } : { status: stage.status };
+    stage.status === 'undealt'
+      ? { status: stage.status, roster: roster ?? UNDEALT_ROSTER }
+      : { status: stage.status, ...(roster === undefined ? {} : { roster }) };
 
   return (
     <div className="prl-play">
@@ -173,7 +191,7 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
         {...stageShape}
         view={stage.view}
         report={stage.report}
-        seatNames={SEAT_NAMES}
+        seatNames={state === 'seated-out' ? {} : SEAT_NAMES}
         turn={state === 'decision' ? FLOP_DECISION_TURN : null}
         announcement={isComplete ? COMPLETED_HAND_ANNOUNCEMENT : FLOP_DECISION_ANNOUNCEMENT}
         {...(isComplete
@@ -187,6 +205,7 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
           : {})}
         {...(state === 'error' ? { errorMessage: TABLE_ERROR_MESSAGE } : {})}
         {...(state === 'undealt' ? { idleMessage: 'Take a seat to be dealt in.' } : {})}
+        {...(state === 'undealt-reader' ? { idleMessage: 'Deal a hand when ready.' } : {})}
       />
 
       <details className="prl-disclose">

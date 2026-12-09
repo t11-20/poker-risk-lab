@@ -13,12 +13,20 @@
  * valueless, and there is no currency symbol anywhere in this file.
  */
 
-import type { CoachReport } from '@prl/contracts';
+import type { CoachReport, RoomMember } from '@prl/contracts';
 import type { TableRoster, TurnClock } from '@prl/ui';
 import { type NetBySeat, type PlayerView, parseCardText } from '@prl/ui';
 
 /** Which fixture a request asked for. `decision` is the default and the interesting one. */
-export const TABLE_STATES = ['decision', 'loading', 'error', 'complete', 'undealt'] as const;
+export const TABLE_STATES = [
+  'decision',
+  'loading',
+  'error',
+  'complete',
+  'undealt',
+  'undealt-reader',
+  'seated-out',
+] as const;
 export type TableStateName = (typeof TABLE_STATES)[number];
 
 export function isTableStateName(value: unknown): value is TableStateName {
@@ -235,23 +243,67 @@ export const FLOP_DECISION_VIEW: PlayerView = {
   randomSourceKind: 'fixed-deck-scenario',
 };
 
+function fixtureMember(
+  userId: string,
+  seat: number,
+  displayName: string,
+  awaitingBigBlind = false,
+): RoomMember {
+  return {
+    userId,
+    displayName,
+    seat,
+    stack: 1000,
+    isBot: true,
+    botProfile: null,
+    botDifficulty: null,
+    connected: true,
+    awaitingBigBlind,
+  };
+}
+
 export const UNDEALT_ROSTER: TableRoster = {
   viewerId: null,
   room: {
     maxSeats: TABLE_CONFIG.maxSeats,
     members: FLOP_DECISION_VIEW.seats
       .filter((seat) => !seat.isSelf)
-      .map(({ playerId, seat }) => ({
-        userId: playerId,
-        displayName: SEAT_NAMES[seat] ?? `Seat ${seat + 1}`,
-        seat,
-        stack: 1000,
-        isBot: true,
-        botProfile: null,
-        botDifficulty: null,
-        connected: true,
-        awaitingBigBlind: false,
-      })),
+      .map(({ playerId, seat }) => fixtureMember(playerId, seat, SEAT_NAMES[seat] ?? `Seat ${seat + 1}`)),
+  },
+};
+
+const FIXTURE_READER_ID = 'fixture-reader';
+const UNDEALT_READER = {
+  ...fixtureMember(FIXTURE_READER_ID, 3, 'Reader'),
+  stack: 1250,
+  isBot: false,
+};
+
+export const UNDEALT_READER_ROSTER: TableRoster = {
+  viewerId: FIXTURE_READER_ID,
+  room: {
+    maxSeats: TABLE_CONFIG.maxSeats,
+    members: [...UNDEALT_ROSTER.room.members.filter((member) => member.seat !== 3), UNDEALT_READER],
+  },
+};
+
+export const SEATED_OUT_VIEW: PlayerView = {
+  ...FLOP_DECISION_VIEW,
+  viewerSeat: null,
+  seats: FLOP_DECISION_VIEW.seats
+    .filter(({ seat }) => seat !== 3)
+    .map((seat) => ({ ...seat, isSelf: false, holeCards: null, isToAct: false })),
+};
+
+export const SEATED_OUT_ROSTER: TableRoster = {
+  viewerId: FIXTURE_READER_ID,
+  room: {
+    maxSeats: TABLE_CONFIG.maxSeats,
+    members: [
+      fixtureMember('fixture-bot-0', 0, 'Seat 1 bot'),
+      ...UNDEALT_ROSTER.room.members.filter((member) => member.seat !== 3),
+      { ...UNDEALT_READER, awaitingBigBlind: true },
+    ],
   },
 };
 

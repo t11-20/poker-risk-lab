@@ -230,6 +230,19 @@ describe('the first table snapshot after a reload', () => {
     assert.doesNotMatch(html, /first hand|Waiting for the table\.|Loading the table\.|prl-play__skeletons/u);
   });
 
+  it('renders the seated-reader fixture states with chair 4 at the bottom', async () => {
+    const { default: PlayPage } = await importPage<{
+      default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
+    }>('../src/app/play/page.tsx');
+
+    for (const state of ['undealt-reader', 'seated-out']) {
+      const html = markup(await PlayPage({ searchParams: Promise.resolve({ state }) }));
+      const heroPlate = seatPlates(html).find((plate) => plate.includes('data-slot="hero"')) ?? '';
+      assert.match(heroPlate, /Reader<span[^>]*> \(you\)<\/span>/u);
+      assert.match(heroPlate, /prl-seat__avatar[^>]*>4<\/span>/u);
+    }
+  });
+
   it('draws seated members, their stacks and the free chair from the room snapshot', () => {
     const members = [
       { ...reader, userId: 'bot', displayName: 'Steady Bot', seat: 0, stack: 890, isBot: true },
