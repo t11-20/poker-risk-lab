@@ -142,7 +142,9 @@ export interface ModelReasoning {
 
 /** How a decision looked on the maths, computed before the run-out was known. */
 export interface DecisionQuality {
-  /** EV of the row the Coach's reading stands on, in units. */
+  /**
+   * EV of the row the Coach's reading stands on, or of the highest-priced row when the reading names none.
+   */
   readonly bestAvailableEv: number;
   /** EV of the action actually taken. */
   readonly chosenEv: number;

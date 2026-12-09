@@ -378,6 +378,15 @@ test('scoreDecisionQuality scores the top of the reading range against that row'
   assert.equal(quality.chosenEv, 30);
   assert.equal(quality.evGivenUp, 0);
   assert.equal(quality.band, 'consistent-with-analysis');
+
+  const ahead = scoreDecisionQuality({
+    analysis: raiseProbeReport(),
+    chosenAction: { type: 'raise', to: 400 },
+    bigBlind: BIG_BLIND,
+  });
+  assert.equal(ahead.bestAvailableEv, 30);
+  assert.equal(ahead.evGivenUp, 73.5);
+  assert.equal(ahead.band, 'consistent-with-analysis');
 });
 
 test('scoreDecisionQuality still scores a smaller size behind the reading range', () => {
