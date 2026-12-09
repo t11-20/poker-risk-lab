@@ -480,16 +480,6 @@
     display: flex;
   }
 
-  .prl-play .prl-action-bar__actions {
-    position: sticky;
-    z-index: var(--prl-z-raised);
-    inset-block-end: var(--prl-play-sheet-peek);
-    margin: calc(-1 * var(--prl-space-4)) calc(-1 * var(--prl-space-7));
-    padding: var(--prl-space-4) var(--prl-space-7);
-    border-block-start: 1px solid var(--prl-line-strong);
-    background-color: var(--prl-surface-raised);
-  }
-
   /* The 8rem basis wrapped Raise onto a second row, so the sticky row was 169px of an 844px phone. On
      the label's width the three share a row when their words fit, and wrap whole when they do not. */
   .prl-play .prl-action-btn {
@@ -500,12 +490,26 @@
   .prl-play .prl-action-btn__label {
     font-size: var(--prl-type-body-lg);
   }
+}
 
-  .prl-play .prl-sizer button,
-  .prl-play .prl-sizer input {
-    /* 11.5rem: two 4.5rem rows of buttons, the 0.5rem gap between them, 0.5rem of padding above
-       and below, and 1rem of air. Two, because long labels or large text still wrap the row. */
-    scroll-margin-block-end: calc(var(--prl-space-12) * 2 + var(--prl-space-4) * 5 + var(--prl-space-6));
+/* With a narrow column or a short viewport at the reader's text size, the row leaves too little
+   room to see the bet sizer. Keep both the pin and its focus clearance inside the same conditions. */
+@media (height > 34em) {
+  @container prl-play-column (14rem <= width < 46rem) {
+    .prl-play .prl-action-bar__actions {
+      position: sticky;
+      z-index: var(--prl-z-raised);
+      inset-block-end: var(--prl-play-sheet-peek);
+      margin: calc(-1 * var(--prl-space-4)) calc(-1 * var(--prl-space-7));
+      padding: var(--prl-space-4) var(--prl-space-7);
+      border-block-start: 1px solid var(--prl-line-strong);
+      background-color: var(--prl-surface-raised);
+    }
+
+    .prl-play .prl-sizer button,
+    .prl-play .prl-sizer input {
+      scroll-margin-block-end: calc(var(--prl-space-12) * 2 + var(--prl-space-4) * 5 + var(--prl-space-6));
+    }
   }
 }
 

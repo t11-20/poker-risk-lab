@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { atRuleBodies, ruleValue as value } from '../../../packages/ui/test/support/css-math.ts';
+import { atRuleBodies, ruleValue as value, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 
 const STYLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles');
 const css = readFileSync(join(STYLES, 'play.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -22,6 +22,21 @@ describe('the sticky action row on a phone', () => {
       value(atRuleBodies(css, NARROW_COLUMN), '.prl-play .prl-action-btn', 'flex'),
       '1 1 max-content',
     );
+  });
+
+  it('pins the row and reserves its scroll margin only when there is room for the sizer', () => {
+    const tall = '(height > 34em)';
+    const room = '@container prl-play-column (14rem <= width < 46rem)';
+    const row = '.prl-play .prl-action-bar__actions';
+    const field = '.prl-play .prl-sizer input';
+    for (const conditions of [[NARROW_COLUMN], [NARROW_COLUMN, tall], [NARROW_COLUMN, room]]) {
+      const applied = withMedia(css, ...conditions);
+      assert.equal(value(applied, row, 'position'), undefined);
+      assert.equal(value(applied, field, 'scroll-margin-block-end'), undefined);
+    }
+    const applied = withMedia(css, NARROW_COLUMN, tall, room);
+    assert.equal(value(applied, row, 'position'), 'sticky');
+    assert.ok(value(applied, field, 'scroll-margin-block-end'));
   });
 });
 
