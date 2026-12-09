@@ -106,11 +106,12 @@ it('wraps card runs at the 320px boundary at 200% text and keeps each card toget
   const run = '.prl-card-text';
   const card = '.prl-card-text__card';
   const phone = withMedia(css, '(width < 37.5em)', PHONE);
-  const narrow = withMedia(css, '(width < 37.5em)', PHONE, '(width <= 10em)', NARROW);
+  const boundary = withMedia(css, '(width < 37.5em)', PHONE, '(width <= 10em)');
   assert.equal(ruleValue(phone, run, 'white-space'), 'nowrap');
   assert.equal(ruleValue(phone, '.prl-badge', 'white-space'), 'nowrap');
-  assert.equal(ruleValue(narrow, run, 'white-space'), 'normal');
-  assert.equal(ruleValue(narrow, card, 'white-space'), 'nowrap');
+  assert.equal(ruleValue(boundary, run, 'white-space'), 'normal');
+  assert.equal(ruleValue(boundary, card, 'white-space'), 'nowrap');
+  assert.equal(ruleValue(boundary, '.prl-badge', 'white-space'), 'nowrap', 'badges wrap only below 10em');
 });
 
 it('keeps the four suit columns, the wider chip inset and the emergency word break at 200% text', () => {

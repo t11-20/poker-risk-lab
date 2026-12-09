@@ -1612,7 +1612,7 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     flags replaces the default passes with exactly the matrix it names, at one text size.
     The default run also checks document width at 300% text at 360px and 390px in light,
     on every painted-text route, bundled Lab scenario, lesson and Legends profile, plus comparison,
-    the signed-out record and hand review, and the sample replay.
+    the record page with no API, the hand-review chooser, and the sample replay.
     A play decision or sampled replay sweep also checks the computed Coach corners at 1440px.
 
   Reporting
@@ -2837,7 +2837,7 @@ async function main() {
             NODE_ENV: 'production',
             PORT: portOf(options.baseUrl),
             // Fetch rejects port 1 before connecting, so a running API cannot 404 a bundled scenario id.
-            ...(sideways !== null && options.routes === null ? { PRL_API_ORIGIN: 'http://127.0.0.1:1' } : {}),
+            ...(options.routes === null ? { PRL_API_ORIGIN: 'http://127.0.0.1:1' } : {}),
           },
         },
       ];

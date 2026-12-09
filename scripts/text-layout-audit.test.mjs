@@ -2457,4 +2457,49 @@ describe('the 300% sideways-scroll pass', () => {
       },
     ]);
   });
+
+  it('counts a clean page and refuses a missing page, an error page or the wrong text size', async () => {
+    const route = '/lab/flop-flush-draw-price';
+    const plan = sidewaysPlan(parseArgs(['--routes', route]));
+    const cases = [
+      [{}, null],
+      [{ heading: '' }, 'did not render a page heading'],
+      [{ heading: 'page not found' }, 'did not render a page heading'],
+      [{ fontSize: 16 }, 'expected 48px text'],
+      [{ skipScale: true }, 'expected 48px text'],
+    ];
+    for (const [fault, reason] of cases) {
+      let scale = 1;
+      const page = {
+        viewportWidth: 360,
+        goto() {},
+        setTextScale(value) {
+          if (!fault.skipScale) scale = value;
+        },
+        setWidth(width) {
+          this.viewportWidth = width;
+        },
+        waitUntilPainted() {},
+        evaluate(script) {
+          if (!script.includes('scrollWidth')) return 1;
+          return {
+            scrollWidth: this.viewportWidth,
+            clientWidth: this.viewportWidth,
+            fontSize: fault.fontSize ?? 16 * scale,
+            heading: fault.heading ?? 'flop flush draw',
+          };
+        },
+      };
+      const tally = { measurements: 0 };
+      const failures = [];
+      await auditSideways(page, 'http://127.0.0.1:3940', plan, tally, [], failures);
+      if (reason === null) {
+        assert.deepEqual([tally.measurements, failures], [2, []], 'a clean page at 300% text is counted');
+        continue;
+      }
+      assert.equal(tally.measurements, 0, JSON.stringify(fault));
+      assert.equal(failures.length, 1, JSON.stringify(fault));
+      assert.match(failures[0], new RegExp(reason, 'u'));
+    }
+  });
 });
