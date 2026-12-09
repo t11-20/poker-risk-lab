@@ -510,8 +510,10 @@ match its own card is a defect, and showing it is how it gets fixed.
 **A play is not good because it won or bad because it lost.** This is the property the whole
 comparison feature is built around, and it is enforced structurally.
 
-* `DecisionQuality` is computed **from EV, before the run-out is known**. Its inputs are
-  `bestAvailableEv`, `chosenEv` and `evGivenUp` — all available at the moment of the decision.
+* `DecisionQuality` is computed **from EV, before the run-out is known**. `bestAvailableEv`
+  is the EV of the row the Coach's reading stands on, with the highest-priced row as a
+  fallback when the reading names none. `evGivenUp` is `chosenEv - bestAvailableEv`.
+  An action that beats the benchmark has zero shortfall and earns the closest band.
 * `HandComparison.chipResult` and `HandComparison.decisionQuality` are separate, unrelated
   fields. Neither is derived from the other, and the summary text must never explain one by
   the other.

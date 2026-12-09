@@ -22,6 +22,7 @@ import {
   bandForShortfall,
   outcomeVersusQualityNote,
   PROFILES,
+  scoreDecisionQuality,
   TRAIT_DESCRIPTIONS,
   TRAIT_LABELS,
 } from '@prl/poker-ai';
@@ -52,6 +53,8 @@ function exported<T>(name: string): T {
 const HAND = exported<HandComparison>('HAND_COMPARISON_FIXTURE');
 const BIG_BLIND = exported<number>('HAND_COMPARISON_BIG_BLIND');
 const COMPARE = exported<CompareProfilesResponse>('COMPARE_FIXTURE');
+// The compare fixture explains why the two sizes, including the all-in, belong together.
+const COMPARE_READING_SIZE = COMPARE.analysis.stackContext.effectiveStack;
 const PROFILE_CARDS = exported<readonly LegendProfileCardDto[]>('LEGEND_PROFILE_FIXTURES');
 const learnFromFixture =
   exported<
@@ -102,8 +105,14 @@ function recompute(report: CoachReport, candidate: ActionCandidate): number {
   }
 }
 
-function analyses(): readonly { readonly name: string; readonly report: CoachReport }[] {
-  const found: { name: string; report: CoachReport }[] = [];
+interface FixtureAnalysis {
+  readonly name: string;
+  readonly report: CoachReport;
+  readonly requiredSize?: number;
+}
+
+function analyses(): readonly FixtureAnalysis[] {
+  const found: FixtureAnalysis[] = [];
   for (const decision of HAND.decisions) {
     if (decision.analysis !== null) {
       found.push({
@@ -112,29 +121,31 @@ function analyses(): readonly { readonly name: string; readonly report: CoachRep
       });
     }
   }
-  found.push({ name: 'the compare spot', report: COMPARE.analysis });
+  found.push({ name: 'the compare spot', report: COMPARE.analysis, requiredSize: COMPARE_READING_SIZE });
   return found;
 }
 
-/** The highest-priced row of the reading's action, ties going to the smaller size as the Coach's do. */
-function readingRow(report: CoachReport): ActionCandidate {
-  const rows = report.candidates.filter((candidate) => candidate.action === report.suggestion.action);
-  const row = rows.sort(
-    (left, right) =>
-      right.ev - left.ev || (left.to ?? Number.POSITIVE_INFINITY) - (right.to ?? Number.POSITIVE_INFINITY),
-  )[0];
-  assert.ok(row !== undefined, `the suggestion names ${report.suggestion.action}, which has no priced row`);
-  return row;
-}
-
-function assertReadingRowInsideRange(name: string, report: CoachReport): boolean {
+function assertReadingRowInsideRange({ name, report, requiredSize }: FixtureAnalysis): boolean {
   const range = report.suggestion.sizeRange;
   if (range === undefined) return false;
-  const row = readingRow(report);
-  if (row.to === undefined) return false;
+  const row = suggestedCandidate(report);
+  assert.ok(row?.to !== undefined, `${name}: the sized suggestion has no priced size`);
+  const size = requiredSize ?? row.to;
   assert.ok(
-    row.to >= range.min && row.to <= range.max,
-    `${name}: the range ${range.min}–${range.max} excludes ${row.to}, the row a decision is scored against`,
+    size >= range.min && size <= range.max,
+    `${name}: the range ${range.min}–${range.max} excludes ${size}, the row a decision is scored against`,
+  );
+  assert.equal(row.to, size, `${name}: the reading uses a different size than expected`);
+  assert.ok(row.action === 'raise' || row.action === 'bet', `${name}: expected a sized action`);
+  const quality = scoreDecisionQuality({
+    analysis: report,
+    chosenAction: { type: row.action, to: row.to },
+    bigBlind: BIG_BLIND,
+  });
+  assert.equal(
+    quality.bestAvailableEv,
+    row.ev,
+    `${name}: the scorer uses a different EV than the reading's ${row.action} to ${row.to}`,
   );
   return true;
 }
@@ -168,10 +179,22 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
 
   it('the row a decision is scored against lies inside the suggestion size range', () => {
     let checked = 0;
-    for (const { name, report } of analyses()) {
-      if (assertReadingRowInsideRange(name, report)) checked += 1;
+    for (const analysis of analyses()) {
+      if (assertReadingRowInsideRange(analysis)) checked += 1;
     }
     assert.ok(checked >= 3, `only ${checked} sized suggestion(s) checked; a sweep of nothing is not a pass`);
+  });
+
+  it('scores the compare reading even when a higher-priced row lies outside its range', () => {
+    const report = COMPARE.analysis;
+    const reading = suggestedCandidate(report);
+    assert.ok(reading?.to !== undefined);
+    const outside = { ...reading, to: reading.to + BIG_BLIND, ev: reading.ev + BIG_BLIND };
+    assertReadingRowInsideRange({
+      name: 'the compare spot with a higher-priced row outside the reading',
+      report: { ...report, candidates: [...report.candidates, outside] },
+      requiredSize: COMPARE_READING_SIZE,
+    });
   });
 
   it('control: narrowing the compare range to 520 excludes the scoring row', () => {
@@ -186,7 +209,12 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
       },
     };
     assert.throws(
-      () => assertReadingRowInsideRange('the compare spot', narrowed.analysis),
+      () =>
+        assertReadingRowInsideRange({
+          name: 'the compare spot',
+          report: narrowed.analysis,
+          requiredSize: COMPARE_READING_SIZE,
+        }),
       /the range 520–520 excludes 700/u,
     );
   });

@@ -123,20 +123,21 @@ function coachReport(options: {
   };
 }
 
-/** The preflop shape behind the regression: the reading stops at 60 and the all-in row reads higher. */
 function raiseProbeReport(): CoachReport {
   const report = coachReport({
     candidates: [
       candidate('fold', 0),
       candidate('call', 12, 20),
-      candidate('raise', 20, 40),
-      candidate('raise', 25, 47),
-      candidate('raise', 30, 60),
+      { ...candidate('raise', 19, 30), foldEquityAssumed: 0.35 },
+      { ...candidate('raise', 20, 40), foldEquityAssumed: 0.35 },
+      { ...candidate('raise', 25, 47), foldEquityAssumed: 0.35 },
+      { ...candidate('raise', 30, 60), foldEquityAssumed: 0.35 },
       { ...candidate('raise', 103.5, 400), allIn: true as const, foldEquityAssumed: 0.35 },
     ],
   });
   return {
     ...report,
+    street: 'preflop',
     suggestion: { ...report.suggestion, sizeRange: { min: 40, max: 60 } },
   };
 }
@@ -374,31 +375,33 @@ test('scoreDecisionQuality scores the top of the reading range against that row'
     bigBlind: BIG_BLIND,
   });
 
+  assert.equal(quality.band, 'consistent-with-analysis');
   assert.equal(quality.bestAvailableEv, 30);
   assert.equal(quality.chosenEv, 30);
   assert.equal(quality.evGivenUp, 0);
-  assert.equal(quality.band, 'consistent-with-analysis');
+});
 
-  const ahead = scoreDecisionQuality({
+test('scoreDecisionQuality gives zero shortfall to a row that beats the reading', () => {
+  const quality = scoreDecisionQuality({
     analysis: raiseProbeReport(),
     chosenAction: { type: 'raise', to: 400 },
     bigBlind: BIG_BLIND,
   });
-  assert.equal(ahead.bestAvailableEv, 30);
-  assert.equal(ahead.evGivenUp, 73.5);
-  assert.equal(ahead.band, 'consistent-with-analysis');
+  assert.equal(quality.bestAvailableEv, 30);
+  assert.equal(quality.evGivenUp, 73.5);
+  assert.equal(quality.band, 'consistent-with-analysis');
 });
 
 test('scoreDecisionQuality still scores a smaller size behind the reading range', () => {
   const quality = scoreDecisionQuality({
     analysis: raiseProbeReport(),
-    chosenAction: { type: 'raise', to: 20 },
+    chosenAction: { type: 'raise', to: 30 },
     bigBlind: BIG_BLIND,
   });
 
   assert.equal(quality.bestAvailableEv, 30);
-  assert.equal(quality.chosenEv, 20, 'a raise to 20 is nearest the priced 40');
-  assert.equal(quality.evGivenUp, -10);
+  assert.equal(quality.chosenEv, 19);
+  assert.equal(quality.evGivenUp, -11);
   assert.equal(quality.band, 'materially-off');
 });
 

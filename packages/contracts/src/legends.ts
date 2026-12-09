@@ -143,12 +143,12 @@ export interface ModelReasoning {
 /** How a decision looked on the maths, computed before the run-out was known. */
 export interface DecisionQuality {
   /**
-   * EV of the row the Coach's reading stands on, or of the highest-priced row when the reading names none.
+   * Benchmark EV in units, taken from the Coach's reading or the highest-priced row if it names none.
    */
   readonly bestAvailableEv: number;
   /** EV of the action actually taken. */
   readonly chosenEv: number;
-  /** `chosenEv - bestAvailableEv`, so 0 is the reading's row and negative is a cost. */
+  /** `chosenEv - bestAvailableEv`, positive when the action beats the benchmark and negative for a cost. */
   readonly evGivenUp: number;
   /** A qualitative band, never a grade, because a score would imply more certainty than the model has. */
   readonly band: 'consistent-with-analysis' | 'slightly-off' | 'materially-off';

@@ -152,10 +152,8 @@ export function analysisEvaluatedAction(analysis: CoachReport, action: Action): 
 }
 
 /**
- * Compares the chosen action with the row the Coach's reading stands on. `evGivenUp` is
- * `chosenEv - bestAvailableEv`, so it is zero or negative; when the reading names no priced row,
- * the highest-priced row is the fallback benchmark.
- * `bigBlind` is a parameter because `CoachReport` does not carry one, and a guess would move every band.
+ * The band uses only shortfall, so a positive `evGivenUp` carries no penalty.
+ * `bigBlind` is explicit because the report does not carry one, and guessing would move every band.
  */
 export function scoreDecisionQuality(input: {
   readonly analysis: CoachReport;
