@@ -77,19 +77,20 @@ measures `LARGE_TEXT_PHONE_ROUTES` at 360px, the routes clean there today, with 
 injected so a local Chrome and CI's, which may have no hyphenation dictionary, measure the same page.
 Every route in `ROUTES` is on that list today. At 300% text a phone has room for about six
 letters, and glyph checks there would report one-letter tears nobody has fixed, so that size gets a narrower
-pass: the default run loads every route in `ROUTES` and `/legends/compare` at 360 and 390px, light, and fails
-only if the document scrolls sideways. It is held to a floor of 48 measurements and has its own injected
-control, a box twice the viewport wide on `/`. There are no exemptions; the machinery
+pass: the default run loads every route in `ROUTES`, all bundled Lab scenarios, lesson bodies and Legends
+profiles, `/legends/compare`, the signed-out `/record` and `/legends/hand-review`, and the sample replay
+at `/review/hand-0042`. It checks document width at 360 and 390px in light mode, with a floor of 100
+measurements and its own injected control, a box twice the viewport wide on `/`. There are no exemptions; the machinery
 stays, and a rule a full pass never uses fails the gate. The run with none of `--routes`,
 `--widths`, `--themes` or `--text-scale` is held to coverage floors of its own, which the summary
 prints. A narrowed run is held to floors scaled to its size, never zero.
 
-`ROUTES` (`scripts/text-layout-audit.mjs`) is not every page. The gate starts no API, and
-`/record`, `/legends/hand-review` and `/review/[handId]`, which need one and a learner's own data,
-are not on it. A lesson renders its body there only if `apps/web/src/fixtures/learn-lessons.ts` bundles it.
-Nor are the lessons, scenarios and profiles beyond the few of each it names,
-or `/legends/compare`, which has a bundled fixture and simply is not listed. `design:contrast`'s
-`PAINTED_ROUTES` leaves out those pages too. With `--start` (how `verify` runs it) it also measures
+`ROUTES` (`scripts/text-layout-audit.mjs`) is the representative glyph-sweep list. The gate starts no API,
+so its 300% sweep measures the bundled and signed-out states rather than learner-specific records.
+The additional catalogue routes for that sweep come from the web fixtures. With `--start` the default run uses the fixtures so a local
+API cannot replace them with unavailable pages. To check API-backed content, pass `--routes` and
+point `--base-url` at a web server connected to the API. `design:contrast` has its own route list.
+With `--start` (how `verify` runs it) the layout audit also measures
 `/age-check` with the gate on — the question, the refusal and a misread setting — on two more servers,
 3466 and 3468. A run without `--start` measures those servers only when `PRL_LAYOUT_AGE_GATE_ORIGIN`
 or `PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN` names them; otherwise it skips the gated cells and the

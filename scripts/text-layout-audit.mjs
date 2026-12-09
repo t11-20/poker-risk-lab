@@ -2,9 +2,9 @@
 /**
  * `pnpm run test:layout`: measures where text was painted, with `Range.getClientRects()` over each
  * element's own text nodes, on every route in both themes at five widths, then again at 200% text in
- * a smaller large-text pass. Bounding boxes do not overlap when a grid track collapses; the text
- * overflows the box. That is how `grid-template-columns: minmax(0, 1fr) auto` on the Coach rail
- * shipped past every other gate.
+ * a smaller large-text pass. At 300% text on phones, document width catches sideways scroll without
+ * scoring individual glyphs in columns that fit only a few letters. Bounding boxes do not overlap
+ * when a grid track collapses, which let overflowing Coach text ship past every other gate.
  *
  * Findings: `collision` (glyphs of two independent in-flow elements intersect), `escapes` (glyphs
  * leave their own non-scrolling block), `clipped` (cut off by a non-scrolling ancestor without an
@@ -29,6 +29,9 @@ import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { LEARN_LESSONS } from '../apps/web/src/fixtures/learn-lessons.ts';
+import { LEGEND_PROFILE_FIXTURES } from '../apps/web/src/fixtures/legends.ts';
+import { LAB_SCENARIOS } from '../apps/web/src/fixtures/scenarios.ts';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { nextPaintFrame, PAINT_SAMPLE, waitForSettledPaint } from './page-settle.mjs';
@@ -94,8 +97,21 @@ const LARGE_TEXT = { scale: 2, themes: ['light'], widths: [768, 1024, 1440], pho
 
 const SIDEWAYS = { scale: 3, theme: 'light', widths: [360, 390] };
 
-/** 24 routes at two widths on 2026-12-09; a default run that measures fewer has quietly lost routes. */
-const SIDEWAYS_FLOOR = 48;
+const SIDEWAYS_ROUTES = [
+  ...new Set([
+    ...ROUTES,
+    '/legends/compare',
+    '/legends/hand-review',
+    '/record',
+    '/review/hand-0042',
+    ...LAB_SCENARIOS.map(({ id }) => `/lab/${id}`),
+    ...LEARN_LESSONS.map(({ id }) => `/learn/${id}`),
+    ...LEGEND_PROFILE_FIXTURES.map(({ id }) => `/legends/${id}`),
+  ]),
+];
+
+// A default run that measures fewer than 50 routes at both widths has quietly lost coverage.
+const SIDEWAYS_FLOOR = 100;
 
 /**
  * Injected before the `phoneWidth` cell is measured. CI's Linux Chrome may have no hyphenation dictionary,
@@ -1595,7 +1611,8 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     ${LARGE_TEXT_PHONE_CELLS} with hyphenation off, the ones clean there today. Any of the three
     flags replaces the default passes with exactly the matrix it names, at one text size.
     The default run also checks document width at 300% text at 360px and 390px in light,
-    on every painted-text route and /legends/compare.
+    on every painted-text route, bundled Lab scenario, lesson and Legends profile, plus comparison,
+    the signed-out record and hand review, and the sample replay.
     A play decision or sampled replay sweep also checks the computed Coach corners at 1440px.
 
   Reporting
@@ -1846,10 +1863,23 @@ export function sweepPasses(options) {
   return [main, large];
 }
 
-export function sidewaysPlan(options, everyRoute = [...ROUTES, '/legends/compare']) {
-  if (options.controlsOnly || options.widths !== null || options.themes !== null || options.textScaleGiven) {
-    return null;
+export function sidewaysSkipLine(options) {
+  const flags = [
+    options.widths !== null && '--widths',
+    options.themes !== null && '--themes',
+    options.textScaleGiven && '--text-scale',
+  ].filter(Boolean);
+  const prefix = 'not measured: 300% sideways-scroll sweep — ';
+  if (options.controlsOnly) return `${prefix}--controls-only runs the controls`;
+  if (flags.length > 0) return `${prefix}${flags.join(', ')} set a different layout matrix`;
+  if (options.routes?.every((route) => AGE_GATE_ROUTE_SET.has(route))) {
+    return `${prefix}--routes selects only gated /age-check paths`;
   }
+  return null;
+}
+
+export function sidewaysPlan(options, everyRoute = SIDEWAYS_ROUTES) {
+  if (sidewaysSkipLine(options) !== null) return null;
   const routes = (options.routes ?? everyRoute).filter((route) => !AGE_GATE_ROUTE_SET.has(route));
   if (routes.length === 0) return null;
   const measurementsWanted = routes.length * SIDEWAYS.widths.length;
@@ -2803,7 +2833,12 @@ async function main() {
           label: 'web',
           url: options.baseUrl,
           advice: WEB_BUSY,
-          env: { NODE_ENV: 'production', PORT: portOf(options.baseUrl) },
+          env: {
+            NODE_ENV: 'production',
+            PORT: portOf(options.baseUrl),
+            // A running API can 404 an offline scenario id in the default sideways route list.
+            ...(sideways !== null && options.routes === null ? { PRL_API_ORIGIN: '' } : {}),
+          },
         },
       ];
       if (originsNeeded(options).has('age-gate')) {
@@ -2899,10 +2934,12 @@ async function main() {
   console.log(bold('\nSummary'));
   const skippedGate = ageGateSkipLine(options);
   if (skippedGate !== null) console.log(`  ${skippedGate}`);
+  const skippedSideways = sidewaysSkipLine(options);
+  if (skippedSideways !== null) console.log(yellow(`  ${skippedSideways}`));
   if (sideways !== null) {
     console.log(
       `  sideways-scroll     ${sidewaysTally.measurements}/${sideways.measurementsWanted} measurements at 300% text` +
-        ` (floor ${sideways.floor})`,
+        ` across ${sideways.routes.length} routes (floor ${sideways.floor})`,
     );
   }
   for (const [k, tally] of options.controlsOnly ? [] : tallies.entries()) {
