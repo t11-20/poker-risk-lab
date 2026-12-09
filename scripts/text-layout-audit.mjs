@@ -2695,8 +2695,11 @@ async function headerResizeControl(page, cell, withoutScripts) {
     page,
     '.prl-shell__header[data-layout-audit-sticky] { inset-block-start: 0 !important; }',
   );
+  // Media-query ems follow the reader's text size, so the midpoint between the cell's heights needs it.
+  const queryEm = (viewport.height + tall.height) / 2 / fontSizesFor(cell.scale).standard;
+  const mediaQuery = `(max-height: ${String(queryEm)}em)`;
   await page.evaluate(`(() => {
-    const query = matchMedia('(max-height: 20em)');
+    const query = matchMedia(${JSON.stringify(mediaQuery)});
     const header = document.querySelector('.prl-shell__header');
     query.addEventListener('change', () => header.toggleAttribute('data-layout-audit-sticky', query.matches));
   })()`);
