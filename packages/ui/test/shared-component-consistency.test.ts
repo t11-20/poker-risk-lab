@@ -53,25 +53,30 @@ describe('a select', () => {
     assert.equal(select.get('background-repeat'), 'no-repeat');
   });
 
-  it('sets the caret at the end, two tiles meeting in a point, clear of the text and the curve', () => {
-    const size = select.get('background-size') ?? '';
-    const tile = /^(var\(--prl-space-\d+\)) \1$/u.exec(size)?.[1];
-    assert.ok(tile !== undefined, `the caret tiles are not square: ${size}`);
-    const position = select.get('background-position') ?? '';
-    const inset =
-      /^right calc\((var\(--prl-space-\d+\)) \+ (var\(--prl-space-\d+\))\) center, right \1 center$/u.exec(
-        position,
+  // Every select is wrapped, so the text's end padding is the wrap token, not `.prl-select`'s own.
+  for (const conditions of [[], ['(width < 20em)']]) {
+    it(`sets the caret at the end, clear of the text and the curve${conditions.length ? ' below 20em' : ''}`, () => {
+      const sheet = withMedia(css, ...conditions);
+      const wrapped = cascaded(sheet, '.prl-select', '.prl-select-wrap > .prl-select');
+      const size = select.get('background-size') ?? '';
+      const tile = /^(var\(--prl-space-\d+\)) \1$/u.exec(size)?.[1];
+      assert.ok(tile !== undefined, `the caret tiles are not square: ${size}`);
+      const position = wrapped.get('background-position') ?? '';
+      const inset =
+        /^right calc\((var\(--prl-space-\d+\)) \+ (var\(--prl-space-\d+\))\) center, right \1 center$/u.exec(
+          position,
+        );
+      assert.ok(
+        inset !== null && inset[2] === tile,
+        `the halves are not one tile apart at the end: ${position}`,
       );
-    assert.ok(
-      inset !== null && inset[2] === tile,
-      `the halves are not one tile apart at the end: ${position}`,
-    );
-    const inner = rem(`calc(${inset[1]} + 2 * ${tile})`);
-    const end = rem(select.get('padding-inline-end') ?? '');
-    // Chrome's own arrow sat 4px from the border, in the curve; the text needs a gap before the caret.
-    assert.ok(rem(inset[1] ?? '') * 16 > 4, `the caret is ${rem(inset[1] ?? '') * 16}px from the border`);
-    assert.ok((end - inner) * 16 >= 4, `the caret ends ${(end - inner) * 16}px before the text`);
-  });
+      const inner = rem(`calc(${inset[1]} + 2 * ${tile})`);
+      const end = rem(cascaded(sheet, '.prl-select-wrap').get('--prl-select-wrap-end') ?? '');
+      // Chrome's own arrow sat 4px from the border, in the curve; the text needs a gap before the caret.
+      assert.ok(rem(inset[1] ?? '') * 16 >= 4, `the caret is ${rem(inset[1] ?? '') * 16}px from the border`);
+      assert.ok((end - inner) * 16 >= 4, `the caret ends ${(end - inner) * 16}px before the text`);
+    });
+  }
 
   it('hands the arrow back to the platform in forced colours, where a gradient is dropped', () => {
     const blocks = mediaBlocks(css).filter((block) => block.prelude === '(forced-colors: active)');
@@ -80,10 +85,14 @@ describe('a select', () => {
       'no forced-colours select rule',
     );
     // The whole sheet in source order, so a block placed before the base rule loses to it, as in Chrome.
-    const forced = cascaded(withMedia(css, '(forced-colors: active)'), '.prl-select');
+    const forcedSheet = withMedia(css, '(forced-colors: active)');
+    const forced = cascaded(forcedSheet, '.prl-select');
     assert.equal(forced.get('appearance'), 'auto');
     assert.equal(forced.get('background-image'), 'none');
-    assert.equal(forced.get('padding-inline-end'), 'var(--prl-space-6)');
+    assert.equal(
+      cascaded(forcedSheet, '.prl-select-wrap').get('--prl-select-wrap-end'),
+      'var(--prl-space-6)',
+    );
   });
 });
 

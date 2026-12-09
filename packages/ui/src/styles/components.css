@@ -555,12 +555,8 @@
   text-align: end;
 }
 
-/**
- * A drawn caret, because Chrome puts the platform arrow 4px from the border, inside the capsule's curve.
- * The 1.5rem end is the arrow's 1rem + 16px at 200% text: 2.5rem cut the Lab's half-column defaults at 390.
- */
+/** A drawn caret, because Chrome puts the platform arrow 4px from the border, inside the capsule's curve. */
 .prl-select {
-  padding-inline-end: var(--prl-space-8);
   background-image:
     linear-gradient(45deg, transparent 50%, currentColor 50%),
     linear-gradient(135deg, currentColor 50%, transparent 50%);
@@ -573,6 +569,7 @@
 }
 
 .prl-select-wrap {
+  /* The 1.5rem end clears the caret by 4px: 2.5rem cut the Lab's half-column defaults at 390 and 200% text. */
   --prl-select-wrap-start: var(--prl-control-pad-field);
   --prl-select-wrap-end: var(--prl-space-8);
 
@@ -614,7 +611,6 @@
 /* Forced colours drop background images, so the platform arrow comes back. */
 @media (forced-colors: active) {
   .prl-select {
-    padding-inline-end: var(--prl-space-6);
     background-image: none;
     appearance: auto;
   }
@@ -627,7 +623,7 @@
 @media (width < 20em) {
   .prl-select-wrap {
     --prl-select-wrap-start: var(--prl-space-4);
-    --prl-select-wrap-end: var(--prl-space-6);
+    --prl-select-wrap-end: var(--prl-space-7);
   }
 
   .prl-select-wrap > .prl-select {

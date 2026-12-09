@@ -340,7 +340,11 @@ function tourLayout() {
   let resize: (() => void) | undefined;
   const observed = new Set<Element>();
   const view = Object.assign(new EventTarget(), {
-    getComputedStyle: () => ({ overflowY }) as CSSStyleDeclaration,
+    // As in tour.css: whichever of the panel and the body scrolls, the other does not.
+    getComputedStyle: (element: Element) =>
+      ({
+        overflowY: element === panel ? overflowY : overflowY === 'auto' ? 'visible' : 'auto',
+      }) as CSSStyleDeclaration,
     ResizeObserver: class {
       constructor(notify: ResizeObserverCallback) {
         resize = () => notify([], this);
@@ -379,6 +383,9 @@ function tourLayout() {
       body.scrollHeight = scrollHeight;
       if (observed.has(steps)) resize?.();
     },
+    resizeBox: (box: 'panel' | 'body') => {
+      if (observed.has((box === 'panel' ? panel : body) as unknown as Element)) resize?.();
+    },
     disconnect: layout.disconnect,
   };
 }
@@ -413,6 +420,15 @@ describe('the tour scroll cue', () => {
     layout.resizeSteps(170);
     assert.deepEqual(layout.cue(), [false, true], 'a detached tour no longer responds to resizes');
     assert.equal(layout.insetMeasures(), 2);
+  });
+
+  it('remeasures when the panel or the body itself is resized', () => {
+    const layout = tourLayout();
+    layout.resizeBox('panel');
+    assert.equal(layout.insetMeasures(), 2, 'a panel resize remeasures');
+    layout.resizeBox('body');
+    assert.equal(layout.insetMeasures(), 3, 'a body resize remeasures');
+    layout.disconnect();
   });
 
   it('draws each cue at the scroll edge without intercepting clicks', () => {
