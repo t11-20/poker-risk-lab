@@ -77,3 +77,20 @@ it('lets the finished-hand cards meet the edge of the play column', () => {
   const stacked = atRuleBodies(css, '@media (width < 56.25em)');
   assert.equal(value(stacked, '.prl-play__coach-body > .prl-empty', 'max-width'), 'none');
 });
+
+it('uses the same Coach corner radius in play and replay', () => {
+  const path = new URL('../../../packages/ui/src/styles/components.css', import.meta.url);
+  const components = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+  const rules = [...components.matchAll(/([^{}]+)\{([^{}]+)\}/gu)];
+  for (const part of ['coach', 'coach__section', 'suggestion', 'uncertainty', 'assumptions']) {
+    const selector = `:is(.prl-play, .prl-replay) .prl-${part}`;
+    assert.ok(
+      rules.some(
+        ([, selectors, body]) =>
+          selectors?.split(/,\s*\n/u).some((entry) => entry.trim() === selector) &&
+          body?.includes('border-radius: var(--prl-radius-3);'),
+      ),
+      selector,
+    );
+  }
+});

@@ -3502,6 +3502,14 @@ td.prl-candidates__ev,
   line-height: var(--prl-leading-snug);
 }
 
+:is(.prl-play, .prl-replay) .prl-coach,
+:is(.prl-play, .prl-replay) .prl-coach__section,
+:is(.prl-play, .prl-replay) .prl-suggestion,
+:is(.prl-play, .prl-replay) .prl-assumptions,
+:is(.prl-play, .prl-replay) .prl-uncertainty {
+  border-radius: var(--prl-radius-3);
+}
+
 /*
  * At 360px with 200% text a lesson calculator nests three padded boxes in a 296px column and left its
  * body 148px, under "approximation," (212px). Below 20em each inset is 12px, so the body gets 244px.
