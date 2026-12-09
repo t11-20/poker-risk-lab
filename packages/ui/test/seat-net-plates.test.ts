@@ -84,6 +84,23 @@ describe('a live settled table says each seat still in its net', () => {
     assert.doesNotMatch(html, /prl-seat--marked/u);
   });
 
+  it('outlines the bot that wins at showdown and leaves both losing plates unmarked', async () => {
+    const hole = { 0: '7c2d', 1: 'AhAd', 2: '8s3h' };
+    const state = settle([1000, 1000, 1000], [raise(0, 100), call(1), call(2)], deck(hole, DRY));
+    const view = redactFor(state, { viewerSeat: 0 }) as unknown as PlayerView;
+    const html = await render({ view });
+    const seatTags = [
+      ...html.matchAll(/class="(prl-seat(?: [^"]+)?)"[^>]*>[\s\S]*?<p class="prl-seat__name">([^<]+)/gu),
+    ];
+    assert.equal(seatTags.length, 3);
+    assert.deepEqual(shownByName(html), { Ben: 'net +200', Cy: 'net -100', Ann: 'net -100' });
+    const winners = seatTags.filter(([, classes]) => classes?.includes('prl-seat--won'));
+    assert.deepEqual(
+      winners.map(([, , name]) => name),
+      ['Ben'],
+    );
+  });
+
   it('outlines the winner in regular and forced colours', () => {
     const css = readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8').replace(
       /\/\*[\s\S]*?\*\//gu,
