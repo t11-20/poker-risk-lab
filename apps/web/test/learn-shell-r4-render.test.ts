@@ -85,6 +85,8 @@ it('keeps the quiz review actions local and the onward links in the lesson foote
   const review = runner.split('What to do with all that')[1]?.split('const answer = currentAnswer')[0] ?? '';
   assert.match(review, /Back to the first question/u);
   assert.match(review, /<ReReadLink/u);
+  assert.match(review, /<Button[^>]*size="sm"/u);
+  assert.match(review, /prl-btn--ghost prl-btn--sm/u);
   assert.doesNotMatch(review, /Next:|Back to the curriculum/u);
 
   const page = source('../src/app/learn/[lessonId]/page.tsx');

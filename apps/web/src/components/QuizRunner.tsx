@@ -642,14 +642,14 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
         </p>
         {/* The lesson footer carries the onward links after the read control. */}
         <div className="prl-btn-row">
-          <Button variant="secondary" onClick={() => go(0)}>
+          <Button variant="secondary" size="sm" onClick={() => go(0)}>
             Back to the first question
           </Button>
           {lessonTitleId === null ? null : (
             <ReReadLink
               targetId={lessonTitleId}
               lessonTitle={lessonTitle}
-              className="prl-btn prl-btn--ghost prl-btn--md prl-learn-titled-btn"
+              className="prl-btn prl-btn--ghost prl-btn--sm prl-learn-titled-btn"
             />
           )}
         </div>
