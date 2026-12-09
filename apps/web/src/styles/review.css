@@ -673,6 +673,7 @@ span.prl-review-table__cell-label {
 }
 
 /* 60rem holds two 19rem Coach columns. Full width at 1440 left each prose box more than half empty. */
+.prl-replay__transport-column,
 .prl-replay > .prl-coach,
 .prl-replay > .prl-panel,
 .prl-replay > .prl-timeline {
@@ -684,16 +685,16 @@ span.prl-review-table__cell-label {
   align-items: start;
 }
 
-/**
- * The transport is sticky, so the step buttons stay on screen over a 1,100px stage. Opaque, so the
- * content scrolled under it never reads through.
- */
-.prl-replay__transport {
+.prl-replay__transport-column {
   position: sticky;
   z-index: var(--prl-z-sticky);
   isolation: isolate;
   /* The one-row bar's height with its 1px edge, 77px. At 80px a 3px strip of the stage showed between. */
   inset-block-start: calc(var(--prl-pill-h) + 2 * var(--prl-pillbar-pad-block) + 1px);
+  pointer-events: none;
+}
+
+.prl-replay__transport {
   /* Three tracks, never wrapping. A wrapping row took 126px of sticky bar at 360. */
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -703,6 +704,7 @@ span.prl-review-table__cell-label {
      only, the bar fit its headline and Next's edge moved 48px under the pointer at 1440. */
   inline-size: min(100%, calc(4 * var(--prl-space-16)));
   margin-inline: auto;
+  pointer-events: auto;
   padding: var(--prl-space-5) var(--prl-space-6);
   /* Sticky over the stage with nothing to lift it, so its edge is the 3:1 one. */
   border: 1px solid var(--prl-line-strong);

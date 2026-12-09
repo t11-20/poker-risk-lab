@@ -35,6 +35,12 @@ const COLUMN = '@container prl-play-column (min-width: 46rem)';
 const LIVE = '.prl-play:has(.prl-play__connection--live)';
 
 describe('the replay transport', () => {
+  it('centres the sticky transport on the same column as the timeline', () => {
+    const column = '.prl-replay__transport-column';
+    assert.equal(value(review, column, 'max-inline-size'), 'calc(6 * var(--prl-space-16))');
+    assert.equal(value(review, column, 'position'), 'sticky');
+  });
+
   it('has one width on every step, not its headline’s (REGRESSION)', () => {
     // 516-570px at 1440 and 274-340px at 390, so Next's right edge moved 28-32px between steps.
     assert.equal(
@@ -71,6 +77,7 @@ describe('the replay’s reading order', () => {
       return found;
     };
     const order = [
+      'class="prl-replay__transport-column"',
       'class="prl-replay__transport"',
       'class="prl-replay__stage"',
       'class="prl-note" id=',

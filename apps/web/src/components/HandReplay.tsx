@@ -327,42 +327,44 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
 
   return (
     <div className="prl-replay" ref={replayRef}>
-      <div className="prl-replay__transport" ref={transportRef}>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="prl-replay__step-button"
-          disabled={step.index === 0}
-          onClick={() => {
-            pressed.current = 'previous';
-            setStepIndex(step.index - 1);
-          }}
-        >
-          <TransportLabel glyph="‹" words="Previous decision" />
-        </Button>
-        {/* Plain text, not a live region. J6.2 fails a step announced from two places. */}
-        <div className="prl-replay__now">
-          <p className="prl-replay__position">
-            <span className="prl-label">{counter.label}</span>
-            <span className="prl-replay__position-value">{counter.value}</span>
-            {step.decision === null ? null : (
-              <span className="prl-label prl-replay__street">{stepStreet(step)}</span>
-            )}
-          </p>
-          <p className="prl-replay__headline">{stepHeadline(step, replay.seatNames, frame)}</p>
+      <div className="prl-replay__transport-column">
+        <div className="prl-replay__transport" ref={transportRef}>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="prl-replay__step-button"
+            disabled={step.index === 0}
+            onClick={() => {
+              pressed.current = 'previous';
+              setStepIndex(step.index - 1);
+            }}
+          >
+            <TransportLabel glyph="‹" words="Previous decision" />
+          </Button>
+          {/* Plain text, not a live region. J6.2 fails a step announced from two places. */}
+          <div className="prl-replay__now">
+            <p className="prl-replay__position">
+              <span className="prl-label">{counter.label}</span>
+              <span className="prl-replay__position-value">{counter.value}</span>
+              {step.decision === null ? null : (
+                <span className="prl-label prl-replay__street">{stepStreet(step)}</span>
+              )}
+            </p>
+            <p className="prl-replay__headline">{stepHeadline(step, replay.seatNames, frame)}</p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="prl-replay__step-button"
+            disabled={step.index === total - 1}
+            onClick={() => {
+              pressed.current = 'next';
+              setStepIndex(step.index + 1);
+            }}
+          >
+            <TransportLabel glyph="›" words="Next decision" />
+          </Button>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="prl-replay__step-button"
-          disabled={step.index === total - 1}
-          onClick={() => {
-            pressed.current = 'next';
-            setStepIndex(step.index + 1);
-          }}
-        >
-          <TransportLabel glyph="›" words="Next decision" />
-        </Button>
       </div>
 
       {/* Polite, and never focused. The sentence is the same one the marker announces. */}
