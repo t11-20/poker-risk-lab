@@ -64,6 +64,19 @@ import {
 } from './text-layout-audit.mjs';
 
 describe('header checks', () => {
+  const stickyCell = { scale: 1 };
+  const stickyViewport = { width: 640, height: 231, sticky: true };
+  const stickyGeometry = {
+    width: 640,
+    height: 231,
+    gap: 16,
+    scrollY: 2400,
+    headerHeight: 77,
+    headerTop: 0,
+    glanceBottom: null,
+    scrollPadding: 93,
+  };
+
   it('reports every omitted cell, even when no header route was requested', () => {
     const full = headerCellsFor(null);
     assert.equal(full.included.length, 4);
@@ -78,25 +91,45 @@ describe('header checks', () => {
   });
 
   it('judges a sticky viewport by the header position and its full clearance', () => {
-    const cell = { scale: 1, spotGlance: false };
-    const viewport = { width: 640, height: 231, sticky: true };
-    const geometry = {
-      width: 640,
-      height: 231,
-      gap: 16,
-      scrollY: 2400,
-      headerHeight: 77,
-      headerTop: 0,
-      glanceBottom: null,
-      scrollPadding: 93,
-    };
-    assert.deepEqual(headerViolations(geometry, cell, viewport), []);
-    assert.deepEqual(headerViolations({ ...geometry, headerTop: -0.3 }, cell, viewport), [
+    assert.deepEqual(headerViolations(stickyGeometry, stickyCell, stickyViewport), []);
+    assert.deepEqual(headerViolations({ ...stickyGeometry, headerTop: -0.3 }, stickyCell, stickyViewport), [
       'header did not stick',
     ]);
-    assert.deepEqual(headerViolations({ ...geometry, scrollPadding: 16 }, cell, viewport), [
+    assert.deepEqual(headerViolations({ ...stickyGeometry, scrollPadding: 16 }, stickyCell, stickyViewport), [
       'scroll padding differs from the sticky clearance',
     ]);
+  });
+
+  it('requires the requested width, height and text size before judging a sticky header', () => {
+    const wrongMeasurements = [{ width: 639 }, { height: 230 }, { gap: 15, scrollPadding: 92 }];
+    for (const wrong of wrongMeasurements) {
+      assert.deepEqual(headerViolations({ ...stickyGeometry, ...wrong }, stickyCell, stickyViewport), [
+        'did not reach the requested viewport and text size',
+      ]);
+    }
+  });
+
+  it('requires a nonempty header and a scroll before judging sticky clearance', () => {
+    for (const missing of [{ scrollY: 0 }, { headerHeight: 0, scrollPadding: 16 }]) {
+      assert.deepEqual(headerViolations({ ...stickyGeometry, ...missing }, stickyCell, stickyViewport), [
+        'did not scroll past the header',
+      ]);
+    }
+  });
+
+  it('requires a released header to scroll completely out of view and give back its clearance', () => {
+    const viewport = { ...stickyViewport, height: 230, sticky: false };
+    const geometry = {
+      ...stickyGeometry,
+      height: 230,
+      headerTop: -stickyGeometry.headerHeight,
+      scrollPadding: 16,
+    };
+    assert.deepEqual(headerViolations(geometry, stickyCell, viewport), []);
+    assert.deepEqual(
+      headerViolations({ ...geometry, headerTop: geometry.headerTop + 1 }, stickyCell, viewport),
+      ['header still visible'],
+    );
   });
 
   it('compares each header measurement across script modes and allows subpixel rounding', () => {
