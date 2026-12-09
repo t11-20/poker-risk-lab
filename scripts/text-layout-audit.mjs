@@ -1592,6 +1592,8 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     ${LARGE_TEXT_PHONE_CELLS} with hyphenation off, the ones clean there today. Any of the three
     flags replaces both passes with exactly the matrix it names, at one text size.
     A play decision or sampled replay sweep also checks the computed Coach corners at 1440px.
+    Every run also measures four header cells at their own viewports and text sizes, scripts off
+    and hydrated; only --routes narrows them.
 
   Reporting
     --headful             run Chrome with a window, to watch it
