@@ -14,3 +14,12 @@ it('shares the four Home card rows at desktop widths and keeps the links touch-s
     assert.equal(ruleValue(layout, '.prl-home__way-link a', 'min-block-size'), 'var(--prl-target-min)');
   }
 });
+
+it('aligns the wide curriculum figures to the title without laying them out beside narrow text', () => {
+  const wide = styles('learn', '(min-width: 62.5em)');
+  const narrow = styles('learn');
+  const figures = '.prl-learn-page__figures';
+  assert.equal(ruleValue(wide, figures, 'grid-row'), '2 / span 7');
+  assert.equal(ruleValue(wide, figures, 'align-self'), 'start');
+  assert.equal(ruleValue(narrow, figures, 'grid-row'), undefined);
+});

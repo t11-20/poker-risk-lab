@@ -69,9 +69,7 @@
   margin-block-start: var(--prl-space-5);
 }
 
-/* From 1000px the curriculum figures sit beside the opener, which left half the shell empty
-   when stacked. `row-gap: 0` with margins, because `grid-row: 1 / span 8` creates implicit rows and a
-   `row-gap` pays for each of them. The 1000px arithmetic is in `page.css`. */
+/* The figures span implicit rows, so margins space the text without adding gaps to empty tracks. */
 
 @media (min-width: 62.5em) {
   /** Capped at two measures plus the gutter, the widest real arrangement on this page. */
@@ -97,8 +95,8 @@
   /** Level with the title, not the eyebrow, which is a caption on the title. */
   .prl-learn-page__figures {
     grid-column: 2;
-    grid-row: 1 / span 8;
-    align-self: center;
+    grid-row: 2 / span 7;
+    align-self: start;
     /* One column. At three across, 166px cells broke "READING, END TO END" over two lines. */
     grid-template-columns: minmax(0, 1fr);
     gap: var(--prl-space-7);
