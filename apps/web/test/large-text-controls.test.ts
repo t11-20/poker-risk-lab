@@ -192,6 +192,20 @@ describe('a short viewport releases oversized sticky bars', () => {
     assert.equal(evaluateCss('var(--prl-scroll-pad-start)', reduced), 16);
   });
 
+  it('keeps the 77px row sticky at a landscape height of 231px, leaving room for browser bars', () => {
+    const bar = read(
+      '../src/styles/nav.css',
+      '(min-width: 20em)',
+      supportsStickyBudget,
+      '(orientation: landscape)',
+    );
+    const at = (small: number) => viewportLengths(16, bar, { width: 640, small });
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(240)), 77);
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(231)), 77);
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(230)), 0);
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', viewportLengths(32, bar, { small: 500 })), 0);
+  });
+
   it('releases the wrapped 300% phone header on a short viewport and keeps it on a tall one', () => {
     const at = (small: number) => viewportLengths(48, wrappedBudgetNav, { small });
     assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(640)), 0);

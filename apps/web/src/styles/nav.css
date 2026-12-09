@@ -94,7 +94,15 @@
 
 @supports (opacity: sign(1px - 1svh)) {
   :root {
-    --prl-header-sticks: calc(1 - max(0, sign(var(--prl-pillbar-h) - 25svh)));
+    --prl-header-budget: 25svh;
+    --prl-header-sticks: calc(1 - max(0, sign(var(--prl-pillbar-h) - var(--prl-header-budget))));
+  }
+
+  @media (orientation: landscape) {
+    :root {
+      /* A third lets the 77px row stay sticky with the browser toolbar open on a 320px-tall phone. */
+      --prl-header-budget: max(25svh, min(calc(100svh / 3), calc(1.75 * var(--prl-target-min))));
+    }
   }
 
   @media (width < 20em) {
