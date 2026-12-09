@@ -6,16 +6,21 @@
  */
 
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { LEARN_LESSONS } from '../apps/web/src/fixtures/learn-lessons.ts';
+import { LEGEND_PROFILE_FIXTURES } from '../apps/web/src/fixtures/legends.ts';
+import { LAB_SCENARIOS } from '../apps/web/src/fixtures/scenarios.ts';
 import { JOURNEYS } from './ax-tree-audit.mjs';
 import { PAINTED_ROUTES } from './check-contrast.mjs';
 import { nextPaintFrame, PAINT_SAMPLE } from './page-settle.mjs';
 import {
   AGE_GATE_PAGES,
   ageGateSkipLine,
+  auditSideways,
   CONTROLS,
   chromeTarget,
   clippedRects,
@@ -35,6 +40,8 @@ import {
   formatExemption,
   formatFinding,
   frameSides,
+  headerCellsFor,
+  headerViolations,
   injectSheet,
   intersection,
   isRealOverlap,
@@ -53,12 +60,183 @@ import {
   passCoverageFailures,
   ROUTES,
   runFloors,
+  sameHeaderGeometry,
   segmentsCrossingBreaks,
+  sidewaysFailures,
+  sidewaysPlan,
+  sidewaysSkipLine,
   sweepMatrix,
   sweepPasses,
   THEMES,
   WIDTHS,
+  withHeaderSession,
 } from './text-layout-audit.mjs';
+
+describe('header checks', () => {
+  const stickyCell = { scale: 1 };
+  const stickyViewport = { width: 640, height: 231, sticky: true };
+  const stickyGeometry = {
+    width: 640,
+    height: 231,
+    gap: 16,
+    scrollY: 2400,
+    headerHeight: 77,
+    headerTop: 0,
+    glanceBottom: null,
+    scrollPadding: 93,
+  };
+
+  it('reports every omitted cell, even when no header route was requested', () => {
+    const full = headerCellsFor(null);
+    assert.equal(full.included.length, 12);
+    assert.deepEqual(full.skipped, []);
+    assert.deepEqual(
+      full.included.flatMap(({ balanceControl }) => (balanceControl ? [balanceControl] : [])).sort(),
+      ['balance glyph spill', 'balance under-reservation'],
+      'the balance detectors each keep a standing control',
+    );
+    const learn = headerCellsFor(['/learn']);
+    assert.equal(learn.included.length, 11);
+    assert.deepEqual(
+      learn.skipped.map(({ route }) => route),
+      ['/lab/spots/edit?from=fl-same-cards-under-the-gun'],
+    );
+    assert.deepEqual(headerCellsFor(['/terms']), { included: [], skipped: full.included });
+  });
+
+  it('measures the offline units at 300% text where the label wraps and where it fits', () => {
+    const { included } = headerCellsFor(['/learn']);
+    assert.deepEqual(
+      included.filter(({ offline }) => offline),
+      [
+        {
+          route: '/learn',
+          scale: 3,
+          offline: true,
+          viewports: [
+            { width: 320, height: 1100, sticky: true },
+            { width: 342, height: 1100, sticky: true },
+            { width: 360, height: 1100, sticky: true },
+          ],
+        },
+      ],
+    );
+    assert.deepEqual(headerViolations(stickyGeometry, { scale: 1, offline: true }, stickyViewport), [
+      'the units readout did not go offline',
+    ]);
+  });
+
+  it('paints a four-digit balance at 300% text where only the toggle rule stacks it', () => {
+    const narrow = headerCellsFor(null).included.filter(
+      ({ scale, balance, viewports }) =>
+        scale === 3 && balance < 10_000 && viewports.some(({ width, sticky }) => sticky && width < 7.25 * 48),
+    );
+    assert.deepEqual(
+      narrow.flatMap(({ viewports }) => viewports.map(({ width }) => width)),
+      [300, 310],
+    );
+  });
+
+  it('requires both parts of the fixture balance to paint inside the pill', () => {
+    const cell = { ...stickyCell, balance: 99_999 };
+    const balance = { figure: '99,999', word: 'units', spill: 0, squeeze: 0 };
+    assert.deepEqual(headerViolations({ ...stickyGeometry, balance }, cell, stickyViewport), []);
+    for (const absent of [null, { ...balance, figure: '1,000' }, { ...balance, word: '' }]) {
+      assert.deepEqual(headerViolations({ ...stickyGeometry, balance: absent }, cell, stickyViewport), [
+        'the fixture balance did not paint',
+      ]);
+    }
+    assert.deepEqual(
+      headerViolations({ ...stickyGeometry, balance: { ...balance, spill: 0.125 } }, cell, stickyViewport),
+      ['balance glyphs cross the pill border'],
+    );
+    assert.deepEqual(
+      headerViolations({ ...stickyGeometry, balance: { ...balance, squeeze: 0.125 } }, cell, stickyViewport),
+      ['balance pill is narrower than its contents'],
+    );
+  });
+
+  it('reports a hydrated load with no fixture reply even if another load had two', async () => {
+    const events = new EventEmitter();
+    const page = {
+      on(event, handler) {
+        events.on(event, handler);
+        return () => events.off(event, handler);
+      },
+      send: () => Promise.resolve(),
+    };
+    const failures = [];
+    const baseUrl = 'http://localhost:3910';
+    const first = await withHeaderSession(page, { baseUrl, label: 'first load' }, failures, () => {
+      for (const requestId of ['one', 'two']) events.emit('Fetch.requestPaused', { requestId });
+      return [];
+    });
+    assert.equal(first.sessionRequests, 2);
+    assert.deepEqual(failures, []);
+    const second = await withHeaderSession(page, { baseUrl, label: 'second load' }, failures, () => []);
+    assert.equal(second.sessionRequests, 0);
+    assert.deepEqual(failures, ['header: second load: session fixture fulfilled no session requests']);
+    assert.equal(events.listenerCount('Fetch.requestPaused'), 0);
+  });
+
+  it('judges a sticky viewport by the header position and its full clearance', () => {
+    assert.deepEqual(headerViolations(stickyGeometry, stickyCell, stickyViewport), []);
+    assert.deepEqual(headerViolations({ ...stickyGeometry, headerTop: -0.3 }, stickyCell, stickyViewport), [
+      'header did not stick',
+    ]);
+    assert.deepEqual(headerViolations({ ...stickyGeometry, scrollPadding: 16 }, stickyCell, stickyViewport), [
+      'scroll padding differs from the sticky clearance',
+    ]);
+  });
+
+  it('requires the requested width, height and text size before judging a sticky header', () => {
+    const wrongMeasurements = [{ width: 639 }, { height: 230 }, { gap: 15, scrollPadding: 92 }];
+    for (const wrong of wrongMeasurements) {
+      assert.deepEqual(headerViolations({ ...stickyGeometry, ...wrong }, stickyCell, stickyViewport), [
+        'did not reach the requested viewport and text size',
+      ]);
+    }
+  });
+
+  it('requires a nonempty header and a scroll before judging sticky clearance', () => {
+    for (const missing of [{ scrollY: 0 }, { headerHeight: 0, scrollPadding: 16 }]) {
+      assert.deepEqual(headerViolations({ ...stickyGeometry, ...missing }, stickyCell, stickyViewport), [
+        'did not scroll past the header',
+      ]);
+    }
+  });
+
+  it('requires a released header to scroll completely out of view and give back its clearance', () => {
+    const viewport = { ...stickyViewport, height: 230, sticky: false };
+    const geometry = {
+      ...stickyGeometry,
+      height: 230,
+      headerTop: -stickyGeometry.headerHeight,
+      scrollPadding: 16,
+    };
+    assert.deepEqual(headerViolations(geometry, stickyCell, viewport), []);
+    assert.deepEqual(
+      headerViolations({ ...geometry, headerTop: geometry.headerTop + 1 }, stickyCell, viewport),
+      ['header still visible'],
+    );
+  });
+
+  it('compares each header measurement across script modes and allows subpixel rounding', () => {
+    const first = {
+      position: 'sticky',
+      headerHeight: 128.5,
+      headerInset: 0,
+      headerTop: 0,
+      scrollPadding: 168.5,
+    };
+    assert.ok(sameHeaderGeometry(first, { ...first, headerHeight: 128.49 }));
+    assert.ok(!sameHeaderGeometry(first, { ...first, headerHeight: first.headerHeight + 0.3 }));
+    assert.ok(!sameHeaderGeometry(first, { ...first, position: 'static' }));
+    for (const key of ['headerHeight', 'headerInset', 'headerTop', 'scrollPadding']) {
+      assert.ok(!sameHeaderGeometry(first, { ...first, [key]: first[key] + 1 }), key);
+    }
+  });
+});
 
 /** Every finding shape the audit reports. */
 const CHECKS = [
@@ -1288,14 +1466,14 @@ describe('an exemption above a text size, held to the clipper it names', () => {
   });
 });
 
-/** The 100% text pass of the 2026-12-08 sweep without gated age-check servers. */
+/** The 100% text pass of the 2026-12-09 sweep without gated age-check servers. */
 const FULL_UNGATED_RUN = {
-  measurements: 230,
-  measurementsWanted: 230,
-  textBoxes: 44098,
-  detector: { ownBox: 44098, clipTests: 4280, frameTests: 32194, pairs: 36520, breakTests: 224 },
-  routesLoaded: 46,
-  routesWanted: 46,
+  measurements: 250,
+  measurementsWanted: 250,
+  textBoxes: 45504,
+  detector: { ownBox: 45504, clipTests: 4280, frameTests: 32930, pairs: 38032, breakTests: 218 },
+  routesLoaded: 50,
+  routesWanted: 50,
   usedExemptions: new Set(),
 };
 
@@ -1337,7 +1515,7 @@ describe('a sweep of nothing is not a pass', () => {
     ]);
     assert.equal(problems.length, 6, problems.join('\n'));
     assert.match(problems[0], /^100% text pass: only 856 text blocks .*clipping ancestor \(floor 2000 /u);
-    assert.match(problems.join('\n'), /100% text pass: only 1826 pairs .*\(floor 12111 /u);
+    assert.match(problems.join('\n'), /100% text pass: only 1901 pairs .*\(floor 12501 /u);
     // main's fixed floors for the full 100% sweep, before they were scaled.
     const main = { textBoxes: 5000, ownBox: 8000, clipTests: 2000, frameTests: 8000, pairs: 8000 };
     for (const [key, floor] of Object.entries(main)) {
@@ -1384,7 +1562,7 @@ describe('a sweep of nothing is not a pass', () => {
     const problems = coverageFailures({ ...healthy, measurements: 2, textBoxes: 40 });
     assert.equal(problems.length, 2);
     for (const problem of problems) assert.match(problem, /a sweep of nothing is not a pass/u);
-    assert.match(problems[0], /only 2 of 230 page measurement/u);
+    assert.match(problems[0], /only 2 of 250 page measurement/u);
   });
 
   it('refuses a sweep that asked for nothing, or reports no matrix at all [empty subject: verdict]', () => {
@@ -1406,8 +1584,8 @@ describe('a sweep of nothing is not a pass', () => {
     // Twelve rich measurements still have to meet the floor based on the matrix asked for.
     const short = { ...healthy, measurements: 12, textBoxes: 10000 };
     const problems = coverageFailures(short);
-    assert.match(problems[0], /only 12 of 230/u);
-    assert.match(problems[1], /floor 10350 for 230 measurement/u);
+    assert.match(problems[0], /only 12 of 250/u);
+    assert.match(problems[1], /floor 11250 for 250 measurement/u);
   });
 
   it('refuses a run where a detector examined nothing, even with pages measured', () => {
@@ -1446,7 +1624,7 @@ describe('a sweep of nothing is not a pass', () => {
   it('refuses a run where a route never loaded', () => {
     const problems = coverageFailures({ ...healthy, routesLoaded: 30 });
     assert.equal(problems.length, 1);
-    assert.match(problems[0], /16 route\(s\) never loaded/u);
+    assert.match(problems[0], /20 route\(s\) never loaded/u);
   });
 });
 
@@ -1544,6 +1722,22 @@ describe('the scope of the sweep', () => {
     const route = table?.routes.find((route) => route.path === path);
     assert.ok(route, 'the undealt table is missing from the accessibility tree journey');
     assert.ok(!route.cards && !route.interact, 'the undealt table has neither cards nor a decision');
+  });
+
+  it('covers both seated-reader fixture states in the browser gates', () => {
+    const table = JOURNEYS.find(({ key }) => key === 'table');
+    for (const [path, cards] of [
+      ['/play?state=undealt-reader', false],
+      ['/play?state=seated-out', true],
+    ]) {
+      assert.ok(ROUTES.includes(path), `${path} is missing from layout`);
+      assert.ok(LARGE_TEXT_PHONE_ROUTES.includes(path), `${path} is missing at 360px and 200% text`);
+      assert.ok(PAINTED_ROUTES.includes(path), `${path} is missing from painted contrast`);
+      const route = table?.routes.find((entry) => entry.path === path);
+      assert.ok(route, `${path} is missing from the accessibility tree journey`);
+      assert.equal(Boolean(route.cards), cards, `${path} has the wrong card audit`);
+      assert.ok(!route.interact, `${path} has no decision to drive`);
+    }
   });
 
   it('the matrix is every combination, and a narrowed one is smaller', () => {
@@ -1659,36 +1853,36 @@ describe('a run that did not ask for the gated age check', () => {
   it('holds that run to the floors from before those cells existed, not the higher table', () => {
     const passes = sweepPasses(parseArgs([], {}));
     assert.deepEqual(passes[0].floors, {
-      textBoxes: 13798,
-      ownBox: 13798,
+      textBoxes: 14225,
+      ownBox: 14225,
       clipTests: 2000,
-      frameTests: 9947,
-      pairs: 11622,
+      frameTests: 10153,
+      pairs: 12012,
       breakTests: 78,
     });
     assert.deepEqual(passes[1].floors, {
-      textBoxes: 5352,
-      ownBox: 5352,
+      textBoxes: 5507,
+      ownBox: 5507,
       clipTests: 570,
-      frameTests: 3811,
-      pairs: 2157,
+      frameTests: 3877,
+      pairs: 2199,
       breakTests: 76,
     });
     const started = sweepPasses(parseArgs(['--start'], {}));
     assert.deepEqual(started[0].floors, {
-      textBoxes: 14308,
-      ownBox: 14308,
+      textBoxes: 14735,
+      ownBox: 14735,
       clipTests: 2000,
-      frameTests: 10165,
-      pairs: 12111,
+      frameTests: 10371,
+      pairs: 12501,
       breakTests: 84,
     });
     assert.deepEqual(started[1].floors, {
-      textBoxes: 5523,
-      ownBox: 5523,
+      textBoxes: 5678,
+      ownBox: 5678,
       clipTests: 571,
-      frameTests: 3888,
-      pairs: 2221,
+      frameTests: 3954,
+      pairs: 2263,
       breakTests: 82,
     });
     assert.ok(passes[0].floors.pairs < started[0].floors.pairs);
@@ -1697,8 +1891,8 @@ describe('a run that did not ask for the gated age check', () => {
 
   it('scales the floors by the share of gated states the caller named', () => {
     // One state is the misread setting; two are the question and the refusal.
-    assert.equal(runFloors('main', 1).pairs, 11785);
-    assert.equal(runFloors('main', 2).pairs, 11948);
+    assert.equal(runFloors('main', 1).pairs, 12175);
+    assert.equal(runFloors('main', 2).pairs, 12338);
     assert.equal(runFloors('large-text', 1).clipTests, 570);
     assert.equal(runFloors('large-text', 2).breakTests, 80);
     for (const passId of ['main', 'large-text']) {
@@ -1763,14 +1957,14 @@ function originBlank(options) {
   );
 }
 
-// The 200% text pass of the 2026-12-08 sweep without gated age-check servers.
+// The 200% text pass of the 2026-12-09 sweep without gated age-check servers.
 const LARGE_TEXT_RUN = {
-  measurements: 92,
-  measurementsWanted: 92,
-  textBoxes: 17051,
-  detector: { ownBox: 17051, clipTests: 1712, frameTests: 12369, pairs: 6805, breakTests: 200 },
-  routesLoaded: 46,
-  routesWanted: 46,
+  measurements: 100,
+  measurementsWanted: 100,
+  textBoxes: 17559,
+  detector: { ownBox: 17559, clipTests: 1712, frameTests: 12609, pairs: 7438, breakTests: 202 },
+  routesLoaded: 50,
+  routesWanted: 50,
 };
 
 describe('the large-text pass', () => {
@@ -1816,6 +2010,8 @@ describe('the large-text pass', () => {
       '/learn/glossary',
       '/play',
       '/play?state=undealt',
+      '/play?state=undealt-reader',
+      '/play?state=seated-out',
       '/play?state=decision',
       '/play?state=complete',
       '/lab',
@@ -1914,7 +2110,10 @@ describe('the large-text pass', () => {
     const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 0 } };
     const problems = passCoverageFailures(passes, [FULL_UNGATED_RUN, unclipped]);
     assert.equal(problems.length, 1, '4,280 clip tests at 100% must not cover a pass with none');
-    assert.match(problems[0], /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 571 for 92 /u);
+    assert.match(
+      problems[0],
+      /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 571 for 100 /u,
+    );
     assert.deepEqual(passCoverageFailures(passes, [FULL_UNGATED_RUN, LARGE_TEXT_RUN]), []);
   });
 
@@ -1931,9 +2130,9 @@ describe('the large-text pass', () => {
     const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 100 } };
     assert.match(
       coverageFailures(unclipped, floors)[0],
-      /only 100 text blocks .*clipping ancestor \(floor 571 for 92 /u,
+      /only 100 text blocks .*clipping ancestor \(floor 571 for 100 /u,
     );
-    assert.match(coverageFailures(unclipped)[0], /\(floor 368 for 92 /u, 'the same cells, narrowed');
+    assert.match(coverageFailures(unclipped)[0], /\(floor 400 for 100 /u, 'the same cells, narrowed');
   });
 });
 
@@ -2345,5 +2544,154 @@ describe('the lesson whose title has the longest word', () => {
       (c) => c.route === route && c.width === 360 && c.scale === 2,
     );
     assert.ok(cell, `${route} is not in the default sweep at 360px with 200% text`);
+  });
+});
+
+describe('the 300% sideways-scroll pass', () => {
+  it('measures every painted-text route, bundled lesson, scenario and profile at both widths', () => {
+    const plan = sidewaysPlan(parseArgs([]));
+    assert.deepEqual(plan.widths, [360, 390]);
+    assert.equal(plan.scale, 3);
+    for (const route of [
+      ...ROUTES,
+      '/legends/compare',
+      '/legends/hand-review',
+      '/record',
+      '/review/hand-0042',
+      ...LAB_SCENARIOS.map(({ id }) => `/lab/${id}`),
+      ...LEARN_LESSONS.map(({ id }) => `/learn/${id}`),
+      ...LEGEND_PROFILE_FIXTURES.map(({ id }) => `/legends/${id}`),
+    ]) {
+      assert.ok(plan.routes.includes(route), route);
+    }
+    assert.equal(new Set(plan.routes).size, plan.routes.length);
+    assert.equal(plan.measurementsWanted, plan.routes.length * 2);
+    assert.ok(plan.floor >= 100 && plan.measurementsWanted >= plan.floor);
+    assert.deepEqual(sidewaysFailures(plan, plan.measurementsWanted), []);
+    assert.match(sidewaysFailures(plan, plan.measurementsWanted - 1)[0], /sideways-scroll measurements/u);
+  });
+
+  it('fails a default run whose route list shrank below the floor', () => {
+    const shrunk = sidewaysPlan(parseArgs([]), ['/']);
+    assert.equal(shrunk.measurementsWanted, 2);
+    assert.match(sidewaysFailures(shrunk, 2)[0], /only 2 of 100/u);
+  });
+
+  it('holds a narrowed run to its own size', () => {
+    const plan = sidewaysPlan(parseArgs(['--routes', '/learn']));
+    assert.equal(plan.floor, 2);
+    assert.match(sidewaysFailures(plan, 0)[0], /only 0 of 2/u);
+    assert.deepEqual(sidewaysFailures(null, 0), []);
+    assert.equal(sidewaysSkipLine(parseArgs(['--routes', '/learn'])), null);
+  });
+
+  for (const args of [
+    ['--widths', '360'],
+    ['--themes', 'light'],
+    ['--text-scale', '1'],
+    ['--controls-only'],
+    ['--routes', '/age-check?next=/play'],
+  ]) {
+    it(`skips the sweep and names ${args[0]} in the summary`, () => {
+      const options = parseArgs(args);
+      assert.equal(sidewaysPlan(options), null);
+      assert.ok(sidewaysSkipLine(options).startsWith('not measured: 300% sideways-scroll sweep'));
+      assert.ok(sidewaysSkipLine(options).includes(args[0]));
+    });
+  }
+
+  it('records an overflowing page and counts the clean width', async () => {
+    const route = '/lab/rk-counting-the-combos-that-beat-you';
+    const origin = 'http://127.0.0.1:3940';
+    const plan = sidewaysPlan(parseArgs(['--routes', route]));
+    const page = {
+      viewportWidth: 360,
+      goto(url) {
+        assert.equal(url, origin + route);
+      },
+      setTextScale(scale) {
+        assert.equal(scale, 3);
+      },
+      setWidth(width) {
+        this.viewportWidth = width;
+      },
+      waitUntilPainted(width) {
+        assert.equal(width, this.viewportWidth);
+      },
+      evaluate(script) {
+        if (!script.includes('scrollWidth')) return 1;
+        return {
+          scrollWidth: 390,
+          clientWidth: this.viewportWidth,
+          fontSize: 48,
+          heading: 'counting the combos that beat you',
+        };
+      },
+    };
+    const tally = { measurements: 0 };
+    const findings = [];
+    const failures = [];
+    await auditSideways(page, origin, plan, tally, findings, failures);
+    assert.equal(tally.measurements, 2);
+    assert.deepEqual(failures, []);
+    assert.deepEqual(findings, [
+      {
+        check: 'page',
+        route,
+        width: 360,
+        theme: 'light',
+        scale: 3,
+        sel: 'html',
+        text: '',
+        scrollWidth: 390,
+        clientWidth: 360,
+        past: 30,
+      },
+    ]);
+  });
+
+  it('counts a clean page and refuses a missing page, an error page or the wrong text size', async () => {
+    const route = '/lab/flop-flush-draw-price';
+    const plan = sidewaysPlan(parseArgs(['--routes', route]));
+    const cases = [
+      [{}, null],
+      [{ heading: '' }, 'did not render a page heading'],
+      [{ heading: 'page not found' }, 'did not render a page heading'],
+      [{ fontSize: 16 }, 'expected 48px text'],
+      [{ skipScale: true }, 'expected 48px text'],
+    ];
+    for (const [fault, reason] of cases) {
+      let scale = 1;
+      const page = {
+        viewportWidth: 360,
+        goto: () => undefined,
+        setTextScale(value) {
+          if (!fault.skipScale) scale = value;
+        },
+        setWidth(width) {
+          this.viewportWidth = width;
+        },
+        waitUntilPainted: () => undefined,
+        evaluate(script) {
+          if (!script.includes('scrollWidth')) return 1;
+          return {
+            scrollWidth: this.viewportWidth,
+            clientWidth: this.viewportWidth,
+            fontSize: fault.fontSize ?? 16 * scale,
+            heading: fault.heading ?? 'flop flush draw',
+          };
+        },
+      };
+      const tally = { measurements: 0 };
+      const failures = [];
+      await auditSideways(page, 'http://127.0.0.1:3940', plan, tally, [], failures);
+      if (reason === null) {
+        assert.deepEqual([tally.measurements, failures], [2, []], 'a clean page at 300% text is counted');
+        continue;
+      }
+      assert.equal(tally.measurements, 0, JSON.stringify(fault));
+      assert.equal(failures.length, 1, JSON.stringify(fault));
+      assert.match(failures[0], new RegExp(reason, 'u'));
+    }
   });
 });

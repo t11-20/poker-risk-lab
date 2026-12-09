@@ -68,6 +68,14 @@ describe('the wrapped select verdict', () => {
     assert.match(wrappedSelectVerdict({ ...snapshot, ariaHidden: null }, expected), /assistive technology/u);
     assert.match(wrappedSelectVerdict({ ...snapshot, name: '' }, expected), /expected accessible name/u);
   });
+
+  it('names the page that rendered instead of the select', () => {
+    const missing = { missing: true, heading: 'This screen did not load' };
+    assert.equal(
+      wrappedSelectVerdict(missing, expected),
+      'no select on the page, which shows "This screen did not load"',
+    );
+  });
 });
 
 // Not a DOM node, because the matcher also runs stringified in the page.
@@ -300,9 +308,11 @@ describe('every route says what it expects to find', () => {
     }
   });
 
-  it('sweeps the undealt table and checks its fixture disclosure (REGRESSION)', () => {
-    const route = ROUTES.find(({ path }) => path === '/play?state=undealt');
-    assert.equal(route?.extra?.name, 'checkDisclosures');
+  it('sweeps the table fixtures without a reader decision and checks their disclosures (REGRESSION)', () => {
+    for (const state of ['undealt', 'undealt-reader', 'seated-out']) {
+      const route = ROUTES.find(({ path }) => path === `/play?state=${state}`);
+      assert.equal(route?.extra?.name, 'checkDisclosures', state);
+    }
   });
 });
 
@@ -752,18 +762,27 @@ test('the route audit names the busy region and never starts a Tab walk when set
   assert.deepEqual(page.events, ['navigate', 'settle']);
 });
 
-test('the route audit calls every extra in order with the page and route', async () => {
+test('the route audit waits for each extra before continuing', async () => {
   const page = scriptedPage();
   const calls = [];
+  const extra =
+    (name) =>
+    async (...args) => {
+      calls.push([name, 'start', ...args]);
+      await new Promise((resolve) => setImmediate(resolve));
+      calls.push([name, 'finish']);
+    };
   const route = {
     title: 'Fixture',
     path: '/fixture',
-    extra: [(...args) => calls.push(['first', ...args]), (...args) => calls.push(['second', ...args])],
+    extra: [extra('first'), extra('second')],
   };
   await auditRoute(page, route);
   assert.deepEqual(calls, [
-    ['first', page, route],
-    ['second', page, route],
+    ['first', 'start', page, route],
+    ['first', 'finish'],
+    ['second', 'start', page, route],
+    ['second', 'finish'],
   ]);
 });
 

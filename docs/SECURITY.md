@@ -113,6 +113,7 @@ These are the rules a reviewer will actually check.
 ### Hidden information
 
 * **`redactFor()` is the only way state leaves the server.** Never serialise a `HandState`.
+  `LiveTable.viewFor` adds one field to its output: each dealt seat's public `displayName`.
 * Redaction **constructs** a `PlayerView`; it does not delete fields from a clone. Adding a
   field to the client's view is a deliberate two-place change. See ADR 0003.
 * Never log a card, a deck, a salt, or a hole-card array.

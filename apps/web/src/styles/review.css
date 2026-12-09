@@ -422,6 +422,7 @@ span.prl-review-table__cell-label {
  */
 @media (width < 18em) {
   .prl-review-table tbody tr {
+    padding-inline: var(--prl-space-2);
     grid-template-areas: "net" "ending" "board" "when" "pot" "hand";
     grid-template-columns: minmax(0, 1fr);
   }
@@ -436,6 +437,10 @@ span.prl-review-table__cell-label {
   }
 
   a.prl-review-table__link {
+    white-space: normal;
+  }
+
+  .prl-review-net {
     white-space: normal;
   }
 
@@ -478,6 +483,7 @@ span.prl-review-table__cell-label {
 
 .prl-review-summary > li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   align-content: start;
   min-width: 0;
@@ -534,6 +540,7 @@ span.prl-review-table__cell-label {
 
 .prl-timeline__street {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   justify-items: start;
   gap: var(--prl-space-5);
@@ -668,6 +675,7 @@ span.prl-review-table__cell-label {
 
 .prl-replay {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-8);
   margin-block: var(--prl-space-8);
 }
@@ -725,6 +733,7 @@ span.prl-review-table__cell-label {
 /** `metric-md`, because the counter confirms each press and is the loudest thing in the bar. */
 .prl-replay__now {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--prl-space-1);
   min-width: 0;
@@ -821,12 +830,14 @@ span.prl-review-table__cell-label {
  */
 .prl-replay__stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-8);
   animation: prl-replay-step var(--prl-dur-base) var(--prl-ease-material) both;
 }
 
 .prl-replay__table-column {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   min-width: 0;
 }
@@ -882,6 +893,7 @@ span.prl-review-table__cell-label {
 
 .prl-replay__result {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-0);
   margin: 0;
 }
@@ -954,6 +966,7 @@ span.prl-review-table__cell-label {
 
 .prl-verifier {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   padding: var(--prl-space-8);
   border: 1px solid var(--prl-line);
@@ -968,6 +981,7 @@ span.prl-review-table__cell-label {
 
 .prl-verifier__head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--prl-space-3);
   padding-block-end: var(--prl-space-5);
@@ -1026,6 +1040,7 @@ span.prl-review-table__cell-label {
 
 .prl-verifier__cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
 }
 
@@ -1040,6 +1055,7 @@ span.prl-review-table__cell-label {
 
 .prl-verifier__card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--prl-space-2);
 }

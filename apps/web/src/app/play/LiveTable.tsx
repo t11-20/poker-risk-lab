@@ -15,13 +15,14 @@ import {
   formatUnits,
   Panel,
   type TableAction,
+  type TableRoster,
   useChangeWatch,
   useFocusRescue,
   usePrefersReducedMotion,
 } from '@prl/ui';
 import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
-import { TableStage, type TableStageStatus } from '@/components/TableStage.tsx';
+import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach-body.ts';
 import { dealNextState } from '@/lib/deal-next.ts';
 import { sizerFollowDelta, type WatchGeometry, watchDelta } from '@/lib/follow-the-table.ts';
@@ -97,6 +98,25 @@ export function stageStatusOf(
   if (live.table.view === null) return live.table.revision > 0 ? 'undealt' : 'loading';
   if (live.table.betweenHands || live.table.view.street === 'complete') return 'complete';
   return 'ready';
+}
+
+function tableRoster(table: Pick<LiveTableModel['table'], 'room' | 'userId'>): TableRoster | undefined {
+  return table.room === null ? undefined : { room: table.room, viewerId: table.userId };
+}
+
+/** A state frame always carries its room; undealt without one means the client invariant broke. */
+function requiredRoster(roster: TableRoster | undefined): TableRoster {
+  if (roster === undefined) throw new Error('undealt table state arrived without its room');
+  return roster;
+}
+
+export function liveStageShape(
+  status: TableStageStatus,
+  table: Pick<LiveTableModel['table'], 'room' | 'userId'>,
+): TableStageStatusShape {
+  const roster = tableRoster(table);
+  if (status === 'undealt') return { status, roster: requiredRoster(roster) };
+  return roster === undefined ? { status } : { status, roster };
 }
 
 interface ConnectionPanelProps {
@@ -871,7 +891,7 @@ export function LiveTable({
       <ConnectionPanel live={live} inLegendMatch={legendMatch !== undefined} />
 
       <TableStage
-        status={status}
+        {...liveStageShape(status, table)}
         view={tableViewForSeat(table)}
         report={live.report}
         seatNames={live.seatNames}

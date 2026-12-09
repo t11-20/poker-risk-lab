@@ -276,7 +276,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
     // Only the reader's own commit makes `committed` non-null.
     if (committed !== null) {
       // Focus without scrolling, then align the reveal's start. A bare focus call left the heading
-      // under the sticky bar (360x640), and the root `scroll-padding` from `--prl-pillbar-h` clears it.
+      // under the sticky bar (360x640), so it uses the document's `--prl-scroll-pad-start` clearance.
       const reveal = revealRef.current;
       reveal?.focus({ preventScroll: true });
       reveal?.scrollIntoView({ block: 'start' });

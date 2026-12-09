@@ -61,6 +61,7 @@
 .prl-stack {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-stack-gap, var(--prl-space-6));
 }
 
@@ -133,6 +134,7 @@
   --prl-metric-size: var(--prl-type-metric-md);
 
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-2);
   min-width: 0;
@@ -228,6 +230,7 @@
 .prl-panel {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   padding: var(--prl-space-7);
   border: 1px solid var(--prl-line);
@@ -287,6 +290,7 @@
 .prl-panel__body {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   min-width: 0;
 }
@@ -493,6 +497,7 @@
 
 .prl-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   min-width: 0;
 }
@@ -518,10 +523,11 @@
   line-height: var(--prl-leading-snug);
 }
 
-/** Same `--prl-control-*` as `.prl-btn`, so a field and a button share height and radius. */
+/** Shared minimum height and padding let fields and buttons align in a row. */
 .prl-input,
 .prl-select {
   width: 100%;
+  max-inline-size: 100%;
   min-height: var(--prl-control-h);
   padding-block: var(--prl-space-3);
   padding-inline: var(--prl-control-pad-field);
@@ -580,7 +586,7 @@
 }
 
 .prl-select-wrap {
-  /* The 1.5rem end clears the caret by 4px: 2.5rem cut the Lab's half-column defaults at 390 and 200% text. */
+  /* The 1.5rem end clears the caret by 4px and preserves Lab's defaults in half columns at 200% text. */
   --prl-select-wrap-start: var(--prl-control-pad-field);
   --prl-select-wrap-end: var(--prl-space-8);
 
@@ -854,6 +860,7 @@
 .prl-seat__disc {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   flex: 0 0 auto;
   inline-size: var(--prl-space-11);
@@ -863,6 +870,7 @@
 /** The chair number. `aria-hidden` in the markup: the plate already names the seat. */
 .prl-seat__avatar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   inline-size: 100%;
   block-size: 100%;
@@ -876,12 +884,18 @@
   line-height: 1;
 }
 
+.prl-seat--free .prl-seat__avatar {
+  border-style: dashed;
+  background-color: var(--prl-surface-page);
+}
+
 /**
  * Name, the stack in the text ink, then the one status line. The position is in the plate and
  * visually hidden: a reader still hears it, and the disc already shows the chair.
  */
 .prl-seat__plate {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 0;
   min-inline-size: min(100%, calc(var(--prl-space-16) - var(--prl-space-6)));
@@ -1055,6 +1069,7 @@ p.prl-seat__status {
 
 .prl-pot {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--prl-space-4);
   padding: var(--prl-space-6) var(--prl-space-7);
@@ -1066,6 +1081,7 @@ p.prl-seat__status {
 
 .prl-pot__sides {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   margin: 0;
   padding: 0;
@@ -1458,6 +1474,11 @@ p.prl-seat__status {
   );
 }
 
+.prl-radar__label.prl-index {
+  /* Two digits at 48px collide on adjacent axes; 24px is still twice the default label size. */
+  font-size: min(var(--prl-type-label-sm), 24px);
+}
+
 /* Progressive disclosure. Native `<details>`. In the Coach the equity, pot odds, suggestion
    and assumptions are never collapsible. */
 
@@ -1503,6 +1524,7 @@ p.prl-seat__status {
 
 .prl-disclose__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   padding-block: var(--prl-space-5) var(--prl-space-6);
 }
@@ -1554,6 +1576,7 @@ p.prl-seat__status {
  */
 .prl-empty {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: calc(var(--prl-measure) + 2 * var(--prl-space-9));
   justify-items: start;
   gap: var(--prl-space-4);
@@ -1587,6 +1610,7 @@ p.prl-seat__status {
 /* Capped like `.prl-callout`. On `/play` it drew a 1360px band with text in its left half. */
 .prl-error {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: calc(var(--prl-measure) + 2 * var(--prl-space-6));
   gap: var(--prl-space-4);
   padding: var(--prl-space-6);
@@ -1765,11 +1789,13 @@ p.prl-seat__status {
   container-type: inline-size;
   container-name: prl-table;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
 }
 
 .prl-table__header {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
 }
 
@@ -1959,6 +1985,10 @@ p.prl-seat__status {
   text-align: center;
 }
 
+.prl-table__centre--undealt {
+  grid-template: none / minmax(0, 1fr);
+}
+
 /** A rail-coloured pill, so the felt ink stays legible in both themes. The chip is on the metric. */
 .prl-table__centre .prl-pot {
   grid-area: pot;
@@ -2024,6 +2054,10 @@ p.prl-seat__status {
 .prl-table__centre .prl-metric__value,
 .prl-table__centre .prl-pot__side-amount {
   color: var(--prl-felt-ink);
+}
+
+.prl-table__centre .prl-pot {
+  max-inline-size: 100%;
 }
 
 /** The main pot's note has a line of its own, under the figure it qualifies. */
@@ -2374,6 +2408,7 @@ p.prl-seat__status {
 
 .prl-action-bar__price-item {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-1);
 }
 
@@ -2446,6 +2481,7 @@ p.prl-seat__status {
   position: relative;
   isolation: isolate;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   gap: var(--prl-space-1);
   flex: 1 1 var(--prl-space-15);
@@ -2637,6 +2673,7 @@ p.prl-seat__status {
   inset-block-start: calc(-1 * var(--prl-preset-row-gap));
   inset-inline-end: calc(-1 * var(--prl-preset-column-gap));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   width: var(--prl-preset-mark-size);
   height: var(--prl-preset-mark-size);
@@ -2694,6 +2731,7 @@ p.prl-seat__status {
 /** `max-width: none`. Held to `--prl-measure` it wrapped, costing 20px of table. */
 .prl-action-bar__note {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   margin: 0;
   max-width: none;
@@ -2739,6 +2777,7 @@ p.prl-seat__status {
 
 .prl-action-help__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   margin: 0;
   padding: 0 0 var(--prl-space-5);
@@ -2754,6 +2793,7 @@ p.prl-seat__status {
 /** Always visible: equity with method, pot odds, the suggestion and the assumptions. */
 .prl-coach {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-7);
   padding: var(--prl-space-7);
   border: var(--prl-hairline);
@@ -2763,6 +2803,7 @@ p.prl-seat__status {
 
 .prl-coach__header {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
 }
 
@@ -2829,6 +2870,7 @@ p.prl-seat__status {
 
 .prl-coach__section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-5);
   min-width: 0;
@@ -2873,6 +2915,7 @@ p.prl-seat__status {
 /** Deliberately no `.prl-coach__always` hook, which a future stylesheet could hide. */
 .prl-coach__disclosures {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   border-block-end: var(--prl-hairline);
 }
 
@@ -2885,6 +2928,7 @@ p.prl-seat__status {
 
 .prl-coach__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   margin: 0;
   padding-inline-start: var(--prl-space-7);
@@ -2895,6 +2939,7 @@ p.prl-seat__status {
 
 .prl-outs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
 }
 
@@ -2911,6 +2956,7 @@ p.prl-seat__status {
 
 .prl-outs__bucket {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   padding: var(--prl-space-5);
   border: var(--prl-hairline);
@@ -2987,6 +3033,7 @@ p.prl-seat__status {
 
 .prl-outs__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-3);
 }
@@ -3105,6 +3152,7 @@ td.prl-candidates__ev,
 /** A plain box, never a highlight. The markup never calls a suggestion correct or optimal. */
 .prl-suggestion {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
   border: 1px solid var(--prl-line-strong);
@@ -3171,6 +3219,7 @@ td.prl-candidates__ev,
 
 .prl-suggestion__changes {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   margin: 0;
   padding-inline-start: var(--prl-space-7);
@@ -3187,6 +3236,7 @@ td.prl-candidates__ev,
 
 .prl-equity-bar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   min-width: 0;
 }
@@ -3220,6 +3270,7 @@ td.prl-candidates__ev,
 /** A secondary encoding. The numbers are always present as text, never only in a tooltip. */
 .prl-equity-bar__readout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   margin: 0;
   font-size: var(--prl-type-body-sm);
@@ -3288,6 +3339,7 @@ td.prl-candidates__ev,
 
 .prl-stat {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-3);
   padding: var(--prl-space-5) var(--prl-space-6);
@@ -3299,6 +3351,7 @@ td.prl-candidates__ev,
 /** One `<dl>` per tile, so label and value are announced as one item. */
 .prl-stat__pair {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   margin: 0;
 }
@@ -3364,6 +3417,7 @@ td.prl-candidates__ev,
  */
 .prl-callout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: calc(var(--prl-measure) + 2 * var(--prl-space-6));
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
@@ -3430,6 +3484,7 @@ td.prl-candidates__ev,
    drew a 1,206px box round text the measure stops at about 480px. */
 .prl-formula {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: calc(var(--prl-measure) + 2 * var(--prl-space-6));
   gap: var(--prl-space-3);
   margin: 0;
@@ -3485,6 +3540,7 @@ td.prl-candidates__ev,
 /** Never collapsible. A number whose assumptions are a click away is presented as fact. */
 .prl-assumptions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: calc(var(--prl-measure) + 2 * var(--prl-space-6));
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
@@ -3511,6 +3567,7 @@ td.prl-candidates__ev,
    prose around it: at 1.3 the list read cramped beside 1.5. */
 .prl-assumptions__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   margin: 0;
   padding-inline-start: 0;
@@ -3531,6 +3588,7 @@ td.prl-candidates__ev,
 
 .prl-uncertainty {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: calc(var(--prl-measure) + 2 * var(--prl-space-6));
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
@@ -3567,6 +3625,7 @@ td.prl-candidates__ev,
 
 .prl-uncertainty__limitations {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   margin: 0;
   padding-inline-start: var(--prl-space-7);
@@ -3739,6 +3798,117 @@ td.prl-candidates__ev,
   color: var(--prl-text-secondary);
   font-size: var(--prl-type-body-sm);
   line-height: var(--prl-leading-snug);
+}
+
+/* A run of card names can fill a narrow column even at 200% on a 320px phone. */
+@media (width <= 10em) {
+  .prl-card-text {
+    white-space: normal;
+  }
+
+  .prl-card-text__card {
+    white-space: nowrap;
+  }
+}
+
+/* Above the 10em block, which also matches a 300% phone and must win with its 12px cap. */
+@media (width < 20em) {
+  .prl-chip {
+    padding-inline: var(--prl-space-3);
+  }
+}
+
+/* Even the phone padding leaves room for only a few glyphs below 10em, so cap the physical inset. */
+@media (width < 10em) {
+  .prl-btn,
+  .prl-btn--md,
+  .prl-btn--lg {
+    display: block;
+    padding-inline: 32px;
+    text-align: center;
+  }
+
+  .prl-chip {
+    padding-inline: 12px;
+  }
+
+  .prl-badge {
+    white-space: normal;
+  }
+
+  .prl-panel,
+  .prl-callout,
+  .prl-formula,
+  .prl-assumptions,
+  .prl-empty,
+  .prl-coach,
+  .prl-coach__section,
+  .prl-suggestion,
+  .prl-uncertainty,
+  .prl-stat,
+  .prl-action-bar,
+  .prl-sizer {
+    padding-inline: 12px;
+  }
+
+  .prl-coach__list,
+  .prl-suggestion__changes,
+  .prl-uncertainty__limitations {
+    padding-inline-start: 24px;
+  }
+
+  /* At 300% the rail's rem width is 42px; 64px is the inset the same arithmetic has at 200%. */
+  .prl-table__field {
+    --prl-felt-inner: 64px;
+  }
+
+  .prl-table__centre .prl-pot:has(.prl-pot__sides) {
+    padding-inline: 32px;
+  }
+
+  /* The index, amount and seats cannot share a row once the amount itself fills a phone. */
+  .prl-pot__side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prl-pot__side-seats {
+    grid-column: 1;
+  }
+
+  .prl-pot__side-amount {
+    white-space: normal;
+  }
+
+  /* Card faces are graphics: 64px is their small-card width at 200%, and larger faces overflow the row. */
+  .prl-card--sm {
+    --prl-card-w: 64px;
+  }
+
+  .prl-hand-glance,
+  .prl-hand-glance__hand,
+  .prl-hand-glance__now,
+  .prl-hand-glance__cards {
+    min-inline-size: 0;
+  }
+
+  /* Inline-flex atoms otherwise hold a long word to the leftover after a glyph or edge. */
+  .prl-chip,
+  .prl-callout__marker {
+    display: inline-block;
+  }
+
+  .prl-chip__glyph {
+    margin-inline-end: var(--prl-space-2);
+  }
+
+  .prl-callout__marker > [aria-hidden="true"] {
+    margin-inline-end: var(--prl-space-3);
+  }
+
+  /* Grouped figures may emergency-break; an unbroken nine-digit count is wider than a 300% phone. */
+  .prl-metric__value {
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Forced colors. Fills go and every border is CanvasText. Each rule restates a lost state. */

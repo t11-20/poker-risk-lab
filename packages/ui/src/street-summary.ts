@@ -72,7 +72,10 @@ export function streetSummary(
     const allIn = lastOf.get(entry.seat) === entry && seat?.status === 'allIn';
     const words = actionWords(entry, after, allIn);
     if (words === '') continue;
-    const who = seat?.isSelf === true ? 'You' : (seatNames[entry.seat] ?? `Seat ${String(entry.seat + 1)}`);
+    const who =
+      seat?.isSelf === true
+        ? 'You'
+        : (seat?.displayName ?? seatNames[entry.seat] ?? `Seat ${String(entry.seat + 1)}`);
     phrases.push(`${who} ${words}`);
   }
   if (phrases.length === 0) return null;

@@ -15,6 +15,7 @@ import type {
   SeatIndex,
   SeatShowdown,
 } from '@prl/poker-engine';
+import { seatLabel } from './seat-label.ts';
 
 export type NameOf = (seat: SeatIndex) => string;
 
@@ -25,9 +26,11 @@ export function amount(value: number): string {
   return GROUPED.format(value);
 }
 
-/** A name lookup over the dealt roster, falling back to the seat's one-based number. */
+export { seatLabel };
+
+/** A name lookup over the dealt roster, falling back to the seat's label. */
 export function namesFrom(names: ReadonlyMap<SeatIndex, string>): NameOf {
-  return (seat) => names.get(seat) ?? `Seat ${String(seat + 1)}`;
+  return (seat) => names.get(seat) ?? seatLabel(seat);
 }
 
 const FORCED_BET: Readonly<Record<ForcedBet['kind'], string>> = {

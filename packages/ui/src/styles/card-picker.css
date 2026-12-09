@@ -287,3 +287,31 @@
     border-color: Highlight;
   }
 }
+
+/* Card faces are graphics; at 300% text their rem width otherwise outgrows the four-column deck. */
+@media (width < 10em) {
+  .prl-picker__card {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0;
+  }
+
+  /* A wrapping label needs its own line so it cannot cover the card's rank. */
+  .prl-picker__card[aria-disabled="true"] {
+    grid-template-areas:
+      "face"
+      "used";
+  }
+
+  .prl-picker__card .prl-card {
+    --prl-card-w: 64px;
+  }
+
+  .prl-picker__used {
+    grid-area: used;
+    max-inline-size: 100%;
+    padding-inline: 0;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

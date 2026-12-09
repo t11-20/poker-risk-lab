@@ -36,6 +36,7 @@
 .prl-legend-page {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-11);
   width: var(--prl-container);
   margin-inline: auto;
@@ -54,6 +55,7 @@
 .prl-legend-head {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   padding-block: var(--prl-space-11) var(--prl-space-8);
   border-block-end: var(--prl-hairline-strong);
@@ -153,6 +155,7 @@
 .prl-legend-section {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-7);
 }
 
@@ -167,6 +170,7 @@
  */
 .prl-legend-quick {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   padding: var(--prl-space-8);
   border: 1px solid var(--prl-line);
@@ -220,6 +224,7 @@
 /** No wider than its capped prose, its padding and its border; one item filled 550px of a 1,248px box. */
 .prl-legend-disclaimers {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   max-inline-size: calc(var(--prl-measure) + 2 * (var(--prl-space-7) + 1px));
   padding: var(--prl-space-6) var(--prl-space-7);
@@ -243,6 +248,7 @@
 
 .prl-legend-disclaimers__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   margin: 0;
   padding: 0;
@@ -329,6 +335,7 @@
 
 .prl-legend-identity__names {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-2);
   min-width: 0;
@@ -410,6 +417,7 @@
 /** A panel with a full hairline, so adjacent cards do not run together in dark. */
 .prl-legend-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-6);
   padding: var(--prl-space-8);
@@ -501,6 +509,7 @@
 /** The profile's radar and the key to its 01-16 markers, under it and from 900px beside it. */
 .prl-legend-glance {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: var(--prl-space-8) var(--prl-space-11);
 }
@@ -513,6 +522,7 @@
 
 .prl-legend-key {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   max-inline-size: var(--prl-legend-card-min);
   margin: 0;
@@ -559,6 +569,7 @@
 /** Three short bullet sections, stacked until each column holds a readable line, three-up from 1280px. */
 .prl-legend-trio {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--prl-space-11) var(--prl-space-10);
 }
@@ -566,6 +577,7 @@
 /** A list and its closing note, one grid item so the section keeps two rows. Gap as `.prl-legend-section`. */
 .prl-legend-trio__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-7);
 }
@@ -595,6 +607,7 @@
 
 .prl-legend-traits {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   margin: 0;
   padding: 0;
@@ -603,6 +616,7 @@
 
 .prl-legend-traits__row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   margin: 0;
   padding-block-end: var(--prl-space-6);
@@ -681,6 +695,7 @@
 
 .prl-legend-dist {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   max-inline-size: var(--prl-measure);
 }
@@ -717,6 +732,7 @@
 
 .prl-legend-dist__legend {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   margin: 0;
 }
@@ -773,6 +789,7 @@
 .prl-legend-difficulty {
   container: prl-legend-difficulty / inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   padding: var(--prl-space-8);
   border: 1px solid var(--prl-line);
@@ -806,7 +823,7 @@
 .prl-legend-difficulty__option {
   display: grid;
   gap: var(--prl-space-4);
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   min-height: var(--prl-target-min);
   padding: var(--prl-space-6);
@@ -1033,6 +1050,7 @@
 /** A labelled divider, not a gap, because the separation is the teaching point. */
 .prl-legend-outcome__wall {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   gap: var(--prl-space-4);
   grid-area: wall;
@@ -1061,12 +1079,14 @@
 /** A stack, not `.prl-legend-page`, because the host route owns the page grid. */
 .prl-legend-review {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-9);
 }
 
 .prl-legend-decisions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-9);
   margin: 0;
   padding: 0;
@@ -1075,6 +1095,7 @@
 
 .prl-legend-decision {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-6);
   padding: var(--prl-space-8);
@@ -1110,6 +1131,7 @@
 
 .prl-legend-action {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
@@ -1221,6 +1243,7 @@
 
 .prl-legend-column {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-6);
   padding: var(--prl-space-8);
@@ -1284,6 +1307,7 @@
 
 .prl-legend-contrast__group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-5);
   padding: var(--prl-space-7);
@@ -1366,6 +1390,18 @@
   .prl-legend-picker__option {
     gap: var(--prl-space-3);
     padding-inline: var(--prl-space-4);
+  }
+}
+
+@media (width < 10em) {
+  /* The contrast headings need most of the track once a single name spans nearly 300px. */
+  .prl-legend-contrast__group {
+    padding-inline: 16px;
+  }
+
+  /* "Fundamentals" alone is wider than a 300% phone's column; only `anywhere` lowers min-content. */
+  .prl-legend-picker__option {
+    overflow-wrap: anywhere;
   }
 }
 

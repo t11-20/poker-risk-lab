@@ -7,7 +7,15 @@
 import { scenarios } from '@prl/content';
 import type { ScenarioResponse } from '@prl/contracts';
 import { scenarioFixture } from '../fixtures/scenarios.ts';
-import { API_PATHS, isApiUnavailable, isMissingResource, type SafeResult } from './api.ts';
+import { API_PATHS, isApiUnavailable, isMissingResource, isRateLimited, type SafeResult } from './api.ts';
+
+/**
+ * Whether the Lab index serves its bundled list instead of the error boundary. A 429 counts, because
+ * the list is still worth reading while the service says wait; a 404, auth failure or 500 does not.
+ */
+export function listFallsBackToBundle(error: unknown): boolean {
+  return isApiUnavailable(error) || isRateLimited(error);
+}
 
 export interface ScenarioTitle {
   readonly id: string;

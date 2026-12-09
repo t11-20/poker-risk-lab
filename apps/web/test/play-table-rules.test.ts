@@ -45,6 +45,13 @@ describe('the Coach rail from 900px', () => {
 
   const REPORT_RAIL = '.prl-play__coach:has(> .prl-play__coach-body > .prl-coach)';
 
+  it('gives the Coach scroller the header clearance used for content and focus', () => {
+    const rail = atRuleBodies(css, RAIL);
+    assert.equal(value(css, '.prl-play', '--prl-play-sticky-top'), 'var(--prl-scroll-pad-start)');
+    assert.equal(value(rail, '.prl-play__coach', 'inset-block-start'), 'var(--prl-play-sticky-top)');
+    assert.match(value(rail, '.prl-play__coach', 'max-block-size') ?? '', /var\(--prl-play-sticky-top\)/u);
+  });
+
   it('frames the scroller that holds the report, so a clipped rail still has a bottom edge', () => {
     // The border was on the card inside the scroller, so at 1440x900 the rail ended mid-sentence.
     const rail = atRuleBodies(css, RAIL);

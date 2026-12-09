@@ -215,8 +215,11 @@ export default function TermsPage(): ReactElement {
             <strong>This software cannot take money, and it cannot tell whether you paid.</strong> Nothing in
             it can charge a card, and there is no column anywhere in its database that could hold an amount, a
             currency or a price — not empty ones: no such columns exist, which is something you can check for
-            yourself by reading the migrations in <code>db/migrations</code>. A test in the repository fails
-            the build if one is added.
+            yourself by reading the migrations in{' '}
+            <code>
+              <BreakableText>db/migrations</BreakableText>
+            </code>
+            . A test in the repository fails the build if one is added.
           </p>
           <p>
             What it can record is that whoever operates this instance <em>enrolled</em> you: a place in a

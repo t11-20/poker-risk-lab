@@ -32,7 +32,9 @@ import {
   type StyleWithVars,
   streetSummary,
   type TableAction,
+  type TableRoster,
   type TurnClock,
+  UndealtTable,
   useFocusRescue,
 } from '@prl/ui';
 import Link from 'next/link';
@@ -76,8 +78,7 @@ export interface TableSubmission {
   readonly message: string;
 }
 
-export interface TableStageProps {
-  readonly status: TableStageStatus;
+interface TableStagePropsBase {
   readonly view: PlayerView | null;
   readonly report: CoachReport | null;
   readonly turn?: TurnClock | null;
@@ -116,6 +117,13 @@ export interface TableStageProps {
   readonly idleAction?: ReactNode;
 }
 
+/** `undealt` draws the room itself, so it cannot be typed without the roster it draws. */
+export type TableStageStatusShape =
+  | { readonly status: 'undealt'; readonly roster: TableRoster }
+  | { readonly status: Exclude<TableStageStatus, 'undealt'>; readonly roster?: TableRoster };
+
+export type TableStageProps = TableStagePropsBase & TableStageStatusShape;
+
 /** Skeletons at the real content's dimensions, so nothing reflows when the data lands. */
 function StageSkeleton(): ReactElement {
   return (
@@ -127,8 +135,7 @@ function StageSkeleton(): ReactElement {
   );
 }
 
-/** The table before anybody asked for one. An empty state, not a skeleton, since nothing is loading. */
-function IdleTable({
+function IdleCopy({
   message,
   undealt,
 }: {
@@ -136,19 +143,40 @@ function IdleTable({
   readonly undealt: boolean;
 }): ReactElement {
   return (
+    <div className="prl-play__idle-text">
+      <p className="prl-play__idle-title">{undealt ? 'No hand in progress' : 'No table yet'}</p>
+      <p>{message ?? (undealt ? 'No hand is in progress.' : 'Nothing has been dealt yet.')}</p>
+    </div>
+  );
+}
+
+/** The table before anybody asked for one. An empty state, not a skeleton, since nothing is loading. */
+function IdleTable({ message }: { readonly message: string | undefined }): ReactElement {
+  return (
     <div className="prl-play__idle">
       <div aria-hidden="true" className="prl-play__idle-table">
         {IDLE_SEATS.map((seat) => (
           <span className="prl-play__idle-seat" data-seat={seat} key={seat}>
-            {seat === 'you' && !undealt ? 'You' : null}
+            {seat === 'you' ? 'You' : null}
           </span>
         ))}
       </div>
-      <div className="prl-play__idle-text">
-        <p className="prl-play__idle-title">{undealt ? 'No hand in progress' : 'No table yet'}</p>
-        <p>{message ?? (undealt ? 'No hand is in progress.' : 'Nothing has been dealt yet.')}</p>
-      </div>
+      <IdleCopy message={message} undealt={false} />
     </div>
+  );
+}
+
+function UndealtIdleTable({
+  message,
+  roster,
+}: {
+  readonly message: string | undefined;
+  readonly roster: TableRoster;
+}): ReactElement {
+  return (
+    <UndealtTable roster={roster}>
+      <IdleCopy message={message} undealt />
+    </UndealtTable>
   );
 }
 
@@ -251,8 +279,7 @@ function StreetLine({
   );
 }
 
-interface TableRegionProps {
-  readonly status: TableStageStatus;
+interface TableRegionPropsBase {
   readonly view: PlayerView | null;
   readonly turn: TurnClock | null;
   readonly seatNames: Readonly<Record<number, string>> | undefined;
@@ -266,11 +293,13 @@ interface TableRegionProps {
   readonly reviewHref: string | undefined;
 }
 
+type TableRegionProps = TableRegionPropsBase & TableStageStatusShape;
+
 /** The table, or the empty state, the skeleton or the error that stands in for it. Exactly one. */
 function TableRegion(props: TableRegionProps): ReactElement {
-  const { status, view, turn, seatNames, highlightedCards, highlightLabel, netBySeat } = props;
+  const { view, turn, seatNames, highlightedCards, highlightLabel, netBySeat } = props;
   const { announcement, summary, errorMessage, idleMessage, reviewHref } = props;
-  const hasSummary = status === 'complete' && summary !== undefined && summary.length > 0;
+  const hasSummary = props.status === 'complete' && summary !== undefined && summary.length > 0;
 
   return (
     <div className="prl-play__table">
@@ -282,16 +311,15 @@ function TableRegion(props: TableRegionProps): ReactElement {
         {announcement}
       </div>
 
-      {status === 'idle' || status === 'undealt' ? (
-        <IdleTable message={idleMessage} undealt={status === 'undealt'} />
-      ) : null}
-      {status === 'loading' ? <StageSkeleton /> : null}
+      {props.status === 'idle' ? <IdleTable message={idleMessage} /> : null}
+      {props.status === 'undealt' ? <UndealtIdleTable message={idleMessage} roster={props.roster} /> : null}
+      {props.status === 'loading' ? <StageSkeleton /> : null}
 
       {/*
         `role="alert"` fires on insertion, so the node is mounted only in the error state (WCAG 2.2 SC
         4.1.3). `statusSentence` in `LiveTable.tsx` must not contradict it with "Ready to connect."
       */}
-      {status === 'error' ? (
+      {props.status === 'error' ? (
         <div className="prl-error" role="alert">
           <p className="prl-error__title">
             <span aria-hidden="true">{'▲ '}</span>
@@ -301,10 +329,11 @@ function TableRegion(props: TableRegionProps): ReactElement {
         </div>
       ) : null}
 
-      {view === null || status === 'loading' || status === 'idle' ? null : (
+      {view === null || props.status === 'loading' || props.status === 'idle' ? null : (
         <PokerTable
           view={view}
           {...(seatNames === undefined ? {} : { seatNames })}
+          {...(props.roster === undefined ? {} : { roster: props.roster })}
           {...(highlightedCards === undefined ? {} : { highlightedCards })}
           {...(highlightLabel === undefined ? {} : { highlightLabel })}
           {...(netBySeat === undefined ? {} : { netBySeat })}
@@ -774,12 +803,15 @@ export function TableStage(props: TableStageProps): ReactElement {
    */
   const spoken =
     pressed === null ? (announcement ?? '') : `${spokenDecision(pressed.action)} ${announcement ?? ''}`;
-
   return (
     <div className="prl-play__stage" data-state={status}>
       <div className="prl-play__main">
         <TableRegion
-          status={status}
+          {...(props.status === 'undealt'
+            ? { status: props.status, roster: props.roster }
+            : props.roster === undefined
+              ? { status: props.status }
+              : { status: props.status, roster: props.roster })}
           view={view}
           turn={turn}
           seatNames={seatNames}

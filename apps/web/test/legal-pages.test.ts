@@ -1,8 +1,7 @@
 /**
  * The three legal documents. Each clause needing counsel carries the marker, the register, the pages
  * and the review document cannot drift apart, and every table `db/migrations` creates is named on
- * `/privacy`. Assertions are over source text, because `apps/web` tests run under `node --test` with no
- * DOM and no JSX transform.
+ * `/privacy`. The tripwires inspect source text. A render test checks the wording readers see.
  */
 
 import assert from 'node:assert/strict';
@@ -10,6 +9,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import type { ReactElement } from 'react';
 import { AGE_GATE_PATH, readAgeGateConfig } from '../src/lib/age-gate.ts';
 import {
   COUNSEL_CLAUSE_IDS,
@@ -26,6 +26,7 @@ import {
 } from '../src/lib/legal-config.ts';
 import { blankDraft, blankOpponent } from '../src/lib/spot.ts';
 import { serialiseLibrary } from '../src/lib/spot-storage.ts';
+import { importPage, markup } from './page-render.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(HERE, '..', 'src');
@@ -48,6 +49,20 @@ const PAGES: Readonly<Record<LegalPageKey, readonly string[]>> = {
 const PAGE_KEYS = Object.keys(PAGES) as readonly LegalPageKey[];
 
 const REVIEW_DOC = readFileSync(join(REPO, 'docs', 'production', 'legal-review-requirements.md'), 'utf8');
+
+it('renders the migration sentence with the exact path and punctuation', async () => {
+  const { default: TermsPage } = await importPage<{ default: () => ReactElement }>(
+    '../src/app/terms/page.tsx',
+  );
+  const html = markup(TermsPage());
+  assert.ok(html.includes('<code>db/migrations</code>'));
+  const text = flat(html.replace(/<[^>]+>/gu, ''));
+  assert.ok(
+    text.includes(
+      'reading the migrations in db/migrations. A test in the repository fails the build if one is added.',
+    ),
+  );
+});
 
 /** Matches the exact key, so a typo in a clause id is a failure rather than a near miss. */
 function rendersClause(source: string, id: CounselClauseId): boolean {
