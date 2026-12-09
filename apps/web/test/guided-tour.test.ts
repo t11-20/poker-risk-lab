@@ -15,6 +15,7 @@ import {
   opensByItself,
   readTourDismissal,
   rememberTourDismissal,
+  TOUR_COMPACT_QUERY,
   TOUR_DISMISSED_KEY,
   TOUR_FIRST_VISIT_PATH,
   TOUR_INSET_PROPERTY,
@@ -324,6 +325,20 @@ const ruleOf = (css: string, selector: string): string => {
 };
 
 describe('the panel moves nothing and traps nothing (read from the source)', () => {
+  it('starts compact when the first visit is narrow or short', () => {
+    assert.equal(TOUR_COMPACT_QUERY, '(width < 40em), (height < 32em)');
+    assert.match(PANEL, /matchMedia\(TOUR_COMPACT_QUERY\)/u);
+  });
+
+  it('shows a bottom cue on either scroller only while there are steps below it', () => {
+    for (const scroller of ['.prl-tour', '.prl-tour__body']) {
+      assert.ok(CSS.includes(`${scroller}[data-scroll-cue]::after`), `missing cue on ${scroller}`);
+    }
+    assert.match(CSS, /position: sticky;\s*inset-block-end: 0;/u);
+    assert.match(PANEL, /scroller\.scrollHeight > scroller\.clientHeight \+ scroller\.scrollTop \+ 1/u);
+    assert.match(PANEL, /addEventListener\('scroll', measureCue/u);
+  });
+
   it('is fixed to the bottom of the window, out of the flow, so opening it shifts nothing', () => {
     const rule = panelRule(CSS);
     assert.ok(rule.length > 0, 'no .prl-tour rule was read');
@@ -353,7 +368,10 @@ describe('the panel moves nothing and traps nothing (read from the source)', () 
     );
     assert.match(PANEL, /root\.style\.setProperty\(TOUR_INSET_PROPERTY, /u);
     assert.match(PANEL, /new ResizeObserver\(measure\)/u);
-    assert.match(PANEL, /root\.style\.removeProperty\(TOUR_INSET_PROPERTY\);\n {4}\};\n {2}\}, \[open\]\);/u);
+    assert.match(
+      PANEL,
+      /root\.style\.removeProperty\(TOUR_INSET_PROPERTY\);\n {4}\};\n {2}\}, \[open, stepsExpanded\]\);/u,
+    );
   });
 
   it('in a window short of text lines scrolls as a whole, and in a very short one goes back in flow', () => {

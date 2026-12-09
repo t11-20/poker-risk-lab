@@ -15,11 +15,10 @@ export const TOUR_DISMISSED_KEY = 'prl.tour.dismissed';
 export const TOUR_FIRST_VISIT_PATH = '/lab';
 
 /**
- * A first visit below this width opens compact. The five steps are 462px at 390px, more than half
- * of a phone's window. Read once, where the open is dispatched, and kept until the guide closes: a
- * rotation must not unmount the control that has focus.
+ * The full guide can cover half the window on a phone or at large text. Read once so resizing does
+ * not unmount the control that has focus.
  */
-export const TOUR_COMPACT_QUERY = '(width < 40em)';
+export const TOUR_COMPACT_QUERY = '(width < 40em), (height < 32em)';
 
 /** The open panel's height above the window's bottom edge, set on the root and read by tour.css. */
 export const TOUR_INSET_PROPERTY = '--prl-tour-inset';

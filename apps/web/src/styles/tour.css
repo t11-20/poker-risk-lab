@@ -122,6 +122,30 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   overscroll-behavior-block: contain;
 }
 
+.prl-tour[data-scroll-cue],
+.prl-tour__body[data-scroll-cue] {
+  scroll-padding-block-end: var(--prl-space-7);
+}
+
+/* The cue takes no layout space, so reaching the end can remove it without changing scroll height. */
+.prl-tour[data-scroll-cue]::after,
+.prl-tour__body[data-scroll-cue]::after {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  display: block;
+  flex: none;
+  block-size: var(--prl-space-7);
+  margin-block-start: calc(-1 * var(--prl-space-7));
+  background: linear-gradient(to bottom, transparent, var(--prl-surface-panel));
+  pointer-events: none;
+  content: "";
+}
+
+.prl-tour[data-scroll-cue]::after {
+  margin-block-start: calc(-1 * (var(--prl-space-7) + var(--prl-space-4)));
+}
+
 /**
  * A window under 30 lines of text tall, a phone on its side or 200% text, scrolls the whole panel: at
  * 360x640 with 200% text the title and Skip took 156px and left the steps a 22px strip.

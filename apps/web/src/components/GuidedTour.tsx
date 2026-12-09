@@ -5,7 +5,7 @@
  * outlines its `[data-tour]` target, going to its page first if need be. A panel fixed to the bottom of
  * the window, so opening it by itself moves nothing on the page, and not modal: it traps nothing, and
  * while it is open the page keeps its height as room below every scroll target and below its own end.
- * A narrow first visit opens on the title and "Show steps": the five steps measured 462px at 390px.
+ * A narrow or short first visit opens on the title and "Show steps".
  * That choice is fixed until the guide closes, so rotating the phone cannot unmount the control that
  * has focus. Escape closes it for now and focus goes back to "How to use".
  *
@@ -78,14 +78,25 @@ export function GuidedTour(): ReactElement | null {
     panelRef.current?.focus();
   }, [state.focusRequest, state.open]);
 
-  const { open, step, awaiting, shown } = state;
+  const { open, step, awaiting, shown, compact, stepsExpanded } = state;
 
   // Measured, because the panel's height follows its text and the reader's text size.
   useEffect(() => {
     const panel = panelRef.current;
     if (!open || panel === null) return;
     const root = document.documentElement;
+    const body = panel.querySelector<HTMLElement>('.prl-tour__body');
+    const steps = body?.firstElementChild;
+    const measureCue = (): void => {
+      // Short viewports scroll the whole panel. Taller ones scroll only the steps.
+      const scroller = getComputedStyle(panel).overflowY === 'auto' ? panel : body;
+      const hasMore =
+        scroller !== null && scroller.scrollHeight > scroller.clientHeight + scroller.scrollTop + 1;
+      panel.toggleAttribute('data-scroll-cue', scroller === panel && hasMore);
+      body?.toggleAttribute('data-scroll-cue', scroller === body && hasMore);
+    };
     const measure = (): void => {
+      measureCue();
       if (getComputedStyle(panel).position !== 'fixed') {
         root.style.removeProperty(TOUR_INSET_PROPERTY);
         return;
@@ -97,14 +108,20 @@ export function GuidedTour(): ReactElement | null {
     measureInset.current = measure;
     const observer = new ResizeObserver(measure);
     observer.observe(panel);
+    if (body !== null) observer.observe(body);
+    if (steps != null) observer.observe(steps);
+    panel.addEventListener('scroll', measureCue);
+    body?.addEventListener('scroll', measureCue);
     window.addEventListener('resize', measure);
     return () => {
       measureInset.current = null;
       observer.disconnect();
+      panel.removeEventListener('scroll', measureCue);
+      body?.removeEventListener('scroll', measureCue);
       window.removeEventListener('resize', measure);
       root.style.removeProperty(TOUR_INSET_PROPERTY);
     };
-  }, [open]);
+  }, [open, stepsExpanded]);
   useEffect(() => {
     if (!open || step === null || awaiting !== null || shown === 0) return;
     const root = document.documentElement;
@@ -181,7 +198,6 @@ export function GuidedTour(): ReactElement | null {
         ? `Showing: ${current.title}.`
         : current.missing;
   const skipping = state.opener === 'first-visit';
-  const { compact, stepsExpanded } = state;
   const shownSteps = compact && !stepsExpanded ? [] : TOUR_STEPS;
 
   const stepList = (
