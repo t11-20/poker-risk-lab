@@ -1885,6 +1885,40 @@ async function auditQuizBackPlace(page) {
   }
 }
 
+async function auditLessonContents(page) {
+  const path = '/learn/pot-odds';
+  await page.send('Emulation.setDeviceMetricsOverride', {
+    ...ROUTE_VIEWPORT,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await page.goto(`${WEB_ORIGIN}${path}`);
+  const target = await page.evaluate(`(() => {
+    const link = document.querySelectorAll('.prl-learn-contents__link')[1];
+    if (!link || link.getAttribute('aria-current') === 'true') return null;
+    link.focus();
+    return document.activeElement === link ? link.hash : null;
+  })()`);
+  if (!target) {
+    bad('Lesson contents', 'could not focus an inactive second entry');
+    return;
+  }
+  await page.press('Enter');
+  const current = `(() => {
+    const links = document.querySelectorAll('.prl-learn-contents__link[aria-current="true"]');
+    return links.length === 1 && links[0].hash === ${JSON.stringify(target)} &&
+      location.hash === links[0].hash;
+  })()`;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (await page.evaluate(current)) {
+      ok(`Lesson contents: pressing Enter makes ${target} current`);
+      return;
+    }
+    await delay(100);
+  }
+  bad('Lesson contents', `pressing Enter did not make ${target} the current entry`);
+}
+
 /** Turbopack's worker entry, which every worker loads first; blocking it is a worker that cannot start. */
 export const WORKER_ENTRY_PATTERN = '*turbopack-worker-*';
 
@@ -2442,7 +2476,7 @@ async function main() {
         }
       });
       if (journeysSkippedFor(ROUTE_LIST)) return;
-      journeys += 12;
+      journeys += 13;
       try {
         await auditReplayTimeline(page);
       } catch (error) {
@@ -2497,6 +2531,11 @@ async function main() {
         await auditQuizBackPlace(page);
       } catch (error) {
         bad('Quiz Back: audit', error instanceof Error ? error.message : String(error));
+      }
+      try {
+        await auditLessonContents(page);
+      } catch (error) {
+        bad('Lesson contents: audit', error instanceof Error ? error.message : String(error));
       }
       try {
         await auditDeferredOnWorker(page);

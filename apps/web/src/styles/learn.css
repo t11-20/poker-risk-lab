@@ -16,8 +16,8 @@
 
 .prl-learn-page,
 .prl-learn-lesson {
-  /* Matches `scroll-padding-block-start` in base.css, which `LessonContents` reads at runtime. */
-  --prl-learn-sticky-top: var(--prl-space-13);
+  /* Keep the rail and fragment targets clear of the header by the same amount (nav.css). */
+  --prl-learn-sticky-top: var(--prl-scroll-pad-start);
 
   /* `60ch` broke lesson lines at 80 to 88 characters at 1440px, past the ~75 where the return sweep
      loses the line. `52ch` measured 66 to 77 (mean 73) on the sheet, at every size. It overrides the
@@ -525,7 +525,6 @@
   font-size: var(--prl-type-display-3);
   letter-spacing: var(--prl-tracking-display-3);
   line-height: var(--prl-leading-heading);
-  scroll-margin-block-start: var(--prl-learn-sticky-top);
 }
 
 .prl-learn-lesson__heading:first-child {
@@ -1344,7 +1343,6 @@
   color: var(--prl-text-faint);
   font-size: var(--prl-type-display-3);
   letter-spacing: var(--prl-tracking-display-3);
-  scroll-margin-block-start: var(--prl-learn-sticky-top);
 }
 
 /* `start`, because stretch gave a card its row partner's height (~150px empty under "All-in" at 1440). */
@@ -1362,7 +1360,6 @@
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-panel);
-  scroll-margin-block-start: var(--prl-learn-sticky-top);
   transition: border-color var(--prl-dur-fast) var(--prl-ease-material);
 }
 
@@ -1375,7 +1372,6 @@
 /* The anchor for a merged entry's old id. Out of flow, so it takes no grid row or gap in the card. */
 .prl-learn-glossary__alias {
   position: absolute;
-  scroll-margin-block-start: var(--prl-learn-sticky-top);
 }
 
 .prl-learn-glossary__term {
