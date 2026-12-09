@@ -300,9 +300,11 @@ describe('every route says what it expects to find', () => {
     }
   });
 
-  it('sweeps the undealt table and checks its fixture disclosure (REGRESSION)', () => {
-    const route = ROUTES.find(({ path }) => path === '/play?state=undealt');
-    assert.equal(route?.extra?.name, 'checkDisclosures');
+  it('sweeps the table fixtures without a reader decision and checks their disclosures (REGRESSION)', () => {
+    for (const state of ['undealt', 'undealt-reader', 'seated-out']) {
+      const route = ROUTES.find(({ path }) => path === `/play?state=${state}`);
+      assert.equal(route?.extra?.name, 'checkDisclosures', state);
+    }
   });
 });
 
