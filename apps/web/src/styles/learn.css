@@ -533,8 +533,7 @@
 /* The root already provides the clearance that the shared :target margin adds on other pages. */
 .prl-learn-lesson__heading:target,
 .prl-learn-glossary__letter:target,
-.prl-learn-glossary__entry:target,
-.prl-learn-glossary__alias:target {
+.prl-learn-glossary__entry:target {
   scroll-margin-block-start: var(--prl-space-0);
 }
 
@@ -1362,11 +1361,14 @@
 }
 
 .prl-learn-glossary__entry {
+  --prl-glossary-entry-padding: var(--prl-space-7);
+  --prl-glossary-entry-border: 1px;
+
   display: grid;
   align-content: start;
   gap: var(--prl-space-5);
-  padding: var(--prl-space-7);
-  border: 1px solid var(--prl-line);
+  padding: var(--prl-glossary-entry-padding);
+  border: var(--prl-glossary-entry-border) solid var(--prl-line);
   border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-panel);
   transition: border-color var(--prl-dur-fast) var(--prl-ease-material);
@@ -1381,6 +1383,11 @@
 /* The anchor for a merged entry's old id. Out of flow, so it takes no grid row or gap in the card. */
 .prl-learn-glossary__alias {
   position: absolute;
+}
+
+/* The alias starts at the card's content edge, so align its border with the root's scroll padding. */
+.prl-learn-glossary__alias:target {
+  scroll-margin-block-start: calc(var(--prl-glossary-entry-padding) + var(--prl-glossary-entry-border));
 }
 
 .prl-learn-glossary__term {
