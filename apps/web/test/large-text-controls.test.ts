@@ -180,6 +180,15 @@ describe('scroll padding follows the sticky header at large text sizes', () => {
 });
 
 describe('a short viewport releases oversized sticky bars', () => {
+  it('releases the compact header when CSS cannot compare its height with the viewport', () => {
+    const at = viewportLengths(32, narrowNav, { width: 360, small: 640, large: 640 });
+    const height = evaluateCss('var(--prl-pillbar-h)', at);
+    assert.equal(evaluateCss('var(--prl-header-sticks)', at), 0);
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at), 0);
+    assert.ok(evaluateCss('var(--prl-header-inset)', at) < -height);
+    assert.equal(evaluateCss('var(--prl-scroll-pad-start)', at), 32);
+  });
+
   it('keeps a 77px header at exactly a quarter of the small viewport and releases it just below', () => {
     assert.equal(
       declarationsOf(budgetNav, '.prl-shell__header').get('inset-block-start'),
