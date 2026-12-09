@@ -107,3 +107,33 @@ test('an empty row says it is empty instead of rendering a bare label', async ()
   assert.ok(markup.includes('none dealt yet'));
   assert.deepEqual(accessibleNames(markup), []);
 });
+
+test('each figure is labelled by its own caption, as Chrome does not name it from one', async () => {
+  const CardRow = await loadComponent<CardRowProps>('components/CardRow', 'CardRow');
+  const markup = renderToStaticMarkup(
+    createElement(
+      'div',
+      null,
+      createElement(CardRow, { cards: ['5c'], label: 'Your cards' }),
+      createElement(CardRow, { cards: ['8h'], label: 'Community cards' }),
+    ),
+  );
+  const attribute = (tag: string, name: string) => new RegExp(` ${name}="([^"]*)"`, 'u').exec(tag)?.[1];
+  const rows = [...markup.matchAll(/(<figure[^>]*>)(<figcaption[^>]*>)([^<]*)</gu)].map(
+    ([, figure = '', figcaption = '', caption]) => ({
+      labelledBy: attribute(figure, 'aria-labelledby'),
+      captionId: attribute(figcaption, 'id'),
+      caption,
+    }),
+  );
+
+  assert.deepEqual(
+    rows.map(({ caption }) => caption),
+    ['Your cards', 'Community cards'],
+  );
+  for (const { labelledBy, captionId, caption } of rows) {
+    assert.ok(captionId, `${caption}: the caption needs an id`);
+    assert.equal(labelledBy, captionId, `${caption}: the figure must point at its own caption`);
+  }
+  assert.notEqual(rows[0]?.captionId, rows[1]?.captionId, 'two rows on one page need distinct ids');
+});
