@@ -40,8 +40,34 @@ import {
   STAMP_FOCUSABLE,
   selectedRoutes,
   withReducedMotion,
+  wrappedSelectVerdict,
 } from './keyboard-audit.mjs';
 import { settledPaintSource } from './page-settle.mjs';
+
+describe('the wrapped select verdict', () => {
+  const expected = { value: 'fold-equity-and-bluffing', name: 'Topic' };
+  const snapshot = {
+    ...expected,
+    selected: 'Fold equity and bluffing (2)',
+    overlay: 'Fold equity and bluffing (2)',
+    ariaHidden: 'true',
+  };
+
+  it('accepts the named control and its matching, hidden copy', () => {
+    assert.equal(wrappedSelectVerdict(snapshot, expected), null);
+  });
+
+  it('rejects a stale or missing overlay after the native selection changes', () => {
+    assert.match(wrappedSelectVerdict({ ...snapshot, overlay: 'All (36)' }, expected), /got "All \(36\)"/u);
+    assert.match(wrappedSelectVerdict({ ...snapshot, overlay: undefined }, expected), /missing overlay/u);
+  });
+
+  it('rejects a selection that did not change, a duplicate in the accessibility tree or a lost name', () => {
+    assert.match(wrappedSelectVerdict({ ...snapshot, value: 'any' }, expected), /expected selection/u);
+    assert.match(wrappedSelectVerdict({ ...snapshot, ariaHidden: null }, expected), /assistive technology/u);
+    assert.match(wrappedSelectVerdict({ ...snapshot, name: '' }, expected), /expected accessible name/u);
+  });
+});
 
 // Not a DOM node, because the matcher also runs stringified in the page.
 const button = (ariaLabel, textContent) => ({

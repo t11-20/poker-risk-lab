@@ -16,6 +16,7 @@ import {
   moveInDeck,
   PICKER_COLUMNS_PROPERTY,
 } from '../src/card-picker.ts';
+import { declarationsOf } from './support/css-math.ts';
 
 const css = readFileSync(new URL('../src/styles/card-picker.css', import.meta.url), 'utf8').replace(
   /\/\*[\s\S]*?\*\//gu,
@@ -202,6 +203,21 @@ describe('every form keeps 44px targets', () => {
  * and the corner index showed through "Hole 1". Positioned, the label paints after it in DOM order.
  */
 describe('the in-use label over a greyed card', () => {
+  it('reserves a separate label row with clearance even when the label wraps in the full deck', () => {
+    const wide = /@container prl-picker \(min-width: 572px\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
+    const card = declarationsOf(wide, '.prl-picker__card');
+    assert.equal(card.get('grid-template-rows'), 'auto minmax(var(--prl-space-7), max-content)');
+    assert.equal(card.get('row-gap'), 'var(--prl-space-2)');
+    const label = declarationsOf(wide, '.prl-picker__used');
+    assert.equal(label.get('grid-area'), 'used');
+    assert.equal(label.get('align-self'), 'end');
+    assert.equal(label.get('overflow-wrap'), 'anywhere');
+    assert.equal(label.get('inline-size'), 'max-content');
+    assert.equal(label.get('font-stretch'), 'var(--prl-stretch-display)');
+    assert.equal(label.get('white-space'), 'normal');
+    assert.equal(label.get('max-inline-size'), 'calc(100% + 2 * var(--prl-space-1))');
+  });
+
   it('is positioned, so it paints above the faded image (REGRESSION)', () => {
     const used = /\n\.prl-picker__used \{([^}]*)\}/u.exec(css)?.[1] ?? '';
     assert.match(used, /grid-area: face;/u, 'no base rule for .prl-picker__used');

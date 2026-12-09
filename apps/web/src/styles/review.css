@@ -115,7 +115,7 @@
  * A basis, because the select's own width is 100% and would always wrap to a row of its own. At 360px
  * with 200% text the label, select and button needed 398px of 296px, so the select now wraps under them.
  */
-.prl-review-sorts__form .prl-select {
+.prl-review-sorts__form .prl-select-wrap {
   flex: 1 1 var(--prl-space-14);
   min-width: 0;
 }

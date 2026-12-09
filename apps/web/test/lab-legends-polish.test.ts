@@ -28,6 +28,7 @@ const { PostHandComparison } = await importPage<{
 const { ScenarioFilters } = await importPage<{
   ScenarioFilters(props: ScenarioFiltersProps): ReactElement;
 }>('../src/components/ScenarioFilters.tsx');
+const { default: SpotsPage } = await importPage<{ default(): ReactElement }>('../src/app/lab/spots/page.tsx');
 const { ActionDistribution } = await importPage<{
   ActionDistribution(props: ActionDistributionProps): ReactElement;
 }>('../src/components/ActionDistribution.tsx');
@@ -111,13 +112,55 @@ it('keeps every counted Topic option in the shared vocabulary and alphabetical o
   assert.equal(set.get('padding-inline'), 'var(--prl-space-3)');
 });
 
-it('gives the narrow Topic value a wrapping face over the native picker', () => {
-  const face = '.prl-lab-filters__topic-value';
-  assert.equal(declarationsOf(withMedia(lab), face).get('display'), 'none');
-  const narrow = withMedia(lab, '(width < 20em)');
-  assert.equal(declarationsOf(narrow, '.prl-lab-filters__topic').get('display'), 'grid');
-  assert.equal(declarationsOf(narrow, '.prl-lab-filters__topic > *').get('grid-area'), '1 / 1');
-  assert.equal(declarationsOf(narrow, face).get('pointer-events'), 'none');
+it('uses the shared wrapping select for every Lab filter', () => {
+  const html = markup(
+    createElement(ScenarioFilters, {
+      topics: [],
+      difficulties: [],
+      streets: [],
+      selected: { topic: 'all', difficulty: 'all', street: 'all' },
+      matching: 0,
+      totalAvailable: 0,
+      anyCounts: { topic: 0, difficulty: 0, street: 0 },
+      action: '/lab',
+    }),
+  );
+  assert.deepEqual(
+    [...html.matchAll(/<span class="prl-select-wrap"><select[^>]* name="([^"]+)"/gu)].map((hit) => hit[1]),
+    ['topic', 'difficulty', 'street'],
+  );
+});
+
+it('wraps the visible value of the labelled start-from-scenario select', () => {
+  const html = markup(createElement(SpotsPage));
+  assert.match(html, /<label[^>]* for="prl-spot-start-from">Scenario<\/label>/u);
+  assert.match(html, /<span class="prl-select-wrap"><select[^>]* id="prl-spot-start-from" name="from"/u);
+});
+
+it('keeps wrapped values in the native control and clear of the caret', () => {
+  const shared = withMedia(components);
+  const face = declarationsOf(shared, '.prl-select-wrap__value');
+  assert.equal(declarationsOf(shared, '.prl-select-wrap').get('display'), 'grid');
+  assert.equal(face.get('pointer-events'), 'none');
+  assert.match(face.get('margin') ?? '', /calc\(var\(--prl-select-wrap-end\) \+ 1px\)/u);
+  assert.equal(
+    declarationsOf(shared, '.prl-select-wrap > .prl-select').get('padding-inline'),
+    'var(--prl-select-wrap-start) var(--prl-select-wrap-end)',
+  );
+  assert.equal(declarationsOf(shared, '.prl-select-wrap > *').get('grid-area'), '1 / 1');
+  assert.equal(
+    declarationsOf(
+      shared,
+      '.prl-select-wrap > .prl-select:hover:not(:disabled) + .prl-select-wrap__value',
+    ).get('background-color'),
+    'var(--prl-surface-hover)',
+  );
+});
+
+it('restores platform arrow clearance on wrapped selects in forced colors', () => {
+  const forced = withMedia(components, '(forced-colors: active)');
+  assert.equal(declarationsOf(forced, '.prl-select').get('appearance'), 'auto');
+  assert.equal(declarationsOf(forced, '.prl-select-wrap').get('--prl-select-wrap-end'), 'var(--prl-space-6)');
 });
 
 it('tells a learner what to fill in below the blank Numbers status', () => {

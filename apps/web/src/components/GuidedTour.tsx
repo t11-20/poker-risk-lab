@@ -5,7 +5,7 @@
  * outlines its `[data-tour]` target, going to its page first if need be. A panel fixed to the bottom of
  * the window, so opening it by itself moves nothing on the page, and not modal: it traps nothing, and
  * while it is open the page keeps its height as room below every scroll target and below its own end.
- * A narrow first visit opens on the title and "Show steps": the five steps measured 462px at 390px.
+ * A narrow or short first visit opens on the title and "Show steps".
  * That choice is fixed until the guide closes, so rotating the phone cannot unmount the control that
  * has focus. Escape closes it for now and focus goes back to "How to use".
  *
@@ -35,6 +35,7 @@ import {
   type TourStep,
   tourStep,
   tourStore,
+  watchTourLayout,
 } from '@/lib/tour.ts';
 
 /** On the root, so the outline is a stylesheet rule and no server-rendered node is restyled. */
@@ -78,33 +79,30 @@ export function GuidedTour(): ReactElement | null {
     panelRef.current?.focus();
   }, [state.focusRequest, state.open]);
 
-  const { open, step, awaiting, shown } = state;
+  const { open, step, awaiting, shown, compact, stepsExpanded } = state;
+  const showSteps = !compact || stepsExpanded;
 
   // Measured, because the panel's height follows its text and the reader's text size.
   useEffect(() => {
     const panel = panelRef.current;
     if (!open || panel === null) return;
     const root = document.documentElement;
-    const measure = (): void => {
+    const body = showSteps ? panel.querySelector<HTMLElement>('.prl-tour__body') : null;
+    const { measure, disconnect } = watchTourLayout(panel, body, () => {
       if (getComputedStyle(panel).position !== 'fixed') {
         root.style.removeProperty(TOUR_INSET_PROPERTY);
         return;
       }
       const inset = Math.ceil(panel.getBoundingClientRect().height);
       root.style.setProperty(TOUR_INSET_PROPERTY, `${Math.max(0, inset)}px`);
-    };
-    measure();
+    });
     measureInset.current = measure;
-    const observer = new ResizeObserver(measure);
-    observer.observe(panel);
-    window.addEventListener('resize', measure);
     return () => {
       measureInset.current = null;
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
+      disconnect();
       root.style.removeProperty(TOUR_INSET_PROPERTY);
     };
-  }, [open]);
+  }, [open, showSteps]);
   useEffect(() => {
     if (!open || step === null || awaiting !== null || shown === 0) return;
     const root = document.documentElement;
@@ -181,8 +179,7 @@ export function GuidedTour(): ReactElement | null {
         ? `Showing: ${current.title}.`
         : current.missing;
   const skipping = state.opener === 'first-visit';
-  const { compact, stepsExpanded } = state;
-  const shownSteps = compact && !stepsExpanded ? [] : TOUR_STEPS;
+  const shownSteps = showSteps ? TOUR_STEPS : [];
 
   const stepList = (
     <ol className="prl-tour__steps">

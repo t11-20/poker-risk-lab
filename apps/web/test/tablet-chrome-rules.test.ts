@@ -75,7 +75,7 @@ describe('the footer', () => {
       rule(tablet, '.prl-footer__inner > .prl-footer__statement:last-child'),
       /grid-column: 1 \/ -1;/u,
     );
-    assert.match(rule(tablet, '.prl-footer__inner .prl-select'), /max-inline-size: /u);
+    assert.match(rule(tablet, '.prl-footer__inner .prl-select-wrap'), /max-inline-size: /u);
   });
 
   it('puts all four on one row from 1000px', () => {

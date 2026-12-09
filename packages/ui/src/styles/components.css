@@ -555,12 +555,8 @@
   text-align: end;
 }
 
-/**
- * A drawn caret, because Chrome puts the platform arrow 4px from the border, inside the capsule's curve.
- * The 1.5rem end is the arrow's 1rem + 16px at 200% text: 2.5rem cut the Lab's half-column defaults at 390.
- */
+/** A drawn caret, because Chrome puts the platform arrow 4px from the border, inside the capsule's curve. */
 .prl-select {
-  padding-inline-end: var(--prl-space-8);
   background-image:
     linear-gradient(45deg, transparent 50%, currentColor 50%),
     linear-gradient(135deg, currentColor 50%, transparent 50%);
@@ -572,12 +568,69 @@
   appearance: none;
 }
 
+.prl-select-wrap {
+  /* The 1.5rem end clears the caret by 4px: 2.5rem cut the Lab's half-column defaults at 390 and 200% text. */
+  --prl-select-wrap-start: var(--prl-control-pad-field);
+  --prl-select-wrap-end: var(--prl-space-8);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.prl-select-wrap > * {
+  grid-area: 1 / 1;
+}
+
+.prl-select-wrap > .prl-select {
+  padding-inline: var(--prl-select-wrap-start) var(--prl-select-wrap-end);
+}
+
+/* Cover only the closed value so the border, caret and focus ring stay visible. */
+.prl-select-wrap__value {
+  z-index: 1;
+  align-self: center;
+  margin: var(--prl-space-3) calc(var(--prl-select-wrap-end) + 1px) var(--prl-space-3)
+    calc(var(--prl-select-wrap-start) + 1px);
+  background-color: var(--prl-surface-inset);
+  font-size: var(--prl-type-body);
+  line-height: var(--prl-leading-snug);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  transition: background-color var(--prl-dur-fast) var(--prl-ease-material);
+}
+
+/* The focused native control is raised, but the wrapped value still needs to paint over its fill. */
+.prl-select-wrap > .prl-select:focus-visible + .prl-select-wrap__value {
+  z-index: calc(var(--prl-z-raised) + 1);
+}
+
+.prl-select-wrap > .prl-select:hover:not(:disabled) + .prl-select-wrap__value {
+  background-color: var(--prl-surface-hover);
+}
+
 /* Forced colours drop background images, so the platform arrow comes back. */
 @media (forced-colors: active) {
   .prl-select {
-    padding-inline-end: var(--prl-space-6);
     background-image: none;
     appearance: auto;
+  }
+
+  .prl-select-wrap {
+    --prl-select-wrap-end: var(--prl-space-6);
+  }
+}
+
+@media (width < 20em) {
+  .prl-select-wrap {
+    --prl-select-wrap-start: var(--prl-space-4);
+    --prl-select-wrap-end: var(--prl-space-7);
+  }
+
+  .prl-select-wrap > .prl-select {
+    border-radius: var(--prl-radius-2);
+    background-position:
+      right calc(var(--prl-space-2) + var(--prl-space-3)) center,
+      right var(--prl-space-2) center;
   }
 }
 

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { tipSentenceProblems } from '@prl/ui/tips';
+import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 import {
   closeTour,
   createTourStore,
@@ -15,6 +16,7 @@ import {
   opensByItself,
   readTourDismissal,
   rememberTourDismissal,
+  TOUR_COMPACT_QUERY,
   TOUR_DISMISSED_KEY,
   TOUR_FIRST_VISIT_PATH,
   TOUR_INSET_PROPERTY,
@@ -23,6 +25,7 @@ import {
   type TourState,
   type TourStorage,
   tourReducer,
+  watchTourLayout,
 } from '../src/lib/tour.ts';
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -314,6 +317,129 @@ const PANEL = read('../src/components/GuidedTour.tsx')
   .join('\n');
 const CSS = read('../src/styles/tour.css').replace(/\/\*[\s\S]*?\*\//gu, '');
 
+function tourLayout() {
+  const steps = {} as Element;
+  const scrollport = (firstElementChild: Element | null) => {
+    const attributes = new Set<string>();
+    return Object.assign(new EventTarget(), {
+      firstElementChild,
+      clientHeight: 100,
+      scrollHeight: 180,
+      scrollTop: 0,
+      hasAttribute: (name: string) => attributes.has(name),
+      toggleAttribute: (name: string, force: boolean) => {
+        if (force) attributes.add(name);
+        else attributes.delete(name);
+        return force;
+      },
+    });
+  };
+  const panel = scrollport(null);
+  const body = scrollport(steps);
+  let overflowY = 'hidden';
+  let resize: (() => void) | undefined;
+  const observed = new Set<Element>();
+  const view = Object.assign(new EventTarget(), {
+    // As in tour.css: whichever of the panel and the body scrolls, the other does not.
+    getComputedStyle: (element: Element) =>
+      ({
+        overflowY: element === panel ? overflowY : overflowY === 'auto' ? 'visible' : 'auto',
+      }) as CSSStyleDeclaration,
+    ResizeObserver: class {
+      constructor(notify: ResizeObserverCallback) {
+        resize = () => notify([], this);
+      }
+      observe(target: Element) {
+        observed.add(target);
+      }
+      unobserve(target: Element) {
+        observed.delete(target);
+      }
+      disconnect() {
+        observed.clear();
+      }
+    },
+  });
+  let insetMeasures = 0;
+  const measureInset = () => {
+    insetMeasures += 1;
+  };
+  const layout = watchTourLayout(
+    panel as unknown as HTMLElement,
+    body as unknown as HTMLElement,
+    measureInset,
+    view,
+  );
+  return {
+    panel,
+    body,
+    insetMeasures: () => insetMeasures,
+    cue: () => [panel, body].map((element) => element.hasAttribute('data-scroll-cue')),
+    switchToPanel: () => {
+      overflowY = 'auto';
+      view.dispatchEvent(new Event('resize'));
+    },
+    resizeSteps: (scrollHeight: number) => {
+      body.scrollHeight = scrollHeight;
+      if (observed.has(steps)) resize?.();
+    },
+    resizeBox: (box: 'panel' | 'body') => {
+      if (observed.has((box === 'panel' ? panel : body) as unknown as Element)) resize?.();
+    },
+    disconnect: layout.disconnect,
+  };
+}
+
+describe('the tour scroll cue', () => {
+  it('marks only the scroller with more steps, and clears that mark at the scroll end', () => {
+    const layout = tourLayout();
+    assert.deepEqual(layout.cue(), [false, true], 'only the body scrolls in a tall viewport');
+    layout.body.scrollTop = 79;
+    layout.body.dispatchEvent(new Event('scroll'));
+    assert.deepEqual(layout.cue(), [false, false], 'one pixel left is the scroll end');
+
+    layout.switchToPanel();
+    assert.deepEqual(layout.cue(), [true, false], 'only the panel scrolls in a short viewport');
+    layout.panel.scrollTop = 80;
+    layout.panel.dispatchEvent(new Event('scroll'));
+    assert.deepEqual(layout.cue(), [false, false]);
+    layout.disconnect();
+  });
+
+  it('remeasures when the steps grow inside an unchanged scrollport', () => {
+    const layout = tourLayout();
+    layout.body.scrollTop = 80;
+    layout.body.dispatchEvent(new Event('scroll'));
+    assert.deepEqual(layout.cue(), [false, false]);
+
+    layout.resizeSteps(220);
+    assert.deepEqual(layout.cue(), [false, true]);
+    assert.equal(layout.insetMeasures(), 2, 'measure the inset once on mount and once on resize');
+
+    layout.disconnect();
+    layout.resizeSteps(170);
+    assert.deepEqual(layout.cue(), [false, true], 'a detached tour no longer responds to resizes');
+    assert.equal(layout.insetMeasures(), 2);
+  });
+
+  it('remeasures when the panel or the body itself is resized', () => {
+    const layout = tourLayout();
+    layout.resizeBox('panel');
+    assert.equal(layout.insetMeasures(), 2, 'a panel resize remeasures');
+    layout.resizeBox('body');
+    assert.equal(layout.insetMeasures(), 3, 'a body resize remeasures');
+    layout.disconnect();
+  });
+
+  it('draws each cue at the scroll edge without intercepting clicks', () => {
+    for (const scroller of ['.prl-tour', '.prl-tour__body']) {
+      const cue = declarationsOf(withMedia(CSS), `${scroller}[data-scroll-cue]::after`);
+      assert.equal(cue.get('position'), 'sticky');
+      assert.equal(cue.get('pointer-events'), 'none');
+    }
+  });
+});
+
 /** The declarations of `.prl-tour` itself, the panel. */
 const panelRule = (css: string): string => /(?:^|\n)\.prl-tour\s*\{([^}]*)\}/u.exec(css)?.[1] ?? '';
 
@@ -324,6 +450,11 @@ const ruleOf = (css: string, selector: string): string => {
 };
 
 describe('the panel moves nothing and traps nothing (read from the source)', () => {
+  it('starts compact when the first visit is narrow or short', () => {
+    assert.equal(TOUR_COMPACT_QUERY, '(width < 40em), (height < 32em)');
+    assert.match(PANEL, /matchMedia\(TOUR_COMPACT_QUERY\)/u);
+  });
+
   it('is fixed to the bottom of the window, out of the flow, so opening it shifts nothing', () => {
     const rule = panelRule(CSS);
     assert.ok(rule.length > 0, 'no .prl-tour rule was read');
@@ -352,8 +483,11 @@ describe('the panel moves nothing and traps nothing (read from the source)', () 
       /padding-block-end: var\(--prl-tour-inset, 0px\);/u,
     );
     assert.match(PANEL, /root\.style\.setProperty\(TOUR_INSET_PROPERTY, /u);
-    assert.match(PANEL, /new ResizeObserver\(measure\)/u);
-    assert.match(PANEL, /root\.style\.removeProperty\(TOUR_INSET_PROPERTY\);\n {4}\};\n {2}\}, \[open\]\);/u);
+    assert.match(PANEL, /watchTourLayout\(panel, body,/u);
+    assert.match(
+      PANEL,
+      /root\.style\.removeProperty\(TOUR_INSET_PROPERTY\);\n {4}\};\n {2}\}, \[open, showSteps\]\);/u,
+    );
   });
 
   it('in a window short of text lines scrolls as a whole, and in a very short one goes back in flow', () => {

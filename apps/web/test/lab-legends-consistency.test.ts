@@ -112,6 +112,31 @@ describe('one page head across Lab and Legends', () => {
     assert.match(nav, /href="\/lab\/spots\/edit"/u);
     assert.match(nav, /href="\/lab\/spots"/u);
   });
+
+  it('links the eyebrow of each Legends subpage back to AI Legends', async () => {
+    const routes = ['/compare', '/hand-review', '/hand-review/demo', '/[profileId]'];
+    for (const route of routes) {
+      const { default: render } = await importPage<{
+        default(props: {
+          params: Promise<{ profileId: string }>;
+          searchParams: Promise<Record<string, string>>;
+        }): ReactElement | Promise<ReactElement>;
+      }>(`../src/app/legends${route}/page.tsx`);
+      const html = await withStubbedFetch(outage, async () =>
+        markup(
+          await render({
+            params: Promise.resolve({ profileId: 'adaptive-exploiter' }),
+            searchParams: Promise.resolve({}),
+          }),
+        ),
+      );
+      assert.match(
+        html,
+        /<p class="prl-eyebrow"><a class="prl-crumb" href="\/legends">AI Legends<\/a><\/p>/u,
+        route,
+      );
+    }
+  });
 });
 
 describe('a saved spot is drawn as a Lab card', () => {

@@ -24,6 +24,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cache, Fragment, type ReactElement } from 'react';
 import { NotFoundBody } from '@/app/not-found.tsx';
+import { ArchetypeName } from '@/components/ArchetypeName.tsx';
 import { FallbackText } from '@/components/FallbackText.tsx';
 import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
@@ -229,8 +230,10 @@ function ContrastSection({
     <div className="prl-legend-contrast">
       {contrasts.map((contrast) => (
         <div className="prl-legend-contrast__group" key={contrast.otherProfileId}>
-          <h3 className="prl-legend-contrast__title">
-            <Link href={profileHref(contrast.otherProfileId)}>{contrast.otherDisplayName}</Link>
+          <h3 className="prl-legend-contrast__title prl-legend-profile-name">
+            <Link href={profileHref(contrast.otherProfileId)}>
+              <ArchetypeName name={contrast.otherDisplayName} />
+            </Link>
           </h3>
           <dl className="prl-legend-contrast__list">
             {contrast.differences.map((difference) => {
@@ -287,6 +290,11 @@ export default async function ProfilePage({
   return (
     <div className="prl-legend-page">
       <div className="prl-legend-head">
+        <p className="prl-eyebrow">
+          <Link className="prl-crumb" href={LEGENDS_PATH}>
+            AI Legends
+          </Link>
+        </p>
         <div className="prl-legend-identity">
           <LegendSigil profileId={profile.id} size="lg" />
           <div className="prl-legend-identity__names">

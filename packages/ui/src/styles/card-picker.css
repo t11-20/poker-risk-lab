@@ -256,16 +256,25 @@
     grid-template-areas:
       "face"
       "used";
-    grid-template-rows: auto var(--prl-space-6);
+    grid-template-rows: auto minmax(var(--prl-space-7), max-content);
+    align-content: start;
     align-items: center;
+    row-gap: var(--prl-space-2);
   }
 
   .prl-picker__used {
     grid-area: used;
-    align-self: center;
+    align-self: end;
+    /* The label can borrow the card button's padding before a word breaks at large text. */
+    inline-size: max-content;
+    max-inline-size: calc(100% + 2 * var(--prl-space-1));
     padding-inline: 0;
     background: none;
     color: var(--prl-text-muted);
+    font-stretch: var(--prl-stretch-display);
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 

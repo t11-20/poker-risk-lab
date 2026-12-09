@@ -7,6 +7,7 @@
  */
 
 import type { LegendDifficulty } from '@prl/contracts';
+import { SelectWithValue } from '@prl/ui';
 import type { ReactElement } from 'react';
 import { MATCH_DIFFICULTY_PARAM, MATCH_PROFILE_PARAM, PLAY_PATH } from '@/lib/legend-links.ts';
 import { ScopedDifficultyInput, ScopedSettingName, type SettingName } from './LegendDifficultyScope.tsx';
@@ -45,13 +46,13 @@ export function LegendQuickStart(props: LegendQuickStartProps): ReactElement | n
           <label className="prl-field__label" htmlFor={SELECT_ID}>
             Opponent
           </label>
-          <select className="prl-select" defaultValue={first.id} id={SELECT_ID} name={MATCH_PROFILE_PARAM}>
+          <SelectWithValue defaultValue={first.id} id={SELECT_ID} name={MATCH_PROFILE_PARAM}>
             {profiles.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profile.archetypeName}
               </option>
             ))}
-          </select>
+          </SelectWithValue>
         </div>
         <ScopedDifficultyInput difficulty={difficulty} name={MATCH_DIFFICULTY_PARAM} />
         <button aria-describedby={SETTING_ID} className="prl-btn prl-btn--primary prl-btn--md" type="submit">

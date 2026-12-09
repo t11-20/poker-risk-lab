@@ -66,8 +66,12 @@ describe('viewport media queries follow the reader’s text size', () => {
       }
     }
     const found = queries.map((one) => one.query);
-    for (const exported of [NAV_SHEET_QUERY, TOUR_COMPACT_QUERY])
-      assert.ok(found.includes(exported), `the scan did not find ${exported}, so it cannot judge it`);
+    for (const exported of [NAV_SHEET_QUERY, TOUR_COMPACT_QUERY]) {
+      const widths = [...exported.matchAll(WIDTH_FEATURE)];
+      assert.ok(widths.length > 0, `no width condition in ${exported}`);
+      for (const [width] of widths)
+        assert.ok(found.includes(width), `the scan did not find ${width}, so it cannot judge it`);
+    }
     const px = queries.filter((one) => /px\b/u.test(one.query));
     assert.deepEqual(
       px.map((one) => `${one.file}: ${one.query}`),
