@@ -1,7 +1,6 @@
 /**
  * The floating pill bar: the primary navigation and the controls that travel with it. Loaded after
- * `globals.css`, which owns the shell's skeleton. A rule restating one from there adds a class, so it
- * wins on specificity rather than on import order.
+ * `globals.css`, which owns the shell's skeleton.
  *
  * The bar is opaque, so headings scrolled under it never read through as a second layer of text. The
  * pills sit one step down the surface ramp (`--prl-shell-nav-fill`). The header is sticky, not fixed,
@@ -78,6 +77,7 @@
 }
 
 :root {
+  /* The row budget is private to the header. Strips use the sticky height or the padded anchor clearance. */
   --prl-header-sticks: 1;
   --prl-sticky-header-h: calc(var(--prl-pillbar-h) * var(--prl-header-sticks));
   --prl-header-inset: calc((var(--prl-header-sticks) - 1) * (100lvh + var(--prl-pillbar-h)));

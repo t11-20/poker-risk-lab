@@ -407,7 +407,7 @@ of `components.css` and spent by section 6 as well:
 | | |
 |---|---|
 | `--prl-control-h` | `--prl-target-min` (44px) — buttons, inputs, selects |
-| `--prl-control-radius` | `--prl-radius-pill` for fields and input-like controls. Buttons cap the pill radius at `1.6em` (§6.4). |
+| `--prl-control-radius` | `--prl-radius-pill` for fields. Buttons cap the radius at `1.6em`. Wrapped selects below `20em` use `--prl-radius-2`. |
 | `--prl-control-pad-x` | Default button padding is `--prl-space-8`. Below `20em`, default, medium and large buttons use `--prl-space-6`. |
 | `--prl-control-pad-field` | `--prl-space-6` — a field's content is start-aligned and can be the longest `<option>` in a `<select>` |
 
@@ -647,16 +647,13 @@ Wrapped labels get rounded corners that scale with the text and leave room for t
 
 ### 6.4a Form controls
 
-Inputs, selects and the numeric field spend the same `--prl-control-*` metrics as the buttons —
-same height, same radius, same 1px `--prl-line-strong` boundary — so a row of mixed controls lines
-up. What separates them is **material, not shape**: a field is the recessed member of the pair
-(`--prl-surface-inset`) against the button's raised one. You put something into a
-field and you press a button, and that reading is also what stops a row of eight controls looking
-like eight buttons.
+Inputs, selects and the numeric field share the buttons' minimum height and 1px `--prl-line-strong`
+boundary. Fields use `--prl-surface-inset` and the pill radius. Buttons cap the pill radius at
+`1.6em` so a wrapped label has room at the corners. Wrapped selects below `20em` use
+`--prl-radius-2` to give the selected text more space.
 
-* The **select** keeps the platform's own arrow and gets one step more end padding than start
-  padding, because the engine draws that arrow flush to the padding edge and on a capsule it
-  otherwise lands inside the end cap's curve.
+* The **select** reserves end padding for a CSS caret. The caret clears the pill's border by more
+  than 4px. The smaller corner below `20em` allows a 4px inset. Forced colors use the platform arrow.
 * The **number input** keeps its native spinners, tabular figures and end alignment: the native
   spinner already responds to arrow keys, respects `step` and is announced correctly, and a bet
   sizer is the last place to reimplement stepping.
@@ -849,12 +846,28 @@ threshold stays in the token system instead of becoming a literal in a compariso
 Headings scrolled under a translucent bar stay legible as a second layer of type in the wrong place
 (the 3.0 "ghosting" bug). 4.0 answered it with a blur; 5.0 answers it with no translucency at all.
 The bar is `--prl-surface-page`, its pills `--prl-shell-nav-fill` with a hairline, and nothing under
-it can read through. The bar holds one row from 860px — 77px tall at every 20px from 860 to 1440 with
-"How to use", the theme switch and a 999,999 balance in it — which `--prl-pillbar-h` and the root
-`scroll-padding` assume, and `test:keyboard` fails a wrap at 860, 900, 960, 1024, 1280 and 1440. The
-suit marks left the bar to make that row fit (§2.2). Below 1280 the navigation links, the gaps, Play
+it can read through. At default text size, the bar holds one 77px row from 860px with
+"How to use", the theme switch and a 999,999 balance. `test:keyboard` checks for wraps at 860, 900,
+960, 1024, 1280 and 1440. The suit marks left the bar to make that row fit (§2.2). Below 1280 the
+navigation links, the gaps, Play
 and the units pill each give up one step of padding, and below 960 "How to use" is its `?` mark with
 the words as its name; without those steps it wrapped to 129px at 860 and 900px.
+
+The compact grid places the menu and units disclosure using the same row decisions that calculate
+`--prl-pillbar-h`. The bar sticks while it fits within a quarter of the small viewport. In landscape,
+the 77px row can use up to a third of the small viewport, so it still fits when browser controls
+leave only 231px visible. If CSS cannot make the comparison, the compact bar scrolls away to keep
+the wrapped controls reachable.
+
+| Token | Use |
+| --- | --- |
+| `--prl-header-sticks` | Multiplier of 1 while the header sticks and 0 when it scrolls away. Use it for extra clearance reserved only while a dependent strip sticks, as in the spot editor. |
+| `--prl-sticky-header-h` | Occupied height at the top of the viewport. Use for the replay transport, which can stick at the top by itself, and for viewport-relative overlays such as the pending pill and the tour. |
+| `--prl-header-inset` | Moves the sticky boundary off-screen when the header releases. Add it to a dependent's sticky offset only when that strip must scroll away with the header, as the spot glance does to give back reading space. |
+
+Use `--prl-scroll-pad-start` for scroll padding, anchor clearance and rails that share that gap.
+It includes the occupied header height plus one spacing step. A route with its own sticky strip adds
+its clearance to this value.
 
 **Also of note:** a 2px rule is written as `var(--prl-space-1)` (0.125rem), never as
 `var(--prl-focus-width)`. Both resolve to 2px and only one of them means it; borrowing the focus
