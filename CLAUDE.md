@@ -85,8 +85,8 @@ stays, and a rule a full pass never uses fails the gate. The run with none of `-
 `--widths`, `--themes` or `--text-scale` is held to coverage floors of its own, which the summary
 prints. A narrowed run is held to floors scaled to its size, never zero.
 
-`ROUTES` (`scripts/text-layout-audit.mjs`) is the representative glyph-sweep list. The gate starts no API,
-so its 300% sweep measures the bundled and signed-out states rather than learner-specific records.
+`ROUTES` (`scripts/text-layout-audit.mjs`) is the representative glyph-sweep list. The gate starts no API.
+Its 300% sweep measures bundled and signed-out states.
 The additional catalogue routes for that sweep come from the web fixtures. With `--start` the default run uses the fixtures so a local
 API cannot replace them with unavailable pages. To check API-backed content, pass `--routes` and
 point `--base-url` at a web server connected to the API. `design:contrast` has its own route list.

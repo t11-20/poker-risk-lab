@@ -2,9 +2,9 @@
 /**
  * `pnpm run test:layout`: measures where text was painted, with `Range.getClientRects()` over each
  * element's own text nodes, on every route in both themes at five widths, then again at 200% text in
- * a smaller large-text pass. At 300% text on phones, document width catches sideways scroll without
- * scoring individual glyphs in columns that fit only a few letters. Bounding boxes do not overlap
- * when a grid track collapses, which let overflowing Coach text ship past every other gate.
+ * a smaller large-text pass. The 300% phone pass checks document width because a column may fit only a
+ * few letters. Bounding boxes can stay apart when a grid track collapses, which let overflowing Coach
+ * text ship past every other gate.
  *
  * Findings: `collision` (glyphs of two independent in-flow elements intersect), `escapes` (glyphs
  * leave their own non-scrolling block), `clipped` (cut off by a non-scrolling ancestor without an
