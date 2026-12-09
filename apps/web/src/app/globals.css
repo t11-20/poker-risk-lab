@@ -466,10 +466,18 @@
 }
 
 @media (width < 37.5em) {
+  .prl-footer__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .prl-footer__list {
     display: flex;
     flex-wrap: wrap;
     column-gap: var(--prl-space-9);
+  }
+
+  .prl-footer__item {
+    min-inline-size: 0;
   }
 }
 

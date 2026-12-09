@@ -32,5 +32,7 @@ it('wraps footer links on phones while keeping their touch target size', () => {
   assert.equal(ruleValue(phone, '.prl-footer__list', 'display'), 'flex');
   assert.equal(ruleValue(phone, '.prl-footer__list', 'flex-wrap'), 'wrap');
   assert.equal(ruleValue(tablet, '.prl-footer__list', 'display'), 'grid');
+  assert.equal(ruleValue(phone, '.prl-footer__inner', 'grid-template-columns'), 'minmax(0, 1fr)');
+  assert.equal(ruleValue(phone, '.prl-footer__item', 'min-inline-size'), '0');
   assert.equal(ruleValue(phone, '.prl-footer__link', 'min-height'), 'var(--prl-target-min)');
 });
