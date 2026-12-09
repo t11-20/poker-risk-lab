@@ -2516,26 +2516,27 @@ p.prl-seat__status {
 }
 
 .prl-sizer__presets {
+  --prl-preset-mark-size: var(--prl-space-6);
+  --prl-preset-row-gap: var(--prl-space-3);
+  --prl-preset-column-gap: calc(var(--prl-preset-mark-size) / 2);
+
   /* Unwrapped or not at all: five pills on one line, or a line of their own. */
   flex: 1 1 max-content;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--prl-space-3);
+  gap: var(--prl-preset-row-gap) var(--prl-preset-column-gap);
 }
 
 /* At phone width the tip otherwise wrapped alone: 302px of row in 290px at 390. */
 @media (width < 37.5em) {
   .prl-sizer__presets {
-    gap: var(--prl-space-2);
+    --prl-preset-mark-size: var(--prl-space-5);
+    --prl-preset-row-gap: var(--prl-space-2);
   }
 
   .prl-sizer__presets .prl-preset {
     padding-inline: var(--prl-space-3);
-  }
-
-  .prl-sizer__presets .prl-preset__mark {
-    --prl-preset-mark-size: var(--prl-space-5);
   }
 }
 
@@ -2566,11 +2567,10 @@ p.prl-seat__status {
  * off centre. `visibility`, not `display`, so pressing never moves anything.
  */
 .prl-preset__mark {
-  --prl-preset-mark-size: var(--prl-space-6);
-
   position: absolute;
-  inset-block-start: calc(var(--prl-preset-mark-size) / -2);
-  inset-inline-end: calc(var(--prl-preset-mark-size) / -2);
+  /* Any more overhang would cross the gap into the pill above or beside it. */
+  inset-block-start: calc(-1 * var(--prl-preset-row-gap));
+  inset-inline-end: calc(-1 * var(--prl-preset-column-gap));
   display: grid;
   place-items: center;
   width: var(--prl-preset-mark-size);
