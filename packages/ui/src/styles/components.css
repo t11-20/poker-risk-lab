@@ -317,6 +317,7 @@
   padding-block: var(--prl-space-3);
   padding-inline: var(--prl-control-pad-x);
   border: 1px solid transparent;
+  /* At 100%, 1.6em gives the 44px small button a 22.4px radius, enough to keep it a capsule. */
   border-radius: min(var(--prl-radius-pill), 1.6em);
   color: var(--prl-text);
   font-size: var(--prl-type-body);
