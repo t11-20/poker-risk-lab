@@ -20,7 +20,6 @@ import type {
 import { type Action, type Card, cardToString, type PlayerView } from '@prl/poker-engine';
 import { suggestedCandidate } from '@prl/poker-math';
 import {
-  bestCandidate,
   candidateForAction,
   commentOnDecision,
   explainModelDecision,
@@ -164,8 +163,12 @@ export function scoreDecisionQuality(input: {
   if (!Number.isFinite(bigBlind) || bigBlind <= 0) {
     throw new ComparisonError(`bigBlind must be a positive finite number, received ${bigBlind}`);
   }
-  const reading = suggestedCandidate(analysis);
-  const benchmark = reading ?? bestCandidate(analysis);
+  const benchmark = suggestedCandidate(analysis);
+  if (benchmark === null) {
+    throw new ComparisonError(
+      `malformed CoachReport: the reading suggests "${analysis.suggestion.action}" without a priced row`,
+    );
+  }
   const chosen = candidateForAction(analysis, chosenAction);
   if (chosen === null) {
     throw new ComparisonError(
@@ -184,26 +187,19 @@ export function scoreDecisionQuality(input: {
     chosenTotal !== null && chosen.to !== undefined && chosen.to !== chosenTotal
       ? ` The analysis priced the sizes the table's sizing buttons offer rather than every size, and the nearest to the ${chosenTotal} taken was ${chosen.to}, so that is the figure used.`
       : '';
-  const fallbackNote =
-    reading === null
-      ? 'The reading names no priced row, so the highest-priced row is the benchmark here. '
-      : '';
-
   return {
     bestAvailableEv: benchmark.ev,
     chosenEv: chosen.ev,
     evGivenUp,
     band,
-    note:
-      fallbackNote +
-      bandNote({
-        band,
-        shortfallUnits,
-        shortfallBigBlinds,
-        chosenLabel: capitalise(nameChosen(chosenAction)),
-        bestLabel: nameAction(benchmark.action, benchmark.to ?? null),
-        sizeNote,
-      }),
+    note: bandNote({
+      band,
+      shortfallUnits,
+      shortfallBigBlinds,
+      chosenLabel: capitalise(nameChosen(chosenAction)),
+      bestLabel: nameAction(benchmark.action, benchmark.to ?? null),
+      sizeNote,
+    }),
   };
 }
 

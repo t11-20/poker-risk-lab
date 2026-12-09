@@ -142,9 +142,7 @@ export interface ModelReasoning {
 
 /** How a decision looked on the maths, computed before the run-out was known. */
 export interface DecisionQuality {
-  /**
-   * Benchmark EV in units, taken from the Coach's reading or the highest-priced row if it names none.
-   */
+  /** Benchmark EV in units, taken from the row the Coach's reading stands on. */
   readonly bestAvailableEv: number;
   /** EV of the action taken. At hand level, each action's EV is capped at its benchmark before summing. */
   readonly chosenEv: number;

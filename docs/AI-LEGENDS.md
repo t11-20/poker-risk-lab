@@ -511,8 +511,8 @@ match its own card is a defect, and showing it is how it gets fixed.
 comparison feature is built around, and it is enforced structurally.
 
 * `DecisionQuality` is computed **from EV, before the run-out is known**. `bestAvailableEv`
-  is the EV of the row the Coach's reading stands on, with the highest-priced row as a
-  fallback when the reading names none. `evGivenUp` is `chosenEv - bestAvailableEv`.
+  is the EV of the row the Coach's reading stands on. Scoring refuses a report whose reading
+  names an action with no priced row. `evGivenUp` is `chosenEv - bestAvailableEv`.
   An action that beats the benchmark has zero shortfall and earns the closest band.
   The hand sums reading EVs and caps each chosen EV at its own benchmark before summing so
   an EV gain on one street cannot erase a shortfall on another.

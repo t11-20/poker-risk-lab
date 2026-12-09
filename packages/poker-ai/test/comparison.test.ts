@@ -431,21 +431,18 @@ test('scoreDecisionQuality still scores folding a priced call behind the reading
   assert.equal(quality.band, 'materially-off');
 });
 
-test('scoreDecisionQuality says when the reading names no priced row', () => {
+test('scoreDecisionQuality refuses a malformed report whose reading names no priced row', () => {
   const report = coachReport({ candidates: [candidate('fold', 0), candidate('call', 5, 20)] });
   const analysis = {
     ...report,
     suggestion: { ...report.suggestion, action: 'raise' as const },
   };
 
-  const quality = scoreDecisionQuality({
-    analysis,
-    chosenAction: { type: 'call' },
-    bigBlind: BIG_BLIND,
-  });
-
-  assert.equal(quality.bestAvailableEv, 5);
-  assert.match(quality.note, /reading names no priced row/);
+  assert.throws(
+    () => scoreDecisionQuality({ analysis, chosenAction: { type: 'call' }, bigBlind: BIG_BLIND }),
+    (error) =>
+      error instanceof ComparisonError && /malformed CoachReport: the reading suggests "raise"/u.test(error.message),
+  );
 });
 
 test('an action the analysis never priced is reported as unscored rather than scored', () => {
