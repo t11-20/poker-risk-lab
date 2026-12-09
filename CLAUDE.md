@@ -71,8 +71,10 @@ that scrolls sideways, a root font size that ignores the reader's text size (`--
 anchor padding shorter than a sticky header. Four signed-out header cells check sticky and released
 viewports at 300%, 250% and 100% text, comparing scripts-off geometry against hydrated geometry.
 Every released viewport must let the header scroll away and give back its clearance. The spot editor
-cell also checks that its glance scrolls away. A fifth cell checks sticky clearance at 300% text
-after the session read fails, on widths where the offline label wraps and where it fits.
+cell also checks that its glance scrolls away. One cell checks sticky clearance at 300% text after
+the session read fails, including the width where the offline label first fits on one line.
+Six more cells paint 99,999 and 999,999 units at 100%, 200% and 300% text. They check clearance
+and whether the glyphs fit inside the pill across the compact header's wrap decisions.
 Unless `--widths`, `--themes` or `--text-scale` names another matrix, the text sweep repeats at
 200% text, light, at 768, 1024 and 1440: with em breakpoints those are the 384, 512 and 720px
 layouts with doubled text. Those windows still hold content up to 768px wide, so the same pass also
@@ -114,7 +116,8 @@ If you write a layout check, measure the glyphs.
 
 Its negative controls run on every invocation that includes their route: stylesheets injected into
 real pages, one of them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be
-caught. A detector that stops working fails the gate instead of going quiet.
+caught. The full matrix has 11 header cells and 26 negative controls, including balance glyphs
+crossing the pill border and clearance shorter than a sticky balance header.
 
 `pnpm run test:keyboard` is the newest, and it is the only one that was added without writing a
 check. It already drove **real keys through Chrome's own input pipeline** — `Input.dispatchKeyEvent`,

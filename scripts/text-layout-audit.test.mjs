@@ -88,10 +88,10 @@ describe('header checks', () => {
 
   it('reports every omitted cell, even when no header route was requested', () => {
     const full = headerCellsFor(null);
-    assert.equal(full.included.length, 5);
+    assert.equal(full.included.length, 11);
     assert.deepEqual(full.skipped, []);
     const learn = headerCellsFor(['/learn']);
-    assert.equal(learn.included.length, 4);
+    assert.equal(learn.included.length, 10);
     assert.deepEqual(
       learn.skipped.map(({ route }) => route),
       ['/lab/spots/edit?from=fl-same-cards-under-the-gun'],
@@ -110,6 +110,7 @@ describe('header checks', () => {
           offline: true,
           viewports: [
             { width: 320, height: 1100, sticky: true },
+            { width: 342, height: 1100, sticky: true },
             { width: 360, height: 1100, sticky: true },
           ],
         },
@@ -118,6 +119,21 @@ describe('header checks', () => {
     assert.deepEqual(headerViolations(stickyGeometry, { scale: 1, offline: true }, stickyViewport), [
       'the units readout did not go offline',
     ]);
+  });
+
+  it('requires both parts of the fixture balance to paint inside the pill', () => {
+    const cell = { ...stickyCell, balance: 99_999 };
+    const balance = { figure: '99,999', word: 'units', spill: 0 };
+    assert.deepEqual(headerViolations({ ...stickyGeometry, balance }, cell, stickyViewport), []);
+    for (const absent of [null, { ...balance, figure: '1,000' }, { ...balance, word: '' }]) {
+      assert.deepEqual(headerViolations({ ...stickyGeometry, balance: absent }, cell, stickyViewport), [
+        'the fixture balance did not paint',
+      ]);
+    }
+    assert.deepEqual(
+      headerViolations({ ...stickyGeometry, balance: { ...balance, spill: 0.125 } }, cell, stickyViewport),
+      ['balance glyphs cross the pill border'],
+    );
   });
 
   it('reports a hydrated load with no fixture reply even if another load had two', async () => {
