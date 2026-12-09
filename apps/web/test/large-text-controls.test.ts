@@ -18,6 +18,16 @@ const learn = read('../src/styles/learn.css');
 const navFrom20em = read('../src/styles/nav.css', '(min-width: 20em)');
 const narrowNav = read('../src/styles/nav.css', '(width < 20em)');
 const wrappedNav = read('../src/styles/nav.css', '(width < 20em)', '(width < 11.25em)');
+const supportsStickyBudget = '@supports (opacity: sign(1px - 1svh))';
+const budgetNav = read('../src/styles/nav.css', '(min-width: 20em)', supportsStickyBudget);
+const wrappedBudgetNav = read(
+  '../src/styles/nav.css',
+  '(width < 20em)',
+  '(width < 11.25em)',
+  supportsStickyBudget,
+);
+const editor = read('../src/styles/spot-editor.css', '(min-width: 20em)');
+const editorRoot = ':root:has(.prl-spot-editor__glance)';
 const longBalance = ':root:has(.prl-shell__header[data-long-balance])';
 
 /** The root tokens with rem resolved against `root` px, so a length comes out in px. */
@@ -95,8 +105,7 @@ describe('the header’s circular controls at large text', () => {
 
 describe('a long balance at 300% text on a phone', () => {
   it('stacks its word under the figure instead of widening the page', () => {
-    const compactNav = read('../src/styles/nav.css', '(width < 11.25em)');
-    const value = declarationsOf(compactNav, '.prl-shell__header[data-long-balance] .prl-units__value');
+    const value = declarationsOf(wrappedNav, '.prl-shell__header[data-long-balance] .prl-units__value');
     assert.equal(value.get('grid-auto-flow'), 'row');
     assert.equal(value.get('justify-items'), 'center');
   });
@@ -122,6 +131,7 @@ describe('scroll padding follows the sticky header at large text sizes', () => {
   ] as const) {
     it(`clears the wrapped 360px header at a ${root}px root size`, () => {
       assert.ok(px('var(--prl-pillbar-h)', root, wrappedNav) >= wrappedHeight);
+      if (root === 48) assert.equal(px('var(--prl-pillbar-h)', root, wrappedNav).toFixed(1), '271.6');
     });
   }
 
@@ -133,5 +143,65 @@ describe('scroll padding follows the sticky header at large text sizes', () => {
   it('keeps space for a long balance to wrap at 320px with default text', () => {
     const bar = read('../src/styles/nav.css', '(min-width: 20em)', '(20em <= width < 22.5em)');
     assert.equal(px('var(--prl-pillbar-h)', 16, bar, longBalance), 129);
+  });
+});
+
+describe('a short viewport releases oversized sticky bars', () => {
+  function viewportLengths(root: number, bar: string, small: number, large = small): Map<string, string> {
+    const lengths = tokensAt(root, bar, ':root');
+    for (const [variable, value] of lengths) {
+      lengths.set(
+        variable,
+        value
+          .replace(/(\d+)svh/gu, (_, n: string) => String((small * Number(n)) / 100))
+          .replace(/(\d+)lvh/gu, (_, n: string) => String((large * Number(n)) / 100)),
+      );
+    }
+    return lengths;
+  }
+
+  it('keeps a 77px header at exactly a quarter of the small viewport and releases it just below', () => {
+    assert.equal(
+      declarationsOf(budgetNav, '.prl-shell__header').get('inset-block-start'),
+      'var(--prl-header-inset)',
+    );
+    const at = (small: number) => viewportLengths(16, budgetNav, small, 360);
+    assert.equal(evaluateCss('var(--prl-header-inset)', at(308)), 0);
+    const reduced = at(307);
+    assert.ok(evaluateCss('var(--prl-header-inset)', reduced) < -77);
+    assert.equal(evaluateCss('var(--prl-scroll-pad-start)', reduced), 16);
+  });
+
+  it('releases the wrapped 300% phone header on a short viewport and keeps it on a tall one', () => {
+    const at = (small: number) => viewportLengths(48, wrappedBudgetNav, small);
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(640)), 0);
+    assert.equal(evaluateCss('var(--prl-scroll-pad-start)', at(640)), 48);
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(1087)).toFixed(1), '271.6');
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(1086)), 0);
+  });
+
+  it('moves the spot glance off-screen and removes its clearance and the pending pill offset', () => {
+    const glance = declarationsOf(editor, '.prl-spot-editor__glance').get('inset-block-start');
+    const padding = declarationsOf(editor, editorRoot).get('scroll-padding-block-start');
+    const pending = declarationsOf(budgetNav, '.prl-pending').get('inset-block-start');
+    assert.ok(glance && padding && pending);
+
+    const at = (small: number): number[] => {
+      const lengths = viewportLengths(48, budgetNav, small);
+      // The editor supplies its measured height when mounted. Its CSS fallback uses the same multiplier.
+      const measured = padding.replace(
+        'var(--prl-spot-glance-h, calc(var(--prl-target-min) + 2 * var(--prl-space-2) + 1px))',
+        '152px',
+      );
+      return [glance, measured, pending].map((value) => evaluateCss(value, lengths));
+    };
+    const [shortGlance, shortPadding, shortPending] = at(700);
+    assert.ok(shortGlance !== undefined && shortGlance < -152);
+    assert.equal(shortPadding, 48);
+    assert.equal(shortPending, 18);
+    assert.deepEqual(
+      at(1200).map((value) => value.toFixed(1)),
+      ['197.4', '397.4', '215.4'],
+    );
   });
 });

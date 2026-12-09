@@ -90,7 +90,7 @@
   gap: var(--prl-space-4);
   max-block-size: min(
     50dvh,
-    calc(100dvh - var(--prl-pillbar-h) - var(--prl-target-min) - 4 * var(--prl-space-6))
+    calc(100dvh - var(--prl-sticky-header-h) - var(--prl-target-min) - 4 * var(--prl-space-6))
   );
   padding: var(--prl-space-5) var(--prl-space-6) calc(var(--prl-space-5) + env(safe-area-inset-bottom, 0px));
   border: 1px solid var(--prl-line-strong);

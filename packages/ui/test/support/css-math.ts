@@ -150,7 +150,7 @@ export function argumentsOf(value: string, fn: string): string[] {
 }
 
 /**
- * The CSS math the radar rules use (`calc`, `min`, `max`, `sin`, `cos`, `atan2`, + - * /) with px read as
+ * The CSS math the radar rules use (`calc`, `min`, `max`, `sign`, `sin`, `cos`, `atan2`, + - * /) with px read as
  * numbers, which inside the SVG they are: viewBox units.
  */
 export function evaluateCss(expression: string, vars: ReadonlyMap<string, string>): number {
@@ -171,6 +171,7 @@ export function evaluateCss(expression: string, vars: ReadonlyMap<string, string
     'calc(': ([a = Number.NaN]) => a,
     'min(': (args) => Math.min(...args),
     'max(': (args) => Math.max(...args),
+    'sign(': ([a = Number.NaN]) => Math.sign(a),
     'sin(': ([a = Number.NaN]) => Math.sin(a),
     'cos(': ([a = Number.NaN]) => Math.cos(a),
     'atan2(': ([y = Number.NaN, x = Number.NaN]) => Math.atan2(y, x),
