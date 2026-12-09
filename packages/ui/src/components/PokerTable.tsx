@@ -85,13 +85,21 @@ function rotateToViewer(seats: readonly SeatView[], viewerSeat: number | null): 
   return [...seats.slice(at), ...seats.slice(0, at)];
 }
 
-function seatLabel(
-  seat: SeatView,
+function namesInHand(
+  seats: readonly SeatView[],
   seatNames: PokerTableProps['seatNames'],
   roster: TableRoster | undefined,
-): string {
-  const member = roster?.room.members.find(({ userId }) => userId === seat.playerId);
-  return member?.displayName ?? seatNames?.[seat.seat] ?? `Seat ${seat.seat + 1}`;
+): Readonly<Record<number, string>> {
+  const names: Record<number, string> = {};
+  for (const seat of seats) {
+    const name =
+      seat.displayName ??
+      (roster === undefined
+        ? seatNames?.[seat.seat]
+        : roster.room.members.find(({ userId }) => userId === seat.playerId)?.displayName);
+    if (name !== undefined) names[seat.seat] = name;
+  }
+  return names;
 }
 
 /** The board's accessible name, so it is announced as one group. */
@@ -257,6 +265,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
   const nets = settledNets(view, props.netBySeat);
 
   const seats = rotateToViewer(view.seats, view.viewerSeat);
+  const handNames = namesInHand(seats, seatNames, roster);
   // Match by player as well as chair because a finished hand can outlast a player's move to a new seat.
   const missing =
     roster?.room.members.filter(
@@ -320,7 +329,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
             total={shown.total}
             pots={shown.pots}
             label={potLabel(view, outcome)}
-            {...(seatNames === undefined ? {} : { seatNames })}
+            seatNames={handNames}
           />
           {bet > 0 ? (
             <p className="prl-table__bet">
@@ -366,7 +375,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
                 key={chair}
                 seat={seat}
                 street={view.street}
-                name={seatLabel(seat, seatNames, roster)}
+                name={handNames[seat.seat] ?? `Seat ${seat.seat + 1}`}
                 ringIndex={index}
                 ringCount={chairs.length}
                 turn={seat.isToAct ? turn : null}
@@ -384,7 +393,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
             <Seat
               seat={hero}
               street={view.street}
-              name={seatLabel(hero, seatNames, roster)}
+              name={handNames[hero.seat] ?? `Seat ${hero.seat + 1}`}
               ringIndex={chairs.indexOf(hero.seat)}
               ringCount={chairs.length}
               turn={hero.isToAct ? turn : null}

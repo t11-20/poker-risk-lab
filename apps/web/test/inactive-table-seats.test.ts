@@ -53,6 +53,17 @@ const completedWithFreeChair = {
   seats: COMPLETED_HAND_VIEW.seats.filter(({ seat }) => seat !== 1),
 };
 
+const newcomer = { ...bot, userId: 'newcomer', seat: 3, displayName: 'Newcomer', isBot: false };
+const reusedChair = {
+  roster: { room: { maxSeats: 6, members: [newcomer] }, viewerId: 'fixture-user' },
+  seatNames: { 3: newcomer.displayName },
+  report: null,
+};
+
+function namedSeats(view: typeof COMPLETED_HAND_VIEW) {
+  return view.seats.map((seat) => (seat.seat === 3 ? { ...seat, displayName: 'Dealt regular' } : seat));
+}
+
 function seatPlates(html: string): readonly string[] {
   return [...html.matchAll(/<li class="prl-seat[^>]*>[\s\S]*?<\/li>/gu)].map(([plate]) => plate);
 }
@@ -202,6 +213,47 @@ it('draws a re-seated opponent exactly once while the completed hand remains vis
   assert.equal(plates.length, 1, 'the moved opponent should get exactly one plate');
   assert.doesNotMatch(plates[0] ?? '', /prl-seat--sitting-out/u);
 });
+
+it('labels a completed plate with the dealt player after a newcomer takes the chair', () => {
+  const view = { ...COMPLETED_HAND_VIEW, seats: namedSeats(COMPLETED_HAND_VIEW) };
+  const html = markup(createElement(TableStage, { ...reusedChair, status: 'complete', view }));
+
+  const plate = seatPlates(html).find((candidate) => candidate.includes('data-slot="top"'));
+  assert.equal(plate?.match(/prl-seat__name">([^<]*)/u)?.[1], 'Dealt regular');
+  assert.doesNotMatch(html, /Newcomer/u);
+  assert.doesNotMatch(html, /prl-play__street|prl-hand-glance/u);
+});
+
+for (const [tag, className] of [
+  ['p', 'prl-play__street'],
+  ['span', 'prl-hand-glance__latest'],
+]) {
+  it(`uses the dealt name in ${className} when chair names disagree`, () => {
+    const view = {
+      ...FLOP_DECISION_VIEW,
+      seats: namedSeats(FLOP_DECISION_VIEW),
+      actions: [
+        {
+          sequence: 1,
+          seat: 3,
+          playerId: 'fixture-bot-3',
+          street: 'flop' as const,
+          action: { type: 'check' as const },
+          amountPaid: 0,
+          betLevelAfter: 0,
+          potAfter: FLOP_DECISION_VIEW.potTotal,
+          wasAutomatic: false,
+          actionId: null,
+        },
+      ],
+    };
+    const html = markup(createElement(TableStage, { ...reusedChair, status: 'ready', view }));
+    const phrase = html.match(new RegExp(`<${tag} class="${className}">(.*?)</${tag}>`, 'su'));
+    assert.ok(phrase, `missing ${className}`);
+    assert.equal(phrase[1]?.match(/(?:Dealt regular|Newcomer) checked/u)?.[0], 'Dealt regular checked');
+    assert.doesNotMatch(html, /Newcomer/u);
+  });
+}
 
 it('marks a busted seat and a seat waiting for the big blind before a deal', () => {
   const html = markup(createElement(TableStage, { status: 'undealt', view: null, report: null, roster }));

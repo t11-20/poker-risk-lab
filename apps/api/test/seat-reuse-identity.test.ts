@@ -136,6 +136,26 @@ function dealtCardsOf(table: LiveTable, userId: string): readonly Card[] {
 }
 
 describe('a seat that changes owner', () => {
+  it('keeps the dealt display names in the finished view when a chair changes owner', async () => {
+    const { table } = emptyTable();
+    await table.sit({ userId: ADA, displayName: 'Ada', seat: 0, stack: 1_000 });
+    await table.sit({ userId: CY, displayName: 'Cy', seat: 1, stack: 1_000 });
+    await table.startHand();
+    await playOut(table, ADA, CY);
+    await table.stand(ADA);
+    await table.sit({ userId: BO, displayName: 'Bo', seat: 0, stack: 1_000 });
+
+    const view = table.viewFor(BO);
+    assert.equal(view?.street, 'complete');
+    assert.deepEqual(
+      view.seats.map(({ playerId, displayName }) => [playerId, displayName]),
+      [
+        [ADA, 'Ada'],
+        [CY, 'Cy'],
+      ],
+    );
+  });
+
   it('does not hand the new occupant the previous occupant’s hole cards', async () => {
     const { table, problems } = emptyTable();
     await table.sit({ userId: ADA, displayName: 'Ada', seat: 0, stack: 1_000 });

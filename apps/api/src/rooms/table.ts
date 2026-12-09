@@ -23,7 +23,7 @@
  * If fewer than two players could be dealt, the game restarts and all debts are cleared.
  */
 
-import type { AutomaticReason, WsEvent } from '@prl/contracts';
+import type { AutomaticReason, TableView, WsEvent } from '@prl/contracts';
 import type { PublicActionEvent } from '@prl/poker-ai';
 import type {
   Action,
@@ -35,7 +35,6 @@ import type {
   HandResult,
   HandState,
   LoggedAction,
-  PlayerView,
   RandomSource,
   SeatIndex,
   SeatStatus,
@@ -332,9 +331,17 @@ export class LiveTable {
    * a reused chair never sees its dealt cards. Anyone not dealt in gets the spectator view. Null
    * before the first deal.
    */
-  viewFor(userId: string): PlayerView | null {
+  viewFor(userId: string): TableView | null {
     if (this.hand === null) return null;
-    return redactFor(this.hand.state, { viewerPlayerId: userId });
+    const view = redactFor(this.hand.state, { viewerPlayerId: userId });
+    const names = this.dealtNames();
+    return {
+      ...view,
+      seats: view.seats.map((seat) => {
+        const displayName = names.get(seat.seat);
+        return displayName === undefined ? seat : { ...seat, displayName };
+      }),
+    };
   }
 
   snapshot(): TableSnapshot {
@@ -365,10 +372,7 @@ export class LiveTable {
     return this.seats.find((entry) => entry.userId === userId)?.seat ?? null;
   }
 
-  /**
-   * Each dealt-in seat's display name as it was at the deal, for the live Coach. From the deal, not
-   * the seating, because a chair can change hands. Empty before the first deal.
-   */
+  /** Hand-scoped names, because a chair can change hands before the next deal. */
   dealtNames(): ReadonlyMap<SeatIndex, string> {
     return this.hand?.names ?? new Map();
   }

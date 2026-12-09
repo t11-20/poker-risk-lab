@@ -876,11 +876,15 @@ export interface UseLiveTableOptions {
 }
 
 /** Bots are named by the server, never here. */
-function namesFor(room: RoomSummary | null): Readonly<Record<number, string>> {
+function namesFor(room: RoomSummary | null, view: PlayerView | null): Readonly<Record<number, string>> {
   if (room === null) return {};
   const names: Record<number, string> = {};
   for (const member of room.members) {
-    if (member.seat !== null) names[member.seat] = member.displayName;
+    const dealt = view?.seats.find((seat) => seat.playerId === member.userId);
+    if (dealt !== undefined) names[dealt.seat] = member.displayName;
+    else if (member.seat !== null && !view?.seats.some((seat) => seat.seat === member.seat)) {
+      names[member.seat] = member.displayName;
+    }
   }
   return names;
 }
@@ -1393,7 +1397,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
     [],
   );
 
-  const seatNames = useMemo(() => namesFor(table.room), [table.room]);
+  const seatNames = useMemo(() => namesFor(table.room, view), [table.room, view]);
   const highlightedCards = useMemo(() => winningCards(view), [view]);
   const report = table.coach !== null && table.coach.key === key ? table.coach.report : null;
 
