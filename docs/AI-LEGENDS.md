@@ -514,6 +514,8 @@ comparison feature is built around, and it is enforced structurally.
   is the EV of the row the Coach's reading stands on, with the highest-priced row as a
   fallback when the reading names none. `evGivenUp` is `chosenEv - bestAvailableEv`.
   An action that beats the benchmark has zero shortfall and earns the closest band.
+  The hand sums reading EVs and caps each chosen EV at its own benchmark before summing so
+  an EV gain on one street cannot erase a shortfall on another.
 * `HandComparison.chipResult` and `HandComparison.decisionQuality` are separate, unrelated
   fields. Neither is derived from the other, and the summary text must never explain one by
   the other.

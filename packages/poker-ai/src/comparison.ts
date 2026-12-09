@@ -285,10 +285,10 @@ function actionDto(action: Action): { readonly action: string; readonly to: numb
 interface ScoredTotals {
   readonly count: number;
   readonly bestAvailableEv: number;
-  readonly chosenEv: number;
+  readonly shortfallUnits: number;
 }
 
-/** Summed, not averaged, because half a big blind lost on three streets costs one and a half. */
+/** Keep the reading EV total and cap chosen EV per decision so gains cannot erase other shortfalls. */
 function aggregateQuality(totals: ScoredTotals, bigBlind: number): DecisionQuality {
   if (totals.count === 0) {
     return {
@@ -304,15 +304,14 @@ function aggregateQuality(totals: ScoredTotals, bigBlind: number): DecisionQuali
       ),
     };
   }
-  const evGivenUp = totals.chosenEv - totals.bestAvailableEv;
-  const shortfallUnits = Math.max(0, -evGivenUp);
+  const { bestAvailableEv, shortfallUnits } = totals;
   const shortfallBigBlinds = shortfallUnits / bigBlind;
   const band = bandForShortfall(shortfallBigBlinds);
   const plural = totals.count === 1 ? 'decision' : 'decisions';
   return {
-    bestAvailableEv: totals.bestAvailableEv,
-    chosenEv: totals.chosenEv,
-    evGivenUp,
+    bestAvailableEv,
+    chosenEv: bestAvailableEv - shortfallUnits,
+    evGivenUp: shortfallUnits === 0 ? 0 : -shortfallUnits,
     band,
     note: publishCommentary(
       `Across ${totals.count} scored ${plural} this hand, the actions taken were ${formatUnits(shortfallUnits)} ` +
@@ -405,7 +404,7 @@ export function buildHandComparison(input: {
   let previousSequence = Number.NEGATIVE_INFINITY;
   let count = 0;
   let bestTotal = 0;
-  let chosenTotal = 0;
+  let shortfallTotal = 0;
 
   for (const recorded of input.decisions) {
     validateRecorded(recorded, input.handId, previousSequence);
@@ -424,7 +423,7 @@ export function buildHandComparison(input: {
       quality = scoreDecisionQuality({ analysis, chosenAction: recorded.action, bigBlind });
       count += 1;
       bestTotal += quality.bestAvailableEv;
-      chosenTotal += quality.chosenEv;
+      shortfallTotal += Math.max(0, -quality.evGivenUp);
     }
     compared.push(
       buildComparedDecision({
@@ -439,7 +438,7 @@ export function buildHandComparison(input: {
   }
 
   const decisionQuality = aggregateQuality(
-    { count, bestAvailableEv: bestTotal, chosenEv: chosenTotal },
+    { count, bestAvailableEv: bestTotal, shortfallUnits: shortfallTotal },
     bigBlind,
   );
 

@@ -529,6 +529,68 @@ test('the two scored decisions are summed rather than averaged', () => {
   assert.deepEqual(findImpersonation(comparison.decisionQuality.note), []);
 });
 
+test('a gain over the reading on one street cannot offset a shortfall on another', () => {
+  const hand = recordHand({
+    stacks: [1_000, 1_000, 1_000],
+    userSeat: 1,
+    seed: 37,
+    script: [
+      { type: 'raise', to: 6 },
+      { type: 'raise', to: 60 },
+      { type: 'fold' },
+      { type: 'call' },
+      { type: 'check' },
+      { type: 'bet', to: 50 },
+      { type: 'fold' },
+    ],
+  });
+  const comparison = buildHandComparison({
+    handId: 'hand-under-review',
+    handNumber: 4,
+    board: hand.board,
+    decisions: hand.decisions,
+    userSeat: 1,
+    profile: PROFILE,
+    disclosure: DISCLOSURE,
+    chipResult: -60,
+    analyse: ({ action, view }) => {
+      const spot = { pot: view.potTotal, toCall: view.amountToCall };
+      if (action.type === 'raise') {
+        const report = coachReport({
+          ...spot,
+          candidates: [
+            candidate('raise', 5, 20),
+            candidate('raise', 6, 27),
+            { ...candidate('raise', 50, 60), foldEquityAssumed: 0.35 },
+          ],
+        });
+        return {
+          ...report,
+          street: view.street,
+          suggestion: { ...report.suggestion, sizeRange: { min: 20, max: 27 } },
+        };
+      }
+      return coachReport({
+        ...spot,
+        candidates:
+          action.type === 'check'
+            ? [candidate('check', 0), candidate('bet', 0, 30)]
+            : [candidate('fold', 0), candidate('call', 40, 50)],
+      });
+    },
+  });
+
+  const scored = comparison.decisions.flatMap(({ userDecisionQuality: quality }) =>
+    quality === null ? [] : [quality.evGivenUp],
+  );
+  assert.deepEqual(scored, [44, 0, -40]);
+  assert.equal(comparison.decisionQuality.band, 'materially-off');
+  assert.equal(comparison.decisionQuality.evGivenUp, -40);
+  assert.equal(comparison.decisionQuality.bestAvailableEv, 46);
+  assert.equal(comparison.decisionQuality.chosenEv, 6);
+  assert.equal(comparison.outcomeVersusQualityNote, null);
+});
+
 test('a hand with nothing scored says so, and produces no outcome-versus-quality note', () => {
   const hand = standardHand();
   const comparison = buildHandComparison({

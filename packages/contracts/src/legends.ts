@@ -146,7 +146,7 @@ export interface DecisionQuality {
    * Benchmark EV in units, taken from the Coach's reading or the highest-priced row if it names none.
    */
   readonly bestAvailableEv: number;
-  /** EV of the action actually taken. */
+  /** EV of the action taken. At hand level, each action's EV is capped at its benchmark before summing. */
   readonly chosenEv: number;
   /** `chosenEv - bestAvailableEv`, positive when the action beats the benchmark and negative for a cost. */
   readonly evGivenUp: number;
@@ -210,7 +210,7 @@ export interface HandComparison {
 
   /** Net chips for the learner. The summary never explains this by the quality fields or vice versa. */
   readonly chipResult: number;
-  /** Aggregate decision quality, from the maths with no reference to the result. */
+  /** Sums the reading EVs and the capped chosen EVs so one decision's gain cannot erase another's cost. */
   readonly decisionQuality: DecisionQuality;
   /** Present when the result and the decision quality point in opposite directions. */
   readonly outcomeVersusQualityNote: string | null;
