@@ -2467,6 +2467,7 @@ function portFromOrigin(origin) {
 }
 
 export function wrappedSelectVerdict(snapshot, { value, name }) {
+  if (snapshot?.missing) return `no select on the page, which shows "${snapshot.heading ?? '(no h1)'}"`;
   if (snapshot?.value !== value || !snapshot.selected) {
     return `expected selection "${value}", got "${snapshot?.value ?? '(missing select)'}"`;
   }
@@ -2482,7 +2483,7 @@ async function readWrappedSelect(page, id) {
   const selector = `#${id}`;
   const snapshot = await page.evaluate(`(() => {
     const select = document.querySelector(${JSON.stringify(selector)});
-    if (!select) return null;
+    if (!select) return { missing: true, heading: document.querySelector('h1')?.textContent ?? null };
     const sibling = select.nextElementSibling;
     const overlay = sibling?.matches('.prl-select-wrap__value') ? sibling : null;
     const style = getComputedStyle(select);
@@ -2501,11 +2502,42 @@ async function readWrappedSelect(page, id) {
       halo: style.boxShadow,
     };
   })()`);
-  if (snapshot === null) return null;
+  if (snapshot.missing) return snapshot;
   const { root } = await page.send('DOM.getDocument', { depth: 0 });
   const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector });
   const { nodes } = await page.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
   return { ...snapshot, name: nodes.find((node) => node.role?.value === 'combobox')?.name?.value };
+}
+
+async function auditLabTopic(page, checked, labId, topic) {
+  await page.evaluate(
+    'document.querySelector(\'label[for="prl-filter-topic"]\').parentElement.querySelector("button").focus()',
+  );
+  await page.press('Tab');
+  // Native type-ahead also selects an option on platforms where ArrowDown opens the OS picker.
+  await page.press('f');
+  const focused = await checked('Lab topic: keyboard change', labId, topic, 'Topic');
+  if (
+    focused?.focusVisible &&
+    focused.lines > 1 &&
+    focused.overlayZ > focused.selectZ &&
+    focused.outline === 'solid' &&
+    focused.halo !== 'none'
+  ) {
+    ok('Lab topic: focus keeps the wrapped value, outline and halo visible');
+  } else {
+    bad('Lab topic: focused wrap', JSON.stringify(focused));
+  }
+
+  for (const value of ['any', topic]) {
+    // Seed the native state a history traversal can restore without a change event or React render.
+    await page.evaluate(`(() => {
+      document.querySelector('#prl-filter-topic').value = ${JSON.stringify(value)};
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      return new Promise(requestAnimationFrame);
+    })()`);
+    await checked(`Lab topic: pageshow restores ${value}`, labId, value, 'Topic');
+  }
 }
 
 async function auditWrappedSelect(page) {
@@ -2529,35 +2561,9 @@ async function auditWrappedSelect(page) {
   await page.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
   try {
     await page.goto(`${WEB_ORIGIN}/lab`);
-    await checked('Lab topic: initial value', labId, 'any', 'Topic');
-    await page.evaluate(
-      'document.querySelector(\'label[for="prl-filter-topic"]\').parentElement.querySelector("button").focus()',
-    );
-    await page.press('Tab');
-    // Native type-ahead also selects an option on platforms where ArrowDown opens the OS picker.
-    await page.press('f');
-    const focused = await checked('Lab topic: keyboard change', labId, topic, 'Topic');
-    if (
-      focused?.focusVisible &&
-      focused.lines > 1 &&
-      focused.overlayZ > focused.selectZ &&
-      focused.outline === 'solid' &&
-      focused.halo !== 'none'
-    ) {
-      ok('Lab topic: focus keeps the wrapped value, outline and halo visible');
-    } else {
-      bad('Lab topic: focused wrap', JSON.stringify(focused));
-    }
-
-    for (const value of ['any', topic]) {
-      // Seed the native state a history traversal can restore without a change event or React render.
-      await page.evaluate(`(() => {
-        document.querySelector('#prl-filter-topic').value = ${JSON.stringify(value)};
-        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-        return new Promise(requestAnimationFrame);
-      })()`);
-      await checked(`Lab topic: pageshow restores ${value}`, labId, value, 'Topic');
-    }
+    const initial = await checked('Lab topic: initial value', labId, 'any', 'Topic');
+    // Without the select the steps below have nothing to drive, and the glossary still deserves its run.
+    if (!initial.missing) await auditLabTopic(page, checked, labId, topic);
 
     await page.goto(`${WEB_ORIGIN}/learn/glossary`);
     await page.evaluate(`(() => {
