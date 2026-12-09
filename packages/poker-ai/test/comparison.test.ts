@@ -441,7 +441,8 @@ test('scoreDecisionQuality refuses a malformed report whose reading names no pri
   assert.throws(
     () => scoreDecisionQuality({ analysis, chosenAction: { type: 'call' }, bigBlind: BIG_BLIND }),
     (error) =>
-      error instanceof ComparisonError && /malformed CoachReport: the reading suggests "raise"/u.test(error.message),
+      error instanceof ComparisonError &&
+      /malformed CoachReport: the reading suggests "raise"/u.test(error.message),
   );
 });
 

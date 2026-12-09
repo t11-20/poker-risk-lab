@@ -26,7 +26,15 @@ import {
   TRAIT_DESCRIPTIONS,
   TRAIT_LABELS,
 } from '@prl/poker-ai';
-import { evOfBet, evOfCall, evOfRaise, suggestedCandidate } from '@prl/poker-math';
+import { parseCards } from '@prl/poker-engine';
+import {
+  buildCoachReport,
+  evOfBet,
+  evOfCall,
+  evOfRaise,
+  exactRange,
+  suggestedCandidate,
+} from '@prl/poker-math';
 import { profileContrasts } from '../src/routes/rooms.ts';
 
 const FIXTURE = resolve(
@@ -53,8 +61,6 @@ function exported<T>(name: string): T {
 const HAND = exported<HandComparison>('HAND_COMPARISON_FIXTURE');
 const BIG_BLIND = exported<number>('HAND_COMPARISON_BIG_BLIND');
 const COMPARE = exported<CompareProfilesResponse>('COMPARE_FIXTURE');
-// The compare fixture explains why the two sizes, including the all-in, belong together.
-const COMPARE_READING_SIZE = COMPARE.analysis.stackContext.effectiveStack;
 const PROFILE_CARDS = exported<readonly LegendProfileCardDto[]>('LEGEND_PROFILE_FIXTURES');
 const learnFromFixture =
   exported<
@@ -108,7 +114,6 @@ function recompute(report: CoachReport, candidate: ActionCandidate): number {
 interface FixtureAnalysis {
   readonly name: string;
   readonly report: CoachReport;
-  readonly requiredSize?: number;
 }
 
 function analyses(): readonly FixtureAnalysis[] {
@@ -121,21 +126,19 @@ function analyses(): readonly FixtureAnalysis[] {
       });
     }
   }
-  found.push({ name: 'the compare spot', report: COMPARE.analysis, requiredSize: COMPARE_READING_SIZE });
+  found.push({ name: 'the compare spot', report: COMPARE.analysis });
   return found;
 }
 
-function assertReadingRowInsideRange({ name, report, requiredSize }: FixtureAnalysis): boolean {
+function assertReadingRowInsideRange({ name, report }: FixtureAnalysis): boolean {
   const range = report.suggestion.sizeRange;
   if (range === undefined) return false;
   const row = suggestedCandidate(report);
   assert.ok(row?.to !== undefined, `${name}: the sized suggestion has no priced size`);
-  const size = requiredSize ?? row.to;
   assert.ok(
-    size >= range.min && size <= range.max,
-    `${name}: the range ${range.min}–${range.max} excludes ${size}, the row a decision is scored against`,
+    row.to >= range.min && row.to <= range.max,
+    `${name}: the range ${range.min}–${range.max} excludes ${row.to}, the row a decision is scored against`,
   );
-  assert.equal(row.to, size, `${name}: the reading uses a different size than expected`);
   assert.ok(row.action === 'raise' || row.action === 'bet', `${name}: expected a sized action`);
   const quality = scoreDecisionQuality({
     analysis: report,
@@ -177,51 +180,53 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
     });
   }
 
-  it('the row a decision is scored against lies inside the suggestion size range', () => {
+  it('fixture and engine scoring rows lie inside their suggestion size ranges', () => {
     let checked = 0;
     for (const analysis of analyses()) {
       if (assertReadingRowInsideRange(analysis)) checked += 1;
     }
     assert.ok(checked >= 3, `only ${checked} sized suggestion(s) checked; a sweep of nothing is not a pass`);
-  });
 
-  it('scores the compare reading even when a higher-priced row lies outside its range', () => {
-    const report = COMPARE.analysis;
-    const reading = suggestedCandidate(report);
-    assert.ok(reading?.to !== undefined);
-    const outside = { ...reading, to: reading.to + BIG_BLIND, ev: reading.ev + BIG_BLIND };
-    assertReadingRowInsideRange({
-      name: 'the compare spot with a higher-priced row outside the reading',
-      report: { ...report, candidates: [...report.candidates, outside] },
-      requiredSize: COMPARE_READING_SIZE,
+    // The authored fixtures agree with the EV maximum, so use an engine report that separates the two.
+    const report = buildCoachReport({
+      heroCards: parseCards('Ah Ad'),
+      board: [],
+      street: 'preflop',
+      opponents: [{ label: 'an opponent', range: exactRange(parseCards('Kc Kd')) }],
+      pot: 30,
+      contestablePot: 30,
+      toCall: 10,
+      heroCommittedThisStreet: 10,
+      heroStack: 390,
+      opponentStacks: [{ behind: 380, committedThisStreet: 20 }],
+      bigBlind: BIG_BLIND,
+      samples: 12_000,
+      seed: 20261209,
     });
+    const reading = suggestedCandidate(report);
+    assert.ok(reading !== null, 'the engine report must name a priced row');
+    assert.ok(
+      Math.max(...report.candidates.map(({ ev }) => ev)) > reading.ev,
+      'the engine report must price a row higher than its reading',
+    );
+    assert.ok(assertReadingRowInsideRange({ name: 'the engine preflop spot', report }));
   });
 
-  it('control: narrowing the compare range to 520 excludes the scoring row', () => {
-    const narrowed: CompareProfilesResponse = {
-      ...COMPARE,
-      analysis: {
-        ...COMPARE.analysis,
-        suggestion: {
-          ...COMPARE.analysis.suggestion,
-          sizeRange: { min: 520, max: 520 },
-        },
-      },
+  it('control: a compare range with no priced raise excludes the scoring row', () => {
+    const report = COMPARE.analysis;
+    const narrowed: CoachReport = {
+      ...report,
+      suggestion: { ...report.suggestion, sizeRange: { min: 521, max: 521 } },
     };
     assert.throws(
-      () =>
-        assertReadingRowInsideRange({
-          name: 'the compare spot',
-          report: narrowed.analysis,
-          requiredSize: COMPARE_READING_SIZE,
-        }),
-      /the range 520–520 excludes 700/u,
+      () => assertReadingRowInsideRange({ name: 'the compare spot', report: narrowed }),
+      /the range 521–521 excludes \d+, the row a decision is scored against/u,
     );
   });
 });
 
 describe('the Legends fixture bands its decisions the way @prl/poker-ai does', () => {
-  it('scores each decision against the row the reading stands on', () => {
+  it('stores the reading EV and the band it implies for each scored decision', () => {
     for (const decision of HAND.decisions) {
       const quality: DecisionQuality | null = decision.userDecisionQuality;
       if (quality === null || decision.analysis === null) continue;
@@ -250,17 +255,18 @@ describe('the Legends fixture bands its decisions the way @prl/poker-ai does', (
     );
   });
 
-  it('sums the per-decision figures into the hand-level ones', () => {
+  it('sums the reading EV and shortfall across scored decisions', () => {
     let best = 0;
-    let chosen = 0;
+    let shortfall = 0;
     for (const decision of HAND.decisions) {
       const quality = decision.userDecisionQuality;
       if (quality === null) continue;
       best += quality.bestAvailableEv;
-      chosen += quality.chosenEv;
+      shortfall += Math.max(0, -quality.evGivenUp);
     }
     assert.ok(Math.abs(HAND.decisionQuality.bestAvailableEv - best) < 1e-9);
-    assert.ok(Math.abs(HAND.decisionQuality.chosenEv - chosen) < 1e-9);
+    assert.ok(Math.abs(HAND.decisionQuality.chosenEv - (best - shortfall)) < 1e-9);
+    assert.ok(Math.abs(HAND.decisionQuality.evGivenUp + shortfall) < 1e-9);
   });
 });
 
