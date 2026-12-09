@@ -29,6 +29,7 @@ const wrappedBudgetNav = read(
 );
 const editor = read('../src/styles/spot-editor.css', '(min-width: 20em)');
 const editorRoot = ':root:has(.prl-spot-editor__glance)';
+const wideBalance = ':root:has(.prl-shell__header[data-wide-balance])';
 const longBalance = ':root:has(.prl-shell__header[data-long-balance])';
 const offlineUnits =
   ':root:has(.prl-shell__header .prl-shell__units):not(:has(.prl-shell__header .prl-units__toggle))';
@@ -127,9 +128,12 @@ describe('the header’s circular controls at large text', () => {
 
 describe('a long balance at 300% text on a phone', () => {
   it('stacks its word under the figure instead of widening the page', () => {
-    const value = declarationsOf(wrappedNav, '.prl-shell__header[data-long-balance] .prl-units__value');
-    assert.equal(value.get('grid-auto-flow'), 'row');
+    const value = declarationsOf(narrowNav, '.prl-pillbar .prl-units__value');
+    assert.equal(value.get('grid-auto-flow'), 'var(--prl-balance-flow, column)');
     assert.equal(value.get('justify-items'), 'center');
+    assert.equal(declarationsOf(wrappedNav, longBalance).get('--prl-balance-flow'), 'row');
+    const shortPhone = read('../src/styles/nav.css', '(width < 20em)', '(width < 8em)');
+    assert.equal(declarationsOf(shortPhone, wideBalance).get('--prl-balance-flow'), 'row');
   });
 });
 
@@ -156,11 +160,13 @@ describe('scroll padding follows the sticky header at large text sizes', () => {
 
   it('reserves the offline label lines without allocating space for a toggle', () => {
     const rules = declarationsOf(narrowNav, offlineUnits);
+    assert.equal(rules.get('--prl-disclosure-gap'), '0px');
     assert.equal(rules.get('--prl-disclosure-control-w'), '0px');
     for (const [root, width, menuWrap, labelWrap, height] of [
       [40, 320, 1, 0, 189.25],
       [40, 360, 0, 0, 125.25],
       [48, 320, 1, 1, 268.4],
+      [48, 342, 1, 0, 217.7],
       [48, 360, 1, 0, 217.7],
     ] as const) {
       const at = viewportLengths(root, compactBudgetNav, { width, small: 1100 }, offlineUnits);
