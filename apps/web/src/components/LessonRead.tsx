@@ -2,7 +2,7 @@
 
 /** A completion is the learner's claim (PROD-028). The curriculum supplies any prior claim. */
 
-import { Button, Chip, Panel } from '@prl/ui';
+import { Button, browserAbandonedFocus, Chip, Panel } from '@prl/ui';
 import Link from 'next/link';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import {
@@ -81,7 +81,7 @@ export function LessonRead(props: LessonReadProps): ReactElement {
     if (!done || !restoreFocus.current) return;
     restoreFocus.current = false;
     // A finished action removes its button. Leave focus alone if the reader has already moved on.
-    if (document.activeElement === document.body) statusRef.current?.focus({ preventScroll: true });
+    if (browserAbandonedFocus()) statusRef.current?.focus({ preventScroll: true });
   }, [done]);
 
   return (

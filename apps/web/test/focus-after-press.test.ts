@@ -85,7 +85,7 @@ describe('a busy button keeps the caret (REGRESSION)', () => {
       lesson,
       /restoreFocus\.current = next\.state === 'recorded' && document\.activeElement === buttonRef\.current/u,
     );
-    assert.match(lesson, /if \(document\.activeElement === document\.body\) statusRef\.current\?\.focus/u);
+    assert.match(lesson, /if \(browserAbandonedFocus\(\)\) statusRef\.current\?\.focus/u);
     assert.match(lesson, /role="status" ref=\{statusRef\} tabIndex=\{-1\}/u);
   });
 
