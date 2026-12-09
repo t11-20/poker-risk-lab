@@ -277,7 +277,7 @@ describe('the first table snapshot after a reload', () => {
     assert.equal(toAct?.status, 'active');
     assert.equal(toAct?.isSelf, false);
     assert.equal(toAct?.position, 'BB');
-    assert.equal(active.find((seat) => seat.seat !== SEATED_OUT_VIEW.toAct)?.position, 'HJ');
+    assert.equal(active.find((seat) => seat.seat !== SEATED_OUT_VIEW.toAct)?.position, 'CO');
     assert.ok(SEATED_OUT_VIEW.seats.every((seat) => seat.playerId !== 'fixture-user'));
     for (const pot of SEATED_OUT_VIEW.pots) {
       assert.ok(

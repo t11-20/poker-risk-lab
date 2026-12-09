@@ -308,6 +308,7 @@ export const SEATED_OUT_VIEW: PlayerView = {
         committedThisStreet: 35,
         committedTotal: 65,
         status: 'active' as const,
+        position: 'CO' as const,
       };
     }),
   pots: [{ amount: 100, eligibleSeats: [0, 2], capPerSeat: 65, index: 0 }],
