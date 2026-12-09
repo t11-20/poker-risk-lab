@@ -102,20 +102,26 @@ function px(value: string, width: number): number {
 /** The first length of a `border` shorthand such as `1px solid var(--prl-line-strong)`. */
 const borderWidth = (shorthand: string, width: number): number => px(shorthand.split(' ')[0] ?? '', width);
 
+const phone = withMedia(lab, '(width < 37.5em)');
+const wrap = new Map([
+  ...declarationsOf(components, '.prl-select-wrap'),
+  ...declarationsOf(phone, '.prl-lab-filters .prl-select-wrap'),
+]);
+
+function selectPadding(width: number): number {
+  return (
+    px(wrap.get('--prl-select-wrap-start') ?? '', width) + px(wrap.get('--prl-select-wrap-end') ?? '', width)
+  );
+}
+
 /** Room for text in a half-column select, from the container down, as the phone block lays it out. */
 function halfColumnTextRoom(width: number): number {
-  const phone = withMedia(lab, '(width < 37.5em)');
   const container = px('var(--prl-container)', width);
   const set = declarationsOf(phone, '.prl-lab-filters__set');
   const row =
     container - 2 * borderWidth(set.get('border') ?? '', width) - 2 * px(set.get('padding') ?? '', width);
   const half = (row - px(declared(phone, '.prl-lab-filters__row', 'gap'), width)) / 2;
-  return (
-    half -
-    2 * borderWidth(declared(components, '.prl-select', 'border'), width) -
-    px(declared(phone, '.prl-lab-filters .prl-select-wrap', '--prl-select-wrap-start'), width) -
-    px(declared(components, '.prl-select', 'padding-inline-end'), width)
-  );
+  return half - 2 * borderWidth(declared(components, '.prl-select', 'border'), width) - selectPadding(width);
 }
 
 describe('the Lab filters on a phone', () => {
@@ -151,10 +157,8 @@ describe('the Lab filters on a phone', () => {
   });
 
   it('control: the arithmetic is the one Chrome lays out', () => {
-    // Measured in Chrome at 390: the select is 162px, with 1px borders and 8px start padding.
-    assert.equal(
-      halfColumnTextRoom(390) + 2 + 8 + px(declared(components, '.prl-select', 'padding-inline-end'), 390),
-      162,
-    );
+    // Measured in Chrome at 390: the select is 162px, with 1px borders and 8px/24px padding.
+    assert.equal(selectPadding(390), 32);
+    assert.equal(halfColumnTextRoom(390) + 2 + selectPadding(390), 162);
   });
 });
