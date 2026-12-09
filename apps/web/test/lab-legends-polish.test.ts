@@ -28,6 +28,7 @@ const { PostHandComparison } = await importPage<{
 const { ScenarioFilters } = await importPage<{
   ScenarioFilters(props: ScenarioFiltersProps): ReactElement;
 }>('../src/components/ScenarioFilters.tsx');
+const { default: SpotsPage } = await importPage<{ default(): ReactElement }>('../src/app/lab/spots/page.tsx');
 const { ActionDistribution } = await importPage<{
   ActionDistribution(props: ActionDistributionProps): ReactElement;
 }>('../src/components/ActionDistribution.tsx');
@@ -128,6 +129,12 @@ it('uses the shared wrapping select for every Lab filter', () => {
     [...html.matchAll(/<span class="prl-select-wrap"><select[^>]* name="([^"]+)"/gu)].map((hit) => hit[1]),
     ['topic', 'difficulty', 'street'],
   );
+});
+
+it('wraps the visible value of the labelled start-from-scenario select', () => {
+  const html = markup(createElement(SpotsPage));
+  assert.match(html, /<label[^>]* for="prl-spot-start-from">Scenario<\/label>/u);
+  assert.match(html, /<span class="prl-select-wrap"><select[^>]* id="prl-spot-start-from" name="from"/u);
 });
 
 it('keeps wrapped values in the native control and clear of the caret', () => {

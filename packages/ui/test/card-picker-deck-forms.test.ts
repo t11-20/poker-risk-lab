@@ -210,6 +210,9 @@ describe('the in-use label over a greyed card', () => {
     assert.equal(card.get('row-gap'), 'var(--prl-space-2)');
     const label = declarationsOf(wide, '.prl-picker__used');
     assert.equal(label.get('grid-area'), 'used');
+    assert.equal(label.get('align-self'), 'end');
+    assert.equal(label.get('overflow-wrap'), 'anywhere');
+    assert.equal(label.get('inline-size'), 'max-content');
     assert.equal(label.get('font-stretch'), 'var(--prl-stretch-display)');
     assert.equal(label.get('white-space'), 'normal');
     assert.equal(label.get('max-inline-size'), 'calc(100% + 2 * var(--prl-space-1))');
