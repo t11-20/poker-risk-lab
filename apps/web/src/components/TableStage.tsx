@@ -110,6 +110,7 @@ export interface TableStageProps {
    * the card is a screen or more above by then (y -1,174 at 390x844). Omit where there is no such control.
    */
   readonly dealNext?: { readonly onDeal?: () => void; readonly disabled: boolean } | undefined;
+  readonly idleAction?: ReactNode;
 }
 
 /** Skeletons at the real content's dimensions, so nothing reflows when the data lands. */
@@ -351,6 +352,7 @@ interface DecisionBandProps {
   readonly decisionRef: RefObject<HTMLDivElement | null> | undefined;
   readonly notice: ReactNode;
   readonly dealNext: TableStageProps['dealNext'];
+  readonly idleAction: ReactNode;
 }
 
 /** Each title names who decided, the server or this browser, so the reader knows to wait or act. */
@@ -403,6 +405,7 @@ interface DecisionControlsProps {
   readonly seatNames: Readonly<Record<number, string>> | undefined;
   readonly pending: boolean;
   readonly dealOffer: NonNullable<TableStageProps['dealNext']> | undefined;
+  readonly idleAction: ReactNode;
   readonly onAct: (action: TableAction) => void;
 }
 
@@ -413,6 +416,7 @@ function DecisionControls({
   seatNames,
   pending,
   dealOffer,
+  idleAction,
   onAct,
 }: DecisionControlsProps): ReactElement | null {
   if (status === 'undealt') return null;
@@ -434,7 +438,7 @@ function DecisionControls({
       context={handGlanceFor(view, turn, seatNames)}
       idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
       {...(dealOffer === undefined
-        ? {}
+        ? { idleAction }
         : {
             idleAction: (
               <Button variant="primary" onClick={dealOffer.onDeal} disabled={dealOffer.disabled}>
@@ -511,6 +515,7 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
         seatNames={seatNames}
         pending={pending}
         dealOffer={offeringDeal ? dealNext : undefined}
+        idleAction={props.idleAction}
         onAct={(action) => {
           focus.claim();
           onAct(action);
@@ -797,6 +802,7 @@ export function TableStage(props: TableStageProps): ReactElement {
           seatNames={seatNames}
           notice={props.decisionNotice}
           dealNext={props.dealNext}
+          idleAction={props.idleAction}
         />
       </div>
 
