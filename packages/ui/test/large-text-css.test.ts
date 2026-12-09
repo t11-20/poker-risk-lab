@@ -12,7 +12,6 @@ const sheet = (file: string) =>
   );
 
 const rules = {
-  base: [[['body'], { 'overflow-wrap': 'break-word' }]],
   components: [
     [
       ['.prl-btn', '.prl-btn--md', '.prl-btn--lg'],
@@ -93,7 +92,7 @@ for (const [file, expected] of Object.entries(rules)) {
   });
 }
 
-it('keeps the four suit columns and the wider chip inset at 200% text', () => {
+it('keeps the four suit columns, the wider chip inset and the emergency word break at 200% text', () => {
   const deck = '.prl-picker__deck';
   const picker = withMedia(sheet('card-picker'), PHONE, NARROW);
   assert.equal(ruleValue(picker, deck, '--prl-picker-cols'), '4');
@@ -103,5 +102,6 @@ it('keeps the four suit columns and the wider chip inset at 200% text', () => {
     ruleValue(withMedia(sheet('components'), PHONE), '.prl-chip', 'padding-inline'),
     'var(--prl-space-3)',
   );
-  assert.equal(ruleValue(withMedia(sheet('base'), PHONE), 'body', 'overflow-wrap'), undefined);
+  assert.equal(ruleValue(withMedia(sheet('base'), PHONE), 'body', 'overflow-wrap'), 'break-word');
+  assert.equal(ruleValue(sheet('base'), 'body', 'overflow-wrap'), undefined);
 });

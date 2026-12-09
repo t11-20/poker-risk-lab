@@ -225,9 +225,9 @@ a:hover {
   color: var(--prl-text-on-accent);
 }
 
-@media (width < 10em) {
+@media (width < 20em) {
   body {
-    /* In the narrowest layouts, headings and labels may need an emergency break inside a word. */
+    /* Every phone at 200% text or more: "Tournaments:" alone outgrows a 246px lesson title at 360px. */
     overflow-wrap: break-word;
   }
 }
