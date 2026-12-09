@@ -38,6 +38,42 @@ function checkWithDist(pkg, source) {
 
 const realOf = (pkg) => JSON.stringify(`${distOf(pkg)}?real`);
 
+// The script reads legends.ts as text; changing it in memory leaves no scratch file for a web scan to race.
+function checkWithChangedLegends(before, after) {
+  const fixture = join(REPO_ROOT, 'apps', 'web', 'src', 'fixtures', 'legends.ts');
+  const preload = `
+    import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    const read = fs.readFileSync;
+    fs.readFileSync = (file, ...rest) => {
+      const text = read(file, ...rest);
+      if (file !== ${JSON.stringify(fixture)}) return text;
+      const before = ${JSON.stringify(before)};
+      if (text.split(before).length !== 2) throw new Error('expected exactly one ' + before);
+      return text.replace(before, ${JSON.stringify(after)});
+    };
+    syncBuiltinESMExports();`;
+  return spawnSync(process.execPath, ['--import', dataUrl(preload), SCRIPT, '--check'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    timeout: 120_000,
+  });
+}
+
+describe('NEGATIVE CONTROL — Legends demo hole cards', () => {
+  for (const [name, before, after] of [
+    ['changed', "holeCards: ['Ah', 'Kh'],", "holeCards: ['Ac', 'Kh'],"],
+    ['removed', "  holeCards: ['Ah', 'Kh'],\n", ''],
+  ]) {
+    it(`--check refuses a demo fixture whose hole cards were ${name}`, () => {
+      const run = checkWithChangedLegends(before, after);
+      assert.equal(run.status, 1, `${run.stdout}\n${run.stderr}`);
+      assert.match(run.stdout, /legends\.ts\s+HAND_COMPARISON_FIXTURE\.holeCards/u);
+      assert.match(run.stderr, /--check: not rewriting/u);
+    });
+  }
+});
+
 // Read from the review's own import lines, so a name the script's walk missed shows up as a diff.
 const REVIEW_IMPORTS = new Map();
 for (const [, clause, pkg] of readFileSync(REVIEW, 'utf8').matchAll(
