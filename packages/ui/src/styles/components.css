@@ -572,15 +572,6 @@
   appearance: none;
 }
 
-/* Forced colours drop background images, so the platform arrow comes back. */
-@media (forced-colors: active) {
-  .prl-select {
-    padding-inline-end: var(--prl-space-6);
-    background-image: none;
-    appearance: auto;
-  }
-}
-
 .prl-select-wrap {
   --prl-select-wrap-start: var(--prl-control-pad-field);
   --prl-select-wrap-end: var(--prl-space-8);
@@ -611,13 +602,26 @@
   transition: background-color var(--prl-dur-fast) var(--prl-ease-material);
 }
 
-.prl-select-wrap > .prl-select:disabled + .prl-select-wrap__value {
-  background-color: var(--prl-surface-raised);
-  color: var(--prl-text-disabled);
+/* The focused native control is raised, but the wrapped value still needs to paint over its fill. */
+.prl-select-wrap > .prl-select:focus-visible + .prl-select-wrap__value {
+  z-index: calc(var(--prl-z-raised) + 1);
 }
 
 .prl-select-wrap > .prl-select:hover:not(:disabled) + .prl-select-wrap__value {
   background-color: var(--prl-surface-hover);
+}
+
+/* Forced colours drop background images, so the platform arrow comes back. */
+@media (forced-colors: active) {
+  .prl-select {
+    padding-inline-end: var(--prl-space-6);
+    background-image: none;
+    appearance: auto;
+  }
+
+  .prl-select-wrap {
+    --prl-select-wrap-end: var(--prl-space-6);
+  }
 }
 
 @media (width < 20em) {

@@ -9,14 +9,14 @@ import {
   useState,
 } from 'react';
 
-export type SelectWithValueProps = Omit<ComponentPropsWithoutRef<'select'>, 'multiple' | 'size'> & {
-  readonly selectRef?: RefObject<HTMLSelectElement | null>;
-};
+export type SelectWithValueProps = Omit<
+  ComponentPropsWithoutRef<'select'>,
+  'className' | 'multiple' | 'size'
+> & { readonly selectRef?: RefObject<HTMLSelectElement | null> };
 
 /** The native picker owns focus and form submission. Its closed value can wrap when space runs out. */
 export function SelectWithValue({
   children,
-  className,
   defaultValue,
   onChange,
   selectRef,
@@ -35,22 +35,15 @@ export function SelectWithValue({
     const select = ref.current;
     if (select === null) return;
     const read = (): void => setLabel(select.selectedOptions[0]?.label);
-    // Reset dispatches its event before it restores the native selection.
-    const readAfterReset = (): void => queueMicrotask(read);
-    const form = select.form;
-    form?.addEventListener('reset', readAfterReset);
     window.addEventListener('pageshow', read);
-    return () => {
-      form?.removeEventListener('reset', readAfterReset);
-      window.removeEventListener('pageshow', read);
-    };
+    return () => window.removeEventListener('pageshow', read);
   }, [ref]);
 
   return (
     <span className="prl-select-wrap">
       <select
         {...props}
-        className={className ? `prl-select ${className}` : 'prl-select'}
+        className="prl-select"
         defaultValue={defaultValue}
         ref={ref}
         onChange={(event) => {

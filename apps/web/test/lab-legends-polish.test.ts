@@ -150,6 +150,12 @@ it('keeps wrapped values in the native control and clear of the caret', () => {
   );
 });
 
+it('restores platform arrow clearance on wrapped selects in forced colors', () => {
+  const forced = withMedia(components, '(forced-colors: active)');
+  assert.equal(declarationsOf(forced, '.prl-select').get('appearance'), 'auto');
+  assert.equal(declarationsOf(forced, '.prl-select-wrap').get('--prl-select-wrap-end'), 'var(--prl-space-6)');
+});
+
 it('tells a learner what to fill in below the blank Numbers status', () => {
   const html = markup(
     createElement(

@@ -12,8 +12,8 @@
  * An age declaration cookie is seeded before the first navigation, so a gated deployment can be
  * audited as configured. Landing on `/age-check` anyway is a failure.
  *
- * Use `--journey replay-timeline` for just the replay checks. With `--cdp-port`, the audit opens
- * and closes a tab in a local Chrome already listening on that port.
+ * Use `--journey replay-timeline` or `--journey wrapped-select` to run one journey. With `--cdp-port`,
+ * the audit opens and closes a tab in a local Chrome already listening on that port.
  */
 
 import { writeFile } from 'node:fs/promises';
@@ -215,7 +215,15 @@ class Page {
       Home: { windowsVirtualKeyCode: 36 },
       End: { windowsVirtualKeyCode: 35 },
     };
-    const spec = KEYS[key];
+    const spec =
+      KEYS[key] ??
+      (/^[a-z]$/u.test(key)
+        ? {
+            windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0),
+            code: `Key${key.toUpperCase()}`,
+            text: key,
+          }
+        : undefined);
     if (spec === undefined) throw new Error(`no key spec for ${key}`);
     const base = {
       key: spec.keyName ?? key,
@@ -2250,6 +2258,122 @@ function portFromOrigin(origin) {
   return port === '' ? '3000' : port;
 }
 
+export function wrappedSelectVerdict(snapshot, { value, name }) {
+  if (snapshot?.value !== value || !snapshot.selected) {
+    return `expected selection "${value}", got "${snapshot?.value ?? '(missing select)'}"`;
+  }
+  if (snapshot.overlay !== snapshot.selected) {
+    return `expected overlay "${snapshot.selected}", got "${snapshot.overlay ?? '(missing overlay)'}"`;
+  }
+  if (snapshot.ariaHidden !== 'true') return 'the visible duplicate is exposed to assistive technology';
+  if (snapshot.name !== name) return `expected accessible name "${name}", got "${snapshot.name ?? ''}"`;
+  return null;
+}
+
+async function readWrappedSelect(page, id) {
+  const selector = `#${id}`;
+  const snapshot = await page.evaluate(`(() => {
+    const select = document.querySelector(${JSON.stringify(selector)});
+    if (!select) return null;
+    const sibling = select.nextElementSibling;
+    const overlay = sibling?.matches('.prl-select-wrap__value') ? sibling : null;
+    const style = getComputedStyle(select);
+    const range = document.createRange();
+    if (overlay) range.selectNodeContents(overlay);
+    return {
+      value: select.value,
+      selected: select.selectedOptions[0]?.label,
+      overlay: overlay?.textContent,
+      ariaHidden: overlay?.getAttribute('aria-hidden'),
+      lines: range.getClientRects().length,
+      focusVisible: select.matches(':focus-visible'),
+      selectZ: Number(style.zIndex),
+      overlayZ: overlay ? Number(getComputedStyle(overlay).zIndex) : null,
+      outline: style.outlineStyle,
+      halo: style.boxShadow,
+    };
+  })()`);
+  if (snapshot === null) return null;
+  const { root } = await page.send('DOM.getDocument', { depth: 0 });
+  const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+  const { nodes } = await page.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+  return { ...snapshot, name: nodes.find((node) => node.role?.value === 'combobox')?.name?.value };
+}
+
+async function auditWrappedSelect(page) {
+  section('Wrapped native selects');
+  const labId = 'prl-filter-topic';
+  const glossaryId = 'glossary-topic';
+  const topic = 'fold-equity-and-bluffing';
+  const checked = async (label, id, value, name) => {
+    const snapshot = await readWrappedSelect(page, id);
+    const problem = wrappedSelectVerdict(snapshot, { value, name });
+    if (problem === null) ok(label, snapshot.overlay);
+    else bad(label, problem);
+    return snapshot;
+  };
+  await page.send('Emulation.setDeviceMetricsOverride', {
+    width: 360,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await page.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
+  try {
+    await page.goto(`${WEB_ORIGIN}/lab`);
+    await checked('Lab topic: initial value', labId, 'any', 'Topic');
+    await page.evaluate(
+      'document.querySelector(\'label[for="prl-filter-topic"]\').parentElement.querySelector("button").focus()',
+    );
+    await page.press('Tab');
+    // Native type-ahead also selects an option on platforms where ArrowDown opens the OS picker.
+    await page.press('f');
+    const focused = await checked('Lab topic: keyboard change', labId, topic, 'Topic');
+    if (
+      focused?.focusVisible &&
+      focused.lines > 1 &&
+      focused.overlayZ > focused.selectZ &&
+      focused.outline === 'solid' &&
+      focused.halo !== 'none'
+    ) {
+      ok('Lab topic: focus keeps the wrapped value, outline and halo visible');
+    } else {
+      bad('Lab topic: focused wrap', JSON.stringify(focused));
+    }
+
+    for (const value of ['any', topic]) {
+      // Seed the native state a history traversal can restore without a change event or React render.
+      await page.evaluate(`(() => {
+        document.querySelector('#prl-filter-topic').value = ${JSON.stringify(value)};
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        return new Promise(requestAnimationFrame);
+      })()`);
+      await checked(`Lab topic: pageshow restores ${value}`, labId, value, 'Topic');
+    }
+
+    await page.goto(`${WEB_ORIGIN}/learn/glossary`);
+    await page.evaluate(`(() => {
+      const select = document.querySelector('#glossary-topic');
+      select.value = ${JSON.stringify(topic)};
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('#glossary-search').focus();
+    })()`);
+    await checked('Glossary topic: selected filter', glossaryId, topic, 'Filter by topic');
+    await page.send('Input.insertText', { text: 'zzzz-no-glossary-match' });
+    await page.evaluate(`Array.from(document.querySelectorAll('main button'))
+      .find((button) => button.textContent === 'Clear search and topic')?.focus()`);
+    await page.press('Enter');
+    await checked('Glossary topic: clearing the filter updates its value', glossaryId, '', 'Filter by topic');
+  } finally {
+    await page.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } });
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      ...ROUTE_VIEWPORT,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  }
+}
+
 async function withPage(run) {
   const useTab = async (wsUrl) => {
     const page = await Page.open(wsUrl);
@@ -2329,8 +2453,12 @@ async function main() {
   let exitCode = 0;
 
   try {
-    if (JOURNEY !== null && (JOURNEY !== 'replay-timeline' || ROUTE_LIST !== null)) {
-      throw new Error('--journey replay-timeline runs by itself and does not take --routes');
+    const requestedJourney = new Map([
+      ['replay-timeline', auditReplayTimeline],
+      ['wrapped-select', auditWrappedSelect],
+    ]).get(JOURNEY);
+    if (JOURNEY !== null && (requestedJourney === undefined || ROUTE_LIST !== null)) {
+      throw new Error('--journey takes replay-timeline or wrapped-select and runs without --routes');
     }
     if (CDP_PORT !== null && !/^\d{1,5}$/u.test(CDP_PORT)) {
       throw new Error('--cdp-port must name a local Chrome debugging port');
@@ -2426,9 +2554,9 @@ async function main() {
 
     let journeys = 0;
     await withPage(async (page) => {
-      if (JOURNEY === 'replay-timeline') {
+      if (requestedJourney !== undefined) {
         journeys += 1;
-        await auditReplayTimeline(page);
+        await requestedJourney(page);
         return;
       }
       await withReducedMotion(page, async () => {
@@ -2442,7 +2570,12 @@ async function main() {
         }
       });
       if (journeysSkippedFor(ROUTE_LIST)) return;
-      journeys += 12;
+      journeys += 13;
+      try {
+        await auditWrappedSelect(page);
+      } catch (error) {
+        bad('Wrapped selects: audit', error instanceof Error ? error.message : String(error));
+      }
       try {
         await auditReplayTimeline(page);
       } catch (error) {
