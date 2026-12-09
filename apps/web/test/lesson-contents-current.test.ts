@@ -50,6 +50,7 @@ describe('the current heading', () => {
       '.prl-learn-glossary__alias',
     ]) {
       assert.equal(ruleValue(CSS, target, 'scroll-margin-block-start'), undefined, target);
+      assert.equal(ruleValue(CSS, `${target}:target`, 'scroll-margin-block-start'), 'var(--prl-space-0)');
     }
   });
 });

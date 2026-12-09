@@ -530,6 +530,14 @@
   border-block-start: 0;
 }
 
+/* The root already provides the clearance that the shared :target margin adds on other pages. */
+.prl-learn-lesson__heading:target,
+.prl-learn-glossary__letter:target,
+.prl-learn-glossary__entry:target,
+.prl-learn-glossary__alias:target {
+  scroll-margin-block-start: var(--prl-space-0);
+}
+
 .prl-learn-lesson__heading-index {
   color: var(--prl-text-faint);
   font-variant-numeric: var(--prl-numeric);

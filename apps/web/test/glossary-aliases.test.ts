@@ -32,7 +32,10 @@ describe('a merged glossary id', () => {
   it('takes no room in the card, clears the sticky header, and lights the card as a target', () => {
     const rule = /\.prl-learn-glossary__alias \{([^}]*)\}/u.exec(CSS)?.[1] ?? '';
     assert.match(rule, /position: absolute;/u, 'an in-flow anchor adds a grid row and a gap to the card');
-    assert.match(rule, /scroll-margin-block-start: var\(--prl-learn-sticky-top\);/u);
+    assert.match(
+      CSS,
+      /\.prl-learn-glossary__alias:target \{\s*scroll-margin-block-start: var\(--prl-space-0\);/u,
+    );
     assert.match(CSS, /\.prl-learn-glossary__entry:has\(> \.prl-learn-glossary__alias:target\)/u);
   });
 });
