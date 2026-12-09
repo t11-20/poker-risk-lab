@@ -53,6 +53,9 @@ it('gates sample source path breaks on layout in both the history and replay', a
   for (const html of pages) {
     assert.ok(html.includes('<code class="prl-mono">src/fixtures/review.ts</code>'));
   }
+  const [historyText, replayText] = pages.map((html) => html.replace(/<[^>]+>/gu, '').replace(/\s+/gu, ' '));
+  assert.match(historyText ?? '', /this list comes from src\/fixtures\/review\.ts\. Two of these hands/u);
+  assert.match(replayText ?? '', /It comes from src\/fixtures\/review\.ts, which was generated/u);
   for (const path of ['../src/app/review/page.tsx', '../src/app/review/[handId]/page.tsx']) {
     const source = readFileSync(new URL(path, import.meta.url), 'utf8');
     assert.match(source, /<BreakableText>src\/fixtures\/review\.ts<\/BreakableText>/u, path);

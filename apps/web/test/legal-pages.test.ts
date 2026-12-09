@@ -1,7 +1,7 @@
 /**
  * The three legal documents. Each clause needing counsel carries the marker, the register, the pages
  * and the review document cannot drift apart, and every table `db/migrations` creates is named on
- * `/privacy`. The tripwires inspect source text and page-render checks reader-facing wording.
+ * `/privacy`. The tripwires inspect source text. A render test checks the wording readers see.
  */
 
 import assert from 'node:assert/strict';
@@ -54,7 +54,9 @@ it('renders the migration sentence with the exact path and punctuation', async (
   const { default: TermsPage } = await importPage<{ default: () => ReactElement }>(
     '../src/app/terms/page.tsx',
   );
-  const text = flat(markup(TermsPage()).replace(/<[^>]+>/gu, ''));
+  const html = markup(TermsPage());
+  assert.ok(html.includes('<code>db/migrations</code>'));
+  const text = flat(html.replace(/<[^>]+>/gu, ''));
   assert.ok(
     text.includes(
       'reading the migrations in db/migrations. A test in the repository fails the build if one is added.',
