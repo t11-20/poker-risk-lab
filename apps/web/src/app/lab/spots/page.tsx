@@ -4,6 +4,7 @@
  */
 
 import { scenarios } from '@prl/content';
+import { SelectWithValue } from '@prl/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { SpotList } from '../../../components/SpotList.tsx';
@@ -53,13 +54,13 @@ export default function SpotsPage(): ReactElement {
           <label className="prl-field__label" htmlFor="prl-spot-start-from">
             Scenario
           </label>
-          <select className="prl-select" id="prl-spot-start-from" name="from" defaultValue={all[0]?.id}>
+          <SelectWithValue id="prl-spot-start-from" name="from" defaultValue={all[0]?.id}>
             {all.map((scenario) => (
               <option key={scenario.id} value={scenario.id}>
                 {scenario.title}
               </option>
             ))}
-          </select>
+          </SelectWithValue>
         </div>
         <button className="prl-btn prl-btn--secondary" type="submit">
           Edit a copy

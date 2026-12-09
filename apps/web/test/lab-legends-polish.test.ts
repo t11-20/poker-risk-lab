@@ -111,13 +111,39 @@ it('keeps every counted Topic option in the shared vocabulary and alphabetical o
   assert.equal(set.get('padding-inline'), 'var(--prl-space-3)');
 });
 
-it('gives the narrow Topic value a wrapping face over the native picker', () => {
-  const face = '.prl-lab-filters__topic-value';
-  assert.equal(declarationsOf(withMedia(lab), face).get('display'), 'none');
-  const narrow = withMedia(lab, '(width < 20em)');
-  assert.equal(declarationsOf(narrow, '.prl-lab-filters__topic').get('display'), 'grid');
-  assert.equal(declarationsOf(narrow, '.prl-lab-filters__topic > *').get('grid-area'), '1 / 1');
-  assert.equal(declarationsOf(narrow, face).get('pointer-events'), 'none');
+it('uses the shared wrapping select for every Lab filter', () => {
+  const html = markup(
+    createElement(ScenarioFilters, {
+      topics: [],
+      difficulties: [],
+      streets: [],
+      selected: { topic: 'all', difficulty: 'all', street: 'all' },
+      matching: 0,
+      totalAvailable: 0,
+      anyCounts: { topic: 0, difficulty: 0, street: 0 },
+      action: '/lab',
+    }),
+  );
+  assert.deepEqual(
+    [...html.matchAll(/<span class="prl-select-wrap"><select[^>]* name="([^"]+)"/gu)].map((hit) => hit[1]),
+    ['topic', 'difficulty', 'street'],
+  );
+});
+
+it('keeps wrapped values in the native control and clear of the caret', () => {
+  const shared = withMedia(components);
+  const face = declarationsOf(shared, '.prl-select-wrap__value');
+  assert.equal(declarationsOf(shared, '.prl-select-wrap').get('display'), 'grid');
+  assert.equal(face.get('pointer-events'), 'none');
+  assert.match(face.get('margin') ?? '', /calc\(var\(--prl-space-8\) \+ 1px\)/u);
+  assert.equal(declarationsOf(shared, '.prl-select-wrap > *').get('grid-area'), '1 / 1');
+  assert.equal(
+    declarationsOf(
+      shared,
+      '.prl-select-wrap > .prl-select:hover:not(:disabled) + .prl-select-wrap__value',
+    ).get('background-color'),
+    'var(--prl-surface-hover)',
+  );
 });
 
 it('tells a learner what to fill in below the blank Numbers status', () => {

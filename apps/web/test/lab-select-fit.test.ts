@@ -113,7 +113,7 @@ function halfColumnTextRoom(width: number): number {
   return (
     half -
     2 * borderWidth(declared(components, '.prl-select', 'border'), width) -
-    px(declared(phone, '.prl-lab-filters .prl-select', 'padding-inline-start'), width) -
+    px(declared(phone, '.prl-lab-filters .prl-select-wrap', '--prl-select-wrap-start'), width) -
     px(declared(components, '.prl-select', 'padding-inline-end'), width)
   );
 }
@@ -138,11 +138,9 @@ describe('the Lab filters on a phone', () => {
   }
 
   it('joins both caret halves edge to edge at enlarged phone text', () => {
-    const narrow = withMedia(lab, '(width < 20em)');
-    const select = '.prl-lab-filters .prl-select';
-    const positions = declared(narrow, select, 'background-position');
+    const positions = declared(components, '.prl-select', 'background-position');
     const offsets = [...positions.matchAll(/right (.*?) center/gu)].map((match) => px(match[1] ?? '', 360));
-    const sizes = declared(narrow, select, 'background-size');
+    const sizes = declared(components, '.prl-select', 'background-size');
     const tiles = [...sizes.matchAll(/var\(--[\w-]+\)/gu)].map((match) => px(match[0], 360));
     assert.deepEqual(
       offsets.map((offset) => offset - (offsets[1] ?? 0)),

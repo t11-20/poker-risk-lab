@@ -594,7 +594,7 @@
   }
 
   /* Its own row is the container's width, and "No reminder" needs a sixth of it. */
-  .prl-footer__inner .prl-select {
+  .prl-footer__inner .prl-select-wrap {
     max-inline-size: calc(2 * var(--prl-space-16));
   }
 }
