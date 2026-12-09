@@ -217,9 +217,7 @@ export default function TermsPage(): ReactElement {
             currency or a price — not empty ones: no such columns exist, which is something you can check for
             yourself by reading the migrations in{' '}
             <code>
-              db/
-              <wbr />
-              migrations
+              <BreakableText>db/migrations</BreakableText>
             </code>
             . A test in the repository fails the build if one is added.
           </p>

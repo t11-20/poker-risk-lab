@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
 import { API_PATHS } from '@prl/contracts';
 import type { ReactElement } from 'react';
@@ -33,7 +34,7 @@ it('renders board ranks and suits as text with the full spoken card names', asyn
   assert.match(html, /class="prl-chip">unknown</u);
 });
 
-it('lets a sample source path wrap at directory boundaries in the history and replay', async () => {
+it('gates sample source path breaks on layout in both the history and replay', async () => {
   const { default: HistoryPage } = await importPage<{
     default: (props: { searchParams: Promise<object> }) => Promise<ReactElement>;
   }>('../src/app/review/page.tsx');
@@ -50,6 +51,10 @@ it('lets a sample source path wrap at directory boundaries in the history and re
     ),
   ]);
   for (const html of pages) {
-    assert.ok(html.includes('<code class="prl-mono">src/<wbr/>fixtures/<wbr/>review.ts</code>'));
+    assert.ok(html.includes('<code class="prl-mono">src/fixtures/review.ts</code>'));
+  }
+  for (const path of ['../src/app/review/page.tsx', '../src/app/review/[handId]/page.tsx']) {
+    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+    assert.match(source, /<BreakableText>src\/fixtures\/review\.ts<\/BreakableText>/u, path);
   }
 });
