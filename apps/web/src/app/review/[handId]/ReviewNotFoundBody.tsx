@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react';
-import '../../../styles/page.css';
 
-export default function ReviewNotFound(): ReactElement {
+export function ReviewNotFoundBody(): ReactElement {
   return (
     <div className="prl-container prl-review-page">
       <header className="prl-page-head">

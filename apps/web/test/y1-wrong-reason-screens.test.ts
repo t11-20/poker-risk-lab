@@ -66,17 +66,21 @@ describe('a deadline that expires is an outage, and never a missing resource', (
   });
 });
 
-describe('/review/[handId] answers 404 only when the API said 404', () => {
+describe('/review/[handId] distinguishes missing hands from unavailable replays', () => {
   const page = read(...REVIEW_PAGE);
 
-  it('renders the 404 body from the missing state and from nothing else', () => {
+  it('renders the missing-hand body only from the missing state', () => {
     assert.match(
       page,
-      /data\.state === 'missing'\) notFound\(\)/u,
-      'The not-found screen must be gated on the state that means the API itself answered 404.',
+      /data\.state === 'missing'\) return <ReviewNotFoundBody \/>/u,
+      'The missing-hand body belongs to malformed ids and API 404s.',
     );
     const calls = codeOnly(page).match(/notFound\(\)/gu) ?? [];
-    assert.equal(calls.length, 1, 'Only the missing state should reach the not-found boundary.');
+    assert.equal(
+      calls.length,
+      0,
+      'In-page notFound() produces empty HTML in Next 16. Missing hands render ReviewNotFoundBody instead.',
+    );
   });
 
   it('does not turn "the fixture has no such hand" into a not-found screen', () => {

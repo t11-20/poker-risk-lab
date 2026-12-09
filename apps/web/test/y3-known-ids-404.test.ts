@@ -16,11 +16,12 @@ const APP = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
 const read = (...parts: readonly string[]): string => readFileSync(join(APP, ...parts), 'utf8');
 
 describe('known-id routes render a missing id in the page', () => {
-  it('lessons, scenarios and profiles render NotFoundBody in the page', () => {
+  it('lessons, scenarios, profiles and replays render a not-found body in the page', () => {
     for (const parts of [
       ['learn', '[lessonId]', 'page.tsx'],
       ['lab', '[scenarioId]', 'page.tsx'],
       ['legends', '[profileId]', 'page.tsx'],
+      ['review', '[handId]', 'page.tsx'],
     ] as const) {
       const page = read(...parts);
       assert.match(page, /NotFoundBody/, parts.join('/'));

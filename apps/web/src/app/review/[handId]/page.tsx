@@ -1,14 +1,12 @@
 /**
  * One hand, replayed. The reconstruction runs here, not in the client (`src/lib/hand-replay.ts`), so
  * the browser receives the replay as data. "No such hand" and "could not find out" are different
- * screens. `missing` is a 404, or an id the hand route will not look up. `unavailable` renders a
- * 200, because a server component can set 401 only through the experimental `unauthorized()`.
+ * screens. `missing` means the API returned 404 or the hand id was malformed.
  */
 
 import type { HandReviewResponse } from '@prl/contracts';
 import { Chip, formatSignedUnits, formatUnits, netWord } from '@prl/ui';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
 import { HandReplay } from '../../../components/HandReplay.tsx';
 import { handReviewFixture } from '../../../fixtures/review.ts';
@@ -25,6 +23,7 @@ import {
 } from '../../../lib/review-fetch.ts';
 import { reviewPageMetadata } from '../../../lib/review-titles.ts';
 import { readerCallOptions } from '../../../lib/server-session.ts';
+import { ReviewNotFoundBody } from './ReviewNotFoundBody.tsx';
 import '../../../styles/page.css';
 import '../../../styles/review.css';
 
@@ -146,7 +145,9 @@ export default async function HandReviewPage({
 }): Promise<ReactElement> {
   const { handId } = await params;
   const data = await loadReviewOnce(handId);
-  if (data.state === 'missing') notFound();
+  // Next 16 `notFound()` from a page returns empty HTML, and hand ids cannot be enumerated at build
+  // time, so the page renders the missing-hand body itself.
+  if (data.state === 'missing') return <ReviewNotFoundBody />;
   if (data.state === 'unavailable') {
     return <ReviewUnavailable handId={handId} cause={data.cause} detail={data.detail} />;
   }
