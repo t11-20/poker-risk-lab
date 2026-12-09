@@ -25,7 +25,7 @@ import {
   TRAIT_DESCRIPTIONS,
   TRAIT_LABELS,
 } from '@prl/poker-ai';
-import { evOfBet, evOfCall, evOfRaise } from '@prl/poker-math';
+import { evOfBet, evOfCall, evOfRaise, suggestedCandidate } from '@prl/poker-math';
 import { profileContrasts } from '../src/routes/rooms.ts';
 
 const FIXTURE = resolve(
@@ -116,6 +116,29 @@ function analyses(): readonly { readonly name: string; readonly report: CoachRep
   return found;
 }
 
+/** The highest-priced row of the reading's action, ties going to the smaller size as the Coach's do. */
+function readingRow(report: CoachReport): ActionCandidate {
+  const rows = report.candidates.filter((candidate) => candidate.action === report.suggestion.action);
+  const row = rows.sort(
+    (left, right) =>
+      right.ev - left.ev || (left.to ?? Number.POSITIVE_INFINITY) - (right.to ?? Number.POSITIVE_INFINITY),
+  )[0];
+  assert.ok(row !== undefined, `the suggestion names ${report.suggestion.action}, which has no priced row`);
+  return row;
+}
+
+function assertReadingRowInsideRange(name: string, report: CoachReport): boolean {
+  const range = report.suggestion.sizeRange;
+  if (range === undefined) return false;
+  const row = readingRow(report);
+  if (row.to === undefined) return false;
+  assert.ok(
+    row.to >= range.min && row.to <= range.max,
+    `${name}: the range ${range.min}–${range.max} excludes ${row.to}, the row a decision is scored against`,
+  );
+  return true;
+}
+
 describe('the Legends fixture prices every action the way @prl/poker-math does', () => {
   for (const { name, report } of analyses()) {
     it(`${name} reproduces from its own published premises`, () => {
@@ -143,30 +166,42 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
     });
   }
 
-  it('the suggested size range contains the best-priced action', () => {
+  it('the row a decision is scored against lies inside the suggestion size range', () => {
+    let checked = 0;
     for (const { name, report } of analyses()) {
-      const range = report.suggestion.sizeRange;
-      if (range === undefined) continue;
-      const best = [...report.candidates].sort((left, right) => right.ev - left.ev)[0];
-      assert.ok(best !== undefined);
-      if (best.to === undefined) continue;
-      assert.ok(
-        best.to >= range.min && best.to <= range.max,
-        `${name}: the range ${range.min}–${range.max} excludes ${best.to}, which is the best-priced size`,
-      );
+      if (assertReadingRowInsideRange(name, report)) checked += 1;
     }
+    assert.ok(checked >= 3, `only ${checked} sized suggestion(s) checked; a sweep of nothing is not a pass`);
+  });
+
+  it('control: narrowing the compare range to 520 excludes the scoring row', () => {
+    const narrowed: CompareProfilesResponse = {
+      ...COMPARE,
+      analysis: {
+        ...COMPARE.analysis,
+        suggestion: {
+          ...COMPARE.analysis.suggestion,
+          sizeRange: { min: 520, max: 520 },
+        },
+      },
+    };
+    assert.throws(
+      () => assertReadingRowInsideRange('the compare spot', narrowed.analysis),
+      /the range 520–520 excludes 700/u,
+    );
   });
 });
 
 describe('the Legends fixture bands its decisions the way @prl/poker-ai does', () => {
-  it('scores each decision against the best row the analysis priced', () => {
+  it('scores each decision against the row the reading stands on', () => {
     for (const decision of HAND.decisions) {
       const quality: DecisionQuality | null = decision.userDecisionQuality;
       if (quality === null || decision.analysis === null) continue;
-      const best = Math.max(...decision.analysis.candidates.map((candidate) => candidate.ev));
+      const benchmark = suggestedCandidate(decision.analysis);
+      assert.ok(benchmark !== null, `decision ${decision.sequence}: the reading names no priced row`);
       assert.ok(
-        Math.abs(quality.bestAvailableEv - best) < 1e-9,
-        `decision ${decision.sequence}: best available is ${best}, stored ${quality.bestAvailableEv}`,
+        Math.abs(quality.bestAvailableEv - benchmark.ev) < 1e-9,
+        `decision ${decision.sequence}: the reading row is ${benchmark.ev}, stored ${quality.bestAvailableEv}`,
       );
       assert.ok(Math.abs(quality.evGivenUp - (quality.chosenEv - quality.bestAvailableEv)) < 1e-9);
       assert.equal(

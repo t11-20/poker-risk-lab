@@ -123,6 +123,24 @@ function coachReport(options: {
   };
 }
 
+/** The preflop shape behind the regression: the reading stops at 60 and the all-in row reads higher. */
+function raiseProbeReport(): CoachReport {
+  const report = coachReport({
+    candidates: [
+      candidate('fold', 0),
+      candidate('call', 12, 20),
+      candidate('raise', 20, 40),
+      candidate('raise', 25, 47),
+      candidate('raise', 30, 60),
+      { ...candidate('raise', 103.5, 400), allIn: true as const, foldEquityAssumed: 0.35 },
+    ],
+  });
+  return {
+    ...report,
+    suggestion: { ...report.suggestion, sizeRange: { min: 40, max: 60 } },
+  };
+}
+
 interface RecordedHand {
   readonly decisions: readonly RecordedDecision[];
   readonly board: readonly Card[];
@@ -347,6 +365,74 @@ test('scoreDecisionQuality matches a size to the nearest one the analysis priced
     bigBlind: BIG_BLIND,
   });
   assert.ok(!exact.note.includes('nearest to the'), 'an exact size needs no caveat');
+});
+
+test('scoreDecisionQuality scores the top of the reading range against that row', () => {
+  const quality = scoreDecisionQuality({
+    analysis: raiseProbeReport(),
+    chosenAction: { type: 'raise', to: 60 },
+    bigBlind: BIG_BLIND,
+  });
+
+  assert.equal(quality.bestAvailableEv, 30);
+  assert.equal(quality.chosenEv, 30);
+  assert.equal(quality.evGivenUp, 0);
+  assert.equal(quality.band, 'consistent-with-analysis');
+});
+
+test('scoreDecisionQuality still scores a smaller size behind the reading range', () => {
+  const quality = scoreDecisionQuality({
+    analysis: raiseProbeReport(),
+    chosenAction: { type: 'raise', to: 20 },
+    bigBlind: BIG_BLIND,
+  });
+
+  assert.equal(quality.bestAvailableEv, 30);
+  assert.equal(quality.chosenEv, 20, 'a raise to 20 is nearest the priced 40');
+  assert.equal(quality.evGivenUp, -10);
+  assert.equal(quality.band, 'materially-off');
+});
+
+test('scoreDecisionQuality still scores folding a priced call behind the reading', () => {
+  const report = coachReport({
+    candidates: [
+      candidate('fold', 0),
+      candidate('call', 30, 20),
+      { ...candidate('raise', 103.5, 400), allIn: true as const, foldEquityAssumed: 0.35 },
+    ],
+  });
+  const analysis = {
+    ...report,
+    suggestion: { ...report.suggestion, action: 'call' as const },
+  };
+
+  const quality = scoreDecisionQuality({
+    analysis,
+    chosenAction: { type: 'fold' },
+    bigBlind: BIG_BLIND,
+  });
+
+  assert.equal(quality.bestAvailableEv, 30);
+  assert.equal(quality.chosenEv, 0);
+  assert.equal(quality.evGivenUp, -30);
+  assert.equal(quality.band, 'materially-off');
+});
+
+test('scoreDecisionQuality says when the reading names no priced row', () => {
+  const report = coachReport({ candidates: [candidate('fold', 0), candidate('call', 5, 20)] });
+  const analysis = {
+    ...report,
+    suggestion: { ...report.suggestion, action: 'raise' as const },
+  };
+
+  const quality = scoreDecisionQuality({
+    analysis,
+    chosenAction: { type: 'call' },
+    bigBlind: BIG_BLIND,
+  });
+
+  assert.equal(quality.bestAvailableEv, 5);
+  assert.match(quality.note, /reading names no priced row/);
 });
 
 test('an action the analysis never priced is reported as unscored rather than scored', () => {
