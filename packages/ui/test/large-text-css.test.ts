@@ -18,6 +18,7 @@ const rules = {
       { display: 'block', 'padding-inline': '32px', 'text-align': 'center' },
     ],
     [['.prl-chip'], { 'padding-inline': '12px', display: 'inline-block' }],
+    [['.prl-badge'], { 'white-space': 'normal' }],
     [['.prl-callout__marker'], { display: 'inline-block' }],
     [['.prl-chip__glyph'], { 'margin-inline-end': 'var(--prl-space-2)' }],
     [['.prl-callout__marker > [aria-hidden="true"]'], { 'margin-inline-end': 'var(--prl-space-3)' }],
@@ -76,10 +77,18 @@ for (const [file, expected] of Object.entries(rules)) {
   it(`applies the narrow large-text rules in ${file}.css`, () => {
     const css = sheet(file);
     const narrow = atRuleBodies(css, `@media ${NARROW}`);
+    const phone = withMedia(css, '(width < 37.5em)', PHONE);
     const cascade = withMedia(css, '(width < 37.5em)', PHONE, NARROW);
     for (const [selectors, declarations] of expected) {
       for (const selector of selectors) {
         for (const [property, value] of Object.entries(declarations)) {
+          if (property === 'overflow-wrap' && value === 'anywhere') {
+            assert.notEqual(
+              ruleValue(phone, selector, property),
+              value,
+              `${selector} must not break anywhere at 200%`,
+            );
+          }
           assert.equal(ruleValue(narrow, selector, property), value, `${selector} ${property} below 10em`);
           assert.equal(
             ruleValue(cascade, selector, property),
@@ -91,6 +100,18 @@ for (const [file, expected] of Object.entries(rules)) {
     }
   });
 }
+
+it('wraps card runs at the 320px boundary at 200% text and keeps each card together', () => {
+  const css = sheet('components');
+  const run = '.prl-card-text';
+  const card = '.prl-card-text__card';
+  const phone = withMedia(css, '(width < 37.5em)', PHONE);
+  const narrow = withMedia(css, '(width < 37.5em)', PHONE, '(width <= 10em)', NARROW);
+  assert.equal(ruleValue(phone, run, 'white-space'), 'nowrap');
+  assert.equal(ruleValue(phone, '.prl-badge', 'white-space'), 'nowrap');
+  assert.equal(ruleValue(narrow, run, 'white-space'), 'normal');
+  assert.equal(ruleValue(narrow, card, 'white-space'), 'nowrap');
+});
 
 it('keeps the four suit columns, the wider chip inset and the emergency word break at 200% text', () => {
   const deck = '.prl-picker__deck';

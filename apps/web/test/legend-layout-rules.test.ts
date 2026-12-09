@@ -9,7 +9,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import {
+  atRuleBodies,
+  declarationsOf,
+  ruleValue,
+  withMedia,
+} from '../../../packages/ui/test/support/css-math.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const css = readFileSync(join(SRC, 'styles', 'legends.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -219,9 +224,8 @@ describe('legends layout rules', () => {
     assert.doesNotMatch(phone.join('\n'), /\n\s*\.prl-legend-identity__archetype \{/u);
     assert.match(inside('.prl-legend-card'), /padding-inline: var\(--prl-space-4\);/u);
     // Only a comparison choice may break a word, and only on a 300% phone narrower than "Fundamentals".
-    const choice =
-      /@media \(width < 10em\) \{[\s\S]*?\n {2}\.prl-legend-picker__option \{\s*overflow-wrap: anywhere;\s*\}/u;
-    assert.match(css, choice);
+    const extreme = atRuleBodies(css, '@media (width < 10em)');
+    assert.equal(ruleValue(extreme, '.prl-legend-picker__option', 'overflow-wrap'), 'anywhere');
     assert.equal(css.match(/overflow-wrap: anywhere|word-break: break-all/gu)?.length, 1);
   });
 

@@ -3791,6 +3791,17 @@ td.prl-candidates__ev,
   line-height: var(--prl-leading-snug);
 }
 
+/* A run of card names can fill a narrow column even at 200% on a 320px phone. */
+@media (width <= 10em) {
+  .prl-card-text {
+    white-space: normal;
+  }
+
+  .prl-card-text__card {
+    white-space: nowrap;
+  }
+}
+
 /* Above the 10em block, which also matches a 300% phone and must win with its 12px cap. */
 @media (width < 20em) {
   .prl-chip {
@@ -3810,6 +3821,10 @@ td.prl-candidates__ev,
 
   .prl-chip {
     padding-inline: 12px;
+  }
+
+  .prl-badge {
+    white-space: normal;
   }
 
   .prl-panel,

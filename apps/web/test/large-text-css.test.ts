@@ -44,10 +44,18 @@ for (const [file, expected] of Object.entries(rules)) {
   it(`applies the narrow large-text rules in ${file}.css`, () => {
     const css = read(`../src/styles/${file}.css`).replace(/\/\*[\s\S]*?\*\//gu, '');
     const narrow = atRuleBodies(css, `@media ${EXTREME}`);
+    const phone = styles(file, PHONE, NARROW);
     const cascade = styles(file, PHONE, NARROW, EXTREME);
     for (const [selectors, declarations] of expected) {
       for (const selector of selectors) {
         for (const [property, value] of Object.entries(declarations)) {
+          if (property === 'overflow-wrap' && value === 'anywhere') {
+            assert.notEqual(
+              ruleValue(phone, selector, property),
+              value,
+              `${selector} must not break anywhere at 200%`,
+            );
+          }
           assert.equal(ruleValue(narrow, selector, property), value, `${selector} ${property} below 10em`);
           assert.equal(
             ruleValue(cascade, selector, property),
