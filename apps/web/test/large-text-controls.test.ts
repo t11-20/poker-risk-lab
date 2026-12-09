@@ -30,8 +30,7 @@ const wrappedBudgetNav = read(
 const editor = read('../src/styles/spot-editor.css', '(min-width: 20em)');
 const editorRoot = ':root:has(.prl-spot-editor__glance)';
 const longBalance = ':root:has(.prl-shell__header[data-long-balance])';
-const offlineUnits =
-  ':root:has(.prl-shell__header .prl-shell__units > span.prl-units__value)';
+const offlineUnits = ':root:has(.prl-shell__header .prl-shell__units > span.prl-units__value)';
 
 /** The root tokens with rem resolved against `root` px, so a length comes out in px. */
 function tokensAt(root: number, bar: string, selector: string): Map<string, string> {
