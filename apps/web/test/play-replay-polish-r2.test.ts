@@ -51,6 +51,11 @@ describe('the replay transport', () => {
     assert.equal(value(review, '.prl-replay__transport', 'margin-inline'), 'auto');
   });
 
+  it('passes clicks through the open sides of the sticky column while the bar stays interactive', () => {
+    assert.equal(value(review, '.prl-replay__transport-column', 'pointer-events'), 'none');
+    assert.equal(value(review, '.prl-replay__transport', 'pointer-events'), 'auto');
+  });
+
   it('holds two headline lines on a phone, so the sticky bar keeps one height', () => {
     assert.equal(value(atRuleBodies(review, PHONE), '.prl-replay__headline', 'min-block-size'), '2lh');
   });

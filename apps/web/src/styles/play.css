@@ -513,6 +513,8 @@
 
     .prl-play .prl-sizer button,
     .prl-play .prl-sizer input {
+      /* 11.5rem: two 4.5rem button rows, a 0.5rem gap, 0.5rem padding at each edge, and 1rem of air.
+         Long labels or large text can wrap the buttons into two rows. */
       scroll-margin-block-end: calc(var(--prl-space-12) * 2 + var(--prl-space-4) * 5 + var(--prl-space-6));
     }
   }
