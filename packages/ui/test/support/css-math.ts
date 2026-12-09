@@ -150,8 +150,8 @@ export function argumentsOf(value: string, fn: string): string[] {
 }
 
 /**
- * The CSS math the radar rules use (`calc`, `min`, `max`, `sign`, `sin`, `cos`, `atan2`, + - * /) with px read as
- * numbers, which inside the SVG they are: viewBox units.
+ * Callers resolve relative lengths before evaluating CSS math. A px literal reads as a number,
+ * including viewBox units in the radar tests.
  */
 export function evaluateCss(expression: string, vars: ReadonlyMap<string, string>): number {
   let text = expression;

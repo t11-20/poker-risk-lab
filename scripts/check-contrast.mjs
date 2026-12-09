@@ -572,6 +572,8 @@ export const PAINTED_ROUTES = [
   // Its assumptions draw cards in prose (`CardText`) in both suit colours.
   '/learn/counting-outs',
   '/play?state=undealt',
+  '/play?state=undealt-reader',
+  '/play?state=seated-out',
   '/play?state=decision',
   '/play?state=complete',
   '/lab',

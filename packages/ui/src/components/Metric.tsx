@@ -11,7 +11,7 @@
  * way. Not a `<dl>`, because six one-item lists in a row are six "list, one item" preambles.
  */
 
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import { cx } from '../cx.ts';
 import { formatChips, formatOdds, formatPoints, formatUnits, NOT_AVAILABLE } from '../format.ts';
 import { useCountUp } from '../motion/useCountUp.ts';
@@ -190,11 +190,35 @@ function Aside(props: AsideProps): ReactElement | null {
   );
 }
 
+function GroupedFigure({ text }: { readonly text: string }): ReactElement {
+  const parts = text.split(',');
+  if (parts.length === 1) return <>{text}</>;
+  return (
+    <>
+      {parts.map((part, index) => {
+        const at = parts.slice(0, index).reduce((end, piece) => end + piece.length + 1, 0);
+        return (
+          <Fragment key={at}>
+            {index === 0 ? null : (
+              <>
+                ,<wbr />
+              </>
+            )}
+            {part}
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
 function StaticFigure(props: FigureProps): ReactElement {
   const text = valueText(props.value, props.format, props.decimals);
   return (
     <span className="prl-metric__figure">
-      <span className="prl-metric__value">{text}</span>
+      <span className="prl-metric__value">
+        <GroupedFigure text={text} />
+      </span>
       <Aside text={unitFor(props, text)} hidden={false} variant="unit" />
       <Aside text={props.interval} hidden={false} variant="interval" />
     </span>
@@ -209,7 +233,7 @@ function CountedFigure(props: FigureProps): ReactElement {
   return (
     <span className="prl-metric__figure">
       <span className="prl-metric__value prl-count" aria-hidden="true">
-        {animated}
+        <GroupedFigure text={animated} />
       </span>
       <Aside text={unit} hidden={true} variant="unit" />
       <Aside text={props.interval} hidden={true} variant="interval" />

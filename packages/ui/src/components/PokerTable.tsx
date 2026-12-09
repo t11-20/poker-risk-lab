@@ -1,14 +1,15 @@
 /**
- * The table (phase spine, pot, board and every seat), drawn only from the server's redacted `PlayerView`.
- * A flat felt oval with a rail, seats placed round it by a grid (`seatSlot` in `Seat.tsx`, the PokerTable
- * block of components.css), so no seat can overlap another or the board at any width.
- * DOM order is pot and board, opponents, then the viewer, which reads well aloud. The grid places them,
- * not `order`, so the reading order never depends on the layout. The narration region lives in
- * `TableStage`, outside the conditional that renders this, so the first hand of a session is announced.
+ * The table (phase spine, pot, board and every seat), drawn from the server's redacted `PlayerView`,
+ * with `RoomSummary.members` filling chairs the hand did not deal in. A flat felt oval with a rail,
+ * seats placed round it by a grid (`seatSlot` in `Seat.tsx`, the PokerTable block of components.css),
+ * so no seat can overlap another or the board at any width.
+ * DOM order is pot and board, the ring of seats, then the viewer when the hand has one. The undealt
+ * ring starts at the reader, the grid places the seats rather than `order`, and the narration region
+ * lives in `TableStage`, outside the conditional that renders this, so the first hand is announced.
  */
 
-import { unmatchedPartOf } from '@prl/contracts';
-import type { ReactElement } from 'react';
+import { type RoomSummary, unmatchedPartOf } from '@prl/contracts';
+import type { ReactElement, ReactNode } from 'react';
 import { listCardNames } from '../cards.ts';
 import { cx } from '../cx.ts';
 import { formatChips, formatIndex, formatUnits } from '../format.ts';
@@ -17,14 +18,20 @@ import { lastActionsThisStreet } from '../seat-actions.ts';
 import type { PlayerView, PotLayer, SeatView, Street } from '../view-types.ts';
 import { CardRow } from './CardRow.tsx';
 import { PotDisplay } from './PotDisplay.tsx';
-import { Seat } from './Seat.tsx';
+import { RosterSeat, Seat } from './Seat.tsx';
 import type { TurnClock } from './TurnTimer.tsx';
 
 /** How a complete hand ended, when the caller knows it but `PlayerView.result` cannot say. */
 export type TableTerminalOutcome = 'interrupted' | 'uncontested' | 'showdown';
 
+export interface TableRoster {
+  readonly room: Pick<RoomSummary, 'maxSeats' | 'members'>;
+  readonly viewerId: string | null;
+}
+
 export interface PokerTableProps {
   readonly view: PlayerView;
+  readonly roster?: TableRoster;
   readonly title?: string;
   /** `playerId` is opaque and never shown. */
   readonly seatNames?: Readonly<Record<number, string>>;
@@ -78,8 +85,13 @@ function rotateToViewer(seats: readonly SeatView[], viewerSeat: number | null): 
   return [...seats.slice(at), ...seats.slice(0, at)];
 }
 
-function seatLabel(seat: SeatView, seatNames: Readonly<Record<number, string>> | undefined): string {
-  return seatNames?.[seat.seat] ?? `Seat ${seat.seat + 1}`;
+function seatLabel(
+  seat: SeatView,
+  seatNames: PokerTableProps['seatNames'],
+  roster: TableRoster | undefined,
+): string {
+  const member = roster?.room.members.find(({ userId }) => userId === seat.playerId);
+  return member?.displayName ?? seatNames?.[seat.seat] ?? `Seat ${seat.seat + 1}`;
 }
 
 /** The board's accessible name, so it is announced as one group. */
@@ -200,13 +212,62 @@ export function toActText(view: Pick<PlayerView, 'toAct' | 'viewerSeat' | 'seats
   return seat?.position == null ? `Seat ${String(view.toAct + 1)} to act` : `${seat.position} to act`;
 }
 
+function chairOrder(capacity: number, start: number): readonly number[] {
+  return Array.from({ length: capacity }, (_, index) => (start + index) % capacity);
+}
+
+function readerChair({ room, viewerId }: TableRoster): number {
+  return room.members.find((member) => member.userId === viewerId)?.seat ?? 0;
+}
+
+export function UndealtTable({
+  roster,
+  children,
+}: {
+  readonly roster: TableRoster;
+  readonly children: ReactNode;
+}): ReactElement {
+  const { room, viewerId } = roster;
+  const firstChair = readerChair(roster);
+  return (
+    <div className="prl-table">
+      <div className="prl-table__field">
+        <div className="prl-table__centre prl-table__centre--undealt">{children}</div>
+        <ul aria-label="Table seats" className="prl-table__opponents">
+          {chairOrder(room.maxSeats, firstChair).map((chair, index) => (
+            <RosterSeat
+              key={chair}
+              member={room.members.find((member) => member.seat === chair)}
+              chair={chair}
+              ringIndex={index}
+              ringCount={room.maxSeats}
+              viewerId={viewerId}
+            />
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export function PokerTable(props: PokerTableProps): ReactElement {
-  const { view, title, seatNames, highlightedCards, highlightLabel, terminalOutcome } = props;
+  const { view, title, seatNames, roster, highlightedCards, highlightLabel, terminalOutcome } = props;
   const { turn = null, className, showLastActions = false, history = false } = props;
   const lastActions = showLastActions ? lastActionsThisStreet(view) : {};
   const nets = settledNets(view, props.netBySeat);
 
   const seats = rotateToViewer(view.seats, view.viewerSeat);
+  // Match by player as well as chair because a finished hand can outlast a player's move to a new seat.
+  const missing =
+    roster?.room.members.filter(
+      (member) =>
+        member.seat !== null &&
+        !view.seats.some((seat) => seat.seat === member.seat || seat.playerId === member.userId),
+    ) ?? [];
+  const chairs =
+    roster !== undefined && missing.length > 0
+      ? chairOrder(roster.room.maxSeats, view.viewerSeat ?? readerChair(roster))
+      : seats.map((seat) => seat.seat);
   const heading = title ?? `Hand ${formatChips(view.handNumber)}`;
   const headingId = `prl-table-heading-${view.handId}`;
   const board = [...view.board];
@@ -217,9 +278,8 @@ export function PokerTable(props: PokerTableProps): ReactElement {
   // visual element there too, when the prop was meant to leave those consumers unchanged.
   const outcomeBadge = terminalOutcome === undefined || outcome === null ? null : OUTCOME_BADGE[outcome];
 
-  // The viewer's plate sits outside the opponents list, so the list holds only the other players.
-  // Found rather than indexed, because `!` is banned repo-wide.
-  const heroIndex = seats.findIndex((seat) => seat.isSelf);
+  // A dealt-in viewer's plate sits outside the opponents list. A seated reader the hand skipped stays
+  // inside it as a roster plate, so the ring can start there.
   const hero = seats.find((seat) => seat.isSelf) ?? null;
 
   const highlightProps = {
@@ -285,23 +345,38 @@ export function PokerTable(props: PokerTableProps): ReactElement {
         </div>
 
         <ul className="prl-table__opponents">
-          {seats.map((seat, index) =>
-            seat.isSelf ? null : (
+          {chairs.map((chair, index) => {
+            const seat = seats.find((entry) => entry.seat === chair);
+            if (seat === undefined) {
+              const member = missing.find((entry) => entry.seat === chair);
+              return member === undefined ? null : (
+                <RosterSeat
+                  key={chair}
+                  member={member}
+                  chair={chair}
+                  ringIndex={index}
+                  ringCount={chairs.length}
+                  viewerId={roster?.viewerId ?? null}
+                  missedHand
+                />
+              );
+            }
+            return seat.isSelf ? null : (
               <Seat
-                key={`seat-${seat.seat}`}
+                key={chair}
                 seat={seat}
                 street={view.street}
-                name={seatLabel(seat, seatNames)}
+                name={seatLabel(seat, seatNames, roster)}
                 ringIndex={index}
-                ringCount={seats.length}
+                ringCount={chairs.length}
                 turn={seat.isToAct ? turn : null}
                 lastAction={lastActions[seat.seat] ?? null}
                 net={nets[seat.seat] ?? null}
                 {...highlightProps}
                 as="li"
               />
-            ),
-          )}
+            );
+          })}
         </ul>
 
         {hero === null ? null : (
@@ -309,9 +384,9 @@ export function PokerTable(props: PokerTableProps): ReactElement {
             <Seat
               seat={hero}
               street={view.street}
-              name={seatLabel(hero, seatNames)}
-              ringIndex={heroIndex}
-              ringCount={seats.length}
+              name={seatLabel(hero, seatNames, roster)}
+              ringIndex={chairs.indexOf(hero.seat)}
+              ringCount={chairs.length}
               turn={hero.isToAct ? turn : null}
               lastAction={lastActions[hero.seat] ?? null}
               net={nets[hero.seat] ?? null}

@@ -9,7 +9,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import {
+  atRuleBodies,
+  declarationsOf,
+  ruleValue,
+  withMedia,
+} from '../../../packages/ui/test/support/css-math.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const css = readFileSync(join(SRC, 'styles', 'legends.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -218,7 +223,10 @@ describe('legends layout rules', () => {
     // The class is also a hand review's h2, which must stay above its h3s; it keeps the heading size.
     assert.doesNotMatch(phone.join('\n'), /\n\s*\.prl-legend-identity__archetype \{/u);
     assert.match(inside('.prl-legend-card'), /padding-inline: var\(--prl-space-4\);/u);
-    assert.doesNotMatch(css, /overflow-wrap: anywhere|word-break: break-all/u);
+    // Only a comparison choice may break a word, and only on a 300% phone narrower than "Fundamentals".
+    const extreme = atRuleBodies(css, '@media (width < 10em)');
+    assert.equal(ruleValue(extreme, '.prl-legend-picker__option', 'overflow-wrap'), 'anywhere');
+    assert.equal(css.match(/overflow-wrap: anywhere|word-break: break-all/gu)?.length, 1);
   });
 
   /* At 360px with 200% text a padded disclaimer needed 260px of a compare column's 198px. */

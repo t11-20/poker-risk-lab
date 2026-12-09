@@ -1,7 +1,6 @@
 /**
  * The floating pill bar: the primary navigation and the controls that travel with it. Loaded after
- * `globals.css`, which owns the shell's skeleton. A rule restating one from there adds a class, so it
- * wins on specificity rather than on import order.
+ * `globals.css`, which owns the shell's skeleton.
  *
  * The bar is opaque, so headings scrolled under it never read through as a second layer of text. The
  * pills sit one step down the surface ramp (`--prl-shell-nav-fill`). The header is sticky, not fixed,
@@ -36,28 +35,42 @@
   }
 }
 
-/* Very narrow layouts can place the units value, disclosure and menu on separate rows. */
 @media (width < 20em) {
   :root {
-    --prl-pillbar-wrap-h: calc(var(--prl-pillbar-row-h) + 2 * (var(--prl-pill-h) + var(--prl-space-4)));
+    --prl-pill-gap: var(--prl-space-2);
+    /* The two borders and a fractional baseline-alignment excess need 3px above the line box. */
+    --prl-balance-h: max(var(--prl-pill-h), calc(var(--prl-type-body-sm) * var(--prl-leading-snug) + 3px));
+    --prl-balance-w: calc(5rem + 2px);
+    --prl-disclosure-gap: var(--prl-space-1);
+    --prl-disclosure-control-w: calc(var(--prl-disclosure-gap) + var(--prl-pill-h));
+    --prl-disclosure-row-h: calc(var(--prl-pill-h) + var(--prl-disclosure-gap));
   }
-}
 
-/* The compact controls fit a typical balance at 360px with 200% text. */
-@media (width < 11.25em) {
-  :root {
-    /* The units disclosure wraps inside its badge, so that row uses the badge's smaller gap. */
-    --prl-pillbar-h: calc(
-      var(--prl-pillbar-row-h) +
-      2 *
-      var(--prl-pill-h) +
-      var(--prl-space-1) +
-      var(--prl-space-4)
-    );
+  /* Without a disclosure toggle, a wrapped readout needs a second line of label text. */
+  :root:has(.prl-shell__header .prl-shell__units):not(:has(.prl-shell__header .prl-units__toggle)) {
+    --prl-offline-line-h: calc(var(--prl-type-label) * var(--prl-leading-snug));
+    --prl-balance-h: max(var(--prl-pill-h), calc(var(--prl-offline-line-h) + 2px));
+    --prl-disclosure-control-w: 0px;
+    --prl-disclosure-row-h: var(--prl-offline-line-h);
   }
 
   :root:has(.prl-shell__header[data-long-balance]) {
-    --prl-pillbar-h: var(--prl-pillbar-wrap-h);
+    --prl-balance-w: calc(6rem + 2px);
+  }
+}
+
+@media (width < 11.25em) {
+  :root:has(.prl-shell__header[data-long-balance]) {
+    --prl-balance-h: max(
+      var(--prl-pill-h),
+      calc(
+        (var(--prl-type-body-sm) + var(--prl-type-label)) *
+        var(--prl-leading-snug) +
+        var(--prl-space-2) +
+        2px
+      )
+    );
+    --prl-balance-w: calc(4rem + 2px);
   }
 
   /* A six-figure readout is wider than the whole large-text phone on one line. */
@@ -67,21 +80,15 @@
   }
 }
 
-/* Six or more digits can still wrap on a compact phone at large text sizes. */
-@media (11.25em <= width < 13.125em) {
-  :root:has(.prl-shell__header[data-long-balance]) {
-    --prl-pillbar-h: var(--prl-pillbar-wrap-h);
-  }
-}
-
-/* The wider controls can take a second row with a long balance at 320px to 359px at default text. */
+/* The full padding left a six-figure balance 2px short of a single row at 320px. */
 @media (20em <= width < 22.5em) {
-  :root:has(.prl-shell__header[data-long-balance]) {
-    --prl-pillbar-h: calc(var(--prl-pillbar-row-h) + var(--prl-pill-h) + var(--prl-space-4));
+  .prl-shell__header[data-long-balance] .prl-pillbar .prl-units__value {
+    padding-inline: var(--prl-space-4);
   }
 }
 
 :root {
+  /* The row budget is private to the header. Strips use the sticky height or the padded anchor clearance. */
   --prl-header-sticks: 1;
   --prl-sticky-header-h: calc(var(--prl-pillbar-h) * var(--prl-header-sticks));
   --prl-header-inset: calc((var(--prl-header-sticks) - 1) * (100lvh + var(--prl-pillbar-h)));
@@ -89,10 +96,48 @@
   scroll-padding-block-start: var(--prl-scroll-pad-start);
 }
 
-/* The small viewport keeps the quarter-screen budget steady as phone browser controls move. */
+@media (width < 20em) {
+  :root {
+    /* With no comparison support the compact bar scrolls away, keeping its wrapped rows readable. */
+    --prl-header-sticks: 0;
+  }
+}
+
 @supports (opacity: sign(1px - 1svh)) {
   :root {
-    --prl-header-sticks: calc(1 - max(0, sign(var(--prl-pillbar-h) - 25svh)));
+    --prl-header-budget: 25svh;
+    --prl-header-sticks: calc(1 - max(0, sign(var(--prl-pillbar-h) - var(--prl-header-budget))));
+  }
+
+  @media (orientation: landscape) {
+    :root {
+      /* 1.75 targets is the default 77px row; the fixed cap makes larger text release in landscape. */
+      /* A third lets that row stay sticky with browser controls open on a 320px-tall phone. */
+      --prl-header-budget: max(25svh, min(calc(100svh / 3), calc(1.75 * var(--prl-target-min))));
+    }
+  }
+
+  @media (width < 20em) {
+    :root {
+      /* The width estimates include the badge edges and scale independently of the 44px targets. */
+      --prl-tools-w: calc(100vw - 2 * var(--prl-space-4) - var(--prl-pill-h) - var(--prl-pill-gap));
+      --prl-disclosure-w: calc(var(--prl-balance-w) + var(--prl-disclosure-control-w));
+      --prl-menu-wrap: max(
+        0,
+        sign(var(--prl-disclosure-w) + var(--prl-pill-gap) + var(--prl-pill-h) - var(--prl-tools-w))
+      );
+      --prl-disclosure-wrap: max(0, sign(var(--prl-disclosure-w) - var(--prl-tools-w)));
+      --prl-pillbar-h: calc(
+        var(--prl-balance-h) +
+        2 *
+        var(--prl-pillbar-pad-block) +
+        1px +
+        var(--prl-menu-wrap) *
+        (var(--prl-pill-h) + var(--prl-space-4)) +
+        var(--prl-disclosure-wrap) *
+        var(--prl-disclosure-row-h)
+      );
+    }
   }
 }
 
@@ -539,10 +584,6 @@
 /* Responsive. 53.75em (860px) is mirrored by `NAV_SHEET_QUERY` in `src/lib/nav.ts`. */
 
 @media (width < 20em) {
-  :root {
-    --prl-pill-gap: var(--prl-space-2);
-  }
-
   /* The gutter doubles with the text and leaves too little of a phone for controls that may not shrink. */
   .prl-shell__header-inner.prl-container {
     width: calc(100% - 2 * var(--prl-space-4));
@@ -577,7 +618,39 @@
   }
 
   .prl-pillbar .prl-units__value {
+    min-height: var(--prl-balance-h);
     padding-inline: var(--prl-space-2);
+  }
+
+  /* The same row decisions place the controls and reserve their height, even before fonts load. */
+  @supports (opacity: sign(1px - 1svh)) {
+    .prl-shell__header-inner {
+      grid-template-columns: var(--prl-pill-h) minmax(0, 1fr);
+    }
+
+    .prl-shell__header-tools,
+    .prl-shell__units {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .prl-shell__header-tools {
+      justify-items: end;
+      column-gap: calc((1 - var(--prl-menu-wrap)) * var(--prl-pill-gap));
+    }
+
+    .prl-shell__units {
+      width: max-content;
+      column-gap: calc((1 - var(--prl-disclosure-wrap)) * var(--prl-disclosure-gap));
+    }
+
+    .prl-shell__header-tools .prl-nav-trigger {
+      grid-area: calc(1 + var(--prl-menu-wrap)) / calc(2 - var(--prl-menu-wrap));
+    }
+
+    .prl-shell__units .prl-units__toggle {
+      grid-area: calc(1 + var(--prl-disclosure-wrap)) / calc(2 - var(--prl-disclosure-wrap));
+    }
   }
 }
 

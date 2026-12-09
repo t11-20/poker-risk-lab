@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The drivers find the table's own controls by accessible name, so a matcher that drifts by one label
- * either waits out a live run or presses the wrong button. Run with: node --test scripts/table-controls.test.mjs
+ * either waits out a live run or presses the wrong button.
  */
 
 import assert from 'node:assert/strict';

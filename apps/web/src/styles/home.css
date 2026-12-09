@@ -24,6 +24,7 @@
 /** The gap under the heading is smaller than the seam above, so the heading belongs to its content. */
 .prl-home__section-head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   margin-block-end: var(--prl-space-9);
 }
@@ -63,12 +64,14 @@
 
 .prl-home__hero {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-11);
   padding-block: var(--prl-space-10) var(--prl-section-y);
 }
 
 .prl-home__pitch {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-8);
   align-content: start;
 }
@@ -122,6 +125,7 @@
 /** The panel takes a playing card's corner, so the panel and its cards read as one object. */
 .prl-spot {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   margin: 0;
   align-self: start;
@@ -134,6 +138,7 @@
 /** The Play table's felt and inks, so the example reads as the table it previews. */
 .prl-spot__table {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-7);
   justify-items: center;
   padding: var(--prl-space-8) var(--prl-space-6);
@@ -164,6 +169,7 @@
 
 .prl-spot__price {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   padding: var(--prl-space-8);
 }
@@ -312,6 +318,7 @@
 
 .prl-metrics {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-9);
 }
 
@@ -323,6 +330,7 @@
 
 .prl-home__ways {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-9);
   margin: 0;
   padding: 0;
@@ -359,6 +367,7 @@
 
 .prl-home__way-points {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   margin: 0;
   padding-inline-start: var(--prl-space-7);
