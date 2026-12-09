@@ -35,6 +35,12 @@ const COLUMN = '@container prl-play-column (min-width: 46rem)';
 const LIVE = '.prl-play:has(.prl-play__connection--live)';
 
 describe('the replay transport', () => {
+  it('centres the sticky transport on the same column as the timeline', () => {
+    const column = '.prl-replay__transport-column';
+    assert.equal(value(review, column, 'max-inline-size'), 'calc(6 * var(--prl-space-16))');
+    assert.equal(value(review, column, 'position'), 'sticky');
+  });
+
   it('has one width on every step, not its headline’s (REGRESSION)', () => {
     // 516-570px at 1440 and 274-340px at 390, so Next's right edge moved 28-32px between steps.
     assert.equal(
@@ -43,6 +49,11 @@ describe('the replay transport', () => {
     );
     assert.equal(value(review, '.prl-replay__transport', 'max-inline-size'), undefined);
     assert.equal(value(review, '.prl-replay__transport', 'margin-inline'), 'auto');
+  });
+
+  it('passes clicks through the open sides of the sticky column while the bar stays interactive', () => {
+    assert.equal(value(review, '.prl-replay__transport-column', 'pointer-events'), 'none');
+    assert.equal(value(review, '.prl-replay__transport', 'pointer-events'), 'auto');
   });
 
   it('holds two headline lines on a phone, so the sticky bar keeps one height', () => {
@@ -71,6 +82,7 @@ describe('the replay’s reading order', () => {
       return found;
     };
     const order = [
+      'class="prl-replay__transport-column"',
       'class="prl-replay__transport"',
       'class="prl-replay__stage"',
       'class="prl-note" id=',
@@ -156,6 +168,14 @@ describe('the sibling-links row', () => {
   it('is not capped by the paragraph measure on the five pages that render it as a <p> (REGRESSION)', () => {
     // 549.8px on /record, /age-check and the legal pages; full width on /review and /lab.
     assert.equal(value(page, '.prl-page-nav', 'max-width'), 'none');
+  });
+
+  it('underlines links at rest and keeps their full target', () => {
+    const link = '.prl-page-nav a';
+    assert.equal(value(page, link, 'text-decoration'), 'underline');
+    assert.equal(value(page, link, 'font-size'), 'var(--prl-type-body-sm)');
+    assert.equal(value(page, link, 'min-height'), 'var(--prl-target-min)');
+    assert.equal(value(page, `${link}:hover`, 'text-decoration-thickness'), '2px');
   });
 });
 

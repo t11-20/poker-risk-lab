@@ -984,8 +984,9 @@ p.prl-seat__status {
   outline-offset: 2px;
 }
 
-/** Marked cards are named as such, so the line is a reinforcement, not the message. */
-.prl-seat--marked .prl-seat__plate {
+/** The ring reinforces the card names or the signed net on the plate. */
+.prl-seat--marked .prl-seat__plate,
+.prl-seat--won .prl-seat__plate {
   outline: 2px solid var(--prl-favourable);
   outline-offset: 2px;
 }
@@ -2332,7 +2333,13 @@ p.prl-seat__status {
 }
 
 .prl-action-bar__idle-action {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.prl-action-bar__idle-action > .prl-btn {
+  max-inline-size: 100%;
 }
 
 /*
@@ -2562,18 +2569,24 @@ p.prl-seat__status {
 }
 
 .prl-sizer__presets {
+  --prl-preset-mark-size: var(--prl-space-6);
+  --prl-preset-row-gap: var(--prl-space-3);
+  --prl-preset-column-gap: calc(var(--prl-preset-mark-size) / 2);
+
   /* Unwrapped or not at all: five pills on one line, or a line of their own. */
   flex: 1 1 max-content;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--prl-space-3);
+  gap: var(--prl-preset-row-gap) var(--prl-preset-column-gap);
 }
 
 /* At phone width the tip otherwise wrapped alone: 302px of row in 290px at 390. */
 @media (width < 37.5em) {
   .prl-sizer__presets {
-    gap: var(--prl-space-2);
+    --prl-preset-mark-size: var(--prl-space-5);
+    --prl-preset-row-gap: var(--prl-space-2);
+    --prl-preset-column-gap: var(--prl-space-2);
   }
 
   .prl-sizer__presets .prl-preset {
@@ -2609,12 +2622,13 @@ p.prl-seat__status {
  */
 .prl-preset__mark {
   position: absolute;
-  inset-block-start: calc(var(--prl-space-2) * -1);
-  inset-inline-end: calc(var(--prl-space-1) * -1);
+  /* Any more overhang would cross the gap into the pill above or beside it. */
+  inset-block-start: calc(-1 * var(--prl-preset-row-gap));
+  inset-inline-end: calc(-1 * var(--prl-preset-column-gap));
   display: grid;
   place-items: center;
-  width: var(--prl-space-6);
-  height: var(--prl-space-6);
+  width: var(--prl-preset-mark-size);
+  height: var(--prl-preset-mark-size);
   border-radius: var(--prl-radius-pill);
   background-color: var(--prl-accent-fill);
   color: var(--prl-text-on-accent);
@@ -3765,7 +3779,8 @@ td.prl-candidates__ev,
   }
 
   .prl-seat--to-act .prl-seat__plate,
-  .prl-seat--marked .prl-seat__plate {
+  .prl-seat--marked .prl-seat__plate,
+  .prl-seat--won .prl-seat__plate {
     border-color: Highlight;
     outline: var(--prl-focus-width) solid Highlight;
     outline-offset: var(--prl-focus-offset);

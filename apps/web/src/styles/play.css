@@ -383,6 +383,11 @@
   min-width: 0;
 }
 
+.prl-play__table > .prl-callout {
+  max-width: none;
+  border-radius: var(--prl-radius-3);
+}
+
 .prl-play__summary {
   display: grid;
   gap: var(--prl-space-2);
@@ -480,16 +485,6 @@
     display: flex;
   }
 
-  .prl-play .prl-action-bar__actions {
-    position: sticky;
-    z-index: var(--prl-z-raised);
-    inset-block-end: var(--prl-play-sheet-peek);
-    margin: calc(-1 * var(--prl-space-4)) calc(-1 * var(--prl-space-7));
-    padding: var(--prl-space-4) var(--prl-space-7);
-    border-block-start: 1px solid var(--prl-line-strong);
-    background-color: var(--prl-surface-raised);
-  }
-
   /* The 8rem basis wrapped Raise onto a second row, so the sticky row was 169px of an 844px phone. On
      the label's width the three share a row when their words fit, and wrap whole when they do not. */
   .prl-play .prl-action-btn {
@@ -500,12 +495,28 @@
   .prl-play .prl-action-btn__label {
     font-size: var(--prl-type-body-lg);
   }
+}
 
-  .prl-play .prl-sizer button,
-  .prl-play .prl-sizer input {
-    /* 11.5rem: two 4.5rem rows of buttons, the 0.5rem gap between them, 0.5rem of padding above
-       and below, and 1rem of air. Two, because long labels or large text still wrap the row. */
-    scroll-margin-block-end: calc(var(--prl-space-12) * 2 + var(--prl-space-4) * 5 + var(--prl-space-6));
+/* With a narrow column or a short viewport at the reader's text size, the row leaves too little
+   room to see the bet sizer. Keep both the pin and its focus clearance inside the same conditions. */
+@media (height > 34em) {
+  @container prl-play-column (14rem <= width < 46rem) {
+    .prl-play .prl-action-bar__actions {
+      position: sticky;
+      z-index: var(--prl-z-raised);
+      inset-block-end: var(--prl-play-sheet-peek);
+      margin: calc(-1 * var(--prl-space-4)) calc(-1 * var(--prl-space-7));
+      padding: var(--prl-space-4) var(--prl-space-7);
+      border-block-start: 1px solid var(--prl-line-strong);
+      background-color: var(--prl-surface-raised);
+    }
+
+    .prl-play .prl-sizer button,
+    .prl-play .prl-sizer input {
+      /* 11.5rem: two 4.5rem button rows, a 0.5rem gap, 0.5rem padding at each edge, and 1rem of air.
+         Long labels or large text can wrap the buttons into two rows. */
+      scroll-margin-block-end: calc(var(--prl-space-12) * 2 + var(--prl-space-4) * 5 + var(--prl-space-6));
+    }
   }
 }
 
@@ -559,7 +570,7 @@
  * "Deal me in". Scroll padding cannot clear a control already in the first viewport, so the sheet goes.
  */
 @media (width < 37.5em) {
-  .prl-play__stage:is([data-state="idle"], [data-state="error"])
+  .prl-play__stage:is([data-state="idle"], [data-state="undealt"], [data-state="error"])
     .prl-play__coach:has(> .prl-play__coach-body > .prl-empty) {
     display: none;
   }
@@ -642,6 +653,12 @@
    (design:contrast), so it takes the report's surface. */
 .prl-play__coach-body > .prl-empty {
   background-color: var(--prl-surface-panel);
+}
+
+@media (width < 56.25em) {
+  .prl-play__coach-body > .prl-empty {
+    max-width: none;
+  }
 }
 
 /* 5. LOADING. Skeletons at the real content's size. The field skeleton is `5 x --prl-space-14`, 520px,
@@ -1170,15 +1187,14 @@
   margin: 0;
 }
 
-/** The assumptions keep body size, as the design system requires. The dashed edge says annotation. */
-.prl-play .prl-suggestion,
-.prl-play .prl-uncertainty {
-  border-radius: var(--prl-radius-3);
-}
-
 .prl-play .prl-suggestion {
   gap: var(--prl-space-3);
   padding: var(--prl-space-5);
+}
+
+.prl-play .prl-suggestion,
+.prl-play .prl-uncertainty {
+  border-radius: var(--prl-radius-3);
 }
 
 .prl-play .prl-assumptions {

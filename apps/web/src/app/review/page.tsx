@@ -9,11 +9,11 @@
 import type { HandListResponse, HandSort, HandSummary } from '@prl/contracts';
 import { DEFAULT_HAND_SORT, HAND_SORTS } from '@prl/contracts';
 import {
+  CardRun,
   Chip,
   formatSignedUnits,
   formatUnits,
   netWord,
-  PlayingCard,
   parseCardText,
   SelectWithValue,
   Tip,
@@ -180,7 +180,7 @@ function BoardCells({ board }: { readonly board: readonly string[] }): ReactElem
             </span>
           );
         }
-        return <PlayingCard card={card} size="sm" key={notation} />;
+        return <CardRun cards={[card]} key={notation} />;
       })}
     </span>
   );

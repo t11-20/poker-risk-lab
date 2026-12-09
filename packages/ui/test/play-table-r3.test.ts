@@ -32,8 +32,21 @@ describe('the size-button tip', () => {
   it('uses the narrower phone spacing that keeps it on the preset row', () => {
     // At 390 the row had 290px and the tip fell alone onto a second 24px line.
     const phone = atRuleBodies(css, PHONE);
-    assert.equal(value(phone, '.prl-sizer__presets', 'gap'), 'var(--prl-space-2)');
+    assert.equal(value(phone, '.prl-sizer__presets', '--prl-preset-column-gap'), 'var(--prl-space-2)');
+    assert.equal(value(phone, '.prl-sizer__presets', '--prl-preset-row-gap'), 'var(--prl-space-2)');
     assert.equal(value(phone, '.prl-sizer__presets .prl-preset', 'padding-inline'), 'var(--prl-space-3)');
+  });
+
+  it('limits the selected mark’s overhang to the gap and scales it down with the phone padding', () => {
+    const mark = '.prl-preset__mark';
+    const presets = '.prl-sizer__presets';
+    assert.equal(value(css, presets, '--prl-preset-row-gap'), 'var(--prl-space-3)');
+    assert.equal(value(css, presets, '--prl-preset-column-gap'), 'calc(var(--prl-preset-mark-size) / 2)');
+    assert.equal(value(css, presets, 'gap'), 'var(--prl-preset-row-gap) var(--prl-preset-column-gap)');
+    assert.equal(value(css, mark, 'inset-block-start'), 'calc(-1 * var(--prl-preset-row-gap))');
+    assert.equal(value(css, mark, 'inset-inline-end'), 'calc(-1 * var(--prl-preset-column-gap))');
+    assert.equal(value(css, presets, '--prl-preset-mark-size'), 'var(--prl-space-6)');
+    assert.equal(value(atRuleBodies(css, PHONE), presets, '--prl-preset-mark-size'), 'var(--prl-space-5)');
   });
 });
 

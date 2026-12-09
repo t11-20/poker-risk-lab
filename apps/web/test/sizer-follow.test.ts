@@ -466,6 +466,11 @@ describe('the live table uses it, on a narrow column only', () => {
 
   it('releases the held band when the reader stands up or loses the table', () => {
     const live = readFileSync(join(SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
+    assert.match(
+      live,
+      /const handEdge =\s*live\.table\.seat !== null && view !== null && view\.viewerSeat !== null\s*\?/u,
+      'a retained view still names the old viewer after the room releases their seat',
+    );
     assert.ok(
       releasesWithoutASeat(live),
       'a reader who stands up after a sized decision keeps a tall empty band',

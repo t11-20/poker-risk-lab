@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -21,6 +22,7 @@ import {
 } from '../../poker-engine/test/helpers.ts';
 import { plateNet } from '../src/net-words.ts';
 import type { PlayerView } from '../src/view-types.ts';
+import { atRuleBodies, ruleValue } from './support/css-math.ts';
 import { plateStatuses, shownByName } from './support/plate-status.ts';
 import { loadComponent } from './support/render-component.ts';
 
@@ -71,6 +73,45 @@ const live = (state: HandState): Promise<Readonly<Record<string, string>>> =>
   plates({ view: redactFor(state, { viewerSeat: 0 }) as unknown as PlayerView });
 
 describe('a live settled table says each seat still in its net', () => {
+  it('marks the seat that wins by folds without marking any cards', async () => {
+    const state = settle([1000, 1000, 1000], [raise(0, 100), fold(1), fold(2)]);
+    const html = await render({ view: redactFor(state, { viewerSeat: 0 }) as unknown as PlayerView });
+    const plates = [...html.matchAll(/class="(prl-seat [^"]+)"/gu)].map((match) => match[1] ?? '');
+    assert.equal(plates.length, 3);
+    const winners = plates.filter((classes) => classes.includes('prl-seat--won'));
+    assert.equal(winners.length, 1);
+    assert.match(winners[0] ?? '', /prl-seat--self/u);
+    assert.doesNotMatch(html, /prl-seat--marked/u);
+  });
+
+  it('outlines the bot that wins at showdown and leaves both losing plates unmarked', async () => {
+    const hole = { 0: '7c2d', 1: 'AhAd', 2: '8s3h' };
+    const state = settle([1000, 1000, 1000], [raise(0, 100), call(1), call(2)], deck(hole, DRY));
+    const view = redactFor(state, { viewerSeat: 0 }) as unknown as PlayerView;
+    const html = await render({ view });
+    const seatTags = [
+      ...html.matchAll(/class="(prl-seat(?: [^"]+)?)"[^>]*>[\s\S]*?<p class="prl-seat__name">([^<]+)/gu),
+    ];
+    assert.equal(seatTags.length, 3);
+    assert.deepEqual(shownByName(html), { Ben: 'net +200', Cy: 'net -100', Ann: 'net -100' });
+    const winners = seatTags.filter(([, classes]) => classes?.includes('prl-seat--won'));
+    assert.deepEqual(
+      winners.map(([, , name]) => name),
+      ['Ben'],
+    );
+  });
+
+  it('outlines the winner in regular and forced colours', () => {
+    const css = readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//gu,
+      '',
+    );
+    const winner = '.prl-seat--won .prl-seat__plate';
+    assert.match(ruleValue(css, winner, 'outline') ?? '', /solid var\(--prl-favourable\)/u);
+    const forced = atRuleBodies(css, '@media (forced-colors: active)');
+    assert.match(ruleValue(forced, winner, 'outline') ?? '', /solid Highlight/u);
+  });
+
   it('a raise that takes the blinds gained 15, not the 115 it was handed back', async () => {
     const state = settle([1000, 1000, 1000], [raise(0, 100), fold(1), fold(2)]);
     assert.deepEqual(
@@ -120,6 +161,8 @@ describe('a live settled table says each seat still in its net', () => {
     const state = settle([1000, 1000], [call(0), check(1)], deck({ 0: '7c2d', 1: '8s3h' }, 'AsKsQsJsTs'));
     assert.deepEqual(state.result?.netBySeat, { 0: 0, 1: 0 });
     assert.deepEqual(await live(state), { Ben: 'net 0', Ann: 'net 0' });
+    const html = await render({ view: redactFor(state, { viewerSeat: 0 }) as unknown as PlayerView });
+    assert.doesNotMatch(html, /prl-seat--won/u, 'a chop wins nothing, so no seat is outlined');
   });
 
   it('a pot winner whose net is a loss says a negative net, because the plate reads nets alone', async () => {

@@ -1548,6 +1548,7 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     those widths the ${LARGE_TEXT_LAYOUTS} layouts with doubled text. It also measures
     ${LARGE_TEXT_PHONE_CELLS} with hyphenation off, the ones clean there today. Any of the three
     flags replaces both passes with exactly the matrix it names, at one text size.
+    A play decision or sampled replay sweep also checks the computed Coach corners at 1440px.
 
   Reporting
     --headful             run Chrome with a window, to watch it
@@ -2352,6 +2353,43 @@ async function sweepPass(page, baseUrl, origins, pass, tally, findings, failures
   }
 }
 
+const COACH_FIXTURES = ['/play?state=decision', '/review/hand-0042'];
+
+const COACH_CORNERS = `(() => {
+      const reference = document.createElement('div');
+      reference.style.borderRadius = 'var(--prl-radius-3)';
+      document.body.append(reference);
+      const expected = getComputedStyle(reference).borderRadius;
+      reference.remove();
+      if (expected === '0px') return ['--prl-radius-3 resolves to 0px, so nothing can be compared'];
+      return ['coach', 'coach__section', 'suggestion', 'assumptions', 'uncertainty'].flatMap(part => {
+        const selector = '.prl-' + part;
+        const elements = Array.from(document.querySelectorAll(selector));
+        if (elements.length === 0) return [selector + ' is missing'];
+        const radii = new Set(elements.map(element => getComputedStyle(element).borderRadius));
+        return Array.from(radii).filter(radius => radius !== expected).map(radius =>
+          selector + ' computes to ' + radius + ', expected ' + expected
+        );
+      });
+    })()`;
+
+async function checkCoachCorners(page, baseUrl, failures) {
+  await page.setTextScale(1);
+  await page.setWidth(1440);
+  for (const route of COACH_FIXTURES) {
+    await openPage(page, `${baseUrl}${route}`, false);
+    const mismatches = await page.evaluate(COACH_CORNERS);
+    // A square Coach put back into this page must be caught, or the check has stopped looking.
+    await injectSheet(page, '.prl-coach { border-radius: 0 !important; }');
+    if ((await page.evaluate(COACH_CORNERS)).length === 0) {
+      failures.push(`${route} (1440px) Coach corners: a square Coach injected as a control was not caught`);
+    }
+    for (const mismatch of mismatches) failures.push(`${route} (1440px) Coach corners: ${mismatch}`);
+    const result = mismatches.length === 0 ? green('ok  ') : red('FAIL');
+    console.log(`  ${result} ${route} computed Coach corner radii at 1440px`);
+  }
+}
+
 async function sweepBlock(page, baseUrl, origins, label, block, tally, findings, failures, suppressed) {
   const origin = block.origin === undefined ? baseUrl : origins[block.origin];
   for (const spec of blockPages(block)) {
@@ -2581,6 +2619,14 @@ async function main() {
       }
 
       if (options.controlsOnly) return;
+
+      if (passes.some((pass) => pass.routes.some((route) => COACH_FIXTURES.includes(route)))) {
+        await checkCoachCorners(page, options.baseUrl, failures);
+      } else {
+        console.log(
+          yellow(`  skip Coach corner radii: this run measures none of ${COACH_FIXTURES.join(', ')}`),
+        );
+      }
 
       for (const [k, pass] of passes.entries()) {
         await sweepPass(page, options.baseUrl, origins, pass, tallies[k], findings, failures, suppressed);
