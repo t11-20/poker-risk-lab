@@ -1619,8 +1619,10 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     on every painted-text route, bundled Lab scenario, lesson and Legends profile, plus comparison,
     the record page with no API, the hand-review chooser, and the sample replay.
     A play decision or sampled replay sweep also checks the computed Coach corners at 1440px.
-    Header cells compare signed-out geometry with scripts off and hydrated, and check the hydrated
-    offline header after a failed session read. Only --routes narrows them.
+    Header cells compare signed-out geometry with scripts off and hydrated, check the hydrated
+    offline header after a failed session read, and check hydrated 9,999, 99,999 and 999,999
+    balances for clearance and for glyphs spilling from or squeezed in their pill.
+    Only --routes narrows them.
 
   Reporting
     --headful             run Chrome with a window, to watch it
