@@ -17,6 +17,7 @@ import {
   type CurriculumEntry,
   DIFFICULTY_GLYPHS,
   DIFFICULTY_LABELS,
+  readerCompletionKnown,
   startHereNote,
   topicLabel,
 } from '@/lib/learn-curriculum.ts';
@@ -72,7 +73,7 @@ function EntryCard({
             <span className="prl-label">Read first</span>
             <span className="prl-learn-prereq__links">
               {entry.prerequisites.map((prerequisite) => {
-                const read = entry.completed !== null && prerequisite.completed;
+                const read = prerequisite.completed === true;
                 return (
                   <Link
                     key={prerequisite.id}
@@ -109,8 +110,7 @@ export default async function LearnPage(): Promise<ReactElement> {
   const curriculum = buildCurriculum(lessons.data.lessons, {
     // Fixture coverage, so only for a fixture list. With a live list it flagged nine working lessons.
     ...(lessons.source === 'fixture' ? { readableIds: READABLE_LESSON_IDS } : {}),
-    // Without a cookie the API answers `false` for everybody, which means unknown, not unread.
-    completionKnown: lessons.source === 'api' && reader.cookie !== undefined,
+    completionKnown: readerCompletionKnown(lessons.source, reader.cookie),
   });
   const start = curriculum.startHere;
 

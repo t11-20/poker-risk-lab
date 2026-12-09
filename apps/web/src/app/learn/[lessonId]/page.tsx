@@ -21,9 +21,11 @@ import {
   DIFFICULTY_GLYPHS,
   DIFFICULTY_LABELS,
   LESSON_TITLE_ID,
+  lessonCompletion,
   lessonOutline,
   nextLesson,
   nextLessonStep,
+  readerCompletionKnown,
   topicLabel,
 } from '@/lib/learn-curriculum.ts';
 import {
@@ -90,10 +92,13 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
 
   const { lesson, quiz, glossary } = loaded.data;
   const reader = loaded.source === 'api' ? await readerCallOptions() : {};
-  const progress = reader.cookie === undefined ? null : await loadLessonList();
+  // Progress is optional here: even a failed lookup must leave the lesson readable.
+  const progress = reader.cookie === undefined ? null : await loadLessonList().catch(() => null);
   const completed =
-    progress?.source === 'api' &&
-    progress.data.lessons.some((entry) => entry.id === lesson.id && entry.completed);
+    lessonCompletion(
+      progress?.data.lessons.find((entry) => entry.id === lesson.id),
+      readerCompletionKnown(progress?.source, reader.cookie),
+    ) === true;
   const outline = lessonOutline(lesson.blocks);
   const difficulty = asDifficulty(lesson.difficulty);
   const prerequisites = lesson.prerequisites.map((id) => ({

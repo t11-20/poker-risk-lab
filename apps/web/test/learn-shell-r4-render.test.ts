@@ -39,9 +39,9 @@ const liveResponses: FetchAnswer = (call) => {
   throw new Error(`Unexpected request: ${call.url}`);
 };
 
-const renderLesson = (cookies: Readonly<Record<string, string>> = member) =>
-  withReaderRequest(lessonPath, cookies, async () =>
-    markup(await lesson.default({ params: Promise.resolve({ lessonId }) })),
+const renderLesson = (cookies: Readonly<Record<string, string>> = member, id = lessonId) =>
+  withReaderRequest(`/learn/${id}`, cookies, async () =>
+    markup(await lesson.default({ params: Promise.resolve({ lessonId: id }) })),
   );
 
 it('shows a read lesson on both screens from the same per-reader list', async () => {
@@ -78,6 +78,60 @@ it('offers the completion action when no reader or live completion can be establ
       assert.doesNotMatch(detail, />read<\/span>/u);
     });
   }
+});
+
+for (const [status, code] of [
+  [500, 'internal_error'],
+  [429, 'rate_limited'],
+] as const) {
+  it(`renders the lesson when its optional progress lookup returns ${status}`, async () => {
+    const answers: FetchAnswer = (call) =>
+      new URL(call.url).pathname === API_PATHS.lessons()
+        ? json(status, { error: { code, message: 'Progress unavailable' } })
+        : liveResponses(call);
+
+    await withStubbedFetch(answers, async (calls) => {
+      const detail = await renderLesson();
+      assert.match(detail, /I have finished/u);
+      assert.doesNotMatch(detail, />read<\/span>/u);
+      assert.ok(
+        calls.some(
+          ({ url, cookie }) =>
+            new URL(url).pathname === API_PATHS.lessons() && cookie === 'prl_session=test-reader',
+        ),
+      );
+      await assert.rejects(
+        withReaderRequest('/learn', member, () => learn.default()),
+        { status },
+        'the list remains required on the curriculum index',
+      );
+    });
+  });
+}
+
+it('does not mark a lesson read when the progress list falls back to sample flags', async () => {
+  const id = 'hand-flow';
+  const sample = LEARN_LESSON_LIST_FIXTURE.lessons.find((entry) => entry.id === id);
+  assert.equal(sample?.completed, true, 'the fixture needs a completed lesson to exercise the source guard');
+  const body = lessonResponseFixture(id);
+  assert.ok(body !== null);
+  const answers: FetchAnswer = ({ url }) => {
+    const path = new URL(url).pathname;
+    if (path === API_PATHS.lesson(id)) return json(200, body);
+    if (path === API_PATHS.lessons()) return outage();
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  await withStubbedFetch(answers, async (calls) => {
+    const detail = await renderLesson(member, id);
+    assert.match(detail, /I have finished/u);
+    assert.doesNotMatch(detail, />read<\/span>/u);
+    assert.ok(
+      calls.some(
+        ({ url, cookie }) =>
+          new URL(url).pathname === API_PATHS.lessons() && cookie === 'prl_session=test-reader',
+      ),
+    );
+  });
 });
 
 it('keeps the quiz review actions local and the onward links in the lesson footer', () => {
