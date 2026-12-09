@@ -18,6 +18,7 @@ import type {
   HandComparison,
 } from '@prl/contracts';
 import { type Action, type Card, cardToString, type PlayerView } from '@prl/poker-engine';
+import { suggestedCandidate } from '@prl/poker-math';
 import {
   bestCandidate,
   candidateForAction,
@@ -151,8 +152,9 @@ export function analysisEvaluatedAction(analysis: CoachReport, action: Action): 
 }
 
 /**
- * Compares the chosen action with the best action the analysis priced. `evGivenUp` is
- * `chosenEv - bestAvailableEv`, so it is zero or negative.
+ * Compares the chosen action with the row the Coach's reading stands on. `evGivenUp` is
+ * `chosenEv - bestAvailableEv`, so it is zero or negative; when the reading names no priced row,
+ * the highest-priced row is the fallback benchmark.
  * `bigBlind` is a parameter because `CoachReport` does not carry one, and a guess would move every band.
  */
 export function scoreDecisionQuality(input: {
@@ -164,7 +166,8 @@ export function scoreDecisionQuality(input: {
   if (!Number.isFinite(bigBlind) || bigBlind <= 0) {
     throw new ComparisonError(`bigBlind must be a positive finite number, received ${bigBlind}`);
   }
-  const best = bestCandidate(analysis);
+  const reading = suggestedCandidate(analysis);
+  const benchmark = reading ?? bestCandidate(analysis);
   const chosen = candidateForAction(analysis, chosenAction);
   if (chosen === null) {
     throw new ComparisonError(
@@ -173,7 +176,7 @@ export function scoreDecisionQuality(input: {
     );
   }
 
-  const evGivenUp = chosen.ev - best.ev;
+  const evGivenUp = chosen.ev - benchmark.ev;
   const shortfallUnits = Math.max(0, -evGivenUp);
   const shortfallBigBlinds = shortfallUnits / bigBlind;
   const band = bandForShortfall(shortfallBigBlinds);
@@ -183,20 +186,26 @@ export function scoreDecisionQuality(input: {
     chosenTotal !== null && chosen.to !== undefined && chosen.to !== chosenTotal
       ? ` The analysis priced the sizes the table's sizing buttons offer rather than every size, and the nearest to the ${chosenTotal} taken was ${chosen.to}, so that is the figure used.`
       : '';
+  const fallbackNote =
+    reading === null
+      ? 'The reading names no priced row, so the highest-priced row is the benchmark here. '
+      : '';
 
   return {
-    bestAvailableEv: best.ev,
+    bestAvailableEv: benchmark.ev,
     chosenEv: chosen.ev,
     evGivenUp,
     band,
-    note: bandNote({
-      band,
-      shortfallUnits,
-      shortfallBigBlinds,
-      chosenLabel: capitalise(nameChosen(chosenAction)),
-      bestLabel: nameAction(best.action, best.to ?? null),
-      sizeNote,
-    }),
+    note:
+      fallbackNote +
+      bandNote({
+        band,
+        shortfallUnits,
+        shortfallBigBlinds,
+        chosenLabel: capitalise(nameChosen(chosenAction)),
+        bestLabel: nameAction(benchmark.action, benchmark.to ?? null),
+        sizeNote,
+      }),
   };
 }
 

@@ -1340,7 +1340,7 @@ function bandFor(shortfallUnits: number): DecisionQuality['band'] {
   return 'materially-off';
 }
 
-/** How far behind the best-priced row an action came out, and what that reads as. */
+/** How far behind the row the Coach's reading stands on an action came out, and what that reads as. */
 function qualityOf(input: {
   readonly chosenEv: number;
   readonly bestEv: number;
