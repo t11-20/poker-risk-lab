@@ -184,6 +184,8 @@ describe('NEGATIVE CONTROL — card-row names', () => {
   });
 
   for (const [name, rows] of [
+    ['empty', []],
+    ['missing its last row', ['Your cards']],
     ['missing', ['Community cards']],
     ['extra', ['Your cards', 'Community cards', 'Burn card']],
     ['out-of-order', ['Community cards', 'Your cards']],
