@@ -685,6 +685,21 @@ test('the route audit names the busy region and never starts a Tab walk when set
   assert.deepEqual(page.events, ['navigate', 'settle']);
 });
 
+test('the route audit calls every extra in order with the page and route', async () => {
+  const page = scriptedPage();
+  const calls = [];
+  const route = {
+    title: 'Fixture',
+    path: '/fixture',
+    extra: [(...args) => calls.push(['first', ...args]), (...args) => calls.push(['second', ...args])],
+  };
+  await auditRoute(page, route);
+  assert.deepEqual(calls, [
+    ['first', page, route],
+    ['second', page, route],
+  ]);
+});
+
 test('the route audits run under reduced motion, which is cleared even when one throws', async () => {
   const sent = [];
   const page = { send: async (method, params) => sent.push([method, params]) };
