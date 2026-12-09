@@ -224,6 +224,27 @@ it('labels a completed plate with the dealt player after a newcomer takes the ch
   assert.doesNotMatch(html, /prl-play__street|prl-hand-glance/u);
 });
 
+it('labels a plate with the dealt name while the roster still lists that player under another', () => {
+  // An account erased mid-hand stays on the roster until settlement while the hand calls it by its seat.
+  const view = {
+    ...FLOP_DECISION_VIEW,
+    seats: FLOP_DECISION_VIEW.seats.map((seat) =>
+      seat.seat === 3 ? { ...seat, displayName: 'Seat 4' } : seat,
+    ),
+  };
+  const dealt = { ...bot, userId: 'fixture-bot-3', seat: 3, displayName: 'Chosen name' };
+  const html = markup(
+    createElement(TableStage, {
+      status: 'ready',
+      view,
+      report: null,
+      roster: { room: { maxSeats: 6, members: [dealt] }, viewerId: 'fixture-user' },
+    }),
+  );
+  assert.match(html, /prl-seat__name">Seat 4</u);
+  assert.doesNotMatch(html, /Chosen name/u);
+});
+
 for (const [tag, className] of [
   ['p', 'prl-play__street'],
   ['span', 'prl-hand-glance__latest'],

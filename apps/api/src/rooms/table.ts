@@ -64,6 +64,7 @@ import {
   forcedBetsSentence,
   NO_CHIPS_CHANGED_HANDS,
   namesFrom,
+  seatLabel,
   showdownSentence,
 } from './narration.ts';
 import { type Clock, type TurnExpiry, TurnTimer } from './timers.ts';
@@ -284,8 +285,11 @@ export class LiveTable {
   private readonly pendingRestacks = new Map<string, number>();
   /** The hand whose stacks have already been written back, so settlement happens once. */
   private settledHandId: string | null = null;
-  /** Read at every name lookup, so a deal queued before the erasure cannot capture the name again. */
-  private readonly erased = new Set<string>();
+  /**
+   * Read at every name lookup, so a deal queued before the erasure cannot capture the name again. The
+   * room's archive and roster read the same set; ids are never reused, so it is never pruned.
+   */
+  private readonly erasedIds = new Set<string>();
   private closed = false;
 
   /** The serialisation point. See the file header. */
@@ -374,16 +378,20 @@ export class LiveTable {
   dealtNames(): ReadonlyMap<SeatIndex, string> {
     const hand = this.hand;
     if (hand === null) return new Map();
-    if (this.erased.size === 0) return hand.names;
-    const erasedSeats = new Set(
-      hand.state.seats.filter((seat) => this.erased.has(seat.playerId)).map((seat) => seat.seat),
-    );
-    return new Map([...hand.names].filter(([seat]) => !erasedSeats.has(seat)));
+    // An erasure marks every live room, so most hands it reaches dealt nobody erased.
+    const erasedSeats = hand.state.seats.filter((seat) => this.erasedIds.has(seat.playerId));
+    if (erasedSeats.length === 0) return hand.names;
+    const dropped = new Set(erasedSeats.map((seat) => seat.seat));
+    return new Map([...hand.names].filter(([seat]) => !dropped.has(seat)));
   }
 
   /** A retained hand sends its names until the next deal, and /privacy promises erasure is immediate. */
   markErased(userId: string): void {
-    this.erased.add(userId);
+    this.erasedIds.add(userId);
+  }
+
+  get erased(): ReadonlySet<string> {
+    return this.erasedIds;
   }
 
   /** Keyed by user id, so the obligation survives standing up and changing chairs. */
@@ -903,7 +911,11 @@ export class LiveTable {
       'seating',
       {
         ...collector(),
-        events: seats.map((seat) => ({ kind: 'playerLeft', displayName: seat.displayName })),
+        // A mid-hand erasure frees the chair at settlement, when sockets that never saw the name hear this.
+        events: seats.map((seat) => ({
+          kind: 'playerLeft',
+          displayName: this.erasedIds.has(seat.userId) ? seatLabel(seat.seat) : seat.displayName,
+        })),
       },
       null,
       // By id, because the listener finds a `room_members` row keyed by user.

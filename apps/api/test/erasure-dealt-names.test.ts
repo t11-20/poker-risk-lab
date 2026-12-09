@@ -1,7 +1,6 @@
 /**
- * A finished hand stays on the wire until the next deal and carries the names it was dealt with. An
- * erased account's chosen name must leave every frame at the erasure, including frames to a socket that
- * joins afterwards, while the other dealt names stay. Driven through `evictErasedUser` and the router.
+ * /privacy promises erasure is immediate, so an erased account's chosen name must leave every frame at the
+ * erasure, including frames to a socket that joins afterwards, while the other dealt names stay.
  */
 
 import assert from 'node:assert/strict';
@@ -11,7 +10,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 import type { DatabaseHandle } from '../src/db.ts';
-import { type LiveRoom, RoomRegistry } from '../src/rooms/registry.ts';
+import { type LiveRoom, RoomRegistry, toRoomSummary } from '../src/rooms/registry.ts';
 import { createManualClock } from '../src/rooms/timers.ts';
 import { compileFrameValidator } from '../src/ws/hub.ts';
 import { type SocketSink, WsRouter } from '../src/ws/router.ts';
@@ -26,6 +25,8 @@ const PLAYERS = [
 ] as const;
 const ERASED = PLAYERS[0];
 const NEWCOMER = { userId: 'usr_di', name: 'Dimitri Holt' } as const;
+const EARLY = { userId: 'usr_ev', name: 'Evander Pike' } as const;
+const OWNER = { userId: 'usr_owner', name: 'Orla Penhallow' } as const;
 
 interface Socket {
   readonly userId: string;
@@ -72,7 +73,7 @@ async function harness(): Promise<Harness> {
     record: {
       id: ROOM,
       name: 'Erased names',
-      ownerUserId: 'usr_owner',
+      ownerUserId: OWNER.userId,
       config: { smallBlind: 5, bigBlind: 10, ante: 0, maxSeats: 4, actionTimeoutSeconds: 30 },
       startingStack: 1_000,
       createdAt: '2026-08-17T12:00:00.000Z',
@@ -142,6 +143,11 @@ function lastStateSeats(socket: Socket, from: number): readonly SeatName[] {
   return view.seats;
 }
 
+interface RoomMemberShape {
+  readonly userId: string;
+  readonly displayName: string;
+}
+
 function isPlayerLeft(text: string): boolean {
   const frame = JSON.parse(text) as { type: string; event?: { kind: string } };
   return frame.type === 'event' && frame.event?.kind === 'playerLeft';
@@ -178,11 +184,7 @@ async function playUntil(room: LiveRoom, done: () => boolean): Promise<void> {
 
 type When = 'seated' | 'left' | 'allIn';
 
-/**
- * Erases one dealt learner at `when`, then a newcomer joins and sits in their chair. Scans every later frame.
- * The eviction's `playerLeft` notice and a live hand's roster named the learner at base too, so those
- * two channels are counted or left out by name rather than scanned.
- */
+/** Erases one dealt learner at `when`, then a newcomer joins and sits in their chair. */
 async function eraseAndScan(when: When): Promise<void> {
   const test = await harness();
   const sockets = PLAYERS.map((player) => connect(test, player.userId, player.name));
@@ -208,7 +210,19 @@ async function eraseAndScan(when: When): Promise<void> {
   const marks = sockets.map((socket) => socket.frames.length);
   await test.registry.evictErasedUser(ERASED.userId);
   await settle();
+  const early: Socket[] = [];
   if (when === 'allIn') {
+    // Joins while the erased learner still holds a chair in the live hand, so has never seen the name.
+    test.room.addMember({ userId: EARLY.userId, displayName: EARLY.name, isBot: false, botProfile: null });
+    early.push(connect(test, EARLY.userId, EARLY.name));
+    await settle();
+    const roster = (JSON.parse(early[0]?.frames[0] ?? '{}') as { room?: { members: RoomMemberShape[] } })
+      .room;
+    assert.deepEqual(
+      roster?.members.find((member) => member.userId === ERASED.userId)?.displayName,
+      'Seat 1',
+      'the live roster labels the erased learner by their chair',
+    );
     await playUntil(test.room, () => !test.room.table.handInProgress);
     await settle();
   }
@@ -225,6 +239,7 @@ async function eraseAndScan(when: When): Promise<void> {
 
   const after = [
     ...sockets.map((socket, index) => ({ socket, from: marks[index] ?? 0 })),
+    ...early.map((socket) => ({ socket, from: 0 })),
     { socket: newcomer, from: 0 },
   ];
   let scanned = 0;
@@ -232,26 +247,20 @@ async function eraseAndScan(when: When): Promise<void> {
   let events = 0;
   for (const { socket, from } of after) {
     for (const text of socket.frames.slice(from)) {
+      scanned += 1;
+      assert.equal(text.includes(ERASED.name), false, `a frame to ${socket.userId} names the erased learner`);
+      const frame = JSON.parse(text) as { type: string; event?: { displayName?: string } };
+      if (frame.type === 'event') events += 1;
       if (isPlayerLeft(text)) {
         departures += 1;
-        continue;
+        assert.equal(frame.event?.displayName, 'Seat 1', 'the departure names the chair');
       }
-      const frame = JSON.parse(text) as { type: string; view?: unknown };
-      if (frame.type === 'event') events += 1;
-      // Mid-hand the roster keeps the learner until settlement, so only the view is held to the rule there.
-      const checked = when === 'allIn' && frame.type === 'state' ? JSON.stringify(frame.view) : text;
-      scanned += 1;
-      assert.equal(
-        checked.includes(ERASED.name),
-        false,
-        `a frame to ${socket.userId} names the erased learner`,
-      );
     }
   }
   assert.ok(scanned > 0, 'no frame was sent after the erasure');
   if (when === 'allIn') assert.ok(events > 0, 'no narration was sent after the erasure');
-  // One notice to each of the two members who stay; none when they had already left.
-  assert.equal(departures, when === 'left' ? 0 : 2, 'playerLeft notices after the erasure');
+  // One notice to each member who stays; none when they had already left.
+  assert.equal(departures, { seated: 2, left: 0, allIn: 3 }[when], 'playerLeft notices after the erasure');
   for (const { socket, from } of after.slice(1)) {
     const seats = lastStateSeats(socket, from);
     assert.deepEqual(
@@ -279,7 +288,35 @@ describe('an erased learner in a retained hand', () => {
     await eraseAndScan('left');
   });
 
-  it('is no longer named in the narration or view of a hand they are all-in in', async () => {
+  it('is no longer named, even to a socket joining before their all-in hand settles', async () => {
     await eraseAndScan('allIn');
+  });
+
+  it('leaves the roster when erased as an unseated owner while their room plays out a hand', async () => {
+    const test = await harness();
+    test.room.addMember({ userId: OWNER.userId, displayName: OWNER.name, isBot: false, botProfile: null });
+    const watcher = connect(test, PLAYERS[1].userId, PLAYERS[1].name);
+    await settle();
+    await test.room.table.startHand();
+    await settle();
+    assert.ok(watcher.frames.some((text) => text.includes(OWNER.name)));
+    const mark = watcher.frames.length;
+    await test.registry.evictErasedUser(OWNER.userId);
+    assert.equal(test.room.table.handInProgress, true, 'the erasure must land in a live hand');
+    // Kept as a member while the closing room finishes its hand, with no chair to label them by.
+    assert.notEqual(test.room.member(OWNER.userId), null);
+    assert.deepEqual(
+      toRoomSummary(test.room).members.map(({ userId }) => userId),
+      PLAYERS.map(({ userId }) => userId),
+    );
+    await playUntil(test.room, () => !test.room.table.handInProgress);
+    await settle();
+    const later = watcher.frames.slice(mark);
+    assert.ok(later.length > 0, 'no frame was sent after the erasure');
+    for (const text of later)
+      assert.equal(text.includes(OWNER.name), false, 'a frame names the erased owner');
+    test.router.closeAll();
+    test.registry.closeAll();
+    await test.app.close();
   });
 });

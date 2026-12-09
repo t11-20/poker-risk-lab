@@ -353,6 +353,7 @@ export interface RoomSummary {
 
 export interface RoomMember {
   readonly userId: string;
+  /** An erased account still seated in a live hand is "Seat N" until settlement frees the chair. */
   readonly displayName: string;
   readonly seat: number | null;
   readonly stack: number;

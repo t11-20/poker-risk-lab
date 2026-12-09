@@ -496,11 +496,11 @@ async function everyRead(instance: FastifyInstance, caller: Caller, handIds: rea
 
 /**
  * The detachment `hand_seats.user_id` already causes, applied to the earlier reads, so a difference
- * left over can only come from the stored result. Bob sits in seat 1.
+ * left over can only come from the stored result. Bob sits in seat 1, which the review labels from one.
  */
 function withSeatDetached(value: unknown, userId: string, displayName: string): unknown {
   if (value === userId) return 'seat-1';
-  if (value === displayName) return 'Seat 1';
+  if (value === displayName) return 'Seat 2';
   if (Array.isArray(value)) return value.map((item) => withSeatDetached(item, userId, displayName));
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(

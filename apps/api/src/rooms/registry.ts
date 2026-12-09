@@ -33,6 +33,7 @@ import {
 } from './bot-profile.ts';
 import { BotRunner, type BotSeatSpec } from './bots.ts';
 import type { SeatEntitlement } from './entitlement.ts';
+import { seatLabel } from './narration.ts';
 import { LEASE_HEARTBEAT_INTERVAL_MS, LEASE_SELF_EVICT_AFTER_MS, type RoomOwnership } from './ownership.ts';
 import {
   type ArchivedAction,
@@ -314,11 +315,6 @@ export class LiveRoom {
    * membership it was dealt to, so its settled stack is not written onto the new one.
    */
   private readonly rejoinedMidHand = new Set<string>();
-  /**
-   * Learners whose account was erased while this room was live. A hand they were dealt into settles
-   * after the erasure, so its stored result must not name them. Ids are never reused.
-   */
-  private readonly erased = new Set<string>();
   private readonly releaseSeat: ((userId: string) => Promise<void>) | null;
   private unsubscribe: (() => void) | null = null;
   private readonly now: () => number;
@@ -408,8 +404,8 @@ export class LiveRoom {
     if (this.pendingRoomExit.delete(userId)) this.rejoinedMidHand.add(userId);
   }
 
+  /** A hand they were dealt into may settle after the erasure, and its stored result must not name them. */
   markErased(userId: string): void {
-    this.erased.add(userId);
     this.table.markErased(userId);
   }
 
@@ -560,7 +556,7 @@ export class LiveRoom {
           await archive.streetAdvanced(handId, street, board);
         }
         // Read when the write runs, so a settlement queued before the room was marked is still covered.
-        if (result !== null) await archive.handCompleted(withoutErased(result, this.erased));
+        if (result !== null) await archive.handCompleted(withoutErased(result, this.table.erased));
         if (settled !== null) {
           await archive.stacksSettled({ roomId: this.record.id, stacks: settled });
         }
@@ -1742,11 +1738,18 @@ export function toRoomSummary(room: LiveRoom): RoomSummary {
   const seatByUser = new Map(snapshot.seats.map((seat) => [seat.userId, seat]));
   // From the one snapshot above, so every field describes the same instant.
   const awaitingBigBlind = new Set(snapshot.awaitingBigBlind);
-  const members: RoomMember[] = room.memberList().map((member) => {
+  const erased = room.table.erased;
+  // An erased learner stays a member until their chair is freed, which waits for a live hand to settle.
+  // Unseated, there is no chair to label them by, and a closing room they owned keeps them until it closes.
+  const listed = room
+    .memberList()
+    .filter((member) => !erased.has(member.userId) || seatByUser.has(member.userId));
+  const members: RoomMember[] = listed.map((member) => {
     const seat = seatByUser.get(member.userId);
     return {
       userId: member.userId,
-      displayName: member.displayName,
+      displayName:
+        seat !== undefined && erased.has(member.userId) ? seatLabel(seat.seat) : member.displayName,
       seat: seat?.seat ?? null,
       stack: seat?.stack ?? 0,
       isBot: member.isBot,

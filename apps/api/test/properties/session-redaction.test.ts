@@ -333,8 +333,8 @@ function frameShapes(known: Known): Readonly<Record<string, Shape>> {
         fields: {
           seat: 'seat',
           playerId: user,
-          // Names of players dealt into this hand, public at the table; a retained finished hand can show
-          // a player who has since left, whose playerId the same view already carries.
+          // Never absent, so a client cannot fall back to whoever holds the chair now. A retained finished
+          // hand can name a player who has since left, whose playerId the same view already carries.
           displayName: oneOf(...names),
           stack: 'nonNegative',
           committedThisStreet: 'nonNegative',
@@ -346,7 +346,6 @@ function frameShapes(known: Known): Readonly<Record<string, Shape>> {
           isButton: 'boolean',
           isToAct: 'boolean',
         },
-        optional: ['displayName'],
       }),
       toAct: nullable('seat'),
       betLevel: 'nonNegative',
@@ -1071,8 +1070,7 @@ test(`every frame each socket received is an allowed shape holding only cards th
             );
             counts.rootsTied += 1;
             // The shape allows any known name, so the pairing with the seat's own player is checked here.
-            for (const seat of view['seats'] as readonly { playerId: string; displayName?: string }[]) {
-              if (seat.displayName === undefined) continue;
+            for (const seat of view['seats'] as readonly { playerId: string; displayName: string }[]) {
               assert.equal(
                 seat.displayName,
                 played.displayNames.get(seat.playerId),

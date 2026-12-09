@@ -153,7 +153,7 @@ the published `commitmentRoot`, and `reveal.commitment.context` with the publish
   to the first seat dealt in clockwise after the button seat (`machine.ts:251`–`268`, `orderFrom` in
   `positions.ts:34`). If the button seat is dealt in, it gets the last card of each round. Under the
   dead-button rule the button can be a seat that is not dealt in, because the live table passes the
-  blinds in rather than deriving them from the button (`blinds`, `apps/api/src/rooms/table.ts:587`;
+  blinds in rather than deriving them from the button (`blinds`, `apps/api/src/rooms/table.ts:595`;
   `resolveBlinds`, `machine.ts:126`). Then the order still starts after the button seat, and the
   button gets nothing. With `n` seats dealt in, position `p` goes to seat number `p mod n` in that
   order, counting from 0, so positions `0` to `2n − 1` are the hole cards.
@@ -190,13 +190,13 @@ hole positions: seat 1 = 0, 3; seat 2 = 1, 4; seat 3 = 2, 5
 
 ## Reveal on the wire
 
-The hand-review response, `HandReviewResponse` (`packages/contracts/src/api-types.ts:408`), carries
+The hand-review response, `HandReviewResponse` (`packages/contracts/src/api-types.ts:409`), carries
 `commitmentRoot`, `commitmentContext` and `reveal`. `reveal` is a `DeckReveal` (`commitment.ts:61`) or
-`null`, and the contract types it as `unknown` (`reveal`, `packages/contracts/src/api-types.ts:413`).
-The server sends `null` (`checkReveal`, `apps/api/src/review/build-review.ts:370`) when the hand has
+`null`, and the contract types it as `unknown` (`reveal`, `packages/contracts/src/api-types.ts:414`).
+The server sends `null` (`checkReveal`, `apps/api/src/review/build-review.ts:369`) when the hand has
 no stored reveal, and when the stored one fails its own checks: the wrong shape, another hand's root
 or context, a complete reveal, or a malformed proof (`revealFromJson`,
-`apps/api/src/review/build-review.ts:320`). A `null` reveal proves nothing either way, and
+`apps/api/src/review/build-review.ts:319`). A `null` reveal proves nothing either way, and
 `verification.reason` says why it is missing. It is not the same as a reveal whose `cards` list is
 empty, which is what a hand that ends before the flop with no showdown publishes. Each card in a
 `DeckReveal` gives its `index` (the deck position), its `card` id, its `saltHex` and its `proof`.
