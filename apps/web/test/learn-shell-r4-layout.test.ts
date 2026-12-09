@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { ruleValue } from '../../../packages/ui/test/support/css-math.ts';
-import { styles } from './learn-shell-r3-support.ts';
+import { ruleValue, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import { PHONE, read, styles } from './learn-shell-r3-support.ts';
 
 it('shares the four Home card rows at desktop widths and keeps the links touch-sized', () => {
   const wide = styles('home', '(min-width: 56.25em)');
@@ -22,4 +22,14 @@ it('aligns the wide curriculum figures to the title without laying them out besi
   assert.equal(ruleValue(wide, figures, 'grid-row'), '2 / span 7');
   assert.equal(ruleValue(wide, figures, 'align-self'), 'start');
   assert.equal(ruleValue(narrow, figures, 'grid-row'), undefined);
+});
+
+it('wraps footer links on phones while keeping their touch target size', () => {
+  const sheet = read('../src/app/globals.css').replace(/\/\*[\s\S]*?\*\//gu, '');
+  const phone = withMedia(sheet, PHONE);
+  const tablet = withMedia(sheet, '(min-width: 37.5em)');
+  assert.equal(ruleValue(phone, '.prl-footer__list', 'display'), 'flex');
+  assert.equal(ruleValue(phone, '.prl-footer__list', 'flex-wrap'), 'wrap');
+  assert.equal(ruleValue(tablet, '.prl-footer__list', 'display'), 'grid');
+  assert.equal(ruleValue(phone, '.prl-footer__link', 'min-height'), 'var(--prl-target-min)');
 });
