@@ -265,7 +265,9 @@
   .prl-picker__used {
     grid-area: used;
     align-self: end;
-    max-inline-size: 100%;
+    /* The label can borrow the card button's padding before a word breaks at large text. */
+    inline-size: max-content;
+    max-inline-size: calc(100% + 2 * var(--prl-space-1));
     padding-inline: 0;
     background: none;
     color: var(--prl-text-muted);

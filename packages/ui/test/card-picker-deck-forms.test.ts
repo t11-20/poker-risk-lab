@@ -212,7 +212,7 @@ describe('the in-use label over a greyed card', () => {
     assert.equal(label.get('grid-area'), 'used');
     assert.equal(label.get('font-stretch'), 'var(--prl-stretch-display)');
     assert.equal(label.get('white-space'), 'normal');
-    assert.equal(label.get('max-inline-size'), '100%');
+    assert.equal(label.get('max-inline-size'), 'calc(100% + 2 * var(--prl-space-1))');
   });
 
   it('is positioned, so it paints above the faded image (REGRESSION)', () => {
