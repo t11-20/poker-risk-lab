@@ -63,6 +63,14 @@ export function withRequest<T>(run: () => Promise<T>): Promise<T> {
 
 /** Next's request stores let pages call cookies() as an anonymous reader. */
 export function withAnonymousRequest<T>(route: string, run: () => Promise<T>): Promise<T> {
+  return withReaderRequest(route, {}, run);
+}
+
+export function withReaderRequest<T>(
+  route: string,
+  cookies: Readonly<Record<string, string>>,
+  run: () => Promise<T>,
+): Promise<T> {
   const { workAsyncStorage } = require('next/dist/server/app-render/work-async-storage.external') as {
     workAsyncStorage: AsyncLocalStorage<{ route: string }>;
   };
@@ -70,10 +78,9 @@ export function withAnonymousRequest<T>(route: string, run: () => Promise<T>): P
     require('next/dist/server/app-render/work-unit-async-storage.external') as {
       workUnitAsyncStorage: AsyncLocalStorage<object>;
     };
+  const get = (name: string) => (cookies[name] === undefined ? undefined : { name, value: cookies[name] });
   return workAsyncStorage.run({ route }, () =>
-    workUnitAsyncStorage.run({ type: 'request', phase: 'render', cookies: { get: () => undefined } }, () =>
-      withRequest(run),
-    ),
+    workUnitAsyncStorage.run({ type: 'request', phase: 'render', cookies: { get } }, () => withRequest(run)),
   );
 }
 
@@ -123,6 +130,7 @@ export interface FetchCall {
   readonly url: string;
   readonly method: string;
   readonly body: unknown;
+  readonly cookie?: string;
 }
 
 /** A promise holds the answer back, so a test can see which requests were sent before any came back. */
@@ -136,7 +144,13 @@ export async function withStubbedFetch<T>(
   const original = globalThis.fetch;
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
-    const call = { url: String(input), method: init?.method ?? 'GET', body };
+    const cookie = new Headers(init?.headers).get('cookie');
+    const call = {
+      url: String(input),
+      method: init?.method ?? 'GET',
+      body,
+      ...(cookie === null ? {} : { cookie }),
+    };
     calls.push(call);
     return Promise.resolve(answer(call)).then((answered) =>
       answered instanceof Error ? Promise.reject(answered) : answered,

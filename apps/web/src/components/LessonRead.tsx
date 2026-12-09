@@ -1,14 +1,8 @@
 'use client';
 
-/**
- * The control at the end of a lesson that records having finished it. A completion is a press, never
- * inferred (PROD-028). A page load, a scroll to the bottom or a dwell timer all record visits the
- * learner never claimed. The page is a shared cached render, so it cannot show whether this reader
- * already finished. `/record` is where that lives. A second press is harmless because
- * `upsertLessonProgress` is sticky.
- */
+/** A completion is the learner's claim (PROD-028). The curriculum supplies any prior claim. */
 
-import { Button, Panel } from '@prl/ui';
+import { Button, Chip, Panel } from '@prl/ui';
 import Link from 'next/link';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { type LessonReadOutcome, lessonReadNote, submitLessonRead } from '@/lib/lesson-reads.ts';
@@ -17,6 +11,7 @@ import { RECORD_PATH } from '@/lib/record-data.ts';
 export interface LessonReadProps {
   readonly lessonId: string;
   readonly lessonTitle: string;
+  readonly completed: boolean;
 }
 
 const IDLE: LessonReadOutcome = { state: 'idle' };
@@ -30,27 +25,28 @@ interface Press {
  * The stored row's own timestamp, not this browser's clock. Rendered only after a press, so the
  * locale format cannot cause a hydration mismatch. An unparseable stamp renders no `<time>`.
  */
-function RecordedAt({ iso }: { readonly iso: string }): ReactElement {
+function RecordedAt({ iso }: { readonly iso: string }): ReactElement | null {
   const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
   return (
     <>
-      {Number.isNaN(at.getTime()) ? null : (
-        <>
-          {' '}
-          Recorded at <time dateTime={iso}>{at.toLocaleString()}</time>.
-        </>
-      )}{' '}
-      <Link href={RECORD_PATH}>See your record</Link>.
+      {' '}
+      Recorded at <time dateTime={iso}>{at.toLocaleString()}</time>.
     </>
   );
 }
 
 export function LessonRead(props: LessonReadProps): ReactElement {
-  const { lessonId, lessonTitle } = props;
+  const { lessonId, lessonTitle, completed } = props;
   const [press, setPress] = useState<Press | null>(null);
-  const [outcome, setOutcome] = useState<LessonReadOutcome>(IDLE);
+  const [submitted, setOutcome] = useState<LessonReadOutcome>(IDLE);
+  const outcome: LessonReadOutcome =
+    completed && submitted.state !== 'recorded' ? { state: 'recorded', completedAt: null } : submitted;
 
   const posted = useRef(new Map<string, Press>());
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const restoreFocus = useRef(false);
 
   /** One controller aborted on unmount. A per-press one would abort the POST on any re-render above. */
   const submissions = useRef<AbortController | null>(null);
@@ -67,12 +63,20 @@ export function LessonRead(props: LessonReadProps): ReactElement {
     void (async () => {
       const next = await submitLessonRead(press.lessonId, signal);
       if (signal.aborted) return;
+      restoreFocus.current = next.state === 'recorded' && document.activeElement === buttonRef.current;
       setOutcome(next);
     })();
   }, [press]);
 
   const working = outcome.state === 'pending';
   const done = outcome.state === 'recorded';
+
+  useEffect(() => {
+    if (!done || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    // A finished action removes its button. Leave focus alone if the reader has already moved on.
+    if (document.activeElement === document.body) statusRef.current?.focus({ preventScroll: true });
+  }, [done]);
 
   return (
     <Panel
@@ -88,23 +92,34 @@ export function LessonRead(props: LessonReadProps): ReactElement {
       </p>
       <div className="prl-stack">
         <p className="prl-btn-row">
-          {/* `aria-disabled` with a guard, not `disabled`, which blurs the focused button to <body>. */}
-          <Button
-            variant="primary"
-            className="prl-learn-titled-btn"
-            onClick={() => {
-              if (!working && !done) setPress({ lessonId });
-            }}
-            aria-disabled={working || done ? true : undefined}
-            aria-busy={working ? true : undefined}
-          >
-            {working ? 'Recording…' : done ? 'Recorded' : `I have finished “${lessonTitle}”`}
-          </Button>
+          {done ? (
+            <Chip glyph="✓" tone="favourable">
+              Read
+            </Chip>
+          ) : (
+            <Button
+              ref={buttonRef}
+              variant="primary"
+              className="prl-learn-titled-btn"
+              onClick={() => {
+                if (!working && !done) setPress({ lessonId });
+              }}
+              aria-disabled={working ? true : undefined}
+              aria-busy={working ? true : undefined}
+            >
+              {working ? 'Recording…' : `I have finished “${lessonTitle}”`}
+            </Button>
+          )}
         </p>
-        {/* Empty from first render. Screen readers miss a live region that arrives with its text. */}
-        <p className="prl-note" role="status">
+        {/* Keep the region mounted so a subsequent result is announced. */}
+        <p className="prl-note" role="status" ref={statusRef} tabIndex={-1}>
           {lessonReadNote(outcome)}
-          {outcome.state === 'recorded' ? <RecordedAt iso={outcome.completedAt} /> : null}
+          {outcome.state === 'recorded' ? (
+            <>
+              {outcome.completedAt === null ? null : <RecordedAt iso={outcome.completedAt} />}{' '}
+              <Link href={RECORD_PATH}>See your record</Link>.
+            </>
+          ) : null}
         </p>
       </div>
     </Panel>

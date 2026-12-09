@@ -51,7 +51,7 @@ describe('"Show the reasoning" moves focus to the reasoning it revealed (REGRESS
   });
 });
 
-describe('a button that is busy or done keeps the caret (REGRESSION)', () => {
+describe('a busy button keeps the caret (REGRESSION)', () => {
   const cases = [
     {
       name: 'LessonRead',
@@ -78,6 +78,16 @@ describe('a button that is busy or done keeps the caret (REGRESSION)', () => {
       assert.match(source, guard);
     });
   }
+
+  it('hands focus from the completed lesson button to its mounted status if focus was still there', () => {
+    const lesson = cases.find((entry) => entry.name === 'LessonRead')?.source ?? '';
+    assert.match(
+      lesson,
+      /restoreFocus\.current = next\.state === 'recorded' && document\.activeElement === buttonRef\.current/u,
+    );
+    assert.match(lesson, /if \(document\.activeElement === document\.body\) statusRef\.current\?\.focus/u);
+    assert.match(lesson, /role="status" ref=\{statusRef\} tabIndex=\{-1\}/u);
+  });
 
   it('an aria-disabled button does not light up on hover or press', () => {
     const css = read('packages', 'ui', 'src', 'styles', 'components.css');

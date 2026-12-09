@@ -12,8 +12,8 @@ import { API_PATHS, apiSend, fetchSession, safeFetch } from './api.ts';
 export type LessonReadOutcome =
   | { readonly state: 'idle' }
   | { readonly state: 'pending' }
-  /** `completedAt` is the server's timestamp, not this browser's clock. */
-  | { readonly state: 'recorded'; readonly completedAt: string }
+  /** Only the write response carries a timestamp. The curriculum list carries a flag. */
+  | { readonly state: 'recorded'; readonly completedAt: string | null }
   /** There is no session to attach a read to. */
   | { readonly state: 'anonymous' }
   | { readonly state: 'unavailable' };
@@ -64,10 +64,7 @@ export function lessonReadNote(outcome: LessonReadOutcome): string {
     case 'pending':
       return 'Recording that you finished this lesson…';
     case 'recorded':
-      return (
-        'Recorded. This lesson is now one of the lessons finished on your record. Marking it again ' +
-        'changes nothing — finishing a lesson is permanent, and re-reading it does not un-finish it.'
-      );
+      return 'Recorded. This lesson is marked read.';
     case 'anonymous':
       return (
         'Nothing was recorded, because this browser has no guest session to keep it on. A record ' +

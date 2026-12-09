@@ -26,7 +26,15 @@ import {
   nextLessonStep,
   topicLabel,
 } from '@/lib/learn-curriculum.ts';
-import { GLOSSARY_PATH, LEARN_PATH, lessonHref, loadLesson, READABLE_LESSON_IDS } from '@/lib/learn-data.ts';
+import {
+  GLOSSARY_PATH,
+  LEARN_PATH,
+  lessonHref,
+  loadLesson,
+  loadLessonList,
+  READABLE_LESSON_IDS,
+} from '@/lib/learn-data.ts';
+import { readerCallOptions } from '@/lib/server-session.ts';
 
 interface LessonPageProps {
   readonly params: Promise<{ readonly lessonId: string }>;
@@ -81,6 +89,11 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
   if (loaded === null) return <UnavailableLesson lessonId={lessonId} />;
 
   const { lesson, quiz, glossary } = loaded.data;
+  const reader = loaded.source === 'api' ? await readerCallOptions() : {};
+  const progress = reader.cookie === undefined ? null : await loadLessonList();
+  const completed =
+    progress?.source === 'api' &&
+    progress.data.lessons.some((entry) => entry.id === lesson.id && entry.completed);
   const outline = lessonOutline(lesson.blocks);
   const difficulty = asDifficulty(lesson.difficulty);
   const prerequisites = lesson.prerequisites.map((id) => ({
@@ -118,7 +131,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
             <Chip glyph={DIFFICULTY_GLYPHS[difficulty]}>{DIFFICULTY_LABELS[difficulty]}</Chip>
           )}
           <Chip>{pluralise(lesson.estimatedMinutes, 'minute')}</Chip>
-          {/* No "read" chip. The fixture's `completed` flags belong to nobody (PROD-028). */}
+          {completed ? <Chip glyph="✓">read</Chip> : null}
           {quiz === null ? null : <Chip glyph="?">{pluralise(quiz.questions.length, 'question')}</Chip>}
         </div>
         {prerequisites.length === 0 ? null : (
@@ -197,7 +210,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
           )}
 
           {/* Last on purpose. Marking a lesson read is the learner's statement, not inferred (PROD-028). */}
-          <LessonRead lessonId={lesson.id} lessonTitle={lesson.title} />
+          <LessonRead lessonId={lesson.id} lessonTitle={lesson.title} completed={completed} />
 
           {unreadableNext === null ? null : (
             <p className="prl-note">
