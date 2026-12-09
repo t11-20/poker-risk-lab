@@ -67,7 +67,7 @@ export const JOURNEYS = [
     title: 'Hand review',
     routes: [
       { path: '/review' },
-      { path: '/legends/hand-review/demo', cards: true, cardRowNames: ['Your cards', 'Community cards'] },
+      { path: '/legends/hand-review/demo', cards: true, cardRowNames: ['Community cards'] },
     ],
   },
 ];
@@ -822,7 +822,9 @@ export function checkCardRowNames(names, expected) {
 // cards have no computed name and are not defects.
 async function auditCards(page, label, cardRowNames) {
   if (cardRowNames !== undefined) {
-    const rows = await page.axFlagsFor('.prl-legend-situation > .prl-card-row');
+    const rows = await page.axFlagsFor(
+      '.prl-legend-review > .prl-card-row, .prl-legend-situation > .prl-card-row',
+    );
     const names = rows.filter(({ ignored }) => !ignored).map(({ name }) => name);
     const findings = checkCardRowNames(names, cardRowNames);
     if (findings.length === 0) {

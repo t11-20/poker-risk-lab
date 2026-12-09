@@ -26,7 +26,7 @@ const fromRepo = (rel) => import(pathToFileURL(join(REPO, rel)).href);
 const { buildCoachReport, deriveContestablePot, exactRange } = await fromRepo(
   'packages/poker-math/src/index.ts',
 );
-const { cardToString, parseCards } = await fromRepo('packages/poker-engine/src/index.ts');
+const { parseCards } = await fromRepo('packages/poker-engine/src/index.ts');
 const { readSituation, SCENARIO_ANALYSIS_SAMPLES, SCENARIO_ANALYSIS_SEED } = await fromRepo(
   'packages/content/src/index.ts',
 );
@@ -383,17 +383,6 @@ function spliceConstant(source, name, literal) {
 
 const drift = [];
 
-const legendsPath = join(FIXTURES, 'legends.ts');
-const legendsSource = readFileSync(legendsPath, 'utf8');
-const demoField =
-  /^(export const HAND_COMPARISON_FIXTURE: HandComparison = \{\n(?: {2}(?:handId|handNumber):[^\n]*\n){2})(?: {2}holeCards:[^\n]*\n)?/mu;
-if (!demoField.test(legendsSource)) throw new Error('HAND_COMPARISON_FIXTURE header not found');
-const demoCards = parseCards('Ah Kh').map(cardToString);
-const updatedLegends = legendsSource.replace(
-  demoField,
-  (_, header) => `${header}  holeCards: [${demoCards.map((card) => `'${card}'`).join(', ')}],\n`,
-);
-
 const scenariosModule = await load('scenarios.ts');
 const analysis = {};
 for (const scenario of scenariosModule.LAB_SCENARIOS) {
@@ -418,8 +407,6 @@ for (const name of ['REVIEW_HAND_SHOWDOWN', 'REVIEW_HAND_FOLDED']) {
   reviews[name] = merged;
 }
 
-const hasAnalysisDrift = drift.length > 0;
-if (updatedLegends !== legendsSource) drift.push('legends.ts    HAND_COMPARISON_FIXTURE.holeCards');
 if (drift.length === 0) {
   console.log('web fixtures are already the analysis the engine produces today');
   process.exit(0);
@@ -432,18 +419,14 @@ if (CHECK_ONLY) {
   process.exit(1);
 }
 
-if (updatedLegends !== legendsSource) writeFileSync(legendsPath, updatedLegends);
+let scenariosSource = readFileSync(join(FIXTURES, 'scenarios.ts'), 'utf8');
+scenariosSource = spliceConstant(scenariosSource, 'LAB_SCENARIO_ANALYSIS', emit(analysis));
+writeFileSync(join(FIXTURES, 'scenarios.ts'), scenariosSource);
 
-if (hasAnalysisDrift) {
-  let scenariosSource = readFileSync(join(FIXTURES, 'scenarios.ts'), 'utf8');
-  scenariosSource = spliceConstant(scenariosSource, 'LAB_SCENARIO_ANALYSIS', emit(analysis));
-  writeFileSync(join(FIXTURES, 'scenarios.ts'), scenariosSource);
-
-  let reviewSource = readFileSync(join(FIXTURES, 'review.ts'), 'utf8');
-  for (const name of ['REVIEW_HAND_SHOWDOWN', 'REVIEW_HAND_FOLDED']) {
-    reviewSource = spliceConstant(reviewSource, name, emit(reviews[name]));
-  }
-  writeFileSync(join(FIXTURES, 'review.ts'), reviewSource);
+let reviewSource = readFileSync(join(FIXTURES, 'review.ts'), 'utf8');
+for (const name of ['REVIEW_HAND_SHOWDOWN', 'REVIEW_HAND_FOLDED']) {
+  reviewSource = spliceConstant(reviewSource, name, emit(reviews[name]));
 }
+writeFileSync(join(FIXTURES, 'review.ts'), reviewSource);
 
 console.log('\nregenerated. Run `pnpm run format` then the fixture guard.');

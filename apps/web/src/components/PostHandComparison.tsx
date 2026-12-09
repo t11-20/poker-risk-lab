@@ -361,6 +361,14 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
   const { disclosure, decisionQuality } = comparison;
   const result = comparison.chipResult;
   const resultWord = result < 0 ? 'A loss of' : result > 0 ? 'A gain of' : 'Flat:';
+  const communityCards = (
+    <CardRow
+      cards={comparison.board}
+      emptyText="No community cards were dealt"
+      label="Community cards"
+      size="md"
+    />
+  );
 
   return (
     <div className={cx('prl-legend-review', className)}>
@@ -377,17 +385,14 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
         </div>
       </div>
 
-      <div className="prl-legend-situation">
-        {comparison.holeCards == null ? null : (
+      {comparison.holeCards == null ? (
+        communityCards
+      ) : (
+        <div className="prl-legend-situation">
           <CardRow cards={comparison.holeCards} label="Your cards" size="md" />
-        )}
-        <CardRow
-          cards={comparison.board}
-          emptyText="No community cards were dealt"
-          label="Community cards"
-          size="md"
-        />
-      </div>
+          {communityCards}
+        </div>
+      )}
 
       <ProfileDisclaimers disclosure={disclosure} />
 
