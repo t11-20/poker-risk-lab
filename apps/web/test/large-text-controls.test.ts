@@ -30,6 +30,8 @@ const wrappedBudgetNav = read(
 const editor = read('../src/styles/spot-editor.css', '(min-width: 20em)');
 const editorRoot = ':root:has(.prl-spot-editor__glance)';
 const longBalance = ':root:has(.prl-shell__header[data-long-balance])';
+const offlineUnits =
+  ':root:has(.prl-shell__header .prl-shell__units > span.prl-units__value)';
 
 /** The root tokens with rem resolved against `root` px, so a length comes out in px. */
 function tokensAt(root: number, bar: string, selector: string): Map<string, string> {
@@ -150,6 +152,22 @@ describe('scroll padding follows the sticky header at large text sizes', () => {
       declarationsOf(compactBudgetNav, '.prl-shell__units .prl-units__toggle').get('grid-area'),
       'calc(1 + var(--prl-disclosure-wrap)) / calc(2 - var(--prl-disclosure-wrap))',
     );
+  });
+
+  it('reserves no disclosure control or row when the units readout is offline', () => {
+    const rules = declarationsOf(narrowNav, offlineUnits);
+    assert.equal(rules.get('--prl-disclosure-control-w'), '0px');
+    assert.equal(rules.get('--prl-disclosure-row-h'), '0px');
+    for (const [width, menuWrap, height] of [
+      [320, 1, 192.5],
+      [360, 0, 128.5],
+    ] as const) {
+      const at = viewportLengths(40, compactBudgetNav, { width, small: 900 }, offlineUnits);
+      assert.equal(evaluateCss('var(--prl-disclosure-w)', at), evaluateCss('var(--prl-balance-w)', at));
+      assert.equal(evaluateCss('var(--prl-menu-wrap)', at), menuWrap);
+      assert.equal(evaluateCss('var(--prl-disclosure-wrap)', at), 0);
+      assert.equal(evaluateCss('var(--prl-pillbar-h)', at), height);
+    }
   });
 
   for (const [root, bar, height, gap] of [

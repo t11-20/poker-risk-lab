@@ -41,6 +41,14 @@
     --prl-balance-h: max(var(--prl-pill-h), calc(var(--prl-type-body-sm) * var(--prl-leading-snug) + 2px));
     --prl-balance-w: calc(5rem + 2px);
     --prl-disclosure-gap: var(--prl-space-1);
+    --prl-disclosure-control-w: calc(var(--prl-disclosure-gap) + var(--prl-pill-h));
+    --prl-disclosure-row-h: calc(var(--prl-pill-h) + var(--prl-disclosure-gap));
+  }
+
+  /* The offline readout is a span, not the record link, and has no disclosure control. */
+  :root:has(.prl-shell__header .prl-shell__units > span.prl-units__value) {
+    --prl-disclosure-control-w: 0px;
+    --prl-disclosure-row-h: 0px;
   }
 
   :root:has(.prl-shell__header[data-long-balance]) {
@@ -110,7 +118,7 @@
     :root {
       /* The width estimates include the badge edges and scale independently of the 44px targets. */
       --prl-tools-w: calc(100vw - 2 * var(--prl-space-4) - var(--prl-pill-h) - var(--prl-pill-gap));
-      --prl-disclosure-w: calc(var(--prl-balance-w) + var(--prl-disclosure-gap) + var(--prl-pill-h));
+      --prl-disclosure-w: calc(var(--prl-balance-w) + var(--prl-disclosure-control-w));
       --prl-menu-wrap: max(
         0,
         sign(var(--prl-disclosure-w) + var(--prl-pill-gap) + var(--prl-pill-h) - var(--prl-tools-w))
@@ -124,7 +132,7 @@
         var(--prl-menu-wrap) *
         (var(--prl-pill-h) + var(--prl-space-4)) +
         var(--prl-disclosure-wrap) *
-        (var(--prl-pill-h) + var(--prl-disclosure-gap))
+        var(--prl-disclosure-row-h)
       );
     }
   }
