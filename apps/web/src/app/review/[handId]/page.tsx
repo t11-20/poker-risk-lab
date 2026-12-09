@@ -8,6 +8,7 @@
 import type { HandReviewResponse } from '@prl/contracts';
 import { Chip, formatSignedUnits, formatUnits, netWord } from '@prl/ui';
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
 import { HandReplay } from '../../../components/HandReplay.tsx';
 import { handReviewFixture } from '../../../fixtures/review.ts';
@@ -24,7 +25,6 @@ import {
 } from '../../../lib/review-fetch.ts';
 import { reviewPageMetadata } from '../../../lib/review-titles.ts';
 import { readerCallOptions } from '../../../lib/server-session.ts';
-import { NotFoundBody } from '../../not-found.tsx';
 import '../../../styles/page.css';
 import '../../../styles/review.css';
 
@@ -146,9 +146,7 @@ export default async function HandReviewPage({
 }): Promise<ReactElement> {
   const { handId } = await params;
   const data = await loadReviewOnce(handId);
-  // Next 16 `notFound()` from a page returns empty HTML, and hand ids cannot be enumerated at build
-  // time, so this renders the routing-level 404 body.
-  if (data.state === 'missing') return <NotFoundBody />;
+  if (data.state === 'missing') notFound();
   if (data.state === 'unavailable') {
     return <ReviewUnavailable handId={handId} cause={data.cause} detail={data.detail} />;
   }
