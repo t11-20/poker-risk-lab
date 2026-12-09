@@ -72,7 +72,7 @@ anchor padding shorter than a sticky header. Four signed-out header cells check 
 viewports at 300%, 250% and 100% text, comparing scripts-off geometry against hydrated geometry.
 Every released viewport must let the header scroll away and give back its clearance. The spot editor
 cell also checks that its glance scrolls away. One cell checks sticky clearance at 300% text after
-the session read fails, including the width where the offline label first fits on one line.
+the session read fails, including a width where the offline label used to reserve an extra line.
 Six more cells paint 99,999 and 999,999 units at 100%, 200% and 300% text. They check clearance
 and whether the glyphs fit inside the pill across the compact header's wrap decisions.
 Unless `--widths`, `--themes` or `--text-scale` names another matrix, the text sweep repeats at
