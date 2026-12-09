@@ -117,7 +117,8 @@ If you write a layout check, measure the glyphs.
 Its negative controls run on every invocation that includes their route: stylesheets injected into
 real pages, one of them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be
 caught. The full matrix has 11 header cells and 26 negative controls, including balance glyphs
-crossing the pill border and clearance shorter than a sticky balance header.
+crossing the pill border and clearance shorter than a sticky balance header. A detector that stops
+working fails the gate instead of going quiet.
 
 `pnpm run test:keyboard` is the newest, and it is the only one that was added without writing a
 check. It already drove **real keys through Chrome's own input pipeline** — `Input.dispatchKeyEvent`,
