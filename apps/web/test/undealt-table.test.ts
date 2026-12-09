@@ -262,6 +262,8 @@ describe('the first table snapshot after a reload', () => {
     const heroPlate = seatPlates(html).find((plate) => plate.includes('data-slot="hero"')) ?? '';
     assert.match(heroPlate, /Seat 1, free/u);
     assert.doesNotMatch(html, /first hand|Waiting for the table\.|Loading the table\.|prl-play__skeletons/u);
+    assert.doesNotMatch(html, />You<|No table yet|prl-play__idle-table/u);
+    assert.equal([...html.matchAll(/class="prl-table"/gu)].length, 1);
   });
 
   it('renders the seated-reader fixture states with chair 4 at the bottom', async () => {
@@ -279,7 +281,7 @@ describe('the first table snapshot after a reload', () => {
         assert.doesNotMatch(html, />Fold</u);
         assert.match(html, /Waiting for another player to act\./u);
       } else {
-        assert.match(html, /No hand is in progress\./u);
+        assert.match(html, /prl-play__idle-title">No hand in progress<\/p><p>Deal a hand when ready\.<\/p>/u);
       }
     }
   });
