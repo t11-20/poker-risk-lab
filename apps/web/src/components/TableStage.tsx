@@ -237,7 +237,6 @@ function StreetLine({
 }: {
   readonly view: PlayerView | null;
   readonly seatNames: Readonly<Record<number, string>> | undefined;
-  readonly roster: TableRoster | undefined;
 }): ReactElement | null {
   const line = view === null ? null : streetSummary(view, seatNames);
   if (line === null) return null;
@@ -267,6 +266,7 @@ interface TableRegionProps {
   readonly view: PlayerView | null;
   readonly turn: TurnClock | null;
   readonly seatNames: Readonly<Record<number, string>> | undefined;
+  readonly roster: TableRoster | undefined;
   readonly highlightedCards: readonly number[] | undefined;
   readonly highlightLabel: string | undefined;
   readonly netBySeat: NetBySeat | undefined;
@@ -316,6 +316,7 @@ function TableRegion(props: TableRegionProps): ReactElement {
         <PokerTable
           view={view}
           {...(seatNames === undefined ? {} : { seatNames })}
+          {...(roster === undefined ? {} : { roster })}
           {...(highlightedCards === undefined ? {} : { highlightedCards })}
           {...(highlightLabel === undefined ? {} : { highlightLabel })}
           {...(netBySeat === undefined ? {} : { netBySeat })}

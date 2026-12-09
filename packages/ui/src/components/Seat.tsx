@@ -155,16 +155,26 @@ export function RosterSeat({
   ringIndex,
   ringCount,
   viewerId,
+  missedHand = false,
 }: {
   readonly member: RoomMember | undefined;
   readonly chair: number;
   readonly ringIndex: number;
   readonly ringCount: number;
   readonly viewerId: string | null;
+  readonly missedHand?: boolean;
 }): ReactElement {
+  let status = '';
+  if (member?.stack === 0) status = 'busted';
+  else if (missedHand || member?.awaitingBigBlind === true) status = 'sitting out';
+
   return (
     <li
-      className={cx('prl-seat', member === undefined && 'prl-seat--free')}
+      className={cx(
+        'prl-seat',
+        member === undefined && 'prl-seat--free',
+        status !== '' && 'prl-seat--sitting-out',
+      )}
       data-slot={seatSlot(ringIndex, ringCount)}
     >
       <div className="prl-seat__disc">
@@ -177,6 +187,7 @@ export function RosterSeat({
       ) : (
         <div className="prl-seat__plate">
           <SeatDetails name={member.displayName} stack={member.stack} isSelf={member.userId === viewerId} />
+          {status === '' ? null : <StatusLine text={status} />}
         </div>
       )}
     </li>
