@@ -2472,14 +2472,14 @@ describe('the 300% sideways-scroll pass', () => {
       let scale = 1;
       const page = {
         viewportWidth: 360,
-        goto() {},
+        goto: () => undefined,
         setTextScale(value) {
           if (!fault.skipScale) scale = value;
         },
         setWidth(width) {
           this.viewportWidth = width;
         },
-        waitUntilPainted() {},
+        waitUntilPainted: () => undefined,
         evaluate(script) {
           if (!script.includes('scrollWidth')) return 1;
           return {
