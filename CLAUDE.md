@@ -62,13 +62,15 @@ construction**: `package.json`, `.github/workflows/ci.yml`, `.github/workflows/r
 
 `pnpm run test:layout` is the newest and the one whose absence cost the most. It measures
 **`Range.getClientRects()` over each element's own text nodes** — where the glyphs landed — on
-each route in `ROUTES`, in both themes, at 360/768/1024/1440/1920, and reports eight shapes of one
+each route in `ROUTES`, in both themes, at 360/768/1024/1440/1920, and reports nine shapes of one
 failure: glyphs of two independent in-flow elements overlapping, glyphs painted outside their own box,
 glyphs cut off by a non-scrolling ancestor, glyphs painted across the border or fill of the nearest
 box that draws one, a block narrower than its own longest word, a word stacked one or two characters
 a line or a Latin-script word split inside a segment whose unwrapped width fits its column, a page
-that scrolls sideways, and a root font size that ignores the reader's text size (`--text-scale`). Unless
-`--widths`, `--themes` or `--text-scale` names another matrix, it then measures them all again at
+that scrolls sideways, a root font size that ignores the reader's text size (`--text-scale`), and
+anchor padding shorter than a sticky header. Two additional short-view cells check at 300% text
+that a released header and the spot-editor glance scroll away and give back their clearance.
+Unless `--widths`, `--themes` or `--text-scale` names another matrix, the text sweep repeats at
 200% text, light, at 768, 1024 and 1440: with em breakpoints those are the 384, 512 and 720px
 layouts with doubled text. Those windows still hold content up to 768px wide, so the same pass also
 measures `LARGE_TEXT_PHONE_ROUTES` at 360px, the routes clean there today, with `hyphens: manual`

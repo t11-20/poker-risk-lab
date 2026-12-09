@@ -114,6 +114,7 @@ function measurement(boxes, extra = {}) {
       innerWidth: 1440,
       rootFontSize: 16,
       headerHeight: 77,
+      headerSticks: true,
       scrollPaddingStart: 93,
     },
     counts: {
@@ -1220,6 +1221,7 @@ function radarLabel(clipperSel = RADAR) {
         innerWidth: 768,
         rootFontSize: 32,
         headerHeight: 109,
+        headerSticks: true,
         scrollPaddingStart: 125,
       },
     },
@@ -1446,12 +1448,13 @@ describe('a sweep of nothing is not a pass', () => {
 });
 
 describe('the sticky-header scroll-padding budget', () => {
-  const shellPage = (headerHeight, scrollPaddingStart) => ({
+  const shellPage = (headerHeight, scrollPaddingStart, headerSticks = true) => ({
     scrollWidth: 1024,
     clientWidth: 1024,
     innerWidth: 1024,
     rootFontSize: 16,
     headerHeight,
+    headerSticks,
     scrollPaddingStart,
   });
 
@@ -1466,6 +1469,11 @@ describe('the sticky-header scroll-padding budget', () => {
 
   it('passes when the reserved space is at least the measured header', () => {
     const { findings } = findTextDefects(measurement([], { page: shellPage(77, 93) }), {});
+    assert.deepEqual(findings, []);
+  });
+
+  it('allows a released header to leave only the ordinary anchor gap', () => {
+    const { findings } = findTextDefects(measurement([], { page: shellPage(272, 48, false) }), {});
     assert.deepEqual(findings, []);
   });
 
