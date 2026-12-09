@@ -100,21 +100,14 @@ export function stageStatusOf(
   return 'ready';
 }
 
-type LiveStageShape =
-  | { readonly status: 'undealt'; readonly roster: TableRoster }
-  | { readonly status: Exclude<TableStageStatus, 'undealt'>; readonly roster?: TableRoster };
+function tableRoster(table: Pick<LiveTableModel['table'], 'room' | 'userId'>): TableRoster | undefined {
+  return table.room === null ? undefined : { room: table.room, viewerId: table.userId };
+}
 
 /** A state frame always carries its room; undealt without one means the client invariant broke. */
-function liveStageShape(
-  status: TableStageStatus,
-  table: Pick<LiveTableModel['table'], 'room' | 'userId'>,
-): LiveStageShape {
-  const roster = table.room === null ? undefined : { room: table.room, viewerId: table.userId };
-  if (status === 'undealt') {
-    if (roster === undefined) throw new Error('undealt table state arrived without its room');
-    return { status, roster };
-  }
-  return roster === undefined ? { status } : { status, roster };
+function requiredRoster(roster: TableRoster | undefined): TableRoster {
+  if (roster === undefined) throw new Error('undealt table state arrived without its room');
+  return roster;
 }
 
 interface ConnectionPanelProps {
@@ -878,6 +871,7 @@ export function LiveTable({
   const status = stageStatusOf(live);
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
+  const roster = tableRoster(table);
 
   const act = (action: TableAction): void => live.act(action);
   const deal = dealNextOf(live);
@@ -889,7 +883,11 @@ export function LiveTable({
       <ConnectionPanel live={live} inLegendMatch={legendMatch !== undefined} />
 
       <TableStage
-        {...liveStageShape(status, table)}
+        {...(status === 'undealt'
+          ? { status, roster: requiredRoster(roster) }
+          : roster === undefined
+            ? { status }
+            : { status, roster })}
         view={tableViewForSeat(table)}
         report={live.report}
         seatNames={live.seatNames}

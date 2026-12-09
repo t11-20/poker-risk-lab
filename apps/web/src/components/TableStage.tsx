@@ -807,16 +807,15 @@ export function TableStage(props: TableStageProps): ReactElement {
    */
   const spoken =
     pressed === null ? (announcement ?? '') : `${spokenDecision(pressed.action)} ${announcement ?? ''}`;
-  const regionShape =
-    props.status === 'undealt'
-      ? { status: props.status, roster: props.roster }
-      : { status: props.status, ...(props.roster === undefined ? {} : { roster: props.roster }) };
-
   return (
     <div className="prl-play__stage" data-state={status}>
       <div className="prl-play__main">
         <TableRegion
-          {...regionShape}
+          {...(props.status === 'undealt'
+            ? { status: props.status, roster: props.roster }
+            : props.roster === undefined
+              ? { status: props.status }
+              : { status: props.status, roster: props.roster })}
           view={view}
           turn={turn}
           seatNames={seatNames}

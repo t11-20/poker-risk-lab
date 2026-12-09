@@ -316,11 +316,8 @@ describe('the undealt felt follows the state of the connection and the deal-in f
 
   it('passes the room roster and reader id from LiveTable to the stage', () => {
     const source = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
-    assert.match(
-      source,
-      /const roster = table\.room === null \? undefined : \{ room: table\.room, viewerId: table\.userId \}/u,
-    );
-    assert.match(source, /\{\.\.\.liveStageShape\(status, table\)\}/u);
+    assert.match(source, /viewerId: table\.userId/u);
+    assert.match(source, /status === 'undealt'\s*\?\s*\{ status, roster: requiredRoster\(roster\) \}/u);
   });
 });
 
