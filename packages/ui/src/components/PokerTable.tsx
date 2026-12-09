@@ -1,10 +1,11 @@
 /**
- * The table (phase spine, pot, board and every seat), drawn only from the server's redacted `PlayerView`.
- * A flat felt oval with a rail, seats placed round it by a grid (`seatSlot` in `Seat.tsx`, the PokerTable
- * block of components.css), so no seat can overlap another or the board at any width.
- * DOM order is pot and board, opponents, then the viewer, which reads well aloud. The grid places them,
- * not `order`, so the reading order never depends on the layout. The narration region lives in
- * `TableStage`, outside the conditional that renders this, so the first hand of a session is announced.
+ * The table (phase spine, pot, board and every seat), drawn from the server's redacted `PlayerView`,
+ * with `RoomSummary.members` filling chairs the hand did not deal in. A flat felt oval with a rail,
+ * seats placed round it by a grid (`seatSlot` in `Seat.tsx`, the PokerTable block of components.css),
+ * so no seat can overlap another or the board at any width.
+ * DOM order is pot and board, the ring of seats, then the viewer when the hand has one. The undealt
+ * ring starts at the reader, the grid places the seats rather than `order`, and the narration region
+ * lives in `TableStage`, outside the conditional that renders this, so the first hand is announced.
  */
 
 import { type RoomSummary, unmatchedPartOf } from '@prl/contracts';
@@ -210,14 +211,19 @@ function chairOrder(capacity: number, start: number): readonly number[] {
   return Array.from({ length: capacity }, (_, index) => (start + index) % capacity);
 }
 
+function readerChair({ room, viewerId }: TableRoster): number {
+  return room.members.find((member) => member.userId === viewerId)?.seat ?? 0;
+}
+
 export function UndealtTable({
-  roster: { room, viewerId },
+  roster,
   children,
 }: {
   readonly roster: TableRoster;
   readonly children: ReactNode;
 }): ReactElement {
-  const firstChair = room.members.find((member) => member.userId === viewerId)?.seat ?? 0;
+  const { room, viewerId } = roster;
+  const firstChair = readerChair(roster);
   return (
     <div className="prl-table">
       <div className="prl-table__field">
@@ -246,14 +252,15 @@ export function PokerTable(props: PokerTableProps): ReactElement {
   const nets = settledNets(view, props.netBySeat);
 
   const seats = rotateToViewer(view.seats, view.viewerSeat);
-  // The hand owns its dealt chairs, including any that the room has since assigned to someone else.
+  // This filter decides only whether the felt keeps the compact dealt-seats ring or uses every chair
+  // in the room. The render loop, not the filter, decides which plate a dealt chair shows.
   const missing =
     roster?.room.members.filter(
       (member) => member.seat !== null && !view.seats.some((seat) => seat.seat === member.seat),
     ) ?? [];
   const chairs =
     roster !== undefined && missing.length > 0
-      ? chairOrder(roster.room.maxSeats, view.viewerSeat ?? 0)
+      ? chairOrder(roster.room.maxSeats, view.viewerSeat ?? readerChair(roster))
       : seats.map((seat) => seat.seat);
   const heading = title ?? `Hand ${formatChips(view.handNumber)}`;
   const headingId = `prl-table-heading-${view.handId}`;
