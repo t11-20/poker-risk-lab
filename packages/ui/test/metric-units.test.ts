@@ -26,10 +26,11 @@ async function render(props: MetricProps): Promise<string> {
 
 /** The figure and its unit, as one string, which is what a reader sees. */
 function figureAndUnit(markup: string): string {
-  const value = /<span class="prl-metric__value">([^<]*)<\/span>/u.exec(markup);
+  const value = /<span class="prl-metric__value">(.*?)<\/span>/u.exec(markup);
   assert.ok(value !== null, `no value in the rendered metric:\n${markup}`);
   const unit = /<span class="prl-metric__unit prl-label">([^<]*)<\/span>/u.exec(markup);
-  return unit === null ? (value[1] ?? '') : `${value[1] ?? ''} ${unit[1] ?? ''}`;
+  const figure = (value[1] ?? '').replaceAll('<wbr/>', '');
+  return unit === null ? figure : `${figure} ${unit[1] ?? ''}`;
 }
 
 /**
@@ -39,12 +40,13 @@ function figureAndUnit(markup: string): string {
  */
 describe('the counting figure says the same word as the static one', () => {
   function counted(markup: string): { readonly unit: string | null; readonly spoken: string } {
-    const value = /<span class="prl-metric__value prl-count"[^>]*>([^<]*)<\/span>/u.exec(markup);
+    const value = /<span class="prl-metric__value prl-count"[^>]*>(.*?)<\/span>/u.exec(markup);
     assert.ok(value !== null, `no counting figure in the rendered metric:\n${markup}`);
     const unit = /<span class="prl-metric__unit prl-label"[^>]*>([^<]*)<\/span>/u.exec(markup);
     const live = /aria-live="polite"[^>]*>([^<]*)<\/span>/u.exec(markup);
     assert.ok(live !== null, `the counting figure published no live region:\n${markup}`);
-    return { unit: unit === null ? null : (unit[1] ?? ''), spoken: live[1] ?? '' };
+    const figure = (value[1] ?? '').replaceAll('<wbr/>', '');
+    return { figure, unit: unit === null ? null : (unit[1] ?? ''), spoken: live[1] ?? '' };
   }
 
   it('singularises a figure of one, in the aside and in the live region', async () => {
