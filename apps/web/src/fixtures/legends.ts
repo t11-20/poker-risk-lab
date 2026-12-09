@@ -1340,7 +1340,7 @@ function bandFor(shortfallUnits: number): DecisionQuality['band'] {
   return 'materially-off';
 }
 
-/** How far behind the row the Coach's reading stands on an action came out, and what that reads as. */
+/** The action's EV gap and quality band relative to the Coach's reading. */
 function qualityOf(input: {
   readonly chosenEv: number;
   readonly bestEv: number;
@@ -1360,6 +1360,7 @@ function qualityOf(input: {
 /** Total shortfall across the three scored decisions, which is what the hand-level band uses. */
 const HAND_SHORTFALL =
   Math.max(0, PREFLOP_RAISE_100_EV - PREFLOP_RAISE_60_EV) + Math.max(0, FLOP_BET_135_EV - FLOP_BET_90_EV) + 0;
+const HAND_BENCHMARK_EV = PREFLOP_RAISE_100_EV + FLOP_BET_135_EV + TURN_CALL_EV;
 
 const DECISIONS: readonly ComparedDecision[] = [
   {
@@ -1642,8 +1643,8 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
   decisions: DECISIONS,
   chipResult: -400,
   decisionQuality: {
-    bestAvailableEv: PREFLOP_RAISE_100_EV + FLOP_BET_135_EV + TURN_CALL_EV,
-    chosenEv: PREFLOP_RAISE_60_EV + FLOP_BET_90_EV + TURN_CALL_EV,
+    bestAvailableEv: HAND_BENCHMARK_EV,
+    chosenEv: HAND_BENCHMARK_EV - HAND_SHORTFALL,
     evGivenUp: -HAND_SHORTFALL,
     band: bandFor(HAND_SHORTFALL),
     note:
