@@ -1148,6 +1148,13 @@
   display: grid;
 }
 
+.prl-legend-situation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--prl-space-6) var(--prl-space-11);
+}
+
 .prl-legend-table-wrap {
   overflow-x: auto;
 }

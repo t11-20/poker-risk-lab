@@ -323,7 +323,7 @@ function ComparisonBody({
             ))}
           </div>
         )}
-        <div className="prl-legend-maths">
+        <div className="prl-legend-situation">
           <CardRow cards={cards(spot.heroCards)} label="Your cards" size="md" />
           <CardRow
             cards={cards(spot.board ?? '')}

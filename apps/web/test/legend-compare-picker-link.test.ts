@@ -63,6 +63,16 @@ function renderCompare(searchParams: Record<string, string>, comparison: () => R
 }
 
 describe('the style columns', () => {
+  it('keeps the hole cards and board together in their own wrapping row', async () => {
+    const html = await renderCompare({}, outage);
+    const row = /<div class="prl-legend-situation">([\s\S]*?)<\/div>/u.exec(html)?.[1] ?? '';
+    assert.match(row, /Your cards[\s\S]*Community cards/u);
+    const css = readFileSync(new URL('../src/styles/legends.css', import.meta.url), 'utf8');
+    assert.equal(ruleValue(css, '.prl-legend-situation', 'display'), 'flex');
+    assert.equal(ruleValue(css, '.prl-legend-situation', 'flex-wrap'), 'wrap');
+    assert.equal(ruleValue(css, '.prl-legend-situation', 'gap'), 'var(--prl-space-6) var(--prl-space-11)');
+  });
+
   for (const [source, comparison] of [
     ['bundled', outage],
     [
