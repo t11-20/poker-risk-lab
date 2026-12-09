@@ -295,7 +295,12 @@ export const SEATED_OUT_VIEW: PlayerView = {
   seats: FLOP_DECISION_VIEW.seats
     .filter(({ seat }) => seat !== 3)
     .map((seat) => {
-      const spectator = { ...seat, isSelf: false, holeCards: null };
+      const spectator = {
+        ...seat,
+        playerId: seat.seat === 0 ? 'fixture-bot-0' : seat.playerId,
+        isSelf: false,
+        holeCards: null,
+      };
       if (seat.seat !== 2) return spectator;
       return {
         ...spectator,
@@ -303,7 +308,6 @@ export const SEATED_OUT_VIEW: PlayerView = {
         committedThisStreet: 35,
         committedTotal: 65,
         status: 'active' as const,
-        position: 'CO' as const,
       };
     }),
   pots: [{ amount: 100, eligibleSeats: [0, 2], capPerSeat: 65, index: 0 }],
