@@ -132,6 +132,26 @@ describe('a long balance at 300% text on a phone', () => {
 });
 
 describe('scroll padding follows the sticky header at large text sizes', () => {
+  it('places the compact controls with the row decisions used to reserve their height', () => {
+    const tools = declarationsOf(compactBudgetNav, '.prl-shell__header-tools');
+    const units = declarationsOf(compactBudgetNav, '.prl-shell__units');
+    assert.equal(tools.get('display'), 'grid');
+    assert.equal(units.get('display'), 'grid');
+    assert.equal(tools.get('column-gap'), 'calc((1 - var(--prl-menu-wrap)) * var(--prl-pill-gap))');
+    assert.equal(
+      units.get('column-gap'),
+      'calc((1 - var(--prl-disclosure-wrap)) * var(--prl-disclosure-gap))',
+    );
+    assert.equal(
+      declarationsOf(compactBudgetNav, '.prl-shell__header-tools .prl-nav-trigger').get('grid-area'),
+      'calc(1 + var(--prl-menu-wrap)) / calc(2 - var(--prl-menu-wrap))',
+    );
+    assert.equal(
+      declarationsOf(compactBudgetNav, '.prl-shell__units .prl-units__toggle').get('grid-area'),
+      'calc(1 + var(--prl-disclosure-wrap)) / calc(2 - var(--prl-disclosure-wrap))',
+    );
+  });
+
   for (const [root, bar, height, gap] of [
     [16, budgetNav, 77, 16],
     [32, compactBudgetNav, 109, 32],
