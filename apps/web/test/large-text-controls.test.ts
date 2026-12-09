@@ -93,6 +93,15 @@ describe('the header’s circular controls at large text', () => {
   });
 });
 
+describe('a long balance at 300% text on a phone', () => {
+  it('stacks its word under the figure instead of widening the page', () => {
+    const compactNav = read('../src/styles/nav.css', '(width < 11.25em)');
+    const value = declarationsOf(compactNav, '.prl-shell__header[data-long-balance] .prl-units__value');
+    assert.equal(value.get('grid-auto-flow'), 'row');
+    assert.equal(value.get('justify-items'), 'center');
+  });
+});
+
 describe('scroll padding follows the sticky header at large text sizes', () => {
   for (const [root, bar, height, gap] of [
     [16, navFrom20em, 77, 16],

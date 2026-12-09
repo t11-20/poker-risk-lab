@@ -48,6 +48,12 @@
   :root {
     --prl-pillbar-h: var(--prl-pillbar-wrap-h);
   }
+
+  /* A six-figure readout is wider than the whole large-text phone on one line. */
+  .prl-shell__header[data-long-balance] .prl-units__value {
+    grid-auto-flow: row;
+    justify-items: center;
+  }
 }
 
 /* Six or more digits can still wrap on a compact phone at large text sizes. */
