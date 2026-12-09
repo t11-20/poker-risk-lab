@@ -143,7 +143,12 @@ body:has(.prl-tour):not(:has(.prl-play)) {
 }
 
 .prl-tour[data-scroll-cue]::after {
+  inset-block-end: calc(-1 * (var(--prl-space-5) + env(safe-area-inset-bottom, 0px)));
   margin-block-start: calc(-1 * (var(--prl-space-7) + var(--prl-space-4)));
+}
+
+.prl-tour__body[data-scroll-cue]::after {
+  inset-block-end: calc(-1 * var(--prl-space-2));
 }
 
 /**

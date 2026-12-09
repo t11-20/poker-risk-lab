@@ -37,7 +37,7 @@ describe('"Start a match" starts the match a card would', () => {
   });
 
   it('names its fields with the parameters the link builder writes', () => {
-    assert.match(form, /<select[^>]*name=\{MATCH_PROFILE_PARAM\}/u);
+    assert.match(form, /<SelectWithValue[^>]*name=\{MATCH_PROFILE_PARAM\}/u);
     assert.match(form, /<ScopedDifficultyInput[^>]*name=\{MATCH_DIFFICULTY_PARAM\}/u);
   });
 
@@ -137,7 +137,7 @@ describe('"Apply setting" keeps the opponent picked in "Start a match"', () => {
 
   it('the scope hears the select by the same name the form submits', () => {
     assert.match(scope, /target instanceof HTMLSelectElement && target\.name === MATCH_PROFILE_PARAM/u);
-    assert.match(form, /<select[^>]*name=\{MATCH_PROFILE_PARAM\}/u);
+    assert.match(form, /<SelectWithValue[^>]*name=\{MATCH_PROFILE_PARAM\}/u);
   });
 
   it('the page reads it back into the select, and only when it is a listed profile', () => {

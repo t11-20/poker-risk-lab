@@ -24,16 +24,8 @@ const LABEL: Readonly<Record<(typeof AREAS)[number], string>> = {
   review: 'Review',
 };
 
-/** Pages that already carry the mark, so a walk that missed `app/legends` cannot pass over nothing. */
-const EXPECTED = [
-  'learn/page.tsx',
-  'lab/page.tsx',
-  'play/page.tsx',
-  'review/page.tsx',
-  'legends/page.tsx',
-  'legends/compare/page.tsx',
-  'legends/hand-review/page.tsx',
-] as const;
+/** Section hubs carry the mark, so a walk that missed one cannot pass over nothing. */
+const EXPECTED = AREAS.map((area) => `${area}/page.tsx`);
 
 function walk(dir: string): string[] {
   const found: string[] = [];
@@ -110,8 +102,10 @@ describe('a section mark sits in an eyebrow with the section’s name', () => {
   });
 
   it('puts that eyebrow above the title, and the wide head keeps it in the title’s column', () => {
-    const heads = marked.filter((path) => code(readFileSync(path, 'utf8')).includes('prl-legend-head'));
-    assert.ok(heads.length >= 3, `only ${heads.length} legend heads show a mark`);
+    const heads = pages.filter((path) =>
+      code(readFileSync(path, 'utf8')).includes('<div className="prl-legend-head">'),
+    );
+    assert.ok(heads.length >= 4, `only ${heads.length} Legends heads were read`);
 
     for (const path of heads) {
       const source = code(readFileSync(path, 'utf8'));

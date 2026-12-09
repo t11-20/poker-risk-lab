@@ -583,6 +583,7 @@
 
 .prl-select-wrap {
   --prl-select-wrap-start: var(--prl-control-pad-field);
+  --prl-select-wrap-end: var(--prl-space-8);
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -593,14 +594,14 @@
 }
 
 .prl-select-wrap > .prl-select {
-  padding-inline: var(--prl-select-wrap-start) var(--prl-space-8);
+  padding-inline: var(--prl-select-wrap-start) var(--prl-select-wrap-end);
 }
 
 /* Cover only the closed value so the border, caret and focus ring stay visible. */
 .prl-select-wrap__value {
   z-index: 1;
   align-self: center;
-  margin: var(--prl-space-3) calc(var(--prl-space-8) + 1px) var(--prl-space-3)
+  margin: var(--prl-space-3) calc(var(--prl-select-wrap-end) + 1px) var(--prl-space-3)
     calc(var(--prl-select-wrap-start) + 1px);
   background-color: var(--prl-surface-inset);
   font-size: var(--prl-type-body);
@@ -622,10 +623,14 @@
 @media (width < 20em) {
   .prl-select-wrap {
     --prl-select-wrap-start: var(--prl-space-4);
+    --prl-select-wrap-end: var(--prl-space-6);
   }
 
   .prl-select-wrap > .prl-select {
     border-radius: var(--prl-radius-2);
+    background-position:
+      right calc(var(--prl-space-2) + var(--prl-space-3)) center,
+      right var(--prl-space-2) center;
   }
 }
 

@@ -370,7 +370,7 @@ describe('the panel moves nothing and traps nothing (read from the source)', () 
     assert.match(PANEL, /new ResizeObserver\(measure\)/u);
     assert.match(
       PANEL,
-      /root\.style\.removeProperty\(TOUR_INSET_PROPERTY\);\n {4}\};\n {2}\}, \[open, stepsExpanded\]\);/u,
+      /root\.style\.removeProperty\(TOUR_INSET_PROPERTY\);\n {4}\};\n {2}\}, \[open, showSteps\]\);/u,
     );
   });
 

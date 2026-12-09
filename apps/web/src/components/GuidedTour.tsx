@@ -79,13 +79,14 @@ export function GuidedTour(): ReactElement | null {
   }, [state.focusRequest, state.open]);
 
   const { open, step, awaiting, shown, compact, stepsExpanded } = state;
+  const showSteps = !compact || stepsExpanded;
 
   // Measured, because the panel's height follows its text and the reader's text size.
   useEffect(() => {
     const panel = panelRef.current;
     if (!open || panel === null) return;
     const root = document.documentElement;
-    const body = panel.querySelector<HTMLElement>('.prl-tour__body');
+    const body = showSteps ? panel.querySelector<HTMLElement>('.prl-tour__body') : null;
     const steps = body?.firstElementChild;
     const measureCue = (): void => {
       // Short viewports scroll the whole panel. Taller ones scroll only the steps.
@@ -121,7 +122,7 @@ export function GuidedTour(): ReactElement | null {
       window.removeEventListener('resize', measure);
       root.style.removeProperty(TOUR_INSET_PROPERTY);
     };
-  }, [open, stepsExpanded]);
+  }, [open, showSteps]);
   useEffect(() => {
     if (!open || step === null || awaiting !== null || shown === 0) return;
     const root = document.documentElement;
@@ -198,7 +199,7 @@ export function GuidedTour(): ReactElement | null {
         ? `Showing: ${current.title}.`
         : current.missing;
   const skipping = state.opener === 'first-visit';
-  const shownSteps = compact && !stepsExpanded ? [] : TOUR_STEPS;
+  const shownSteps = showSteps ? TOUR_STEPS : [];
 
   const stepList = (
     <ol className="prl-tour__steps">

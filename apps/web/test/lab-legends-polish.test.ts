@@ -135,7 +135,11 @@ it('keeps wrapped values in the native control and clear of the caret', () => {
   const face = declarationsOf(shared, '.prl-select-wrap__value');
   assert.equal(declarationsOf(shared, '.prl-select-wrap').get('display'), 'grid');
   assert.equal(face.get('pointer-events'), 'none');
-  assert.match(face.get('margin') ?? '', /calc\(var\(--prl-space-8\) \+ 1px\)/u);
+  assert.match(face.get('margin') ?? '', /calc\(var\(--prl-select-wrap-end\) \+ 1px\)/u);
+  assert.equal(
+    declarationsOf(shared, '.prl-select-wrap > .prl-select').get('padding-inline'),
+    'var(--prl-select-wrap-start) var(--prl-select-wrap-end)',
+  );
   assert.equal(declarationsOf(shared, '.prl-select-wrap > *').get('grid-area'), '1 / 1');
   assert.equal(
     declarationsOf(

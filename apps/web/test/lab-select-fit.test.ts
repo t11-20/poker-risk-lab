@@ -138,7 +138,8 @@ describe('the Lab filters on a phone', () => {
   }
 
   it('joins both caret halves edge to edge at enlarged phone text', () => {
-    const positions = declared(components, '.prl-select', 'background-position');
+    const narrow = withMedia(read('../../../packages/ui/src/styles/components.css'), '(width < 20em)');
+    const positions = declared(narrow, '.prl-select-wrap > .prl-select', 'background-position');
     const offsets = [...positions.matchAll(/right (.*?) center/gu)].map((match) => px(match[1] ?? '', 360));
     const sizes = declared(components, '.prl-select', 'background-size');
     const tiles = [...sizes.matchAll(/var\(--[\w-]+\)/gu)].map((match) => px(match[0], 360));

@@ -94,7 +94,10 @@ describe('"Remind me again" leaves the caret on the reminder control (REGRESSION
   const session = code(read('apps', 'web', 'src', 'components', 'SessionDuration.tsx'));
 
   it('focuses the select before the press unmounts the button', () => {
-    assert.match(session, /id="prl-session-reminder"\s+ref=\{reminderRef\}/u);
+    const shared = code(read('packages', 'ui', 'src', 'components', 'SelectWithValue.tsx'));
+    assert.match(session, /<SelectWithValue\s+id="prl-session-reminder"\s+selectRef=\{reminderRef\}/u);
+    assert.match(shared, /const ref = selectRef \?\? localRef;/u);
+    assert.match(shared, /<select\b[^>]*\bref=\{ref\}/u);
     assert.match(session, /reminderRef\.current\?\.focus\(\);\s*acknowledge\(\);/u);
   });
 
