@@ -421,6 +421,23 @@ test('scoreDecisionQuality keeps a gain inside the resolution indistinguishable 
   assert.match(quality.note, /the two are not distinguishable here\.$/u);
 });
 
+test('scoreDecisionQuality names a different row priced level with the reading as level, not as the reading', () => {
+  const report = raiseProbeReport();
+  const analysis = {
+    ...report,
+    candidates: report.candidates.map((row) => (row.to === 400 ? { ...row, ev: 30.02 } : row)),
+  };
+  const quality = scoreDecisionQuality({
+    analysis,
+    chosenAction: { type: 'raise', to: 400 },
+    bigBlind: BIG_BLIND,
+  });
+  assert.match(
+    quality.note,
+    /^Raising to 400 was priced level with raising to 60, the Coach’s reading, giving up/u,
+  );
+});
+
 test('scoreDecisionQuality still scores a smaller size behind the reading range', () => {
   const quality = scoreDecisionQuality({
     analysis: raiseProbeReport(),
