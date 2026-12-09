@@ -108,6 +108,7 @@ describe('header checks', () => {
       scrollPadding: 168.5,
     };
     assert.ok(sameHeaderGeometry(first, { ...first, headerHeight: 128.49 }));
+    assert.ok(!sameHeaderGeometry(first, { ...first, headerHeight: first.headerHeight + 0.3 }));
     assert.ok(!sameHeaderGeometry(first, { ...first, position: 'static' }));
     for (const key of ['headerHeight', 'headerInset', 'headerTop', 'scrollPadding']) {
       assert.ok(!sameHeaderGeometry(first, { ...first, [key]: first[key] + 1 }), key);
