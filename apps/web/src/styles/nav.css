@@ -529,6 +529,16 @@
     min-inline-size: var(--prl-target-min);
   }
 
+  /* Large text otherwise puts the glyph and bars outside circles that keep the 44px target floor. */
+  .prl-pillbar .prl-units__toggle {
+    font-size: min(var(--prl-type-body), var(--prl-pill-h) * 0.45);
+  }
+
+  .prl-nav-trigger__bars {
+    width: min(var(--prl-space-6), var(--prl-pill-h) * 0.45);
+    height: min(var(--prl-space-4), var(--prl-pill-h) * 0.25);
+  }
+
   /* Keep the two glyphs inside the fixed-height mark at large text sizes. */
   .prl-shell__brand-rank {
     font-size: min(var(--prl-type-body-lg), var(--prl-pill-h) * 0.5);

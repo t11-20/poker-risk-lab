@@ -68,6 +68,31 @@ describe('a control at 200% text', () => {
   });
 });
 
+describe('the header’s circular controls at large text', () => {
+  it('caps the units disclosure glyph inside its circle', () => {
+    assert.equal(
+      declarationsOf(narrowNav, '.prl-pillbar .prl-units__toggle').get('font-size'),
+      'min(var(--prl-type-body), var(--prl-pill-h) * 0.45)',
+    );
+  });
+
+  it('caps the menu bars inside their circle', () => {
+    const bars = declarationsOf(narrowNav, '.prl-nav-trigger__bars');
+    assert.equal(bars.get('width'), 'min(var(--prl-space-6), var(--prl-pill-h) * 0.45)');
+    assert.equal(bars.get('height'), 'min(var(--prl-space-4), var(--prl-pill-h) * 0.25)');
+  });
+
+  it('keeps both circles at the 44px target floor', () => {
+    const toggle = declarationsOf(narrowNav, '.prl-pillbar .prl-units__toggle');
+    assert.equal(toggle.get('width'), 'var(--prl-pill-h)');
+    assert.equal(toggle.get('height'), 'var(--prl-pill-h)');
+    const narrowestNav = read('../src/styles/nav.css', '(width < 20em)', '(width < 25.75em)');
+    const trigger = declarationsOf(narrowestNav, '.prl-nav-trigger');
+    assert.equal(trigger.get('inline-size'), 'var(--prl-pill-h)');
+    assert.equal(px('var(--prl-pill-h)', 48, narrowNav), 44);
+  });
+});
+
 describe('scroll padding follows the sticky header at large text sizes', () => {
   for (const [root, bar, height, gap] of [
     [16, navFrom20em, 77, 16],
