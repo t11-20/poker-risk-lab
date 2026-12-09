@@ -290,6 +290,9 @@ export const UNDEALT_READER_ROSTER: TableRoster = {
 export const SEATED_OUT_VIEW: PlayerView = {
   ...FLOP_DECISION_VIEW,
   viewerSeat: null,
+  toAct: null,
+  amountToCall: 0,
+  legalActions: [],
   seats: FLOP_DECISION_VIEW.seats
     .filter(({ seat }) => seat !== 3)
     .map((seat) => ({ ...seat, isSelf: false, holeCards: null, isToAct: false })),

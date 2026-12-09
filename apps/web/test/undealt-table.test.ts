@@ -240,6 +240,7 @@ describe('the first table snapshot after a reload', () => {
       const heroPlate = seatPlates(html).find((plate) => plate.includes('data-slot="hero"')) ?? '';
       assert.match(heroPlate, /Reader<span[^>]*> \(you\)<\/span>/u);
       assert.match(heroPlate, /prl-seat__avatar[^>]*>4<\/span>/u);
+      if (state === 'seated-out') assert.doesNotMatch(html, />Fold</u);
     }
   });
 
