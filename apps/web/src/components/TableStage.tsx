@@ -109,7 +109,10 @@ export interface TableStageProps {
    * The connection card's "Deal the next hand", repeated in the band once a hand is complete, because
    * the card is a screen or more above by then (y -1,174 at 390x844). Omit where there is no such control.
    */
-  readonly dealNext?: { readonly onDeal?: () => void; readonly disabled: boolean } | undefined;
+  readonly dealNext?:
+    | { readonly onDeal: () => void; readonly disabled: boolean }
+    | { readonly onDeal?: undefined; readonly disabled: true }
+    | undefined;
   readonly idleAction?: ReactNode;
 }
 
