@@ -54,6 +54,8 @@ import {
   ROUTES,
   runFloors,
   segmentsCrossingBreaks,
+  sidewaysFailures,
+  sidewaysPlan,
   sweepMatrix,
   sweepPasses,
   THEMES,
@@ -2345,5 +2347,32 @@ describe('the lesson whose title has the longest word', () => {
       (c) => c.route === route && c.width === 360 && c.scale === 2,
     );
     assert.ok(cell, `${route} is not in the default sweep at 360px with 200% text`);
+  });
+});
+
+describe('the 300% sideways-scroll pass', () => {
+  it('measures every painted-text route and /legends/compare at 360px and 390px, held to its floor', () => {
+    const plan = sidewaysPlan(parseArgs([]));
+    assert.deepEqual(plan.widths, [360, 390]);
+    assert.equal(plan.scale, 3);
+    assert.ok(plan.routes.includes('/legends/compare'));
+    for (const route of ROUTES) assert.ok(plan.routes.includes(route), route);
+    assert.equal(plan.measurementsWanted, plan.routes.length * 2);
+    assert.ok(plan.floor >= 48 && plan.measurementsWanted >= plan.floor);
+    assert.deepEqual(sidewaysFailures(plan, plan.measurementsWanted), []);
+    assert.match(sidewaysFailures(plan, plan.measurementsWanted - 1)[0], /sideways-scroll measurements/u);
+  });
+
+  it('fails a default run whose route list shrank below the floor', () => {
+    const shrunk = { ...sidewaysPlan(parseArgs([])), routes: ['/'], measurementsWanted: 2 };
+    assert.match(sidewaysFailures(shrunk, 2)[0], /only 2 of 48/u);
+  });
+
+  it('holds a narrowed run to its own size and is skipped by an explicit matrix', () => {
+    const plan = sidewaysPlan(parseArgs(['--routes', '/learn']));
+    assert.equal(plan.floor, 2);
+    assert.match(sidewaysFailures(plan, 0)[0], /only 0 of 2/u);
+    assert.equal(sidewaysPlan(parseArgs(['--widths', '360'])), null);
+    assert.deepEqual(sidewaysFailures(null, 0), []);
   });
 });

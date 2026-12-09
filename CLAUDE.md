@@ -75,7 +75,11 @@ Unless `--widths`, `--themes` or `--text-scale` names another matrix, the text s
 layouts with doubled text. Those windows still hold content up to 768px wide, so the same pass also
 measures `LARGE_TEXT_PHONE_ROUTES` at 360px, the routes clean there today, with `hyphens: manual`
 injected so a local Chrome and CI's, which may have no hyphenation dictionary, measure the same page.
-Every route in `ROUTES` is on that list today. There are no exemptions; the machinery
+Every route in `ROUTES` is on that list today. At 300% text a phone has room for about six
+letters, and glyph checks there would report one-letter tears nobody has fixed, so that size gets a narrower
+pass: the default run loads every route in `ROUTES` and `/legends/compare` at 360 and 390px, light, and fails
+only if the document scrolls sideways. It is held to a floor of 48 measurements and has its own injected
+control, a box twice the viewport wide on `/`. There are no exemptions; the machinery
 stays, and a rule a full pass never uses fails the gate. The run with none of `--routes`,
 `--widths`, `--themes` or `--text-scale` is held to coverage floors of its own, which the summary
 prints. A narrowed run is held to floors scaled to its size, never zero.

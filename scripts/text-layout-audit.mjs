@@ -92,6 +92,11 @@ const THEMES = ['dark', 'light'];
  */
 const LARGE_TEXT = { scale: 2, themes: ['light'], widths: [768, 1024, 1440], phoneWidth: 360 };
 
+const SIDEWAYS = { scale: 3, theme: 'light', widths: [360, 390] };
+
+/** 24 routes at two widths on 2026-12-09; a default run that measures fewer has quietly lost routes. */
+const SIDEWAYS_FLOOR = 48;
+
 /**
  * Injected before the `phoneWidth` cell is measured. CI's Linux Chrome may have no hyphenation dictionary,
  * so a word that fits only hyphenated would pass here and fail there.
@@ -1446,18 +1451,17 @@ export function findTextDefects(measurement, context = {}, exemptions = EXEMPTIO
     });
   }
 
-  if (page.scrollWidth > page.clientWidth) {
-    add('page', {
-      sel: 'html',
-      text: '',
-      scrollWidth: page.scrollWidth,
-      clientWidth: page.clientWidth,
-      past: page.scrollWidth - page.clientWidth,
-    });
-  }
+  const sideways = pageOverflow(page);
+  if (sideways !== null) add('page', sideways);
 
   const usedExemptions = Object.keys(suppressed).map(Number);
   return { findings, usedExemptions, suppressed, counts };
+}
+
+function pageOverflow({ scrollWidth, clientWidth }) {
+  return scrollWidth > clientWidth
+    ? { sel: 'html', text: '', scrollWidth, clientWidth, past: scrollWidth - clientWidth }
+    : null;
 }
 
 export function formatFinding(finding) {
@@ -1576,7 +1580,7 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     --ready-timeout <s>   how long to wait for it          (default ${DEFAULTS.readyTimeoutSeconds})
 
   Scope
-    --routes <a,b>        sweep only these routes, in both passes (default: all ${String(ROUTES.length)})
+    --routes <a,b>        sweep only these routes (default: all ${String(ROUTES.length)} painted-text routes)
     --widths <n,n>        sweep only these widths          (default ${WIDTHS.join(',')})
     --themes <a,b>        sweep only these themes          (default ${THEMES.join(',')})
     --text-scale <n>      the reader's text size, as Chrome's own setting: 2 is 32px text
@@ -1589,7 +1593,9 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     text and then a large-text pass runs at ${LARGE_TEXT_CELLS}. Em breakpoints give
     those widths the ${LARGE_TEXT_LAYOUTS} layouts with doubled text. It also measures
     ${LARGE_TEXT_PHONE_CELLS} with hyphenation off, the ones clean there today. Any of the three
-    flags replaces both passes with exactly the matrix it names, at one text size.
+    flags replaces the default passes with exactly the matrix it names, at one text size.
+    The default run also checks document width at 300% text at 360px and 390px in light,
+    on every painted-text route and /legends/compare.
     A play decision or sampled replay sweep also checks the computed Coach corners at 1440px.
 
   Reporting
@@ -1838,6 +1844,27 @@ export function sweepPasses(options) {
     floors: whole ? runFloors('large-text', pages.length) : null,
   };
   return [main, large];
+}
+
+export function sidewaysPlan(options) {
+  if (options.controlsOnly || options.widths !== null || options.themes !== null || options.textScaleGiven) {
+    return null;
+  }
+  const routes = (options.routes ?? [...ROUTES, '/legends/compare']).filter(
+    (route) => !AGE_GATE_ROUTE_SET.has(route),
+  );
+  if (routes.length === 0) return null;
+  const measurementsWanted = routes.length * SIDEWAYS.widths.length;
+  const floor = options.routes === null ? SIDEWAYS_FLOOR : measurementsWanted;
+  return { ...SIDEWAYS, routes, measurementsWanted, floor };
+}
+
+export function sidewaysFailures(plan, measurements) {
+  if (plan === null) return [];
+  const wanted = Math.max(plan.floor, plan.measurementsWanted);
+  return measurements < wanted
+    ? [`only ${measurements} of ${wanted} sideways-scroll measurements were taken`]
+    : [];
 }
 
 /** A pass's own matrix, then each further block of cells it measures at the same text size. */
@@ -2543,7 +2570,7 @@ function releasedHeaderViolations(geometry, cell) {
   return violations;
 }
 
-/* The 300% phone has unrelated text overflow, so these cells score only the released header and its offsets. */
+/* With scripts disabled, the released header and glance must give back their scroll clearance. */
 async function auditReleasedHeaders(page, options, failures) {
   for (const cell of RELEASED_HEADER_CELLS) {
     if (options.routes !== null && !options.routes.includes(cell.route)) continue;
@@ -2592,13 +2619,94 @@ async function auditReleasedHeaders(page, options, failures) {
   }
 }
 
+async function readSideways(page, route) {
+  const geometry = await page.evaluate(`(() => {
+    const root = document.documentElement;
+    return {
+      scrollWidth: root.scrollWidth,
+      clientWidth: root.clientWidth,
+      fontSize: parseFloat(getComputedStyle(root).fontSize),
+      heading: document.querySelector('h1')?.textContent.trim().toLowerCase() ?? '',
+    };
+  })()`);
+  const { heading, fontSize, clientWidth } = geometry;
+  if (heading === '' || ERROR_BOUNDARY_HEADINGS.some((boundary) => heading.startsWith(boundary))) {
+    throw new Error(`${route} did not render a page heading: ${JSON.stringify(heading)}`);
+  }
+  const wantedFontSize = fontSizesFor(SIDEWAYS.scale).standard;
+  if (clientWidth <= 0 || fontSize !== wantedFontSize) {
+    throw new Error(
+      `${route} returned ${clientWidth}px of viewport and ${fontSize}px text, expected ${wantedFontSize}px text`,
+    );
+  }
+  return pageOverflow(geometry);
+}
+
+async function prepareSideways(page, width) {
+  await page.setWidth(width);
+  await page.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(SIDEWAYS.theme)}`);
+  await page.waitUntilPainted(width);
+}
+
+export async function auditSideways(page, baseUrl, plan, tally, findings, failures) {
+  await page.setTextScale(plan.scale);
+  console.log(
+    bold(`\nSideways-scroll sweep at ${textSizeLabel(plan.scale)} — ${plan.measurementsWanted} measurements`),
+  );
+  for (const route of plan.routes) {
+    try {
+      await openPage(page, `${baseUrl}${route}`, true);
+      for (const width of plan.widths) {
+        await prepareSideways(page, width);
+        const overflow = await readSideways(page, route);
+        tally.measurements += 1;
+        if (overflow !== null) {
+          findings.push({ ...overflow, check: 'page', route, width, theme: plan.theme, scale: plan.scale });
+        }
+      }
+    } catch (error) {
+      failures.push(
+        `sideways-scroll sweep: ${route}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+}
+
+async function sidewaysControl(page, baseUrl) {
+  const route = '/';
+  const {
+    scale,
+    theme,
+    widths: [width],
+  } = SIDEWAYS;
+  await page.setTextScale(scale);
+  await openPage(page, `${baseUrl}${route}`, true);
+  await prepareSideways(page, width);
+  const before = await readSideways(page, route);
+  await injectSheet(page, 'main { min-width: 200vw; }');
+  const after = await readSideways(page, route);
+  const evidence = after === null ? [] : [{ ...after, check: 'page', route, width, theme, scale }];
+  return {
+    id: 'sideways-phone',
+    expect: 'page',
+    what: 'an extra-wide box at 300% text',
+    route,
+    width,
+    scale,
+    caught: before === null && after !== null,
+    why: before === null ? 'missed' : 'already overflowed',
+    evidence,
+  };
+}
+
 function printControl(result, failures) {
   const size = result.scale === 1 ? '' : `, ${textSizeLabel(result.scale)}`;
   const head = `  ${result.caught ? green('CAUGHT ') : red('MISSED ')} ${result.expect.padEnd(9)} ${result.id}`;
   console.log(`${head}  ${dim(result.what)}`);
   console.log(
     dim(
-      `      ${result.route} at ${String(result.width)}px${size}, ${String(result.textBoxes)} text elements`,
+      `      ${result.route} at ${String(result.width)}px${size}` +
+        (result.textBoxes === undefined ? '' : `, ${String(result.textBoxes)} text elements`),
     ),
   );
   if (result.atDefaultSize !== undefined) {
@@ -2628,6 +2736,8 @@ function printControl(result, failures) {
         `${result.expect} finding on ${where}`,
     );
     for (const finding of result.evidence.slice(0, 1)) console.log(dim(formatFinding(finding)));
+  } else if (result.why === 'already overflowed') {
+    failures.push(`negative control "${result.id}" already overflowed before injection on ${where}`);
   } else {
     failures.push(
       `negative control "${result.id}" fires at 100% text too, so it no longer proves the larger ` +
@@ -2675,6 +2785,8 @@ async function main() {
 
   const passes = sweepPasses(options);
   const tallies = passes.map(newTally);
+  const sideways = sidewaysPlan(options);
+  const sidewaysTally = { measurements: 0 };
   const failures = [];
   const findings = [];
   const controlResults = [];
@@ -2744,6 +2856,9 @@ async function main() {
           controlResults.push(result);
           printControl(result, failures);
         }
+        const result = await sidewaysControl(page, options.baseUrl);
+        controlResults.push(result);
+        printControl(result, failures);
       }
 
       if (!options.controlsOnly) {
@@ -2756,6 +2871,9 @@ async function main() {
         }
         for (const [k, pass] of passes.entries()) {
           await sweepPass(page, options.baseUrl, origins, pass, tallies[k], findings, failures, suppressed);
+        }
+        if (sideways !== null) {
+          await auditSideways(page, options.baseUrl, sideways, sidewaysTally, findings, failures);
         }
       }
       await auditReleasedHeaders(page, options, failures);
@@ -2773,6 +2891,7 @@ async function main() {
     for (const problem of passCoverageFailures(passes, tallies)) failures.push(problem);
     for (const problem of exemptionFailures(exemptions)) failures.push(problem);
   }
+  for (const problem of sidewaysFailures(sideways, sidewaysTally.measurements)) failures.push(problem);
 
   const byCheck = new Map();
   for (const finding of findings) {
@@ -2782,6 +2901,12 @@ async function main() {
   console.log(bold('\nSummary'));
   const skippedGate = ageGateSkipLine(options);
   if (skippedGate !== null) console.log(`  ${skippedGate}`);
+  if (sideways !== null) {
+    console.log(
+      `  sideways-scroll     ${sidewaysTally.measurements}/${sideways.measurementsWanted} measurements at 300% text` +
+        ` (floor ${sideways.floor})`,
+    );
+  }
   for (const [k, tally] of options.controlsOnly ? [] : tallies.entries()) {
     console.log(
       `  text size           ${textSizeLabel(tally.textSize.scale)} ` +
@@ -2880,6 +3005,7 @@ async function main() {
           },
           tally: tallies[0],
           passes: passes.map((pass, k) => ({ ...pass, tally: tallies[k] })),
+          sideways: sideways === null ? null : { ...sideways, ...sidewaysTally },
           exemptions: exemptions.map(({ rule, count, status }) => ({ ...rule, suppressed: count, status })),
           controls: controlResults,
           findings,
