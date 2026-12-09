@@ -201,12 +201,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
           )}
 
           {quiz === null ? null : (
-            <QuizRunner
-              quiz={quiz}
-              lessonTitleId={LESSON_TITLE_ID}
-              lessonTitle={lesson.title}
-              nextLesson={nextStep}
-            />
+            <QuizRunner quiz={quiz} lessonTitleId={LESSON_TITLE_ID} lessonTitle={lesson.title} />
           )}
 
           {/* Last on purpose. Marking a lesson read is the learner's statement, not inferred (PROD-028). */}

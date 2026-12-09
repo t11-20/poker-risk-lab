@@ -69,8 +69,6 @@ export interface QuizRunnerProps {
    */
   readonly lessonTitleId: string | null;
   readonly lessonTitle: string | null;
-  /** The lesson after this one in reading order, offered at the end. `null` on the last lesson. */
-  readonly nextLesson: { readonly href: string; readonly title: string } | null;
 }
 
 /**
@@ -508,7 +506,7 @@ function writeSearch(search: string): void {
 }
 
 export function QuizRunner(props: QuizRunnerProps): ReactElement {
-  const { quiz, lessonTitleId, lessonTitle, nextLesson } = props;
+  const { quiz, lessonTitleId, lessonTitle } = props;
   const [step, setStep] = useState(0);
   /** The step a Back press compares against, because the listener outlives the render it was made in. */
   const stepRef = useRef(step);
@@ -638,16 +636,8 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
           Risk Lab for a mark out of five to live. These questions exist to make your own reasoning visible to
           you, which a score actively gets in the way of.
         </p>
-        {/* "Next" leads, because the end of a quiz is the end of a lesson. */}
+        {/* The lesson footer carries the onward links after the read control. */}
         <div className="prl-btn-row">
-          {nextLesson === null ? null : (
-            <Link
-              className="prl-btn prl-btn--primary prl-btn--md prl-learn-titled-btn"
-              href={nextLesson.href}
-            >
-              {`Next: ${nextLesson.title}`}
-            </Link>
-          )}
           <Button variant="secondary" onClick={() => go(0)}>
             Back to the first question
           </Button>
@@ -658,9 +648,6 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
               className="prl-btn prl-btn--ghost prl-btn--md prl-learn-titled-btn"
             />
           )}
-          <Link className="prl-btn prl-btn--ghost prl-btn--md" href="/learn">
-            Back to the curriculum
-          </Link>
         </div>
       </Panel>
     );

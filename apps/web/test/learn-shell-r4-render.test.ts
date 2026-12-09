@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
 import { API_PATHS } from '@prl/contracts';
 import type { ReactElement } from 'react';
@@ -28,6 +29,7 @@ const readList = {
   })),
 };
 const member = { prl_session: 'test-reader' };
+const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 const liveResponses: FetchAnswer = (call) => {
   const path = new URL(call.url).pathname;
@@ -75,4 +77,17 @@ it('offers the completion action when no reader or live completion can be establ
       assert.doesNotMatch(detail, />read<\/span>/u);
     });
   }
+});
+
+it('keeps the quiz review actions local and the onward links in the lesson footer', () => {
+  const runner = source('../src/components/QuizRunner.tsx');
+  const review = runner.split('What to do with all that')[1]?.split('const answer = currentAnswer')[0] ?? '';
+  assert.match(review, /Back to the first question/u);
+  assert.match(review, /<ReReadLink/u);
+  assert.doesNotMatch(review, /Next:|Back to the curriculum/u);
+
+  const page = source('../src/app/learn/[lessonId]/page.tsx');
+  const footer = page.split('className="prl-learn-lesson__foot"')[1] ?? '';
+  assert.match(footer, /Next:/u);
+  assert.match(footer, /Back to the curriculum/u);
 });
