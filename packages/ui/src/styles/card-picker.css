@@ -269,6 +269,7 @@
     padding-inline: 0;
     background: none;
     color: var(--prl-text-muted);
+    font-stretch: var(--prl-stretch-display);
     text-align: center;
     white-space: normal;
     overflow-wrap: anywhere;
