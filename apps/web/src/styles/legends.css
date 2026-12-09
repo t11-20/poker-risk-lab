@@ -677,6 +677,7 @@
 .prl-legend-dist {
   display: grid;
   gap: var(--prl-space-4);
+  max-inline-size: var(--prl-measure);
 }
 
 .prl-legend-dist .prl-bar {
@@ -1290,6 +1291,7 @@
   align-items: baseline;
   gap: var(--prl-space-4) var(--prl-space-5);
   grid-template-columns: 1fr auto;
+  max-inline-size: var(--prl-measure);
   margin: 0;
 }
 

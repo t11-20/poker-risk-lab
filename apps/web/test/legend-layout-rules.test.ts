@@ -22,6 +22,12 @@ const tokens = readFileSync(
   'utf8',
 );
 
+it('keeps the action weights and trait figures within the prose measure', () => {
+  for (const selector of ['.prl-legend-dist', '.prl-legend-contrast__list']) {
+    assert.equal(declarationsOf(withMedia(css), selector).get('max-inline-size'), 'var(--prl-measure)');
+  }
+});
+
 /** A `calc()` of `--prl-space-*` tokens, sums and products only, in rem. */
 function rem(expression: string): number {
   const resolved = expression.replace(/var\((--prl-space-\d+)\)/gu, (_, name: string) => {
