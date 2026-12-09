@@ -7,8 +7,8 @@
  * `TableStage`, outside the conditional that renders this, so the first hand of a session is announced.
  */
 
-import { unmatchedPartOf } from '@prl/contracts';
-import type { ReactElement } from 'react';
+import { type RoomSummary, unmatchedPartOf } from '@prl/contracts';
+import type { ReactElement, ReactNode } from 'react';
 import { listCardNames } from '../cards.ts';
 import { cx } from '../cx.ts';
 import { formatChips, formatIndex, formatUnits } from '../format.ts';
@@ -17,11 +17,16 @@ import { lastActionsThisStreet } from '../seat-actions.ts';
 import type { PlayerView, PotLayer, SeatView, Street } from '../view-types.ts';
 import { CardRow } from './CardRow.tsx';
 import { PotDisplay } from './PotDisplay.tsx';
-import { Seat } from './Seat.tsx';
+import { RosterSeat, Seat } from './Seat.tsx';
 import type { TurnClock } from './TurnTimer.tsx';
 
 /** How a complete hand ended, when the caller knows it but `PlayerView.result` cannot say. */
 export type TableTerminalOutcome = 'interrupted' | 'uncontested' | 'showdown';
+
+export interface TableRoster {
+  readonly room: Pick<RoomSummary, 'maxSeats' | 'members'>;
+  readonly viewerId: string | null;
+}
 
 export interface PokerTableProps {
   readonly view: PlayerView;
@@ -198,6 +203,39 @@ export function toActText(view: Pick<PlayerView, 'toAct' | 'viewerSeat' | 'seats
   if (view.toAct === view.viewerSeat) return history ? 'You to act' : 'Your turn';
   const seat = view.seats.find((candidate) => candidate.seat === view.toAct);
   return seat?.position == null ? `Seat ${String(view.toAct + 1)} to act` : `${seat.position} to act`;
+}
+
+function chairOrder(capacity: number, start: number): readonly number[] {
+  return Array.from({ length: capacity }, (_, index) => (start + index) % capacity);
+}
+
+export function UndealtTable({
+  roster: { room, viewerId },
+  children,
+}: {
+  readonly roster: TableRoster;
+  readonly children: ReactNode;
+}): ReactElement {
+  const firstChair = room.members.find((member) => member.userId === viewerId)?.seat ?? 0;
+  return (
+    <div className="prl-table">
+      <div className="prl-table__field">
+        <div className="prl-table__centre prl-table__centre--undealt">{children}</div>
+        <ul aria-label="Table seats" className="prl-table__opponents">
+          {chairOrder(room.maxSeats, firstChair).map((chair, index) => (
+            <RosterSeat
+              key={chair}
+              member={room.members.find((member) => member.seat === chair)}
+              chair={chair}
+              ringIndex={index}
+              ringCount={room.maxSeats}
+              viewerId={viewerId}
+            />
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
 }
 
 export function PokerTable(props: PokerTableProps): ReactElement {

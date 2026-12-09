@@ -15,6 +15,7 @@
  * avatar. `as` is a prop, not a wrapper, because the element carries its place (`data-slot`).
  */
 
+import type { RoomMember } from '@prl/contracts';
 import type { ReactElement } from 'react';
 import { cx } from '../cx.ts';
 import { formatChips } from '../format.ts';
@@ -121,6 +122,65 @@ function seatLine(seat: SeatView, settled: boolean, lastAction: string | null): 
 /** Skipped after a name that already says it. Fixtures name the reader "You", which read "You (you)". */
 function needsSelfMarker(isSelf: boolean, name: string): boolean {
   return isSelf && name !== 'You';
+}
+
+function SeatDetails({
+  name,
+  stack,
+  isSelf,
+}: {
+  readonly name: string;
+  readonly stack: number;
+  readonly isSelf: boolean;
+}): ReactElement {
+  return (
+    <>
+      <p className="prl-seat__name">
+        {name}
+        {needsSelfMarker(isSelf, name) ? <span className="prl-seat__you">{' (you)'}</span> : null}
+      </p>
+      <dl className="prl-seat__stats">
+        <div className="prl-seat__stat">
+          <dt className="prl-seat__stat-label prl-visually-hidden">Stack</dt>
+          <dd className="prl-seat__stat-value">{formatChips(stack)}</dd>
+        </div>
+      </dl>
+    </>
+  );
+}
+
+export function RosterSeat({
+  member,
+  chair,
+  ringIndex,
+  ringCount,
+  viewerId,
+}: {
+  readonly member: RoomMember | undefined;
+  readonly chair: number;
+  readonly ringIndex: number;
+  readonly ringCount: number;
+  readonly viewerId: string | null;
+}): ReactElement {
+  return (
+    <li
+      className={cx('prl-seat', member === undefined && 'prl-seat--free')}
+      data-slot={seatSlot(ringIndex, ringCount)}
+    >
+      <div className="prl-seat__disc">
+        <span className="prl-seat__avatar" aria-hidden="true">
+          {member === undefined ? 'Free' : String(chair + 1)}
+        </span>
+      </div>
+      {member === undefined ? (
+        <span className="prl-visually-hidden">{`Seat ${chair + 1}, free`}</span>
+      ) : (
+        <div className="prl-seat__plate">
+          <SeatDetails name={member.displayName} stack={member.stack} isSelf={member.userId === viewerId} />
+        </div>
+      )}
+    </li>
+  );
 }
 
 /** Kept when blank, so a plate does not shrink while its seat has yet to act. */
@@ -253,18 +313,8 @@ export function Seat(props: SeatProps): ReactElement {
         )}
         {seat.isToAct ? <span className="prl-seat__turn">to act</span> : null}
 
-        <p className="prl-seat__name">
-          {name}
-          {needsSelfMarker(seat.isSelf, name) ? <span className="prl-seat__you">{' (you)'}</span> : null}
-        </p>
-
         {/* The figure alone is drawn, as on a real table. The label is still spoken. */}
-        <dl className="prl-seat__stats">
-          <div className="prl-seat__stat">
-            <dt className="prl-seat__stat-label prl-visually-hidden">Stack</dt>
-            <dd className="prl-seat__stat-value">{formatChips(seat.stack)}</dd>
-          </div>
-        </dl>
+        <SeatDetails name={name} stack={seat.stack} isSelf={seat.isSelf} />
 
         {settledNet === null ? <StatusLine text={status} /> : <NetLine net={settledNet} />}
       </div>

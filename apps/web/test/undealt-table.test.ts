@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import type { RoomSummary, WsServerMessage } from '@prl/contracts';
+import type { RoomMember, RoomSummary, WsServerMessage } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
+import { ruleValue } from '../../../packages/ui/test/support/css-math.ts';
 import type { LiveTable as LiveTableModel, TableState } from '../src/lib/use-live-table.ts';
 import { importPage, markup } from './page-render.ts';
 
@@ -66,8 +67,33 @@ const liveModule = await importPage<{
   ConnectionControls?: (props: { live: LiveTableModel; fallbackRef: { current: null } }) => ReactElement;
 }>('../src/app/play/LiveTable.tsx');
 const { TableStage } = await importPage<{
-  TableStage: (props: { status: string; view: View; report: null; idleMessage?: string }) => ReactElement;
+  TableStage: (props: {
+    status: string;
+    view: View;
+    report: null;
+    idleMessage?: string;
+    roster?: { room: Pick<RoomSummary, 'maxSeats' | 'members'>; viewerId: string | null };
+  }) => ReactElement;
 }>('../src/components/TableStage.tsx');
+
+const reader: RoomMember = {
+  userId,
+  displayName: 'Reader',
+  seat: 2,
+  stack: 1250,
+  isBot: false,
+  botProfile: null,
+  botDifficulty: null,
+  connected: true,
+  awaitingBigBlind: false,
+};
+
+it('keeps the undealt message in one felt column and distinguishes a free chair', () => {
+  const path = new URL('../../../packages/ui/src/styles/components.css', import.meta.url);
+  const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+  assert.equal(ruleValue(css, '.prl-table__centre--undealt', 'grid-template'), 'none / minmax(0, 1fr)');
+  assert.equal(ruleValue(css, '.prl-seat--free .prl-seat__avatar', 'border-style'), 'dashed');
+});
 
 function undealtInput(
   overrides: Partial<UndealtInput> & {
@@ -210,7 +236,32 @@ describe('the first table snapshot after a reload', () => {
     const html = markup(await PlayPage({ searchParams: Promise.resolve({ state: 'undealt' }) }));
     assert.match(html, /No hand in progress/u);
     assert.match(html, /Take a seat to be dealt in\./u);
+    assert.match(html, /prl-seat__name">Balanced bot</u);
+    assert.match(html, /Seat 1, free/u);
     assert.doesNotMatch(html, /first hand|Waiting for the table\.|Loading the table\.|prl-play__skeletons/u);
+  });
+
+  it('draws seated members, their stacks and the free chair from the room snapshot', () => {
+    const members = [
+      { ...reader, userId: 'bot', displayName: 'Steady Bot', seat: 0, stack: 890, isBot: true },
+      { ...reader, userId: 'watcher', displayName: 'Watcher', seat: null, stack: 0 },
+      reader,
+    ];
+    const html = markup(
+      createElement(TableStage, {
+        status: 'undealt',
+        view: null,
+        report: null,
+        roster: { room: { maxSeats: 3, members }, viewerId: userId },
+      }),
+    );
+
+    assert.match(html, /data-slot="hero"[\s\S]*?Reader<span[^>]*> \(you\)<\/span>/u);
+    assert.match(html, /prl-seat__name">Steady Bot<.*?Stack<.*?prl-seat__stat-value">890</u);
+    assert.match(html, /prl-seat__stat-value">1,250</u);
+    assert.match(html, /Seat 2, free/u);
+    assert.equal([...html.matchAll(/data-slot=/gu)].length, 3);
+    assert.doesNotMatch(html, /Watcher|prl-seat__cards|prl-badge--dealer/u);
   });
 });
 

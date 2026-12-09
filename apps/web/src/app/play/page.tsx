@@ -25,6 +25,7 @@ import {
   TABLE_ERROR_MESSAGE,
   TABLE_STATES,
   type TableStateName,
+  UNDEALT_ROSTER,
 } from '@/fixtures/table.ts';
 import { disclaimerFraming } from '@/lib/disclaimer-framing.ts';
 import {
@@ -183,7 +184,9 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
             }
           : {})}
         {...(state === 'error' ? { errorMessage: TABLE_ERROR_MESSAGE } : {})}
-        {...(state === 'undealt' ? { idleMessage: 'Take a seat to be dealt in.' } : {})}
+        {...(state === 'undealt'
+          ? { idleMessage: 'Take a seat to be dealt in.', roster: UNDEALT_ROSTER }
+          : {})}
       />
 
       <details className="prl-disclose">

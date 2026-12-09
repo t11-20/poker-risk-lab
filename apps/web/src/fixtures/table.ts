@@ -14,7 +14,7 @@
  */
 
 import type { CoachReport } from '@prl/contracts';
-import type { TurnClock } from '@prl/ui';
+import type { TableRoster, TurnClock } from '@prl/ui';
 import { type NetBySeat, type PlayerView, parseCardText } from '@prl/ui';
 
 /** Which fixture a request asked for. `decision` is the default and the interesting one. */
@@ -240,6 +240,26 @@ export const FLOP_DECISION_VIEW: PlayerView = {
  * the same frame. Fixed numbers rather than `Date.now()`, because `TurnTimer` uses only their difference,
  * so server and browser render the same 22 seconds left of a 30-second budget.
  */
+export const UNDEALT_ROSTER: TableRoster = {
+  viewerId: null,
+  room: {
+    maxSeats: TABLE_CONFIG.maxSeats,
+    members: FLOP_DECISION_VIEW.seats
+      .filter((seat) => !seat.isSelf)
+      .map(({ playerId, seat }) => ({
+        userId: playerId,
+        displayName: SEAT_NAMES[seat] ?? `Seat ${seat + 1}`,
+        seat,
+        stack: 1000,
+        isBot: true,
+        botProfile: null,
+        botDifficulty: null,
+        connected: true,
+        awaitingBigBlind: false,
+      })),
+  },
+};
+
 export const FLOP_DECISION_TURN: TurnClock = {
   serverTimeMs: 1_771_286_400_000,
   deadlineMs: 1_771_286_422_000,

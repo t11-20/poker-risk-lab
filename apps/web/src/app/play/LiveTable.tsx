@@ -875,6 +875,7 @@ export function LiveTable({
         view={tableViewForSeat(table)}
         report={live.report}
         seatNames={live.seatNames}
+        {...(table.room === null ? {} : { roster: { room: table.room, viewerId: table.userId } })}
         turn={live.turn}
         announcement={table.announcement}
         turnAnnouncement={table.turnAnnouncement}

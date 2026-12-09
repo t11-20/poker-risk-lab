@@ -32,7 +32,9 @@ import {
   type StyleWithVars,
   streetSummary,
   type TableAction,
+  type TableRoster,
   type TurnClock,
+  UndealtTable,
   useFocusRescue,
 } from '@prl/ui';
 import Link from 'next/link';
@@ -82,6 +84,7 @@ export interface TableStageProps {
   readonly report: CoachReport | null;
   readonly turn?: TurnClock | null;
   readonly seatNames?: Readonly<Record<number, string>>;
+  readonly roster?: TableRoster;
   readonly announcement?: string;
   /** Empty unless the decision is the reader's. The caller diffs frames (`turnAnnouncementFor`). */
   readonly turnAnnouncement?: string;
@@ -131,10 +134,20 @@ function StageSkeleton(): ReactElement {
 function IdleTable({
   message,
   undealt,
+  roster,
 }: {
   readonly message: string | undefined;
   readonly undealt: boolean;
+  readonly roster: TableRoster | undefined;
 }): ReactElement {
+  const text = (
+    <div className="prl-play__idle-text">
+      <p className="prl-play__idle-title">{undealt ? 'No hand in progress' : 'No table yet'}</p>
+      <p>{message ?? (undealt ? 'No hand is in progress.' : 'Nothing has been dealt yet.')}</p>
+    </div>
+  );
+  if (undealt && roster !== undefined) return <UndealtTable roster={roster}>{text}</UndealtTable>;
+
   return (
     <div className="prl-play__idle">
       <div aria-hidden="true" className="prl-play__idle-table">
@@ -144,10 +157,7 @@ function IdleTable({
           </span>
         ))}
       </div>
-      <div className="prl-play__idle-text">
-        <p className="prl-play__idle-title">{undealt ? 'No hand in progress' : 'No table yet'}</p>
-        <p>{message ?? (undealt ? 'No hand is in progress.' : 'Nothing has been dealt yet.')}</p>
-      </div>
+      {text}
     </div>
   );
 }
@@ -227,6 +237,7 @@ function StreetLine({
 }: {
   readonly view: PlayerView | null;
   readonly seatNames: Readonly<Record<number, string>> | undefined;
+  readonly roster: TableRoster | undefined;
 }): ReactElement | null {
   const line = view === null ? null : streetSummary(view, seatNames);
   if (line === null) return null;
@@ -269,7 +280,7 @@ interface TableRegionProps {
 /** The table, or the empty state, the skeleton or the error that stands in for it. Exactly one. */
 function TableRegion(props: TableRegionProps): ReactElement {
   const { status, view, turn, seatNames, highlightedCards, highlightLabel, netBySeat } = props;
-  const { announcement, summary, errorMessage, idleMessage, reviewHref } = props;
+  const { announcement, summary, errorMessage, idleMessage, reviewHref, roster } = props;
   const hasSummary = status === 'complete' && summary !== undefined && summary.length > 0;
 
   return (
@@ -283,7 +294,7 @@ function TableRegion(props: TableRegionProps): ReactElement {
       </div>
 
       {status === 'idle' || status === 'undealt' ? (
-        <IdleTable message={idleMessage} undealt={status === 'undealt'} />
+        <IdleTable message={idleMessage} undealt={status === 'undealt'} roster={roster} />
       ) : null}
       {status === 'loading' ? <StageSkeleton /> : null}
 
@@ -783,6 +794,7 @@ export function TableStage(props: TableStageProps): ReactElement {
           view={view}
           turn={turn}
           seatNames={seatNames}
+          roster={props.roster}
           highlightedCards={highlightedCards}
           highlightLabel={highlightLabel}
           netBySeat={props.netBySeat}
