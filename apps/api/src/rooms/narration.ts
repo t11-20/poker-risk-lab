@@ -25,9 +25,14 @@ export function amount(value: number): string {
   return GROUPED.format(value);
 }
 
-/** A name lookup over the dealt roster, falling back to the seat's one-based number. */
+/** What a seat is called when it has no name to show, as the table's plates count: from one. */
+export function seatLabel(seat: SeatIndex): string {
+  return `Seat ${String(seat + 1)}`;
+}
+
+/** A name lookup over the dealt roster, falling back to the seat's label. */
 export function namesFrom(names: ReadonlyMap<SeatIndex, string>): NameOf {
-  return (seat) => names.get(seat) ?? `Seat ${String(seat + 1)}`;
+  return (seat) => names.get(seat) ?? seatLabel(seat);
 }
 
 const FORCED_BET: Readonly<Record<ForcedBet['kind'], string>> = {

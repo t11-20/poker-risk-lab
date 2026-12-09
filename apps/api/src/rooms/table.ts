@@ -10,8 +10,9 @@
  * and settlement resolve by user id against the hand's own roster. That is also why a finished hand
  * can be retained for reconnects and `archivedDeal()` without leaking to a newcomer in the chair.
  *
- * `viewFor` (via `redactFor`) is the only way state leaves. The `DeckSecret` is held privately,
- * never persisted or logged, and dropped once the reveal is built. An interrupted hand is lost.
+ * `viewFor` is the only way state leaves: `redactFor`'s view plus each dealt seat's display name.
+ * The `DeckSecret` is held privately, never persisted or logged, and dropped once the reveal is built.
+ * An interrupted hand is lost.
  *
  * The `actionId` memo is checked BEFORE turn and sequence checks, so a retry of an applied action
  * returns the original outcome with `deduplicated: true` instead of `not_your_turn`.
@@ -23,7 +24,7 @@
  * If fewer than two players could be dealt, the game restarts and all debts are cleared.
  */
 
-import type { AutomaticReason, WsEvent } from '@prl/contracts';
+import type { AutomaticReason, TableView, WsEvent } from '@prl/contracts';
 import type { PublicActionEvent } from '@prl/poker-ai';
 import type {
   Action,
@@ -35,7 +36,6 @@ import type {
   HandResult,
   HandState,
   LoggedAction,
-  PlayerView,
   RandomSource,
   SeatIndex,
   SeatStatus,
@@ -64,6 +64,7 @@ import {
   forcedBetsSentence,
   NO_CHIPS_CHANGED_HANDS,
   namesFrom,
+  seatLabel,
   showdownSentence,
 } from './narration.ts';
 import { type Clock, type TurnExpiry, TurnTimer } from './timers.ts';
@@ -284,6 +285,11 @@ export class LiveTable {
   private readonly pendingRestacks = new Map<string, number>();
   /** The hand whose stacks have already been written back, so settlement happens once. */
   private settledHandId: string | null = null;
+  /**
+   * Read at every name lookup, so a deal queued before the erasure cannot capture the name again. The
+   * room's archive and roster read the same set; ids are never reused, so it is never pruned.
+   */
+  private readonly erasedIds = new Set<string>();
   private closed = false;
 
   /** The serialisation point. See the file header. */
@@ -332,9 +338,12 @@ export class LiveTable {
    * a reused chair never sees its dealt cards. Anyone not dealt in gets the spectator view. Null
    * before the first deal.
    */
-  viewFor(userId: string): PlayerView | null {
+  viewFor(userId: string): TableView | null {
     if (this.hand === null) return null;
-    return redactFor(this.hand.state, { viewerPlayerId: userId });
+    const view = redactFor(this.hand.state, { viewerPlayerId: userId });
+    // Never absent for a dealt seat, so a client cannot fall back to whoever holds the chair now.
+    const nameOf = namesFrom(this.dealtNames());
+    return { ...view, seats: view.seats.map((seat) => ({ ...seat, displayName: nameOf(seat.seat) })) };
   }
 
   snapshot(): TableSnapshot {
@@ -365,12 +374,24 @@ export class LiveTable {
     return this.seats.find((entry) => entry.userId === userId)?.seat ?? null;
   }
 
-  /**
-   * Each dealt-in seat's display name as it was at the deal, for the live Coach. From the deal, not
-   * the seating, because a chair can change hands. Empty before the first deal.
-   */
+  /** Hand-scoped, because a chair can change hands before the next deal. Erased accounts are left out. */
   dealtNames(): ReadonlyMap<SeatIndex, string> {
-    return this.hand?.names ?? new Map();
+    const hand = this.hand;
+    if (hand === null) return new Map();
+    // An erasure marks every live room, so most hands it reaches dealt nobody erased.
+    const erasedSeats = hand.state.seats.filter((seat) => this.erasedIds.has(seat.playerId));
+    if (erasedSeats.length === 0) return hand.names;
+    const dropped = new Set(erasedSeats.map((seat) => seat.seat));
+    return new Map([...hand.names].filter(([seat]) => !dropped.has(seat)));
+  }
+
+  /** A retained hand sends its names until the next deal, and /privacy promises erasure is immediate. */
+  markErased(userId: string): void {
+    this.erasedIds.add(userId);
+  }
+
+  get erased(): ReadonlySet<string> {
+    return this.erasedIds;
   }
 
   /** Keyed by user id, so the obligation survives standing up and changing chairs. */
@@ -890,7 +911,11 @@ export class LiveTable {
       'seating',
       {
         ...collector(),
-        events: seats.map((seat) => ({ kind: 'playerLeft', displayName: seat.displayName })),
+        // A mid-hand erasure frees the chair at settlement, when sockets that never saw the name hear this.
+        events: seats.map((seat) => ({
+          kind: 'playerLeft',
+          displayName: this.erasedIds.has(seat.userId) ? seatLabel(seat.seat) : seat.displayName,
+        })),
       },
       null,
       // By id, because the listener finds a `room_members` row keyed by user.
@@ -979,7 +1004,7 @@ export class LiveTable {
   /** Nothing hidden survives the mapping. */
   private wireEvents(events: readonly HandEvent[]): TableEvent[] {
     const out: TableEvent[] = [];
-    const nameOf = namesFrom(this.hand?.names ?? new Map());
+    const nameOf = namesFrom(this.dealtNames());
     for (const event of events) {
       switch (event.type) {
         case 'handStarted':
