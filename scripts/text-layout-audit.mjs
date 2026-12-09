@@ -1846,11 +1846,11 @@ export function sweepPasses(options) {
   return [main, large];
 }
 
-export function sidewaysPlan(options) {
+export function sidewaysPlan(options, everyRoute = [...ROUTES, '/legends/compare']) {
   if (options.controlsOnly || options.widths !== null || options.themes !== null || options.textScaleGiven) {
     return null;
   }
-  const routes = (options.routes ?? [...ROUTES, '/legends/compare']).filter(
+  const routes = (options.routes ?? everyRoute).filter(
     (route) => !AGE_GATE_ROUTE_SET.has(route),
   );
   if (routes.length === 0) return null;

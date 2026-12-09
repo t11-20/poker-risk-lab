@@ -2364,7 +2364,8 @@ describe('the 300% sideways-scroll pass', () => {
   });
 
   it('fails a default run whose route list shrank below the floor', () => {
-    const shrunk = { ...sidewaysPlan(parseArgs([])), routes: ['/'], measurementsWanted: 2 };
+    const shrunk = sidewaysPlan(parseArgs([]), ['/']);
+    assert.equal(shrunk.measurementsWanted, 2);
     assert.match(sidewaysFailures(shrunk, 2)[0], /only 2 of 48/u);
   });
 
