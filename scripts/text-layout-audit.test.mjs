@@ -35,6 +35,7 @@ import {
   formatExemption,
   formatFinding,
   frameSides,
+  headerCellsFor,
   injectSheet,
   intersection,
   isRealOverlap,
@@ -53,12 +54,43 @@ import {
   passCoverageFailures,
   ROUTES,
   runFloors,
+  sameHeaderGeometry,
   segmentsCrossingBreaks,
   sweepMatrix,
   sweepPasses,
   THEMES,
   WIDTHS,
 } from './text-layout-audit.mjs';
+
+describe('header checks', () => {
+  it('reports every omitted cell, even when no header route was requested', () => {
+    const full = headerCellsFor(null);
+    assert.equal(full.included.length, 4);
+    assert.deepEqual(full.skipped, []);
+    const learn = headerCellsFor(['/learn']);
+    assert.equal(learn.included.length, 3);
+    assert.deepEqual(
+      learn.skipped.map(({ route }) => route),
+      ['/lab/spots/edit?from=fl-same-cards-under-the-gun'],
+    );
+    assert.deepEqual(headerCellsFor(['/terms']), { included: [], skipped: full.included });
+  });
+
+  it('compares each header measurement across script modes and allows subpixel rounding', () => {
+    const first = {
+      position: 'sticky',
+      headerHeight: 128.5,
+      headerInset: 0,
+      headerTop: 0,
+      scrollPadding: 168.5,
+    };
+    assert.ok(sameHeaderGeometry(first, { ...first, headerHeight: 128.49 }));
+    assert.ok(!sameHeaderGeometry(first, { ...first, position: 'static' }));
+    for (const key of ['headerHeight', 'headerInset', 'headerTop', 'scrollPadding']) {
+      assert.ok(!sameHeaderGeometry(first, { ...first, [key]: first[key] + 1 }), key);
+    }
+  });
+});
 
 /** Every finding shape the audit reports. */
 const CHECKS = [
