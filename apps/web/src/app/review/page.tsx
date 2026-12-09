@@ -261,9 +261,15 @@ export default async function ReviewIndexPage({
           {fromFixture === 'signed-out'
             ? 'Hand history is private to one reader, and you are not signed in — so there is no history to read and the rows below come from '
             : 'The hands API is not reachable, so this list comes from '}
-          <code className="prl-mono">src/fixtures/review.ts</code>. Two of these hands have a full review
-          behind them; the rest are index rows only, which is what the second page of a real history looks
-          like while it is being built.
+          <code className="prl-mono">
+            src/
+            <wbr />
+            fixtures/
+            <wbr />
+            review.ts
+          </code>
+          . Two of these hands have a full review behind them; the rest are index rows only, which is what the
+          second page of a real history looks like while it is being built.
         </p>
       )}
 
