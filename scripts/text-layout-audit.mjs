@@ -1850,9 +1850,7 @@ export function sidewaysPlan(options, everyRoute = [...ROUTES, '/legends/compare
   if (options.controlsOnly || options.widths !== null || options.themes !== null || options.textScaleGiven) {
     return null;
   }
-  const routes = (options.routes ?? everyRoute).filter(
-    (route) => !AGE_GATE_ROUTE_SET.has(route),
-  );
+  const routes = (options.routes ?? everyRoute).filter((route) => !AGE_GATE_ROUTE_SET.has(route));
   if (routes.length === 0) return null;
   const measurementsWanted = routes.length * SIDEWAYS.widths.length;
   const floor = options.routes === null ? SIDEWAYS_FLOOR : measurementsWanted;
