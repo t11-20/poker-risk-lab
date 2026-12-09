@@ -1399,7 +1399,7 @@
   }
 }
 
-/* At 300% text the felt keeps its 200% physical inset; otherwise the word "hand" has under 90px. */
+/* At 300% text the lobby felt keeps its 200% physical inset; otherwise a word of its copy has under 90px. */
 @media (width < 10em) {
   .prl-play__idle {
     padding-inline: 80px;

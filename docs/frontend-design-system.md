@@ -377,7 +377,7 @@ the value twice: a measured 257px of nothing on an 801px-tall viewport, which do
 confidence, it reads as a page that failed to load. The intended amount is now the amount at the
 **seam** rather than at each edge.
 
-**Grid.** A 12-column grid inside `--prl-container: min(100% - 2 * var(--prl-gutter), 88rem)`
+**Grid.** A 12-column grid inside `--prl-container: min(100% - 2 * var(--prl-gutter), 78rem)`
 with `--prl-gutter: clamp(16px, 4vw, 2.5rem)`; the floor is pixels so a phone at 200% or 300% text keeps its
 column for words rather than tripling the gutter. Prose caps at `--prl-measure: 60ch` — not 68ch.
 `ch` is the advance of `0`, which in this stack is wider than the average lowercase letter, so

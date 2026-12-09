@@ -112,9 +112,9 @@ at a screenshot. The first probe written for it missed it too, because it compar
 **bounding boxes**: when a track collapses the boxes do not overlap, the *text* overflows the box.
 If you write a layout check, measure the glyphs.
 
-Its negative controls run on every invocation: stylesheets injected into real pages, one of
-them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be caught. A detector
-that stops working fails the gate instead of going quiet.
+Its negative controls run on every invocation that includes their route: stylesheets injected into
+real pages, one of them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be
+caught. A detector that stops working fails the gate instead of going quiet.
 
 `pnpm run test:keyboard` is the newest, and it is the only one that was added without writing a
 check. It already drove **real keys through Chrome's own input pipeline** — `Input.dispatchKeyEvent`,
