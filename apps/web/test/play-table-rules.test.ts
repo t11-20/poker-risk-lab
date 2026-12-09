@@ -69,3 +69,11 @@ it('hides an empty phone Coach sheet in the lobby, undealt and error states', ()
   const states = [...(hidden?.[1] ?? '').matchAll(/\[data-state="([^"]+)"\]/gu)].map((match) => match[1]);
   assert.deepEqual(states, ['idle', 'undealt', 'error']);
 });
+
+it('lets the finished-hand cards meet the edge of the play column', () => {
+  const callout = '.prl-play__table > .prl-callout';
+  assert.equal(value(css, callout, 'max-width'), 'none');
+  assert.equal(value(css, callout, 'border-radius'), 'var(--prl-radius-3)');
+  const stacked = atRuleBodies(css, '@media (width < 56.25em)');
+  assert.equal(value(stacked, '.prl-play__coach-body > .prl-empty', 'max-width'), 'none');
+});

@@ -383,6 +383,11 @@
   min-width: 0;
 }
 
+.prl-play__table > .prl-callout {
+  max-width: none;
+  border-radius: var(--prl-radius-3);
+}
+
 .prl-play__summary {
   display: grid;
   gap: var(--prl-space-2);
@@ -646,6 +651,12 @@
    (design:contrast), so it takes the report's surface. */
 .prl-play__coach-body > .prl-empty {
   background-color: var(--prl-surface-panel);
+}
+
+@media (width < 56.25em) {
+  .prl-play__coach-body > .prl-empty {
+    max-width: none;
+  }
 }
 
 /* 5. LOADING. Skeletons at the real content's size. The field skeleton is `5 x --prl-space-14`, 520px,
