@@ -333,7 +333,8 @@ function frameShapes(known: Known): Readonly<Record<string, Shape>> {
         fields: {
           seat: 'seat',
           playerId: user,
-          // The room summary already sends these public member names to every socket in the room.
+          // Names of players dealt into this hand, public at the table; a retained finished hand can show
+          // a player who has since left, whose playerId the same view already carries.
           displayName: oneOf(...names),
           stack: 'nonNegative',
           committedThisStreet: 'nonNegative',

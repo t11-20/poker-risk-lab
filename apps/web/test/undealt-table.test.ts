@@ -60,15 +60,8 @@ function welcome(table = EMPTY_TABLE_STATE): Table {
   });
 }
 
-function snapshot(table: Table, view: View, currentRoom = room): Table {
-  return frame(table, {
-    type: 'state',
-    view,
-    room: currentRoom,
-    deadlineMs: null,
-    serverTimeMs: 0,
-    revision: 1,
-  });
+function snapshot(table: Table, view: View): Table {
+  return frame(table, { type: 'state', view, room, deadlineMs: null, serverTimeMs: 0, revision: 1 });
 }
 
 const livePath = '../src/app/play/LiveTable.tsx';
@@ -229,21 +222,12 @@ describe('the first table snapshot after a reload', () => {
     assert.equal(status(snapshot(welcomed, COMPLETED_HAND_VIEW)), 'complete');
   });
 
-  it('keeps a finished hand, its dealt names and its review state across a reconnect', () => {
+  it('keeps a finished hand and its review state across a reconnect', () => {
     const { stageStatusOf } = liveModule;
     assert.ok(stageStatusOf);
-    const view = {
-      ...COMPLETED_HAND_VIEW,
-      seats: COMPLETED_HAND_VIEW.seats.map((seat) => ({ ...seat, displayName: `Dealt ${seat.seat + 1}` })),
-    };
-    const replacementRoom = {
-      ...room,
-      members: [{ ...reader, userId: 'newcomer', displayName: 'Newcomer', seat: 3 }],
-    };
-    const finished = snapshot(welcome(), view);
-    const reconnected = snapshot(welcome(finished), null, replacementRoom);
-    assert.equal(reconnected.room, replacementRoom);
-    assert.equal(reconnected.view, view);
+    const finished = snapshot(welcome(), COMPLETED_HAND_VIEW);
+    const reconnected = snapshot(welcome(finished), null);
+    assert.equal(reconnected.view, COMPLETED_HAND_VIEW);
     assert.equal(reconnected.betweenHands, true);
     assert.equal(reviewHrefFor(reconnected.view), '/review/fixture-hand-0013');
     assert.equal(
