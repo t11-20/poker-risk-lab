@@ -39,7 +39,11 @@ function figureAndUnit(markup: string): string {
  * its `unitFor` passed every test in both packages.
  */
 describe('the counting figure says the same word as the static one', () => {
-  function counted(markup: string): { readonly unit: string | null; readonly spoken: string } {
+  function counted(markup: string): {
+    readonly figure: string;
+    readonly unit: string | null;
+    readonly spoken: string;
+  } {
     const value = /<span class="prl-metric__value prl-count"[^>]*>(.*?)<\/span>/u.exec(markup);
     assert.ok(value !== null, `no counting figure in the rendered metric:\n${markup}`);
     const unit = /<span class="prl-metric__unit prl-label"[^>]*>([^<]*)<\/span>/u.exec(markup);
