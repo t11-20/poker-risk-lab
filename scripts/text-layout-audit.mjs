@@ -56,6 +56,7 @@ const ROUTES = [
   '/learn/tournament-chips-and-icm',
   '/learn/glossary',
   '/play',
+  '/play?state=undealt',
   '/play?state=decision',
   '/play?state=complete',
   '/lab',
@@ -109,6 +110,7 @@ const LARGE_TEXT_PHONE_ROUTES = [
   '/learn/tournament-chips-and-icm',
   '/learn/glossary',
   '/play',
+  '/play?state=undealt',
   '/play?state=decision',
   '/play?state=complete',
   '/lab',
@@ -232,19 +234,19 @@ const FLOOR_PER_MEASUREMENT = {
  */
 const DEFAULT_RUN_FLOORS = {
   main: {
-    textBoxes: 14160,
-    ownBox: 14160,
+    textBoxes: 14308,
+    ownBox: 14308,
     clipTests: 2000,
-    frameTests: 10118,
-    pairs: 11939,
+    frameTests: 10165,
+    pairs: 12111,
     breakTests: 84,
   },
   'large-text': {
-    textBoxes: 5471,
-    ownBox: 5471,
+    textBoxes: 5523,
+    ownBox: 5523,
     clipTests: 571,
-    frameTests: 3877,
-    pairs: 2214,
+    frameTests: 3888,
+    pairs: 2221,
     breakTests: 82,
   },
 };
@@ -254,13 +256,13 @@ const DEFAULT_RUN_FLOORS = {
  * here: the table above counts work they added, and using it would refuse a sweep that skipped them.
  */
 const UNGATED_RUN_FLOORS = {
-  main: { textBoxes: 13650, ownBox: 13650, clipTests: 2000, frameTests: 9900, pairs: 11450, breakTests: 78 },
+  main: { textBoxes: 13798, ownBox: 13798, clipTests: 2000, frameTests: 9947, pairs: 11622, breakTests: 78 },
   'large-text': {
-    textBoxes: 5300,
-    ownBox: 5300,
+    textBoxes: 5352,
+    ownBox: 5352,
     clipTests: 570,
-    frameTests: 3800,
-    pairs: 2150,
+    frameTests: 3811,
+    pairs: 2157,
     breakTests: 76,
   },
 };

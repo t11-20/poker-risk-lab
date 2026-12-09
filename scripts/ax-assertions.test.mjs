@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { numericVerdictSentence } from '../apps/web/src/lib/quiz-verdict.ts';
 import {
   ASSERTION_IDS,
@@ -16,6 +17,7 @@ import {
   CARD_VALUE_WORDS,
   describeDrive,
   describeDrives,
+  driveLiveHand,
   figureDefect,
   isBareName,
   NUMERIC_VERDICT_OPENING,
@@ -2132,6 +2134,45 @@ describe('NEGATIVE CONTROL — the live-hand fixture, from either state /play op
     assert.equal(tableStartPath(snapshot({ controls: [button('Take seat 1')] })), 'reconnected');
   });
 
+  it('deals from a reconnected table whose only deal control is "Deal a hand" (REGRESSION)', async () => {
+    const label = 'Deal a hand';
+    const pressed = [];
+    let focused = null;
+    let started = false;
+    const controls = ['Deal a hand later', 'deal a hand', label].map((name) => ({
+      textContent: name,
+      disabled: false,
+      getAttribute: () => null,
+      focus: () => {
+        focused = name;
+      },
+    }));
+    const page = {
+      goto: () => undefined,
+      settle: () => undefined,
+      press: (key) => {
+        assert.equal(key, 'Enter');
+        pressed.push(focused);
+        started = focused === label;
+      },
+      evaluate: (expression) =>
+        Promise.resolve(
+          runInNewContext(expression, {
+            window: {},
+            document: {
+              body: { innerText: started ? 'A hand is in progress.' : '' },
+              querySelector: () => null,
+              querySelectorAll: (selector) => (selector === 'button' ? controls : []),
+            },
+          }),
+        ),
+    };
+    const result = await driveLiveHand(page, 'http://table.test');
+    assert.equal(result.path, 'reconnected');
+    assert.deepEqual(pressed, [label]);
+    assert.equal(result.dealt, label);
+  });
+
   it('waits while the page says it is reconnecting, though "Deal me in" is enabled (REGRESSION)', () => {
     // `phase` is still `idle` during the reconnect, so "Deal me in" is pressable.
     assert.equal(tableStartPath(snapshot({ reconnecting: true, controls: [button('Deal me in')] })), null);
@@ -2140,6 +2181,7 @@ describe('NEGATIVE CONTROL — the live-hand fixture, from either state /play op
   it('settles on nothing that is neither state: a disabled button, "Try again", or no page', () => {
     assert.equal(tableStartPath(snapshot({ controls: [button('Deal me in', false)] })), null);
     assert.equal(tableStartPath(snapshot({ controls: [button('Try again')] })), null);
+    assert.equal(tableStartPath(snapshot({ controls: [button('Deal a hand later')] })), null);
     assert.equal(tableStartPath(snapshot()), null);
     assert.equal(tableStartPath(null), null);
   });

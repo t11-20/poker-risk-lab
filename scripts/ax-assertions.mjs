@@ -13,6 +13,8 @@
  * are exactly the rows the document marks `auto`.
  */
 
+import { DEAL_CONTROL, MANUAL_CONTROLS, tableControlExpression } from './table-controls.mjs';
+
 // Ranks and suits as `packages/ui/src/cards.ts` spells them, on word boundaries. Shared with the
 // per-journey card audit so the two leak checks cannot drift.
 export const CARD_VALUE_WORDS =
@@ -1666,8 +1668,6 @@ async function waitInPage(page, expression, seconds) {
 
 const ENABLED_ACTION = `[...document.querySelectorAll('button.prl-action-btn')].some((b) => !b.disabled)`;
 
-const MANUAL_CONTROL = /^(Take seat \d+|Deal the next hand|Stand up)$/u;
-
 const TABLE_START_JS = `(() => {
   const named = (b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\\s+/gu, ' ').trim();
   const text = document.body.innerText;
@@ -1692,7 +1692,7 @@ export function tableStartPath(snapshot) {
   if (snapshot === null || snapshot === undefined || snapshot.reconnecting) return null;
   const controls = snapshot.controls ?? [];
   if (controls.some((c) => c.enabled && /^Deal me in$/u.test(c.name))) return 'first visit';
-  if (controls.some((c) => MANUAL_CONTROL.test(c.name))) return 'reconnected';
+  if (controls.some((c) => MANUAL_CONTROLS.some((pattern) => pattern.test(c.name)))) return 'reconnected';
   return null;
 }
 
@@ -1751,7 +1751,7 @@ export function describeDrives(drives) {
  * clears cookies, which the replay route must not do. `decide` defaults to one Fold. 3.19 passes a
  * double press. A drive that settled into neither start state returns `dealt` null.
  */
-async function driveLiveHand(page, baseUrl, { fresh = false, dwellMs = 0, decide = foldOnce } = {}) {
+export async function driveLiveHand(page, baseUrl, { fresh = false, dwellMs = 0, decide = foldOnce } = {}) {
   const evidence = {
     steps: [],
     reachedTurn: false,
@@ -1788,11 +1788,7 @@ async function driveLiveHand(page, baseUrl, { fresh = false, dwellMs = 0, decide
     focus: await focusedAx(page),
   });
 
-  evidence.socketLive = await waitInPage(
-    page,
-    '/Take seat|Deal the next hand|Stand up/u.test(document.body.innerText)',
-    45,
-  );
+  evidence.socketLive = await waitInPage(page, tableControlExpression(MANUAL_CONTROLS), 45);
   if (!evidence.socketLive) return { ...evidence, ...(await speechSoFar(page)) };
 
   // Seat and deal unmount controls under the caret, so the end of the chain is a step for 3.2.
@@ -1807,13 +1803,9 @@ async function driveLiveHand(page, baseUrl, { fresh = false, dwellMs = 0, decide
   return finishLiveHand(page, evidence, { dwellMs, decide });
 }
 
-// "Deal the next hand" renders disabled until the first frame, so it is waited for enabled. It
-// disables rather than unmounting, so it pushes no `steps` entry.
+// The deal control is disabled until the first frame. After the press it stays mounted, so it adds no step.
 async function dealAtReconnectedTable(page, evidence) {
-  const named = `(b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').replace(/\\s+/gu, ' ').trim()`;
-  const enabledDeal =
-    `[...document.querySelectorAll('button')]` +
-    `.some((b) => /^Deal the next hand$/u.test((${named})(b)) && !b.disabled)`;
+  const enabledDeal = tableControlExpression([DEAL_CONTROL], { enabled: true });
   const inProgress = '/A hand is in progress/u.test(document.body.innerText)';
   const over = '/The hand is complete/u.test(document.body.innerText)';
   evidence.socketLive = true;
@@ -1827,7 +1819,7 @@ async function dealAtReconnectedTable(page, evidence) {
   if (needsDeal) {
     evidence.sat = await pressControl(page, /^Take seat \d+$/iu);
     if (await waitInPage(page, `${enabledDeal} || ${inProgress}`, 20)) {
-      evidence.dealPressed = await pressControl(page, /^Deal the next hand$/iu);
+      evidence.dealPressed = await pressControl(page, DEAL_CONTROL);
     }
   }
   const handInProgress = await waitInPage(page, inProgress, 45);

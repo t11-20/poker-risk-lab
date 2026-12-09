@@ -33,13 +33,14 @@ const cyan = (s) => paint('36', s);
  * live route without a database. `cards` and `interact` are per route, because `/review` is a hand
  * list with no cards on it.
  */
-const JOURNEYS = [
+export const JOURNEYS = [
   { key: 'learn', title: 'Learn', routes: [{ path: '/learn' }] },
   { key: 'practice', title: 'Guided practice', routes: [{ path: '/learn/pot-odds' }] },
   {
     key: 'table',
     title: 'Poker table and Coach',
     routes: [
+      { path: '/play?state=undealt' },
       { path: '/play?state=decision', cards: true, interact: true },
       { path: '/play?state=complete', cards: true },
     ],
