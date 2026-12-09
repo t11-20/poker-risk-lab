@@ -346,8 +346,9 @@ describe('legends layout rules', () => {
     }
   });
 
-  it('the hand-review board is drawn at the size of the other boards, not beside its label at 32px', () => {
-    assert.match(postHand, /label="Community cards" size="md"/u);
+  it('the hand-review card rows use the same size as the other boards', () => {
+    assert.match(postHand, /label="Your cards"\s+size="md"/u);
+    assert.match(postHand, /label="Community cards"\s+size="md"/u);
   });
 
   /* At 1440 a one-item disclaimer and the Provenance panel each sat in a 1,248px box around 550px of text. */

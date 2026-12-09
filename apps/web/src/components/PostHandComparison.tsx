@@ -29,7 +29,6 @@ import {
   Metric,
   NOT_A_PROBABILITY,
   Panel,
-  parseCardText,
   UncertaintyNote,
   withKeys,
 } from '@prl/ui';
@@ -78,15 +77,6 @@ function capitalise(text: string): string {
 function describeTaken(action: { readonly action: string; readonly to: number | null }): string {
   const verb = ACTION_PAST[action.action] ?? action.action;
   return action.to === null ? verb : `${verb} ${formatUnits(action.to)}`;
-}
-
-function boardCards(board: readonly string[]): readonly number[] {
-  const cards: number[] = [];
-  for (const text of board) {
-    const card = parseCardText(text);
-    if (card !== null) cards.push(card);
-  }
-  return cards;
 }
 
 /** `null` for an exact enumeration. A sampled figure with no half-width gets a sentence in `equityMethodNote`. */
@@ -387,7 +377,17 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
         </div>
       </div>
 
-      <CardRow cards={boardCards(comparison.board)} label="Community cards" size="md" />
+      <div className="prl-legend-situation">
+        {comparison.holeCards == null ? null : (
+          <CardRow cards={comparison.holeCards} label="Your cards" size="md" />
+        )}
+        <CardRow
+          cards={comparison.board}
+          emptyText="No community cards were dealt"
+          label="Community cards"
+          size="md"
+        />
+      </div>
 
       <ProfileDisclaimers disclosure={disclosure} />
 

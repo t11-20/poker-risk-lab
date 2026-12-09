@@ -203,6 +203,8 @@ export type ComparisonRefusal = (typeof COMPARISON_REFUSALS)[number];
 export interface HandComparison {
   readonly handId: string;
   readonly handNumber: number;
+  /** The viewer’s dealt cards, when recorded. */
+  readonly holeCards: readonly string[] | null;
   readonly board: readonly string[];
   readonly decisions: readonly ComparedDecision[];
 

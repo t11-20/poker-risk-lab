@@ -65,7 +65,10 @@ export const JOURNEYS = [
   {
     key: 'review',
     title: 'Hand review',
-    routes: [{ path: '/review' }, { path: '/legends/hand-review/demo', cards: true }],
+    routes: [
+      { path: '/review' },
+      { path: '/legends/hand-review/demo', cards: true, cardRowNames: ['Your cards', 'Community cards'] },
+    ],
   },
 ];
 
@@ -806,7 +809,16 @@ async function checkRouteAnnouncer(page, label) {
 
 // `rendered` is `ignored !== true`. The Coach outs strip is `display:none` at 1440x900, so its
 // cards have no computed name and are not defects.
-async function auditCards(page, label) {
+async function auditCards(page, label, cardRowNames) {
+  if (cardRowNames !== undefined) {
+    const rows = await page.axFlagsFor('.prl-legend-situation > .prl-card-row');
+    const names = rows.filter(({ ignored }) => !ignored).map(({ name }) => name);
+    if (names.length === cardRowNames.length && names.every((name, index) => name === cardRowNames[index])) {
+      ok(`${label}: card rows are named in reading order`, names.join(', '));
+    } else {
+      bad(`${label}: card rows`, `expected ${cardRowNames.join(', ')}; found ${names.join(', ') || 'none'}`);
+    }
+  }
   const faceDown = await page.axFor('.prl-card--face-down');
   const faceUp = await page.axFor('.prl-card:not(.prl-card--face-down)');
   if (faceDown.length === 0 && faceUp.length === 0) {
@@ -1018,7 +1030,7 @@ async function auditRoute(page, journey, route, baseUrl) {
   }
 
   await checkRouteAnnouncer(page, label);
-  if (route.cards === true) await auditCards(page, label);
+  if (route.cards === true) await auditCards(page, label, route.cardRowNames);
   if (route.interact === true) await actAtTheTable(page, label);
 }
 

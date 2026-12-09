@@ -1638,6 +1638,7 @@ const DECISIONS: readonly ComparedDecision[] = [
 export const HAND_COMPARISON_FIXTURE: HandComparison = {
   handId: 'hand_9f4c2ab7',
   handNumber: 12,
+  holeCards: ['Ah', 'Kh'],
   board: ['Kd', '7h', '2h', 'Ts', '3d'],
   decisions: DECISIONS,
   chipResult: -400,
