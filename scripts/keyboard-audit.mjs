@@ -2566,6 +2566,11 @@ async function auditWrappedSelect(page) {
     if (!initial.missing) await auditLabTopic(page, checked, labId, topic);
 
     await page.goto(`${WEB_ORIGIN}/learn/glossary`);
+    const glossary = await readWrappedSelect(page, glossaryId);
+    if (glossary.missing) {
+      bad('Glossary topic: selected filter', wrappedSelectVerdict(glossary, { value: topic, name: '' }));
+      return;
+    }
     await page.evaluate(`(() => {
       const select = document.querySelector('#glossary-topic');
       select.value = ${JSON.stringify(topic)};
@@ -2700,6 +2705,9 @@ async function main() {
             PORT: portFromOrigin(API_ORIGIN),
             HOST: '127.0.0.1',
             PUBLIC_WEB_ORIGIN: new URL(WEB_ORIGIN).origin,
+            // Every loopback caller shares one address bucket, and this audit alone spends 187 of the
+            // default 300 a minute, so any other local client of this port can push its pages into 429s.
+            RATE_LIMIT_MAX: '3000',
           },
           { dim },
         );
