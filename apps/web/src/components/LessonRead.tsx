@@ -9,6 +9,7 @@ import {
   LESSON_READ_GUEST_NOTE,
   type LessonReadOutcome,
   lessonReadNote,
+  shouldFocusLessonReadStatus,
   submitLessonRead,
 } from '@/lib/lesson-reads.ts';
 import { RECORD_PATH } from '@/lib/record-data.ts';
@@ -45,7 +46,7 @@ function RecordedAt({ iso }: { readonly iso: string }): ReactElement | null {
 export function LessonRead(props: LessonReadProps): ReactElement {
   const { lessonId, lessonTitle, completed } = props;
   const [press, setPress] = useState<Press | null>(null);
-  const [submitted, setOutcome] = useState<LessonReadOutcome>(IDLE);
+  const [submitted, setSubmitted] = useState<LessonReadOutcome>(IDLE);
   const outcome: LessonReadOutcome =
     completed && submitted.state !== 'recorded' ? { state: 'recorded', completedAt: null } : submitted;
 
@@ -65,12 +66,12 @@ export function LessonRead(props: LessonReadProps): ReactElement {
     posted.current.set(press.lessonId, press);
     submissions.current ??= new AbortController();
     const signal = submissions.current.signal;
-    setOutcome({ state: 'pending' });
+    setSubmitted({ state: 'pending' });
     void (async () => {
       const next = await submitLessonRead(press.lessonId, signal);
       if (signal.aborted) return;
-      restoreFocus.current = next.state === 'recorded' && document.activeElement === buttonRef.current;
-      setOutcome(next);
+      restoreFocus.current = shouldFocusLessonReadStatus(next, document.activeElement === buttonRef.current);
+      setSubmitted(next);
     })();
   }, [press]);
 
@@ -108,7 +109,7 @@ export function LessonRead(props: LessonReadProps): ReactElement {
               variant="primary"
               className="prl-learn-titled-btn"
               onClick={() => {
-                if (!working && !done) setPress({ lessonId });
+                if (!working) setPress({ lessonId });
               }}
               aria-disabled={working ? true : undefined}
               aria-busy={working ? true : undefined}

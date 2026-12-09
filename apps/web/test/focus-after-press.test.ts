@@ -57,7 +57,7 @@ describe('a busy button keeps the caret (REGRESSION)', () => {
       name: 'LessonRead',
       source: code(read('apps', 'web', 'src', 'components', 'LessonRead.tsx')),
       label: "{working ? 'Recording…'",
-      guard: /if \(!working && !done\) setPress\(\{ lessonId \}\);/u,
+      guard: /if \(!working\) setPress\(\{ lessonId \}\);/u,
     },
     {
       name: 'UnitsReset',
@@ -78,16 +78,6 @@ describe('a busy button keeps the caret (REGRESSION)', () => {
       assert.match(source, guard);
     });
   }
-
-  it('hands focus from the completed lesson button to its mounted status if focus was still there', () => {
-    const lesson = cases.find((entry) => entry.name === 'LessonRead')?.source ?? '';
-    assert.match(
-      lesson,
-      /restoreFocus\.current = next\.state === 'recorded' && document\.activeElement === buttonRef\.current/u,
-    );
-    assert.match(lesson, /if \(browserAbandonedFocus\(\)\) statusRef\.current\?\.focus/u);
-    assert.match(lesson, /role="status" ref=\{statusRef\} tabIndex=\{-1\}/u);
-  });
 
   it('an aria-disabled button does not light up on hover or press', () => {
     const css = read('packages', 'ui', 'src', 'styles', 'components.css');

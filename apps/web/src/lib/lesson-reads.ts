@@ -20,6 +20,10 @@ export type LessonReadOutcome =
 
 export type LessonReadState = LessonReadOutcome['state'];
 
+export function shouldFocusLessonReadStatus(outcome: LessonReadOutcome, buttonHasFocus: boolean): boolean {
+  return buttonHasFocus && outcome.state === 'recorded';
+}
+
 /** `completed: false` is valid on the wire, and this client never sends it. */
 export const LESSON_READ_BODY: LessonReadRequest = Object.freeze({ completed: true });
 

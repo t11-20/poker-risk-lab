@@ -17,6 +17,7 @@ import {
   VERDICT_SOURCE_NOTE,
   type VerdictSource,
   verdictFor,
+  wasRecorded,
 } from '../src/lib/quiz-attempts.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
@@ -32,6 +33,9 @@ describe('a reply that stored nothing becomes a verdict that says so', () => {
   it('is anonymous when the server did not record it, and live when it did', () => {
     assert.equal(verdictFor({ ...GRADED, recorded: false }).state, 'anonymous');
     assert.equal(verdictFor({ ...GRADED, recorded: true }).state, 'live');
+    assert.equal(wasRecorded(verdictFor({ ...GRADED, recorded: false })), false);
+    assert.equal(wasRecorded(verdictFor({ ...GRADED, recorded: true })), true);
+    assert.equal(wasRecorded({ state: 'unavailable' }), false);
   });
 
   it('keeps the server’s own comparison in both, because both were graded by the server', () => {
@@ -106,16 +110,14 @@ describe('the panel is wired to the state rather than to "the call succeeded"', 
     // `=== 'live'` now means "graded AND recorded", so each such test would drop a signed-out learner
     // onto the browser's own figures.
     const runner = readFileSync(join(SRC, 'components', 'QuizRunner.tsx'), 'utf8');
-    const questionRendering =
-      runner
-        .split('export function QuizRunner')[0]
-        ?.replace(/\/\*[\s\S]*?\*\//gu, '')
-        .split('\n')
-        .filter((line) => !/^\s*(?:\*|\/\/|\/\*)/u.test(line))
-        .join('\n') ?? '';
-    assert.match(questionRendering, /gradedAnswer\(/u, 'the question reads the grading through the helper');
+    const prose = runner
+      .replace(/\/\*[\s\S]*?\*\//gu, '')
+      .split('\n')
+      .filter((line) => !/^\s*(?:\*|\/\/|\/\*)/u.test(line))
+      .join('\n');
+    assert.match(prose, /gradedAnswer\(/u, 'the question reads the grading through the helper');
     assert.doesNotMatch(
-      questionRendering,
+      prose,
       /state\s*===\s*'live'/u,
       'read the grading with `gradedAnswer`: `state === "live"` is now "recorded", not "graded"',
     );

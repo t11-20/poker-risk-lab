@@ -52,6 +52,7 @@ import {
   resolvedVerdict,
   submitQuizAttempt,
   VERDICT_SOURCE_NOTE,
+  wasRecorded,
 } from '@/lib/quiz-attempts.ts';
 import { parseQuizPlace, searchWithQuizPlace } from '@/lib/quiz-place.ts';
 import { quizAnswerLabel, quizBandWords, withinTolerance } from '@/lib/quiz-tolerance.ts';
@@ -217,7 +218,6 @@ export function MultipleChoice(props: {
           {!answered ? 'Check answer' : selected === chosen ? 'Check again' : 'Check this answer'}
         </Button>
       </div>
-      {/* Mounted empty on first render so it is announced. `role="status"` makes it atomic. */}
       <QuizVerdictStatus verdict={verdict} resolved={resolved} />
     </div>
   );
@@ -612,7 +612,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
       const verdict = await submitQuizAttempt(quiz.id, body, signal);
       if (signal.aborted) return;
       // An earlier submission still counts on the record even when the question shows a newer answer.
-      if (verdict.state === 'live') setHasRecordedAttempt(true);
+      if (wasRecorded(verdict)) setHasRecordedAttempt(true);
       if (!isLatestPosted(posted.current, questionId, answerSent)) return;
       setVerdicts((current) => new Map(current).set(questionId, verdict));
     })();
@@ -634,9 +634,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
           <CardText text={quiz.reviewAdvice} />
         </p>
         <p className="prl-note">
-          {hasRecordedAttempt
-            ? 'At least one answer from this quiz was recorded.'
-            : 'No answers from this quiz have been confirmed as recorded.'}{' '}
+          {hasRecordedAttempt ? 'At least one answer from this quiz was recorded. ' : null}
           See how many different questions you’ve answered on <Link href={RECORD_PATH}>your record</Link>.
           This quiz has no overall score.
         </p>
