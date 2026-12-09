@@ -364,3 +364,11 @@
     padding-inline: 12px;
   }
 }
+
+/* A figure may put its label and value on separate lines rather than hold the glance open sideways. */
+@media (width < 10em) {
+  .prl-spot-editor__glance-figure,
+  .prl-spot-editor__glance-state {
+    white-space: normal;
+  }
+}

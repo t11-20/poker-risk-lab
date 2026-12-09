@@ -1398,3 +1398,10 @@
     border: 1px solid GrayText;
   }
 }
+
+/* At 300% text the felt keeps its 200% physical inset; otherwise the word "hand" has under 90px. */
+@media (width < 10em) {
+  .prl-play__idle {
+    padding-inline: 80px;
+  }
+}
