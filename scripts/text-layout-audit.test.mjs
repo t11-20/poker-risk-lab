@@ -6,6 +6,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -61,6 +62,7 @@ import {
   sweepPasses,
   THEMES,
   WIDTHS,
+  withHeaderSession,
 } from './text-layout-audit.mjs';
 
 describe('header checks', () => {
@@ -88,6 +90,29 @@ describe('header checks', () => {
       ['/lab/spots/edit?from=fl-same-cards-under-the-gun'],
     );
     assert.deepEqual(headerCellsFor(['/terms']), { included: [], skipped: full.included });
+  });
+
+  it('reports a hydrated load with no fixture reply even if another load had two', async () => {
+    const events = new EventEmitter();
+    const page = {
+      on(event, handler) {
+        events.on(event, handler);
+        return () => events.off(event, handler);
+      },
+      send: () => Promise.resolve(),
+    };
+    const failures = [];
+    const baseUrl = 'http://localhost:3910';
+    const first = await withHeaderSession(page, { baseUrl, label: 'first load' }, failures, () => {
+      for (const requestId of ['one', 'two']) events.emit('Fetch.requestPaused', { requestId });
+      return [];
+    });
+    assert.equal(first.sessionRequests, 2);
+    assert.deepEqual(failures, []);
+    const second = await withHeaderSession(page, { baseUrl, label: 'second load' }, failures, () => []);
+    assert.equal(second.sessionRequests, 0);
+    assert.deepEqual(failures, ['header: second load: session fixture fulfilled no session requests']);
+    assert.equal(events.listenerCount('Fetch.requestPaused'), 0);
   });
 
   it('judges a sticky viewport by the header position and its full clearance', () => {

@@ -2711,8 +2711,8 @@ async function headerResizeControl(page, cell, withoutScripts) {
   return { caught: !sameHeaderGeometry(withoutScripts.at(-1), geometry), geometry };
 }
 
-async function withSignedOutHeader(page, baseUrl, failures, run) {
-  // The gate can run without an API, but a failed session read changes the header's controls.
+export async function withHeaderSession(page, { baseUrl, label }, failures, run) {
+  // Each hydrated load needs its own fixture because a failed session read also clears aria-busy.
   const response = { user: null, csrfToken: null, oidcEnabled: false, protocolVersion: PROTOCOL_VERSION };
   let fulfilled = 0;
   const replies = [];
@@ -2728,19 +2728,21 @@ async function withSignedOutHeader(page, baseUrl, failures, run) {
         .then(() => {
           fulfilled += 1;
         })
-        .catch((error) => failures.push(`header session fixture could not reply: ${String(error)}`)),
+        .catch((error) =>
+          failures.push(`header: ${label}: session fixture could not reply: ${String(error)}`),
+        ),
     );
   });
   try {
     await page.send('Fetch.enable', {
       patterns: [{ urlPattern: new URL(API_PATHS.session(), baseUrl).href }],
     });
-    const result = await run();
+    const samples = await run();
     await Promise.all(replies);
-    if (result.checked > 0 && fulfilled === 0) {
-      failures.push('header session fixture fulfilled no session requests');
+    if (fulfilled === 0) {
+      failures.push(`header: ${label}: session fixture fulfilled no session requests`);
     }
-    return { ...result, sessionRequests: fulfilled };
+    return { samples, sessionRequests: fulfilled };
   } finally {
     stop();
     await page.send('Fetch.disable');
@@ -2764,6 +2766,7 @@ async function auditHeaders(page, options, failures, controlResults) {
       failures.push(`negative control "${id}" was NOT caught: ${where}: ${JSON.stringify(result.geometry)}`);
   };
 
+  let sessionRequests = 0;
   for (const cell of included) {
     const where = `${cell.route}, ${textSizeLabel(cell.scale)}`;
     const withoutScripts = await sampleHeaderCell(page, options, cell, false);
@@ -2773,7 +2776,11 @@ async function auditHeaders(page, options, failures, controlResults) {
     if (options.selfTest && cell.stickyControl) {
       recordControl('sticky header', cell, where, await stickyHeaderControl(page, cell));
     }
-    const withScripts = await sampleHeaderCell(page, options, cell, true);
+    const hydrated = await withHeaderSession(page, { baseUrl: options.baseUrl, label: where }, failures, () =>
+      sampleHeaderCell(page, options, cell, true),
+    );
+    sessionRequests += hydrated.sessionRequests;
+    const withScripts = hydrated.samples;
     for (const [index, viewport] of cell.viewports.entries()) {
       const label = `${where}, ${headerViewportLabel(viewport)}`;
       for (const [mode, geometry] of [
@@ -2802,7 +2809,7 @@ async function auditHeaders(page, options, failures, controlResults) {
     }
     console.log(`  checked header: ${where} (${cell.viewports.map(headerViewportLabel).join(', ')})`);
   }
-  return { checked: included.length, skipped: skipped.length };
+  return { checked: included.length, skipped: skipped.length, sessionRequests };
 }
 
 function printControl(result, failures) {
@@ -2972,9 +2979,7 @@ async function main() {
           await sweepPass(page, options.baseUrl, origins, pass, tallies[k], findings, failures, suppressed);
         }
       }
-      headerCells = await withSignedOutHeader(page, options.baseUrl, failures, () =>
-        auditHeaders(page, options, failures, controlResults),
-      );
+      headerCells = await auditHeaders(page, options, failures, controlResults);
     });
   } catch (error) {
     failures.push(
