@@ -30,7 +30,8 @@ const wrappedBudgetNav = read(
 const editor = read('../src/styles/spot-editor.css', '(min-width: 20em)');
 const editorRoot = ':root:has(.prl-spot-editor__glance)';
 const longBalance = ':root:has(.prl-shell__header[data-long-balance])';
-const offlineUnits = ':root:has(.prl-shell__header .prl-shell__units > span.prl-units__value)';
+const offlineUnits =
+  ':root:has(.prl-shell__header .prl-shell__units):not(:has(.prl-shell__header .prl-units__toggle))';
 
 /** The root tokens with rem resolved against `root` px, so a length comes out in px. */
 function tokensAt(root: number, bar: string, selector: string): Map<string, string> {
@@ -153,19 +154,20 @@ describe('scroll padding follows the sticky header at large text sizes', () => {
     );
   });
 
-  it('reserves no disclosure control or row when the units readout is offline', () => {
+  it('reserves the offline label lines without allocating space for a toggle', () => {
     const rules = declarationsOf(narrowNav, offlineUnits);
     assert.equal(rules.get('--prl-disclosure-control-w'), '0px');
-    assert.equal(rules.get('--prl-disclosure-row-h'), '0px');
-    for (const [width, menuWrap, height] of [
-      [320, 1, 192.5],
-      [360, 0, 128.5],
+    for (const [root, width, menuWrap, labelWrap, height] of [
+      [40, 320, 1, 0, 189.25],
+      [40, 360, 0, 0, 125.25],
+      [48, 320, 1, 1, 268.4],
+      [48, 360, 1, 0, 217.7],
     ] as const) {
-      const at = viewportLengths(40, compactBudgetNav, { width, small: 900 }, offlineUnits);
+      const at = viewportLengths(root, compactBudgetNav, { width, small: 1100 }, offlineUnits);
       assert.equal(evaluateCss('var(--prl-disclosure-w)', at), evaluateCss('var(--prl-balance-w)', at));
       assert.equal(evaluateCss('var(--prl-menu-wrap)', at), menuWrap);
-      assert.equal(evaluateCss('var(--prl-disclosure-wrap)', at), 0);
-      assert.equal(evaluateCss('var(--prl-pillbar-h)', at), height);
+      assert.equal(evaluateCss('var(--prl-disclosure-wrap)', at), labelWrap);
+      assert.equal(evaluateCss('var(--prl-pillbar-h)', at).toFixed(2), height.toFixed(2));
     }
   });
 

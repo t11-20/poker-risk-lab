@@ -81,15 +81,36 @@ describe('header checks', () => {
 
   it('reports every omitted cell, even when no header route was requested', () => {
     const full = headerCellsFor(null);
-    assert.equal(full.included.length, 4);
+    assert.equal(full.included.length, 5);
     assert.deepEqual(full.skipped, []);
     const learn = headerCellsFor(['/learn']);
-    assert.equal(learn.included.length, 3);
+    assert.equal(learn.included.length, 4);
     assert.deepEqual(
       learn.skipped.map(({ route }) => route),
       ['/lab/spots/edit?from=fl-same-cards-under-the-gun'],
     );
     assert.deepEqual(headerCellsFor(['/terms']), { included: [], skipped: full.included });
+  });
+
+  it('measures the offline units at 300% text where the label wraps and where it fits', () => {
+    const { included } = headerCellsFor(['/learn']);
+    assert.deepEqual(
+      included.filter(({ offline }) => offline),
+      [
+        {
+          route: '/learn',
+          scale: 3,
+          offline: true,
+          viewports: [
+            { width: 320, height: 1100, sticky: true },
+            { width: 360, height: 1100, sticky: true },
+          ],
+        },
+      ],
+    );
+    assert.deepEqual(headerViolations(stickyGeometry, { scale: 1, offline: true }, stickyViewport), [
+      'the units readout did not go offline',
+    ]);
   });
 
   it('reports a hydrated load with no fixture reply even if another load had two', async () => {

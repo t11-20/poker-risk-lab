@@ -45,10 +45,12 @@
     --prl-disclosure-row-h: calc(var(--prl-pill-h) + var(--prl-disclosure-gap));
   }
 
-  /* The offline readout is a span, not the record link, and has no disclosure control. */
-  :root:has(.prl-shell__header .prl-shell__units > span.prl-units__value) {
+  /* Without a disclosure toggle, a wrapped readout needs a second line of label text. */
+  :root:has(.prl-shell__header .prl-shell__units):not(:has(.prl-shell__header .prl-units__toggle)) {
+    --prl-offline-line-h: calc(var(--prl-type-label) * var(--prl-leading-snug));
+    --prl-balance-h: max(var(--prl-pill-h), calc(var(--prl-offline-line-h) + 2px));
     --prl-disclosure-control-w: 0px;
-    --prl-disclosure-row-h: 0px;
+    --prl-disclosure-row-h: var(--prl-offline-line-h);
   }
 
   :root:has(.prl-shell__header[data-long-balance]) {

@@ -1592,8 +1592,8 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     ${LARGE_TEXT_PHONE_CELLS} with hyphenation off, the ones clean there today. Any of the three
     flags replaces both passes with exactly the matrix it names, at one text size.
     A play decision or sampled replay sweep also checks the computed Coach corners at 1440px.
-    Every run also measures four header cells at their own viewports and text sizes, scripts off
-    and hydrated; only --routes narrows them.
+    Header cells compare signed-out geometry with scripts off and hydrated, and check the hydrated
+    offline header after a failed session read. Only --routes narrows them.
 
   Reporting
     --headful             run Chrome with a window, to watch it
@@ -2541,6 +2541,15 @@ const HEADER_CELLS = [
   },
   {
     route: '/learn',
+    scale: 3,
+    offline: true,
+    viewports: [
+      { width: 320, height: 1100, sticky: true },
+      { width: 360, height: 1100, sticky: true },
+    ],
+  },
+  {
+    route: '/learn',
     scale: 2.5,
     viewports: [
       { width: 414, height: 896, sticky: true },
@@ -2588,6 +2597,7 @@ async function headerGeometry(page) {
       position: style.position,
       glanceBottom: glance?.bottom ?? null,
       scrollPadding: Number.parseFloat(root.scrollPaddingBlockStart),
+      unitsOffline: header.querySelector('.prl-shell__units')?.querySelector('.prl-units__toggle') === null,
     };
   })()`);
 }
@@ -2601,6 +2611,7 @@ export function headerViolations(geometry, cell, viewport) {
     violations.push('did not reach the requested viewport and text size');
   }
   if (headerHeight <= 0 || scrollY < 1000) violations.push('did not scroll past the header');
+  if (cell.offline && !geometry.unitsOffline) violations.push('the units readout did not go offline');
   if (viewport.sticky ? Math.abs(headerTop) > HEADER_CLEARANCE_TOLERANCE : headerTop + headerHeight > 0) {
     violations.push(viewport.sticky ? 'header did not stick' : 'header still visible');
   }
@@ -2635,6 +2646,8 @@ async function waitForHeaderHydration(page) {
 }
 
 const headerViewportLabel = ({ width, height }) => `${String(width)}x${String(height)}`;
+const headerCellLabel = ({ route, scale, offline }) =>
+  `${route}, ${textSizeLabel(scale)}${offline ? ', offline' : ''}`;
 
 async function sampleHeaderCell(page, options, cell, scripts) {
   await page.setTextScale(cell.scale);
@@ -2711,9 +2724,11 @@ async function headerResizeControl(page, cell, withoutScripts) {
   return { caught: !sameHeaderGeometry(withoutScripts.at(-1), geometry), geometry };
 }
 
-export async function withHeaderSession(page, { baseUrl, label }, failures, run) {
+export async function withHeaderSession(page, { baseUrl, label, offline }, failures, run) {
   // Each hydrated load needs its own fixture because a failed session read also clears aria-busy.
-  const response = { user: null, csrfToken: null, oidcEnabled: false, protocolVersion: PROTOCOL_VERSION };
+  const response = offline
+    ? {}
+    : { user: null, csrfToken: null, oidcEnabled: false, protocolVersion: PROTOCOL_VERSION };
   let fulfilled = 0;
   const replies = [];
   const stop = page.on('Fetch.requestPaused', ({ requestId }) => {
@@ -2721,7 +2736,7 @@ export async function withHeaderSession(page, { baseUrl, label }, failures, run)
       page
         .send('Fetch.fulfillRequest', {
           requestId,
-          responseCode: 200,
+          responseCode: offline ? 503 : 200,
           responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
           body: Buffer.from(JSON.stringify(response)).toString('base64'),
         })
@@ -2753,11 +2768,7 @@ async function auditHeaders(page, options, failures, controlResults) {
   const { included, skipped } = headerCellsFor(options.routes);
   for (const cell of skipped) {
     const viewports = cell.viewports.map(headerViewportLabel).join(', ');
-    console.log(
-      yellow(
-        `  SKIP header cell: ${cell.route} (${viewports}, ${textSizeLabel(cell.scale)}) omitted by --routes`,
-      ),
-    );
+    console.log(yellow(`  SKIP header cell: ${headerCellLabel(cell)} (${viewports}) omitted by --routes`));
   }
   const recordControl = (id, cell, where, result) => {
     controlResults.push({ id, route: cell.route, scale: cell.scale, ...result });
@@ -2768,31 +2779,34 @@ async function auditHeaders(page, options, failures, controlResults) {
 
   let sessionRequests = 0;
   for (const cell of included) {
-    const where = `${cell.route}, ${textSizeLabel(cell.scale)}`;
-    const withoutScripts = await sampleHeaderCell(page, options, cell, false);
+    const where = headerCellLabel(cell);
+    const withoutScripts = cell.offline ? null : await sampleHeaderCell(page, options, cell, false);
     if (options.selfTest && cell.releaseControl) {
       recordControl('released header', cell, where, await releasedHeaderControl(page, cell));
     }
     if (options.selfTest && cell.stickyControl) {
       recordControl('sticky header', cell, where, await stickyHeaderControl(page, cell));
     }
-    const hydrated = await withHeaderSession(page, { baseUrl: options.baseUrl, label: where }, failures, () =>
-      sampleHeaderCell(page, options, cell, true),
+    const hydrated = await withHeaderSession(
+      page,
+      { baseUrl: options.baseUrl, label: where, offline: cell.offline },
+      failures,
+      () => sampleHeaderCell(page, options, cell, true),
     );
     sessionRequests += hydrated.sessionRequests;
     const withScripts = hydrated.samples;
+    const samples = [['hydrated', withScripts]];
+    if (withoutScripts !== null) samples.unshift(['scripts disabled', withoutScripts]);
     for (const [index, viewport] of cell.viewports.entries()) {
       const label = `${where}, ${headerViewportLabel(viewport)}`;
-      for (const [mode, geometry] of [
-        ['scripts disabled', withoutScripts[index]],
-        ['hydrated', withScripts[index]],
-      ]) {
+      for (const [mode, geometries] of samples) {
+        const geometry = geometries[index];
         const problems = headerViolations(geometry, cell, viewport);
         if (problems.length > 0) {
           failures.push(`header: ${label}, ${mode}: ${problems.join(', ')}. ${JSON.stringify(geometry)}`);
         }
       }
-      if (!sameHeaderGeometry(withoutScripts[index], withScripts[index])) {
+      if (withoutScripts !== null && !sameHeaderGeometry(withoutScripts[index], withScripts[index])) {
         failures.push(
           `header: ${label}: hydration or resize changed header geometry. ` +
             JSON.stringify({ withoutScripts: withoutScripts[index], withScripts: withScripts[index] }),
