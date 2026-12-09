@@ -376,6 +376,7 @@
   display: inline-flex;
   align-items: center;
   min-block-size: var(--prl-target-min);
+  max-inline-size: 100%;
 }
 
 /* Responsive. Two columns at 600px and more at 900px, per design system section 10. */

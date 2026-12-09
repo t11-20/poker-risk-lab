@@ -12,6 +12,7 @@ it('shares the four Home card rows at desktop widths and keeps the links touch-s
   assert.equal(ruleValue(narrow, '.prl-home__way', 'grid-template-rows'), undefined);
   for (const layout of [narrow, wide]) {
     assert.equal(ruleValue(layout, '.prl-home__way-link a', 'min-block-size'), 'var(--prl-target-min)');
+    assert.equal(ruleValue(layout, '.prl-home__way-link a', 'max-inline-size'), '100%');
   }
 });
 
