@@ -15,9 +15,8 @@
  * and `header-padding` (anchors reserve too little space for a sticky header). The page only measures.
  * `findTextDefects()` judges in Node, so tests can feed it the collapsed row's real numbers.
  *
- * Negative controls run on every invocation (`--controls-only` runs only them), except
- * `age-gate-overlap`, which runs only when the gated question is part of the run. Each injects CSS
- * that re-creates one defect shape and must be caught.
+ * Negative controls re-create defects in a real page. The age-gate and header controls follow the
+ * routes in the run. `--controls-only` skips the painted-text sweep.
  *
  * `/age-check` on the server `--start` brings up is the gate left unset. The question, the refusal
  * and a misread setting are served by two more processes, because the page has no `?state=` fixture
@@ -32,6 +31,8 @@ import { fileURLToPath } from 'node:url';
 import { LEARN_LESSONS } from '../apps/web/src/fixtures/learn-lessons.ts';
 import { LEGEND_PROFILE_FIXTURES } from '../apps/web/src/fixtures/legends.ts';
 import { LAB_SCENARIOS } from '../apps/web/src/fixtures/scenarios.ts';
+import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
+import { PROTOCOL_VERSION } from '../packages/contracts/src/api-types.ts';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { nextPaintFrame, PAINT_SAMPLE, waitForSettledPaint } from './page-settle.mjs';
@@ -1606,7 +1607,7 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     --text-scale <n>      the reader's text size, as Chrome's own setting: 2 is 32px text
                           (1 to 3 in sixteenths, so the sizes Chrome takes stay whole; default 1)
     --no-self-test        skip the injected negative controls (they are the gate's own proof)
-    --controls-only       run ONLY the negative controls and stop
+    --controls-only       run the controls and header checks without the painted-text sweep
 
   Passes
     Unless --widths, --themes or --text-scale is given, the matrix above runs at 100%
@@ -1618,6 +1619,8 @@ ${bold('pnpm run test:layout')} — the PAINTED TEXT of this app, in real Chrome
     on every painted-text route, bundled Lab scenario, lesson and Legends profile, plus comparison,
     the record page with no API, the hand-review chooser, and the sample replay.
     A play decision or sampled replay sweep also checks the computed Coach corners at 1440px.
+    Header cells compare signed-out geometry with scripts off and hydrated, and check the hydrated
+    offline header after a failed session read. Only --routes narrows them.
 
   Reporting
     --headful             run Chrome with a window, to watch it
@@ -2037,11 +2040,15 @@ export class Page {
   #socket;
   #nextId = 1;
   #replies = new DevtoolsReplies();
+  #events = new EventTarget();
 
   constructor(socket) {
     this.#socket = socket;
     socket.addEventListener('message', (event) => {
       const message = JSON.parse(String(event.data));
+      if (message.method !== undefined) {
+        this.#events.dispatchEvent(new CustomEvent(message.method, { detail: message.params }));
+      }
       this.#replies.settle(message);
     });
     socket.addEventListener('close', () => this.#replies.fail(new Error('the DevTools socket closed')));
@@ -2081,14 +2088,20 @@ export class Page {
     return result.result.value;
   }
 
+  on(method, handler) {
+    const listener = (event) => handler(event.detail);
+    this.#events.addEventListener(method, listener);
+    return () => this.#events.removeEventListener(method, listener);
+  }
+
   /**
    * A device-metrics override, not a window resize. A resized headless window does not reliably move
    * media and container queries.
    */
-  async setWidth(width) {
+  async setWidth(width, height = VIEWPORT_HEIGHT) {
     await this.send('Emulation.setDeviceMetricsOverride', {
       width,
-      height: VIEWPORT_HEIGHT,
+      height,
       deviceScaleFactor: 1,
       mobile: false,
     });
@@ -2565,90 +2578,311 @@ async function sweepBlock(page, baseUrl, origins, label, block, tally, findings,
     );
   }
 }
-
-const RELEASED_HEADER_CELLS = [
-  { route: '/learn', width: 360, height: 640, spotGlance: false },
-  { route: '/lab/spots/edit?from=fl-same-cards-under-the-gun', width: 1440, height: 700, spotGlance: true },
+const HEADER_CELLS = [
+  {
+    route: '/learn',
+    scale: 3,
+    releaseControl: true,
+    stickyControl: true,
+    resizeControl: true,
+    viewports: [
+      { width: 360, height: 640, sticky: false },
+      { width: 360, height: 1280, sticky: true },
+      { width: 360, height: 640, sticky: false },
+    ],
+  },
+  {
+    route: '/lab/spots/edit?from=fl-same-cards-under-the-gun',
+    scale: 3,
+    spotGlance: true,
+    releaseControl: true,
+    viewports: [{ width: 1440, height: 700, sticky: false }],
+  },
+  {
+    route: '/learn',
+    scale: 3,
+    offline: true,
+    viewports: [
+      { width: 320, height: 1100, sticky: true },
+      { width: 360, height: 1100, sticky: true },
+    ],
+  },
+  {
+    route: '/learn',
+    scale: 2.5,
+    viewports: [
+      { width: 414, height: 896, sticky: true },
+      { width: 390, height: 844, sticky: true },
+      { width: 414, height: 400, sticky: false },
+    ],
+  },
+  {
+    route: '/learn',
+    scale: 1,
+    viewports: [
+      { width: 740, height: 280, sticky: true },
+      { width: 640, height: 240, sticky: true },
+      { width: 640, height: 230, sticky: false },
+      { width: 640, height: 231, sticky: true },
+    ],
+  },
 ];
 
-async function releasedHeaderGeometry(page) {
+export function headerCellsFor(routes) {
+  const included = [];
+  const skipped = [];
+  for (const cell of HEADER_CELLS) {
+    (routes === null || routes.includes(cell.route) ? included : skipped).push(cell);
+  }
+  return { included, skipped };
+}
+
+async function headerGeometry(page) {
   return await page.evaluate(`(() => {
     scrollTo({ top: 2400, behavior: 'instant' });
     const root = getComputedStyle(document.documentElement);
-    const header = document.querySelector('.prl-shell__header')?.getBoundingClientRect();
+    const header = document.querySelector('.prl-shell__header');
+    const box = header.getBoundingClientRect();
+    const style = getComputedStyle(header);
     const glance = document.querySelector('.prl-spot-editor__glance')?.getBoundingClientRect();
     return {
-      headerHeight: header?.height ?? null,
-      headerBottom: header?.bottom ?? null,
-      glanceBottom: glance?.bottom ?? null,
-      scrollPadding: Number.parseFloat(root.scrollPaddingBlockStart),
+      width: innerWidth,
+      height: innerHeight,
       gap: Number.parseFloat(root.fontSize),
       scrollY,
+      headerHeight: box.height,
+      headerTop: box.top,
+      headerInset: Number.parseFloat(style.insetBlockStart),
+      position: style.position,
+      glanceBottom: glance?.bottom ?? null,
+      scrollPadding: Number.parseFloat(root.scrollPaddingBlockStart),
+      unitsOffline: header.querySelector('.prl-shell__units')?.querySelector('.prl-units__toggle') === null,
     };
   })()`);
 }
 
-function releasedHeaderViolations(geometry, cell) {
-  const { headerHeight, headerBottom, glanceBottom, scrollPadding, gap, scrollY } = geometry;
+const HEADER_CLEARANCE_TOLERANCE = 0.25;
+
+export function headerViolations(geometry, cell, viewport) {
+  const { width, height, headerHeight, headerTop, glanceBottom, scrollPadding, gap, scrollY } = geometry;
   const violations = [];
-  if (!(gap === 48 && headerHeight > cell.height / 4 && scrollY >= 1000)) {
-    violations.push('did not reach the oversized header at 300% text');
+  if (width !== viewport.width || height !== viewport.height || gap !== fontSizesFor(cell.scale).standard) {
+    violations.push('did not reach the requested viewport and text size');
   }
-  if (!(headerBottom !== null && headerBottom <= 0)) violations.push('header still visible');
-  if (scrollPadding !== gap) violations.push('scroll padding differs from the 1rem gap');
+  if (headerHeight <= 0 || scrollY < 1000) violations.push('did not scroll past the header');
+  if (cell.offline && !geometry.unitsOffline) violations.push('the units readout did not go offline');
+  if (viewport.sticky ? Math.abs(headerTop) > HEADER_CLEARANCE_TOLERANCE : headerTop + headerHeight > 0) {
+    violations.push(viewport.sticky ? 'header did not stick' : 'header still visible');
+  }
+  const expectedPadding = gap + (viewport.sticky ? headerHeight : 0);
+  if (!(Math.abs(scrollPadding - expectedPadding) <= HEADER_CLEARANCE_TOLERANCE)) {
+    violations.push('scroll padding differs from the sticky clearance');
+  }
   if (cell.spotGlance && !(glanceBottom !== null && glanceBottom <= 0)) {
     violations.push('spot glance missing or still visible');
   }
   return violations;
 }
 
-/* With scripts disabled, the released header and glance must give back their scroll clearance. */
-async function auditReleasedHeaders(page, options, failures) {
-  for (const cell of RELEASED_HEADER_CELLS) {
-    if (options.routes !== null && !options.routes.includes(cell.route)) continue;
-    const where = `${cell.route}, ${cell.width}x${cell.height}, 300% text, scripts disabled`;
-    await page.setTextScale(3);
-    await page.send('Emulation.setDeviceMetricsOverride', {
-      width: cell.width,
-      height: cell.height,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
-    await page.send('Emulation.setScriptExecutionDisabled', { value: true });
-    try {
-      await page.goto(`${options.baseUrl}${cell.route}`, { settled: false });
-      const geometry = await releasedHeaderGeometry(page);
-      const violations = releasedHeaderViolations(geometry, cell);
-      if (violations.length === 0) console.log(green(`  ok    released header: ${where}`));
-      else failures.push(`released header: ${where}: ${violations.join(', ')}. ${JSON.stringify(geometry)}`);
+export function sameHeaderGeometry(before, after) {
+  return (
+    before.position === after.position &&
+    ['headerHeight', 'headerInset', 'headerTop', 'scrollPadding'].every(
+      (key) => Math.abs(before[key] - after[key]) <= HEADER_CLEARANCE_TOLERANCE,
+    )
+  );
+}
 
-      if (options.selfTest) {
-        await injectSheet(
-          page,
-          '.prl-shell__header { inset-block-start: 0 !important; } ' +
-            ':root { scroll-padding-block-start: 400px !important; } ' +
-            /* The strip is about 900px above the viewport here. Ending its transition keeps the first
-               measurement from still being zero. */
-            '.prl-spot-editor__glance { animation: none !important; transition: none !important; ' +
-            'transform: translateY(1200px) !important; }',
-          { settled: false },
-        );
-        const brokenGeometry = await releasedHeaderGeometry(page);
-        const broken = releasedHeaderViolations(brokenGeometry, cell);
-        const wanted = ['header still visible', 'scroll padding differs from the 1rem gap'];
-        if (cell.spotGlance) wanted.push('spot glance missing or still visible');
-        if (wanted.every((problem) => broken.includes(problem))) {
-          console.log(green(`  CAUGHT released header control: ${where}`));
-        } else
-          failures.push(
-            `negative control "released header" was NOT caught: ${where}: ${broken.join(', ')}. ` +
-              JSON.stringify(brokenGeometry),
-          );
-      }
-    } finally {
-      await page.send('Emulation.setScriptExecutionDisabled', { value: false });
-    }
+async function waitForHeaderHydration(page) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const ready = await page.evaluate(
+      "document.querySelector('.prl-shell__units-scope')?.hasAttribute('aria-busy') === false",
+    );
+    if (ready) return;
+    await delay(50);
   }
+  throw new Error('the site header did not finish its first session read');
+}
+
+const headerViewportLabel = ({ width, height }) => `${String(width)}x${String(height)}`;
+const headerCellLabel = ({ route, scale, offline }) =>
+  `${route}, ${textSizeLabel(scale)}${offline ? ', offline' : ''}`;
+
+async function sampleHeaderCell(page, options, cell, scripts) {
+  await page.setTextScale(cell.scale);
+  const initial = cell.viewports[0];
+  await page.setWidth(initial.width, initial.height);
+  await page.send('Emulation.setScriptExecutionDisabled', { value: !scripts });
+  try {
+    await page.goto(`${options.baseUrl}${cell.route}`, { settled: scripts });
+    if (scripts) await waitForHeaderHydration(page);
+    const samples = [];
+    for (const [index, viewport] of cell.viewports.entries()) {
+      if (index > 0) await page.setWidth(viewport.width, viewport.height);
+      if (scripts) await page.waitUntilPainted(viewport.width);
+      samples.push(await headerGeometry(page));
+    }
+    return samples;
+  } finally {
+    await page.send('Emulation.setScriptExecutionDisabled', { value: false });
+  }
+}
+
+async function releasedHeaderControl(page, cell) {
+  await injectSheet(
+    page,
+    '.prl-shell__header { inset-block-start: 0 !important; } ' +
+      ':root { scroll-padding-block-start: 400px !important; } ' +
+      /* Moving the strip down brings it back into view after the test scrolls. */
+      '.prl-spot-editor__glance { animation: none !important; transition: none !important; ' +
+      'transform: translateY(1200px) !important; }',
+    { settled: false },
+  );
+  const geometry = await headerGeometry(page);
+  const problems = headerViolations(geometry, cell, cell.viewports.at(-1));
+  const wanted = ['header still visible', 'scroll padding differs from the sticky clearance'];
+  if (cell.spotGlance) wanted.push('spot glance missing or still visible');
+  return { caught: wanted.every((problem) => problems.includes(problem)), geometry };
+}
+
+async function stickyHeaderControl(page, cell) {
+  const viewport = cell.viewports.find((one) => one.sticky);
+  await page.setWidth(viewport.width, viewport.height);
+  await injectSheet(
+    page,
+    '.prl-shell__header { inset-block-start: -2000px !important; } ' +
+      ':root { scroll-padding-block-start: 1px !important; }',
+    { settled: false },
+  );
+  const geometry = await headerGeometry(page);
+  const problems = headerViolations(geometry, cell, viewport);
+  const wanted = ['header did not stick', 'scroll padding differs from the sticky clearance'];
+  return { caught: wanted.every((problem) => problems.includes(problem)), geometry };
+}
+
+async function headerResizeControl(page, cell, withoutScripts) {
+  const viewport = cell.viewports.at(-1);
+  const tall = cell.viewports.find((one) => one.sticky);
+  await page.setWidth(tall.width, tall.height);
+  await page.waitUntilPainted(tall.width);
+  await injectSheet(
+    page,
+    '.prl-shell__header[data-layout-audit-sticky] { inset-block-start: 0 !important; }',
+  );
+  // Media-query ems follow the reader's text size, so the midpoint between the cell's heights needs it.
+  const queryEm = (viewport.height + tall.height) / 2 / fontSizesFor(cell.scale).standard;
+  const mediaQuery = `(max-height: ${String(queryEm)}em)`;
+  await page.evaluate(`(() => {
+    const query = matchMedia(${JSON.stringify(mediaQuery)});
+    const header = document.querySelector('.prl-shell__header');
+    query.addEventListener('change', () => header.toggleAttribute('data-layout-audit-sticky', query.matches));
+  })()`);
+  await page.setWidth(viewport.width, viewport.height);
+  await page.waitUntilPainted(viewport.width);
+  const geometry = await headerGeometry(page);
+  return { caught: !sameHeaderGeometry(withoutScripts.at(-1), geometry), geometry };
+}
+
+export async function withHeaderSession(page, { baseUrl, label, offline }, failures, run) {
+  // Each hydrated load needs its own fixture because a failed session read also clears aria-busy.
+  const response = offline
+    ? {}
+    : { user: null, csrfToken: null, oidcEnabled: false, protocolVersion: PROTOCOL_VERSION };
+  let fulfilled = 0;
+  const replies = [];
+  const stop = page.on('Fetch.requestPaused', ({ requestId }) => {
+    replies.push(
+      page
+        .send('Fetch.fulfillRequest', {
+          requestId,
+          responseCode: offline ? 503 : 200,
+          responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+          body: Buffer.from(JSON.stringify(response)).toString('base64'),
+        })
+        .then(() => {
+          fulfilled += 1;
+        })
+        .catch((error) =>
+          failures.push(`header: ${label}: session fixture could not reply: ${String(error)}`),
+        ),
+    );
+  });
+  try {
+    await page.send('Fetch.enable', {
+      patterns: [{ urlPattern: new URL(API_PATHS.session(), baseUrl).href }],
+    });
+    const samples = await run();
+    await Promise.all(replies);
+    if (fulfilled === 0) {
+      failures.push(`header: ${label}: session fixture fulfilled no session requests`);
+    }
+    return { samples, sessionRequests: fulfilled };
+  } finally {
+    stop();
+    await page.send('Fetch.disable');
+  }
+}
+
+async function auditHeaders(page, options, failures, controlResults) {
+  const { included, skipped } = headerCellsFor(options.routes);
+  for (const cell of skipped) {
+    const viewports = cell.viewports.map(headerViewportLabel).join(', ');
+    console.log(yellow(`  SKIP header cell: ${headerCellLabel(cell)} (${viewports}) omitted by --routes`));
+  }
+  const recordControl = (id, cell, where, result) => {
+    controlResults.push({ id, route: cell.route, scale: cell.scale, ...result });
+    if (result.caught) console.log(green(`  CAUGHT ${id}: ${where}`));
+    else
+      failures.push(`negative control "${id}" was NOT caught: ${where}: ${JSON.stringify(result.geometry)}`);
+  };
+
+  let sessionRequests = 0;
+  for (const cell of included) {
+    const where = headerCellLabel(cell);
+    const withoutScripts = cell.offline ? null : await sampleHeaderCell(page, options, cell, false);
+    if (options.selfTest && cell.releaseControl) {
+      recordControl('released header', cell, where, await releasedHeaderControl(page, cell));
+    }
+    if (options.selfTest && cell.stickyControl) {
+      recordControl('sticky header', cell, where, await stickyHeaderControl(page, cell));
+    }
+    const hydrated = await withHeaderSession(
+      page,
+      { baseUrl: options.baseUrl, label: where, offline: cell.offline },
+      failures,
+      () => sampleHeaderCell(page, options, cell, true),
+    );
+    sessionRequests += hydrated.sessionRequests;
+    const withScripts = hydrated.samples;
+    const samples = [['hydrated', withScripts]];
+    if (withoutScripts !== null) samples.unshift(['scripts disabled', withoutScripts]);
+    for (const [index, viewport] of cell.viewports.entries()) {
+      const label = `${where}, ${headerViewportLabel(viewport)}`;
+      for (const [mode, geometries] of samples) {
+        const geometry = geometries[index];
+        const problems = headerViolations(geometry, cell, viewport);
+        if (problems.length > 0) {
+          failures.push(`header: ${label}, ${mode}: ${problems.join(', ')}. ${JSON.stringify(geometry)}`);
+        }
+      }
+      if (withoutScripts !== null && !sameHeaderGeometry(withoutScripts[index], withScripts[index])) {
+        failures.push(
+          `header: ${label}: hydration or resize changed header geometry. ` +
+            JSON.stringify({ withoutScripts: withoutScripts[index], withScripts: withScripts[index] }),
+        );
+      }
+    }
+    if (options.selfTest && cell.resizeControl) {
+      recordControl(
+        'scripted header resize',
+        cell,
+        where,
+        await headerResizeControl(page, cell, withoutScripts),
+      );
+    }
+    console.log(`  checked header: ${where} (${cell.viewports.map(headerViewportLabel).join(', ')})`);
+  }
+  return { checked: included.length, skipped: skipped.length, sessionRequests };
 }
 
 async function readSideways(page, route) {
@@ -2822,6 +3056,7 @@ async function main() {
   const failures = [];
   const findings = [];
   const controlResults = [];
+  let headerCells = { checked: 0, skipped: 0, sessionRequests: 0 };
   const suppressed = {};
   const servers = [];
   let exitCode = 0;
@@ -2913,7 +3148,7 @@ async function main() {
           await auditSideways(page, options.baseUrl, sideways, sidewaysTally, findings, failures);
         }
       }
-      await auditReleasedHeaders(page, options, failures);
+      headerCells = await auditHeaders(page, options, failures, controlResults);
     });
   } catch (error) {
     failures.push(
@@ -2984,6 +3219,9 @@ async function main() {
     console.log(`  coverage floors     ${whose}: ${floors.join(', ')}`);
   }
   console.log(
+    `  header cells        ${String(headerCells.checked)} checked, ${String(headerCells.skipped)} skipped`,
+  );
+  console.log(
     `  negative controls   ${String(controlResults.filter((r) => r.caught).length)}/${String(controlResults.length)} caught`,
   );
   console.log(`  exemptions          ${String(exemptions.length)}`);
@@ -3046,6 +3284,7 @@ async function main() {
           passes: passes.map((pass, k) => ({ ...pass, tally: tallies[k] })),
           sideways: sideways === null ? null : { ...sideways, ...sidewaysTally },
           exemptions: exemptions.map(({ rule, count, status }) => ({ ...rule, suppressed: count, status })),
+          headerCells,
           controls: controlResults,
           findings,
           failures,

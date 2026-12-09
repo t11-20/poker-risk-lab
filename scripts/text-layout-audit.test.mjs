@@ -6,6 +6,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -39,6 +40,8 @@ import {
   formatExemption,
   formatFinding,
   frameSides,
+  headerCellsFor,
+  headerViolations,
   injectSheet,
   intersection,
   isRealOverlap,
@@ -57,6 +60,7 @@ import {
   passCoverageFailures,
   ROUTES,
   runFloors,
+  sameHeaderGeometry,
   segmentsCrossingBreaks,
   sidewaysFailures,
   sidewaysPlan,
@@ -65,7 +69,138 @@ import {
   sweepPasses,
   THEMES,
   WIDTHS,
+  withHeaderSession,
 } from './text-layout-audit.mjs';
+
+describe('header checks', () => {
+  const stickyCell = { scale: 1 };
+  const stickyViewport = { width: 640, height: 231, sticky: true };
+  const stickyGeometry = {
+    width: 640,
+    height: 231,
+    gap: 16,
+    scrollY: 2400,
+    headerHeight: 77,
+    headerTop: 0,
+    glanceBottom: null,
+    scrollPadding: 93,
+  };
+
+  it('reports every omitted cell, even when no header route was requested', () => {
+    const full = headerCellsFor(null);
+    assert.equal(full.included.length, 5);
+    assert.deepEqual(full.skipped, []);
+    const learn = headerCellsFor(['/learn']);
+    assert.equal(learn.included.length, 4);
+    assert.deepEqual(
+      learn.skipped.map(({ route }) => route),
+      ['/lab/spots/edit?from=fl-same-cards-under-the-gun'],
+    );
+    assert.deepEqual(headerCellsFor(['/terms']), { included: [], skipped: full.included });
+  });
+
+  it('measures the offline units at 300% text where the label wraps and where it fits', () => {
+    const { included } = headerCellsFor(['/learn']);
+    assert.deepEqual(
+      included.filter(({ offline }) => offline),
+      [
+        {
+          route: '/learn',
+          scale: 3,
+          offline: true,
+          viewports: [
+            { width: 320, height: 1100, sticky: true },
+            { width: 360, height: 1100, sticky: true },
+          ],
+        },
+      ],
+    );
+    assert.deepEqual(headerViolations(stickyGeometry, { scale: 1, offline: true }, stickyViewport), [
+      'the units readout did not go offline',
+    ]);
+  });
+
+  it('reports a hydrated load with no fixture reply even if another load had two', async () => {
+    const events = new EventEmitter();
+    const page = {
+      on(event, handler) {
+        events.on(event, handler);
+        return () => events.off(event, handler);
+      },
+      send: () => Promise.resolve(),
+    };
+    const failures = [];
+    const baseUrl = 'http://localhost:3910';
+    const first = await withHeaderSession(page, { baseUrl, label: 'first load' }, failures, () => {
+      for (const requestId of ['one', 'two']) events.emit('Fetch.requestPaused', { requestId });
+      return [];
+    });
+    assert.equal(first.sessionRequests, 2);
+    assert.deepEqual(failures, []);
+    const second = await withHeaderSession(page, { baseUrl, label: 'second load' }, failures, () => []);
+    assert.equal(second.sessionRequests, 0);
+    assert.deepEqual(failures, ['header: second load: session fixture fulfilled no session requests']);
+    assert.equal(events.listenerCount('Fetch.requestPaused'), 0);
+  });
+
+  it('judges a sticky viewport by the header position and its full clearance', () => {
+    assert.deepEqual(headerViolations(stickyGeometry, stickyCell, stickyViewport), []);
+    assert.deepEqual(headerViolations({ ...stickyGeometry, headerTop: -0.3 }, stickyCell, stickyViewport), [
+      'header did not stick',
+    ]);
+    assert.deepEqual(headerViolations({ ...stickyGeometry, scrollPadding: 16 }, stickyCell, stickyViewport), [
+      'scroll padding differs from the sticky clearance',
+    ]);
+  });
+
+  it('requires the requested width, height and text size before judging a sticky header', () => {
+    const wrongMeasurements = [{ width: 639 }, { height: 230 }, { gap: 15, scrollPadding: 92 }];
+    for (const wrong of wrongMeasurements) {
+      assert.deepEqual(headerViolations({ ...stickyGeometry, ...wrong }, stickyCell, stickyViewport), [
+        'did not reach the requested viewport and text size',
+      ]);
+    }
+  });
+
+  it('requires a nonempty header and a scroll before judging sticky clearance', () => {
+    for (const missing of [{ scrollY: 0 }, { headerHeight: 0, scrollPadding: 16 }]) {
+      assert.deepEqual(headerViolations({ ...stickyGeometry, ...missing }, stickyCell, stickyViewport), [
+        'did not scroll past the header',
+      ]);
+    }
+  });
+
+  it('requires a released header to scroll completely out of view and give back its clearance', () => {
+    const viewport = { ...stickyViewport, height: 230, sticky: false };
+    const geometry = {
+      ...stickyGeometry,
+      height: 230,
+      headerTop: -stickyGeometry.headerHeight,
+      scrollPadding: 16,
+    };
+    assert.deepEqual(headerViolations(geometry, stickyCell, viewport), []);
+    assert.deepEqual(
+      headerViolations({ ...geometry, headerTop: geometry.headerTop + 1 }, stickyCell, viewport),
+      ['header still visible'],
+    );
+  });
+
+  it('compares each header measurement across script modes and allows subpixel rounding', () => {
+    const first = {
+      position: 'sticky',
+      headerHeight: 128.5,
+      headerInset: 0,
+      headerTop: 0,
+      scrollPadding: 168.5,
+    };
+    assert.ok(sameHeaderGeometry(first, { ...first, headerHeight: 128.49 }));
+    assert.ok(!sameHeaderGeometry(first, { ...first, headerHeight: first.headerHeight + 0.3 }));
+    assert.ok(!sameHeaderGeometry(first, { ...first, position: 'static' }));
+    for (const key of ['headerHeight', 'headerInset', 'headerTop', 'scrollPadding']) {
+      assert.ok(!sameHeaderGeometry(first, { ...first, [key]: first[key] + 1 }), key);
+    }
+  });
+});
 
 /** Every finding shape the audit reports. */
 const CHECKS = [

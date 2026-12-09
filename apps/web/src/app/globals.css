@@ -56,7 +56,6 @@
 .prl-shell__header {
   position: sticky;
   z-index: var(--prl-z-nav);
-  inset-block-start: 0;
   border-block-end: 1px solid var(--prl-line);
   background-color: var(--prl-surface-page);
   /* Colour only, which neither lays out nor composites badly. */

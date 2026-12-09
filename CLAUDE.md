@@ -68,8 +68,11 @@ glyphs cut off by a non-scrolling ancestor, glyphs painted across the border or 
 box that draws one, a block narrower than its own longest word, a word stacked one or two characters
 a line or a Latin-script word split inside a segment whose unwrapped width fits its column, a page
 that scrolls sideways, a root font size that ignores the reader's text size (`--text-scale`), and
-anchor padding shorter than a sticky header. Two additional short-view cells check at 300% text
-that a released header and the spot-editor glance scroll away and give back their clearance.
+anchor padding shorter than a sticky header. Four signed-out header cells check sticky and released
+viewports at 300%, 250% and 100% text, comparing scripts-off geometry against hydrated geometry.
+Every released viewport must let the header scroll away and give back its clearance. The spot editor
+cell also checks that its glance scrolls away. A fifth cell checks sticky clearance at 300% text
+after the session read fails, on widths where the offline label wraps and where it fits.
 Unless `--widths`, `--themes` or `--text-scale` names another matrix, the text sweep repeats at
 200% text, light, at 768, 1024 and 1440: with em breakpoints those are the 384, 512 and 720px
 layouts with doubled text. Those windows still hold content up to 768px wide, so the same pass also

@@ -72,8 +72,10 @@ describe('a select', () => {
       );
       const inner = rem(`calc(${inset[1]} + 2 * ${tile})`);
       const end = rem(cascaded(sheet, '.prl-select-wrap').get('--prl-select-wrap-end') ?? '');
-      // Chrome's own arrow sat 4px from the border, in the curve; the text needs a gap before the caret.
-      assert.ok(rem(inset[1] ?? '') * 16 >= 4, `the caret is ${rem(inset[1] ?? '') * 16}px from the border`);
+      // A 4px inset is inside the pill's curve and clears the smaller narrow-select corner.
+      const borderDistance = rem(inset[1] ?? '') * 16;
+      const clearsCurve = conditions.length === 0 ? borderDistance > 4 : borderDistance >= 4;
+      assert.ok(clearsCurve, `the caret is ${borderDistance}px from the border`);
       assert.ok((end - inner) * 16 >= 4, `the caret ends ${(end - inner) * 16}px before the text`);
     });
   }

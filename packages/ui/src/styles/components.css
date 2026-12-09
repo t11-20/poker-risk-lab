@@ -523,7 +523,7 @@
   line-height: var(--prl-leading-snug);
 }
 
-/** Same `--prl-control-*` as `.prl-btn`, so a field and a button share height and radius. */
+/** Shared minimum height and padding let fields and buttons align in a row. */
 .prl-input,
 .prl-select {
   width: 100%;
@@ -586,7 +586,7 @@
 }
 
 .prl-select-wrap {
-  /* The 1.5rem end clears the caret by 4px: 2.5rem cut the Lab's half-column defaults at 390 and 200% text. */
+  /* The 1.5rem end clears the caret by 4px and preserves Lab's defaults in half columns at 200% text. */
   --prl-select-wrap-start: var(--prl-control-pad-field);
   --prl-select-wrap-end: var(--prl-space-8);
 

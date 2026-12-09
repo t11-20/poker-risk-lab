@@ -22,8 +22,8 @@
      publishes the raw pointer delta as `--prl-play-sheet-drag`; the clamp below owns the bounds. */
   --prl-play-sheet-travel: var(--prl-space-11);
   --prl-play-sheet-drag: 0px;
-  /* The header's height plus air, the value `base.css` uses for scroll padding (WCAG 2.4.11). */
-  --prl-play-sticky-top: var(--prl-space-13);
+  /* The Coach keeps the same clearance as anchored content when the header sticks or scrolls away. */
+  --prl-play-sticky-top: var(--prl-scroll-pad-start);
 
   width: var(--prl-container);
   margin-inline: auto;
