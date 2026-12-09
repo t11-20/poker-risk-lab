@@ -134,7 +134,7 @@ describe('header checks', () => {
 
   it('requires both parts of the fixture balance to paint inside the pill', () => {
     const cell = { ...stickyCell, balance: 99_999 };
-    const balance = { figure: '99,999', word: 'units', spill: 0 };
+    const balance = { figure: '99,999', word: 'units', spill: 0, squeeze: 0 };
     assert.deepEqual(headerViolations({ ...stickyGeometry, balance }, cell, stickyViewport), []);
     for (const absent of [null, { ...balance, figure: '1,000' }, { ...balance, word: '' }]) {
       assert.deepEqual(headerViolations({ ...stickyGeometry, balance: absent }, cell, stickyViewport), [
@@ -144,6 +144,10 @@ describe('header checks', () => {
     assert.deepEqual(
       headerViolations({ ...stickyGeometry, balance: { ...balance, spill: 0.125 } }, cell, stickyViewport),
       ['balance glyphs cross the pill border'],
+    );
+    assert.deepEqual(
+      headerViolations({ ...stickyGeometry, balance: { ...balance, squeeze: 0.125 } }, cell, stickyViewport),
+      ['balance pill is narrower than its contents'],
     );
   });
 

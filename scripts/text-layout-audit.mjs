@@ -2661,7 +2661,7 @@ const HEADER_CELLS = [
     balanceControl: 'balance glyph spill',
     viewports: [
       { width: 300, height: 640, sticky: false },
-      ...[360, 383, 384, 426, 482, 320].map((width) => ({ width, height: 1500, sticky: true })),
+      ...[360, 383, 384, 396, 426, 482, 320].map((width) => ({ width, height: 1500, sticky: true })),
     ],
   },
   {
@@ -2712,7 +2712,13 @@ async function headerGeometry(page) {
         const bottom = rect.bottom - parseFloat(border.borderBottomWidth);
         const spill = Math.max(0, ...[...figures, ...words].map((glyph) =>
           Math.max(left - glyph.left, glyph.right - right, top - glyph.top, glyph.bottom - bottom)));
-        balance = { figure: figure.textContent, word: word.textContent, spill };
+        // An unconstrained copy gives the width the pill wants, so a squeeze that only eats padding shows.
+        const copy = pill.cloneNode(true);
+        copy.style.cssText = 'position: absolute; width: max-content; visibility: hidden';
+        pill.parentNode.append(copy);
+        const squeeze = copy.getBoundingClientRect().width - rect.width;
+        copy.remove();
+        balance = { figure: figure.textContent, word: word.textContent, spill, squeeze };
       }
     }
     return {
@@ -2735,6 +2741,7 @@ async function headerGeometry(page) {
 const HEADER_CLEARANCE_TOLERANCE = 0.25;
 const balanceLabel = (balance) => balance.toLocaleString('en-US');
 const BALANCE_SPILL = 'balance glyphs cross the pill border';
+const BALANCE_SQUEEZE = 'balance pill is narrower than its contents';
 const HEADER_PADDING = 'scroll padding differs from the sticky clearance';
 
 export function headerViolations(geometry, cell, viewport) {
@@ -2749,8 +2756,9 @@ export function headerViolations(geometry, cell, viewport) {
     const balance = geometry.balance;
     if (balance?.figure !== balanceLabel(cell.balance) || balance?.word !== 'units') {
       violations.push('the fixture balance did not paint');
-    } else if (!(balance.spill <= 1 / 64)) {
-      violations.push(BALANCE_SPILL);
+    } else {
+      if (!(balance.spill <= 1 / 64)) violations.push(BALANCE_SPILL);
+      if (!(balance.squeeze <= 1 / 64)) violations.push(BALANCE_SQUEEZE);
     }
   }
   if (viewport.sticky ? Math.abs(headerTop) > HEADER_CLEARANCE_TOLERANCE : headerTop + headerHeight > 0) {
@@ -2876,7 +2884,8 @@ async function balanceHeaderControl(page, cell) {
   await injectSheet(page, css);
   const geometry = await headerGeometry(page);
   const problems = headerViolations(geometry, cell, viewport);
-  return { caught: problems.includes(spill ? BALANCE_SPILL : HEADER_PADDING), geometry, problems };
+  const wanted = spill ? [BALANCE_SPILL, BALANCE_SQUEEZE] : [HEADER_PADDING];
+  return { caught: wanted.every((problem) => problems.includes(problem)), geometry, problems };
 }
 
 export async function withHeaderSession(page, { baseUrl, label, offline, balance }, failures, run) {

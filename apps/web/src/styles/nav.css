@@ -66,6 +66,11 @@
     --prl-disclosure-row-h: var(--prl-offline-line-h);
   }
 
+  /* Five digits need 5.43rem; the 5rem default kept the toggle beside the pill and squeezed it 12px. */
+  :root:has(.prl-shell__header[data-wide-balance]) {
+    --prl-balance-w: calc(5.5rem + 2px);
+  }
+
   :root:has(.prl-shell__header[data-long-balance]) {
     --prl-balance-w: calc(6rem + 2px);
   }
