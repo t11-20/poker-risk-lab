@@ -88,6 +88,10 @@ const reader: RoomMember = {
   awaitingBigBlind: false,
 };
 
+function seatPlates(html: string): readonly string[] {
+  return [...html.matchAll(/<li class="prl-seat[^>]*>[\s\S]*?<\/li>/gu)].map(([plate]) => plate);
+}
+
 it('keeps the undealt message in one felt column and distinguishes a free chair', () => {
   const path = new URL('../../../packages/ui/src/styles/components.css', import.meta.url);
   const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -256,10 +260,15 @@ describe('the first table snapshot after a reload', () => {
       }),
     );
 
-    assert.match(html, /data-slot="hero"[\s\S]*?Reader<span[^>]*> \(you\)<\/span>/u);
+    const plates = seatPlates(html);
+    const heroPlate = plates.find((plate) => plate.includes('data-slot="hero"')) ?? '';
+    const freePlate = plates.find((plate) => plate.includes('Seat 2, free')) ?? '';
+
+    assert.match(heroPlate, /Reader<span[^>]*> \(you\)<\/span>/u);
+    assert.match(heroPlate, /prl-seat__avatar[^>]*>3<\/span>/u);
+    assert.match(freePlate, /^<li class="prl-seat prl-seat--free"/u);
     assert.match(html, /prl-seat__name">Steady Bot<.*?Stack<.*?prl-seat__stat-value">890</u);
     assert.match(html, /prl-seat__stat-value">1,250</u);
-    assert.match(html, /Seat 2, free/u);
     assert.equal([...html.matchAll(/data-slot=/gu)].length, 3);
     assert.doesNotMatch(html, /Watcher|prl-seat__cards|prl-badge--dealer/u);
   });
@@ -305,6 +314,14 @@ describe('the undealt felt follows the state of the connection and the deal-in f
     assert.equal(idleMessageFor(seated, 'idle'), 'Your table appears here once you are dealt in.');
     const source = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
     assert.match(source, /idleMessage=\{idleMessageFor\(live, status\)\}/u);
+  });
+
+  it('passes the room roster and reader id from LiveTable to the stage', () => {
+    const source = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
+    assert.match(
+      source,
+      /\{\.\.\.\(table\.room === null \? \{\} : \{ roster: \{ room: table\.room, viewerId: table\.userId \} \}\)\}/u,
+    );
   });
 });
 
