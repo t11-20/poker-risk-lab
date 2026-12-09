@@ -238,19 +238,19 @@ const FLOOR_PER_MEASUREMENT = {
  */
 const DEFAULT_RUN_FLOORS = {
   main: {
-    textBoxes: 14308,
-    ownBox: 14308,
+    textBoxes: 14735,
+    ownBox: 14735,
     clipTests: 2000,
-    frameTests: 10165,
-    pairs: 12111,
+    frameTests: 10371,
+    pairs: 12501,
     breakTests: 84,
   },
   'large-text': {
-    textBoxes: 5523,
-    ownBox: 5523,
+    textBoxes: 5678,
+    ownBox: 5678,
     clipTests: 571,
-    frameTests: 3888,
-    pairs: 2221,
+    frameTests: 3954,
+    pairs: 2263,
     breakTests: 82,
   },
 };
@@ -260,13 +260,13 @@ const DEFAULT_RUN_FLOORS = {
  * here: the table above counts work they added, and using it would refuse a sweep that skipped them.
  */
 const UNGATED_RUN_FLOORS = {
-  main: { textBoxes: 13798, ownBox: 13798, clipTests: 2000, frameTests: 9947, pairs: 11622, breakTests: 78 },
+  main: { textBoxes: 14225, ownBox: 14225, clipTests: 2000, frameTests: 10153, pairs: 12012, breakTests: 78 },
   'large-text': {
-    textBoxes: 5352,
-    ownBox: 5352,
+    textBoxes: 5507,
+    ownBox: 5507,
     clipTests: 570,
-    frameTests: 3811,
-    pairs: 2157,
+    frameTests: 3877,
+    pairs: 2199,
     breakTests: 76,
   },
 };
