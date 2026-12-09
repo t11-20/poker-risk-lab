@@ -8,7 +8,7 @@
 
 import type { HandListResponse, HandSort, HandSummary } from '@prl/contracts';
 import { DEFAULT_HAND_SORT, HAND_SORTS } from '@prl/contracts';
-import { Chip, formatSignedUnits, formatUnits, netWord, PlayingCard, parseCardText, Tip } from '@prl/ui';
+import { CardRun, Chip, formatSignedUnits, formatUnits, netWord, parseCardText, Tip } from '@prl/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { ScrollRegion } from '../../components/ScrollRegion.tsx';
@@ -171,7 +171,7 @@ function BoardCells({ board }: { readonly board: readonly string[] }): ReactElem
             </span>
           );
         }
-        return <PlayingCard card={card} size="sm" key={notation} />;
+        return <CardRun cards={[card]} key={notation} />;
       })}
     </span>
   );
