@@ -378,7 +378,8 @@ confidence, it reads as a page that failed to load. The intended amount is now t
 **seam** rather than at each edge.
 
 **Grid.** A 12-column grid inside `--prl-container: min(100% - 2 * var(--prl-gutter), 88rem)`
-with `--prl-gutter: clamp(1rem, 4vw, 2.5rem)`. Prose caps at `--prl-measure: 60ch` — not 68ch.
+with `--prl-gutter: clamp(16px, 4vw, 2.5rem)`; the floor is pixels so a phone at 200% or 300% text keeps its
+column for words rather than tripling the gutter. Prose caps at `--prl-measure: 60ch` — not 68ch.
 `ch` is the advance of `0`, which in this stack is wider than the average lowercase letter, so
 `68ch` measured out at 86 characters a line, well past the ~75 where the eye starts losing the
 line beginning on the return sweep. `60ch` is about 76 characters, which is the number the rule

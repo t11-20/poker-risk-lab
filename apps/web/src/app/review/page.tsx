@@ -20,6 +20,7 @@ import {
 } from '@prl/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
+import { BreakableText } from '../../components/BreakableText.tsx';
 import { ScrollRegion } from '../../components/ScrollRegion.tsx';
 import { emptyHandListFixture, HAND_PAGE_SIZE, REVIEW_HAND_SUMMARIES } from '../../fixtures/review.ts';
 import { API_PATHS, apiGet, isApiUnavailable, isRejectedCursor, isSignedOut } from '../../lib/api.ts';
@@ -261,9 +262,11 @@ export default async function ReviewIndexPage({
           {fromFixture === 'signed-out'
             ? 'Hand history is private to one reader, and you are not signed in — so there is no history to read and the rows below come from '
             : 'The hands API is not reachable, so this list comes from '}
-          <code className="prl-mono">src/fixtures/review.ts</code>. Two of these hands have a full review
-          behind them; the rest are index rows only, which is what the second page of a real history looks
-          like while it is being built.
+          <code className="prl-mono">
+            <BreakableText>src/fixtures/review.ts</BreakableText>
+          </code>
+          . Two of these hands have a full review behind them; the rest are index rows only, which is what the
+          second page of a real history looks like while it is being built.
         </p>
       )}
 

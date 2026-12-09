@@ -10,12 +10,16 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { LEARN_LESSONS } from '../apps/web/src/fixtures/learn-lessons.ts';
+import { LEGEND_PROFILE_FIXTURES } from '../apps/web/src/fixtures/legends.ts';
+import { LAB_SCENARIOS } from '../apps/web/src/fixtures/scenarios.ts';
 import { JOURNEYS } from './ax-tree-audit.mjs';
 import { PAINTED_ROUTES } from './check-contrast.mjs';
 import { nextPaintFrame, PAINT_SAMPLE } from './page-settle.mjs';
 import {
   AGE_GATE_PAGES,
   ageGateSkipLine,
+  auditSideways,
   CONTROLS,
   chromeTarget,
   clippedRects,
@@ -54,6 +58,9 @@ import {
   ROUTES,
   runFloors,
   segmentsCrossingBreaks,
+  sidewaysFailures,
+  sidewaysPlan,
+  sidewaysSkipLine,
   sweepMatrix,
   sweepPasses,
   THEMES,
@@ -2366,5 +2373,154 @@ describe('the lesson whose title has the longest word', () => {
       (c) => c.route === route && c.width === 360 && c.scale === 2,
     );
     assert.ok(cell, `${route} is not in the default sweep at 360px with 200% text`);
+  });
+});
+
+describe('the 300% sideways-scroll pass', () => {
+  it('measures every painted-text route, bundled lesson, scenario and profile at both widths', () => {
+    const plan = sidewaysPlan(parseArgs([]));
+    assert.deepEqual(plan.widths, [360, 390]);
+    assert.equal(plan.scale, 3);
+    for (const route of [
+      ...ROUTES,
+      '/legends/compare',
+      '/legends/hand-review',
+      '/record',
+      '/review/hand-0042',
+      ...LAB_SCENARIOS.map(({ id }) => `/lab/${id}`),
+      ...LEARN_LESSONS.map(({ id }) => `/learn/${id}`),
+      ...LEGEND_PROFILE_FIXTURES.map(({ id }) => `/legends/${id}`),
+    ]) {
+      assert.ok(plan.routes.includes(route), route);
+    }
+    assert.equal(new Set(plan.routes).size, plan.routes.length);
+    assert.equal(plan.measurementsWanted, plan.routes.length * 2);
+    assert.ok(plan.floor >= 100 && plan.measurementsWanted >= plan.floor);
+    assert.deepEqual(sidewaysFailures(plan, plan.measurementsWanted), []);
+    assert.match(sidewaysFailures(plan, plan.measurementsWanted - 1)[0], /sideways-scroll measurements/u);
+  });
+
+  it('fails a default run whose route list shrank below the floor', () => {
+    const shrunk = sidewaysPlan(parseArgs([]), ['/']);
+    assert.equal(shrunk.measurementsWanted, 2);
+    assert.match(sidewaysFailures(shrunk, 2)[0], /only 2 of 100/u);
+  });
+
+  it('holds a narrowed run to its own size', () => {
+    const plan = sidewaysPlan(parseArgs(['--routes', '/learn']));
+    assert.equal(plan.floor, 2);
+    assert.match(sidewaysFailures(plan, 0)[0], /only 0 of 2/u);
+    assert.deepEqual(sidewaysFailures(null, 0), []);
+    assert.equal(sidewaysSkipLine(parseArgs(['--routes', '/learn'])), null);
+  });
+
+  for (const args of [
+    ['--widths', '360'],
+    ['--themes', 'light'],
+    ['--text-scale', '1'],
+    ['--controls-only'],
+    ['--routes', '/age-check?next=/play'],
+  ]) {
+    it(`skips the sweep and names ${args[0]} in the summary`, () => {
+      const options = parseArgs(args);
+      assert.equal(sidewaysPlan(options), null);
+      assert.ok(sidewaysSkipLine(options).startsWith('not measured: 300% sideways-scroll sweep'));
+      assert.ok(sidewaysSkipLine(options).includes(args[0]));
+    });
+  }
+
+  it('records an overflowing page and counts the clean width', async () => {
+    const route = '/lab/rk-counting-the-combos-that-beat-you';
+    const origin = 'http://127.0.0.1:3940';
+    const plan = sidewaysPlan(parseArgs(['--routes', route]));
+    const page = {
+      viewportWidth: 360,
+      goto(url) {
+        assert.equal(url, origin + route);
+      },
+      setTextScale(scale) {
+        assert.equal(scale, 3);
+      },
+      setWidth(width) {
+        this.viewportWidth = width;
+      },
+      waitUntilPainted(width) {
+        assert.equal(width, this.viewportWidth);
+      },
+      evaluate(script) {
+        if (!script.includes('scrollWidth')) return 1;
+        return {
+          scrollWidth: 390,
+          clientWidth: this.viewportWidth,
+          fontSize: 48,
+          heading: 'counting the combos that beat you',
+        };
+      },
+    };
+    const tally = { measurements: 0 };
+    const findings = [];
+    const failures = [];
+    await auditSideways(page, origin, plan, tally, findings, failures);
+    assert.equal(tally.measurements, 2);
+    assert.deepEqual(failures, []);
+    assert.deepEqual(findings, [
+      {
+        check: 'page',
+        route,
+        width: 360,
+        theme: 'light',
+        scale: 3,
+        sel: 'html',
+        text: '',
+        scrollWidth: 390,
+        clientWidth: 360,
+        past: 30,
+      },
+    ]);
+  });
+
+  it('counts a clean page and refuses a missing page, an error page or the wrong text size', async () => {
+    const route = '/lab/flop-flush-draw-price';
+    const plan = sidewaysPlan(parseArgs(['--routes', route]));
+    const cases = [
+      [{}, null],
+      [{ heading: '' }, 'did not render a page heading'],
+      [{ heading: 'page not found' }, 'did not render a page heading'],
+      [{ fontSize: 16 }, 'expected 48px text'],
+      [{ skipScale: true }, 'expected 48px text'],
+    ];
+    for (const [fault, reason] of cases) {
+      let scale = 1;
+      const page = {
+        viewportWidth: 360,
+        goto: () => undefined,
+        setTextScale(value) {
+          if (!fault.skipScale) scale = value;
+        },
+        setWidth(width) {
+          this.viewportWidth = width;
+        },
+        waitUntilPainted: () => undefined,
+        evaluate(script) {
+          if (!script.includes('scrollWidth')) return 1;
+          return {
+            scrollWidth: this.viewportWidth,
+            clientWidth: this.viewportWidth,
+            fontSize: fault.fontSize ?? 16 * scale,
+            heading: fault.heading ?? 'flop flush draw',
+          };
+        },
+      };
+      const tally = { measurements: 0 };
+      const failures = [];
+      await auditSideways(page, 'http://127.0.0.1:3940', plan, tally, [], failures);
+      if (reason === null) {
+        assert.deepEqual([tally.measurements, failures], [2, []], 'a clean page at 300% text is counted');
+        continue;
+      }
+      assert.equal(tally.measurements, 0, JSON.stringify(fault));
+      assert.equal(failures.length, 1, JSON.stringify(fault));
+      assert.match(failures[0], new RegExp(reason, 'u'));
+    }
   });
 });

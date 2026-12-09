@@ -29,6 +29,7 @@
   margin-inline: auto;
   padding-block: var(--prl-space-6);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   /* Room for the closed sheet's peek, so the last thing on the page is never behind it. */
   padding-block-end: calc(var(--prl-play-sheet-peek) + var(--prl-space-8));
@@ -56,6 +57,7 @@
 
 .prl-play__head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
 }
 
@@ -99,6 +101,7 @@
 
 .prl-play__connection-lines {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
 }
 
@@ -116,6 +119,7 @@
 
 .prl-play__fact {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
 }
 
@@ -130,6 +134,7 @@
 /* One focus-rescue region in `ConnectionControls`, so the two rows share a wrapper and need this gap. */
 .prl-play__controls {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
 }
 
@@ -216,6 +221,7 @@
   position: relative;
   isolation: isolate;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   /* A height from the width, not `aspect-ratio`, which with a min-height widened 360px to 718px. */
   min-block-size: clamp(16rem, 42vw, 26rem);
@@ -257,6 +263,7 @@
 .prl-play__idle-seat {
   position: absolute;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   inline-size: var(--prl-space-11);
   block-size: var(--prl-space-11);
@@ -304,6 +311,7 @@
 .prl-play__idle-text {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   max-width: 34ch;
   min-inline-size: 0;
@@ -332,6 +340,7 @@
 .prl-play__invite,
 .prl-play__join {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   max-width: var(--prl-measure);
   padding: var(--prl-space-5) var(--prl-space-6);
@@ -360,6 +369,7 @@
 
 .prl-play__stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--prl-space-8);
 }
@@ -372,6 +382,7 @@
   container-type: inline-size;
   container-name: prl-play-column;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-7);
   min-width: 0;
@@ -379,6 +390,7 @@
 
 .prl-play__table {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   min-width: 0;
 }
@@ -390,6 +402,7 @@
 
 .prl-play__summary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   margin: 0;
   padding-inline-start: var(--prl-space-7);
@@ -413,6 +426,7 @@
    pushed the bar down and scroll anchoring moved the page 334px to follow it (390x844). */
 .prl-play__decision {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-5);
   padding-block: var(--prl-space-5);
@@ -646,6 +660,7 @@
 
 .prl-play__coach-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -666,6 +681,7 @@
 
 .prl-play__skeletons {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
 }
 
@@ -696,6 +712,7 @@
 
 .prl-play__review-states {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   margin-block-start: var(--prl-space-9);
   padding-block-start: var(--prl-space-8);
@@ -1379,5 +1396,12 @@
   .prl-play__skeleton--metric,
   .prl-play__skeleton--panel {
     border: 1px solid GrayText;
+  }
+}
+
+/* At 300% text the felt keeps its 200% physical inset; otherwise the word "hand" has under 90px. */
+@media (width < 10em) {
+  .prl-play__idle {
+    padding-inline: 80px;
   }
 }

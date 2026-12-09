@@ -26,10 +26,11 @@ async function render(props: MetricProps): Promise<string> {
 
 /** The figure and its unit, as one string, which is what a reader sees. */
 function figureAndUnit(markup: string): string {
-  const value = /<span class="prl-metric__value">([^<]*)<\/span>/u.exec(markup);
+  const value = /<span class="prl-metric__value">(.*?)<\/span>/u.exec(markup);
   assert.ok(value !== null, `no value in the rendered metric:\n${markup}`);
   const unit = /<span class="prl-metric__unit prl-label">([^<]*)<\/span>/u.exec(markup);
-  return unit === null ? (value[1] ?? '') : `${value[1] ?? ''} ${unit[1] ?? ''}`;
+  const figure = (value[1] ?? '').replaceAll('<wbr/>', '');
+  return unit === null ? figure : `${figure} ${unit[1] ?? ''}`;
 }
 
 /**
@@ -38,8 +39,11 @@ function figureAndUnit(markup: string): string {
  * its `unitFor` passed every test in both packages.
  */
 describe('the counting figure says the same word as the static one', () => {
-  function counted(markup: string): { readonly unit: string | null; readonly spoken: string } {
-    const value = /<span class="prl-metric__value prl-count"[^>]*>([^<]*)<\/span>/u.exec(markup);
+  function counted(markup: string): {
+    readonly unit: string | null;
+    readonly spoken: string;
+  } {
+    const value = /<span class="prl-metric__value prl-count"[^>]*>(.*?)<\/span>/u.exec(markup);
     assert.ok(value !== null, `no counting figure in the rendered metric:\n${markup}`);
     const unit = /<span class="prl-metric__unit prl-label"[^>]*>([^<]*)<\/span>/u.exec(markup);
     const live = /aria-live="polite"[^>]*>([^<]*)<\/span>/u.exec(markup);
@@ -74,6 +78,13 @@ describe('the counting figure says the same word as the static one', () => {
     assert.equal(counted(markup).spoken, 'Net: —', 'a screen reader was told "dash units"');
   });
 });
+
+for (const countUp of [false, true]) {
+  it(`lets the ${countUp ? 'counting' : 'static'} figure break after every thousands separator`, async () => {
+    const html = await render({ label: 'Net', value: 1234567, format: 'units', countUp });
+    assert.match(html, /class="prl-metric__value(?: prl-count)?"[^>]*>1,<wbr\/>234,<wbr\/>567<\/span>/u);
+  });
+}
 
 describe('the unit word agrees with the figure beside it', () => {
   it('singularises a figure of one', async () => {

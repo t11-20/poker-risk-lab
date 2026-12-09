@@ -38,6 +38,8 @@ function cascaded(selector: string, ...sheets: readonly string[]): Record<string
 
 const LIST = {
   display: 'grid',
+  // The auto track otherwise sizes to the longest assumption at large text.
+  'grid-template-columns': 'minmax(0, 1fr)',
   gap: 'var(--prl-space-4)',
   margin: '0',
   'padding-inline-start': '0',
