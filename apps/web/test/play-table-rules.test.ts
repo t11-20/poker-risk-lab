@@ -59,3 +59,13 @@ describe('the Coach rail from 900px', () => {
     assert.equal(value(atRuleBodies(css, RAIL), '.prl-play__coach', 'border'), undefined);
   });
 });
+
+it('hides an empty phone Coach sheet in the lobby, undealt and error states', () => {
+  const phone = atRuleBodies(css, '@media (width < 37.5em)');
+  const hidden =
+    /\.prl-play__stage:is\(([^)]+)\)\s+\.prl-play__coach:has\(> \.prl-play__coach-body > \.prl-empty\)\s*\{\s*display: none;/u.exec(
+      phone,
+    );
+  const states = [...(hidden?.[1] ?? '').matchAll(/\[data-state="([^"]+)"\]/gu)].map((match) => match[1]);
+  assert.deepEqual(states, ['idle', 'undealt', 'error']);
+});

@@ -563,7 +563,7 @@
  * "Deal me in". Scroll padding cannot clear a control already in the first viewport, so the sheet goes.
  */
 @media (width < 37.5em) {
-  .prl-play__stage:is([data-state="idle"], [data-state="error"])
+  .prl-play__stage:is([data-state="idle"], [data-state="undealt"], [data-state="error"])
     .prl-play__coach:has(> .prl-play__coach-body > .prl-empty) {
     display: none;
   }
