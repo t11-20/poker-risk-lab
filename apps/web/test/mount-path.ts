@@ -84,12 +84,29 @@ export const stringAttribute = (element: SwcNode, name: string): string | null =
   return value?.type === 'StringLiteral' && typeof value['value'] === 'string' ? value['value'] : null;
 };
 
-/** Why a spread may hold a `key`, unless it is object literals, or a ternary of them, without one. */
-function spreadKey(spread: SwcNode | null): string | null {
+/** Why a spread may hold a `key`, unless its possible object literals can all be checked. */
+function spreadKey(
+  spread: SwcNode | null,
+  localFunction?: (name: string) => SwcNode | undefined,
+): string | null {
   let value = spread;
   while (value?.type === 'ParenthesisExpression') value = field(value, 'expression');
   if (value?.type === 'ConditionalExpression') {
-    return spreadKey(field(value, 'consequent')) ?? spreadKey(field(value, 'alternate'));
+    return (
+      spreadKey(field(value, 'consequent'), localFunction) ??
+      spreadKey(field(value, 'alternate'), localFunction)
+    );
+  }
+  if (value?.type === 'CallExpression') {
+    const callee = field(value, 'callee');
+    const fn = callee?.type === 'Identifier' ? localFunction?.(String(callee['value'])) : undefined;
+    if (fn !== undefined) {
+      for (const statement of nodesIn(field(fn, 'body'), (node) => node.type === 'ReturnStatement', true)) {
+        const why = spreadKey(field(statement, 'argument'));
+        if (why !== null) return why;
+      }
+      return null;
+    }
   }
   if (value?.type !== 'ObjectExpression') {
     const what = value?.type === 'Identifier' ? String(value['value']) : `a ${value?.type ?? 'nothing'}`;
@@ -106,12 +123,12 @@ function spreadKey(spread: SwcNode | null): string | null {
 }
 
 /** Why `element` may be remounted by a `key`, which inserts its subtree afresh, or null. */
-function keyRefusal(element: SwcNode): string | null {
+function keyRefusal(element: SwcNode, scope: Scope): string | null {
   const name = elementName(element);
   if (attribute(element, 'key') !== null) return `<${name}> carries a key`;
   for (const attr of list(field(element, 'opening'), 'attributes')) {
     if (!isNode(attr) || attr.type !== 'SpreadElement') continue;
-    const why = spreadKey(field(attr, 'arguments'));
+    const why = spreadKey(field(attr, 'arguments'), (name) => scope.localFunction(element, name));
     if (why !== null) return `<${name}> ${why}`;
   }
   return null;
@@ -201,6 +218,7 @@ function componentsIn(module: SwcNode): Map<string, SwcNode> {
 export interface Scope {
   readonly at: (element: SwcNode) => SwcNode | undefined;
   readonly named: (name: string) => SwcNode | undefined;
+  readonly localFunction: (element: SwcNode, name: string) => SwcNode | undefined;
 }
 
 /**
@@ -250,6 +268,19 @@ export function scopeOf(modules: ReadonlyMap<string, SwcNode>): Scope {
     return undefined;
   };
   return {
+    localFunction: (element, name) => {
+      const file = moduleOf.get(element);
+      const module = file === undefined ? undefined : modules.get(file);
+      if (module === undefined) return undefined;
+      for (const item of list(module, 'body')) {
+        if (!isNode(item)) continue;
+        const fn = item.type === 'ExportDeclaration' ? field(item, 'declaration') : item;
+        if (fn?.type !== 'FunctionDeclaration' || field(fn, 'identifier')?.['value'] !== name) continue;
+        if (fn['async'] !== false || fn['generator'] !== false || writesOf(module, name) !== 1) return;
+        return fn;
+      }
+      return undefined;
+    },
     at: (element) => {
       const file = moduleOf.get(element);
       if (file === undefined) return undefined;
@@ -475,7 +506,7 @@ export function mountPath(start: string, target: SwcNode, scope: Scope, blocked:
   const walk = (node: SwcNode, trail: readonly SwcNode[], frame: Frame): SwcNode[] | null => {
     const here = [...trail, node];
     const name = elementName(node);
-    const keyed = node.type === 'JSXElement' ? keyRefusal(node) : null;
+    const keyed = node.type === 'JSXElement' ? keyRefusal(node, scope) : null;
     if (keyed !== null) return refuse(node, keyed);
     if (node === target) return here;
     // A name bound inside the rendering function is not the module's component of that name.
