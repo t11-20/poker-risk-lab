@@ -40,7 +40,6 @@ function figureAndUnit(markup: string): string {
  */
 describe('the counting figure says the same word as the static one', () => {
   function counted(markup: string): {
-    readonly figure: string;
     readonly unit: string | null;
     readonly spoken: string;
   } {
@@ -49,8 +48,7 @@ describe('the counting figure says the same word as the static one', () => {
     const unit = /<span class="prl-metric__unit prl-label"[^>]*>([^<]*)<\/span>/u.exec(markup);
     const live = /aria-live="polite"[^>]*>([^<]*)<\/span>/u.exec(markup);
     assert.ok(live !== null, `the counting figure published no live region:\n${markup}`);
-    const figure = (value[1] ?? '').replaceAll('<wbr/>', '');
-    return { figure, unit: unit === null ? null : (unit[1] ?? ''), spoken: live[1] ?? '' };
+    return { unit: unit === null ? null : (unit[1] ?? ''), spoken: live[1] ?? '' };
   }
 
   it('singularises a figure of one, in the aside and in the live region', async () => {
@@ -80,6 +78,13 @@ describe('the counting figure says the same word as the static one', () => {
     assert.equal(counted(markup).spoken, 'Net: —', 'a screen reader was told "dash units"');
   });
 });
+
+for (const countUp of [false, true]) {
+  it(`lets the ${countUp ? 'counting' : 'static'} figure break after every thousands separator`, async () => {
+    const html = await render({ label: 'Net', value: 1234567, format: 'units', countUp });
+    assert.match(html, /class="prl-metric__value(?: prl-count)?"[^>]*>1,<wbr\/>234,<wbr\/>567<\/span>/u);
+  });
+}
 
 describe('the unit word agrees with the figure beside it', () => {
   it('singularises a figure of one', async () => {
