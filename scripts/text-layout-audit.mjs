@@ -2528,16 +2528,23 @@ async function auditReleasedHeaders(page, options, failures) {
           page,
           '.prl-shell__header { inset-block-start: 0 !important; } ' +
             ':root { scroll-padding-block-start: 400px !important; } ' +
-            '.prl-spot-editor__glance { inset-block-start: 200px !important; }',
+            /* The strip is about 900px above the viewport here. Ending its transition keeps the first
+               measurement from still being zero. */
+            '.prl-spot-editor__glance { animation: none !important; transition: none !important; ' +
+            'transform: translateY(1200px) !important; }',
           { settled: false },
         );
-        const broken = releasedHeaderViolations(await releasedHeaderGeometry(page), cell);
+        const brokenGeometry = await releasedHeaderGeometry(page);
+        const broken = releasedHeaderViolations(brokenGeometry, cell);
         const wanted = ['header still visible', 'scroll padding differs from the 1rem gap'];
         if (cell.spotGlance) wanted.push('spot glance missing or still visible');
         if (wanted.every((problem) => broken.includes(problem))) {
           console.log(green(`  CAUGHT released header control: ${where}`));
         } else
-          failures.push(`negative control "released header" was NOT caught: ${where}: ${broken.join(', ')}`);
+          failures.push(
+            `negative control "released header" was NOT caught: ${where}: ${broken.join(', ')}. ` +
+              JSON.stringify(brokenGeometry),
+          );
       }
     } finally {
       await page.send('Emulation.setScriptExecutionDisabled', { value: false });

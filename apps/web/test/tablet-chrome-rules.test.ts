@@ -123,10 +123,7 @@ describe('the replay transport', () => {
     const header = rule(NAV, '.prl-shell__header');
     assert.match(header, /padding-block: var\(--prl-pillbar-pad-block\);/u);
     assert.match(header, /border-block-end: 1px solid/u);
-    assert.match(
-      rule(REVIEW, '.prl-replay__transport'),
-      /inset-block-start: calc\(var\(--prl-pill-h\) \+ 2 \* var\(--prl-pillbar-pad-block\) \+ 1px\);/u,
-    );
+    assert.match(rule(REVIEW, '.prl-replay__transport'), /inset-block-start: var\(--prl-sticky-header-h\);/u);
   });
 });
 
