@@ -680,6 +680,14 @@ span.prl-review-table__cell-label {
   max-inline-size: calc(6 * var(--prl-space-16));
 }
 
+.prl-replay .prl-coach,
+.prl-replay .prl-coach__section,
+.prl-replay .prl-suggestion,
+.prl-replay .prl-assumptions,
+.prl-replay .prl-uncertainty {
+  border-radius: var(--prl-radius-3);
+}
+
 /* A two-line section keeps its own height instead of stretching 300px to match its neighbour. */
 .prl-replay .prl-coach__grid {
   align-items: start;
