@@ -1932,7 +1932,10 @@ describe('the large-text pass', () => {
     const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 0 } };
     const problems = passCoverageFailures(passes, [FULL_UNGATED_RUN, unclipped]);
     assert.equal(problems.length, 1, '4,280 clip tests at 100% must not cover a pass with none');
-    assert.match(problems[0], /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 571 for 100 /u);
+    assert.match(
+      problems[0],
+      /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 571 for 100 /u,
+    );
     assert.deepEqual(passCoverageFailures(passes, [FULL_UNGATED_RUN, LARGE_TEXT_RUN]), []);
   });
 
