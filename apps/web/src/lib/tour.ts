@@ -23,6 +23,50 @@ export const TOUR_COMPACT_QUERY = '(width < 40em), (height < 32em)';
 /** The open panel's height above the window's bottom edge, set on the root and read by tour.css. */
 export const TOUR_INSET_PROPERTY = '--prl-tour-inset';
 
+type TourLayoutWindow = Pick<
+  Window & typeof globalThis,
+  'getComputedStyle' | 'ResizeObserver' | 'addEventListener' | 'removeEventListener'
+>;
+
+export function watchTourLayout(
+  panel: HTMLElement,
+  body: HTMLElement | null,
+  measureInset: () => void,
+  view: TourLayoutWindow = window,
+): { measure: () => void; disconnect: () => void } {
+  const measureCue = (): void => {
+    // Short viewports scroll the whole panel. Taller ones scroll only the steps.
+    const scroller = view.getComputedStyle(panel).overflowY === 'auto' ? panel : body;
+    const hasMore =
+      scroller !== null && scroller.scrollHeight > scroller.clientHeight + scroller.scrollTop + 1;
+    panel.toggleAttribute('data-scroll-cue', scroller === panel && hasMore);
+    body?.toggleAttribute('data-scroll-cue', scroller === body && hasMore);
+  };
+  const measure = (): void => {
+    measureCue();
+    measureInset();
+  };
+  measure();
+  const observer = new view.ResizeObserver(measure);
+  observer.observe(panel);
+  if (body !== null) observer.observe(body);
+  // A list can grow while the scrollport stays capped at the same size.
+  const steps = body?.firstElementChild;
+  if (steps != null) observer.observe(steps);
+  panel.addEventListener('scroll', measureCue);
+  body?.addEventListener('scroll', measureCue);
+  view.addEventListener('resize', measure);
+  return {
+    measure,
+    disconnect: () => {
+      observer.disconnect();
+      panel.removeEventListener('scroll', measureCue);
+      body?.removeEventListener('scroll', measureCue);
+      view.removeEventListener('resize', measure);
+    },
+  };
+}
+
 /** The spot editor, which holds three steps' targets. With no query it opens a blank spot. */
 export const SPOT_EDITOR_HREF = '/lab/spots/edit';
 

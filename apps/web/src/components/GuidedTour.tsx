@@ -35,6 +35,7 @@ import {
   type TourStep,
   tourStep,
   tourStore,
+  watchTourLayout,
 } from '@/lib/tour.ts';
 
 /** On the root, so the outline is a stylesheet rule and no server-rendered node is restyled. */
@@ -87,39 +88,18 @@ export function GuidedTour(): ReactElement | null {
     if (!open || panel === null) return;
     const root = document.documentElement;
     const body = showSteps ? panel.querySelector<HTMLElement>('.prl-tour__body') : null;
-    const steps = body?.firstElementChild;
-    const measureCue = (): void => {
-      // Short viewports scroll the whole panel. Taller ones scroll only the steps.
-      const scroller = getComputedStyle(panel).overflowY === 'auto' ? panel : body;
-      const hasMore =
-        scroller !== null && scroller.scrollHeight > scroller.clientHeight + scroller.scrollTop + 1;
-      panel.toggleAttribute('data-scroll-cue', scroller === panel && hasMore);
-      body?.toggleAttribute('data-scroll-cue', scroller === body && hasMore);
-    };
-    const measure = (): void => {
-      measureCue();
+    const { measure, disconnect } = watchTourLayout(panel, body, () => {
       if (getComputedStyle(panel).position !== 'fixed') {
         root.style.removeProperty(TOUR_INSET_PROPERTY);
         return;
       }
       const inset = Math.ceil(panel.getBoundingClientRect().height);
       root.style.setProperty(TOUR_INSET_PROPERTY, `${Math.max(0, inset)}px`);
-    };
-    measure();
+    });
     measureInset.current = measure;
-    const observer = new ResizeObserver(measure);
-    observer.observe(panel);
-    if (body !== null) observer.observe(body);
-    if (steps != null) observer.observe(steps);
-    panel.addEventListener('scroll', measureCue);
-    body?.addEventListener('scroll', measureCue);
-    window.addEventListener('resize', measure);
     return () => {
       measureInset.current = null;
-      observer.disconnect();
-      panel.removeEventListener('scroll', measureCue);
-      body?.removeEventListener('scroll', measureCue);
-      window.removeEventListener('resize', measure);
+      disconnect();
       root.style.removeProperty(TOUR_INSET_PROPERTY);
     };
   }, [open, showSteps]);
