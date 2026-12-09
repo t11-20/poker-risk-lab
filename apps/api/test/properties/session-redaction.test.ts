@@ -939,6 +939,7 @@ test(`every frame each socket received is an allowed shape holding only cards th
     coachTasks: 0,
     sameNameSelf: 0,
     rootsTied: 0,
+    namesTied: 0,
     descriptionsTied: 0,
     summariesTied: 0,
     revealCardsProven: 0,
@@ -1069,6 +1070,16 @@ test(`every frame each socket received is an allowed shape holding only cards th
               `${where}: another context than the deal's`,
             );
             counts.rootsTied += 1;
+            // The shape allows any known name, so the pairing with the seat's own player is checked here.
+            for (const seat of view['seats'] as readonly { playerId: string; displayName?: string }[]) {
+              if (seat.displayName === undefined) continue;
+              assert.equal(
+                seat.displayName,
+                played.displayNames.get(seat.playerId),
+                `${where}: ${seat.playerId}'s seat carries another member's name`,
+              );
+              counts.namesTied += 1;
+            }
             const reveal = (view['result'] as { reveal?: Reveal } | null)?.reveal;
             if (reveal !== undefined) {
               assert.equal(reveal.commitment.root, hand.root, `${where}: the reveal names another root`);
@@ -1242,6 +1253,7 @@ test(`every frame each socket received is an allowed shape holding only cards th
     'preflop coach tasks checked against the requester (no board yet: every request is on the first step)',
   );
   reach(counts.rootsTied, 4000, 'roots and contexts tied to the deal');
+  reach(counts.namesTied, 10000, "display names tied to their seat's own player");
   reach(counts.descriptionsTied, 2000, "showdown entries described as their own seat's hand");
   reach(categoriesDescribed.size, 5, 'hand categories described at a showdown');
   reach(counts.summariesTied, 700, 'showdown summaries naming a seat still in and its own hand');

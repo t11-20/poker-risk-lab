@@ -410,6 +410,7 @@ export class LiveRoom {
 
   markErased(userId: string): void {
     this.erased.add(userId);
+    this.table.markErased(userId);
   }
 
   /** Resolves once every announced seat release is written. A seat still in a live hand is not waited for. */

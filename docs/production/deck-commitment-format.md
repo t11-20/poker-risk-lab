@@ -153,7 +153,7 @@ the published `commitmentRoot`, and `reveal.commitment.context` with the publish
   to the first seat dealt in clockwise after the button seat (`machine.ts:251`–`268`, `orderFrom` in
   `positions.ts:34`). If the button seat is dealt in, it gets the last card of each round. Under the
   dead-button rule the button can be a seat that is not dealt in, because the live table passes the
-  blinds in rather than deriving them from the button (`blinds`, `apps/api/src/rooms/table.ts:574`;
+  blinds in rather than deriving them from the button (`blinds`, `apps/api/src/rooms/table.ts:587`;
   `resolveBlinds`, `machine.ts:126`). Then the order still starts after the button seat, and the
   button gets nothing. With `n` seats dealt in, position `p` goes to seat number `p mod n` in that
   order, counting from 0, so positions `0` to `2n − 1` are the hole cards.

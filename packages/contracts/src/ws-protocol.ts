@@ -129,7 +129,10 @@ export interface WsWelcome {
 
 export interface TableView extends Omit<PlayerView, 'seats'> {
   readonly seats: readonly (PlayerView['seats'][number] & {
-    /** Captured at the deal because a retained hand can outlast its room roster. */
+    /**
+     * Captured at the deal because a retained hand can outlast its room roster. An erased account's is
+     * "Seat N".
+     */
     readonly displayName?: string;
   })[];
 }
