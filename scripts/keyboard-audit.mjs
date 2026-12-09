@@ -608,12 +608,21 @@ export async function auditRoute(page, route) {
   if (back.path !== forward.path) ok(`${route.title}: Shift+Tab moves backwards`);
   else bad(`${route.title}: Shift+Tab`, `focus stayed on ${forward.path}, so it cannot be left backwards`);
 
-  if (route.extra !== undefined) await route.extra(page, route);
+  if (route.extra !== undefined) {
+    const extras = Array.isArray(route.extra) ? route.extra : [route.extra];
+    for (const extra of extras) await extra(page, route);
+  }
 }
 
-async function checkDisclosures(page, route) {
+export async function checkDisclosures(page, route) {
   const count = await page.evaluate(`document.querySelectorAll('details > summary').length`);
-  if (count === 0) return;
+  if (count === 0) {
+    bad(
+      `${route.title}: disclosure`,
+      'wired for disclosures, but the render has no <details> with a <summary>',
+    );
+    return;
+  }
   const worked = await page.evaluate(
     `(() => { const s = document.querySelector('details > summary'); if (s === null) return false; s.focus(); return document.activeElement === s; })()`,
   );
@@ -2220,28 +2229,49 @@ export function journeysSkippedFor(routeList) {
 // `keyboard-audit.test.mjs` asserts every route wired to `checkPokerActions` declares `actionControls`.
 export const ROUTES = [
   { title: 'Onboarding (home)', path: '/' },
-  { title: 'Learn index', path: '/learn', extra: checkDisclosures },
-  { title: 'Guided practice (lesson)', path: '/learn/pot-odds', extra: checkFocusSurvivesUpdate },
-  { title: 'Scenario Lab', path: '/lab', extra: checkDisclosures },
-  { title: 'Scenario Lab (a spot)', path: '/lab/fl-same-cards-under-the-gun', extra: checkSliders },
+  { title: 'Learn index', path: '/learn' },
+  {
+    title: 'Guided practice (lesson)',
+    path: '/learn/pot-odds',
+    extra: [checkFocusSurvivesUpdate, checkDisclosures],
+  },
+  { title: 'Scenario Lab', path: '/lab' },
+  {
+    title: 'Scenario Lab (a spot)',
+    path: '/lab/fl-same-cards-under-the-gun',
+    extra: [checkSliders, checkDisclosures],
+  },
   { title: 'Your spots', path: '/lab/spots' },
   { title: 'Spot editor', path: '/lab/spots/edit?from=fl-same-cards-under-the-gun' },
-  { title: 'AI Legends', path: '/legends', extra: checkDisclosures },
+  { title: 'AI Legends', path: '/legends' },
   { title: 'AI Legends (a profile)', path: '/legends/adaptive-exploiter' },
   { title: 'Legends hand review', path: '/legends/hand-review' },
-  { title: 'Legends hand review (demo)', path: '/legends/hand-review/demo', extra: checkCardText },
+  {
+    title: 'Legends hand review (demo)',
+    path: '/legends/hand-review/demo',
+    extra: [checkCardText, checkDisclosures],
+  },
   // The fixture of a table waiting on the learner, with every control enabled. A missing decision
   // row here is a defect.
   {
     title: 'Poker table + Coach (decision)',
     path: '/play?state=decision',
-    extra: checkPokerActions,
+    extra: [checkPokerActions, checkDisclosures],
     actionControls: 'required',
   },
   // Before anybody sits there is nothing to decide. `playOneHandByKeyboard` covers the seated case.
-  { title: 'Poker table (live)', path: '/play', extra: checkPokerActions, actionControls: 'until-seated' },
-  { title: 'Poker table (hand complete)', path: '/play?state=complete', extra: checkCardText },
-  { title: 'Hand review', path: '/review', extra: checkDisclosures },
+  {
+    title: 'Poker table (live)',
+    path: '/play',
+    extra: [checkPokerActions, checkDisclosures],
+    actionControls: 'until-seated',
+  },
+  {
+    title: 'Poker table (hand complete)',
+    path: '/play?state=complete',
+    extra: [checkCardText, checkDisclosures],
+  },
+  { title: 'Hand review', path: '/review' },
   { title: 'Your record', path: '/record' },
 ];
 

@@ -24,6 +24,7 @@ import {
   auditLog,
   auditRoute,
   cardElementVerdict,
+  checkDisclosures,
   computedOnVerdict,
   DESCRIBE_ACTIVE,
   DESCRIBE_TAB_STOP,
@@ -229,9 +230,16 @@ describe('which card elements a reader has to be able to name', () => {
   });
 });
 
+const extrasOf = (route) => {
+  if (route.extra === undefined) return [];
+  return Array.isArray(route.extra) ? route.extra : [route.extra];
+};
+
 describe('every route says what it expects to find', () => {
   it('declares actionControls wherever the poker check runs', () => {
-    const checked = ROUTES.filter((route) => route.extra?.name === 'checkPokerActions');
+    const checked = ROUTES.filter((route) =>
+      extrasOf(route).some((check) => check.name === 'checkPokerActions'),
+    );
     assert.ok(checked.length > 0, 'no route runs the poker-action check at all, so it proves nothing');
     for (const route of checked) {
       assert.ok(
@@ -246,12 +254,37 @@ describe('every route says what it expects to find', () => {
     );
   });
 
+  it('keeps the disclosure check on a route that renders disclosures', () => {
+    const checked = ROUTES.filter((route) =>
+      extrasOf(route).some((check) => check.name === 'checkDisclosures'),
+    );
+    assert.ok(
+      checked.some((route) => route.path === '/play?state=decision'),
+      'no route with real disclosures runs the disclosure check, so it proves nothing',
+    );
+  });
+
   it('holds enough routes to be a journey audit', () => {
     assert.ok(ROUTES.length >= 12, `only ${ROUTES.length} route(s) are audited`);
     for (const route of ROUTES) {
       assert.equal(typeof route.title, 'string');
       assert.ok(route.path.startsWith('/'), `${route.path} is not a route on this origin`);
     }
+  });
+});
+
+describe('a wired route with no disclosure', () => {
+  it('fails loudly instead of returning as though it had checked one', async () => {
+    const page = {
+      evaluate: (source) => {
+        if (source === "document.querySelectorAll('details > summary').length") return 0;
+        throw new Error(`unexpected evaluation: ${source}`);
+      },
+    };
+    await checkDisclosures(page, { title: 'Disclosure fixture' });
+    const entry = auditLog.record.findLast((item) => item.label === 'Disclosure fixture: disclosure');
+    assert.equal(entry?.level, 'fail');
+    assert.match(entry?.detail ?? '', /no <details>/u);
   });
 });
 
