@@ -880,7 +880,6 @@ export function LiveTable({
   const status = stageStatusOf(live);
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
-  const stageShape = liveStageShape(status, table);
 
   const act = (action: TableAction): void => live.act(action);
   const deal = dealNextOf(live);
@@ -892,11 +891,7 @@ export function LiveTable({
       <ConnectionPanel live={live} inLegendMatch={legendMatch !== undefined} />
 
       <TableStage
-        {...(stageShape.status === 'undealt'
-          ? { status: stageShape.status, roster: stageShape.roster }
-          : stageShape.roster === undefined
-            ? { status: stageShape.status }
-            : { status: stageShape.status, roster: stageShape.roster })}
+        {...liveStageShape(status, table)}
         view={tableViewForSeat(table)}
         report={live.report}
         seatNames={live.seatNames}

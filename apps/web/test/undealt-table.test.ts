@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { describe, it } from 'node:test';
 import type { RoomMember, RoomSummary, WsServerMessage } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
@@ -8,7 +9,9 @@ import type { TableStageStatus, TableStageStatusShape } from '../src/components/
 import type { LiveTable as LiveTableModel, TableState } from '../src/lib/use-live-table.ts';
 import { importPage, markup } from './page-render.ts';
 
-const { COMPLETED_HAND_VIEW, FLOP_DECISION_VIEW, SEATED_OUT_VIEW } = await import('../src/fixtures/table.ts');
+const { COMPLETED_HAND_VIEW, FLOP_DECISION_VIEW, SEATED_OUT_ROSTER, SEATED_OUT_VIEW } = await import(
+  '../src/fixtures/table.ts'
+);
 const { EMPTY_TABLE_STATE, tableReducer } = await import('../src/lib/use-live-table.ts');
 const { reviewHrefFor } = await import('../src/lib/coach-body.ts');
 type Table = typeof EMPTY_TABLE_STATE;
@@ -60,7 +63,25 @@ function snapshot(table: Table, view: View): Table {
   return frame(table, { type: 'state', view, room, deadlineMs: null, serverTimeMs: 0, revision: 1 });
 }
 
+const livePath = '../src/app/play/LiveTable.tsx';
+const liveUrl = new URL(livePath, import.meta.url).href;
+// Seed the model a socket snapshot would supply before rendering the real live table.
+const modelUrl = `data:text/javascript,${encodeURIComponent(`
+  let model;
+  export function seedModel(value) { model = value; }
+  export function useLiveTable() { return model; }
+`)}`;
+const { seedModel } = (await import(modelUrl)) as { seedModel(model: LiveTableModel): void };
+const modelHook = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === '@/lib/use-live-table.ts' && context.parentURL === liveUrl) {
+      return { url: modelUrl, shortCircuit: true };
+    }
+    return nextResolve(specifier, context);
+  },
+});
 const liveModule = await importPage<{
+  LiveTable: () => ReactElement;
   stageStatusOf?: (live: { phase: 'ready'; status: 'live'; closed: null; table: Table }) => string;
   liveStageShape?: (
     status: TableStageStatus,
@@ -70,7 +91,7 @@ const liveModule = await importPage<{
   idleMessageFor?: (live: UndealtInput, status: string) => string;
   undealtMessage?: (live: UndealtInput) => string;
   ConnectionControls?: (props: { live: LiveTableModel; fallbackRef: { current: null } }) => ReactElement;
-}>('../src/app/play/LiveTable.tsx');
+}>(livePath).finally(() => modelHook.deregister());
 const { TableStage } = await importPage<{
   TableStage: (props: {
     status: string;
@@ -388,6 +409,23 @@ describe('the undealt felt follows the state of the connection and the deal-in f
       assert.deepEqual(shape, { status });
       assert.equal(Object.hasOwn(shape, 'roster'), false);
     }
+  });
+
+  it('renders the seated reader in the hero slot from a dealt live snapshot', () => {
+    const table = {
+      ...tableAtSnapshot(3, 1),
+      betweenHands: false,
+      room: { ...room, ...SEATED_OUT_ROSTER.room },
+      userId: SEATED_OUT_ROSTER.viewerId,
+      view: SEATED_OUT_VIEW,
+    };
+    seedModel(liveModel(table));
+
+    const html = markup(createElement(liveModule.LiveTable));
+    const plate = seatPlates(html).find((seat) => seat.includes('prl-seat__name">Reader'));
+    assert.ok(plate, 'the stage should draw the seated reader from the live roster');
+    assert.match(plate, /data-slot="hero"/u);
+    assert.match(plate, /Reader<span[^>]*> \(you\)<\/span>/u);
   });
 });
 
