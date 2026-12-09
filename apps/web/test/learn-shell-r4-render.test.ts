@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
 import { API_PATHS } from '@prl/contracts';
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
+import type { QuizAnswer, QuizVerdict } from '../src/lib/quiz-attempts.ts';
 import {
   type FetchAnswer,
   importPage,
@@ -90,4 +91,41 @@ it('keeps the quiz review actions local and the onward links in the lesson foote
   const footer = page.split('className="prl-learn-lesson__foot"')[1] ?? '';
   assert.match(footer, /Next:/u);
   assert.match(footer, /Back to the curriculum/u);
+});
+
+it('announces the verdict and recording note together while giving them separate blocks', async () => {
+  const { MultipleChoice } = await importPage<{
+    MultipleChoice(props: {
+      question: object;
+      answer: QuizAnswer | undefined;
+      server: QuizVerdict;
+      onAnswer: () => void;
+    }): ReactElement;
+  }>('../src/components/QuizRunner.tsx');
+  const question = liveLesson.quiz?.questions.find((entry) => entry.kind === 'multipleChoice');
+  assert.ok(question !== undefined);
+  const render = (answer: QuizAnswer | undefined) =>
+    markup(
+      createElement(MultipleChoice, {
+        question,
+        answer,
+        onAnswer: () => undefined,
+        server:
+          answer === undefined
+            ? { state: 'idle' }
+            : { state: 'anonymous', correct: false, explanation: question.explanation, expected: null },
+      }),
+    );
+  assert.match(render(undefined), /role="status"[^>]*><p class="prl-learn-quiz__verdict"><\/p>/u);
+  const html = render({ kind: 'choice', index: 0 });
+  assert.equal(html.match(/role="status"/gu)?.length, 1);
+  assert.match(
+    html,
+    /role="status"[^>]*><p class="prl-learn-quiz__verdict"[^>]*>That is not the answer[^<]+<\/p><p class="prl-note">Nothing was recorded[^<]+<\/p><\/div>/u,
+  );
+});
+
+it('offers the table as an inline link in the anonymous read notice', () => {
+  const read = source('../src/components/LessonRead.tsx');
+  assert.match(read, /outcome\.state === 'anonymous'[\s\S]*?<Link href="\/play">/u);
 });

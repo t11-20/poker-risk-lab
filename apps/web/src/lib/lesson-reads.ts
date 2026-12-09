@@ -23,6 +23,14 @@ export type LessonReadState = LessonReadOutcome['state'];
 /** `completed: false` is valid on the wire, and this client never sends it. */
 export const LESSON_READ_BODY: LessonReadRequest = Object.freeze({ completed: true });
 
+export const LESSON_READ_GUEST_NOTE = [
+  'Nothing was recorded, because this browser has no guest session to keep it on. A record ' +
+    'belongs to one learner — ',
+  'opening a table',
+  ' starts a guest session straight away, with no email and no password, and everything you do from ' +
+    'then on is counted.',
+] as const;
+
 /** This client only posts `completed: true`, so a null completion means no user to write a row for. */
 export function outcomeFor(response: LessonReadResponse): LessonReadOutcome {
   if (response.completedAt === null) return { state: 'anonymous' };
@@ -66,11 +74,7 @@ export function lessonReadNote(outcome: LessonReadOutcome): string {
     case 'recorded':
       return 'Recorded. This lesson is marked read.';
     case 'anonymous':
-      return (
-        'Nothing was recorded, because this browser has no guest session to keep it on. A record ' +
-        'belongs to one learner — opening a table starts a guest session straight away, with no email ' +
-        'and no password, and everything you do from then on is counted.'
-      );
+      return LESSON_READ_GUEST_NOTE.join('');
     case 'unavailable':
       return (
         'That could not be sent, so nothing was recorded. Nothing else about this lesson ' +

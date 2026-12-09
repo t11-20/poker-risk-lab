@@ -5,7 +5,12 @@
 import { Button, Chip, Panel } from '@prl/ui';
 import Link from 'next/link';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
-import { type LessonReadOutcome, lessonReadNote, submitLessonRead } from '@/lib/lesson-reads.ts';
+import {
+  LESSON_READ_GUEST_NOTE,
+  type LessonReadOutcome,
+  lessonReadNote,
+  submitLessonRead,
+} from '@/lib/lesson-reads.ts';
 import { RECORD_PATH } from '@/lib/record-data.ts';
 
 export interface LessonReadProps {
@@ -15,6 +20,7 @@ export interface LessonReadProps {
 }
 
 const IDLE: LessonReadOutcome = { state: 'idle' };
+const [guestNotice, tableAction, tableResult] = LESSON_READ_GUEST_NOTE;
 
 /** A fresh object per press, so the send effect can guard on identity and a retry posts again. */
 interface Press {
@@ -113,7 +119,15 @@ export function LessonRead(props: LessonReadProps): ReactElement {
         </p>
         {/* Keep the region mounted so a subsequent result is announced. */}
         <p className="prl-note" role="status" ref={statusRef} tabIndex={-1}>
-          {lessonReadNote(outcome)}
+          {outcome.state === 'anonymous' ? (
+            <>
+              {guestNotice}
+              <Link href="/play">{tableAction}</Link>
+              {tableResult}
+            </>
+          ) : (
+            lessonReadNote(outcome)
+          )}
           {outcome.state === 'recorded' ? (
             <>
               {outcome.completedAt === null ? null : <RecordedAt iso={outcome.completedAt} />}{' '}

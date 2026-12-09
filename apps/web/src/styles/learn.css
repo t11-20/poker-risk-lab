@@ -1173,6 +1173,10 @@
   margin: 0;
 }
 
+.prl-learn-quiz__verdict + .prl-note {
+  margin-block-start: var(--prl-space-4);
+}
+
 /**
  * Each verdict carries its chip's mark, which is what tells a match from a miss. A match also takes
  * the strong edge. A miss keeps the panel's edge, because nothing is deducted.

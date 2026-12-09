@@ -101,6 +101,25 @@ function verdictMarkAttributes(matched: boolean): { 'data-matched': string; 'dat
   return { 'data-matched': String(matched), 'data-mark': verdictMarker(matched) };
 }
 
+function QuizVerdictStatus({
+  verdict,
+  resolved,
+}: {
+  readonly verdict: string;
+  readonly resolved: ReturnType<typeof resolvedVerdict>;
+}): ReactElement {
+  const visible = verdict !== '';
+  // Mount before an answer so both lines are announced together when they change.
+  return (
+    <div aria-live="polite" role="status">
+      <p className="prl-learn-quiz__verdict" {...(visible ? verdictMarkAttributes(resolved.matched) : {})}>
+        {verdict}
+      </p>
+      {visible ? <p className="prl-note">{VERDICT_SOURCE_NOTE[resolved.source]}</p> : null}
+    </div>
+  );
+}
+
 // Multiple choice
 
 export function MultipleChoice(props: {
@@ -199,15 +218,7 @@ export function MultipleChoice(props: {
         </Button>
       </div>
       {/* Mounted empty on first render so it is announced. `role="status"` makes it atomic. */}
-      <p
-        aria-live="polite"
-        className="prl-learn-quiz__verdict"
-        role="status"
-        {...(answered ? verdictMarkAttributes(resolved.matched) : {})}
-      >
-        {verdict}
-        {answered ? ` ${VERDICT_SOURCE_NOTE[resolved.source]}` : ''}
-      </p>
+      <QuizVerdictStatus verdict={verdict} resolved={resolved} />
     </div>
   );
 }
@@ -409,16 +420,7 @@ function NumericQuestion(props: {
         ) : null}
       </div>
 
-      {/* Empty from the first render, and `role="status"` for the atomic half. See the module comment. */}
-      <p
-        aria-live="polite"
-        className="prl-learn-quiz__verdict"
-        role="status"
-        {...(submitted === null ? {} : verdictMarkAttributes(resolved.matched))}
-      >
-        {verdict}
-        {submitted === null ? '' : ` ${VERDICT_SOURCE_NOTE[resolved.source]}`}
-      </p>
+      <QuizVerdictStatus verdict={verdict} resolved={resolved} />
       {submitted === null || target === null ? null : <Working result={target.result} expected={target} />}
     </div>
   );
