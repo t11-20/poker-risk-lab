@@ -291,6 +291,8 @@ describe('the first table snapshot after a reload', () => {
     ['undealt', 'No hand is in progress.'],
     ['loading', ''],
     ['error', ''],
+    ['undealt-reader', 'No hand is in progress.'],
+    ['seated-out', 'Waiting for another player to act.'],
   ] as const) {
     it(`announces the ${state} fixture without claiming a decision`, async () => {
       const { default: PlayPage } = await importPage<{

@@ -217,6 +217,14 @@ const REFUSED: Record<string, [Sources, RegExp]> = {
     ].join('\n'),
     /<Shell> carries a key/u,
   ],
+  'a key in a later return of a local helper': [
+    [
+      'function shape(on) { if (on) return {}; return { key: on }; }',
+      `function Start({ on }) { return <Shell {...shape(on)}>${TABLE}</Shell>; }`,
+      SHELL,
+    ].join('\n'),
+    /<Shell> carries a key/u,
+  ],
   'a local helper shadowed by a parameter': [
     [
       'function shape() { return {}; }',
@@ -322,7 +330,7 @@ describe('the mount-path walk', () => {
   });
 
   it('refuses each one that does not, naming the element', async () => {
-    assert.equal(Object.keys(REFUSED).length, 52);
+    assert.equal(Object.keys(REFUSED).length, 53);
     const wrong: string[] = [];
     for (const [name, [source, reason]] of Object.entries(REFUSED)) {
       const said = await verdict(source);

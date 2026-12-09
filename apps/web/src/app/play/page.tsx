@@ -207,7 +207,7 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
         {...stageShape}
         view={stage.view}
         report={stage.report}
-        seatNames={state === 'seated-out' ? {} : SEAT_NAMES}
+        seatNames={SEAT_NAMES}
         turn={state === 'decision' ? FLOP_DECISION_TURN : null}
         announcement={FIXTURE_ANNOUNCEMENTS[state]}
         {...(isComplete

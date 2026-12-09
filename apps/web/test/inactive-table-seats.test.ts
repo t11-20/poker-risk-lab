@@ -207,4 +207,8 @@ it('marks a busted seat and a seat waiting for the big blind before a deal', () 
   const html = markup(createElement(TableStage, { status: 'undealt', view: null, report: null, roster }));
   assert.match(html, /prl-seat__name">Patient Technician 1<.*?prl-seat__status">busted</u);
   assert.match(html, /prl-seat__name">Calling Station<.*?prl-seat__status">sitting out</u);
+  for (const name of ['Patient Technician 1', 'Calling Station']) {
+    const plate = seatPlates(html).find((candidate) => candidate.includes(`prl-seat__name">${name}<`)) ?? '';
+    assert.match(plate, /prl-seat--sitting-out/u, `${name} should be drawn dimmed`);
+  }
 });
