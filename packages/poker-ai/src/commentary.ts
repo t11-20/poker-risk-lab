@@ -292,7 +292,7 @@ function sameAction(left: Action, right: Action): boolean {
 // Shared with comparison.ts, which imports this file.
 
 /** Throws on an empty candidate list. */
-export function bestCandidate(analysis: CoachReport): ActionCandidate {
+function bestCandidate(analysis: CoachReport): ActionCandidate {
   let best: ActionCandidate | null = null;
   for (const candidate of analysis.candidates) {
     if (best === null || candidate.ev > best.ev) best = candidate;

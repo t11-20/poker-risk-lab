@@ -146,7 +146,7 @@ export interface DecisionQuality {
   readonly bestAvailableEv: number;
   /** EV of the action taken. At hand level, each action's EV is capped at its benchmark before summing. */
   readonly chosenEv: number;
-  /** `chosenEv - bestAvailableEv`. Positive only for a decision that beats its benchmark, not a hand. */
+  /** `Math.min(0, chosenEv - bestAvailableEv)` per decision, summed across scored decisions for a hand. */
   readonly evGivenUp: number;
   /** A qualitative band, never a grade, because a score would imply more certainty than the model has. */
   readonly band: 'consistent-with-analysis' | 'slightly-off' | 'materially-off';

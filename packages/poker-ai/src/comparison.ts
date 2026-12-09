@@ -150,10 +150,11 @@ export function analysisEvaluatedAction(analysis: CoachReport, action: Action): 
   return candidateForAction(analysis, action) !== null;
 }
 
-/**
- * The band uses only shortfall, so a positive `evGivenUp` carries no penalty.
- * `bigBlind` is explicit because the report does not carry one, and guessing would move every band.
- */
+function normalizeZero(value: number): number {
+  return value === 0 ? 0 : value;
+}
+
+/** `bigBlind` is explicit because the report does not carry one, and guessing would move every band. */
 export function scoreDecisionQuality(input: {
   readonly analysis: CoachReport;
   readonly chosenAction: Action;
@@ -177,8 +178,9 @@ export function scoreDecisionQuality(input: {
     );
   }
 
-  const evGivenUp = chosen.ev - benchmark.ev;
-  const shortfallUnits = Math.max(0, -evGivenUp);
+  // Cap each decision here so an EV gain on one street cannot erase a shortfall on another.
+  const evGivenUp = normalizeZero(Math.min(0, chosen.ev - benchmark.ev));
+  const shortfallUnits = Math.abs(evGivenUp);
   const shortfallBigBlinds = shortfallUnits / bigBlind;
   const band = bandForShortfall(shortfallBigBlinds);
 
@@ -284,7 +286,6 @@ interface ScoredTotals {
   readonly shortfallUnits: number;
 }
 
-/** Keep the reading EV total and cap chosen EV per decision so gains cannot erase other shortfalls. */
 function aggregateQuality(totals: ScoredTotals, bigBlind: number): DecisionQuality {
   if (totals.count === 0) {
     return {
@@ -307,7 +308,7 @@ function aggregateQuality(totals: ScoredTotals, bigBlind: number): DecisionQuali
   return {
     bestAvailableEv,
     chosenEv: bestAvailableEv - shortfallUnits,
-    evGivenUp: shortfallUnits === 0 ? 0 : -shortfallUnits,
+    evGivenUp: normalizeZero(-shortfallUnits),
     band,
     note: publishCommentary(
       `Across ${totals.count} scored ${plural} this hand, the actions taken were ${formatUnits(shortfallUnits)} ` +
@@ -419,7 +420,7 @@ export function buildHandComparison(input: {
       quality = scoreDecisionQuality({ analysis, chosenAction: recorded.action, bigBlind });
       count += 1;
       bestTotal += quality.bestAvailableEv;
-      shortfallTotal += Math.max(0, -quality.evGivenUp);
+      shortfallTotal -= quality.evGivenUp;
     }
     compared.push(
       buildComparedDecision({

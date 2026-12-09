@@ -4,7 +4,10 @@ import { createRequire } from 'node:module';
 import { it } from 'node:test';
 import { scenarios } from '@prl/content';
 import type { HandComparison } from '@prl/contracts';
+import { parseCards } from '@prl/poker-engine';
+import { buildCoachReport, exactRange } from '@prl/poker-math';
 import { type Context, createElement, type ReactElement, type ReactNode } from 'react';
+import { scoreDecisionQuality } from '../../../packages/poker-ai/src/comparison.ts';
 import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 import type { ActionDistributionProps } from '../src/components/ActionDistribution.tsx';
 import type { ScenarioFiltersProps } from '../src/components/ScenarioFilters.tsx';
@@ -54,6 +57,53 @@ it('shows the pre-run-out value shortfall once, with its benchmark in the note',
     assert.match(body, /prl-metric__unit[^>]*>units<\/span>/u);
     assert.match(body, /prl-metric__note[^>]*>Against the best/u);
   }
+});
+
+it('renders 0.0 units given up when the AA shove beats the Coach reading against KK', () => {
+  const bigBlind = 20;
+  const analysis = buildCoachReport({
+    heroCards: parseCards('Ah Ad'),
+    board: [],
+    street: 'preflop',
+    opponents: [{ label: 'an opponent', range: exactRange(parseCards('Kc Kd')) }],
+    pot: 30,
+    contestablePot: 30,
+    toCall: 10,
+    heroCommittedThisStreet: 10,
+    heroStack: 390,
+    opponentStacks: [{ behind: 380, committedThisStreet: 20 }],
+    bigBlind,
+    samples: 12_000,
+    seed: 20261209,
+  });
+  const chosenAction = { type: 'raise', to: 400 } as const;
+  const quality = scoreDecisionQuality({ analysis, chosenAction, bigBlind });
+  assert.ok(quality.chosenEv > quality.bestAvailableEv, 'the shove must beat the reading');
+
+  const comparison: HandComparison = {
+    ...demoHandComparison(),
+    decisions: [
+      {
+        sequence: 1,
+        street: analysis.street,
+        potBefore: analysis.potTotal,
+        toCall: analysis.toCall,
+        userAction: { action: chosenAction.type, to: chosenAction.to },
+        modelAction: null,
+        modelReasoning: null,
+        analysis,
+        alternatives: [],
+        userDecisionQuality: quality,
+        commentary: '',
+      },
+    ],
+  };
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  const decisionHtml = html.slice(html.indexOf('<li class="prl-legend-decision"'));
+  const metric = /Expected value given up<\/span>([\s\S]*?)<\/div>/u.exec(decisionHtml)?.[1] ?? '';
+  const displayed = /class="prl-metric__value"[^>]*>([^<]+)<\/span>/u.exec(metric)?.[1];
+  assert.equal(displayed, '0.0');
+  assert.match(metric, /class="prl-metric__unit[^"]*"[^>]*>units<\/span>/u);
 });
 
 it('puts the Legends standfirst on the title line when its eyebrow precedes the title', () => {

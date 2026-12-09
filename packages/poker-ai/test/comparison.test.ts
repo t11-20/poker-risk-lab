@@ -388,7 +388,8 @@ test('scoreDecisionQuality gives zero shortfall to a row that beats the reading'
     bigBlind: BIG_BLIND,
   });
   assert.equal(quality.bestAvailableEv, 30);
-  assert.equal(quality.evGivenUp, 73.5);
+  assert.equal(quality.chosenEv, 103.5);
+  assert.equal(quality.evGivenUp, 0);
   assert.equal(quality.band, 'consistent-with-analysis');
 });
 
@@ -582,7 +583,7 @@ test('a gain over the reading on one street cannot offset a shortfall on another
   const scored = comparison.decisions.flatMap(({ userDecisionQuality: quality }) =>
     quality === null ? [] : [quality.evGivenUp],
   );
-  assert.deepEqual(scored, [44, 0, -40]);
+  assert.deepEqual(scored, [0, 0, -40]);
   assert.equal(comparison.decisionQuality.band, 'materially-off');
   assert.equal(comparison.decisionQuality.evGivenUp, -40);
   assert.equal(comparison.decisionQuality.bestAvailableEv, 46);
@@ -627,6 +628,7 @@ test('the outcome-versus-quality note appears on a scored hand where the two dis
   };
   const wellPlayedLoss = buildHandComparison({ ...base, chipResult: -180, analyse: analyseWithGap(0) });
   assert.equal(wellPlayedLoss.decisionQuality.band, 'consistent-with-analysis');
+  assert.ok(Object.is(wellPlayedLoss.decisionQuality.evGivenUp, 0), 'the scored hand must produce +0');
   assert.ok(wellPlayedLoss.outcomeVersusQualityNote !== null);
   assert.match(wellPlayedLoss.outcomeVersusQualityNote, /Both of those are true at the same time/);
 

@@ -8,7 +8,6 @@
 export {
   type ActionProbability,
   assertModelVoice,
-  bestCandidate,
   CommentaryError,
   candidateForAction,
   commentOnDecision,

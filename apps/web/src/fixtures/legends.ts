@@ -1346,12 +1346,11 @@ function qualityOf(input: {
   readonly bestEv: number;
   readonly note: (shortfall: number, bigBlinds: string) => string;
 }): DecisionQuality {
-  const evGivenUp = input.chosenEv - input.bestEv;
-  const shortfall = Math.max(0, -evGivenUp);
+  const shortfall = Math.max(0, input.bestEv - input.chosenEv);
   return {
     bestAvailableEv: input.bestEv,
     chosenEv: input.chosenEv,
-    evGivenUp,
+    evGivenUp: shortfall === 0 ? 0 : -shortfall,
     band: bandFor(shortfall),
     note: input.note(shortfall, (shortfall / BIG_BLIND).toFixed(2)),
   };
@@ -1359,7 +1358,7 @@ function qualityOf(input: {
 
 /** Total shortfall across the three scored decisions, which is what the hand-level band uses. */
 const HAND_SHORTFALL =
-  Math.max(0, PREFLOP_RAISE_100_EV - PREFLOP_RAISE_60_EV) + Math.max(0, FLOP_BET_135_EV - FLOP_BET_90_EV) + 0;
+  Math.max(0, PREFLOP_RAISE_100_EV - PREFLOP_RAISE_60_EV) + Math.max(0, FLOP_BET_135_EV - FLOP_BET_90_EV);
 const HAND_BENCHMARK_EV = PREFLOP_RAISE_100_EV + FLOP_BET_135_EV + TURN_CALL_EV;
 
 const DECISIONS: readonly ComparedDecision[] = [

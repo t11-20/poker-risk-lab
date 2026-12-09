@@ -227,6 +227,7 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
 
 describe('the Legends fixture bands its decisions the way @prl/poker-ai does', () => {
   it('stores the reading EV and the band it implies for each scored decision', () => {
+    let scored = 0;
     for (const decision of HAND.decisions) {
       const quality: DecisionQuality | null = decision.userDecisionQuality;
       if (quality === null || decision.analysis === null) continue;
@@ -236,18 +237,20 @@ describe('the Legends fixture bands its decisions the way @prl/poker-ai does', (
         Math.abs(quality.bestAvailableEv - benchmark.ev) < 1e-9,
         `decision ${decision.sequence}: reading EV ${benchmark.ev}, stored ${quality.bestAvailableEv}`,
       );
-      assert.ok(Math.abs(quality.evGivenUp - (quality.chosenEv - quality.bestAvailableEv)) < 1e-9);
+      assert.equal(quality.evGivenUp, Math.min(0, quality.chosenEv - quality.bestAvailableEv));
       assert.equal(
         quality.band,
-        bandForShortfall(Math.max(0, -quality.evGivenUp) / BIG_BLIND),
+        bandForShortfall(Math.abs(quality.evGivenUp) / BIG_BLIND),
         `decision ${decision.sequence} is in the wrong band for its own shortfall`,
       );
+      scored += 1;
     }
+    assert.ok(scored >= 3, `scored ${scored} fixture decisions, expected at least 3`);
   });
 
   it('bands the hand, and lets that decide whether the outcome note exists', () => {
     const quality = HAND.decisionQuality;
-    assert.equal(quality.band, bandForShortfall(Math.max(0, -quality.evGivenUp) / BIG_BLIND));
+    assert.equal(quality.band, bandForShortfall(Math.abs(quality.evGivenUp) / BIG_BLIND));
     // `slightly-off` returns null on purpose, so an authored note must not outlive the band that earns it.
     assert.equal(
       HAND.outcomeVersusQualityNote,
@@ -262,7 +265,7 @@ describe('the Legends fixture bands its decisions the way @prl/poker-ai does', (
       const quality = decision.userDecisionQuality;
       if (quality === null) continue;
       best += quality.bestAvailableEv;
-      shortfall += Math.max(0, -quality.evGivenUp);
+      shortfall -= quality.evGivenUp;
     }
     assert.ok(Math.abs(HAND.decisionQuality.bestAvailableEv - best) < 1e-9);
     assert.ok(Math.abs(HAND.decisionQuality.chosenEv - (best - shortfall)) < 1e-9);
