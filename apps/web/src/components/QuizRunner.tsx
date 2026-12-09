@@ -4,7 +4,7 @@
  * A quiz, one question at a time.
  *
  * There is no score, by design (`docs/PRODUCT-GUARDRAILS.md`). Nothing counts matches, `01 / 05` is
- * wayfinding, and the end shows only `reviewAdvice`. Nothing is labelled "correct". Numeric targets
+ * wayfinding, and the end shows `reviewAdvice`. Nothing is labelled "correct". Numeric targets
  * are computed from `@prl/poker-math`, never stored (ADR 0006).
  *
  * Every graded answer is posted (`lib/quiz-attempts.ts`) and the server's verdict is shown when it
@@ -52,6 +52,7 @@ import {
   resolvedVerdict,
   submitQuizAttempt,
   VERDICT_SOURCE_NOTE,
+  wasRecorded,
 } from '@/lib/quiz-attempts.ts';
 import { parseQuizPlace, searchWithQuizPlace } from '@/lib/quiz-place.ts';
 import { quizAnswerLabel, quizBandWords, withinTolerance } from '@/lib/quiz-tolerance.ts';
@@ -69,8 +70,6 @@ export interface QuizRunnerProps {
    */
   readonly lessonTitleId: string | null;
   readonly lessonTitle: string | null;
-  /** The lesson after this one in reading order, offered at the end. `null` on the last lesson. */
-  readonly nextLesson: { readonly href: string; readonly title: string } | null;
 }
 
 /**
@@ -101,6 +100,25 @@ function ReReadLink(props: {
  */
 function verdictMarkAttributes(matched: boolean): { 'data-matched': string; 'data-mark': string } {
   return { 'data-matched': String(matched), 'data-mark': verdictMarker(matched) };
+}
+
+function QuizVerdictStatus({
+  verdict,
+  resolved,
+}: {
+  readonly verdict: string;
+  readonly resolved: ReturnType<typeof resolvedVerdict>;
+}): ReactElement {
+  const visible = verdict !== '';
+  // Mount before an answer so both lines are announced together when they change.
+  return (
+    <div aria-live="polite" role="status">
+      <p className="prl-learn-quiz__verdict" {...(visible ? verdictMarkAttributes(resolved.matched) : {})}>
+        {verdict}
+      </p>
+      {visible ? <p className="prl-note">{VERDICT_SOURCE_NOTE[resolved.source]}</p> : null}
+    </div>
+  );
 }
 
 // Multiple choice
@@ -200,16 +218,7 @@ export function MultipleChoice(props: {
           {!answered ? 'Check answer' : selected === chosen ? 'Check again' : 'Check this answer'}
         </Button>
       </div>
-      {/* Mounted empty on first render so it is announced. `role="status"` makes it atomic. */}
-      <p
-        aria-live="polite"
-        className="prl-learn-quiz__verdict"
-        role="status"
-        {...(answered ? verdictMarkAttributes(resolved.matched) : {})}
-      >
-        {verdict}
-        {answered ? ` ${VERDICT_SOURCE_NOTE[resolved.source]}` : ''}
-      </p>
+      <QuizVerdictStatus verdict={verdict} resolved={resolved} />
     </div>
   );
 }
@@ -411,16 +420,7 @@ function NumericQuestion(props: {
         ) : null}
       </div>
 
-      {/* Empty from the first render, and `role="status"` for the atomic half. See the module comment. */}
-      <p
-        aria-live="polite"
-        className="prl-learn-quiz__verdict"
-        role="status"
-        {...(submitted === null ? {} : verdictMarkAttributes(resolved.matched))}
-      >
-        {verdict}
-        {submitted === null ? '' : ` ${VERDICT_SOURCE_NOTE[resolved.source]}`}
-      </p>
+      <QuizVerdictStatus verdict={verdict} resolved={resolved} />
       {submitted === null || target === null ? null : <Working result={target.result} expected={target} />}
     </div>
   );
@@ -508,7 +508,7 @@ function writeSearch(search: string): void {
 }
 
 export function QuizRunner(props: QuizRunnerProps): ReactElement {
-  const { quiz, lessonTitleId, lessonTitle, nextLesson } = props;
+  const { quiz, lessonTitleId, lessonTitle } = props;
   const [step, setStep] = useState(0);
   /** The step a Back press compares against, because the listener outlives the render it was made in. */
   const stepRef = useRef(step);
@@ -519,6 +519,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
   const [moves, setMoves] = useState(0);
   const [answers, setAnswers] = useState<ReadonlyMap<ContentId, Answer>>(new Map());
   const [verdicts, setVerdicts] = useState<ReadonlyMap<ContentId, QuizVerdict>>(new Map());
+  const [hasRecordedAttempt, setHasRecordedAttempt] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useFocusOnChange(headingRef, moves);
   const explanationRef = useRef<HTMLDivElement>(null);
@@ -609,7 +610,10 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
     setVerdicts((current) => new Map(current).set(questionId, { state: 'pending' }));
     void (async () => {
       const verdict = await submitQuizAttempt(quiz.id, body, signal);
-      if (signal.aborted || !isLatestPosted(posted.current, questionId, answerSent)) return;
+      if (signal.aborted) return;
+      // An earlier submission still counts on the record even when the question shows a newer answer.
+      if (wasRecorded(verdict)) setHasRecordedAttempt(true);
+      if (!isLatestPosted(posted.current, questionId, answerSent)) return;
       setVerdicts((current) => new Map(current).set(questionId, verdict));
     })();
   }, [quiz.id, question, currentAnswer]);
@@ -629,38 +633,23 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
         <p className="prl-learn-quiz__advice">
           <CardText text={quiz.reviewAdvice} />
         </p>
-        {/* Says what is kept and what is not. The condition is a guest session, not a sign-in. */}
         <p className="prl-note">
-          Nothing here was scored. Once this browser has a guest session — opening a table starts one — each
-          question you answer is kept on your record: the question, your answer, and whether it matched. The
-          only figure taken from them is how many different questions you have answered, which you can see on{' '}
-          <Link href={RECORD_PATH}>your record</Link>. Nothing adds them up, and there is nowhere in Poker
-          Risk Lab for a mark out of five to live. These questions exist to make your own reasoning visible to
-          you, which a score actively gets in the way of.
+          {hasRecordedAttempt ? 'At least one answer from this quiz was recorded. ' : null}
+          See how many different questions you’ve answered on <Link href={RECORD_PATH}>your record</Link>.
+          This quiz has no overall score.
         </p>
-        {/* "Next" leads, because the end of a quiz is the end of a lesson. */}
+        {/* The lesson footer carries the onward links after the read control. */}
         <div className="prl-btn-row">
-          {nextLesson === null ? null : (
-            <Link
-              className="prl-btn prl-btn--primary prl-btn--md prl-learn-titled-btn"
-              href={nextLesson.href}
-            >
-              {`Next: ${nextLesson.title}`}
-            </Link>
-          )}
-          <Button variant="secondary" onClick={() => go(0)}>
+          <Button variant="secondary" size="sm" onClick={() => go(0)}>
             Back to the first question
           </Button>
           {lessonTitleId === null ? null : (
             <ReReadLink
               targetId={lessonTitleId}
               lessonTitle={lessonTitle}
-              className="prl-btn prl-btn--ghost prl-btn--md prl-learn-titled-btn"
+              className="prl-btn prl-btn--ghost prl-btn--sm prl-learn-titled-btn"
             />
           )}
-          <Link className="prl-btn prl-btn--ghost prl-btn--md" href="/learn">
-            Back to the curriculum
-          </Link>
         </div>
       </Panel>
     );

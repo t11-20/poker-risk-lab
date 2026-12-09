@@ -12,8 +12,8 @@
  * An age declaration cookie is seeded before the first navigation, so a gated deployment can be
  * audited as configured. Landing on `/age-check` anyway is a failure.
  *
- * Use `--journey replay-timeline` for just the replay checks. With `--cdp-port`, the audit opens
- * and closes a tab in a local Chrome already listening on that port.
+ * Use `--journey replay-timeline` or `--journey learn-recording` for isolated checks. With `--cdp-port`,
+ * the audit opens and closes a tab in a local Chrome already listening on that port.
  */
 
 import { writeFile } from 'node:fs/promises';
@@ -24,6 +24,7 @@ import {
   AGE_GATE_MINIMUM_CEILING,
   AGE_GATE_PATH,
 } from '../apps/web/src/lib/age-gate.ts';
+import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { settledPaintSource } from './page-settle.mjs';
@@ -1886,6 +1887,185 @@ async function auditQuizBackPlace(page) {
   }
 }
 
+async function auditLessonContents(page) {
+  const path = '/learn/pot-odds';
+  await page.send('Emulation.setDeviceMetricsOverride', {
+    ...ROUTE_VIEWPORT,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await page.goto(`${WEB_ORIGIN}${path}`);
+  const target = await page.evaluate(`(() => {
+    const link = document.querySelectorAll('.prl-learn-contents__link')[1];
+    if (!link || link.getAttribute('aria-current') === 'true') return null;
+    link.focus();
+    return document.activeElement === link ? link.hash : null;
+  })()`);
+  if (!target) {
+    bad('Lesson contents', 'could not focus an inactive second entry');
+    return;
+  }
+  await page.press('Enter');
+  const current = `(() => {
+    const links = document.querySelectorAll('.prl-learn-contents__link[aria-current="true"]');
+    return links.length === 1 && links[0].hash === ${JSON.stringify(target)} &&
+      location.hash === links[0].hash;
+  })()`;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (await page.evaluate(current)) {
+      ok(`Lesson contents: pressing Enter makes ${target} current`);
+      return;
+    }
+    await delay(100);
+  }
+  bad('Lesson contents', `pressing Enter did not make ${target} the current entry`);
+}
+
+const RECORDING_LESSON = '/learn/pot-odds';
+const READ_STATUS = '.prl-learn-read [role="status"]';
+const QUIZ_RECORD_NOTE = '.prl-learn-quiz .prl-note:has(a[href="/record"])';
+
+async function waitForLearnState(page, condition, description) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (await page.evaluate(condition)) return;
+    await delay(100);
+  }
+  throw new Error(`timed out waiting for ${description}`);
+}
+
+async function focusLearnControl(page, selector) {
+  const focused = await page.evaluate(`(() => {
+    const control = document.querySelector(${JSON.stringify(selector)});
+    if (!control || control.disabled) return false;
+    control.focus();
+    return document.activeElement === control;
+  })()`);
+  if (!focused) throw new Error(`could not focus ${selector}`);
+}
+
+async function auditLessonReadRecording(page, recorded) {
+  const url = `${WEB_ORIGIN}${RECORDING_LESSON}?read-audit=${String(recorded)}`;
+  await page.goto(url);
+  await waitForLearnState(page, `location.href === ${JSON.stringify(url)}`, 'the lesson navigation');
+  await focusLearnControl(page, '.prl-learn-read button');
+  await page.press('Enter');
+  const note = `document.querySelector(${JSON.stringify(READ_STATUS)})`;
+  if (recorded) {
+    await waitForLearnState(page, `${note}?.textContent.includes('Recorded.')`, 'the completion receipt');
+    await waitForLearnState(page, `document.activeElement === ${note}`, 'focus on the completion status');
+    ok('Lesson read: pressing Enter and recording completion moves focus to its status');
+  } else {
+    await waitForLearnState(
+      page,
+      `${note}?.textContent.includes('Nothing was recorded')`,
+      'the anonymous completion notice',
+    );
+    if (await page.evaluate(`Boolean(${note}?.querySelector('a[href="/play"]'))`)) {
+      ok('Lesson read: the anonymous completion notice links to Play');
+    } else {
+      bad('Lesson read', 'the anonymous completion notice has no link to Play');
+    }
+  }
+}
+
+async function auditQuizReviewRecording(page) {
+  const url = `${WEB_ORIGIN}${RECORDING_LESSON}?quiz-audit=recording`;
+  await page.goto(url);
+  await waitForLearnState(page, `location.href === ${JSON.stringify(url)}`, 'the quiz navigation');
+  await focusLearnControl(page, '.prl-learn-quiz__options input[type=radio]');
+  await page.press('Space');
+
+  const verdict = 'document.querySelector(".prl-learn-quiz [role=status]")?.textContent';
+  for (const receipt of ['Recorded on your record', 'Nothing was recorded']) {
+    await focusLearnControl(page, '.prl-learn-quiz__check');
+    await page.press('Enter');
+    await waitForLearnState(page, `${verdict}?.includes(${JSON.stringify(receipt)})`, receipt);
+  }
+
+  await page.evaluate('window.prlAuditBeforeReload = true');
+  const note = `document.querySelector(${JSON.stringify(QUIZ_RECORD_NOTE)})`;
+  const step = '.prl-learn-quiz__nav button:last-of-type';
+  for (let press = 0; press < 12; press += 1) {
+    if (await page.evaluate(`Boolean(${note})`)) break;
+    await focusLearnControl(page, step);
+    await page.press('Enter');
+  }
+  await waitForLearnState(page, `Boolean(${note})`, 'the quiz review and its record link');
+  const confirmed = await page.evaluate(`/at least one answer.*was recorded/i.test(${note}.textContent)`);
+  if (confirmed) {
+    ok('Quiz review: a later unrecorded answer leaves the earlier recording confirmed');
+  } else {
+    bad('Quiz review', 'a later unrecorded answer erased the confirmation');
+  }
+
+  await page.send('Page.reload');
+  await waitForLearnState(
+    page,
+    `window.prlAuditBeforeReload === undefined && Boolean(${note})`,
+    'the quiz review after a reload',
+  );
+  if (await page.evaluate(String.raw`/\b(?:recorded|stored|confirmed)\b/i.test(${note}.textContent)`)) {
+    bad('Quiz review on reload', 'claims to know whether an answer was recorded before the reload');
+  } else {
+    ok('Quiz review on reload: points to the record without claiming prior recording results');
+  }
+}
+
+async function auditLearnRecording(page) {
+  section(`Lesson and quiz recording  ${DIM}${RECORDING_LESSON}${RESET}`);
+  let lessonRecorded = false;
+  let attempts = 0;
+  // The response controls drive both outcomes without writing progress on anyone's record.
+  const stamp = '2026-08-19T11:00:00.000Z';
+  const replies = new Map([
+    [API_PATHS.session(), () => ({ user: null, csrfToken: 'keyboard-audit', protocolVersion: 1 })],
+    [
+      API_PATHS.lessonRead('pot-odds'),
+      () => ({
+        lessonId: 'pot-odds',
+        completedAt: lessonRecorded ? stamp : null,
+        lastViewedAt: stamp,
+      }),
+    ],
+    [
+      API_PATHS.quizAttempt('quiz-pot-odds'),
+      () => ({
+        correct: false,
+        explanation: 'Keyboard audit response.',
+        recorded: attempts++ === 0,
+      }),
+    ],
+  ]);
+  const off = page.on('Fetch.requestPaused', ({ requestId, request }) => {
+    const reply = replies.get(new URL(request.url).pathname);
+    page
+      .send('Fetch.fulfillRequest', {
+        requestId,
+        responseCode: reply === undefined ? 404 : 200,
+        responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+        body: Buffer.from(JSON.stringify(reply?.() ?? {})).toString('base64'),
+      })
+      .catch((error) => bad('Learn recording', `could not send the controlled reply: ${String(error)}`));
+  });
+  try {
+    await page.send('Fetch.enable', {
+      patterns: [...replies.keys()].map((path) => ({ urlPattern: `${WEB_ORIGIN}${path}` })),
+    });
+    for (const recorded of [false, true]) {
+      lessonRecorded = recorded;
+      try {
+        await auditLessonReadRecording(page, recorded);
+      } catch (error) {
+        bad('Lesson read', String(error));
+      }
+    }
+    await auditQuizReviewRecording(page);
+  } finally {
+    await page.send('Fetch.disable');
+    off();
+  }
+}
+
 /** Turbopack's worker entry, which every worker loads first; blocking it is a worker that cannot start. */
 export const WORKER_ENTRY_PATTERN = '*turbopack-worker-*';
 
@@ -2325,8 +2505,11 @@ async function main() {
   let exitCode = 0;
 
   try {
-    if (JOURNEY !== null && (JOURNEY !== 'replay-timeline' || ROUTE_LIST !== null)) {
-      throw new Error('--journey replay-timeline runs by itself and does not take --routes');
+    if (JOURNEY !== null && !['replay-timeline', 'learn-recording'].includes(JOURNEY)) {
+      throw new Error('--journey takes replay-timeline or learn-recording');
+    }
+    if (JOURNEY !== null && ROUTE_LIST !== null) {
+      throw new Error('--journey runs by itself and does not take --routes');
     }
     if (CDP_PORT !== null && !/^\d{1,5}$/u.test(CDP_PORT)) {
       throw new Error('--cdp-port must name a local Chrome debugging port');
@@ -2427,6 +2610,11 @@ async function main() {
         await auditReplayTimeline(page);
         return;
       }
+      if (JOURNEY === 'learn-recording') {
+        journeys += 1;
+        await auditLearnRecording(page);
+        return;
+      }
       await withReducedMotion(page, async () => {
         for (const route of routes) {
           journeys += 1;
@@ -2438,7 +2626,7 @@ async function main() {
         }
       });
       if (journeysSkippedFor(ROUTE_LIST)) return;
-      journeys += 12;
+      journeys += 14;
       try {
         await auditReplayTimeline(page);
       } catch (error) {
@@ -2493,6 +2681,16 @@ async function main() {
         await auditQuizBackPlace(page);
       } catch (error) {
         bad('Quiz Back: audit', error instanceof Error ? error.message : String(error));
+      }
+      try {
+        await auditLessonContents(page);
+      } catch (error) {
+        bad('Lesson contents: audit', error instanceof Error ? error.message : String(error));
+      }
+      try {
+        await auditLearnRecording(page);
+      } catch (error) {
+        bad('Learn recording: audit', error instanceof Error ? error.message : String(error));
       }
       try {
         await auditDeferredOnWorker(page);

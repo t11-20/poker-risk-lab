@@ -16,6 +16,7 @@ import {
   type LessonReadState,
   lessonReadNote,
   outcomeFor,
+  shouldFocusLessonReadStatus,
 } from '../src/lib/lesson-reads.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
@@ -64,6 +65,14 @@ describe('the reply is read as what the server stored, not as what was asked for
     assert.deepEqual({ ...LESSON_READ_BODY }, { completed: true });
     assert.ok(Object.isFrozen(LESSON_READ_BODY), 'the shared body must not be mutable by a caller');
   });
+});
+
+it('hands off focus only when the focused completion button is about to disappear', () => {
+  const recorded = outcomeFor(reply('2026-08-19T10:59:00.000Z'));
+  assert.equal(shouldFocusLessonReadStatus(recorded, true), true);
+  assert.equal(shouldFocusLessonReadStatus(recorded, false), false);
+  assert.equal(shouldFocusLessonReadStatus(outcomeFor(reply(null)), true), false);
+  assert.equal(shouldFocusLessonReadStatus({ state: 'unavailable' }, true), false);
 });
 
 describe('the sentence on screen never claims a recording that did not happen', () => {
@@ -115,10 +124,7 @@ describe('the completion is claimed by the learner, not inferred from a page loa
     const component = read('components', 'LessonRead.tsx');
     // The press mints the value the send effect is guarded on. Otherwise the effect is an on-mount
     // recording, which a prefetch, a crawler and a back-button all trigger.
-    assert.match(
-      component,
-      /onClick=\{\(\) => \{\s*if \(!working && !done\) setPress\(\{ lessonId \}\);\s*\}\}/u,
-    );
+    assert.match(component, /onClick=\{\(\) => \{\s*if \(!working\) setPress\(\{ lessonId \}\);\s*\}\}/u);
     assert.match(component, /if \(press === null\) return;/u);
   });
 

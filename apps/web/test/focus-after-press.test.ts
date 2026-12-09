@@ -51,13 +51,13 @@ describe('"Show the reasoning" moves focus to the reasoning it revealed (REGRESS
   });
 });
 
-describe('a button that is busy or done keeps the caret (REGRESSION)', () => {
+describe('a busy button keeps the caret (REGRESSION)', () => {
   const cases = [
     {
       name: 'LessonRead',
       source: code(read('apps', 'web', 'src', 'components', 'LessonRead.tsx')),
       label: "{working ? 'Recording…'",
-      guard: /if \(!working && !done\) setPress\(\{ lessonId \}\);/u,
+      guard: /if \(!working\) setPress\(\{ lessonId \}\);/u,
     },
     {
       name: 'UnitsReset',

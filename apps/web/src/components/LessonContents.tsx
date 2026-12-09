@@ -3,14 +3,14 @@
 /**
  * The lesson's sticky in-page contents. Tracked with `IntersectionObserver` and no scroll handler
  * (§5.4); `lib/lesson-contents.ts` has the rule and the root that makes it exact. The header band is
- * read from the root's `scroll-padding-block-start` (`base.css`, WCAG 2.4.11) rather than hard-coded.
+ * read from the root's `scroll-padding-block-start` (nav.css, WCAG 2.4.11).
  * Emits no heading.
  */
 
 import { formatIndex } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useState } from 'react';
 import type { OutlineHeading } from '@/lib/learn-curriculum.ts';
-import { aboveLineRootMargin, activeHeading } from '@/lib/lesson-contents.ts';
+import { aboveLineRootMargin, activeHeading, headingActivationLine } from '@/lib/lesson-contents.ts';
 
 export interface LessonContentsProps {
   readonly headings: readonly OutlineHeading[];
@@ -37,7 +37,7 @@ export function LessonContents(props: LessonContentsProps): ReactElement | null 
     // The margin is in px of this viewport, so a resize needs a new observer.
     const observe = (): void => {
       observer?.disconnect();
-      const line = headerOffset() + 1;
+      const line = headingActivationLine(headerOffset());
       const root = document.documentElement;
       // The observer is only the trigger. Every heading is re-read, so none is judged on a stale top.
       observer = new IntersectionObserver(

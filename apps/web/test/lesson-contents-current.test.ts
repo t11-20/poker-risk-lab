@@ -9,10 +9,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { aboveLineRootMargin, activeHeading } from '../src/lib/lesson-contents.ts';
+import { ruleValue } from '../../../packages/ui/test/support/css-math.ts';
+import * as lessonContents from '../src/lib/lesson-contents.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const CONTENTS = readFileSync(join(SRC, 'components', 'LessonContents.tsx'), 'utf8');
+const CSS = readFileSync(join(SRC, 'styles', 'learn.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+const { aboveLineRootMargin, activeHeading } = lessonContents;
 
 const IDS = ['one', 'two', 'three'];
 
@@ -26,6 +29,28 @@ describe('the current heading', () => {
     assert.equal(activeHeading(IDS, [120, 400, 900], 65), 'one');
     assert.equal(activeHeading(IDS, [-900, null, 300], 65), 'one');
     assert.equal(activeHeading([], [], 65), null);
+  });
+
+  it('allows a fractional landing just below the scroll-padding line', () => {
+    const line = lessonContents.headingActivationLine(93);
+    assert.equal(activeHeading(IDS, [-440, 94.5, 730], line), 'two');
+    assert.equal(activeHeading(IDS, [-440, 95.5, 730], line), 'one');
+    assert.match(CONTENTS, /headingActivationLine\(headerOffset\(\)\)/u);
+  });
+
+  it('uses the same clearance for the sticky rail and fragment targets', () => {
+    assert.equal(
+      ruleValue(CSS, '.prl-learn-lesson', '--prl-learn-sticky-top'),
+      'var(--prl-scroll-pad-start)',
+    );
+    for (const target of [
+      '.prl-learn-lesson__heading',
+      '.prl-learn-glossary__letter',
+      '.prl-learn-glossary__entry',
+    ]) {
+      assert.equal(ruleValue(CSS, target, 'scroll-margin-block-start'), undefined, target);
+      assert.equal(ruleValue(CSS, `${target}:target`, 'scroll-margin-block-start'), 'var(--prl-space-0)');
+    }
   });
 });
 

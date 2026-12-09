@@ -16,6 +16,7 @@ import {
   markup,
   outage,
   serverCache,
+  withAnonymousRequest,
   withRequest,
   withStubbedFetch,
 } from './page-render.ts';
@@ -43,7 +44,7 @@ const path = (call: FetchCall): string => new URL(call.url).pathname;
 
 /** generateMetadata then the page, inside one request, as Next renders a route. */
 function render<P>(page: RoutePage<P>, props: () => P): Promise<{ title: unknown; html: string }> {
-  return withRequest(async () => {
+  return withAnonymousRequest('/test-render', async () => {
     const metadata = await page.generateMetadata(props());
     return { title: metadata.title, html: markup(await page.default(props())) };
   });

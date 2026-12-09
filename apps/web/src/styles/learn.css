@@ -16,8 +16,8 @@
 
 .prl-learn-page,
 .prl-learn-lesson {
-  /* Matches `scroll-padding-block-start` in base.css, which `LessonContents` reads at runtime. */
-  --prl-learn-sticky-top: var(--prl-space-13);
+  /* Keep the rail and fragment targets clear of the header by the same amount (nav.css). */
+  --prl-learn-sticky-top: var(--prl-scroll-pad-start);
 
   /* `60ch` broke lesson lines at 80 to 88 characters at 1440px, past the ~75 where the return sweep
      loses the line. `52ch` measured 66 to 77 (mean 73) on the sheet, at every size. It overrides the
@@ -69,9 +69,7 @@
   margin-block-start: var(--prl-space-5);
 }
 
-/* From 1000px the curriculum figures sit beside the opener, which left half the shell empty
-   when stacked. `row-gap: 0` with margins, because `grid-row: 1 / span 8` creates implicit rows and a
-   `row-gap` pays for each of them. The 1000px arithmetic is in `page.css`. */
+/* The figures span implicit rows, so margins space the text without adding gaps to empty tracks. */
 
 @media (min-width: 62.5em) {
   /** Capped at two measures plus the gutter, the widest real arrangement on this page. */
@@ -97,8 +95,8 @@
   /** Level with the title, not the eyebrow, which is a caption on the title. */
   .prl-learn-page__figures {
     grid-column: 2;
-    grid-row: 1 / span 8;
-    align-self: center;
+    grid-row: 2 / span 7;
+    align-self: start;
     /* One column. At three across, 166px cells broke "READING, END TO END" over two lines. */
     grid-template-columns: minmax(0, 1fr);
     gap: var(--prl-space-7);
@@ -317,6 +315,7 @@
 .prl-learn-entry__prereq-link {
   position: relative;
   z-index: 1;
+  column-gap: var(--prl-space-3);
 }
 
 .prl-learn-entry__prereq-link,
@@ -328,10 +327,8 @@
   min-block-size: var(--prl-target-min);
 }
 
-/* Across both columns: in the `max-content` label column its width would squeeze the links. */
-.prl-learn-entry__prereq-note {
-  grid-column: 1 / -1;
-  color: var(--prl-text-faint);
+.prl-learn-entry__prereq-mark {
+  color: var(--prl-favourable);
 }
 
 .prl-learn-entry__pending {
@@ -525,13 +522,19 @@
   font-size: var(--prl-type-display-3);
   letter-spacing: var(--prl-tracking-display-3);
   line-height: var(--prl-leading-heading);
-  scroll-margin-block-start: var(--prl-learn-sticky-top);
 }
 
 .prl-learn-lesson__heading:first-child {
   padding-block-start: 0;
   margin-block-start: 0;
   border-block-start: 0;
+}
+
+/* The root already provides the clearance that the shared :target margin adds on other pages. */
+.prl-learn-lesson__heading:target,
+.prl-learn-glossary__letter:target,
+.prl-learn-glossary__entry:target {
+  scroll-margin-block-start: var(--prl-space-0);
 }
 
 .prl-learn-lesson__heading-index {
@@ -1174,6 +1177,10 @@
   margin: 0;
 }
 
+.prl-learn-quiz__verdict + .prl-note {
+  margin-block-start: var(--prl-space-4);
+}
+
 /**
  * Each verdict carries its chip's mark, which is what tells a match from a miss. A match also takes
  * the strong edge. A miss keeps the panel's edge, because nothing is deducted.
@@ -1344,7 +1351,6 @@
   color: var(--prl-text-faint);
   font-size: var(--prl-type-display-3);
   letter-spacing: var(--prl-tracking-display-3);
-  scroll-margin-block-start: var(--prl-learn-sticky-top);
 }
 
 /* `start`, because stretch gave a card its row partner's height (~150px empty under "All-in" at 1440). */
@@ -1355,14 +1361,16 @@
 }
 
 .prl-learn-glossary__entry {
+  --prl-glossary-entry-padding: var(--prl-space-7);
+  --prl-glossary-entry-border: 1px;
+
   display: grid;
   align-content: start;
   gap: var(--prl-space-5);
-  padding: var(--prl-space-7);
-  border: 1px solid var(--prl-line);
+  padding: var(--prl-glossary-entry-padding);
+  border: var(--prl-glossary-entry-border) solid var(--prl-line);
   border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-panel);
-  scroll-margin-block-start: var(--prl-learn-sticky-top);
   transition: border-color var(--prl-dur-fast) var(--prl-ease-material);
 }
 
@@ -1375,7 +1383,11 @@
 /* The anchor for a merged entry's old id. Out of flow, so it takes no grid row or gap in the card. */
 .prl-learn-glossary__alias {
   position: absolute;
-  scroll-margin-block-start: var(--prl-learn-sticky-top);
+}
+
+/* The alias starts at the card's content edge, so align its border with the root's scroll padding. */
+.prl-learn-glossary__alias:target {
+  scroll-margin-block-start: calc(var(--prl-glossary-entry-padding) + var(--prl-glossary-entry-border));
 }
 
 .prl-learn-glossary__term {

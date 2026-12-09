@@ -46,11 +46,9 @@ describe('with completion unknown, the index makes no claim about the reader', (
           '"not marked read" is what warned readers off sixteen of seventeen cards.',
       );
       assert.equal(entry.unlocked, null, 'The third state has to be reachable, not just permitted.');
-      assert.deepEqual(
-        entry.outstandingPrerequisites,
-        [],
-        'There is nothing truthful to list, so the list must be empty rather than "all of them".',
-      );
+      for (const prerequisite of entry.prerequisites) {
+        assert.equal(prerequisite.completed, null, 'each prerequisite must preserve the unknown state');
+      }
     }
   });
 
@@ -85,15 +83,18 @@ describe('with completion known, the index still says everything it used to', ()
   ];
   const curriculum = buildCurriculum(summaries, { completionKnown: true });
 
-  it('marks what was read and names what is outstanding', () => {
+  it('marks both the lesson and each individual prerequisite', () => {
     const [first, second, third] = curriculum.entries;
     assert.equal(first?.completed, true);
     assert.equal(first?.unlocked, true);
     assert.equal(second?.unlocked, true, 'Its only prerequisite is read.');
     assert.equal(third?.unlocked, false, '"two" is not read.');
     assert.deepEqual(
-      third?.outstandingPrerequisites.map((summary) => summary.id),
-      ['two'],
+      third?.prerequisites.map(({ id, completed }) => [id, completed]),
+      [
+        ['one', true],
+        ['two', false],
+      ],
     );
   });
 

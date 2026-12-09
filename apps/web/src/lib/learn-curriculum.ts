@@ -11,6 +11,7 @@
 
 import type { ContentId, Difficulty, LessonBlock, LessonSummary, Topic } from '@prl/contracts';
 import { TOPIC_LABELS, TOPICS } from '@prl/contracts';
+import type { LearnDataSource } from './learn-data.ts';
 
 export const DIFFICULTY_LABELS: Readonly<Record<Difficulty, string>> = {
   intro: 'Intro',
@@ -42,18 +43,22 @@ export function topicLabel(value: string): string {
   return topic === null ? value : TOPIC_LABELS[topic];
 }
 
+interface CurriculumPrerequisite {
+  readonly id: ContentId;
+  readonly title: string;
+  readonly completed: boolean | null;
+}
+
 export interface CurriculumEntry {
   /** 1-based. Rendered as `01`, `02`, … by `formatIndex`. */
   readonly position: number;
   readonly summary: LessonSummary;
-  /** Resolved to summaries. An id not in the list is dropped, as a content defect, not a dead link. */
-  readonly prerequisites: readonly LessonSummary[];
+  /** Id, title and three-way `completed`. An id not in the list is dropped, as a content defect. */
+  readonly prerequisites: readonly CurriculumPrerequisite[];
   /** `null` when completion is unknown. Read this, not `summary.completed`, which is `false` then. */
   readonly completed: boolean | null;
   /** Every prerequisite is marked read. Never used to disable anything. `null` when unknown. */
   readonly unlocked: boolean | null;
-  /** Prerequisites not marked read. Empty when completion is unknown. */
-  readonly outstandingPrerequisites: readonly LessonSummary[];
   /** True when the fixture or API has a body for this lesson, so the link is worth following. */
   readonly readable: boolean;
 }
@@ -132,14 +137,29 @@ export interface CurriculumOptions {
   readonly completionKnown: boolean;
 }
 
+/** The fixture models sample progress, and the API defaults every flag to false without a reader. */
+export function readerCompletionKnown(
+  source: LearnDataSource | undefined,
+  cookie: string | undefined,
+): boolean {
+  return source === 'api' && cookie !== undefined;
+}
+
+export function lessonCompletion(
+  summary: LessonSummary | undefined,
+  completionKnown: boolean,
+): boolean | null {
+  return completionKnown ? (summary?.completed ?? null) : null;
+}
+
 function chooseStartHere(
   entries: readonly CurriculumEntry[],
   completionKnown: boolean,
 ): CurriculumEntry | null {
   if (!completionKnown) return entries[0] ?? null;
   return (
-    entries.find((entry) => !entry.summary.completed && entry.unlocked === true) ??
-    entries.find((entry) => !entry.summary.completed) ??
+    entries.find((entry) => entry.completed === false && entry.unlocked === true) ??
+    entries.find((entry) => entry.completed === false) ??
     null
   );
 }
@@ -169,25 +189,24 @@ interface EntryContext {
   readonly completionKnown: boolean;
 }
 
-/** One card's derived facts. The three-way completion rule is stated here and nowhere else. */
 function buildEntry(summary: LessonSummary, position: number, context: EntryContext): CurriculumEntry {
   const { byId, readable, completionKnown } = context;
-  const resolved: LessonSummary[] = [];
-  const outstanding: LessonSummary[] = [];
+  const resolved: CurriculumPrerequisite[] = [];
   for (const prerequisiteId of summary.prerequisites) {
     const prerequisite = byId.get(prerequisiteId);
     if (prerequisite === undefined) continue;
-    resolved.push(prerequisite);
-    // With completion unknown every prerequisite would land here, about a reader nobody identified.
-    if (completionKnown && !prerequisite.completed) outstanding.push(prerequisite);
+    resolved.push({
+      id: prerequisite.id,
+      title: prerequisite.title,
+      completed: lessonCompletion(prerequisite, completionKnown),
+    });
   }
   return {
     position,
     summary,
     prerequisites: resolved,
-    completed: completionKnown ? summary.completed : null,
-    unlocked: completionKnown ? outstanding.length === 0 : null,
-    outstandingPrerequisites: outstanding,
+    completed: lessonCompletion(summary, completionKnown),
+    unlocked: completionKnown ? resolved.every(({ completed }) => completed === true) : null,
     readable: readable === null ? true : readable.has(summary.id),
   };
 }

@@ -12,16 +12,28 @@ import { API_PATHS, apiSend, fetchSession, safeFetch } from './api.ts';
 export type LessonReadOutcome =
   | { readonly state: 'idle' }
   | { readonly state: 'pending' }
-  /** `completedAt` is the server's timestamp, not this browser's clock. */
-  | { readonly state: 'recorded'; readonly completedAt: string }
+  /** Only the write response carries a timestamp. The curriculum list carries a flag. */
+  | { readonly state: 'recorded'; readonly completedAt: string | null }
   /** There is no session to attach a read to. */
   | { readonly state: 'anonymous' }
   | { readonly state: 'unavailable' };
 
 export type LessonReadState = LessonReadOutcome['state'];
 
+export function shouldFocusLessonReadStatus(outcome: LessonReadOutcome, buttonHasFocus: boolean): boolean {
+  return buttonHasFocus && outcome.state === 'recorded';
+}
+
 /** `completed: false` is valid on the wire, and this client never sends it. */
 export const LESSON_READ_BODY: LessonReadRequest = Object.freeze({ completed: true });
+
+export const LESSON_READ_GUEST_NOTE = [
+  'Nothing was recorded, because this browser has no guest session to keep it on. A record ' +
+    'belongs to one learner — ',
+  'opening a table',
+  ' starts a guest session straight away, with no email and no password, and everything you do from ' +
+    'then on is counted.',
+] as const;
 
 /** This client only posts `completed: true`, so a null completion means no user to write a row for. */
 export function outcomeFor(response: LessonReadResponse): LessonReadOutcome {
@@ -64,16 +76,9 @@ export function lessonReadNote(outcome: LessonReadOutcome): string {
     case 'pending':
       return 'Recording that you finished this lesson…';
     case 'recorded':
-      return (
-        'Recorded. This lesson is now one of the lessons finished on your record. Marking it again ' +
-        'changes nothing — finishing a lesson is permanent, and re-reading it does not un-finish it.'
-      );
+      return 'Recorded. This lesson is marked read.';
     case 'anonymous':
-      return (
-        'Nothing was recorded, because this browser has no guest session to keep it on. A record ' +
-        'belongs to one learner — opening a table starts a guest session straight away, with no email ' +
-        'and no password, and everything you do from then on is counted.'
-      );
+      return LESSON_READ_GUEST_NOTE.join('');
     case 'unavailable':
       return (
         'That could not be sent, so nothing was recorded. Nothing else about this lesson ' +
