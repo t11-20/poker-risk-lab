@@ -2533,6 +2533,10 @@ p.prl-seat__status {
   .prl-sizer__presets .prl-preset {
     padding-inline: var(--prl-space-3);
   }
+
+  .prl-sizer__presets .prl-preset__mark {
+    --prl-preset-mark-size: var(--prl-space-5);
+  }
 }
 
 .prl-preset {
@@ -2562,13 +2566,15 @@ p.prl-seat__status {
  * off centre. `visibility`, not `display`, so pressing never moves anything.
  */
 .prl-preset__mark {
+  --prl-preset-mark-size: var(--prl-space-6);
+
   position: absolute;
-  inset-block-start: calc(var(--prl-space-2) * -1);
-  inset-inline-end: calc(var(--prl-space-1) * -1);
+  inset-block-start: calc(var(--prl-preset-mark-size) / -2);
+  inset-inline-end: calc(var(--prl-preset-mark-size) / -2);
   display: grid;
   place-items: center;
-  width: var(--prl-space-6);
-  height: var(--prl-space-6);
+  width: var(--prl-preset-mark-size);
+  height: var(--prl-preset-mark-size);
   border-radius: var(--prl-radius-pill);
   background-color: var(--prl-accent-fill);
   color: var(--prl-text-on-accent);

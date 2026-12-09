@@ -35,6 +35,18 @@ describe('the size-button tip', () => {
     assert.equal(value(phone, '.prl-sizer__presets', 'gap'), 'var(--prl-space-2)');
     assert.equal(value(phone, '.prl-sizer__presets .prl-preset', 'padding-inline'), 'var(--prl-space-3)');
   });
+
+  it('centres the selected mark on the corner and scales it down with the phone padding', () => {
+    const mark = '.prl-preset__mark';
+    const radius = 'calc(var(--prl-preset-mark-size) / -2)';
+    assert.equal(value(css, mark, 'inset-block-start'), radius);
+    assert.equal(value(css, mark, 'inset-inline-end'), radius);
+    assert.equal(value(css, mark, '--prl-preset-mark-size'), 'var(--prl-space-6)');
+    assert.equal(
+      value(atRuleBodies(css, PHONE), `.prl-sizer__presets ${mark}`, '--prl-preset-mark-size'),
+      'var(--prl-space-5)',
+    );
+  });
 });
 
 describe('the phone glance’s three-digit clock', () => {
