@@ -57,6 +57,11 @@ const MOUNTED: Record<string, Sources> = {
   'components declared after their use': `function Start() { return <Table />; }\nfunction Table() { return ${TABLE}; }`,
   'a const-destructured children wrapper': `function Shell(props) { const { children } = props; const title = props.title; return <main title={title}>{children}</main>; }\nfunction Start() { return <Shell title="t">${TABLE}</Shell>; }`,
   'spreads of literals without a key': `function Start({ on }) { return <div className="prl-play__table" {...(on ? { title: 'a' } : {})} {...{ id: 'b' }}>${REGION}</div>; }`,
+  'a local helper returning literals without a key': [
+    'function shape(on) { if (on) return { id: "first" }; return on ? { title: "a" } : {}; }',
+    `function Start({ on }) { return <Shell {...shape(on)}>${TABLE}</Shell>; }`,
+    SHELL,
+  ].join('\n'),
   'a component imported from another of the files': {
     '@/Fixture.tsx': `import { Fragment } from 'react';\nimport { Table } from '@/Table.tsx';\nfunction Start() { return <Fragment><Table /></Fragment>; }`,
     '@/Table.tsx': `import { createContext } from 'react';\nconst Ctx = createContext(0);\nexport function Table() { return <Ctx.Provider value={1}>${TABLE}</Ctx.Provider>; }`,
@@ -204,6 +209,30 @@ const REFUSED: Record<string, [Sources, RegExp]> = {
     `${SHELL}\nfunction Start({ id }) { return <Shell {...keyed(id)}>${TABLE}</Shell>; }`,
     /<Shell> spreads a CallExpression, which may carry a key/u,
   ],
+  'a key returned by a local helper': [
+    [
+      'function shape(on) { if (on) return { key: on }; return {}; }',
+      `function Start({ on }) { return <Shell {...shape(on)}>${TABLE}</Shell>; }`,
+      SHELL,
+    ].join('\n'),
+    /<Shell> carries a key/u,
+  ],
+  'a key in a later return of a local helper': [
+    [
+      'function shape(on) { if (on) return {}; return { key: on }; }',
+      `function Start({ on }) { return <Shell {...shape(on)}>${TABLE}</Shell>; }`,
+      SHELL,
+    ].join('\n'),
+    /<Shell> carries a key/u,
+  ],
+  'a local helper shadowed by a parameter': [
+    [
+      'function shape() { return {}; }',
+      `function Start({ shape }) { return <Shell {...shape()}>${TABLE}</Shell>; }`,
+      SHELL,
+    ].join('\n'),
+    /<Shell> spreads a CallExpression, which may carry a key/u,
+  ],
   'a key in one branch of a spread ternary': [
     `${SHELL}\nfunction Start({ id }) { return <Shell {...(id ? { key: id } : {})}>${TABLE}</Shell>; }`,
     /<Shell> carries a key/u,
@@ -291,7 +320,7 @@ const REFUSED: Record<string, [Sources, RegExp]> = {
 
 describe('the mount-path walk', () => {
   it('follows every refactor that keeps the region mounted first', async () => {
-    assert.equal(Object.keys(MOUNTED).length, 22);
+    assert.equal(Object.keys(MOUNTED).length, 23);
     const wrong: string[] = [];
     for (const [name, source] of Object.entries(MOUNTED)) {
       const said = await verdict(source);
@@ -301,7 +330,7 @@ describe('the mount-path walk', () => {
   });
 
   it('refuses each one that does not, naming the element', async () => {
-    assert.equal(Object.keys(REFUSED).length, 50);
+    assert.equal(Object.keys(REFUSED).length, 53);
     const wrong: string[] = [];
     for (const [name, [source, reason]] of Object.entries(REFUSED)) {
       const said = await verdict(source);

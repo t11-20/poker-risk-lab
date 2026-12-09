@@ -876,6 +876,11 @@
   line-height: 1;
 }
 
+.prl-seat--free .prl-seat__avatar {
+  border-style: dashed;
+  background-color: var(--prl-surface-page);
+}
+
 /**
  * Name, the stack in the text ink, then the one status line. The position is in the plate and
  * visually hidden: a reader still hears it, and the disc already shows the chair.
@@ -1957,6 +1962,10 @@ p.prl-seat__status {
   padding: var(--prl-space-4) calc(var(--prl-felt-inner) - var(--prl-table-pad));
   color: var(--prl-felt-ink);
   text-align: center;
+}
+
+.prl-table__centre--undealt {
+  grid-template: none / minmax(0, 1fr);
 }
 
 /** A rail-coloured pill, so the felt ink stays legible in both themes. The chip is on the metric. */

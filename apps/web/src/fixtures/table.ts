@@ -13,12 +13,20 @@
  * valueless, and there is no currency symbol anywhere in this file.
  */
 
-import type { CoachReport } from '@prl/contracts';
-import type { TurnClock } from '@prl/ui';
+import type { CoachReport, RoomMember } from '@prl/contracts';
+import type { TableRoster, TurnClock } from '@prl/ui';
 import { type NetBySeat, type PlayerView, parseCardText } from '@prl/ui';
 
 /** Which fixture a request asked for. `decision` is the default and the interesting one. */
-export const TABLE_STATES = ['decision', 'loading', 'error', 'complete', 'undealt'] as const;
+export const TABLE_STATES = [
+  'decision',
+  'loading',
+  'error',
+  'complete',
+  'undealt',
+  'undealt-reader',
+  'seated-out',
+] as const;
 export type TableStateName = (typeof TABLE_STATES)[number];
 
 export function isTableStateName(value: unknown): value is TableStateName {
@@ -233,6 +241,89 @@ export const FLOP_DECISION_VIEW: PlayerView = {
   result: null,
   viewerSeat: 0,
   randomSourceKind: 'fixed-deck-scenario',
+};
+
+function fixtureMember(
+  userId: string,
+  seat: number,
+  displayName: string,
+  awaitingBigBlind = false,
+): RoomMember {
+  return {
+    userId,
+    displayName,
+    seat,
+    stack: 1000,
+    isBot: true,
+    botProfile: null,
+    botDifficulty: null,
+    connected: true,
+    awaitingBigBlind,
+  };
+}
+
+export const UNDEALT_ROSTER: TableRoster = {
+  viewerId: null,
+  room: {
+    maxSeats: TABLE_CONFIG.maxSeats,
+    members: FLOP_DECISION_VIEW.seats
+      .filter((seat) => !seat.isSelf)
+      .map(({ playerId, seat }) => fixtureMember(playerId, seat, SEAT_NAMES[seat] ?? `Seat ${seat + 1}`)),
+  },
+};
+
+const FIXTURE_READER_ID = 'fixture-reader';
+const UNDEALT_READER = {
+  ...fixtureMember(FIXTURE_READER_ID, 3, 'Reader'),
+  stack: 1250,
+  isBot: false,
+};
+
+export const UNDEALT_READER_ROSTER: TableRoster = {
+  viewerId: FIXTURE_READER_ID,
+  room: {
+    maxSeats: TABLE_CONFIG.maxSeats,
+    members: [...UNDEALT_ROSTER.room.members.filter((member) => member.seat !== 3), UNDEALT_READER],
+  },
+};
+
+export const SEATED_OUT_VIEW: PlayerView = {
+  ...FLOP_DECISION_VIEW,
+  viewerSeat: null,
+  amountToCall: 0,
+  legalActions: [],
+  seats: FLOP_DECISION_VIEW.seats
+    .filter(({ seat }) => seat !== 3)
+    .map((seat) => {
+      const spectator = {
+        ...seat,
+        playerId: seat.seat === 0 ? 'fixture-bot-0' : seat.playerId,
+        isSelf: false,
+        holeCards: null,
+      };
+      if (seat.seat !== 2) return spectator;
+      return {
+        ...spectator,
+        stack: 935,
+        committedThisStreet: 35,
+        committedTotal: 65,
+        status: 'active' as const,
+        position: 'CO' as const,
+      };
+    }),
+  pots: [{ amount: 100, eligibleSeats: [0, 2], capPerSeat: 65, index: 0 }],
+};
+
+export const SEATED_OUT_ROSTER: TableRoster = {
+  viewerId: FIXTURE_READER_ID,
+  room: {
+    maxSeats: TABLE_CONFIG.maxSeats,
+    members: [
+      fixtureMember('fixture-bot-0', 0, 'Seat 1 bot'),
+      ...UNDEALT_ROSTER.room.members.filter((member) => member.seat !== 3),
+      { ...UNDEALT_READER, awaitingBigBlind: true },
+    ],
+  },
 };
 
 /**
@@ -570,6 +661,10 @@ export const COMPLETED_HAND_ANNOUNCEMENT =
   'Hand complete. Main pot 905 units to you with an ace-high flush, side pot 600 units to the balanced bot with three queens.';
 
 export const FLOP_DECISION_ANNOUNCEMENT = 'The balanced bot bet 35 units on the flop. It is your decision.';
+
+/* Both sentences already exist on this screen; a fixture must not claim a decision the reader lacks. */
+export const UNDEALT_READER_ANNOUNCEMENT = 'No hand is in progress.';
+export const SEATED_OUT_ANNOUNCEMENT = 'Waiting for another player to act.';
 
 /** What the error state says when the table cannot be reached. */
 export const TABLE_ERROR_MESSAGE =

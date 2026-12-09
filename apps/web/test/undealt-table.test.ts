@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { describe, it } from 'node:test';
-import type { RoomSummary, WsServerMessage } from '@prl/contracts';
+import type { RoomMember, RoomSummary, WsServerMessage } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
+import { ruleValue } from '../../../packages/ui/test/support/css-math.ts';
+import type { TableStageStatus, TableStageStatusShape } from '../src/components/TableStage.tsx';
 import type { LiveTable as LiveTableModel, TableState } from '../src/lib/use-live-table.ts';
 import { importPage, markup } from './page-render.ts';
 
-const { COMPLETED_HAND_VIEW, FLOP_DECISION_VIEW } = await import('../src/fixtures/table.ts');
+const { COMPLETED_HAND_VIEW, FLOP_DECISION_VIEW, SEATED_OUT_ROSTER, SEATED_OUT_VIEW } = await import(
+  '../src/fixtures/table.ts'
+);
+const { STARTING_UNITS } = await import('../src/fixtures/session.ts');
 const { EMPTY_TABLE_STATE, tableReducer } = await import('../src/lib/use-live-table.ts');
 const { reviewHrefFor } = await import('../src/lib/coach-body.ts');
 type Table = typeof EMPTY_TABLE_STATE;
@@ -58,16 +64,71 @@ function snapshot(table: Table, view: View): Table {
   return frame(table, { type: 'state', view, room, deadlineMs: null, serverTimeMs: 0, revision: 1 });
 }
 
+const livePath = '../src/app/play/LiveTable.tsx';
+const liveUrl = new URL(livePath, import.meta.url).href;
+// Seed the model a socket snapshot would supply before rendering the real live table.
+const modelUrl = `data:text/javascript,${encodeURIComponent(`
+  let model;
+  export function seedModel(value) { model = value; }
+  export function useLiveTable() { return model; }
+`)}`;
+const { seedModel } = (await import(modelUrl)) as { seedModel(model: LiveTableModel): void };
+const modelHook = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === '@/lib/use-live-table.ts' && context.parentURL === liveUrl) {
+      return { url: modelUrl, shortCircuit: true };
+    }
+    return nextResolve(specifier, context);
+  },
+});
 const liveModule = await importPage<{
+  LiveTable: () => ReactElement;
   stageStatusOf?: (live: { phase: 'ready'; status: 'live'; closed: null; table: Table }) => string;
+  liveStageShape?: (
+    status: TableStageStatus,
+    table: Pick<TableState, 'room' | 'userId'>,
+  ) => TableStageStatusShape;
   hintSentence?: (live: HintInput) => string;
   idleMessageFor?: (live: UndealtInput, status: string) => string;
   undealtMessage?: (live: UndealtInput) => string;
   ConnectionControls?: (props: { live: LiveTableModel; fallbackRef: { current: null } }) => ReactElement;
-}>('../src/app/play/LiveTable.tsx');
+}>(livePath).finally(() => modelHook.deregister());
 const { TableStage } = await importPage<{
-  TableStage: (props: { status: string; view: View; report: null; idleMessage?: string }) => ReactElement;
+  TableStage: (props: {
+    status: string;
+    view: View;
+    report: null;
+    idleMessage?: string;
+    roster?: { room: Pick<RoomSummary, 'maxSeats' | 'members'>; viewerId: string | null };
+  }) => ReactElement;
 }>('../src/components/TableStage.tsx');
+
+const reader: RoomMember = {
+  userId,
+  displayName: 'Reader',
+  seat: 2,
+  stack: 1250,
+  isBot: false,
+  botProfile: null,
+  botDifficulty: null,
+  connected: true,
+  awaitingBigBlind: false,
+};
+
+function seatPlates(html: string): readonly string[] {
+  return [...html.matchAll(/<li class="prl-seat[^>]*>[\s\S]*?<\/li>/gu)].map(([plate]) => plate);
+}
+
+function dataSlots(html: string): readonly string[] {
+  return [...html.matchAll(/data-slot="([^"]+)"/gu)].map((match) => match[1] ?? '');
+}
+
+it('keeps the undealt message in one felt column and distinguishes a free chair', () => {
+  const path = new URL('../../../packages/ui/src/styles/components.css', import.meta.url);
+  const css = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+  assert.equal(ruleValue(css, '.prl-table__centre--undealt', 'grid-template'), 'none / minmax(0, 1fr)');
+  assert.equal(ruleValue(css, '.prl-seat--free .prl-seat__avatar', 'border-style'), 'dashed');
+});
 
 function undealtInput(
   overrides: Partial<UndealtInput> & {
@@ -188,21 +249,6 @@ describe('the first table snapshot after a reload', () => {
     );
   });
 
-  it('draws the empty felt with the relevant next step and neither waiting nor loading copy', () => {
-    for (const idleMessage of ['Deal a hand when ready.', 'Take a seat to be dealt in.']) {
-      const html = markup(
-        createElement(TableStage, { status: 'undealt', view: null, report: null, idleMessage }),
-      );
-      assert.match(html, /class="prl-play__idle-table"/u);
-      assert.match(html, /No hand in progress/u);
-      assert.ok(html.includes(idleMessage));
-      assert.doesNotMatch(
-        html,
-        /Waiting for the table\.|Loading the table\.|prl-play__skeletons|>You<|No table yet|first hand/u,
-      );
-    }
-  });
-
   it('renders the undealt fixture route with the same neutral copy', async () => {
     const { default: PlayPage } = await importPage<{
       default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
@@ -210,7 +256,109 @@ describe('the first table snapshot after a reload', () => {
     const html = markup(await PlayPage({ searchParams: Promise.resolve({ state: 'undealt' }) }));
     assert.match(html, /No hand in progress/u);
     assert.match(html, /Take a seat to be dealt in\./u);
+    assert.match(html, /prl-seat__name">Balanced bot</u);
+    const slots = dataSlots(html);
+    assert.deepEqual(slots, ['hero', 'left-low', 'left-high', 'top', 'right-high', 'right-low']);
+    assert.equal(new Set(slots).size, slots.length);
+    const heroPlate = seatPlates(html).find((plate) => plate.includes('data-slot="hero"')) ?? '';
+    assert.match(heroPlate, /Seat 1, free/u);
     assert.doesNotMatch(html, /first hand|Waiting for the table\.|Loading the table\.|prl-play__skeletons/u);
+    assert.doesNotMatch(html, />You<|No table yet|prl-play__idle-table/u);
+    assert.equal([...html.matchAll(/class="prl-table"/gu)].length, 1);
+  });
+
+  it('renders the seated-reader fixture states with chair 4 at the bottom', async () => {
+    const { default: PlayPage } = await importPage<{
+      default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
+    }>('../src/app/play/page.tsx');
+
+    for (const state of ['undealt-reader', 'seated-out']) {
+      const html = markup(await PlayPage({ searchParams: Promise.resolve({ state }) }));
+      const heroPlate = seatPlates(html).find((plate) => plate.includes('data-slot="hero"')) ?? '';
+      assert.match(heroPlate, /Reader<span[^>]*> \(you\)<\/span>/u);
+      assert.match(heroPlate, /prl-seat__avatar[^>]*>4<\/span>/u);
+      assert.doesNotMatch(html, /It is your decision\./u);
+      if (state === 'seated-out') {
+        assert.doesNotMatch(html, />Fold</u);
+        assert.match(html, /Waiting for another player to act\./u);
+      } else {
+        assert.match(html, /prl-play__idle-title">No hand in progress<\/p><p>Deal a hand when ready\.<\/p>/u);
+      }
+    }
+  });
+
+  for (const [state, announcement] of [
+    ['undealt', 'No hand is in progress.'],
+    ['loading', ''],
+    ['error', ''],
+    ['undealt-reader', 'No hand is in progress.'],
+    ['seated-out', 'Waiting for another player to act.'],
+  ] as const) {
+    it(`announces the ${state} fixture without claiming a decision`, async () => {
+      const { default: PlayPage } = await importPage<{
+        default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
+      }>('../src/app/play/page.tsx');
+      const html = markup(await PlayPage({ searchParams: Promise.resolve({ state }) }));
+      const narration = html.match(/class="prl-live-region" role="status">([^<]*)<\/div>/u)?.[1];
+      assert.equal(narration, announcement);
+    });
+  }
+
+  it('keeps the seated-out fixture inside the rules of a real hand', () => {
+    const { seats, pots, potTotal } = SEATED_OUT_VIEW;
+    const active = seats.filter((seat) => seat.status === 'active' || seat.status === 'allIn');
+    assert.deepEqual(
+      active.map((seat) => seat.seat),
+      [0, 2],
+    );
+    assert.equal(SEATED_OUT_VIEW.viewerSeat, null);
+    assert.ok(seats.every((seat) => !seat.isSelf));
+    const toAct = seats.find((seat) => seat.seat === SEATED_OUT_VIEW.toAct);
+    assert.equal(toAct?.status, 'active');
+    assert.equal(toAct?.isSelf, false);
+    assert.equal(toAct?.position, 'BB');
+    assert.equal(active.find((seat) => seat.seat !== SEATED_OUT_VIEW.toAct)?.position, 'CO');
+    assert.ok(seats.every((seat) => seat.playerId !== 'fixture-user'));
+    for (const seat of seats) {
+      assert.equal(seat.stack + seat.committedTotal, STARTING_UNITS, `starting stack at seat ${seat.seat}`);
+    }
+    assert.equal(pots.length, 1, 'the fixture has a single pot');
+    // The folded small blind's chips are also in the main pot.
+    const committed = seats.reduce((sum, seat) => sum + seat.committedTotal, 0);
+    for (const pot of pots) {
+      assert.ok(pot.eligibleSeats.every((seat) => seats.some((entry) => entry.seat === seat)));
+      assert.ok(!pot.eligibleSeats.includes(3));
+      assert.equal(pot.amount, committed, 'the pot contains every committed chip');
+    }
+    assert.equal(potTotal, committed);
+  });
+
+  it('draws seated members, their stacks and the free chair from the room snapshot', () => {
+    const members = [
+      { ...reader, userId: 'bot', displayName: 'Steady Bot', seat: 0, stack: 890, isBot: true },
+      { ...reader, userId: 'watcher', displayName: 'Watcher', seat: null, stack: 0 },
+      reader,
+    ];
+    const html = markup(
+      createElement(TableStage, {
+        status: 'undealt',
+        view: null,
+        report: null,
+        roster: { room: { maxSeats: 3, members }, viewerId: userId },
+      }),
+    );
+
+    const plates = seatPlates(html);
+    const heroPlate = plates.find((plate) => plate.includes('data-slot="hero"')) ?? '';
+    const freePlate = plates.find((plate) => plate.includes('Seat 2, free')) ?? '';
+
+    assert.match(heroPlate, /Reader<span[^>]*> \(you\)<\/span>/u);
+    assert.match(heroPlate, /prl-seat__avatar[^>]*>3<\/span>/u);
+    assert.match(freePlate, /^<li class="prl-seat prl-seat--free"/u);
+    assert.match(html, /prl-seat__name">Steady Bot<.*?Stack<.*?prl-seat__stat-value">890</u);
+    assert.match(html, /prl-seat__stat-value">1,250</u);
+    assert.equal([...html.matchAll(/data-slot=/gu)].length, 3);
+    assert.doesNotMatch(html, /Watcher|prl-seat__cards|prl-badge--dealer/u);
   });
 });
 
@@ -254,6 +402,55 @@ describe('the undealt felt follows the state of the connection and the deal-in f
     assert.equal(idleMessageFor(seated, 'idle'), 'Your table appears here once you are dealt in.');
     const source = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
     assert.match(source, /idleMessage=\{idleMessageFor\(live, status\)\}/u);
+  });
+
+  it('maps every live table state to the stage roster props behaviourally', () => {
+    const { liveStageShape } = liveModule;
+    assert.ok(liveStageShape);
+    const seatedRoom = {
+      ...room,
+      members: [reader, { ...reader, userId: 'usr_other', displayName: 'Other', seat: 4 }],
+    };
+    const seated = { ...EMPTY_TABLE_STATE, room: seatedRoom, userId };
+    const expectedRoster = { room: seatedRoom, viewerId: userId };
+
+    assert.deepEqual(liveStageShape('undealt', seated), { status: 'undealt', roster: expectedRoster });
+    for (const status of ['ready', 'complete', 'idle', 'loading', 'error'] as const) {
+      assert.deepEqual(liveStageShape(status, seated), { status, roster: expectedRoster });
+    }
+    assert.deepEqual(liveStageShape('ready', { ...seated, userId: 'usr_other' }), {
+      status: 'ready',
+      roster: { room: seatedRoom, viewerId: 'usr_other' },
+    });
+    assert.deepEqual(liveStageShape('ready', { ...seated, userId: null }), {
+      status: 'ready',
+      roster: { room: seatedRoom, viewerId: null },
+    });
+
+    const noRoom = { ...EMPTY_TABLE_STATE, room: null, userId };
+    assert.throws(() => liveStageShape('undealt', noRoom), /without its room/u);
+    for (const status of ['ready', 'complete', 'idle', 'loading', 'error'] as const) {
+      const shape = liveStageShape(status, noRoom);
+      assert.deepEqual(shape, { status });
+      assert.equal(Object.hasOwn(shape, 'roster'), false);
+    }
+  });
+
+  it('renders the seated reader in the hero slot from a dealt live snapshot', () => {
+    const table = {
+      ...tableAtSnapshot(3, 1),
+      betweenHands: false,
+      room: { ...room, ...SEATED_OUT_ROSTER.room },
+      userId: SEATED_OUT_ROSTER.viewerId,
+      view: SEATED_OUT_VIEW,
+    };
+    seedModel(liveModel(table));
+
+    const html = markup(createElement(liveModule.LiveTable));
+    const plate = seatPlates(html).find((seat) => seat.includes('prl-seat__name">Reader'));
+    assert.ok(plate, 'the stage should draw the seated reader from the live roster');
+    assert.match(plate, /data-slot="hero"/u);
+    assert.match(plate, /Reader<span[^>]*> \(you\)<\/span>/u);
   });
 });
 

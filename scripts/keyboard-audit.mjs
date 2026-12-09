@@ -2450,6 +2450,8 @@ export const ROUTES = [
     actionControls: 'until-seated',
   },
   { title: 'Poker table (undealt)', path: '/play?state=undealt', extra: checkDisclosures },
+  { title: 'Poker table (undealt reader)', path: '/play?state=undealt-reader', extra: checkDisclosures },
+  { title: 'Poker table (seated out)', path: '/play?state=seated-out', extra: checkDisclosures },
   {
     title: 'Poker table (hand complete)',
     path: '/play?state=complete',
