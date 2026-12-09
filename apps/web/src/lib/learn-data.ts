@@ -15,6 +15,7 @@ import {
 } from '@/fixtures/learn.ts';
 import {
   API_PATHS,
+  ApiRequestError,
   apiGet,
   isApiUnavailable,
   isContentRouteId,
@@ -67,6 +68,19 @@ export async function loadLessonList(): Promise<LearnData<LessonListResponse>> {
   if (result.ok) return live(result.data);
   if (!isApiUnavailable(result.error)) throw result.error;
   return sampled(LEARN_LESSON_LIST_FIXTURE, LESSONS_FALLBACK, result.error.message);
+}
+
+/**
+ * For a page that only decorates with progress: any answer the API gave means "unknown", while a defect
+ * in this code still reaches the error boundary.
+ */
+export async function optionalProgress<T>(load: () => Promise<T>): Promise<T | null> {
+  try {
+    return await load();
+  } catch (error) {
+    if (error instanceof ApiRequestError) return null;
+    throw error;
+  }
 }
 
 /** `null` when the API answers 404, or when there is no API and the fixture (9 of 17) lacks the body. */

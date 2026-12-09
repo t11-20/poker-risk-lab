@@ -53,7 +53,7 @@ export interface CurriculumEntry {
   /** 1-based. Rendered as `01`, `02`, … by `formatIndex`. */
   readonly position: number;
   readonly summary: LessonSummary;
-  /** Resolved to summaries. An id not in the list is dropped, as a content defect, not a dead link. */
+  /** Id, title and three-way `completed`. An id not in the list is dropped, as a content defect. */
   readonly prerequisites: readonly CurriculumPrerequisite[];
   /** `null` when completion is unknown. Read this, not `summary.completed`, which is `false` then. */
   readonly completed: boolean | null;

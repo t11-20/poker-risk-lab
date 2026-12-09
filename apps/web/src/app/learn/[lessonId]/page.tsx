@@ -34,6 +34,7 @@ import {
   lessonHref,
   loadLesson,
   loadLessonList,
+  optionalProgress,
   READABLE_LESSON_IDS,
 } from '@/lib/learn-data.ts';
 import { readerCallOptions } from '@/lib/server-session.ts';
@@ -92,8 +93,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
 
   const { lesson, quiz, glossary } = loaded.data;
   const reader = loaded.source === 'api' ? await readerCallOptions() : {};
-  // Progress is optional here: even a failed lookup must leave the lesson readable.
-  const progress = reader.cookie === undefined ? null : await loadLessonList().catch(() => null);
+  const progress = reader.cookie === undefined ? null : await optionalProgress(loadLessonList);
   const completed =
     lessonCompletion(
       progress?.data.lessons.find((entry) => entry.id === lesson.id),

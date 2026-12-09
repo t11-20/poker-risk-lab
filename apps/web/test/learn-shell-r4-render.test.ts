@@ -213,3 +213,23 @@ it('marks the individual prerequisite only when the reader is known to have fini
     assert.doesNotMatch(await render({}), /prl-learn-entry__prereq-mark/u);
   });
 });
+
+it('treats an API answer as unknown progress but lets a defect in the page code through', async () => {
+  const { optionalProgress } = await import('../src/lib/learn-data.ts');
+  const { ApiRequestError } = await import('../src/lib/api.ts');
+  const refused = new ApiRequestError({ message: 'busy', status: 429, code: 'rate_limited' });
+  assert.equal(await optionalProgress(() => Promise.reject(refused)), null);
+  assert.equal(await optionalProgress(() => Promise.resolve('known')), 'known');
+  await assert.rejects(
+    optionalProgress(() => Promise.reject(new TypeError('defect'))),
+    TypeError,
+  );
+});
+
+it('counts an earlier recorded receipt before dropping a superseded reply, and never promises every answer', () => {
+  const runner = source('../src/components/QuizRunner.tsx');
+  const recorded = runner.indexOf('if (wasRecorded(verdict)) setHasRecordedAttempt(true);');
+  const superseded = runner.indexOf('if (!isLatestPosted(posted.current, questionId, answerSent)) return;');
+  assert.ok(recorded >= 0 && superseded > recorded, 'a receipt counts even when a newer answer replaced it');
+  assert.doesNotMatch(runner, /each question you answer is kept|kept on your record/u);
+});
