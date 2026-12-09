@@ -3850,6 +3850,25 @@ td.prl-candidates__ev,
   .prl-pot__side-amount {
     white-space: normal;
   }
+
+  /* Card faces are graphics: 64px is their small-card width at 200%, and larger faces overflow the row. */
+  .prl-card--sm,
+  .prl-picker__card .prl-card {
+    --prl-card-w: 64px;
+  }
+
+  .prl-hand-glance,
+  .prl-hand-glance__hand,
+  .prl-hand-glance__now,
+  .prl-hand-glance__cards {
+    min-inline-size: 0;
+  }
+
+  /* Inline-flex atoms otherwise hold a long word to the leftover after a glyph or edge. */
+  .prl-chip,
+  .prl-callout__marker {
+    display: inline-block;
+  }
 }
 
 /* This block follows the chip's own rule: in the button block above it the declaration lost. */

@@ -228,7 +228,7 @@ a:hover {
 @media (width < 20em) {
   body {
     /* At 300% text a phone has room for about six letters; a long word must be able to emergency-break. */
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 
