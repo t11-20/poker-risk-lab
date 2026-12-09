@@ -2522,6 +2522,7 @@ const HEADER_CELLS = [
     route: '/learn',
     scale: 3,
     releaseControl: true,
+    stickyControl: true,
     resizeControl: true,
     viewports: [
       { width: 360, height: 640, sticky: false },
@@ -2591,7 +2592,7 @@ async function headerGeometry(page) {
 
 const HEADER_CLEARANCE_TOLERANCE = 0.25;
 
-function headerViolations(geometry, cell, viewport) {
+export function headerViolations(geometry, cell, viewport) {
   const { width, height, headerHeight, headerTop, glanceBottom, scrollPadding, gap, scrollY } = geometry;
   const violations = [];
   if (width !== viewport.width || height !== viewport.height || gap !== fontSizesFor(cell.scale).standard) {
@@ -2670,6 +2671,21 @@ async function releasedHeaderControl(page, cell) {
   return { caught: wanted.every((problem) => problems.includes(problem)), geometry };
 }
 
+async function stickyHeaderControl(page, cell) {
+  const viewport = cell.viewports.find((one) => one.sticky);
+  await page.setWidth(viewport.width, viewport.height);
+  await injectSheet(
+    page,
+    '.prl-shell__header { inset-block-start: -2000px !important; } ' +
+      ':root { scroll-padding-block-start: 1px !important; }',
+    { settled: false },
+  );
+  const geometry = await headerGeometry(page);
+  const problems = headerViolations(geometry, cell, viewport);
+  const wanted = ['header did not stick', 'scroll padding differs from the sticky clearance'];
+  return { caught: wanted.every((problem) => problems.includes(problem)), geometry };
+}
+
 async function headerResizeControl(page, cell, withoutScripts) {
   const viewport = cell.viewports.at(-1);
   const tall = cell.viewports.find((one) => one.sticky);
@@ -2738,6 +2754,9 @@ async function auditHeaders(page, options, failures, controlResults) {
     const withoutScripts = await sampleHeaderCell(page, options, cell, false);
     if (options.selfTest && cell.releaseControl) {
       recordControl('released header', cell, where, await releasedHeaderControl(page, cell));
+    }
+    if (options.selfTest && cell.stickyControl) {
+      recordControl('sticky header', cell, where, await stickyHeaderControl(page, cell));
     }
     const withScripts = await sampleHeaderCell(page, options, cell, true);
     for (const [index, viewport] of cell.viewports.entries()) {

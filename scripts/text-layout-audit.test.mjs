@@ -36,6 +36,7 @@ import {
   formatFinding,
   frameSides,
   headerCellsFor,
+  headerViolations,
   injectSheet,
   intersection,
   isRealOverlap,
@@ -74,6 +75,28 @@ describe('header checks', () => {
       ['/lab/spots/edit?from=fl-same-cards-under-the-gun'],
     );
     assert.deepEqual(headerCellsFor(['/terms']), { included: [], skipped: full.included });
+  });
+
+  it('judges a sticky viewport by the header position and its full clearance', () => {
+    const cell = { scale: 1, spotGlance: false };
+    const viewport = { width: 640, height: 231, sticky: true };
+    const geometry = {
+      width: 640,
+      height: 231,
+      gap: 16,
+      scrollY: 2400,
+      headerHeight: 77,
+      headerTop: 0,
+      glanceBottom: null,
+      scrollPadding: 93,
+    };
+    assert.deepEqual(headerViolations(geometry, cell, viewport), []);
+    assert.deepEqual(headerViolations({ ...geometry, headerTop: -0.3 }, cell, viewport), [
+      'header did not stick',
+    ]);
+    assert.deepEqual(headerViolations({ ...geometry, scrollPadding: 16 }, cell, viewport), [
+      'scroll padding differs from the sticky clearance',
+    ]);
   });
 
   it('compares each header measurement across script modes and allows subpixel rounding', () => {
