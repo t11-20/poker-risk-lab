@@ -67,7 +67,7 @@ const loadScenarios = cache(async (): Promise<LabData> => {
     };
   } catch (error) {
     // A 404 or auth failure is rethrown, so a wrong path cannot pass the fixture's few scenarios off
-    // as the real list. A 429 gets the copy, or the error boundary would take the filters with the list.
+    // as the real list.
     if (!listFallsBackToBundle(error)) throw error;
     // The fixture hard-codes attempt marks that belong to nobody, so they are dropped.
     const bundled = scenarioListFixture();

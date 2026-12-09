@@ -2467,9 +2467,9 @@ function portFromOrigin(origin) {
 }
 
 export function wrappedSelectVerdict(snapshot, { value, name }) {
-  if (snapshot?.missing) return `no select on the page, which shows "${snapshot.heading ?? '(no h1)'}"`;
-  if (snapshot?.value !== value || !snapshot.selected) {
-    return `expected selection "${value}", got "${snapshot?.value ?? '(missing select)'}"`;
+  if (snapshot.missing) return `no select on the page, which shows "${snapshot.heading ?? '(no h1)'}"`;
+  if (snapshot.value !== value || !snapshot.selected) {
+    return `expected selection "${value}", got "${snapshot.value}"`;
   }
   if (snapshot.overlay !== snapshot.selected) {
     return `expected overlay "${snapshot.selected}", got "${snapshot.overlay ?? '(missing overlay)'}"`;
