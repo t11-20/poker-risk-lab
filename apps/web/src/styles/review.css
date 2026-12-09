@@ -693,6 +693,7 @@ span.prl-review-table__cell-label {
   align-items: start;
 }
 
+/* Sticky, so the step buttons stay over a 1,100px stage. The bar is opaque so nothing reads through. */
 .prl-replay__transport-column {
   position: sticky;
   z-index: var(--prl-z-sticky);

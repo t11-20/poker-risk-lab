@@ -1,7 +1,8 @@
 /**
  * One hand, replayed. The reconstruction runs here, not in the client (`src/lib/hand-replay.ts`), so
  * the browser receives the replay as data. "No such hand" and "could not find out" are different
- * screens. `missing` means the API returned 404 or the hand id was malformed.
+ * screens. `missing` means the API returned 404 or the hand id was malformed. Both render a 200: an
+ * in-page `notFound()` serves empty HTML in Next 16, and 401 needs the experimental `unauthorized()`.
  */
 
 import type { HandReviewResponse } from '@prl/contracts';

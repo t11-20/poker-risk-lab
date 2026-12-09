@@ -32,6 +32,7 @@ describe('the size-button tip', () => {
   it('uses the narrower phone spacing that keeps it on the preset row', () => {
     // At 390 the row had 290px and the tip fell alone onto a second 24px line.
     const phone = atRuleBodies(css, PHONE);
+    assert.equal(value(phone, '.prl-sizer__presets', '--prl-preset-column-gap'), 'var(--prl-space-2)');
     assert.equal(value(phone, '.prl-sizer__presets', '--prl-preset-row-gap'), 'var(--prl-space-2)');
     assert.equal(value(phone, '.prl-sizer__presets .prl-preset', 'padding-inline'), 'var(--prl-space-3)');
   });

@@ -161,6 +161,8 @@ describe('a live settled table says each seat still in its net', () => {
     const state = settle([1000, 1000], [call(0), check(1)], deck({ 0: '7c2d', 1: '8s3h' }, 'AsKsQsJsTs'));
     assert.deepEqual(state.result?.netBySeat, { 0: 0, 1: 0 });
     assert.deepEqual(await live(state), { Ben: 'net 0', Ann: 'net 0' });
+    const html = await render({ view: redactFor(state, { viewerSeat: 0 }) as unknown as PlayerView });
+    assert.doesNotMatch(html, /prl-seat--won/u, 'a chop wins nothing, so no seat is outlined');
   });
 
   it('a pot winner whose net is a loss says a negative net, because the plate reads nets alone', async () => {

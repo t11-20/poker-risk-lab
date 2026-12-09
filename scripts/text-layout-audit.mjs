@@ -2353,17 +2353,13 @@ async function sweepPass(page, baseUrl, origins, pass, tally, findings, failures
 
 const COACH_FIXTURES = ['/play?state=decision', '/review/hand-0042'];
 
-async function checkCoachCorners(page, baseUrl, failures) {
-  await page.setTextScale(1);
-  await page.setWidth(1440);
-  for (const route of COACH_FIXTURES) {
-    await openPage(page, `${baseUrl}${route}`, false);
-    const mismatches = await page.evaluate(`(() => {
+const COACH_CORNERS = `(() => {
       const reference = document.createElement('div');
       reference.style.borderRadius = 'var(--prl-radius-3)';
       document.body.append(reference);
       const expected = getComputedStyle(reference).borderRadius;
       reference.remove();
+      if (expected === '0px') return ['--prl-radius-3 resolves to 0px, so nothing can be compared'];
       return ['coach', 'coach__section', 'suggestion', 'assumptions', 'uncertainty'].flatMap(part => {
         const selector = '.prl-' + part;
         const elements = Array.from(document.querySelectorAll(selector));
@@ -2373,7 +2369,19 @@ async function checkCoachCorners(page, baseUrl, failures) {
           selector + ' computes to ' + radius + ', expected ' + expected
         );
       });
-    })()`);
+    })()`;
+
+async function checkCoachCorners(page, baseUrl, failures) {
+  await page.setTextScale(1);
+  await page.setWidth(1440);
+  for (const route of COACH_FIXTURES) {
+    await openPage(page, `${baseUrl}${route}`, false);
+    const mismatches = await page.evaluate(COACH_CORNERS);
+    // A square Coach put back into this page must be caught, or the check has stopped looking.
+    await injectSheet(page, '.prl-coach { border-radius: 0 !important; }');
+    if ((await page.evaluate(COACH_CORNERS)).length === 0) {
+      failures.push(`${route} (1440px) Coach corners: a square Coach injected as a control was not caught`);
+    }
     for (const mismatch of mismatches) failures.push(`${route} (1440px) Coach corners: ${mismatch}`);
     const result = mismatches.length === 0 ? green('ok  ') : red('FAIL');
     console.log(`  ${result} ${route} computed Coach corner radii at 1440px`);
@@ -2612,6 +2620,10 @@ async function main() {
 
       if (passes.some((pass) => pass.routes.some((route) => COACH_FIXTURES.includes(route)))) {
         await checkCoachCorners(page, options.baseUrl, failures);
+      } else {
+        console.log(
+          yellow(`  skip Coach corner radii: this run measures none of ${COACH_FIXTURES.join(', ')}`),
+        );
       }
 
       for (const [k, pass] of passes.entries()) {

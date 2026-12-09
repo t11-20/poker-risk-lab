@@ -2533,6 +2533,7 @@ p.prl-seat__status {
   .prl-sizer__presets {
     --prl-preset-mark-size: var(--prl-space-5);
     --prl-preset-row-gap: var(--prl-space-2);
+    --prl-preset-column-gap: var(--prl-space-2);
   }
 
   .prl-sizer__presets .prl-preset {
