@@ -315,6 +315,7 @@
 .prl-learn-entry__prereq-link {
   position: relative;
   z-index: 1;
+  column-gap: var(--prl-space-3);
 }
 
 .prl-learn-entry__prereq-link,
@@ -326,10 +327,8 @@
   min-block-size: var(--prl-target-min);
 }
 
-/* Across both columns: in the `max-content` label column its width would squeeze the links. */
-.prl-learn-entry__prereq-note {
-  grid-column: 1 / -1;
-  color: var(--prl-text-faint);
+.prl-learn-entry__prereq-mark {
+  color: var(--prl-favourable);
 }
 
 .prl-learn-entry__pending {

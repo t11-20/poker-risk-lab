@@ -139,3 +139,26 @@ it('keeps the first lesson action but shows the panel summary only for a known c
     assert.match(known, /class="prl-learn-start__summary"/u);
   });
 });
+
+it('marks the individual prerequisite only when the reader is known to have finished it', async () => {
+  await withStubbedFetch(liveResponses, async () => {
+    const render = (cookies: Readonly<Record<string, string>>) =>
+      withReaderRequest('/learn', cookies, async () => markup(await learn.default()));
+    const known = await render(member);
+    assert.doesNotMatch(known, /prl-learn-entry__prereq-note/u);
+    assert.match(known, /Prerequisites are suggestions\. Every lesson is open/u);
+    const prerequisites = [
+      ...known.matchAll(/class="prl-learn-entry__prereq-link" href="([^"]+)">(.+?)<\/a>/gu),
+    ];
+    const marked = prerequisites.filter(([, , label]) => label?.includes('prl-learn-entry__prereq-mark'));
+    assert.ok(marked.length > 0 && marked.length < prerequisites.length);
+    for (const [, href, label] of marked) {
+      assert.equal(href, lessonPath);
+      assert.match(
+        label ?? '',
+        /aria-hidden="true">✓<\/span>.*<span class="prl-visually-hidden">, read<\/span>/u,
+      );
+    }
+    assert.doesNotMatch(await render({}), /prl-learn-entry__prereq-mark/u);
+  });
+});

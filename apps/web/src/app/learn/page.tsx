@@ -71,26 +71,25 @@ function EntryCard({
           <p className="prl-learn-entry__prereq">
             <span className="prl-label">Read first</span>
             <span className="prl-learn-prereq__links">
-              {entry.prerequisites.map((prerequisite) => (
-                <Link
-                  key={prerequisite.id}
-                  className="prl-learn-entry__prereq-link"
-                  href={lessonHref(prerequisite.id)}
-                >
-                  {prerequisite.title}
-                </Link>
-              ))}
+              {entry.prerequisites.map((prerequisite) => {
+                const read = entry.completed !== null && prerequisite.completed;
+                return (
+                  <Link
+                    key={prerequisite.id}
+                    className="prl-learn-entry__prereq-link"
+                    href={lessonHref(prerequisite.id)}
+                  >
+                    {read ? (
+                      <span className="prl-learn-entry__prereq-mark" aria-hidden="true">
+                        ✓
+                      </span>
+                    ) : null}
+                    {prerequisite.title}
+                    {read ? <span className="prl-visually-hidden">, read</span> : null}
+                  </Link>
+                );
+              })}
             </span>
-            {/* `false` only. `unlocked` is `null` when nobody checked. */}
-            {entry.unlocked === false ? (
-              <span className="prl-learn-entry__prereq-note">
-                {entry.prerequisites.length === 1
-                  ? 'Not marked read yet. Nothing stops you reading this one now.'
-                  : entry.outstandingPrerequisites.length === 1
-                    ? 'One of those is not marked read. Nothing stops you reading this one now.'
-                    : `${entry.outstandingPrerequisites.length} of those are not marked read. Nothing stops you reading this one now.`}
-              </span>
-            ) : null}
           </p>
         )}
         {entry.readable ? null : (
@@ -125,8 +124,7 @@ export default async function LearnPage(): Promise<ReactElement> {
         <h1 className="prl-display-2">The curriculum</h1>
         <p className="prl-learn-page__lead">
           Seventeen lessons, numbered in the order the ideas depend on one another, and the Next button at the
-          end of each lesson follows the same numbers. Each one states what it assumes you have read, and none
-          of them is locked — the numbering is a route through the material, not a gate across it.
+          end of each lesson follows the same numbers. Prerequisites are suggestions. Every lesson is open.
         </p>
         <p className="prl-learn-page__lead">
           Every figure inside a lesson is computed while you read it, from the situation the lesson describes,
