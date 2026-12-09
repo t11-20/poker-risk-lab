@@ -218,7 +218,9 @@ describe('legends layout rules', () => {
     // The class is also a hand review's h2, which must stay above its h3s; it keeps the heading size.
     assert.doesNotMatch(phone.join('\n'), /\n\s*\.prl-legend-identity__archetype \{/u);
     assert.match(inside('.prl-legend-card'), /padding-inline: var\(--prl-space-4\);/u);
-    assert.doesNotMatch(css, /overflow-wrap: anywhere|word-break: break-all/u);
+    // Only a 300% phone, below 10em, has a column narrower than one word.
+    const above300 = css.replace(/@media \(width < 10em\) \{[\s\S]*?\n\}/gu, '');
+    assert.doesNotMatch(above300, /overflow-wrap: anywhere|word-break: break-all/u);
   });
 
   /* At 360px with 200% text a padded disclaimer needed 260px of a compare column's 198px. */

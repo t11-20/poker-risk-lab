@@ -3791,10 +3791,14 @@ td.prl-candidates__ev,
   line-height: var(--prl-leading-snug);
 }
 
-/*
- * Below 10em (a 360-390px phone at 300% text) even the 20em padding leaves only a few glyphs in a
- * line. These are the same insets those rules compute at 200%, capped there rather than still growing.
- */
+/* Above the 10em block, which also matches a 300% phone and must win with its 12px cap. */
+@media (width < 20em) {
+  .prl-chip {
+    padding-inline: var(--prl-space-3);
+  }
+}
+
+/* Even the phone padding leaves room for only a few glyphs below 10em, so cap the physical inset. */
 @media (width < 10em) {
   .prl-btn,
   .prl-btn--md,
@@ -3852,8 +3856,7 @@ td.prl-candidates__ev,
   }
 
   /* Card faces are graphics: 64px is their small-card width at 200%, and larger faces overflow the row. */
-  .prl-card--sm,
-  .prl-picker__card .prl-card {
+  .prl-card--sm {
     --prl-card-w: 64px;
   }
 
@@ -3870,16 +3873,17 @@ td.prl-candidates__ev,
     display: inline-block;
   }
 
+  .prl-chip__glyph {
+    margin-inline-end: var(--prl-space-2);
+  }
+
+  .prl-callout__marker > [aria-hidden="true"] {
+    margin-inline-end: var(--prl-space-3);
+  }
+
   /* Grouped figures may emergency-break; an unbroken nine-digit count is wider than a 300% phone. */
   .prl-metric__value {
     overflow-wrap: anywhere;
-  }
-}
-
-/* This block follows the chip's own rule: in the button block above it the declaration lost. */
-@media (width < 20em) {
-  .prl-chip {
-    padding-inline: var(--prl-space-3);
   }
 }
 

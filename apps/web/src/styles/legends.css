@@ -1393,6 +1393,18 @@
   }
 }
 
+@media (width < 10em) {
+  /* The contrast headings need most of the track once a single name spans nearly 300px. */
+  .prl-legend-contrast__group {
+    padding-inline: 16px;
+  }
+
+  /* "Fundamentals" alone is wider than a 300% phone's column; only `anywhere` lowers min-content. */
+  .prl-legend-picker__option {
+    overflow-wrap: anywhere;
+  }
+}
+
 /* Forced colors. Tints are discarded, so every tinted state is restated as a border, and accent
    edges become `Highlight`. */
 
