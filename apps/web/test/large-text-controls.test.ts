@@ -171,6 +171,15 @@ describe('scroll padding follows the sticky header at large text sizes', () => {
     }
   });
 
+  it('allows for the 52.5px baseline-aligned units row measured at a 44px root', () => {
+    assert.equal(
+      declarationsOf(narrowNav, '.prl-pillbar .prl-units__value').get('min-height'),
+      'var(--prl-balance-h)',
+    );
+    const at = viewportLengths(44, compactBudgetNav, { width: 503, small: 1100 });
+    assert.ok(evaluateCss('var(--prl-pillbar-h)', at) >= 141.46875);
+  });
+
   for (const [root, bar, height, gap] of [
     [16, budgetNav, 77, 16],
     [32, compactBudgetNav, 109, 32],
@@ -187,10 +196,10 @@ describe('scroll padding follows the sticky header at large text sizes', () => {
 
   for (const [width, root, menuWrap, disclosureWrap, height] of [
     [340, 32, 1, 0, 169],
-    [390, 40, 1, 0, 192.5],
-    [414, 40, 0, 0, 128.5],
-    [360, 48, 1, 1, 271.6],
-    [480, 48, 0, 0, 153.6],
+    [390, 40, 1, 0, 193.5],
+    [414, 40, 0, 0, 129.5],
+    [360, 48, 1, 1, 272.6],
+    [480, 48, 0, 0, 154.6],
   ] as const) {
     it(`reserves only the rows used at ${width}px with a ${root}px root size`, () => {
       const at = viewportLengths(root, compactBudgetNav, { width, small: 1000 });
@@ -272,8 +281,8 @@ describe('a short viewport releases oversized sticky bars', () => {
     const at = (small: number) => viewportLengths(48, wrappedBudgetNav, { small });
     assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(640)), 0);
     assert.equal(evaluateCss('var(--prl-scroll-pad-start)', at(640)), 48);
-    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(1087)).toFixed(1), '271.6');
-    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(1086)), 0);
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(1091)).toFixed(1), '272.6');
+    assert.equal(evaluateCss('var(--prl-sticky-header-h)', at(1090)), 0);
   });
 
   it('moves the spot glance off-screen and removes its clearance and the pending pill offset', () => {
