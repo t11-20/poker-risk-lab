@@ -2709,21 +2709,33 @@ async function headerResizeControl(page, cell, withoutScripts) {
 async function withSignedOutHeader(page, baseUrl, failures, run) {
   // The gate can run without an API, but a failed session read changes the header's controls.
   const response = { user: null, csrfToken: null, oidcEnabled: false, protocolVersion: PROTOCOL_VERSION };
+  let fulfilled = 0;
+  const replies = [];
   const stop = page.on('Fetch.requestPaused', ({ requestId }) => {
-    page
-      .send('Fetch.fulfillRequest', {
-        requestId,
-        responseCode: 200,
-        responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
-        body: Buffer.from(JSON.stringify(response)).toString('base64'),
-      })
-      .catch((error) => failures.push(`header session fixture could not reply: ${String(error)}`));
+    replies.push(
+      page
+        .send('Fetch.fulfillRequest', {
+          requestId,
+          responseCode: 200,
+          responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+          body: Buffer.from(JSON.stringify(response)).toString('base64'),
+        })
+        .then(() => {
+          fulfilled += 1;
+        })
+        .catch((error) => failures.push(`header session fixture could not reply: ${String(error)}`)),
+    );
   });
   try {
     await page.send('Fetch.enable', {
       patterns: [{ urlPattern: new URL(API_PATHS.session(), baseUrl).href }],
     });
-    return await run();
+    const result = await run();
+    await Promise.all(replies);
+    if (result.checked > 0 && fulfilled === 0) {
+      failures.push('header session fixture fulfilled no session requests');
+    }
+    return { ...result, sessionRequests: fulfilled };
   } finally {
     stop();
     await page.send('Fetch.disable');
