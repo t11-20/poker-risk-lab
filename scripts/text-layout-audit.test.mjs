@@ -90,6 +90,11 @@ describe('header checks', () => {
     const full = headerCellsFor(null);
     assert.equal(full.included.length, 12);
     assert.deepEqual(full.skipped, []);
+    assert.deepEqual(
+      full.included.flatMap(({ balanceControl }) => (balanceControl ? [balanceControl] : [])).sort(),
+      ['balance glyph spill', 'balance under-reservation'],
+      'the balance detectors each keep a standing control',
+    );
     const learn = headerCellsFor(['/learn']);
     assert.equal(learn.included.length, 11);
     assert.deepEqual(

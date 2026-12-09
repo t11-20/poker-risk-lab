@@ -66,7 +66,7 @@
     --prl-disclosure-row-h: var(--prl-offline-line-h);
   }
 
-  /* Five digits need 5.43rem; the 5rem default kept the toggle beside the pill and squeezed it 12px. */
+  /* Five digits need 5.43rem; the 5rem default squeezed the pill 18.4px at 300% text and 396px. */
   :root:has(.prl-shell__header[data-wide-balance]) {
     --prl-balance-w: calc(5.5rem + 2px);
   }
@@ -646,8 +646,8 @@
     padding-inline: var(--prl-space-2);
   }
 
-  /* Tighter padding gives fallback fonts the full label budget when the estimate holds one line. */
-  /* Archivo fits either way, so no gate cell can fail without it; the font sweeps are its evidence. */
+  /* Without it Helvetica Neue, a fallback before Archivo loads, wraps the label the estimate holds to
+     one line: 50.7px under-reserved at a 48px root. Archivo fits either way, so no gate cell sees it. */
   .prl-shell__units:not(:has(.prl-units__toggle)) .prl-units__value {
     padding-inline: calc(
       var(--prl-offline-inline-pad) +
