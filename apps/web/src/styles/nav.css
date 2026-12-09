@@ -84,6 +84,11 @@
   border-block-end: 1px solid var(--prl-line-strong);
 }
 
+/* Measured in SiteHeader: a bar over a fifth of the window scrolls away instead of crowding the page. */
+.prl-shell__header[data-fits-sticky="false"] {
+  position: static;
+}
+
 /* Bar layout. `1fr auto 1fr` centres the navigation pill on the viewport, so it does not move
    when a label changes. Below 860px the grid is two columns. */
 

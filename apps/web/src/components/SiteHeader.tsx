@@ -25,7 +25,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { API_PATHS, apiGet, fetchSession, safeFetch, subscribeToAcceptedMutations } from '@/lib/api.ts';
-import { isCurrentDestination, NAV_DESTINATIONS, RECORD_DESTINATION } from '@/lib/nav.ts';
+import { headerFitsSticky, isCurrentDestination, NAV_DESTINATIONS, RECORD_DESTINATION } from '@/lib/nav.ts';
 import { MobileNav } from './MobileNav.tsx';
 import { NavigationPending } from './NavigationPending.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
@@ -87,7 +87,9 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
   const { fallbackUnits } = props;
   const pathname = usePathname();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
   const [stuck, setStuck] = useState(false);
+  const [fitsSticky, setFitsSticky] = useState(true);
   const [units, setUnits] = useState<UnitsReadout>({ state: 'assumed', units: fallbackUnits });
   // Busy from the first render, so the pre-fetch readout never looks settled before the read starts.
   const [reading, setReading] = useState(true);
@@ -103,6 +105,22 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
     });
     observer.observe(node);
     return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const node = headerRef.current;
+    if (node === null) return;
+    const measure = (): void => {
+      setFitsSticky(headerFitsSticky(node.getBoundingClientRect().height, window.innerHeight));
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    if (observer !== null) observer.observe(node);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
   }, []);
 
   useEffect(() => {
@@ -175,7 +193,9 @@ export function SiteHeader(props: SiteHeaderProps): ReactElement {
       <header
         aria-label="Site"
         className="prl-shell__header"
+        ref={headerRef}
         data-stuck={stuck ? 'true' : 'false'}
+        data-fits-sticky={fitsSticky ? 'true' : 'false'}
         data-long-balance={units.state !== 'unknown' && units.units >= 100_000 ? true : undefined}
       >
         <div className="prl-shell__header-inner prl-pillbar prl-container">

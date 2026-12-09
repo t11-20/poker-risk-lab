@@ -80,6 +80,11 @@ export function isCurrentDestination(href: string, pathname: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** A bar taller than a fifth of the window leaves too little of the page it is meant to serve. */
+export function headerFitsSticky(headerHeight: number, windowHeight: number): boolean {
+  return headerHeight <= windowHeight * 0.2;
+}
+
 /**
  * Duplicates the `53.75em` breakpoint in `globals.css`, because `var()` is invalid inside a media
  * feature and `matchMedia` needs a string. In em like the CSS, so a larger text size keeps the sheet.
