@@ -4,7 +4,7 @@ import type { RoomMember, RoomSummary } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
 import { importPage, markup } from './page-render.ts';
 
-const { FLOP_DECISION_VIEW } = await import('../src/fixtures/table.ts');
+const { COMPLETED_HAND_VIEW, FLOP_DECISION_VIEW } = await import('../src/fixtures/table.ts');
 const { TableStage } = await importPage<{
   TableStage: (props: {
     status: string;
@@ -48,6 +48,10 @@ const members = [
   { ...bot, userId: 'fixture-user', seat: 0, displayName: 'Reader', isBot: false },
 ];
 const roster = { room: { maxSeats: 6, members }, viewerId: 'fixture-user' };
+const completedWithFreeChair = {
+  ...COMPLETED_HAND_VIEW,
+  seats: COMPLETED_HAND_VIEW.seats.filter(({ seat }) => seat !== 1),
+};
 
 function seatPlates(html: string): readonly string[] {
   return [...html.matchAll(/<li class="prl-seat[^>]*>[\s\S]*?<\/li>/gu)].map(([plate]) => plate);
@@ -156,17 +160,12 @@ it('starts the full ring at a seated reader the hand has not dealt in', () => {
 });
 
 it('does not draw a reader who changed chairs once in the hand and once outside it', () => {
-  const view = {
-    ...FLOP_DECISION_VIEW,
-    street: 'complete' as const,
-    seats: FLOP_DECISION_VIEW.seats.filter(({ seat }) => seat !== 3),
-  };
   const reseatedRoster = {
     room: {
       maxSeats: 6,
       members: [
         { ...bot, userId: 'newcomer', seat: 0, displayName: 'Newcomer', isBot: false },
-        { ...bot, userId: 'fixture-user', seat: 3, displayName: 'Reader', isBot: false },
+        { ...bot, userId: 'fixture-user', seat: 1, displayName: 'Reader', isBot: false },
       ],
     },
     viewerId: 'fixture-user',
@@ -174,16 +173,34 @@ it('does not draw a reader who changed chairs once in the hand and once outside 
   const html = markup(
     createElement(TableStage, {
       status: 'complete',
-      view,
+      view: completedWithFreeChair,
       report: null,
       roster: reseatedRoster,
-      seatNames: { 0: 'Reader' },
+      seatNames: { 0: 'Newcomer', 1: 'Reader' },
     }),
   );
 
   assert.equal((html.match(/\(you\)/gu) ?? []).length, 1);
-  assert.match(html, /prl-table__hero[\s\S]*Reader<span[^>]*> \(you\)/u);
+  const heroName = html.match(/prl-table__hero.*?prl-seat__name">([^<]*)/u)?.[1];
+  assert.equal(heroName, 'Reader');
   assert.equal(seatPlates(html).filter((plate) => plate.includes('prl-seat--sitting-out')).length, 0);
+});
+
+it('draws a re-seated opponent exactly once while the completed hand remains visible', () => {
+  const movedOpponent = { ...bot, userId: 'fixture-bot-3', seat: 1, displayName: 'Moved opponent' };
+  const html = markup(
+    createElement(TableStage, {
+      status: 'complete',
+      view: completedWithFreeChair,
+      report: null,
+      roster: { room: { maxSeats: 6, members: [movedOpponent] }, viewerId: 'fixture-user' },
+      seatNames: { 1: movedOpponent.displayName },
+    }),
+  );
+
+  const plates = seatPlates(html).filter((plate) => plate.includes('prl-seat__name">Moved opponent<'));
+  assert.equal(plates.length, 1, 'the moved opponent should get exactly one plate');
+  assert.doesNotMatch(plates[0] ?? '', /prl-seat--sitting-out/u);
 });
 
 it('marks a busted seat and a seat waiting for the big blind before a deal', () => {
