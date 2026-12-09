@@ -162,3 +162,17 @@ it('marks the individual prerequisite only when the reader is known to have fini
     assert.doesNotMatch(await render({}), /prl-learn-entry__prereq-mark/u);
   });
 });
+
+it('bases the quiz review note on confirmed recording even if an answer was checked again', () => {
+  const runner = source('../src/components/QuizRunner.tsx');
+  const posting = runner.split('await submitQuizAttempt(')[1]?.split('setVerdicts(')[0] ?? '';
+  const confirmation = posting.indexOf("if (verdict.state === 'live') setHasRecordedAttempt(true)");
+  const latest = posting.indexOf('isLatestPosted(');
+  assert.ok(confirmation >= 0 && confirmation < latest, 'even an earlier receipt confirms a recording');
+  const review = runner.split('What to do with all that')[1]?.split('const answer = currentAnswer')[0] ?? '';
+  assert.match(
+    review,
+    /hasRecordedAttempt\s*\? 'At least one answer from this quiz was recorded\.'\s*: 'No answers from this quiz have been confirmed as recorded\.'/u,
+  );
+  assert.doesNotMatch(review, /opening a table|each question you answer is kept/u);
+});

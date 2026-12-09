@@ -4,7 +4,7 @@
  * A quiz, one question at a time.
  *
  * There is no score, by design (`docs/PRODUCT-GUARDRAILS.md`). Nothing counts matches, `01 / 05` is
- * wayfinding, and the end shows only `reviewAdvice`. Nothing is labelled "correct". Numeric targets
+ * wayfinding, and the end shows `reviewAdvice`. Nothing is labelled "correct". Numeric targets
  * are computed from `@prl/poker-math`, never stored (ADR 0006).
  *
  * Every graded answer is posted (`lib/quiz-attempts.ts`) and the server's verdict is shown when it
@@ -519,6 +519,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
   const [moves, setMoves] = useState(0);
   const [answers, setAnswers] = useState<ReadonlyMap<ContentId, Answer>>(new Map());
   const [verdicts, setVerdicts] = useState<ReadonlyMap<ContentId, QuizVerdict>>(new Map());
+  const [hasRecordedAttempt, setHasRecordedAttempt] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useFocusOnChange(headingRef, moves);
   const explanationRef = useRef<HTMLDivElement>(null);
@@ -609,7 +610,10 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
     setVerdicts((current) => new Map(current).set(questionId, { state: 'pending' }));
     void (async () => {
       const verdict = await submitQuizAttempt(quiz.id, body, signal);
-      if (signal.aborted || !isLatestPosted(posted.current, questionId, answerSent)) return;
+      if (signal.aborted) return;
+      // An earlier submission still counts on the record even when the question shows a newer answer.
+      if (verdict.state === 'live') setHasRecordedAttempt(true);
+      if (!isLatestPosted(posted.current, questionId, answerSent)) return;
       setVerdicts((current) => new Map(current).set(questionId, verdict));
     })();
   }, [quiz.id, question, currentAnswer]);
@@ -629,14 +633,12 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
         <p className="prl-learn-quiz__advice">
           <CardText text={quiz.reviewAdvice} />
         </p>
-        {/* Says what is kept and what is not. The condition is a guest session, not a sign-in. */}
         <p className="prl-note">
-          Nothing here was scored. Once this browser has a guest session — opening a table starts one — each
-          question you answer is kept on your record: the question, your answer, and whether it matched. The
-          only figure taken from them is how many different questions you have answered, which you can see on{' '}
-          <Link href={RECORD_PATH}>your record</Link>. Nothing adds them up, and there is nowhere in Poker
-          Risk Lab for a mark out of five to live. These questions exist to make your own reasoning visible to
-          you, which a score actively gets in the way of.
+          {hasRecordedAttempt
+            ? 'At least one answer from this quiz was recorded.'
+            : 'No answers from this quiz have been confirmed as recorded.'}{' '}
+          See how many different questions you’ve answered on <Link href={RECORD_PATH}>your record</Link>.
+          This quiz has no overall score.
         </p>
         {/* The lesson footer carries the onward links after the read control. */}
         <div className="prl-btn-row">
