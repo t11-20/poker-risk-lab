@@ -5,6 +5,7 @@
 
 .prl-spot-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   min-width: 0;
 }
@@ -25,6 +26,7 @@
 
 .prl-spot-editor__layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-8);
   min-width: 0;
 }
@@ -44,6 +46,7 @@
 .prl-spot-editor__inputs,
 .prl-spot-editor__result {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   min-width: 0;
 }
@@ -156,6 +159,7 @@
  */
 .prl-spot-editor__fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   align-items: start;
 }
@@ -188,6 +192,7 @@
 
 .prl-spot-editor__opponents {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   margin: 0 0 var(--prl-space-6);
   padding: 0;
@@ -197,6 +202,7 @@
 /** `min-width: 0`, because a fieldset's default minimum is its content's width. */
 .prl-spot-editor__opponent {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   min-width: 0;
   margin: 0;
@@ -256,6 +262,7 @@
    grid, so the stacking does not rest on `.prl-empty` staying one. */
 .prl-spot-list__pending {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .prl-spot-list__pending > * {
@@ -278,6 +285,7 @@
 /** `margin: 0`, because base.css spaces every list item but the last, and a row then had two heights. */
 .prl-spot-list__item {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-4);
   min-width: 0;
@@ -317,6 +325,7 @@
 
 .prl-spot-start {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: var(--prl-space-5);
   max-width: 40rem;

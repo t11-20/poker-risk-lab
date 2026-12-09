@@ -180,7 +180,8 @@
   /* Sections pad both block edges, so a seam spends this twice, about 104px on a laptop and
      80px on a phone. */
   --prl-section-y: clamp(2.5rem, 3.2vw, 4rem);
-  --prl-gutter: clamp(1rem, 4vw, 2.5rem);
+  /* The rem floor triples with the reader’s text; 6vi keeps it a phone gutter instead. */
+  --prl-gutter: clamp(min(1rem, 6vi), 4vw, 2.5rem);
   /* 78rem is a 1248px shell holding two 560px columns with a 128px gutter, the widest layout here. */
   --prl-container: min(100% - 2 * var(--prl-gutter), 78rem);
   /* `ch` is the advance of "0" (0.60em here), so 68ch ran 86 characters a line. 60ch is about 76. */

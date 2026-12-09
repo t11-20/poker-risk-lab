@@ -25,12 +25,14 @@
 
 .prl-lab-filters {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   margin-block: var(--prl-space-9);
 }
 
 .prl-lab-filters__set {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-7);
   margin: 0;
   padding: var(--prl-space-8);
@@ -54,6 +56,7 @@
  */
 .prl-lab-filters__row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
 }
 
@@ -275,12 +278,14 @@
 
 .prl-stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-9);
   margin-block: var(--prl-space-9);
 }
 
 .prl-stage__assumptions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--prl-space-6);
 }
@@ -300,6 +305,7 @@
 
 .prl-stage__chosen-line {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   margin: 0;
 }
@@ -316,6 +322,7 @@
 /** A transform and opacity keyframe for new information (§5.1). The tokens collapse under reduced motion. */
 .prl-stage__reveal {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-9);
   animation: prl-stage-reveal var(--prl-dur-in) var(--prl-ease-enter) both;
 }
@@ -355,6 +362,7 @@
 
 .prl-stage__ev-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
   border: 1px solid var(--prl-line-subtle);
@@ -376,6 +384,7 @@
 .prl-stage__mistakes,
 .prl-stage__glossary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   margin: 0;
   padding: 0;
@@ -395,6 +404,7 @@
 
 .prl-stage__glossary-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   padding-block-end: var(--prl-space-5);
   border-block-end: var(--prl-hairline);
@@ -538,6 +548,7 @@
  */
 .prl-fold-input {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   max-width: var(--prl-measure);
 }
@@ -588,6 +599,7 @@
 
 .prl-fold-input__row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   padding: var(--prl-space-5);
   border: 1px solid var(--prl-line-subtle);

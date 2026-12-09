@@ -31,6 +31,7 @@
 .prl-learn-lesson {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-11);
   width: var(--prl-container);
   margin-inline: auto;
@@ -41,6 +42,7 @@
 .prl-learn-lesson__head {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
 }
 
@@ -123,6 +125,7 @@
 .prl-learn-group {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-7);
 }
 
@@ -153,6 +156,7 @@
 
 .prl-learn-group__entries {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
 }
 
@@ -204,6 +208,7 @@
 .prl-learn-entry__body {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   min-width: 0;
 }
@@ -358,6 +363,7 @@
 .prl-learn-onboarding {
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
   padding: var(--prl-space-8);
   border: 1px solid var(--prl-line);
@@ -476,12 +482,14 @@
 
 .prl-learn-lesson__layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--prl-space-9);
 }
 
 .prl-learn-lesson__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-9);
   min-width: 0;
@@ -513,6 +521,7 @@
 /** More space above a heading than below it, and a hairline marks where the previous section ends. */
 .prl-learn-lesson__heading {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   margin: 0;
   padding-block-start: var(--prl-space-10);
@@ -557,6 +566,7 @@
 
 .prl-learn-lesson__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   margin: 0;
   padding-inline-start: var(--prl-space-8);
@@ -597,6 +607,7 @@
  */
 .prl-learn-contents {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-5);
   padding: var(--prl-space-6);
@@ -614,6 +625,7 @@
 
 .prl-learn-contents__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-1);
   margin: 0;
   padding: 0;
@@ -677,6 +689,7 @@
 
 .prl-learn-takeaways__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   margin: 0;
   padding: 0;
@@ -701,6 +714,7 @@
 /** A bordered panel, not an accent fill, because the button inside is the accent action. */
 .prl-learn-scenario {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   justify-items: start;
   gap: var(--prl-space-5);
@@ -803,6 +817,7 @@
 
 .prl-learn-calc__input {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   min-width: 0;
 }
@@ -841,6 +856,7 @@
 
 .prl-learn-calc__skeleton {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-6);
 }
 
@@ -851,12 +867,14 @@
 
 .prl-learn-calc__cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   margin: 0;
 }
 
 .prl-learn-calc__card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
   min-width: 0;
 }
@@ -963,6 +981,7 @@
   inset-inline: 0;
   inset-block-start: calc(100% + var(--prl-space-3));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-5);
   padding: var(--prl-space-7);
@@ -988,6 +1007,7 @@
 
 .prl-term__head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-2);
 }
 
@@ -1065,6 +1085,7 @@
    line before chips wrapped. At 360 the options overflowed by ~15px. */
 .prl-learn-quiz__options {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   min-inline-size: 0;
   margin: 0;
@@ -1078,6 +1099,7 @@
  */
 .prl-learn-quiz__option {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   padding: 0;
   border: 1px solid var(--prl-line-subtle);
@@ -1131,6 +1153,7 @@
  */
 .prl-learn-quiz__option-feedback {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   padding: var(--prl-space-5) var(--prl-space-6) var(--prl-space-6);
   padding-inline-start: calc(var(--prl-space-6) + var(--prl-space-7) + var(--prl-space-5));
@@ -1236,6 +1259,7 @@
 
 .prl-learn-quiz__assumptions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   margin: 0;
   padding-inline-start: var(--prl-space-7);
@@ -1248,6 +1272,7 @@
 /** A step up the ramp and a stronger edge, so the explanation stands above the option wells. */
 .prl-learn-quiz__explanation {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   justify-items: start;
   padding: var(--prl-space-7);
@@ -1287,6 +1312,7 @@
 
 .prl-learn-glossary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-8);
 }
@@ -1340,6 +1366,7 @@
 
 .prl-learn-glossary__group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-6);
 }
@@ -1356,6 +1383,7 @@
 /* `start`, because stretch gave a card its row partner's height (~150px empty under "All-in" at 1440). */
 .prl-learn-glossary__entries {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--prl-space-5);
 }
@@ -1365,6 +1393,7 @@
   --prl-glossary-entry-border: 1px;
 
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--prl-space-5);
   padding: var(--prl-glossary-entry-padding);
