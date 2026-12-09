@@ -118,7 +118,7 @@ it('announces the verdict and recording note together while giving them separate
             : { state: 'anonymous', correct: false, explanation: question.explanation, expected: null },
       }),
     );
-  assert.match(render(undefined), /role="status"[^>]*><p class="prl-learn-quiz__verdict"><\/p>/u);
+  assert.match(render(undefined), /role="status"[^>]*><p class="prl-learn-quiz__verdict"><\/p><\/div>/u);
   const html = render({ kind: 'choice', index: 0 });
   assert.equal(html.match(/role="status"/gu)?.length, 1);
   assert.match(
