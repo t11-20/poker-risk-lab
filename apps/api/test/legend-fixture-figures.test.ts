@@ -229,7 +229,7 @@ describe('the Legends fixture bands its decisions the way @prl/poker-ai does', (
       assert.ok(benchmark !== null, `decision ${decision.sequence}: the reading names no priced row`);
       assert.ok(
         Math.abs(quality.bestAvailableEv - benchmark.ev) < 1e-9,
-        `decision ${decision.sequence}: the reading row is ${benchmark.ev}, stored ${quality.bestAvailableEv}`,
+        `decision ${decision.sequence}: reading EV ${benchmark.ev}, stored ${quality.bestAvailableEv}`,
       );
       assert.ok(Math.abs(quality.evGivenUp - (quality.chosenEv - quality.bestAvailableEv)) < 1e-9);
       assert.equal(
