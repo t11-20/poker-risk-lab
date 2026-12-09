@@ -15,6 +15,7 @@ import {
   formatUnits,
   Panel,
   type TableAction,
+  type TableRoster,
   useChangeWatch,
   useFocusRescue,
   usePrefersReducedMotion,
@@ -97,6 +98,23 @@ export function stageStatusOf(
   if (live.table.view === null) return live.table.revision > 0 ? 'undealt' : 'loading';
   if (live.table.betweenHands || live.table.view.street === 'complete') return 'complete';
   return 'ready';
+}
+
+type LiveStageShape =
+  | { readonly status: 'undealt'; readonly roster: TableRoster }
+  | { readonly status: Exclude<TableStageStatus, 'undealt'>; readonly roster?: TableRoster };
+
+/** A state frame always carries its room; undealt without one means the client invariant broke. */
+function liveStageShape(
+  status: TableStageStatus,
+  table: Pick<LiveTableModel['table'], 'room' | 'userId'>,
+): LiveStageShape {
+  const roster = table.room === null ? undefined : { room: table.room, viewerId: table.userId };
+  if (status === 'undealt') {
+    if (roster === undefined) throw new Error('undealt table state arrived without its room');
+    return { status, roster };
+  }
+  return roster === undefined ? { status } : { status, roster };
 }
 
 interface ConnectionPanelProps {
@@ -871,11 +889,10 @@ export function LiveTable({
       <ConnectionPanel live={live} inLegendMatch={legendMatch !== undefined} />
 
       <TableStage
-        status={status}
+        {...liveStageShape(status, table)}
         view={tableViewForSeat(table)}
         report={live.report}
         seatNames={live.seatNames}
-        {...(table.room === null ? {} : { roster: { room: table.room, viewerId: table.userId } })}
         turn={live.turn}
         announcement={table.announcement}
         turnAnnouncement={table.turnAnnouncement}

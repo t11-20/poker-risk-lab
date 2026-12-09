@@ -235,11 +235,6 @@ export const FLOP_DECISION_VIEW: PlayerView = {
   randomSourceKind: 'fixed-deck-scenario',
 };
 
-/**
- * The turn clock as the wire expresses it: a deadline on the SERVER's clock plus the server's reading in
- * the same frame. Fixed numbers rather than `Date.now()`, because `TurnTimer` uses only their difference,
- * so server and browser render the same 22 seconds left of a 30-second budget.
- */
 export const UNDEALT_ROSTER: TableRoster = {
   viewerId: null,
   room: {
@@ -260,6 +255,11 @@ export const UNDEALT_ROSTER: TableRoster = {
   },
 };
 
+/**
+ * The turn clock as the wire expresses it: a deadline on the SERVER's clock plus the server's reading in
+ * the same frame. Fixed numbers rather than `Date.now()`, because `TurnTimer` uses only their difference,
+ * so server and browser render the same 22 seconds left of a 30-second budget.
+ */
 export const FLOP_DECISION_TURN: TurnClock = {
   serverTimeMs: 1_771_286_400_000,
   deadlineMs: 1_771_286_422_000,

@@ -142,6 +142,8 @@ function FixtureLinks({ current }: { readonly current: TableStateName | null }):
 function FixturePage({ state }: { readonly state: TableStateName }): ReactElement {
   const stage = stagePropsFor(state);
   const isComplete = state === 'complete';
+  const stageShape =
+    stage.status === 'undealt' ? { status: stage.status, roster: UNDEALT_ROSTER } : { status: stage.status };
 
   return (
     <div className="prl-play">
@@ -168,7 +170,7 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
       </div>
 
       <TableStage
-        status={stage.status}
+        {...stageShape}
         view={stage.view}
         report={stage.report}
         seatNames={SEAT_NAMES}
@@ -184,9 +186,7 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
             }
           : {})}
         {...(state === 'error' ? { errorMessage: TABLE_ERROR_MESSAGE } : {})}
-        {...(state === 'undealt'
-          ? { idleMessage: 'Take a seat to be dealt in.', roster: UNDEALT_ROSTER }
-          : {})}
+        {...(state === 'undealt' ? { idleMessage: 'Take a seat to be dealt in.' } : {})}
       />
 
       <details className="prl-disclose">

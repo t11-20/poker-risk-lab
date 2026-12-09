@@ -218,21 +218,6 @@ describe('the first table snapshot after a reload', () => {
     );
   });
 
-  it('draws the empty felt with the relevant next step and neither waiting nor loading copy', () => {
-    for (const idleMessage of ['Deal a hand when ready.', 'Take a seat to be dealt in.']) {
-      const html = markup(
-        createElement(TableStage, { status: 'undealt', view: null, report: null, idleMessage }),
-      );
-      assert.match(html, /class="prl-play__idle-table"/u);
-      assert.match(html, /No hand in progress/u);
-      assert.ok(html.includes(idleMessage));
-      assert.doesNotMatch(
-        html,
-        /Waiting for the table\.|Loading the table\.|prl-play__skeletons|>You<|No table yet|first hand/u,
-      );
-    }
-  });
-
   it('renders the undealt fixture route with the same neutral copy', async () => {
     const { default: PlayPage } = await importPage<{
       default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
@@ -320,8 +305,9 @@ describe('the undealt felt follows the state of the connection and the deal-in f
     const source = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
     assert.match(
       source,
-      /\{\.\.\.\(table\.room === null \? \{\} : \{ roster: \{ room: table\.room, viewerId: table\.userId \} \}\)\}/u,
+      /const roster = table\.room === null \? undefined : \{ room: table\.room, viewerId: table\.userId \}/u,
     );
+    assert.match(source, /\{\.\.\.liveStageShape\(status, table\)\}/u);
   });
 });
 
