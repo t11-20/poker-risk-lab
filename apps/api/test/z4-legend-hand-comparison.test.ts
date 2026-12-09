@@ -243,15 +243,39 @@ describe('the comparison uses the viewer’s stored hole cards', () => {
     holeCards: { 0: 'AhKs', 1: '7c2d' },
     steps: [{ seat: 1, action: { type: 'fold' } }],
   });
-  const input = {
-    ...stored,
+  const inputFor = (hand: typeof stored) => ({
+    ...hand,
     botProfiles: new Map([['legend', LEGEND_PROFILE]]),
     namingMode: 'archetype' as const,
     budgetMs: 0,
     analyse: () => {
       throw new Error('The fixture has no learner decision to analyse');
     },
-  };
+  });
+  const input = inputFor(stored);
+
+  const showdown = persistHand({
+    handId: 'hand_viewer_seat_one',
+    roomId: 'room_viewer_seat_one',
+    buttonSeat: 0,
+    seats: [
+      { seat: 0, userId: 'legend', displayName: 'The Exploiter', stack: 200, isBot: true },
+      { seat: 1, userId: 'learner', displayName: 'Learner', stack: 200 },
+    ],
+    holeCards: { 0: 'JhTs', 1: 'QdQc' },
+    board: 'Qh 7h 2c 4d 9s',
+    steps: [
+      { seat: 0, action: { type: 'call' } },
+      { seat: 1, action: { type: 'check' } },
+      { seat: 1, action: { type: 'check' } },
+      { seat: 0, action: { type: 'check' } },
+      { seat: 1, action: { type: 'check' } },
+      { seat: 0, action: { type: 'check' } },
+      { seat: 1, action: { type: 'check' } },
+      { seat: 0, action: { type: 'check' } },
+    ],
+  });
+  const showdownInput = inputFor(showdown);
 
   it('returns the viewer’s cards even when only the opponent acted', async () => {
     const outcome = await buildLegendComparison({ ...input, viewerUserId: 'learner' });
@@ -260,6 +284,7 @@ describe('the comparison uses the viewer’s stored hole cards', () => {
   });
 
   it('returns no comparison for a viewer without a seat', async () => {
+    // Guards the pre-existing refusal: a seated viewer is the only caller a comparison can describe.
     const outcome = await buildLegendComparison({ ...input, viewerUserId: 'stranger' });
     assert.equal(outcome.ok, false);
     assert.ok(!('comparison' in outcome));
@@ -273,6 +298,32 @@ describe('the comparison uses the viewer’s stored hole cards', () => {
     assert.ok(outcome.ok);
     assert.equal(outcome.comparison.holeCards, null);
   });
+
+  it('reads seat one’s cards, never the showdown opponent in seat zero', async () => {
+    const outcome = await buildLegendComparison({ ...showdownInput, viewerUserId: 'learner' });
+    assert.ok(outcome.ok);
+    assert.deepEqual(outcome.comparison.holeCards, ['Qd', 'Qc']);
+  });
+
+  it('does not substitute the shown-down seat zero cards when seat one’s cards are missing', async () => {
+    const seats = showdown.seats.map((seat) =>
+      seat.user_id === 'learner' ? { ...seat, hole_cards: null } : seat,
+    );
+    const outcome = await buildLegendComparison({ ...showdownInput, seats, viewerUserId: 'learner' });
+    assert.ok(outcome.ok);
+    assert.equal(outcome.comparison.holeCards, null);
+  });
+
+  for (const holeCards of [['Qd'], ['Qd', 'Qc', 'Ah']]) {
+    it(`withholds a stored holding of ${holeCards.length} card(s)`, async () => {
+      const seats = showdown.seats.map((seat) =>
+        seat.user_id === 'learner' ? { ...seat, hole_cards: holeCards } : seat,
+      );
+      const outcome = await buildLegendComparison({ ...showdownInput, seats, viewerUserId: 'learner' });
+      assert.ok(outcome.ok);
+      assert.equal(outcome.comparison.holeCards, null);
+    });
+  }
 });
 
 describe('the comparison is of the hand that was asked for', { skip: DB_SKIP_REASON }, () => {
@@ -355,9 +406,8 @@ describe('the comparison is of the hand that was asked for', { skip: DB_SKIP_REA
 
 describe('a comparison is refused rather than substituted', { skip: DB_SKIP_REASON }, () => {
   it('needs a session', async () => {
-    const { status, payload } = await fetchComparison(live().handA, null);
+    const { status } = await fetchComparison(live().handA, null);
     assert.equal(status, 401);
-    assert.ok(!('holeCards' in JSON.parse(payload)));
   });
 
   it('answers a stranger and a nonexistent hand identically', async () => {

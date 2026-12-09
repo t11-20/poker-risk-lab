@@ -11,7 +11,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { auditAxTree, axProperty, checkHiddenCards, checkLiveRegions } from './ax-tree-audit.mjs';
+import {
+  auditAxTree,
+  axProperty,
+  checkCardRowNames,
+  checkHiddenCards,
+  checkLiveRegions,
+} from './ax-tree-audit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..');
@@ -168,6 +174,27 @@ describe('NEGATIVE CONTROL — a hidden card that names its rank and suit', () =
     ]);
     assert.deepEqual(findings, [], JSON.stringify(findings));
   });
+});
+
+describe('NEGATIVE CONTROL — card-row names', () => {
+  const expected = ['Your cards', 'Community cards'];
+
+  it('passes the rows in reading order', () => {
+    assert.deepEqual(checkCardRowNames(expected, expected), []);
+  });
+
+  for (const [name, rows] of [
+    ['missing', ['Community cards']],
+    ['extra', ['Your cards', 'Community cards', 'Burn card']],
+    ['out-of-order', ['Community cards', 'Your cards']],
+  ]) {
+    it(`fires when the rows are ${name}`, () => {
+      const findings = checkCardRowNames(rows, expected);
+      assert.equal(findings.length, 1, `${name}: ${JSON.stringify(findings)}`);
+      assert.equal(findings[0].check, 'card-row-names');
+      assert.match(findings[0].detail, /expected Your cards, Community cards/u);
+    });
+  }
 });
 
 describe('NEGATIVE CONTROL — a broken heading outline', () => {
