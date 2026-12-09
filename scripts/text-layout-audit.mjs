@@ -2836,8 +2836,8 @@ async function main() {
           env: {
             NODE_ENV: 'production',
             PORT: portOf(options.baseUrl),
-            // A running API can 404 an offline scenario id in the default sideways route list.
-            ...(sideways !== null && options.routes === null ? { PRL_API_ORIGIN: '' } : {}),
+            // Fetch rejects port 1 before connecting, so a running API cannot 404 a bundled scenario id.
+            ...(sideways !== null && options.routes === null ? { PRL_API_ORIGIN: 'http://127.0.0.1:1' } : {}),
           },
         },
       ];
