@@ -225,7 +225,6 @@ a:hover {
   color: var(--prl-text-on-accent);
 }
 
-
 @media (width < 20em) {
   body {
     /* At 300% text a phone has room for about six letters; a long word must be able to emergency-break. */

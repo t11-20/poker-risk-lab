@@ -487,7 +487,6 @@
   --prl-legend-thirds-min: var(--prl-space-16);
   --prl-legend-thirds-gap: var(--prl-space-6);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   padding-block: var(--prl-space-6);
   border-block: var(--prl-hairline);
 }
@@ -1169,7 +1168,6 @@
   --prl-legend-thirds-min: var(--prl-space-16);
   --prl-legend-thirds-gap: var(--prl-space-7);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .prl-legend-situation {

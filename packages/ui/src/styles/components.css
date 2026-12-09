@@ -367,6 +367,10 @@
   .prl-btn--lg {
     padding-inline: var(--prl-space-6);
   }
+
+  .prl-chip {
+    padding-inline: var(--prl-space-3);
+  }
 }
 
 /** Filled and semibold, where the secondary is outlined, so the primary action is not told by hue. */
@@ -2045,6 +2049,10 @@ p.prl-seat__status {
 .prl-table__centre .prl-metric__value,
 .prl-table__centre .prl-pot__side-amount {
   color: var(--prl-felt-ink);
+}
+
+.prl-table__centre .prl-pot {
+  max-inline-size: 100%;
 }
 
 /** The main pot's note has a line of its own, under the figure it qualifies. */

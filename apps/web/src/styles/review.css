@@ -422,6 +422,7 @@ span.prl-review-table__cell-label {
  */
 @media (width < 18em) {
   .prl-review-table tbody tr {
+    padding-inline: var(--prl-space-2);
     grid-template-areas: "net" "ending" "board" "when" "pot" "hand";
     grid-template-columns: minmax(0, 1fr);
   }
@@ -436,6 +437,10 @@ span.prl-review-table__cell-label {
   }
 
   a.prl-review-table__link {
+    white-space: normal;
+  }
+
+  .prl-review-net {
     white-space: normal;
   }
 

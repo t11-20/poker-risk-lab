@@ -233,7 +233,9 @@
 
 .prl-spot-editor__kind,
 .prl-spot-editor__check {
-  display: inline-flex;
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   align-items: center;
   gap: var(--prl-space-3);
   min-height: var(--prl-target-min);

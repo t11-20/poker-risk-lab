@@ -339,7 +339,6 @@
 
 .prl-home__way {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-5);
   align-content: start;
   padding-block-start: var(--prl-space-7);
