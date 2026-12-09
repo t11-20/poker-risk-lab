@@ -59,7 +59,17 @@ import {
 } from './text-layout-audit.mjs';
 
 /** Every finding shape the audit reports. */
-const CHECKS = ['collision', 'escapes', 'clipped', 'spills', 'squeezed', 'broken', 'page', 'unscaled'];
+const CHECKS = [
+  'collision',
+  'escapes',
+  'clipped',
+  'spills',
+  'squeezed',
+  'broken',
+  'page',
+  'unscaled',
+  'header-padding',
+];
 
 let nextIndex = 0;
 
@@ -98,7 +108,14 @@ function measurement(boxes, extra = {}) {
     boxes,
     clippers: extra.clippers ?? [],
     frames: extra.frames ?? [],
-    page: extra.page ?? { scrollWidth: 1440, clientWidth: 1440, innerWidth: 1440, rootFontSize: 16 },
+    page: extra.page ?? {
+      scrollWidth: 1440,
+      clientWidth: 1440,
+      innerWidth: 1440,
+      rootFontSize: 16,
+      headerHeight: 77,
+      scrollPaddingStart: 93,
+    },
     counts: {
       scanned: 900,
       textBoxes: boxes.length,
@@ -1197,7 +1214,14 @@ function radarLabel(clipperSel = RADAR) {
     ],
     {
       clippers: [{ i: 298, end: 302, sel: clipperSel, pad: { x: 100, y: 0, w: 300, h: 300 } }],
-      page: { scrollWidth: 768, clientWidth: 768, innerWidth: 768, rootFontSize: 32 },
+      page: {
+        scrollWidth: 768,
+        clientWidth: 768,
+        innerWidth: 768,
+        rootFontSize: 32,
+        headerHeight: 109,
+        scrollPaddingStart: 125,
+      },
     },
   );
 }
@@ -1418,6 +1442,46 @@ describe('a sweep of nothing is not a pass', () => {
     const problems = coverageFailures({ ...healthy, routesLoaded: 30 });
     assert.equal(problems.length, 1);
     assert.match(problems[0], /12 route\(s\) never loaded/u);
+  });
+});
+
+describe('the sticky-header scroll-padding budget', () => {
+  const shellPage = (headerHeight, scrollPaddingStart) => ({
+    scrollWidth: 1024,
+    clientWidth: 1024,
+    innerWidth: 1024,
+    rootFontSize: 16,
+    headerHeight,
+    scrollPaddingStart,
+  });
+
+  it('fails when the measured header is taller than the space anchors reserve for it', () => {
+    const { findings } = findTextDefects(measurement([], { page: shellPage(109, 93) }), {});
+    const finding = findings.find((entry) => entry.check === 'header-padding');
+    assert.ok(finding !== undefined, `nothing reported: ${JSON.stringify(findings)}`);
+    assert.equal(finding.headerHeight, 109);
+    assert.equal(finding.scrollPaddingStart, 93);
+    assert.equal(finding.short, 16);
+  });
+
+  it('passes when the reserved space is at least the measured header', () => {
+    const { findings } = findTextDefects(measurement([], { page: shellPage(77, 93) }), {});
+    assert.deepEqual(findings, []);
+  });
+
+  it('is loud when the shell header was not measured at all', () => {
+    const page = shellPage(null, 93);
+    const { findings } = findTextDefects(measurement([], { page }), {});
+    assert.ok(findings.some((entry) => entry.check === 'header-padding'));
+  });
+
+  it('has a negative control that takes the reserved space away', () => {
+    const control = CONTROLS.find((entry) => entry.id === 'header-padding');
+    assert.ok(control !== undefined, 'no control makes the header taller than its scroll padding');
+    assert.equal(control.expect, 'header-padding');
+    assert.ok(ROUTES.includes(control.route));
+    assert.ok(WIDTHS.includes(control.width));
+    assert.match(control.css, /scroll-padding-block-start/u);
   });
 });
 

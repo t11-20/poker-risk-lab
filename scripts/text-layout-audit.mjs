@@ -472,6 +472,14 @@ const CONTROLS = [
     css: '.prl-legal__banner { max-width: 200px; } .prl-legal__banner p { width: 480px; }',
   },
   {
+    id: 'header-padding',
+    route: '/learn',
+    width: 1024,
+    expect: 'header-padding',
+    what: 'the sticky header made taller than the scroll padding anchors reserve for it',
+    css: ':root { scroll-padding-block-start: 10px !important; }',
+  },
+  {
     id: 'header-px-breakpoint',
     route: '/learn',
     width: 1024,
@@ -1063,6 +1071,8 @@ const WALKER = String.raw`(() => {
 
   const h1 = document.querySelector('h1');
   const docEl = document.documentElement;
+  const shellHeader = document.querySelector('.prl-shell__header');
+  const scrollPaddingStart = Number.parseFloat(window.getComputedStyle(docEl).scrollPaddingBlockStart);
 
   return {
     heading: h1 === null ? '' : (h1.textContent || '').trim().slice(0, 120).toLowerCase(),
@@ -1075,6 +1085,11 @@ const WALKER = String.raw`(() => {
       clientWidth: docEl.clientWidth,
       innerWidth: window.innerWidth,
       rootFontSize: Number.parseFloat(window.getComputedStyle(docEl).fontSize),
+      headerHeight:
+        shellHeader === null
+          ? null
+          : Math.round(shellHeader.getBoundingClientRect().height * 100) / 100,
+      scrollPaddingStart: Number.isFinite(scrollPaddingStart) ? scrollPaddingStart : null,
     },
     counts: {
       scanned,
@@ -1407,6 +1422,23 @@ export function findTextDefects(measurement, context = {}, exemptions = EXEMPTIO
     });
   }
 
+  const headerHeight = page.headerHeight;
+  const scrollPaddingStart = page.scrollPaddingStart;
+  const headerMeasured =
+    typeof headerHeight === 'number' &&
+    Number.isFinite(headerHeight) &&
+    typeof scrollPaddingStart === 'number' &&
+    Number.isFinite(scrollPaddingStart);
+  if (!(headerMeasured && scrollPaddingStart >= headerHeight)) {
+    add('header-padding', {
+      sel: '.prl-shell__header',
+      text: '',
+      headerHeight: headerHeight ?? null,
+      scrollPaddingStart: scrollPaddingStart ?? null,
+      short: headerMeasured ? Math.round((headerHeight - scrollPaddingStart) * 100) / 100 : null,
+    });
+  }
+
   if (page.scrollWidth > page.clientWidth) {
     add('page', {
       sel: 'html',
@@ -1479,6 +1511,11 @@ export function formatFinding(finding) {
       return (
         `${where}\n      UNSCALED   the root font size is ${String(finding.rootFontSize)}px ` +
         `where the reader set ${String(finding.expected)}px: the page ignored their text size`
+      );
+    case 'header-padding':
+      return (
+        `${where}\n      HEADER     the sticky header is ${String(finding.headerHeight)}px but anchors reserve ` +
+        `${String(finding.scrollPaddingStart)}px — short by ${String(finding.short)}px`
       );
     default:
       return `${where}  ${finding.check}  ${finding.sel}`;
