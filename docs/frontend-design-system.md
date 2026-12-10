@@ -547,7 +547,7 @@ inline styles:
 | Published by | Contract |
 | --- | --- |
 | `Reveal` / `useReveal` | `data-revealed="true" \| "false"`. The **hidden** state must be written as `[data-revealed='false']` — styling `.prl-reveal` bare would leave content invisible whenever the observer never runs |
-| `Reveal` | `--prl-reveal-index`, a unitless stagger position: `transition-delay: calc(var(--prl-reveal-index, 0) * var(--prl-dur-deal-stagger))` |
+| `Reveal` | `--prl-reveal-index`, a unitless stagger position, capped at 5 in `--prl-reveal-delay: calc(min(var(--prl-reveal-index, 0), 5) * var(--prl-dur-deal-stagger))`, which both the transition and the hidden state's deadline use |
 | `Metric` with `countUp` | `.prl-count` on the animated (and `aria-hidden`) figure |
 
 ---
