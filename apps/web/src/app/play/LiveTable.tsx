@@ -24,7 +24,7 @@ import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach-body.ts';
-import { canDealNext } from '@/lib/deal-next.ts';
+import { canDealNext, showsBustNotice } from '@/lib/deal-next.ts';
 import {
   anchorAfterFollow,
   inFlowFollowDelta,
@@ -979,7 +979,13 @@ export function LiveTable({
         onAct={act}
         autoActed={table.autoActed}
         decisionRef={decisionRef}
-        {...(table.betweenHands && live.outOfUnits ? { decisionNotice: <OutOfUnitsAtTheTable /> } : {})}
+        {...(showsBustNotice({
+          outOfUnits: live.outOfUnits,
+          betweenHands: table.betweenHands,
+          viewerSeat: table.view?.viewerSeat,
+        })
+          ? { decisionNotice: <OutOfUnitsAtTheTable /> }
+          : {})}
         {...(dealNextOf(live) ? { dealNext: { onDeal: live.deal } } : {})}
         idleAction={status === 'complete' ? takeSeatOffer(live) : undefined}
         idleMessage={idle.message}

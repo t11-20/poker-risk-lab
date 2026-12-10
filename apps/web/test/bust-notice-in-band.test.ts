@@ -10,12 +10,16 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { showsBustNotice } from '../src/lib/deal-next.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
 
 const handed = (source: string): boolean =>
-  /table\.betweenHands && live\.outOfUnits \? \{ decisionNotice: <OutOfUnitsAtTheTable \/> \}/u.test(source);
+  /showsBustNotice\(\{\s*outOfUnits: live\.outOfUnits,\s*betweenHands: table\.betweenHands,/u.test(source) &&
+  /viewerSeat: table\.view\?\.viewerSeat,\s*\}\)\s*\?\s*\{ decisionNotice: <OutOfUnitsAtTheTable \/> \}/u.test(
+    source,
+  );
 
 const rendered = (source: string): boolean => {
   const band = /function DecisionBand\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
@@ -26,6 +30,18 @@ function bandNotice(source: string): string {
   const body = /function OutOfUnitsAtTheTable\(\): ReactElement \{([\s\S]*?)\n\}\n/u.exec(source)?.[1] ?? '';
   return body.replace(/\s+/gu, ' ');
 }
+
+describe('who is told they are out of units', () => {
+  it('a reader between hands, and one dealt out of a hand another member dealt', () => {
+    assert.equal(showsBustNotice({ outOfUnits: true, betweenHands: true, viewerSeat: 0 }), true);
+    assert.equal(showsBustNotice({ outOfUnits: true, betweenHands: false, viewerSeat: null }), true);
+  });
+
+  it('never an all-in reader still in the hand, nor one with units', () => {
+    assert.equal(showsBustNotice({ outOfUnits: true, betweenHands: false, viewerSeat: 2 }), false);
+    assert.equal(showsBustNotice({ outOfUnits: false, betweenHands: true, viewerSeat: null }), false);
+  });
+});
 
 describe('the out-of-units notice is where the reader is looking', () => {
   it('is handed to the decision band when the reader is out of units', () => {
