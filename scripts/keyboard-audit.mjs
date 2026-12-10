@@ -12,6 +12,9 @@
  * An age declaration cookie is seeded before the first navigation, so a gated deployment can be
  * audited as configured. Landing on `/age-check` anyway is a failure.
  *
+ * Under `--start` a second web app with no API behind it serves /review's sample rows on 3469, the only
+ * populated hand list a gate can reach. Without `--start` it is measured only when `--offline-web` names one.
+ *
  * Use `--journey replay-timeline`, `learn-recording` or `wrapped-select` to run one journey. With
  * `--cdp-port`, the audit opens and closes a tab in a local Chrome already listening on that port.
  */
@@ -30,6 +33,7 @@ import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { settledPaintSource } from './page-settle.mjs';
+import { REVIEW_EMPTY, REVIEW_SAMPLE_ROWS } from './review-states.mjs';
 import { DEAL_CONTROL, MANUAL_CONTROLS, tableControlExpression } from './table-controls.mjs';
 
 const args = process.argv.slice(2);
@@ -43,6 +47,14 @@ const JSON_OUT = flag('--json', null);
 const START = args.includes('--start');
 const WITH_API = args.includes('--with-api');
 const API_ORIGIN = flag('--api', process.env['PRL_API_ORIGIN'] ?? 'http://127.0.0.1:3001');
+const OFFLINE_WEB_GIVEN =
+  args.includes('--offline-web') || process.env['PRL_WEB_OFFLINE_ORIGIN'] !== undefined;
+const OFFLINE_WEB_ORIGIN = flag(
+  '--offline-web',
+  process.env['PRL_WEB_OFFLINE_ORIGIN'] ?? 'http://127.0.0.1:3469',
+);
+// Port 1 needs root to bind, so nothing can answer there.
+const DEAD_API_ORIGIN = 'http://127.0.0.1:1';
 const READY_TIMEOUT_SECONDS = Number(flag('--ready-timeout', '120'));
 // Narrowing is for rechecking routes. The cross-route journeys run only with the full list.
 const ROUTE_LIST = args.includes('--routes') ? flag('--routes', '') : null;
@@ -527,9 +539,29 @@ export async function auditFocusReach(page) {
   return await tabCensus(page);
 }
 
+/** Set once the offline web app answers; `null` leaves its routes reported as not measured. */
+export const offlineWeb = { origin: null };
+
 export async function auditRoute(page, route) {
-  section(`${route.title}  ${DIM}${route.path}${RESET}`);
-  await page.goto(`${WEB_ORIGIN}${route.path}`, { settleDelay: 0 });
+  const origin = route.offline === true ? offlineWeb.origin : WEB_ORIGIN;
+  const where = route.offline === true ? `${route.path} on ${OFFLINE_WEB_ORIGIN}` : route.path;
+  section(`${route.title}  ${DIM}${where}${RESET}`);
+  if (origin === null) {
+    const detail = START
+      ? 'the web app with no API behind it did not start, so this route was not measured'
+      : 'not measured: no web app with no API behind it; pass --start, or --offline-web <origin>';
+    if (START) bad(`${route.title}: server`, detail);
+    else warn(`${route.title}: server`, detail);
+    return;
+  }
+  await page.goto(`${origin}${route.path}`, { settleDelay: 0 });
+  if (route.expect !== undefined && (await page.evaluate(route.expect.test)) !== true) {
+    bad(
+      `${route.title}: state`,
+      `the page is not ${route.expect.what}, so this route's coverage was not measured`,
+    );
+    return;
+  }
 
   const reach = await auditFocusReach(page);
   const { stops, cycled } = reach;
@@ -594,7 +626,7 @@ export async function auditRoute(page, route) {
     ok(`${route.title}: the skip link is the first stop`);
     // A clean load, because the walk may have left `#prl-main` on the URL and a link to the current
     // fragment is a no-op in Chrome.
-    await page.goto(`${WEB_ORIGIN}${route.path}`);
+    await page.goto(`${origin}${route.path}`);
     await resetFocus(page);
     await page.press('Tab');
     await page.press('Enter');
@@ -2660,7 +2692,8 @@ export const ROUTES = [
     path: '/play?state=complete',
     extra: [checkCardText, checkDisclosures],
   },
-  { title: 'Hand review', path: '/review' },
+  { title: 'Hand review (no session)', path: '/review', expect: REVIEW_EMPTY },
+  { title: 'Hand review (sample hands)', path: '/review', offline: true, expect: REVIEW_SAMPLE_ROWS },
   { title: 'Your record', path: '/record' },
 ];
 
@@ -2804,7 +2837,10 @@ async function withPage(run) {
       await page.send('Runtime.enable');
       await page.send('DOM.enable');
       await page.send('Network.enable');
-      for (const cookie of ageDeclarationCookies(WEB_ORIGIN)) await page.send('Network.setCookie', cookie);
+      const origins = offlineWeb.origin === null ? [WEB_ORIGIN] : [WEB_ORIGIN, offlineWeb.origin];
+      for (const origin of origins) {
+        for (const cookie of ageDeclarationCookies(origin)) await page.send('Network.setCookie', cookie);
+      }
       await page.send('Emulation.setDeviceMetricsOverride', {
         ...ROUTE_VIEWPORT,
         deviceScaleFactor: 1,
@@ -2839,6 +2875,37 @@ async function withPage(run) {
     console.log(`${DIM}  ${version.Browser} — ${HEADFUL ? 'headful' : 'headless'}${RESET}`);
     await useTab(await openTab());
   });
+}
+
+async function startOfflineWeb(servers) {
+  if (!START) {
+    if (!OFFLINE_WEB_GIVEN) return;
+    const answer = await fetch(OFFLINE_WEB_ORIGIN, { headers: { accept: 'text/html' } }).catch(() => null);
+    if (answer?.ok === true) offlineWeb.origin = OFFLINE_WEB_ORIGIN;
+    else bad('Web app with no API', `${OFFLINE_WEB_ORIGIN} is not serving`);
+    return;
+  }
+  await refuseOccupiedPort(
+    OFFLINE_WEB_ORIGIN,
+    '--start drives a server this run started, so it will not score one it did not. Stop it, or pass ' +
+      'another --offline-web.',
+  );
+  const offline = new ManagedServer(
+    'web with no API behind it',
+    ['--filter', '@prl/web', 'start'],
+    OFFLINE_WEB_ORIGIN,
+    { NODE_ENV: 'production', PRL_API_ORIGIN: DEAD_API_ORIGIN, PORT: portFromOrigin(OFFLINE_WEB_ORIGIN) },
+    { dim },
+  );
+  servers.push(offline);
+  console.log(`${DIM}  starting a web app with no API behind it on ${OFFLINE_WEB_ORIGIN}...${RESET}`);
+  offline.start();
+  try {
+    await offline.waitUntilReady(READY_TIMEOUT_SECONDS);
+    offlineWeb.origin = OFFLINE_WEB_ORIGIN;
+  } catch (error) {
+    bad('Web app with no API', error instanceof Error ? error.message : String(error));
+  }
 }
 
 // `/play` is gated under both scopes, so one manual-redirect request answers for either.
@@ -2978,6 +3045,9 @@ async function main() {
           ? 'the route list is empty, so this run would audit no page at all'
           : `--routes ${ROUTE_LIST} matched nothing in the audit route list`,
       );
+    }
+    if (requestedJourney === undefined && routes.some((route) => route.offline === true)) {
+      await startOfflineWeb(servers);
     }
 
     let journeys = 0;

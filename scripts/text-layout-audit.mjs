@@ -1558,7 +1558,7 @@ export function formatFinding(finding) {
 
 const DEFAULTS = {
   // 3463 is free. 3000/3001 app and API, 3456/3465/3467 test:ax, 3457 test:csp, 3458/3459 age gate,
-  // 3462 contrast, 3464 test:keyboard. 3466 and 3468 serve /age-check with the gate on.
+  // 3462 contrast, 3464/3469 test:keyboard. 3466 and 3468 serve /age-check with the gate on.
   baseUrl: process.env.PRL_LAYOUT_ORIGIN ?? 'http://127.0.0.1:3463',
   ageGateUrl: process.env.PRL_LAYOUT_AGE_GATE_ORIGIN ?? 'http://127.0.0.1:3466',
   ageGateErrorUrl: process.env.PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN ?? 'http://127.0.0.1:3468',
