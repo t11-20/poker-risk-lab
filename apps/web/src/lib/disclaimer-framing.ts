@@ -2,7 +2,7 @@
  * Which of a profile's disclaimers a `/legends` card prints in full, and which it points to.
  * Only an entry byte-identical to the text printed above the grid becomes a one-line pointer, never
  * nothing, so a cropped card still carries its framing (ADR 0011). Every other entry prints in full,
- * in order. The profile page and compare columns print the whole array.
+ * in order. The profile page, and compare columns that share one row, print the whole array.
  */
 
 export interface DisclaimerFraming {

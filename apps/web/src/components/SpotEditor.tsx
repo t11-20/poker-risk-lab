@@ -47,7 +47,7 @@ import {
   withSlotCard,
 } from '../lib/spot-editing.ts';
 import { editorTarget, savedFor, spotAddress } from '../lib/spot-editor-url.ts';
-import { statusText } from '../lib/spot-glance.ts';
+import { CHECK_MARKED_FIELDS, statusText } from '../lib/spot-glance.ts';
 import { askingOn, type Removal, type Said, stillTrue } from '../lib/spot-prompt.ts';
 import {
   duplicateDraft,
@@ -207,9 +207,7 @@ export function AnalysisBody({
   if (report === null) {
     return (
       <p className="prl-note">
-        {state.kind === 'idle'
-          ? (waiting ?? 'Fix the marked fields and the numbers appear here.')
-          : 'Working out the numbers.'}
+        {state.kind === 'idle' ? (waiting ?? CHECK_MARKED_FIELDS) : 'Working out the numbers.'}
       </p>
     );
   }
@@ -217,8 +215,7 @@ export function AnalysisBody({
     <>
       {state.kind === 'idle' ? (
         <Callout tone="note" title="Out of date">
-          These numbers are for the last complete spot, not this one.{' '}
-          {waiting ?? 'Fix the marked fields to bring them up to date.'}
+          These numbers are for the last complete spot, not this one. {waiting ?? CHECK_MARKED_FIELDS}
         </Callout>
       ) : null}
       <CoachPanel report={report} title="The analysis" unnestOnPhone />
@@ -814,7 +811,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const sync = library.ready ? syncWithStored(held, storedCopy(library.spots, editing), edited) : SAME;
   const adoptable = sync.kind === 'adopt' ? sync.spot : null;
   const cardsError = cardsErrorText(draft, shown);
-  const waiting = shown.size === 0 ? ([...errors.values()][0] ?? null) : null;
+  const waiting = shown.size === 0 ? errors.entries().next().value : undefined;
 
   const say = useCallback((message: string): void => {
     setSaid(null);
@@ -1053,7 +1050,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
 
           <div className="prl-spot-editor__layout">
             <div className="prl-spot-editor__inputs">
-              <NumbersGlance state={report} waiting={waiting ?? undefined} />
+              <NumbersGlance state={report} waiting={waiting?.[0]} />
               <Panel title="Cards" headingLevel={2} className="prl-spot-editor__cards">
                 <div data-tour="hand-board">
                   {/* Above the slots, because below the 52-card deck it sat a screen away from them at 390px. */}
@@ -1140,7 +1137,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
               <AssumptionsPanel draft={draft} error={err('foldRate')} change={change} />
             </div>
 
-            <ResultSection state={report} waiting={waiting} />
+            <ResultSection state={report} waiting={waiting?.[1] ?? null} />
           </div>
         </>
       )}

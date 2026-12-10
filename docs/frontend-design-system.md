@@ -117,8 +117,8 @@ The light value of each is declared twice (the `prefers-color-scheme` block and
   are browns, plum and greys, with a fill pattern each.
 * **Accent green and good green are told apart** by hue (the accent leans blue-green, `favourable`
   leans yellow-green) and never by hue alone: a favourable figure carries `▲`/`+`; the primary
-  button is filled and semibold where the others are outlined; the current page is filled and
-  semibold; the quiz's matched verdict carries its mark glyph.
+  button is filled where the others are outlined; the current page is filled and semibold; the
+  quiz's matched verdict carries its mark glyph.
 * **The suit marks** beside the section names (Learn ♠, Lab ♦, Play ♥, Review ♣) take the text
   colour. A red heart or green club there would read as a risk or a result, and the shape plus the
   word already name the place. The header bar no longer carries them: the words name each place, and
@@ -615,20 +615,21 @@ use `min(var(--prl-radius-pill), 1.6em)` for their radius. One-line labels keep 
 Wrapped labels get rounded corners that scale with the text and leave room for the extra lines.
 
 * **Primary** — one flat accent fill on a `::before` plate, `--prl-text-on-accent` (§2.3 rule 1),
-  semibold. Hover darkens the fill to `--prl-accent-fill-hover`. One per view. Filled and semibold
-  where the secondary is outlined, so the primary is not told by hue (§2.2).
+  semibold. Hover darkens the fill to `--prl-accent-fill-hover`. One per view. Filled where the
+  secondary is outlined, so the primary is not told by hue (§2.2).
 
   The plate exists because `clip-path` clips an element's `outline` too, so the fill lives on a
   pseudo-element at `z-index: -1` and the button's own box stays unclipped, which keeps the focus
   ring whole.
-* **Secondary** — `--prl-surface-raised` with `--prl-line-strong` on all four edges, which is the
+* **Secondary** — semibold on `--prl-surface-raised` with `--prl-line-strong` on all four edges, the
   component boundary WCAG 1.4.11 asks about. Accent border and accent text on hover.
 * **Ghost** — no fill, a `--prl-line-strong` edge, secondary text. Accent on hover.
 * **States.** Hover moves fill and border; press is a `translateY(1px)` and a darker fill. No state
   sets `box-shadow`, because it would delete the focus halo (§4.1).
-* **Disabled** — `--prl-surface-inset` with `--prl-text-disabled`, never `opacity`, which takes a
-  4.5:1 label towards 2:1. `[aria-disabled="true"]` is styled beside `:disabled`, because an anchor
-  drawn as a button cannot carry the attribute the pseudo-class matches.
+* **Disabled** — no fill and no plate, a `--prl-line-subtle` edge and `--prl-text-disabled`, so it is
+  the lightest button in its row. Never `opacity`, which takes a 4.5:1 label towards 2:1.
+  `[aria-disabled="true"]` is styled beside `:disabled`, because an anchor drawn as a button cannot
+  carry the attribute the pseudo-class matches.
 * **Action bar buttons** (fold/check/call/bet/raise) are a distinct family: full-width in a
   row, larger target, each with its **cost printed in tabular figures** on the button. A
   player should never have to work out what a button will cost them.

@@ -1248,7 +1248,7 @@
 
 .prl-legend-columns {
   display: grid;
-  gap: var(--prl-space-8);
+  gap: var(--prl-legend-column-gap);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-legend-card-min)), 1fr));
 }
 
@@ -1273,8 +1273,119 @@
   grid-template-rows: subgrid;
 }
 
-.prl-legend-columns > .prl-legend-column > .prl-legend-disclaimers {
+.prl-legend-columns > .prl-legend-column > .prl-legend-column__framing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-self: end;
+}
+
+/* A size query can't read custom properties, so 1em on this container is the width of one full row.
+   Reset the content's font size so the grid's card minimum and gap size the query alone. */
+.prl-legend-compare {
+  --prl-legend-column-count: 1;
+  --prl-legend-column-gap: var(--prl-space-8);
+  container: prl-compare / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-8);
+  font-size: calc(
+    var(--prl-legend-column-count) *
+    var(--prl-legend-card-min) +
+    (var(--prl-legend-column-count) - 1) *
+    var(--prl-legend-column-gap)
+  );
+}
+
+.prl-legend-compare > * {
+  font-size: var(--prl-type-body);
+}
+
+.prl-legend-compare[data-count="2"] {
+  --prl-legend-column-count: 2;
+}
+
+.prl-legend-compare[data-count="3"] {
+  --prl-legend-column-count: 3;
+}
+
+.prl-legend-compare[data-count="4"] {
+  --prl-legend-column-count: 4;
+}
+
+.prl-legend-compare[data-count="5"] {
+  --prl-legend-column-count: 5;
+}
+
+.prl-legend-compare[data-count="1"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
+  display: none;
+}
+
+@container prl-compare (width >= 1em) {
+  .prl-legend-compare :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
+    display: none;
+  }
+}
+
+@container prl-compare (width < 1em) {
+  .prl-legend-compare:not([data-count="1"]) .prl-legend-disclaimers--full {
+    display: none;
+  }
+}
+
+.prl-legend-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-6);
+}
+
+.prl-legend-summary__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prl-legend-summary__row {
+  gap: var(--prl-space-3);
+  padding-block: var(--prl-space-5);
+  border-block-end: var(--prl-hairline);
+}
+
+.prl-legend-summary__row:first-child {
+  padding-block-start: 0;
+}
+
+.prl-legend-summary__name {
+  color: var(--prl-text);
+  font-weight: var(--prl-weight-semibold);
+}
+
+.prl-legend-summary__modal {
+  color: var(--prl-text-secondary);
+  font-size: var(--prl-type-body-sm);
+}
+
+.prl-legend-summary__shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--prl-space-2) var(--prl-space-7);
+  margin: 0;
+  padding: 0;
+  color: var(--prl-text);
+  font-size: var(--prl-type-body-sm);
+  list-style: none;
+}
+
+.prl-legend-summary__share {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--prl-space-3);
+}
+
+.prl-legend-summary__probability {
+  font-weight: var(--prl-weight-semibold);
+  font-variant-numeric: var(--prl-numeric);
 }
 
 /**
@@ -1287,9 +1398,21 @@
 
 /* The assumptions and the certainty note share a row, as in the Lab (lab.css). Each a full row, they were
    1,206px boxes around a 60ch column at 1440. */
+.prl-legend-decision__caveats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-6);
+}
+
 @media (min-width: 64em) {
-  .prl-legend-page .prl-coach {
+  .prl-legend-page .prl-coach,
+  .prl-legend-decision__caveats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prl-legend-decision__caveats > * {
+    align-self: start;
+    max-inline-size: none;
   }
 
   .prl-legend-page .prl-coach > * {
@@ -1302,13 +1425,11 @@
   }
 }
 
-/* Observed versus declared, and the contrast section */
+/* What you have seen, and the contrast section */
 
-.prl-legend-observed__note {
-  margin: 0;
-  max-width: var(--prl-measure);
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-body-sm);
+/* `.prl-empty` starts its items, so without this the disclosure's rule stops at its summary text. */
+.prl-legend-seen > .prl-disclose {
+  justify-self: stretch;
 }
 
 /** 13rem, because a group is a title and a two-column list: at 168px each label took three lines. */

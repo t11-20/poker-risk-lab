@@ -6,8 +6,13 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { describe, it } from 'node:test';
+import { quizForLesson } from '@prl/content';
+import type { Quiz } from '@prl/contracts';
+import { createElement, type ReactElement } from 'react';
 import { isLatestPosted, type QuizAnswer, type QuizVerdict } from '../src/lib/quiz-attempts.ts';
+import { importPage, markup } from './page-render.ts';
 
 const QUESTION = 'q-pot-odds';
 const WRONG: QuizAnswer = { kind: 'choice', index: 0 };
@@ -47,6 +52,48 @@ describe('a verdict lands only for the latest answer posted', () => {
     const landing = source.slice(source.indexOf('await submitQuizAttempt('));
     const guard = landing.indexOf('isLatestPosted(posted.current, questionId, answerSent)');
     assert.ok(guard > 0, 'the response is stored without asking whether its answer is still the latest');
-    assert.ok(guard < landing.indexOf('.set(questionId, verdict)'), 'the guard runs after the store');
+    assert.ok(
+      guard < landing.indexOf('.set(questionId, { answer: answerSent, verdict })'),
+      'the guard runs after the store',
+    );
+  });
+
+  it('shows pending immediately when the reader checks the same choice again', async () => {
+    const runner = '../src/components/QuizRunner.tsx';
+    const runnerUrl = new URL(runner, import.meta.url).href;
+    const react = JSON.stringify(import.meta.resolve('react'));
+    const seededReact = `data:text/javascript,${encodeURIComponent(`
+      import { useState as reactUseState } from ${react};
+      export * from ${react};
+      let values = [];
+      export function seed(...state) { values = state; }
+      export function useState(initial) { return reactUseState(values.length ? values.shift() : initial); }
+    `)}`;
+    const { seed } = (await import(seededReact)) as { seed(...values: unknown[]): void };
+    const hook = registerHooks({
+      resolve(specifier, context, nextResolve) {
+        if (specifier === 'react' && context.parentURL === runnerUrl) {
+          return { url: seededReact, shortCircuit: true };
+        }
+        return nextResolve(specifier, context);
+      },
+    });
+    const { QuizRunner } = await importPage<{
+      QuizRunner(props: { quiz: Quiz; lessonTitleId: null; lessonTitle: null }): ReactElement;
+    }>(runner).finally(() => hook.deregister());
+    const fixture = quizForLesson('pot-odds');
+    const question = fixture?.questions.find((entry) => entry.kind === 'multipleChoice');
+    assert.ok(fixture && question);
+    const quiz = { ...fixture, questions: [question] };
+    const verdicts = new Map([[question.id, { answer: WRONG, verdict: graded(false) }]]);
+
+    const render = (answer: QuizAnswer) => {
+      seed(0, 0, new Map([[question.id, answer]]), verdicts, true);
+      return markup(createElement(QuizRunner, { quiz, lessonTitleId: null, lessonTitle: null }));
+    };
+    assert.match(render(WRONG), /Recorded on your record as a question you have answered\./u);
+    const pending = render({ ...WRONG });
+    const note = pending.match(/role="status"[^>]*>.*?<p class="prl-note">([^<]*)<\/p>/u)?.[1];
+    assert.match(note ?? '', /^Checking your answer\./u);
   });
 });

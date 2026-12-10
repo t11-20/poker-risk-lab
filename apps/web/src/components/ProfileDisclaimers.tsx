@@ -2,8 +2,8 @@
  * Every disclaimer as visible body text. Every profile screen renders them through here.
  * No slice, `title`, tooltip, `<details>`, line clamp or `max-height`, each of which hides text.
  * An empty array renders a visible warning, never nothing.
- * `shownAbove` is `/legends` only. An entry identical to the page's printed universal text becomes a
- * one-line pointer in the same list (`lib/disclaimer-framing.ts`).
+ * `shownAbove` is for `/legends` and wrapped compare columns. An entry identical to the page's printed
+ * universal text becomes a one-line pointer in the same list (`lib/disclaimer-framing.ts`).
  */
 
 import type { ProfileDisclosureDto } from '@prl/contracts';

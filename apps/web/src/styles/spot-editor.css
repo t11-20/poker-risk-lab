@@ -294,6 +294,7 @@
 
 .prl-spot-editor__result[data-state="idle"] .prl-coach {
   border-style: dashed;
+  border-color: var(--prl-line-strong);
 }
 
 .prl-spot-editor__result[data-state="idle"]
@@ -305,7 +306,13 @@
     .prl-suggestion__action,
     .prl-suggestion__confidence
   ) {
-  color: var(--prl-text-secondary);
+  color: var(--prl-text-muted);
+}
+
+@media (forced-colors: none) {
+  .prl-spot-editor__result[data-state="idle"] :is(.prl-equity-bar__segment, .prl-equity-bar__swatch) {
+    opacity: 0.4;
+  }
 }
 
 /* The pending and empty sentences share a row, reserving the empty state's height before hydration. Its own

@@ -50,6 +50,7 @@ import { DecisionTimeline, type TimelineMarker, type TimelineStreet } from './De
 export interface HandReplayProps {
   readonly review: HandReviewResponse;
   readonly replay: Replay;
+  readonly sampleNote?: ReactElement | null;
   /** For tests: a server render opens on a decision, so the terminal frame is otherwise unreachable. */
   readonly initialStepIndex?: number;
 }
@@ -84,7 +85,12 @@ function markerDescription(step: ReplayStep, replay: Replay): string {
   const names = replay.seatNames;
   const who = step.isViewerDecision ? 'you' : (names[decision.seat] ?? `seat ${decision.seat + 1}`);
   const automatic = automaticSentence(step);
-  const analysis = step.analysis === null ? '' : ' An analysis is attached to this decision.';
+  const analysis =
+    step.analysis !== null
+      ? ' An analysis is attached to this decision.'
+      : step.isViewerDecision
+        ? ' No analysis is attached to this decision.'
+        : '';
   return `${decision.street}: ${who} ${actionPhrase(step)}.${automatic}${analysis}`;
 }
 
@@ -290,9 +296,8 @@ function OtherSeatPanel({
           </p>
           <p className="prl-prose">
             Picking a plausible hand out of a range and analysing that instead would produce a
-            confident-looking report about a spot that never happened. Step to one of your own markers — they
-            carry a <span aria-hidden="true">▸</span> and a <span aria-hidden="true">+</span> on the timeline
-            — to see a real one.
+            confident-looking report about a spot that never happened. Step to one of your own markers on the
+            timeline to see a real one.
           </p>
         </div>
       </details>
@@ -309,7 +314,44 @@ function winningHighlight(
   return { highlightedCards: replay.winningCards, highlightLabel: 'part of the winning hand' };
 }
 
-export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps): ReactElement {
+function ReplayDisclosures({
+  shownSeats,
+  approximateStacks,
+  caption,
+  sampleNote,
+}: {
+  readonly shownSeats: readonly string[];
+  readonly approximateStacks: boolean;
+  readonly caption: string | null;
+  readonly sampleNote: ReactElement | null | undefined;
+}): ReactElement | null {
+  if (caption === null && shownSeats.length === 0 && !approximateStacks && !sampleNote) return null;
+
+  return (
+    <div className="prl-replay__disclosures">
+      {caption === null ? null : <p className="prl-replay__caption">{caption}</p>}
+      {shownSeats.length === 0 ? null : (
+        <p className="prl-replay__caption">
+          {`${shownSeats.join(' and ')} showed their cards at the end of this hand.`} The server has already
+          revealed those cards, so they are visible from the first step instead of appearing at showdown. The
+          analysis does not use them. It uses the same stated range for each opponent, because a range is what
+          you had to decide against at the time.
+        </p>
+      )}
+      {approximateStacks ? (
+        <p className="prl-source-note prl-note">
+          <span className="prl-label">Estimated stacks</span> This hand had more than one winner, and the hand
+          history does not list the blinds as separate actions, so the replay cannot tell exactly which winner
+          paid which blind. The stacks shown are estimates, accurate to within how the pot was split. The pot
+          is the exact amount the server recorded.
+        </p>
+      ) : null}
+      {sampleNote}
+    </div>
+  );
+}
+
+export function HandReplay({ review, replay, sampleNote, initialStepIndex }: HandReplayProps): ReactElement {
   // Opens on the reader's first decision, computed from props so hydration agrees.
   const [stepIndex, setStepIndex] = useState(() => initialStepIndex ?? openingStepIndex(replay));
   const instructionsId = useId();
@@ -463,27 +505,13 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
             {...(netBySeat === undefined ? {} : { netBySeat })}
             {...winningHighlight(step, replay)}
           />
-
-          {shownSeats.length === 0 ? null : (
-            <p className="prl-replay__caption">
-              {`${shownSeats.join(' and ')} ${shownSeats.length === 1 ? 'showed' : 'showed'} at the end of this hand, so ${
-                shownSeats.length === 1 ? 'their cards are' : 'those cards are'
-              } visible from the first step of the replay rather than appearing at the showdown — the server has already disclosed them, and hiding them again would be theatre. The analysis does NOT use them: it models every opponent with one stated range, because a range is what you had to decide against at the time.`}
-            </p>
-          )}
-
-          {step.decision === null ? <p className="prl-replay__caption">{frame.caption}</p> : null}
         </div>
 
         <StepMetrics step={step} />
       </div>
 
-      {/*
-        After the table, so the table is on the first screen and every scrub changes what is in view. The
-        key list is clipped on a touch screen but stays in the timeline's description.
-      */}
       {/* With no decision of the reader's, Previous and Next stop on every action. */}
-      <p className="prl-note" id={instructionsId}>
+      <p className="prl-note prl-replay__instructions" id={instructionsId}>
         {ownDecisionCount(replay) > 0
           ? 'Previous and Next move between your own decisions; every other action is on the timeline. '
           : null}
@@ -508,6 +536,13 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
         activeIndex={step.index}
         onSelect={pickStep}
         instructionsId={instructionsId}
+      />
+
+      <ReplayDisclosures
+        shownSeats={shownSeats}
+        approximateStacks={replay.forcedBetsApproximate}
+        caption={step.decision === null ? frame.caption : null}
+        sampleNote={sampleNote}
       />
 
       {analysis !== null ? (

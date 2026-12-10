@@ -123,6 +123,65 @@ describe('the Coach’s arrival is announced', () => {
     assert.equal(failed.coachProblem, 'the frame did not parse');
   });
 
+  for (const [description, currentView, key] of [
+    ['the reader’s turn has ended', () => null, ''],
+    ['the reader is on a later decision', () => ({ ...DECISION_VIEW, actionSequence: 8 }), 'hand-1:7'],
+  ] as const) {
+    it(`ends the refused Coach request quietly when ${description}`, () => {
+      const view = currentView();
+      const asked = tableReducer(
+        {
+          ...EMPTY_TABLE_STATE,
+          view,
+          betweenHands: view === null,
+          announcement: 'The table is playing.',
+        },
+        { kind: 'coachRequested', requestId: 'coach-1', key },
+      );
+      const refusal = {
+        kind: 'frame',
+        frame: {
+          type: 'error',
+          requestId: 'coach-1',
+          error: {
+            code: 'hand_not_active',
+            message: 'That hand is no longer in progress.',
+            requestId: 'coach-1',
+          },
+        },
+      } as const;
+      const refused = tableReducer(asked, refusal);
+      assert.equal(refused.coachRequest, null);
+      assert.equal(refused.coachProblem, null);
+      assert.equal(refused.announcement, 'The table is playing.');
+      assert.equal(refused.notice, null);
+      assert.equal(
+        tableReducer(refused, refusal),
+        refused,
+        'a late Coach refusal became a connection notice',
+      );
+    });
+  }
+
+  it('keeps a refusal of the decision still on screen as a failure the reader can retry', () => {
+    const onTurn = { ...EMPTY_TABLE_STATE, view: DECISION_VIEW, betweenHands: false };
+    const asked = tableReducer(onTurn, { kind: 'coachRequested', requestId: 'coach-2', key: 'hand-1:7' });
+    const refused = tableReducer(asked, {
+      kind: 'frame',
+      frame: {
+        type: 'error',
+        requestId: 'coach-2',
+        error: {
+          code: 'hand_not_active',
+          message: 'That hand is no longer in progress.',
+          requestId: 'coach-2',
+        },
+      },
+    });
+    assert.equal(refused.coachRequest, null);
+    assert.equal(refused.coachProblem, 'That hand is no longer in progress.');
+  });
+
   it('turns live Coach off when the server refuses it for this difficulty', () => {
     const asked = tableReducer(EMPTY_TABLE_STATE, {
       kind: 'coachRequested',
@@ -470,6 +529,25 @@ describe('the reader’s own decision is echoed once, not prefixed forever', () 
     const sent = tableReducer(EMPTY_TABLE_STATE, { kind: 'submit', pending: FOLD, delivery: 'sent' });
     assert.equal(sent.announcement, 'You chose to fold.');
     assert.equal(sent.submission?.status, 'pending');
+  });
+
+  it('rejects a fold when the hand has already ended on the server', () => {
+    const mine = tableReducer(EMPTY_TABLE_STATE, { kind: 'frame', frame: stateFrame(DECISION_VIEW, 1) });
+    const sent = tableReducer(mine, { kind: 'submit', pending: FOLD, delivery: 'sent' });
+    const refused = tableReducer(sent, {
+      kind: 'frame',
+      frame: {
+        type: 'error',
+        requestId: FOLD.requestId,
+        error: {
+          code: 'hand_not_active',
+          message: 'That hand is no longer in progress.',
+          requestId: FOLD.requestId,
+        },
+      },
+    });
+    assert.equal(refused.pending, null);
+    assert.equal(refused.submission?.status, 'rejected');
   });
 
   it('is replaced by the next thing the table says', () => {

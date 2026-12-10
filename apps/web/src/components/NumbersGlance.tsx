@@ -3,6 +3,7 @@
 import { METHOD_CHIP } from '@prl/ui';
 import { type ReactElement, useEffect, useRef } from 'react';
 import { spotGlance, trackGlanceHeight } from '../lib/spot-glance.ts';
+import type { FieldKey } from '../lib/spot-validate.ts';
 import type { ReportState } from '../lib/use-spot-report.ts';
 
 /** One editor per page, so a fixed id for the glance's link to land on. */
@@ -14,7 +15,7 @@ export function NumbersGlance({
   waiting,
 }: {
   readonly state: ReportState;
-  readonly waiting?: string | undefined;
+  readonly waiting?: FieldKey | undefined;
 }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const glance = spotGlance(state, waiting);

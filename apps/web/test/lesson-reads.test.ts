@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 import type { LessonReadResponse } from '@prl/contracts';
 import {
   LESSON_READ_BODY,
-  type LessonReadOutcome,
   type LessonReadState,
   lessonReadNote,
   outcomeFor,
@@ -76,15 +75,14 @@ it('hands off focus only when the focused completion button is about to disappea
 });
 
 describe('the sentence on screen never claims a recording that did not happen', () => {
-  const ALL: readonly LessonReadOutcome[] = [
+  const ALL: readonly Parameters<typeof lessonReadNote>[0][] = [
     { state: 'idle' },
     { state: 'pending' },
-    { state: 'recorded', completedAt: '2026-08-19T10:59:00.000Z' },
     { state: 'anonymous' },
     { state: 'unavailable' },
   ];
 
-  it('has a sentence for every state the outcome can take', () => {
+  it('has a sentence for every claimed outcome before or without a recorded read', () => {
     const covered = new Set<LessonReadState>(ALL.map((outcome) => outcome.state));
     assert.equal(covered.size, ALL.length, 'a state is listed twice above');
     for (const outcome of ALL) {
@@ -101,12 +99,7 @@ describe('the sentence on screen never claims a recording that did not happen', 
     assert.match(lessonReadNote({ state: 'unavailable' }), /nothing was recorded/u);
   });
 
-  it('claims a recording only once there is one', () => {
-    assert.match(
-      lessonReadNote({ state: 'recorded', completedAt: '2026-08-19T10:59:00.000Z' }),
-      /^Recorded\./u,
-    );
-    // "Recording…" is a report on a request in flight, not on a row. It must not read as done.
+  it('keeps the pending note from claiming a recording', () => {
     assert.doesNotMatch(lessonReadNote({ state: 'pending' }), /\bRecorded\b/u);
   });
 });

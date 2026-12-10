@@ -471,6 +471,15 @@
 
 .prl-play__showdown {
   display: none;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--prl-space-3) var(--prl-space-5);
+  min-inline-size: 0;
+}
+
+.prl-play__showdown > .prl-card-row {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 
 .prl-play__showdown-pot {
@@ -515,15 +524,6 @@
 
   .prl-play__showdown {
     display: flex;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    gap: var(--prl-space-3) var(--prl-space-5);
-    min-inline-size: 0;
-  }
-
-  .prl-play__showdown > .prl-card-row {
-    max-inline-size: 100%;
-    overflow-wrap: anywhere;
   }
 
   /* Two classes, to outrank section 8. Stacked over the bar, the plate pushed the pot and board off at
@@ -858,7 +858,7 @@
 }
 
 /* 8. 900px, THE RAIL
-   The Coach is a 22rem sticky rail whose first block is the equity figure. Its `<summary>` elements
+   The Coach is a 22rem sticky rail whose first block is the reading. Its `<summary>` elements
    make it keyboard-scrollable without a `tabindex`. The table's own container query, not this viewport
    query, decides its shape. */
 
@@ -982,6 +982,14 @@
     grid-column: 1 / -1;
   }
 
+  .prl-play__decision > .prl-callout {
+    max-width: none;
+  }
+
+  .prl-play__decision .prl-action-bar__idle-action {
+    margin-inline-start: auto;
+  }
+
   /* The street line spans the band too, for the same reason. */
   .prl-play__decision > .prl-play__street {
     grid-column: 1 / -1;
@@ -991,6 +999,18 @@
      800px tall the follow gives up the felt's pot (it needed 778px at 1280 wide), so the row stays. */
   @media (min-height: 50em) {
     .prl-play .prl-action-bar__price {
+      display: none;
+    }
+  }
+
+  /* The hand-end follow can leave the top seats under the header while the board is still in view. */
+  @media (height < 50em) {
+    .prl-play__showdown:has(> .prl-card-row:not(.prl-play__showdown-board)) {
+      display: flex;
+    }
+
+    .prl-play__showdown-pot,
+    .prl-play__showdown-board {
       display: none;
     }
   }
@@ -1257,6 +1277,23 @@
     border-start-end-radius: var(--prl-radius-0);
     background-color: transparent;
   }
+
+  /* The visual order matches the jump links; a screen reader meets equity and price first in the DOM. */
+  .prl-play__coach .prl-coach__header {
+    order: -4;
+  }
+
+  .prl-play__coach .prl-coach__jump {
+    order: -3;
+  }
+
+  .prl-play__coach .prl-coach > .prl-callout {
+    order: -2;
+  }
+
+  .prl-play__coach .prl-suggestion {
+    order: -1;
+  }
 }
 
 /* 12.8.1  THE RAIL'S JUMP STRIP
@@ -1292,25 +1329,6 @@
     margin-block-start: calc(-1 * var(--prl-space-9));
     background-image: linear-gradient(to bottom, transparent, var(--prl-surface-panel));
     pointer-events: none;
-  }
-
-  /* Visual order only, matching the phone sheet. The DOM keeps equity and the price first
-     (commit c722b90e keeps the price explanation uncollapsed before the reading), so screen
-     readers and full-width routes still meet the reasoning before the conclusion. */
-  .prl-play__coach .prl-coach__header {
-    order: -4;
-  }
-
-  .prl-play__coach .prl-coach__jump {
-    order: -3;
-  }
-
-  .prl-play__coach .prl-coach > .prl-callout {
-    order: -2;
-  }
-
-  .prl-play__coach .prl-suggestion {
-    order: -1;
   }
 
   /* `--prl-z-sticky` inside the rail's own stacking context, so a focused control (`--prl-z-raised`

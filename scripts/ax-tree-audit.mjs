@@ -16,6 +16,7 @@ import { ANNOUNCER_PROBE, ASSERTION_ROUTES, CARD_VALUE_WORDS, SPEECH_PROBE } fro
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { startReviewProxy } from './review-proxy.mjs';
+import { REVIEW_EMPTY, REVIEW_SAMPLE_ROWS } from './review-states.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -66,7 +67,9 @@ export const JOURNEYS = [
     key: 'review',
     title: 'Hand review',
     routes: [
-      { path: '/review' },
+      { path: '/review', expect: REVIEW_EMPTY },
+      // The populated list, which a signed-out reader sees only when the web app has no API behind it.
+      { path: '/review', origin: 'offline', expect: REVIEW_SAMPLE_ROWS },
       { path: '/legends/hand-review/demo', cards: true, cardRowNames: ['Community cards'] },
     ],
   },
@@ -90,7 +93,7 @@ const EXPECTED_LIVE_REGIONS = [{ politeness: 'polite', atLeast: 1 }];
 
 /**
  * A second web app whose `PRL_API_ORIGIN` points at nothing, for 8.2 (the web server's own fetch
- * fails). Port 1 needs root to bind, so nothing can be listening there.
+ * fails) and /review's sample rows. Port 1 needs root to bind, so nothing can be listening there.
  */
 const OFFLINE_WEB_ORIGIN = process.env.PRL_WEB_OFFLINE_ORIGIN ?? 'http://127.0.0.1:3459';
 const DEAD_API_ORIGIN = 'http://127.0.0.1:1';
@@ -99,7 +102,7 @@ const DEAD_API_ORIGIN = 'http://127.0.0.1:1';
  * A third web app behind `scripts/review-proxy.mjs`, which flips one hex digit of one salt in the
  * real review response. It is 6.7's fixture. Other ports in use are 3000/3001 app and API, 3456 this
  * gate, 3457 test:csp, 3458/3459 age gate and 8.2, 3462 design:contrast, 3463 test:layout (3466/3468
- * its gated age check), 3464 test:keyboard.
+ * its gated age check), 3464 test:keyboard (3469 its web app with no API).
  */
 const PROXIED_WEB_ORIGIN = process.env.PRL_WEB_PROXIED_ORIGIN ?? 'http://127.0.0.1:3465';
 const REVIEW_PROXY_ORIGIN = process.env.PRL_REVIEW_PROXY_ORIGIN ?? 'http://127.0.0.1:3467';
@@ -134,7 +137,8 @@ ${bold('pnpm run test:ax')} — accessibility-TREE audit, in real Chrome
     --base-url <url>      web app origin                   (default ${DEFAULTS.baseUrl})
     --api-url <url>       API origin                       (default ${DEFAULTS.apiUrl})
     --offline-url <url>   where the second web app, the one with no API behind it, is put
-                          for assertion 8.2                (default ${DEFAULTS.offlineUrl})
+                          for assertion 8.2 and /review's sample hands
+                                                           (default ${DEFAULTS.offlineUrl})
     --proxied-url <url>   where the third web app, the one behind the corrupting proxy, is put
                           for assertion 6.7                (default ${DEFAULTS.proxiedUrl})
     --proxy-url <url>     where that proxy listens          (default ${DEFAULTS.proxyUrl})
@@ -973,10 +977,21 @@ async function actAtTheTable(page, label) {
   }
 }
 
-async function auditRoute(page, journey, route, baseUrl) {
-  const label = `${journey.title} ${route.path}`;
-  console.log(`\n  ${cyan(route.path)}`);
+async function auditRoute(page, journey, route, origins) {
+  const label = `${journey.title} ${route.path}${route.origin === 'offline' ? ' (no API)' : ''}`;
+  const baseUrl = origins[route.origin ?? 'default'] ?? null;
+  console.log(
+    `\n  ${cyan(route.path)}${route.origin === undefined ? '' : dim(` on the ${route.origin} server`)}`,
+  );
+  if (baseUrl === null) {
+    bad(`${label}: server`, `the "${route.origin}" server did not start, so this route was not audited`);
+    return;
+  }
   await page.goto(`${baseUrl}${route.path}`);
+  if (route.expect !== undefined && (await page.evaluate(route.expect.test)) !== true) {
+    bad(`${label}: state`, `the page is not ${route.expect.what}, so this route was not audited`);
+    return;
+  }
 
   const nodes = await page.axTree();
   if (nodes.length === 0) {
@@ -1135,7 +1150,9 @@ async function main() {
       : ASSERTION_ROUTES.filter((route) => options.assertions.includes(route.key));
 
   const needsOffline =
-    !options.skipAssertions && wantedAssertions.some((route) => route.origin === 'offline');
+    (!options.skipAssertions && wantedAssertions.some((route) => route.origin === 'offline')) ||
+    (!options.skipJourneys &&
+      wanted.some((journey) => journey.routes.some((route) => route.origin === 'offline')));
   const needsProxied =
     !options.skipAssertions && wantedAssertions.some((route) => route.origin === 'proxied');
 
@@ -1210,16 +1227,17 @@ async function main() {
         },
       );
       servers.push(offline);
-      console.log(dim('  starting a second web app with no API behind it, for 8.2...'));
+      console.log(dim('  starting a second web app with no API behind it, for 8.2 and sample hands...'));
       offline.start();
       try {
         await offline.waitUntilReady(options.readyTimeoutSeconds);
         origins.offline = options.offlineUrl;
       } catch (error) {
-        // Recorded, not fatal. This server is a fixture for one assertion.
+        // Recorded, not fatal: this server is a fixture for 8.2 and the sample hand list only.
         bad(
           'offline web app',
-          `${error instanceof Error ? error.message : String(error)}. 8.2 cannot be checked without it`,
+          `${error instanceof Error ? error.message : String(error)}. 8.2 and the sample hand list ` +
+            'cannot be checked without it',
         );
       }
     }
@@ -1271,7 +1289,7 @@ async function main() {
           section(`${journey.title}  ${dim(journey.key)}`);
           for (const route of journey.routes) {
             try {
-              await auditRoute(page, journey, route, options.baseUrl);
+              await auditRoute(page, journey, route, origins);
             } catch (error) {
               bad(
                 `${journey.title} ${route.path}: audit`,

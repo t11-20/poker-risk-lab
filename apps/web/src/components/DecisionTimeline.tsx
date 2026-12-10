@@ -6,7 +6,7 @@
  * follows focus because scrubbing is free and reversible. Both arrow axes are bound because the
  * spine wraps vertical on a narrow screen. PageUp and PageDown jump a street.
  * `aria-current="step"`, not a `tablist` (one panel) or `radiogroup` (nothing is submitted).
- * Viewer and analysis markers carry glyphs and words in the name, never colour alone.
+ * Viewer markers name the reader, and missing analyses are labelled in words.
  */
 
 import { formatIndex } from '@prl/ui';
@@ -73,9 +73,7 @@ function Marker({ marker, total, isActive, register, onSelect }: MarkerProps): R
           if (!isActive) onSelect(marker.index, timelineClickSource(event.detail));
         }}
       >
-        <span className="prl-timeline__glyph" aria-hidden="true">
-          {marker.isTerminal ? '■' : marker.isViewer ? '▸' : '·'}
-        </span>
+        {marker.isTerminal ? <span aria-hidden="true">■</span> : null}
         {/* Hidden because the visually-hidden sentence below already names the actor. */}
         {marker.actor === null ? null : (
           <span className="prl-timeline__actor" aria-hidden="true">
@@ -85,9 +83,9 @@ function Marker({ marker, total, isActive, register, onSelect }: MarkerProps): R
         <span className="prl-timeline__short" aria-hidden="true">
           {marker.short}
         </span>
-        {marker.hasAnalysis ? (
-          <span className="prl-timeline__analysis-mark" aria-hidden="true">
-            +
+        {marker.isViewer && !marker.hasAnalysis ? (
+          <span className="prl-timeline__analysis-note" aria-hidden="true">
+            No analysis
           </span>
         ) : null}
         <span className="prl-visually-hidden">
@@ -102,16 +100,54 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
   const { markers, streets, activeIndex, onSelect, instructionsId, className } = props;
   // Keyed by step index, which need not equal array position once a marker is filtered out.
   const buttons = useRef(new Map<number, HTMLButtonElement>());
+  const timelineRef = useRef<HTMLFieldSetElement>(null);
   const focusIndex = useRef<number | null>(null);
   const total = markers.length;
 
   useLayoutEffect(() => {
-    if (focusIndex.current !== activeIndex) return;
-    focusIndex.current = null;
     const button = buttons.current.get(activeIndex);
-    if (button === undefined) return;
-    // The table above the timeline can change height when the new step renders.
-    button.focus();
+    const timeline = timelineRef.current;
+    if (button === undefined || timeline === null) return;
+    const style = getComputedStyle(timeline);
+    // review.css caps only the side rail, so focus can follow the actual layout at the reader's text size.
+    const besideTable = style.maxBlockSize !== 'none';
+    const moveFocus = focusIndex.current === activeIndex;
+    if (moveFocus) focusIndex.current = null;
+    if (!besideTable) {
+      if (moveFocus) button.focus();
+      return;
+    }
+
+    const padding = Number.parseFloat(style.scrollPaddingBlockStart);
+    const top = timeline.getBoundingClientRect().top + timeline.clientTop + padding;
+    const bottom = top + timeline.clientHeight - 2 * padding;
+    const marker = button.getBoundingClientRect();
+    if (marker.top < top) timeline.scrollTop += marker.top - top;
+    else if (marker.bottom > bottom) timeline.scrollTop += marker.bottom - bottom;
+
+    if (!moveFocus) return;
+    // On tablets the sticky transport can cover part of the rail, even below the header.
+    const root = document.documentElement;
+    const scrollPadding = Number.parseFloat(getComputedStyle(root).scrollPaddingBlockStart) || 0;
+    const focused = button.getBoundingClientRect();
+    const transport = timeline
+      .closest('.prl-replay')
+      ?.querySelector('.prl-replay__transport')
+      ?.getBoundingClientRect();
+    const transportOverlaps =
+      transport !== undefined &&
+      transport.top <= scrollPadding &&
+      transport.left < focused.right &&
+      transport.right > focused.left;
+    const viewportTop = transportOverlaps
+      ? Math.max(scrollPadding, transport.bottom + padding)
+      : scrollPadding;
+    if (focused.top < viewportTop) {
+      window.scrollBy({ top: focused.top - viewportTop, behavior: 'instant' });
+    } else if (focused.bottom > root.clientHeight) {
+      window.scrollBy({ top: focused.bottom - root.clientHeight, behavior: 'instant' });
+    }
+    button.focus({ preventScroll: true });
   }, [activeIndex]);
 
   const register = (index: number, node: HTMLButtonElement | null): void => {
@@ -159,6 +195,7 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
     // A native `<fieldset>` named by `<legend>`, because the markers are form controls.
     <fieldset
       className={['prl-timeline', className].filter((part) => part !== undefined).join(' ')}
+      ref={timelineRef}
       aria-describedby={instructionsId}
       onKeyDown={onKeyDown}
     >

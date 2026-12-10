@@ -33,6 +33,16 @@ it('keeps the action weights and trait figures within the prose measure', () => 
   }
 });
 
+it('gives the hand-review caveats one column by default and two on wide screens', () => {
+  const caveats = '.prl-legend-decision__caveats';
+  const narrow = declarationsOf(withMedia(css), caveats);
+  assert.equal(narrow.get('display'), 'grid');
+  assert.equal(narrow.get('grid-template-columns'), 'minmax(0, 1fr)');
+  const wide = withMedia(css, '(min-width: 64em)');
+  assert.equal(declarationsOf(wide, caveats).get('grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
+  assert.equal(declarationsOf(wide, `${caveats} > *`).get('max-inline-size'), 'none');
+});
+
 it('shares the same condensed profile-name style in comparisons and profile contrasts', () => {
   const profile = readFileSync(join(SRC, 'app', 'legends', '[profileId]', 'page.tsx'), 'utf8');
   assert.match(comparePage, /<h3 className="prl-legend-identity__archetype prl-legend-profile-name">/u);

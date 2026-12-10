@@ -123,6 +123,9 @@ describe('refuseOccupiedPort', () => {
 describe('refuseOccupiedPort, as each gate words it', () => {
   // One row per gate: the flags that point the first port it refuses at a listener, and its sentence.
   // `--ready-timeout 1` bounds a run that wrongly goes on to start a server; check-contrast has no such flag.
+  const KEYBOARD_REFUSAL =
+    '--start drives a server this run started, so it will not score one it did not. Stop it, pass ' +
+    'another --web, --api or --offline-web, or leave out --start to drive that server on purpose.';
   const ROWS = [
     {
       script: 'a11y-audit.mjs',
@@ -163,9 +166,14 @@ describe('refuseOccupiedPort, as each gate words it', () => {
     {
       script: 'keyboard-audit.mjs',
       args: (url) => ['--start', '--web', url, '--ready-timeout', '1'],
-      advice:
-        '--start drives a server this run started, so it will not score one it did not. Stop it, pass ' +
-        'another --web/--api, or leave out --start to drive that server on purpose.',
+      advice: KEYBOARD_REFUSAL,
+    },
+    {
+      // The offline web app is refused with the others, before any server starts.
+      script: 'keyboard-audit.mjs',
+      label: 'its offline web app port',
+      args: (url) => ['--start', '--web', 'http://127.0.0.1:1', '--offline-web', url, '--ready-timeout', '1'],
+      advice: KEYBOARD_REFUSAL,
     },
     {
       script: 'text-layout-audit.mjs',
@@ -182,7 +190,7 @@ describe('refuseOccupiedPort, as each gate words it', () => {
       row.needsBuild && !built
         ? `${row.script} reads apps/web/.next/BUILD_ID before it probes a port; run pnpm run build`
         : false;
-    it(`${row.script} refuses with its own sentence and exits 1`, { skip }, async () => {
+    it(`${row.script} refuses ${row.label ?? 'with its own sentence'} and exits 1`, { skip }, async () => {
       const { port, close } = await listener();
       try {
         const run = await runGate(row.script, row.args(`http://127.0.0.1:${port}`, port));
@@ -748,7 +756,7 @@ const PORTS = {
       '--proxy-url',
       u[4],
     ]),
-  'test:keyboard': (u) => ['--web', u[0], '--api', u[1]],
+  'test:keyboard': (u) => ['--web', u[0], '--api', u[1], '--offline-web', u[2]],
 };
 
 /** Runs `script` as the `job` step in `workflowText` would, and asserts loadConfig accepts the API it starts. */

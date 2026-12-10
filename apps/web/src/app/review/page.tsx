@@ -20,9 +20,13 @@ import {
 } from '@prl/ui';
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
-import { BreakableText } from '../../components/BreakableText.tsx';
 import { ScrollRegion } from '../../components/ScrollRegion.tsx';
-import { emptyHandListFixture, HAND_PAGE_SIZE, REVIEW_HAND_SUMMARIES } from '../../fixtures/review.ts';
+import {
+  emptyHandListFixture,
+  HAND_PAGE_SIZE,
+  REVIEW_HAND_SHOWDOWN,
+  REVIEW_HAND_SUMMARIES,
+} from '../../fixtures/review.ts';
 import { API_PATHS, apiGet, isApiUnavailable, isRejectedCursor, isSignedOut } from '../../lib/api.ts';
 import { endingChipFor } from '../../lib/hand-ending.ts';
 import { historyCaption } from '../../lib/hand-history-caption.ts';
@@ -111,12 +115,9 @@ function nullsLast(
   };
 }
 
-/** `'signed-out'` is not an outage, and the notice must not describe it as one. */
-type FixtureReason = 'unavailable' | 'signed-out';
-
 interface HistoryData {
   readonly response: HandListResponse;
-  readonly fromFixture: FixtureReason | null;
+  readonly source: 'live' | 'signedOut' | 'unavailable';
   /** True when the API refused the cursor in the URL and this is page one in its place. */
   readonly cursorRejected: boolean;
 }
@@ -134,17 +135,23 @@ async function loadHistory(sort: Sort, cursor: string | null, forceEmpty: boolea
       API_PATHS.hands(query.toString()),
       await readerCallOptions(),
     );
-    return { response, fromFixture: null, cursorRejected: false };
+    return { response, source: 'live', cursorRejected: false };
   } catch (error) {
     // A stale or edited cursor falls back to page one. The retry has no cursor, so it cannot loop.
     if (cursor !== null && isRejectedCursor(error)) {
       return { ...(await loadHistory(sort, null, forceEmpty)), cursorRejected: true };
     }
-    const signedOut = isSignedOut(error);
-    if (!signedOut && !isApiUnavailable(error)) throw error;
-    const reason: FixtureReason = signedOut ? 'signed-out' : 'unavailable';
+    if (isSignedOut(error)) {
+      const response = { hands: [], nextCursor: null };
+      return { response, source: 'signedOut', cursorRejected: false };
+    }
+    if (!isApiUnavailable(error)) throw error;
     if (forceEmpty) {
-      return { response: emptyHandListFixture(), fromFixture: reason, cursorRejected: false };
+      return {
+        response: emptyHandListFixture(),
+        source: 'unavailable',
+        cursorRejected: false,
+      };
     }
     // Sort the whole list, then cut the page, as the endpoint does.
     const ordered = sortHands(REVIEW_HAND_SUMMARIES, sort);
@@ -154,7 +161,7 @@ async function loadHistory(sort: Sort, cursor: string | null, forceEmpty: boolea
     const next = ordered[from + HAND_PAGE_SIZE];
     return {
       response: { hands: page, nextCursor: next === undefined ? null : next.id },
-      fromFixture: reason,
+      source: 'unavailable',
       cursorRejected: false,
     };
   }
@@ -238,7 +245,7 @@ export default async function ReviewIndexPage({
   const sort = readSort(query['sort']);
   const requestedCursor = readCursor(query['cursor']);
   const forceEmpty = readCursor(query['state']) === 'empty';
-  const { response, fromFixture, cursorRejected } = await loadHistory(sort, requestedCursor, forceEmpty);
+  const { response, source, cursorRejected } = await loadHistory(sort, requestedCursor, forceEmpty);
   const cursor = cursorRejected ? null : requestedCursor;
   const hands = response.hands;
 
@@ -256,19 +263,12 @@ export default async function ReviewIndexPage({
         </p>
       </header>
 
-      {fromFixture === null ? null : (
+      {source === 'unavailable' ? (
         <p className="prl-source-note prl-note">
-          <span className="prl-label prl-label--accent">Fixture data</span>{' '}
-          {fromFixture === 'signed-out'
-            ? 'Hand history is private to one reader, and you are not signed in — so there is no history to read and the rows below come from '
-            : 'The hands API is not reachable, so this list comes from '}
-          <code className="prl-mono">
-            <BreakableText>src/fixtures/review.ts</BreakableText>
-          </code>
-          . Two of these hands have a full review behind them; the rest are index rows only, which is what the
-          second page of a real history looks like while it is being built.
+          <span className="prl-label prl-label--accent">Sample hands</span> The hand history service is
+          unavailable, so these are sample hands. Two have full replays.
         </p>
-      )}
+      ) : null}
 
       {cursorRejected ? (
         <p className="prl-note">
@@ -279,18 +279,34 @@ export default async function ReviewIndexPage({
 
       {hands.length === 0 ? (
         <div className="prl-empty">
-          <p>
-            You have not finished a hand yet, so there is nothing to review. Hand history fills up as you play
-            — every hand you complete arrives here with its own replay, the analysis for each of your
-            decisions, and the deck proof for the deal.
-          </p>
+          {source === 'signedOut' ? (
+            <p>
+              This browser is not signed in, so it has no hand history to show. Sitting at a table starts a
+              guest session straight away, and every hand you complete there arrives here with its own replay,
+              the analysis for each of your decisions, and the deck proof for the deal.
+            </p>
+          ) : (
+            <p>
+              You have not finished a hand yet, so there is nothing to review. Hand history fills up as you
+              play — every hand you complete arrives here with its own replay, the analysis for each of your
+              decisions, and the deck proof for the deal.
+            </p>
+          )}
           <p>
             Nothing is at stake in getting here: units are free, resettable and worth nothing, and this page
             exists to be read afterwards rather than to be filled.
           </p>
-          <a className="prl-btn prl-btn--primary" href="/play">
-            Sit at a table
-          </a>
+          <div className="prl-btn-row">
+            <a className="prl-btn prl-btn--primary" href="/play">
+              Sit at a table
+            </a>
+            {/* A session's reader is answered by the API, which has no such hand for them. */}
+            {source !== 'live' ? (
+              <a className="prl-btn prl-btn--secondary" href={`/review/${REVIEW_HAND_SHOWDOWN.hand.id}`}>
+                See a sample replay
+              </a>
+            ) : null}
+          </div>
         </div>
       ) : (
         <>

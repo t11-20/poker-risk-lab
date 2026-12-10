@@ -68,18 +68,23 @@ function NoHandChosen(): ReactElement {
       <div className="prl-empty">
         <h2>Choose a hand to review</h2>
         <p>
-          This page reviews one of your own finished hands, so it needs to know which. Open a hand from{' '}
-          <Link href={REVIEW_PATH}>your hand history</Link> and it will arrive here with the hand id in the
-          address.
+          This page reviews one of your own finished hands, so it needs to know which. Open a hand from your
+          hand history and it will arrive here with the hand id in the address. Hands played against an AI
+          Legends profile are the ones this page has most to say about, because it can name the style you were
+          up against at every decision.
         </p>
         <p>
-          Hands played against an AI Legends profile are the ones this page has most to say about, because it
-          can name the style you were up against at every decision.
+          If you have not played one yet, there is a worked example — somebody else's hand, clearly labelled
+          as such.
         </p>
-        <p>
-          If you have not played one yet, there is a <Link href={HAND_REVIEW_DEMO_PATH}>worked example</Link>{' '}
-          — somebody else's hand, clearly labelled as such.
-        </p>
+        <div className="prl-btn-row">
+          <Link className="prl-btn prl-btn--primary" href={HAND_REVIEW_DEMO_PATH}>
+            See the worked example
+          </Link>
+          <Link className="prl-btn prl-btn--secondary" href={REVIEW_PATH}>
+            Open your hand history
+          </Link>
+        </div>
       </div>
     </div>
   );

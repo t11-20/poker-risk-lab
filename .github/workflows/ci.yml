@@ -808,8 +808,9 @@ jobs:
   # browser this job drives.
   #
   # `test:ax` ports: the web app on 3456, the API on 3001, a second web app on 3459 with a dead API
-  # behind it (assertion 8.2), and a third on 3465 behind an in-process corrupting proxy on 3467
-  # (assertion 6.7).
+  # behind it (assertion 8.2 and the sample hand list on /review), and a third on 3465 behind an
+  # in-process corrupting proxy on 3467 (assertion 6.7). `test:keyboard` ports: the web app on 3464, the
+  # API on 3001, and a web app with no API on 3469 for the sample hand list.
   #
   # The runner image needs a Chrome from the audit's candidate list (`CHROME_PATH`, then
   # `/usr/bin/google-chrome`, `/usr/bin/chromium`, `/usr/bin/chromium-browser`). "Resolve the browser"

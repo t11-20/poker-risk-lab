@@ -149,9 +149,9 @@ pnpm --filter @prl/web start &
 
 Then confirm the automated gates are green **before** starting, so that a failure heard here is not
 one a machine could have caught. Run these with the two servers above **stopped**: all three start
-their own — `test:ax` on :3456 (plus :3459 for 8.2, and :3465 behind a proxy on :3467 for 6.7) and
-`test:keyboard` on :3464, both with an API on :3001 — and a manual API already holding :3001 makes
-them fail at boot rather than measure anything:
+their own — `test:ax` on :3456 (plus :3459 for 8.2 and /review's sample rows, and :3465 behind a proxy
+on :3467 for 6.7) and `test:keyboard` on :3464 (plus :3469 for those sample rows), both with an API on
+:3001 — and a manual API already holding :3001 makes them fail at boot rather than measure anything:
 
 ```sh
 pnpm run test:a11y
