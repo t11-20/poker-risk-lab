@@ -150,7 +150,11 @@ describe('the replay stage', () => {
       rule(wide, '.prl-replay'),
       /grid-template-columns: minmax\(0, 1fr\) clamp\(12rem, 26%, 19rem\);/u,
     );
+    // The instructions stay before the timeline in the DOM (J6.1); dense flow lifts the rail beside the table.
+    assert.match(rule(wide, '.prl-replay'), /grid-auto-flow: row dense;/u);
+    assert.match(rule(wide, '.prl-replay > .prl-replay__instructions'), /grid-column: 1;/u);
     const rail = rule(wide, '.prl-replay > .prl-timeline');
+    assert.match(rail, /grid-area: span 2 \/ 2;/u);
     assert.match(rail, /max-block-size:.*var\(--prl-sticky-header-h\)/u);
     assert.match(rail, /overflow-y: auto;/u);
   });

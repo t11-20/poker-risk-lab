@@ -85,13 +85,13 @@ describe('the replay’s reading order', () => {
       'class="prl-replay__transport-column"',
       'class="prl-replay__transport"',
       'class="prl-replay__stage"',
+      'class="prl-note prl-replay__instructions" id=',
       'class="prl-timeline"',
-      'class="prl-note" id=',
     ].map(at);
     assert.deepEqual(
       order,
       [...order].sort((a, b) => a - b),
-      'transport, table, timeline, instructions',
+      'transport, table, instructions, timeline',
     );
   });
 });

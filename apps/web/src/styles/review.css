@@ -931,8 +931,10 @@ span.prl-review-table__cell-label {
     padding-block: var(--prl-space-4);
   }
 
+  /* Dense flow lifts the rail beside the table; the key note stays first in reading order (J6.1). */
   .prl-replay {
     grid-template-columns: minmax(0, 1fr) clamp(12rem, 26%, 19rem);
+    grid-auto-flow: row dense;
     align-items: start;
     gap: var(--prl-space-5) var(--prl-space-6);
   }
@@ -941,8 +943,12 @@ span.prl-review-table__cell-label {
     margin-block-start: var(--prl-space-5);
   }
 
-  .prl-replay > :not(.prl-replay__stage, .prl-timeline) {
+  .prl-replay > :not(.prl-replay__stage, .prl-replay__instructions, .prl-timeline) {
     grid-column: 1 / -1;
+  }
+
+  .prl-replay > .prl-replay__instructions {
+    grid-column: 1;
   }
 
   .prl-replay__transport-column {
@@ -950,6 +956,7 @@ span.prl-review-table__cell-label {
   }
 
   .prl-replay > .prl-timeline {
+    grid-area: span 2 / 2;
     max-block-size: min(38rem, calc(100svh - var(--prl-sticky-header-h) - 12rem));
     margin: 0;
     padding: var(--prl-space-5);

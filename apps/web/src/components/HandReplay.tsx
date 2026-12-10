@@ -510,16 +510,8 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
         <StepMetrics step={step} />
       </div>
 
-      <DecisionTimeline
-        markers={markers}
-        streets={streets}
-        activeIndex={step.index}
-        onSelect={pickStep}
-        instructionsId={instructionsId}
-      />
-
       {/* With no decision of the reader's, Previous and Next stop on every action. */}
-      <p className="prl-note" id={instructionsId}>
+      <p className="prl-note prl-replay__instructions" id={instructionsId}>
         {ownDecisionCount(replay) > 0
           ? 'Previous and Next move between your own decisions; every other action is on the timeline. '
           : null}
@@ -537,6 +529,14 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
         )}{' '}
         The table, the pot and the analysis all follow the marker you are on.
       </p>
+
+      <DecisionTimeline
+        markers={markers}
+        streets={streets}
+        activeIndex={step.index}
+        onSelect={pickStep}
+        instructionsId={instructionsId}
+      />
 
       <ReplayDisclosures
         shownSeats={shownSeats}
