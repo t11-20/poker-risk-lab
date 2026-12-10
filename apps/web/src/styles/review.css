@@ -619,7 +619,7 @@ span.prl-review-table__cell-label {
 /* A resting marker is recessed and its `--prl-line` edge carries no meaning. WCAG 1.4.11's 3:1 applies
    to the current and hovered states, which both take the accent. */
 /* Wraps, so a narrow marker puts its action under the name instead of tearing "You" one letter a line.
-   Block padding and no row gap keep a wrapped pair off the borders; one line stays at the 44px floor. */
+   Block padding and no row gap keep a wrapped pair off the borders; one line stays at 44px at 100% text. */
 .prl-timeline__marker {
   display: inline-flex;
   flex-wrap: wrap;

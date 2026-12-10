@@ -83,14 +83,16 @@ it('names both seats of a split pot', () => {
   assert.match(coach(html), /<p>You and Opponent shared the pot — 4 units paid out.<\/p>/u);
 });
 
-it('names a fold-out winner, counting only what was won, not the uncalled raise given back', () => {
+it('names a fold-out winner with the pot the felt says was paid out', () => {
   const { state } = deal({ stacks: [100, 100, 100] });
   const settled = play(state, [raise(0, 30), fold(1), fold(2)]);
   const view = redactFor(settled, { viewerSeat: 1 });
   assert.deepEqual(potWinners(view.result), [0]);
   const html = finished(view);
   assert.equal(glance(html).includes('figcaption'), false, 'a fold-out shows no hands');
-  assert.match(coach(html), /<p>Seat 1 won the pot — 33 units paid out.<\/p>/u);
+  // A one-seat main pot is never given back, so this matches the felt's "Pot paid out" figure.
+  assert.match(html, /Pot paid out<\/span> <strong>33<\/strong>/u);
+  assert.match(coach(html), /<p>Seat 1 won the pot — 33 units paid out\.<\/p>/u);
 });
 
 it('lists three names the way a sentence does', () => {
