@@ -183,9 +183,10 @@ describe('a button in forced colours', () => {
   });
 
   it('loses the hover form when only the at-rest anchor rule is kept (NEGATIVE CONTROL)', () => {
+    const rest = 'a.prl-btn:not([aria-disabled="true"])';
     const restOnly = read('components').replace(
-      /a\.prl-btn:not\(\[aria-disabled="true"\]\),\s*a\.prl-btn:not\(\[aria-disabled="true"\]\):hover,\s*a\.prl-btn:not\(\[aria-disabled="true"\]\):active\s*\{/u,
-      'a.prl-btn:not([aria-disabled="true"]) {',
+      `${rest},\n  ${rest}:hover,\n  ${rest}:active {`,
+      `${rest} {`,
     );
     assert.notEqual(restOnly, read('components'), 'the anchor rule was not found to cut down');
     const won = resolve(sheet(restOnly), anchor('secondary', 'hover'), 'color');
