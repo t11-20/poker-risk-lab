@@ -118,9 +118,9 @@
   position: relative;
   display: grid;
   flex: 1 1 auto;
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: var(--prl-space-5);
-  padding: var(--prl-space-8) var(--prl-lab-card-inset) 0;
+  padding: var(--prl-space-8) var(--prl-lab-card-inset);
   border: 1px solid var(--prl-line);
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -130,6 +130,10 @@
     background-color var(--prl-dur-fast) var(--prl-ease-material),
     border-color var(--prl-dur-fast) var(--prl-ease-material),
     transform var(--prl-dur-fast) var(--prl-ease-material);
+}
+
+.prl-lab-card:has(.prl-lab-card__state) {
+  padding-block-end: 0;
 }
 
 /** `:focus-within` marks the card for keyboard arrival too. A colour change, never a lift. */
@@ -244,10 +248,7 @@
   white-space: normal;
 }
 
-/**
- * The state strip. Its negative margins equal the card's inline padding. Unattempted is a recessed
- * strip and attempted a darker step in semibold, two cues that survive greyscale, with its own words.
- */
+/** Negative margins let the strip reach the card edge even when its padding changes. */
 .prl-lab-card__state {
   /* `none`, because `base.css` caps every `<p>` at the measure and the strip stopped short of the edge. */
   max-width: none;
@@ -257,21 +258,14 @@
   border-block-start: var(--prl-hairline);
   border-end-start-radius: var(--prl-radius-3);
   border-end-end-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-inset);
-  color: var(--prl-text-muted);
+  background-color: var(--prl-surface-active);
+  color: var(--prl-text);
   font-size: var(--prl-type-label);
-  font-weight: var(--prl-weight-medium);
+  font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-label);
   transition:
     background-color var(--prl-dur-fast) var(--prl-ease-material),
     color var(--prl-dur-fast) var(--prl-ease-material);
-}
-
-/* Weight as well as fill, so an attempted scenario is not told by colour alone. */
-.prl-lab-card__state[data-attempted="true"] {
-  background-color: var(--prl-surface-active);
-  color: var(--prl-text);
-  font-weight: var(--prl-weight-semibold);
 }
 
 /* Staged scenario. One column, so the reader meets the assumptions before the analysis. */
@@ -334,6 +328,16 @@
 /* A Lab panel is narrower than Play's bar: at 300% text five board cards overran a 360px window by 11px. */
 .prl-stage .prl-hand-glance__cards {
   flex-wrap: wrap;
+}
+
+.prl-stage .prl-hand-glance__hand {
+  align-items: flex-start;
+}
+
+.prl-stage .prl-hand-glance__group {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--prl-space-2);
 }
 
 /* The label size Play's column takes under 46rem (play.css), so a narrow Lab panel reads as Play does. */
@@ -668,7 +672,7 @@
   }
 
   /* The fill is discarded here, so an underline carries the attempted state. */
-  .prl-lab-card__state[data-attempted="true"] {
+  .prl-lab-card__state {
     text-decoration: underline;
   }
 }

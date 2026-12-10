@@ -8,8 +8,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { content } from '@prl/content';
 import type { ScenarioSummary } from '@prl/contracts';
+import type { Metadata } from 'next';
+import type { ReactElement } from 'react';
 import { anyCountFor, FILTER_ANY, type LabSelection, optionsFor } from '../src/lib/lab-filters.ts';
 import { difficultyLabel, streetLabel, topicLabel } from '../src/lib/lab-labels.ts';
+import { importPage, json, markup, withAnonymousRequest, withStubbedFetch } from './page-render.ts';
 
 /** The live list's shape, built from the same bundle the API serves. */
 const SUMMARIES: readonly ScenarioSummary[] = content().scenarios.map((scenario) => ({
@@ -24,6 +27,62 @@ const SUMMARIES: readonly ScenarioSummary[] = content().scenarios.map((scenario)
 
 const UNFILTERED: LabSelection = { topic: FILTER_ANY, difficulty: FILTER_ANY, street: FILTER_ANY };
 const INTRO: LabSelection = { ...UNFILTERED, difficulty: 'intro' };
+
+type Query = Record<string, string | string[]>;
+type PageProps = { searchParams: Promise<Query> };
+const lab = await importPage<{
+  default(props: PageProps): Promise<ReactElement>;
+  generateMetadata(props: PageProps): Promise<Metadata>;
+}>('../src/app/lab/page.tsx');
+
+function renderIndex(query: Query, summaries = SUMMARIES) {
+  return withStubbedFetch(
+    () => json(200, { scenarios: summaries }),
+    () =>
+      withAnonymousRequest('/lab', async () => {
+        const props = { searchParams: Promise.resolve(query) };
+        const metadata = await lab.generateMetadata(props);
+        return { html: markup(await lab.default(props)), metadata };
+      }),
+  );
+}
+
+describe('the Lab results rendered from the URL', () => {
+  it('treats unknown values as All in the results, controls and title', async () => {
+    for (const query of [{ topic: 'zzz' }, { topic: 'zzz', difficulty: 'zzz', street: ['zzz', 'turn'] }]) {
+      const { html, metadata } = await renderIndex(query as Query);
+      assert.equal(metadata.title, 'Scenario Lab');
+      assert.match(html, new RegExp(`Showing <[^>]+>all ${SUMMARIES.length}</span>`, 'u'));
+      assert.equal(html.match(/class="prl-lab-card"/gu)?.length, SUMMARIES.length);
+      assert.equal(
+        html.match(new RegExp(`value="any" selected="">All \\(${SUMMARIES.length}\\)`, 'gu'))?.length,
+        3,
+      );
+    }
+  });
+
+  it('keeps the first valid value per facet when another facet is unknown', async () => {
+    const introCount = SUMMARIES.filter((scenario) => scenario.difficulty === 'intro').length;
+    const { html, metadata } = await renderIndex({ topic: 'zzz', difficulty: ['intro', 'core'] });
+    assert.equal(metadata.title, `Scenario Lab — ${introCount} of ${SUMMARIES.length} scenarios`);
+    assert.equal(html.match(/class="prl-lab-card"/gu)?.length, introCount);
+    assert.match(html, /value="intro" selected="">Intro/u);
+  });
+
+  it('renders an attempt strip only for the reader’s attempted scenario', async () => {
+    const { html } = await renderIndex(
+      {},
+      SUMMARIES.map((scenario, index) => ({
+        ...scenario,
+        attempted: index === 0,
+      })),
+    );
+    assert.equal(html.match(/class="prl-lab-card__state"/gu)?.length, 1);
+    assert.match(html, /class="prl-lab-card__state"[^>]*><span[^>]*>◍ <\/span>Attempted<\/p>/u);
+    assert.doesNotMatch(html, /Not attempted/u);
+    assert.match(html, /scenarios · 1 attempted\./u);
+  });
+});
 
 describe('the Lab facet options', () => {
   it('reads a non-empty bundle', () => {

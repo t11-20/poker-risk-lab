@@ -227,7 +227,7 @@ it('points back to marked fields when Numbers is idle without a waiting message'
   const html = markup(
     createElement(AnalysisBody, { state: { kind: 'idle', previous: null }, waiting: null }),
   );
-  assert.match(html, /<p class="prl-note">Fix the marked fields and the numbers appear here\.<\/p>/u);
+  assert.match(html, /<p class="prl-note">Check the marked fields\.<\/p>/u);
 });
 
 it('uses the same accent and equals glyph for a consistent priced decision', () => {

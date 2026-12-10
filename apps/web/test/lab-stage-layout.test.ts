@@ -210,4 +210,19 @@ describe('the decision reveal', () => {
     assert.match(stageSource, /<CoachPanel\s+[^>]*index=\{8\}\s+eyebrow="Analysis"/u);
     assert.match(stageSource, /<Panel [^>]*eyebrow="Glossary" index=\{9\}/u);
   });
+
+  it('keeps the numbered Coach heading at the other Lab panels’ title size', () => {
+    assert.equal(
+      declarationsOf(withMedia(components), '.prl-panel__title').get('font-size'),
+      'var(--prl-type-heading)',
+    );
+    for (const [, selector = '', body = ''] of lab.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
+      if (!selector.includes('.prl-panel__title')) continue;
+      const fontSize = declarationsOf(
+        `${selector}{${body}}`,
+        ...selector.split(',').map((s) => s.trim()),
+      ).get('font-size');
+      assert.ok(fontSize === undefined || fontSize === 'var(--prl-type-heading)', selector.trim());
+    }
+  });
 });
