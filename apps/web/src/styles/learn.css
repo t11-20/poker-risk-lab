@@ -496,7 +496,7 @@
   container: prl-learn-sheet / inline-size;
 }
 
-/* The callout's 1px border and its padding. */
+/* The callout's 1px border and its padding, restated below 20em and 10em where components.css narrows it. */
 .prl-learn-lesson__blocks > .prl-callout {
   --prl-learn-term-shift: calc(-1 * (var(--prl-space-6) + 1px));
 }
@@ -543,7 +543,7 @@
 
 /**
  * `position: relative` makes the paragraph the containing block for a glossary popover, so the
- * popover opens under its own line and is not clipped. See `GlossaryTerm.tsx`.
+ * popover opens below it across the sheet's column and is not clipped. See `GlossaryTerm.tsx`.
  */
 /* `--prl-leading-prose`, the only use in the app. A lesson is long-form reading, and the body token
    is 1.5 for everything else. */
@@ -790,11 +790,6 @@
   background-color: var(--prl-surface-panel);
 }
 
-/* 12px, so the sentence under the code does not run into it. */
-.prl-learn-calc .prl-formula__explanation {
-  margin-block-start: var(--prl-space-3);
-}
-
 /* Three or four inputs never leave one alone on a row: three go down or across, four go 1, 2 or 4
    wide. Each width is that many 8rem tracks, the 1.5rem gaps, 1rem padding and 1px border a side. */
 .prl-learn-calc__inputs:is([data-inputs="3"], [data-inputs="4"]) {
@@ -947,8 +942,8 @@
   white-space: nowrap;
 }
 
-/* Glossary popover. It spans its paragraph or callout text (both are `position: relative`), so it
-   cannot clip at a line's right edge. */
+/* Glossary popover. It is placed against its paragraph or callout text (both `position: relative`), and
+   in a lesson spans the sheet's column, so it cannot clip at a line's right edge. */
 
 /* Position only, so a callout keeps its own type and measure from `.prl-callout__body`. */
 .prl-learn-callout-text {
@@ -1572,6 +1567,10 @@
     --prl-learn-sheet-x: var(--prl-space-3);
   }
 
+  .prl-learn-lesson__blocks > .prl-callout {
+    --prl-learn-term-shift: calc(-1 * (var(--prl-space-3) + 1px));
+  }
+
   /* Inside 82px of entry and 50px of its own box, a glossary formula's 235px run had 164px. */
   .prl-learn-glossary__entry,
   .prl-learn-glossary__formula {
@@ -1752,6 +1751,10 @@
 @media (width < 10em) {
   .prl-learn-lesson {
     --prl-learn-sheet-x: 12px;
+  }
+
+  .prl-learn-lesson__blocks > .prl-callout {
+    --prl-learn-term-shift: calc(-1 * (12px + 1px));
   }
 
   .prl-learn-onboarding,

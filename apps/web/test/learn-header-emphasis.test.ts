@@ -39,6 +39,10 @@ for (const selector of ['.prl-learn-group__entries', '.prl-learn-glossary__entri
   it(`lays ${selector} two to a row from 48em, and one below it`, () => {
     assert.equal(value(styles('learn'), selector, 'grid-template-columns'), 'minmax(0, 1fr)');
     assert.equal(
+      value(styles('learn', '(min-width: 37.5em)'), selector, 'grid-template-columns'),
+      'minmax(0, 1fr)',
+    );
+    assert.equal(
       value(styles('learn', '(min-width: 37.5em)', '(min-width: 48em)'), selector, 'grid-template-columns'),
       'repeat(2, minmax(0, 1fr))',
     );
@@ -83,6 +87,8 @@ for (const [file, selector] of [
     const rules = declarationsOf(withMedia(uncommented(file)), selector);
     assert.equal(rules.get('background-color'), 'var(--prl-surface-active)');
     assert.equal(rules.get('color'), 'var(--prl-text)');
+    // With the accent fill gone, the weight is the cue that does not rest on colour (WCAG 1.4.1).
+    assert.equal(rules.get('font-weight'), 'var(--prl-weight-semibold)');
   });
 }
 
@@ -124,15 +130,30 @@ it('makes the lesson sheet the query container a definition sizes against', () =
 for (const [host, shift] of [
   ['.prl-learn-prose', undefined],
   ['.prl-learn-lesson__list', 'calc(-1 * var(--prl-learn-list-indent))'],
-  ['.prl-callout', 'calc(-1 * (var(--prl-space-6) + 1px))'],
 ] as const) {
   it(`spans a definition in ${host} across the sheet's column`, () => {
     const learnCss = styles('learn');
     const panel = `.prl-learn-lesson__blocks > ${host} .prl-term__panel`;
     assert.equal(value(learnCss, panel, 'inline-size'), '100cqi');
     assert.equal(value(learnCss, panel, 'inset-inline'), 'var(--prl-learn-term-shift, 0) auto');
-    const owner = host === '.prl-callout' ? '.prl-learn-lesson__blocks > .prl-callout' : host;
-    assert.equal(value(learnCss, owner, '--prl-learn-term-shift'), shift);
+    assert.equal(value(learnCss, host, '--prl-learn-term-shift'), shift);
+  });
+}
+
+// At 390px with 300% text a fixed default-padding shift put a callout's definition 7px off the screen.
+for (const conditions of [[], ['(width < 20em)'], ['(width < 20em)', '(width < 10em)']]) {
+  it(`shifts a callout definition by the callout padding at ${conditions.at(-1) ?? 'full width'}`, () => {
+    const components = withMedia(
+      uncommented('../../../packages/ui/src/styles/components.css'),
+      ...conditions,
+    );
+    const callout = declarationsOf(components, '.prl-callout');
+    const padding = callout.get('padding-inline') ?? callout.get('padding');
+    assert.ok(padding !== undefined && !padding.includes(' '), `callout padding-inline: ${padding}`);
+    const learnCss = styles('learn', ...conditions);
+    const owner = '.prl-learn-lesson__blocks > .prl-callout';
+    assert.equal(value(learnCss, `${owner} .prl-term__panel`, 'inline-size'), '100cqi');
+    assert.equal(value(learnCss, owner, '--prl-learn-term-shift'), `calc(-1 * (${padding} + 1px))`);
   });
 }
 
