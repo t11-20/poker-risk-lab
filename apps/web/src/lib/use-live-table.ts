@@ -516,12 +516,16 @@ function onAckFrame(state: TableState, frame: Extract<WsServerMessage, { type: '
 }
 
 function onErrorFrame(state: TableState, frame: Extract<WsServerMessage, { type: 'error' }>): TableState {
-  // The turn can end on the server before the request arrives or before the refusal reaches this view.
+  // The turn can end on the server before the request arrives, so the refusal is about a decision this
+  // view has left. Only a refusal of the decision still on screen is a failure the reader can retry.
   if (
     frame.error.code === 'hand_not_active' &&
     frame.requestId?.startsWith(`${COACH_REQUEST_PREFIX}-`) === true
   ) {
-    return frame.requestId === state.coachRequest?.requestId ? { ...state, coachRequest: null } : state;
+    const asked = state.coachRequest;
+    if (asked === null || asked.requestId !== frame.requestId) return state;
+    const current = asked.key === decisionKey(state.view) && isViewersTurn(state.view, state.betweenHands);
+    if (!current) return { ...state, coachRequest: null };
   }
   if (state.coachRequest !== null && frame.requestId === state.coachRequest.requestId) {
     const reviewOnly = frame.error.code === 'coach_not_available';

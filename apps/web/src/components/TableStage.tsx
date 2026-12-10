@@ -20,7 +20,6 @@ import { type CoachReport, unmatchedPartOf } from '@prl/contracts';
 import {
   ActionBar,
   Button,
-  browserAbandonedFocus,
   Callout,
   CardRow,
   CoachPanel,
@@ -718,22 +717,25 @@ function CoachSheet({
   const handleRowRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
-  const retryHadFocus = useRef(false);
+  const focus = useFocusRescue();
+  const [presses, setPresses] = useState(0);
+  const handledPresses = useRef(0);
   const retry =
     onRetryCoach === undefined
       ? undefined
       : (): void => {
-          retryHadFocus.current = bodyRef.current?.contains(document.activeElement) ?? false;
+          if (bodyRef.current?.contains(document.activeElement)) focus.claim();
+          setPresses((count) => count + 1);
           onRetryCoach();
         };
 
-  // The pressed button leaves with the failure, and focus would fall to the top of the document.
+  // The pressed button leaves with the failure. Once per press, so a later unmount moves nothing.
   const retryShown = onRetryCoach !== undefined;
   useEffect(() => {
-    if (retryShown || !retryHadFocus.current) return;
-    retryHadFocus.current = false;
-    if (browserAbandonedFocus()) bodyRef.current?.focus({ preventScroll: true });
-  }, [retryShown]);
+    if (presses === handledPresses.current) return;
+    handledPresses.current = presses;
+    if (!retryShown) focus.rescue(bodyRef.current);
+  }, [presses, retryShown, focus]);
 
   useEffect(() => {
     const sheet = sheetRef.current;
@@ -864,7 +866,7 @@ function CoachSheet({
         </p>
       ) : null}
 
-      <div className="prl-play__coach-body" ref={bodyRef} tabIndex={-1}>
+      <div className="prl-play__coach-body" ref={bodyRef} tabIndex={-1} onBlurCapture={focus.onBlurCapture}>
         {body === 'hand-over' ? (
           <CoachHandOver reviewHref={reviewHref} />
         ) : body === 'report' && report !== null ? (
