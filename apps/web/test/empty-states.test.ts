@@ -87,6 +87,18 @@ describe('the two empty states are empty states', () => {
     }
   });
 
+  it('opens both the record and history empty states with an h2 (REGRESSION)', () => {
+    const TAG = '<div className="prl-empty">';
+    for (const file of [CASES[0].file, ['apps', 'web', 'src', 'app', 'review', 'page.tsx']] as const) {
+      const where = file.join('/');
+      const source = read(REPO, ...file);
+      const open = source.indexOf(TAG);
+      assert.ok(open >= 0, `${where} has no empty state`);
+      const block = source.slice(open + TAG.length);
+      assert.ok(block.trimStart().startsWith('<h2>'), `${where} does not open its empty state with an h2`);
+    }
+  });
+
   it('sizes the empty heading with the panel titles, not the display h2', () => {
     const css = read(REPO, 'packages', 'ui', 'src', 'styles', 'components.css');
     assert.match(css, /\.prl-empty > h2 \{[^}]*font-size: var\(--prl-type-heading\);/u);

@@ -16,7 +16,7 @@
  * because their frames arrive back to back. A refusal is a `role="alert"`, the only assertive one.
  */
 
-import { type CoachReport, unmatchedPartOf } from '@prl/contracts';
+import { type CoachReport, potPayout, showdownWinners } from '@prl/contracts';
 import {
   ActionBar,
   Button,
@@ -24,6 +24,7 @@ import {
   CardRow,
   CoachPanel,
   formatChips,
+  formatUnits,
   HandGlance,
   latestAction,
   type NetBySeat,
@@ -221,10 +222,17 @@ function CoachUnavailable({
 }
 
 /** What the panel says once the hand is over, in place of any analysis. See `lib/coach-body.ts`. */
-function CoachHandOver({ reviewHref }: { readonly reviewHref: string | undefined }): ReactElement {
+function CoachHandOver({
+  reviewHref,
+  outcome,
+}: {
+  readonly reviewHref: string | undefined;
+  readonly outcome: string | null;
+}): ReactElement {
   return (
     <div className="prl-empty">
       <p className="prl-label">Hand over</p>
+      {outcome === null ? null : <p>{outcome}</p>}
       {reviewHref === undefined ? <p>Nothing left to decide.</p> : <p>Find the review below the table.</p>}
     </div>
   );
@@ -456,6 +464,42 @@ function handGlanceFor(
   );
 }
 
+function seatName(view: PlayerView, seat: number, seatNames: DecisionBandProps['seatNames']): string {
+  const player = view.seats.find((entry) => entry.seat === seat);
+  return player?.isSelf ? 'You' : (player?.displayName ?? seatNames?.[seat] ?? `Seat ${seat + 1}`);
+}
+
+/** "A", "A and B", "A, B and C". */
+function nameList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`;
+}
+
+/**
+ * Who won, for the Coach card, since a short laptop can hold the winning plate under the header. Pot by
+ * pot as the server narrates it: a seat's own unmatched bet going back is not a win.
+ */
+function handOutcome(view: PlayerView | null, seatNames: DecisionBandProps['seatNames']): string | null {
+  if (view === null || view.street !== 'complete' || view.result === null) return null;
+  const { pots, total } = potPayout(view.result);
+  const clause = (pot: (typeof pots)[number], where: string): string => {
+    const names = nameList(pot.seats.map((seat) => seatName(view, seat, seatNames)));
+    return `${names} ${pot.seats.length === 1 ? 'won' : 'split'} ${where}`;
+  };
+  const [only] = pots;
+  if (pots.length === 1 && only !== undefined) {
+    return `${clause(only, 'the pot')} — ${formatUnits(total)} paid out.`;
+  }
+  return (
+    pots
+      .map((pot) => {
+        const where = pot.potIndex === 0 ? 'the main pot' : `side pot ${pot.potIndex}`;
+        return `${clause(pot, where)} — ${formatUnits(pot.amount)}.`;
+      })
+      .join(' ') || null
+  );
+}
+
 function ShowdownGlance({
   view,
   seatNames,
@@ -464,8 +508,8 @@ function ShowdownGlance({
 }: Pick<DecisionBandProps, 'seatNames' | 'highlightedCards' | 'highlightLabel'> & {
   readonly view: PlayerView;
 }): ReactElement {
-  const pots = view.result?.pots ?? [];
-  const unmatched = pots.reduce((sum, pot) => sum + unmatchedPartOf(pot, pots), 0);
+  const paidOut = view.result === null ? view.potTotal : potPayout(view.result).total;
+  const winners = new Set(view.result === null ? [] : showdownWinners(view.result));
   const highlights = {
     ...(highlightedCards === undefined ? {} : { highlightedCards }),
     ...(highlightLabel === undefined ? {} : { highlightLabel }),
@@ -473,8 +517,7 @@ function ShowdownGlance({
   return (
     <div className="prl-play__showdown">
       <p className="prl-play__showdown-pot">
-        <span className="prl-label">Pot paid out</span>{' '}
-        <strong>{formatChips(view.potTotal - unmatched)}</strong>
+        <span className="prl-label">Pot paid out</span> <strong>{formatChips(paidOut)}</strong>
       </p>
       {view.board.length === 0 ? null : (
         <CardRow
@@ -487,10 +530,8 @@ function ShowdownGlance({
         />
       )}
       {view.result?.showdowns.map(({ seat, holeCards }) => {
-        const player = view.seats.find((entry) => entry.seat === seat);
-        const name = player?.isSelf
-          ? 'You'
-          : (player?.displayName ?? seatNames?.[seat] ?? `Seat ${seat + 1}`);
+        // The ring's rule in words, because colour alone does not say who won.
+        const name = `${seatName(view, seat, seatNames)}${winners.has(seat) ? ' — won' : ''}`;
         return <CardRow key={seat} cards={holeCards} label={name} size="sm" tight {...highlights} />;
       })}
     </div>
@@ -700,6 +741,7 @@ interface CoachSheetProps {
   readonly coachUnavailableReason: string | undefined;
   readonly onRetryCoach: (() => void) | undefined;
   readonly reviewHref: string | undefined;
+  readonly outcome: string | null;
 }
 
 function CoachSheet({
@@ -708,6 +750,7 @@ function CoachSheet({
   coachUnavailableReason,
   onRetryCoach,
   reviewHref,
+  outcome,
 }: CoachSheetProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [dragPx, setDragPx] = useState<number | null>(null);
@@ -868,7 +911,7 @@ function CoachSheet({
 
       <div className="prl-play__coach-body" ref={bodyRef} tabIndex={-1} onBlurCapture={focus.onBlurCapture}>
         {body === 'hand-over' ? (
-          <CoachHandOver reviewHref={reviewHref} />
+          <CoachHandOver reviewHref={reviewHref} outcome={outcome} />
         ) : body === 'report' && report !== null ? (
           <CoachPanel report={report} readingFirst />
         ) : body === 'skeleton' ? (
@@ -973,6 +1016,7 @@ export function TableStage(props: TableStageProps): ReactElement {
         coachUnavailableReason={props.coachUnavailableReason}
         onRetryCoach={props.onRetryCoach}
         reviewHref={props.reviewHref}
+        outcome={handOutcome(view, seatNames)}
       />
     </div>
   );
