@@ -1,8 +1,8 @@
 /**
  * One scenario, with the table view projected here so the engine stays out of the client bundle.
  * Unknown ids and API 404s render `NotFoundBody` here. Status stays 200: the route is dynamic, and
- * `notFound()` returns empty HTML. An unreachable API shows a fixture analysis, or the unavailable
- * screen when the id is a real scenario with no bundled analysis.
+ * `notFound()` returns empty HTML. An unreachable or rate-limited API shows a fixture analysis, or the
+ * unavailable screen when the id is a real scenario with no bundled analysis.
  */
 
 import type { ScenarioListResponse, ScenarioResponse } from '@prl/contracts';
@@ -15,7 +15,12 @@ import { API_PATHS, apiGet, safeFetch } from '../../../lib/api.ts';
 import { labCompareHref } from '../../../lib/lab-compare-link.ts';
 import { difficultyLabel, topicLabel } from '../../../lib/lab-labels.ts';
 import { nextScenarioHref } from '../../../lib/lab-next.ts';
-import { loadLabScenario, type ScenarioLoad, scenarioPageFor } from '../../../lib/lab-scenario-titles.ts';
+import {
+  type FallbackCause,
+  loadLabScenario,
+  type ScenarioLoad,
+  scenarioPageFor,
+} from '../../../lib/lab-scenario-titles.ts';
 import { scenarioSeatName, scenarioToPlayerView } from '../../../lib/scenario-view.ts';
 import { NotFoundBody } from '../../not-found.tsx';
 import '../../../styles/page.css';
@@ -62,11 +67,13 @@ function ScenarioUnavailable({
   detail,
   title,
   question,
+  cause,
 }: {
   readonly scenarioId: string;
   readonly detail: string;
   readonly title: string;
   readonly question: string;
+  readonly cause: FallbackCause;
 }): ReactElement {
   return (
     <div className="prl-container prl-lab-page">
@@ -78,10 +85,14 @@ function ScenarioUnavailable({
         </p>
         <h1 className="prl-display-2 prl-page-head__title">{title}</h1>
         <p className="prl-page-head__standfirst">
-          This scenario could not be loaded, and it is not one of the six that ship with the app with an
-          analysis already worked out — so there is no analysis here to show. The scenario exists: its title
-          above comes from the copy that ships with the app. What is missing is the analysis, which this page
-          could not load. Try again in a moment.
+          {cause === 'busy'
+            ? 'The service answered, and asked for a moment before the next request, so this ' +
+              'scenario’s analysis was not loaded. The scenario exists: its title above comes from the ' +
+              'copy that ships with the app. The page can be reloaded in about a minute.'
+            : 'This scenario could not be loaded, and it is not one of the six that ship with the app ' +
+              'with an analysis already worked out — so there is no analysis here to show. The scenario ' +
+              'exists: its title above comes from the copy that ships with the app. What is missing is ' +
+              'the analysis, which this page could not load. Try again in a moment.'}
         </p>
       </header>
 
@@ -131,6 +142,7 @@ export default async function ScenarioPage({
         detail={choice.detail}
         title={choice.metadata.title}
         question={choice.metadata.description}
+        cause={choice.cause}
       />
     );
   }
@@ -166,6 +178,10 @@ export default async function ScenarioPage({
           <span className="prl-label prl-label--accent">Bundled copy</span> This scenario could not be loaded
           live, so this is the copy that ships with the app. Its analysis was worked out by the same maths,
           ahead of time rather than for you just now, so the figures are the same ones the live Lab shows.
+          {choice.cause === 'busy'
+            ? ' The service asked for a moment before the next request, so the live page can be ' +
+              'reloaded in about a minute.'
+            : null}
         </p>
       ) : null}
 

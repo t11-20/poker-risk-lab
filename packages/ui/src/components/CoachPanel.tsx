@@ -621,7 +621,13 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
           size="md"
           tone={evTone(candidate.ev)}
           countUp
-          note={`${formatSignedUnits(candidate.ev, { decimals: 1 })} compared with folding, and ${formatUnits(candidate.cost)} to take it.`}
+          {...(candidate.action === 'fold'
+            ? {}
+            : {
+                note:
+                  `${formatSignedUnits(candidate.ev, { decimals: 1 })} compared with folding, and ` +
+                  `${formatUnits(candidate.cost)} to take it.`,
+              })}
         />
       )}
 

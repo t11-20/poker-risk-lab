@@ -104,9 +104,10 @@ export function LessonRead(props: LessonReadProps): ReactElement {
               Read
             </Chip>
           ) : (
+            // Secondary, so "Next" stays the one primary action at the end of a lesson.
             <Button
               ref={buttonRef}
-              variant="primary"
+              variant="secondary"
               className="prl-learn-titled-btn"
               onClick={() => {
                 if (!working) setPress({ lessonId });

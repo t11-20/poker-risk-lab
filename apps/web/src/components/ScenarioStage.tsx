@@ -32,6 +32,7 @@ import {
   CoachPanel,
   formatSignedUnits,
   formatUnits,
+  HandGlance,
   type LegalAction,
   Panel,
   type PlayerView,
@@ -337,6 +338,9 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
   }, [committed, scenario.id]);
 
   const hero = view.seats.find((seat) => seat.isSelf);
+  const hole = hero?.holeCards ?? null;
+  // The hero's plate is the felt's last row, which can sit under the fold while the buttons show.
+  const glance = hole === null ? undefined : <HandGlance hole={hole} board={view.board} />;
   const judgement =
     committed === null
       ? null
@@ -365,59 +369,63 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
         </div>
       </Panel>
 
-      {/* 2. The situation. The question and title are already the page's standfirst and heading. */}
-      <Panel title="The situation" eyebrow="Scenario" index={2} headingLevel={2}>
-        <p className="prl-note">{scenario.facingAction}</p>
-        <PokerTable view={view} seatNames={seatNames} title={`The table, ${scenario.street}`} />
-        <p className="prl-note">
-          This table is read-only and the cards are fixed: a scenario is a stated situation, not a dealt hand,
-          so there is no deck behind it and nothing to prove about one.
-        </p>
-      </Panel>
+      {/* 2 and 3 share a block, so a wide stage can set the decision beside the table it prices. */}
+      <div className="prl-stage__spot">
+        {/* 2. The situation. The question and title are already the page's standfirst and heading. */}
+        <Panel title="The situation" eyebrow="Scenario" index={2} headingLevel={2}>
+          <p className="prl-note">{scenario.facingAction}</p>
+          <PokerTable view={view} seatNames={seatNames} title={`The table, ${scenario.street}`} />
+          <p className="prl-note">
+            This table is read-only and the cards are fixed: a scenario is a stated situation, not a dealt
+            hand, so there is no deck behind it and nothing to prove about one.
+          </p>
+        </Panel>
 
-      {/* 3. The decision. */}
-      <Panel title="Your decision" eyebrow="Decide" index={3} headingLevel={2} id={decisionId}>
-        {committed === null ? (
-          <>
-            <p className="prl-prose">
-              {scenario.question} Choose before you read the analysis: nothing is scored, and deciding first
-              is what lets the analysis tell you something about your own reasoning. Once this browser has a
-              guest session, a scenario you decide is marked as attempted on your record; there is no mark,
-              total or streak.
-            </p>
-            <ActionBar
-              legalActions={legalActions}
-              onAct={(action) => setCommitted(toCommitted(action))}
-              pot={view.potTotal}
-              toCall={view.amountToCall}
-              committedThisStreet={hero?.committedThisStreet ?? 0}
-              idleText="This scenario offers no decision to make. That is a fault in the scenario, not something you did."
-            />
-          </>
-        ) : (
-          <div className="prl-stage__chosen">
-            <p className="prl-stage__chosen-line">
-              <span className="prl-label">You chose</span>
-              <span className="prl-stage__chosen-action">
-                {ACTION_WORD[committed.action]}
-                {committed.to === null ? '' : ` to ${formatUnits(committed.to)}`}
-              </span>
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                choseAgain.current = true;
-                setCommitted(null);
-                // The next commit renders once before its effect resets this, showing the last verdict.
-                setServer({ state: 'pending' });
-              }}
-            >
-              Choose again and compare the other line
-            </Button>
-          </div>
-        )}
-      </Panel>
+        {/* 3. The decision. */}
+        <Panel title="Your decision" eyebrow="Decide" index={3} headingLevel={2} id={decisionId}>
+          {committed === null ? (
+            <>
+              <p className="prl-prose">
+                {scenario.question} Choose before you read the analysis: nothing is scored, and deciding first
+                is what lets the analysis tell you something about your own reasoning. Once this browser has a
+                guest session, a scenario you decide is marked as attempted on your record; there is no mark,
+                total or streak.
+              </p>
+              <ActionBar
+                legalActions={legalActions}
+                onAct={(action) => setCommitted(toCommitted(action))}
+                pot={view.potTotal}
+                toCall={view.amountToCall}
+                committedThisStreet={hero?.committedThisStreet ?? 0}
+                context={glance}
+                idleText="This scenario offers no decision to make. That is a fault in the scenario, not something you did."
+              />
+            </>
+          ) : (
+            <div className="prl-stage__chosen">
+              <p className="prl-stage__chosen-line">
+                <span className="prl-label">You chose</span>
+                <span className="prl-stage__chosen-action">
+                  {ACTION_WORD[committed.action]}
+                  {committed.to === null ? '' : ` to ${formatUnits(committed.to)}`}
+                </span>
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  choseAgain.current = true;
+                  setCommitted(null);
+                  // The next commit renders once before its effect resets this, showing the last verdict.
+                  setServer({ state: 'pending' });
+                }}
+              >
+                Choose again and compare the other line
+              </Button>
+            </div>
+          )}
+        </Panel>
+      </div>
 
       {/* 4. The reveal. */}
       {committed === null || judgement === null ? null : (
@@ -462,7 +470,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           {/* After the verdict, so the decision is judged first, and before the reasoning. */}
           <FoldEquityControl report={analysis} />
 
-          <Panel title="The reasoning" eyebrow="Why" index={6} headingLevel={2}>
+          <Panel title="The reasoning" eyebrow="Why" index={6} className="prl-stage__half" headingLevel={2}>
             {scenario.reasoning.split('\n\n').map((paragraph) => (
               <p className="prl-prose" key={paragraph.slice(0, 48)}>
                 <CardText text={paragraph} />
@@ -470,7 +478,13 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             ))}
           </Panel>
 
-          <Panel title="Ways this spot is commonly misread" eyebrow="Mistakes" index={7} headingLevel={2}>
+          <Panel
+            title="Ways this spot is commonly misread"
+            eyebrow="Mistakes"
+            index={7}
+            className="prl-stage__half"
+            headingLevel={2}
+          >
             <ul className="prl-stage__mistakes">
               {scenario.commonMistakes.map((mistake) => (
                 <li key={mistake.slice(0, 48)}>{mistake}</li>

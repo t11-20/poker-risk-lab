@@ -54,7 +54,7 @@ describe('the analysis under the replay', () => {
 
   it('lets a short section keep its own height (REGRESSION)', () => {
     // "Outs" held two lines and stretched to 400px beside "Stack context".
-    assert.equal(value(css, '.prl-replay .prl-coach__grid', 'align-items'), 'start');
+    assert.equal(value(components, '.prl-coach__grid', 'align-items'), 'start');
   });
 });
 

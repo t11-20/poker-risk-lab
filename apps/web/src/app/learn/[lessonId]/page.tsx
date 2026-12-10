@@ -229,7 +229,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
             <Link className="prl-btn prl-btn--secondary prl-btn--md" href={LEARN_PATH}>
               Back to the curriculum
             </Link>
-            <Link className="prl-btn prl-btn--ghost prl-btn--md" href={GLOSSARY_PATH}>
+            <Link className="prl-learn-lesson__foot-link" href={GLOSSARY_PATH}>
               Open the glossary
             </Link>
           </div>

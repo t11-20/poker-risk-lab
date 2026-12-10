@@ -293,16 +293,15 @@
   color: var(--prl-text);
 }
 
-/** The current page also gets semibold weight, so the state survives without colour (WCAG 1.4.1). */
-.prl-nav--pill .prl-nav__link[aria-current="page"] {
-  background-color: var(--prl-accent-fill);
-  color: var(--prl-text-on-accent);
-  font-weight: var(--prl-weight-semibold);
-}
-
+/**
+ * A neutral fill, so Play stays the header's only accent pill. Semibold weight keeps the state without
+ * colour (WCAG 1.4.1).
+ */
+.prl-nav--pill .prl-nav__link[aria-current="page"],
 .prl-nav--pill .prl-nav__link[aria-current="page"]:hover {
-  background-color: var(--prl-accent-fill);
-  color: var(--prl-text-on-accent);
+  background-color: var(--prl-surface-active);
+  color: var(--prl-text);
+  font-weight: var(--prl-weight-semibold);
 }
 
 /** The figure comes from the API, with no hard-coded fallback. `:empty` hides it until it arrives. */
@@ -319,12 +318,6 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--prl-tracking-label-sm);
   line-height: var(--prl-leading-body);
-}
-
-/** On the accent fill the inverse would vanish; the pairing that survives is the page ground. */
-.prl-nav--pill .prl-nav__link[aria-current="page"] .prl-nav__count {
-  background-color: var(--prl-surface-page);
-  color: var(--prl-text);
 }
 
 .prl-nav__count:empty {
@@ -441,11 +434,6 @@
 .prl-nav--pill .prl-nav__link:focus-visible {
   /* Inside the pill's padding, so the ring cannot be cut by the parent's rounded corner. */
   outline-offset: calc(-1 * var(--prl-focus-offset));
-}
-
-/** The inset ring on the accent fill measured 1.53:1 light and 1.36:1 dark, so it uses the label ink. */
-.prl-nav--pill .prl-nav__link[aria-current="page"]:focus-visible {
-  outline-color: var(--prl-text-on-accent);
 }
 
 /**

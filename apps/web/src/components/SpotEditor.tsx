@@ -111,6 +111,8 @@ function TextField(props: {
   readonly onChange: (value: string) => void;
   readonly error: string | undefined;
   readonly hint?: string;
+  /** A hint printed once for several fields, such as every opponent's Stack. */
+  readonly describedBy?: string;
   readonly numeric?: boolean;
   readonly suffix?: string;
   readonly disabled?: boolean;
@@ -123,13 +125,18 @@ function TextField(props: {
     onChange,
     error,
     hint,
+    describedBy,
     numeric = false,
     suffix,
     disabled = false,
     wide = false,
   } = props;
   const id = useId();
-  const described = [hint === undefined ? null : `${id}-hint`, error === undefined ? null : `${id}-error`]
+  const described = [
+    hint === undefined ? null : `${id}-hint`,
+    describedBy ?? null,
+    error === undefined ? null : `${id}-error`,
+  ]
     .filter((part) => part !== null)
     .join(' ');
   return (
@@ -208,6 +215,35 @@ function seatLegend(opponent: OpponentDraft, index: number): string {
   return opponent.name.trim() === '' ? `Opponent ${index + 1}` : opponent.name.trim();
 }
 
+/** The ids of the opponent help printed once above every seat, which each seat's fields point at. */
+interface OpponentHelpIds {
+  readonly stack: string;
+  readonly bet: string;
+  readonly notModelled: string;
+}
+
+/** Once for every seat: five opponents repeated it five times, about 470px a seat at 1440. */
+function OpponentHelp({ ids }: { readonly ids: OpponentHelpIds }): ReactElement {
+  return (
+    <div className="prl-spot-editor__opponent-help">
+      <p className="prl-field__hint">
+        <strong>Stack</strong> <span id={ids.stack}>What they had when this street's betting began.</span>
+      </p>
+      <p className="prl-field__hint">
+        <strong>Bet</strong>{' '}
+        <span id={ids.bet}>Their chips in on this street. The largest bet is the one you face.</span>
+      </p>
+      <p className="prl-field__hint">
+        <strong>Not modelled</strong>{' '}
+        <span id={ids.notModelled}>
+          Still in the hand, but the analysis does not model their cards: it compares your hand with the
+          opponents that have a range or cards.
+        </span>
+      </p>
+    </div>
+  );
+}
+
 function OpponentFields(props: {
   readonly opponent: OpponentDraft;
   readonly index: number;
@@ -215,10 +251,11 @@ function OpponentFields(props: {
   readonly errors: FieldErrors;
   /** The table-level error's id while it is shown: the hand choices are what a reader changes to fix it. */
   readonly tableErrorId: string | undefined;
+  readonly help: OpponentHelpIds;
   readonly onChange: (change: Partial<Omit<OpponentDraft, 'key'>>, field: OpponentField | null) => void;
   readonly onRemove: () => void;
 }): ReactElement {
-  const { opponent, index, removable, errors, tableErrorId, onChange, onRemove } = props;
+  const { opponent, index, removable, errors, tableErrorId, help, onChange, onRemove } = props;
   const key = (field: OpponentField): FieldKey => opponentField(opponent.key, field);
   const legend = seatLegend(opponent, index);
   const err = (field: Parameters<typeof opponentField>[1]): string | undefined =>
@@ -238,7 +275,7 @@ function OpponentFields(props: {
         <TextField
           label="Stack"
           field={key('stack')}
-          hint="What they had when this street's betting began."
+          describedBy={help.stack}
           numeric
           value={opponent.stack}
           onChange={(stack) => onChange({ stack }, 'stack')}
@@ -247,7 +284,7 @@ function OpponentFields(props: {
         <TextField
           label="Bet"
           field={key('bet')}
-          hint="Their chips in on this street. The largest bet is the one you face."
+          describedBy={help.bet}
           numeric
           value={opponent.bet}
           onChange={(bet) => onChange({ bet }, 'bet')}
@@ -264,7 +301,11 @@ function OpponentFields(props: {
               name={`hand-${opponent.key}`}
               value={choice.kind}
               checked={opponent.handKind === choice.kind}
-              aria-describedby={tableErrorId}
+              aria-describedby={
+                [choice.kind === 'none' ? help.notModelled : null, tableErrorId ?? null]
+                  .filter((part) => part !== null)
+                  .join(' ') || undefined
+              }
               onChange={() => onChange({ handKind: choice.kind }, null)}
             />
             {choice.label}
@@ -299,7 +340,7 @@ function HandField(props: {
   readonly field: FieldKey;
   readonly error: string | undefined;
   readonly onChange: (change: Partial<Omit<OpponentDraft, 'key'>>) => void;
-}): ReactElement {
+}): ReactElement | null {
   const { opponent, legend, field, error, onChange } = props;
   if (opponent.handKind === 'range') {
     return (
@@ -316,12 +357,7 @@ function HandField(props: {
   if (opponent.handKind === 'cards') {
     return <p className="prl-note">Pick their two cards in the Cards panel, under {legend}&rsquo;s hand.</p>;
   }
-  return (
-    <p className="prl-note">
-      Still in the hand, but the analysis does not model their cards: it compares your hand with the opponents
-      that have a range or cards.
-    </p>
-  );
+  return null;
 }
 
 interface BarRefs {
@@ -693,6 +729,12 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const rescue = useFocusRescue();
   const cardsErrorId = useId();
   const opponentsErrorId = useId();
+  const helpId = useId();
+  const opponentHelp: OpponentHelpIds = {
+    stack: `${helpId}-stack`,
+    bet: `${helpId}-bet`,
+    notModelled: `${helpId}-none`,
+  };
   // No request, so Save and Duplicate work offline. `null` state, because Next passes a state carrying
   // `__NA` straight through, and its router then writes the old query back on its next history write.
   const showSpotUrl = (id: string): void =>
@@ -1037,6 +1079,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
               <PotPanel draft={draft} err={err} change={change} />
 
               <Panel title="Opponents" headingLevel={2}>
+                <OpponentHelp ids={opponentHelp} />
                 <ol className="prl-spot-editor__opponents">
                   {draft.opponents.map((opponent, index) => (
                     <li key={opponent.key}>
@@ -1046,6 +1089,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
                         removable={draft.opponents.length > 1}
                         errors={shown}
                         tableErrorId={err('opponents') === undefined ? undefined : opponentsErrorId}
+                        help={opponentHelp}
                         onChange={(edit, field) =>
                           change(
                             updateOpponent(draft, opponent.key, edit),

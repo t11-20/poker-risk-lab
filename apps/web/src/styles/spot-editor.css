@@ -190,6 +190,17 @@
   font-weight: var(--prl-weight-medium);
 }
 
+.prl-spot-editor__opponent-help {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-3);
+  margin-block-end: var(--prl-space-6);
+}
+
+.prl-spot-editor__opponent-help > .prl-field__hint {
+  margin: 0;
+}
+
 .prl-spot-editor__opponents {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
