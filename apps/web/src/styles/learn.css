@@ -543,7 +543,7 @@
 
 /**
  * `position: relative` makes the paragraph the containing block for a glossary popover, so the
- * popover spans the column and is not clipped. See `GlossaryTerm.tsx`.
+ * popover opens under its own line and is not clipped. See `GlossaryTerm.tsx`.
  */
 /* `--prl-leading-prose`, the only use in the app. A lesson is long-form reading, and the body token
    is 1.5 for everything else. */
@@ -790,7 +790,7 @@
   background-color: var(--prl-surface-panel);
 }
 
-/* 12px, so the sentence under the code no longer runs into it. */
+/* 12px, so the sentence under the code does not run into it. */
 .prl-learn-calc .prl-formula__explanation {
   margin-block-start: var(--prl-space-3);
 }

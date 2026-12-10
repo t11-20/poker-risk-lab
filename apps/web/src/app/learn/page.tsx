@@ -162,7 +162,7 @@ export default async function LearnPage(): Promise<ReactElement> {
           </p>
         </Panel>
       ) : (
-        // The one pointer to where to start: the onboarding and the lesson's card no longer repeat it.
+        // The one pointer to where to start, so the onboarding and the lesson's card do not repeat it.
         <Panel
           className="prl-learn-start"
           eyebrow={curriculum.completionKnown ? 'Start here' : 'Where the syllabus starts'}
