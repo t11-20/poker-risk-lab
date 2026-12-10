@@ -54,6 +54,45 @@ describe('toActText', () => {
     assert.match(html, /<p class="prl-seat__name">Quartile<\/p>/u);
     assert.doesNotMatch(html, /<li class="prl-badge">(BTN|SB|BB|UTG|HJ|CO) to act<\/li>/u);
   });
+
+  /** A live table names plates from the seat or the roster; `seatNames` is a decoy those paths ignore. */
+  async function liveBadge(props: { roster?: unknown; displayName?: string }): Promise<string> {
+    const PokerTable = await loadComponent<Record<string, unknown>>('components/PokerTable', 'PokerTable');
+    const { state } = deal({ stacks: [1000, 1000, 1000], config: { smallBlind: 5, bigBlind: 10 } });
+    const dealt = redactFor(state, { viewerSeat: 1 }) as unknown as PlayerView;
+    const view = {
+      ...dealt,
+      seats: dealt.seats.map((seat) =>
+        seat.seat === 0 && props.displayName !== undefined
+          ? { ...seat, displayName: props.displayName }
+          : seat,
+      ),
+    };
+    const html = renderToStaticMarkup(
+      createElement(PokerTable, { view, seatNames: { 0: 'Decoy' }, roster: props.roster }),
+    );
+    return /<li class="prl-badge">([^<]*) to act<\/li>/u.exec(html)?.[1] ?? '';
+  }
+
+  it("names the seat to act from the seat's own display name, as its plate does (REGRESSION)", async () => {
+    assert.equal(await liveBadge({ displayName: 'Quartile' }), 'Quartile');
+  });
+
+  it('names the seat to act from the roster, as its plate does (REGRESSION)', async () => {
+    const member = (seat: number, displayName: string) => ({
+      userId: `p${seat}`,
+      displayName,
+      seat,
+      stack: 1000,
+      isBot: true,
+      botProfile: null,
+      botDifficulty: null,
+      connected: true,
+      owesBlind: false,
+    });
+    const room = { maxSeats: 3, members: [member(0, 'Ledger'), member(1, 'Reader'), member(2, 'Third')] };
+    assert.equal(await liveBadge({ roster: { room, viewerId: 'p1' } }), 'Ledger');
+  });
 });
 
 describe('a recorded table', () => {
