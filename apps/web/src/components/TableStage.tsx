@@ -540,18 +540,6 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
     );
   }, [offeringDeal, focus]);
 
-  /**
-   * After a decision the caret waits on the idle line, which unmounts when the next turn arrives. The first
-   * control takes it without a scroll, so a reader who scrolled away is not pulled back by it.
-   */
-  useEffect(() => {
-    if (turnAnnouncement === '') return;
-    focus.rescue(
-      band.current?.querySelector<HTMLElement>('.prl-sizer button') ??
-        band.current?.querySelector<HTMLElement>('.prl-action-bar__actions button'),
-    );
-  }, [turnAnnouncement, focus]);
-
   const setBand = (node: HTMLDivElement | null): void => {
     band.current = node;
     if (decisionRef !== undefined) decisionRef.current = node;

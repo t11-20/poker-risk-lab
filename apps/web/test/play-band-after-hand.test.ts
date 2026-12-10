@@ -67,21 +67,6 @@ const rescuesFocus = (source: string): boolean =>
   /querySelector<HTMLElement>\('\.prl-action-bar__idle'\)/u.test(source) &&
   /focus\.rescue\(\s*band\.current\?\.querySelector/u.test(source);
 
-/**
- * After a decision the caret waits on the idle line, which unmounts when the next turn arrives, and it fell
- * to <body> (390x844, live and on main). The follow no longer pulls a reader who scrolled away back down.
- */
-const rescuesOnTurn = (source: string): boolean =>
-  /useEffect\(\(\) => \{\s*if \(turnAnnouncement === ''\) return;\s*focus\.rescue\(\s*band\.current\?\.querySelector<HTMLElement>\('\.prl-sizer button'\) \?\?\s*band\.current\?\.querySelector<HTMLElement>\('\.prl-action-bar__actions button'\),?\s*\);\s*\}, \[turnAnnouncement, focus\]\);/u.test(
-    source,
-  );
-
-describe('the caret parked on the idle line moves to the controls when the turn arrives', () => {
-  it('goes to the first control, through the rescue, which never scrolls', () => {
-    assert.ok(rescuesOnTurn(stage()), 'a new turn leaves the caret on <body>');
-  });
-});
-
 describe('"Deal the next hand" is in the band once the hand is complete', () => {
   it('is drawn by the band, with the card’s action and disabled state', () => {
     assert.ok(bandDeals(stage()), 'DecisionBand does not draw the deal once the hand is complete');
@@ -141,13 +126,6 @@ describe('the glance above the sizer carries the clock and the latest action', (
 });
 
 describe('NEGATIVE CONTROLS: each predicate fails the code it replaced', () => {
-  it('the band before, which left the caret on <body> at a new turn', () => {
-    const old = `  useEffect(() => {
-    if (submission !== null) focus.rescue(acknowledgementRef.current);
-  }, [submission, focus]);`;
-    assert.equal(rescuesOnTurn(old), false);
-  });
-
   it('the band before, which drew no deal', () => {
     const old = `function DecisionBand(props: DecisionBandProps): ReactElement {
   const pending = submission !== null && SUBMISSION_IN_FLIGHT.has(submission.status);
