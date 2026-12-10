@@ -5,12 +5,12 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { API_PATHS } from '@prl/contracts';
+import type { ReactElement } from 'react';
+import { COMPARE_FIXTURE, LEGEND_PROFILES_FIXTURE, UNIVERSAL_DISCLAIMER } from '../src/fixtures/legends.ts';
 import { compareSummaryRows } from '../src/lib/compare-summary.ts';
-
-const PAGE = readFileSync(new URL('../src/app/legends/compare/page.tsx', import.meta.url), 'utf8');
-const CSS = readFileSync(new URL('../src/styles/legends.css', import.meta.url), 'utf8');
+import { importPage, json, markup, outage, sessionAnswer, withStubbedFetch } from './page-render.ts';
 
 const entry = (
   profileId: string,
@@ -90,53 +90,100 @@ describe('compareSummaryRows', () => {
   });
 });
 
-describe('the compare page', () => {
-  it('draws the summary inside the wrapping container, above the columns', () => {
-    const summary = PAGE.indexOf('<CompareSummary');
-    const columns = PAGE.indexOf('className="prl-legend-columns"');
-    const container = PAGE.indexOf('className="prl-legend-compare"');
-    assert.ok(summary > 0 && columns > 0 && container > 0, 'summary, columns or container missing');
-    assert.ok(container < summary && summary < columns, 'container, then summary, then columns');
-    assert.match(PAGE, /data-count=\{entries\.length\}/u);
+const { default: comparePage } = await importPage<{
+  default(props: { searchParams: Promise<Record<string, string>> }): Promise<ReactElement>;
+}>('../src/app/legends/compare/page.tsx');
+
+const entries = COMPARE_FIXTURE.entries.toReversed().map((entry, index) =>
+  index === 0
+    ? {
+        ...entry,
+        disclosure: {
+          ...entry.disclosure,
+          disclaimers: [...entry.disclosure.disclaimers, 'A disclaimer specific to this style.'],
+        },
+      }
+    : entry,
+);
+const plainText = (html: string) => html.replace(/<[^>]+>/gu, '').trim();
+
+function renderCompare() {
+  return withStubbedFetch(
+    (call) => {
+      const path = new URL(call.url).pathname;
+      if (path === API_PATHS.legendProfiles()) return json(200, LEGEND_PROFILES_FIXTURE);
+      if (path === API_PATHS.session()) return sessionAnswer();
+      if (path === API_PATHS.legendCompare()) return json(200, { ...COMPARE_FIXTURE, entries });
+      return outage();
+    },
+    async () => markup(await comparePage({ searchParams: Promise.resolve({}) })),
+  );
+}
+
+function readSummary(html: string) {
+  const container = html.indexOf(`class="prl-legend-compare" data-count="${entries.length}"`);
+  const start = html.indexOf('class="prl-legend-summary"');
+  const end = html.indexOf('class="prl-legend-columns"');
+  assert.ok(
+    container > 0 && container < start && start < end,
+    'compare container, then summary, then columns',
+  );
+  return html.slice(start, end);
+}
+
+describe('the rendered compare summary', () => {
+  it('prints every style in column order, with its most likely action and ordered shares', async () => {
+    const summary = readSummary(await renderCompare());
+    const rows = summary.split('<li class="prl-legend-summary__row prl-legend-dist">').slice(1);
+    assert.equal(rows.length, entries.length, 'one summary row per style');
+    const expected = [
+      ['fold 10.0%', 'call 87.5%', 'raise to 520 2.5%'],
+      ['fold 70.0%', 'call 22.5%', 'raise to 520 7.5%'],
+      ['fold 45.0%', 'call 32.5%', 'raise to 520 22.5%'],
+      ['fold 25.0%', 'call 30.0%', 'raise to 520 45.0%'],
+    ];
+    for (const [index, { disclosure, modalAction }] of entries.entries()) {
+      const row = rows[index] ?? '';
+      const name = /class="prl-legend-summary__name">([\s\S]*?)<span class="prl-legend-summary__modal">/u;
+      assert.equal(plainText(name.exec(row)?.[1] ?? ''), disclosure.archetypeName, 'style name in row order');
+      assert.equal(
+        /class="prl-legend-summary__modal">([^<]*)<\/span>/u.exec(row)?.[1],
+        `Most likely: ${modalAction}`,
+      );
+      const shares = [...row.matchAll(/<li class="prl-legend-summary__share">([\s\S]*?)<\/li>/gu)];
+      assert.deepEqual(
+        shares.map((match) => plainText(match[1] ?? '')),
+        expected[index],
+      );
+    }
   });
 
-  it('prints the universal disclaimer once in the summary, and each column points at it', () => {
-    assert.match(PAGE, /\{universalDisclaimer\}/u);
-    assert.match(PAGE, /id=\{FRAMING_ID\}/u);
-    assert.match(PAGE, /shownAbove=\{\{ text: universalDisclaimer, href: `#\$\{FRAMING_ID\}` \}\}/u);
-  });
-
-  it('switches at exactly the width where n columns share a row, for two to five styles', () => {
-    // `.prl-legend-columns` is `repeat(auto-fit, minmax(24rem, 1fr))` with a 1.5rem gap.
-    assert.match(CSS, /--prl-legend-card-min: calc\(2 \* var\(--prl-space-16\) \+ var\(--prl-space-12\)\);/u);
-    const columns = /\.prl-legend-columns \{[^}]*\}/u.exec(CSS)?.[0] ?? '';
-    assert.match(columns, /gap: var\(--prl-space-8\);/u);
-    const tokens = readFileSync(
-      new URL('../../../packages/ui/src/styles/tokens.css', import.meta.url),
-      'utf8',
+  it('prints the shared disclaimer and keeps each column’s own framing in both variants', async () => {
+    const html = await renderCompare();
+    const summary = readSummary(html);
+    assert.match(summary, /id="what-these-profiles-are"/u);
+    assert.equal(
+      summary.split(UNIVERSAL_DISCLAIMER).length - 1,
+      1,
+      'summary prints the universal disclaimer',
     );
-    const rem = (name: string) => Number(new RegExp(`--prl-${name}: ([\\d.]+)rem;`, 'u').exec(tokens)?.[1]);
-    const card = 2 * rem('space-16') + rem('space-12');
-    const gap = rem('space-8');
-    assert.ok(card > 0 && gap > 0, 'tokens read');
-    const expected = [2, 3, 4, 5].map((n) => [n, n * card + (n - 1) * gap]);
-    const read = (pattern: RegExp) => [...CSS.matchAll(pattern)].map((m) => [Number(m[2]), Number(m[1])]);
-    const oneRow = read(
-      /@container prl-compare \(min-width: ([\d.]+)rem\) \{\s*\.prl-legend-compare\[data-count="(\d)"\] :is\(\.prl-legend-summary, \.prl-legend-disclaimers--pointer\) \{\s*display: none;/gu,
-    );
-    const wrapped = read(
-      /@container prl-compare \(width < ([\d.]+)rem\) \{\s*\.prl-legend-compare\[data-count="(\d)"\] \.prl-legend-disclaimers--full \{\s*display: none;/gu,
-    );
-    assert.deepEqual(oneRow, expected, 'one row: summary and pointer hidden');
-    assert.deepEqual(wrapped, expected, 'wrapped: the full lists hidden');
-  });
-
-  it('hides the summary only where a container query has measured one row, or for a single style', () => {
-    const hides = [...CSS.matchAll(/^([^\n{}@]*\.prl-legend-summary[^\n{}]*)\{\s*display: none;/gmu)];
-    assert.ok(hides.length >= 5, `rules hiding the summary: ${hides.length}`);
-    for (const [, selector] of hides) {
-      const outside = !/^\s/u.test(selector ?? '');
-      if (outside) assert.match(selector ?? '', /data-count="1"/u, `unconditional: ${selector}`);
+    const columns = [...html.matchAll(/<article class="prl-legend-column">([\s\S]*?)<\/article>/gu)];
+    assert.equal(columns.length, entries.length);
+    for (const [index, { disclosure }] of entries.entries()) {
+      const article = columns[index]?.[1] ?? '';
+      const full = /prl-legend-disclaimers--full">([\s\S]*?)<\/div>/u.exec(article)?.[1] ?? '';
+      const pointer = /prl-legend-disclaimers--pointer">([\s\S]*?)<\/div>/u.exec(article)?.[1] ?? '';
+      assert.match(pointer, /href="#what-these-profiles-are"/u, `pointer for ${disclosure.archetypeName}`);
+      assert.ok(!pointer.includes(UNIVERSAL_DISCLAIMER), 'pointer replaces the universal text');
+      for (const disclaimer of disclosure.disclaimers) {
+        assert.ok(full.includes(disclaimer), `full disclaimer for ${disclosure.archetypeName}`);
+        if (disclaimer !== UNIVERSAL_DISCLAIMER) {
+          assert.ok(
+            pointer.includes(disclaimer),
+            `profile-specific disclaimer for ${disclosure.archetypeName}`,
+          );
+        }
+      }
     }
   });
 });

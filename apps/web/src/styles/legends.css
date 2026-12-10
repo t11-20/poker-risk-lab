@@ -1248,7 +1248,7 @@
 
 .prl-legend-columns {
   display: grid;
-  gap: var(--prl-space-8);
+  gap: var(--prl-legend-column-gap);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-legend-card-min)), 1fr));
 }
 
@@ -1279,66 +1279,55 @@
   align-self: end;
 }
 
-/**
- * Stacked, the bars were 1,240 to 1,740px apart, so the summary shows whenever the columns wrap.
- * Each threshold is n x 24rem + (n - 1) x 1.5rem, where `.prl-legend-columns` first fits n in a row.
- * Without a matching rule the summary, the pointer and the full list all show, never less framing.
- */
+/* A size query can't read custom properties, so 1em on this container is the width of one full row.
+   Reset the content's font size so the grid's card minimum and gap size the query alone. */
 .prl-legend-compare {
+  --prl-legend-column-count: 1;
+  --prl-legend-column-gap: var(--prl-space-8);
   container: prl-compare / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-8);
+  font-size: calc(
+    var(--prl-legend-column-count) *
+    var(--prl-legend-card-min) +
+    (var(--prl-legend-column-count) - 1) *
+    var(--prl-legend-column-gap)
+  );
+}
+
+.prl-legend-compare > * {
+  font-size: var(--prl-type-body);
+}
+
+.prl-legend-compare[data-count="2"] {
+  --prl-legend-column-count: 2;
+}
+
+.prl-legend-compare[data-count="3"] {
+  --prl-legend-column-count: 3;
+}
+
+.prl-legend-compare[data-count="4"] {
+  --prl-legend-column-count: 4;
+}
+
+.prl-legend-compare[data-count="5"] {
+  --prl-legend-column-count: 5;
 }
 
 .prl-legend-compare[data-count="1"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
   display: none;
 }
 
-@container prl-compare (min-width: 49.5rem) {
-  .prl-legend-compare[data-count="2"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
+@container prl-compare (width >= 1em) {
+  .prl-legend-compare :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
     display: none;
   }
 }
 
-@container prl-compare (min-width: 75rem) {
-  .prl-legend-compare[data-count="3"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
-    display: none;
-  }
-}
-
-@container prl-compare (min-width: 100.5rem) {
-  .prl-legend-compare[data-count="4"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
-    display: none;
-  }
-}
-
-@container prl-compare (min-width: 126rem) {
-  .prl-legend-compare[data-count="5"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
-    display: none;
-  }
-}
-
-@container prl-compare (width < 49.5rem) {
-  .prl-legend-compare[data-count="2"] .prl-legend-disclaimers--full {
-    display: none;
-  }
-}
-
-@container prl-compare (width < 75rem) {
-  .prl-legend-compare[data-count="3"] .prl-legend-disclaimers--full {
-    display: none;
-  }
-}
-
-@container prl-compare (width < 100.5rem) {
-  .prl-legend-compare[data-count="4"] .prl-legend-disclaimers--full {
-    display: none;
-  }
-}
-
-@container prl-compare (width < 126rem) {
-  .prl-legend-compare[data-count="5"] .prl-legend-disclaimers--full {
+@container prl-compare (width < 1em) {
+  .prl-legend-compare:not([data-count="1"]) .prl-legend-disclaimers--full {
     display: none;
   }
 }

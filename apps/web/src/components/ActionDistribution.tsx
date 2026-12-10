@@ -50,7 +50,7 @@ const UNKNOWN_SERIES = 'd';
 
 const SUM_TOLERANCE = 0.005;
 
-const SHARE_DECIMALS = 1;
+export const SHARE_DECIMALS = 1;
 
 function verbOf(action: string): string {
   return action.trim().toLowerCase().split(' ')[0] ?? '';

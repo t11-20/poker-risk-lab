@@ -30,6 +30,7 @@ import {
   ActionShareBar,
   ActionSwatch,
   repeatedVerbs,
+  SHARE_DECIMALS,
 } from '@/components/ActionDistribution.tsx';
 import { ArchetypeName } from '@/components/ArchetypeName.tsx';
 import { CompareChoiceLimit } from '@/components/CompareChoiceLimit.tsx';
@@ -513,7 +514,8 @@ function CompareSummary({
                     <ActionSwatch action={share.action} repeat={repeated[index] === true} />
                     {`${share.action} `}
                     <span className="prl-legend-summary__probability">
-                      {formatProbability(share.probability, { decimals: 1 }) ?? NOT_A_PROBABILITY}
+                      {formatProbability(share.probability, { decimals: SHARE_DECIMALS }) ??
+                        NOT_A_PROBABILITY}
                     </span>
                   </li>
                 ))}

@@ -491,15 +491,20 @@ export default async function ProfilePage({
         {learn.data.observed === null || learn.data.observedBasis?.kind !== 'your-play' ? (
           <div className="prl-empty prl-legend-seen">
             <p>
-              Nothing to compare yet. Your own hands are not recorded per style, so the table above, measured
-              against a fixed reference opponent, is the only measurement for now.
+              Nothing to compare yet. Your own hands are not recorded per style
+              {stats.stats === null
+                ? '.'
+                : ', so the table above, measured against a fixed reference opponent, is the only measurement for now.'}
             </p>
             <details className="prl-disclose">
               <summary className="prl-disclose__summary">Why this is empty</summary>
               <div className="prl-disclose__body prl-prose">
                 <p>
-                  This section would measure the style against <em>you</em>, which is a different and more
-                  useful number than the table above. The server cannot produce it today, for three reasons:
+                  This section would measure the style against <em>you</em>
+                  {stats.stats === null
+                    ? ', which is a different and more useful number than a measurement against a fixed reference opponent.'
+                    : ', which is a different and more useful number than the table above.'}
+                  {' The server cannot produce it today, for three reasons:'}
                 </p>
                 <ul>
                   <li>The saved hand rows cannot record which of the twelve styles sat in a seat.</li>

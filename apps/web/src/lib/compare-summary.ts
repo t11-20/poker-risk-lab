@@ -1,7 +1,6 @@
 /**
  * The compare summary's rows. One fixed action order across styles, because each style lists its
  * actions in its own order and rows that disagree on order cannot be read down a column.
- * A leaf module, so `node --test` can load it.
  */
 
 import { mostLikelyAction, type WeightedActionShare } from './action-distribution.ts';

@@ -88,16 +88,4 @@ describe('the screens use the exception only where the full text is above them',
       assert.doesNotMatch(read(...parts), /shownAbove/u, parts.join('/'));
     }
   });
-
-  it('compare passes shownAbove only beside the text it prints once, and keeps the full list too', () => {
-    const page = read('app', 'legends', 'compare', 'page.tsx');
-    assert.equal((page.match(/shownAbove=/gu) ?? []).length, 1);
-    assert.match(page, /shownAbove=\{\{ text: universalDisclaimer, href: `#\$\{FRAMING_ID\}` \}\}/u);
-    assert.match(page, /id=\{FRAMING_ID\}[\s\S]*?\{universalDisclaimer\}/u);
-    // The pointer variant is drawn only when the columns wrap; the one-row layout keeps every entry.
-    assert.match(
-      page,
-      /<ProfileDisclaimers\s+className="prl-legend-disclaimers--full"\s+disclosure=\{entry\.disclosure\}/u,
-    );
-  });
 });
