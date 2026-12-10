@@ -179,7 +179,7 @@ describe('HandReplay takes every terminal string from that frame', () => {
   it('puts each string where the frame says', () => {
     assert.match(source, /step\.decision === null \? frame\.tableWord : step\.decision\.street/u);
     assert.match(source, /if \(actor === null\) return frame\.headline;/u);
-    assert.match(source, /<p className="prl-replay__caption">\{frame\.caption\}<\/p>/u);
+    assert.match(source, /caption=\{step\.decision === null \? frame\.caption : null\}/u);
     assert.match(source, /<Panel title=\{frame\.resultTitle\} eyebrow="Result"/u);
     assert.equal(
       [...source.matchAll(/markerDescription\(step, replay\)/gu)].length,

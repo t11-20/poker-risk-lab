@@ -85,7 +85,7 @@ describe('the replay’s reading order', () => {
       'class="prl-replay__transport-column"',
       'class="prl-replay__transport"',
       'class="prl-replay__stage"',
-      'class="prl-note" id=',
+      'class="prl-note prl-replay__instructions" id=',
       'class="prl-timeline"',
     ].map(at);
     assert.deepEqual(

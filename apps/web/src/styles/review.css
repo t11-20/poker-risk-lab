@@ -669,10 +669,6 @@ span.prl-review-table__cell-label {
   font-weight: var(--prl-weight-semibold);
 }
 
-.prl-timeline__glyph {
-  color: inherit;
-}
-
 .prl-timeline__short {
   white-space: nowrap;
 }
@@ -684,14 +680,8 @@ span.prl-review-table__cell-label {
   overflow-wrap: anywhere;
 }
 
-/** Ink only. The sentence says it too. */
-.prl-timeline__analysis-mark {
-  color: var(--prl-accent-text);
-  font-weight: var(--prl-weight-bold);
-}
-
-.prl-timeline__marker[aria-current="step"] .prl-timeline__analysis-mark {
-  color: var(--prl-text-on-accent);
+.prl-timeline__analysis-note {
+  font-size: var(--prl-type-label);
 }
 
 @media (width < 37.5em) {
@@ -910,21 +900,173 @@ span.prl-review-table__cell-label {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-space-15)), 1fr));
 }
 
-/**
- * The table is the evidence and stays first in the DOM. From a laptop the figures become its narrow
- * supporting rail instead of a row competing above it; below this width they simply stack after it.
- */
-@media (min-width: 64em) {
-  .prl-replay__stage {
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
-    align-items: start;
+/* Not an `auto` track: at 300% text that grew to the sample note's unbroken code and scrolled the page. */
+.prl-replay__disclosures {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-5);
+}
+
+.prl-replay__disclosures > .prl-source-note {
+  margin: 0;
+}
+
+/* The side rail needs room for readable names and a short hand's current marker at enlarged text sizes. */
+@media (min-width: 48em) and (min-height: 42em) {
+  .prl-replay-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--prl-space-2) var(--prl-space-6);
+    align-items: center;
+    padding-block: var(--prl-space-4) 0;
+    border-block-end: 0;
   }
 
-  .prl-replay__metrics {
-    grid-template-columns: 1fr;
+  .prl-replay-head .prl-page-head__title {
+    grid-column: 1;
+    font-size: var(--prl-type-display-3);
+  }
+
+  .prl-replay-head > .prl-review-summary {
+    grid-area: 1 / 2 / 3 / 3;
+    padding-block: var(--prl-space-4);
+  }
+
+  /* Dense flow lifts the rail beside the table; the key note stays first in reading order (J6.1). */
+  .prl-replay {
+    grid-template-columns: minmax(0, 1fr) clamp(12rem, 26%, 19rem);
+    grid-auto-flow: row dense;
+    align-items: start;
+    gap: var(--prl-space-5) var(--prl-space-6);
+  }
+
+  .prl-replay-head + .prl-replay {
+    margin-block-start: var(--prl-space-5);
+  }
+
+  .prl-replay > :not(.prl-replay__stage, .prl-replay__instructions, .prl-timeline) {
+    grid-column: 1 / -1;
+  }
+
+  .prl-replay > .prl-replay__instructions {
+    grid-column: 1;
+  }
+
+  .prl-replay__transport-column {
+    max-inline-size: none;
+  }
+
+  .prl-replay > .prl-timeline {
+    grid-area: span 2 / 2;
+    /* DecisionTimeline uses this cap to keep focus inside the side rail when it fits on screen. */
+    max-block-size: min(38rem, calc(100svh - var(--prl-sticky-header-h) - 12rem));
+    margin: 0;
+    padding: var(--prl-space-5);
+    overflow-y: auto;
+    scroll-padding-block: var(--prl-space-4);
+    scrollbar-gutter: stable;
+  }
+
+  .prl-timeline__streets,
+  .prl-timeline__markers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--prl-space-2);
+  }
+
+  .prl-timeline__streets {
     gap: var(--prl-space-6);
-    padding-inline-start: var(--prl-space-6);
-    border-inline-start: var(--prl-hairline);
+  }
+
+  .prl-timeline__street {
+    gap: var(--prl-space-3);
+    padding-inline-start: var(--prl-space-4);
+  }
+
+  .prl-timeline__markers,
+  .prl-timeline__marker {
+    inline-size: 100%;
+  }
+
+  .prl-replay .prl-table {
+    gap: var(--prl-space-2);
+  }
+
+  .prl-replay .prl-table__header {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--prl-space-2) var(--prl-space-4);
+    align-items: center;
+  }
+
+  .prl-replay .prl-table__heading {
+    font-size: var(--prl-type-heading);
+  }
+
+  .prl-replay .prl-table__spine {
+    grid-column: 1 / -1;
+  }
+
+  /* Two opponent rows give the acting seat and the viewer's cards room under the transport at 720px. */
+  .prl-replay .prl-table__field {
+    --prl-table-pad: var(--prl-space-5);
+    --prl-seat-w: 8rem;
+    --prl-felt-inset-top: var(--prl-space-8);
+    --prl-felt-inset-side: calc(var(--prl-seat-w) / 2);
+    --prl-felt-inset-bottom: var(--prl-space-11);
+
+    grid-template-columns: var(--prl-seat-w) minmax(0, 1fr) var(--prl-seat-w);
+    grid-template-rows: repeat(3, auto);
+    row-gap: var(--prl-space-5);
+  }
+
+  .prl-replay .prl-table__field [data-slot="top"] {
+    grid-area: 1 / 2;
+  }
+
+  .prl-replay .prl-table__field [data-slot="left-high"] {
+    grid-area: 1 / 1;
+  }
+
+  .prl-replay .prl-table__field [data-slot="right-high"] {
+    grid-area: 1 / 3;
+  }
+
+  .prl-replay .prl-table__field [data-slot="left-low"] {
+    grid-area: 2 / 1;
+  }
+
+  .prl-replay .prl-table__field [data-slot="right-low"] {
+    grid-area: 2 / 3;
+  }
+
+  .prl-replay .prl-table__field [data-slot="hero"] {
+    grid-area: 3 / 2;
+  }
+
+  .prl-replay .prl-table__centre {
+    grid-area: 2 / 2;
+    padding: var(--prl-space-2) 0;
+  }
+
+  .prl-replay .prl-table__board {
+    --prl-board-card-w: min(
+      var(--prl-space-10),
+      calc((100cqi - 2 * (var(--prl-table-pad) + var(--prl-seat-w)) - 6 * var(--prl-space-4)) / 5)
+    );
+  }
+
+  .prl-replay .prl-table__field .prl-seat {
+    --prl-seat-card: var(--prl-space-8);
+
+    gap: var(--prl-space-4);
+  }
+
+  .prl-replay .prl-seat__disc {
+    inline-size: var(--prl-space-9);
+    block-size: var(--prl-space-9);
+  }
+
+  .prl-replay .prl-seat__disc .prl-turn-timer {
+    --prl-turn-size: calc(var(--prl-space-9) + var(--prl-space-3));
   }
 }
 

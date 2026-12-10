@@ -273,7 +273,8 @@ describe('which screen a hand id gets', () => {
     // The busy cause has its own sentence on both fallback screens, not the "did not answer" one.
     assert.equal(page.match(/cause === 'busy'/gu)?.length, 3);
     assert.match(page, /cause === 'busy'\s*\?\s*'Too many hand replays were opened[^']*so this one was/u);
-    assert.match(page, /cause === 'busy'\s*\?\s*'Too many hand replays[^']*bundled sample/u);
+    const copy = page.replace(/'\s*\+\s*'/gu, '');
+    assert.match(copy, /cause === 'busy'\s*\?\s*'Too many hand replays[^']*bundled sample/u);
     assert.doesNotMatch(page, /cause === 'busy'\s*\?\s*'The hands service did not answer/u);
   });
 });
