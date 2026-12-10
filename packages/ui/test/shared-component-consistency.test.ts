@@ -39,6 +39,13 @@ describe('a panel title', () => {
   });
 });
 
+describe('a button', () => {
+  it('ranks a secondary above a ghost by weight as well as ink, since a panel fill can match its own', () => {
+    assert.equal(cascaded(everySize, '.prl-btn--secondary').get('font-weight'), 'var(--prl-weight-semibold)');
+    assert.equal(cascaded(everySize, '.prl-btn--ghost').get('font-weight'), undefined);
+  });
+});
+
 describe('a select', () => {
   const select = cascaded(everySize, '.prl-select');
 

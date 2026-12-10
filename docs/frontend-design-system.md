@@ -621,7 +621,7 @@ Wrapped labels get rounded corners that scale with the text and leave room for t
   The plate exists because `clip-path` clips an element's `outline` too, so the fill lives on a
   pseudo-element at `z-index: -1` and the button's own box stays unclipped, which keeps the focus
   ring whole.
-* **Secondary** — `--prl-surface-raised` with `--prl-line-strong` on all four edges, which is the
+* **Secondary** — semibold on `--prl-surface-raised` with `--prl-line-strong` on all four edges, the
   component boundary WCAG 1.4.11 asks about. Accent border and accent text on hover.
 * **Ghost** — no fill, a `--prl-line-strong` edge, secondary text. Accent on hover.
 * **States.** Hover moves fill and border; press is a `translateY(1px)` and a darker fill. No state

@@ -369,7 +369,7 @@
   }
 }
 
-/** Filled and semibold, where the secondary is outlined, so the primary action is not told by hue. */
+/** The fill distinguishes the primary from the outlined secondary. */
 .prl-btn--primary {
   border-color: var(--prl-accent-fill);
   color: var(--prl-text-on-accent);
@@ -410,6 +410,7 @@
 .prl-btn--secondary {
   border-color: var(--prl-line-strong);
   background-color: var(--prl-surface-raised);
+  font-weight: var(--prl-weight-semibold);
 }
 
 .prl-btn--secondary:hover:not(:disabled, [aria-disabled="true"]) {
