@@ -932,9 +932,12 @@ p.prl-seat__name {
   font-size: var(--prl-type-label-sm);
 }
 
-/** Words, beside the second outline and the ring, so the turn is never shown by one cue alone. */
+/**
+ * Words, beside the second outline and the ring, so the turn is never shown by one cue alone. The status
+ * line's size, in the caution ink of the rim and the ring.
+ */
 .prl-seat__turn {
-  font-size: var(--prl-type-label);
+  color: var(--prl-caution);
   font-weight: var(--prl-weight-semibold);
 }
 
@@ -1060,6 +1063,10 @@ p.prl-seat__status {
 
 .prl-table--history .prl-seat.prl-seat--self.prl-seat--to-act .prl-seat__plate {
   border-color: var(--prl-line-strong);
+}
+
+.prl-table--history .prl-seat--to-act .prl-seat__turn {
+  color: inherit;
 }
 
 .prl-seat--self .prl-seat__cards {
