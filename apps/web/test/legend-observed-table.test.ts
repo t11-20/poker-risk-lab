@@ -76,6 +76,8 @@ function renderProfile(): Promise<string> {
   );
 }
 
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
 const plain = (html: string): string =>
   html
     .replace(/<!-- -->/gu, '')
@@ -97,10 +99,17 @@ describe('the simulated table on a profile page', () => {
     assert.ok(table < said && said < check, `the statement is not between table and check: ${said}`);
   });
 
-  it('counts the axes the statement names from the check itself', () => {
-    assert.equal(OBSERVABLE_AXES.length, 7, 'the statement says the check compares seven settings');
+  it('states the counts the check itself gives', async () => {
+    const text = plain(await renderProfile());
+    const word = (pattern: RegExp): number => {
+      const found = pattern.exec(text)?.[1];
+      assert.ok(found !== undefined, `the statement no longer matches ${pattern}`);
+      return WORDS.indexOf(found);
+    };
     // A stand-in run where every statistic is its own number, so an axis is read off by its source.
     const tableKeys = new Set(Object.keys(SIMULATED));
+    tableKeys.delete('handsObserved');
+    tableKeys.delete('confidenceHalfWidth');
     const fields = new Map<number, string>();
     const stats = new Proxy({} as Record<string, number>, {
       get: (_, key) => {
@@ -114,7 +123,33 @@ describe('the simulated table on a profile page', () => {
       const field = fields.get(axis.observedFrom(stats as never));
       return field === undefined || !tableKeys.has(field);
     });
-    assert.equal(different.length, 4, `measured through another quantity: ${different.map((a) => a.key)}`);
+    assert.equal(word(/compares (\w+) of those settings/u), OBSERVABLE_AXES.length);
+    assert.equal(word(/(\w+) of them through a different quantity/u), different.length);
+
+    const profile = LEGEND_PROFILES_FIXTURE.profiles[0];
+    const card = profile === undefined ? null : profileFixtureById(profile.id);
+    assert.ok(card !== null, 'no bundled card');
+    const derived = OBSERVABLE_AXES.flatMap((axis) => {
+      const read = new Set<string>();
+      const traits = new Proxy({} as Record<string, number>, {
+        get: (_, key) => {
+          read.add(String(key));
+          return 0.5;
+        },
+      });
+      axis.declaredFrom(traits as never);
+      return read.size > 1 || !read.has(axis.key) ? [{ axis, read: read.size }] : [];
+    });
+    assert.equal(
+      derived.length,
+      1,
+      `declared from more than its own setting: ${derived.map((d) => d.axis.key)}`,
+    );
+    const [only] = derived;
+    const label = card.axes.find((trait) => trait.key === only?.axis.key)?.label;
+    assert.ok(label !== undefined, 'the derived axis has no card label');
+    const said = new RegExp(`${label} is compared as [^.]*, worked out from (\\w+) settings`, 'u');
+    assert.equal(word(said), only?.read);
   });
 
   it('writes "frequency" in normal case mid-sentence', async () => {

@@ -463,7 +463,9 @@ export default async function ProfilePage({
               The card above gives each trait as a setting from 0 to 1, so a row here need not match the trait
               that shares its name. The check below compares seven of those settings with what the run
               measured, four of them through a different quantity from the row that shares their name, each
-              within a tolerance of its own.
+              within a tolerance of its own. Re-raises preflop is compared as the share of opening raises it
+              answers with a re-raise rather than a call, worked out from two settings rather than read off
+              the card.
             </p>
             <Callout
               tone={stats.stats.divergences.length === 0 ? 'note' : 'warning'}
