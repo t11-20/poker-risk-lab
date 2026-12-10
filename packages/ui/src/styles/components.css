@@ -3426,12 +3426,6 @@ td.prl-candidates__ev,
   background-color: transparent;
 }
 
-/* Label over value. `minmax(0, 1fr) auto` let a sentence value collapse the label to ~40px, the defect
-   test:layout was built for. */
-.prl-coach__section .prl-stat__pair {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 /** Break-even and pot odds side by side once each has 8rem. */
 .prl-price__figures {
   display: grid;

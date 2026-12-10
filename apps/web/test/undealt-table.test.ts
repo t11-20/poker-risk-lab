@@ -496,6 +496,7 @@ describe('the lobby says how to start once', () => {
       'The table opens once connected.',
       'appears here once you are dealt in',
       'Deal in to play.',
+      'Waiting for the table.',
     ]) {
       assert.ok(!html.includes(line), `the lobby still says "${line}"`);
     }

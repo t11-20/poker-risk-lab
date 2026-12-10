@@ -124,7 +124,13 @@ describe('the phone sheet handle', () => {
   it('says what closing hides', () => {
     assert.ok(handleWord);
     assert.equal(handleWord('report', true, false), 'Hide the analysis');
+    assert.equal(handleWord('skeleton', true, false), 'Hide the analysis');
     assert.equal(handleWord('hand-over', true, true), 'Hide the Coach');
     assert.equal(handleWord('unavailable', true, false), 'Hide the Coach');
+  });
+
+  it('is told by the table whether the hand can be reviewed', () => {
+    const stage = readFileSync(join(WEB_SRC, 'components', 'TableStage.tsx'), 'utf8');
+    assert.match(stage, /handleWord\(body, open, reviewHref !== undefined\)/u);
   });
 });

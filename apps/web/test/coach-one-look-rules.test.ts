@@ -40,15 +40,14 @@ describe('the Coach has one look', () => {
   });
 
   it('keeps label over value in the shared rows, never a bare auto track', () => {
-    assert.equal(
-      value(components, '.prl-coach__section .prl-stat__pair', 'grid-template-columns'),
-      'minmax(0, 1fr)',
-    );
-    assert.doesNotMatch(components, /prl-stat__pair[^{]*\{[^}]*1fr\) auto/u);
+    assert.equal(value(components, '.prl-stat__pair', 'grid-template-columns'), 'minmax(0, 1fr)');
+    for (const [name, sheet] of Object.entries({ components, play, lab, legends, editor })) {
+      assert.doesNotMatch(sheet, /prl-stat__pair[^{]*\{[^}]*1fr\) auto/u, name);
+    }
   });
 
   it('leaves Play only its rail sizes, so the two cannot drift apart again', () => {
-    assert.equal(declarationsOf(play, '.prl-play .prl-coach__section .prl-stat').size, 0);
+    assert.doesNotMatch(play, /\.prl-play[^{},]*\.prl-stat(?:__pair)?\s*[,{]/u);
     assert.equal(value(play, '.prl-play .prl-coach__section', 'background-color'), undefined);
   });
 });
@@ -78,6 +77,7 @@ describe('the Coach where it spans the page', () => {
       declarationsOf(wide, '.prl-legend-page .prl-coach').get('grid-template-columns'),
       'repeat(2, minmax(0, 1fr))',
     );
+    assert.equal(declarationsOf(wide, '.prl-legend-page .prl-coach > *').get('grid-column'), '1 / -1');
     assert.ok(pairedRow(wide, '.prl-legend-page'));
   });
 
@@ -104,7 +104,7 @@ describe('Coach titles', () => {
 
 describe('the phone lobby', () => {
   it('gives back the closed sheet’s room when the sheet is hidden (REGRESSION)', () => {
-    // A `:has()` nested in `:has()` is invalid, so Chrome dropped the first version of this rule.
+    // A `:has()` nested in `:has()` is invalid CSS, so the whole rule would be dropped.
     const phone = atRuleBodies(play, '@media (width < 37.5em)');
     const rule = /(\.prl-play:has\([^{]*\))\s*\{\s*padding-block-end: var\(--prl-space-8\);/u.exec(phone);
     // Not the peek variable: `--prl-space-0` is a unitless 0, and `calc(0 + 2.5rem)` is invalid.
