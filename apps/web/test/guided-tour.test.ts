@@ -594,6 +594,8 @@ describe('the first-visit head', () => {
     // Not `none`: at 300% text the pair is wider than a phone's head and has to wrap inside itself.
     assert.equal(wrapper.get('flex'), '0 1 auto');
     assert.equal(wrapper.get('flex-wrap'), 'wrap');
+    // End-aligned, a Show steps wider than the head at 300% text on 320px overflowed off its left edge.
+    assert.equal(wrapper.get('justify-content'), undefined);
   });
 
   it('lets the title give way to the two controls, and wraps only when it would fall under 9rem', () => {

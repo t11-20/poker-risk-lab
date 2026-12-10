@@ -330,7 +330,6 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--prl-space-4);
   margin-inline-start: auto;
 }
