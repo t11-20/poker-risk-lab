@@ -488,40 +488,50 @@ describe('when the decision is not the reader’s, the table is watched', () => 
  * watch scrolled 612px up, and the next decision's follow scrolled about 600px back down.
  */
 /**
- * Short wide windows list the shown hands in the band (play-r8-4). Tops are viewport pixels at hand end
- * before the follow, from a live showdown at 1366x768: pot 62, the band's hands 513, the band 496 to 642.
+ * Short wide windows list the shown hands in the band (play-r8-4). Each geometry was read in Chrome at
+ * the follow's own scroll call, at a live showdown on the hand's last frame.
  */
 describe('a short wide table keeps the band’s shown hands, and the felt’s board when both fit', () => {
-  const at: WatchGeometry = {
+  const at1366: WatchGeometry = {
     edge: 'complete',
     viewTop: 93,
     viewBottom: 768,
-    tableBottom: 460,
-    bandTop: 496,
-    bandBottom: 642,
+    tableBottom: 398,
+    bandTop: 434,
+    bandBottom: 580,
   };
-  const marks = { glanceTop: 513, glanceHasBoard: false, centreTop: 62, revealedTops: [53] };
-
-  it('brings the board out from under the header with the hands and the buttons', () => {
+  const marks1366 = { glanceTop: 451, glanceHasBoard: false, centreTop: 62, revealedTops: [-9, -9] };
+  const follow = (at: WatchGeometry, marks: Parameters<typeof showdownKeep>[0]): number => {
     const showdown = showdownKeep(marks);
-    assert.deepEqual(showdown, { top: 62, centreTop: 513 });
-    assert.equal(watchDelta({ ...at, ...(showdown === undefined ? {} : { showdown }) }), 62 - 93);
+    return watchDelta({ ...at, ...(showdown === undefined ? {} : { showdown }) });
+  };
+
+  it('brings the board out from under the header with the hands and the buttons (1366x768)', () => {
+    assert.deepEqual(showdownKeep(marks1366), { top: 62, centreTop: 451 });
+    assert.equal(follow(at1366, marks1366), 62 - 93);
     // The band's hands read as the board, so the board stayed at 62 under the 77px header.
-    assert.equal(watchDelta({ ...at, showdown: { top: 513, centreTop: 513 } }), 0, 'NEGATIVE CONTROL');
+    assert.equal(watchDelta({ ...at1366, showdown: { top: 451, centreTop: 451 } }), 0, 'NEGATIVE CONTROL');
   });
 
-  it('gives up the board, never the hands or the buttons, when they cannot all fit (1280x720)', () => {
-    const short = { ...at, viewBottom: 720, bandTop: 600, bandBottom: 760 };
-    const showdown = showdownKeep({ ...marks, glanceTop: 620, centreTop: 40 });
-    const by = watchDelta({ ...short, ...(showdown === undefined ? {} : { showdown }) });
-    assert.equal(by, 40);
-    assert.ok(620 - by >= short.viewTop && short.bandBottom - by <= short.viewBottom);
+  it('keeps the board at 1280x720 too, where it fits with the band', () => {
+    const at = { ...at1366, viewBottom: 720, tableBottom: 349, bandTop: 385, bandBottom: 532 };
+    assert.equal(
+      follow(at, { ...marks1366, glanceTop: 402, centreTop: 13, revealedTops: [-52, -52] }),
+      13 - 93,
+    );
+  });
+
+  it('gives up the board’s air before the hands or the row when all cannot fit (1280x720 bust)', () => {
+    const at = { ...at1366, viewBottom: 720, tableBottom: 439, bandTop: 475, bandBottom: 745 };
+    const by = follow(at, { ...marks1366, glanceTop: 492, centreTop: 103, revealedTops: [38, 32] });
+    assert.equal(by, 25);
+    assert.ok(492 - by >= at.viewTop && at.bandBottom - by <= at.viewBottom && 103 - by > 77);
   });
 
   it('keeps the phone glance, which carries its own board, and the felt where no glance is drawn', () => {
-    assert.deepEqual(showdownKeep({ ...marks, glanceHasBoard: true }), { top: 513, centreTop: 513 });
-    assert.deepEqual(showdownKeep({ ...marks, glanceTop: null }), { top: 53, centreTop: 62 });
-    assert.equal(showdownKeep({ ...marks, centreTop: null, glanceTop: null }), undefined);
+    assert.deepEqual(showdownKeep({ ...marks1366, glanceHasBoard: true }), { top: 451, centreTop: 451 });
+    assert.deepEqual(showdownKeep({ ...marks1366, glanceTop: null }), { top: -9, centreTop: 62 });
+    assert.equal(showdownKeep({ ...marks1366, centreTop: null, glanceTop: null }), undefined);
   });
 });
 
