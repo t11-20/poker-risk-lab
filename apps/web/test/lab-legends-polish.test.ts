@@ -83,16 +83,32 @@ it('keeps the demo review free of an own-cards row its hand-written turn analysi
 });
 
 it('shows the pre-run-out value shortfall once, with its benchmark in the note', () => {
-  const html = markup(createElement(PostHandComparison, { comparison: demoHandComparison() }));
+  const comparison = demoHandComparison();
+  const html = markup(createElement(PostHandComparison, { comparison }));
   const metrics = [
     ...html.matchAll(
       /<div class="prl-metric[^"]*"[^>]*>\s*<span[^>]*>Expected value given up<\/span>[\s\S]*?<\/div>/gu,
     ),
   ];
   assert.ok(metrics.length > 1, 'both the hand and its decisions have expected value');
+  // "Given up" carries the direction, so the figure is the unsigned shortfall the prose names.
+  const shortfalls = [
+    comparison.decisionQuality,
+    ...comparison.decisions.map((decision) => decision.userDecisionQuality),
+  ]
+    .filter((quality) => quality !== null)
+    .map((quality) => Math.max(0, -quality.evGivenUp).toFixed(1));
+  assert.ok(
+    shortfalls.some((figure) => figure !== '0.0'),
+    'the demo gives up no value, so proves nothing',
+  );
+  const hand = Math.max(0, -comparison.decisionQuality.evGivenUp).toFixed(1);
+  assert.match(comparison.decisionQuality.note, new RegExp(`${hand.replace('.', '\\.')} units behind`, 'u'));
   for (const [body] of metrics) {
     assert.doesNotMatch(body, /prl-metric__delta/u);
-    assert.match(body, /prl-metric__value[^>]*>-?\d+\.\d<\/span>/u);
+    const value = /prl-metric__value[^>]*>(\d+\.\d)<\/span>/u.exec(body)?.[1];
+    assert.ok(value !== undefined, `not an unsigned figure: ${body}`);
+    assert.ok(shortfalls.includes(value), `${value} is not a shortfall the review computed`);
     assert.match(body, /prl-metric__unit[^>]*>units<\/span>/u);
     assert.match(body, /prl-metric__note[^>]*>Against the best/u);
   }
@@ -289,6 +305,33 @@ it('marks each repeated bet and raise on both its bar segment and swatch', () =>
   }
   const segment = declarationsOf(legends, '.prl-legend-dist .prl-bar__segment:not(:last-child)');
   assert.equal(segment.get('border-inline-end'), '2px solid var(--prl-surface-raised)');
+});
+
+it('draws every distribution fold, check, call, bet, raise, whatever order the style listed', () => {
+  const html = markup(
+    createElement(ActionDistribution, {
+      label: 'Action weights',
+      entries: [
+        { action: 'raise to 520', probability: 0.4 },
+        { action: 'call', probability: 0.25 },
+        { action: 'raise to 900', probability: 0.15 },
+        { action: 'fold', probability: 0.2 },
+      ],
+      modalAction: 'raise to 520',
+    }),
+  );
+  const segments = [...html.matchAll(/class="prl-bar__segment prl-fill" data-series="(\w)"/gu)];
+  assert.deepEqual(
+    segments.map((match) => match[1]),
+    ['f', 'a', 'c', 'c'],
+  );
+  const rows = [...html.matchAll(/prl-legend-dist__action">([^<]+)/gu)].map((match) => match[1]);
+  assert.deepEqual(rows, ['fold', 'call', 'raise to 520', 'raise to 900']);
+  assert.match(html, /raise to 520<span class="prl-legend-dist__most-likely"> — most likely/u);
+  const repeats = [...html.matchAll(/class="prl-bar__segment[^>]*>/gu)].map((match) =>
+    match[0].includes('data-repeat="true"'),
+  );
+  assert.deepEqual(repeats, [false, false, false, true]);
 });
 
 it('keeps all six series and both repeated-size fill patterns pairwise distinct', () => {

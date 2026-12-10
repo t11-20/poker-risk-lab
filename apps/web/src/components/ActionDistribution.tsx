@@ -15,6 +15,7 @@ import {
   withKeys,
 } from '@prl/ui';
 import type { ReactElement } from 'react';
+import { byVerbOrder } from '@/lib/action-distribution.ts';
 
 export interface ActionShare {
   readonly action: string;
@@ -115,7 +116,9 @@ export function ActionSwatch(props: { readonly action: string; readonly repeat: 
 }
 
 export function ActionDistribution(props: ActionDistributionProps): ReactElement {
-  const { label, entries, modalAction, className } = props;
+  const { label, modalAction, className } = props;
+  // The server lists each style most likely first; one fixed order lets bars be read across columns.
+  const entries = byVerbOrder(props.entries);
 
   if (entries.length === 0) {
     return (

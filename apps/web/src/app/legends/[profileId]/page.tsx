@@ -188,10 +188,10 @@ function ObservedTable({
   return (
     <div className="prl-stack">
       <p className="prl-prose">
-        {`${note} Every FREQUENCY below carries the same sampling interval of ${halfWidth}, and several of the differences between profiles are narrower than that — which is the whole reason the interval is printed rather than implied. The average bet size is a mean of pot fractions rather than a frequency, so that interval does not describe it and is not printed against it.`}
+        {`${note} Every frequency below carries the same sampling interval of ${halfWidth}, and several of the differences between profiles are narrower than that — which is the whole reason the interval is printed rather than implied. The average bet size is a mean of pot fractions rather than a frequency, so that interval does not describe it and is not printed against it.`}
       </p>
       <ScrollRegion className="prl-legend-table-wrap" label={caption}>
-        <table className="prl-legend-table">
+        <table className="prl-legend-table prl-legend-table--stack">
           <caption>{caption}</caption>
           <thead>
             <tr>
@@ -458,6 +458,13 @@ export default async function ProfilePage({
               caption={`Frequencies measured over ${pluralise(stats.stats.simulationHands, 'simulated hand')}, with their sampling interval`}
               note={`Measured by playing this model — not declared by it, and not your own play: ${pluralise(stats.stats.simulationHands, 'hand')} heads-up against the ${stats.stats.referenceName} at the ${stats.stats.simulationDifficulty} setting, from seed ${stats.stats.simulationSeed}. The run is deterministic, so these are the same figures every time and anyone can reproduce them.`}
             />
+            {/* The check's quantities are not in this response, so it is described rather than paired. */}
+            <p className="prl-prose">
+              The card above gives each trait as a setting from 0 to 1, so a row here need not match the trait
+              that shares its name. The check below compares seven of those settings with what the run
+              measured, four of them through a different quantity from the row that shares their name, each
+              within a tolerance of its own.
+            </p>
             <Callout
               tone={stats.stats.divergences.length === 0 ? 'note' : 'warning'}
               title={

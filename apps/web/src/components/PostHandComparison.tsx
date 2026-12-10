@@ -49,6 +49,14 @@ const BAND_WORD: Readonly<Record<DecisionQuality['band'], string>> = {
   'materially-off': 'Materially off the best-priced action',
 };
 
+/**
+ * `evGivenUp` is zero or negative, and "given up" already says which way, so a sign would read as a gain.
+ * The same clamp as `comparison.ts`, so the figure matches the shortfall the note prints.
+ */
+function shortfall(evGivenUp: number): number {
+  return Math.max(0, -evGivenUp);
+}
+
 /** The accent means "computed data", not "well done". An off band is information, so never `adverse`. */
 const BAND_TONE: Readonly<Record<DecisionQuality['band'], 'accent' | 'caution'>> = {
   'consistent-with-analysis': 'accent',
@@ -308,7 +316,7 @@ function DecisionBlock({ decision }: { readonly decision: ComparedDecision }): R
             label="Expected value given up"
             note="Against the best action the analysis priced before the run-out was known. The cards that came next cannot change this figure."
             size="sm"
-            value={quality.evGivenUp}
+            value={shortfall(quality.evGivenUp)}
           />
           <p>{quality.note}</p>
         </section>
@@ -440,7 +448,7 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
             label="Expected value given up"
             note={`Against the best the analysis priced at each decision. ${bandScaleNote(bigBlind)}`}
             size="lg"
-            value={decisionQuality.evGivenUp}
+            value={shortfall(decisionQuality.evGivenUp)}
           />
           <p>{decisionQuality.note}</p>
         </Panel>
