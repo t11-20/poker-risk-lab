@@ -216,7 +216,13 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   gap: var(--prl-space-4);
 }
 
+/**
+ * The title gives way to Show steps and Skip, and below 9rem, about a word a line, they wrap under it.
+ * No measure cap, which left Show steps adrift mid-row at 1440.
+ */
 .prl-tour__title {
+  flex: 1 1 9rem;
+  max-inline-size: none;
   margin: 0;
   font-size: var(--prl-type-body);
   font-weight: var(--prl-weight-semibold);
@@ -315,9 +321,13 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   line-height: var(--prl-leading-snug);
 }
 
-/** The short first-visit head. A 44px target, the same floor as the other controls. */
+.prl-tour__close {
+  flex: none;
+}
+
+/** In the first-visit head beside Skip. A 44px target, the same floor as the other controls. */
 .prl-tour__reveal {
-  align-self: start;
+  flex: none;
   min-height: var(--prl-target-min);
   padding: 0;
   border: 0;

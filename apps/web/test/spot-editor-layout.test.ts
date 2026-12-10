@@ -44,6 +44,22 @@ describe('spot editor field grids', () => {
     );
   });
 
+  it('spaces a field from the next by the grid gap alone, never a paragraph margin under its hint', () => {
+    const start = editor.indexOf('function TextField(');
+    const field = editor.slice(start, editor.indexOf('\nfunction ', start + 1));
+    assert.match(field, /<div className=\{wide \? 'prl-field prl-spot-field--wide' : 'prl-field'\}>/u);
+    assert.match(field, /<p className="prl-field__hint" id=/u);
+    assert.match(field, /<p className="prl-field__error" id=/u);
+    // base.css gives every `p` a 1rem bottom margin, which made a hinted field 32px from the next, not 16.
+    for (const selector of [
+      '.prl-spot-editor__inputs .prl-field > .prl-field__hint',
+      '.prl-spot-editor__inputs .prl-field > .prl-field__error',
+      '.prl-spot-editor__opponent-help > .prl-field__hint',
+    ]) {
+      assert.equal(declarationsOf(css, selector).get('margin'), '0', selector);
+    }
+  });
+
   it('aligns the result header with the glance and uses the same title size as Cards', () => {
     const wide = /@media \(min-width: 64rem\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
     assert.match(wide, /\.prl-spot-editor__result-head \{\s*display: flex;/u);
