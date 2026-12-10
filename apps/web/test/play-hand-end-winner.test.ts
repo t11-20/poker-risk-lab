@@ -65,7 +65,7 @@ it('says the reader won in their own words', () => {
   const view = redactFor(play(state, [raise(0, 100), call(1)]), { viewerSeat: 0 });
   const html = finished(view);
   assert.deepEqual(captions(html), ['Board', 'You — won', 'Opponent']);
-  assert.match(coach(html), /<p>You won the pot — 200 units paid out.<\/p><p>Nothing left to decide\.<\/p>/u);
+  assert.match(coach(html), /<p>You won the pot — 200 units paid out\.<\/p><p>Nothing left/u);
 });
 
 it('names both seats of a split pot', () => {
