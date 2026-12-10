@@ -481,11 +481,13 @@ span.prl-review-table__cell-label {
   list-style: none;
 }
 
+/* `start`, or the Ending chip stretched 146px across its column at 390 and read as an empty field. */
 .prl-review-summary > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   align-content: start;
+  justify-items: start;
   min-width: 0;
 }
 
@@ -511,6 +513,29 @@ span.prl-review-table__cell-label {
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-metric);
   line-height: var(--prl-leading-tight);
+}
+
+.prl-review-summary__aside {
+  margin-inline-start: var(--prl-space-3);
+  color: var(--prl-text-muted);
+  font-size: var(--prl-type-label);
+  font-weight: var(--prl-weight-regular);
+  letter-spacing: var(--prl-tracking-label);
+}
+
+/* A touch reader has no arrow keys. Clipped, not removed, so the timeline's description keeps the list. */
+@media (hover: none) and (pointer: coarse) {
+  .prl-timeline__keys {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
 }
 
 /* Decision timeline. It wraps to a stack on a narrow screen, so both arrow axes are bound. */

@@ -11,7 +11,7 @@ import type { HandReviewResponse } from '@prl/contracts';
 import { netWord } from '../../../packages/ui/src/net-words.ts';
 import { REVIEW_HAND_FOLDED, REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
-import { decisionCount, stepCounter } from '../src/lib/replay-steps.ts';
+import { decisionCount, ownDecisionCount, stepCounter } from '../src/lib/replay-steps.ts';
 
 const read = (path: string): string => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
@@ -65,18 +65,26 @@ describe('the summary and the transport count decisions the same way', () => {
         'the replay no longer ends on a terminal frame',
       );
       assert.deepEqual(stepCounter(last, replay), { label: 'Result', value: result });
+      // The reader's decisions count among their own (round-6 play missed 1), any other among all.
+      const own = ownDecisionCount(replay);
+      assert.ok(own > 0 && own < count, 'the fixture needs both the reader’s decisions and others');
+      let ordinal = 0;
       for (const step of replay.steps.slice(0, -1)) {
-        assert.deepEqual(stepCounter(step, replay), {
-          label: 'Decision',
-          value: `${step.index + 1} / ${count}`,
-        });
+        if (step.isViewerDecision) ordinal += 1;
+        assert.deepEqual(
+          stepCounter(step, replay),
+          step.isViewerDecision
+            ? { label: 'Your decision', value: `${ordinal} / ${own}` }
+            : { label: 'Action', value: `${step.index + 1} / ${count}` },
+        );
       }
     });
   }
 
   it('is what the page and the transport print', () => {
     const page = read('app/review/[handId]/page.tsx');
-    assert.match(page, /\{String\(decisionCount\(replay\)\)\}/u);
+    assert.match(page, /\{String\(ownDecisionCount\(replay\)\)\}/u);
+    assert.match(page, /pluralise\(decisionCount\(replay\), 'action'\)/u);
     assert.doesNotMatch(page, /String\(review\.decisions\.length\)/u);
     const component = read('components/HandReplay.tsx');
     assert.match(component, /const counter = stepCounter\(step, replay\);/u);

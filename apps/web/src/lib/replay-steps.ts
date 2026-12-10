@@ -33,23 +33,70 @@ export function openingStepIndex(replay: Pick<HandReplay, 'steps'>): number {
   return replay.steps.find((step) => step.isViewerDecision)?.index ?? 0;
 }
 
-/** Every step but the terminal frame. The summary and the transport both count from this. */
+/** Every step but the terminal frame: every seat's action. The summary and the counter count from this. */
 export function decisionCount(replay: Pick<HandReplay, 'steps'>): number {
   return replay.steps.filter((step) => step.decision !== null).length;
+}
+
+/** The reader's own decisions, the only ones analysed. */
+export function ownDecisionCount(replay: Pick<HandReplay, 'steps'>): number {
+  return replay.steps.filter((step) => step.isViewerDecision).length;
+}
+
+/**
+ * Where Previous and Next stop: the reader's own decisions and the terminal frame. A bot action is
+ * reached on the timeline. A reader with no decision in the hand stops on every step, so none is skipped.
+ */
+export function transportStops(replay: Pick<HandReplay, 'steps'>): readonly number[] {
+  if (ownDecisionCount(replay) === 0) return replay.steps.map((step) => step.index);
+  return replay.steps
+    .filter((step) => step.isViewerDecision || step.decision === null)
+    .map((step) => step.index);
+}
+
+/** The nearest stop before (-1) or after (1) `from`, which may itself be a bot step; `null` at either end. */
+export function adjacentStop(
+  replay: Pick<HandReplay, 'steps'>,
+  from: number,
+  direction: -1 | 1,
+): number | null {
+  const stops = transportStops(replay);
+  const found =
+    direction === 1 ? stops.find((index) => index > from) : stops.findLast((index) => index < from);
+  return found ?? null;
+}
+
+/** The reader's own decision nearest a bot step, the next one first, or `null` if they made none. */
+export function nearestOwnDecision(
+  replay: Pick<HandReplay, 'steps'>,
+  from: number,
+): { readonly index: number; readonly forward: boolean } | null {
+  const own = replay.steps.filter((step) => step.isViewerDecision).map((step) => step.index);
+  const next = own.find((index) => index > from);
+  if (next !== undefined) return { index: next, forward: true };
+  const previous = own.findLast((index) => index < from);
+  return previous === undefined ? null : { index: previous, forward: false };
 }
 
 /**
  * The terminal frame shows "Result" rather than a fourteenth of thirteen. Visible text only, because
  * the live region still announces "Step N of M." on every frame, as `ax-assertions.mjs` (J6) expects.
+ * The reader's decision counts among their own; any other action among every action.
  */
 export function stepCounter(
-  step: Pick<ReplayStep, 'index' | 'decision'>,
+  step: Pick<ReplayStep, 'index' | 'decision' | 'isViewerDecision'>,
   replay: Pick<HandReplay, 'steps' | 'ending' | 'finished'>,
 ): { readonly label: string; readonly value: string } {
   if (step.decision === null) {
     return { label: replay.finished ? 'Result' : 'State', value: endingFrame(replay).counter };
   }
-  return { label: 'Decision', value: `${step.index + 1} / ${decisionCount(replay)}` };
+  if (step.isViewerDecision) {
+    const ordinal = replay.steps.filter(
+      (other) => other.isViewerDecision && other.index <= step.index,
+    ).length;
+    return { label: 'Your decision', value: `${ordinal} / ${ownDecisionCount(replay)}` };
+  }
+  return { label: 'Action', value: `${step.index + 1} / ${decisionCount(replay)}` };
 }
 
 /** The terminal frame's strings, for this hand's ending or for a hand still being played. */
