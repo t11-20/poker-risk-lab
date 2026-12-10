@@ -43,27 +43,29 @@ async function ring(budgetSeconds: number): Promise<string> {
 
 const digits = (markup: string): string =>
   /class="prl-turn-timer__value"[^>]*>([^<]*)</u.exec(markup)?.[1] ?? '<no digits>';
+const unitOf = (markup: string): string | null =>
+  /class="prl-turn-timer__unit">([^<]*)</u.exec(markup)?.[1] ?? null;
 const name = (markup: string): string => /aria-label="([^"]*)"/u.exec(markup)?.[1] ?? '<no name>';
 
 describe('the turn ring, handed the deadline the server set', () => {
-  it('counts from 240 and says 240 seconds when the server gave the turn 240', async () => {
+  it('counts from 4 minutes and says 240 seconds when the server gave the turn 240', async () => {
     const markup = await ring(240);
-    assert.equal(digits(markup), '240');
+    assert.equal(`${digits(markup)}${unitOf(markup) ?? ''}`, '4m');
     assert.equal(name(markup), 'Your turn timer: 240 seconds to act');
     assert.match(markup, /--prl-turn-duration:240000ms/u);
   });
 
-  it('NEGATIVE CONTROL: handed the room clock (60), as the hook used to, it shows 60 for a 240s turn', async () => {
+  it('NEGATIVE CONTROL: using the room clock (60) would show 1m for a 240s turn', async () => {
     const markup = await ring(60);
-    assert.equal(digits(markup), '60', 'the clamp the defect came from has changed; update this control');
+    assert.equal(digits(markup), '1', 'the clamp the defect came from has changed; update this control');
     assert.notEqual(name(markup), 'Your turn timer: 240 seconds to act');
   });
 });
 
-/** The ring as painted, `remainingMs` before its deadline, and whether an "s" is painted after the digits. */
+/** The ring as painted, `remainingMs` before its deadline, and the unit painted after the figure. */
 async function ringAt(
   remainingMs: number,
-): Promise<{ readonly digits: string; readonly unit: boolean; readonly tight: boolean }> {
+): Promise<{ readonly digits: string; readonly unit: string | null; readonly tight: boolean }> {
   const TurnTimer = await loadComponent<TurnTimerProps>('components/TurnTimer', 'TurnTimer');
   const markup = renderToStaticMarkup(
     createElement(TurnTimer, {
@@ -73,19 +75,25 @@ async function ringAt(
   );
   return {
     digits: digits(markup),
-    unit: /class="prl-turn-timer__unit"/u.test(markup),
+    unit: unitOf(markup),
     tight: /class="prl-turn-timer__value"[^>]*data-digits="3"/u.test(markup),
   };
 }
 
-/** At 1440x900 "196s" painted 31.7px of glyphs in the 24px hole of a 32px ring, so 3 digits drop the unit. */
+/**
+ * At 1440x900 "196s" painted 31.7px of glyphs in the 24px hole of a 32px ring, and a bare "238" under
+ * "Pot 171" read as another amount. Minutes keep a unit on every figure within two glyphs.
+ */
 describe('the countdown fits inside the ring', () => {
-  it('paints a bare figure at three digits and keeps the "s" at two', async () => {
-    // `tight` hooks the -0.05em in `components.css`. Three bare digits measured 25.4px in the 24px hole.
-    assert.deepEqual(await ringAt(196_000), { digits: '196', unit: false, tight: true });
-    assert.deepEqual(await ringAt(100_000), { digits: '100', unit: false, tight: true });
-    assert.deepEqual(await ringAt(99_000), { digits: '99', unit: true, tight: false });
-    assert.deepEqual(await ringAt(7_500), { digits: '8', unit: true, tight: false });
+  it('counts whole minutes from 60 seconds up and seconds below, always with its unit', async () => {
+    assert.deepEqual(await ringAt(240_000), { digits: '4', unit: 'm', tight: false });
+    assert.deepEqual(await ringAt(196_000), { digits: '3', unit: 'm', tight: false });
+    assert.deepEqual(await ringAt(120_000), { digits: '2', unit: 'm', tight: false });
+    assert.deepEqual(await ringAt(119_000), { digits: '1', unit: 'm', tight: false });
+    assert.deepEqual(await ringAt(61_000), { digits: '1', unit: 'm', tight: false });
+    assert.deepEqual(await ringAt(60_000), { digits: '1', unit: 'm', tight: false });
+    assert.deepEqual(await ringAt(59_000), { digits: '59', unit: 's', tight: false });
+    assert.deepEqual(await ringAt(7_500), { digits: '8', unit: 's', tight: false });
   });
 
   it('says seconds in the accessible name whatever is painted', async () => {

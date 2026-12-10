@@ -65,6 +65,54 @@ export function sizerFollowDelta(geometry: SizerGeometry): number {
   return keep - whole >= viewTop ? whole : toBottom;
 }
 
+export interface InFlowGeometry {
+  /** The top of the pot and board. */
+  readonly centreTop: number;
+  /** The highest seat plate, the opponents' names. */
+  readonly platesTop: number;
+  /** The field's top edge, discs included. */
+  readonly tableTop: number;
+  readonly rowTop: number;
+  readonly rowBottom: number;
+  /** The bottom of the plate column beside the bar, or null where it is not drawn. */
+  readonly columnBottom: number | null;
+  readonly coverBottom: number;
+  readonly viewTop: number;
+  readonly viewBottom: number;
+  /** Clearance kept under the row, so the buttons do not sit on the window's edge. */
+  readonly air: number;
+}
+
+/**
+ * The nearest edge left the buttons flush with the viewport and hid the top seats at 1440x900.
+ * Keep the highest-priority parts visible when the table cannot fit in full.
+ */
+export function inFlowFollowDelta(geometry: InFlowGeometry): number {
+  const { centreTop, platesTop, tableTop, rowTop, rowBottom, columnBottom } = geometry;
+  const { coverBottom, viewTop, viewBottom, air } = geometry;
+  const wishes: readonly (readonly [number, number, boolean?])[] = [
+    [rowBottom - viewBottom, rowTop - viewTop],
+    [Number.NEGATIVE_INFINITY, centreTop - viewTop],
+    [Number.NEGATIVE_INFINITY, platesTop - coverBottom],
+    [rowBottom + air - viewBottom, Number.POSITIVE_INFINITY, true],
+    // The column repeats the reader's own plate, which is on the felt above by now.
+    [columnBottom === null ? Number.NEGATIVE_INFINITY : columnBottom - viewBottom, Number.POSITIVE_INFINITY],
+    [Number.NEGATIVE_INFINITY, tableTop - viewTop],
+  ];
+  let low = Number.NEGATIVE_INFINITY;
+  let high = Number.POSITIVE_INFINITY;
+  for (const [min, max, partial] of wishes) {
+    if (Math.max(low, min) > Math.min(high, max)) {
+      if (partial === true && min > high) low = high;
+      continue;
+    }
+    low = Math.max(low, min);
+    high = Math.min(high, max);
+  }
+  // Toward zero, so a whole pixel never crosses the limit it was clamped to.
+  return Math.trunc(Math.min(Math.max(0, low), high));
+}
+
 /**
  * Scroll for when the decision is not the reader's, so the table is on screen again. When the table
  * is off the top and the band fits, the band goes to the bottom edge with the table above it. A reader

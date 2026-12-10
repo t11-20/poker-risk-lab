@@ -25,7 +25,12 @@ import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, us
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach-body.ts';
 import { dealNextState } from '@/lib/deal-next.ts';
-import { sizerFollowDelta, type WatchGeometry, watchDelta } from '@/lib/follow-the-table.ts';
+import {
+  inFlowFollowDelta,
+  sizerFollowDelta,
+  type WatchGeometry,
+  watchDelta,
+} from '@/lib/follow-the-table.ts';
 import { LEGENDS_PATH, legendMatchHref, PLAY_PATH } from '@/lib/legend-links.ts';
 import { describeTable } from '@/lib/table-description.ts';
 import { INVITE_CODE_EXAMPLE, MAX_INVITE_CODE_INPUT } from '@/lib/table-rooms.ts';
@@ -704,14 +709,6 @@ function OutOfUnitsAtTheTable(): ReactElement {
   );
 }
 
-/**
- * The connection card pushes the first decision two screens down (Fold at docY 1746 at 1440x900), so
- * the page follows the table. It scrolls only on the edges the reader waits for, only when the target
- * is out of view, and never while they type elsewhere. A decision brings in a row that does not stick by
- * its nearest edge, never the band by its bottom. Below 900px the band (~715px) is taller than the view
- * (~620px), and aligning its bottom hides the reader's plate under the header. Other edges are watched
- * (`watchDelta`). Viewport only, because focus belongs to the rescues, which all pass `preventScroll`.
- */
 function inView(element: HTMLElement): boolean {
   const box = element.getBoundingClientRect();
   const root = window.getComputedStyle(document.documentElement);
@@ -747,7 +744,7 @@ function stuckRowScroll(band: HTMLElement): number | null {
   // band moved the page 71px down and the next sized decision moved it back (360x780).
   const first = (sizer === null ? price : street) ?? bar;
   const rowBox = row.getBoundingClientRect();
-  // `display: none` at the widths where the HUD holds the cards: a zero box is "not drawn", not "at 0".
+  // `display: none` where the plate column holds the cards: a zero box is "not drawn", not "at 0".
   const glance = bar.querySelector<HTMLElement>('.prl-hand-glance');
   const hand = glance?.getBoundingClientRect();
   const drawn = hand !== undefined && hand.height > 0;
@@ -772,6 +769,33 @@ function stuckRowScroll(band: HTMLElement): number | null {
   });
 }
 
+function inFlowRowScroll(band: HTMLElement): number {
+  const row = band.querySelector<HTMLElement>('.prl-action-bar__actions') ?? band;
+  const field = document.querySelector<HTMLElement>('.prl-table__field');
+  const rowBox = row.getBoundingClientRect();
+  const fieldBox = field?.getBoundingClientRect() ?? rowBox;
+  const top = (selector: string): number => {
+    const tops = [...(field?.querySelectorAll(selector) ?? [])].map(
+      (node) => node.getBoundingClientRect().top,
+    );
+    return tops.length === 0 ? fieldBox.top : Math.min(...tops);
+  };
+  const column = band.querySelector('.prl-play__hud')?.getBoundingClientRect();
+  const root = window.getComputedStyle(document.documentElement);
+  return inFlowFollowDelta({
+    centreTop: top('.prl-table__centre'),
+    platesTop: top('.prl-seat__plate'),
+    tableTop: fieldBox.top,
+    rowTop: rowBox.top,
+    rowBottom: rowBox.bottom,
+    columnBottom: column === undefined || column.height === 0 ? null : column.bottom,
+    coverBottom: document.querySelector('.prl-shell__header')?.getBoundingClientRect().bottom ?? 0,
+    viewTop: Number.parseFloat(root.scrollPaddingBlockStart) || 0,
+    viewBottom: window.innerHeight - (Number.parseFloat(root.scrollPaddingBlockEnd) || 0),
+    air: Number.parseFloat(root.fontSize) || 16,
+  });
+}
+
 function watchScroll(band: HTMLElement, edge: WatchGeometry['edge']): number {
   const table =
     document.querySelector<HTMLElement>('.prl-table__hero') ?? document.querySelector('.prl-table__field');
@@ -788,6 +812,10 @@ function watchScroll(band: HTMLElement, edge: WatchGeometry['edge']): number {
   });
 }
 
+/**
+ * The connection card pushes the first decision below the fold, and following the bottom of the band
+ * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`.
+ */
 function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement | null>): void {
   const reduced = usePrefersReducedMotion();
   const view = live.table.view;
@@ -822,9 +850,8 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
       if (sized !== 0) window.scrollBy({ top: sized, behavior: reduced ? 'auto' : 'smooth' });
       return;
     }
-    const target = element.querySelector<HTMLElement>('.prl-action-bar__actions') ?? element;
-    if (inView(target)) return;
-    target.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    const by = inFlowRowScroll(element);
+    if (by !== 0) window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
   }, [turnEdge, handEdge, band, reduced]);
 
   const watchedHand = useRef<string | null>(null);

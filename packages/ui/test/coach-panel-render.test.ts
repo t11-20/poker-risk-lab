@@ -588,6 +588,21 @@ test('under a size range, the EV is the size the reading names, not the smallest
   );
 });
 
+test('a Fold reading is not compared with folding (REGRESSION)', async () => {
+  // Live at 1440: "0.0 units compared with folding, and 0 units to take it." under a Fold reading.
+  const fold = await render({
+    ...NINE_OUT_DRAW,
+    suggestion: { ...NINE_OUT_DRAW.suggestion, action: 'fold' },
+  });
+  assert.doesNotMatch(fold, /compared with folding/u);
+  assert.match(fold, /Expected value of that line/u, 'the figure itself stays');
+  const call = await render({
+    ...NINE_OUT_DRAW,
+    suggestion: { ...NINE_OUT_DRAW.suggestion, action: 'call' },
+  });
+  assert.match(call, /compared with folding/u, 'every other reading keeps its comparison');
+});
+
 test('a call reads what its Call button costs, not the street total it reaches (REGRESSION)', async () => {
   // rk-nine-big-blinds-call-or-fold: the 800 blind is in, so calling 6,400 makes the street 7,200.
   const markup = await render({
