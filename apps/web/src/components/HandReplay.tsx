@@ -88,7 +88,10 @@ function markerDescription(step: ReplayStep, replay: Replay): string {
   return `${decision.street}: ${who} ${actionPhrase(step)}.${automatic}${analysis}`;
 }
 
-/** The headline starts with who is to act because the felt shows the state before their decision. */
+/**
+ * Starts with who is to act because the felt shows the state before their decision. Not a live
+ * region, because J6.2 fails a step announced twice.
+ */
 function stepHeadline(step: ReplayStep, names: Readonly<Record<number, string>>, frame: EndingFrame): string {
   const actor = markerActor(step, names);
   if (actor === null) return frame.headline;
