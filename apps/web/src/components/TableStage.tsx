@@ -16,7 +16,7 @@
  * because their frames arrive back to back. A refusal is a `role="alert"`, the only assertive one.
  */
 
-import { type CoachReport, unmatchedPartOf } from '@prl/contracts';
+import { type CoachReport, potsWon, showdownWinners, unmatchedPartOf } from '@prl/contracts';
 import {
   ActionBar,
   Button,
@@ -52,7 +52,6 @@ import {
 } from 'react';
 import { coachBodyFor, handleWord } from '@/lib/coach-body.ts';
 import { coachOpenDelta } from '@/lib/follow-the-table.ts';
-import { nameList, potWinners } from '@/lib/hand-winners.ts';
 // A value import, not a cycle: `use-live-table.ts` imports this file's types with `import type`.
 import { spokenDecision } from '@/lib/use-live-table.ts';
 
@@ -476,13 +475,33 @@ function potPaidOut(view: PlayerView): number {
   return view.potTotal - pots.reduce((sum, pot) => sum + unmatchedPartOf(pot, pots), 0);
 }
 
-/** Who won, for the Coach card: a short laptop can hold the winning plate under the header. */
+/** "A", "A and B", "A, B and C". */
+function nameList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`;
+}
+
+/**
+ * Who won, for the Coach card, since a short laptop can hold the winning plate under the header. Pot by
+ * pot as the server narrates it: a seat's own unmatched bet going back is not a win.
+ */
 function handOutcome(view: PlayerView | null, seatNames: DecisionBandProps['seatNames']): string | null {
-  if (view === null || view.street !== 'complete') return null;
-  const winners = potWinners(view.result).map((seat) => seatName(view, seat, seatNames));
-  if (winners.length === 0) return null;
-  const verb = winners.length === 1 ? 'won' : 'shared';
-  return `${nameList(winners)} ${verb} the pot — ${formatUnits(potPaidOut(view))} paid out.`;
+  if (view === null || view.street !== 'complete' || view.result === null) return null;
+  const pots = potsWon(view.result);
+  const clause = (pot: (typeof pots)[number], where: string): string =>
+    `${nameList(pot.seats.map((seat) => seatName(view, seat, seatNames)))} ${pot.seats.length === 1 ? 'won' : 'split'} ${where}`;
+  const [only] = pots;
+  if (pots.length === 1 && only !== undefined) {
+    return `${clause(only, 'the pot')} — ${formatUnits(only.amount)} paid out.`;
+  }
+  return (
+    pots
+      .map((pot) => {
+        const where = pot.potIndex === 0 ? 'the main pot' : `side pot ${pot.potIndex}`;
+        return `${clause(pot, where)} — ${formatUnits(pot.amount)}.`;
+      })
+      .join(' ') || null
+  );
 }
 
 function ShowdownGlance({
@@ -493,7 +512,7 @@ function ShowdownGlance({
 }: Pick<DecisionBandProps, 'seatNames' | 'highlightedCards' | 'highlightLabel'> & {
   readonly view: PlayerView;
 }): ReactElement {
-  const winners = new Set(potWinners(view.result));
+  const winners = new Set(view.result === null ? [] : showdownWinners(view.result));
   const highlights = {
     ...(highlightedCards === undefined ? {} : { highlightedCards }),
     ...(highlightLabel === undefined ? {} : { highlightLabel }),
@@ -514,7 +533,7 @@ function ShowdownGlance({
         />
       )}
       {view.result?.showdowns.map(({ seat, holeCards }) => {
-        // A word, not only the highlighted cards, because colour alone does not say who won.
+        // The ring's rule in words, because colour alone does not say who won.
         const name = `${seatName(view, seat, seatNames)}${winners.has(seat) ? ' — won' : ''}`;
         return <CardRow key={seat} cards={holeCards} label={name} size="sm" tight {...highlights} />;
       })}
