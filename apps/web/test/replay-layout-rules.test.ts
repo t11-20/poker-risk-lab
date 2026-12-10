@@ -109,6 +109,14 @@ describe('the decision timeline', () => {
     }
   });
 
+  it('keeps a wrapped marker\'s two lines off its borders (REGRESSION)', () => {
+    // At 834 a wrapped "Disciplined Specialist / FOLD" was 50px tall with each line 1px from a border.
+    const marker = '.prl-timeline__marker';
+    assert.equal(value(css, marker, 'padding-block'), 'var(--prl-space-3)');
+    assert.equal(value(css, marker, 'gap'), '0 var(--prl-space-3)', 'a row gap pushes the lines apart');
+    assert.equal(value(css, marker, 'align-content'), 'center');
+  });
+
   it('keeps the current marker level with its neighbours', () => {
     const current = '.prl-timeline__marker[aria-current="step"]';
     assert.ok(value(css, current, 'background-color'), 'the current step still needs a visible fill');

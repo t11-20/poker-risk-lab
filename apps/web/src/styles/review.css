@@ -618,16 +618,19 @@ span.prl-review-table__cell-label {
 
 /* A resting marker is recessed and its `--prl-line` edge carries no meaning. WCAG 1.4.11's 3:1 applies
    to the current and hovered states, which both take the accent. */
-/* Wraps, so a narrow marker puts its action under the name instead of tearing "You" one letter a line. */
+/* Wraps, so a narrow marker puts its action under the name instead of tearing "You" one letter a line.
+   Block padding and no row gap keep a wrapped pair off the borders; one line stays at the 44px floor. */
 .prl-timeline__marker {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--prl-space-3);
+  align-content: center;
+  gap: 0 var(--prl-space-3);
   /* 44px, above WCAG 2.2's 24px floor, because a scrub marker is often used one-handed. */
   min-width: var(--prl-target-min);
   min-height: var(--prl-target-min);
   scroll-margin-block: var(--prl-space-2);
+  padding-block: var(--prl-space-3);
   padding-inline: var(--prl-space-5);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
