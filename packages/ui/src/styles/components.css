@@ -369,7 +369,7 @@
   }
 }
 
-/** Filled and semibold, where the secondary is outlined, so the primary action is not told by hue. */
+/** The fill distinguishes the primary from the outlined secondary. */
 .prl-btn--primary {
   border-color: var(--prl-accent-fill);
   color: var(--prl-text-on-accent);
@@ -410,6 +410,7 @@
 .prl-btn--secondary {
   border-color: var(--prl-line-strong);
   background-color: var(--prl-surface-raised);
+  font-weight: var(--prl-weight-semibold);
 }
 
 .prl-btn--secondary:hover:not(:disabled, [aria-disabled="true"]) {
@@ -442,20 +443,20 @@
 }
 
 /**
- * The inset surface, never `opacity`. `[aria-disabled]` covers anchors styled as buttons, and
- * buttons that must keep focus while unavailable, which is why the hover and active rules exclude it too.
+ * No fill, so a control that does nothing ranks below every available one, and never `opacity`.
+ * `[aria-disabled]` covers anchors and buttons that must keep focus while unavailable.
  */
 .prl-btn:disabled,
 .prl-btn[aria-disabled="true"] {
   border-color: var(--prl-line-subtle);
-  background-color: var(--prl-surface-inset);
+  background-color: transparent;
   color: var(--prl-text-disabled);
   cursor: not-allowed;
 }
 
 .prl-btn:disabled::before,
 .prl-btn[aria-disabled="true"]::before {
-  background-color: var(--prl-surface-inset);
+  background-color: transparent;
 }
 
 /** Busy stays focusable, so a keyboard user keeps their place. Announced by `aria-busy`. */

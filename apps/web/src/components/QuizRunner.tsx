@@ -60,6 +60,7 @@ import {
 import { parseQuizPlace, searchWithQuizPlace } from '@/lib/quiz-place.ts';
 import { quizAnswerLabel, quizBandWords, withinTolerance } from '@/lib/quiz-tolerance.ts';
 import { CHOICE_MARKER, numericVerdictSentence, verdictMarker } from '@/lib/quiz-verdict.ts';
+import { beginQuizVerdictScroll } from '@/lib/quiz-verdict-scroll.ts';
 import { RECORD_PATH } from '@/lib/record-data.ts';
 
 /** What the learner did. `revealed` is a decision question, which has nothing to check. */
@@ -119,11 +120,22 @@ function QuizVerdictStatus({
   const reduced = usePrefersReducedMotion();
   // The answer this question mounted with, so paging back to an answered question scrolls nothing.
   const shown = useRef(answer);
+  const scrollFrom = useRef<ReturnType<typeof beginQuizVerdictScroll> | null>(null);
   useEffect(() => {
     if (answer === undefined || answer === shown.current) return;
     shown.current = answer;
-    region.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    const scroll = beginQuizVerdictScroll(region.current, reduced);
+    scrollFrom.current = scroll;
+    return scroll.cancel;
   }, [answer, reduced]);
+
+  useEffect(() => {
+    // The settled note can take more lines than the pending one, so the region is aligned once more.
+    if (answer === undefined || resolved.source === 'pending') return;
+    const scroll = scrollFrom.current;
+    scrollFrom.current = null;
+    scroll?.settle(region.current);
+  }, [answer, resolved.source]);
   // Mount before an answer so both lines are announced together when they change.
   return (
     <div aria-live="polite" className="prl-learn-quiz__verdict-region" ref={region} role="status">
@@ -509,6 +521,12 @@ function questionBody(
 
 /** One object so the identity is stable across renders. */
 const IDLE_VERDICT: QuizVerdict = { state: 'idle' };
+const PENDING_VERDICT: QuizVerdict = { state: 'pending' };
+
+interface CheckedVerdict {
+  readonly answer: Answer;
+  readonly verdict: QuizVerdict;
+}
 
 /**
  * Replaces the current entry, so stepping adds no history. `null` state, because Next's patched
@@ -532,7 +550,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
   /** Counts the learner's own steps. Focus follows this, not `step`, so a restored place moves nothing. */
   const [moves, setMoves] = useState(0);
   const [answers, setAnswers] = useState<ReadonlyMap<ContentId, Answer>>(new Map());
-  const [verdicts, setVerdicts] = useState<ReadonlyMap<ContentId, QuizVerdict>>(new Map());
+  const [verdicts, setVerdicts] = useState<ReadonlyMap<ContentId, CheckedVerdict>>(new Map());
   const [hasRecordedAttempt, setHasRecordedAttempt] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useFocusOnChange(headingRef, moves);
@@ -621,14 +639,13 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
     const signal = submissions.current.signal;
     const questionId = question.id;
     const answerSent = currentAnswer;
-    setVerdicts((current) => new Map(current).set(questionId, { state: 'pending' }));
     void (async () => {
       const verdict = await submitQuizAttempt(quiz.id, body, signal);
       if (signal.aborted) return;
       // An earlier submission still counts on the record even when the question shows a newer answer.
       if (wasRecorded(verdict)) setHasRecordedAttempt(true);
       if (!isLatestPosted(posted.current, questionId, answerSent)) return;
-      setVerdicts((current) => new Map(current).set(questionId, verdict));
+      setVerdicts((current) => new Map(current).set(questionId, { answer: answerSent, verdict }));
     })();
   }, [quiz.id, question, currentAnswer]);
 
@@ -672,7 +689,8 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
 
   const answer = currentAnswer;
   const answered = answer !== undefined;
-  const server = verdicts.get(question.id) ?? IDLE_VERDICT;
+  const checked = verdicts.get(question.id);
+  const server = answered ? (checked?.answer === answer ? checked.verdict : PENDING_VERDICT) : IDLE_VERDICT;
 
   return (
     <Panel

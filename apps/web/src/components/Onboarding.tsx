@@ -111,16 +111,19 @@ export function Onboarding(): ReactElement | null {
         </Button>
         {isLast ? (
           <Button variant="secondary" onClick={dismiss}>
-            Got it — don't show this again
+            Got it, hide for good
           </Button>
         ) : (
           <Button variant="secondary" onClick={() => setStep(step + 1)}>
             Next
           </Button>
         )}
-        <Button variant="ghost" onClick={dismiss}>
-          Skip
-        </Button>
+        {/* On the last step Skip would do exactly what the dismissal beside it does. */}
+        {isLast ? null : (
+          <Button variant="ghost" onClick={dismiss}>
+            Skip
+          </Button>
+        )}
       </div>
     </section>
   );
