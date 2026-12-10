@@ -680,16 +680,24 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
           </div>
           <div className="prl-play__fact">
             <dt className="prl-label">Your seat</dt>
-            <dd>
-              {live.table.seat === null
-                ? 'watching'
-                : `seat ${String(live.table.seat + 1)}${live.outOfUnits ? ' — out of units' : ''}`}
-            </dd>
+            <dd>{seatFactText({ seat: live.table.seat, outOfUnits: live.outOfUnits })}</dd>
           </div>
         </dl>
       )}
     </Panel>
   );
+}
+
+/** The number alone, because the label already says "Your seat". */
+export function seatFactText({
+  seat,
+  outOfUnits,
+}: {
+  readonly seat: number | null;
+  readonly outOfUnits: boolean;
+}): string {
+  if (seat === null) return 'watching';
+  return `${String(seat + 1)}${outOfUnits ? ' — out of units' : ''}`;
 }
 
 /**

@@ -30,9 +30,14 @@ describe('dealNextState, shared by the card and the band', () => {
     assert.deepEqual(dealNextState(SEATED), { disabled: false });
   });
 
-  it('offers it disabled while a hand runs, or with no units to play', () => {
-    assert.deepEqual(dealNextState({ ...SEATED, betweenHands: false }), { disabled: true });
+  it('offers it disabled between hands with no units to play', () => {
     assert.deepEqual(dealNextState({ ...SEATED, outOfUnits: true }), { disabled: true });
+  });
+
+  // A pale disabled pill led the card for the whole hand. The band offers Deal when the hand ends.
+  it('offers nothing while a hand runs, with or without units', () => {
+    assert.equal(dealNextState({ ...SEATED, betweenHands: false }), null);
+    assert.equal(dealNextState({ ...SEATED, betweenHands: false, outOfUnits: true }), null);
   });
 
   it('offers nothing off the socket, standing, or while "Deal me in" deals', () => {
