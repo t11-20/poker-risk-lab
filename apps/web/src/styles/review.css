@@ -538,8 +538,6 @@ span.prl-review-table__cell-label {
   }
 }
 
-/* Decision timeline. It wraps to a stack on a narrow screen, so both arrow axes are bound. */
-
 /** Resets a `<fieldset>`'s `min-inline-size: min-content`, which kept it from shrinking to scroll. */
 .prl-timeline {
   overflow-x: auto;
@@ -616,11 +614,6 @@ span.prl-review-table__cell-label {
   display: flex;
 }
 
-/**
- * A resting marker is recessed, hover takes the accent edge, and the current one is an
- * accent fill lifted 2px. Rest uses `--prl-line`, because its edge carries no meaning. WCAG 1.4.11's
- * 3:1 applies to the current and hovered states, which both take the accent.
- */
 /* Wraps, so a narrow marker puts its action under the name instead of tearing "You" one letter a line. */
 .prl-timeline__marker {
   display: inline-flex;
@@ -630,6 +623,7 @@ span.prl-review-table__cell-label {
   /* 44px, above WCAG 2.2's 24px floor, because a scrub marker is often used one-handed. */
   min-width: var(--prl-target-min);
   min-height: var(--prl-target-min);
+  scroll-margin-block: var(--prl-space-2);
   padding-inline: var(--prl-space-5);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
@@ -641,12 +635,10 @@ span.prl-review-table__cell-label {
   font-variant-numeric: var(--prl-numeric);
   font-weight: var(--prl-weight-medium);
   cursor: pointer;
-  /* Transform and colour only, on the material band. `--prl-dur-instant` reads as a jump cut. */
   transition:
     background-color var(--prl-dur-fast) var(--prl-ease-material),
     border-color var(--prl-dur-fast) var(--prl-ease-material),
-    color var(--prl-dur-fast) var(--prl-ease-material),
-    transform var(--prl-dur-fast) var(--prl-ease-material);
+    color var(--prl-dur-fast) var(--prl-ease-material);
 }
 
 .prl-timeline__marker:hover {
@@ -664,13 +656,11 @@ span.prl-review-table__cell-label {
   border-style: dashed;
 }
 
-/** `--prl-text-on-accent`, never white. The lift, weight, `aria-current` and glyph also mark it. */
 .prl-timeline__marker[aria-current="step"] {
   border-color: var(--prl-accent-edge);
   background-color: var(--prl-accent-fill);
   color: var(--prl-text-on-accent);
   font-weight: var(--prl-weight-semibold);
-  transform: translateY(calc(-1 * var(--prl-space-2)));
 }
 
 .prl-timeline__glyph {
@@ -698,6 +688,20 @@ span.prl-review-table__cell-label {
   color: var(--prl-text-on-accent);
 }
 
+@media (width < 37.5em) {
+  .prl-timeline__street,
+  .prl-timeline__markers,
+  .prl-timeline__marker {
+    inline-size: 100%;
+  }
+
+  .prl-timeline__markers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--prl-space-2);
+  }
+}
+
 .prl-replay {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -719,6 +723,26 @@ span.prl-review-table__cell-label {
 .prl-replay .prl-assumptions,
 .prl-replay .prl-uncertainty {
   border-radius: var(--prl-radius-3);
+}
+
+.prl-replay .prl-coach__title {
+  font-size: var(--prl-type-heading);
+}
+
+/* The assumptions and certainty note share a row at the same breakpoint as the Legends Coach. */
+@media (min-width: 64em) {
+  .prl-replay .prl-coach {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prl-replay .prl-coach > * {
+    grid-column: 1 / -1;
+  }
+
+  .prl-replay .prl-coach > :is(.prl-assumptions, .prl-uncertainty) {
+    grid-column: auto;
+    align-self: start;
+  }
 }
 
 /* Sticky, so the step buttons stay over a 1,100px stage. The bar is opaque so nothing reads through. */

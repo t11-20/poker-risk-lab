@@ -28,7 +28,7 @@ export interface TimelineMarker {
 export interface TimelineStreet {
   readonly key: string;
   readonly label: string;
-  readonly position: number;
+  readonly phaseNumber: number | null;
   readonly markerIndexes: readonly number[];
 }
 
@@ -108,8 +108,14 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
   useLayoutEffect(() => {
     if (focusIndex.current !== activeIndex) return;
     focusIndex.current = null;
-    // The table above the timeline can change height when the new step renders.
-    buttons.current.get(activeIndex)?.focus();
+    const button = buttons.current.get(activeIndex);
+    if (button === undefined) return;
+    button.focus();
+    // Chrome can leave the bottom edge clipped when it decides how far to scroll on focus.
+    const { top, bottom } = button.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight) {
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    }
   }, [activeIndex]);
 
   const register = (index: number, node: HTMLButtonElement | null): void => {
@@ -165,9 +171,11 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
         {streets.map((street) => (
           <li className="prl-timeline__street" key={street.key} data-street={street.key}>
             <p className="prl-timeline__street-head">
-              <span className="prl-index prl-timeline__street-index" aria-hidden="true">
-                {formatIndex(street.position)}
-              </span>
+              {street.phaseNumber === null ? null : (
+                <span className="prl-index prl-timeline__street-index" aria-hidden="true">
+                  {formatIndex(street.phaseNumber)}
+                </span>
+              )}
               <span className="prl-timeline__street-name">{street.label}</span>
             </p>
             <ol className="prl-timeline__markers">

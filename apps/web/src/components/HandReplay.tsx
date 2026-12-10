@@ -88,14 +88,13 @@ function markerDescription(step: ReplayStep, replay: Replay): string {
   return `${decision.street}: ${who} ${actionPhrase(step)}.${automatic}${analysis}`;
 }
 
-/**
- * Who did what, for the transport. Not a live region, because J6.2 fails a step announced twice.
- * "To act:" because a step is positioned before its decision, with the bet not yet in.
- */
+/** The headline starts with who is to act because the felt shows the state before their decision. */
 function stepHeadline(step: ReplayStep, names: Readonly<Record<number, string>>, frame: EndingFrame): string {
-  if (step.decision === null) return frame.headline;
+  const actor = markerActor(step, names);
+  if (actor === null) return frame.headline;
+  const pronoun = step.isViewerDecision ? 'you' : 'they';
   const automatic = automaticAside(step);
-  return `To act: ${markerActor(step, names) ?? ''} — ${actionPhrase(step)}${automatic}.`;
+  return `${actor} to act — ${pronoun} ${actionPhrase(step)}${automatic}.`;
 }
 
 /**
@@ -136,7 +135,7 @@ function buildStreets(replay: Replay): readonly TimelineStreet[] {
   return replay.streets.map((street) => ({
     key: street.key,
     label: street.label,
-    position: street.position,
+    phaseNumber: street.phaseNumber,
     markerIndexes: street.stepIndexes,
   }));
 }
@@ -486,8 +485,8 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
           ? 'Previous and Next move between your own decisions; every other action is on the timeline. '
           : null}
         <span className="prl-timeline__keys">
-          Use the left and right arrow keys to step through the hand one action at a time, Page Up and Page
-          Down to jump a street, and Home or End for the first and last.{' '}
+          On the timeline, use the left and right arrow keys to step one action at a time, Page Up and Page
+          Down to jump a street, and Home or End for the first and last step.{' '}
         </span>
         {ownDecisionCount(replay) > 0 ? (
           <>
