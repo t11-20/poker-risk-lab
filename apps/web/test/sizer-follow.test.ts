@@ -360,6 +360,97 @@ describe('when the decision is not the reader’s, the table is watched', () => 
     );
   });
 
+  it('keeps the board and reveals visible with the next step, even after an all-in bust', () => {
+    const at: WatchGeometry = {
+      edge: 'complete',
+      viewTop: 93,
+      viewBottom: 900,
+      tableBottom: 620,
+      bandTop: 650,
+      bandBottom: 906,
+      showdown: { top: 106, centreTop: 266 },
+    };
+    assert.equal(watchDelta(at), 6);
+    const tall = { ...at, bandBottom: 1100, showdown: { top: 20, centreTop: 130 } };
+    assert.equal(watchDelta(tall), 37, 'the board stays below the header when the whole band cannot fit');
+    assert.equal(watchDelta({ ...tall, readerAway: true }), 0);
+  });
+
+  it('scrolls up for reveals above the board only while the next action stays in view', () => {
+    const at: WatchGeometry = {
+      edge: 'complete',
+      viewTop: 93,
+      viewBottom: 900,
+      tableBottom: 640,
+      bandTop: 700,
+      bandBottom: 820,
+      showdown: { top: 50, centreTop: 150 },
+    };
+    assert.equal(watchDelta(at), 50 - 93, 'the revealed cards stay above the header');
+    const crowded = { ...at, bandBottom: 1000, showdown: { top: 50, centreTop: 150 } };
+    assert.equal(watchDelta(crowded), 150 - 93, 'the reveals cost the next action');
+  });
+
+  it('leaves a showdown alone for a reader whose plate and band are both below the view', () => {
+    const below: WatchGeometry = {
+      edge: 'complete',
+      viewTop: 93,
+      viewBottom: 900,
+      tableBottom: 1000,
+      bandTop: 1100,
+      bandBottom: 1300,
+      showdown: { top: 950, centreTop: 950 },
+    };
+    assert.equal(watchDelta(below), 0);
+  });
+
+  /**
+   * A reader at the end of a hand with the band in view and the board above it, in geometry built from the
+   * review's windows, not measured: 1366x768, and 1280x720 where play.css measured a 778px pot-to-row span.
+   */
+  it('keeps the band on screen when the window shows the board with it, and the board when it cannot', () => {
+    const fits: WatchGeometry = {
+      edge: 'complete',
+      viewTop: 72,
+      viewBottom: 768,
+      tableBottom: 520,
+      bandTop: 550,
+      bandBottom: 700,
+      showdown: { top: 40, centreTop: 40 },
+    };
+    const by = watchDelta(fits);
+    assert.equal(by, 40 - 72);
+    assert.ok(fits.bandBottom - by <= fits.viewBottom, `the band ends at ${fits.bandBottom - by}`);
+
+    const short: WatchGeometry = { ...fits, viewBottom: 720, showdown: { top: -78, centreTop: -78 } };
+    assert.ok(700 - -78 > 720 - 72, 'the board and the band fit together: not the case');
+    assert.equal(watchDelta(short), -78 - 72, 'the board is not first at 1280x720');
+
+    let fitted = 0;
+    for (let centreTop = -300; centreTop <= 300; centreTop += 25) {
+      for (let bandBottom = 400; bandBottom <= 768; bandBottom += 23) {
+        const at = {
+          ...fits,
+          bandTop: bandBottom - 150,
+          bandBottom,
+          showdown: { top: centreTop, centreTop },
+        };
+        if (bandBottom - centreTop > at.viewBottom - at.viewTop) continue;
+        fitted += 1;
+        const moved = watchDelta(at);
+        const where = `board at ${centreTop - moved}, band ends at ${bandBottom - moved}`;
+        assert.ok(centreTop - moved >= at.viewTop && bandBottom - moved <= at.viewBottom, where);
+      }
+    }
+    assert.ok(fitted > 100, `only ${String(fitted)} geometries fit`);
+  });
+
+  it('brings a new hand’s band up even for a reader who scrolled away', () => {
+    const at: WatchGeometry = { bandTop: 1700, bandBottom: 1800, tableBottom: 1690, edge: 'dealt', ...VIEW };
+    assert.equal(watchDelta({ ...at, readerAway: true }), 1800 - 764);
+    assert.equal(watchDelta({ ...at, edge: 'decided', readerAway: true }), 0);
+  });
+
   /**
    * The result lands between the plate and the band at the end of a hand and pushes Deal off the bottom.
    * Measured before the change, with the plate on screen: at 390x844 the band at 876..1032 with Deal at
@@ -432,12 +523,18 @@ describe('the live table uses it, on a narrow column only', () => {
     assert.ok(keepsTheGlance(live), 'stuckRowScroll no longer tells the follow where the reader’s cards are');
   });
 
-  const watches = (source: string): boolean =>
-    /const watchEdge = turnEdge === '' \? handEdge : null;/u.test(source) &&
-    /dealt \? 'dealt' : watchEdge\.endsWith\(':true'\) \? 'complete' : 'decided',\s*\);\s*if \(by !== 0\) scrollFollowing\(anchor, by, reduced\);/u.test(
-      source,
-    ) &&
-    /\}, \[watchEdge, band, reduced\]\);/u.test(source);
+  // One run from the edge to the scroll: the reader's position, their reduced-motion setting and the scroll.
+  const watches = (source: string): boolean => {
+    const scroll = /function watchScroll\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
+    return (
+      /const watchEdge = turnEdge === '' \? handEdge : null;/u.test(source) &&
+      /const edge = holding \? 'held' : watchEdge\.endsWith\(':true'\) \? 'complete' : dealt \? 'dealt' : 'decided';\s*const away = readerScrolledAway\(\{\s*anchor: anchor\.current,\s*scrollY: window\.scrollY,\s*maxScroll: maxScroll\(\),\s*viewHeight: window\.innerHeight,\s*\}\);\s*const by = watchScroll\(element, edge, away\);\s*if \(by !== 0\) scrollFollowing\(anchor, by, reduced\);\s*\}, \[watchEdge, band, reduced\]\);/u.test(
+        source,
+      ) &&
+      /readerAway: boolean\): number \{/u.test(scroll) &&
+      /^\s*readerAway,$/mu.test(scroll)
+    );
+  };
 
   it('watches the table on a deal, at the end of the reader’s decision and at the end of the hand', () => {
     const live = readFileSync(join(SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
@@ -451,7 +548,7 @@ describe('the live table uses it, on a narrow column only', () => {
     /const holding = held\.current === watchEdge;\s*if \(!holding\) \{\s*held\.current = null;\s*element\.style\.minBlockSize = '';/u.test(
       source,
     ) &&
-    /watchScroll\(\s*element,\s*holding \? 'held'/u.test(source);
+    /const edge = holding \? 'held'/u.test(source);
 
   it('holds the band from a sized decision until the hand’s edge changes, and the watch then holds still', () => {
     const live = readFileSync(join(SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
@@ -541,5 +638,24 @@ describe('the live table uses it, on a narrow column only', () => {
     const holdsAtEveryDecision = live.replace("if (element.querySelector('.prl-sizer') !== null) {", '{');
     assert.notEqual(holdsAtEveryDecision, live);
     assert.equal(holds(holdsAtEveryDecision), false);
+    assert.ok(watches(live));
+    const watchMutants: readonly [string, string][] = [
+      [
+        "'decided';\n    const away = readerScrolledAway({",
+        "'decided';\n    const away = false && readerScrolledAway({",
+      ],
+      ['const by = watchScroll(element, edge, away);', 'const by = watchScroll(element, edge, false);'],
+      ['    if (by !== 0) scrollFollowing(anchor, by, reduced);\n  }, [watchEdge', '  }, [watchEdge'],
+      [
+        'if (by !== 0) scrollFollowing(anchor, by, reduced);\n  }, [watchEdge',
+        'if (by !== 0) scrollFollowing(anchor, by, false);\n  }, [watchEdge',
+      ],
+      ['    readerAway,\n', '    readerAway: false,\n'],
+    ];
+    for (const [from, to] of watchMutants) {
+      const mutant = live.replace(from, to);
+      assert.notEqual(mutant, live, from);
+      assert.equal(watches(mutant), false, to);
+    }
   });
 });

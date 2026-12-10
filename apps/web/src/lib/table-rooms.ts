@@ -261,7 +261,17 @@ export interface ResumeDependencies {
   readonly listRooms: (signal: AbortSignal) => Promise<readonly RoomSummary[]>;
 }
 
-/** Asks nothing when the tab remembers no room, so a first visit makes no request before a press. */
+/** A fresh tab can name the reader's existing bot table without joining it. */
+export async function hasWaitingTable(
+  signal: AbortSignal,
+  dependencies: ResumeDependencies = { readSession, listRooms },
+): Promise<boolean> {
+  const session = await dependencies.readSession(signal);
+  if (session === null || signal.aborted) return false;
+  return chooseRoom(await dependencies.listRooms(signal), session.user.id, null) !== null;
+}
+
+/** Asks nothing when the tab remembers no room. */
 export async function resumeRememberedTable(
   rememberedId: string | null,
   signal: AbortSignal,
@@ -280,4 +290,27 @@ export async function resumeRememberedTable(
           (entry) => entry.id === rememberedId && isRunningMatch(entry, session.user.id, legendMatch),
         ) ?? null);
   return room === null ? null : { session, room };
+}
+
+export type PageLoadTable =
+  | { readonly kind: 'waiting' }
+  | { readonly kind: 'resumed'; readonly session: TableSession; readonly room: RoomSummary }
+  | { readonly kind: 'gone' };
+
+/**
+ * What a page load may learn without a press. A Legends page with no remembered match asks nothing,
+ * because its "Deal me in" opens a match, not the bot table a fresh `/play` tab can say is waiting.
+ */
+export async function tableOnPageLoad(
+  rememberedId: string | null,
+  signal: AbortSignal,
+  legendMatch?: LegendMatch,
+  dependencies: ResumeDependencies = { readSession, listRooms },
+): Promise<PageLoadTable | null> {
+  if (rememberedId === null) {
+    if (legendMatch !== undefined) return null;
+    return (await hasWaitingTable(signal, dependencies)) ? { kind: 'waiting' } : null;
+  }
+  const resumed = await resumeRememberedTable(rememberedId, signal, dependencies, legendMatch);
+  return resumed === null ? { kind: 'gone' } : { kind: 'resumed', ...resumed };
 }

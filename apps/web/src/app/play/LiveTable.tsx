@@ -24,7 +24,7 @@ import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach-body.ts';
-import { dealNextState } from '@/lib/deal-next.ts';
+import { canDealNext } from '@/lib/deal-next.ts';
 import {
   anchorAfterFollow,
   inFlowFollowDelta,
@@ -173,9 +173,7 @@ export function hintSentence(live: HintInput): string {
       ? `Taking seat ${String(live.readerSeat + 1)} and dealing a hand.`
       : 'Dealing a hand.';
   }
-  if (live.outOfUnits) {
-    return 'You have no units left at this seat, so the server deals every hand without you.';
-  }
+  if (live.outOfUnits && live.table.betweenHands) return '';
   if (live.table.revision === 0 && live.table.view === null) return 'Loading the table…';
   if (live.table.seat === null) {
     // Not a constant seat. At a room reached by invite code seat 1 is the owner's.
@@ -233,26 +231,6 @@ function ConnectionNotices({ live }: ConnectionPanelProps): ReactElement {
           </Callout>
         </div>
       ) : null}
-      {/*
-        Not an alert, because nothing was refused. `outOfUnits` is read off each frame's roster. The
-        last paragraph is the fallback for a server whose reset leaves a taken seat at 0.
-      */}
-      {live.outOfUnits ? (
-        <Callout tone="warning" title="You are out of units">
-          <p>
-            The server deals you out of every hand while your seat has nothing in front of it, so pressing
-            deal now would only deal the bots. Units are free practice counters: reset them to the starting
-            amount to play on.
-          </p>
-          <p>
-            <Link href="/record#reset-units">Reset your units on your record page</Link>
-          </p>
-          <p>
-            This notice goes once the table shows units at your seat. If it is still here after a reset, stand
-            up, reset once more, then take your seat again: you sit down with the reset units.
-          </p>
-        </Callout>
-      ) : null}
       {table.notice !== null && table.noticeCode !== 'enrolment_required' ? (
         <div role="alert">
           <Callout tone="warning" title="The server refused something">
@@ -285,8 +263,8 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
   ].join('/');
 }
 
-function dealNextOf(live: LiveTableModel): ReturnType<typeof dealNextState> {
-  return dealNextState({
+function dealNextOf(live: LiveTableModel): boolean {
+  return canDealNext({
     live: live.status === 'live' && live.table.revision > 0,
     dealingIn: live.dealingIn,
     seated: live.table.seat !== null,
@@ -329,7 +307,7 @@ export function ConnectionControls({
   const { phase, closed, table } = live;
   const isLive = live.status === 'live';
   const seated = table.seat !== null;
-  const deal = dealNextOf(live);
+  const canDealFirst = table.view === null && dealNextOf(live);
 
   const signature = controlsSignature(live);
   const controlsChanged = useChangeWatch(signature);
@@ -367,11 +345,11 @@ export function ConnectionControls({
         {/* Hidden while "Deal me in" runs, so they cannot send a second `sit` or deal. */}
         {takeSeatOffer(live)}
 
-        {deal === null ? null : (
-          <Button variant="primary" onClick={live.deal} disabled={deal.disabled}>
-            {table.view === null ? 'Deal a hand' : 'Deal the next hand'}
+        {canDealFirst ? (
+          <Button variant="primary" onClick={live.deal}>
+            Deal a hand
           </Button>
-        )}
+        ) : null}
 
         {isLive && seated ? (
           <Button variant="secondary" onClick={live.stand}>
@@ -684,7 +662,7 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
           </div>
           <div className="prl-play__fact">
             <dt className="prl-label">Your seat</dt>
-            <dd>{seatFactText({ seat: live.table.seat, outOfUnits: live.outOfUnits })}</dd>
+            <dd>{seatFactText({ seat: live.table.seat })}</dd>
           </div>
         </dl>
       )}
@@ -693,30 +671,17 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
 }
 
 /** The number alone, because the label already says "Your seat". */
-export function seatFactText({
-  seat,
-  outOfUnits,
-}: {
-  readonly seat: number | null;
-  readonly outOfUnits: boolean;
-}): string {
+export function seatFactText({ seat }: { readonly seat: number | null }): string {
   if (seat === null) return 'watching';
-  return `${String(seat + 1)}${outOfUnits ? ' — out of units' : ''}`;
+  return String(seat + 1);
 }
 
-/**
- * A short copy of the out-of-units notice in the decision band. At a bust the connection card is
- * off screen above (y -1,203 at 390x844). Not a live region, like the card's.
- */
+/** The reset belongs with the band because the bust is visible there. */
 function OutOfUnitsAtTheTable(): ReactElement {
   return (
     <Callout tone="warning" title="You are out of units">
       <p>
-        Your seat has nothing in front of it, so the server deals every hand without you. Units are free
-        practice counters: reset them to the starting amount to play on.
-      </p>
-      <p>
-        <Link href="/record#reset-units">Reset your units on your record page</Link>
+        <Link href="/record#reset-units">Reset your units</Link>
       </p>
     </Callout>
   );
@@ -817,12 +782,29 @@ function inFlowRowScroll(band: HTMLElement): number {
   });
 }
 
-function watchScroll(band: HTMLElement, edge: WatchGeometry['edge']): number {
+function showdownGeometry(band: HTMLElement): WatchGeometry['showdown'] {
+  const glance = band.querySelector('.prl-play__showdown')?.getBoundingClientRect();
+  if (glance !== undefined && glance.height > 0) return { top: glance.top, centreTop: glance.top };
+  const field = band.parentElement?.querySelector('.prl-table__field');
+  const centre = field?.querySelector('.prl-table__centre');
+  if (field === undefined || field === null || centre == null) return undefined;
+  const centreTop = centre.getBoundingClientRect().top;
+  const revealed = field.querySelectorAll(
+    '.prl-table__opponents .prl-seat__cards .prl-card:not(.prl-card--face-down)',
+  );
+  return {
+    centreTop,
+    top: Math.min(centreTop, ...Array.from(revealed, (card) => card.getBoundingClientRect().top)),
+  };
+}
+
+function watchScroll(band: HTMLElement, edge: WatchGeometry['edge'], readerAway: boolean): number {
   const table =
     document.querySelector<HTMLElement>('.prl-table__hero') ?? document.querySelector('.prl-table__field');
   if (table === null) return 0;
   const root = window.getComputedStyle(document.documentElement);
   const box = band.getBoundingClientRect();
+  const showdown = edge === 'complete' ? showdownGeometry(band) : undefined;
   return watchDelta({
     bandTop: box.top,
     bandBottom: box.bottom,
@@ -830,6 +812,8 @@ function watchScroll(band: HTMLElement, edge: WatchGeometry['edge']): number {
     viewTop: Number.parseFloat(root.scrollPaddingBlockStart) || 0,
     viewBottom: window.innerHeight - (Number.parseFloat(root.scrollPaddingBlockEnd) || 0),
     edge,
+    readerAway,
+    ...(showdown === undefined ? {} : { showdown }),
   });
 }
 
@@ -922,10 +906,14 @@ function useFollowTheTable(
       element.style.minBlockSize = '';
     }
     if (typingElsewhere(element)) return;
-    const by = watchScroll(
-      element,
-      holding ? 'held' : dealt ? 'dealt' : watchEdge.endsWith(':true') ? 'complete' : 'decided',
-    );
+    const edge = holding ? 'held' : watchEdge.endsWith(':true') ? 'complete' : dealt ? 'dealt' : 'decided';
+    const away = readerScrolledAway({
+      anchor: anchor.current,
+      scrollY: window.scrollY,
+      maxScroll: maxScroll(),
+      viewHeight: window.innerHeight,
+    });
+    const by = watchScroll(element, edge, away);
     if (by !== 0) scrollFollowing(anchor, by, reduced);
   }, [watchEdge, band, reduced]);
 
@@ -964,10 +952,10 @@ export function LiveTable({
   const live = useLiveTable(legendMatch === undefined ? {} : { legendMatch });
   const { table } = live;
   const status = stageStatusOf(live);
+  const idle = idleCopyFor(live, status);
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
 
-  const deal = dealNextOf(live);
   const decisionRef = useRef<HTMLDivElement | null>(null);
   const follow = useFollowTheTable(live, decisionRef);
   const act = (action: TableAction): void => {
@@ -991,10 +979,11 @@ export function LiveTable({
         onAct={act}
         autoActed={table.autoActed}
         decisionRef={decisionRef}
-        {...(live.outOfUnits ? { decisionNotice: <OutOfUnitsAtTheTable /> } : {})}
-        {...(deal === null ? {} : { dealNext: { onDeal: live.deal, disabled: deal.disabled } })}
+        {...(table.betweenHands && live.outOfUnits ? { decisionNotice: <OutOfUnitsAtTheTable /> } : {})}
+        {...(dealNextOf(live) ? { dealNext: { onDeal: live.deal } } : {})}
         idleAction={status === 'complete' ? takeSeatOffer(live) : undefined}
-        idleMessage={idleMessageFor(live, status)}
+        idleMessage={idle.message}
+        {...(idle.title === undefined ? {} : { idleTitle: idle.title })}
         {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
         {...(status === 'complete' ? { reviewHref: reviewHrefFor(table.view) } : {})}
         {...(highlighted.length === 0
@@ -1038,4 +1027,15 @@ export function undealtMessage(live: UndealtInput): string {
 
 export function idleMessageFor(live: UndealtInput, status: TableStageStatus): string {
   return status === 'undealt' ? undealtMessage(live) : IDLE_TABLE_MESSAGE;
+}
+
+/** A fresh tab that found the reader's own table says so, instead of greeting a first visit. */
+export function idleCopyFor(
+  live: UndealtInput & Pick<LiveTableModel, 'waitingTable'>,
+  status: TableStageStatus,
+): { readonly message: string; readonly title?: string } {
+  if (status === 'idle' && live.waitingTable) {
+    return { message: 'Press “Deal me in” to sit back down.', title: 'Your table is waiting' };
+  }
+  return { message: idleMessageFor(live, status) };
 }

@@ -50,6 +50,13 @@ describe('the decision fits the window with the table above it', () => {
     assert.equal(value(rail, `${PLATE_COLUMN} > .prl-action-bar`, 'grid-row'), undefined);
   });
 
+  it('gives each desktop action a row and hides only the bullet separators', () => {
+    const rail = atRuleBodies(atRuleBodies(play, WIDE), RAIL);
+    assert.equal(value(rail, `${PLATE_COLUMN} > .prl-play__street`, 'display'), 'grid');
+    assert.equal(value(rail, `${PLATE_COLUMN} .prl-play__street-separator`, 'display'), 'none');
+    assert.equal(value(rail, `${PLATE_COLUMN} .prl-play__street-earlier`, 'display'), undefined);
+  });
+
   it('closes the field’s row gap in a window under 960px tall', () => {
     const short = atRuleBodies(
       atRuleBodies(play, '@media (max-height: 60em)'),
