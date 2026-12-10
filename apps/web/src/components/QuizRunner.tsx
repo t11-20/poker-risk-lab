@@ -45,6 +45,7 @@ import {
   formatQuizValue,
   formatTolerance,
 } from '@/lib/learn-calculations.ts';
+import { LESSON_QUIZ_ID } from '@/lib/lesson-contents.ts';
 import {
   attemptBodyFor,
   gradedAnswer,
@@ -634,6 +635,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
   if (question === undefined) {
     return (
       <Panel
+        id={LESSON_QUIZ_ID}
         className="prl-learn-quiz"
         eyebrow="Quiz"
         title={quiz.title}
@@ -674,6 +676,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
 
   return (
     <Panel
+      id={LESSON_QUIZ_ID}
       className="prl-learn-quiz"
       eyebrow="Quiz"
       title={quiz.title}

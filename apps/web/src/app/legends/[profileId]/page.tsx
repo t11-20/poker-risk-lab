@@ -56,6 +56,8 @@ interface RouteParams {
 
 /** One list read per request, so the title and the page name a profile from the same answer. */
 const loadProfilesOnce = cache(loadLegendProfiles);
+const loadLearnOnce = cache(loadLearnFromProfile);
+const PROFILE_NOT_FOUND = 'Profile not found';
 
 // No generateStaticParams: it changes the build's static-page count, not the response or the route table.
 const BEST_FOR_WORD: Readonly<Record<LegendProfileCardDto['bestFor'], string>> = {
@@ -74,9 +76,9 @@ export async function generateMetadata({
   readonly params: Promise<RouteParams>;
 }): Promise<Metadata> {
   const { profileId } = await params;
-  const profiles = await loadProfilesOnce();
+  const [profiles, learn] = await Promise.all([loadProfilesOnce(), loadLearnOnce(profileId)]);
   const profile = findProfile(profiles.data.profiles, profileId);
-  if (profile === null) return { title: 'Profile not found' };
+  if (profile === null || learn === null) return { title: PROFILE_NOT_FOUND };
   return {
     title: profile.disclosure.archetypeName,
     description: `${profile.disclosure.tagline} An educational strategy simulation described by sixteen trait values.`,
@@ -271,7 +273,7 @@ export default async function ProfilePage({
   // Started together, awaited in dependency order: the same failure wins, and nothing from stats can reach
   // a missing profile. A malformed id is never asked for stats, which would answer 400 (learn returns null).
   const pendingProfiles = loadProfilesOnce();
-  const pendingLearn = loadLearnFromProfile(profileId);
+  const pendingLearn = loadLearnOnce(profileId);
   const pendingStats = isResourceRouteId(profileId) ? loadProfileStats(profileId) : null;
   // Handled here, or an earlier read failing or a missing profile would leave these rejections unhandled.
   pendingLearn.catch(() => undefined);
@@ -280,7 +282,8 @@ export default async function ProfilePage({
   const profiles = await pendingProfiles;
   const profile = findProfile(profiles.data.profiles, profileId);
   const learn = await pendingLearn;
-  if (profile === null || learn === null || pendingStats === null) return <NotFoundBody />;
+  if (profile === null || learn === null || pendingStats === null)
+    return <NotFoundBody title={PROFILE_NOT_FOUND} />;
 
   const stats = await pendingStats;
 

@@ -12,22 +12,26 @@ import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { SuitMark } from '@/components/SuitMark.tsx';
 import { NAV_DESTINATIONS, RECORD_DESTINATION } from '@/lib/nav.ts';
+import '@/styles/page.css';
 
+const DEFAULT_TITLE = 'Page not found';
 export const metadata: Metadata = {
-  title: 'Page not found',
+  title: DEFAULT_TITLE,
 };
 
 /** Rendered by dynamic pages so a missing id still ships a real heading and nav. */
-export function NotFoundBody(): ReactElement {
+export function NotFoundBody({ title = DEFAULT_TITLE }: { readonly title?: string } = {}): ReactElement {
   return (
-    <section className="prl-container prl-section--tight">
-      <p className="prl-label prl-label--strong">404</p>
-      <h1>Page not found</h1>
-      <p>
-        There is nothing at this address. It may have moved, or the link may have been mistyped. These are the
-        app's main sections. The documents, and how the numbers are checked, are linked at the foot of this
-        page.
-      </p>
+    <div className="prl-container">
+      <header className="prl-page-head">
+        <p className="prl-label prl-label--strong">404</p>
+        <h1 className="prl-display-2 prl-page-head__title">{title}</h1>
+        <p className="prl-page-head__standfirst">
+          There is nothing at this address. It may have moved, or the link may have been mistyped. These are
+          the app's main sections. The documents, and how the numbers are checked, are linked at the foot of
+          this page.
+        </p>
+      </header>
 
       <p className="prl-btn-row">
         <Link className="prl-btn prl-btn--primary prl-btn--md" href="/">
@@ -55,7 +59,7 @@ export function NotFoundBody(): ReactElement {
           </li>
         </ul>
       </nav>
-    </section>
+    </div>
   );
 }
 
