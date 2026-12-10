@@ -1,8 +1,8 @@
 /**
  * One scenario, with the table view projected here so the engine stays out of the client bundle.
  * Unknown ids and API 404s render `NotFoundBody` here. Status stays 200: the route is dynamic, and
- * `notFound()` returns empty HTML. An unreachable API shows a fixture analysis, or the unavailable
- * screen when the id is a real scenario with no bundled analysis.
+ * `notFound()` returns empty HTML. An unreachable or rate-limited API shows a fixture analysis, or the
+ * unavailable screen when the id is a real scenario with no bundled analysis.
  */
 
 import type { ScenarioListResponse, ScenarioResponse } from '@prl/contracts';

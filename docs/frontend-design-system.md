@@ -658,8 +658,9 @@ boundary. Fields use `--prl-surface-inset` and the pill radius. Buttons cap the 
 * The **number input** keeps its native spinners, tabular figures and end alignment: the native
   spinner already responds to arrow keys, respects `step` and is announced correctly, and a bet
   sizer is the last place to reimplement stepping.
-* The **range** is a capsule track with a circular thumb at the full 44px target, and the track
-  grew one step so the knob is not a ball resting on a wire.
+* The **range** is a capsule track with a circular thumb at the full 44px target, a panel-coloured
+  knob ringed in the accent edge, and the track grew one step so the knob is not a ball resting on a
+  wire.
 * **Disabled is stated rather than inherited.** A field with no `:disabled` rule keeps its
   `--prl-line-strong` boundary, which says "you may type here" at the one moment you may not.
 
