@@ -24,6 +24,7 @@ function scrolled(geometry: InFlowGeometry, delta: number): InFlowGeometry {
     rowTop: by(geometry.rowTop),
     rowBottom: by(geometry.rowBottom),
     columnBottom: geometry.columnBottom === null ? null : by(geometry.columnBottom),
+    headerRows: geometry.headerRows.map(([top, bottom]) => [by(top), by(bottom)] as const),
   };
 }
 
@@ -33,6 +34,15 @@ const nearest = (geometry: InFlowGeometry): InFlowGeometry =>
 
 const VIEW = { coverBottom: 77, viewTop: 93, air: 16 } as const;
 
+/** The heading, chips and spine above the field at 1440x900, as offsets from the field's top edge. */
+const WIDE_ROWS = [
+  [-116.296875, -75.5],
+  [-67.5, -47.5],
+  [-39.5, -16],
+] as const;
+const rowsAbove = (tableTop: number): InFlowGeometry['headerRows'] =>
+  WIDE_ROWS.map(([top, bottom]) => [tableTop + top, tableTop + bottom] as const);
+
 /** 1440x900, measured at the decision the change settled on (scrollY 502). */
 const DESKTOP: InFlowGeometry = {
   centreTop: 215.21875,
@@ -41,6 +51,7 @@ const DESKTOP: InFlowGeometry = {
   rowTop: 811.9375,
   rowBottom: 883.9375,
   columnBottom: 787.203125,
+  headerRows: rowsAbove(2.484375),
   viewBottom: 900,
   ...VIEW,
 };
@@ -53,11 +64,15 @@ const LAPTOP: InFlowGeometry = {
   rowTop: 712.453125,
   rowBottom: 784.453125,
   columnBottom: 687.71875,
+  headerRows: rowsAbove(-97),
   viewBottom: 800,
   ...VIEW,
 };
 
-/** 834x1112: the whole table and the row fit, with no plate column beside the bar. */
+/**
+ * 834x1112: the whole table and the row fit, with no plate column beside the bar. Measured where main
+ * settled (scrollY 554), with the chips row at 66..86 cut by the header's rule at 77.
+ */
 const TABLET: InFlowGeometry = {
   centreTop: 370.375,
   platesTop: 209.640625,
@@ -65,6 +80,11 @@ const TABLET: InFlowGeometry = {
   rowTop: 1024.09375,
   rowBottom: 1096.09375,
   columnBottom: null,
+  headerRows: [
+    [23.171875, 58.140625],
+    [66.140625, 86.140625],
+    [94.140625, 117.640625],
+  ],
   viewBottom: 1112,
   ...VIEW,
 };
@@ -111,7 +131,7 @@ describe('a decision with the row in flow brings the table in above it', () => {
   });
 
   it('does not move a page that already shows all of it', () => {
-    for (const geometry of [DESKTOP, LAPTOP, TABLET]) assert.equal(inFlowFollowDelta(geometry), 0);
+    for (const geometry of [DESKTOP, LAPTOP]) assert.equal(inFlowFollowDelta(geometry), 0);
   });
 
   it('keeps what air fits when all of it would cost the top seat', () => {
@@ -129,9 +149,52 @@ describe('a decision with the row in flow brings the table in above it', () => {
   });
 });
 
+/** A row with any of its box below the rule and its top less than a quarter of the air under it. */
+const cutRows = (geometry: InFlowGeometry): InFlowGeometry['headerRows'] =>
+  geometry.headerRows.filter(
+    ([top, bottom]) => bottom > geometry.coverBottom + 1 && top < geometry.coverBottom + geometry.air / 4,
+  );
+
+describe('the follow never leaves a row of the table heading cut by the header', () => {
+  it('NEGATIVE CONTROL: where main settled at 834x1112, the chips row is cut', () => {
+    assert.equal(cutRows(TABLET).length, 1);
+  });
+
+  it('at 834x1112 hides the chips whole, with the spine clear of the rule and the buttons on screen', () => {
+    const after = scrolled(TABLET, inFlowFollowDelta(TABLET));
+    assert.deepEqual(cutRows(after), []);
+    const spine = after.headerRows[2] ?? [0, 0];
+    assert.ok(spine[0] >= VIEW.coverBottom + VIEW.air / 4, `spine at ${String(spine[0])}`);
+    assert.ok(after.rowBottom <= TABLET.viewBottom, `row ends at ${String(after.rowBottom)}`);
+    assert.equal(inFlowFollowDelta(after), 0);
+  });
+
+  it('leaves no row cut from anywhere on the page, without giving up the pot or the buttons', () => {
+    for (const geometry of [DESKTOP, LAPTOP, TABLET]) {
+      for (let from = -600; from <= 2000; from += 7) {
+        const start = scrolled(geometry, from);
+        const after = scrolled(start, inFlowFollowDelta(start));
+        const where = `${String(geometry.viewBottom)} from ${String(from)}`;
+        assert.deepEqual(cutRows(after), [], where);
+        assert.ok(after.centreTop >= VIEW.viewTop - 1, where);
+        assert.ok(after.rowBottom <= geometry.viewBottom, where);
+      }
+    }
+  });
+
+  it('leaves the 1440x900 and 1280x800 settles where they were', () => {
+    for (const geometry of [DESKTOP, LAPTOP]) {
+      const start = nearest(geometry);
+      const rowsIgnored = { ...start, headerRows: [] };
+      assert.equal(inFlowFollowDelta(start), inFlowFollowDelta(rowsIgnored));
+    }
+  });
+});
+
 describe('the live table uses it where the row does not stick', () => {
   const wired = (source: string): boolean =>
-    /const by = inFlowRowScroll\(element\);\s*if \(by !== 0\) window\.scrollBy\(\{ top: by,/u.test(source) &&
+    /const by = inFlowRowScroll\(element\);\s*if \(by !== 0 && !away\) follow\(by\);/u.test(source) &&
+    /window\.scrollBy\(\{ top: by, behavior: reduced \? 'auto' : 'smooth' \}\);/u.test(source) &&
     !/target\.scrollIntoView\(\{ block: 'nearest'/u.test(source);
 
   it('follows the row with the table above it, not by its nearest edge', () => {

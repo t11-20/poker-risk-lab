@@ -515,6 +515,20 @@
   .prl-play .prl-action-btn__label {
     font-size: var(--prl-type-body-lg);
   }
+
+  /* The glance beside the clock says the latest action, and this line said it again above (390x844).
+     Off the screen rather than out of the tree, because the glance's copy is `aria-hidden`. */
+  .prl-play__decision:has(.prl-hand-glance__latest) > .prl-play__street {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
 }
 
 /* With a narrow column or a short viewport at the reader's text size, the row leaves too little

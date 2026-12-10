@@ -11,6 +11,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
+import { REVIEW_HAND_SHOWDOWN } from '@/fixtures/review.ts';
 import {
   COMPLETED_HAND_ANNOUNCEMENT,
   COMPLETED_HAND_HIGHLIGHT,
@@ -217,6 +218,8 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
               netBySeat: COMPLETED_HAND_NET_BY_SEAT,
               summary: COMPLETED_HAND_SUMMARY,
               dealNext: { disabled: true },
+              // The sample replay, so the band's review button opens a page without a server.
+              reviewHref: `/review/${REVIEW_HAND_SHOWDOWN.hand.id}`,
             }
           : {})}
         {...(state === 'error' ? { errorMessage: TABLE_ERROR_MESSAGE } : {})}

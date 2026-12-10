@@ -290,7 +290,7 @@ interface TableRegionPropsBase {
   readonly summary: readonly string[] | undefined;
   readonly errorMessage: string | undefined;
   readonly idleMessage: string | undefined;
-  readonly reviewHref: string | undefined;
+  readonly autoActed: string | null;
 }
 
 type TableRegionProps = TableRegionPropsBase & TableStageStatusShape;
@@ -298,7 +298,7 @@ type TableRegionProps = TableRegionPropsBase & TableStageStatusShape;
 /** The table, or the empty state, the skeleton or the error that stands in for it. Exactly one. */
 function TableRegion(props: TableRegionProps): ReactElement {
   const { view, turn, seatNames, highlightedCards, highlightLabel, netBySeat } = props;
-  const { announcement, summary, errorMessage, idleMessage, reviewHref } = props;
+  const { announcement, summary, errorMessage, idleMessage, autoActed } = props;
   const hasSummary = props.status === 'complete' && summary !== undefined && summary.length > 0;
 
   return (
@@ -342,6 +342,16 @@ function TableRegion(props: TableRegionProps): ReactElement {
         />
       )}
 
+      {/*
+        Not a live region, since the narration said it. It stays until the next deal, above the band, so
+        the reason a hand was folded is read before Deal.
+      */}
+      {autoActed === null ? null : (
+        <Callout tone="warning" title="The clock ran out">
+          {autoActed}
+        </Callout>
+      )}
+
       {hasSummary ? (
         <Callout tone="note" title="How the hand ended">
           <ul className="prl-play__summary">
@@ -353,12 +363,6 @@ function TableRegion(props: TableRegionProps): ReactElement {
             The result of one hand says almost nothing about the decision that produced it. The hand’s review,
             which prices each decision in it, is where the useful feedback is.
           </p>
-          {/* Here as well as in the Coach, which is a collapsed sheet on a phone. */}
-          {reviewHref === undefined ? null : (
-            <p className="prl-play__summary-note">
-              <Link href={reviewHref}>Review this hand</Link>
-            </p>
-          )}
         </Callout>
       ) : null}
     </div>
@@ -380,11 +384,11 @@ interface DecisionBandProps {
   readonly turnAnnouncement: string;
   readonly isLive: boolean;
   readonly onAct: (action: TableAction) => void;
-  readonly autoActed: string | null;
   readonly decisionRef: RefObject<HTMLDivElement | null> | undefined;
   readonly notice: ReactNode;
   readonly dealNext: TableStageProps['dealNext'];
   readonly idleAction: ReactNode;
+  readonly reviewHref: string | undefined;
 }
 
 /** Each title names who decided, the server or this browser, so the reader knows to wait or act. */
@@ -438,6 +442,7 @@ interface DecisionControlsProps {
   readonly pending: boolean;
   readonly dealOffer: NonNullable<TableStageProps['dealNext']> | undefined;
   readonly idleAction: ReactNode;
+  readonly reviewHref: string | undefined;
   readonly onAct: (action: TableAction) => void;
 }
 
@@ -449,6 +454,7 @@ function DecisionControls({
   pending,
   dealOffer,
   idleAction,
+  reviewHref,
   onAct,
 }: DecisionControlsProps): ReactElement | null {
   if (status === 'undealt') return null;
@@ -459,6 +465,21 @@ function DecisionControls({
       </p>
     );
   }
+  const next =
+    dealOffer === undefined ? (
+      idleAction
+    ) : (
+      <Button variant="primary" onClick={dealOffer.onDeal} disabled={dealOffer.disabled}>
+        Deal the next hand
+      </Button>
+    );
+  // A button, not the card's link, because the review is where the feedback is and Deal skipped past it.
+  const review =
+    status === 'complete' && reviewHref !== undefined ? (
+      <Link className="prl-btn prl-btn--secondary prl-btn--md" href={reviewHref}>
+        Review this hand
+      </Link>
+    ) : null;
   return (
     <ActionBar
       legalActions={view.legalActions}
@@ -469,22 +490,23 @@ function DecisionControls({
       disabled={pending}
       context={handGlanceFor(view, turn, seatNames)}
       idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
-      {...(dealOffer === undefined
-        ? { idleAction }
-        : {
-            idleAction: (
-              <Button variant="primary" onClick={dealOffer.onDeal} disabled={dealOffer.disabled}>
-                Deal the next hand
-              </Button>
-            ),
-          })}
+      idleAction={
+        review === null ? (
+          next
+        ) : (
+          <div className="prl-btn-row">
+            {review}
+            {next}
+          </div>
+        )
+      }
     />
   );
 }
 
 /** The last block in the table column. Never pinned, see the module comment. */
 function DecisionBand(props: DecisionBandProps): ReactElement {
-  const { status, view, turn, seatNames, submission, turnAnnouncement, isLive, onAct, autoActed } = props;
+  const { status, view, turn, seatNames, submission, turnAnnouncement, isLive, onAct } = props;
   const { decisionRef, dealNext } = props;
   const pending = submission !== null && SUBMISSION_IN_FLIGHT.has(submission.status);
   const rejected = submission !== null && SUBMISSION_ALERTS.has(submission.status);
@@ -548,6 +570,7 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
         pending={pending}
         dealOffer={offeringDeal ? dealNext : undefined}
         idleAction={props.idleAction}
+        reviewHref={props.reviewHref}
         onAct={(action) => {
           focus.claim();
           onAct(action);
@@ -555,13 +578,6 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
       />
 
       {props.notice}
-
-      {/* Not a live region, since the narration said it. It stays until the next deal. */}
-      {autoActed === null ? null : (
-        <Callout tone="warning" title="The clock ran out">
-          {autoActed}
-        </Callout>
-      )}
 
       {/*
         One wrapper gives the focus rescue a single target. `role="status"` with a label, because
@@ -822,7 +838,7 @@ export function TableStage(props: TableStageProps): ReactElement {
           summary={summary}
           errorMessage={errorMessage}
           idleMessage={idleMessage}
-          reviewHref={props.reviewHref}
+          autoActed={props.autoActed ?? null}
         />
         <DecisionBand
           status={status}
@@ -832,12 +848,12 @@ export function TableStage(props: TableStageProps): ReactElement {
           turnAnnouncement={turnAnnouncement}
           isLive={isLive}
           onAct={act}
-          autoActed={props.autoActed ?? null}
           decisionRef={props.decisionRef}
           seatNames={seatNames}
           notice={props.decisionNotice}
           dealNext={props.dealNext}
           idleAction={props.idleAction}
+          reviewHref={props.reviewHref}
         />
       </div>
 
