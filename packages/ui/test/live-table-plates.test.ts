@@ -146,7 +146,7 @@ describe('each seat says what it did on the street being played', () => {
     const flop = lastActionsThisStreet({ street: 'flop', actions: TURN_LOG, seats: flopSeats });
     assert.deepEqual(flop, { 5: 'folded', 2: 'bet 27', 0: 'called 27' });
     const turn = lastActionsThisStreet({ street: 'turn', actions: TURN_LOG, seats: [] });
-    assert.deepEqual(turn, { 2: 'raised to 1,240', 0: 'checked by the server' });
+    assert.deepEqual(turn, { 2: 'raised to 1,240', 0: 'checked automatically' });
   });
 
   it('says nothing once the betting is over', () => {
@@ -231,7 +231,7 @@ describe('the plates, rendered', () => {
     assert.ok(lines.length === 4, `expected four plates, read ${lines.length}`);
     assert.ok(lines.includes('raised to 1,240'), `no raise on any plate: ${lines.join(' | ')}`);
     assert.ok(
-      lines.includes('checked by the server'),
+      lines.includes('checked automatically'),
       `the automatic check is not on the hero plate: ${lines.join(' | ')}`,
     );
     assert.equal(lines.filter((line) => line === 'folded').length, 2);

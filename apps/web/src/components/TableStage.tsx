@@ -49,7 +49,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { coachBodyFor } from '@/lib/coach-body.ts';
+import { coachBodyFor, handleWord } from '@/lib/coach-body.ts';
 import { coachOpenDelta } from '@/lib/follow-the-table.ts';
 // A value import, not a cycle: `use-live-table.ts` imports this file's types with `import type`.
 import { spokenDecision } from '@/lib/use-live-table.ts';
@@ -369,9 +369,9 @@ function TableRegion(props: TableRegionProps): ReactElement {
   );
 }
 
-const NO_VIEW_LINE: Readonly<Record<'error' | 'idle' | 'waiting', string>> = {
+/** No idle line: the lobby says how to start once, above the table. */
+const NO_VIEW_LINE: Readonly<Record<'error' | 'waiting', string>> = {
   error: 'No controls while the table is unreachable.',
-  idle: 'Deal in to play.',
   waiting: 'Waiting for the table.',
 };
 
@@ -457,13 +457,9 @@ function DecisionControls({
   reviewHref,
   onAct,
 }: DecisionControlsProps): ReactElement | null {
-  if (status === 'undealt') return null;
+  if (status === 'undealt' || status === 'idle') return null;
   if (view === null) {
-    return (
-      <p className="prl-play__decision-idle">
-        {NO_VIEW_LINE[status === 'error' || status === 'idle' ? status : 'waiting']}
-      </p>
-    );
+    return <p className="prl-play__decision-idle">{NO_VIEW_LINE[status === 'error' ? status : 'waiting']}</p>;
   }
   const next =
     dealOffer === undefined ? (
@@ -753,13 +749,15 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
           onPointerCancel={endDrag}
         >
           <span className="prl-play__handle-grip" aria-hidden="true" />
-          <span className="prl-play__handle-word">{open ? 'Hide the analysis' : 'Show the analysis'}</span>
+          <span className="prl-play__handle-word">{handleWord(body, open, reviewHref !== undefined)}</span>
         </button>
       </div>
-      <p className="prl-play__handle-note">
-        Every figure in the panel rests on stated assumptions. They are at the bottom of it, and they are
-        never hidden.
-      </p>
+      {body === 'report' ? (
+        <p className="prl-play__handle-note">
+          Every figure in the panel rests on stated assumptions. They are at the bottom of it, and they are
+          never hidden.
+        </p>
+      ) : null}
 
       <div className="prl-play__coach-body">
         {body === 'hand-over' ? (
