@@ -557,3 +557,57 @@ describe('the panel’s stacking', () => {
     for (const body of inFlow) assert.match(body, /z-index: auto;/u);
   });
 });
+
+// Show steps on a row under the title made the first-visit dock 121px tall, over the Lab's filters at 390.
+describe('the first-visit head', () => {
+  it('puts Show steps in the head, between the title and Skip, so the three share a row', () => {
+    const start = PANEL.indexOf('<div className="prl-tour__head">');
+    const head = PANEL.slice(start, PANEL.indexOf('\n      </div>', start));
+    assert.ok(start >= 0 && head.length > 0, 'no head was read');
+    const reveal = head.indexOf('className="prl-tour__reveal"');
+    assert.ok(reveal > head.indexOf('prl-tour__title'), 'Show steps is not in the head after the title');
+    assert.ok(reveal < head.indexOf('prl-tour__close'), 'Show steps does not come before Skip');
+    assert.equal(PANEL.split('className="prl-tour__reveal"').length, 2, 'one Show steps, in one place');
+  });
+
+  // Two flex items, Skip wrapped alone under Show steps from 341 to 361px and kept the dock 121px tall.
+  it('wraps Show steps and Skip as one item, so Skip never takes a line of its own', () => {
+    const start = PANEL.indexOf('<div className="prl-tour__head">');
+    const head = PANEL.slice(start, PANEL.indexOf('\n      </div>', start));
+    const controls = head.indexOf('<div className="prl-tour__controls">');
+    assert.ok(controls > head.indexOf('prl-tour__title'), 'no controls wrapper after the title');
+    const end = head.indexOf('\n        </div>', controls);
+    assert.ok(end > controls, 'the controls wrapper does not close inside the head');
+    for (const control of ['prl-tour__reveal', 'prl-tour__close']) {
+      const at = head.indexOf(control);
+      assert.ok(at > controls && at < end, `${control} is not inside the controls wrapper`);
+    }
+    // The head's own children are the title and the wrapper, nothing else.
+    const outside = head.slice(0, controls) + head.slice(end);
+    assert.deepEqual(
+      [...outside.matchAll(/<([a-z]+) className="([^"]+)"/gu)].map((match) => match[2]),
+      ['prl-tour__head', 'prl-tour__title'],
+    );
+    const wrapper = declarationsOf(withMedia(CSS), '.prl-tour__controls');
+    assert.equal(wrapper.get('display'), 'flex');
+    assert.equal(wrapper.get('margin-inline-start'), 'auto');
+    // Not `none`: at 300% text the pair is wider than a phone's head and has to wrap inside itself.
+    assert.equal(wrapper.get('flex'), '0 1 auto');
+    assert.equal(wrapper.get('flex-wrap'), 'wrap');
+    // End-aligned, a Show steps wider than the head at 300% text on 320px overflowed off its left edge.
+    assert.equal(wrapper.get('justify-content'), undefined);
+  });
+
+  it('lets the title give way to the two controls, and wraps only when it would fall under 9rem', () => {
+    const head = declarationsOf(withMedia(CSS), '.prl-tour__head');
+    assert.equal(head.get('flex-wrap'), 'wrap');
+    const title = declarationsOf(withMedia(CSS), '.prl-tour__title');
+    assert.equal(title.get('flex'), '1 1 9rem');
+    // base.css caps every `p` at the reading measure, which stranded Show steps mid-row at 1440.
+    assert.equal(title.get('max-inline-size'), 'none');
+    for (const control of ['.prl-tour__reveal', '.prl-tour__close']) {
+      assert.equal(declarationsOf(withMedia(CSS), control).get('flex'), 'none', control);
+    }
+    assert.equal(declarationsOf(withMedia(CSS), '.prl-tour__reveal').get('align-self'), undefined);
+  });
+});

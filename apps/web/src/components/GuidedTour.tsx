@@ -5,7 +5,8 @@
  * outlines its `[data-tour]` target, going to its page first if need be. A panel fixed to the bottom of
  * the window, so opening it by itself moves nothing on the page, and not modal: it traps nothing, and
  * while it is open the page keeps its height as room below every scroll target and below its own end.
- * A first visit opens on the title and "Show steps" so the scenarios remain visible.
+ * A first visit opens on the title with "Show steps" and Skip beside it, or under it when the row is too
+ * narrow for both, so the scenarios remain visible.
  * Escape closes it for now and focus goes back to "How to use".
  *
  * It renders nothing until the effect has read storage, as `Onboarding` does, so the server render and
@@ -215,25 +216,27 @@ export function GuidedTour(): ReactElement | null {
     >
       <div className="prl-tour__head">
         <p className="prl-tour__title">How to use Poker Risk Lab</p>
-        <button
-          className="prl-btn prl-btn--ghost prl-btn--sm prl-tour__close"
-          onClick={() => close('button')}
-          type="button"
-        >
-          {skipping ? 'Skip' : 'Close'}
-          <span className="prl-visually-hidden"> the guide</span>
-        </button>
+        <div className="prl-tour__controls">
+          {compact ? (
+            <button
+              aria-expanded={stepsExpanded}
+              className="prl-tour__reveal"
+              onClick={() => tourStore.dispatch({ type: 'set-steps-expanded', expanded: !stepsExpanded })}
+              type="button"
+            >
+              {stepsExpanded ? 'Hide steps' : 'Show steps'}
+            </button>
+          ) : null}
+          <button
+            className="prl-btn prl-btn--ghost prl-btn--sm prl-tour__close"
+            onClick={() => close('button')}
+            type="button"
+          >
+            {skipping ? 'Skip' : 'Close'}
+            <span className="prl-visually-hidden"> the guide</span>
+          </button>
+        </div>
       </div>
-      {compact ? (
-        <button
-          aria-expanded={stepsExpanded}
-          className="prl-tour__reveal"
-          onClick={() => tourStore.dispatch({ type: 'set-steps-expanded', expanded: !stepsExpanded })}
-          type="button"
-        >
-          {stepsExpanded ? 'Hide steps' : 'Show steps'}
-        </button>
-      ) : null}
       {shownSteps.length > 0 ? <div className="prl-tour__body">{stepList}</div> : null}
       <p className="prl-visually-hidden" role="status">
         {status}
