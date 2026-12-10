@@ -38,7 +38,7 @@ const CASES = [
       'A record belongs to one learner, and this browser has not started one — so there is nothing to show ' +
         'you here, and an empty page would look like a record of having done nothing, which is a different ' +
         'claim. Opening a table starts a guest session straight away, with no email and no password, and ' +
-        'everything you do from then on is counted here. Open a table, or start reading.',
+        'everything you do from then on is counted here.',
     ],
   },
   {
@@ -84,6 +84,22 @@ describe('the two empty states are empty states', () => {
       for (const link of item.links) {
         assert.ok(block.includes(link), `${where} lost ${link}`);
       }
+    }
+  });
+
+  it('gives the record and the history one shape: heading, prose, then a button row (REGRESSION)', () => {
+    for (const file of [CASES[0].file, ['apps', 'web', 'src', 'app', 'review', 'page.tsx']] as const) {
+      const where = file.join('/');
+      const source = read(REPO, ...file);
+      const open = source.indexOf('<div className="prl-empty">');
+      assert.ok(open >= 0, `${where} has no empty state`);
+      const block = source.slice(open, source.indexOf('</div>\n        </div>', open));
+      const heading = block.indexOf('<h2>');
+      const prose = block.indexOf('<p>');
+      const row = block.indexOf('<div className="prl-btn-row">');
+      assert.ok(heading >= 0 && heading < prose && prose < row, `${where} is not heading, prose, buttons`);
+      assert.match(block.slice(row), /className="prl-btn prl-btn--primary" href="\/play">\s*Sit at a table/u);
+      assert.doesNotMatch(block.slice(0, row), /<(Link|a)\b/u, `${where} still ends its prose in links`);
     }
   });
 
