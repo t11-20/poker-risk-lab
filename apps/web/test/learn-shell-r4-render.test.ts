@@ -181,14 +181,30 @@ it('announces the verdict and recording note together while giving them separate
   );
 });
 
-it('keeps the first lesson action but shows the panel summary only for a known curriculum', async () => {
+it('keeps the first lesson action and leaves its summary to the adjacent card', async () => {
   await withStubbedFetch(liveResponses, async () => {
     const anonymous = await withReaderRequest('/learn', {}, async () => markup(await learn.default()));
     assert.match(anonymous, />Read lesson 01<\/a>/u);
     assert.doesNotMatch(anonymous, /class="prl-learn-start__summary"/u);
     const known = await withReaderRequest('/learn', member, async () => markup(await learn.default()));
-    assert.match(known, /class="prl-learn-start__summary"/u);
+    assert.match(known, />Read lesson 01<\/a>/u);
+    assert.match(known, /This is the earliest lesson you have not marked read/u);
+    assert.doesNotMatch(known, /class="prl-learn-start__summary"/u);
   });
+});
+
+it('shows the next lesson’s summary when its card is farther down the known curriculum', async () => {
+  const firstRead = {
+    lessons: readList.lessons.map((summary) => ({ ...summary, completed: summary.id === 'hand-flow' })),
+  };
+  await withStubbedFetch(
+    (call) => (new URL(call.url).pathname === API_PATHS.lessons() ? json(200, firstRead) : outage()),
+    async () => {
+      const known = await withReaderRequest('/learn', member, async () => markup(await learn.default()));
+      assert.match(known, />Read lesson 02<\/a>/u);
+      assert.match(known, /class="prl-learn-start__summary"/u);
+    },
+  );
 });
 
 it('states universal quiz coverage once and marks individual quizzes in a mixed curriculum', async () => {

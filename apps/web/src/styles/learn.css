@@ -71,6 +71,19 @@
   margin-block-start: var(--prl-space-5);
 }
 
+/* Flex, not the shared auto-fit grid, so an odd figure fills its row instead of half of it. */
+@media (width < 62.5em) {
+  .prl-learn-page__figures {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .prl-learn-page__figures > * {
+    flex: 1 1 var(--prl-space-15);
+    min-inline-size: 0;
+  }
+}
+
 /* Only the first lead is the page's lede. At 18px the other two took 360px of a phone before the list. */
 .prl-learn-page__lead + .prl-learn-page__lead {
   font-size: var(--prl-type-body);
@@ -1766,6 +1779,10 @@
    restated here. */
 
 @media (forced-colors: active) {
+  .prl-learn-contents__link:not([aria-current="true"]) {
+    border-inline-start-color: Canvas;
+  }
+
   .prl-learn-contents__link[aria-current="true"] {
     border-inline-start-color: Highlight;
     outline: var(--prl-focus-width) solid Highlight;

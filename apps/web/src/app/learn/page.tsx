@@ -177,7 +177,6 @@ export default async function LearnPage(): Promise<ReactElement> {
           </p>
         </Panel>
       ) : (
-        // The one pointer to where to start, so the onboarding and the lesson's card do not repeat it.
         <Panel
           className="prl-learn-start"
           eyebrow={curriculum.completionKnown ? 'Start here' : 'Where the syllabus starts'}
@@ -188,7 +187,10 @@ export default async function LearnPage(): Promise<ReactElement> {
           {/* Unknown, the third lead already says this page cannot know what you have read. */}
           {curriculum.completionKnown ? (
             <>
-              <p className="prl-learn-start__summary">{start.summary.summary}</p>
+              {/* Lesson 01's own card sits directly below, so its summary would print twice. */}
+              {start.position > 1 ? (
+                <p className="prl-learn-start__summary">{start.summary.summary}</p>
+              ) : null}
               <p className="prl-note">{startHereNote(start)}</p>
             </>
           ) : null}

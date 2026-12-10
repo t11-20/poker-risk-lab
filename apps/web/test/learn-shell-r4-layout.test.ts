@@ -25,6 +25,25 @@ it('aligns the wide curriculum figures to the title without laying them out besi
   assert.equal(ruleValue(narrow, figures, 'grid-row'), undefined);
 });
 
+it('wraps the curriculum figures by content below the rail, so the last never sits alone', () => {
+  const below = styles('learn', '(width < 62.5em)');
+  const figures = '.prl-learn-page__figures';
+  assert.equal(ruleValue(below, figures, 'display'), 'flex');
+  assert.equal(ruleValue(below, figures, 'flex-wrap'), 'wrap');
+  assert.equal(ruleValue(below, `${figures} > *`, 'flex'), '1 1 var(--prl-space-15)');
+  assert.equal(ruleValue(styles('learn', '(min-width: 62.5em)'), figures, 'display'), undefined);
+});
+
+it('draws the contents start bar in forced colours only on the current link', () => {
+  const forced = styles('learn', '(forced-colors: active)');
+  const link = '.prl-learn-contents__link';
+  assert.equal(
+    ruleValue(forced, `${link}:not([aria-current="true"])`, 'border-inline-start-color'),
+    'Canvas',
+  );
+  assert.equal(ruleValue(forced, `${link}[aria-current="true"]`, 'border-inline-start-color'), 'Highlight');
+});
+
 it('wraps footer links on phones while keeping their touch target size', () => {
   const sheet = read('../src/app/globals.css').replace(/\/\*[\s\S]*?\*\//gu, '');
   const phone = withMedia(sheet, PHONE);
