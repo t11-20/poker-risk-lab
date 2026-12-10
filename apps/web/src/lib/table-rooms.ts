@@ -271,7 +271,7 @@ export async function hasWaitingTable(
   return chooseRoom(await dependencies.listRooms(signal), session.user.id, null) !== null;
 }
 
-/** Asks nothing when the tab remembers no room, so a first visit makes no request before a press. */
+/** Asks nothing when the tab remembers no room; a fresh tab's only question is `hasWaitingTable`. */
 export async function resumeRememberedTable(
   rememberedId: string | null,
   signal: AbortSignal,
