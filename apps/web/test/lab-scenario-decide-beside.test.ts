@@ -133,9 +133,18 @@ describe('the table and the decision on screen together', () => {
     assert.ok(threshold * 16 <= 1200, 'a 1280px window, whose stage is 1200px, keeps the decision below');
   });
 
-  it('draws the cards once where the table is beside the controls', () => {
-    const wide = withMedia(lab, stageQuery('.prl-stage__spot').condition);
-    assert.equal(declarationsOf(wide, '.prl-stage__spot .prl-hand-glance').get('display'), 'none');
+  it("keeps the hand beside the buttons at every width, and Play's button sizing", () => {
+    for (const condition of ['', ...conditionalBlocks(lab).map((block) => block.condition)]) {
+      const sheet = condition === '' ? withMedia(lab) : withMedia(lab, condition);
+      for (const selector of [
+        '.prl-hand-glance',
+        '.prl-stage__spot .prl-hand-glance',
+        '.prl-stage .prl-hand-glance',
+      ]) {
+        assert.notEqual(declarationsOf(sheet, selector).get('display'), 'none', `${condition} ${selector}`);
+      }
+    }
+    assert.equal(declarationsOf(withMedia(lab), '.prl-stage .prl-action-btn').get('flex'), '1 1 max-content');
   });
 });
 

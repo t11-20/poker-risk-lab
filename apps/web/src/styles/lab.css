@@ -301,15 +301,17 @@
     column-gap: var(--prl-space-9);
     align-items: start;
   }
+}
 
-  .prl-stage__spot .prl-hand-glance {
-    display: none;
-  }
+/* On the label's width, as Play's narrow column does, or Raise wraps under Fold in 25rem. */
+.prl-stage .prl-action-btn {
+  flex: 1 1 max-content;
+  padding-inline: var(--prl-space-4);
+}
 
-  /* On the label's width, as Play's narrow column does, or Raise wraps under Fold in 25rem. */
-  .prl-stage__spot .prl-action-btn {
-    flex: 1 1 max-content;
-    padding-inline: var(--prl-space-4);
+@container prl-stage (width < 46rem) {
+  .prl-stage .prl-action-btn__label {
+    font-size: var(--prl-type-body-lg);
   }
 }
 
