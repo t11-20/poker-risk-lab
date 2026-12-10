@@ -438,7 +438,7 @@
 
 /* Where two 14rem tracks fit but three do not, the fifth of five tiles takes the row, not half of it. */
 @container prl-stage (31.375rem <= width < 46.125rem) {
-  .prl-stage__ev:has(> :nth-child(5)) > :nth-child(5) {
+  .prl-stage__ev > :nth-child(5):last-child {
     grid-column: 1 / -1;
   }
 }

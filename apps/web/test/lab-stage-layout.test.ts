@@ -82,6 +82,8 @@ describe('the decision controls inside the Lab panel', () => {
     assert.equal(side.get('position'), 'sticky');
     assert.match(side.get('inset-block-start') ?? '', /var\(--prl-sticky-header-h\)/u);
     assert.equal(declarationsOf(withMedia(lab), selector).get('position'), undefined, 'sticky when stacked');
+    const stage = readFileSync(new URL('../src/components/ScenarioStage.tsx', import.meta.url), 'utf8');
+    assert.match(stage, /className="prl-stage__chosen"/u, 'the class the sticky rule keys on is gone');
   });
 });
 
@@ -144,7 +146,7 @@ describe('the reveal uses the width it gets', () => {
   });
 
   it('lets the fifth tile take the row where only two tracks fit, rather than half of it', () => {
-    const selector = '.prl-stage__ev:has(> :nth-child(5)) > :nth-child(5)';
+    const selector = '.prl-stage__ev > :nth-child(5):last-child';
     const band = conditionalBlocks(lab).filter((block) => block.body.includes(selector));
     assert.equal(band.length, 1, 'one block should widen a lone fifth tile');
     assert.equal(

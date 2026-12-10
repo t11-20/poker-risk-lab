@@ -182,8 +182,8 @@ export interface TourState {
   /** Set by any opening or closing, so this page load never opens it by itself a second time. */
   readonly settled: boolean;
   /**
-   * Chosen when the guide opens and kept until it closes. A resize must not change it: the step
-   * list or the "Show steps" button would unmount under focus, and Escape would miss the panel.
+   * Set when the guide opens and kept until it closes, so the step list or the "Show steps" button
+   * never unmounts under focus and Escape always finds the panel.
    */
   readonly compact: boolean;
   /** A compact guide's steps stay hidden until the reader asks. Reset when the guide closes. */
@@ -213,8 +213,8 @@ export type TourAction =
   | { readonly type: 'navigated'; readonly pathname: string };
 
 /**
- * Compactness is fixed while the guide stays open, so a resize cannot unmount a focused control.
- * "How to use" and "Show me" never open it compact; a guide already open keeps the choice it opened with.
+ * Compactness is fixed while the guide stays open, so no focused control unmounts. "How to use" and
+ * "Show me" never open it compact; a guide already open keeps the choice it opened with.
  */
 function compactnessOnOpen(state: TourState, compact: boolean): Pick<TourState, 'compact' | 'stepsExpanded'> {
   if (state.open) return { compact: state.compact, stepsExpanded: state.stepsExpanded };
@@ -239,6 +239,8 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
         open: true,
         opener: state.open ? state.opener : 'button',
         ...compactnessOnOpen(state, false),
+        // "How to use" asks for the steps, so a compact first-visit guide that is already open shows them.
+        stepsExpanded: state.open,
         focusRequest: state.focusRequest + 1,
         settled: true,
       };

@@ -185,6 +185,17 @@ describe('the analysis while the spot is incomplete', () => {
     assert.ok(notice >= 0 && notice < html.indexOf('class="prl-coach'), 'the notice does not come first');
   });
 
+  it('drops the kept report when a spot is refused, so it cannot come back for a later spot', async () => {
+    const { afterReply } = await import('../src/lib/use-spot-report.ts');
+    const priced = afterReply({ ok: true, report: PRICED }, 5);
+    assert.equal(priced.last, PRICED);
+    const refused = afterReply({ ok: false, message: 'These ranges cannot all be dealt at once.' }, 5);
+    assert.equal(refused.last, null, 'a refusal kept the earlier spot’s figures');
+    assert.equal(refused.state.kind, 'refused');
+    const hook = readFileSync(new URL('../src/lib/use-spot-report.ts', import.meta.url), 'utf8');
+    assert.match(hook, /const next = afterReply\(reply\.result, ms\);\s*run\.lastReport = next\.last;/u);
+  });
+
   it('is handed the last report when the spot stops being complete', () => {
     const hook = readFileSync(new URL('../src/lib/use-spot-report.ts', import.meta.url), 'utf8');
     assert.match(

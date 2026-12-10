@@ -137,6 +137,12 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
     assert.equal(reopened.stepsExpanded, false);
   });
 
+  it('"How to use" during a compact first visit shows the steps without unmounting the toggle', () => {
+    const asked = run([{ type: 'open-first-visit' }, { type: 'open-from-button' }]);
+    assert.equal(asked.compact, true);
+    assert.equal(asked.stepsExpanded, true);
+  });
+
   it('close resets compactness and whether the steps were expanded', () => {
     const closed = run([
       { type: 'open-first-visit' },

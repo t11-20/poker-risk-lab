@@ -22,6 +22,19 @@ export type ReportState =
   | { readonly kind: 'ready'; readonly report: CoachReport; readonly ms: number }
   | { readonly kind: 'refused'; readonly message: string };
 
+/**
+ * A refused spot clears the kept report, so a later incomplete spot cannot bring back an earlier
+ * spot's figures under "the last complete spot".
+ */
+export function afterReply(
+  result: SpotReport,
+  ms: number,
+): { readonly last: CoachReport | null; readonly state: ReportState } {
+  return result.ok
+    ? { last: result.report, state: { kind: 'ready', report: result.report, ms } }
+    : { last: null, state: { kind: 'refused', message: result.message } };
+}
+
 /** Typing pauses longer than this between keys, so one run follows a word rather than each letter. */
 const SETTLE_MS = 120;
 
@@ -75,13 +88,9 @@ export function useSpotReport(spot: Spot | null): ReportState {
 
     const settle = (reply: SpotReply, ms: number): void => {
       if (reply.seq !== run.seq) return;
-      const result: SpotReport = reply.result;
-      if (result.ok) {
-        run.lastReport = result.report;
-        setState({ kind: 'ready', report: result.report, ms });
-      } else {
-        setState({ kind: 'refused', message: result.message });
-      }
+      const next = afterReply(reply.result, ms);
+      run.lastReport = next.last;
+      setState(next.state);
     };
 
     const onMainThread = (request: SpotRequest): void => {
