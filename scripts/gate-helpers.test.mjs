@@ -120,12 +120,13 @@ describe('refuseOccupiedPort', () => {
   });
 });
 
+const KEYBOARD_REFUSAL =
+  '--start drives a server this run started, so it will not score one it did not. Stop it, pass ' +
+  'another --web, --api or --offline-web, or leave out --start to drive that server on purpose.';
+
 describe('refuseOccupiedPort, as each gate words it', () => {
-  // One row per gate: the flags that point the first port it refuses at a listener, and its sentence.
-  // `--ready-timeout 1` bounds a run that wrongly goes on to start a server; check-contrast has no such flag.
-  const KEYBOARD_REFUSAL =
-    '--start drives a server this run started, so it will not score one it did not. Stop it, pass ' +
-    'another --web, --api or --offline-web, or leave out --start to drive that server on purpose.';
+  // A row per refused port: flags that point it at a listener, every earlier port free, and the gate's
+  // sentence. `--ready-timeout 1` bounds a run that wrongly starts a server; check-contrast has no such flag.
   const ROWS = [
     {
       script: 'a11y-audit.mjs',
@@ -204,6 +205,99 @@ describe('refuseOccupiedPort, as each gate words it', () => {
       }
     });
   }
+});
+
+describe('keyboard-audit.mjs owns the offline web port only when the run audits it', () => {
+  // A `pnpm` that answers as the web app on $PORT, so a run gets past its own web start to the offline one.
+  const BIN = join(SCRATCH, 'fake-pnpm-bin');
+  mkdirSync(BIN, { recursive: true });
+  writeFileSync(
+    join(BIN, 'pnpm'),
+    `#!/bin/sh\nexec "${process.execPath}" -e "require('node:http').createServer((q, s) => ` +
+      `s.end('<div class=prl-app></div>')).listen(Number(process.env.PORT), '127.0.0.1')"\n`,
+  );
+  chmodSync(join(BIN, 'pnpm'), 0o755);
+  const fakePath = { PATH: `${BIN}:${process.env.PATH}` };
+
+  async function narrowed(narrowing) {
+    const { port, close } = await listener();
+    // Refuses every tab, so the run stops with its own sentence instead of driving a browser.
+    const refusing = createHttpServer((_request, response) => response.writeHead(404).end());
+    await new Promise((done) => refusing.listen(0, '127.0.0.1', done));
+    const cdp = { port: refusing.address().port, close: () => new Promise((done) => refusing.close(done)) };
+    const web = await freePort();
+    try {
+      const run = await runGate(
+        'keyboard-audit.mjs',
+        [
+          '--start',
+          '--web',
+          `http://127.0.0.1:${web}`,
+          '--offline-web',
+          `http://127.0.0.1:${port}`,
+          '--cdp-port',
+          String(cdp.port),
+          '--ready-timeout',
+          '5',
+          ...narrowing,
+        ],
+        fakePath,
+      );
+      // The run reached the page step, so the offline start site was passed, not skipped by a crash.
+      assert.ok(run.output.includes(`could not open a Chrome tab on CDP port ${cdp.port}`), run.output);
+      assert.equal(run.output.includes(`already listening on 127.0.0.1:${port}`), false, run.output);
+      assert.equal(run.output.includes('starting a web app with no API behind it'), false, run.output);
+      assert.equal(run.code, 1, run.output);
+    } finally {
+      await close();
+      await cdp.close();
+    }
+  }
+
+  it('leaves an occupied --offline-web alone for --journey replay-timeline', async () => {
+    await narrowed(['--journey', 'replay-timeline']);
+  });
+
+  it('leaves an occupied --offline-web alone for --routes /lab', async () => {
+    await narrowed(['--routes', '/lab']);
+  });
+
+  it('refuses --offline-web on the --web port before starting anything', async () => {
+    const port = await freePort();
+    const run = await runGate(
+      'keyboard-audit.mjs',
+      ['--start', '--web', `http://localhost:${port}`, '--offline-web', `http://127.0.0.1:${port}`],
+      fakePath,
+    );
+    assert.ok(run.output.includes(`--web and --offline-web both name port ${port}`), run.output);
+    assert.equal(run.output.includes('starting the web app'), false, run.output);
+    assert.equal(run.code, 1, run.output);
+  });
+
+  it('refuses --api on the --offline-web port when it starts the API', async () => {
+    const port = await freePort();
+    const web = await freePort();
+    const origin = `http://127.0.0.1:${port}`;
+    const run = await runGate(
+      'keyboard-audit.mjs',
+      ['--start', '--with-api', '--web', `http://127.0.0.1:${web}`, '--api', origin, '--offline-web', origin],
+      fakePath,
+    );
+    assert.ok(run.output.includes(`--api and --offline-web both name port ${port}`), run.output);
+    assert.equal(run.output.includes('starting the API'), false, run.output);
+    assert.equal(run.code, 1, run.output);
+  });
+
+  it('refuses a --routes that matches nothing before starting anything', async () => {
+    const run = await runGate(
+      'keyboard-audit.mjs',
+      ['--start', '--web', `http://127.0.0.1:${await freePort()}`, '--routes', '/no-such-page'],
+      fakePath,
+    );
+    assert.ok(run.output.includes('--routes /no-such-page matched nothing'), run.output);
+    assert.equal(run.output.includes('starting the web app'), false, run.output);
+    assert.equal(run.code, 1, run.output);
+  });
 });
 
 describe('text-layout-audit.mjs refuses each gated server in its own words', () => {
