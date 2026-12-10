@@ -65,6 +65,11 @@ describe('the analysis under the replay', () => {
     const wide = atRuleBodies(css, '@media (min-width: 64em)');
     assert.equal(value(wide, '.prl-replay .prl-coach', 'grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
     assert.equal(value(wide, '.prl-replay .prl-coach > *', 'grid-column'), '1 / -1');
+    // The rule that puts the two boxes side by side; without it every child spans both columns.
+    assert.match(
+      wide,
+      /\.prl-replay \.prl-coach > :is\(\.prl-assumptions, \.prl-uncertainty\) \{\s*grid-column: auto;/u,
+    );
   });
 });
 
@@ -99,7 +104,9 @@ describe('the decision timeline', () => {
   it('aligns the markers to a shared column on narrow screens', () => {
     const phone = atRuleBodies(css, '@media (width < 37.5em)');
     assert.equal(value(phone, '.prl-timeline__markers', 'display'), 'grid');
-    assert.equal(value(phone, '.prl-timeline__marker', 'inline-size'), '100%');
+    for (const selector of ['.prl-timeline__street', '.prl-timeline__markers', '.prl-timeline__marker']) {
+      assert.equal(value(phone, selector, 'inline-size'), '100%', selector);
+    }
   });
 
   it('keeps the current marker level with its neighbours', () => {

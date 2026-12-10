@@ -110,12 +110,8 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
     focusIndex.current = null;
     const button = buttons.current.get(activeIndex);
     if (button === undefined) return;
+    // The table above the timeline can change height when the new step renders.
     button.focus();
-    // Chrome can leave the bottom edge clipped when it decides how far to scroll on focus.
-    const { top, bottom } = button.getBoundingClientRect();
-    if (top < 0 || bottom > window.innerHeight) {
-      button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-    }
   }, [activeIndex]);
 
   const register = (index: number, node: HTMLButtonElement | null): void => {
