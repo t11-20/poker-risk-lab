@@ -303,9 +303,12 @@ export default async function ReviewIndexPage({
             <a className="prl-btn prl-btn--primary" href="/play">
               Sit at a table
             </a>
-            <a className="prl-btn prl-btn--secondary" href="/review/hand-0042">
-              See a sample replay
-            </a>
+            {/* A session's reader is answered by the API, which has no such hand for them. */}
+            {signedOut || fromFixture !== null ? (
+              <a className="prl-btn prl-btn--secondary" href="/review/hand-0042">
+                See a sample replay
+              </a>
+            ) : null}
           </div>
         </div>
       ) : (

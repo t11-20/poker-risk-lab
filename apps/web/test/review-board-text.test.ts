@@ -77,3 +77,19 @@ it('offers playable links and no sample rows when the live history API returns s
   assert.match(html, /href="\/review\/hand-0042">See a sample replay</u);
   assert.doesNotMatch(html, /<table|Fixture data/u);
 });
+
+it('offers no sample replay to a signed-in reader with no hands, whose session would 404 it', async () => {
+  const { default: HistoryPage } = await importPage<{
+    default: (props: { searchParams: Promise<object> }) => Promise<ReactElement>;
+  }>('../src/app/review/page.tsx');
+  const html = await withStubbedFetch(
+    () => json(200, { hands: [], nextCursor: null }),
+    () =>
+      withAnonymousRequest('/review', async () =>
+        markup(await HistoryPage({ searchParams: Promise.resolve({}) })),
+      ),
+  );
+  assert.match(html, /You have not finished a hand yet/u);
+  assert.match(html, /href="\/play">Sit at a table</u);
+  assert.doesNotMatch(html, /hand-0042|See a sample replay/u);
+});
