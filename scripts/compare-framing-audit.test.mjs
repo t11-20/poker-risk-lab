@@ -166,6 +166,22 @@ describe('compareFramingState', () => {
     ]);
   });
 
+  it('reports a column on one row that hides its own disclaimer', () => {
+    const page = comparePage();
+    page.grid.children[1].children[0].children[1].shown = false;
+    assert.deepEqual(stateOf(page).problems, [
+      'column 2 lacks visible framing',
+      'column 2 must use its full list on one row',
+    ]);
+  });
+
+  it('reports a wrapped column that shows part of its full list', () => {
+    const page = comparePage({ wrapped: true });
+    page.grid.children[1].children[0].shown = true;
+    page.grid.children[1].children[0].children[0].shown = false;
+    assert.deepEqual(stateOf(page).problems, ['column 2 must use its pointer while wrapped']);
+  });
+
   const brokenPointer = {
     'links elsewhere': (pointer) => {
       pointer.children[0].attrs.href = '#elsewhere';

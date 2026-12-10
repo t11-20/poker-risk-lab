@@ -35,6 +35,7 @@ import {
   journeysSkippedFor,
   keyboardVerdict,
   landedOnAgeGate,
+  needsOfflineWeb,
   playManualStepsByKeyboard,
   ROUTE_VIEWPORT,
   ROUTES,
@@ -505,6 +506,13 @@ describe('where the deferred figures were computed', () => {
 });
 
 describe('narrowing the route list', () => {
+  it('needs the offline web app only for a route sweep that includes an offline route', () => {
+    assert.equal(needsOfflineWeb(ROUTES, undefined), true);
+    assert.equal(needsOfflineWeb(selectedRoutes(ROUTES, '/review'), undefined), true);
+    assert.equal(needsOfflineWeb(selectedRoutes(ROUTES, '/lab'), undefined), false);
+    assert.equal(needsOfflineWeb(ROUTES, 'replay-timeline'), false);
+  });
+
   it('keeps every route when no filter is given', () => {
     assert.equal(selectedRoutes(ROUTES, null).length, ROUTES.length);
     assert.ok(ROUTES.length >= 12, `only ${ROUTES.length} route(s) are audited`);

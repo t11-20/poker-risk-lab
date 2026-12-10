@@ -2609,6 +2609,11 @@ export async function playManualStepsByKeyboard(activateByLabel, waitFor) {
   else bad('Private table: manual steps', `"${dealt.name}" was activated by keyboard and no hand started`);
 }
 
+/** One predicate for both refusing and starting the offline web app, so the two cannot drift. */
+export function needsOfflineWeb(routes, journey) {
+  return journey === undefined && routes.some((route) => route.offline === true);
+}
+
 /** Paths in `filter` (comma-separated) select routes; null keeps all of them and an empty filter none. */
 export function selectedRoutes(routes, filter) {
   if (filter === null || filter === undefined) return routes;
@@ -2951,9 +2956,7 @@ async function main() {
       throw new Error('--cdp-port must name a local Chrome debugging port');
     }
     if (START) {
-      const offlineNeeded =
-        requestedJourney === undefined &&
-        selectedRoutes(ROUTES, ROUTE_LIST).some((route) => route.offline === true);
+      const offlineNeeded = needsOfflineWeb(selectedRoutes(ROUTES, ROUTE_LIST), requestedJourney);
       const owned = [
         WEB_ORIGIN,
         ...(WITH_API ? [API_ORIGIN] : []),
@@ -3049,7 +3052,7 @@ async function main() {
           : `--routes ${ROUTE_LIST} matched nothing in the audit route list`,
       );
     }
-    if (requestedJourney === undefined && routes.some((route) => route.offline === true)) {
+    if (needsOfflineWeb(routes, requestedJourney)) {
       await startOfflineWeb(servers);
     }
 
