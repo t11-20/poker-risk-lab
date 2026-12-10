@@ -493,7 +493,7 @@ describe('the live table uses it, on a narrow column only', () => {
     /if \(bar == null \|\| row == null\) return null;\s*if \(window\.getComputedStyle\(row\)\.position !== 'sticky'\) return null;/u.test(
       source,
     ) &&
-    /const first = \(sizer === null \? price : street\) \?\? bar;/u.test(source) &&
+    /const first = \(sizer === null \? price : street\) \?\? price \?\? bar;/u.test(source) &&
     /const under = \(sizer \?\? \(drawn \? glance : null\) \?\? price \?\? bar\)\.getBoundingClientRect\(\);/u.test(
       source,
     );
@@ -535,7 +535,7 @@ describe('the live table uses it, on a narrow column only', () => {
     );
     assert.notEqual(sizerOnly, live);
     assert.equal(followsWithoutASizer(sizerOnly), false);
-    const keepsTheStreet = live.replace('(sizer === null ? price : street) ?? bar', 'street ?? bar');
+    const keepsTheStreet = live.replace('(sizer === null ? price : street) ?? price ?? bar', 'street ?? bar');
     assert.notEqual(keepsTheStreet, live);
     assert.equal(followsWithoutASizer(keepsTheStreet), false);
     const holdsAtEveryDecision = live.replace("if (element.querySelector('.prl-sizer') !== null) {", '{');
