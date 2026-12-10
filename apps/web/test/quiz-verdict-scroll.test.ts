@@ -21,7 +21,7 @@ const between = (from: string, to: string): string => {
   return runner.slice(start, end);
 };
 
-const status = between('function QuizVerdictStatus(', '\nexport function MultipleChoice(');
+const status = between('interface VerdictScroll', '\nexport function MultipleChoice(');
 
 it('gives the verdict region a ref and a class for its scroll margin', () => {
   assert.match(
@@ -30,20 +30,38 @@ it('gives the verdict region a ref and a class for its scroll margin', () => {
   );
 });
 
-it('scrolls the region in by its nearest edge, following reduced motion', () => {
+it('scrolls the region in at the press and aligns it once more when the note settles', () => {
+  const press = status.indexOf('scrollFrom.current = from;');
+  const settled = status.indexOf("if (answer === undefined || resolved.source === 'pending') return;");
+  assert.ok(press >= 0 && settled > press, 'the press and the settled verdict each have an effect');
+  const first = status.indexOf('revealVerdict(region.current, from, reduced);', press);
+  assert.ok(first > press && first < settled, 'a slow reply would leave the pending verdict off screen');
+  assert.ok(
+    status.indexOf('revealVerdict(region.current, from, reduced);', settled) > settled,
+    'the settled note can be taller than the pending one',
+  );
   assert.match(
     status,
-    /region\.current\?\.scrollIntoView\(\{ block: 'nearest', behavior: reduced \? 'auto' : 'smooth' \}\)/u,
+    /scrollIntoView\(\{ block: fits \? 'nearest' : 'start', behavior: reduced \? 'auto' : 'smooth' \}\)/u,
   );
   assert.match(status, /const reduced = usePrefersReducedMotion\(\);/u);
 });
 
-it('scrolls only for an answer minted after mount, so paging back or a restored place moves nothing', () => {
+it('scrolls only for a new answer while the reader stays at their own press', () => {
   assert.match(status, /const shown = useRef\(answer\);/u);
   assert.match(
     status,
     /if \(answer === undefined \|\| answer === shown\.current\) return;\s*shown\.current = answer;/u,
   );
+  for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
+    assert.ok(status.includes(`'${event}'`), `${event} from the reader must cancel the scroll`);
+  }
+  assert.match(status, /if \(element === null \|\| from\.intent\.signal\.aborted\) return;/u);
+  assert.match(
+    status,
+    /if \(document\.activeElement !== from\.focus \|\| window\.location\.hash !== from\.fragment\) return;/u,
+  );
+  assert.doesNotMatch(status, /\.focus\(/u);
 });
 
 it('hands both graded runners the answer the press minted', () => {

@@ -47,6 +47,15 @@ describe('a verdict lands only for the latest answer posted', () => {
     const landing = source.slice(source.indexOf('await submitQuizAttempt('));
     const guard = landing.indexOf('isLatestPosted(posted.current, questionId, answerSent)');
     assert.ok(guard > 0, 'the response is stored without asking whether its answer is still the latest');
-    assert.ok(guard < landing.indexOf('.set(questionId, verdict)'), 'the guard runs after the store');
+    assert.ok(
+      guard < landing.indexOf('.set(questionId, { answer: answerSent, verdict })'),
+      'the guard runs after the store',
+    );
+  });
+
+  it('shows a stored verdict only beside the answer it graded, so a new answer is pending at once', () => {
+    const source = readFileSync(new URL('../src/components/QuizRunner.tsx', import.meta.url), 'utf8');
+    assert.match(source, /checked\?\.answer === answer \? checked\.verdict : PENDING_VERDICT/u);
+    assert.doesNotMatch(source, /\.set\(questionId, \{ state: 'pending' \}\)/u, 'set after a render');
   });
 });
