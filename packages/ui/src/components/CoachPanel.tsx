@@ -83,6 +83,7 @@ export interface CoachPanelProps extends Pick<PanelProps, 'index' | 'eyebrow'> {
   readonly title?: string;
   readonly className?: string;
   readonly unnestOnPhone?: boolean;
+  readonly readingFirst?: boolean;
 }
 
 const ACTION_WORD: Readonly<Record<ActionCandidate['action'], string>> = {
@@ -736,6 +737,11 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
     depth: `${idPrefix}-depth`,
     details: `${idPrefix}-details`,
   };
+  const figures = [
+    { id: ids.equity, label: 'Equity' },
+    { id: ids.price, label: 'Price' },
+  ];
+  const reading = { id: ids.reading, label: 'Reading' };
 
   return (
     <div className={cx('prl-coach', className)} data-unnest-on-phone={unnestOnPhone || undefined}>
@@ -759,9 +765,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
 
       <CoachJumpBar
         items={[
-          { id: ids.equity, label: 'Equity' },
-          { id: ids.price, label: 'Price' },
-          { id: ids.reading, label: 'Reading' },
+          ...(props.readingFirst ? [reading, ...figures] : [...figures, reading]),
           { id: ids.depth, label: 'Depth' },
           { id: ids.details, label: 'Details' },
         ]}

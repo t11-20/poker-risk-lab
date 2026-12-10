@@ -858,7 +858,7 @@
 }
 
 /* 8. 900px, THE RAIL
-   The Coach is a 22rem sticky rail whose first block is the equity figure. Its `<summary>` elements
+   The Coach is a 22rem sticky rail whose first block is the reading. Its `<summary>` elements
    make it keyboard-scrollable without a `tabindex`. The table's own container query, not this viewport
    query, decides its shape. */
 
@@ -1227,6 +1227,26 @@
   height: var(--prl-space-3);
 }
 
+/* From the tablet column up the visual order matches the jump links; the DOM still leads with equity
+   and price, so a screen reader meets the reasoning before the conclusion. */
+@media (min-width: 37.5em) {
+  .prl-play__coach .prl-coach__header {
+    order: -4;
+  }
+
+  .prl-play__coach .prl-coach__jump {
+    order: -3;
+  }
+
+  .prl-play__coach .prl-coach > .prl-callout {
+    order: -2;
+  }
+
+  .prl-play__coach .prl-suggestion {
+    order: -1;
+  }
+}
+
 @media (width < 37.5em) {
   /* The sheet is the surface, and the panel's own frame pushed the reading off the sheet's first screen. */
   .prl-play__coach .prl-coach {
@@ -1292,25 +1312,6 @@
     margin-block-start: calc(-1 * var(--prl-space-9));
     background-image: linear-gradient(to bottom, transparent, var(--prl-surface-panel));
     pointer-events: none;
-  }
-
-  /* Visual order only, matching the phone sheet. The DOM keeps equity and the price first
-     (commit c722b90e keeps the price explanation uncollapsed before the reading), so screen
-     readers and full-width routes still meet the reasoning before the conclusion. */
-  .prl-play__coach .prl-coach__header {
-    order: -4;
-  }
-
-  .prl-play__coach .prl-coach__jump {
-    order: -3;
-  }
-
-  .prl-play__coach .prl-coach > .prl-callout {
-    order: -2;
-  }
-
-  .prl-play__coach .prl-suggestion {
-    order: -1;
   }
 
   /* `--prl-z-sticky` inside the rail's own stacking context, so a focused control (`--prl-z-raised`

@@ -15,6 +15,19 @@ const css = readFileSync(join(STYLES, 'play.css'), 'utf8').replace(/\/\*[\s\S]*?
 
 const NARROW_COLUMN = '@container prl-play-column (width < 46rem)';
 
+it('puts the reading ahead of the figures at every play width (834 led with Equity and Price)', () => {
+  const widths = {
+    phone: ['(width < 37.5em)'],
+    tablet: ['(min-width: 37.5em)'],
+    rail: ['(min-width: 37.5em)', '(min-width: 56.25em)'],
+  };
+  for (const [name, conditions] of Object.entries(widths)) {
+    const applied = withMedia(css, ...conditions);
+    assert.equal(value(applied, '.prl-play__coach .prl-suggestion', 'order'), '-1', name);
+    assert.ok(Number(value(applied, '.prl-play__coach .prl-coach__header', 'order')) < -1, name);
+  }
+});
+
 describe('the sticky action row on a phone', () => {
   it('sizes each button on its label, so Fold, Call and Raise share one row when the words fit', () => {
     // The 8rem basis wrapped Raise onto a second row: a 169px sticky row at 390.
