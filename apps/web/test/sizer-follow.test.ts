@@ -482,12 +482,6 @@ describe('when the decision is not the reader’s, the table is watched', () => 
 });
 
 /**
- * Between the reader's decisions the band keeps the height it had at the decision, and the glance in it
- * shows the board and the latest action, so the page stays put. Measured at 390x844 before the change:
- * a call took the sizer and the row out, the band shrank to 40..152 with the plate ending at 3, the
- * watch scrolled 612px up, and the next decision's follow scrolled about 600px back down.
- */
-/**
  * Short wide windows list the shown hands in the band (play-r8-4). Each geometry was read in Chrome at
  * the follow's own scroll call, at a live showdown on the hand's last frame.
  */
@@ -535,6 +529,12 @@ describe('a short wide table keeps the band’s shown hands, and the felt’s bo
   });
 });
 
+/**
+ * Between the reader's decisions the band keeps the height it had at the decision, and the glance in it
+ * shows the board and the latest action, so the page stays put. Measured at 390x844 before the change:
+ * a call took the sizer and the row out, the band shrank to 40..152 with the plate ending at 3, the
+ * watch scrolled 612px up, and the next decision's follow scrolled about 600px back down.
+ */
 describe('between the reader’s decisions the page stays where the decision left it', () => {
   const WAITING: WatchGeometry = { bandTop: 40, bandBottom: 152, tableBottom: 3, edge: 'decided', ...VIEW };
 

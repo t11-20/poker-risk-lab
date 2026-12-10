@@ -21,6 +21,7 @@ it('shows revealed hands in the band on short wide tables', () => {
   const short = atRuleBodies(wide, '@media (height < 50em)');
   const shownHands = '.prl-play__showdown:has(> .prl-card-row:not(.prl-play__showdown-board))';
   assert.equal(value(short, shownHands, 'display'), 'flex');
+  assert.equal(value(short, '.prl-play__showdown-pot', 'display'), 'none');
   assert.equal(value(short, '.prl-play__showdown-board', 'display'), 'none');
   assert.equal(value(css, '.prl-play__showdown', 'display'), 'none');
 });

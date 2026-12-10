@@ -1247,26 +1247,6 @@
   height: var(--prl-space-3);
 }
 
-/* From the tablet column up the visual order matches the jump links; the DOM still leads with equity
-   and price, so a screen reader meets the reasoning before the conclusion. */
-@media (min-width: 37.5em) {
-  .prl-play__coach .prl-coach__header {
-    order: -4;
-  }
-
-  .prl-play__coach .prl-coach__jump {
-    order: -3;
-  }
-
-  .prl-play__coach .prl-coach > .prl-callout {
-    order: -2;
-  }
-
-  .prl-play__coach .prl-suggestion {
-    order: -1;
-  }
-}
-
 @media (width < 37.5em) {
   /* The sheet is the surface, and the panel's own frame pushed the reading off the sheet's first screen. */
   .prl-play__coach .prl-coach {
@@ -1296,6 +1276,23 @@
     border-start-start-radius: var(--prl-radius-0);
     border-start-end-radius: var(--prl-radius-0);
     background-color: transparent;
+  }
+
+  /* The visual order matches the jump links; a screen reader meets equity and price first in the DOM. */
+  .prl-play__coach .prl-coach__header {
+    order: -4;
+  }
+
+  .prl-play__coach .prl-coach__jump {
+    order: -3;
+  }
+
+  .prl-play__coach .prl-coach > .prl-callout {
+    order: -2;
+  }
+
+  .prl-play__coach .prl-suggestion {
+    order: -1;
   }
 }
 

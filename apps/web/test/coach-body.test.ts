@@ -101,7 +101,7 @@ describe('the Coach while the reader waits, and its retry (audit r8, play-r8-1)'
       coachBody.COACH_IN_FLIGHT_REASON,
     );
     assert.equal(
-      coachWaitReason(holding('active'), { isMyTurn: true, problem: 'Analysis failed.' }),
+      coachWaitReason(holding('active'), { isMyTurn: true, problem: 'analysis failed' }),
       'Analysis failed.',
     );
   });
