@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { atRuleBodies, ruleValue as value } from '../../../packages/ui/test/support/css-math.ts';
+import { atRuleBodies, ruleValue as value, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const uncommented = (path: string): string => readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -24,7 +24,7 @@ const RAIL = '@media (min-width: 56.25em)';
 const PLATE_COLUMN = '.prl-play__decision:has(> .prl-play__hud)';
 
 describe('the decision fits the window with the table above it', () => {
-  it('drops the bar’s pot row where the felt’s pot is in view above it (61px at 1440x900)', () => {
+  it('drops the bar’s pot row where the felt’s pot is in view above it', () => {
     const tall = atRuleBodies(atRuleBodies(play, WIDE), '@media (min-height: 50em)');
     assert.equal(value(tall, '.prl-play .prl-action-bar__price', 'display'), 'none');
     // Under 800px tall the follow gives up the felt's pot, so the bar's must stay.
@@ -82,10 +82,16 @@ describe('the Coach rail and its boxes', () => {
     assert.equal(value(rail, fade, 'inset-block-end'), '0');
     assert.match(value(rail, fade, 'background-image') ?? '', /transparent, var\(--prl-surface-panel\)/u);
     assert.equal(value(rail, fade, 'pointer-events'), 'none');
+    assert.equal(value(rail, fade, 'content'), '""');
+    assert.equal(value(rail, fade, 'block-size'), 'var(--prl-space-9)');
+    // Pulled back over the padding it rests on, so the fade adds no scroll of its own.
+    assert.equal(value(rail, fade, 'margin-block-start'), 'calc(-1 * var(--prl-space-9))');
   });
 
-  it('removes the rail fade in forced colors with the same specificity', () => {
-    assert.equal(value(atRuleBodies(play, '@media (forced-colors: active)'), fade, 'display'), 'none');
+  it('removes the rail fade in forced colors, after the rule that draws it', () => {
+    const both = withMedia(play, '(min-width: 56.25em)', '(forced-colors: active)');
+    assert.equal(value(both, fade, 'display'), 'none');
+    assert.equal(value(withMedia(play, '(min-width: 56.25em)'), fade, 'display'), 'block');
   });
 
   it('sets a supporting figure under its label, on the label’s edge', () => {

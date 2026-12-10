@@ -709,10 +709,6 @@ function OutOfUnitsAtTheTable(): ReactElement {
   );
 }
 
-/**
- * The connection card pushes the first decision below the fold, and following the bottom of the band
- * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`.
- */
 function inView(element: HTMLElement): boolean {
   const box = element.getBoundingClientRect();
   const root = window.getComputedStyle(document.documentElement);
@@ -816,6 +812,10 @@ function watchScroll(band: HTMLElement, edge: WatchGeometry['edge']): number {
   });
 }
 
+/**
+ * The connection card pushes the first decision below the fold, and following the bottom of the band
+ * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`.
+ */
 function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement | null>): void {
   const reduced = usePrefersReducedMotion();
   const view = live.table.view;

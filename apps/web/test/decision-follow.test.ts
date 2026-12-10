@@ -71,10 +71,14 @@ const TABLET: InFlowGeometry = {
 };
 
 describe('a decision with the row in flow brings the table in above it', () => {
-  it('NEGATIVE CONTROL: by the nearest edge, the buttons sit on the bottom edge of the window', () => {
-    for (const geometry of [DESKTOP, LAPTOP, TABLET]) {
-      const left = nearest(geometry);
-      assert.equal(left.rowBottom, geometry.viewBottom, 'no air under Fold, Call and Raise');
+  it('brings the whole table in below the header when the page is scrolled past it', () => {
+    for (const from of [300, 900]) {
+      const start = scrolled(TABLET, from);
+      const after = scrolled(start, inFlowFollowDelta(start));
+      assert.ok(
+        after.tableTop >= VIEW.viewTop - 1,
+        `table top at ${String(after.tableTop)} from ${String(from)}`,
+      );
     }
   });
 

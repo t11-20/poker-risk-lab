@@ -87,8 +87,10 @@ async function ringAt(
 describe('the countdown fits inside the ring', () => {
   it('counts whole minutes from 60 seconds up and seconds below, always with its unit', async () => {
     assert.deepEqual(await ringAt(240_000), { digits: '4', unit: 'm', tight: false });
-    assert.deepEqual(await ringAt(196_000), { digits: '4', unit: 'm', tight: false });
-    assert.deepEqual(await ringAt(100_000), { digits: '2', unit: 'm', tight: false });
+    assert.deepEqual(await ringAt(196_000), { digits: '3', unit: 'm', tight: false });
+    assert.deepEqual(await ringAt(120_000), { digits: '2', unit: 'm', tight: false });
+    assert.deepEqual(await ringAt(119_000), { digits: '1', unit: 'm', tight: false });
+    assert.deepEqual(await ringAt(61_000), { digits: '1', unit: 'm', tight: false });
     assert.deepEqual(await ringAt(60_000), { digits: '1', unit: 'm', tight: false });
     assert.deepEqual(await ringAt(59_000), { digits: '59', unit: 's', tight: false });
     assert.deepEqual(await ringAt(7_500), { digits: '8', unit: 's', tight: false });
