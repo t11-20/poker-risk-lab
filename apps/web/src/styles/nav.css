@@ -304,15 +304,36 @@
   font-weight: var(--prl-weight-semibold);
 }
 
-/** The figure comes from the API, with no hard-coded fallback. `:empty` hides it until it arrives. */
+/**
+ * The fill is 1.2:1 against the track, so the edge marks the tab: 3.38:1 or more against both. A
+ * pseudo-element, because a border moves the widths and a `box-shadow` would delete the focus halo.
+ */
+.prl-nav--pill .prl-nav__link[aria-current="page"] {
+  position: relative;
+}
+
+.prl-nav--pill .prl-nav__link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--prl-line-strong);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/**
+ * `:empty` hides it until the API's figure arrives. Outlined, because a solid chip at 13:1 was the
+ * loudest mark in the nav and read as the current tab.
+ */
 .prl-nav__count {
   display: inline-grid;
   place-items: center;
   min-width: var(--prl-space-8);
-  padding-inline: var(--prl-space-3);
+  padding-inline: calc(var(--prl-space-3) - 1px);
+  border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
-  background-color: var(--prl-text);
-  color: var(--prl-surface-page);
+  background-color: transparent;
+  color: var(--prl-text-secondary);
   font-size: var(--prl-type-label);
   font-weight: var(--prl-weight-semibold);
   font-variant-numeric: tabular-nums;
@@ -370,9 +391,12 @@
   inset-inline-end: 0;
   width: max-content;
   max-width: min(var(--prl-measure), calc(100vw - 2 * var(--prl-space-6)));
+  /* 16px by 20px, so a two-line note over the page title reads as a panel and not a clipped strip. */
+  padding: var(--prl-space-6) var(--prl-space-7);
   border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-panel);
   font-size: var(--prl-type-body-sm);
+  line-height: var(--prl-leading-body);
 }
 
 /**
@@ -531,6 +555,37 @@
 .prl-shell__theme .prl-theme__word {
   margin-block: -1px;
   padding-inline: var(--prl-space-4);
+}
+
+/**
+ * The chosen fill sits 3px inside the switch, as the current tab's does inside the nav, and carries the
+ * same ring. Drawn behind the word, so the word stays a 44px target and keeps its focus outline.
+ */
+.prl-shell__theme .prl-theme__word {
+  position: relative;
+  isolation: isolate;
+}
+
+.prl-shell__theme .prl-theme__word::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--prl-space-1) + 1px);
+  z-index: -1;
+  border-radius: inherit;
+}
+
+.prl-shell__theme .prl-theme__option:hover .prl-theme__word,
+.prl-shell__theme .prl-theme__input:checked + .prl-theme__word {
+  background-color: transparent;
+}
+
+.prl-shell__theme .prl-theme__option:hover .prl-theme__word::before {
+  background-color: var(--prl-surface-hover);
+}
+
+.prl-shell__theme .prl-theme__input:checked + .prl-theme__word::before {
+  border: 1px solid var(--prl-line-strong);
+  background-color: var(--prl-surface-active);
 }
 
 /* The ring, drawn inside the segment so the parent pill's corner cannot clip it. */
@@ -787,5 +842,16 @@
 
   .prl-nav__count {
     border: 1px solid CanvasText;
+  }
+
+  /* The Highlight edge and fill above mark these, so the drawn ring and inset fill step aside. */
+  .prl-nav--pill .prl-nav__link[aria-current="page"]::after,
+  .prl-shell__theme .prl-theme__word::before {
+    display: none;
+  }
+
+  .prl-shell__theme .prl-theme__input:checked + .prl-theme__word {
+    background-color: Highlight;
+    forced-color-adjust: none;
   }
 }

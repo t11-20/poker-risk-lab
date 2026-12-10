@@ -13,7 +13,8 @@
  *
  * A step the learner takes moves focus to the question heading, which carries "Question N of M" as
  * hidden text. Restoring the place from the URL on load moves nothing.
- * A checked answer moves nothing, because its button stays. "Show the reasoning" unmounts itself, so it
+ * A checked answer keeps focus on its button and scrolls the verdict in, because the option notes it
+ * opens pushed the verdict below the screen. "Show the reasoning" unmounts itself, so it
  * moves focus to the reasoning it revealed. The verdict regions are `role="status"`, so the verdict and
  * its source note are read as one atomic message.
  */
@@ -29,6 +30,7 @@ import {
   Metric,
   Panel,
   useFocusOnChange,
+  usePrefersReducedMotion,
   withKeys,
 } from '@prl/ui';
 import Link from 'next/link';
@@ -105,14 +107,25 @@ function verdictMarkAttributes(matched: boolean): { 'data-matched': string; 'dat
 function QuizVerdictStatus({
   verdict,
   resolved,
+  answer,
 }: {
   readonly verdict: string;
   readonly resolved: ReturnType<typeof resolvedVerdict>;
+  readonly answer: Answer | undefined;
 }): ReactElement {
   const visible = verdict !== '';
+  const region = useRef<HTMLDivElement>(null);
+  const reduced = usePrefersReducedMotion();
+  // The answer this question mounted with, so paging back to an answered question scrolls nothing.
+  const shown = useRef(answer);
+  useEffect(() => {
+    if (answer === undefined || answer === shown.current) return;
+    shown.current = answer;
+    region.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  }, [answer, reduced]);
   // Mount before an answer so both lines are announced together when they change.
   return (
-    <div aria-live="polite" role="status">
+    <div aria-live="polite" className="prl-learn-quiz__verdict-region" ref={region} role="status">
       <p className="prl-learn-quiz__verdict" {...(visible ? verdictMarkAttributes(resolved.matched) : {})}>
         {verdict}
       </p>
@@ -218,7 +231,7 @@ export function MultipleChoice(props: {
           {!answered ? 'Check answer' : selected === chosen ? 'Check again' : 'Check this answer'}
         </Button>
       </div>
-      <QuizVerdictStatus verdict={verdict} resolved={resolved} />
+      <QuizVerdictStatus verdict={verdict} resolved={resolved} answer={answer} />
     </div>
   );
 }
@@ -420,7 +433,7 @@ function NumericQuestion(props: {
         ) : null}
       </div>
 
-      <QuizVerdictStatus verdict={verdict} resolved={resolved} />
+      <QuizVerdictStatus verdict={verdict} resolved={resolved} answer={answer} />
       {submitted === null || target === null ? null : <Working result={target.result} expected={target} />}
     </div>
   );

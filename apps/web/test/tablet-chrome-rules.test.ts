@@ -65,7 +65,10 @@ describe('the footer', () => {
   it('pairs the four from 600px and gives the reminder its own row, so neither state leaves a hole', () => {
     assert.equal(boxes, 4);
     assert.match(footer, /<SessionDuration \/>\s*<\/div>\s*<\/footer>/u);
-    assert.match(read('../src/components/SessionDuration.tsx'), /<div className="prl-footer__statement">/u);
+    assert.match(
+      read('../src/components/SessionDuration.tsx'),
+      /<div className="prl-footer__statement prl-footer__sitting">/u,
+    );
     const tablet = blocks(SHELL, '@media (min-width: 37.5em)').join('\n');
     assert.match(
       rule(tablet, '.prl-footer__inner'),

@@ -38,10 +38,9 @@ export function SiteFooter(): ReactElement {
                 </Link>
               </li>
             ))}
-            {/* After the five and unmarked: see `RECORD_DESTINATION`. */}
+            {/* After the five and unmarked, at the list's edge: a blank slot indented it under Review. */}
             <li className="prl-footer__item">
               <Link className="prl-footer__link" href={RECORD_DESTINATION.href}>
-                <SuitMark area={null} />
                 <span className="prl-footer__link-label">{RECORD_DESTINATION.label}</span>
               </Link>
             </li>
