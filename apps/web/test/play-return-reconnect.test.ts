@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import type { RoomMember, RoomSummary } from '@prl/contracts';
 import {
+  hasWaitingTable,
   type ResumeDependencies,
   readSession,
   resumableRoom,
@@ -79,6 +80,22 @@ function network(session: TableSession | null, rooms: readonly RoomSummary[]) {
 }
 
 const signal = new AbortController().signal;
+
+describe('the waiting table in a fresh tab', () => {
+  it('reports an owned bot table and only reads the session and room list', async () => {
+    const { calls, dependencies } = network(SESSION, [room('mine')]);
+    assert.equal(await hasWaitingTable(signal, dependencies), true);
+    assert.deepEqual(calls, ['readSession', 'listRooms']);
+  });
+
+  it('leaves the new-visitor copy for a missing session, a closed room or a Legends match', async () => {
+    const visitor = network(null, [room('mine')]);
+    assert.equal(await hasWaitingTable(signal, visitor.dependencies), false);
+    assert.deepEqual(visitor.calls, ['readSession']);
+    const other = network(SESSION, [room('closed', { status: 'closed' }), room('match', { maxSeats: 2 })]);
+    assert.equal(await hasWaitingTable(signal, other.dependencies), false);
+  });
+});
 
 describe('the table a returning reader is put back at', () => {
   it('is the room the tab remembers, while the server still lists it (REGRESSION)', async () => {

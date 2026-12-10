@@ -67,15 +67,13 @@ describe('a seated reader with nothing left is out of units', () => {
     assert.equal(outOfUnits(restacked), false);
   });
 
-  it('offers a way on that works when a reset does not reach the seat', () => {
+  it('offers one reset notice at a bust', () => {
     const source = readFileSync(
       join(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src'), 'app', 'play', 'LiveTable.tsx'),
       'utf8',
     );
-    const notice = /title="You are out of units">([\s\S]*?)<\/Callout>/u.exec(source)?.[1];
-    assert.ok(notice !== undefined, 'the out-of-units notice was not found in LiveTable.tsx');
-    const words = notice.replace(/\s+/gu, ' ');
-    assert.match(words, /stand up, reset once more, then take your seat again/u);
+    assert.equal(source.match(/title="You are out of units"/gu)?.length, 1);
+    assert.equal(source.match(/href="\/record#reset-units"/gu)?.length, 1);
   });
 });
 

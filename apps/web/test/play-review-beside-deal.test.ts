@@ -5,7 +5,9 @@
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { redactFor } from '@prl/poker-engine';
 import { createElement, type ReactElement, type ReactNode } from 'react';
+import { call, deal, play, raise } from '../../../packages/poker-engine/test/helpers.ts';
 import type { TableState } from '../src/lib/use-live-table.ts';
 import { importPage, markup } from './page-render.ts';
 
@@ -49,6 +51,29 @@ it('puts "Review this hand" before Deal in the band once the hand is complete', 
   const action = idleAction(html);
   assert.ok(action.startsWith(`<div class="prl-btn-row">${reviewButton}<button`), action);
   assert.match(action, /<button[^>]*>Deal the next hand<\/button>/u);
+  assert.equal(html.split(`href="${REVIEW}"`).length - 1, 1, 'review links on the finished stage');
+  assert.doesNotMatch(html, /Hand over: review it/u);
+});
+
+it('puts the settled board and pot before the next action in the narrow-column glance', () => {
+  const { state } = deal({ stacks: [100, 100] });
+  const view = redactFor(play(state, [raise(0, 100), call(1)]), { viewerSeat: 0 });
+  const winner = view.result?.showdowns.find(({ seat }) => seat === view.result?.awards[0]?.seat);
+  assert.ok(winner);
+  const html = finished({
+    view,
+    reviewHref: REVIEW,
+    seatNames: { 1: 'Opponent' },
+    highlightedCards: winner.bestFive,
+  });
+  const glance = html.indexOf('class="prl-play__showdown"');
+  assert.ok(glance >= 0, 'missing the settled glance');
+  const context = html.slice(glance, html.indexOf('Review this hand', glance));
+  assert.match(context, /Pot paid out.*>200<\/strong>/u);
+  assert.match(context, />Board<\/figcaption>/u);
+  assert.match(context, />You<\/figcaption>/u);
+  assert.match(context, />Opponent<\/figcaption>/u);
+  assert.equal(context.match(/prl-card--highlighted/gu)?.length, 5);
 });
 
 it('offers the review beside a seat offer too, for a reader who stood up', () => {

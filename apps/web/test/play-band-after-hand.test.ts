@@ -30,8 +30,8 @@ describe('dealNextState, shared by the card and the band', () => {
     assert.deepEqual(dealNextState(SEATED), { disabled: false });
   });
 
-  it('offers it disabled between hands with no units to play', () => {
-    assert.deepEqual(dealNextState({ ...SEATED, outOfUnits: true }), { disabled: true });
+  it('leaves the reset as the next step between hands with no units to play', () => {
+    assert.deepEqual(dealNextState({ ...SEATED, outOfUnits: true }), null);
   });
 
   // A pale disabled pill led the card for the whole hand. The band offers Deal when the hand ends.
@@ -55,9 +55,7 @@ const bandDeals = (source: string): boolean =>
   );
 
 const bothFromOneState = (source: string): boolean =>
-  /\{deal === null \? null : \(\s*<Button variant="primary" onClick=\{live\.deal\} disabled=\{deal\.disabled\}>\s*\{table\.view === null \? 'Deal a hand' : 'Deal the next hand'\}/u.test(
-    source,
-  ) &&
+  /const canDealFirst = table\.view === null && dealNextOf\(live\) !== null;/u.test(source) &&
   /\{\.\.\.\(deal === null \? \{\} : \{ dealNext: \{ onDeal: live\.deal, disabled: deal\.disabled \} \}\)\}/u.test(
     source,
   );
@@ -68,12 +66,12 @@ const rescuesFocus = (source: string): boolean =>
   /focus\.rescue\(\s*band\.current\?\.querySelector/u.test(source);
 
 describe('"Deal the next hand" is in the band once the hand is complete', () => {
-  it('is drawn by the band, with the card’s action and disabled state', () => {
+  it('is drawn by the band with the deal offer', () => {
     assert.ok(bandDeals(stage()), 'DecisionBand does not draw the deal once the hand is complete');
   });
 
-  it('takes both copies from one state, so the card and the band cannot disagree', () => {
-    assert.ok(bothFromOneState(live()), 'LiveTable no longer derives both controls from dealNextOf');
+  it('uses the panel for the first deal only', () => {
+    assert.ok(bothFromOneState(live()), 'LiveTable offers the next deal in the panel');
   });
 
   it('puts the caret back in the band when the press deals and the control unmounts', () => {
@@ -102,7 +100,7 @@ const reviewBesideDeal = (source: string): boolean => {
 describe('the review is offered as a button beside the next deal', () => {
   it('draws "Review this hand" before Deal once the hand is complete and there is a review', () => {
     assert.ok(reviewBesideDeal(stage()), 'the band offers only Deal at the end of a hand');
-    assert.match(stage(), /reviewHref=\{props\.reviewHref\}\s*\/>\s*<\/div>\s*<CoachSheet/u);
+    assert.match(stage(), /reviewHref=\{props\.reviewHref\}\s*\/>/u);
   });
 
   it('keeps the result card’s sentence and drops its duplicate link', () => {
@@ -121,7 +119,7 @@ const glanceHasNow = (source: string): boolean => {
 describe('the glance above the sizer carries the clock and the latest action', () => {
   it('hands the reader’s own clock and the newest phrase to HandGlance', () => {
     assert.ok(glanceHasNow(stage()), 'handGlanceFor draws the cards without the clock or the latest action');
-    assert.match(stage(), /context=\{handGlanceFor\(view, turn, seatNames\)\}/u);
+    assert.match(stage(), /handGlanceFor\(view, turn, seatNames\)/u);
   });
 });
 

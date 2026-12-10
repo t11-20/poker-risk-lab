@@ -35,6 +35,7 @@ import {
   ensureSession,
   FRIENDS_TABLE_REQUEST,
   firstFreeSeat,
+  hasWaitingTable,
   isRunningMatch,
   joinRoomByInviteCode,
   type LegendMatch,
@@ -809,6 +810,7 @@ export type CoachOff =
 
 export interface LiveTable {
   readonly phase: SetupPhase;
+  readonly waitingTable: boolean;
   /** Reconnecting on load to this tab's table, while `phase` stays `idle`. See `resumeRememberedTable`. */
   readonly resuming: boolean;
   readonly status: TableSocketStatus | null;
@@ -991,6 +993,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
   const [join, setJoin] = useState<JoinPhase>({ state: 'idle' });
   const [dealIn, setDealIn] = useState<DealIn>('off');
   const [resuming, setResuming] = useState(false);
+  const [waitingTable, setWaitingTable] = useState(false);
   const [switchWarning, setSwitchWarning] = useState<SwitchWarning | null>(null);
 
   const socketRef = useRef<TableSocketHandle | null>(null);
@@ -1017,6 +1020,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
     (press: { readonly fresh?: boolean; readonly confirmed?: boolean }, request = BOT_TABLE_REQUEST) => {
       setupRef.current?.abort();
       setResuming(false);
+      setWaitingTable(false);
       setSwitchWarning(null);
       setPhase('preparing');
       setSetupError(null);
@@ -1057,19 +1061,22 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
   useEffect(() => () => setupRef.current?.abort(), []);
 
   /**
-   * Reconnects on return to `/play`, or to a Legends page whose match is still running. It only
-   * reconnects. No guest is minted and no other room is created or chosen. Runs in an effect because
-   * `sessionStorage` is absent on the server and would mismatch hydration. `dealIn` stays `off`, since
-   * the reader may be mid-hand.
+   * A remembered room reconnects without sitting or dealing. A fresh tab only checks whether it can
+   * tell the reader that a table is waiting.
    */
   useEffect(() => {
     const remembered = rememberedRoom();
-    if (remembered === null) return;
+    if (remembered === null && legendMatch !== undefined) return;
     const controller = new AbortController();
     setupRef.current = controller;
-    setResuming(true);
+    setResuming(remembered !== null);
     void (async (): Promise<void> => {
       try {
+        if (remembered === null) {
+          const waiting = await hasWaitingTable(controller.signal);
+          if (!controller.signal.aborted) setWaitingTable(waiting);
+          return;
+        }
         const resumed = await resumeRememberedTable(remembered, controller.signal, undefined, legendMatch);
         if (controller.signal.aborted) return;
         if (resumed === null) {
@@ -1399,6 +1406,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
 
   return {
     phase,
+    waitingTable,
     resuming,
     status,
     closed,

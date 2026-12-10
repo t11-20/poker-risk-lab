@@ -108,29 +108,27 @@ describe('what the panel says when there is no analysis mid-hand (audit at 6b388
 });
 
 describe('the phone sheet handle', () => {
-  const handleWord = (coachBody as { handleWord?: (body: string, open: boolean, review: boolean) => string })
-    .handleWord;
+  const { handleWord } = coachBody;
 
   it('offers an analysis only when there is one (REGRESSION)', () => {
     // It read "Show the analysis" between turns and at the end of a hand, over "Hand over".
     assert.ok(handleWord, 'coach-body.ts exports no handleWord');
-    assert.equal(handleWord('report', false, false), 'Show the analysis');
-    assert.equal(handleWord('skeleton', false, false), 'Analysis loading');
-    assert.equal(handleWord('hand-over', false, true), 'Hand over: review it');
-    assert.equal(handleWord('hand-over', false, false), 'Hand over');
-    assert.equal(handleWord('unavailable', false, false), 'No analysis yet');
+    assert.equal(handleWord('report', false), 'Show the analysis');
+    assert.equal(handleWord('skeleton', false), 'Analysis loading');
+    assert.equal(handleWord('hand-over', false), 'Hand over');
+    assert.equal(handleWord('unavailable', false), 'No analysis yet');
   });
 
   it('says what closing hides', () => {
     assert.ok(handleWord);
-    assert.equal(handleWord('report', true, false), 'Hide the analysis');
-    assert.equal(handleWord('skeleton', true, false), 'Hide the analysis');
-    assert.equal(handleWord('hand-over', true, true), 'Hide the Coach');
-    assert.equal(handleWord('unavailable', true, false), 'Hide the Coach');
+    assert.equal(handleWord('report', true), 'Hide the analysis');
+    assert.equal(handleWord('skeleton', true), 'Hide the analysis');
+    assert.equal(handleWord('hand-over', true), 'Hide the Coach');
+    assert.equal(handleWord('unavailable', true), 'Hide the Coach');
   });
 
-  it('is told by the table whether the hand can be reviewed', () => {
+  it('uses the same handle whether there is a review or not', () => {
     const stage = readFileSync(join(WEB_SRC, 'components', 'TableStage.tsx'), 'utf8');
-    assert.match(stage, /handleWord\(body, open, reviewHref !== undefined\)/u);
+    assert.match(stage, /handleWord\(body, open\)/u);
   });
 });

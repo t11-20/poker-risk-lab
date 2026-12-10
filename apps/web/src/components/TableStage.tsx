@@ -4,8 +4,8 @@
  * The play screen's stage: the table, the decision controls and the Coach.
  *
  * Design system section 10 says that at 1280px and up the pot, the player's cards, the price and
- * the Coach's equity figure must be visible at once. The ActionBar is the last block in the table column and is
- * never pinned, because a pinned band covers the block above it (`layout-guarantees.test.ts` asserts
+ * the Coach's equity figure must be visible at once. The ActionBar is never pinned, because a pinned
+ * band covers the block above it (`layout-guarantees.test.ts` asserts
  * no sticky, fixed or absolute on `.prl-play__decision`). Below 600px the Coach is a bottom sheet whose
  * handle is a real `<button>`, and focus entering it expands it (WCAG 2.4.11).
  *
@@ -16,7 +16,7 @@
  * because their frames arrive back to back. A refusal is a `role="alert"`, the only assertive one.
  */
 
-import type { CoachReport } from '@prl/contracts';
+import { type CoachReport, unmatchedPartOf } from '@prl/contracts';
 import {
   ActionBar,
   Button,
@@ -94,6 +94,7 @@ interface TableStagePropsBase {
   readonly errorMessage?: string;
   /** What the reader can do before there is a hand to show. */
   readonly idleMessage?: string;
+  readonly idleTitle?: string;
   /** Omit for the fixture path. Acting then disables the controls and says nothing was sent. */
   readonly onAct?: (action: TableAction) => void;
   /** Supplying it hands in-flight state to the caller, which alone knows when a frame was acknowledged. */
@@ -106,10 +107,7 @@ interface TableStagePropsBase {
   readonly decisionRef?: RefObject<HTMLDivElement | null>;
   /** A standing notice for the band, such as out of units. Not announced. */
   readonly decisionNotice?: ReactNode;
-  /**
-   * The connection card's "Deal the next hand", repeated in the band once a hand is complete, because
-   * the card is a screen or more above by then (y -1,174 at 390x844). Omit where there is no such control.
-   */
+  /** Available in the band between hands. */
   readonly dealNext?:
     | { readonly onDeal: () => void; readonly disabled: boolean }
     | { readonly onDeal?: undefined; readonly disabled: true }
@@ -137,21 +135,29 @@ function StageSkeleton(): ReactElement {
 
 function IdleCopy({
   message,
+  title,
   undealt,
 }: {
   readonly message: string | undefined;
+  readonly title?: string | undefined;
   readonly undealt: boolean;
 }): ReactElement {
   return (
     <div className="prl-play__idle-text">
-      <p className="prl-play__idle-title">{undealt ? 'No hand in progress' : 'No table yet'}</p>
+      <p className="prl-play__idle-title">{title ?? (undealt ? 'No hand in progress' : 'No table yet')}</p>
       <p>{message ?? (undealt ? 'No hand is in progress.' : 'Nothing has been dealt yet.')}</p>
     </div>
   );
 }
 
 /** The table before anybody asked for one. An empty state, not a skeleton, since nothing is loading. */
-function IdleTable({ message }: { readonly message: string | undefined }): ReactElement {
+function IdleTable({
+  message,
+  title,
+}: {
+  readonly message: string | undefined;
+  readonly title: string | undefined;
+}): ReactElement {
   return (
     <div className="prl-play__idle">
       <div aria-hidden="true" className="prl-play__idle-table">
@@ -161,7 +167,7 @@ function IdleTable({ message }: { readonly message: string | undefined }): React
           </span>
         ))}
       </div>
-      <IdleCopy message={message} undealt={false} />
+      <IdleCopy message={message} title={title} undealt={false} />
     </div>
   );
 }
@@ -207,14 +213,7 @@ function CoachHandOver({ reviewHref }: { readonly reviewHref: string | undefined
   return (
     <div className="prl-empty">
       <p className="prl-label">Hand over</p>
-      {reviewHref === undefined ? (
-        <p>Nothing left to decide.</p>
-      ) : (
-        <p>
-          <Link href={reviewHref}>Review this hand</Link>
-          {' to see how each of your choices did.'}
-        </p>
-      )}
+      {reviewHref === undefined ? <p>Nothing left to decide.</p> : <p>Find the review below the table.</p>}
     </div>
   );
 }
@@ -260,17 +259,25 @@ function StreetLine({
   if (line === null) return null;
   return (
     <p className="prl-play__street">
-      <span className="prl-label">{line.label}</span>
-      {line.earlier > 0 ? (
-        <span className="prl-play__street-earlier">
-          <span aria-hidden="true">{' …'}</span>
-          <span className="prl-visually-hidden">{`, after ${String(line.earlier)} earlier,`}</span>
-        </span>
-      ) : null}
+      <span className="prl-play__street-heading">
+        <span className="prl-label">{line.label}</span>
+        {line.earlier > 0 ? (
+          <span className="prl-play__street-earlier">
+            <span aria-hidden="true">{' …'}</span>
+            <span className="prl-visually-hidden">{`, after ${String(line.earlier)} earlier,`}</span>
+          </span>
+        ) : null}
+      </span>
       {line.actions.map((phrase, index) => (
         // A street's actions are only appended to, so index plus phrase names one action for good.
         <span key={`${String(line.earlier + index)}:${phrase}`}>
-          {index === 0 ? ' ' : <span aria-hidden="true">{' · '}</span>}
+          {index === 0 ? (
+            ' '
+          ) : (
+            <span aria-hidden="true" className="prl-play__street-separator">
+              {' · '}
+            </span>
+          )}
           {index === 0 ? null : <span className="prl-visually-hidden">{'; '}</span>}
           {phrase}
         </span>
@@ -287,9 +294,9 @@ interface TableRegionPropsBase {
   readonly highlightLabel: string | undefined;
   readonly netBySeat: NetBySeat | undefined;
   readonly announcement: string;
-  readonly summary: readonly string[] | undefined;
   readonly errorMessage: string | undefined;
   readonly idleMessage: string | undefined;
+  readonly idleTitle: string | undefined;
   readonly autoActed: string | null;
 }
 
@@ -298,8 +305,7 @@ type TableRegionProps = TableRegionPropsBase & TableStageStatusShape;
 /** The table, or the empty state, the skeleton or the error that stands in for it. Exactly one. */
 function TableRegion(props: TableRegionProps): ReactElement {
   const { view, turn, seatNames, highlightedCards, highlightLabel, netBySeat } = props;
-  const { announcement, summary, errorMessage, idleMessage, autoActed } = props;
-  const hasSummary = props.status === 'complete' && summary !== undefined && summary.length > 0;
+  const { announcement, errorMessage, idleMessage, idleTitle, autoActed } = props;
 
   return (
     <div className="prl-play__table">
@@ -311,7 +317,7 @@ function TableRegion(props: TableRegionProps): ReactElement {
         {announcement}
       </div>
 
-      {props.status === 'idle' ? <IdleTable message={idleMessage} /> : null}
+      {props.status === 'idle' ? <IdleTable message={idleMessage} title={idleTitle} /> : null}
       {props.status === 'undealt' ? <UndealtIdleTable message={idleMessage} roster={props.roster} /> : null}
       {props.status === 'loading' ? <StageSkeleton /> : null}
 
@@ -351,21 +357,23 @@ function TableRegion(props: TableRegionProps): ReactElement {
           {autoActed}
         </Callout>
       )}
-
-      {hasSummary ? (
-        <Callout tone="note" title="How the hand ended">
-          <ul className="prl-play__summary">
-            {summary.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <p className="prl-play__summary-note">
-            The result of one hand says almost nothing about the decision that produced it. The hand’s review,
-            which prices each decision in it, is where the useful feedback is.
-          </p>
-        </Callout>
-      ) : null}
     </div>
+  );
+}
+
+function HandSummary({ summary }: { readonly summary: readonly string[] }): ReactElement {
+  return (
+    <Callout tone="note" title="How the hand ended">
+      <ul className="prl-play__summary">
+        {summary.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p className="prl-play__summary-note">
+        The result of one hand says almost nothing about the decision that produced it. The hand’s review,
+        which prices each decision in it, is where the useful feedback is.
+      </p>
+    </Callout>
   );
 }
 
@@ -380,6 +388,8 @@ interface DecisionBandProps {
   readonly view: PlayerView | null;
   readonly turn: TurnClock | null;
   readonly seatNames: Readonly<Record<number, string>> | undefined;
+  readonly highlightedCards: readonly number[] | undefined;
+  readonly highlightLabel: string | undefined;
   readonly submission: TableSubmission | null;
   readonly turnAnnouncement: string;
   readonly isLive: boolean;
@@ -434,11 +444,54 @@ function handGlanceFor(
   );
 }
 
+function ShowdownGlance({
+  view,
+  seatNames,
+  highlightedCards,
+  highlightLabel,
+}: Pick<DecisionBandProps, 'seatNames' | 'highlightedCards' | 'highlightLabel'> & {
+  readonly view: PlayerView;
+}): ReactElement {
+  const pots = view.result?.pots ?? [];
+  const unmatched = pots.reduce((sum, pot) => sum + unmatchedPartOf(pot, pots), 0);
+  const highlights = {
+    ...(highlightedCards === undefined ? {} : { highlightedCards }),
+    ...(highlightLabel === undefined ? {} : { highlightLabel }),
+  };
+  return (
+    <div className="prl-play__showdown">
+      <p className="prl-play__showdown-pot">
+        <span className="prl-label">Pot paid out</span>{' '}
+        <strong>{formatChips(view.potTotal - unmatched)}</strong>
+      </p>
+      {view.board.length === 0 ? null : (
+        <CardRow
+          className="prl-play__showdown-board"
+          label="Board"
+          cards={view.board}
+          size="sm"
+          tight
+          {...highlights}
+        />
+      )}
+      {view.result?.showdowns.map(({ seat, holeCards }) => {
+        const player = view.seats.find((entry) => entry.seat === seat);
+        const name = player?.isSelf
+          ? 'You'
+          : (player?.displayName ?? seatNames?.[seat] ?? `Seat ${seat + 1}`);
+        return <CardRow key={seat} cards={holeCards} label={name} size="sm" tight {...highlights} />;
+      })}
+    </div>
+  );
+}
+
 interface DecisionControlsProps {
   readonly status: TableStageStatus;
   readonly view: PlayerView | null;
   readonly turn: TurnClock | null;
   readonly seatNames: Readonly<Record<number, string>> | undefined;
+  readonly highlightedCards: readonly number[] | undefined;
+  readonly highlightLabel: string | undefined;
   readonly pending: boolean;
   readonly dealOffer: NonNullable<TableStageProps['dealNext']> | undefined;
   readonly idleAction: ReactNode;
@@ -451,6 +504,8 @@ function DecisionControls({
   view,
   turn,
   seatNames,
+  highlightedCards,
+  highlightLabel,
   pending,
   dealOffer,
   idleAction,
@@ -484,7 +539,18 @@ function DecisionControls({
       toCall={view.amountToCall}
       committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
       disabled={pending}
-      context={handGlanceFor(view, turn, seatNames)}
+      context={
+        view.street === 'complete' ? (
+          <ShowdownGlance
+            view={view}
+            seatNames={seatNames}
+            highlightedCards={highlightedCards}
+            highlightLabel={highlightLabel}
+          />
+        ) : (
+          handGlanceFor(view, turn, seatNames)
+        )
+      }
       idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
       idleAction={
         review === null ? (
@@ -554,15 +620,17 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
       </div>
 
       {/* Before the plate, so from 46rem it spans the grid and the controls stay on row two. */}
-      <StreetLine view={view} seatNames={seatNames} />
+      {status === 'complete' ? null : <StreetLine view={view} seatNames={seatNames} />}
 
-      {view === null ? null : <HeroReadout view={view} />}
+      {view === null || status === 'complete' ? null : <HeroReadout view={view} />}
 
       <DecisionControls
         status={status}
         view={view}
         turn={turn}
         seatNames={seatNames}
+        highlightedCards={props.highlightedCards}
+        highlightLabel={props.highlightLabel}
         pending={pending}
         dealOffer={offeringDeal ? dealNext : undefined}
         idleAction={props.idleAction}
@@ -749,7 +817,7 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
           onPointerCancel={endDrag}
         >
           <span className="prl-play__handle-grip" aria-hidden="true" />
-          <span className="prl-play__handle-word">{handleWord(body, open, reviewHref !== undefined)}</span>
+          <span className="prl-play__handle-word">{handleWord(body, open)}</span>
         </button>
       </div>
       {body === 'report' ? (
@@ -833,9 +901,9 @@ export function TableStage(props: TableStageProps): ReactElement {
           highlightLabel={highlightLabel}
           netBySeat={props.netBySeat}
           announcement={spoken}
-          summary={summary}
           errorMessage={errorMessage}
           idleMessage={idleMessage}
+          idleTitle={props.idleTitle}
           autoActed={props.autoActed ?? null}
         />
         <DecisionBand
@@ -848,11 +916,16 @@ export function TableStage(props: TableStageProps): ReactElement {
           onAct={act}
           decisionRef={props.decisionRef}
           seatNames={seatNames}
+          highlightedCards={highlightedCards}
+          highlightLabel={highlightLabel}
           notice={props.decisionNotice}
           dealNext={props.dealNext}
           idleAction={props.idleAction}
           reviewHref={props.reviewHref}
         />
+        {status === 'complete' && summary !== undefined && summary.length > 0 ? (
+          <HandSummary summary={summary} />
+        ) : null}
       </div>
 
       <CoachSheet

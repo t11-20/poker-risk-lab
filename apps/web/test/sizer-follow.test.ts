@@ -360,6 +360,22 @@ describe('when the decision is not the reader’s, the table is watched', () => 
     );
   });
 
+  it('keeps the board and reveals visible with the next step, even after an all-in bust', () => {
+    const at: WatchGeometry = {
+      edge: 'complete',
+      viewTop: 93,
+      viewBottom: 900,
+      tableBottom: 620,
+      bandTop: 650,
+      bandBottom: 906,
+      showdown: { top: 106, centreTop: 266 },
+    };
+    assert.equal(watchDelta(at), 6);
+    const tall = { ...at, bandBottom: 1100, showdown: { top: 20, centreTop: 130 } };
+    assert.equal(watchDelta(tall), 37, 'the board stays below the header when the whole band cannot fit');
+    assert.equal(watchDelta({ ...tall, readerAway: true }), 0);
+  });
+
   /**
    * The result lands between the plate and the band at the end of a hand and pushes Deal off the bottom.
    * Measured before the change, with the plate on screen: at 390x844 the band at 876..1032 with Deal at
@@ -434,9 +450,7 @@ describe('the live table uses it, on a narrow column only', () => {
 
   const watches = (source: string): boolean =>
     /const watchEdge = turnEdge === '' \? handEdge : null;/u.test(source) &&
-    /dealt \? 'dealt' : watchEdge\.endsWith\(':true'\) \? 'complete' : 'decided',\s*\);\s*if \(by !== 0\) scrollFollowing\(anchor, by, reduced\);/u.test(
-      source,
-    ) &&
+    /watchEdge\.endsWith\(':true'\) \? 'complete' : dealt \? 'dealt' : 'decided'/u.test(source) &&
     /\}, \[watchEdge, band, reduced\]\);/u.test(source);
 
   it('watches the table on a deal, at the end of the reader’s decision and at the end of the hand', () => {
@@ -451,7 +465,7 @@ describe('the live table uses it, on a narrow column only', () => {
     /const holding = held\.current === watchEdge;\s*if \(!holding\) \{\s*held\.current = null;\s*element\.style\.minBlockSize = '';/u.test(
       source,
     ) &&
-    /watchScroll\(\s*element,\s*holding \? 'held'/u.test(source);
+    /const edge = holding \? 'held'/u.test(source);
 
   it('holds the band from a sized decision until the hand’s edge changes, and the watch then holds still', () => {
     const live = readFileSync(join(SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');

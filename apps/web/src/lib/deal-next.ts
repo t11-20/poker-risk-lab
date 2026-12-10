@@ -1,6 +1,5 @@
 /**
- * Whether "Deal the next hand" is on offer, and whether it can be pressed. The connection card and the
- * decision band both draw it from this, so two controls of one name cannot disagree.
+ * The connection card and the decision band use the same eligibility for the first and later deals.
  */
 
 export interface DealNextInput {
@@ -13,10 +12,9 @@ export interface DealNextInput {
 }
 
 /**
- * Null where the control is not drawn at all, including during a hand: a disabled pill there read as a
- * missing step. Out of units it stays disabled beside the notice that links to the reset.
+ * Without units, the reset notice gives the reader their next step.
  */
-export function dealNextState(input: DealNextInput): { readonly disabled: boolean } | null {
-  if (!input.live || input.dealingIn || !input.seated || !input.betweenHands) return null;
-  return { disabled: input.outOfUnits };
+export function dealNextState(input: DealNextInput): { readonly disabled: false } | null {
+  if (!input.live || input.dealingIn || !input.seated || !input.betweenHands || input.outOfUnits) return null;
+  return { disabled: false };
 }

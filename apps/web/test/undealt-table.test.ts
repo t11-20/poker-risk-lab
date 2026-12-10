@@ -172,6 +172,7 @@ function liveModel(table: Table, overrides: Partial<LiveTableModel> = {}): LiveT
   return {
     phase: 'ready',
     resuming: false,
+    waitingTable: false,
     status: 'live',
     closed: null,
     setupError: null,
@@ -401,7 +402,8 @@ describe('the undealt felt follows the state of the connection and the deal-in f
     assert.equal(idleMessageFor(seated, 'undealt'), 'Deal a hand when ready.');
     assert.equal(idleMessageFor(seated, 'idle'), 'Nothing has been dealt yet.');
     const source = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
-    assert.match(source, /idleMessage=\{idleMessageFor\(live, status\)\}/u);
+    assert.match(source, /const tableWaiting = status === 'idle' && live\.waitingTable;/u);
+    assert.match(source, /: idleMessageFor\(live, status\)\}/u);
   });
 
   it('maps every live table state to the stage roster props behaviourally', () => {

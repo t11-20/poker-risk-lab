@@ -261,6 +261,16 @@ export interface ResumeDependencies {
   readonly listRooms: (signal: AbortSignal) => Promise<readonly RoomSummary[]>;
 }
 
+/** A fresh tab can name the reader's existing bot table without joining it. */
+export async function hasWaitingTable(
+  signal: AbortSignal,
+  dependencies: ResumeDependencies = { readSession, listRooms },
+): Promise<boolean> {
+  const session = await dependencies.readSession(signal);
+  if (session === null || signal.aborted) return false;
+  return chooseRoom(await dependencies.listRooms(signal), session.user.id, null) !== null;
+}
+
 /** Asks nothing when the tab remembers no room, so a first visit makes no request before a press. */
 export async function resumeRememberedTable(
   rememberedId: string | null,
