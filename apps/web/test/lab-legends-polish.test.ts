@@ -85,33 +85,41 @@ it('keeps the demo review free of an own-cards row its hand-written turn analysi
 it('shows the pre-run-out value shortfall once, with its benchmark in the note', () => {
   const comparison = demoHandComparison();
   const html = markup(createElement(PostHandComparison, { comparison }));
-  const metrics = [
-    ...html.matchAll(
-      /<div class="prl-metric[^"]*"[^>]*>\s*<span[^>]*>Expected value given up<\/span>[\s\S]*?<\/div>/gu,
-    ),
-  ];
-  assert.ok(metrics.length > 1, 'both the hand and its decisions have expected value');
+  const metric = (part: string): string[] =>
+    [
+      ...part.matchAll(
+        /<div class="prl-metric[^"]*"[^>]*>\s*<span[^>]*>Expected value given up<\/span>[\s\S]*?<\/div>/gu,
+      ),
+    ].map(([body]) => {
+      assert.doesNotMatch(body, /prl-metric__delta/u);
+      assert.match(body, /prl-metric__unit[^>]*>units<\/span>/u);
+      assert.match(body, /prl-metric__note[^>]*>Against the best/u);
+      const value = /prl-metric__value[^>]*>(\d+\.\d)<\/span>/u.exec(body)?.[1];
+      assert.ok(value !== undefined, `not an unsigned figure: ${body}`);
+      return value;
+    });
   // "Given up" carries the direction, so the figure is the unsigned shortfall the prose names.
-  const shortfalls = [
-    comparison.decisionQuality,
-    ...comparison.decisions.map((decision) => decision.userDecisionQuality),
-  ]
-    .filter((quality) => quality !== null)
-    .map((quality) => Math.max(0, -quality.evGivenUp).toFixed(1));
-  assert.ok(
-    shortfalls.some((figure) => figure !== '0.0'),
-    'the demo gives up no value, so proves nothing',
-  );
-  const hand = Math.max(0, -comparison.decisionQuality.evGivenUp).toFixed(1);
+  const shortfall = (evGivenUp: number): string => Math.max(0, -evGivenUp).toFixed(1);
+
+  const hand = shortfall(comparison.decisionQuality.evGivenUp);
+  assert.notEqual(hand, '0.0', 'the demo hand gives up no value, so proves nothing');
   assert.match(comparison.decisionQuality.note, new RegExp(`${hand.replace('.', '\\.')} units behind`, 'u'));
-  for (const [body] of metrics) {
-    assert.doesNotMatch(body, /prl-metric__delta/u);
-    const value = /prl-metric__value[^>]*>(\d+\.\d)<\/span>/u.exec(body)?.[1];
-    assert.ok(value !== undefined, `not an unsigned figure: ${body}`);
-    assert.ok(shortfalls.includes(value), `${value} is not a shortfall the review computed`);
-    assert.match(body, /prl-metric__unit[^>]*>units<\/span>/u);
-    assert.match(body, /prl-metric__note[^>]*>Against the best/u);
-  }
+  const panel = /prl-legend-outcome__quality[\s\S]*?<\/section>/u.exec(html)?.[0] ?? '';
+  assert.deepEqual(metric(panel), [hand], 'the Decision quality panel');
+
+  const blocks = html.split('<li class="prl-legend-decision"').slice(1);
+  assert.equal(blocks.length, comparison.decisions.length);
+  const expected = comparison.decisions.map((decision) =>
+    decision.userDecisionQuality === null ? [] : [shortfall(decision.userDecisionQuality.evGivenUp)],
+  );
+  assert.ok(
+    expected.flat().filter((figure) => figure !== '0.0').length > 1,
+    'too few demo decisions give up value to tell them apart',
+  );
+  assert.deepEqual(
+    blocks.map((block) => metric(block)),
+    expected,
+  );
 });
 
 it('puts the Legends standfirst on the title line when its eyebrow precedes the title', () => {
@@ -332,6 +340,20 @@ it('draws every distribution fold, check, call, bet, raise, whatever order the s
     match[0].includes('data-repeat="true"'),
   );
   assert.deepEqual(repeats, [false, false, false, true]);
+
+  const every = markup(
+    createElement(ActionDistribution, {
+      label: 'Action weights',
+      entries: ['raise to 520', 'bet 90', 'check', 'call 40', 'fold'].map((action) => ({
+        action,
+        probability: 0.2,
+      })),
+    }),
+  );
+  assert.deepEqual(
+    [...every.matchAll(/prl-legend-dist__action">([^<]+)/gu)].map((match) => match[1]),
+    ['fold', 'check', 'call 40', 'bet 90', 'raise to 520'],
+  );
 });
 
 it('keeps all six series and both repeated-size fill patterns pairwise distinct', () => {
