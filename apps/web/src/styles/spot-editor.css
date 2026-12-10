@@ -215,7 +215,7 @@
   margin-block-end: var(--prl-space-6);
 }
 
-/* The field's own gap sets these under the input; base.css's paragraph margin doubled the grid gap. */
+/* Each sits in a grid that already spaces it from what follows; base.css's paragraph margin added to that. */
 .prl-spot-editor__opponent-help > .prl-field__hint,
 .prl-spot-editor__inputs .prl-field > .prl-field__hint,
 .prl-spot-editor__inputs .prl-field > .prl-field__error {

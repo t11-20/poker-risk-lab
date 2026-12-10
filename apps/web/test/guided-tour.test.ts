@@ -570,6 +570,32 @@ describe('the first-visit head', () => {
     assert.equal(PANEL.split('className="prl-tour__reveal"').length, 2, 'one Show steps, in one place');
   });
 
+  // Two flex items, Skip wrapped alone under Show steps from 341 to 361px and kept the dock 121px tall.
+  it('wraps Show steps and Skip as one item, so Skip never takes a line of its own', () => {
+    const start = PANEL.indexOf('<div className="prl-tour__head">');
+    const head = PANEL.slice(start, PANEL.indexOf('\n      </div>', start));
+    const controls = head.indexOf('<div className="prl-tour__controls">');
+    assert.ok(controls > head.indexOf('prl-tour__title'), 'no controls wrapper after the title');
+    const end = head.indexOf('\n        </div>', controls);
+    assert.ok(end > controls, 'the controls wrapper does not close inside the head');
+    for (const control of ['prl-tour__reveal', 'prl-tour__close']) {
+      const at = head.indexOf(control);
+      assert.ok(at > controls && at < end, `${control} is not inside the controls wrapper`);
+    }
+    // The head's own children are the title and the wrapper, nothing else.
+    const outside = head.slice(0, controls) + head.slice(end);
+    assert.deepEqual(
+      [...outside.matchAll(/<([a-z]+) className="([^"]+)"/gu)].map((match) => match[2]),
+      ['prl-tour__head', 'prl-tour__title'],
+    );
+    const wrapper = declarationsOf(withMedia(CSS), '.prl-tour__controls');
+    assert.equal(wrapper.get('display'), 'flex');
+    assert.equal(wrapper.get('margin-inline-start'), 'auto');
+    // Not `none`: at 300% text the pair is wider than a phone's head and has to wrap inside itself.
+    assert.equal(wrapper.get('flex'), '0 1 auto');
+    assert.equal(wrapper.get('flex-wrap'), 'wrap');
+  });
+
   it('lets the title give way to the two controls, and wraps only when it would fall under 9rem', () => {
     const head = declarationsOf(withMedia(CSS), '.prl-tour__head');
     assert.equal(head.get('flex-wrap'), 'wrap');

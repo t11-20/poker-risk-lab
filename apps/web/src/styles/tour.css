@@ -217,8 +217,8 @@ body:has(.prl-tour):not(:has(.prl-play)) {
 }
 
 /**
- * The title gives way to Show steps and Skip, and below 9rem, about a word a line, they wrap under it.
- * No measure cap, which left Show steps adrift mid-row at 1440.
+ * The title gives way to the controls, which wrap under it together when it would fall below 9rem, about
+ * a word a line. No measure cap, which left Show steps adrift mid-row at 1440.
  */
 .prl-tour__title {
   flex: 1 1 9rem;
@@ -319,6 +319,20 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   color: var(--prl-text);
   font-size: var(--prl-type-body-sm);
   line-height: var(--prl-leading-snug);
+}
+
+/**
+ * One item, so Skip never wraps alone under Show steps: at 360 that kept the dock 121px, not 101px.
+ * It may still shrink and wrap inside itself, at 300% text, where the pair is wider than a phone.
+ */
+.prl-tour__controls {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--prl-space-4);
+  margin-inline-start: auto;
 }
 
 .prl-tour__close {
