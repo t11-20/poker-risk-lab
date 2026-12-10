@@ -6,7 +6,7 @@
  * calls the API, so an edited spot can never be recorded against a built-in scenario's id.
  */
 
-import { Button, CardPicker, CoachPanel, Panel, useFocusRescue } from '@prl/ui';
+import { Button, Callout, CardPicker, CoachPanel, Panel, useFocusRescue } from '@prl/ui';
 import { nextOpenSlot, pickCard, pickMessage, removeCard } from '@prl/ui/card-picker';
 import { formatChips } from '@prl/ui/format';
 import { useSearchParams } from 'next/navigation';
@@ -216,10 +216,10 @@ export function AnalysisBody({
   return (
     <>
       {state.kind === 'idle' ? (
-        <p className="prl-note">
+        <Callout tone="note" title="Out of date">
           These numbers are for the last complete spot, not this one.{' '}
           {waiting ?? 'Fix the marked fields to bring them up to date.'}
-        </p>
+        </Callout>
       ) : null}
       <CoachPanel report={report} title="The analysis" unnestOnPhone />
     </>
@@ -449,18 +449,23 @@ function ResultSection({
       aria-labelledby={titleId}
       aria-busy={state.kind === 'working'}
       data-tour="result"
+      data-state={state.kind}
       data-ms={state.kind === 'ready' ? Math.round(state.ms) : undefined}
     >
-      <h2 className="prl-spot-editor__result-title" id={titleId}>
-        Numbers
-      </h2>
-      <p className="prl-spot-editor__status" data-tour="run" data-state={state.kind}>
-        {statusText(state)}
-        <span className="prl-spot-editor__status-note">
-          {' '}
-          &middot; Every change works the numbers out again, here in your browser.
-        </span>
-      </p>
+      <div className="prl-spot-editor__result-head">
+        <h2 className="prl-spot-editor__result-title" id={titleId}>
+          Numbers
+        </h2>
+        <p className="prl-spot-editor__status" data-tour="run" data-state={state.kind}>
+          {statusText(state)}
+          {state.kind === 'idle' ? null : (
+            <span className="prl-spot-editor__status-note">
+              {' '}
+              &middot; Every change works the numbers out again, here in your browser.
+            </span>
+          )}
+        </p>
+      </div>
       <AnalysisBody state={state} waiting={waiting} />
     </section>
   );
@@ -1048,7 +1053,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
 
           <div className="prl-spot-editor__layout">
             <div className="prl-spot-editor__inputs">
-              <NumbersGlance state={report} />
+              <NumbersGlance state={report} waiting={waiting ?? undefined} />
               <Panel title="Cards" headingLevel={2} className="prl-spot-editor__cards">
                 <div data-tour="hand-board">
                   {/* Above the slots, because below the 52-card deck it sat a screen away from them at 390px. */}

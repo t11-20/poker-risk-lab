@@ -43,9 +43,11 @@ describe('spot editor field grids', () => {
     );
   });
 
-  it('starts the Numbers heading level with the Cards panel when the two sit side by side', () => {
+  it('aligns the result header with the glance and uses the same title size as Cards', () => {
     const wide = /@media \(min-width: 64rem\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
-    assert.match(wide, /\.prl-spot-editor__result-title \{\s*margin-block-start: 0;/u);
+    assert.match(wide, /\.prl-spot-editor__result-head \{\s*display: flex;/u);
+    assert.match(wide, /min-block-size: var\(--prl-spot-glance-h, var\(--prl-spot-glance-min-h\)\);/u);
+    assert.match(css, /\.prl-spot-editor__result-title \{[^}]*font-size: var\(--prl-type-heading\);/u);
   });
 
   /* At 390px the Cards panel's 20px padding left the picker 316px, under the 320px seven-across deck. */

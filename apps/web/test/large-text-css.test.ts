@@ -36,7 +36,7 @@ const rules = {
   play: [[['.prl-play__idle'], { 'padding-inline': '80px' }]],
   'spot-editor': [
     [['.prl-panel.prl-spot-editor__cards', '.prl-spot-editor__opponent'], { 'padding-inline': '12px' }],
-    [['.prl-spot-editor__glance-figure', '.prl-spot-editor__glance-state'], { 'white-space': 'normal' }],
+    [['.prl-spot-editor__glance-figure'], { 'white-space': 'normal' }],
   ],
 } as const;
 

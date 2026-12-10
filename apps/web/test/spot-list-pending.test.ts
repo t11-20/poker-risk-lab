@@ -9,36 +9,36 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { importPage, markup } from './page-render.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const list = readFileSync(join(SRC, 'components', 'SpotList.tsx'), 'utf8');
 const css = readFileSync(join(SRC, 'styles', 'spot-editor.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
 
-function branch(start: string, end: string): string {
-  const from = list.indexOf(start);
-  assert.ok(from >= 0, `no "${start}" in SpotList.tsx`);
-  const to = list.indexOf(end, from);
-  assert.ok(to > from, `no "${end}" after "${start}"`);
-  return list.slice(from, to);
-}
+const { default: SpotsPage } = await importPage<{ default: () => Parameters<typeof markup>[0] }>(
+  '../src/app/lab/spots/page.tsx',
+);
 
 describe('the saved-spot list before it is read', () => {
-  it('is the empty-state box, holding the empty-state sentence hidden beneath the visible one', () => {
-    const pending = branch('if (!library.ready)', '\n  }\n');
-    assert.match(pending, /<div className="prl-empty prl-spot-list__pending">/u);
-    assert.match(pending, /<p className="prl-note">Reading the spots saved in this browser\.<\/p>/u);
-    assert.match(pending, /<p aria-hidden="true">\{NONE_SAVED\}<\/p>/u);
+  it('has the pending and empty sentences, followed by the single New spot link before hydration', () => {
+    const html = markup(SpotsPage());
+    const pending = /<div class="prl-empty prl-spot-list__pending">([\s\S]*?)<\/div>/u.exec(html)?.[1];
+    assert.ok(pending);
+    assert.match(pending, /<p class="prl-note">Reading the spots saved in this browser\.<\/p>/u);
+    assert.match(pending, /<p aria-hidden="true">No spots saved in this browser yet\.[^<]*<\/p><a /u);
+    assert.match(pending, /href="\/lab\/spots\/edit">New spot<\/a>/u);
+    assert.equal(html.match(/>New spot<\/a>/gu)?.length, 1);
   });
 
-  it('is replaced, when nothing is saved, by a box with that same sentence', () => {
-    const empty = branch('library.spots.length === 0 ?', ') : (');
-    assert.match(empty, /<div className="prl-empty">\s*<p>\{NONE_SAVED\}<\/p>\s*<\/div>/u);
-    assert.match(list, /const NONE_SAVED =\s*'No spots saved in this browser yet\./u);
+  it('uses the same link and empty sentence after hydration', () => {
+    assert.match(list, /empty \? 'prl-empty' : undefined/u);
+    assert.match(list, /aria-hidden=\{library\.ready \? undefined : true\}>\{NONE_SAVED\}<\/p>/u);
+    assert.equal(list.match(/New spot/gu)?.length, 1);
   });
 
   it('stacks the two sentences in one cell and paints only the visible one', () => {
     assert.match(css, /\.prl-spot-list__pending \{[^}]*\bdisplay: grid;[^}]*\}/u);
-    assert.match(css, /\.prl-spot-list__pending > \* \{\s*grid-area: 1 \/ 1;\s*\}/u);
+    assert.match(css, /\.prl-spot-list__pending > p \{\s*grid-area: 1 \/ 1;\s*\}/u);
     assert.match(css, /\.prl-spot-list__pending > \[aria-hidden="true"\] \{\s*visibility: hidden;\s*\}/u);
   });
 });
