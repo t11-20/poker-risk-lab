@@ -561,12 +561,14 @@
  * The chosen fill sits 3px inside the switch, as the current tab's does inside the nav, and carries the
  * same ring. Drawn behind the word, so the word stays a 44px target and keeps its focus outline.
  */
-.prl-shell__theme .prl-theme__word {
+.prl-shell__theme .prl-theme__word,
+.prl-sheet__foot .prl-theme__word {
   position: relative;
   isolation: isolate;
 }
 
-.prl-shell__theme .prl-theme__word::before {
+.prl-shell__theme .prl-theme__word::before,
+.prl-sheet__foot .prl-theme__word::before {
   content: "";
   position: absolute;
   inset: calc(var(--prl-space-1) + 1px);
@@ -575,15 +577,19 @@
 }
 
 .prl-shell__theme .prl-theme__option:hover .prl-theme__word,
-.prl-shell__theme .prl-theme__input:checked + .prl-theme__word {
+.prl-sheet__foot .prl-theme__option:hover .prl-theme__word,
+.prl-shell__theme .prl-theme__input:checked + .prl-theme__word,
+.prl-sheet__foot .prl-theme__input:checked + .prl-theme__word {
   background-color: transparent;
 }
 
-.prl-shell__theme .prl-theme__option:hover .prl-theme__word::before {
+.prl-shell__theme .prl-theme__option:hover .prl-theme__word::before,
+.prl-sheet__foot .prl-theme__option:hover .prl-theme__word::before {
   background-color: var(--prl-surface-hover);
 }
 
-.prl-shell__theme .prl-theme__input:checked + .prl-theme__word::before {
+.prl-shell__theme .prl-theme__input:checked + .prl-theme__word::before,
+.prl-sheet__foot .prl-theme__input:checked + .prl-theme__word::before {
   border: 1px solid var(--prl-line-strong);
   background-color: var(--prl-surface-active);
 }
@@ -831,27 +837,53 @@
   line-height: var(--prl-leading-snug);
 }
 
-/* Forced colors. Fills are discarded, so the current page and the call to action get `Highlight`. */
+/* In forced colors the page has a solid fill, Play has a button border and the setting has an inset ring. */
 
 @media (forced-colors: active) {
+  .prl-pillbar__cta {
+    border-color: ButtonText;
+  }
+
   .prl-nav--pill .prl-nav__link[aria-current="page"],
-  .prl-pillbar__cta,
+  .prl-nav--pill .prl-nav__link[aria-current="page"]:hover,
   .prl-pillbar__cta[aria-current="page"] {
-    border: 1px solid Highlight;
+    border-color: Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .prl-pillbar__cta[aria-current="page"]:not(:focus-visible) {
+    outline: none;
+  }
+
+  .prl-nav--pill .prl-nav__link[aria-current="page"]:focus-visible,
+  .prl-pillbar__cta[aria-current="page"]:focus-visible {
+    outline-color: HighlightText;
   }
 
   .prl-nav__count {
-    border: 1px solid CanvasText;
+    border-color: CanvasText;
   }
 
-  /* The Highlight edge and fill above mark these, so the drawn ring and inset fill step aside. */
-  .prl-nav--pill .prl-nav__link[aria-current="page"]::after,
-  .prl-shell__theme .prl-theme__word::before {
+  .prl-nav--pill .prl-nav__link[aria-current="page"] .prl-nav__count {
+    border-color: HighlightText;
+    color: HighlightText;
+  }
+
+  .prl-nav--pill .prl-nav__link[aria-current="page"]::after {
     display: none;
   }
 
-  .prl-shell__theme .prl-theme__input:checked + .prl-theme__word {
-    background-color: Highlight;
-    forced-color-adjust: none;
+  .prl-shell__theme .prl-theme__input:checked + .prl-theme__word,
+  .prl-sheet__foot .prl-theme__input:checked + .prl-theme__word {
+    border: 0;
+    color: CanvasText;
+  }
+
+  .prl-shell__theme .prl-theme__input:checked + .prl-theme__word::before,
+  .prl-sheet__foot .prl-theme__input:checked + .prl-theme__word::before {
+    border: 2px solid Highlight;
+    background-color: transparent;
   }
 }
