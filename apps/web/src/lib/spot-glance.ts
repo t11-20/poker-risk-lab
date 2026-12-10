@@ -4,7 +4,7 @@ import { isProbabilityPoints, NOT_A_PROBABILITY, percentFigure } from '@prl/ui/p
 import type { ReportState } from './use-spot-report.ts';
 
 export function statusText(state: ReportState): string {
-  if (state.kind === 'idle') return 'No numbers yet';
+  if (state.kind === 'idle') return state.previous === null ? 'No numbers yet' : 'Out of date';
   if (state.kind === 'refused') return 'No numbers for this spot';
   if (state.kind === 'working') return 'Updating';
   return 'Up to date';

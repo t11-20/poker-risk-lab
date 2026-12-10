@@ -1,0 +1,135 @@
+/**
+ * The Lab scenario around a decision: controls that fit beside the table, a felt that stops asking once
+ * the reader has answered, tiles and glossary that use the width they get, and a profile's sixteen
+ * axes in two columns of eight.
+ */
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { scenarios } from '@prl/content';
+import { conditionalBlocks, declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import { decidedView, scenarioToPlayerView } from '../src/lib/scenario-view.ts';
+
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+const css = (path: string): string => read(path).replace(/\/\*[\s\S]*?\*\//gu, '');
+const lab = css('../src/styles/lab.css');
+const legends = css('../src/styles/legends.css');
+const stageSource = read('../src/components/ScenarioStage.tsx');
+
+/** The one block of `sheet` whose condition is `condition`, applied, so a missing block fails loudly. */
+function under(sheet: string, condition: string): string {
+  assert.ok(
+    conditionalBlocks(sheet).some((block) => block.condition === condition),
+    `no ${condition} block was read`,
+  );
+  return withMedia(sheet, condition);
+}
+
+describe('the decision controls inside the Lab panel', () => {
+  it('drops the bar’s own box, because the panel already frames it', () => {
+    const bar = declarationsOf(withMedia(lab), '.prl-stage .prl-action-bar');
+    assert.equal(bar.get('padding'), '0');
+    assert.equal(bar.get('border'), '0');
+  });
+
+  it('gives the slider a row of its own, so it keeps its travel in the 25rem column', () => {
+    assert.equal(declarationsOf(withMedia(lab), '.prl-stage .prl-sizer__slider').get('flex-basis'), '100%');
+  });
+
+  it('sets the pot beside the cards only in the side column, so a full-width panel keeps them apart', () => {
+    const side = under(lab, '@container prl-stage (min-width: 72rem)');
+    for (const selector of ['.prl-stage .prl-action-bar__price', '.prl-stage .prl-hand-glance']) {
+      assert.equal(declarationsOf(side, selector).get('flex'), '0 1 auto', selector);
+      assert.equal(declarationsOf(withMedia(lab), selector).get('flex'), undefined, selector);
+    }
+  });
+
+  it('keeps the chosen action in view beside the felt once committed, and only then', () => {
+    const selector = '.prl-stage__spot > :has(.prl-stage__chosen)';
+    const side = declarationsOf(under(lab, '@container prl-stage (min-width: 72rem)'), selector);
+    assert.equal(side.get('position'), 'sticky');
+    assert.match(side.get('inset-block-start') ?? '', /var\(--prl-sticky-header-h\)/u);
+    assert.equal(declarationsOf(withMedia(lab), selector).get('position'), undefined, 'sticky when stacked');
+  });
+});
+
+describe('the felt after a decision', () => {
+  const tables = scenarios().map((scenario) => ({ id: scenario.id, table: scenarioToPlayerView(scenario) }));
+
+  it('names no seat to act once the reader has committed (REGRESSION)', () => {
+    let waiting = 0;
+    for (const { id, table } of tables) {
+      assert.ok(table !== null, `${id} did not stage`);
+      if (table.view.toAct !== null) waiting += 1;
+      const decided = decidedView(table.view);
+      assert.equal(decided.toAct, null, id);
+      assert.deepEqual(
+        decided.seats.filter((seat) => seat.isToAct),
+        [],
+        `${id} still outlines a seat to act`,
+      );
+      // Everything else about the table is the stated situation and stays.
+      assert.deepEqual(
+        decided.seats.map(({ isToAct: _, ...rest }) => rest),
+        table.view.seats.map(({ isToAct: _, ...rest }) => rest),
+        id,
+      );
+      assert.equal(decided.amountToCall, table.view.amountToCall, id);
+    }
+    assert.ok(
+      waiting >= 30,
+      `only ${String(waiting)} scenario(s) had a seat to act; a sweep of nothing passes`,
+    );
+  });
+
+  it('draws the decided view, as a recorded state, only after the commit', () => {
+    assert.match(stageSource, /view=\{committed === null \? view : decidedView\(view\)\}/u);
+    assert.match(stageSource, /history=\{committed !== null\}/u);
+  });
+});
+
+describe('the reveal uses the width it gets', () => {
+  it('sizes the verdict tiles so five go three and two, never four and one, and start their values level', () => {
+    const tiles = declarationsOf(withMedia(lab), '.prl-stage__ev');
+    assert.equal(tiles.get('grid-template-columns'), 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))');
+    assert.equal(declarationsOf(withMedia(lab), '.prl-stage__ev-row').get('align-content'), 'start');
+  });
+
+  it('sets the glossary in two columns whose rows keep their hairlines level', () => {
+    const glossary = declarationsOf(
+      under(lab, '@container prl-stage (min-width: 64rem)'),
+      '.prl-stage__glossary',
+    );
+    assert.equal(glossary.get('grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
+    assert.equal(glossary.get('max-width'), 'none');
+    assert.equal(glossary.get('align-items'), undefined, 'start would set paired hairlines at two heights');
+  });
+
+  it('weights the read-first columns toward the assumptions, which run to the panel’s edge', () => {
+    const wide = under(lab, '(min-width: 80em)');
+    assert.equal(
+      declarationsOf(wide, '.prl-stage__assumptions').get('grid-template-columns'),
+      'minmax(0, 2fr) minmax(0, 3fr)',
+    );
+    assert.equal(declarationsOf(wide, '.prl-stage__assumptions .prl-assumptions').get('max-width'), 'none');
+  });
+});
+
+describe('a profile’s sixteen axes', () => {
+  it('runs down two explicit columns of eight, not one 2,000px list, from 56.25em', () => {
+    const wide = declarationsOf(under(legends, '(min-width: 56.25em)'), '.prl-legend-traits');
+    assert.equal(wide.get('grid-auto-flow'), 'column');
+    assert.equal(wide.get('grid-template-rows'), 'repeat(8, auto)');
+    assert.equal(wide.get('grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
+    const last = declarationsOf(
+      under(legends, '(min-width: 56.25em)'),
+      '.prl-legend-traits__row:nth-child(8n)',
+    );
+    assert.equal(last.get('border-block-end'), '0');
+  });
+
+  it('spaces rows once, by their padding, not by a grid gap on top of it', () => {
+    assert.equal(declarationsOf(withMedia(legends), '.prl-legend-traits').get('gap'), undefined);
+  });
+});

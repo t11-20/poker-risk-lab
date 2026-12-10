@@ -202,11 +202,22 @@ export function AnalysisBody({
   readonly state: ReportState;
   readonly waiting: string | null;
 }): ReactNode {
-  if (state.kind === 'idle') {
-    return <p className="prl-note">{waiting ?? 'Fix the marked fields and the numbers appear here.'}</p>;
-  }
   if (state.kind === 'refused') return <p className="prl-field__error">{state.message}</p>;
   const report = state.kind === 'ready' ? state.report : state.previous;
+  if (state.kind === 'idle') {
+    if (report === null) {
+      return <p className="prl-note">{waiting ?? 'Fix the marked fields and the numbers appear here.'}</p>;
+    }
+    return (
+      <>
+        <p className="prl-note">
+          These numbers are for the last complete spot, not this one.{' '}
+          {waiting ?? 'Fix the marked fields to bring them up to date.'}
+        </p>
+        <CoachPanel report={report} title="The analysis" unnestOnPhone />
+      </>
+    );
+  }
   if (report === null) return <p className="prl-note">Working out the numbers.</p>;
   return <CoachPanel report={report} title="The analysis" unnestOnPhone />;
 }

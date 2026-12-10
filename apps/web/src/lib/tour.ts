@@ -14,12 +14,6 @@ export const TOUR_DISMISSED_KEY = 'prl.tour.dismissed';
 /** The only page the tour opens on by itself. */
 export const TOUR_FIRST_VISIT_PATH = '/lab';
 
-/**
- * The full guide can cover half the window on a phone or at large text. Read once so resizing does
- * not unmount the control that has focus.
- */
-export const TOUR_COMPACT_QUERY = '(width < 40em), (height < 32em)';
-
 /** The open panel's height above the window's bottom edge, set on the root and read by tour.css. */
 export const TOUR_INSET_PROPERTY = '--prl-tour-inset';
 
@@ -210,7 +204,7 @@ export const INITIAL_TOUR_STATE: TourState = {
 };
 
 export type TourAction =
-  | { readonly type: 'open-first-visit'; readonly narrow: boolean }
+  | { readonly type: 'open-first-visit' }
   | { readonly type: 'open-from-button' }
   | { readonly type: 'close' }
   | { readonly type: 'set-steps-expanded'; readonly expanded: boolean }
@@ -235,7 +229,7 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
         ...state,
         open: true,
         opener: 'first-visit',
-        compact: action.narrow,
+        compact: true,
         stepsExpanded: false,
         settled: true,
       };

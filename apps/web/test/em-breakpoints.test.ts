@@ -10,7 +10,6 @@ import { join, relative } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { NAV_SHEET_QUERY } from '../src/lib/nav.ts';
-import { TOUR_COMPACT_QUERY } from '../src/lib/tour.ts';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const ROOTS = ['apps/web/src', 'packages/ui/src'];
@@ -66,7 +65,7 @@ describe('viewport media queries follow the reader’s text size', () => {
       }
     }
     const found = queries.map((one) => one.query);
-    for (const exported of [NAV_SHEET_QUERY, TOUR_COMPACT_QUERY]) {
+    for (const exported of [NAV_SHEET_QUERY]) {
       const widths = [...exported.matchAll(WIDTH_FEATURE)];
       assert.ok(widths.length > 0, `no width condition in ${exported}`);
       for (const [width] of widths)

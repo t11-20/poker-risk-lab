@@ -461,6 +461,18 @@ describe('what the compare page draws', () => {
     assert.equal(carried.length, 2, 'a form drops the scenario');
   });
 
+  it('names the bars as sampled shares and the reasoning’s figure as the model weight (REGRESSION)', async () => {
+    const { html } = await renderCompare({}, () => live(COMPARE_SITUATION));
+    const bars = html.match(/Share of 40 sampled actions/gu) ?? [];
+    assert.ok(bars.length >= 2, `${String(bars.length)} column(s) labelled; a sweep of nothing passes`);
+    assert.equal((html.match(/Why this model prefers that, by model weight/gu) ?? []).length, bars.length);
+    assert.ok(!html.includes('Action mix over'), 'a bar still reads as a weight');
+    // 46% is under half, so a style at 46% raises a little less often than not.
+    assert.ok(html.includes('a column showing 46% on a raise'), 'the worked example was dropped');
+    assert.ok(html.includes('raises here a little less often than not'), 'the 46% example is still wrong');
+    assert.ok(!html.includes('slightly more often than not'));
+  });
+
   it('promises the analysis only where it draws one', async () => {
     assert.ok(
       (await renderCompare({ scenario: REAL_ID }, () => live(ECHOED))).html.includes('The analysis below'),

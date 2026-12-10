@@ -301,6 +301,28 @@
     column-gap: var(--prl-space-9);
     align-items: start;
   }
+
+  .prl-stage__spot > :has(.prl-stage__chosen) {
+    position: sticky;
+    inset-block-start: calc(var(--prl-sticky-header-h) + var(--prl-space-6));
+  }
+
+  .prl-stage .prl-action-bar__price,
+  .prl-stage .prl-hand-glance {
+    flex: 0 1 auto;
+    align-self: center;
+  }
+}
+
+/* The decision panel already frames these controls. */
+.prl-stage .prl-action-bar {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.prl-stage .prl-sizer__slider {
+  flex-basis: 100%;
 }
 
 /* On the label's width, as Play's narrow column does, or Raise wraps under Fold in 25rem. */
@@ -411,12 +433,13 @@
   display: grid;
   gap: var(--prl-space-5);
   margin: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-space-15)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
 
 .prl-stage__ev-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
   border: 1px solid var(--prl-line-subtle);
@@ -454,6 +477,14 @@
 
 .prl-stage__glossary {
   list-style: none;
+}
+
+@container prl-stage (min-width: 64rem) {
+  .prl-stage__glossary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--prl-space-9);
+    max-width: none;
+  }
 }
 
 .prl-stage__glossary-row {
@@ -577,8 +608,12 @@
   }
 
   .prl-stage__assumptions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: var(--prl-space-9);
+  }
+
+  .prl-stage__assumptions .prl-assumptions {
+    max-width: none;
   }
 }
 

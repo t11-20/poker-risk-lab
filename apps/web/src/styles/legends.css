@@ -608,7 +608,6 @@
 .prl-legend-traits {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -619,13 +618,27 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   margin: 0;
-  padding-block-end: var(--prl-space-6);
+  padding-block: var(--prl-space-5);
   border-block-end: var(--prl-hairline);
 }
 
 .prl-legend-traits__row:last-child {
   padding-block-end: 0;
   border-block-end: 0;
+}
+
+@media (min-width: 56.25em) {
+  .prl-legend-traits {
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(8, auto);
+    column-gap: var(--prl-space-10);
+  }
+
+  .prl-legend-traits__row:nth-child(8n) {
+    padding-block-end: 0;
+    border-block-end: 0;
+  }
 }
 
 /**

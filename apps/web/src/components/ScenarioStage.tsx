@@ -49,6 +49,7 @@ import {
   readingSpanWords,
   type ScenarioAction,
 } from '../lib/consistency.ts';
+import { decidedView } from '../lib/scenario-view.ts';
 import { verdictRuleSentence } from '../lib/verdict-rule.ts';
 import { FoldEquityControl } from './FoldEquityControl.tsx';
 
@@ -374,7 +375,12 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
         {/* 2. The situation. The question and title are already the page's standfirst and heading. */}
         <Panel title="The situation" eyebrow="Scenario" index={2} headingLevel={2}>
           <p className="prl-note">{scenario.facingAction}</p>
-          <PokerTable view={view} seatNames={seatNames} title={`The table, ${scenario.street}`} />
+          <PokerTable
+            view={committed === null ? view : decidedView(view)}
+            history={committed !== null}
+            seatNames={seatNames}
+            title={`The table, ${scenario.street}`}
+          />
           <p className="prl-note">
             This table is read-only and the cards are fixed: a scenario is a stated situation, not a dealt
             hand, so there is no deck behind it and nothing to prove about one.

@@ -220,3 +220,12 @@ function heroLegalActions(
 
   return actions;
 }
+
+/** After the reader commits, the felt stops waiting on them, or a scroll back up shows it still asking. */
+export function decidedView(view: PlayerView): PlayerView {
+  return {
+    ...view,
+    toAct: null,
+    seats: view.seats.map((seat) => (seat.isToAct ? { ...seat, isToAct: false } : seat)),
+  };
+}

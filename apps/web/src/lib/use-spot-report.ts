@@ -15,8 +15,8 @@ import { reportForSpot, type SpotReport } from './spot-analysis.ts';
 import type { SpotReply, SpotRequest } from './spot-worker.ts';
 
 export type ReportState =
-  /** No valid spot, so no numbers. */
-  | { readonly kind: 'idle' }
+  /** No valid spot. `previous` stays up, marked as the last complete spot's, so the page does not blank. */
+  | { readonly kind: 'idle'; readonly previous: CoachReport | null }
   /** `previous` is the last report, shown marked as out of date until the new one lands. */
   | { readonly kind: 'working'; readonly previous: CoachReport | null }
   | { readonly kind: 'ready'; readonly report: CoachReport; readonly ms: number }
@@ -38,7 +38,7 @@ interface Runner {
 }
 
 export function useSpotReport(spot: Spot | null): ReportState {
-  const [state, setState] = useState<ReportState>({ kind: 'idle' });
+  const [state, setState] = useState<ReportState>({ kind: 'idle', previous: null });
   const runner = useRef<Runner>({
     worker: null,
     failed: false,
@@ -67,7 +67,7 @@ export function useSpotReport(spot: Spot | null): ReportState {
     if (current === null) {
       run.latest = null;
       run.waiting = null;
-      setState({ kind: 'idle' });
+      setState({ kind: 'idle', previous: run.lastReport });
       return;
     }
     run.latest = { seq, spot: current };
