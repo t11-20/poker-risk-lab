@@ -51,9 +51,13 @@ function figuresOf(report: CoachReport): SpotGlance['figures'] {
 }
 
 /** While a new answer is worked out, the last one stays up, marked by the state word as out of date. */
-export function spotGlance(state: ReportState): SpotGlance {
+export function spotGlance(state: ReportState, waiting = 'Check the marked fields.'): SpotGlance {
   const report = state.kind === 'ready' ? state.report : state.kind === 'working' ? state.previous : null;
-  return { figures: report === null ? [] : figuresOf(report), state: statusText(state) };
+  const status = statusText(state);
+  return {
+    figures: report === null ? [] : figuresOf(report),
+    state: state.kind === 'idle' && state.previous !== null ? `${status}. ${waiting}` : status,
+  };
 }
 
 /** Read by the stylesheet, so the root's scroll padding clears the glance as well as the header. */

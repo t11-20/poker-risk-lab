@@ -459,12 +459,20 @@ describe('the panel moves nothing and traps nothing (read from the source)', () 
   });
 
   it('is at most half the window, and past that its steps scroll while the title and Skip stay', () => {
-    assert.match(panelRule(CSS), /max-block-size: min\(\s*50dvh,/u);
+    assert.match(panelRule(CSS), /--prl-tour-max-height: 50dvh;/u);
+    assert.match(panelRule(CSS), /max-block-size: min\(\s*var\(--prl-tour-max-height\),/u);
     assert.match(panelRule(CSS), /calc\(100dvh - var\(--prl-sticky-header-h\) - var\(--prl-target-min\) - /u);
     const body = ruleOf(CSS, '.prl-tour__body');
     assert.match(body, /overflow-y: auto;/u);
     assert.match(body, /min-block-size: 0;/u);
     assert.match(PANEL, /<div className="prl-tour__body">\{stepList\}<\/div>/u);
+  });
+
+  it('caps the expanded phone Lab tour at 40svh and deepens its scroll cue', () => {
+    const phone = withMedia(CSS, '(width < 37.5em)');
+    const rule = declarationsOf(phone, ':root:has(.prl-lab-page) .prl-tour:has(.prl-tour__body)');
+    assert.equal(rule.get('--prl-tour-max-height'), '40svh');
+    assert.equal(rule.get('--prl-tour-cue-size'), 'var(--prl-space-10)');
   });
 
   it('keeps its height as room below every scroll target and the page, and gives it back on close', () => {

@@ -1225,11 +1225,13 @@ p.prl-seat__status {
  * content is visible by default. The observer unobserves after firing.
  */
 .prl-reveal {
+  /* An early intersection restarts the stagger, so cap it on both paths. */
+  --prl-reveal-delay: calc(min(var(--prl-reveal-index, 0), 5) * var(--prl-dur-deal-stagger));
+
   transition:
     opacity var(--prl-dur-reveal) var(--prl-ease-enter),
     transform var(--prl-dur-reveal) var(--prl-ease-enter);
-  /* `--prl-reveal-index` times a token, so the stagger collapses under reduced motion. */
-  transition-delay: calc(var(--prl-reveal-index, 0) * var(--prl-dur-deal-stagger));
+  transition-delay: var(--prl-reveal-delay);
 }
 
 /**
@@ -1243,7 +1245,7 @@ p.prl-seat__status {
   opacity: 0;
   transform: translateY(var(--prl-space-5));
   animation: prl-reveal-deadline var(--prl-dur-out) var(--prl-ease-enter)
-    calc(var(--prl-dur-count) + var(--prl-reveal-index, 0) * var(--prl-dur-deal-stagger)) forwards;
+    calc(var(--prl-dur-count) + var(--prl-reveal-delay)) forwards;
 }
 
 @keyframes prl-reveal-deadline {

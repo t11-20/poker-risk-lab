@@ -193,6 +193,17 @@ describe('nothing can hide content until JavaScript arrives', () => {
     }
   });
 
+  it('uses one capped stagger for both intersecting cards and the hidden-state deadline', () => {
+    const reveal = declarationsFor(componentsCss, '.prl-reveal')[0] ?? '';
+    const hidden = declarationsFor(componentsCss, '.prl-reveal[data-revealed="false"]')[0] ?? '';
+    assert.match(
+      reveal,
+      /--prl-reveal-delay:\s*calc\(min\(var\(--prl-reveal-index, 0\), 5\) \* var\(--prl-dur-deal-stagger\)\)/,
+    );
+    assert.match(reveal, /transition-delay:\s*var\(--prl-reveal-delay\)/);
+    assert.match(hidden, /calc\(var\(--prl-dur-count\) \+ var\(--prl-reveal-delay\)\)/);
+  });
+
   it('keeps the reveal hidden state keyed on the attribute, never on the bare class', () => {
     const bare = declarationsFor(componentsCss, '.prl-reveal');
     for (const block of bare) {

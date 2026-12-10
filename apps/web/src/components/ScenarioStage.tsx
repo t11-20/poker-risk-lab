@@ -497,10 +497,16 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             </ul>
           </Panel>
 
-          <CoachPanel report={analysis} title="The analysis in full" unnestOnPhone />
+          <CoachPanel
+            report={analysis}
+            title="The analysis in full"
+            index={8}
+            eyebrow="Analysis"
+            unnestOnPhone
+          />
 
           {glossary.length === 0 ? null : (
-            <Panel title="Terms used here" eyebrow="Glossary" index={8} headingLevel={2}>
+            <Panel title="Terms used here" eyebrow="Glossary" index={9} headingLevel={2}>
               <dl className="prl-stage__glossary">
                 {glossary.map((entry) => (
                   <GlossaryRow key={entry.id} entry={entry} />

@@ -106,6 +106,11 @@ it('puts the Legends standfirst on the title line when its eyebrow precedes the 
   assert.equal(links.get('gap'), declarationsOf(legends, '.prl-legend-nav').get('gap'));
 });
 
+it('lets wrapped head links abut at the 44px target pitch rather than adding a row gap', () => {
+  assert.equal(declarationsOf(legends, '.prl-legend-nav').get('gap'), '0 var(--prl-space-7)');
+  assert.equal(declarationsOf(lab, '.prl-lab-shortcuts').get('gap'), '0 var(--prl-space-7)');
+});
+
 it('recovers narrow reading room while keeping the Lab card footer full bleed', () => {
   const narrow = '(width < 20em)';
   const empty = declarationsOf(withMedia(components, narrow), '.prl-empty');

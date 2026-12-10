@@ -185,20 +185,29 @@ describe('the reveal uses the width it gets', () => {
 });
 
 describe('a profile’s sixteen axes', () => {
-  it('runs down two explicit columns of eight, not one 2,000px list, from 56.25em', () => {
-    const wide = declarationsOf(under(legends, '(min-width: 56.25em)'), '.prl-legend-traits');
+  it('runs down two explicit columns of eight from 50em', () => {
+    const wide = declarationsOf(under(legends, '(min-width: 50em)'), '.prl-legend-traits');
     assert.equal(wide.get('grid-auto-flow'), 'column');
     assert.equal(wide.get('grid-template-rows'), 'repeat(8, auto)');
     assert.equal(wide.get('grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
-    const last = declarationsOf(
-      under(legends, '(min-width: 56.25em)'),
-      '.prl-legend-traits__row:nth-child(8n)',
-    );
+    const last = declarationsOf(under(legends, '(min-width: 50em)'), '.prl-legend-traits__row:nth-child(8n)');
     assert.equal(last.get('border-block-end'), '0');
     assert.equal(declarationsOf(withMedia(legends), '.prl-legend-traits__row').get('align-content'), 'start');
   });
 
   it('spaces rows once, by their padding, not by a grid gap on top of it', () => {
     assert.equal(declarationsOf(withMedia(legends), '.prl-legend-traits').get('gap'), undefined);
+  });
+});
+
+describe('the decision reveal', () => {
+  it('aligns the bottoms of the two half-width panels when they share a row', () => {
+    const wide = under(lab, '@container prl-stage (min-width: 64rem)');
+    assert.equal(declarationsOf(wide, '.prl-stage__reveal > .prl-stage__half').get('align-self'), 'stretch');
+  });
+
+  it('numbers the analysis between Mistakes and Glossary', () => {
+    assert.match(stageSource, /<CoachPanel\s+[^>]*index=\{8\}\s+eyebrow="Analysis"/u);
+    assert.match(stageSource, /<Panel [^>]*eyebrow="Glossary" index=\{9\}/u);
   });
 });
