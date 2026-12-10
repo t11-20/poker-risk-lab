@@ -204,38 +204,78 @@ test('PASS 3 refuses a sweep that composited no text, rather than passing over n
   assert.match(output, /no text was composited at all - the sweep found nothing/, output.slice(-3000));
 });
 
-// A fill-free disabled button at 2.68:1, as `.prl-btn:disabled` paints on a light panel.
-function faintButtonFixture(disabled) {
-  const button =
-    `<p class="tray"><button class="faint" type="button"${disabled ? ' aria-disabled="true"' : ''}>` +
-    'Remove card</button></p>';
+function faintTextFixture(subject, extraStyle = '') {
   return fixture(1)
     .replace(
       '</style>',
       '  .tray { margin: 0 0 24px; padding: 24px; background: rgb(253 252 249 / 0.9); }\n' +
         '      .faint { padding: 16px 48px; border: 1px solid #e2ddd4; background: transparent;' +
-        ' color: #a29b90; font: 500 16px/1.2 system-ui, sans-serif; }\n    </style>',
+        ' color: #a29b90; font: 500 16px/1.2 system-ui, sans-serif; }\n' +
+        `      ${extraStyle}\n    </style>`,
     )
-    .replace('<div class="card">', `${button}\n      <div class="card">`);
+    .replace('<div class="card">', `${subject}\n      <div class="card">`);
 }
 
-test('PASS 3 measures a disabled control on real pixels but leaves its ratio unasserted', {
-  skip: chromeSkip,
-  timeout: 240_000,
-}, async () => {
-  const { output } = await withFixtureServer(1, runGate, null, faintButtonFixture(true));
-  assert.match(output, /PASS {2}painted layer/, output.slice(-3000));
-  assert.match(output, /\b1 exempt\b/, output.slice(-3000));
-  assert.doesNotMatch(output, /ON REAL PIXELS/, output.slice(-3000));
-});
+// A fill-free button at 2.68:1, as `.prl-btn:disabled` paints on a light panel.
+const faintButton = (attribute) => `<button class="faint" type="button"${attribute}>Remove card</button>`;
+for (const [kind, control] of [
+  ['native disabled button', faintButton(' disabled')],
+  ['aria-disabled button', faintButton(' aria-disabled="true"')],
+  [
+    'aria-disabled link',
+    '<span role="link" aria-disabled="true"><span class="faint">Remove card</span></span>',
+  ],
+]) {
+  test(`PASS 3 exempts the ratio of the ${kind}`, { skip: chromeSkip, timeout: 240_000 }, async () => {
+    const body = faintTextFixture(`<div class="tray">${control}</div>`, '.faint { display: inline-block; }');
+    const { code, output } = await withFixtureServer(1, runGate, null, body);
+    assert.equal(code, 0, output.slice(-3000));
+    assert.match(output, /PASS {2}painted layer/, output.slice(-3000));
+    assert.match(output, /\b1 exempt\b/, output.slice(-3000));
+    assert.doesNotMatch(output, /ON REAL PIXELS/, output.slice(-3000));
+  });
+}
 
 test('PASS 3 asserts the same faint control on real pixels once it is not disabled', {
   skip: chromeSkip,
   timeout: 240_000,
 }, async () => {
-  const { code, output } = await withFixtureServer(1, runGate, null, faintButtonFixture(false));
+  const body = faintTextFixture(`<div class="tray">${faintButton('')}</div>`);
+  const { code, output } = await withFixtureServer(1, runGate, null, body);
   assert.equal(code, 1, output.slice(-3000));
   assert.match(output, /2\.\d\d:1 needs 4\.5:1 ON REAL PIXELS .*"Remove card"/, output.slice(-3000));
+});
+
+for (const [tag, attribute] of [
+  ['fieldset', 'disabled'],
+  ['div', 'aria-disabled="true"'],
+]) {
+  test(`PASS 3 checks plain text inside ${tag}[${attribute}]`, {
+    skip: chromeSkip,
+    timeout: 240_000,
+  }, async () => {
+    const body = faintTextFixture(
+      `<${tag} class="tray" ${attribute}><p class="faint">Min 20, max 2,000 units</p></${tag}>`,
+    );
+    const { code, output } = await withFixtureServer(1, runGate, null, body);
+    assert.equal(code, 1, output.slice(-3000));
+    assert.match(output, /2\.\d\d:1 needs 4\.5:1 ON REAL PIXELS .*"Min 20, max 2,000 units"/, output);
+  });
+}
+
+test('PASS 3 still compares the disabled button background model to the pixels', {
+  skip: chromeSkip,
+  timeout: 240_000,
+}, async () => {
+  // A sibling between the button and the tray paints a colour absent from the button's ancestor chain.
+  const body = faintTextFixture(
+    `<div class="tray"><span class="behind"></span>${faintButton(' disabled')}</div>`,
+    '.tray, .faint { position: relative; } .behind { position: absolute; inset: 0; background: #171717; }',
+  );
+  const { code, output } = await withFixtureServer(1, runGate, null, body);
+  assert.equal(code, 1, output.slice(-3000));
+  assert.match(output, /MODEL DISAGREES WITH THE RENDERER .*Chrome painted #171717 .*button\.faint/, output);
+  assert.doesNotMatch(output, /ON REAL PIXELS.*"Remove card"/, output);
 });
 
 const width = 1440;
