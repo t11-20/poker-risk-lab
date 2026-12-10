@@ -377,7 +377,6 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           <p className="prl-note">{scenario.facingAction}</p>
           <PokerTable
             view={committed === null ? view : decidedView(view)}
-            history={committed !== null}
             seatNames={seatNames}
             title={`The table, ${scenario.street}`}
           />

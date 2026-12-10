@@ -92,9 +92,8 @@ describe('the felt after a decision', () => {
     );
   });
 
-  it('draws the decided view, as a recorded state, only after the commit', () => {
+  it('draws the decided view only after the commit', () => {
     assert.match(stageSource, /view=\{committed === null \? view : decidedView\(view\)\}/u);
-    assert.match(stageSource, /history=\{committed !== null\}/u);
   });
 });
 
