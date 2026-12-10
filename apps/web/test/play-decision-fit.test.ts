@@ -67,6 +67,12 @@ describe('the decision fits the window with the table above it', () => {
   });
 });
 
+it('uses the dealt avatar surface for empty seats in the lobby', () => {
+  const avatarSurface = value(components, '.prl-seat__avatar', 'background-color');
+  assert.ok(avatarSurface);
+  assert.equal(value(play, '.prl-play__idle-seat', 'background-color'), avatarSurface);
+});
+
 describe('the Coach rail and its boxes', () => {
   const fade = '.prl-play__coach:has(> .prl-play__coach-body > .prl-coach)::after';
 

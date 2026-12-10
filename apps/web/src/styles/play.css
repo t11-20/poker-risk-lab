@@ -269,7 +269,7 @@
   block-size: var(--prl-space-11);
   border: 1px dashed var(--prl-line-strong);
   border-radius: 50%;
-  background-color: var(--prl-surface-page);
+  background-color: var(--prl-surface-inset);
   color: var(--prl-text);
   font-size: var(--prl-type-body-sm);
   font-weight: var(--prl-weight-semibold);
