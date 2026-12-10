@@ -25,3 +25,18 @@ export function mostLikelyAction(entries: readonly WeightedActionShare[]): strin
   }
   return best?.action;
 }
+
+const VERB_ORDER = ['fold', 'check', 'call', 'bet', 'raise'];
+
+function verbRank(action: string): number {
+  const index = VERB_ORDER.indexOf(action.trim().toLowerCase().split(' ')[0] ?? '');
+  return index === -1 ? VERB_ORDER.length : index;
+}
+
+/**
+ * Fold, check, call, bet, raise, then anything else, so every bar on a page lines up with the others.
+ * `toSorted` is stable, so two raise sizes keep the style's own order and the repeat markers hold.
+ */
+export function byVerbOrder<T extends WeightedActionShare>(entries: readonly T[]): T[] {
+  return entries.toSorted((a, b) => verbRank(a.action) - verbRank(b.action));
+}

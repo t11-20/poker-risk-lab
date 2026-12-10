@@ -467,9 +467,12 @@
   }
 }
 
-/** A shorter disclaimer leaves its spare space above the box, so the box stays on its actions. */
+/**
+ * A longer disclaimer in the row sizes this track for all three cards. A shorter one stays under its radar
+ * and the spare space falls above the actions, where it reads as padding, not as a 168px hole.
+ */
 .prl-legend-grid > .prl-legend-card > .prl-legend-disclaimers {
-  align-self: end;
+  align-self: start;
 }
 
 /**
@@ -1242,6 +1245,47 @@
   font-variant-numeric: var(--prl-numeric);
   text-align: end;
   white-space: nowrap;
+}
+
+/**
+ * On a phone the four columns were 416px in 358px and "What it counts" wrapped a word a line, so each row
+ * stacks its explanation under its name and figures. The head is clipped, not removed, for screen readers.
+ */
+@media (width < 37.5em) {
+  .prl-legend-table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .prl-legend-table--stack tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--prl-space-2) var(--prl-space-5);
+    padding-block: var(--prl-space-4);
+    border-block-end: var(--prl-hairline);
+  }
+
+  .prl-legend-table--stack tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .prl-legend-table--stack th,
+  .prl-legend-table--stack td {
+    padding: 0;
+    border-block-end: 0;
+  }
+
+  .prl-legend-table--stack tbody th {
+    flex: 1 1 auto;
+  }
+
+  .prl-legend-table--stack tbody td:last-child {
+    flex-basis: 100%;
+  }
 }
 
 /* Compare columns. Reflowed to fit, never removed to fit. */
