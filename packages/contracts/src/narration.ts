@@ -54,7 +54,7 @@ export function settledAwards(result: Pick<HandResult, 'pots' | 'awards'>): read
   });
 }
 
-/** A pot as the server narrates it: who won it and how much, by pot index, with no chip given back counted. */
+/** A pot as the server narrates it: who won it and how much, with no chip given back counted. */
 export interface PotWon {
   readonly potIndex: number;
   readonly amount: number;

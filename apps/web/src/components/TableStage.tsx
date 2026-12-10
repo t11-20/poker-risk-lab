@@ -488,8 +488,10 @@ function nameList(names: readonly string[]): string {
 function handOutcome(view: PlayerView | null, seatNames: DecisionBandProps['seatNames']): string | null {
   if (view === null || view.street !== 'complete' || view.result === null) return null;
   const pots = potsWon(view.result);
-  const clause = (pot: (typeof pots)[number], where: string): string =>
-    `${nameList(pot.seats.map((seat) => seatName(view, seat, seatNames)))} ${pot.seats.length === 1 ? 'won' : 'split'} ${where}`;
+  const clause = (pot: (typeof pots)[number], where: string): string => {
+    const names = nameList(pot.seats.map((seat) => seatName(view, seat, seatNames)));
+    return `${names} ${pot.seats.length === 1 ? 'won' : 'split'} ${where}`;
+  };
   const [only] = pots;
   if (pots.length === 1 && only !== undefined) {
     return `${clause(only, 'the pot')} — ${formatUnits(only.amount)} paid out.`;
