@@ -34,7 +34,7 @@ it('renders board ranks and suits as text with the full spoken card names', asyn
   assert.match(html, /class="prl-chip">unknown</u);
 });
 
-it('gates sample source path breaks on layout in both the history and replay', async () => {
+it('keeps the sample rows during an outage and breaks the source path on the sample replay', async () => {
   const { default: HistoryPage } = await importPage<{
     default: (props: { searchParams: Promise<object> }) => Promise<ReactElement>;
   }>('../src/app/review/page.tsx');
@@ -50,14 +50,30 @@ it('gates sample source path breaks on layout in both the history and replay', a
       markup(await ReplayPage({ params: Promise.resolve({ handId: 'hand-0042' }) })),
     ),
   ]);
-  for (const html of pages) {
-    assert.ok(html.includes('<code class="prl-mono">src/fixtures/review.ts</code>'));
-  }
   const [historyText, replayText] = pages.map((html) => html.replace(/<[^>]+>/gu, '').replace(/\s+/gu, ' '));
-  assert.match(historyText ?? '', /this list comes from src\/fixtures\/review\.ts\. Two of these hands/u);
+  assert.match(historyText ?? '', /hand history service is unavailable, so these are sample hands/u);
+  assert.doesNotMatch(historyText ?? '', /src\/fixtures/u);
+  assert.equal(pages[0]?.match(/<tr>/gu)?.length, 7, 'six sample rows and a header');
   assert.match(replayText ?? '', /It comes from src\/fixtures\/review\.ts, which was generated/u);
-  for (const path of ['../src/app/review/page.tsx', '../src/app/review/[handId]/page.tsx']) {
-    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-    assert.match(source, /<BreakableText>src\/fixtures\/review\.ts<\/BreakableText>/u, path);
-  }
+  const source = readFileSync(new URL('../src/app/review/[handId]/page.tsx', import.meta.url), 'utf8');
+  assert.match(source, /<BreakableText>src\/fixtures\/review\.ts<\/BreakableText>/u);
+});
+
+it('offers playable links and no sample rows when the live history API returns signed out', async () => {
+  const { default: HistoryPage } = await importPage<{
+    default: (props: { searchParams: Promise<object> }) => Promise<ReactElement>;
+  }>('../src/app/review/page.tsx');
+  const html = await withStubbedFetch(
+    () => json(401, { error: { code: 'not_authenticated', message: 'Sign in first', requestId: 'test' } }),
+    () =>
+      withAnonymousRequest('/review', async () =>
+        markup(await HistoryPage({ searchParams: Promise.resolve({}) })),
+      ),
+  );
+  assert.match(html, /<div class="prl-empty">/u);
+  assert.match(html, /This browser is not signed in, so it has no hand history to show/u);
+  assert.doesNotMatch(html, /You have not finished a hand yet/u);
+  assert.match(html, /href="\/play">Sit at a table</u);
+  assert.match(html, /href="\/review\/hand-0042">See a sample replay</u);
+  assert.doesNotMatch(html, /<table|Fixture data/u);
 });
