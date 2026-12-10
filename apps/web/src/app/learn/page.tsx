@@ -38,16 +38,10 @@ function DifficultyChip({ difficulty }: { readonly difficulty: string }): ReactE
   return <Chip glyph={DIFFICULTY_GLYPHS[known]}>{DIFFICULTY_LABELS[known]}</Chip>;
 }
 
-function EntryCard({
-  entry,
-  isStart,
-}: {
-  readonly entry: CurriculumEntry;
-  readonly isStart: boolean;
-}): ReactElement {
+function EntryCard({ entry }: { readonly entry: CurriculumEntry }): ReactElement {
   const { summary } = entry;
   return (
-    <article className="prl-learn-entry" data-start={isStart ? 'true' : undefined}>
+    <article className="prl-learn-entry">
       <span className="prl-index prl-learn-entry__index" aria-hidden="true">
         {formatIndex(entry.position)}
       </span>
@@ -65,7 +59,6 @@ function EntryCard({
           <Chip>{pluralise(summary.estimatedMinutes, 'minute')}</Chip>
           {/* `=== true`, because `null` means nobody asked. */}
           {entry.completed === true ? <Chip glyph="✓">read</Chip> : null}
-          {isStart ? <Chip glyph="▸">start here</Chip> : null}
           {summary.quizId === undefined ? null : <Chip glyph="?">has a quiz</Chip>}
         </div>
         {entry.prerequisites.length === 0 ? null : (
@@ -159,11 +152,7 @@ export default async function LearnPage(): Promise<ReactElement> {
         </Callout>
       ) : null}
 
-      <Onboarding
-        startHref={start === null ? null : lessonHref(start.summary.id)}
-        startTitle={start === null ? null : start.summary.title}
-        startPosition={start === null ? null : start.position}
-      />
+      <Onboarding />
 
       {start === null ? (
         <Panel className="prl-learn-start" eyebrow="Where to go next" title="Every lesson is marked read">
@@ -173,6 +162,7 @@ export default async function LearnPage(): Promise<ReactElement> {
           </p>
         </Panel>
       ) : (
+        // The one pointer to where to start: the onboarding and the lesson's card no longer repeat it.
         <Panel
           className="prl-learn-start"
           eyebrow={curriculum.completionKnown ? 'Start here' : 'Where the syllabus starts'}
@@ -180,11 +170,14 @@ export default async function LearnPage(): Promise<ReactElement> {
           index={start.position}
           actions={<DifficultyChip difficulty={start.summary.difficulty} />}
         >
+          {/* Unknown, the third lead already says this page cannot know what you have read. */}
           {curriculum.completionKnown ? (
-            <p className="prl-learn-start__summary">{start.summary.summary}</p>
+            <>
+              <p className="prl-learn-start__summary">{start.summary.summary}</p>
+              <p className="prl-note">{startHereNote(start)}</p>
+            </>
           ) : null}
-          <p className="prl-note">{startHereNote(start)}</p>
-          <Link className="prl-btn prl-btn--primary prl-btn--lg" href={lessonHref(start.summary.id)}>
+          <Link className="prl-btn prl-btn--primary prl-btn--md" href={lessonHref(start.summary.id)}>
             {`Read lesson ${formatIndex(start.position)}`}
           </Link>
         </Panel>
@@ -200,11 +193,7 @@ export default async function LearnPage(): Promise<ReactElement> {
           </header>
           <div className="prl-learn-group__entries">
             {group.entries.map((entry) => (
-              <EntryCard
-                entry={entry}
-                isStart={start !== null && start.summary.id === entry.summary.id}
-                key={entry.summary.id}
-              />
+              <EntryCard entry={entry} key={entry.summary.id} />
             ))}
           </div>
         </section>
