@@ -6,6 +6,11 @@ import type { ReactElement } from 'react';
 import { REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { importPage, json, markup, outage, withAnonymousRequest, withStubbedFetch } from './page-render.ts';
 
+const sampleHandId = REVIEW_HAND_SHOWDOWN.hand.id;
+const sampleReplayHref = `/review/${sampleHandId}`;
+const sampleLinkHref = (html: string): string | undefined =>
+  /href="([^"]+)">See a sample replay</u.exec(html)?.[1];
+
 it('renders board ranks and suits as text with the full spoken card names', async () => {
   const { default: HistoryPage } = await importPage<{
     default: (props: { searchParams: Promise<object> }) => Promise<ReactElement>;
@@ -41,22 +46,37 @@ it('keeps the sample rows during an outage and breaks the source path on the sam
   const { default: ReplayPage } = await importPage<{
     default: (props: { params: Promise<{ handId: string }> }) => Promise<ReactElement>;
   }>('../src/app/review/[handId]/page.tsx');
-  const route = '/review/hand-0042';
   const pages = await withStubbedFetch(outage, async () => [
     await withAnonymousRequest('/review', async () =>
       markup(await HistoryPage({ searchParams: Promise.resolve({}) })),
     ),
-    await withAnonymousRequest(route, async () =>
-      markup(await ReplayPage({ params: Promise.resolve({ handId: 'hand-0042' }) })),
+    await withAnonymousRequest(sampleReplayHref, async () =>
+      markup(await ReplayPage({ params: Promise.resolve({ handId: sampleHandId }) })),
     ),
   ]);
   const [historyText, replayText] = pages.map((html) => html.replace(/<[^>]+>/gu, '').replace(/\s+/gu, ' '));
   assert.match(historyText ?? '', /hand history service is unavailable, so these are sample hands/u);
   assert.doesNotMatch(historyText ?? '', /src\/fixtures/u);
   assert.equal(pages[0]?.match(/<tr>/gu)?.length, 7, 'six sample rows and a header');
+  const eyebrow = /<p class="prl-eyebrow">([\s\S]*?)<\/p>/u.exec(pages[1] ?? '')?.[1] ?? '';
+  assert.match(eyebrow, / · Sample hand$/u);
   assert.match(replayText ?? '', /It comes from src\/fixtures\/review\.ts, which was generated/u);
   const source = readFileSync(new URL('../src/app/review/[handId]/page.tsx', import.meta.url), 'utf8');
   assert.match(source, /<BreakableText>src\/fixtures\/review\.ts<\/BreakableText>/u);
+});
+
+it('links to the bundled sample replay from the empty history during an outage', async () => {
+  const { default: HistoryPage } = await importPage<{
+    default: (props: { searchParams: Promise<object> }) => Promise<ReactElement>;
+  }>('../src/app/review/page.tsx');
+  const html = await withStubbedFetch(outage, () =>
+    withAnonymousRequest('/review', async () =>
+      markup(await HistoryPage({ searchParams: Promise.resolve({ state: 'empty' }) })),
+    ),
+  );
+  assert.match(html, /<div class="prl-empty">/u);
+  assert.doesNotMatch(html, /<table/u);
+  assert.equal(sampleLinkHref(html), sampleReplayHref);
 });
 
 it('offers playable links and no sample rows when the live history API returns signed out', async () => {
@@ -74,7 +94,7 @@ it('offers playable links and no sample rows when the live history API returns s
   assert.match(html, /This browser is not signed in, so it has no hand history to show/u);
   assert.doesNotMatch(html, /You have not finished a hand yet/u);
   assert.match(html, /href="\/play">Sit at a table</u);
-  assert.match(html, /href="\/review\/hand-0042">See a sample replay</u);
+  assert.equal(sampleLinkHref(html), sampleReplayHref);
   assert.doesNotMatch(html, /<table|Fixture data/u);
 });
 
@@ -91,5 +111,6 @@ it('offers no sample replay to a signed-in reader with no hands, whose session w
   );
   assert.match(html, /You have not finished a hand yet/u);
   assert.match(html, /href="\/play">Sit at a table</u);
-  assert.doesNotMatch(html, /hand-0042|See a sample replay/u);
+  assert.ok(!html.includes(`href="${sampleReplayHref}"`));
+  assert.doesNotMatch(html, /See a sample replay/u);
 });

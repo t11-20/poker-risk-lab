@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { createElement, type ReactElement } from 'react';
 import { REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { buildHandReplay, type HandReplay } from '../src/lib/hand-replay.ts';
-import { importPage, markup } from './page-render.ts';
+import { directChildTags, importPage, markup } from './page-render.ts';
 
 const review = REVIEW_HAND_SHOWDOWN;
 const replay = buildHandReplay(review);
@@ -63,9 +63,17 @@ it('pairs the caveats within each Legends decision', async () => {
     default(): ReactElement;
   }>('../src/app/legends/hand-review/demo/page.tsx');
   const demo = markup(Demo());
-  const groups = demo.split('<div class="prl-legend-decision__caveats">').slice(1);
+  const groups = [...demo.matchAll(/<div class="prl-legend-decision__caveats">([\s\S]*?)<\/div>/gu)];
   assert.equal(groups.length, 3);
-  for (const group of groups) {
-    assert.match(group, /^<[^>]*class="prl-assumptions"[\s\S]*?class="prl-uncertainty"/u);
+  for (const [, group = ''] of groups) {
+    assert.deepEqual(
+      directChildTags(group),
+      ['section', 'section'],
+      'both caveats belong inside the wrapper',
+    );
+    assert.match(
+      group,
+      /^<section class="prl-assumptions"[\s\S]*?<\/section><section class="prl-uncertainty"/u,
+    );
   }
 });

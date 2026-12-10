@@ -216,10 +216,14 @@ export default async function HandReviewPage({
             <p className="prl-source-note prl-note">
               <span className="prl-label prl-label--accent">Fixture data</span>{' '}
               {data.cause === 'signedOut'
-                ? 'This browser is not carrying a session, so the hands API had nothing to look your history up with, and this replay is a sample hand rather than one of yours.'
+                ? 'This browser is not carrying a session, so the hands API had nothing to look your ' +
+                  'history up with, and this replay is a sample hand rather than one of yours.'
                 : data.cause === 'busy'
-                  ? 'Too many hand replays were opened from this session in the last minute, so this replay is a bundled sample rather than one of your hands. The page can be reloaded in about a minute.'
-                  : 'The hands API is not reachable, so this replay is a bundled sample rather than one of your hands.'}{' '}
+                  ? 'Too many hand replays were opened from this session in the last minute, so this ' +
+                    'replay is a bundled sample rather than one of your hands. The page can be reloaded ' +
+                    'in about a minute.'
+                  : 'The hands API is not reachable, so this replay is a bundled sample rather than ' +
+                    'one of your hands.'}{' '}
               It comes from{' '}
               <code className="prl-mono">
                 <BreakableText>src/fixtures/review.ts</BreakableText>

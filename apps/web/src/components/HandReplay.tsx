@@ -480,7 +480,7 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
       </div>
 
       {replay.potDerivationDisagrees ? (
-        <div className="prl-replay__error prl-error" role="note">
+        <div className="prl-error" role="note">
           <p className="prl-error__title">
             <span aria-hidden="true">! </span>
             Error — the reconstruction disagrees with the recorded pot
