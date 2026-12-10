@@ -14,6 +14,38 @@ const STYLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'style
 const css = readFileSync(join(STYLES, 'play.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
 
 const NARROW_COLUMN = '@container prl-play-column (width < 46rem)';
+const WIDE_COLUMN = '@container prl-play-column (min-width: 46rem)';
+
+it('shows revealed hands in the band on short wide tables', () => {
+  const wide = atRuleBodies(css, WIDE_COLUMN);
+  const short = atRuleBodies(wide, '@media (height < 50em)');
+  const shownHands = '.prl-play__showdown:has(> .prl-card-row:not(.prl-play__showdown-board))';
+  assert.equal(value(short, shownHands, 'display'), 'flex');
+  assert.equal(value(short, '.prl-play__showdown-pot', 'display'), 'none');
+  assert.equal(value(short, '.prl-play__showdown-board', 'display'), 'none');
+  assert.equal(value(css, '.prl-play__showdown', 'display'), 'none');
+});
+
+it('aligns a lone Review and widens the bust callout only in a wide play band', () => {
+  const wide = atRuleBodies(css, WIDE_COLUMN);
+  const action = '.prl-play__decision .prl-action-bar__idle-action';
+  assert.equal(value(wide, action, 'margin-inline-start'), 'auto');
+  assert.equal(value(css, action, 'margin-inline-start'), undefined);
+  assert.equal(value(wide, '.prl-play__decision > .prl-callout', 'max-width'), 'none');
+});
+
+it('puts the reading ahead of the figures at every play width (834 led with Equity and Price)', () => {
+  const widths = {
+    phone: ['(width < 37.5em)'],
+    tablet: ['(min-width: 37.5em)'],
+    rail: ['(min-width: 37.5em)', '(min-width: 56.25em)'],
+  };
+  for (const [name, conditions] of Object.entries(widths)) {
+    const applied = withMedia(css, ...conditions);
+    assert.equal(value(applied, '.prl-play__coach .prl-suggestion', 'order'), '-1', name);
+    assert.ok(Number(value(applied, '.prl-play__coach .prl-coach__header', 'order')) < -1, name);
+  }
+});
 
 describe('the sticky action row on a phone', () => {
   it('sizes each button on its label, so Fold, Call and Raise share one row when the words fit', () => {

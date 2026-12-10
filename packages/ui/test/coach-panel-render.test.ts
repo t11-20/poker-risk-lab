@@ -15,12 +15,12 @@ import { tipSubjectOf } from '../src/tip-state.ts';
 import { findAll, hasClass, type MarkupElement, markupTree } from './support/markup-tree.ts';
 import { loadComponent } from './support/render-component.ts';
 
-async function render(report: CoachReport): Promise<string> {
-  const CoachPanel = await loadComponent<{ readonly report: CoachReport }>(
+async function render(report: CoachReport, readingFirst = false): Promise<string> {
+  const CoachPanel = await loadComponent<{ readonly report: CoachReport; readonly readingFirst: boolean }>(
     'components/CoachPanel',
     'CoachPanel',
   );
-  return renderToStaticMarkup(createElement(CoachPanel, { report }));
+  return renderToStaticMarkup(createElement(CoachPanel, { report, readingFirst }));
 }
 
 /** Every percentage in the rendered output, attributes included, because an `aria-label` is read aloud. */
@@ -916,6 +916,21 @@ test('what would change the reading is collapsed, and the reading and its caveat
       'the full disclaimer, not only the caveat clause',
     );
   }
+});
+
+test('the jump strip can follow the reading-first order used at the play table', async () => {
+  const labels = (markup: string) =>
+    findAll(markupTree(markup), (element) => hasClass(element, 'prl-coach__jump-link')).map(
+      (element) => element.inner,
+    );
+  assert.deepEqual(labels(await render(NINE_OUT_DRAW)), ['Equity', 'Price', 'Reading', 'Depth', 'Details']);
+  assert.deepEqual(labels(await render(NINE_OUT_DRAW, true)), [
+    'Reading',
+    'Equity',
+    'Price',
+    'Depth',
+    'Details',
+  ]);
 });
 
 test('every jump link lands on an element of its own panel, and two panels share no id', async () => {

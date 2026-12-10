@@ -23,12 +23,13 @@ import {
 import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
-import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach-body.ts';
+import { coachWaitReason, offersCoachRetry, reviewHrefFor } from '@/lib/coach-body.ts';
 import { canDealNext, showsBustNotice } from '@/lib/deal-next.ts';
 import {
   anchorAfterFollow,
   inFlowFollowDelta,
   readerScrolledAway,
+  showdownKeep,
   sizerFollowDelta,
   type WatchGeometry,
   watchDelta,
@@ -60,28 +61,9 @@ function coachOffReason(off: NonNullable<LiveTableModel['coachOff']>): string {
   return off.kind === 'expertLegends' ? EXPERT_COACH_REASON : refusedCoachReason(off.serverReason);
 }
 
-/**
- * The panel's default sentence denies there is any table state, so it must not show during a
- * request. `CoachUnavailable` gets only a report or null and cannot tell the two apart. The round
- * trip measured 1.35s locally and the server allows three seconds.
- */
-const COACH_IN_FLIGHT_REASON =
-  'The analysis of this decision has been asked for and has not come back yet. It is computed ' +
-  'server-side from your own redacted view, which takes a moment; nothing is estimated here while ' +
-  'you wait.';
-
 function coachUnavailableReasonOf(live: LiveTableModel): string | undefined {
   if (live.coachOff !== null) return coachOffReason(live.coachOff);
-  if (live.coachProblem !== null) {
-    return (
-      `The server sent an analysis this page could not read: ${live.coachProblem}. ` +
-      'It was refused rather than shown in part. The table itself is unaffected — it is drawn ' +
-      'from separate frames.'
-    );
-  }
-  if (live.table.coachRequest !== null) return COACH_IN_FLIGHT_REASON;
-  if (live.table.view !== null) return noAnalysisReason(live.table.view);
-  return undefined;
+  return coachWaitReason(live.table.view, { isMyTurn: live.isMyTurn, problem: live.coachProblem });
 }
 
 /** Not how to start: the connection card above already says what "Deal me in" does. */
@@ -255,9 +237,7 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
     live.table.seat !== null ? 'seated' : 'standing',
     live.readerSeat === null ? 'full' : 'free',
     live.table.betweenHands ? 'between' : 'in-hand',
-    live.coachOff === null ? 'coach' : 'no-coach',
     live.dealingIn ? 'dealing-in' : 'manual',
-    readerHasDecisions(live.table.view) ? 'in-the-hand' : 'out-of-the-hand',
     live.join.state,
     live.switchWarning === null ? 'no-switch' : 'switch',
   ].join('/');
@@ -361,17 +341,6 @@ export function ConnectionControls({
           <Link className="prl-btn prl-btn--secondary prl-btn--md" href={LEGENDS_PATH}>
             Choose another opponent
           </Link>
-        ) : null}
-
-        {/* After a fold there is nothing for the Coach to price. */}
-        {isLive &&
-        seated &&
-        !table.betweenHands &&
-        live.coachOff === null &&
-        readerHasDecisions(table.view) ? (
-          <Button variant="ghost" onClick={live.askCoach}>
-            Refresh the analysis
-          </Button>
         ) : null}
       </p>
 
@@ -783,19 +752,18 @@ function inFlowRowScroll(band: HTMLElement): number {
 }
 
 function showdownGeometry(band: HTMLElement): WatchGeometry['showdown'] {
-  const glance = band.querySelector('.prl-play__showdown')?.getBoundingClientRect();
-  if (glance !== undefined && glance.height > 0) return { top: glance.top, centreTop: glance.top };
-  const field = band.parentElement?.querySelector('.prl-table__field');
-  const centre = field?.querySelector('.prl-table__centre');
-  if (field === undefined || field === null || centre == null) return undefined;
-  const centreTop = centre.getBoundingClientRect().top;
-  const revealed = field.querySelectorAll(
-    '.prl-table__opponents .prl-seat__cards .prl-card:not(.prl-card--face-down)',
+  const glance = band.querySelector('.prl-play__showdown');
+  const box = glance?.getBoundingClientRect();
+  const centre = band.parentElement?.querySelector('.prl-table__field .prl-table__centre');
+  const revealed = band.parentElement?.querySelectorAll(
+    '.prl-table__field .prl-table__opponents .prl-seat__cards .prl-card:not(.prl-card--face-down)',
   );
-  return {
-    centreTop,
-    top: Math.min(centreTop, ...Array.from(revealed, (card) => card.getBoundingClientRect().top)),
-  };
+  return showdownKeep({
+    glanceTop: box !== undefined && box.height > 0 ? box.top : null,
+    glanceHasBoard: (glance?.querySelector('.prl-play__showdown-pot')?.getClientRects().length ?? 0) > 0,
+    centreTop: centre == null ? null : centre.getBoundingClientRect().top,
+    revealedTops: Array.from(revealed ?? [], (card) => card.getBoundingClientRect().top),
+  });
 }
 
 function watchScroll(band: HTMLElement, edge: WatchGeometry['edge'], readerAway: boolean): number {
@@ -955,6 +923,14 @@ export function LiveTable({
   const idle = idleCopyFor(live, status);
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
+  const canRetryCoach = offersCoachRetry({
+    live: live.status === 'live',
+    isMyTurn: live.isMyTurn,
+    coachOff: live.coachOff !== null,
+    problem: live.coachProblem,
+    inFlight: table.coachRequest !== null,
+    decisionPending: table.pending !== null,
+  });
 
   const decisionRef = useRef<HTMLDivElement | null>(null);
   const follow = useFollowTheTable(live, decisionRef);
@@ -991,6 +967,7 @@ export function LiveTable({
         idleMessage={idle.message}
         {...(idle.title === undefined ? {} : { idleTitle: idle.title })}
         {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
+        {...(canRetryCoach ? { onRetryCoach: live.askCoach } : {})}
         {...(status === 'complete' ? { reviewHref: reviewHrefFor(table.view) } : {})}
         {...(highlighted.length === 0
           ? {}

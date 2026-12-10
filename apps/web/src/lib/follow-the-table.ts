@@ -148,14 +148,10 @@ export interface ReaderPosition {
   readonly viewHeight: number;
 }
 
-/**
- * Whether the reader has scrolled well up the page since they last acted, to look at the table or the
- * room. The decision follow then leaves the page alone, since the turn region still says whose turn it
- * is; pulling it down fought their wheel (390x844, 582 to 1227 against it).
- */
+/** The turn region still announces the next turn when the reader has moved away from the band. */
 export function readerScrolledAway({ anchor, scrollY, maxScroll, viewHeight }: ReaderPosition): boolean {
   if (anchor === null) return false;
-  return Math.min(anchor, maxScroll) - scrollY > viewHeight / 4;
+  return Math.abs(Math.min(anchor, maxScroll) - scrollY) > viewHeight / 4;
 }
 
 /**
@@ -180,6 +176,28 @@ export interface WatchGeometry {
    * shows the board and the latest action, so bringing the table back would cost ~600px each way.
    */
   readonly edge: 'dealt' | 'decided' | 'complete' | 'held';
+}
+
+/** Viewport tops at a hand's end, as measured. */
+export interface ShowdownMarks {
+  /** The band's list of shown hands, or null where it is not drawn. */
+  readonly glanceTop: number | null;
+  /** Whether that list carries the pot and board itself, as on a narrow column. */
+  readonly glanceHasBoard: boolean;
+  /** The felt's pot and board, or null where there is no field. */
+  readonly centreTop: number | null;
+  /** Opponents' face-up cards on the felt. */
+  readonly revealedTops: readonly number[];
+}
+
+/** What `watchDelta` keeps at a showdown: `top` if it fits with the band, else at least `centreTop`. */
+export function showdownKeep(marks: ShowdownMarks): WatchGeometry['showdown'] {
+  const { glanceTop, glanceHasBoard, centreTop, revealedTops } = marks;
+  if (glanceTop !== null && glanceHasBoard) return { top: glanceTop, centreTop: glanceTop };
+  if (centreTop === null) return undefined;
+  // A short wide table lists the hands in the band, so the felt's board is kept only if both fit.
+  if (glanceTop !== null) return { top: Math.min(centreTop, glanceTop), centreTop: glanceTop };
+  return { centreTop, top: Math.min(centreTop, ...revealedTops) };
 }
 
 /** Pixels to scroll by (negative is up the page), or 0 to leave the page where it is. */

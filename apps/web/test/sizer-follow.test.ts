@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import {
   rowCoversSizer,
   type SizerGeometry,
+  showdownKeep,
   sizerFollowDelta,
   type WatchGeometry,
   watchDelta,
@@ -477,6 +478,54 @@ describe('when the decision is not the reader’s, the table is watched', () => 
       watchDelta({ bandTop: 876, bandBottom: 1032, tableBottom: 479, edge: 'decided', ...VIEW }),
       0,
     );
+  });
+});
+
+/**
+ * Short wide windows list the shown hands in the band (play-r8-4). Each geometry was read in Chrome at
+ * the follow's own scroll call, at a live showdown on the hand's last frame.
+ */
+describe('a short wide table keeps the band’s shown hands, and the felt’s board when both fit', () => {
+  const at1366: WatchGeometry = {
+    edge: 'complete',
+    viewTop: 93,
+    viewBottom: 768,
+    tableBottom: 398,
+    bandTop: 434,
+    bandBottom: 580,
+  };
+  const marks1366 = { glanceTop: 451, glanceHasBoard: false, centreTop: 62, revealedTops: [-9, -9] };
+  const follow = (at: WatchGeometry, marks: Parameters<typeof showdownKeep>[0]): number => {
+    const showdown = showdownKeep(marks);
+    return watchDelta({ ...at, ...(showdown === undefined ? {} : { showdown }) });
+  };
+
+  it('brings the board out from under the header with the hands and the buttons (1366x768)', () => {
+    assert.deepEqual(showdownKeep(marks1366), { top: 62, centreTop: 451 });
+    assert.equal(follow(at1366, marks1366), 62 - 93);
+    // The band's hands read as the board, so the board stayed at 62 under the 77px header.
+    assert.equal(watchDelta({ ...at1366, showdown: { top: 451, centreTop: 451 } }), 0, 'NEGATIVE CONTROL');
+  });
+
+  it('keeps the board at 1280x720 too, where it fits with the band', () => {
+    const at = { ...at1366, viewBottom: 720, tableBottom: 349, bandTop: 385, bandBottom: 532 };
+    assert.equal(
+      follow(at, { ...marks1366, glanceTop: 402, centreTop: 13, revealedTops: [-52, -52] }),
+      13 - 93,
+    );
+  });
+
+  it('gives up the board’s air before the hands or the row when all cannot fit (1280x720 bust)', () => {
+    const at = { ...at1366, viewBottom: 720, tableBottom: 439, bandTop: 475, bandBottom: 745 };
+    const by = follow(at, { ...marks1366, glanceTop: 492, centreTop: 103, revealedTops: [38, 32] });
+    assert.equal(by, 25);
+    assert.ok(492 - by >= at.viewTop && at.bandBottom - by <= at.viewBottom && 103 - by > 77);
+  });
+
+  it('keeps the phone glance, which carries its own board, and the felt where no glance is drawn', () => {
+    assert.deepEqual(showdownKeep({ ...marks1366, glanceHasBoard: true }), { top: 451, centreTop: 451 });
+    assert.deepEqual(showdownKeep({ ...marks1366, glanceTop: null }), { top: -9, centreTop: 62 });
+    assert.equal(showdownKeep({ ...marks1366, centreTop: null, glanceTop: null }), undefined);
   });
 });
 

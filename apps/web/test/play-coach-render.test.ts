@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { it, type TestContext } from 'node:test';
+import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { findAll, hasClass, markupTree } from '../../../packages/ui/test/support/markup-tree.ts';
+import type { TableStageProps } from '../src/components/TableStage.tsx';
+import { ClientHooks, importWithClientHooks, stubBrowserGlobal } from './client-hooks.ts';
+import { markup } from './page-render.ts';
+
+const { TableStage } = await importWithClientHooks<{
+  TableStage: (props: TableStageProps) => ReactElement;
+}>('../src/components/TableStage.tsx', '../../../packages/ui/src/focus-rescue.ts');
+const { FLOP_DECISION_REPORT, FLOP_DECISION_VIEW } = await import('../src/fixtures/table.ts');
+const failed = {
+  status: 'ready',
+  view: FLOP_DECISION_VIEW,
+  report: null,
+  coachUnavailableReason: 'Analysis failed.',
+} satisfies TableStageProps;
+
+it('renders the Coach retry button when the live table offers it', () => {
+  const labels = (props: TableStageProps) => {
+    const table = markupTree(markup(createElement(TableStage, props)));
+    const [body] = findAll(table, (element) => hasClass(element, 'prl-play__coach-body'));
+    assert.ok(body);
+    return findAll(body, (element) => element.tag === 'button').map((button) => button.inner);
+  };
+  assert.deepEqual(labels({ ...failed, onRetryCoach: () => undefined }), ['Refresh the analysis']);
+  assert.deepEqual(labels(failed), []);
+});
+
+it('starts the play Coach jump links with Reading', () => {
+  const html = markup(createElement(TableStage, { ...failed, report: FLOP_DECISION_REPORT }));
+  const links = findAll(markupTree(html), (element) => hasClass(element, 'prl-coach__jump-link'));
+  assert.deepEqual(
+    links.map((link) => link.inner),
+    ['Reading', 'Equity', 'Price', 'Depth', 'Details'],
+  );
+});
+
+interface ElementProps {
+  readonly children?: ReactNode;
+  readonly className?: string;
+  readonly onClick?: () => void;
+  readonly ref?: { current: unknown };
+  readonly tabIndex?: number;
+}
+
+function childrenOf(element: ReactElement<ElementProps>): ReactElement<ElementProps>[] {
+  return Children.toArray(element.props.children).filter(isValidElement<ElementProps>);
+}
+
+function renderChild(element: ReactElement<ElementProps> | undefined): ReactElement<ElementProps> {
+  assert.ok(element && typeof element.type === 'function');
+  return (element.type as (props: ElementProps) => ReactElement<ElementProps>)(element.props);
+}
+
+function retryFocus(t: TestContext) {
+  const button = {};
+  const outside = {};
+  const document = { activeElement: outside, body: {}, documentElement: {} };
+  stubBrowserGlobal(t, 'document', document);
+  const sheetHooks = new ClientHooks();
+  const stageHooks = new ClientHooks();
+  const coachBody = {
+    contains: (node: object) => node === button,
+    focus: t.mock.fn((_options: FocusOptions) => {
+      document.activeElement = coachBody;
+    }),
+  };
+  let retryShown = true;
+  const onRetryCoach = t.mock.fn(() => {
+    retryShown = false;
+  });
+  const draw = () => {
+    const props = retryShown ? { ...failed, onRetryCoach } : failed;
+    const stage = stageHooks.render(() => TableStage(props)) as ReactElement<ElementProps>;
+    const sheet = sheetHooks.render(() => renderChild(childrenOf(stage).at(-1)));
+    const body = childrenOf(sheet).find((child) => child.props.className === 'prl-play__coach-body');
+    assert.ok(body?.props.ref);
+    assert.equal(body.props.tabIndex, -1);
+    body.props.ref.current = coachBody;
+    sheetHooks.commit();
+    return body;
+  };
+  const unavailable = renderChild(childrenOf(draw())[0]);
+  const press = childrenOf(unavailable).find((child) => child.props.onClick !== undefined)?.props.onClick;
+  assert.ok(press, 'the Coach failure must expose a retry handler');
+  return { button, coachBody, document, draw, onRetryCoach, press };
+}
+
+it('rescues focus without scrolling when the focused retry button disappears', (t) => {
+  const { button, coachBody, document, draw, onRetryCoach, press } = retryFocus(t);
+  document.activeElement = button;
+  press();
+  assert.equal(onRetryCoach.mock.callCount(), 1);
+  document.activeElement = document.body;
+  draw();
+  assert.equal(document.activeElement, coachBody, 'focus fell to the document when retry disappeared');
+  assert.deepEqual(
+    coachBody.focus.mock.calls.map((call) => call.arguments),
+    [[{ preventScroll: true }]],
+  );
+});
+
+it('leaves focus alone when a retry was pressed without focus in the Coach', (t) => {
+  const { coachBody, document, draw, onRetryCoach, press } = retryFocus(t);
+  press();
+  assert.equal(onRetryCoach.mock.callCount(), 1);
+  document.activeElement = document.body;
+  draw();
+  assert.equal(coachBody.focus.mock.callCount(), 0, 'retry claimed focus from outside the Coach');
+  assert.equal(document.activeElement, document.body);
+});

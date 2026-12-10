@@ -86,6 +86,15 @@ describe('the turn cue is the plate’s status line', () => {
     assert.ok(!markup.includes('prl-seat__turn'), markup);
     assert.match(markup, /<p class="prl-seat__status">called 10<\/p>/u);
   });
+
+  it('drops an earlier action when the seat is to act again, retaining its commitment', async () => {
+    const markup = await plate({ committedThisStreet: 10 }, 'checked');
+    assert.doesNotMatch(markup, /checked/u);
+    const line =
+      '<p class="prl-seat__status"><span class="prl-seat__turn">to act</span>' +
+      '<span aria-hidden="true"> · </span><span class="prl-visually-hidden">, </span>10 in</p>';
+    assert.ok(markup.includes(line), markup);
+  });
 });
 
 const css = readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8').replace(

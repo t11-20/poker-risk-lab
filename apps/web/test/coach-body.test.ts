@@ -7,7 +7,7 @@ import type { PlayerView } from '@prl/poker-engine';
 import type { TableStageStatus } from '../src/components/TableStage.tsx';
 import * as coachBody from '../src/lib/coach-body.ts';
 
-const { coachBodyFor, noAnalysisReason, readerHasDecisions, reviewHrefFor } = coachBody;
+const { coachBodyFor, noAnalysisReason, reviewHrefFor } = coachBody;
 
 const WEB_SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
@@ -60,9 +60,9 @@ function holding(status: 'active' | 'folded' | 'allIn' | 'sittingOut' | null): P
 describe('what the panel says when there is no analysis mid-hand (audit at 6b3886e, minor 7)', () => {
   const PRESS = /Refresh the analysis/u;
 
-  it('tells a reader still in the hand how to ask, and nobody else', () => {
-    assert.match(noAnalysisReason(holding('active')), PRESS);
-    for (const status of ['folded', 'allIn', 'sittingOut', null] as const) {
+  it('explains when the next analysis will come without pointing to a control', () => {
+    assert.match(noAnalysisReason(holding('active')), /when it is your turn\./u);
+    for (const status of ['active', 'folded', 'allIn', 'sittingOut', null] as const) {
       assert.doesNotMatch(
         noAnalysisReason(holding(status)),
         PRESS,
@@ -76,34 +76,74 @@ describe('what the panel says when there is no analysis mid-hand (audit at 6b388
     assert.match(noAnalysisReason(holding('allIn')), /all in/u);
     assert.match(noAnalysisReason(holding(null)), /not dealt into this hand/u);
   });
+});
 
-  it('offers the control only to a reader who still has decisions', () => {
-    assert.equal(readerHasDecisions(holding('active')), true);
-    for (const status of ['folded', 'allIn', 'sittingOut', null] as const) {
-      assert.equal(readerHasDecisions(holding(status)), false, `offered to a ${String(status)} reader`);
+describe('the Coach while the reader waits, and its retry (audit r8, play-r8-1)', () => {
+  const { coachWaitReason, offersCoachRetry, asSentence, unreadableCoachReason } = coachBody;
+  const REFUSED = 'That hand is no longer in progress.';
+  const RETRY = {
+    live: true,
+    isMyTurn: true,
+    coachOff: false,
+    problem: 'Analysis failed.',
+    inFlight: false,
+    decisionPending: false,
+  };
+
+  it('says when the analysis comes while another seat acts, and never shows a problem then', () => {
+    const waiting = coachWaitReason(holding('active'), { isMyTurn: false, problem: REFUSED });
+    assert.equal(waiting, 'The Coach prices your next decision when it is your turn.');
+  });
+
+  it('on the reader’s turn, says the analysis is coming, or why it failed', () => {
+    assert.equal(
+      coachWaitReason(holding('active'), { isMyTurn: true, problem: null }),
+      coachBody.COACH_IN_FLIGHT_REASON,
+    );
+    assert.equal(
+      coachWaitReason(holding('active'), { isMyTurn: true, problem: 'analysis failed' }),
+      'Analysis failed.',
+    );
+  });
+
+  it('offers a retry only after a failure on the reader’s own turn, with nothing in flight', () => {
+    assert.equal(offersCoachRetry(RETRY), true);
+    for (const [field, value] of [
+      ['live', false],
+      ['isMyTurn', false],
+      ['coachOff', true],
+      ['problem', null],
+      ['inFlight', true],
+      ['decisionPending', true],
+    ] as const) {
+      assert.equal(
+        offersCoachRetry({ ...RETRY, [field]: value }),
+        false,
+        `offered with ${field}=${String(value)}`,
+      );
     }
-    assert.equal(readerHasDecisions(null), false);
+  });
+
+  it('ends a reason with one full stop (REGRESSION: "in progress..")', () => {
+    assert.equal(asSentence(REFUSED), REFUSED);
+    assert.equal(asSentence('the requestId was missing'), 'The requestId was missing.');
+    assert.doesNotMatch(unreadableCoachReason('the frame did not parse.'), /\.\./u);
+    assert.match(
+      unreadableCoachReason('the frame did not parse'),
+      /could not read: the frame did not parse\. /u,
+    );
   });
 
   // `LiveTable.tsx` imports `@prl/ui`, which this runner cannot load, so the wiring is read from source.
-  const wired = (source: string): boolean =>
-    /if \(live\.table\.view !== null\) return noAnalysisReason\(live\.table\.view\);/u.test(source) &&
-    /readerHasDecisions\(table\.view\) \? \(/u.test(source);
-
-  it('is what the live table shows, and what decides whether it offers the control', () => {
+  it('is what the live table shows, and the only place it offers the retry', () => {
     const live = readFileSync(join(WEB_SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
-    assert.ok(wired(live), 'LiveTable no longer reads the sentence or the control off the reader’s seat');
-    const old =
-      'if (live.table.view !== null) return COACH_NOT_ASKED_REASON;\n' +
-      '{isLive && seated && !table.betweenHands && live.coachOff === null ? (';
-    assert.equal(wired(old), false, 'NEGATIVE CONTROL: the detector passed the old wiring');
-  });
-
-  it('NEGATIVE CONTROL: the old single sentence told a folded reader to press the button', () => {
-    const old =
-      'There is no analysis of this spot. The Coach prices a decision, so it is computed when one is ' +
-      'yours to make — use "Refresh the analysis" to ask for it now.';
-    assert.match(old, PRESS, 'the detector no longer recognises the old sentence');
+    assert.match(
+      live,
+      /coachWaitReason\(live\.table\.view, \{ isMyTurn: live\.isMyTurn, problem: live\.coachProblem \}\)/u,
+    );
+    assert.match(live, /const canRetryCoach = offersCoachRetry\(\{/u);
+    assert.match(live, /\{\.\.\.\(canRetryCoach \? \{ onRetryCoach: live\.askCoach \} : \{\}\)\}/u);
+    assert.doesNotMatch(live, /Refresh the analysis/u, 'the connection card offers the Coach request again');
   });
 });
 
