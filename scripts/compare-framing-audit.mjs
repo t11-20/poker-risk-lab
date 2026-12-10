@@ -52,11 +52,21 @@ export function compareFramingState(universal) {
   };
 }
 
+const SAMPLE = `(${compareFramingState})(${JSON.stringify(UNIVERSAL_DISCLAIMER)})`;
+
+// Reuse the rendered columns so the offline gate also reaches counts the bundled sample lacks.
+const setColumnCount = (count) => `((count) => {
+  const grid = document.querySelector('.prl-legend-columns');
+  while (grid.children.length < count) grid.append(grid.firstElementChild.cloneNode(true));
+  while (grid.children.length > count) grid.lastElementChild.remove();
+  grid.parentElement.dataset.count = count;
+})(${count})`;
+
 export async function auditCompareFraming(page, url, failures) {
   const widths = [360, 390, 640, 834, 1024, 1280, 1440, 1920, 2560];
   const narrowest = widths[0];
   const widest = widths.at(-1);
-  const sample = `(${compareFramingState})(${JSON.stringify(UNIVERSAL_DISCLAIMER)})`;
+  const sample = SAMPLE;
   let measurements = 0;
   for (const scale of [1, 2]) {
     await page.setTextScale(scale);
@@ -70,13 +80,7 @@ export async function auditCompareFraming(page, url, failures) {
       continue;
     }
     for (const count of [5, 4, 3, 2, 1]) {
-      // Reuse the rendered columns so the offline gate also reaches counts the bundled sample lacks.
-      await page.evaluate(`((count) => {
-        const grid = document.querySelector('.prl-legend-columns');
-        while (grid.children.length < count) grid.append(grid.firstElementChild.cloneNode(true));
-        while (grid.children.length > count) grid.lastElementChild.remove();
-        grid.parentElement.dataset.count = count;
-      })(${count})`);
+      await page.evaluate(setColumnCount(count));
       const checked = new Map();
       const at = async (width) => {
         if (checked.has(width)) return checked.get(width);
@@ -110,4 +114,25 @@ export async function auditCompareFraming(page, url, failures) {
     }
   }
   return measurements;
+}
+
+/**
+ * Three styles at 360px wrap, so the summary carries the shared disclaimer. Hiding it must be reported,
+ * or the sweep above is passing because its detector stopped looking.
+ */
+export async function compareFramingControl(page, url, injectSheet) {
+  const width = 360;
+  await page.setTextScale(1);
+  await page.setWidth(width);
+  await page.goto(url);
+  await page.evaluate(setColumnCount(3));
+  const clean = await page.evaluate(SAMPLE);
+  await injectSheet(page, '.prl-legend-compare .prl-legend-summary { display: none !important; }');
+  const broken = await page.evaluate(SAMPLE);
+  const baseline = clean.wrapped && clean.problems.length === 0;
+  const caught = baseline && broken.problems.includes('summary hidden while wrapped');
+  const detail = baseline
+    ? broken.problems.join('; ') || 'no problem reported'
+    : `the clean page was not a wrapped, clean baseline: ${clean.problems.join('; ') || 'one row'}`;
+  return { id: 'compare-summary-hidden', route: COMPARE_ROUTE, width, scale: 1, caught, detail };
 }

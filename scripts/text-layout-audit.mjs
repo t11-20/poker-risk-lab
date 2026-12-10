@@ -34,7 +34,7 @@ import { LAB_SCENARIOS } from '../apps/web/src/fixtures/scenarios.ts';
 import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
 import { PROTOCOL_VERSION } from '../packages/contracts/src/api-types.ts';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
-import { auditCompareFraming, COMPARE_ROUTE } from './compare-framing-audit.mjs';
+import { auditCompareFraming, COMPARE_ROUTE, compareFramingControl } from './compare-framing-audit.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { nextPaintFrame, PAINT_SAMPLE, waitForSettledPaint } from './page-settle.mjs';
 
@@ -2567,9 +2567,9 @@ function labCardRowShifts(before, after, mixed) {
   return shifts;
 }
 
-function recordLabControl(controlResults, failures, id, width, scale, caught, detail) {
-  const where = `/lab at ${width}px, ${textSizeLabel(scale)}`;
-  controlResults.push({ id, route: '/lab', width, scale, caught, detail });
+function recordStateControl(controlResults, failures, { id, route, width, scale, caught, detail }) {
+  const where = `${route} at ${width}px, ${textSizeLabel(scale)}`;
+  controlResults.push({ id, route, width, scale, caught, detail });
   if (caught) console.log(green(`  CAUGHT ${id}: ${where} — ${detail}`));
   else failures.push(`negative control "${id}" was NOT caught: ${where} — ${detail}`);
 }
@@ -2601,7 +2601,9 @@ async function checkLabCardRows(page, options, failures, controlResults) {
         const taller = await page.evaluate(LAB_CARD_BOXES);
         const moved = labCardRowShifts(before, taller, mixed);
         const caught = shifts.length === 0 && moved.includes('title top') && moved.includes('question top');
-        recordLabControl(controlResults, failures, 'lab-tall-status', width, scale, caught, moved.join(', '));
+        const detail = moved.join(', ');
+        const control = { id: 'lab-tall-status', route: '/lab', width, scale, caught, detail };
+        recordStateControl(controlResults, failures, control);
       }
     }
   }
@@ -2619,7 +2621,9 @@ async function checkLabCardRows(page, options, failures, controlResults) {
       await injectSheet(page, '.prl-lab-card__state { grid-area: 1 / 2; }');
       const torn = await page.evaluate(LAB_ATTEMPT_LINES);
       const caught = whole && torn.length > 1 && torn.join('') === 'Attempted';
-      recordLabControl(controlResults, failures, 'lab-torn-status', width, 3, caught, torn.join('|'));
+      const detail = torn.join('|');
+      const control = { id: 'lab-torn-status', route: '/lab', width, scale: 3, caught, detail };
+      recordStateControl(controlResults, failures, control);
     }
   }
 }
@@ -3374,24 +3378,22 @@ async function main() {
         printControl(result, failures);
       }
 
+      // Outside the --controls-only fence, because their controls need the clean state measured first.
+      if (passes.some((pass) => pass.routes.includes('/lab'))) {
+        await checkLabCardRows(page, options, failures, controlResults);
+      } else {
+        console.log(yellow('  skip Lab attempt status layout: this run does not measure /lab'));
+      }
+      if (options.routes === null || options.routes.some((route) => route.split('?')[0] === COMPARE_ROUTE)) {
+        const url = `${options.baseUrl}${COMPARE_ROUTE}`;
+        if (!options.controlsOnly) compareMeasurements = await auditCompareFraming(page, url, failures);
+        if (options.selfTest) {
+          recordStateControl(controlResults, failures, await compareFramingControl(page, url, injectSheet));
+        }
+      } else {
+        console.log(yellow(`  skip Legends framing: this run does not measure ${COMPARE_ROUTE}`));
+      }
       if (!options.controlsOnly) {
-        if (passes.some((pass) => pass.routes.includes('/lab'))) {
-          await checkLabCardRows(page, options, failures, controlResults);
-        } else {
-          console.log(yellow('  skip Lab attempt status layout: this run does not measure /lab'));
-        }
-        if (
-          options.routes === null ||
-          options.routes.some((route) => route.split('?')[0] === COMPARE_ROUTE)
-        ) {
-          compareMeasurements = await auditCompareFraming(
-            page,
-            `${options.baseUrl}${COMPARE_ROUTE}`,
-            failures,
-          );
-        } else {
-          console.log(yellow(`  skip Legends framing: this run does not measure ${COMPARE_ROUTE}`));
-        }
         if (passes.some((pass) => pass.routes.some((route) => COACH_FIXTURES.includes(route)))) {
           await checkCoachCorners(page, options.baseUrl, failures);
         } else {
