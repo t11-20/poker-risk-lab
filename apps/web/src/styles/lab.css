@@ -436,6 +436,13 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
 
+/* Where four 14rem tracks fit inside the panel but five do not, five tiles went four and one. */
+@container prl-stage (60.875rem <= width < 75.625rem) {
+  .prl-stage__ev:has(> :nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .prl-stage__ev-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -487,9 +494,11 @@
   }
 }
 
+/* Stretched to its pair's height in two columns, so the hairlines meet; the text stays at the top. */
 .prl-stage__glossary-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--prl-space-2);
   padding-block-end: var(--prl-space-5);
   border-block-end: var(--prl-hairline);

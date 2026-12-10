@@ -16,6 +16,15 @@ const css = (path: string): string => read(path).replace(/\/\*[\s\S]*?\*\//gu, '
 const lab = css('../src/styles/lab.css');
 const legends = css('../src/styles/legends.css');
 const stageSource = read('../src/components/ScenarioStage.tsx');
+const tokens = css('../../../packages/ui/src/styles/tokens.css');
+const components = css('../../../packages/ui/src/styles/components.css');
+
+/** A `--prl-space-*` token in rem, read off the real scale. */
+function space(name: string): number {
+  const value = new RegExp(`--prl-space-${name}:\\s*([\\d.]+)rem;`, 'u').exec(tokens)?.[1];
+  assert.ok(value !== undefined, `no --prl-space-${name}`);
+  return Number(value);
+}
 
 /** The one block of `sheet` whose condition is `condition`, applied, so a missing block fails loudly. */
 function under(sheet: string, condition: string): string {
@@ -96,6 +105,41 @@ describe('the reveal uses the width it gets', () => {
     assert.equal(declarationsOf(withMedia(lab), '.prl-stage__ev-row').get('align-content'), 'start');
   });
 
+  it('sets five tiles three and two exactly where auto-fit would leave one alone under four', () => {
+    const track = Number(
+      /minmax\(min\(100%, ([\d.]+)rem\)/u.exec(
+        declarationsOf(withMedia(lab), '.prl-stage__ev').get('grid-template-columns') ?? '',
+      )?.[1],
+    );
+    const gap = space(
+      /var\(--prl-space-(\d+)\)/u.exec(
+        declarationsOf(withMedia(lab), '.prl-stage__ev').get('gap') ?? '',
+      )?.[1] ?? '',
+    );
+    const pad = space(
+      /var\(--prl-space-(\d+)\)/u.exec(
+        declarationsOf(withMedia(components), '.prl-panel').get('padding') ?? '',
+      )?.[1] ?? '',
+    );
+    // The panel's 1px border each side, in rem.
+    const chrome = 2 * pad + 2 / 16;
+    const fits = (columns: number): number => columns * track + (columns - 1) * gap + chrome;
+    const band = conditionalBlocks(lab).filter((block) =>
+      block.body.includes('.prl-stage__ev:has(> :nth-child(5))'),
+    );
+    assert.equal(band.length, 1, 'one block should even out five tiles');
+    assert.equal(
+      band[0]?.condition,
+      `@container prl-stage (${String(fits(4))}rem <= width < ${String(fits(5))}rem)`,
+    );
+    assert.equal(
+      declarationsOf(withMedia(lab, band[0]?.condition ?? ''), '.prl-stage__ev:has(> :nth-child(5))').get(
+        'grid-template-columns',
+      ),
+      'repeat(3, minmax(0, 1fr))',
+    );
+  });
+
   it('sets the glossary in two columns whose rows keep their hairlines level', () => {
     const glossary = declarationsOf(
       under(lab, '@container prl-stage (min-width: 64rem)'),
@@ -104,6 +148,11 @@ describe('the reveal uses the width it gets', () => {
     assert.equal(glossary.get('grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
     assert.equal(glossary.get('max-width'), 'none');
     assert.equal(glossary.get('align-items'), undefined, 'start would set paired hairlines at two heights');
+    assert.equal(
+      declarationsOf(withMedia(lab), '.prl-stage__glossary-row').get('align-content'),
+      'start',
+      'a stretched row would spread its extra height between the term and its definition',
+    );
   });
 
   it('weights the read-first columns toward the assumptions, which run to the panel’s edge', () => {
@@ -127,6 +176,7 @@ describe('a profile’s sixteen axes', () => {
       '.prl-legend-traits__row:nth-child(8n)',
     );
     assert.equal(last.get('border-block-end'), '0');
+    assert.equal(declarationsOf(withMedia(legends), '.prl-legend-traits__row').get('align-content'), 'start');
   });
 
   it('spaces rows once, by their padding, not by a grid gap on top of it', () => {

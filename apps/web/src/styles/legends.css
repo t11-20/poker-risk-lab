@@ -616,6 +616,8 @@
 .prl-legend-traits__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* Two columns stretch a row to its neighbour's height; the bar stays under its own name. */
+  align-content: start;
   gap: var(--prl-space-3);
   margin: 0;
   padding-block: var(--prl-space-5);
