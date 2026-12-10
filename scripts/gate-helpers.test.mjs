@@ -120,13 +120,12 @@ describe('refuseOccupiedPort', () => {
   });
 });
 
-const KEYBOARD_REFUSAL =
-  '--start drives a server this run started, so it will not score one it did not. Stop it, pass ' +
-  'another --web, --api or --offline-web, or leave out --start to drive that server on purpose.';
-
 describe('refuseOccupiedPort, as each gate words it', () => {
   // A row per refused port: flags that point it at a listener, every earlier port free, and the gate's
   // sentence. `--ready-timeout 1` bounds a run that wrongly starts a server; check-contrast has no such flag.
+  const KEYBOARD_REFUSAL =
+    '--start drives a server this run started, so it will not score one it did not. Stop it, pass ' +
+    'another --web, --api or --offline-web, or leave out --start to drive that server on purpose.';
   const ROWS = [
     {
       script: 'a11y-audit.mjs',
@@ -209,7 +208,8 @@ describe('refuseOccupiedPort, as each gate words it', () => {
 
 describe('keyboard-audit.mjs owns the offline web port only when the run audits it', () => {
   // A `pnpm` that answers as the web app on $PORT, so a run gets past its own web start to the offline one.
-  const BIN = join(SCRATCH, 'fake-pnpm-bin');
+  // Its own directory, because the CI-launch rows write a `pnpm` that exits 3 to theirs.
+  const BIN = join(SCRATCH, 'fake-web-pnpm-bin');
   mkdirSync(BIN, { recursive: true });
   writeFileSync(
     join(BIN, 'pnpm'),
@@ -281,6 +281,15 @@ describe('keyboard-audit.mjs owns the offline web port only when the run audits 
       ['--with-api', '--web', web, '--api', origin, '--offline-web', origin],
       `--api and --offline-web both name port ${new URL(origin).port}`,
     );
+  });
+
+  it('leaves --api on the --offline-web port alone when it does not start the API', async () => {
+    const origin = `http://127.0.0.1:${await freePort()}`;
+    const web = `http://127.0.0.1:${await freePort()}`;
+    const run = await keyboard(['--web', web, '--api', origin, '--offline-web', origin]);
+    assert.ok(run.reachedPages, run.output);
+    assert.equal(run.output.includes('both name port'), false, run.output);
+    assert.equal(run.code, 1, run.output);
   });
 
   it('refuses a --routes that matches nothing before starting anything', async () => {
