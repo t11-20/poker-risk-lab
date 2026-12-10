@@ -212,12 +212,15 @@ function settledNets(view: PlayerView, given: NetBySeat | undefined): NetBySeat 
   return given ?? view.result?.netBySeat ?? {};
 }
 
-/** By position, the name the plates use. Found by chair: the view lists only dealt-in seats. */
-export function toActText(view: Pick<PlayerView, 'toAct' | 'viewerSeat' | 'seats'>, history = false): string {
+/** By the name on the plate, since the plates show no position code. Keyed by chair, as `toAct` is. */
+export function toActText(
+  view: Pick<PlayerView, 'toAct' | 'viewerSeat'>,
+  history = false,
+  names: Readonly<Record<number, string>> = {},
+): string {
   if (view.toAct === null) return '';
   if (view.toAct === view.viewerSeat) return history ? 'You to act' : 'Your turn';
-  const seat = view.seats.find((candidate) => candidate.seat === view.toAct);
-  return seat?.position == null ? `Seat ${String(view.toAct + 1)} to act` : `${seat.position} to act`;
+  return `${names[view.toAct] ?? `Seat ${String(view.toAct + 1)}`} to act`;
 }
 
 function chairOrder(capacity: number, start: number): readonly number[] {
@@ -312,7 +315,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
           <li className="prl-badge">
             {`Blinds ${formatChips(view.config.smallBlind)}/${formatChips(view.config.bigBlind)}`}
           </li>
-          {view.toAct === null ? null : <li className="prl-badge">{toActText(view, history)}</li>}
+          {view.toAct === null ? null : <li className="prl-badge">{toActText(view, history, handNames)}</li>}
           {view.amountToCall > 0 ? (
             <li className={cx('prl-badge', !history && 'prl-badge--caution')}>
               {`${formatUnits(view.amountToCall)} to call`}
