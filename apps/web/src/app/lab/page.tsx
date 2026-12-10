@@ -24,7 +24,7 @@ import {
   optionsFor,
 } from '../../lib/lab-filters.ts';
 import { difficultyLabel, streetLabel, topicLabel } from '../../lib/lab-labels.ts';
-import { listFallsBackToBundle } from '../../lib/lab-scenario-titles.ts';
+import { type FallbackCause, fallbackCause, listFallsBackToBundle } from '../../lib/lab-scenario-titles.ts';
 import { readerCallOptions } from '../../lib/server-session.ts';
 import '../../styles/page.css';
 import '../../styles/lab.css';
@@ -52,6 +52,8 @@ function readSelection(query: Record<string, string | string[] | undefined>): La
 interface LabData {
   readonly response: ScenarioListResponse;
   readonly fromFixture: boolean;
+  /** Why the bundled list is shown, or null when the live one loaded. */
+  readonly cause: FallbackCause | null;
 }
 
 /**
@@ -64,6 +66,7 @@ const loadScenarios = cache(async (): Promise<LabData> => {
     return {
       response: await apiGet<ScenarioListResponse>(API_PATHS.scenarios(), reader),
       fromFixture: false,
+      cause: null,
     };
   } catch (error) {
     // A 404 or auth failure is rethrown, so a wrong path cannot pass the fixture's few scenarios off
@@ -77,6 +80,7 @@ const loadScenarios = cache(async (): Promise<LabData> => {
         scenarios: bundled.scenarios.map((scenario) => ({ ...scenario, attempted: false })),
       },
       fromFixture: true,
+      cause: fallbackCause(error),
     };
   }
 });
@@ -157,7 +161,7 @@ function ScenarioCard({
 export default async function LabIndexPage({ searchParams }: LabIndexProps): Promise<ReactElement> {
   const selection = readSelection(await searchParams);
 
-  const { response, fromFixture } = await loadScenarios();
+  const { response, fromFixture, cause } = await loadScenarios();
   const all = response.scenarios;
   const shown = all.filter((scenario) => matchesSelection(scenario, selection));
   const introCount = all.filter((scenario) => scenario.difficulty === 'intro').length;
@@ -201,6 +205,10 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
           analysis behind each one was worked out by the same maths — but it is a partial copy rather than the
           full set, and it does not know which of them you have attempted, so every card reads as unattempted
           whatever you have actually done.
+          {cause === 'busy'
+            ? ' The service asked for a moment before the next request, so the full list can be ' +
+              'reloaded in about a minute.'
+            : null}
         </p>
       ) : null}
 

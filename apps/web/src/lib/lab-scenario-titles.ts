@@ -10,11 +10,18 @@ import { scenarioFixture } from '../fixtures/scenarios.ts';
 import { API_PATHS, isApiUnavailable, isMissingResource, isRateLimited, type SafeResult } from './api.ts';
 
 /**
- * Whether the Lab index serves its bundled list instead of the error boundary. A 429 counts, because
- * the list is still worth reading while the service says wait; a 404, auth failure or 500 does not.
+ * Whether a Lab page serves its bundled copy instead of the error boundary. A 429 counts, because
+ * the copy is still worth reading while the service says wait; a 404, auth failure or 500 does not.
  */
 export function listFallsBackToBundle(error: unknown): boolean {
   return isApiUnavailable(error) || isRateLimited(error);
+}
+
+/** Why a bundled copy is shown. `busy` is a 429, which can say when to try again; an outage cannot. */
+export type FallbackCause = 'busy' | 'unreachable';
+
+export function fallbackCause(error: unknown): FallbackCause {
+  return isRateLimited(error) ? 'busy' : 'unreachable';
 }
 
 export interface ScenarioTitle {
@@ -48,12 +55,17 @@ export function classifyScenarioId(id: string): ScenarioIdKind {
 export type LoadedScenarioState =
   | { readonly state: 'live' | 'sampled'; readonly title: string; readonly question: string }
   | { readonly state: 'missing' }
-  | { readonly state: 'unavailable' };
+  | { readonly state: 'unavailable'; readonly cause: FallbackCause };
 
 export type ScenarioPageDecision =
   | { readonly body: 'scenario'; readonly title: string; readonly description: string }
   | { readonly body: 'not-found'; readonly title: string; readonly description?: string }
-  | { readonly body: 'unavailable'; readonly title: string; readonly description: string };
+  | {
+      readonly body: 'unavailable';
+      readonly title: string;
+      readonly description: string;
+      readonly cause: FallbackCause;
+    };
 
 /**
  * Which body a scenario link shows, and the title of that page. A loaded scenario is named after
@@ -68,7 +80,7 @@ export function decideScenarioPage(id: string, loaded: LoadedScenarioState): Sce
   const named = bundledScenarioTitle(id);
   if (named === null) return { body: 'not-found', title: 'Scenario not found' };
   if (loaded.state === 'unavailable') {
-    return { body: 'unavailable', title: named.title, description: named.question };
+    return { body: 'unavailable', title: named.title, description: named.question, cause: loaded.cause };
   }
   return { body: 'not-found', title: named.title, description: named.question };
 }
@@ -81,9 +93,14 @@ interface ScenarioCarrier {
 /** What the page's loader returns. `R` is the response the scenario body renders unchanged. */
 export type ScenarioLoad<R extends ScenarioCarrier> =
   | { readonly state: 'live'; readonly response: R }
-  | { readonly state: 'sampled'; readonly response: R; readonly detail: string }
+  | {
+      readonly state: 'sampled';
+      readonly response: R;
+      readonly detail: string;
+      readonly cause: FallbackCause;
+    }
   | { readonly state: 'missing' }
-  | { readonly state: 'unavailable'; readonly detail: string };
+  | { readonly state: 'unavailable'; readonly detail: string; readonly cause: FallbackCause };
 
 /** The document head. Description is absent, not empty, when the page has nothing to describe. */
 export type ScenarioDocument = { readonly title: string; readonly description?: string };
@@ -94,6 +111,8 @@ export type ScenarioPageForResult<R extends ScenarioCarrier> =
       readonly metadata: { readonly title: string; readonly description: string };
       readonly presentation: 'live' | 'sampled';
       readonly response: R;
+      /** Why the bundled copy is shown, or null for a live scenario. */
+      readonly cause: FallbackCause | null;
     }
   | {
       readonly body: 'not-found';
@@ -103,6 +122,7 @@ export type ScenarioPageForResult<R extends ScenarioCarrier> =
       readonly body: 'unavailable';
       readonly metadata: { readonly title: string; readonly description: string };
       readonly detail: string;
+      readonly cause: FallbackCause;
     };
 
 function viewOf<R extends ScenarioCarrier>(loaded: ScenarioLoad<R>): LoadedScenarioState {
@@ -113,6 +133,7 @@ function viewOf<R extends ScenarioCarrier>(loaded: ScenarioLoad<R>): LoadedScena
       question: loaded.response.scenario.question,
     };
   }
+  if (loaded.state === 'unavailable') return { state: 'unavailable', cause: loaded.cause };
   return { state: loaded.state };
 }
 
@@ -134,6 +155,7 @@ function pageFromLoad<R extends ScenarioCarrier>(
       metadata: { title: decision.title, description: decision.description },
       presentation: loaded.state,
       response: loaded.response,
+      cause: loaded.state === 'sampled' ? loaded.cause : null,
     };
   }
   if (decision.body === 'unavailable') {
@@ -144,6 +166,7 @@ function pageFromLoad<R extends ScenarioCarrier>(
       body: 'unavailable',
       metadata: { title: decision.title, description: decision.description },
       detail: loaded.detail,
+      cause: loaded.cause,
     };
   }
   return {
@@ -153,8 +176,8 @@ function pageFromLoad<R extends ScenarioCarrier>(
 }
 
 /**
- * A 404 is missing even when a fixture exists, because the API refused that id. Only an outage
- * may show the injected fixture, and any other failure is rethrown as the same error.
+ * A 404 is missing even when a fixture exists, because the API refused that id. Only an outage or a
+ * 429 may show the injected fixture, and any other failure is rethrown as the same error.
  */
 export function decideScenarioLoad<R extends ScenarioCarrier>(
   id: string,
@@ -164,10 +187,11 @@ export function decideScenarioLoad<R extends ScenarioCarrier>(
   if (result.ok) return { state: 'live', response: result.data };
   const error = result.error;
   if (isMissingResource(error)) return { state: 'missing' };
-  if (!isApiUnavailable(error)) throw error;
+  if (!listFallsBackToBundle(error)) throw error;
+  const cause = fallbackCause(error);
   const fixture = fixtureFor(id);
-  if (fixture !== null) return { state: 'sampled', response: fixture, detail: error.message };
-  return { state: 'unavailable', detail: error.message };
+  if (fixture !== null) return { state: 'sampled', response: fixture, detail: error.message, cause };
+  return { state: 'unavailable', detail: error.message, cause };
 }
 
 /**

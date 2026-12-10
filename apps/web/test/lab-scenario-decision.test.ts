@@ -14,12 +14,14 @@ import { LAB_SCENARIOS } from '../src/fixtures/scenarios.ts';
 import {
   classifyScenarioId,
   decideScenarioPage,
+  type FallbackCause,
   type LoadedScenarioState,
   type ScenarioPageDecision,
   scenarioPageFor,
 } from '../src/lib/lab-scenario-titles.ts';
 
 const STATES = ['live', 'sampled', 'missing', 'unavailable'] as const;
+const CAUSES: readonly FallbackCause[] = ['busy', 'unreachable'];
 type StateName = (typeof STATES)[number];
 type IdClass = 'content' | 'fixture' | 'unknown';
 
@@ -57,10 +59,11 @@ interface Named {
   readonly question: string;
 }
 
-function loadedFor(state: StateName, shown: Named): LoadedScenarioState {
+function loadedFor(state: StateName, shown: Named, cause: FallbackCause): LoadedScenarioState {
   if (state === 'live' || state === 'sampled') {
     return { state, title: shown.title, question: shown.question };
   }
+  if (state === 'unavailable') return { state, cause };
   return { state };
 }
 
@@ -69,6 +72,7 @@ function learnerDecision(
   cell: Cell,
   shown: Named,
   catalogue: { readonly title: string; readonly question: string } | null,
+  cause: FallbackCause = 'unreachable',
 ): ScenarioPageDecision {
   if (cell === 'shown') {
     return { body: 'scenario', title: shown.title, description: shown.question };
@@ -76,7 +80,7 @@ function learnerDecision(
   if (cell === 'absent') return { body: 'not-found', title: NOT_FOUND_TITLE };
   if (catalogue === null) throw new Error(`the learner table asked for a catalogue name on ${shown.id}`);
   if (cell === 'named-unavailable') {
-    return { body: 'unavailable', title: catalogue.title, description: catalogue.question };
+    return { body: 'unavailable', title: catalogue.title, description: catalogue.question, cause };
   }
   return { body: 'not-found', title: catalogue.title, description: catalogue.question };
 }
@@ -148,11 +152,13 @@ describe('decideScenarioPage', () => {
         for (const state of STATES) {
           const cell = CELL[kind][state];
           seen.add(`${kind}:${state}`);
-          assert.deepEqual(
-            decideScenarioPage(scenario.id, loadedFor(state, shown)),
-            learnerDecision(cell, shown, named),
-            `${kind} ${state} ${JSON.stringify(scenario.id)}`,
-          );
+          for (const cause of CAUSES) {
+            assert.deepEqual(
+              decideScenarioPage(scenario.id, loadedFor(state, shown, cause)),
+              learnerDecision(cell, shown, named, cause),
+              `${kind} ${state} ${cause} ${JSON.stringify(scenario.id)}`,
+            );
+          }
           cells += 1;
         }
       }
@@ -236,11 +242,12 @@ describe('scenarioPageFor', () => {
           calls += 1;
           assert.equal(asked, scenario.id, `${kind} ${state}`);
           if (state === 'live') return { state: 'live' as const, response };
-          if (state === 'sampled') return { state: 'sampled' as const, response, detail };
+          if (state === 'sampled')
+            return { state: 'sampled' as const, response, detail, cause: 'busy' as const };
           if (state === 'missing') return { state: 'missing' as const };
-          return { state: 'unavailable' as const, detail };
+          return { state: 'unavailable' as const, detail, cause: 'busy' as const };
         });
-        const expected = learnerDecision(CELL[kind][state], shown, named);
+        const expected = learnerDecision(CELL[kind][state], shown, named, 'busy');
         const label = `${kind} ${state} ${JSON.stringify(scenario.id)}`;
         assert.equal(calls, 1, label);
         assertPage(result, expected, label);
@@ -249,11 +256,17 @@ describe('scenarioPageFor', () => {
           if (result.body !== 'scenario') throw new Error(label);
           assert.equal(result.presentation, state, label);
           assert.equal(result.response, response, label);
+          assert.equal(
+            result.cause,
+            state === 'sampled' ? 'busy' : null,
+            `${label}: the cause reaches the note`,
+          );
         }
         if (expected.body === 'unavailable') {
           assert.equal(result.body, 'unavailable', label);
           if (result.body !== 'unavailable') throw new Error(label);
           assert.equal(result.detail, detail, label);
+          assert.equal(result.cause, 'busy', `${label}: the cause reaches the screen`);
         }
         cells += 1;
       }
@@ -265,9 +278,11 @@ describe('scenarioPageFor', () => {
       const result = await scenarioPageFor(unknownId, () => {
         calls += 1;
         if (state === 'live') return { state: 'live' as const, response };
-        if (state === 'sampled') return { state: 'sampled' as const, response, detail: 'offline' };
+        if (state === 'sampled') {
+          return { state: 'sampled' as const, response, detail: 'offline', cause: 'unreachable' as const };
+        }
         if (state === 'missing') return { state: 'missing' as const };
-        return { state: 'unavailable' as const, detail: 'offline' };
+        return { state: 'unavailable' as const, detail: 'offline', cause: 'unreachable' as const };
       });
       const label = `unknown ${state}`;
       assert.equal(calls, 0, `${label}: an id this build cannot name is not fetched`);
