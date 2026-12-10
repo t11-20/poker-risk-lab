@@ -95,6 +95,21 @@ describe('a recorded table', () => {
   });
 });
 
+describe('a long name in the header', () => {
+  it('wraps inside the column instead of running past it (REGRESSION)', () => {
+    const components = withoutAtRules(
+      readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8').replace(
+        /\/\*[\s\S]*?\*\//gu,
+        '',
+      ),
+    );
+    const badge = declarationsOf(components, '.prl-table__meta > .prl-badge');
+    assert.equal(badge.get('white-space'), 'normal');
+    assert.equal(badge.get('max-inline-size'), '100%');
+    assert.equal(badge.get('border-radius'), 'calc(var(--prl-space-7) / 2)');
+  });
+});
+
 describe('the rim of a past turn', () => {
   const sheet = (path: string): string =>
     withoutAtRules(readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, ''));

@@ -1825,6 +1825,14 @@ p.prl-seat__status {
   margin-block-end: 0;
 }
 
+/* "Disciplined Specialist to act" at 200% text was 4px wider than a 390px column. The radius is the
+   chip's, so a wrapped badge keeps its glyphs off the curve. */
+.prl-table__meta > .prl-badge {
+  max-inline-size: 100%;
+  border-radius: calc(var(--prl-space-7) / 2);
+  white-space: normal;
+}
+
 /** Ink, weight and an underline, plus `aria-current`. The underline survives forced colors. */
 .prl-table__spine {
   display: flex;
