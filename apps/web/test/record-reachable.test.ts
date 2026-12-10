@@ -53,8 +53,10 @@ describe('the reader’s record is in the navigation', () => {
       assert.ok(five >= 0, `${path} no longer renders the five; this assertion needs updating`);
       assert.ok(record > five, `${path} does not link RECORD_DESTINATION after the five`);
       assert.match(source, /\{RECORD_DESTINATION\.label\}/u);
-      // The slot holds no suit and is there for alignment.
-      assert.match(source, /<SuitMark area=\{null\}/u);
+      // The sheet's blank slot keeps its index column. In the footer and the 404 the slot indented the
+      // record under Review, so there it starts at the list's edge (checks-footer-r6.test.ts).
+      if (path === 'components/MobileNav.tsx') assert.match(source, /<SuitMark area=\{null\}/u);
+      else assert.doesNotMatch(source, /<SuitMark area=\{null\}/u);
     });
   }
 });

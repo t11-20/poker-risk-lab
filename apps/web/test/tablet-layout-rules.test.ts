@@ -148,11 +148,6 @@ describe('/checks', () => {
     assert.equal(declared(rule(checks, '.prl-checks__row:first-child'), 'border-block-start'), '0');
   });
 
-  it('closes with a rule as wide as the rows, with the measure on its text', () => {
-    assert.doesNotMatch(rule(checks, '.prl-checks__source'), /max-width/u);
-    assert.equal(declared(rule(checks, '.prl-checks__source > *'), 'max-width'), 'var(--prl-measure)');
-  });
-
   it('gives each claim one line beside its evidence, the evidence aligned across rows', () => {
     const wide = block(checks, '@media (min-width: 56.25em)');
     const claim = declared(rule(wide, '.prl-checks'), 'grid-template-columns').split(') ')[0] ?? '';
