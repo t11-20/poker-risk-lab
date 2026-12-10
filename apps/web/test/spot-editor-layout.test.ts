@@ -50,6 +50,27 @@ describe('spot editor field grids', () => {
     assert.match(css, /\.prl-spot-editor__result-title \{[^}]*font-size: var\(--prl-type-heading\);/u);
   });
 
+  it('draws an out-of-date analysis dashed, in secondary ink, without the "works it out again" note', () => {
+    assert.match(editor, /data-tour="result"\s+data-state=\{state\.kind\}/u);
+    assert.match(
+      editor,
+      /\{state\.kind === 'idle' \? null : \(\s*<span className="prl-spot-editor__status-note">/u,
+    );
+    assert.match(
+      css,
+      /\.prl-spot-editor__result\[data-state="idle"\] \.prl-coach \{\s*border-style: dashed;/u,
+    );
+    const dimmed = /\.prl-spot-editor__result\[data-state="idle"\]\s*:is\(([^)]*)\) \{\s*([^}]*)\}/u.exec(
+      css,
+    );
+    const [, selectors = '', body = ''] = dimmed ?? [];
+    assert.ok(dimmed, 'no dimming rule for the out-of-date analysis');
+    for (const part of ['value', 'unit', 'delta'])
+      assert.match(selectors, new RegExp(`\\.prl-metric__${part}\\b`, 'u'));
+    assert.match(selectors, /\.prl-suggestion__action\b/u);
+    assert.match(body, /color: var\(--prl-text-secondary\);/u);
+  });
+
   /* At 390px the Cards panel's 20px padding left the picker 316px, under the 320px seven-across deck. */
   it('pads the Cards panel 16px on a phone, so a 390px picker is wide enough to fold (REGRESSION)', () => {
     const phone = /@media \(width < 37\.5em\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
