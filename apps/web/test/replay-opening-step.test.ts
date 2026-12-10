@@ -110,9 +110,11 @@ describe('the components use them', () => {
     );
   });
 
-  it('DecisionTimeline moves focus only, with no scroll of its own after it', () => {
-    // An instant scroll read before the smooth focus scroll ran put a marker under the sticky transport.
-    assert.doesNotMatch(timeline, /scrollIntoView|getBoundingClientRect/u);
+  it('limits explicit timeline scrolling to the rail', () => {
+    // Scrolling the page on each arrow can hide the table under the site header.
+    assert.doesNotMatch(timeline, /scrollIntoView|window\.scroll/u);
+    assert.match(timeline, /button\.focus\(\{ preventScroll: besideTable \}\)/u);
+    assert.match(timeline, /timeline\.scrollTop/u);
   });
 
   it('DecisionTimeline renders the actor beside the action (REGRESSION)', () => {

@@ -100,16 +100,30 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
   const { markers, streets, activeIndex, onSelect, instructionsId, className } = props;
   // Keyed by step index, which need not equal array position once a marker is filtered out.
   const buttons = useRef(new Map<number, HTMLButtonElement>());
+  const timelineRef = useRef<HTMLFieldSetElement>(null);
   const focusIndex = useRef<number | null>(null);
   const total = markers.length;
 
   useLayoutEffect(() => {
-    if (focusIndex.current !== activeIndex) return;
-    focusIndex.current = null;
     const button = buttons.current.get(activeIndex);
-    if (button === undefined) return;
-    // The table above the timeline can change height when the new step renders.
-    button.focus();
+    const timeline = timelineRef.current;
+    if (button === undefined || timeline === null) return;
+    const style = getComputedStyle(timeline);
+    const besideTable = style.maxBlockSize !== 'none';
+
+    if (focusIndex.current === activeIndex) {
+      focusIndex.current = null;
+      button.focus({ preventScroll: besideTable });
+    }
+    if (!besideTable) return;
+
+    // Keep arrows inside the rail so moving focus never scrolls the table away.
+    const padding = Number.parseFloat(style.scrollPaddingBlockStart);
+    const top = timeline.getBoundingClientRect().top + timeline.clientTop + padding;
+    const bottom = top + timeline.clientHeight - 2 * padding;
+    const marker = button.getBoundingClientRect();
+    if (marker.top < top) timeline.scrollTop += marker.top - top;
+    else if (marker.bottom > bottom) timeline.scrollTop += marker.bottom - bottom;
   }, [activeIndex]);
 
   const register = (index: number, node: HTMLButtonElement | null): void => {
@@ -157,6 +171,7 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
     // A native `<fieldset>` named by `<legend>`, because the markers are form controls.
     <fieldset
       className={['prl-timeline', className].filter((part) => part !== undefined).join(' ')}
+      ref={timelineRef}
       aria-describedby={instructionsId}
       onKeyDown={onKeyDown}
     >

@@ -1651,6 +1651,59 @@ async function auditReplayTimeline(page) {
     const label = `${route} at 360x640: arrow keys keep all ${count} markers in view`;
     if (count > 1 && clipped.length === 0) ok(label);
     else bad(label, `clipped or unfocused steps: ${clipped.join(', ')}`);
+
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 720],
+      [834, 1112],
+    ]) {
+      await page.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      await page.goto(`${WEB_ORIGIN}${route}`);
+      const workspace = () =>
+        page.evaluate(`(() => {
+          const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+          const header = rect('.prl-shell__header');
+          const rail = rect('.prl-timeline');
+          const hero = rect('.prl-seat--self');
+          const acting = rect('.prl-seat--to-act');
+          const transport = rect('.prl-replay__transport');
+          const step = rect('${marker}');
+          const visible = (box) => box && box.top >= header.bottom - 1 && box.bottom <= innerHeight + 1;
+          return {
+            fits: visible(hero) && (!acting || visible(acting)) && visible(transport) &&
+              visible(step) && step.top >= rail.top && step.bottom <= rail.bottom,
+            y: scrollY,
+            heroBottom: Math.round(hero?.bottom ?? -1),
+          };
+        })()`);
+      const opening = await workspace();
+      await page.evaluate(`document.querySelector('${marker}').focus()`);
+      await page.press('Home');
+      const start = await active();
+      const broken = [];
+      if (!opening.fits) broken.push(`opening seat bottom ${opening.heroBottom}`);
+      for (let i = 0; i < count; i += 1) {
+        const selected = await active();
+        const view = await workspace();
+        if (!view.fits || !selected.focused || view.y !== start.scroll) {
+          broken.push(`step ${i + 1} (seat bottom ${view.heroBottom}, scrollY ${view.y})`);
+        }
+        if (i + 1 < count) {
+          await page.press('ArrowRight');
+          if ((await active()).selected === selected.selected) {
+            throw new Error(`ArrowRight did not advance past step ${i + 1} at ${width}x${height}`);
+          }
+        }
+      }
+      const layout = `${route} at ${width}x${height}: table and timeline in view on all ${count} steps`;
+      if (broken.length === 0) ok(layout);
+      else bad(layout, broken.join(', '));
+    }
   } finally {
     await page.send('Emulation.clearDeviceMetricsOverride');
   }

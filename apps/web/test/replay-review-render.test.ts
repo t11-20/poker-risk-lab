@@ -14,6 +14,22 @@ const { HandReplay: Replay } = await importPage<{
 const render = (initialStepIndex: number, steps = replay): string =>
   markup(createElement(Replay, { review, replay: steps, initialStepIndex }));
 
+it('places the replay disclosures after the timeline and explains what the figures and cards mean', () => {
+  const html = render(0, { ...replay, forcedBetsApproximate: true });
+  const timeline = html.indexOf('</fieldset>');
+  assert.ok(timeline >= 0);
+  const notes = html.slice(timeline);
+  assert.match(notes, /more than one winner/u);
+  assert.match(notes, /does not list the blinds as separate actions/u);
+  assert.match(notes, /cannot tell exactly which winner paid which blind/u);
+  assert.match(notes, /accurate to within how the pot was split/u);
+  assert.match(notes, /pot is the exact amount the server recorded/u);
+  assert.match(notes, /showed their cards at the end of this hand/u);
+  assert.match(notes, /visible from the first step/u);
+  assert.match(notes, /analysis does not use them/u);
+  assert.match(notes, /same stated range for each opponent/u);
+});
+
 it('labels the exceptional viewer step without unexplained symbols on ordinary markers', () => {
   const steps = replay.steps.map((step) => (step.index === 0 ? { ...step, analysis: null } : step));
   const html = render(0, { ...replay, steps });
