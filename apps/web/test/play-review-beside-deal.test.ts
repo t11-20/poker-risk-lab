@@ -20,7 +20,7 @@ const { TableStage } = await importPage<{
     reviewHref?: string;
     summary?: readonly string[];
     idleAction?: ReactNode;
-    dealNext?: { onDeal: () => void; disabled: boolean };
+    dealNext?: { onDeal: () => void };
   }) => ReactElement;
 }>('../src/components/TableStage.tsx');
 
@@ -47,7 +47,7 @@ const finished = (extra: Record<string, unknown>): string =>
   );
 
 it('puts "Review this hand" before Deal in the band once the hand is complete', () => {
-  const html = finished({ reviewHref: REVIEW, dealNext: { onDeal: () => undefined, disabled: false } });
+  const html = finished({ reviewHref: REVIEW, dealNext: { onDeal: () => undefined } });
   const action = idleAction(html);
   assert.ok(action.startsWith(`<div class="prl-btn-row">${reviewButton}<button`), action);
   assert.match(action, /<button[^>]*>Deal the next hand<\/button>/u);
@@ -76,6 +76,17 @@ it('puts the settled board and pot before the next action in the narrow-column g
   assert.equal(context.match(/prl-card--highlighted/gu)?.length, 5);
 });
 
+it('pays out only the contested pot when an all-in is called for less', () => {
+  const { state } = deal({ stacks: [300, 100] });
+  const view = redactFor(play(state, [raise(0, 300), call(1)]), { viewerSeat: 0 });
+  const contested = (view.result?.pots ?? [])
+    .filter(({ eligibleSeats }) => eligibleSeats.length > 1)
+    .reduce((sum, { amount }) => sum + amount, 0);
+  assert.ok(contested > 0 && contested < view.potTotal, 'no bet went back uncalled: not the case');
+  const html = finished({ view, seatNames: { 1: 'Opponent' } });
+  assert.match(html, new RegExp(`Pot paid out</span> <strong>${String(contested)}</strong>`, 'u'));
+});
+
 it('offers the review beside a seat offer too, for a reader who stood up', () => {
   const seat = createElement('button', { type: 'button' }, 'Take seat 3');
   const action = idleAction(finished({ reviewHref: REVIEW, idleAction: seat }));
@@ -83,8 +94,18 @@ it('offers the review beside a seat offer too, for a reader who stood up', () =>
 });
 
 it('offers Deal alone where there is no review to open', () => {
-  const action = idleAction(finished({ dealNext: { onDeal: () => undefined, disabled: false } }));
+  const action = idleAction(finished({ dealNext: { onDeal: () => undefined } }));
   assert.match(action, /^<button[^>]*>Deal the next hand<\/button>$/u);
+});
+
+it('leaves the street line and the stack readout to the running hand, not its result', () => {
+  const view = redactFor(play(deal({ stacks: [100, 100] }).state, [raise(0, 20)]), { viewerSeat: 1 });
+  const running = markup(createElement(TableStage, { status: 'ready', view, report: null }));
+  const html = finished({ view, dealNext: { onDeal: () => undefined } });
+  for (const block of ['class="prl-play__street"', 'class="prl-play__hud"']) {
+    assert.ok(running.includes(block), `the running hand has no ${block}`);
+    assert.ok(!html.includes(block), `the finished hand still draws ${block}`);
+  }
 });
 
 it('offers no review while the hand is still running', () => {
@@ -100,7 +121,7 @@ it('offers no review while the hand is still running', () => {
 });
 
 it('leaves the result card its sentence, without a second link to the same review', () => {
-  const html = finished({ reviewHref: REVIEW, dealNext: { onDeal: () => undefined, disabled: false } });
+  const html = finished({ reviewHref: REVIEW, dealNext: { onDeal: () => undefined } });
   const result = card(html);
   assert.match(result, /is where the useful feedback is\./u);
   assert.ok(!result.includes(`href="${REVIEW}"`), result);

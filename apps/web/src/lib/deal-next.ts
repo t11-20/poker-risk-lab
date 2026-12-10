@@ -14,7 +14,6 @@ export interface DealNextInput {
 /**
  * Without units, the reset notice gives the reader their next step.
  */
-export function dealNextState(input: DealNextInput): { readonly disabled: false } | null {
-  if (!input.live || input.dealingIn || !input.seated || !input.betweenHands || input.outOfUnits) return null;
-  return { disabled: false };
+export function canDealNext(input: DealNextInput): boolean {
+  return input.live && !input.dealingIn && input.seated && input.betweenHands && !input.outOfUnits;
 }

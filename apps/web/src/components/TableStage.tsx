@@ -107,9 +107,9 @@ interface TableStagePropsBase {
   readonly decisionRef?: RefObject<HTMLDivElement | null>;
   /** A standing notice for the band, such as out of units. Not announced. */
   readonly decisionNotice?: ReactNode;
-  /** Available in the band between hands. */
+  /** Available in the band between hands. Without `onDeal` it is the fixture's, with no table to deal at. */
   readonly dealNext?:
-    | { readonly onDeal: () => void; readonly disabled: boolean }
+    | { readonly onDeal: () => void }
     | { readonly onDeal?: undefined; readonly disabled: true }
     | undefined;
   readonly idleAction?: ReactNode;
@@ -520,7 +520,7 @@ function DecisionControls({
     dealOffer === undefined ? (
       idleAction
     ) : (
-      <Button variant="primary" onClick={dealOffer.onDeal} disabled={dealOffer.disabled}>
+      <Button variant="primary" onClick={dealOffer.onDeal} disabled={dealOffer.onDeal === undefined}>
         Deal the next hand
       </Button>
     );
@@ -566,7 +566,7 @@ function DecisionControls({
   );
 }
 
-/** The last block in the table column. Never pinned, see the module comment. */
+/** Never pinned, see the module comment. */
 function DecisionBand(props: DecisionBandProps): ReactElement {
   const { status, view, turn, seatNames, submission, turnAnnouncement, isLive, onAct } = props;
   const { decisionRef, dealNext } = props;

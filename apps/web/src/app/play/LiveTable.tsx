@@ -24,7 +24,7 @@ import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach-body.ts';
-import { dealNextState } from '@/lib/deal-next.ts';
+import { canDealNext } from '@/lib/deal-next.ts';
 import {
   anchorAfterFollow,
   inFlowFollowDelta,
@@ -263,8 +263,8 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
   ].join('/');
 }
 
-function dealNextOf(live: LiveTableModel): ReturnType<typeof dealNextState> {
-  return dealNextState({
+function dealNextOf(live: LiveTableModel): boolean {
+  return canDealNext({
     live: live.status === 'live' && live.table.revision > 0,
     dealingIn: live.dealingIn,
     seated: live.table.seat !== null,
@@ -307,7 +307,7 @@ export function ConnectionControls({
   const { phase, closed, table } = live;
   const isLive = live.status === 'live';
   const seated = table.seat !== null;
-  const canDealFirst = table.view === null && dealNextOf(live) !== null;
+  const canDealFirst = table.view === null && dealNextOf(live);
 
   const signature = controlsSignature(live);
   const controlsChanged = useChangeWatch(signature);
@@ -907,14 +907,12 @@ function useFollowTheTable(
     }
     if (typingElsewhere(element)) return;
     const edge = holding ? 'held' : watchEdge.endsWith(':true') ? 'complete' : dealt ? 'dealt' : 'decided';
-    const away =
-      edge !== 'dealt' &&
-      readerScrolledAway({
-        anchor: anchor.current,
-        scrollY: window.scrollY,
-        maxScroll: maxScroll(),
-        viewHeight: window.innerHeight,
-      });
+    const away = readerScrolledAway({
+      anchor: anchor.current,
+      scrollY: window.scrollY,
+      maxScroll: maxScroll(),
+      viewHeight: window.innerHeight,
+    });
     const by = watchScroll(element, edge, away);
     if (by !== 0) scrollFollowing(anchor, by, reduced);
   }, [watchEdge, band, reduced]);
@@ -954,11 +952,10 @@ export function LiveTable({
   const live = useLiveTable(legendMatch === undefined ? {} : { legendMatch });
   const { table } = live;
   const status = stageStatusOf(live);
-  const tableWaiting = status === 'idle' && live.waitingTable;
+  const idle = idleCopyFor(live, status);
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
 
-  const deal = dealNextOf(live);
   const decisionRef = useRef<HTMLDivElement | null>(null);
   const follow = useFollowTheTable(live, decisionRef);
   const act = (action: TableAction): void => {
@@ -983,10 +980,10 @@ export function LiveTable({
         autoActed={table.autoActed}
         decisionRef={decisionRef}
         {...(table.betweenHands && live.outOfUnits ? { decisionNotice: <OutOfUnitsAtTheTable /> } : {})}
-        {...(deal === null ? {} : { dealNext: { onDeal: live.deal, disabled: deal.disabled } })}
+        {...(dealNextOf(live) ? { dealNext: { onDeal: live.deal } } : {})}
         idleAction={status === 'complete' ? takeSeatOffer(live) : undefined}
-        idleMessage={tableWaiting ? 'Press “Deal me in” to sit back down.' : idleMessageFor(live, status)}
-        {...(tableWaiting ? { idleTitle: 'Your table is waiting' } : {})}
+        idleMessage={idle.message}
+        {...(idle.title === undefined ? {} : { idleTitle: idle.title })}
         {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
         {...(status === 'complete' ? { reviewHref: reviewHrefFor(table.view) } : {})}
         {...(highlighted.length === 0
@@ -1030,4 +1027,15 @@ export function undealtMessage(live: UndealtInput): string {
 
 export function idleMessageFor(live: UndealtInput, status: TableStageStatus): string {
   return status === 'undealt' ? undealtMessage(live) : IDLE_TABLE_MESSAGE;
+}
+
+/** A fresh tab that found the reader's own table says so, instead of greeting a first visit. */
+export function idleCopyFor(
+  live: UndealtInput & Pick<LiveTableModel, 'waitingTable'>,
+  status: TableStageStatus,
+): { readonly message: string; readonly title?: string } {
+  if (status === 'idle' && live.waitingTable) {
+    return { message: 'Press “Deal me in” to sit back down.', title: 'Your table is waiting' };
+  }
+  return { message: idleMessageFor(live, status) };
 }

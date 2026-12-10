@@ -90,6 +90,10 @@ const liveModule = await importPage<{
   ) => TableStageStatusShape;
   hintSentence?: (live: HintInput) => string;
   idleMessageFor?: (live: UndealtInput, status: string) => string;
+  idleCopyFor?: (
+    live: UndealtInput & { waitingTable: boolean },
+    status: string,
+  ) => { message: string; title?: string };
   undealtMessage?: (live: UndealtInput) => string;
   ConnectionControls?: (props: { live: LiveTableModel; fallbackRef: { current: null } }) => ReactElement;
 }>(livePath).finally(() => modelHook.deregister());
@@ -401,9 +405,28 @@ describe('the undealt felt follows the state of the connection and the deal-in f
     const seated = undealtInput({ seat: 0 });
     assert.equal(idleMessageFor(seated, 'undealt'), 'Deal a hand when ready.');
     assert.equal(idleMessageFor(seated, 'idle'), 'Nothing has been dealt yet.');
-    const source = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
-    assert.match(source, /const tableWaiting = status === 'idle' && live\.waitingTable;/u);
-    assert.match(source, /: idleMessageFor\(live, status\)\}/u);
+  });
+
+  it('says the reader’s own table is waiting, on a fresh tab’s felt only', () => {
+    const { idleCopyFor } = liveModule;
+    assert.ok(idleCopyFor);
+    const waiting = { ...undealtInput({ seat: 0 }), waitingTable: true };
+    assert.deepEqual(idleCopyFor(waiting, 'idle'), {
+      message: 'Press “Deal me in” to sit back down.',
+      title: 'Your table is waiting',
+    });
+    assert.deepEqual(idleCopyFor({ ...waiting, waitingTable: false }, 'idle'), {
+      message: 'Nothing has been dealt yet.',
+    });
+    assert.deepEqual(idleCopyFor(waiting, 'undealt'), { message: 'Deal a hand when ready.' });
+  });
+
+  it('draws the waiting table’s title and sentence on the felt', () => {
+    seedModel(liveModel(EMPTY_TABLE_STATE, { phase: 'idle', status: null, waitingTable: true }));
+    const html = markup(createElement(liveModule.LiveTable));
+    assert.match(html, /prl-play__idle-title">Your table is waiting</u);
+    assert.match(html, /Press “Deal me in” to sit back down\./u);
+    assert.doesNotMatch(html, /No table yet/u);
   });
 
   it('maps every live table state to the stage roster props behaviourally', () => {
@@ -469,6 +492,12 @@ describe('the connection hint and controls wait for the first snapshot', () => {
     assert.equal(hintSentence(hintInput({ dealingIn: true, seat: 1 })), 'Dealing a hand.');
   });
 
+  it('leaves out of units between hands to the band’s one notice', () => {
+    const { hintSentence } = liveModule;
+    assert.ok(hintSentence);
+    assert.equal(hintSentence(hintInput({ seat: 0, outOfUnits: true })), '');
+  });
+
   it('draws neither the seat nor deal control between welcome and the first state frame', () => {
     const { ConnectionControls } = liveModule;
     assert.ok(ConnectionControls);
@@ -484,6 +513,21 @@ describe('the connection hint and controls wait for the first snapshot', () => {
     assert.doesNotMatch(seatedWelcome, /Deal a hand/u);
     const seatedSnapshot = render(tableAtSnapshot(0, 1));
     assert.match(seatedSnapshot, /Deal a hand/u);
+  });
+
+  it('leaves every deal after the first to the band (REGRESSION)', () => {
+    const { ConnectionControls } = liveModule;
+    assert.ok(ConnectionControls);
+    const finished = { ...tableAtSnapshot(0, 1), view: COMPLETED_HAND_VIEW };
+    const panel = markup(
+      createElement(ConnectionControls, { live: liveModel(finished), fallbackRef: { current: null } }),
+    );
+    assert.doesNotMatch(panel, />Deal a hand</u, 'the panel offers the next deal beside the band’s');
+    assert.match(panel, />Stand up</u, 'the panel is drawn for a seated reader between hands');
+
+    seedModel(liveModel(finished));
+    const page = markup(createElement(liveModule.LiveTable));
+    assert.deepEqual(page.match(/>Deal (?:a|the next) hand</gu), ['>Deal the next hand<']);
   });
 });
 

@@ -171,6 +171,7 @@ export interface WatchGeometry {
   readonly tableBottom: number;
   readonly viewTop: number;
   readonly viewBottom: number;
+  /** Not at a deal: a new hand is the reader's to play wherever they were looking. */
   readonly readerAway?: boolean;
   readonly showdown?: { readonly top: number; readonly centreTop: number };
   /**
@@ -184,7 +185,7 @@ export interface WatchGeometry {
 /** Pixels to scroll by (negative is up the page), or 0 to leave the page where it is. */
 export function watchDelta(geometry: WatchGeometry): number {
   const { bandTop, bandBottom, tableBottom, viewTop, viewBottom, edge, readerAway, showdown } = geometry;
-  if (edge === 'held' || readerAway === true) return 0;
+  if (edge === 'held' || (readerAway === true && edge !== 'dealt')) return 0;
   if (edge === 'complete' && showdown !== undefined) {
     if (tableBottom > viewBottom && bandTop > viewBottom) return 0;
     const keepReveals = showdown.top - viewTop;

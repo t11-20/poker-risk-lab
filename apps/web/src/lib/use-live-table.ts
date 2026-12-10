@@ -35,14 +35,13 @@ import {
   ensureSession,
   FRIENDS_TABLE_REQUEST,
   firstFreeSeat,
-  hasWaitingTable,
   isRunningMatch,
   joinRoomByInviteCode,
   type LegendMatch,
   listRooms,
   normaliseInviteCode,
   READER_SEAT,
-  resumeRememberedTable,
+  tableOnPageLoad,
 } from './table-rooms.ts';
 import {
   type CloseMeaning,
@@ -1066,30 +1065,28 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
    */
   useEffect(() => {
     const remembered = rememberedRoom();
-    if (remembered === null && legendMatch !== undefined) return;
     const controller = new AbortController();
     setupRef.current = controller;
     setResuming(remembered !== null);
     void (async (): Promise<void> => {
       try {
-        if (remembered === null) {
-          const waiting = await hasWaitingTable(controller.signal);
-          if (!controller.signal.aborted) setWaitingTable(waiting);
+        const loaded = await tableOnPageLoad(remembered, controller.signal, legendMatch);
+        if (controller.signal.aborted || loaded === null) return;
+        if (loaded.kind === 'waiting') {
+          setWaitingTable(true);
           return;
         }
-        const resumed = await resumeRememberedTable(remembered, controller.signal, undefined, legendMatch);
-        if (controller.signal.aborted) return;
-        if (resumed === null) {
+        if (loaded.kind === 'gone') {
           // The remembered table is unreachable now. Forget it so the next press does not aim at it. Not
           // on a Legends page, where it may be the bot table that `/play` should still resume.
           if (legendMatch === undefined) rememberRoom(null);
           return;
         }
-        setDisplayName(resumed.session.user.displayName);
+        setDisplayName(loaded.session.user.displayName);
         dispatch({ kind: 'reset' });
         setInviteCode(null);
         setJoin({ state: 'idle' });
-        setRoomId(resumed.room.id);
+        setRoomId(loaded.room.id);
         setPhase('ready');
       } catch {
         // A failed reconnect leaves the first-visit page, and "Deal me in" retries with its own errors.

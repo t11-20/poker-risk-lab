@@ -1,8 +1,9 @@
 /**
  * Coming back to `/play` puts the reader back at the table they were at, and never makes one. The
- * page-load reconnect runs without a press, so the guards are what it must NOT do: no request on a
- * first visit, no guest minted, no room created, no other room chosen. The hook's wiring and the
- * panel's sentence are read from source, because there is no renderer here (ADR 0008).
+ * page-load check runs without a press, so the guards are what it must NOT do: no write, no guest
+ * minted, no room created, no other room chosen, and on a first visit only the reads that can say a
+ * table is waiting. The hook's wiring and the panel's sentence are read from source, because there is
+ * no renderer here (ADR 0008).
  */
 
 import assert from 'node:assert/strict';
@@ -16,6 +17,7 @@ import {
   resumableRoom,
   resumeRememberedTable,
   type TableSession,
+  tableOnPageLoad,
 } from '../src/lib/table-rooms.ts';
 
 const READER = 'usr_reader';
@@ -97,6 +99,39 @@ describe('the waiting table in a fresh tab', () => {
   });
 });
 
+describe('what a page load asks before any press', () => {
+  const MATCH = { profileId: 'phil', difficulty: 'educational' } as const;
+
+  it('says a fresh /play tab’s table is waiting, from reads alone', async () => {
+    const { calls, dependencies } = network(SESSION, [room('mine')]);
+    assert.deepEqual(await tableOnPageLoad(null, signal, undefined, dependencies), { kind: 'waiting' });
+    assert.deepEqual(calls, ['readSession', 'listRooms']);
+  });
+
+  it('greets a first visit as one, after a single session read', async () => {
+    const { calls, dependencies } = network(null, [room('mine')]);
+    assert.equal(await tableOnPageLoad(null, signal, undefined, dependencies), null);
+    assert.deepEqual(calls, ['readSession']);
+  });
+
+  it('asks nothing on a fresh Legends tab, whose "Deal me in" is not the bot table', async () => {
+    const { calls, dependencies } = network(SESSION, [room('mine')]);
+    assert.equal(await tableOnPageLoad(null, signal, MATCH, dependencies), null);
+    assert.deepEqual(calls, []);
+  });
+
+  it('resumes the remembered room, and says when it has gone', async () => {
+    const listed = network(SESSION, [room('room_mine')]);
+    const resumed = await tableOnPageLoad('room_mine', signal, undefined, listed.dependencies);
+    assert.ok(resumed?.kind === 'resumed');
+    assert.equal(resumed.room.id, 'room_mine');
+    const gone = network(SESSION, [room('room_spare')]);
+    assert.deepEqual(await tableOnPageLoad('room_mine', signal, undefined, gone.dependencies), {
+      kind: 'gone',
+    });
+  });
+});
+
 describe('the table a returning reader is put back at', () => {
   it('is the room the tab remembers, while the server still lists it (REGRESSION)', async () => {
     const { calls, dependencies } = network(SESSION, [room('room_other'), room('room_mine')]);
@@ -114,10 +149,10 @@ describe('the table a returning reader is put back at', () => {
     assert.equal(resumableRoom([joined], 'room_friend')?.id, 'room_friend');
   });
 
-  it('asks the network nothing on a first visit, when the tab remembers no room', async () => {
+  it('resumes nothing when the tab remembers no room', async () => {
     const { calls, dependencies } = network(SESSION, [room('room_mine')]);
     assert.equal(await resumeRememberedTable(null, signal, dependencies), null);
-    assert.deepEqual(calls, [], 'a first visit made no request before the reader pressed anything');
+    assert.deepEqual(calls, [], 'a tab with no room asked to resume one');
   });
 
   it('stops at a missing session rather than minting one', async () => {
@@ -176,8 +211,8 @@ describe('the page that does the reconnecting', () => {
   const panel = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
 
   const effect = (() => {
-    const start = hook.indexOf('resumeRememberedTable(remembered');
-    assert.ok(start > 0, 'useLiveTable no longer reconnects on load through resumeRememberedTable');
+    const start = hook.indexOf('tableOnPageLoad(remembered');
+    assert.ok(start > 0, 'useLiveTable no longer reconnects on load through tableOnPageLoad');
     const open = hook.lastIndexOf('useEffect(', start);
     const close = hook.indexOf('}, [legendMatch]);', start);
     assert.ok(open > 0 && close > start, 'the reconnect effect has moved; this assertion needs updating');
@@ -191,14 +226,26 @@ describe('the page that does the reconnecting', () => {
     assert.ok(!/setDealIn\(/u.test(effect), 'being reconnected is not being dealt in');
     assert.match(
       effect,
-      /resumeRememberedTable\(remembered, controller\.signal, undefined, legendMatch\)/u,
+      /tableOnPageLoad\(remembered, controller\.signal, legendMatch\)/u,
       'a Legends page resumes only its own match',
+    );
+    assert.match(
+      effect,
+      /if \(loaded\.kind === 'waiting'\) \{\s*setWaitingTable\(true\);\s*return;/u,
+      'a fresh tab no longer says the reader’s table is waiting',
     );
     assert.match(
       effect,
       /if \(legendMatch === undefined\) rememberRoom\(null\);/u,
       'a Legends page keeps the bot table /play resumes',
     );
+  });
+
+  it('forgets the waiting table once the reader presses anything that prepares one', () => {
+    const start = hook.indexOf('const prepare = useCallback(');
+    const end = hook.indexOf('const controller = new AbortController();', start);
+    assert.ok(start > 0 && end > start, 'prepare has moved; this assertion needs updating');
+    assert.match(hook.slice(start, end), /setWaitingTable\(false\);/u, 'a failed press still says it waits');
   });
 
   it('no longer tells a returning reader that "Deal me in" creates a room (REGRESSION)', () => {
