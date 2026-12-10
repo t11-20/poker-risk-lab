@@ -1287,9 +1287,21 @@
 
 /* The assumptions and the certainty note share a row, as in the Lab (lab.css). Each a full row, they were
    1,206px boxes around a 60ch column at 1440. */
+.prl-legend-decision__caveats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-6);
+}
+
 @media (min-width: 64em) {
-  .prl-legend-page .prl-coach {
+  .prl-legend-page .prl-coach,
+  .prl-legend-decision__caveats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prl-legend-decision__caveats > * {
+    align-self: start;
+    max-inline-size: none;
   }
 
   .prl-legend-page .prl-coach > * {

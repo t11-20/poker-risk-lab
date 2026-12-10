@@ -187,8 +187,10 @@ function DecisionMaths({
         </div>
       </details>
       {/* `h4`, not `h5`. A skipped level breaks heading navigation under the decision's `h3`. */}
-      <AssumptionList headingLevel={4} items={report.assumptions} />
-      <UncertaintyNote headingLevel={4} note={report.uncertainty} />
+      <div className="prl-legend-decision__caveats">
+        <AssumptionList headingLevel={4} items={report.assumptions} />
+        <UncertaintyNote headingLevel={4} note={report.uncertainty} />
+      </div>
     </div>
   );
 }
