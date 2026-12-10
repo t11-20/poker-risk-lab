@@ -247,9 +247,10 @@ describe('the comparison uses the viewer’s stored hole cards', () => {
     ...hand,
     botProfiles: new Map([['legend', LEGEND_PROFILE]]),
     namingMode: 'archetype' as const,
+    // A zero budget leaves no time to analyse, so these tests read the cards without any analysis.
     budgetMs: 0,
     analyse: () => {
-      throw new Error('The fixture has no learner decision to analyse');
+      throw new Error('unreachable: a zero budget never starts an analysis');
     },
   });
   const input = inputFor(stored);

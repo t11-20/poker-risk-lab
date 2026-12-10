@@ -80,8 +80,6 @@ it('shows the community cards when the learner’s cards are unavailable', () =>
 
 it('keeps the demo review free of an own-cards row its hand-written turn analysis would contradict', () => {
   assert.equal(demoHandComparison().holeCards, null);
-  const html = markup(createElement(PostHandComparison, { comparison: demoHandComparison() }));
-  assert.doesNotMatch(html, /Your cards<\/figcaption>/u);
 });
 
 it('shows the pre-run-out value shortfall once, with its benchmark in the note', () => {

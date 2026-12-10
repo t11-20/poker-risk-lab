@@ -116,6 +116,7 @@ test('each figure is labelled by its own caption, as Chrome does not name it fro
       null,
       createElement(CardRow, { cards: ['5c'], label: 'Your cards' }),
       createElement(CardRow, { cards: ['8h'], label: 'Community cards' }),
+      createElement(CardRow, { cards: ['2d'], label: 'Your cards' }),
     ),
   );
   const attribute = (tag: string, name: string) => new RegExp(` ${name}="([^"]*)"`, 'u').exec(tag)?.[1];
@@ -129,11 +130,16 @@ test('each figure is labelled by its own caption, as Chrome does not name it fro
 
   assert.deepEqual(
     rows.map(({ caption }) => caption),
-    ['Your cards', 'Community cards'],
+    ['Your cards', 'Community cards', 'Your cards'],
   );
   for (const { labelledBy, captionId, caption } of rows) {
     assert.ok(captionId, `${caption}: the caption needs an id`);
     assert.equal(labelledBy, captionId, `${caption}: the figure must point at its own caption`);
   }
-  assert.notEqual(rows[0]?.captionId, rows[1]?.captionId, 'two rows on one page need distinct ids');
+  // Two seats can share a display name, so rows with the same label still need their own ids.
+  assert.equal(
+    new Set(rows.map(({ captionId }) => captionId)).size,
+    3,
+    'every row on a page needs its own id',
+  );
 });
