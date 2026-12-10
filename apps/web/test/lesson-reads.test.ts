@@ -101,12 +101,11 @@ describe('the sentence on screen never claims a recording that did not happen', 
     assert.match(lessonReadNote({ state: 'unavailable' }), /nothing was recorded/u);
   });
 
-  it('claims a recording only once there is one', () => {
-    assert.match(
+  it('confirms the recording in one sentence', () => {
+    assert.equal(
       lessonReadNote({ state: 'recorded', completedAt: '2026-08-19T10:59:00.000Z' }),
-      /^Recorded\./u,
+      'This lesson is marked read.',
     );
-    // "Recording…" is a report on a request in flight, not on a row. It must not read as done.
     assert.doesNotMatch(lessonReadNote({ state: 'pending' }), /\bRecorded\b/u);
   });
 });

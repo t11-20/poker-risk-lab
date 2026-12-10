@@ -35,6 +35,23 @@ export const LESSON_READ_GUEST_NOTE = [
     'then on is counted.',
 ] as const;
 
+export const LESSON_READ_CONFIRMATION = 'This lesson is marked read';
+
+// Pinned like spot-storage.ts's saved times, so a US browser does not swap day and month or add seconds.
+const READ_AT = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+export function formatLessonReadTime(iso: string | null): string | null {
+  if (iso === null) return null;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : READ_AT.format(date);
+}
+
 /** This client only posts `completed: true`, so a null completion means no user to write a row for. */
 export function outcomeFor(response: LessonReadResponse): LessonReadOutcome {
   if (response.completedAt === null) return { state: 'anonymous' };
@@ -76,7 +93,7 @@ export function lessonReadNote(outcome: LessonReadOutcome): string {
     case 'pending':
       return 'Recording that you finished this lesson…';
     case 'recorded':
-      return 'Recorded. This lesson is marked read.';
+      return `${LESSON_READ_CONFIRMATION}.`;
     case 'anonymous':
       return LESSON_READ_GUEST_NOTE.join('');
     case 'unavailable':

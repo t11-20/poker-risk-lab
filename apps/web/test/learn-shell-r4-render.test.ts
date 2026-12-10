@@ -50,7 +50,7 @@ it('shows a read lesson on both screens from the same per-reader list', async ()
     assert.match(index, />read<\/span>/u);
     const detail = await renderLesson();
     assert.match(detail, />read<\/span>/u, 'the lesson header carries the same read chip');
-    assert.match(detail, /role="status"[^>]*>[^<]*Recorded/u);
+    assert.match(detail, /role="status"[^>]*>This lesson is marked read\./u);
     assert.match(detail, /href="\/record">See your record<\/a>/u);
     assert.doesNotMatch(detail, /I have finished|<time/u, 'no repeat button or invented timestamp');
     const listReads = calls.filter((call) => new URL(call.url).pathname === API_PATHS.lessons());
