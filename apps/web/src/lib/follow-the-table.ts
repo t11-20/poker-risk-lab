@@ -139,11 +139,6 @@ function roundToHeaderRows(by: number, geometry: InFlowGeometry, low: number, hi
   return result;
 }
 
-/**
- * Whether the reader has scrolled well up the page since they last acted, to look at the table or the
- * room. The decision follow then leaves the page alone, since the turn region and the focus rescue still
- * say whose turn it is; pulling it down fought their wheel (390x844, 582 to 1227 against it).
- */
 export interface ReaderPosition {
   /** `scrollY` at the reader's last act, moved by every scroll the follow made since. Null before one. */
   readonly anchor: number | null;
@@ -153,6 +148,11 @@ export interface ReaderPosition {
   readonly viewHeight: number;
 }
 
+/**
+ * Whether the reader has scrolled well up the page since they last acted, to look at the table or the
+ * room. The decision follow then leaves the page alone, since the turn region still says whose turn it
+ * is; pulling it down fought their wheel (390x844, 582 to 1227 against it).
+ */
 export function readerScrolledAway({ anchor, scrollY, maxScroll, viewHeight }: ReaderPosition): boolean {
   if (anchor === null) return false;
   return Math.min(anchor, maxScroll) - scrollY > viewHeight / 4;
@@ -213,4 +213,9 @@ export function coachOpenDelta(geometry: CoachOpenGeometry): number {
   if (priceTop >= viewHeight || keepBottom <= 0) return 0;
   if (priceTop >= viewTop && keepBottom <= rowTop) return 0;
   return priceTop - viewTop;
+}
+
+/** Where a follow's own scroll ends, clamped to the page, so that movement is not read as the reader's. */
+export function anchorAfterFollow(scrollY: number, by: number, maxScroll: number): number {
+  return Math.min(Math.max(scrollY + by, 0), maxScroll);
 }

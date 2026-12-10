@@ -26,6 +26,7 @@ import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@
 import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach-body.ts';
 import { dealNextState } from '@/lib/deal-next.ts';
 import {
+  anchorAfterFollow,
   inFlowFollowDelta,
   readerScrolledAway,
   sizerFollowDelta,
@@ -835,7 +836,7 @@ function maxScroll(): number {
 
 /** Moves the anchor to where this scroll ends, so the follow's own movement is not read as the reader's. */
 function scrollFollowing(anchor: RefObject<number | null>, by: number, reduced: boolean): void {
-  anchor.current = Math.min(Math.max(window.scrollY + by, 0), maxScroll());
+  anchor.current = anchorAfterFollow(window.scrollY, by, maxScroll());
   window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
 }
 

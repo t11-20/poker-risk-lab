@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { readerScrolledAway } from '../src/lib/follow-the-table.ts';
+import { anchorAfterFollow, readerScrolledAway } from '../src/lib/follow-the-table.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const live = (): string => readFileSync(join(SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
@@ -47,8 +47,11 @@ const keyedOnIntent = (source: string): boolean => {
     /const away = readerScrolledAway\(/u.test(turn) &&
     /if \(sized !== 0 && !away\) follow\(sized\);/u.test(turn) &&
     /if \(by !== 0 && !away\) follow\(by\);/u.test(turn) &&
-    /anchor\.current = window\.scrollY;/u.test(hook) &&
-    /const act = \(action: TableAction\): void => \{\s*follow\.acted\(\);/u.test(source)
+    /acted: \(\) => \{\s*anchor\.current = window\.scrollY;\s*\}/u.test(hook) &&
+    /const act = \(action: TableAction\): void => \{\s*follow\.acted\(\);/u.test(source) &&
+    /function scrollFollowing[^{]*\{\s*anchor\.current = anchorAfterFollow\(window\.scrollY, by,/u.test(
+      source,
+    )
   );
 };
 
@@ -65,6 +68,18 @@ const anchorsEachHand = (source: string): boolean => {
   const turn = hook.indexOf('const away = readerScrolledAway(');
   return reset !== null && turn > reset.index;
 };
+
+describe('the follow’s own scroll moves the anchor to where it ends', () => {
+  it('so a follow that scrolled the page up is not then read as the reader scrolling away', () => {
+    assert.equal(anchorAfterFollow(1248, -700, 2400), 548);
+    assert.equal(
+      readerScrolledAway({ ...PHONE, anchor: anchorAfterFollow(1248, -700, 2400), scrollY: 548 }),
+      false,
+    );
+    assert.equal(anchorAfterFollow(100, -400, 2400), 0);
+    assert.equal(anchorAfterFollow(2300, 400, 2400), 2400);
+  });
+});
 
 describe('a new hand starts the reader afresh', () => {
   it('re-anchors on the hand id before the turn effect reads the anchor', () => {
@@ -110,5 +125,16 @@ describe('the live table keys its decision follow on that', () => {
 const act = (action: TableAction): void => live.act(action);
 `;
     assert.equal(keyedOnIntent(old), false);
+  });
+});
+
+describe('the header rows the follow rounds to', () => {
+  it('are read from the class the table header renders, so the rounding cannot turn off quietly', () => {
+    assert.match(live(), /document\.querySelector\('\.prl-table__header'\)/u);
+    const table = readFileSync(
+      join(SRC, '..', '..', '..', 'packages', 'ui', 'src', 'components', 'PokerTable.tsx'),
+      'utf8',
+    );
+    assert.match(table, /className="prl-table__header"/u);
   });
 });
