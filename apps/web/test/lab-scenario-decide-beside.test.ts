@@ -120,10 +120,7 @@ describe('the table and the decision on screen together', () => {
     const wide = withMedia(lab, condition);
     const spot = declarationsOf(wide, '.prl-stage__spot');
     assert.equal(spot.get('grid-template-columns'), 'minmax(0, 1fr) var(--prl-stage-decision)');
-    const vars = new Map([
-      ...SPACE,
-      ['--prl-stage-decision', declarationsOf(lab, '.prl-stage').get('--prl-stage-decision') ?? ''],
-    ]);
+    const vars = new Map(SPACE);
     const decision = evaluateCss(declarationsOf(lab, '.prl-stage').get('--prl-stage-decision') ?? '', vars);
     const gap = evaluateCss(spot.get('column-gap') ?? '', vars);
     const panelPad = evaluateCss(declarationsOf(components, '.prl-panel').get('padding') ?? '', vars);
@@ -169,6 +166,11 @@ describe("the Lab's action controls are Play's", () => {
     assert.equal(
       declarationsOf(base, '.prl-preset[aria-pressed="true"]').get('background-color'),
       'var(--prl-surface-hover)',
+    );
+    // A held decision disables the sizer's fieldset; base.css's `button:disabled` would fill the page colour.
+    assert.equal(
+      declarationsOf(base, '.prl-preset:disabled').get('background-color'),
+      'var(--prl-surface-inset)',
     );
     for (const thumb of ['.prl-range::-webkit-slider-thumb', '.prl-range::-moz-range-thumb']) {
       assert.equal(declarationsOf(base, thumb).get('border'), '2px solid var(--prl-accent-edge)', thumb);
@@ -293,6 +295,13 @@ describe('the spot editor says the opponent help once', () => {
       for (const [input] of inputs) {
         assert.match(input, new RegExp(`aria-describedby="[^"]*\\b${hintId}\\b`, 'u'), `${field}: ${input}`);
       }
+    }
+    const noneId = /id="([^"]+)"[^>]*>Still in the hand/u.exec(html)?.[1];
+    assert.ok(noneId, 'the not-modelled sentence has no id to point at');
+    const nones = [...html.matchAll(/<input[^>]*type="radio"[^>]*value="none"[^>]*>/gu)];
+    assert.equal(nones.length, 5, 'not-modelled radios');
+    for (const [radio] of nones) {
+      assert.match(radio, new RegExp(`aria-describedby="[^"]*\\b${noneId}\\b`, 'u'), `none: ${radio}`);
     }
   });
 });

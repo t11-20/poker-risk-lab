@@ -314,6 +314,7 @@
   flex-wrap: wrap;
 }
 
+/* The label size Play's column takes under 46rem (play.css), so a narrow Lab panel reads as Play does. */
 @container prl-stage (width < 46rem) {
   .prl-stage .prl-action-btn__label {
     font-size: var(--prl-type-body-lg);

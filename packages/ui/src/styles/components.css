@@ -2666,6 +2666,11 @@ p.prl-seat__status {
     border-color var(--prl-dur-fast) var(--prl-ease-material);
 }
 
+/* base.css's `button:disabled` outranks `.prl-preset`; without this a held decision blanks the tray. */
+.prl-preset:disabled {
+  background-color: var(--prl-surface-inset);
+}
+
 .prl-preset:hover:not(:disabled) {
   border-color: var(--prl-accent-edge);
   background-color: var(--prl-surface-hover);

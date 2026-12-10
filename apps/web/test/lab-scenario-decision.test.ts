@@ -14,14 +14,12 @@ import { LAB_SCENARIOS } from '../src/fixtures/scenarios.ts';
 import {
   classifyScenarioId,
   decideScenarioPage,
-  type FallbackCause,
   type LoadedScenarioState,
   type ScenarioPageDecision,
   scenarioPageFor,
 } from '../src/lib/lab-scenario-titles.ts';
 
 const STATES = ['live', 'sampled', 'missing', 'unavailable'] as const;
-const CAUSES: readonly FallbackCause[] = ['busy', 'unreachable'];
 type StateName = (typeof STATES)[number];
 type IdClass = 'content' | 'fixture' | 'unknown';
 
@@ -59,11 +57,10 @@ interface Named {
   readonly question: string;
 }
 
-function loadedFor(state: StateName, shown: Named, cause: FallbackCause): LoadedScenarioState {
+function loadedFor(state: StateName, shown: Named): LoadedScenarioState {
   if (state === 'live' || state === 'sampled') {
     return { state, title: shown.title, question: shown.question };
   }
-  if (state === 'unavailable') return { state, cause };
   return { state };
 }
 
@@ -72,7 +69,6 @@ function learnerDecision(
   cell: Cell,
   shown: Named,
   catalogue: { readonly title: string; readonly question: string } | null,
-  cause: FallbackCause = 'unreachable',
 ): ScenarioPageDecision {
   if (cell === 'shown') {
     return { body: 'scenario', title: shown.title, description: shown.question };
@@ -80,7 +76,7 @@ function learnerDecision(
   if (cell === 'absent') return { body: 'not-found', title: NOT_FOUND_TITLE };
   if (catalogue === null) throw new Error(`the learner table asked for a catalogue name on ${shown.id}`);
   if (cell === 'named-unavailable') {
-    return { body: 'unavailable', title: catalogue.title, description: catalogue.question, cause };
+    return { body: 'unavailable', title: catalogue.title, description: catalogue.question };
   }
   return { body: 'not-found', title: catalogue.title, description: catalogue.question };
 }
@@ -152,13 +148,11 @@ describe('decideScenarioPage', () => {
         for (const state of STATES) {
           const cell = CELL[kind][state];
           seen.add(`${kind}:${state}`);
-          for (const cause of CAUSES) {
-            assert.deepEqual(
-              decideScenarioPage(scenario.id, loadedFor(state, shown, cause)),
-              learnerDecision(cell, shown, named, cause),
-              `${kind} ${state} ${cause} ${JSON.stringify(scenario.id)}`,
-            );
-          }
+          assert.deepEqual(
+            decideScenarioPage(scenario.id, loadedFor(state, shown)),
+            learnerDecision(cell, shown, named),
+            `${kind} ${state} ${JSON.stringify(scenario.id)}`,
+          );
           cells += 1;
         }
       }
@@ -247,7 +241,7 @@ describe('scenarioPageFor', () => {
           if (state === 'missing') return { state: 'missing' as const };
           return { state: 'unavailable' as const, detail, cause: 'busy' as const };
         });
-        const expected = learnerDecision(CELL[kind][state], shown, named, 'busy');
+        const expected = learnerDecision(CELL[kind][state], shown, named);
         const label = `${kind} ${state} ${JSON.stringify(scenario.id)}`;
         assert.equal(calls, 1, label);
         assertPage(result, expected, label);

@@ -55,17 +55,12 @@ export function classifyScenarioId(id: string): ScenarioIdKind {
 export type LoadedScenarioState =
   | { readonly state: 'live' | 'sampled'; readonly title: string; readonly question: string }
   | { readonly state: 'missing' }
-  | { readonly state: 'unavailable'; readonly cause: FallbackCause };
+  | { readonly state: 'unavailable' };
 
 export type ScenarioPageDecision =
   | { readonly body: 'scenario'; readonly title: string; readonly description: string }
   | { readonly body: 'not-found'; readonly title: string; readonly description?: string }
-  | {
-      readonly body: 'unavailable';
-      readonly title: string;
-      readonly description: string;
-      readonly cause: FallbackCause;
-    };
+  | { readonly body: 'unavailable'; readonly title: string; readonly description: string };
 
 /**
  * Which body a scenario link shows, and the title of that page. A loaded scenario is named after
@@ -80,7 +75,7 @@ export function decideScenarioPage(id: string, loaded: LoadedScenarioState): Sce
   const named = bundledScenarioTitle(id);
   if (named === null) return { body: 'not-found', title: 'Scenario not found' };
   if (loaded.state === 'unavailable') {
-    return { body: 'unavailable', title: named.title, description: named.question, cause: loaded.cause };
+    return { body: 'unavailable', title: named.title, description: named.question };
   }
   return { body: 'not-found', title: named.title, description: named.question };
 }
@@ -133,7 +128,6 @@ function viewOf<R extends ScenarioCarrier>(loaded: ScenarioLoad<R>): LoadedScena
       question: loaded.response.scenario.question,
     };
   }
-  if (loaded.state === 'unavailable') return { state: 'unavailable', cause: loaded.cause };
   return { state: loaded.state };
 }
 

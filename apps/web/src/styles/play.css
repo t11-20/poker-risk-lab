@@ -977,7 +977,7 @@
 }
 
 /** Wider as well as filled, so the primary action is not told by hue alone. The fill, corners and
-    sizer tray are the shared components' own (components.css), so the Lab's bar is this one. */
+    sizer tray are in components.css, shared with the Lab; this width is Play's only. */
 .prl-play .prl-action-btn--primary {
   flex-grow: 1.6;
 }
