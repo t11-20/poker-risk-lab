@@ -327,6 +327,12 @@ p.prl-legal-flag__mark {
   padding-inline: var(--prl-space-0);
 }
 
+/* Room enough that the unpadded aside does not read as part of the pill. A column gap, so a wrapped
+   aside still starts at the prose edge. */
+.prl-btn-row:has(> .prl-gate__link--aside) {
+  column-gap: var(--prl-space-7);
+}
+
 /* A row that leads with a text link starts at the prose's edge, its 44px target kept: the link's 12px
    padding set its text in from the paragraph above. */
 .prl-btn-row:has(> .prl-gate__link:first-child) {
