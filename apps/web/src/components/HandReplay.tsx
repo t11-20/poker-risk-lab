@@ -41,6 +41,7 @@ import {
   markerShort,
   nearestOwnDecision,
   openingStepIndex,
+  ownDecisionCount,
   stepCounter,
 } from '../lib/replay-steps.ts';
 import { CommitmentVerifier } from './CommitmentVerifier.tsx';
@@ -479,15 +480,24 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
         After the table, so the table is on the first screen and every scrub changes what is in view. The
         key list is clipped on a touch screen but stays in the timeline's description.
       */}
+      {/* With no decision of the reader's, Previous and Next stop on every action. */}
       <p className="prl-note" id={instructionsId}>
-        Previous and Next move between your own decisions; every other action is on the timeline.{' '}
+        {ownDecisionCount(replay) > 0
+          ? 'Previous and Next move between your own decisions; every other action is on the timeline. '
+          : null}
         <span className="prl-timeline__keys">
           Use the left and right arrow keys to step through the hand one action at a time, Page Up and Page
           Down to jump a street, and Home or End for the first and last.{' '}
         </span>
-        The replay opens on your own first decision
-        <span className="prl-timeline__keys">; Home goes back to the start of the hand</span>. The table, the
-        pot and the analysis all follow the marker you are on.
+        {ownDecisionCount(replay) > 0 ? (
+          <>
+            The replay opens on your own first decision
+            <span className="prl-timeline__keys">; Home goes back to the start of the hand</span>.
+          </>
+        ) : (
+          'The replay opens on the first action.'
+        )}{' '}
+        The table, the pot and the analysis all follow the marker you are on.
       </p>
 
       <DecisionTimeline

@@ -17,6 +17,9 @@ const chosen = '.prl-shell__theme .prl-theme__input:checked + .prl-theme__word';
 
 it('rings the current tab with a line-strong edge that takes no space', () => {
   assert.equal(declarationsOf(nav, current).get('position'), 'relative');
+  for (const property of ['border', 'border-width', 'border-style']) {
+    assert.equal(declarationsOf(nav, current).get(property), undefined, `the tab itself sets ${property}`);
+  }
   const ring = declarationsOf(nav, `${current}::after`);
   assert.equal(ring.get('content'), '""');
   assert.equal(ring.get('position'), 'absolute');

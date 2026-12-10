@@ -65,7 +65,7 @@ describe('the summary and the transport count decisions the same way', () => {
         'the replay no longer ends on a terminal frame',
       );
       assert.deepEqual(stepCounter(last, replay), { label: 'Result', value: result });
-      // The reader's decisions count among their own (round-6 play missed 1), any other among all.
+      // The reader's decisions count among their own, any other among all.
       const own = ownDecisionCount(replay);
       assert.ok(own > 0 && own < count, 'the fixture needs both the reader’s decisions and others');
       let ordinal = 0;

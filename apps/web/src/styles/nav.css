@@ -391,9 +391,8 @@
   inset-inline-end: 0;
   width: max-content;
   max-width: min(var(--prl-measure), calc(100vw - 2 * var(--prl-space-6)));
-  /* The lesson definition popover's padding and edge. At 8px by 12px it read as a strip cut off. */
+  /* 16px by 20px, so a two-line note over the page title reads as a panel and not a clipped strip. */
   padding: var(--prl-space-6) var(--prl-space-7);
-  border-color: var(--prl-line-strong);
   border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-panel);
   font-size: var(--prl-type-body-sm);

@@ -199,12 +199,15 @@ describe('the boxes in a lesson', () => {
 describe('a learn panel head', () => {
   const title = ':is(.prl-learn-page, .prl-learn-lesson) .prl-panel__heading > .prl-panel__title';
 
-  // Whether a title sat beside its eyebrow depended only on its length: three like calculators, two layouts.
-  // From 600px every title still ran on beside its eyebrow while phones stacked it (round-6 learn-r6-4).
+  // Whether a title sat beside its eyebrow depended only on its length, so like panels had two layouts.
   it('puts every title on its own line under the eyebrow, at every width', () => {
     const learn = style('learn.css');
     assert.equal(declared(rule(learn, title), 'flex-basis'), '100%');
     assert.equal(hasRule(learn, title), true, 'a rule outside every media condition');
+    for (const path of conditionPaths(learn)) {
+      const basis = declared(rule(learn, title, ...path), 'flex-basis');
+      assert.equal(basis, '100%', `under ${path.join(' and ')}`);
+    }
     const heading = rule(components, '.prl-panel__heading', PHONE);
     assert.equal(declared(heading, 'display'), 'flex');
     assert.equal(declared(heading, 'flex-wrap'), 'wrap');

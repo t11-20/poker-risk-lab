@@ -17,10 +17,11 @@ const sheet = (file: string, ...media: string[]): string =>
     ...media,
   );
 
-it('pads the header units note like the app’s other overlay, with a line-strong edge', () => {
+it('pads the header units note as a panel, and keeps the shared note’s text-secondary edge', () => {
   const note = declarationsOf(sheet('nav'), '.prl-shell__units .prl-units__note');
   assert.equal(note.get('padding'), 'var(--prl-space-6) var(--prl-space-7)');
-  assert.equal(note.get('border-color'), 'var(--prl-line-strong)');
+  // line-strong is fainter than the shared rule's text-secondary border, so the note must not override it.
+  assert.equal(note.get('border-color'), undefined);
   assert.equal(note.get('line-height'), 'var(--prl-leading-body)');
 });
 

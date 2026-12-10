@@ -119,16 +119,24 @@ describe('the page and the replay', () => {
     assert.match(replay, /disabled=\{nextStop === null\}/u);
     assert.match(replay, /words="Previous decision"/u);
     assert.match(replay, /words="Next decision"/u);
+    assert.match(replay, /setStepIndex\(previousStop\);/u);
+    assert.match(replay, /setStepIndex\(nextStop\);/u);
   });
 
   it('gives a bot step one line and a button to the reader’s nearest decision', () => {
-    const panel = replay.slice(replay.indexOf('title="Analysis is only for your own decisions"'));
-    assert.ok(panel.length > 0, 'the not-analysed panel moved; point this test at it');
+    const at = replay.indexOf('title="Analysis is only for your own decisions"');
+    assert.ok(at >= 0, 'the not-analysed panel moved; point this test at it');
+    const panel = replay.slice(at);
     assert.match(panel, /'Next of your decisions'/u);
     assert.match(panel, /'Previous of your decisions'/u);
     // The reasoning stays, behind a disclosure, rather than three paragraphs on 6 of 10 steps.
     assert.match(panel, /<details className="prl-disclose">/u);
     assert.match(replay, /pressed\.current = 'jump';/u);
+  });
+
+  it('describes Previous and Next as the stepper behaves when the reader made no decision', () => {
+    assert.match(replay, /ownDecisionCount\(replay\) > 0\s*\?\s*'Previous and Next move between your own/u);
+    assert.match(replay, /'The replay opens on the first action\.'/u);
   });
 
   it('keeps the key list in the description but hides it on a touch screen', () => {
