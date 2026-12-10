@@ -90,7 +90,7 @@ export function SessionDuration(): ReactElement | null {
   const reminderDue = reminderMinutes > 0 && now - since >= reminderMinutes * 60_000;
 
   return (
-    <div className="prl-footer__statement">
+    <div className="prl-footer__statement prl-footer__sitting">
       <p className="prl-footer__heading prl-label">This sitting</p>
 
       <p className="prl-footer__prose">{`You have had this tab open for ${describeElapsed(elapsed)}.`}</p>
