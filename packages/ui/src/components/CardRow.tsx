@@ -1,11 +1,12 @@
 /**
- * A labelled row of cards. A `<figure>` named by its `<figcaption>`, because `role="group"` fails lint
- * (`useSemanticElements`). A hidden label stays the accessible name. The strip scrolls on its own so the
+ * A labelled row of cards. A `<figure>` labelled by its `<figcaption>`, because `role="group"` fails lint
+ * (`useSemanticElements`); `aria-labelledby` because Chrome 158 does not name a figure from its caption.
+ * A hidden label stays the accessible name. The strip scrolls on its own so the
  * page never scrolls sideways. Entries may be integers or notation (`"Kh"`), and unparseable notation
  * renders as a text chip, because a board silently missing two cards reads as a three-card board.
  */
 
-import type { ReactElement } from 'react';
+import { type ReactElement, useId } from 'react';
 import { parseCardText } from '../cards.ts';
 import { cx } from '../cx.ts';
 import { withKeys } from '../keys.ts';
@@ -54,6 +55,7 @@ export function CardRow(props: CardRowProps): ReactElement {
     className,
   } = props;
 
+  const captionId = useId();
   const highlighted = new Set(highlightedCards ?? []);
   // Content-derived keys, so a board that grows keeps the flop's DOM nodes.
   const keyed = withKeys(cards, `card-row-${label}`);
@@ -64,8 +66,14 @@ export function CardRow(props: CardRowProps): ReactElement {
   );
 
   return (
-    <figure className={cx('prl-card-row', tight && 'prl-card-row--tight', className)}>
-      <figcaption className={cx('prl-card-row__label', 'prl-label', !showLabel && 'prl-visually-hidden')}>
+    <figure
+      aria-labelledby={captionId}
+      className={cx('prl-card-row', tight && 'prl-card-row--tight', className)}
+    >
+      <figcaption
+        className={cx('prl-card-row__label', 'prl-label', !showLabel && 'prl-visually-hidden')}
+        id={captionId}
+      >
         {label}
       </figcaption>
       {keyed.length === 0 && openPlaces.length === 0 ? (

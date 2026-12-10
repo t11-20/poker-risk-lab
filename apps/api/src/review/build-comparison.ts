@@ -15,7 +15,6 @@ import {
   type RecordedDecision,
   type StrategyProfile,
 } from '@prl/poker-ai';
-import type { Card } from '@prl/poker-engine';
 import {
   buildComparisonDecisions,
   type HandActionRow,
@@ -128,7 +127,8 @@ export async function buildLegendComparison(input: BuildLegendComparisonInput): 
       comparison: buildHandComparison({
         handId: input.hand.id,
         handNumber: input.hand.hand_number,
-        board: built.board as readonly Card[],
+        holeCards: built.holeCards,
+        board: built.board,
         decisions,
         userSeat: viewerSeat.seat,
         profile: headline,

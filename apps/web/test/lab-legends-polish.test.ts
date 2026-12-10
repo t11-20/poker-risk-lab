@@ -40,6 +40,48 @@ const { SearchParamsContext } = createRequire(import.meta.url)(
   'next/dist/shared/lib/hooks-client-context.shared-runtime',
 ) as { SearchParamsContext: Context<URLSearchParams | null> };
 
+it('shows the learner’s two named cards beside the community cards', () => {
+  const comparison = { ...demoHandComparison(), holeCards: ['Qs', 'Jc'] };
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  const situation = /<div class="prl-legend-situation">([\s\S]*?)<\/div>/u.exec(html)?.[1] ?? '';
+  const cardsByRow = Array.from(
+    situation.matchAll(/<figcaption[^>]*>([^<]+)<\/figcaption>(.*?)<\/figure>/gu),
+    ([, label, row]) => [
+      label,
+      Array.from((row ?? '').matchAll(/aria-label="([^"]+)"/gu), ([, card]) => card),
+    ],
+  );
+  assert.deepEqual(cardsByRow, [
+    ['Your cards', ['queen of spades', 'jack of clubs']],
+    [
+      'Community cards',
+      ['king of diamonds', 'seven of hearts', 'two of hearts', 'ten of spades', 'three of diamonds'],
+    ],
+  ]);
+});
+
+it('still shows the learner’s cards when the hand ended before the flop', () => {
+  const comparison = { ...demoHandComparison(), holeCards: ['As', 'Jd'], board: [] };
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  assert.match(
+    html,
+    /Your cards<\/figcaption>.*?aria-label="ace of spades".*?aria-label="jack of diamonds"/su,
+  );
+  assert.match(html, /Community cards<\/figcaption>.*?No community cards were dealt/su);
+});
+
+it('shows the community cards when the learner’s cards are unavailable', () => {
+  const comparison = { ...demoHandComparison(), holeCards: null };
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  assert.doesNotMatch(html, /Your cards<\/figcaption>/u);
+  assert.doesNotMatch(html, /prl-legend-situation/u);
+  assert.match(html, /Community cards<\/figcaption>.*?aria-label="king of diamonds"/su);
+});
+
+it('keeps the demo review free of an own-cards row its hand-written turn analysis would contradict', () => {
+  assert.equal(demoHandComparison().holeCards, null);
+});
+
 it('shows the pre-run-out value shortfall once, with its benchmark in the note', () => {
   const html = markup(createElement(PostHandComparison, { comparison: demoHandComparison() }));
   const metrics = [
