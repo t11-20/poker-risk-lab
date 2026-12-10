@@ -17,6 +17,7 @@ import {
   raise,
   stackedDeck,
 } from '../../../packages/poker-engine/test/helpers.ts';
+import { eachPlayedHand } from '../../../packages/poker-engine/test/properties/generate.ts';
 import type { TableState } from '../src/lib/use-live-table.ts';
 import { importPage, markup } from './page-render.ts';
 
@@ -47,6 +48,8 @@ const coach = (html: string): string =>
 const captions = (html: string): readonly string[] =>
   [...glance(html).matchAll(/<figcaption[^>]*>([^<]*)<\/figcaption>/gu)].map((m) => m[1] ?? '');
 const felt = (html: string): string =>
+  /<div class="prl-pot">.*?aria-live="polite"[^>]*>Pot paid out: ([\d,]+) units?</u.exec(html)?.[1] ?? '';
+const band = (html: string): string =>
   /Pot paid out<\/span> <strong>([^<]*)<\/strong>/u.exec(html)?.[1] ?? '';
 const BOARD = '7h 2c 9s 4d 3h';
 /** Three-handed from the button at seat 0: aces all in for 50, then a raise to 100 and a call. */
@@ -89,6 +92,55 @@ it('names both seats of a split pot', () => {
   const html = finished(view);
   assert.deepEqual(captions(html), ['Board', 'You — won', 'Opponent — won']);
   assert.match(coach(html), /<p>You and Opponent split the pot — 4 units paid out.<\/p>/u);
+});
+
+it('counts the odd chip in the split-pot total', () => {
+  const deck = stackedDeck({ 0: '2h 3d', 1: '4c 5d', 2: '2s 3c' }, [1, 2, 0], 'Ah Kd Qc Js Th');
+  const { state } = deal({ stacks: [100, 100, 100], fixedDeck: deck });
+  const checks = [check(2), check(0)];
+  const html = finished(
+    redactFor(play(state, [call(0), fold(1), check(2), ...checks, ...checks, ...checks]), {
+      viewerSeat: 0,
+    }),
+  );
+  assert.match(coach(html), /<p>You and Third split the pot — 5 units paid out\.<\/p>/u);
+  assert.equal(felt(html), '5');
+  assert.equal(band(html), '5');
+});
+
+it('excludes the small blind’s returned excess when a shorter big blind wins', () => {
+  const { state } = deal({ stacks: [500, 500, 3], config: { smallBlind: 5, bigBlind: 10 } });
+  const view = redactFor(play(state, [fold(0), fold(1)]), { viewerSeat: 1 });
+  const html = finished(view);
+  assert.equal(view.potTotal, 8);
+  assert.match(coach(html), /<p>Third won the pot — 6 units paid out\.<\/p>/u);
+  assert.deepEqual({ felt: felt(html), band: band(html) }, { felt: '6', band: '6' });
+});
+
+it('matches the felt and band to the Coach’s per-pot figures across seeded engine hands', () => {
+  let settled = 0;
+  let withReturns = 0;
+  let withSidePots = 0;
+  const chips = (amount: string): number => Number(amount.replaceAll(',', ''));
+  eachPlayedHand(({ seed, states }) => {
+    const state = states.at(-1);
+    if (state === undefined) return;
+    assert.ok(state.result, `seed ${seed} did not settle`);
+    const view = redactFor(state, { viewerSeat: state.buttonSeat });
+    const html = finished(view);
+    const amounts = [...coach(html).matchAll(/ — ([\d,]+) units?(?: paid out)?\./gu)];
+    assert.ok(amounts.length > 0, `seed ${seed} has no Coach payout`);
+    const total = amounts.reduce((sum, [, amount = '']) => sum + chips(amount), 0);
+    assert.equal(chips(felt(html)), total, `seed ${seed}: felt`);
+    assert.equal(chips(band(html)), total, `seed ${seed}: band`);
+    settled += 1;
+    if (view.potTotal > state.result.pots.reduce((sum, pot) => sum + pot.amount, 0)) withReturns += 1;
+    if (amounts.length > 1) withSidePots += 1;
+  });
+  assert.ok(
+    settled >= 150 && withReturns > 0 && withSidePots > 0,
+    'the seed range no longer covers both cases',
+  );
 });
 
 it('names a fold-out winner with the pot the felt says was paid out', () => {
@@ -141,6 +193,8 @@ it('marks only the showdown winner, though a loser took a folded rival’s side 
   // As the server narrates it: the kings' own 100 goes back, and 50 of the folder's chips is won.
   assert.match(coach(html), /<p>You won the main pot — 150 units\. Seat 1 won side pot 1 — 50 units\.<\/p>/u);
   assert.equal(felt(html), '200');
+  assert.match(html, /Main pot 150 units, plus the side pot below\./u);
+  assert.match(html, /side pot 1, <\/span><span class="prl-pot__side-amount">50 units<\/span>/u);
 });
 
 it('never names a covering stack paid back its own uncalled bet (REGRESSION)', () => {

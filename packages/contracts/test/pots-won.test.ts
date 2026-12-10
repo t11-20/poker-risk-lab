@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { HandResult } from '@prl/poker-engine';
 import { potsWon, settledAwards } from '../src/index.ts';
-import { bet, call, check, fold, playHand, raise } from './play-hand.ts';
+import { bet, call, check, checkedDown, fold, playHand, raise } from './play-hand.ts';
 
 const BOARD = '7h 2c 9s 4d 3h';
 
@@ -111,6 +111,22 @@ describe('potsWon', () => {
       { potIndex: 0, amount: 150, seats: [0] },
       { potIndex: 1, amount: 100, seats: [1, 2] },
     ]);
+  });
+
+  it('adds both shares when one seat receives the odd chip', () => {
+    const result = playHand({
+      stacks: [100, 100, 100],
+      blinds: [1, 2],
+      buttonSeat: 0,
+      hole: { 0: '2h 3d', 1: '4c 5d', 2: '2s 3c' },
+      board: 'Ah Kd Qc Js Th',
+      actions: [[0, call], [1, fold], [2, check], ...checkedDown([2, 0])],
+    });
+    assert.deepEqual(
+      result.awards.map(({ amount }) => amount).sort((a, b) => b - a),
+      [3, 2],
+    );
+    assert.deepEqual(potsWon(result), [{ potIndex: 0, amount: 5, seats: [0, 2] }]);
   });
 
   it('counts a folded rival’s chips as won and the winner’s own bet as given back', () => {

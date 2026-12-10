@@ -76,6 +76,15 @@ export function potsWon(result: Pick<HandResult, 'pots' | 'awards'>): readonly P
     .map(([potIndex, { amount, seats }]) => ({ potIndex, amount, seats: seats.sort((a, b) => a - b) }));
 }
 
+export function potPayout(result: Pick<HandResult, 'pots' | 'awards'>): {
+  readonly total: number;
+  readonly pots: readonly PotWon[];
+} {
+  // The live pot can include excess commitments the engine returned outside its awards.
+  const pots = potsWon(result);
+  return { total: pots.reduce((sum, pot) => sum + pot.amount, 0), pots };
+}
+
 /** The tail of a forced bet that took a seat's whole stack. */
 export const ALL_THEY_HAD = { third: 'which is all they had', second: 'which is all you had' } as const;
 

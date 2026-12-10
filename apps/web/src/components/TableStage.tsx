@@ -16,7 +16,7 @@
  * because their frames arrive back to back. A refusal is a `role="alert"`, the only assertive one.
  */
 
-import { type CoachReport, potsWon, showdownWinners, unmatchedPartOf } from '@prl/contracts';
+import { type CoachReport, potPayout, showdownWinners } from '@prl/contracts';
 import {
   ActionBar,
   Button,
@@ -469,12 +469,6 @@ function seatName(view: PlayerView, seat: number, seatNames: DecisionBandProps['
   return player?.isSelf ? 'You' : (player?.displayName ?? seatNames?.[seat] ?? `Seat ${seat + 1}`);
 }
 
-/** The pot as the table's own "Pot paid out" counts it, without a seat's uncalled bet given back. */
-function potPaidOut(view: PlayerView): number {
-  const pots = view.result?.pots ?? [];
-  return view.potTotal - pots.reduce((sum, pot) => sum + unmatchedPartOf(pot, pots), 0);
-}
-
 /** "A", "A and B", "A, B and C". */
 function nameList(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? '';
@@ -487,14 +481,14 @@ function nameList(names: readonly string[]): string {
  */
 function handOutcome(view: PlayerView | null, seatNames: DecisionBandProps['seatNames']): string | null {
   if (view === null || view.street !== 'complete' || view.result === null) return null;
-  const pots = potsWon(view.result);
+  const { pots, total } = potPayout(view.result);
   const clause = (pot: (typeof pots)[number], where: string): string => {
     const names = nameList(pot.seats.map((seat) => seatName(view, seat, seatNames)));
     return `${names} ${pot.seats.length === 1 ? 'won' : 'split'} ${where}`;
   };
   const [only] = pots;
   if (pots.length === 1 && only !== undefined) {
-    return `${clause(only, 'the pot')} — ${formatUnits(only.amount)} paid out.`;
+    return `${clause(only, 'the pot')} — ${formatUnits(total)} paid out.`;
   }
   return (
     pots
@@ -514,6 +508,7 @@ function ShowdownGlance({
 }: Pick<DecisionBandProps, 'seatNames' | 'highlightedCards' | 'highlightLabel'> & {
   readonly view: PlayerView;
 }): ReactElement {
+  const paidOut = view.result === null ? view.potTotal : potPayout(view.result).total;
   const winners = new Set(view.result === null ? [] : showdownWinners(view.result));
   const highlights = {
     ...(highlightedCards === undefined ? {} : { highlightedCards }),
@@ -522,7 +517,7 @@ function ShowdownGlance({
   return (
     <div className="prl-play__showdown">
       <p className="prl-play__showdown-pot">
-        <span className="prl-label">Pot paid out</span> <strong>{formatChips(potPaidOut(view))}</strong>
+        <span className="prl-label">Pot paid out</span> <strong>{formatChips(paidOut)}</strong>
       </p>
       {view.board.length === 0 ? null : (
         <CardRow

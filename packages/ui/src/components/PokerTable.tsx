@@ -8,7 +8,7 @@
  * lives in `TableStage`, outside the conditional that renders this, so the first hand is announced.
  */
 
-import { type RoomSummary, unmatchedPartOf } from '@prl/contracts';
+import { potPayout, type RoomSummary } from '@prl/contracts';
 import type { ReactElement, ReactNode } from 'react';
 import { listCardNames } from '../cards.ts';
 import { cx } from '../cx.ts';
@@ -162,15 +162,16 @@ function PhaseSpine({ view, outcome }: PhaseSpineProps): ReactElement {
   );
 }
 
-/** Once paid, chips that went back unmatched were never contested, so they are not shown as a pot. */
 function potsShown(view: PlayerView): { readonly total: number; readonly pots: readonly PotLayer[] } {
   const result = view.result;
   if (result === null) return { total: view.potTotal, pots: view.pots };
-  const back = result.pots.reduce((sum, pot) => sum + unmatchedPartOf(pot, result.pots), 0);
-  const pots = view.pots
-    .map((pot) => ({ ...pot, amount: pot.amount - unmatchedPartOf(pot, view.pots) }))
-    .filter((pot) => pot.amount > 0);
-  return { total: view.potTotal - back, pots };
+  const { total, pots: won } = potPayout(result);
+  const amounts = new Map(won.map(({ potIndex, amount }) => [potIndex, amount]));
+  const pots = result.pots.flatMap((pot) => {
+    const amount = amounts.get(pot.index);
+    return amount === undefined ? [] : [{ ...pot, amount }];
+  });
+  return { total, pots };
 }
 
 /** The most anybody has put in on this street, which a call has to match. None once the pot is paid. */

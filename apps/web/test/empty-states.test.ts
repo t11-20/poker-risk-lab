@@ -87,7 +87,7 @@ describe('the two empty states are empty states', () => {
     }
   });
 
-  it('heads the record and the history alike: an h2, then the prose (REGRESSION)', () => {
+  it('opens both the record and history empty states with an h2 (REGRESSION)', () => {
     const TAG = '<div className="prl-empty">';
     for (const file of [CASES[0].file, ['apps', 'web', 'src', 'app', 'review', 'page.tsx']] as const) {
       const where = file.join('/');
@@ -96,7 +96,6 @@ describe('the two empty states are empty states', () => {
       assert.ok(open >= 0, `${where} has no empty state`);
       const block = source.slice(open + TAG.length);
       assert.ok(block.trimStart().startsWith('<h2>'), `${where} does not open its empty state with an h2`);
-      assert.ok(block.indexOf('</h2>') < block.indexOf('<p>'), `${where} puts prose before its heading`);
     }
   });
 

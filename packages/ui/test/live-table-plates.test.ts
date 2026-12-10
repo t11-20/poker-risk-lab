@@ -252,7 +252,10 @@ describe('a finished hand’s pot', () => {
   ];
   const paid = {
     showdowns: [{ seat: 0, bestFive: [] }],
-    awards: [],
+    awards: [
+      { potIndex: 0, amount: 1_900, seat: 0, playerId: 'p0', wasSplit: false, oddChips: 0 },
+      { potIndex: 1, amount: 50, seat: 0, playerId: 'p0', wasSplit: false, oddChips: 0 },
+    ],
     pots,
     netBySeat: {},
   } as unknown as PlayerView['result'];
