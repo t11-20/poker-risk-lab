@@ -293,7 +293,7 @@ export function Seat(props: SeatProps): ReactElement {
 
   const Tag = as;
   const settled = isSettled(street);
-  const status = seatLine(seat, settled, lastAction);
+  const status = seatLine(seat, settled, seat.isToAct ? null : lastAction);
   const settledNet = shownNet(seat.status, settled, net);
   const holeCards = seat.holeCards;
 
