@@ -6,7 +6,7 @@
  * Names are not unique, so the caller decides attribution (`inReadersWords` in `use-live-table.ts`).
  */
 
-import type { Pot } from '@prl/poker-engine';
+import type { HandResult, Pot } from '@prl/poker-engine';
 
 /** Each narrated verb phrase, as the server writes it about a seat and as it reads about the reader. */
 export const NARRATED_VERBS = {
@@ -35,6 +35,45 @@ export function unmatchedPartOf(pot: Pot, pots: readonly Pot[]): number {
   if (pot.index === 0 || pot.eligibleSeats.length !== 1) return 0;
   const floor = pots.find((below) => below.index === pot.index - 1)?.capPerSeat ?? 0;
   return Math.min(pot.amount, pot.capPerSeat - floor);
+}
+
+/** An award split into what went back to its owner unmatched and what the server narrates as won. */
+export interface SettledAward {
+  readonly potIndex: number;
+  readonly seat: number;
+  readonly returned: number;
+  readonly won: number;
+  readonly wasSplit: boolean;
+}
+
+export function settledAwards(result: Pick<HandResult, 'pots' | 'awards'>): readonly SettledAward[] {
+  const unmatched = new Map(result.pots.map((pot) => [pot.index, unmatchedPartOf(pot, result.pots)]));
+  return result.awards.map(({ potIndex, seat, amount, wasSplit }) => {
+    const returned = Math.min(amount, unmatched.get(potIndex) ?? 0);
+    return { potIndex, seat, returned, won: amount - returned, wasSplit };
+  });
+}
+
+/** A pot as the server narrates it: who won it and how much, by pot index, with no chip given back counted. */
+export interface PotWon {
+  readonly potIndex: number;
+  readonly amount: number;
+  readonly seats: readonly number[];
+}
+
+/** Pots nobody won (a seat's own bet going back) are left out, so one entry means "the pot". */
+export function potsWon(result: Pick<HandResult, 'pots' | 'awards'>): readonly PotWon[] {
+  const byPot = new Map<number, { amount: number; seats: number[] }>();
+  for (const award of settledAwards(result)) {
+    if (award.won <= 0) continue;
+    const pot = byPot.get(award.potIndex) ?? { amount: 0, seats: [] };
+    pot.amount += award.won;
+    pot.seats.push(award.seat);
+    byPot.set(award.potIndex, pot);
+  }
+  return [...byPot]
+    .sort(([a], [b]) => a - b)
+    .map(([potIndex, { amount, seats }]) => ({ potIndex, amount, seats: seats.sort((a, b) => a - b) }));
 }
 
 /** The tail of a forced bet that took a seat's whole stack. */
