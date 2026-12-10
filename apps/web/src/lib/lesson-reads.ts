@@ -37,7 +37,8 @@ export const LESSON_READ_GUEST_NOTE = [
 
 export const LESSON_READ_CONFIRMATION = 'This lesson is marked read';
 
-// Pinned like spot-storage.ts's saved times, so a US browser does not swap day and month or add seconds.
+// Pin en-GB for day-first dates without seconds. Only a browser-side press supplies a timestamp,
+// so the reader's local time zone cannot cause a hydration mismatch.
 const READ_AT = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -86,14 +87,12 @@ export async function submitLessonRead(
  * A function so each failure sentence keeps "nothing was recorded". `'idle'` is empty because the
  * live region is in the DOM from the first render.
  */
-export function lessonReadNote(outcome: LessonReadOutcome): string {
+export function lessonReadNote(outcome: Exclude<LessonReadOutcome, { state: 'recorded' }>): string {
   switch (outcome.state) {
     case 'idle':
       return '';
     case 'pending':
       return 'Recording that you finished this lesson…';
-    case 'recorded':
-      return `${LESSON_READ_CONFIRMATION}.`;
     case 'anonymous':
       return LESSON_READ_GUEST_NOTE.join('');
     case 'unavailable':

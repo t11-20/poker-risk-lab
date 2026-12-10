@@ -25,9 +25,16 @@ const hook = registerHooks({
   },
 });
 const { Onboarding } = await importPage<{ Onboarding(): ReactElement | null }>(onboardingPath);
+// The formatter picks up the process time zone when LessonRead first imports it.
+const originalZone = process.env.TZ;
+process.env.TZ = 'Asia/Singapore';
 const { LessonRead } = await importPage<{
   LessonRead(props: { lessonId: string; lessonTitle: string; completed: boolean }): ReactElement;
-}>(lessonReadPath).finally(() => hook.deregister());
+}>(lessonReadPath).finally(() => {
+  hook.deregister();
+  if (originalZone === undefined) delete process.env.TZ;
+  else process.env.TZ = originalZone;
+});
 
 it('offers Skip before the last onboarding step and only one dismissal on the last step', () => {
   const render = (step: number) => {
@@ -43,7 +50,7 @@ it('offers Skip before the last onboarding step and only one dismissal on the la
 });
 
 it('announces one read confirmation with a minute-precise time and the original datetime', () => {
-  const iso = new Date(2026, 11, 10, 22, 19, 53).toISOString();
+  const iso = '2026-12-10T22:19:53.000Z';
   seed(null, { state: 'recorded', completedAt: iso });
   const html = markup(
     createElement(LessonRead, { lessonId: 'pot-odds', lessonTitle: 'Pot odds', completed: false }),
@@ -51,7 +58,7 @@ it('announces one read confirmation with a minute-precise time and the original 
   const status = html.match(/role="status"[^>]*>(.*?)<\/p>/u)?.[1];
   assert.equal(
     status,
-    `This lesson is marked read at <time dateTime="${iso}">10 Dec 2026, 22:19</time>. ` +
+    `This lesson is marked read at <time dateTime="${iso}">11 Dec 2026, 06:19</time>. ` +
       '<a href="/record">See your record</a>.',
   );
 });

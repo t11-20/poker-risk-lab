@@ -60,6 +60,7 @@ import {
 import { parseQuizPlace, searchWithQuizPlace } from '@/lib/quiz-place.ts';
 import { quizAnswerLabel, quizBandWords, withinTolerance } from '@/lib/quiz-tolerance.ts';
 import { CHOICE_MARKER, numericVerdictSentence, verdictMarker } from '@/lib/quiz-verdict.ts';
+import { beginQuizVerdictScroll } from '@/lib/quiz-verdict-scroll.ts';
 import { RECORD_PATH } from '@/lib/record-data.ts';
 
 /** What the learner did. `revealed` is a decision question, which has nothing to check. */
@@ -105,22 +106,6 @@ function verdictMarkAttributes(matched: boolean): { 'data-matched': string; 'dat
   return { 'data-matched': String(matched), 'data-mark': verdictMarker(matched) };
 }
 
-interface VerdictScroll {
-  readonly focus: Element | null;
-  readonly fragment: string;
-  readonly intent: AbortController;
-}
-
-/** Leads with the top of a verdict too tall to show whole, so its first line is never under the header. */
-function revealVerdict(element: HTMLElement | null, from: VerdictScroll, reduced: boolean): void {
-  if (element === null || from.intent.signal.aborted) return;
-  if (document.activeElement !== from.focus || window.location.hash !== from.fragment) return;
-  const viewport = document.documentElement;
-  const clearance = Number.parseFloat(getComputedStyle(viewport).scrollPaddingBlockStart) || 0;
-  const fits = element.getBoundingClientRect().height <= viewport.clientHeight - clearance;
-  element.scrollIntoView({ block: fits ? 'nearest' : 'start', behavior: reduced ? 'auto' : 'smooth' });
-}
-
 function QuizVerdictStatus({
   verdict,
   resolved,
@@ -135,34 +120,22 @@ function QuizVerdictStatus({
   const reduced = usePrefersReducedMotion();
   // The answer this question mounted with, so paging back to an answered question scrolls nothing.
   const shown = useRef(answer);
-  const scrollFrom = useRef<VerdictScroll | null>(null);
+  const scrollFrom = useRef<ReturnType<typeof beginQuizVerdictScroll> | null>(null);
   useEffect(() => {
     if (answer === undefined || answer === shown.current) return;
     shown.current = answer;
-    const from = {
-      focus: document.activeElement,
-      fragment: window.location.hash,
-      intent: new AbortController(),
-    };
-    scrollFrom.current = from;
-    // Only reader input cancels: opening the option notes moves the viewport by scroll anchoring alone.
-    const cancel = () => from.intent.abort();
-    for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
-      window.addEventListener(event, cancel, { capture: true, passive: true, signal: from.intent.signal });
-    }
-    revealVerdict(region.current, from, reduced);
-    return cancel;
+    const scroll = beginQuizVerdictScroll(region.current, reduced);
+    scrollFrom.current = scroll;
+    return scroll.cancel;
   }, [answer, reduced]);
 
   useEffect(() => {
     // The settled note can take more lines than the pending one, so the region is aligned once more.
     if (answer === undefined || resolved.source === 'pending') return;
-    const from = scrollFrom.current;
+    const scroll = scrollFrom.current;
     scrollFrom.current = null;
-    if (from === null) return;
-    revealVerdict(region.current, from, reduced);
-    from.intent.abort();
-  }, [answer, reduced, resolved.source]);
+    scroll?.settle(region.current);
+  }, [answer, resolved.source]);
   // Mount before an answer so both lines are announced together when they change.
   return (
     <div aria-live="polite" className="prl-learn-quiz__verdict-region" ref={region} role="status">
