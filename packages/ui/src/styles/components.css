@@ -674,9 +674,9 @@
   height: var(--prl-target-min);
   /* Pulls the 44px thumb back onto the centre line of an 8px track. */
   margin-block-start: calc((var(--prl-space-4) - var(--prl-target-min)) / 2);
-  border: 1px solid var(--prl-accent-edge);
+  border: 2px solid var(--prl-accent-edge);
   border-radius: var(--prl-radius-pill);
-  background-color: var(--prl-accent-fill);
+  background-color: var(--prl-surface-panel);
   appearance: none;
 }
 
@@ -690,9 +690,9 @@
 .prl-range::-moz-range-thumb {
   width: var(--prl-target-min);
   height: var(--prl-target-min);
-  border: 1px solid var(--prl-accent-edge);
+  border: 2px solid var(--prl-accent-edge);
   border-radius: var(--prl-radius-pill);
-  background-color: var(--prl-accent-fill);
+  background-color: var(--prl-surface-panel);
 }
 
 .prl-range:disabled {
@@ -2485,16 +2485,18 @@ p.prl-seat__status {
   align-content: center;
   gap: var(--prl-space-1);
   flex: 1 1 var(--prl-space-15);
-  min-height: var(--prl-space-12);
+  min-height: calc(var(--prl-space-12) + var(--prl-space-4));
   padding: var(--prl-space-4) var(--prl-space-6);
+  /* `--prl-line-strong`, because a component boundary needs 3:1 (WCAG 1.4.11). */
   border: 1px solid var(--prl-line-strong);
-  border-radius: var(--prl-radius-1);
-  background-color: transparent;
+  border-radius: var(--prl-radius-3);
+  background-color: var(--prl-surface-inset);
   color: var(--prl-text);
   text-align: center;
   transition:
-    background-color var(--prl-dur-instant) var(--prl-ease-hover),
-    border-color var(--prl-dur-instant) var(--prl-ease-hover);
+    background-color var(--prl-dur-fast) var(--prl-ease-material),
+    border-color var(--prl-dur-fast) var(--prl-ease-material),
+    transform var(--prl-dur-fast) var(--prl-ease-material);
 }
 
 .prl-action-btn:hover:not(:disabled) {
@@ -2502,8 +2504,14 @@ p.prl-seat__status {
   background-color: var(--prl-surface-hover);
 }
 
+.prl-action-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/** Disabled loses its fill instead of fading, which would pull the label towards the backdrop. */
 .prl-action-btn:disabled {
   border-color: var(--prl-line-subtle);
+  background-color: transparent;
   color: var(--prl-text-disabled);
   cursor: not-allowed;
 }
@@ -2531,7 +2539,7 @@ p.prl-seat__status {
   position: absolute;
   z-index: -1;
   inset: 0;
-  border-radius: var(--prl-radius-1);
+  border-radius: var(--prl-radius-3);
   background-color: var(--prl-accent-fill);
   transition: background-color var(--prl-dur-instant) var(--prl-ease-hover);
 }
@@ -2564,8 +2572,8 @@ p.prl-seat__status {
   align-items: center;
   gap: var(--prl-space-4) var(--prl-space-6);
   padding: var(--prl-space-4) var(--prl-space-5);
-  border: var(--prl-hairline);
-  border-radius: var(--prl-radius-2);
+  border: 1px solid var(--prl-line);
+  border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-inset);
 }
 
@@ -2650,12 +2658,12 @@ p.prl-seat__status {
   padding-inline: var(--prl-space-4);
   border: 1px solid var(--prl-line-strong);
   border-radius: var(--prl-radius-pill);
-  background-color: transparent;
+  background-color: var(--prl-surface-inset);
   font-size: var(--prl-type-body-sm);
   font-weight: var(--prl-weight-medium);
   transition:
-    background-color var(--prl-dur-instant) var(--prl-ease-hover),
-    border-color var(--prl-dur-instant) var(--prl-ease-hover);
+    background-color var(--prl-dur-fast) var(--prl-ease-material),
+    border-color var(--prl-dur-fast) var(--prl-ease-material);
 }
 
 .prl-preset:hover:not(:disabled) {
@@ -2687,6 +2695,7 @@ p.prl-seat__status {
 
 .prl-preset[aria-pressed="true"] {
   border-color: var(--prl-accent-edge);
+  background-color: var(--prl-surface-hover);
   color: var(--prl-accent-text);
   font-weight: var(--prl-weight-semibold);
 }
@@ -2858,8 +2867,10 @@ p.prl-seat__status {
 
 /** A smaller minimum gives more, narrower tracks. 15rem was too narrow for a 95% interval figure. */
 /** `min(100%, …)`, or a 19rem floor scrolls a 360px page sideways (auto-fit-tracks.test.ts). */
+/* `start`, so a two-line Outs section keeps its own height instead of stretching 418px to its neighbour. */
 .prl-coach__grid {
   display: grid;
+  align-items: start;
   gap: var(--prl-space-6);
   /* 19rem. */
   grid-template-columns: repeat(

@@ -277,10 +277,40 @@
 /* Staged scenario. One column, so the reader meets the assumptions before the analysis. */
 
 .prl-stage {
+  /* 25rem: Fold, Call and Raise keep one row, and the table beside keeps a 42rem oval from 72rem. */
+  --prl-stage-decision: calc(var(--prl-space-16) * 2.5);
+
+  container-type: inline-size;
+  container-name: prl-stage;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-9);
   margin-block: var(--prl-space-9);
+}
+
+.prl-stage__spot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-9);
+}
+
+/* The table was 1,427px above Fold at 1440x900. Beside it, the felt and the buttons share a screen. */
+@container prl-stage (min-width: 72rem) {
+  .prl-stage__spot {
+    grid-template-columns: minmax(0, 1fr) var(--prl-stage-decision);
+    column-gap: var(--prl-space-9);
+    align-items: start;
+  }
+
+  .prl-stage__spot .prl-hand-glance {
+    display: none;
+  }
+
+  /* On the label's width, as Play's narrow column does, or Raise wraps under Fold in 25rem. */
+  .prl-stage__spot .prl-action-btn {
+    flex: 1 1 max-content;
+    padding-inline: var(--prl-space-4);
+  }
 }
 
 .prl-stage__assumptions {
@@ -345,6 +375,22 @@
  */
 .prl-stage__reveal:focus:not(:focus-visible) {
   outline: none;
+}
+
+/* The reasoning and the mistakes are each a 52ch column, so two share a row instead of half a panel each. */
+@container prl-stage (min-width: 64rem) {
+  .prl-stage__reveal {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .prl-stage__reveal > * {
+    grid-column: 1 / -1;
+  }
+
+  .prl-stage__reveal > .prl-stage__half {
+    grid-column: auto;
+  }
 }
 
 .prl-stage__verdict {
