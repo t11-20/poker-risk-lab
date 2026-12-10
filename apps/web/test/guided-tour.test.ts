@@ -16,7 +16,6 @@ import {
   opensByItself,
   readTourDismissal,
   rememberTourDismissal,
-  TOUR_COMPACT_QUERY,
   TOUR_DISMISSED_KEY,
   TOUR_FIRST_VISIT_PATH,
   TOUR_INSET_PROPERTY,
@@ -82,7 +81,7 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
     for (const how of ['button', 'escape'] as const) {
       const storage = memoryStorage();
       const store = createTourStore();
-      store.dispatch({ type: 'open-first-visit', narrow: false });
+      store.dispatch({ type: 'open-first-visit' });
       closeTour(store, storage, how);
       assert.equal(store.getSnapshot().open, false, `${how} closes it`);
       assert.equal(storage.data.has(TOUR_DISMISSED_KEY), how === 'button', `${how} and the key`);
@@ -92,10 +91,10 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
   });
 
   it('opens at most once in a page load, even when the skip could not be stored', () => {
-    const skipped = run([{ type: 'open-first-visit', narrow: false }, { type: 'close' }]);
+    const skipped = run([{ type: 'open-first-visit' }, { type: 'close' }]);
     assert.equal(skipped.open, false);
     assert.equal(opensByItself('/lab', 'not-dismissed', skipped.settled), false);
-    assert.equal(run([{ type: 'open-first-visit', narrow: false }], skipped).open, false);
+    assert.equal(run([{ type: 'open-first-visit' }], skipped).open, false);
   });
 
   it('does not open by itself over a link to a fragment, which it would push off a phone screen', () => {
@@ -103,14 +102,11 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
   });
 
   it('closes, unanswered, when the reader leaves the Lab without using it', () => {
-    const left = run([
-      { type: 'open-first-visit', narrow: false },
-      { type: 'navigated', pathname: '/play' },
-    ]);
+    const left = run([{ type: 'open-first-visit' }, { type: 'navigated', pathname: '/play' }]);
     assert.equal(left.open, false);
     assert.equal(left.settled, true);
     const used = run([
-      { type: 'open-first-visit', narrow: false },
+      { type: 'open-first-visit' },
       { type: 'show', step: 'pick-scenario', awaiting: null },
       { type: 'navigated', pathname: '/play' },
     ]);
@@ -119,8 +115,8 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
     assert.equal(asked.open, true);
   });
 
-  it('a narrow first visit opens compact with the steps hidden, and showing them reveals them', () => {
-    const opened = run([{ type: 'open-first-visit', narrow: true }]);
+  it('a first visit opens compact with the steps hidden, and showing them reveals them', () => {
+    const opened = run([{ type: 'open-first-visit' }]);
     assert.equal(opened.open, true);
     assert.equal(opened.compact, true);
     assert.equal(opened.stepsExpanded, false);
@@ -132,21 +128,24 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
     assert.equal(hidden.stepsExpanded, false);
   });
 
-  it('a wide first visit, and one opened from "How to use", are not compact', () => {
-    assert.equal(run([{ type: 'open-first-visit', narrow: false }]).compact, false);
+  it('a first visit is compact at every width, and one opened from "How to use" is not', () => {
+    // The full guide covered the first row of scenarios at 834 and 1440, the page it is there to explain.
+    assert.equal(run([{ type: 'open-first-visit' }]).compact, true);
     assert.equal(run([{ type: 'open-from-button' }]).compact, false);
-    const reopened = run([
-      { type: 'open-first-visit', narrow: true },
-      { type: 'close' },
-      { type: 'open-from-button' },
-    ]);
+    const reopened = run([{ type: 'open-first-visit' }, { type: 'close' }, { type: 'open-from-button' }]);
     assert.equal(reopened.compact, false);
     assert.equal(reopened.stepsExpanded, false);
   });
 
+  it('"How to use" during a compact first visit shows the steps without unmounting the toggle', () => {
+    const asked = run([{ type: 'open-first-visit' }, { type: 'open-from-button' }]);
+    assert.equal(asked.compact, true);
+    assert.equal(asked.stepsExpanded, true);
+  });
+
   it('close resets compactness and whether the steps were expanded', () => {
     const closed = run([
-      { type: 'open-first-visit', narrow: true },
+      { type: 'open-first-visit' },
       { type: 'set-steps-expanded', expanded: true },
       { type: 'close' },
     ]);
@@ -157,14 +156,14 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
 
   it('no action changes compactness while the guide stays open', () => {
     const opened = run([
-      { type: 'open-first-visit', narrow: true },
+      { type: 'open-first-visit' },
       { type: 'show', step: 'pick-scenario', awaiting: null },
     ]);
     assert.equal(opened.compact, true);
     const step = 'pick-scenario' as const;
     // One of every action. `close` is the reset, covered above, so it is not a change while open.
     const samples = {
-      'open-first-visit': { type: 'open-first-visit', narrow: false },
+      'open-first-visit': { type: 'open-first-visit' },
       'open-from-button': { type: 'open-from-button' },
       close: { type: 'close' },
       'set-steps-expanded': { type: 'set-steps-expanded', expanded: true },
@@ -183,7 +182,7 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
   });
 
   it('does not take focus when it opens by itself', () => {
-    const opened = run([{ type: 'open-first-visit', narrow: false }]);
+    const opened = run([{ type: 'open-first-visit' }]);
     assert.equal(opened.open, true);
     assert.equal(opened.focusRequest, 0);
     assert.equal(opened.opener, 'first-visit');
@@ -214,11 +213,7 @@ describe('a storage that throws', () => {
 
 describe('skip, reopen and show', () => {
   it('reopens from "How to use" after a skip, takes focus, and offers Close rather than Skip', () => {
-    const reopened = run([
-      { type: 'open-first-visit', narrow: false },
-      { type: 'close' },
-      { type: 'open-from-button' },
-    ]);
+    const reopened = run([{ type: 'open-first-visit' }, { type: 'close' }, { type: 'open-from-button' }]);
     assert.equal(reopened.open, true);
     assert.equal(reopened.opener, 'button');
     assert.equal(reopened.focusRequest, 1);
@@ -255,8 +250,8 @@ describe('skip, reopen and show', () => {
     const unsubscribe = store.subscribe(() => {
       calls += 1;
     });
-    store.dispatch({ type: 'open-first-visit', narrow: false });
-    store.dispatch({ type: 'open-first-visit', narrow: false });
+    store.dispatch({ type: 'open-first-visit' });
+    store.dispatch({ type: 'open-first-visit' });
     unsubscribe();
     store.dispatch({ type: 'close' });
     assert.equal(calls, 1);
@@ -450,9 +445,9 @@ const ruleOf = (css: string, selector: string): string => {
 };
 
 describe('the panel moves nothing and traps nothing (read from the source)', () => {
-  it('starts compact when the first visit is narrow or short', () => {
-    assert.equal(TOUR_COMPACT_QUERY, '(width < 40em), (height < 32em)');
-    assert.match(PANEL, /matchMedia\(TOUR_COMPACT_QUERY\)/u);
+  it('does not size its first-visit form by the window', () => {
+    assert.match(PANEL, /dispatch\(\{ type: 'open-first-visit' \}\)/u);
+    assert.doesNotMatch(PANEL, /matchMedia/u);
   });
 
   it('is fixed to the bottom of the window, out of the flow, so opening it shifts nothing', () => {

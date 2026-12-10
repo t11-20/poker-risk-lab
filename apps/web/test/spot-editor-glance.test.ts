@@ -69,7 +69,12 @@ describe('the figures kept in view', () => {
   });
 
   it('shows no figure where the panel shows none', () => {
-    assert.deepEqual(spotGlance({ kind: 'idle' }), { figures: [], state: 'No numbers yet' });
+    assert.deepEqual(spotGlance({ kind: 'idle', previous: null }), { figures: [], state: 'No numbers yet' });
+    // The panel keeps the last analysis, marked, but the glance claims no figure for a spot it never priced.
+    assert.deepEqual(spotGlance({ kind: 'idle', previous: report(0.5, 0.25, 3) }), {
+      figures: [],
+      state: 'Out of date',
+    });
     assert.deepEqual(spotGlance({ kind: 'refused', message: 'x' }), {
       figures: [],
       state: 'No numbers for this spot',
