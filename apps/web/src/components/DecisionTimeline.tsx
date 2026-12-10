@@ -6,7 +6,7 @@
  * follows focus because scrubbing is free and reversible. Both arrow axes are bound because the
  * spine wraps vertical on a narrow screen. PageUp and PageDown jump a street.
  * `aria-current="step"`, not a `tablist` (one panel) or `radiogroup` (nothing is submitted).
- * Viewer and analysis markers carry glyphs and words in the name, never colour alone.
+ * Viewer markers name the reader, and missing analyses are labelled in words.
  */
 
 import { formatIndex } from '@prl/ui';
@@ -73,9 +73,7 @@ function Marker({ marker, total, isActive, register, onSelect }: MarkerProps): R
           if (!isActive) onSelect(marker.index, timelineClickSource(event.detail));
         }}
       >
-        <span className="prl-timeline__glyph" aria-hidden="true">
-          {marker.isTerminal ? '■' : marker.isViewer ? '▸' : '·'}
-        </span>
+        {marker.isTerminal ? <span aria-hidden="true">■</span> : null}
         {/* Hidden because the visually-hidden sentence below already names the actor. */}
         {marker.actor === null ? null : (
           <span className="prl-timeline__actor" aria-hidden="true">
@@ -85,9 +83,9 @@ function Marker({ marker, total, isActive, register, onSelect }: MarkerProps): R
         <span className="prl-timeline__short" aria-hidden="true">
           {marker.short}
         </span>
-        {marker.hasAnalysis ? (
-          <span className="prl-timeline__analysis-mark" aria-hidden="true">
-            +
+        {marker.isViewer && !marker.hasAnalysis ? (
+          <span className="prl-timeline__analysis-note" aria-hidden="true">
+            No analysis
           </span>
         ) : null}
         <span className="prl-visually-hidden">

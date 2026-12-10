@@ -669,10 +669,6 @@ span.prl-review-table__cell-label {
   font-weight: var(--prl-weight-semibold);
 }
 
-.prl-timeline__glyph {
-  color: inherit;
-}
-
 .prl-timeline__short {
   white-space: nowrap;
 }
@@ -684,14 +680,8 @@ span.prl-review-table__cell-label {
   overflow-wrap: anywhere;
 }
 
-/** Ink only. The sentence says it too. */
-.prl-timeline__analysis-mark {
-  color: var(--prl-accent-text);
-  font-weight: var(--prl-weight-bold);
-}
-
-.prl-timeline__marker[aria-current="step"] .prl-timeline__analysis-mark {
-  color: var(--prl-text-on-accent);
+.prl-timeline__analysis-note {
+  font-size: var(--prl-type-label);
 }
 
 @media (width < 37.5em) {

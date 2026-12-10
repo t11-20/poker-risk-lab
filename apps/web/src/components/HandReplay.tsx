@@ -84,7 +84,12 @@ function markerDescription(step: ReplayStep, replay: Replay): string {
   const names = replay.seatNames;
   const who = step.isViewerDecision ? 'you' : (names[decision.seat] ?? `seat ${decision.seat + 1}`);
   const automatic = automaticSentence(step);
-  const analysis = step.analysis === null ? '' : ' An analysis is attached to this decision.';
+  const analysis =
+    step.analysis !== null
+      ? ' An analysis is attached to this decision.'
+      : step.isViewerDecision
+        ? ' No analysis is attached to this decision.'
+        : '';
   return `${decision.street}: ${who} ${actionPhrase(step)}.${automatic}${analysis}`;
 }
 
@@ -290,9 +295,8 @@ function OtherSeatPanel({
           </p>
           <p className="prl-prose">
             Picking a plausible hand out of a range and analysing that instead would produce a
-            confident-looking report about a spot that never happened. Step to one of your own markers — they
-            carry a <span aria-hidden="true">▸</span> and a <span aria-hidden="true">+</span> on the timeline
-            — to see a real one.
+            confident-looking report about a spot that never happened. Step to one of your own markers on the
+            timeline to see a real one.
           </p>
         </div>
       </details>

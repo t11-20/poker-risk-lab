@@ -1,7 +1,28 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
+import { REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
+import { buildHandReplay, type HandReplay } from '../src/lib/hand-replay.ts';
 import { importPage, markup } from './page-render.ts';
+
+const review = REVIEW_HAND_SHOWDOWN;
+const replay = buildHandReplay(review);
+const { HandReplay: Replay } = await importPage<{
+  HandReplay(props: { review: typeof review; replay: HandReplay; initialStepIndex: number }): ReactElement;
+}>('../src/components/HandReplay.tsx');
+
+const render = (initialStepIndex: number, steps = replay): string =>
+  markup(createElement(Replay, { review, replay: steps, initialStepIndex }));
+
+it('labels the exceptional viewer step without unexplained symbols on ordinary markers', () => {
+  const steps = replay.steps.map((step) => (step.index === 0 ? { ...step, analysis: null } : step));
+  const html = render(0, { ...replay, steps });
+  const timeline = /<fieldset\b[\s\S]*?<\/fieldset>/u.exec(html)?.[0] ?? '';
+  assert.match(timeline, /data-viewer="true" data-analysis="false"[^>]*>[\s\S]*?No analysis</u);
+  assert.equal(timeline.match(/>No analysis</gu)?.length, 1);
+  assert.match(timeline, /No analysis is attached to this decision/u);
+  assert.doesNotMatch(timeline, />[▸+]</u);
+});
 
 it('puts both chooser actions together in the empty state', async () => {
   const { default: Chooser } = await importPage<{
