@@ -242,6 +242,7 @@
 }
 
 .prl-spot__caption {
+  max-width: var(--prl-measure);
   color: var(--prl-text-secondary);
   font-size: var(--prl-type-body-sm);
   line-height: var(--prl-leading-body);
