@@ -39,15 +39,56 @@ export function reviewHrefFor(view: PlayerView | null): string | undefined {
   return `/review/${encodeURIComponent(view.handId)}`;
 }
 
-/** Dealt in, not folded, not all in. Only then is there anything for the Coach to price. */
-export function readerHasDecisions(view: Pick<PlayerView, 'seats'> | null): boolean {
-  return view?.seats.find((seat) => seat.isSelf)?.status === 'active';
+/**
+ * The panel's default sentence denies there is any table state, so it must not show during a
+ * request. The round trip measured 1.35s locally and the server allows three seconds.
+ */
+export const COACH_IN_FLIGHT_REASON =
+  'The analysis of this decision has been asked for and has not come back yet. It is computed ' +
+  'server-side from your own redacted view, which takes a moment; nothing is estimated here while ' +
+  'you wait.';
+
+/** A reason is shown as its own sentence, so one that already ends in a full stop gets no second. */
+export function asSentence(reason: string): string {
+  const text = reason.trim();
+  const first = text.charAt(0).toUpperCase() + text.slice(1);
+  return /[.!?]$/u.test(first) ? first : `${first}.`;
 }
 
-/**
- * A sentence true of the reader's seat. Only a reader still in the hand is told to press
- * "Refresh the analysis".
- */
+/** The client refused the frame itself, which is the one case where an analysis did arrive. */
+export function unreadableCoachReason(reason: string): string {
+  return (
+    `The server sent an analysis this page could not read: ${reason.trim().replace(/[.!?]$/u, '')}. ` +
+    'It was refused rather than shown in part. The table itself is unaffected — it is drawn from ' +
+    'separate frames.'
+  );
+}
+
+export interface CoachWait {
+  readonly isMyTurn: boolean;
+  /** A complete sentence, or null. Server refusals of an off-turn request never reach it. */
+  readonly problem: string | null;
+}
+
+/** Off the reader's turn the server refuses an analysis, so the panel says when one will come. */
+export function coachWaitReason(view: Pick<PlayerView, 'seats'> | null, wait: CoachWait): string | undefined {
+  if (wait.isMyTurn) return wait.problem === null ? COACH_IN_FLIGHT_REASON : asSentence(wait.problem);
+  return view === null ? undefined : noAnalysisReason(view);
+}
+
+export interface CoachRetry extends CoachWait {
+  readonly live: boolean;
+  readonly coachOff: boolean;
+  readonly inFlight: boolean;
+  readonly decisionPending: boolean;
+}
+
+/** Only after a failure on the reader's own turn, the one time the server accepts the request. */
+export function offersCoachRetry(retry: CoachRetry): boolean {
+  const { live, isMyTurn, coachOff, problem, inFlight, decisionPending } = retry;
+  return live && isMyTurn && !coachOff && problem !== null && !inFlight && !decisionPending;
+}
+
 export function noAnalysisReason(view: Pick<PlayerView, 'seats'>): string {
   const reader = view.seats.find((seat) => seat.isSelf);
   if (reader === undefined || reader.status === 'sittingOut') {
@@ -69,8 +110,5 @@ export function noAnalysisReason(view: Pick<PlayerView, 'seats'>): string {
       'Once it is over, its review prices the decisions that got you here.'
     );
   }
-  return (
-    'There is no analysis of this spot. The Coach prices a decision, so it is computed when one is ' +
-    'yours to make — use "Refresh the analysis" to ask for it now.'
-  );
+  return 'The Coach prices your next decision when it is your turn.';
 }

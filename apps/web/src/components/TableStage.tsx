@@ -20,6 +20,7 @@ import { type CoachReport, unmatchedPartOf } from '@prl/contracts';
 import {
   ActionBar,
   Button,
+  browserAbandonedFocus,
   Callout,
   CardRow,
   CoachPanel,
@@ -100,6 +101,7 @@ interface TableStagePropsBase {
   /** Supplying it hands in-flight state to the caller, which alone knows when a frame was acknowledged. */
   readonly submission?: TableSubmission | null;
   readonly coachUnavailableReason?: string;
+  readonly onRetryCoach?: () => void;
   readonly reviewHref?: string | undefined;
   /** Set when the server acted because the clock ran out. See `autoActed` in `lib/use-live-table.ts`. */
   readonly autoActed?: string | null;
@@ -199,11 +201,22 @@ function CoachSkeleton(): ReactElement {
 }
 
 /** Not a skeleton, because nothing is arriving. Offers no number without the state it came from. */
-function CoachUnavailable({ reason }: { readonly reason: string | undefined }): ReactElement {
+function CoachUnavailable({
+  reason,
+  onRetry,
+}: {
+  readonly reason: string | undefined;
+  readonly onRetry: (() => void) | undefined;
+}): ReactElement {
   return (
     <div className="prl-empty">
       <p className="prl-label">No analysis</p>
       <p>{reason ?? 'The Coach appears when it is your turn.'}</p>
+      {onRetry === undefined ? null : (
+        <Button variant="ghost" size="sm" onClick={onRetry}>
+          Refresh the analysis
+        </Button>
+      )}
     </div>
   );
 }
@@ -686,10 +699,17 @@ interface CoachSheetProps {
   readonly report: CoachReport | null;
   readonly status: TableStageStatus;
   readonly coachUnavailableReason: string | undefined;
+  readonly onRetryCoach: (() => void) | undefined;
   readonly reviewHref: string | undefined;
 }
 
-function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: CoachSheetProps): ReactElement {
+function CoachSheet({
+  report,
+  status,
+  coachUnavailableReason,
+  onRetryCoach,
+  reviewHref,
+}: CoachSheetProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [dragPx, setDragPx] = useState<number | null>(null);
   const dragStart = useRef<number | null>(null);
@@ -697,6 +717,23 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
   const handleRef = useRef<HTMLButtonElement | null>(null);
   const handleRowRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const retryHadFocus = useRef(false);
+  const retry =
+    onRetryCoach === undefined
+      ? undefined
+      : (): void => {
+          retryHadFocus.current = bodyRef.current?.contains(document.activeElement) ?? false;
+          onRetryCoach();
+        };
+
+  // The pressed button leaves with the failure, and focus would fall to the top of the document.
+  const retryShown = onRetryCoach !== undefined;
+  useEffect(() => {
+    if (retryShown || !retryHadFocus.current) return;
+    retryHadFocus.current = false;
+    if (browserAbandonedFocus()) bodyRef.current?.focus({ preventScroll: true });
+  }, [retryShown]);
 
   useEffect(() => {
     const sheet = sheetRef.current;
@@ -827,7 +864,7 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
         </p>
       ) : null}
 
-      <div className="prl-play__coach-body">
+      <div className="prl-play__coach-body" ref={bodyRef} tabIndex={-1}>
         {body === 'hand-over' ? (
           <CoachHandOver reviewHref={reviewHref} />
         ) : body === 'report' && report !== null ? (
@@ -835,7 +872,7 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
         ) : body === 'skeleton' ? (
           <CoachSkeleton />
         ) : (
-          <CoachUnavailable reason={coachUnavailableReason} />
+          <CoachUnavailable reason={coachUnavailableReason} onRetry={retry} />
         )}
       </div>
     </div>
@@ -932,6 +969,7 @@ export function TableStage(props: TableStageProps): ReactElement {
         report={report}
         status={status}
         coachUnavailableReason={props.coachUnavailableReason}
+        onRetryCoach={props.onRetryCoach}
         reviewHref={props.reviewHref}
       />
     </div>

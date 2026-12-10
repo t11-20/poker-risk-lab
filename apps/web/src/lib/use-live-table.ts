@@ -27,6 +27,7 @@ import { formatUnits } from '@prl/ui/format';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { TableSubmission } from '@/components/TableStage.tsx';
 import { notifySessionChanged } from './api.ts';
+import { unreadableCoachReason } from './coach-body.ts';
 import {
   BOT_TABLE_REQUEST,
   chooseRoom,
@@ -276,6 +277,7 @@ export function spokenDecision(action: TableAction): string {
 export const COACH_READY_ANNOUNCEMENT =
   'The analysis of this decision is ready in the Coach panel. On a phone it opens from “Show the analysis”.';
 export const COACH_FAILED_ANNOUNCEMENT = 'The analysis could not be shown.';
+const COACH_REQUEST_PREFIX = 'coach';
 
 /**
  * Must say the table stopped and nothing was staked. Must not claim the cards were kept from anybody,
@@ -514,6 +516,13 @@ function onAckFrame(state: TableState, frame: Extract<WsServerMessage, { type: '
 }
 
 function onErrorFrame(state: TableState, frame: Extract<WsServerMessage, { type: 'error' }>): TableState {
+  // The turn can end on the server before the request arrives or before the refusal reaches this view.
+  if (
+    frame.error.code === 'hand_not_active' &&
+    frame.requestId?.startsWith(`${COACH_REQUEST_PREFIX}-`) === true
+  ) {
+    return frame.requestId === state.coachRequest?.requestId ? { ...state, coachRequest: null } : state;
+  }
   if (state.coachRequest !== null && frame.requestId === state.coachRequest.requestId) {
     const reviewOnly = frame.error.code === 'coach_not_available';
     return {
@@ -1231,7 +1240,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
           return;
         }
         if (rejection.claimedType !== 'coach') return;
-        dispatch({ kind: 'coachFailed', reason: rejection.reason });
+        dispatch({ kind: 'coachFailed', reason: unreadableCoachReason(rejection.reason) });
       },
       onFrame: (frame) => {
         dispatch({ kind: 'frame', frame });
@@ -1329,9 +1338,11 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
 
   const askCoach = useCallback((): void => {
     const handle = socketRef.current;
-    if (handle === null) return;
-    const requestId = newRequestId('coach');
-    const asked = decisionKey(viewRef.current);
+    const currentView = viewRef.current;
+    if (handle === null || !isViewersTurn(currentView, currentView?.street === 'complete')) return;
+    if (pendingRef.current !== null || coachRequestRef.current !== null) return;
+    const requestId = newRequestId(COACH_REQUEST_PREFIX);
+    const asked = decisionKey(currentView);
     // Sent before the dispatch, as in `act`, so a refused request does not open a pending one.
     const delivery = handle.requestCoach(requestId);
     coachAskedRef.current = asked;
@@ -1359,14 +1370,15 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
    * thirty Coach requests a minute. The effect asks once per decision, keyed on the spot.
    */
   const coachOutstanding = table.coachRequest !== null;
+  const decisionPending = table.pending !== null;
 
   useEffect(() => {
     if (!coachDuringHand) return;
     if (!isMyTurn || key === '') return;
-    if (coachOutstanding) return;
+    if (coachOutstanding || decisionPending) return;
     if (coachAskedRef.current === key) return;
     askCoach();
-  }, [coachDuringHand, isMyTurn, key, coachOutstanding, askCoach]);
+  }, [coachDuringHand, isMyTurn, key, coachOutstanding, decisionPending, askCoach]);
 
   const { deadlineMs, serverTimeMs, turnBudgetMs, room } = table;
   const turn = useMemo<TurnClock | null>(

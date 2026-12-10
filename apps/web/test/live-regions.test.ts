@@ -123,6 +123,35 @@ describe('the Coach’s arrival is announced', () => {
     assert.equal(failed.coachProblem, 'the frame did not parse');
   });
 
+  it('ends a Coach request that lost its turn without announcing a broken analysis', () => {
+    const asked = tableReducer(
+      { ...EMPTY_TABLE_STATE, announcement: 'The table is playing.' },
+      {
+        kind: 'coachRequested',
+        requestId: 'coach-1',
+        key: '',
+      },
+    );
+    const refusal = {
+      kind: 'frame',
+      frame: {
+        type: 'error',
+        requestId: 'coach-1',
+        error: {
+          code: 'hand_not_active',
+          message: 'That hand is no longer in progress.',
+          requestId: 'coach-1',
+        },
+      },
+    } as const;
+    const refused = tableReducer(asked, refusal);
+    assert.equal(refused.coachRequest, null);
+    assert.equal(refused.coachProblem, null);
+    assert.equal(refused.announcement, 'The table is playing.');
+    assert.equal(refused.notice, null);
+    assert.equal(tableReducer(refused, refusal), refused, 'a late Coach refusal became a connection notice');
+  });
+
   it('turns live Coach off when the server refuses it for this difficulty', () => {
     const asked = tableReducer(EMPTY_TABLE_STATE, {
       kind: 'coachRequested',

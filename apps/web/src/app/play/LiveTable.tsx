@@ -23,7 +23,7 @@ import {
 import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
-import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach-body.ts';
+import { coachWaitReason, offersCoachRetry, reviewHrefFor } from '@/lib/coach-body.ts';
 import { canDealNext, showsBustNotice } from '@/lib/deal-next.ts';
 import {
   anchorAfterFollow,
@@ -60,28 +60,9 @@ function coachOffReason(off: NonNullable<LiveTableModel['coachOff']>): string {
   return off.kind === 'expertLegends' ? EXPERT_COACH_REASON : refusedCoachReason(off.serverReason);
 }
 
-/**
- * The panel's default sentence denies there is any table state, so it must not show during a
- * request. `CoachUnavailable` gets only a report or null and cannot tell the two apart. The round
- * trip measured 1.35s locally and the server allows three seconds.
- */
-const COACH_IN_FLIGHT_REASON =
-  'The analysis of this decision has been asked for and has not come back yet. It is computed ' +
-  'server-side from your own redacted view, which takes a moment; nothing is estimated here while ' +
-  'you wait.';
-
 function coachUnavailableReasonOf(live: LiveTableModel): string | undefined {
   if (live.coachOff !== null) return coachOffReason(live.coachOff);
-  if (live.coachProblem !== null) {
-    return (
-      `The server sent an analysis this page could not read: ${live.coachProblem}. ` +
-      'It was refused rather than shown in part. The table itself is unaffected — it is drawn ' +
-      'from separate frames.'
-    );
-  }
-  if (live.table.coachRequest !== null) return COACH_IN_FLIGHT_REASON;
-  if (live.table.view !== null) return noAnalysisReason(live.table.view);
-  return undefined;
+  return coachWaitReason(live.table.view, { isMyTurn: live.isMyTurn, problem: live.coachProblem });
 }
 
 /** Not how to start: the connection card above already says what "Deal me in" does. */
@@ -255,9 +236,7 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
     live.table.seat !== null ? 'seated' : 'standing',
     live.readerSeat === null ? 'full' : 'free',
     live.table.betweenHands ? 'between' : 'in-hand',
-    live.coachOff === null ? 'coach' : 'no-coach',
     live.dealingIn ? 'dealing-in' : 'manual',
-    readerHasDecisions(live.table.view) ? 'in-the-hand' : 'out-of-the-hand',
     live.join.state,
     live.switchWarning === null ? 'no-switch' : 'switch',
   ].join('/');
@@ -361,17 +340,6 @@ export function ConnectionControls({
           <Link className="prl-btn prl-btn--secondary prl-btn--md" href={LEGENDS_PATH}>
             Choose another opponent
           </Link>
-        ) : null}
-
-        {/* After a fold there is nothing for the Coach to price. */}
-        {isLive &&
-        seated &&
-        !table.betweenHands &&
-        live.coachOff === null &&
-        readerHasDecisions(table.view) ? (
-          <Button variant="ghost" onClick={live.askCoach}>
-            Refresh the analysis
-          </Button>
         ) : null}
       </p>
 
@@ -955,6 +923,14 @@ export function LiveTable({
   const idle = idleCopyFor(live, status);
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
+  const canRetryCoach = offersCoachRetry({
+    live: live.status === 'live',
+    isMyTurn: live.isMyTurn,
+    coachOff: live.coachOff !== null,
+    problem: live.coachProblem,
+    inFlight: table.coachRequest !== null,
+    decisionPending: table.pending !== null,
+  });
 
   const decisionRef = useRef<HTMLDivElement | null>(null);
   const follow = useFollowTheTable(live, decisionRef);
@@ -991,6 +967,7 @@ export function LiveTable({
         idleMessage={idle.message}
         {...(idle.title === undefined ? {} : { idleTitle: idle.title })}
         {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
+        {...(canRetryCoach ? { onRetryCoach: live.askCoach } : {})}
         {...(status === 'complete' ? { reviewHref: reviewHrefFor(table.view) } : {})}
         {...(highlighted.length === 0
           ? {}
