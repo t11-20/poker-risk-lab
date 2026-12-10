@@ -14,6 +14,14 @@ const { HandReplay: Replay } = await importPage<{
 const render = (initialStepIndex: number, steps = replay): string =>
   markup(createElement(Replay, { review, replay: steps, initialStepIndex }));
 
+it('renders a jump button on bot steps in each direction and omits it on own steps', () => {
+  assert.match(render(1), /<button\b[^>]*>Next of your decisions<\/button>/u);
+  assert.match(render(9), /<button\b[^>]*>Previous of your decisions<\/button>/u);
+  assert.doesNotMatch(render(4), /of your decisions<\/button>/u);
+  const noOwnSteps = replay.steps.map((step) => ({ ...step, isViewerDecision: false, analysis: null }));
+  assert.doesNotMatch(render(1, { ...replay, steps: noOwnSteps }), /of your decisions<\/button>/u);
+});
+
 it('places the replay disclosures after the timeline and explains what the figures and cards mean', () => {
   const html = render(0, { ...replay, forcedBetsApproximate: true });
   const timeline = html.indexOf('</fieldset>');
