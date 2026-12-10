@@ -322,8 +322,8 @@
 }
 
 /**
- * The figure comes from the API, with no hard-coded fallback. `:empty` hides it until it arrives. An
- * outlined tag, because a solid chip at 13:1 was the loudest mark in the nav and read as the current tab.
+ * `:empty` hides it until the API's figure arrives. Outlined, because a solid chip at 13:1 was the
+ * loudest mark in the nav and read as the current tab.
  */
 .prl-nav__count {
   display: inline-grid;

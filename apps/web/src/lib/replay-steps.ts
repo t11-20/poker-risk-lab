@@ -44,8 +44,8 @@ export function ownDecisionCount(replay: Pick<HandReplay, 'steps'>): number {
 }
 
 /**
- * Where Previous and Next stop: the reader's own decisions and the terminal frame. A bot action is
- * reached on the timeline. A reader with no decision in the hand stops on every step, so none is skipped.
+ * Where Previous and Next stop: the reader's own decisions and the result, with bot actions left to the
+ * timeline. A reader with no decision in the hand stops on every step, so none is skipped.
  */
 export function transportStops(replay: Pick<HandReplay, 'steps'>): readonly number[] {
   if (ownDecisionCount(replay) === 0) return replay.steps.map((step) => step.index);

@@ -1,8 +1,6 @@
 /**
- * Checking an answer opens every option's note, which pushed the verdict and the focused button below
- * the screen (390x844: verdict at 994-1192). A press scrolls the verdict region in by its nearest edge;
- * paging back to an answered question remounts it with its answer and must move nothing. Source checks,
- * because these tests run with no DOM; the browser measurement is in the AA4 report.
+ * A checked answer opens every option's note, which pushed the verdict below the screen, so a press
+ * scrolls it in. Paging back remounts the question with its answer and must scroll nothing.
  */
 
 import assert from 'node:assert/strict';

@@ -1,8 +1,6 @@
 /**
- * Round-6 Learn `missed` items. `/checks` said "nothing is looked up" three times (the odds-table row,
- * a section under it that dropped the rows' two columns, and the footer); the section is folded into
- * the row. "Your record" kept an empty suit slot and sat 24px in from the five sections, reading as a
- * child of Review. "This sitting" hung under the footer's grid with no rule above it.
+ * `/checks` stated the lookup claim three times, and the footer indented "Your record" and left
+ * "This sitting" outside its grid. These hold the fold and the footer's structure.
  */
 
 import assert from 'node:assert/strict';

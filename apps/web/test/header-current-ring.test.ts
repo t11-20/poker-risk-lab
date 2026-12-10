@@ -1,9 +1,6 @@
 /**
- * The current tab's fill measured 1.17:1 (light) and 1.20:1 (dark) against the nav track, so weight
- * alone said where you were, while the Lab count's inverted chip at 13:1 was the loudest mark in the
- * nav. The current tab and the chosen theme word now carry a 1px `--prl-line-strong` ring (3.38:1 or
- * more against the fill and the track), drawn by a pseudo-element so no width moves and no rule sets
- * the `box-shadow` that is the focus halo. The count is an outlined tag.
+ * The current tab's fill is 1.2:1 against the track, so a line-strong ring marks it, drawn by a
+ * pseudo-element because a border moves widths and a box-shadow deletes the focus halo.
  */
 
 import assert from 'node:assert/strict';

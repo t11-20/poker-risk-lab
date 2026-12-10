@@ -1,9 +1,7 @@
 /**
- * The replay numbered every seat's action as a "Decision" (Decisions 10, Decision 2 / 10) though four of
- * the ten were the reader's, and Previous and Next stopped on each bot action, where the Coach slot was a
- * three-paragraph essay. Previous and Next now move between the reader's own decisions and the result,
- * the timeline still reaches every action, and a bot step says so in one line with a way back. The
- * components cannot load under `node --test`, so their wiring is held to source.
+ * Previous and Next stopped on every bot action, where the Coach slot was an essay, so they now move
+ * between the reader's own decisions and the result. The components cannot load here, so wiring is
+ * held to source.
  */
 
 import assert from 'node:assert/strict';
@@ -65,6 +63,17 @@ describe('the transport stops on the reader’s own decisions and the result', (
     );
     assert.equal(adjacentStop(spectated, 2, 1), 3);
     assert.equal(ownDecisionCount(spectated), 0);
+  });
+
+  it('leaves bot actions before the reader’s first decision to the timeline', () => {
+    const botsFirst: HandReplay = {
+      ...showdown,
+      steps: showdown.steps.map((step) => (step.index === 0 ? { ...step, isViewerDecision: false } : step)),
+    };
+    assert.equal(pattern(botsFirst), '....Y.Y.Y.T');
+    // Previous is disabled on the opening decision on purpose; Home on the timeline reaches step 1.
+    assert.equal(adjacentStop(botsFirst, 4, -1), null);
+    assert.equal(adjacentStop(botsFirst, 0, 1), 4);
   });
 
   it('finds the reader’s nearest own decision for a bot step, forwards first', () => {

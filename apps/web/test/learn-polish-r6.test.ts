@@ -1,7 +1,6 @@
 /**
- * Two Learn polish rules from the round-6 audit: the header units note was an 8px by 12px strip that
- * read as cropped over the page title at 390, and the home caption ran about 120 characters a line at
- * 834. The lesson panel heading rule is held in `learn-shell-r2-rules.test.ts`.
+ * The header units note read as a cropped strip at 8px by 12px, and the home caption ran about 120
+ * characters a line at 834. The lesson panel heading rule is held in `learn-shell-r2-rules.test.ts`.
  */
 
 import assert from 'node:assert/strict';
