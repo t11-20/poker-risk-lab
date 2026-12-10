@@ -32,22 +32,30 @@ function indexText(index: number | string): string {
   return typeof index === 'string' ? index : formatIndex(index);
 }
 
+export function PanelHeading({
+  index,
+  eyebrow,
+  title,
+  headingLevel = 2,
+}: Pick<PanelProps, 'index' | 'eyebrow' | 'title' | 'headingLevel'>): ReactElement {
+  const Heading = `h${headingLevel}` as const;
+  return (
+    <div className="prl-panel__heading">
+      {index === undefined ? null : (
+        <span className="prl-panel__index prl-index" aria-hidden="true">
+          {indexText(index)}
+        </span>
+      )}
+      {eyebrow === undefined ? null : <span className="prl-panel__eyebrow prl-label">{eyebrow}</span>}
+      {title === undefined ? null : <Heading className="prl-panel__title">{title}</Heading>}
+    </div>
+  );
+}
+
 export function Panel(props: PanelProps): ReactElement {
-  const {
-    children,
-    title,
-    headingLevel = 2,
-    eyebrow,
-    index,
-    tone = 'panel',
-    actions,
-    as = 'section',
-    id,
-    className,
-  } = props;
+  const { children, title, eyebrow, index, tone = 'panel', actions, as = 'section', id, className } = props;
 
   const Tag = as;
-  const Heading = `h${headingLevel}` as const;
   const hasHeader =
     title !== undefined || eyebrow !== undefined || index !== undefined || actions !== undefined;
 
@@ -55,15 +63,7 @@ export function Panel(props: PanelProps): ReactElement {
     <Tag className={cx('prl-panel', className)} data-tone={tone} id={id}>
       {hasHeader ? (
         <header className="prl-panel__header">
-          <div className="prl-panel__heading">
-            {index === undefined ? null : (
-              <span className="prl-panel__index prl-index" aria-hidden="true">
-                {indexText(index)}
-              </span>
-            )}
-            {eyebrow === undefined ? null : <span className="prl-panel__eyebrow prl-label">{eyebrow}</span>}
-            {title === undefined ? null : <Heading className="prl-panel__title">{title}</Heading>}
-          </div>
+          <PanelHeading {...props} />
           {actions === undefined ? null : <div className="prl-panel__actions">{actions}</div>}
         </header>
       ) : null}

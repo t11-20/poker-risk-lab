@@ -194,7 +194,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--prl-space-4) var(--prl-space-7);
+  gap: 0 var(--prl-space-7);
   /* Inside the head, under the title, like Legends' links: the head's 8px gap plus this makes 12px. */
   margin-block-start: var(--prl-space-2);
 }
@@ -420,6 +420,7 @@
 
   .prl-stage__reveal > .prl-stage__half {
     grid-column: auto;
+    align-self: stretch;
   }
 
   /* The assumptions and the certainty note share a row. Each a full row, they were 1,206px boxes around
@@ -438,12 +439,11 @@
   }
 }
 
-/* Play's size. At display size the Coach title, and the table's inside "The situation", outranked the
-   20px panel titles around them. */
-.prl-stage .prl-coach__title {
-  font-size: var(--prl-type-heading);
+.prl-stage .prl-coach__summary {
+  font-size: var(--prl-type-body-sm);
 }
 
+/* At display size "The situation" outranked the panel titles around it. */
 .prl-stage .prl-table__heading {
   font-size: var(--prl-type-heading);
   letter-spacing: normal;

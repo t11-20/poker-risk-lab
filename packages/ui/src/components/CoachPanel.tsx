@@ -72,12 +72,13 @@ import { CoachJumpBar } from './CoachJumpBar.tsx';
 import { EquityBar } from './EquityBar.tsx';
 import { Formula } from './Formula.tsx';
 import { Metric } from './Metric.tsx';
+import { PanelHeading, type PanelProps } from './Panel.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 import { StatTile } from './StatTile.tsx';
 import { Tip } from './Tip.tsx';
 import { METHOD_CHIP, UncertaintyNote } from './UncertaintyNote.tsx';
 
-export interface CoachPanelProps {
+export interface CoachPanelProps extends Pick<PanelProps, 'index' | 'eyebrow'> {
   readonly report: CoachReport;
   readonly title?: string;
   readonly className?: string;
@@ -743,7 +744,13 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
         landmark (axe `landmark-unique`). Pages own landmarks.
       */}
       <div className="prl-coach__header">
-        <h2 className="prl-coach__title">{title}</h2>
+        {props.index === undefined && props.eyebrow === undefined ? (
+          <h2 className="prl-coach__title">{title}</h2>
+        ) : (
+          <div className="prl-panel__header">
+            <PanelHeading {...props} title={title} />
+          </div>
+        )}
         {/* The street only: the pot and the price are on the table, the action bar and in The price. */}
         <p className="prl-coach__summary">
           {report.street === 'preflop' ? 'Before the flop' : `On the ${report.street}`}
