@@ -1,7 +1,6 @@
 /**
- * What a learner sees when a decision arrives, read from the stylesheets. At 1440x900 the table and the
- * band were 1,046px for 823px of view, and at 1024x768 the plate stacked over the bar pushed the pot and
- * board off screen. Figures are from live guest hands on a production build.
+ * At 1440x900 the table and the band were 1,046px for 823px of view, and at 1024x768 the plate stacked
+ * over the bar pushed the pot and board off screen, measured in live guest hands on a production build.
  */
 
 import assert from 'node:assert/strict';

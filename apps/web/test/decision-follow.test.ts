@@ -1,8 +1,7 @@
 /**
- * From 46rem of column the action row is in flow, and a decision followed it by its nearest edge. At
- * 1440x900 that left Fold, Call and Raise flush with the bottom edge and the top third of the table under
- * the header. `inFlowFollowDelta` is driven with rectangles Chrome measured in live guest hands after the
- * band was shortened, shifted to where the nearest edge left them.
+ * Following the in-flow action row by its nearest edge left Fold, Call and Raise flush with the bottom
+ * at 1440x900 and the top third of the table under the header. The rectangles are ones Chrome measured
+ * in live guest hands, shifted to where the nearest edge left them.
  */
 
 import assert from 'node:assert/strict';

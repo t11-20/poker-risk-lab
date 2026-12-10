@@ -795,12 +795,13 @@ Five destinations, in learning order, with the numbered-system motif:
 * Sticky header on the opaque page ground with a `--prl-line` hairline underneath, promoted to
   `--prl-line-strong` past 40px of scroll (an attribute toggled by `IntersectionObserver` on a
   sentinel — no scroll listener). §9.3.
-* Current destination: accent fill, semibold **and** `aria-current="page"`.
+* Current destination: the neutral active fill, semibold **and** `aria-current="page"`, so Play is the
+  bar's only accent pill.
 * **The theme switch** — Light, Dark, System, three native radios in a fieldset named "Colour
   theme" — sits in the header bar from 860px and in the menu sheet below it, so exactly one copy is
   rendered. System is the default; a choice is saved under `prl-theme` in `localStorage` and applied
-  before first paint. The checked word takes the accent fill and semibold weight, so the state is not
-  colour alone; arrow keys move between options.
+  before first paint. The checked word takes the neutral active fill and semibold weight, so the state
+  is not colour alone; arrow keys move between options.
 * Below 860px: a full-screen sheet, focus-trapped, `Escape` to close, opening with an accent
   wipe on `--prl-dur-in`.
 * The **units badge** is permanent in the header, always reading `1,000 UNITS` with an
@@ -961,7 +962,8 @@ enforceable by reading a stylesheet:
    your plate moves beside the controls (a `@container prl-play-column (min-width: 46rem)` query,
    the same threshold the table uses for its oval), and the sizer's presets, slider, bounds and
    readout pair up by intrinsic width. Measured band height at 1440×900: **342px, from 566px.**
-   Nothing is removed, collapsed or hidden at any width to achieve it.
+   Nothing else is removed, collapsed or hidden to achieve it. The bar's pot row is the exception: from
+   46rem of column in a window at least 50em tall it is hidden, because the felt's pot is in view above.
 2. **Nothing on this route may overlap the table.** The check is a hit-test, not a review comment:
    at 1280×800, 1440×900, 1600×900, 1920×1080, 768×1024 and 390×844, `document.elementFromPoint`
    at nine sample points on the pot, the board, the dealer button and each of the six seats must

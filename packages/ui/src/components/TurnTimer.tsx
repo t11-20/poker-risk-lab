@@ -84,7 +84,7 @@ function TurnCountdown(props: TurnTimerProps): ReactElement {
 
   const secondsLeft = Math.ceil(remainingMs / MS_PER_SECOND);
   // A bare "238" beside the pot read as another amount, and "238s" overflows the ring's 24px hole.
-  // Whole minutes are floored, so "1m" means at least a minute is left and never only 61 seconds.
+  // Whole minutes are floored, so "1m" means at least a minute is left; rounding up showed "2m" at 61s.
   const [figure, unit] = secondsLeft < 60 ? [secondsLeft, 's'] : [Math.floor(secondsLeft / 60), 'm'];
   /** Strings derived from props, so a re-render of the digits never restarts the animation. */
   const style: StyleWithVars = {

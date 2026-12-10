@@ -1,8 +1,8 @@
 /**
  * Who did what on the street, as one line for the decision band, because at a decision most plates
  * are off screen (2 of 5 visible at 1440x900, 1 of 5 at 390x844).
- * Until somebody acts on a new street it describes the one that closed, which the blank plates
- * showed for only about 200ms. "Earlier" says so, where "On the flop" over four board cards would not.
+ * Until somebody acts on a new street it describes the one that closed, as "Earlier", because "On the
+ * flop" over four board cards named a street that had ended.
  * Call amounts are summed from the log (blinds, not antes, plus `amountPaid`), because on a later
  * street every `committedThisStreet` is 0.
  */
