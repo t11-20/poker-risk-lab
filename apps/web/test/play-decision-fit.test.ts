@@ -76,10 +76,10 @@ describe('the Coach rail and its boxes', () => {
     assert.equal(value(rail, fade, 'inset-block-end'), '0');
     assert.match(value(rail, fade, 'background-image') ?? '', /transparent, var\(--prl-surface-panel\)/u);
     assert.equal(value(rail, fade, 'pointer-events'), 'none');
-    assert.equal(
-      value(atRuleBodies(play, '@media (forced-colors: active)'), '.prl-play__coach::after', 'display'),
-      'none',
-    );
+  });
+
+  it('removes the rail fade in forced colors with the same specificity', () => {
+    assert.equal(value(atRuleBodies(play, '@media (forced-colors: active)'), fade, 'display'), 'none');
   });
 
   it('sets a supporting figure under its label, on the label’s edge', () => {
@@ -88,7 +88,7 @@ describe('the Coach rail and its boxes', () => {
     assert.equal(value(play, '.prl-play .prl-coach__section .prl-stat__value', 'text-align'), undefined);
   });
 
-  it('runs the assumptions and certainty boxes to the Coach column’s edge, as every block beside them', () => {
+  it('runs the assumptions and certainty boxes to the Coach column’s edge', () => {
     // 582px inside a 741px column at 834 and a 918px one on /review at 1440.
     assert.equal(value(components, '.prl-coach .prl-assumptions', 'max-width'), 'none');
     assert.equal(value(components, '.prl-coach .prl-uncertainty', 'max-width'), 'none');

@@ -1442,7 +1442,7 @@
     border-block-end-color: CanvasText;
   }
 
-  .prl-play__coach::after {
+  .prl-play__coach:has(> .prl-play__coach-body > .prl-coach)::after {
     display: none;
   }
 

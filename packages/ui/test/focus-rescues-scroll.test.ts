@@ -122,7 +122,7 @@ describe('the caret lands where it can be seen', () => {
     assert.doesNotMatch(actionRow(old), IN_FLIGHT);
   });
 
-  it('follows the table by bringing the buttons in with the table above them, never the band by its bottom', () => {
+  it('brings the buttons in with the table above them', () => {
     // At 390x844 the band is taller than the scroll-padded space, and `block: 'end'` hid the reader's
     // plate under the header (y -209..12). The row is measured, not the band (`decision-follow.test.ts`).
     const follow = (source: string): boolean =>

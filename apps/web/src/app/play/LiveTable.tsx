@@ -710,12 +710,8 @@ function OutOfUnitsAtTheTable(): ReactElement {
 }
 
 /**
- * The connection card pushes the first decision two screens down (Fold at docY 1746 at 1440x900), so
- * the page follows the table. It scrolls only on the edges the reader waits for, only when the target
- * is out of view, and never while they type elsewhere. A decision brings in a row that does not stick with
- * as much of the table above it as fits (`inFlowFollowDelta`), never the band by its bottom. Below 900px
- * the band (~715px) is taller than the view (~620px), and aligning its bottom hides the reader's plate
- * under the header. Other edges are watched (`watchDelta`). Viewport only, because focus belongs to the rescues, which all pass `preventScroll`.
+ * The connection card pushes the first decision below the fold, and following the bottom of the band
+ * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`.
  */
 function inView(element: HTMLElement): boolean {
   const box = element.getBoundingClientRect();
@@ -777,7 +773,6 @@ function stuckRowScroll(band: HTMLElement): number | null {
   });
 }
 
-/** A row in flow brings the table in with it: the pot, board and plates over the buttons, as fits. */
 function inFlowRowScroll(band: HTMLElement): number {
   const row = band.querySelector<HTMLElement>('.prl-action-bar__actions') ?? band;
   const field = document.querySelector<HTMLElement>('.prl-table__field');

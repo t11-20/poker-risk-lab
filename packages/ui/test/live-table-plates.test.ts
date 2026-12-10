@@ -55,7 +55,7 @@ describe('the turn ring, handed the deadline the server set', () => {
     assert.match(markup, /--prl-turn-duration:240000ms/u);
   });
 
-  it('NEGATIVE CONTROL: handed the room clock (60), as the hook used to, it shows 1m for a 240s turn', async () => {
+  it('NEGATIVE CONTROL: using the room clock (60) would show 1m for a 240s turn', async () => {
     const markup = await ring(60);
     assert.equal(digits(markup), '1', 'the clamp the defect came from has changed; update this control');
     assert.notEqual(name(markup), 'Your turn timer: 240 seconds to act');

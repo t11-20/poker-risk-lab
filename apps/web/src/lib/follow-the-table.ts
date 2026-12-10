@@ -65,11 +65,6 @@ export function sizerFollowDelta(geometry: SizerGeometry): number {
   return keep - whole >= viewTop ? whole : toBottom;
 }
 
-/**
- * Where the row is in flow (from 46rem of column), what a decision brings into view, most needed first.
- * Following the row by its nearest edge left it flush with the bottom edge and the top third of the table
- * under the header at 1440x900. Pure, like the others, so it is driven with measured rectangles.
- */
 export interface InFlowGeometry {
   /** The top of the pot and board. */
   readonly centreTop: number;
@@ -89,8 +84,8 @@ export interface InFlowGeometry {
 }
 
 /**
- * Pixels to scroll by (positive is down the page). Each wish narrows the range the ones before it left,
- * and one that cannot be met is given up, except the air, which takes what fits. The smallest move wins.
+ * The nearest edge left the buttons flush with the viewport and hid the top seats at 1440x900.
+ * Keep the highest-priority parts visible when the table cannot fit in full.
  */
 export function inFlowFollowDelta(geometry: InFlowGeometry): number {
   const { centreTop, platesTop, tableTop, rowTop, rowBottom, columnBottom } = geometry;
