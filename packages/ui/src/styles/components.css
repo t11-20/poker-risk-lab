@@ -443,20 +443,20 @@
 }
 
 /**
- * The inset surface, never `opacity`. `[aria-disabled]` covers anchors styled as buttons, and
- * buttons that must keep focus while unavailable, which is why the hover and active rules exclude it too.
+ * No fill, so a control that does nothing ranks below every available one, and never `opacity`.
+ * `[aria-disabled]` covers anchors and buttons that must keep focus while unavailable.
  */
 .prl-btn:disabled,
 .prl-btn[aria-disabled="true"] {
   border-color: var(--prl-line-subtle);
-  background-color: var(--prl-surface-inset);
+  background-color: transparent;
   color: var(--prl-text-disabled);
   cursor: not-allowed;
 }
 
 .prl-btn:disabled::before,
 .prl-btn[aria-disabled="true"]::before {
-  background-color: var(--prl-surface-inset);
+  background-color: transparent;
 }
 
 /** Busy stays focusable, so a keyboard user keeps their place. Announced by `aria-busy`. */

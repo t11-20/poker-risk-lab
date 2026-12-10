@@ -626,9 +626,10 @@ Wrapped labels get rounded corners that scale with the text and leave room for t
 * **Ghost** — no fill, a `--prl-line-strong` edge, secondary text. Accent on hover.
 * **States.** Hover moves fill and border; press is a `translateY(1px)` and a darker fill. No state
   sets `box-shadow`, because it would delete the focus halo (§4.1).
-* **Disabled** — `--prl-surface-inset` with `--prl-text-disabled`, never `opacity`, which takes a
-  4.5:1 label towards 2:1. `[aria-disabled="true"]` is styled beside `:disabled`, because an anchor
-  drawn as a button cannot carry the attribute the pseudo-class matches.
+* **Disabled** — no fill and no plate, a `--prl-line-subtle` edge and `--prl-text-disabled`, so it is
+  the lightest button in its row. Never `opacity`, which takes a 4.5:1 label towards 2:1.
+  `[aria-disabled="true"]` is styled beside `:disabled`, because an anchor drawn as a button cannot
+  carry the attribute the pseudo-class matches.
 * **Action bar buttons** (fold/check/call/bet/raise) are a distinct family: full-width in a
   row, larger target, each with its **cost printed in tabular figures** on the button. A
   player should never have to work out what a button will cost them.

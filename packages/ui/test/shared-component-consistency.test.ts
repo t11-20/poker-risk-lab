@@ -44,6 +44,17 @@ describe('a button', () => {
     assert.equal(cascaded(everySize, '.prl-btn--secondary').get('font-weight'), 'var(--prl-weight-semibold)');
     assert.equal(cascaded(everySize, '.prl-btn--ghost').get('font-weight'), undefined);
   });
+
+  it('draws a disabled one with no fill or plate, so it is the lightest in its row', () => {
+    for (const selector of ['.prl-btn:disabled', '.prl-btn[aria-disabled="true"]']) {
+      const own = cascaded(everySize, selector);
+      assert.equal(own.get('background-color'), 'transparent');
+      assert.equal(own.get('border-color'), 'var(--prl-line-subtle)');
+      assert.equal(own.get('color'), 'var(--prl-text-disabled)');
+      assert.equal(own.get('opacity'), undefined);
+      assert.equal(cascaded(everySize, `${selector}::before`).get('background-color'), 'transparent');
+    }
+  });
 });
 
 describe('a select', () => {
