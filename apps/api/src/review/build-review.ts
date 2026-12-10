@@ -1104,6 +1104,7 @@ function withAnalysis(planned: PlannedDecision, report: CoachReport | null): Han
  * same replay, read before the action is applied.
  */
 export interface ComparisonDecisions {
+  readonly holeCards: readonly Card[] | null;
   readonly board: readonly Card[];
   readonly decisions: readonly {
     readonly sequence: number;
@@ -1207,7 +1208,13 @@ export async function buildComparisonDecisions(input: {
   }
 
   const analysisBySequence = await runPlannedAnalyses(planned, budget, input.analyse);
-  return { board: parsedBoard.cards, decisions, analysisBySequence };
+  const holeCards = viewer?.visibleCards;
+  return {
+    holeCards: holeCards?.length === 2 ? holeCards : null,
+    board: parsedBoard.cards,
+    decisions,
+    analysisBySequence,
+  };
 }
 
 /** A stored action row as the engine's own `Action`. Null for an `action_type` it does not know. */

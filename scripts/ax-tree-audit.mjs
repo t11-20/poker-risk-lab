@@ -65,7 +65,10 @@ export const JOURNEYS = [
   {
     key: 'review',
     title: 'Hand review',
-    routes: [{ path: '/review' }, { path: '/legends/hand-review/demo', cards: true }],
+    routes: [
+      { path: '/review' },
+      { path: '/legends/hand-review/demo', cards: true, cardRowNames: ['Community cards'] },
+    ],
   },
 ];
 
@@ -804,9 +807,32 @@ async function checkRouteAnnouncer(page, label) {
   }
 }
 
+/** The card rows a comparison shows, in reading order. */
+export function checkCardRowNames(names, expected) {
+  if (names.length === expected.length && names.every((name, index) => name === expected[index])) return [];
+  return [
+    {
+      check: 'card-row-names',
+      detail: `expected ${expected.join(', ')}; found ${names.join(', ') || 'none'}`,
+    },
+  ];
+}
+
 // `rendered` is `ignored !== true`. The Coach outs strip is `display:none` at 1440x900, so its
 // cards have no computed name and are not defects.
-async function auditCards(page, label) {
+async function auditCards(page, label, cardRowNames) {
+  if (cardRowNames !== undefined) {
+    const rows = await page.axFlagsFor(
+      '.prl-legend-review > .prl-card-row, .prl-legend-situation > .prl-card-row',
+    );
+    const names = rows.filter(({ ignored }) => !ignored).map(({ name }) => name);
+    const findings = checkCardRowNames(names, cardRowNames);
+    if (findings.length === 0) {
+      ok(`${label}: card rows are named in reading order`, names.join(', '));
+    } else {
+      for (const finding of findings) bad(`${label}: card rows`, finding.detail);
+    }
+  }
   const faceDown = await page.axFor('.prl-card--face-down');
   const faceUp = await page.axFor('.prl-card:not(.prl-card--face-down)');
   if (faceDown.length === 0 && faceUp.length === 0) {
@@ -1018,7 +1044,7 @@ async function auditRoute(page, journey, route, baseUrl) {
   }
 
   await checkRouteAnnouncer(page, label);
-  if (route.cards === true) await auditCards(page, label);
+  if (route.cards === true) await auditCards(page, label, route.cardRowNames);
   if (route.interact === true) await actAtTheTable(page, label);
 }
 

@@ -1284,8 +1284,8 @@ async function gatherTable(page) {
   return evidence;
 }
 
-// Read as reading order, because Chrome 151 computes an empty name for a `<figure>` from its
-// `figcaption`. 3.9 is about the board being announced before its cards.
+// 3.9 is about the board being announced before its cards, so this reads the caption in reading order
+// rather than the figure's computed name.
 function boardCaption(page) {
   return page.evaluate(
     `(() => {

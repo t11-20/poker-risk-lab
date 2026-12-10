@@ -368,6 +368,7 @@ test('decision quality is identical against two different outcomes', () => {
   const base = {
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     decisions: hand.decisions,
     userSeat: 1,
     profile: PROFILE,
@@ -406,6 +407,7 @@ test('the two scored decisions are summed rather than averaged', () => {
   const comparison = buildHandComparison({
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     board: hand.board,
     decisions: hand.decisions,
     userSeat: 1,
@@ -436,6 +438,7 @@ test('a hand with nothing scored says so, and produces no outcome-versus-quality
   const comparison = buildHandComparison({
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     board: hand.board,
     decisions: hand.decisions,
     userSeat: 1,
@@ -460,6 +463,7 @@ test('the outcome-versus-quality note appears on a scored hand where the two dis
   const base = {
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     board: hand.board,
     decisions: hand.decisions,
     userSeat: 1,
@@ -486,6 +490,7 @@ test('only the learner’s own decisions are analysed', () => {
   const comparison = buildHandComparison({
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     board: hand.board,
     decisions: hand.decisions,
     userSeat: 1,
@@ -521,6 +526,7 @@ test('no card the learner could not see appears anywhere in the comparison', () 
   const comparison = buildHandComparison({
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     board: hand.board,
     decisions: hand.decisions,
     userSeat: 1,
@@ -547,6 +553,7 @@ test('no card the learner could not see appears anywhere in the comparison', () 
   // The public board is present, so this test cannot pass on an empty object.
   for (const card of hand.board) assert.ok(comparison.board.includes(cardToString(card)));
   assert.ok(hand.modelCards.length === 2 && hand.userCards.length === 2);
+  assert.deepEqual(comparison.holeCards, hand.userCards.map(cardToString));
 });
 
 test('a recorded decision must carry the acting seat’s own view of the right hand', () => {
@@ -556,6 +563,7 @@ test('a recorded decision must carry the acting seat’s own view of the right h
   const base = {
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     board: hand.board,
     userSeat: 1,
     profile: PROFILE,
@@ -595,6 +603,7 @@ test('a comparison refuses inputs that cannot describe a hand', () => {
   const base = {
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     board: hand.board,
     decisions: hand.decisions,
     userSeat: 1,
@@ -633,6 +642,7 @@ test('alternatives list the other priced actions, including the other sizes', ()
   const comparison = buildHandComparison({
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     board: hand.board,
     decisions: hand.decisions,
     userSeat: 1,
@@ -661,6 +671,7 @@ test('the comparison carries the profile identity as data and never in prose', (
   const comparison = buildHandComparison({
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     board: hand.board,
     decisions: hand.decisions,
     userSeat: 1,
@@ -704,6 +715,7 @@ test('a per-seat profile override drives the reasoning for that seat', () => {
     handNumber: 4,
     board: hand.board,
     decisions,
+    holeCards: hand.userCards,
     userSeat: 1,
     profile: PROFILE,
     disclosure: DISCLOSURE,
