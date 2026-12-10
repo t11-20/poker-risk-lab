@@ -145,6 +145,11 @@ describe('the table and the decision on screen together', () => {
       }
     }
     assert.equal(declarationsOf(withMedia(lab), '.prl-stage .prl-action-btn').get('flex'), '1 1 max-content');
+    // At 300% text five board cards were 371px in a 360px window, so the page scrolled sideways.
+    assert.equal(
+      declarationsOf(withMedia(lab), '.prl-stage .prl-hand-glance__cards').get('flex-wrap'),
+      'wrap',
+    );
   });
 });
 

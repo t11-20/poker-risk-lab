@@ -309,6 +309,11 @@
   padding-inline: var(--prl-space-4);
 }
 
+/* A Lab panel is narrower than Play's bar: at 300% text five board cards overran a 360px window by 11px. */
+.prl-stage .prl-hand-glance__cards {
+  flex-wrap: wrap;
+}
+
 @container prl-stage (width < 46rem) {
   .prl-stage .prl-action-btn__label {
     font-size: var(--prl-type-body-lg);
