@@ -25,6 +25,14 @@ it('shows revealed hands in the band on short wide tables', () => {
   assert.equal(value(css, '.prl-play__showdown', 'display'), 'none');
 });
 
+it('aligns a lone Review and widens the bust callout only in a wide play band', () => {
+  const wide = atRuleBodies(css, WIDE_COLUMN);
+  const action = '.prl-play__decision .prl-action-bar__idle-action';
+  assert.equal(value(wide, action, 'margin-inline-start'), 'auto');
+  assert.equal(value(css, action, 'margin-inline-start'), undefined);
+  assert.equal(value(wide, '.prl-play__decision > .prl-callout', 'max-width'), 'none');
+});
+
 it('puts the reading ahead of the figures at every play width (834 led with Equity and Price)', () => {
   const widths = {
     phone: ['(width < 37.5em)'],

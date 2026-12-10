@@ -982,6 +982,14 @@
     grid-column: 1 / -1;
   }
 
+  .prl-play__decision > .prl-callout {
+    max-width: none;
+  }
+
+  .prl-play__decision .prl-action-bar__idle-action {
+    margin-inline-start: auto;
+  }
+
   /* The street line spans the band too, for the same reason. */
   .prl-play__decision > .prl-play__street {
     grid-column: 1 / -1;
