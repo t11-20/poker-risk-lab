@@ -45,7 +45,7 @@ describe('dealNextState, shared by the card and the band', () => {
 const bandDeals = (source: string): boolean =>
   /const offeringDeal = status === 'complete' && dealNext !== undefined;/u.test(source) &&
   /dealOffer=\{offeringDeal \? dealNext : undefined\}/u.test(source) &&
-  /idleAction: \(\s*<Button variant="primary" onClick=\{dealOffer\.onDeal\} disabled=\{dealOffer\.disabled\}>\s*Deal the next hand\s*<\/Button>/u.test(
+  /dealOffer === undefined \? \(\s*idleAction\s*\) : \(\s*<Button variant="primary" onClick=\{dealOffer\.onDeal\} disabled=\{dealOffer\.disabled\}>\s*Deal the next hand\s*<\/Button>/u.test(
     source,
   );
 
@@ -76,16 +76,32 @@ describe('"Deal the next hand" is in the band once the hand is complete', () => 
   });
 });
 
-const reviewInCard = (source: string): boolean => {
+/** The callout's sentence, with the review offered as a button in the band rather than a link here. */
+const cardRecommendsOnly = (source: string): boolean => {
   const card =
     /<Callout tone="note" title="How the hand ended">([\s\S]*?)<\/Callout>/u.exec(source)?.[1] ?? '';
-  return card.includes('<Link href={reviewHref}>Review this hand</Link>');
+  return card.includes('is where the useful feedback is.') && !card.includes('<Link');
 };
 
-describe('the result card links to the review it recommends', () => {
-  it('carries "Review this hand" when there is a review to open', () => {
-    assert.ok(reviewInCard(stage()), 'the "How the hand ended" card has no review link');
-    assert.match(stage(), /reviewHref=\{props\.reviewHref\}\s*\/>\s*<DecisionBand/u);
+const reviewBesideDeal = (source: string): boolean => {
+  const controls = /function DecisionControls\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
+  return (
+    /status === 'complete' && reviewHref !== undefined \?/u.test(controls) &&
+    /<Link className="prl-btn prl-btn--secondary prl-btn--md" href=\{reviewHref\}>\s*Review this hand\s*<\/Link>/u.test(
+      controls,
+    ) &&
+    /<div className="prl-btn-row">\s*\{review\}\s*\{next\}\s*<\/div>/u.test(controls)
+  );
+};
+
+describe('the review is offered as a button beside the next deal', () => {
+  it('draws "Review this hand" before Deal once the hand is complete and there is a review', () => {
+    assert.ok(reviewBesideDeal(stage()), 'the band offers only Deal at the end of a hand');
+    assert.match(stage(), /reviewHref=\{props\.reviewHref\}\s*\/>\s*<\/div>\s*<CoachSheet/u);
+  });
+
+  it('keeps the result card’s sentence and drops its duplicate link', () => {
+    assert.ok(cardRecommendsOnly(stage()), 'the "How the hand ended" card still carries its own link');
   });
 });
 
@@ -128,16 +144,24 @@ describe('NEGATIVE CONTROLS: each predicate fails the code it replaced', () => {
     assert.equal(bothFromOneState(old), false);
   });
 
-  it('the result card before, which named the review and did not link it', () => {
-    // The predicate matches tone and title, so this fixture uses the current tone.
-    // A leftover `insight` would miss the card and pass without seeing the missing link.
+  it('the result card and band before, which offered the review only as a link in the card', () => {
     const old = `        <Callout tone="note" title="How the hand ended">
           <p className="prl-play__summary-note">
             The result of one hand says almost nothing about the decision that produced it. The hand’s review,
             which prices each decision in it, is where the useful feedback is.
           </p>
-        </Callout>`;
-    assert.equal(reviewInCard(old), false);
+          {reviewHref === undefined ? null : (
+            <p className="prl-play__summary-note">
+              <Link href={reviewHref}>Review this hand</Link>
+            </p>
+          )}
+        </Callout>
+function DecisionControls({ status, dealOffer, idleAction }: DecisionControlsProps): ReactElement | null {
+  return <ActionBar idleAction={idleAction} />;
+}
+`;
+    assert.equal(cardRecommendsOnly(old), false);
+    assert.equal(reviewBesideDeal(old), false);
   });
 
   it('the glance before, which drew only the cards', () => {

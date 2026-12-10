@@ -2378,7 +2378,8 @@ p.prl-seat__status {
   max-inline-size: 100%;
 }
 
-.prl-action-bar__idle-action > .prl-btn {
+.prl-action-bar__idle-action > .prl-btn,
+.prl-action-bar__idle-action > .prl-btn-row > .prl-btn {
   max-inline-size: 100%;
 }
 
