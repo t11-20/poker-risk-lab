@@ -25,6 +25,7 @@ import {
   auditRoute,
   cardElementVerdict,
   checkDisclosures,
+  clashingPorts,
   computedOnVerdict,
   DESCRIBE_ACTIVE,
   DESCRIBE_TAB_STOP,
@@ -511,6 +512,32 @@ describe('narrowing the route list', () => {
     assert.equal(needsOfflineWeb(selectedRoutes(ROUTES, '/review'), undefined), true);
     assert.equal(needsOfflineWeb(selectedRoutes(ROUTES, '/lab'), undefined), false);
     assert.equal(needsOfflineWeb(ROUTES, 'replay-timeline'), false);
+  });
+
+  it('names the first two flags that share a port, whatever the host, and nothing when none do', () => {
+    assert.deepEqual(
+      clashingPorts([
+        ['--web', 'http://localhost:3464'],
+        ['--api', 'http://127.0.0.1:3001'],
+        ['--offline-web', 'http://127.0.0.1:3464'],
+      ]),
+      { first: '--web', second: '--offline-web', port: '3464' },
+    );
+    assert.deepEqual(
+      clashingPorts([
+        ['--web', 'http://127.0.0.1:3464'],
+        ['--api', 'http://127.0.0.1:3001'],
+        ['--offline-web', 'http://127.0.0.1:3001'],
+      ]),
+      { first: '--api', second: '--offline-web', port: '3001' },
+    );
+    assert.equal(
+      clashingPorts([
+        ['--web', 'http://127.0.0.1:3464'],
+        ['--api', 'http://127.0.0.1:3001'],
+      ]),
+      null,
+    );
   });
 
   it('keeps every route when no filter is given', () => {

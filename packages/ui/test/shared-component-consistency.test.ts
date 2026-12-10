@@ -49,7 +49,7 @@ describe('a button', () => {
     for (const selector of ['.prl-btn:disabled', '.prl-btn[aria-disabled="true"]']) {
       const own = cascaded(everySize, selector);
       assert.equal(own.get('background-color'), 'transparent');
-      assert.equal(own.get('border-color'), 'var(--prl-line-subtle)');
+      assert.equal(own.get('border-color'), 'var(--prl-line)');
       assert.equal(own.get('color'), 'var(--prl-text-disabled)');
       assert.equal(own.get('opacity'), undefined);
       assert.equal(cascaded(everySize, `${selector}::before`).get('background-color'), 'transparent');

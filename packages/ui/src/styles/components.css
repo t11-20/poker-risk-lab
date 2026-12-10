@@ -448,7 +448,8 @@
  */
 .prl-btn:disabled,
 .prl-btn[aria-disabled="true"] {
-  border-color: var(--prl-line-subtle);
+  /* `--prl-line`, because at `--prl-line-subtle` (1.18:1 dark) the edge stopped drawing a button's shape. */
+  border-color: var(--prl-line);
   background-color: transparent;
   color: var(--prl-text-disabled);
   cursor: not-allowed;
@@ -3986,6 +3987,26 @@ td.prl-candidates__ev,
   .prl-action-btn--primary:hover:not(:disabled),
   .prl-action-btn--primary:active:not(:disabled) {
     border-color: Highlight;
+  }
+
+  /* With the fill gone, a primary that only shares its siblings' 1px edge stops leading its row. */
+  .prl-btn--primary:not(:disabled, [aria-disabled="true"]) {
+    border-width: 2px;
+  }
+
+  /* base.css inks every anchor LinkText, louder than a primary's ButtonText. The state forms out-rank
+     the (0,3,0) secondary hover rule, whose colour is forced back to LinkText on an anchor. */
+  a.prl-btn:not([aria-disabled="true"]),
+  a.prl-btn:not([aria-disabled="true"]):hover,
+  a.prl-btn:not([aria-disabled="true"]):active {
+    color: ButtonText;
+  }
+
+  /* The platform greys only a native `:disabled` button, so one that keeps focus would look enabled. */
+  .prl-btn:disabled,
+  .prl-btn[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
   }
 
   /* The fill plate and busy bar are decoration here. The border does the work. */

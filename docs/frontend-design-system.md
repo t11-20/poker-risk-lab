@@ -626,10 +626,16 @@ Wrapped labels get rounded corners that scale with the text and leave room for t
 * **Ghost** — no fill, a `--prl-line-strong` edge, secondary text. Accent on hover.
 * **States.** Hover moves fill and border; press is a `translateY(1px)` and a darker fill. No state
   sets `box-shadow`, because it would delete the focus halo (§4.1).
-* **Disabled** — no fill and no plate, a `--prl-line-subtle` edge and `--prl-text-disabled`, so it is
-  the lightest button in its row. Never `opacity`, which takes a 4.5:1 label towards 2:1.
-  `[aria-disabled="true"]` is styled beside `:disabled`, because an anchor drawn as a button cannot
-  carry the attribute the pseudo-class matches.
+* **Disabled** — no fill and no plate, a `--prl-line` edge and `--prl-text-disabled`, so it is
+  the lightest button in its row. `--prl-line-subtle` (1.18:1 dark) stopped drawing a button's shape.
+  Never `opacity`, which takes a 4.5:1 label towards 2:1. `[aria-disabled="true"]` is styled beside
+  `:disabled`, because an anchor drawn as a button cannot carry the attribute the pseudo-class
+  matches.
+* **Forced colors.** An anchor drawn as a button is `ButtonText` at rest, on hover and on press, as a
+  `<button>` is; base.css's `LinkText` would make it louder than the primary beside it. Disabled and
+  `[aria-disabled="true"]` buttons take `GrayText` for edge and label, because the platform greys
+  only a native `:disabled`. An available primary keeps a 2px `Highlight` edge so it still leads its
+  row once its fill is gone.
 * **Action bar buttons** (fold/check/call/bet/raise) are a distinct family: full-width in a
   row, larger target, each with its **cost printed in tabular figures** on the button. A
   player should never have to work out what a button will cost them.
