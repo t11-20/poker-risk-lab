@@ -81,6 +81,8 @@ export interface InFlowGeometry {
   readonly viewBottom: number;
   /** Clearance kept under the row, so the buttons do not sit on the window's edge. */
   readonly air: number;
+  /** The table heading's rows (title, chips, street spine) as [top, bottom], top to bottom. */
+  readonly headerRows: readonly (readonly [number, number])[];
 }
 
 /**
@@ -110,7 +112,49 @@ export function inFlowFollowDelta(geometry: InFlowGeometry): number {
     high = Math.min(high, max);
   }
   // Toward zero, so a whole pixel never crosses the limit it was clamped to.
-  return Math.trunc(Math.min(Math.max(0, low), high));
+  const by = Math.trunc(Math.min(Math.max(0, low), high));
+  return roundToHeaderRows(by, geometry, low, high);
+}
+
+/**
+ * A heading row cut by the header's rule, or with its glyphs flush under it, reads as a rendering fault
+ * (834x1112). Move to the nearer whole state, the row hidden or a quarter of the air below the rule,
+ * within the limits the wishes above set.
+ */
+function roundToHeaderRows(by: number, geometry: InFlowGeometry, low: number, high: number): number {
+  const { headerRows, coverBottom, air } = geometry;
+  const clear = coverBottom + air / 4;
+  let result = by;
+  for (let pass = 0; pass < headerRows.length * 2; pass += 1) {
+    const cut = headerRows.find(([top, bottom]) => bottom - result > coverBottom + 1 && top - result < clear);
+    if (cut === undefined) return result;
+    const from = result;
+    const options = [Math.ceil(cut[1] - coverBottom), Math.floor(cut[0] - clear)]
+      .filter((option) => option >= low && option <= high)
+      .sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+    if (options[0] === undefined) return result;
+    result = options[0];
+  }
+  return result;
+}
+
+/**
+ * Whether the reader has scrolled well up the page since they last acted, to look at the table or the
+ * room. The decision follow then leaves the page alone, since the turn region and the focus rescue still
+ * say whose turn it is; pulling it down fought their wheel (390x844, 582 to 1227 against it).
+ */
+export interface ReaderPosition {
+  /** `scrollY` at the reader's last act, moved by every scroll the follow made since. Null before one. */
+  readonly anchor: number | null;
+  readonly scrollY: number;
+  /** A page that shrank below the anchor clamps `scrollY` without the reader moving. */
+  readonly maxScroll: number;
+  readonly viewHeight: number;
+}
+
+export function readerScrolledAway({ anchor, scrollY, maxScroll, viewHeight }: ReaderPosition): boolean {
+  if (anchor === null) return false;
+  return Math.min(anchor, maxScroll) - scrollY > viewHeight / 4;
 }
 
 /**

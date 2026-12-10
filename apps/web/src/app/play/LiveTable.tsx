@@ -27,6 +27,7 @@ import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach
 import { dealNextState } from '@/lib/deal-next.ts';
 import {
   inFlowFollowDelta,
+  readerScrolledAway,
   sizerFollowDelta,
   type WatchGeometry,
   watchDelta,
@@ -782,6 +783,11 @@ function inFlowRowScroll(band: HTMLElement): number {
   };
   const column = band.querySelector('.prl-play__hud')?.getBoundingClientRect();
   const root = window.getComputedStyle(document.documentElement);
+  const header = document.querySelector('.prl-table__header');
+  const rows = [...(header?.children ?? [])].map((row) => {
+    const box = row.getBoundingClientRect();
+    return [box.top, box.bottom] as const;
+  });
   return inFlowFollowDelta({
     centreTop: top('.prl-table__centre'),
     platesTop: top('.prl-seat__plate'),
@@ -793,6 +799,7 @@ function inFlowRowScroll(band: HTMLElement): number {
     viewTop: Number.parseFloat(root.scrollPaddingBlockStart) || 0,
     viewBottom: window.innerHeight - (Number.parseFloat(root.scrollPaddingBlockEnd) || 0),
     air: Number.parseFloat(root.fontSize) || 16,
+    headerRows: rows,
   });
 }
 
@@ -812,11 +819,25 @@ function watchScroll(band: HTMLElement, edge: WatchGeometry['edge']): number {
   });
 }
 
+function maxScroll(): number {
+  return document.documentElement.scrollHeight - window.innerHeight;
+}
+
+/** Moves the anchor to where this scroll ends, so the follow's own movement is not read as the reader's. */
+function scrollFollowing(anchor: RefObject<number | null>, by: number, reduced: boolean): void {
+  anchor.current = Math.min(Math.max(window.scrollY + by, 0), maxScroll());
+  window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
+}
+
 /**
  * The connection card pushes the first decision below the fold, and following the bottom of the band
  * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`.
+ * `acted` marks where the reader was when they last acted (see `readerScrolledAway`).
  */
-function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement | null>): void {
+function useFollowTheTable(
+  live: LiveTableModel,
+  band: RefObject<HTMLDivElement | null>,
+): { readonly acted: () => void } {
   const reduced = usePrefersReducedMotion();
   const view = live.table.view;
   // Set on the edge, so it changes once per turn, not per frame.
@@ -828,6 +849,7 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
   const watchEdge = turnEdge === '' ? handEdge : null;
   /** The hand edge at the reader's last sized decision, while the band keeps that decision's height. */
   const held = useRef<string | null>(null);
+  const anchor = useRef<number | null>(null);
 
   // Standing up clears the hand edge, and the watch below runs only on one, so the hold ends here.
   useEffect(() => {
@@ -840,6 +862,13 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
     if (turnEdge === '') return;
     const element = band.current;
     if (element === null || typingElsewhere(element)) return;
+    const away = readerScrolledAway({
+      anchor: anchor.current,
+      scrollY: window.scrollY,
+      maxScroll: maxScroll(),
+      viewHeight: window.innerHeight,
+    });
+    const follow = (by: number): void => scrollFollowing(anchor, by, reduced);
     const sized = stuckRowScroll(element);
     if (sized !== null) {
       // The sizer and the row leave when the decision ends, and the page shrank 718px at 390x844.
@@ -847,11 +876,11 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
         held.current = handEdge;
         element.style.minBlockSize = `${element.getBoundingClientRect().height}px`;
       }
-      if (sized !== 0) window.scrollBy({ top: sized, behavior: reduced ? 'auto' : 'smooth' });
+      if (sized !== 0 && !away) follow(sized);
       return;
     }
     const by = inFlowRowScroll(element);
-    if (by !== 0) window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
+    if (by !== 0 && !away) follow(by);
   }, [turnEdge, handEdge, band, reduced]);
 
   const watchedHand = useRef<string | null>(null);
@@ -860,6 +889,8 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
     const hand = watchEdge.slice(0, watchEdge.lastIndexOf(':'));
     const dealt = hand !== watchedHand.current;
     watchedHand.current = hand;
+    // A new hand starts the reader afresh, whoever dealt it.
+    if (dealt) anchor.current = window.scrollY;
     const element = band.current;
     if (element === null) return;
     // Released before measuring, so the end of the hand brings Deal in from an unheld band.
@@ -873,8 +904,14 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
       element,
       holding ? 'held' : dealt ? 'dealt' : watchEdge.endsWith(':true') ? 'complete' : 'decided',
     );
-    if (by !== 0) window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
+    if (by !== 0) scrollFollowing(anchor, by, reduced);
   }, [watchEdge, band, reduced]);
+
+  return {
+    acted: () => {
+      anchor.current = window.scrollY;
+    },
+  };
 }
 
 /** The room can release a seat while its finished hand still carries the old viewer. */
@@ -908,10 +945,13 @@ export function LiveTable({
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
 
-  const act = (action: TableAction): void => live.act(action);
   const deal = dealNextOf(live);
   const decisionRef = useRef<HTMLDivElement | null>(null);
-  useFollowTheTable(live, decisionRef);
+  const follow = useFollowTheTable(live, decisionRef);
+  const act = (action: TableAction): void => {
+    follow.acted();
+    live.act(action);
+  };
 
   return (
     <>
