@@ -17,11 +17,13 @@ describe('the phone Coach sheet handle', () => {
     assert.equal(handle(await render('decision')), 'Show the analysis');
     assert.equal(handle(await render('loading')), 'Analysis loading');
     assert.equal(handle(await render('complete')), 'Hand over');
+    // Short enough for one line of the peek at 200% text at 390, where a 26-letter label took two.
+    assert.equal(handle(await render('seated-out')), 'No analysis yet');
   });
 
   it('puts the assumptions note over a report only', async () => {
     assert.match(await render('decision'), /class="prl-play__handle-note"/u);
-    for (const state of ['loading', 'complete', 'undealt']) {
+    for (const state of ['loading', 'complete', 'seated-out']) {
       assert.doesNotMatch(await render(state), /class="prl-play__handle-note"/u, state);
     }
   });

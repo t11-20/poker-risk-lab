@@ -118,7 +118,7 @@ describe('the phone sheet handle', () => {
     assert.equal(handleWord('skeleton', false, false), 'Analysis loading');
     assert.equal(handleWord('hand-over', false, true), 'Hand over: review it');
     assert.equal(handleWord('hand-over', false, false), 'Hand over');
-    assert.equal(handleWord('unavailable', false, false), 'Coach: waits for your turn');
+    assert.equal(handleWord('unavailable', false, false), 'No analysis yet');
   });
 
   it('says what closing hides', () => {

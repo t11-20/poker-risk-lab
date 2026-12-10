@@ -21,7 +21,7 @@ const CLOSED_HANDLE: Readonly<Record<CoachBody, string>> = {
   report: 'Show the analysis',
   skeleton: 'Analysis loading',
   'hand-over': 'Hand over: review it',
-  unavailable: 'Coach: waits for your turn',
+  unavailable: 'No analysis yet',
 };
 
 /** The phone sheet's handle names what the sheet holds, so it never offers an analysis there is none of. */
