@@ -160,7 +160,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
       ) : null}
 
       <div className="prl-learn-lesson__layout">
-        <LessonContents headings={outline.headings} />
+        <LessonContents headings={outline.headings} hasQuiz={quiz !== null} />
         <div className="prl-learn-lesson__body">
           <LessonBlockRenderer blocks={lesson.blocks} outline={outline} glossary={glossary} />
 

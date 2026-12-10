@@ -170,8 +170,19 @@ describe('the rendered glossary', () => {
     const named = render('OUTS');
     assert.match(named, /id="glossary-matches">Terms matching “OUTS”/u);
     assert.doesNotMatch(named, /aria-label="Jump to a letter"/u);
+    assert.doesNotMatch(named, /href="#glossary-index"/u);
     const empty = render('missing');
     assert.match(empty, /aria-live="polite">0 terms of 3 shown\.<\/p>/u);
     assert.match(empty, /Nothing matches that/u);
+  });
+
+  it('returns from each letter to the A–Z index, including under a filter', () => {
+    const full = render();
+    assert.equal(full.match(/id="glossary-index"/gu)?.length, 1);
+    assert.equal(full.match(/href="#glossary-index"/gu)?.length, 3);
+    const filtered = render('equity');
+    assert.equal(filtered.match(/id="glossary-index"/gu)?.length, 1);
+    assert.equal(filtered.match(/href="#glossary-index"/gu)?.length, 1);
+    assert.match(filtered, /id="glossary-letter-B">B<\/h2><a[^>]*href="#glossary-index"/u);
   });
 });

@@ -191,6 +191,26 @@ it('keeps the first lesson action but shows the panel summary only for a known c
   });
 });
 
+it('states universal quiz coverage once and marks individual quizzes in a mixed curriculum', async () => {
+  const draw = (list: typeof readList) =>
+    withStubbedFetch(
+      (call) => (new URL(call.url).pathname === API_PATHS.lessons() ? json(200, list) : outage()),
+      () => withReaderRequest('/learn', {}, async () => markup(await learn.default())),
+    );
+  const full = await draw(readList);
+  assert.equal(full.match(/Each ends with a quiz\./gu)?.length, 1);
+  assert.doesNotMatch(full, /has a quiz/u);
+  const mixed = await draw({
+    lessons: readList.lessons.map((summary) => {
+      if (summary.id !== lessonId) return summary;
+      const { quizId: _quizId, ...withoutQuiz } = summary;
+      return withoutQuiz;
+    }),
+  });
+  assert.doesNotMatch(mixed, /Each ends with a quiz/u);
+  assert.equal(mixed.match(/has a quiz/gu)?.length, readList.lessons.length - 1);
+});
+
 it('marks the individual prerequisite only when the reader is known to have finished it', async () => {
   await withStubbedFetch(liveResponses, async () => {
     const render = (cookies: Readonly<Record<string, string>>) =>

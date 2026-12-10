@@ -45,6 +45,8 @@ describe('the current heading', () => {
     );
     for (const target of [
       '.prl-learn-lesson__heading',
+      '.prl-learn-quiz',
+      '.prl-learn-glossary__jump',
       '.prl-learn-glossary__letter',
       '.prl-learn-glossary__entry',
     ]) {

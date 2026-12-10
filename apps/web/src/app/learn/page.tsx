@@ -38,7 +38,13 @@ function DifficultyChip({ difficulty }: { readonly difficulty: string }): ReactE
   return <Chip glyph={DIFFICULTY_GLYPHS[known]}>{DIFFICULTY_LABELS[known]}</Chip>;
 }
 
-function EntryCard({ entry }: { readonly entry: CurriculumEntry }): ReactElement {
+function EntryCard({
+  entry,
+  showQuizChip,
+}: {
+  readonly entry: CurriculumEntry;
+  readonly showQuizChip: boolean;
+}): ReactElement {
   const { summary } = entry;
   return (
     <article className="prl-learn-entry">
@@ -59,7 +65,7 @@ function EntryCard({ entry }: { readonly entry: CurriculumEntry }): ReactElement
           <Chip>{pluralise(summary.estimatedMinutes, 'minute')}</Chip>
           {/* `=== true`, because `null` means nobody asked. */}
           {entry.completed === true ? <Chip glyph="✓">read</Chip> : null}
-          {summary.quizId === undefined ? null : <Chip glyph="?">has a quiz</Chip>}
+          {showQuizChip && summary.quizId !== undefined ? <Chip glyph="?">has a quiz</Chip> : null}
         </div>
         {entry.prerequisites.length === 0 ? null : (
           <p className="prl-learn-entry__prereq">
@@ -106,6 +112,9 @@ export default async function LearnPage(): Promise<ReactElement> {
     completionKnown: readerCompletionKnown(lessons.source, reader.cookie),
   });
   const start = curriculum.startHere;
+  const everyHasQuiz =
+    curriculum.lessonCount > 0 &&
+    curriculum.groups.every((group) => group.entries.every(({ summary }) => summary.quizId !== undefined));
 
   return (
     <div className="prl-learn-page">
@@ -133,7 +142,13 @@ export default async function LearnPage(): Promise<ReactElement> {
           </p>
         )}
         <div className="prl-metric-row prl-learn-page__figures">
-          <Metric label="Lessons" value={curriculum.lessonCount} format="number" size="md" />
+          <Metric
+            label="Lessons"
+            value={curriculum.lessonCount}
+            format="number"
+            size="md"
+            {...(everyHasQuiz ? { note: 'Each ends with a quiz.' } : {})}
+          />
           <Metric label="Topics" value={curriculum.topicCount} format="number" size="md" />
           <Metric
             label="Reading, end to end"
@@ -193,7 +208,7 @@ export default async function LearnPage(): Promise<ReactElement> {
           </header>
           <div className="prl-learn-group__entries">
             {group.entries.map((entry) => (
-              <EntryCard entry={entry} key={entry.summary.id} />
+              <EntryCard entry={entry} showQuizChip={!everyHasQuiz} key={entry.summary.id} />
             ))}
           </div>
         </section>

@@ -97,7 +97,7 @@ export function LessonRead(props: LessonReadProps): ReactElement {
         record only counts the lessons you say you have finished. It is counted, never scored: there is no
         percentage complete.
       </p>
-      <div className="prl-stack">
+      <div className="prl-stack prl-learn-read__actions">
         <p className="prl-btn-row">
           {done ? (
             <Chip glyph="✓" tone="favourable">
@@ -120,7 +120,7 @@ export function LessonRead(props: LessonReadProps): ReactElement {
           )}
         </p>
         {/* Keep the region mounted so a subsequent result is announced. */}
-        <p className="prl-note" role="status" ref={statusRef} tabIndex={-1}>
+        <p className="prl-note prl-learn-read__status" role="status" ref={statusRef} tabIndex={-1}>
           {outcome.state === 'anonymous' ? (
             <>
               {guestNotice}

@@ -101,6 +101,20 @@ describe('/learn/[lessonId] loads its lesson once per render', () => {
     assert.ok(html.includes(LIVE_TITLE), 'the body is not the lesson the title names');
     assert.ok(!html.includes('This lesson is the bundled copy'), 'the body fell back under a live title');
   });
+
+  it('links to the quiz exactly once, and only when the lesson has a quiz', async () => {
+    assert.ok(LIVE_ANSWER.quiz !== null, 'the fixture must have a quiz');
+    for (const quiz of [LIVE_ANSWER.quiz, null]) {
+      const { html } = await withStubbedFetch(
+        (call) => (path(call) === LESSON_PATH ? json(200, { ...LIVE_ANSWER, quiz }) : outage()),
+        () => render(lessonPage, lessonProps),
+      );
+      const count = quiz === null ? 0 : 1;
+      assert.equal((html.match(/href="#lesson-quiz"/gu) ?? []).length, count, 'Quiz jump links');
+      assert.equal((html.match(/id="lesson-quiz"/gu) ?? []).length, count, 'Quiz targets');
+      if (quiz !== null) assert.match(html, /href="#lesson-quiz"><span[^>]*>Quiz<\/span>/u);
+    }
+  });
 });
 
 const PROFILE = LEGEND_PROFILES_FIXTURE.profiles[0];

@@ -17,6 +17,8 @@ export interface GlossaryBrowserProps {
   readonly entries: readonly GlossaryEntry[];
 }
 
+const INDEX_ID = 'glossary-index';
+
 function initialOf(term: string): string {
   const first = term.trim().charAt(0).toUpperCase();
   return /[A-Z]/.test(first) ? first : '#';
@@ -179,7 +181,12 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
       ) : (
         <>
           {groups.length === 0 ? null : (
-            <nav className="prl-learn-glossary__jump" aria-label="Jump to a letter">
+            <nav
+              className="prl-learn-glossary__jump"
+              aria-label="Jump to a letter"
+              id={INDEX_ID}
+              tabIndex={-1}
+            >
               {groups.map((group) => (
                 <a
                   className="prl-learn-glossary__jump-link"
@@ -194,9 +201,20 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
 
           {resultGroups.map((group) => (
             <section className="prl-learn-glossary__group" key={group.id}>
-              <h2 className="prl-learn-glossary__letter" id={group.id}>
-                {group.label}
-              </h2>
+              <div className="prl-learn-glossary__group-head">
+                <h2 className="prl-learn-glossary__letter" id={group.id}>
+                  {group.label}
+                </h2>
+                {group.id === 'glossary-matches' ? null : (
+                  <a
+                    className="prl-learn-glossary__to-index"
+                    href={`#${INDEX_ID}`}
+                    aria-label="Back to the A–Z index"
+                  >
+                    A–Z
+                  </a>
+                )}
+              </div>
               {/* Not a `<dl>`, because `dt` forbids headings and heading navigation is how readers move. */}
               <div className="prl-learn-glossary__entries">
                 {group.entries.map((entry) => (

@@ -496,6 +496,10 @@
   container: prl-learn-sheet / inline-size;
 }
 
+.prl-learn-lesson__body > .prl-panel {
+  padding-inline: var(--prl-learn-sheet-x);
+}
+
 /* The callout's 1px border and its padding, restated below 20em and 10em where components.css narrows it. */
 .prl-learn-lesson__blocks > .prl-callout {
   --prl-learn-term-shift: calc(-1 * (var(--prl-space-6) + 1px));
@@ -531,6 +535,8 @@
 
 /* The root already provides the clearance that the shared :target margin adds on other pages. */
 .prl-learn-lesson__heading:target,
+.prl-learn-quiz:target,
+.prl-learn-glossary__jump:target,
 .prl-learn-glossary__letter:target,
 .prl-learn-glossary__entry:target {
   scroll-margin-block-start: var(--prl-space-0);
@@ -633,8 +639,14 @@
   list-style: none;
 }
 
-.prl-learn-contents__item {
+.prl-learn-contents__item,
+.prl-learn-contents__quiz {
   margin: 0;
+}
+
+.prl-learn-contents__quiz:not(:first-child) {
+  padding-block-start: var(--prl-space-2);
+  border-block-start: var(--prl-hairline);
 }
 
 /**
@@ -665,6 +677,10 @@
   font-variant-numeric: var(--prl-numeric);
 }
 
+.prl-learn-contents__quiz .prl-learn-contents__link {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .prl-learn-contents__link:hover {
   background-color: var(--prl-surface-hover);
   color: var(--prl-text);
@@ -684,6 +700,18 @@
 
 .prl-learn-contents__link[aria-current="true"] .prl-learn-contents__index {
   color: var(--prl-accent-text);
+}
+
+.prl-learn-read__actions {
+  --prl-stack-gap: var(--prl-space-0);
+}
+
+.prl-learn-read__actions > .prl-btn-row {
+  margin-block-end: var(--prl-space-0);
+}
+
+.prl-learn-read__status:not(:empty) {
+  margin-block-start: var(--prl-space-6);
 }
 
 /* Takeaways */
@@ -1392,13 +1420,31 @@
   gap: var(--prl-space-6);
 }
 
-.prl-learn-glossary__letter {
-  margin: 0;
+.prl-learn-glossary__group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--prl-space-2);
   padding-block-end: var(--prl-space-3);
   border-block-end: var(--prl-hairline);
+}
+
+.prl-learn-glossary__letter {
+  margin: 0;
   color: var(--prl-text-faint);
   font-size: var(--prl-type-display-3);
   letter-spacing: var(--prl-tracking-display-3);
+}
+
+.prl-learn-glossary__to-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--prl-target-min);
+  min-block-size: var(--prl-target-min);
+  color: var(--prl-accent-text);
+  font-size: var(--prl-type-body-sm);
 }
 
 /* `start`, because stretch gave a card its row partner's height (~150px empty under "All-in" at 1440). */
