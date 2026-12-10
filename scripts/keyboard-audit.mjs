@@ -24,6 +24,8 @@ import {
   AGE_GATE_MINIMUM_CEILING,
   AGE_GATE_PATH,
 } from '../apps/web/src/lib/age-gate.ts';
+// Imported so a reworded receipt cannot leave the journey waiting for copy the page no longer renders.
+import { LESSON_READ_CONFIRMATION } from '../apps/web/src/lib/lesson-reads.ts';
 import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
@@ -2165,7 +2167,11 @@ async function auditLessonReadRecording(page, recorded) {
   await page.press('Enter');
   const note = `document.querySelector(${JSON.stringify(READ_STATUS)})`;
   if (recorded) {
-    await waitForLearnState(page, `${note}?.textContent.includes('Recorded.')`, 'the completion receipt');
+    await waitForLearnState(
+      page,
+      `${note}?.textContent.includes(${JSON.stringify(LESSON_READ_CONFIRMATION)})`,
+      'the completion receipt',
+    );
     await waitForLearnState(page, `document.activeElement === ${note}`, 'focus on the completion status');
     ok('Lesson read: pressing Enter and recording completion moves focus to its status');
   } else {
