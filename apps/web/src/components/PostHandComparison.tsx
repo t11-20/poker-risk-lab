@@ -29,7 +29,6 @@ import {
   Metric,
   NOT_A_PROBABILITY,
   Panel,
-  parseCardText,
   UncertaintyNote,
   withKeys,
 } from '@prl/ui';
@@ -78,15 +77,6 @@ function capitalise(text: string): string {
 function describeTaken(action: { readonly action: string; readonly to: number | null }): string {
   const verb = ACTION_PAST[action.action] ?? action.action;
   return action.to === null ? verb : `${verb} ${formatUnits(action.to)}`;
-}
-
-function boardCards(board: readonly string[]): readonly number[] {
-  const cards: number[] = [];
-  for (const text of board) {
-    const card = parseCardText(text);
-    if (card !== null) cards.push(card);
-  }
-  return cards;
 }
 
 /** `null` for an exact enumeration. A sampled figure with no half-width gets a sentence in `equityMethodNote`. */
@@ -371,6 +361,14 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
   const { disclosure, decisionQuality } = comparison;
   const result = comparison.chipResult;
   const resultWord = result < 0 ? 'A loss of' : result > 0 ? 'A gain of' : 'Flat:';
+  const communityCards = (
+    <CardRow
+      cards={comparison.board}
+      emptyText="No community cards were dealt"
+      label="Community cards"
+      size="md"
+    />
+  );
 
   return (
     <div className={cx('prl-legend-review', className)}>
@@ -387,7 +385,14 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
         </div>
       </div>
 
-      <CardRow cards={boardCards(comparison.board)} label="Community cards" size="md" />
+      {comparison.holeCards == null ? (
+        communityCards
+      ) : (
+        <div className="prl-legend-situation">
+          <CardRow cards={comparison.holeCards} label="Your cards" size="md" />
+          {communityCards}
+        </div>
+      )}
 
       <ProfileDisclaimers disclosure={disclosure} />
 
