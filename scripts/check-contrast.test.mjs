@@ -204,6 +204,40 @@ test('PASS 3 refuses a sweep that composited no text, rather than passing over n
   assert.match(output, /no text was composited at all - the sweep found nothing/, output.slice(-3000));
 });
 
+// A fill-free disabled button at 2.68:1, as `.prl-btn:disabled` paints on a light panel.
+function faintButtonFixture(disabled) {
+  const button =
+    `<p class="tray"><button class="faint" type="button"${disabled ? ' aria-disabled="true"' : ''}>` +
+    'Remove card</button></p>';
+  return fixture(1)
+    .replace(
+      '</style>',
+      '  .tray { margin: 0 0 24px; padding: 24px; background: rgb(253 252 249 / 0.9); }\n' +
+        '      .faint { padding: 16px 48px; border: 1px solid #e2ddd4; background: transparent;' +
+        ' color: #a29b90; font: 500 16px/1.2 system-ui, sans-serif; }\n    </style>',
+    )
+    .replace('<div class="card">', `${button}\n      <div class="card">`);
+}
+
+test('PASS 3 measures a disabled control on real pixels but leaves its ratio unasserted', {
+  skip: chromeSkip,
+  timeout: 240_000,
+}, async () => {
+  const { output } = await withFixtureServer(1, runGate, null, faintButtonFixture(true));
+  assert.match(output, /PASS {2}painted layer/, output.slice(-3000));
+  assert.match(output, /\b1 exempt\b/, output.slice(-3000));
+  assert.doesNotMatch(output, /ON REAL PIXELS/, output.slice(-3000));
+});
+
+test('PASS 3 asserts the same faint control on real pixels once it is not disabled', {
+  skip: chromeSkip,
+  timeout: 240_000,
+}, async () => {
+  const { code, output } = await withFixtureServer(1, runGate, null, faintButtonFixture(false));
+  assert.equal(code, 1, output.slice(-3000));
+  assert.match(output, /2\.\d\d:1 needs 4\.5:1 ON REAL PIXELS .*"Remove card"/, output.slice(-3000));
+});
+
 const width = 1440;
 function browserPage(initial, stepMs = 16, innerWidth = width) {
   const events = [];

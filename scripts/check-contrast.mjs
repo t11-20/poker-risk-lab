@@ -1221,6 +1221,7 @@ const PAINT_WALKER = String.raw`
               .map((p) => ({ x: p.x, y: p.y })),
             ink: row.ink,
             solidInk: row.solidInk,
+            exempt: row.status === 'exempt',
             shadow: nearShadow(best.x, best.y),
             text: row.text,
           });
@@ -1551,8 +1552,9 @@ export async function measurePage(page, url, label, theme, failures, tally) {
           `Chrome painted ${toHex(painted)} (${delta}/255)  ${probe.sel}`,
       );
     }
-    // The painted pixel is the reader's real background, so it is asserted in its own right.
-    if (probe.solidInk) {
+    // The painted pixel is the reader's real background, so it is asserted in its own right. A disabled
+    // control still proves the model above, but its ratio is exempt here as it is in the rows.
+    if (probe.solidInk && !probe.exempt) {
       const ratio = contrastRatio(composite(probe.ink, painted), painted);
       if (ratio < AA_TEXT) {
         fail(
