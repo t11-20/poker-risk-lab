@@ -9,12 +9,13 @@ import { content } from '@prl/content';
 import type { CoachReport } from '@prl/contracts';
 import { buildCoachReport } from '@prl/poker-math';
 import { createElement, type ReactElement } from 'react';
+import type { FieldKey } from '../src/lib/spot-validate.ts';
 import type { ReportState } from '../src/lib/use-spot-report.ts';
 import { coachInputFor } from './lab-coach-input.ts';
 import { importPage, markup } from './page-render.ts';
 
 const { NumbersGlance } = await importPage<{
-  NumbersGlance(props: { state: ReportState; waiting?: string }): ReactElement;
+  NumbersGlance(props: { state: ReportState; waiting?: FieldKey }): ReactElement;
 }>('../src/components/NumbersGlance.tsx');
 const { AnalysisBody } = await importPage<{
   AnalysisBody(props: { state: ReportState; waiting: string | null }): ReactElement;

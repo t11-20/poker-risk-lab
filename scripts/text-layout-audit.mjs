@@ -2508,40 +2508,117 @@ async function checkCoachCorners(page, baseUrl, failures) {
   }
 }
 
-async function checkLabCardRows(page, baseUrl, failures) {
-  await page.setTextScale(1);
-  for (const width of [390, 834, 1440]) {
+const LAB_CARD_BOXES = `Array.from(document.querySelectorAll('.prl-lab-card'), card => {
+  const { top, bottom } = card.getBoundingClientRect();
+  const box = part => card.querySelector('.prl-lab-card__' + part).getBoundingClientRect();
+  return { top, bottom, chips: box('chips').bottom, title: box('title').top, question: box('question').top };
+})`;
+
+const LAB_ATTEMPT_LINES = `(() => {
+  const text = document.querySelector('.prl-lab-card__state').lastChild;
+  const range = document.createRange();
+  const lines = new Map();
+  for (let i = 0; i < text.length; i++) {
+    range.setStart(text, i);
+    range.setEnd(text, i + 1);
+    for (const rect of range.getClientRects()) {
+      if (rect.width > 0) lines.set(rect.top, (lines.get(rect.top) ?? '') + text.data[i]);
+    }
+  }
+  return Array.from(lines.values());
+})()`;
+
+async function markLabAttempt(page) {
+  // The offline page has no attempts, so give one card the same status the live page renders.
+  await page.evaluate(`(() => {
+    const cards = document.querySelectorAll('.prl-lab-card');
+    if (cards.length < 2 || document.querySelector('.prl-lab-card__state')) {
+      throw new Error('the Lab needs at least two unattempted cards to check attempt status');
+    }
+    const status = document.createElement('p');
+    status.className = 'prl-lab-card__state';
+    status.innerHTML = '<span aria-hidden="true">◍ </span>Attempted';
+    cards[0].append(status);
+  })()`);
+}
+
+function labCardRowShifts(before, after, mixed) {
+  const peers = after.flatMap((card, i) => (i > 0 && Math.abs(card.top - after[0].top) < 1 ? [i] : []));
+  if (mixed && peers.length === 0) return ['no unattempted peer in the row'];
+  const shifts = [];
+  for (const [field, label] of [
+    ['bottom', 'card bottom'],
+    ['chips', 'chip bottom'],
+    ['title', 'title top'],
+    ['question', 'question top'],
+  ]) {
+    const offset = (cards, i) => cards[0][field] - cards[i][field];
+    // A longer title can put a peer's question lower even before a status is present.
+    const shifted =
+      peers.length === 0
+        ? Math.abs(after[0][field] - before[0][field]) >= 1
+        : peers.some((i) => {
+            const expected = field === 'title' || field === 'question' ? offset(before, i) : 0;
+            return Math.abs(offset(after, i) - expected) >= 1;
+          });
+    if (shifted) shifts.push(label);
+  }
+  return shifts;
+}
+
+function recordLabControl(controlResults, failures, id, width, scale, caught, detail) {
+  const where = `/lab at ${width}px, ${textSizeLabel(scale)}`;
+  controlResults.push({ id, route: '/lab', width, scale, caught, detail });
+  if (caught) console.log(green(`  CAUGHT ${id}: ${where} — ${detail}`));
+  else failures.push(`negative control "${id}" was NOT caught: ${where} — ${detail}`);
+}
+
+async function checkLabCardRows(page, options, failures, controlResults) {
+  const openLab = async (width) => {
     await page.setWidth(width);
-    await openPage(page, `${baseUrl}/lab`, false);
-    const result = await page.evaluate(`(() => {
-      const cards = Array.from(document.querySelectorAll('.prl-lab-card'));
-      const first = cards[0];
-      if (cards.length < 2 || first.querySelector('.prl-lab-card__state')) {
-        throw new Error('the Lab needs an unattempted first card and a peer to check its layout');
+    await openPage(page, `${options.baseUrl}/lab`, false);
+  };
+  for (const scale of [1, 2]) {
+    await page.setTextScale(scale);
+    for (const width of [390, 834, 1440]) {
+      await openLab(width);
+      const before = await page.evaluate(LAB_CARD_BOXES);
+      await markLabAttempt(page);
+      const after = await page.evaluate(LAB_CARD_BOXES);
+      const where = `/lab at ${width}px, ${textSizeLabel(scale)}`;
+      const mixed = width >= 600 * scale;
+      const shifts = labCardRowShifts(before, after, mixed);
+      if (shifts.length > 0) {
+        failures.push(
+          `${where}: attempt status shifted ${shifts.join(', ')}: ${JSON.stringify({ before, after })}`,
+        );
+      } else {
+        console.log(`  ok   ${where}: attempt status preserves title, question, chip and card alignment`);
       }
-      const measure = card => {
-        const { top, bottom } = card.getBoundingClientRect();
-        const chips = card.querySelector('.prl-lab-card__chips').getBoundingClientRect().bottom;
-        return { top, bottom, chips };
-      };
-      const before = measure(first);
-      // The offline page has no attempts, so give one card the same status the live page renders.
-      const status = document.createElement('p');
-      status.className = 'prl-lab-card__state';
-      status.innerHTML = '<span aria-hidden="true">◍ </span>Attempted';
-      first.append(status);
-      const after = measure(first);
-      const peers = cards.slice(1).map(measure).filter(card => Math.abs(card.top - after.top) < 1);
-      return { before, after, peers };
-    })()`);
-    const { before, after, peers } = result;
-    // On a single-column phone the same card before the attempt is the comparison.
-    const aligned = (peer) =>
-      Math.abs(after.bottom - peer.bottom) < 1 && Math.abs(after.chips - peer.chips) < 1;
-    if (width === 390 ? !aligned(before) : peers.length === 0 || !peers.every(aligned)) {
-      failures.push(`/lab (${width}px) attempt status shifted card or chip edges: ${JSON.stringify(result)}`);
-    } else {
-      console.log(`  ok   /lab attempt status preserves card and chip edges at ${width}px`);
+      if (options.selfTest && scale === 1 && mixed) {
+        await injectSheet(page, '.prl-lab-card__state { padding-block: 1rem; }');
+        const taller = await page.evaluate(LAB_CARD_BOXES);
+        const moved = labCardRowShifts(before, taller, mixed);
+        const caught = shifts.length === 0 && moved.includes('title top') && moved.includes('question top');
+        recordLabControl(controlResults, failures, 'lab-tall-status', width, scale, caught, moved.join(', '));
+      }
+    }
+  }
+
+  await page.setTextScale(3);
+  for (const width of [320, 360, 390]) {
+    await openLab(width);
+    await markLabAttempt(page);
+    const lines = await page.evaluate(LAB_ATTEMPT_LINES);
+    const where = `/lab at ${width}px, 300% text`;
+    const whole = lines.length === 1 && lines[0] === 'Attempted';
+    if (whole) console.log(`  ok   ${where}: Attempted fits on one line`);
+    else failures.push(`${where}: expected Attempted on one line, measured ${JSON.stringify(lines)}`);
+    if (options.selfTest && width === 320) {
+      await injectSheet(page, '.prl-lab-card__state { grid-area: 1 / 2; }');
+      const torn = await page.evaluate(LAB_ATTEMPT_LINES);
+      const caught = whole && torn.length > 1 && torn.join('') === 'Attempted';
+      recordLabControl(controlResults, failures, 'lab-torn-status', width, 3, caught, torn.join('|'));
     }
   }
 }
@@ -3297,7 +3374,9 @@ async function main() {
 
       if (!options.controlsOnly) {
         if (passes.some((pass) => pass.routes.includes('/lab'))) {
-          await checkLabCardRows(page, options.baseUrl, failures);
+          await checkLabCardRows(page, options, failures, controlResults);
+        } else {
+          console.log(yellow('  skip Lab attempt status layout: this run does not measure /lab'));
         }
         if (passes.some((pass) => pass.routes.some((route) => COACH_FIXTURES.includes(route)))) {
           await checkCoachCorners(page, options.baseUrl, failures);
