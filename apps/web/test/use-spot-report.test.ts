@@ -86,6 +86,9 @@ async function mount(t: TestContext) {
   const sent: SpotRequest[] = [];
   let timerId = 0;
   let worker: EventTarget | undefined;
+  t.after(() => {
+    for (const effect of effects) effect.cleanup?.();
+  });
   stubGlobal(t, 'window', {
     setTimeout: (callback: () => void) => {
       timers.set(++timerId, callback);
@@ -118,9 +121,6 @@ async function mount(t: TestContext) {
     for (const effect of queued) effect();
     return state ?? rendered;
   };
-  t.after(() => {
-    for (const effect of effects) effect.cleanup?.();
-  });
   return {
     render,
     sent,
@@ -149,6 +149,7 @@ it('keeps the last complete spot after clearing and drops it after a refusal', a
   const refusal = { ok: false, message: 'These ranges cannot all be dealt at once.' } as const;
   assert.deepEqual(hook.reply(1, refusal), { kind: 'refused', message: refusal.message });
   assert.deepEqual(hook.render(null), { kind: 'idle', previous: null });
+  assert.deepEqual(hook.render(A.spot), { kind: 'working', previous: null });
 });
 
 it('blanks while the last complete edit is in flight and discards its reply and queued edit', async (t) => {

@@ -97,7 +97,7 @@
   list-style: none;
 }
 
-/** Cell and wrapper both stretch, so cards in a row share a height and their state lines align. */
+/** Cell and wrapper both stretch, so cards in a row share a height. */
 .prl-lab-grid__cell,
 .prl-lab-card-wrap {
   display: flex;
@@ -108,19 +108,15 @@
   flex: 1 1 auto;
 }
 
-/**
- * Named row tracks give the question the flexible one, so every other part aligns across a row
- * (auto-flow put card 02's chips 21px above card 01's). The state line is a full-bleed footer.
- */
+/** The question absorbs height differences, so the chips sit at the same depth in each row. */
 .prl-lab-card {
-  --prl-lab-card-inset: var(--prl-space-8);
-
   position: relative;
   display: grid;
   flex: 1 1 auto;
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: var(--prl-space-5);
-  padding: var(--prl-space-8) var(--prl-lab-card-inset);
+  padding: var(--prl-space-8);
   border: 1px solid var(--prl-line);
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -132,10 +128,6 @@
     transform var(--prl-dur-fast) var(--prl-ease-material);
 }
 
-.prl-lab-card:has(.prl-lab-card__state) {
-  padding-block-end: 0;
-}
-
 /** `:focus-within` marks the card for keyboard arrival too. A colour change, never a lift. */
 .prl-lab-card:hover,
 .prl-lab-card:focus-within {
@@ -144,9 +136,16 @@
 }
 
 .prl-lab-card__index {
+  grid-area: 1 / 1;
   margin: 0;
   color: var(--prl-text-faint);
   font-variant-numeric: var(--prl-numeric);
+}
+
+.prl-lab-card__title,
+.prl-lab-card__question,
+.prl-lab-card__chips {
+  grid-column: 1 / -1;
 }
 
 /** The panel title's face by role, not by the h2 tag, so the Legend and Lab cards match. */
@@ -248,24 +247,22 @@
   white-space: normal;
 }
 
-/** Negative margins let the strip reach the card edge even when its padding changes. */
+/** Sharing the index track keeps the chips aligned when only some cards have a status. */
 .prl-lab-card__state {
-  /* `none`, because `base.css` caps every `<p>` at the measure and the strip stopped short of the edge. */
-  max-width: none;
-  margin: var(--prl-space-4) calc(-1 * var(--prl-lab-card-inset)) 0;
-  align-self: end;
-  padding: var(--prl-space-5) var(--prl-lab-card-inset);
-  border-block-start: var(--prl-hairline);
-  border-end-start-radius: var(--prl-radius-3);
-  border-end-end-radius: var(--prl-radius-3);
+  grid-area: 1 / 2;
+  align-self: start;
+  justify-self: end;
+  max-inline-size: 100%;
+  margin: 0;
+  padding-inline: var(--prl-space-3);
+  border-radius: var(--prl-radius-2);
   background-color: var(--prl-surface-active);
   color: var(--prl-text);
   font-size: var(--prl-type-label);
   font-weight: var(--prl-weight-semibold);
+  line-height: var(--prl-leading-snug);
   letter-spacing: var(--prl-tracking-label);
-  transition:
-    background-color var(--prl-dur-fast) var(--prl-ease-material),
-    color var(--prl-dur-fast) var(--prl-ease-material);
+  overflow-wrap: anywhere;
 }
 
 /* Staged scenario. One column, so the reader meets the assumptions before the analysis. */
@@ -574,7 +571,7 @@
 
 @media (width < 20em) {
   .prl-lab-card {
-    --prl-lab-card-inset: var(--prl-space-3);
+    padding-inline: var(--prl-space-3);
   }
 }
 
@@ -669,11 +666,6 @@
   .prl-lab-card:hover,
   .prl-lab-card:focus-within {
     border-width: var(--prl-focus-width);
-  }
-
-  /* The fill is discarded here, so an underline carries the attempted state. */
-  .prl-lab-card__state {
-    text-decoration: underline;
   }
 }
 

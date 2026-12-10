@@ -12,7 +12,7 @@ import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { anyCountFor, FILTER_ANY, type LabSelection, optionsFor } from '../src/lib/lab-filters.ts';
 import { difficultyLabel, streetLabel, topicLabel } from '../src/lib/lab-labels.ts';
-import { importPage, json, markup, withAnonymousRequest, withStubbedFetch } from './page-render.ts';
+import { importPage, json, markup, outage, withAnonymousRequest, withStubbedFetch } from './page-render.ts';
 
 /** The live list's shape, built from the same bundle the API serves. */
 const SUMMARIES: readonly ScenarioSummary[] = content().scenarios.map((scenario) => ({
@@ -35,9 +35,9 @@ const lab = await importPage<{
   generateMetadata(props: PageProps): Promise<Metadata>;
 }>('../src/app/lab/page.tsx');
 
-function renderIndex(query: Query, summaries = SUMMARIES) {
+function renderIndex(query: Query, summaries: readonly ScenarioSummary[] | null = SUMMARIES) {
   return withStubbedFetch(
-    () => json(200, { scenarios: summaries }),
+    () => (summaries === null ? outage() : json(200, { scenarios: summaries })),
     () =>
       withAnonymousRequest('/lab', async () => {
         const props = { searchParams: Promise.resolve(query) };
@@ -61,7 +61,7 @@ describe('the Lab results rendered from the URL', () => {
     }
   });
 
-  it('keeps the first valid value per facet when another facet is unknown', async () => {
+  it('keeps a valid first value when another facet is unknown', async () => {
     const introCount = SUMMARIES.filter((scenario) => scenario.difficulty === 'intro').length;
     const { html, metadata } = await renderIndex({ topic: 'zzz', difficulty: ['intro', 'core'] });
     assert.equal(metadata.title, `Scenario Lab — ${introCount} of ${SUMMARIES.length} scenarios`);
@@ -81,6 +81,29 @@ describe('the Lab results rendered from the URL', () => {
     assert.match(html, /class="prl-lab-card__state"[^>]*><span[^>]*>◍ <\/span>Attempted<\/p>/u);
     assert.doesNotMatch(html, /Not attempted/u);
     assert.match(html, /scenarios · 1 attempted\./u);
+  });
+
+  it('omits the attempted count when the bundled copy is shown', async () => {
+    const { html } = await renderIndex({}, null);
+    assert.match(html, /it does not know which of them you have attempted\./u);
+    const summary = /class="prl-lab-filters__summary"[^>]*>(.*?)<\/p>/u.exec(html)?.[1];
+    assert.ok(summary, 'the bundled copy must show a results summary');
+    assert.match(summary, /scenarios/u);
+    assert.doesNotMatch(summary, /· \d+ attempted/u);
+  });
+
+  it('counts attempted scenarios in the filtered results', async () => {
+    const included = SUMMARIES.find((scenario) => scenario.difficulty === 'intro');
+    const excluded = SUMMARIES.find((scenario) => scenario.difficulty === 'core');
+    assert.ok(included && excluded, 'the filter needs an attempted scenario on each side');
+    const { html } = await renderIndex(
+      { difficulty: 'intro' },
+      SUMMARIES.map((scenario) => ({
+        ...scenario,
+        attempted: scenario === included || scenario === excluded,
+      })),
+    );
+    assert.equal(/scenarios · (\d+) attempted\./u.exec(html)?.[1], '1');
   });
 });
 

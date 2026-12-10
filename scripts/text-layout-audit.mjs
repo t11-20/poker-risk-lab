@@ -2508,6 +2508,44 @@ async function checkCoachCorners(page, baseUrl, failures) {
   }
 }
 
+async function checkLabCardRows(page, baseUrl, failures) {
+  await page.setTextScale(1);
+  for (const width of [390, 834, 1440]) {
+    await page.setWidth(width);
+    await openPage(page, `${baseUrl}/lab`, false);
+    const result = await page.evaluate(`(() => {
+      const cards = Array.from(document.querySelectorAll('.prl-lab-card'));
+      const first = cards[0];
+      if (cards.length < 2 || first.querySelector('.prl-lab-card__state')) {
+        throw new Error('the Lab needs an unattempted first card and a peer to check its layout');
+      }
+      const measure = card => {
+        const { top, bottom } = card.getBoundingClientRect();
+        const chips = card.querySelector('.prl-lab-card__chips').getBoundingClientRect().bottom;
+        return { top, bottom, chips };
+      };
+      const before = measure(first);
+      // The offline page has no attempts, so give one card the same status the live page renders.
+      const status = document.createElement('p');
+      status.className = 'prl-lab-card__state';
+      status.innerHTML = '<span aria-hidden="true">◍ </span>Attempted';
+      first.append(status);
+      const after = measure(first);
+      const peers = cards.slice(1).map(measure).filter(card => Math.abs(card.top - after.top) < 1);
+      return { before, after, peers };
+    })()`);
+    const { before, after, peers } = result;
+    // On a single-column phone the same card before the attempt is the comparison.
+    const aligned = (peer) =>
+      Math.abs(after.bottom - peer.bottom) < 1 && Math.abs(after.chips - peer.chips) < 1;
+    if (width === 390 ? !aligned(before) : peers.length === 0 || !peers.every(aligned)) {
+      failures.push(`/lab (${width}px) attempt status shifted card or chip edges: ${JSON.stringify(result)}`);
+    } else {
+      console.log(`  ok   /lab attempt status preserves card and chip edges at ${width}px`);
+    }
+  }
+}
+
 async function sweepBlock(page, baseUrl, origins, label, block, tally, findings, failures, suppressed) {
   const origin = block.origin === undefined ? baseUrl : origins[block.origin];
   for (const spec of blockPages(block)) {
@@ -3258,6 +3296,9 @@ async function main() {
       }
 
       if (!options.controlsOnly) {
+        if (passes.some((pass) => pass.routes.includes('/lab'))) {
+          await checkLabCardRows(page, options.baseUrl, failures);
+        }
         if (passes.some((pass) => pass.routes.some((route) => COACH_FIXTURES.includes(route)))) {
           await checkCoachCorners(page, options.baseUrl, failures);
         } else {

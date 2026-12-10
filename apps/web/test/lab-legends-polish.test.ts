@@ -111,17 +111,12 @@ it('lets wrapped head links abut at the 44px target pitch rather than adding a r
   assert.equal(declarationsOf(lab, '.prl-lab-shortcuts').get('gap'), '0 var(--prl-space-7)');
 });
 
-it('recovers narrow reading room while keeping the Lab card footer full bleed', () => {
+it('recovers narrow reading room in Lab cards and empty states', () => {
   const narrow = '(width < 20em)';
   const empty = declarationsOf(withMedia(components, narrow), '.prl-empty');
   assert.equal(empty.get('padding-inline'), 'var(--prl-space-3)');
   const card = declarationsOf(withMedia(lab, narrow), '.prl-lab-card');
-  const footer = declarationsOf(withMedia(lab, narrow), '.prl-lab-card__state');
-  const inset = 'var(--prl-lab-card-inset)';
-  assert.equal(card.get('--prl-lab-card-inset'), 'var(--prl-space-3)');
-  assert.match(card.get('padding') ?? '', /var\(--prl-lab-card-inset\)/u);
-  assert.match(footer.get('padding') ?? '', /var\(--prl-lab-card-inset\)/u);
-  assert.ok(footer.get('margin')?.includes(`calc(-1 * ${inset})`));
+  assert.equal(card.get('padding-inline'), 'var(--prl-space-3)');
 });
 
 it('keeps every counted Topic option in the shared vocabulary and alphabetical order', () => {
