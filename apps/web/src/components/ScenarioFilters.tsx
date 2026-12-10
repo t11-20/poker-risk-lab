@@ -29,6 +29,7 @@ export interface ScenarioFiltersProps {
   readonly selected: ScenarioFilterSelection;
   readonly matching: number;
   readonly totalAvailable: number;
+  readonly attempted?: number | null;
   /** Not `totalAvailable`. See `anyCountFor` in `lib/lab-filters.ts`. */
   readonly anyCounts: ScenarioFilterSelectionCounts;
   readonly action: string;
@@ -84,7 +85,8 @@ function FilterField({ id, name, label, anyCount, options, value, tip }: FilterF
 }
 
 export function ScenarioFilters(props: ScenarioFiltersProps): ReactElement {
-  const { topics, difficulties, streets, selected, matching, totalAvailable, anyCounts, action } = props;
+  const { topics, difficulties, streets, selected, matching, totalAvailable, attempted, anyCounts, action } =
+    props;
   const isFiltered = isFilteredSelection(selected);
 
   return (
@@ -139,7 +141,7 @@ export function ScenarioFilters(props: ScenarioFiltersProps): ReactElement {
           <p className="prl-lab-filters__summary" id={LAB_RESULTS_ID}>
             Showing{' '}
             <span className="prl-lab-filters__count">{scenarioCountPhrase(matching, totalAvailable)}</span>{' '}
-            scenarios.
+            scenarios{attempted == null ? '.' : ` · ${attempted} attempted.`}
           </p>
         </div>
       </fieldset>

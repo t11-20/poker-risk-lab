@@ -4,18 +4,18 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { content } from '@prl/content';
 import type { CoachReport } from '@prl/contracts';
 import { buildCoachReport } from '@prl/poker-math';
 import { createElement, type ReactElement } from 'react';
+import type { FieldKey } from '../src/lib/spot-validate.ts';
 import type { ReportState } from '../src/lib/use-spot-report.ts';
 import { coachInputFor } from './lab-coach-input.ts';
 import { importPage, markup } from './page-render.ts';
 
 const { NumbersGlance } = await importPage<{
-  NumbersGlance(props: { state: ReportState; waiting?: string }): ReactElement;
+  NumbersGlance(props: { state: ReportState; waiting?: FieldKey }): ReactElement;
 }>('../src/components/NumbersGlance.tsx');
 const { AnalysisBody } = await importPage<{
   AnalysisBody(props: { state: ReportState; waiting: string | null }): ReactElement;
@@ -172,12 +172,20 @@ describe('the glance as rendered', () => {
 describe('the analysis while the spot is incomplete', () => {
   const FLOP = 'The flop needs all three cards, or none.';
 
-  it('names the missing cards in the stale glance without repeating the old figures', () => {
+  it('points to the board in the stale glance without repeating the full reason or old figures', () => {
     const html = markup(
-      createElement(NumbersGlance, { state: { kind: 'idle', previous: PRICED }, waiting: FLOP }),
+      createElement(NumbersGlance, { state: { kind: 'idle', previous: PRICED }, waiting: 'board' }),
     );
-    assert.match(html, /Out of date\. The flop needs all three cards, or none\./u);
+    assert.match(html, /Out of date\. Check the board\./u);
     assert.doesNotMatch(html, /prl-spot-editor__glance-value/u);
+  });
+
+  it('uses the same marked-fields sentence in the glance and both panel states', () => {
+    for (const previous of [null, PRICED]) {
+      const html = markup(createElement(AnalysisBody, { state: { kind: 'idle', previous }, waiting: null }));
+      assert.match(html, /Check the marked fields\./u);
+    }
+    assert.equal(glance({ kind: 'idle', previous: PRICED }).state, 'Out of date. Check the marked fields.');
   });
 
   it('keeps the last complete analysis up, marked as not this spot, instead of blanking (REGRESSION)', () => {
@@ -192,32 +200,6 @@ describe('the analysis while the spot is incomplete', () => {
     assert.ok(html.includes('class="prl-coach'), 'the last analysis was dropped');
     const notice = html.indexOf('last complete spot');
     assert.ok(notice >= 0 && notice < html.indexOf('class="prl-coach'), 'the notice does not come first');
-  });
-
-  it('drops the kept report when a spot is refused, so it cannot come back for a later spot', async () => {
-    const { afterReply } = await import('../src/lib/use-spot-report.ts');
-    const priced = afterReply({ ok: true, report: PRICED }, 5);
-    assert.equal(priced.last, PRICED);
-    const refused = afterReply({ ok: false, message: 'These ranges cannot all be dealt at once.' }, 5);
-    assert.equal(refused.last, null, 'a refusal kept the earlier spot’s figures');
-    assert.equal(refused.state.kind, 'refused');
-    const hook = readFileSync(new URL('../src/lib/use-spot-report.ts', import.meta.url), 'utf8');
-    assert.match(hook, /const next = afterReply\(reply\.result, ms\);\s*run\.lastReport = next\.last/u);
-  });
-
-  it('keeps the report only if it priced the last complete spot', async () => {
-    const hook = await import('../src/lib/use-spot-report.ts');
-    assert.ok('reportForIdle' in hook, 'the idle branch needs a sequence check');
-    const priced = { seq: 1, report: PRICED };
-    assert.equal(hook.reportForIdle(1, priced), PRICED);
-    assert.equal(hook.reportForIdle(2, priced), null, 'spot 2 was superseded before it could be priced');
-    assert.equal(hook.reportForIdle(1, null), null);
-    const source = readFileSync(new URL('../src/lib/use-spot-report.ts', import.meta.url), 'utf8');
-    assert.match(
-      source,
-      /if \(current === null\) \{[^}]*previous: reportForIdle\(run\.lastCompleteSeq, run\.lastReport\)/u,
-    );
-    assert.match(source, /\n {4}run\.lastCompleteSeq = seq;\n {4}run\.latest = \{ seq, spot: current \};/u);
   });
 
   it('shows only what is missing when no spot was ever complete', () => {

@@ -15,13 +15,32 @@ import { tipSubjectOf } from '../src/tip-state.ts';
 import { findAll, hasClass, type MarkupElement, markupTree } from './support/markup-tree.ts';
 import { loadComponent } from './support/render-component.ts';
 
-async function render(report: CoachReport, readingFirst = false): Promise<string> {
-  const CoachPanel = await loadComponent<{ readonly report: CoachReport; readonly readingFirst: boolean }>(
+async function render(
+  report: CoachReport,
+  options: { readingFirst?: boolean; title?: string; index?: number; eyebrow?: string } = {},
+): Promise<string> {
+  const CoachPanel = await loadComponent<{ report: CoachReport } & typeof options>(
     'components/CoachPanel',
     'CoachPanel',
   );
-  return renderToStaticMarkup(createElement(CoachPanel, { report, readingFirst }));
+  return renderToStaticMarkup(createElement(CoachPanel, { report, ...options }));
 }
+
+test('renders the Lab analysis index, eyebrow and title as one panel heading', async () => {
+  const html = await render(NINE_OUT_DRAW, { title: 'The analysis in full', index: 8, eyebrow: 'Analysis' });
+  const [heading] = findAll(markupTree(html), (element) => hasClass(element, 'prl-panel__heading'));
+  assert.ok(heading, 'the numbered Coach analysis needs its panel heading');
+  assert.deepEqual(
+    heading.children.map(({ tag, inner }) => [tag, inner]),
+    [
+      ['span', '08'],
+      ['span', 'Analysis'],
+      ['h2', 'The analysis in full'],
+    ],
+  );
+  assert.equal(heading.children[0]?.attributes.get('aria-hidden'), 'true');
+  assert.ok(heading.children[2] && hasClass(heading.children[2], 'prl-panel__title'));
+});
 
 /** Every percentage in the rendered output, attributes included, because an `aria-label` is read aloud. */
 function percentagesIn(markup: string): readonly { readonly text: string; readonly value: number }[] {
@@ -924,7 +943,7 @@ test('the jump strip can follow the reading-first order used at the play table',
       (element) => element.inner,
     );
   assert.deepEqual(labels(await render(NINE_OUT_DRAW)), ['Equity', 'Price', 'Reading', 'Depth', 'Details']);
-  assert.deepEqual(labels(await render(NINE_OUT_DRAW, true)), [
+  assert.deepEqual(labels(await render(NINE_OUT_DRAW, { readingFirst: true })), [
     'Reading',
     'Equity',
     'Price',

@@ -98,9 +98,6 @@ describe('where the figures sit', () => {
       editor,
       /<div className="prl-spot-editor__inputs">\s*<NumbersGlance state=\{report\}[^>]*\/>/u,
     );
-    // The panel's reason, so an unmarked missing card is named rather than sent to "the marked fields".
-    assert.match(editor, /<NumbersGlance state=\{report\} waiting=\{waiting \?\? undefined\} \/>/u);
-    assert.match(editor, /<ResultSection state=\{report\} waiting=\{waiting\} \/>/u);
     assert.match(editor, /<section\s+className="prl-spot-editor__result"\s+id=\{NUMBERS_ID\}/u);
     assert.match(strip, /href=\{`#\$\{NUMBERS_ID\}`\}/u);
   });

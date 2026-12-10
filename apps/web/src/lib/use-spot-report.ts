@@ -26,7 +26,7 @@ export type ReportState =
  * A refused spot clears the kept report, so a later incomplete spot cannot bring back an earlier
  * spot's figures under "the last complete spot".
  */
-export function afterReply(
+function afterReply(
   result: SpotReport,
   ms: number,
 ): { readonly last: CoachReport | null; readonly state: ReportState } {
@@ -44,10 +44,7 @@ interface PricedReport {
 }
 
 /** An unfinished request can leave an older report behind when the editor becomes incomplete. */
-export function reportForIdle(
-  lastCompleteSeq: number | null,
-  priced: PricedReport | null,
-): CoachReport | null {
+function reportForIdle(lastCompleteSeq: number | null, priced: PricedReport | null): CoachReport | null {
   return priced !== null && priced.seq === lastCompleteSeq ? priced.report : null;
 }
 

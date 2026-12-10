@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { declarationsOf } from '../../../packages/ui/test/support/css-math.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const css = readFileSync(join(SRC, 'styles', 'spot-editor.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -50,16 +51,15 @@ describe('spot editor field grids', () => {
     assert.match(css, /\.prl-spot-editor__result-title \{[^}]*font-size: var\(--prl-type-heading\);/u);
   });
 
-  it('draws an out-of-date analysis dashed, in secondary ink, without the "works it out again" note', () => {
+  it('draws an out-of-date analysis with a strong dashed edge, muted figures and subdued equity', () => {
     assert.match(editor, /data-tour="result"\s+data-state=\{state\.kind\}/u);
     assert.match(
       editor,
       /\{state\.kind === 'idle' \? null : \(\s*<span className="prl-spot-editor__status-note">/u,
     );
-    assert.match(
-      css,
-      /\.prl-spot-editor__result\[data-state="idle"\] \.prl-coach \{\s*border-style: dashed;/u,
-    );
+    const edge = declarationsOf(css, '.prl-spot-editor__result[data-state="idle"] .prl-coach');
+    assert.equal(edge.get('border-style'), 'dashed');
+    assert.equal(edge.get('border-color'), 'var(--prl-line-strong)');
     const dimmed = /\.prl-spot-editor__result\[data-state="idle"\]\s*:is\(([^)]*)\) \{\s*([^}]*)\}/u.exec(
       css,
     );
@@ -70,10 +70,15 @@ describe('spot editor field grids', () => {
     // Every figure that reads as current: the tiles' values and the equity bar's percentages too.
     assert.match(selectors, /\.prl-stat__value\b/u);
     assert.match(selectors, /\.prl-equity-bar__value\b/u);
-    // The unit is already muted; secondary ink would make it darker, the opposite of dimming.
     assert.doesNotMatch(selectors, /\.prl-metric__unit\b/u);
     assert.match(selectors, /\.prl-suggestion__action\b/u);
-    assert.match(body, /color: var\(--prl-text-secondary\);/u);
+    assert.match(body, /color: var\(--prl-text-muted\);/u);
+    const normal = /@media \(forced-colors: none\) \{([^{}]+)\{([^}]+)\}/u.exec(css);
+    assert.equal(
+      normal?.[1]?.trim(),
+      '.prl-spot-editor__result[data-state="idle"] :is(.prl-equity-bar__segment, .prl-equity-bar__swatch)',
+    );
+    assert.match(normal?.[2] ?? '', /opacity: 0\.4;/u);
   });
 
   /* At 390px the Cards panel's 20px padding left the picker 316px, under the 320px seven-across deck. */

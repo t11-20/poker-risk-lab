@@ -341,7 +341,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
   const hero = view.seats.find((seat) => seat.isSelf);
   const hole = hero?.holeCards ?? null;
   // The hero's plate is the felt's last row, which can sit under the fold while the buttons show.
-  const glance = hole === null ? undefined : <HandGlance hole={hole} board={view.board} />;
+  const glance = hole === null ? undefined : <HandGlance hole={hole} board={view.board} labelled />;
   const judgement =
     committed === null
       ? null
