@@ -110,6 +110,11 @@ describe('the components use them', () => {
     );
   });
 
+  it('DecisionTimeline moves focus only, with no scroll of its own after it', () => {
+    // An instant scroll read before the smooth focus scroll ran put a marker under the sticky transport.
+    assert.doesNotMatch(timeline, /scrollIntoView|getBoundingClientRect/u);
+  });
+
   it('DecisionTimeline renders the actor beside the action (REGRESSION)', () => {
     assert.match(replay, /actor: markerActor\(step, replay\.seatNames\)/u);
     assert.match(timeline, /<span className="prl-timeline__actor" aria-hidden="true">\s*\{marker\.actor\}/u);

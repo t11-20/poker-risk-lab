@@ -141,7 +141,7 @@ describe('the page and the replay', () => {
 
   it('keeps the key list in the description but hides it on a touch screen', () => {
     assert.match(replay, /<p className="prl-note" id=\{instructionsId\}>/u);
-    assert.match(replay, /<span className="prl-timeline__keys">\s*Use the left and right arrow keys/u);
+    assert.match(replay, /<span className="prl-timeline__keys">\s*On the timeline, use the left and right/u);
     const touch = withMedia(
       read('styles/review.css').replace(/\/\*[\s\S]*?\*\//gu, ''),
       '(hover: none) and (pointer: coarse)',
