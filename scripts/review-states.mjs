@@ -7,7 +7,7 @@ export const REVIEW_EMPTY = {
   test: "document.querySelector('main .prl-empty') !== null && !document.querySelector('.prl-review-table')",
 };
 
-/** The sample rows a web app with no API behind it serves, which is the only populated list a gate can reach. */
+/** The sample rows a web app with no API serves: the only populated list a gate can reach. */
 export const REVIEW_SAMPLE_ROWS = {
   what: 'the sample hand list',
   test: 'document.querySelectorAll(\'.prl-review-table a[href^="/review/"]\').length >= 2',

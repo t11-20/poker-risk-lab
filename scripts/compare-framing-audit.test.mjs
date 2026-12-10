@@ -145,6 +145,52 @@ describe('compareFramingState', () => {
     assert.deepEqual(stateOf(page).problems, ['summary shown on one row']);
   });
 
+  it('reports a wrapped column that still shows its full list', () => {
+    const page = comparePage({ wrapped: true });
+    page.grid.children[1].children[0].shown = true;
+    assert.deepEqual(stateOf(page).problems, ['column 2 must use its pointer while wrapped']);
+  });
+
+  it('reports a column on one row that also shows its pointer', () => {
+    const page = comparePage();
+    page.grid.children[1].children[1].shown = true;
+    assert.deepEqual(stateOf(page).problems, ['column 2 must use its full list on one row']);
+  });
+
+  it('reports a column on one row whose full list lacks the shared disclaimer', () => {
+    const page = comparePage();
+    page.grid.children[1].children[0].children[0].text = 'Something else.';
+    assert.deepEqual(stateOf(page).problems, [
+      'column 2 lacks visible framing',
+      'column 2 must use its full list on one row',
+    ]);
+  });
+
+  const brokenPointer = {
+    'links elsewhere': (pointer) => {
+      pointer.children[0].attrs.href = '#elsewhere';
+    },
+    'hides its link': (pointer) => {
+      pointer.children[0].shown = false;
+    },
+    'drops its own disclaimer': (pointer) => {
+      pointer.children.pop();
+    },
+    'hides its own disclaimer': (pointer) => {
+      pointer.children[1].shown = false;
+    },
+  };
+  for (const [what, breakIt] of Object.entries(brokenPointer)) {
+    it(`reports a wrapped column whose pointer ${what}`, () => {
+      const page = comparePage({ wrapped: true });
+      breakIt(page.grid.children[1].children[1]);
+      assert.deepEqual(stateOf(page).problems, [
+        'column 2 lacks visible framing',
+        'column 2 must use its pointer while wrapped',
+      ]);
+    });
+  }
+
   it('fails closed on a column count the page does not declare', () => {
     assert.ok(
       stateOf(comparePage({ dataCount: 2 })).problems.includes('comparison column count missing or wrong'),

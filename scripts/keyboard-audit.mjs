@@ -540,7 +540,7 @@ export async function auditFocusReach(page) {
 }
 
 /** Set once the offline web app answers; `null` leaves its routes reported as not measured. */
-export const offlineWeb = { origin: null };
+const offlineWeb = { origin: null };
 
 export async function auditRoute(page, route) {
   const origin = route.offline === true ? offlineWeb.origin : WEB_ORIGIN;
@@ -2885,11 +2885,6 @@ async function startOfflineWeb(servers) {
     else bad('Web app with no API', `${OFFLINE_WEB_ORIGIN} is not serving`);
     return;
   }
-  await refuseOccupiedPort(
-    OFFLINE_WEB_ORIGIN,
-    '--start drives a server this run started, so it will not score one it did not. Stop it, or pass ' +
-      'another --offline-web.',
-  );
   const offline = new ManagedServer(
     'web with no API behind it',
     ['--filter', '@prl/web', 'start'],
@@ -2956,11 +2951,19 @@ async function main() {
       throw new Error('--cdp-port must name a local Chrome debugging port');
     }
     if (START) {
-      for (const url of WITH_API ? [WEB_ORIGIN, API_ORIGIN] : [WEB_ORIGIN]) {
+      const offlineNeeded =
+        requestedJourney === undefined &&
+        selectedRoutes(ROUTES, ROUTE_LIST).some((route) => route.offline === true);
+      const owned = [
+        WEB_ORIGIN,
+        ...(WITH_API ? [API_ORIGIN] : []),
+        ...(offlineNeeded ? [OFFLINE_WEB_ORIGIN] : []),
+      ];
+      for (const url of owned) {
         await refuseOccupiedPort(
           url,
           '--start drives a server this run started, so it will not score one it did not. Stop it, pass ' +
-            'another --web/--api, or leave out --start to drive that server on purpose.',
+            'another --web, --api or --offline-web, or leave out --start to drive that server on purpose.',
         );
       }
       if (WITH_API) {

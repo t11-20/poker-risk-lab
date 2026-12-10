@@ -66,13 +66,12 @@ export async function auditCompareFraming(page, url, failures) {
   const widths = [360, 390, 640, 834, 1024, 1280, 1440, 1920, 2560];
   const narrowest = widths[0];
   const widest = widths.at(-1);
-  const sample = SAMPLE;
   let measurements = 0;
   for (const scale of [1, 2]) {
     await page.setTextScale(scale);
     await page.setWidth(narrowest);
     await page.goto(url);
-    const original = await page.evaluate(sample);
+    const original = await page.evaluate(SAMPLE);
     if (original.count < 1 || original.count > 5 || original.problems.length > 0) {
       failures.push(
         `Legends compare at ${scale * 100}%: ${original.problems.join('; ') || 'invalid column count'}`,
@@ -85,7 +84,7 @@ export async function auditCompareFraming(page, url, failures) {
       const at = async (width) => {
         if (checked.has(width)) return checked.get(width);
         await page.setWidth(width);
-        const state = await page.evaluate(sample);
+        const state = await page.evaluate(SAMPLE);
         measurements += 1;
         const problems = [...state.problems];
         if (state.count !== count || state.viewport !== width || state.fontSize !== scale * 16) {

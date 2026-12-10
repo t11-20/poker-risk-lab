@@ -68,7 +68,7 @@ export const JOURNEYS = [
     title: 'Hand review',
     routes: [
       { path: '/review', expect: REVIEW_EMPTY },
-      // The populated list, which a signed-out reader with an API behind the web app no longer sees.
+      // The populated list, which a signed-out reader sees only when the web app has no API behind it.
       { path: '/review', origin: 'offline', expect: REVIEW_SAMPLE_ROWS },
       { path: '/legends/hand-review/demo', cards: true, cardRowNames: ['Community cards'] },
     ],
@@ -1233,7 +1233,7 @@ async function main() {
         await offline.waitUntilReady(options.readyTimeoutSeconds);
         origins.offline = options.offlineUrl;
       } catch (error) {
-        // Recorded, not fatal. This server is a fixture for one assertion.
+        // Recorded, not fatal: this server is a fixture for 8.2 and the sample hand list only.
         bad(
           'offline web app',
           `${error instanceof Error ? error.message : String(error)}. 8.2 and the sample hand list ` +
