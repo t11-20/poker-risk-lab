@@ -994,9 +994,9 @@
 }
 
 /* 12. THE MATERIAL OF THE TABLE
-   Surfaces, edges and heights for the shared `@prl/ui` components, scoped as `.prl-play <selector>`
-   so they apply to this screen only and win by one class without `!important`. Flat like the rest of
-   the app: no blur, shadow, gold, metallic gradient or glow. */
+   Play-only surfaces for the shared `@prl/ui` components, scoped as `.prl-play <selector>` so they win
+   by one class without `!important`; the buttons, sizer and knob are the components' own, shared with
+   the Lab. Flat like the rest of the app: no blur, shadow, gold, metallic gradient or glow. */
 
 /* 12.1 to 12.4  THE FELT, THE POT, THE SEATS AND THE CARDS are the shared components' own
    (components.css, PokerTable and Seat), flat and the same on every screen. */
@@ -1021,84 +1021,10 @@
   font-variant-numeric: var(--prl-numeric);
 }
 
-/** The border stays `--prl-line-strong`, because a component boundary needs 3:1 (WCAG 1.4.11). */
-.prl-play .prl-action-btn {
-  min-height: calc(var(--prl-space-12) + var(--prl-space-4));
-  border-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-inset);
-  transition:
-    background-color var(--prl-dur-fast) var(--prl-ease-material),
-    border-color var(--prl-dur-fast) var(--prl-ease-material),
-    transform var(--prl-dur-fast) var(--prl-ease-material);
-}
-
-.prl-play .prl-action-btn:hover:not(:disabled) {
-  background-color: var(--prl-surface-hover);
-}
-
-.prl-play .prl-action-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-/** Disabled loses its fill instead of fading, which would pull the label towards the backdrop. */
-.prl-play .prl-action-btn:disabled {
-  background-color: transparent;
-}
-
-/** Wider as well as filled, so the primary action is not told by hue alone. */
+/** Wider as well as filled, so the primary action is not told by hue alone. The fill, corners and
+    sizer tray are in components.css, shared with the Lab; this width is Play's only. */
 .prl-play .prl-action-btn--primary {
   flex-grow: 1.6;
-}
-
-.prl-play .prl-action-btn--primary::before {
-  border-radius: var(--prl-radius-3);
-}
-
-/* 12.6  THE BET SIZER, an inset tray. */
-
-.prl-play .prl-sizer {
-  border-color: var(--prl-line);
-  border-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-inset);
-}
-
-.prl-play .prl-preset {
-  background-color: var(--prl-surface-inset);
-  transition:
-    background-color var(--prl-dur-fast) var(--prl-ease-material),
-    border-color var(--prl-dur-fast) var(--prl-ease-material);
-}
-
-.prl-play .prl-preset[aria-pressed="true"] {
-  background-color: var(--prl-surface-hover);
-}
-
-/**
- * The knob keeps its 44px target, made round, neutral and accent-ringed. The two vendor
- * pseudo-elements cannot share a selector list, because an engine drops a whole list containing a
- * pseudo-element it does not know.
- */
-.prl-play .prl-range::-webkit-slider-runnable-track {
-  height: var(--prl-space-4);
-  border-radius: var(--prl-radius-pill);
-}
-
-.prl-play .prl-range::-moz-range-track {
-  height: var(--prl-space-4);
-  border-radius: var(--prl-radius-pill);
-}
-
-.prl-play .prl-range::-webkit-slider-thumb {
-  margin-block-start: calc((var(--prl-space-4) - var(--prl-target-min)) / 2);
-  border: 2px solid var(--prl-accent-edge);
-  border-radius: var(--prl-radius-pill);
-  background-color: var(--prl-surface-panel);
-}
-
-.prl-play .prl-range::-moz-range-thumb {
-  border: 2px solid var(--prl-accent-edge);
-  border-radius: var(--prl-radius-pill);
-  background-color: var(--prl-surface-panel);
 }
 
 /* 12.7  THE COACH: A TYPOGRAPHIC HIERARCHY, NOT A STACK OF BOXES

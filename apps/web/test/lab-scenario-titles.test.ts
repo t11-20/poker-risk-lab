@@ -23,6 +23,7 @@ describe('a scenario page is titled after its scenario', () => {
       const page = await scenarioPageFor(scenario.id, () => ({
         state: 'unavailable',
         detail: 'down',
+        cause: 'unreachable',
       }));
       named += 1;
       const titled =

@@ -2,7 +2,8 @@
  * What `loadScenario` does with one fetch. The cell is the rule a learner would state: a successful
  * fetch is that response; a missing id stays missing even when a fixture exists and even when the
  * error would also count as an outage; an outage shows the injected fixture, or says unavailable
- * when there is none, and keeps the error's own message; every other error is that same object.
+ * when there is none, and keeps the error's own message; a 429 does the same and says it was one;
+ * every other error is that same object.
  */
 
 import assert from 'node:assert/strict';
@@ -16,6 +17,7 @@ import {
   ApiRequestError,
   isApiUnavailable,
   isMissingResource,
+  isRateLimited,
   type SafeResult,
 } from '../src/lib/api.ts';
 import { decideScenarioLoad, loadLabScenario, type ScenarioLoad } from '../src/lib/lab-scenario-titles.ts';
@@ -25,15 +27,21 @@ interface Carrier {
   readonly token: string;
 }
 
-type Column = 'ok' | 'missing' | 'unavailable' | 'rethrow';
+type Column = 'ok' | 'missing' | 'unavailable' | 'busy' | 'rethrow';
 type IdKind = 'fixture' | 'no-fixture';
 type Cell = 'live' | 'missing' | 'sampled' | 'unavailable' | 'rethrow';
 type Outage = 'transport' | 'service_unavailable' | '501' | '>=502';
 
 /** Learner-visible outcome. A fixture is consulted only for an outage that was not a 404. */
 const CELL: Record<IdKind, Record<Column, Cell>> = {
-  fixture: { ok: 'live', missing: 'missing', unavailable: 'sampled', rethrow: 'rethrow' },
-  'no-fixture': { ok: 'live', missing: 'missing', unavailable: 'unavailable', rethrow: 'rethrow' },
+  fixture: { ok: 'live', missing: 'missing', unavailable: 'sampled', busy: 'sampled', rethrow: 'rethrow' },
+  'no-fixture': {
+    ok: 'live',
+    missing: 'missing',
+    unavailable: 'unavailable',
+    busy: 'unavailable',
+    rethrow: 'rethrow',
+  },
 };
 
 const OUTAGES: readonly Outage[] = ['transport', 'service_unavailable', '501', '>=502'];
@@ -87,6 +95,7 @@ function columnOf(result: SafeResult<Carrier>): Column {
   if (result.ok) return 'ok';
   if (isMissingResource(result.error)) return 'missing';
   if (isApiUnavailable(result.error)) return 'unavailable';
+  if (isRateLimited(result.error)) return 'busy';
   return 'rethrow';
 }
 
@@ -196,16 +205,18 @@ const RETHROW: readonly RethrowRow[] = [
     plain500: false,
     build: () => fromEnvelope(ERROR_STATUS.forbidden, 'forbidden'),
   },
-  {
-    name: 'rate_limited',
-    plain500: false,
-    build: () => fromEnvelope(ERROR_STATUS.rate_limited, 'rate_limited'),
-  },
+  // A 429 without the contract's code is not a rate limit this client can vouch for.
+  { name: 'bare 429', plain500: false, build: (id) => bareStatus(id, 429) },
   {
     name: 'illegal_action',
     plain500: false,
     build: () => fromEnvelope(ERROR_STATUS.illegal_action, 'illegal_action'),
   },
+];
+
+/** The one rate limit the contract defines, which serves the bundle and says to wait. */
+const BUSY: readonly ((id: string) => ApiRequestError)[] = [
+  () => fromEnvelope(ERROR_STATUS.rate_limited, 'rate_limited'),
 ];
 
 function settle(
@@ -364,14 +375,19 @@ describe('decideScenarioLoad', () => {
           assert.ok(error !== null, label);
           if (error === null) throw new Error(label);
           assert.equal(calls, 1, label);
+          const cause = column === 'busy' ? 'busy' : 'unreachable';
           if (cell === 'sampled') {
             assert.ok(bundled !== null, label);
-            assert.deepEqual(returned, { state: 'sampled', response: bundled, detail: error.message }, label);
+            assert.deepEqual(
+              returned,
+              { state: 'sampled', response: bundled, detail: error.message, cause },
+              label,
+            );
             if (returned.state === 'sampled') assert.equal(returned.response, bundled, label);
             return;
           }
           assert.equal(bundled, null, label);
-          assert.deepEqual(returned, { state: 'unavailable', detail: error.message }, label);
+          assert.deepEqual(returned, { state: 'unavailable', detail: error.message, cause }, label);
         };
 
         const liveResult: SafeResult<Carrier> = { ok: true, data };
@@ -390,6 +406,13 @@ describe('decideScenarioLoad', () => {
           assert.equal(isApiUnavailable(error), true, row.name);
           assert.equal(outageClause(error), row.reason, row.name);
           check({ ok: false, error }, 'unavailable', `${kind} ${row.name} ${JSON.stringify(id)}`, false);
+        }
+
+        for (const build of BUSY) {
+          const error = build(id);
+          assert.equal(isMissingResource(error), false, error.code);
+          assert.equal(isApiUnavailable(error), false, error.code);
+          check({ ok: false, error }, 'busy', `${kind} ${error.code} ${JSON.stringify(id)}`, false);
         }
 
         for (const row of RETHROW) {
@@ -429,7 +452,7 @@ describe('decideScenarioLoad', () => {
     assert.equal(produced.scenario.id, fixtureId);
 
     const unavailable = decideScenarioLoad(contentId, { ok: false, error }, scenarioFixture);
-    assert.deepEqual(unavailable, { state: 'unavailable', detail: error.message });
+    assert.deepEqual(unavailable, { state: 'unavailable', detail: error.message, cause: 'unreachable' });
   });
 
   it('uses the lookup it was given, not the id’s place in the catalogue', () => {
@@ -461,7 +484,7 @@ describe('decideScenarioLoad', () => {
       return null;
     });
     assert.equal(calls, 1);
-    assert.deepEqual(refused, { state: 'unavailable', detail: error.message });
+    assert.deepEqual(refused, { state: 'unavailable', detail: error.message, cause: 'unreachable' });
   });
 
   it('asks for the id it was given and shows the shipped fixture only on an outage', async () => {
@@ -490,7 +513,7 @@ describe('decideScenarioLoad', () => {
       return { ok: false, error };
     });
     assert.deepEqual(paths, [API_PATHS.scenario(contentId)]);
-    assert.deepEqual(unavailable, { state: 'unavailable', detail: error.message });
+    assert.deepEqual(unavailable, { state: 'unavailable', detail: error.message, cause: 'unreachable' });
 
     paths.length = 0;
     const live = await loadLabScenario(contentId, (path) => {
@@ -516,7 +539,7 @@ describe('decideScenarioLoad', () => {
       return { ok: false, error };
     });
     assert.deepEqual(paths, [API_PATHS.scenario(padded)]);
-    assert.deepEqual(paddedLoad, { state: 'unavailable', detail: error.message });
+    assert.deepEqual(paddedLoad, { state: 'unavailable', detail: error.message, cause: 'unreachable' });
 
     const upper = fixtureId.toUpperCase();
     assert.notEqual(upper, fixtureId);
@@ -526,7 +549,7 @@ describe('decideScenarioLoad', () => {
       return { ok: false, error };
     });
     assert.deepEqual(paths, [API_PATHS.scenario(upper)]);
-    assert.deepEqual(upperLoad, { state: 'unavailable', detail: error.message });
+    assert.deepEqual(upperLoad, { state: 'unavailable', detail: error.message, cause: 'unreachable' });
 
     const missing = await loadLabScenario(fixtureId, (path) => {
       paths.push(path);

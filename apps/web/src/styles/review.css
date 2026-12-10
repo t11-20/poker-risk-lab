@@ -696,11 +696,6 @@ span.prl-review-table__cell-label {
   border-radius: var(--prl-radius-3);
 }
 
-/* A two-line section keeps its own height instead of stretching 300px to match its neighbour. */
-.prl-replay .prl-coach__grid {
-  align-items: start;
-}
-
 /* Sticky, so the step buttons stay over a 1,100px stage. The bar is opaque so nothing reads through. */
 .prl-replay__transport-column {
   position: sticky;
