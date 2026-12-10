@@ -8,12 +8,18 @@
  */
 
 import { formatIndex } from '@prl/ui';
-import { type ReactElement, useEffect, useId, useState } from 'react';
+import { type ReactElement, useEffect, useId, useMemo, useState } from 'react';
 import type { OutlineHeading } from '@/lib/learn-curriculum.ts';
-import { aboveLineRootMargin, activeHeading, headingActivationLine } from '@/lib/lesson-contents.ts';
+import {
+  aboveLineRootMargin,
+  activeHeading,
+  headingActivationLine,
+  LESSON_QUIZ_ID,
+} from '@/lib/lesson-contents.ts';
 
 export interface LessonContentsProps {
   readonly headings: readonly OutlineHeading[];
+  readonly hasQuiz: boolean;
 }
 
 /** The computed value is in px. Unparseable falls back to 0, which is slightly early, never broken. */
@@ -25,13 +31,19 @@ function headerOffset(): number {
 }
 
 export function LessonContents(props: LessonContentsProps): ReactElement | null {
-  const { headings } = props;
-  const first = headings[0];
-  const [activeId, setActiveId] = useState<string | null>(first === undefined ? null : first.id);
+  const { headings, hasQuiz } = props;
+  const entries = useMemo(
+    () => [
+      ...headings.map((heading, position) => ({ ...heading, index: formatIndex(position + 1) })),
+      ...(hasQuiz ? [{ id: LESSON_QUIZ_ID, text: 'Quiz', index: null }] : []),
+    ],
+    [headings, hasQuiz],
+  );
+  const [activeId, setActiveId] = useState<string | null>(entries[0]?.id ?? null);
   const labelId = useId();
   useEffect(() => {
-    if (headings.length === 0 || typeof IntersectionObserver === 'undefined') return undefined;
-    const ids = headings.map((heading) => heading.id);
+    if (entries.length === 0 || typeof IntersectionObserver === 'undefined') return undefined;
+    const ids = entries.map((entry) => entry.id);
     let observer: IntersectionObserver | null = null;
 
     // The margin is in px of this viewport, so a resize needs a new observer.
@@ -59,9 +71,9 @@ export function LessonContents(props: LessonContentsProps): ReactElement | null 
       window.removeEventListener('resize', observe);
       observer?.disconnect();
     };
-  }, [headings]);
+  }, [entries]);
 
-  if (headings.length === 0) return null;
+  if (entries.length === 0) return null;
 
   return (
     <nav className="prl-learn-contents" aria-labelledby={labelId}>
@@ -69,17 +81,22 @@ export function LessonContents(props: LessonContentsProps): ReactElement | null 
         On this page
       </span>
       <ol className="prl-learn-contents__list">
-        {headings.map((heading, position) => (
-          <li className="prl-learn-contents__item" key={heading.id}>
+        {entries.map((entry) => (
+          <li
+            className={entry.index === null ? 'prl-learn-contents__quiz' : 'prl-learn-contents__item'}
+            key={entry.id}
+          >
             <a
               className="prl-learn-contents__link"
-              href={`#${heading.id}`}
-              {...(activeId === heading.id ? { 'aria-current': 'true' as const } : {})}
+              href={`#${entry.id}`}
+              aria-current={activeId === entry.id ? 'true' : undefined}
             >
-              <span className="prl-index prl-learn-contents__index" aria-hidden="true">
-                {formatIndex(position + 1)}
-              </span>
-              <span className="prl-learn-contents__text">{heading.text}</span>
+              {entry.index === null ? null : (
+                <span className="prl-index prl-learn-contents__index" aria-hidden="true">
+                  {entry.index}
+                </span>
+              )}
+              <span className="prl-learn-contents__text">{entry.text}</span>
             </a>
           </li>
         ))}

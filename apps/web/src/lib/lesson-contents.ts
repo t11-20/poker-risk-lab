@@ -5,6 +5,8 @@
  * "topmost visible" reads ahead and "nearest the middle" flickers.
  */
 
+export const LESSON_QUIZ_ID = 'lesson-quiz';
+
 /** `tops` are fresh `getBoundingClientRect().top` reads, in document order; `null` for a missing heading. */
 export function activeHeading(
   ids: readonly string[],

@@ -73,7 +73,7 @@ describe('the figures kept in view', () => {
     // The panel keeps the last analysis, marked, but the glance claims no figure for a spot it never priced.
     assert.deepEqual(spotGlance({ kind: 'idle', previous: report(0.5, 0.25, 3) }), {
       figures: [],
-      state: 'Out of date',
+      state: 'Out of date. Check the marked fields.',
     });
     assert.deepEqual(spotGlance({ kind: 'refused', message: 'x' }), {
       figures: [],
@@ -94,7 +94,13 @@ describe('the figures kept in view', () => {
 
 describe('where the figures sit', () => {
   it('is the first thing in the inputs column, so it unsticks when the Numbers arrive (REGRESSION)', () => {
-    assert.match(editor, /<div className="prl-spot-editor__inputs">\s*<NumbersGlance state=\{report\} \/>/u);
+    assert.match(
+      editor,
+      /<div className="prl-spot-editor__inputs">\s*<NumbersGlance state=\{report\}[^>]*\/>/u,
+    );
+    // The panel's reason, so an unmarked missing card is named rather than sent to "the marked fields".
+    assert.match(editor, /<NumbersGlance state=\{report\} waiting=\{waiting \?\? undefined\} \/>/u);
+    assert.match(editor, /<ResultSection state=\{report\} waiting=\{waiting\} \/>/u);
     assert.match(editor, /<section\s+className="prl-spot-editor__result"\s+id=\{NUMBERS_ID\}/u);
     assert.match(strip, /href=\{`#\$\{NUMBERS_ID\}`\}/u);
   });
@@ -102,10 +108,9 @@ describe('where the figures sit', () => {
   it('lets a sampled interval wrap onto its own line, whole, while the rest of a figure never wraps', () => {
     const rule = (selector: string): string =>
       new RegExp(`\\n${selector.replaceAll('.', '\\.')} \\{([^}]*)\\}`, 'u').exec(css)?.[1] ?? '';
-    assert.match(
-      rule('.prl-spot-editor__glance-figure,\n.prl-spot-editor__glance-state'),
-      /white-space: nowrap;/u,
-    );
+    assert.match(rule('.prl-spot-editor__glance-figure'), /white-space: nowrap;/u);
+    // The state carries the reason it is out of date, so no rule may hold it to one line.
+    assert.doesNotMatch(css, /glance-state[^{]*\{[^}]*white-space: nowrap/u);
     assert.match(rule('.prl-spot-editor__glance-interval'), /white-space: normal;/u);
     assert.match(rule('.prl-spot-editor__glance-interval > span'), /white-space: nowrap;/u);
     assert.match(
@@ -131,10 +136,10 @@ describe('where the figures sit', () => {
   it('clears its measured height from the root, which smooth focus scrolling honours (REGRESSION)', () => {
     const wide = /@media \(min-width: 20em\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
     const root = /:root:has\(\.prl-spot-editor__glance\) \{([^}]*)\}/u.exec(wide)?.[1] ?? '';
-    assert.match(
-      root.replace(/\s+/gu, ' '),
-      /scroll-padding-block-start: calc\( var\(--prl-scroll-pad-start\) \+ var\(--prl-header-sticks\) \* var\(--prl-spot-glance-h, calc\(var\(--prl-target-min\) \+ 2 \* var\(--prl-space-2\) \+ 1px\)\) \);/u,
-    );
+    const expected =
+      'scroll-padding-block-start: calc( var(--prl-scroll-pad-start) + var(--prl-header-sticks) * ' +
+      'var(--prl-spot-glance-h, var(--prl-spot-glance-min-h)) );';
+    assert.equal(root.trim().replace(/\s+/gu, ' '), expected);
     // The header's share is nav.css's own value, so a change there reaches this page too.
     const navRoot = [...nav.matchAll(/\n:root \{([^}]*)\}/gu)].map((rule) => rule[1]).join('');
     assert.match(

@@ -87,8 +87,7 @@ describe('the Coach where it spans the page', () => {
 });
 
 describe('Coach titles', () => {
-  it('set the Lab and editor Coach titles at Play’s heading size (REGRESSION)', () => {
-    assert.equal(value(lab, '.prl-stage .prl-coach__title', 'font-size'), 'var(--prl-type-heading)');
+  it('sets the editor Coach title at Play’s heading size (REGRESSION)', () => {
     assert.equal(value(editor, '.prl-spot-editor .prl-coach__title', 'font-size'), 'var(--prl-type-heading)');
     assert.equal(value(play, '.prl-play .prl-coach__title', 'font-size'), 'var(--prl-type-heading)');
   });

@@ -547,7 +547,7 @@ inline styles:
 | Published by | Contract |
 | --- | --- |
 | `Reveal` / `useReveal` | `data-revealed="true" \| "false"`. The **hidden** state must be written as `[data-revealed='false']` — styling `.prl-reveal` bare would leave content invisible whenever the observer never runs |
-| `Reveal` | `--prl-reveal-index`, a unitless stagger position: `transition-delay: calc(var(--prl-reveal-index, 0) * var(--prl-dur-deal-stagger))` |
+| `Reveal` | `--prl-reveal-index`, a unitless stagger position, capped at 5 in `--prl-reveal-delay: calc(min(var(--prl-reveal-index, 0), 5) * var(--prl-dur-deal-stagger))`, which both the transition and the hidden state's deadline use |
 | `Metric` with `countUp` | `.prl-count` on the animated (and `aria-hidden`) figure |
 
 ---
@@ -559,12 +559,12 @@ inline styles:
 * A flat felt oval (§2.6). Seats are placed by a grid (`seatSlot` in `Seat.tsx`), so no seat can
   cover another or the board: portrait below 42rem of table, with the board on its own row,
   landscape from 42rem. The viewer is always bottom centre, and the oval shows at every width.
-* A seat is a **small plain box**: name, stack, one status line, with the position, the dealer
-  button and the turn cues beside the stack. The "Stack" label is spoken, not drawn. An opponent
+* A seat is a **small plain box** with a name, a stack and one status line. The position, dealer
+  button and turn timer sit beside the stack. The "Stack" label is spoken, not drawn. An opponent
   still in the hand shows two small backs inside the box; a folded seat is dashed and muted, with
   no cards.
-* The **seat to act** is marked three ways at once: a second line inside its outline, the words
-  "to act", and the turn-timer ring. Never by colour alone.
+* The **seat to act** has a second line inside its outline and a turn-timer ring. The words
+  "to act" lead the seat's status line in caution ink.
 * The **viewer's seat** has a 2px outline, and its cards, about 58 x 81px, are fanned at -4 and +4
   degrees beside it. Board cards are about 46 x 64px.
 * The **turn timer** is a conic-gradient ring animated with a single custom property, so it
@@ -795,13 +795,17 @@ Five destinations, in learning order, with the numbered-system motif:
 * Sticky header on the opaque page ground with a `--prl-line` hairline underneath, promoted to
   `--prl-line-strong` past 40px of scroll (an attribute toggled by `IntersectionObserver` on a
   sentinel — no scroll listener). §9.3.
-* Current destination: the neutral active fill, semibold **and** `aria-current="page"`, so Play is the
-  bar's only accent pill.
+* The current destination uses the neutral active fill, a `::after` ring in `--prl-line-strong`,
+  semibold weight and `aria-current="page"`. Play has its own accent fill and carries an inset
+  ring when current. The Lab count stays outlined so it reads as supporting information.
 * **The theme switch** — Light, Dark, System, three native radios in a fieldset named "Colour
   theme" — sits in the header bar from 860px and in the menu sheet below it, so exactly one copy is
   rendered. System is the default; a choice is saved under `prl-theme` in `localStorage` and applied
-  before first paint. The checked word takes the neutral active fill and semibold weight, so the state
-  is not colour alone; arrow keys move between options.
+  before first paint. The checked word uses semibold weight and an inset `::before` with a neutral
+  active fill and a `--prl-line-strong` ring. Arrow keys move between options.
+* In forced colors the current bar destination uses the `Highlight` and `HighlightText` pair,
+  including the current Lab tab's count. Play has a `ButtonText` border when another destination
+  is current. The checked theme word has an inset 2px `Highlight` ring in the bar and menu sheet.
 * Below 860px: a full-screen sheet, focus-trapped, `Escape` to close, opening with an accent
   wipe on `--prl-dur-in`.
 * The **units badge** is permanent in the header, always reading `1,000 UNITS` with an
@@ -912,8 +916,9 @@ Two narrower ranges exist for large text. Below `20em` (a window under 320px at 
   - the lesson sheet;
   - `.prl-panel`, `.prl-callout`, `.prl-formula` and `.prl-assumptions` (the lesson calculators);
   - a glossary entry and its formula;
-  - the Coach with its sections, suggestion, uncertainty note and stats. Its lists indent `0.75rem`.
+  - the Coach with its sections, suggestion and uncertainty note. Its lists indent `0.75rem`.
 
+  Coach stats keep zero inline padding on every host because they are ruled rows within a section.
   Legends cards, compare columns, decisions, difficulty frames and picker options pad `0.5rem`.
   Disclaimers pad `0.75rem`. On the legal pages the banner and a naming flag pad `1rem`; the age
   check's panel pads `0.75rem` and its caveats `0.5rem` a side (`apps/web/src/styles/legal.css`).

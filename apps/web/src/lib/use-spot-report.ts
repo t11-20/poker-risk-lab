@@ -38,6 +38,19 @@ export function afterReply(
 /** Typing pauses longer than this between keys, so one run follows a word rather than each letter. */
 const SETTLE_MS = 120;
 
+interface PricedReport {
+  readonly seq: number;
+  readonly report: CoachReport;
+}
+
+/** An unfinished request can leave an older report behind when the editor becomes incomplete. */
+export function reportForIdle(
+  lastCompleteSeq: number | null,
+  priced: PricedReport | null,
+): CoachReport | null {
+  return priced !== null && priced.seq === lastCompleteSeq ? priced.report : null;
+}
+
 interface Runner {
   worker: Worker | null;
   failed: boolean;
@@ -47,7 +60,8 @@ interface Runner {
   latest: SpotRequest | null;
   inFlight: { readonly seq: number; readonly startedAt: number } | null;
   waiting: SpotRequest | null;
-  lastReport: CoachReport | null;
+  lastCompleteSeq: number | null;
+  lastReport: PricedReport | null;
 }
 
 export function useSpotReport(spot: Spot | null): ReportState {
@@ -59,6 +73,7 @@ export function useSpotReport(spot: Spot | null): ReportState {
     latest: null,
     inFlight: null,
     waiting: null,
+    lastCompleteSeq: null,
     lastReport: null,
   });
   // The effect keys on the text, because the editor builds a new `spot` object on every render.
@@ -80,16 +95,17 @@ export function useSpotReport(spot: Spot | null): ReportState {
     if (current === null) {
       run.latest = null;
       run.waiting = null;
-      setState({ kind: 'idle', previous: run.lastReport });
+      setState({ kind: 'idle', previous: reportForIdle(run.lastCompleteSeq, run.lastReport) });
       return;
     }
+    run.lastCompleteSeq = seq;
     run.latest = { seq, spot: current };
-    setState({ kind: 'working', previous: run.lastReport });
+    setState({ kind: 'working', previous: run.lastReport?.report ?? null });
 
     const settle = (reply: SpotReply, ms: number): void => {
       if (reply.seq !== run.seq) return;
       const next = afterReply(reply.result, ms);
-      run.lastReport = next.last;
+      run.lastReport = next.last === null ? null : { seq: reply.seq, report: next.last };
       setState(next.state);
     };
 

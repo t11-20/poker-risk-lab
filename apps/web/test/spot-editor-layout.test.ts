@@ -43,9 +43,37 @@ describe('spot editor field grids', () => {
     );
   });
 
-  it('starts the Numbers heading level with the Cards panel when the two sit side by side', () => {
+  it('aligns the result header with the glance and uses the same title size as Cards', () => {
     const wide = /@media \(min-width: 64rem\) \{([\s\S]*?)\n\}/u.exec(css)?.[1] ?? '';
-    assert.match(wide, /\.prl-spot-editor__result-title \{\s*margin-block-start: 0;/u);
+    assert.match(wide, /\.prl-spot-editor__result-head \{\s*display: flex;/u);
+    assert.match(wide, /min-block-size: var\(--prl-spot-glance-h, var\(--prl-spot-glance-min-h\)\);/u);
+    assert.match(css, /\.prl-spot-editor__result-title \{[^}]*font-size: var\(--prl-type-heading\);/u);
+  });
+
+  it('draws an out-of-date analysis dashed, in secondary ink, without the "works it out again" note', () => {
+    assert.match(editor, /data-tour="result"\s+data-state=\{state\.kind\}/u);
+    assert.match(
+      editor,
+      /\{state\.kind === 'idle' \? null : \(\s*<span className="prl-spot-editor__status-note">/u,
+    );
+    assert.match(
+      css,
+      /\.prl-spot-editor__result\[data-state="idle"\] \.prl-coach \{\s*border-style: dashed;/u,
+    );
+    const dimmed = /\.prl-spot-editor__result\[data-state="idle"\]\s*:is\(([^)]*)\) \{\s*([^}]*)\}/u.exec(
+      css,
+    );
+    const [, selectors = '', body = ''] = dimmed ?? [];
+    assert.ok(dimmed, 'no dimming rule for the out-of-date analysis');
+    for (const part of ['value', 'delta'])
+      assert.match(selectors, new RegExp(`\\.prl-metric__${part}\\b`, 'u'));
+    // Every figure that reads as current: the tiles' values and the equity bar's percentages too.
+    assert.match(selectors, /\.prl-stat__value\b/u);
+    assert.match(selectors, /\.prl-equity-bar__value\b/u);
+    // The unit is already muted; secondary ink would make it darker, the opposite of dimming.
+    assert.doesNotMatch(selectors, /\.prl-metric__unit\b/u);
+    assert.match(selectors, /\.prl-suggestion__action\b/u);
+    assert.match(body, /color: var\(--prl-text-secondary\);/u);
   });
 
   /* At 390px the Cards panel's 20px padding left the picker 316px, under the 320px seven-across deck. */

@@ -53,6 +53,12 @@ describe('a scenario page is titled after its scenario', () => {
     assert.equal(bundledScenarioTitle('no-such-scenario'), null);
   });
 
+  it('heads a missing scenario as the tab does, not as a missing page', () => {
+    const page = readFileSync(PAGE, 'utf8');
+    assert.equal(page.match(/<NotFoundBody title="Scenario not found" \/>/gu)?.length, 2);
+    assert.doesNotMatch(page, /<NotFoundBody \/>/u);
+  });
+
   it('is what the page decides with, not the six-fixture list', () => {
     const page = readFileSync(PAGE, 'utf8');
     assert.doesNotMatch(page, /decideScenarioPage\(/u, 'the page decides only through scenarioPageFor');

@@ -41,7 +41,7 @@ import {
   listRooms,
   normaliseInviteCode,
   READER_SEAT,
-  resumeRememberedTable,
+  tableOnPageLoad,
 } from './table-rooms.ts';
 import {
   type CloseMeaning,
@@ -809,6 +809,7 @@ export type CoachOff =
 
 export interface LiveTable {
   readonly phase: SetupPhase;
+  readonly waitingTable: boolean;
   /** Reconnecting on load to this tab's table, while `phase` stays `idle`. See `resumeRememberedTable`. */
   readonly resuming: boolean;
   readonly status: TableSocketStatus | null;
@@ -991,6 +992,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
   const [join, setJoin] = useState<JoinPhase>({ state: 'idle' });
   const [dealIn, setDealIn] = useState<DealIn>('off');
   const [resuming, setResuming] = useState(false);
+  const [waitingTable, setWaitingTable] = useState(false);
   const [switchWarning, setSwitchWarning] = useState<SwitchWarning | null>(null);
 
   const socketRef = useRef<TableSocketHandle | null>(null);
@@ -1017,6 +1019,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
     (press: { readonly fresh?: boolean; readonly confirmed?: boolean }, request = BOT_TABLE_REQUEST) => {
       setupRef.current?.abort();
       setResuming(false);
+      setWaitingTable(false);
       setSwitchWarning(null);
       setPhase('preparing');
       setSetupError(null);
@@ -1057,32 +1060,33 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
   useEffect(() => () => setupRef.current?.abort(), []);
 
   /**
-   * Reconnects on return to `/play`, or to a Legends page whose match is still running. It only
-   * reconnects. No guest is minted and no other room is created or chosen. Runs in an effect because
-   * `sessionStorage` is absent on the server and would mismatch hydration. `dealIn` stays `off`, since
-   * the reader may be mid-hand.
+   * A remembered room reconnects without sitting or dealing. A fresh tab only checks whether it can
+   * tell the reader that a table is waiting.
    */
   useEffect(() => {
     const remembered = rememberedRoom();
-    if (remembered === null) return;
     const controller = new AbortController();
     setupRef.current = controller;
-    setResuming(true);
+    setResuming(remembered !== null);
     void (async (): Promise<void> => {
       try {
-        const resumed = await resumeRememberedTable(remembered, controller.signal, undefined, legendMatch);
-        if (controller.signal.aborted) return;
-        if (resumed === null) {
+        const loaded = await tableOnPageLoad(remembered, controller.signal, legendMatch);
+        if (controller.signal.aborted || loaded === null) return;
+        if (loaded.kind === 'waiting') {
+          setWaitingTable(true);
+          return;
+        }
+        if (loaded.kind === 'gone') {
           // The remembered table is unreachable now. Forget it so the next press does not aim at it. Not
           // on a Legends page, where it may be the bot table that `/play` should still resume.
           if (legendMatch === undefined) rememberRoom(null);
           return;
         }
-        setDisplayName(resumed.session.user.displayName);
+        setDisplayName(loaded.session.user.displayName);
         dispatch({ kind: 'reset' });
         setInviteCode(null);
         setJoin({ state: 'idle' });
-        setRoomId(resumed.room.id);
+        setRoomId(loaded.room.id);
         setPhase('ready');
       } catch {
         // A failed reconnect leaves the first-visit page, and "Deal me in" retries with its own errors.
@@ -1399,6 +1403,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
 
   return {
     phase,
+    waitingTable,
     resuming,
     status,
     closed,

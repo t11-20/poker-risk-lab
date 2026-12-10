@@ -20,14 +20,14 @@ export function coachBodyFor(status: TableStageStatus, hasReport: boolean): Coac
 const CLOSED_HANDLE: Readonly<Record<CoachBody, string>> = {
   report: 'Show the analysis',
   skeleton: 'Analysis loading',
-  'hand-over': 'Hand over: review it',
+  'hand-over': 'Hand over',
   unavailable: 'No analysis yet',
 };
 
 /** The phone sheet's handle names what the sheet holds, so it never offers an analysis there is none of. */
-export function handleWord(body: CoachBody, open: boolean, canReview: boolean): string {
+export function handleWord(body: CoachBody, open: boolean): string {
   if (open) return body === 'report' || body === 'skeleton' ? 'Hide the analysis' : 'Hide the Coach';
-  return body === 'hand-over' && !canReview ? 'Hand over' : CLOSED_HANDLE[body];
+  return CLOSED_HANDLE[body];
 }
 
 /**

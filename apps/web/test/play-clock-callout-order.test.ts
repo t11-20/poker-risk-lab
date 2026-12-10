@@ -18,7 +18,7 @@ const { TableStage } = await importPage<{
     report: null;
     autoActed?: string | null;
     summary?: readonly string[];
-    dealNext?: { onDeal: () => void; disabled: boolean };
+    dealNext?: { onDeal: () => void };
   }) => ReactElement;
 }>('../src/components/TableStage.tsx');
 
@@ -37,7 +37,7 @@ it('puts the clock callout above the band, and above the result card, once the h
       report: null,
       autoActed: NOTICE,
       summary: ['Ada won 120 units with two pair.'],
-      dealNext: { onDeal: () => undefined, disabled: false },
+      dealNext: { onDeal: () => undefined },
     }),
   );
   const clock = at(html, 'The clock ran out');

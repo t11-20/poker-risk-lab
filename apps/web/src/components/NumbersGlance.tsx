@@ -9,9 +9,15 @@ import type { ReportState } from '../lib/use-spot-report.ts';
 export const NUMBERS_ID = 'spot-numbers';
 
 /** The headline figures, kept in view while the inputs scroll. Not a live region: it changes per key. */
-export function NumbersGlance({ state }: { readonly state: ReportState }): ReactElement {
+export function NumbersGlance({
+  state,
+  waiting,
+}: {
+  readonly state: ReportState;
+  readonly waiting?: string | undefined;
+}): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
-  const glance = spotGlance(state);
+  const glance = spotGlance(state, waiting);
   useEffect(() => {
     const strip = ref.current;
     return strip == null ? undefined : trackGlanceHeight(strip, document.documentElement);

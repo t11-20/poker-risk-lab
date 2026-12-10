@@ -395,7 +395,8 @@
   min-width: 0;
 }
 
-.prl-play__table > .prl-callout {
+.prl-play__table > .prl-callout,
+.prl-play__main > .prl-callout {
   max-width: none;
   border-radius: var(--prl-radius-3);
 }
@@ -446,7 +447,7 @@
   font-variant-numeric: var(--prl-numeric);
 }
 
-.prl-play__street > .prl-label {
+.prl-play__street-heading > .prl-label {
   margin-inline-end: var(--prl-space-2);
 }
 
@@ -466,6 +467,19 @@
  */
 .prl-play .prl-hand-glance {
   display: none;
+}
+
+.prl-play__showdown {
+  display: none;
+}
+
+.prl-play__showdown-pot {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.prl-play__showdown-board {
+  flex-basis: 100%;
 }
 
 .prl-play__hud-stats {
@@ -497,6 +511,19 @@
 @container prl-play-column (width < 46rem) {
   .prl-play .prl-hand-glance {
     display: flex;
+  }
+
+  .prl-play__showdown {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: var(--prl-space-3) var(--prl-space-5);
+    min-inline-size: 0;
+  }
+
+  .prl-play__showdown > .prl-card-row {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
 
   /* Two classes, to outrank section 8. Stacked over the bar, the plate pushed the pot and board off at
@@ -977,10 +1004,16 @@
     }
 
     .prl-play__decision:has(> .prl-play__hud) > .prl-play__street {
+      display: grid;
       grid-column: 1;
       grid-row: 1;
+      gap: var(--prl-space-1);
       margin-inline-end: var(--prl-space-8);
       contain: inline-size;
+    }
+
+    .prl-play__decision:has(> .prl-play__hud) .prl-play__street-separator {
+      display: none;
     }
 
     .prl-play__decision:has(> .prl-play__hud):has(> .prl-play__street) > .prl-play__hud {

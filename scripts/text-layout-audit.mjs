@@ -49,8 +49,9 @@ const yellow = (s) => paint('33', s);
 
 /**
  * `/play` through fixture states, so no socket or database is needed. Bare `/play` covers the live
- * table before "Deal me in", which fetches nothing until pressed. The tournament lesson's title has the
- * longest word of any, which sets the narrowest its finish button can be; `product-counts` keeps it bundled.
+ * table before "Deal me in"; its session read fails against the unreachable API, so it is the idle lobby.
+ * The tournament lesson's title has the longest word of any, which sets the narrowest its finish button
+ * can be; `product-counts` keeps it bundled.
  */
 const ROUTES = [
   '/',

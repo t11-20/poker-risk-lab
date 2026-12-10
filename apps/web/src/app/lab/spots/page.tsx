@@ -40,12 +40,6 @@ export default function SpotsPage(): ReactElement {
         </p>
       </header>
 
-      <p className="prl-btn-row">
-        <a className="prl-btn prl-btn--primary" href="/lab/spots/edit">
-          New spot
-        </a>
-      </p>
-
       <SpotList titles={titles} headingId="prl-spots-title" />
 
       <form className="prl-spot-start" action="/lab/spots/edit" method="get">

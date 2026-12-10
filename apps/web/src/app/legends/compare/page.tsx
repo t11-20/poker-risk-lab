@@ -21,7 +21,7 @@ import {
 } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Fragment, type ReactElement } from 'react';
+import { cache, Fragment, type ReactElement } from 'react';
 import { ActionDistribution } from '@/components/ActionDistribution.tsx';
 import { ArchetypeName } from '@/components/ArchetypeName.tsx';
 import { CompareChoiceLimit } from '@/components/CompareChoiceLimit.tsx';
@@ -61,12 +61,44 @@ import {
 } from '@/lib/legends-data.ts';
 import { NotFoundBody } from '../../not-found.tsx';
 
-export const metadata: Metadata = {
+const SCENARIO_NOT_FOUND = 'Scenario not found';
+const compareMetadata: Metadata = {
   title: 'One spot, several styles',
   description:
     'The same decision handed to several opponent profiles, with one shared analysis and a column ' +
     'per style showing the weights it would have sampled its action from.',
 };
+
+const loadProfilesOnce = cache(loadLegendProfiles);
+
+// The title and body share the same comparison, including a 404 from the service.
+const compareScenarioOnce = cache((id: string, difficulty: LegendDifficulty, ...profileIds: string[]) =>
+  decideScenarioComparison(id, (scenarioId) => requestComparison({ scenarioId }, profileIds, difficulty)),
+);
+
+function selectProfiles(query: SearchParams, profiles: Awaited<ReturnType<typeof loadLegendProfiles>>) {
+  const selection = parseCompareSelection(
+    query['profiles'],
+    profiles.data.profiles.map((profile) => profile.id),
+  );
+  const profileIds = selection.ids.length === 0 ? DEFAULT_COMPARE_PROFILE_IDS : selection.ids;
+  return { selection, profileIds };
+}
+
+interface ComparePageProps {
+  readonly searchParams: Promise<SearchParams>;
+}
+
+export async function generateMetadata({ searchParams }: ComparePageProps): Promise<Metadata> {
+  const query = await searchParams;
+  const target = parseCompareTarget(query[COMPARE_SCENARIO_PARAM]);
+  if (target.kind === 'sample') return compareMetadata;
+  if (target.kind === 'missing') return { title: SCENARIO_NOT_FOUND };
+  const { profileIds } = selectProfiles(query, await loadProfilesOnce());
+  const difficulty = parseDifficulty(query[MATCH_DIFFICULTY_PARAM]);
+  const outcome = await compareScenarioOnce(target.scenario.id, difficulty, ...profileIds);
+  return outcome.state === 'missing' ? { title: SCENARIO_NOT_FOUND } : compareMetadata;
+}
 
 /** The 95% normal-approximation multiplier, a convention rather than a measurement. */
 const Z_95 = 1.96;
@@ -108,23 +140,15 @@ interface Shown {
   readonly unavailable: FallbackReason | null;
 }
 
-export default async function ComparePage({
-  searchParams,
-}: {
-  readonly searchParams: Promise<SearchParams>;
-}): Promise<ReactElement> {
+export default async function ComparePage({ searchParams }: ComparePageProps): Promise<ReactElement> {
   const query = await searchParams;
   // Before any fetch, so an id this build can prove is not a scenario costs nothing.
   const target = parseCompareTarget(query[COMPARE_SCENARIO_PARAM]);
-  if (target.kind === 'missing') return <NotFoundBody />;
+  if (target.kind === 'missing') return <NotFoundBody title={SCENARIO_NOT_FOUND} />;
   const difficulty = parseDifficulty(query[MATCH_DIFFICULTY_PARAM]);
   // The profile list first, because it decides which requested ids are real.
-  const profiles = await loadLegendProfiles();
-  const selection = parseCompareSelection(
-    query['profiles'],
-    profiles.data.profiles.map((profile) => profile.id),
-  );
-  const profileIds = selection.ids.length === 0 ? DEFAULT_COMPARE_PROFILE_IDS : selection.ids;
+  const profiles = await loadProfilesOnce();
+  const { selection, profileIds } = selectProfiles(query, profiles);
   const nameOf = (id: string): string =>
     profiles.data.profiles.find((profile) => profile.id === id)?.disclosure.archetypeName ?? id;
   let shown: Shown;
@@ -142,10 +166,8 @@ export default async function ComparePage({
       unavailable: null,
     };
   } else {
-    const decided = await decideScenarioComparison(target.scenario.id, (scenarioId) =>
-      requestComparison({ scenarioId }, profileIds, difficulty),
-    );
-    if (decided.state === 'missing') return <NotFoundBody />;
+    const decided = await compareScenarioOnce(target.scenario.id, difficulty, ...profileIds);
+    if (decided.state === 'missing') return <NotFoundBody title={SCENARIO_NOT_FOUND} />;
     shown =
       decided.state === 'live'
         ? {

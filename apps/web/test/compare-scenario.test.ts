@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import { scenarioById, scenarios } from '@prl/content';
 import type { CompareProfilesResponse, ErrorCode } from '@prl/contracts';
 import { positionLabels } from '@prl/poker-engine';
+import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
 import { ApiRequestError } from '../src/lib/api.ts';
 import {
@@ -25,6 +26,7 @@ import {
   markup,
   outage,
   sessionAnswer,
+  withRequest,
   withStubbedFetch,
 } from './page-render.ts';
 
@@ -270,8 +272,10 @@ describe('what the comparison changes about a scenario', () => {
   });
 });
 
+type CompareProps = { searchParams: Promise<Record<string, string>> };
 type ComparePage = {
-  default: (props: { searchParams: Promise<Record<string, string>> }) => Promise<ReactElement>;
+  default: (props: CompareProps) => Promise<ReactElement>;
+  generateMetadata: (props: CompareProps) => Promise<Metadata>;
 };
 const comparePage = await importPage<ComparePage>('../src/app/legends/compare/page.tsx');
 const { COMPARE_FIXTURE } = await import('../src/fixtures/legends.ts');
@@ -319,6 +323,7 @@ interface Rendered {
   readonly html: string;
   readonly calls: readonly FetchCall[];
   readonly posts: readonly FetchCall[];
+  readonly title: Metadata['title'];
 }
 
 function renderCompare(query: Record<string, string>, compare: () => CompareAnswer): Promise<Rendered> {
@@ -328,11 +333,13 @@ function renderCompare(query: Record<string, string>, compare: () => CompareAnsw
       if (call.url.endsWith('/legends/compare') && call.method === 'POST') return compare();
       return outage();
     },
-    async (calls) => {
-      const html = markup(await comparePage.default({ searchParams: Promise.resolve(query) }));
-      const posts = calls.filter((call) => call.url.endsWith('/legends/compare'));
-      return { html, calls: [...calls], posts };
-    },
+    (calls) =>
+      withRequest(async () => {
+        const { title } = await comparePage.generateMetadata({ searchParams: Promise.resolve(query) });
+        const html = markup(await comparePage.default({ searchParams: Promise.resolve(query) }));
+        const posts = calls.filter((call) => call.url.endsWith('/legends/compare'));
+        return { html, calls: [...calls], posts, title };
+      }),
   );
 }
 
@@ -376,6 +383,7 @@ describe('what the comparison request carries', () => {
 describe('what the compare page draws', () => {
   const scenario = scenarioById(REAL_ID);
   assert.ok(scenario !== null, REAL_ID);
+  const missingOpener = /<header class="prl-page-head">[\s\S]*?<h1[^>]*>Scenario not found<\/h1>/u;
 
   it('asks for the named scenario by id and draws the spot the answer says it priced', async () => {
     const { html, posts } = await renderCompare({ scenario: REAL_ID }, () => live(ECHOED));
@@ -424,7 +432,8 @@ describe('what the compare page draws', () => {
     ['unechoed', () => live(undefined), SCENARIO_UNAVAILABLE_SENTENCES.unechoed],
   ] as const) {
     it(`draws no spot at all for a scenario the service could not compare (${cause})`, async () => {
-      const { html, posts } = await renderCompare({ scenario: REAL_ID }, compare);
+      const { html, posts, title } = await renderCompare({ scenario: REAL_ID }, compare);
+      assert.notEqual(title, 'Scenario not found', 'an outage was titled as a missing scenario');
       assert.equal(situation(html), '', 'a spot was drawn for a scenario that was not compared');
       assert.ok(!html.includes('prl-card-row'), 'cards were drawn for a scenario that was not compared');
       for (const part of SAMPLE_DRAWN) assert.ok(!html.includes(part), `the sample spot is drawn: ${part}`);
@@ -483,16 +492,18 @@ describe('what the compare page draws', () => {
   it('renders the not-found body when the API does not know the scenario', async () => {
     const missing = () =>
       json(404, { error: { code: 'not_found', message: 'no such scenario', requestId: 'req_test' } });
-    const { html, posts } = await renderCompare({ scenario: REAL_ID }, missing);
+    const { html, posts, title } = await renderCompare({ scenario: REAL_ID }, missing);
     assert.equal(posts.length, 1);
-    assert.ok(html.includes('<h1>Page not found</h1>'), 'not the not-found body');
+    assert.equal(title, 'Scenario not found');
+    assert.match(html, missingOpener);
   });
 
   for (const raw of ['no-such-scenario', 'flop-flush-draw-price', 'FL-BAD']) {
     it(`renders the not-found body for ${raw} before fetching anything`, async () => {
-      const { html, calls } = await renderCompare({ scenario: raw }, () => live(ECHOED));
+      const { html, calls, title } = await renderCompare({ scenario: raw }, () => live(ECHOED));
       assert.deepEqual(calls, [], 'something was fetched for an id this build can refuse');
-      assert.ok(html.includes('<h1>Page not found</h1>'), 'not the not-found body');
+      assert.equal(title, 'Scenario not found');
+      assert.match(html, missingOpener);
     });
   }
 

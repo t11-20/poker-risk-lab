@@ -80,6 +80,9 @@
  * no room for one focused control: at 568x320 the two met and 59 tab stops landed under the panel.
  */
 .prl-tour {
+  --prl-tour-max-height: 50dvh;
+  --prl-tour-cue-size: var(--prl-space-7);
+
   container: prl-tour / inline-size;
   position: fixed;
   z-index: var(--prl-z-sticky);
@@ -89,7 +92,7 @@
   flex-direction: column;
   gap: var(--prl-space-4);
   max-block-size: min(
-    50dvh,
+    var(--prl-tour-max-height),
     calc(100dvh - var(--prl-sticky-header-h) - var(--prl-target-min) - 4 * var(--prl-space-6))
   );
   padding: var(--prl-space-5) var(--prl-space-6) calc(var(--prl-space-5) + env(safe-area-inset-bottom, 0px));
@@ -124,7 +127,7 @@ body:has(.prl-tour):not(:has(.prl-play)) {
 
 .prl-tour[data-scroll-cue],
 .prl-tour__body[data-scroll-cue] {
-  scroll-padding-block-end: var(--prl-space-7);
+  scroll-padding-block-end: var(--prl-tour-cue-size);
 }
 
 /* The cue takes no layout space, so reaching the end can remove it without changing scroll height. */
@@ -135,8 +138,8 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   z-index: 1;
   display: block;
   flex: none;
-  block-size: var(--prl-space-7);
-  margin-block-start: calc(-1 * var(--prl-space-7));
+  block-size: var(--prl-tour-cue-size);
+  margin-block-start: calc(-1 * var(--prl-tour-cue-size));
   background: linear-gradient(to bottom, transparent, var(--prl-surface-panel));
   pointer-events: none;
   content: "";
@@ -144,11 +147,19 @@ body:has(.prl-tour):not(:has(.prl-play)) {
 
 .prl-tour[data-scroll-cue]::after {
   inset-block-end: calc(-1 * (var(--prl-space-5) + env(safe-area-inset-bottom, 0px)));
-  margin-block-start: calc(-1 * (var(--prl-space-7) + var(--prl-space-4)));
+  margin-block-start: calc(-1 * (var(--prl-tour-cue-size) + var(--prl-space-4)));
 }
 
 .prl-tour__body[data-scroll-cue]::after {
   inset-block-end: calc(-1 * var(--prl-space-2));
+}
+
+@media (width < 37.5em) {
+  /* Keep the Lab cards in view and make the remaining steps visible as a scroll affordance. */
+  :root:has(.prl-lab-page) .prl-tour:has(.prl-tour__body) {
+    --prl-tour-max-height: 40svh;
+    --prl-tour-cue-size: var(--prl-space-10);
+  }
 }
 
 /**

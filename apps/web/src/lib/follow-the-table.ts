@@ -171,6 +171,9 @@ export interface WatchGeometry {
   readonly tableBottom: number;
   readonly viewTop: number;
   readonly viewBottom: number;
+  /** Not at a deal: a new hand is the reader's to play wherever they were looking. */
+  readonly readerAway?: boolean;
+  readonly showdown?: { readonly top: number; readonly centreTop: number };
   /**
    * A deal, or a hand's end for a reader at or below their plate, brings up a band below the view. `held`
    * is the rest of a hand the reader has decided in on a phone: the band keeps its height and its glance
@@ -181,8 +184,17 @@ export interface WatchGeometry {
 
 /** Pixels to scroll by (negative is up the page), or 0 to leave the page where it is. */
 export function watchDelta(geometry: WatchGeometry): number {
-  const { bandTop, bandBottom, tableBottom, viewTop, viewBottom, edge } = geometry;
-  if (edge === 'held') return 0;
+  const { bandTop, bandBottom, tableBottom, viewTop, viewBottom, edge, readerAway, showdown } = geometry;
+  if (edge === 'held' || (readerAway === true && edge !== 'dealt')) return 0;
+  if (edge === 'complete' && showdown !== undefined) {
+    if (tableBottom > viewBottom && bandTop > viewBottom) return 0;
+    const keepReveals = showdown.top - viewTop;
+    const keepBoard = showdown.centreTop - viewTop;
+    const showNext = bandBottom - viewBottom;
+    // Keep early revealed cards if they fit with the next action. Give up the lower edge before the board.
+    const limit = showNext <= keepReveals ? keepReveals : keepBoard;
+    return Math.trunc(Math.min(Math.max(0, showNext), limit));
+  }
   if (bandBottom - bandTop > viewBottom - viewTop) {
     return edge === 'dealt' && bandTop > viewBottom ? bandTop - viewTop : 0;
   }
