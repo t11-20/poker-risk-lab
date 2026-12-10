@@ -499,6 +499,12 @@
     display: flex;
   }
 
+  /* Two classes, to outrank section 8. Stacked above the bar, the plate pushed the pot and board off a
+     1024x768 view; the glance carries the same cards beside the pot, inside the bar. */
+  .prl-play .prl-play__hud {
+    display: none;
+  }
+
   /* The 8rem basis wrapped Raise onto a second row, so the sticky row was 169px of an 844px phone. On
      the label's width the three share a row when their words fit, and wrap whole when they do not. */
   .prl-play .prl-action-btn {
@@ -881,11 +887,6 @@
   .prl-play__hud {
     display: flex;
   }
-
-  /* After section 3.1, so this wins from 900 to 1279px, where the block above carries the cards. */
-  .prl-play .prl-hand-glance {
-    display: none;
-  }
 }
 
 /* 8.1  46rem OF COLUMN, YOUR PLATE MOVES BESIDE THE CONTROLS
@@ -900,6 +901,8 @@
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: var(--prl-space-0);
     align-items: start;
+    /* The field's own padding already parts the band from the table. */
+    padding-block-start: var(--prl-space-0);
   }
 
   .prl-play__hud {
@@ -930,6 +933,45 @@
   /* The street line spans the band too, for the same reason. */
   .prl-play__decision > .prl-play__street {
     grid-column: 1 / -1;
+  }
+
+  /* The felt's pot chip is in view above the band from here, and this row cost 50px of table. */
+  .prl-play .prl-action-bar__price {
+    display: none;
+  }
+
+  /* Where the plate is drawn, the street line heads its column rather than a row of the band, which
+     gave 1440x900 back the top seat. `contain` keeps the line from widening the plate's column. */
+  @media (min-width: 56.25em) {
+    /* `1fr`, so a bar taller than the column grows the plate's row and not the gap under the line. */
+    .prl-play__decision:has(> .prl-play__hud) {
+      grid-template-rows: auto 1fr;
+    }
+
+    .prl-play__decision:has(> .prl-play__hud) > .prl-play__street {
+      grid-column: 1;
+      grid-row: 1;
+      margin-inline-end: var(--prl-space-8);
+      contain: inline-size;
+    }
+
+    .prl-play__decision:has(> .prl-play__hud) > .prl-play__hud {
+      grid-area: 2 / 1;
+    }
+
+    .prl-play__decision:has(> .prl-play__hud) > .prl-action-bar {
+      grid-row: 1 / span 2;
+    }
+  }
+}
+
+/* In a window under 960px tall the table and the band did not fit together (1046px of 823 at 1440x900).
+   A side seat's disc then sits 17px under the plate above and 13px over its own, as every seat draws it. */
+@media (max-height: 60em) {
+  @container prl-table (min-width: 42rem) {
+    .prl-play .prl-table__field {
+      row-gap: var(--prl-space-6);
+    }
   }
 }
 
@@ -1135,13 +1177,6 @@
   column-gap: var(--prl-space-5);
 }
 
-.prl-play .prl-coach__section .prl-stat__value {
-  justify-self: end;
-  /* The value is a flex row, so both are needed, or a sentence value lands mid-column. */
-  justify-content: flex-end;
-  text-align: end;
-}
-
 /**
  * The 8rem tracks from `components.css` gave two 128px columns in the rail, eleven lines each. Below
  * 10rem the buckets stack.
@@ -1289,6 +1324,19 @@
     border: 0;
   }
 
+  /* Overlay scrollbars stay hidden until a scroll, so a half-cut line was the rail's only sign that more
+     followed. Sticky inside the scroller, it fades the last 32px until the end, where it rests on padding. */
+  .prl-play__coach:has(> .prl-play__coach-body > .prl-coach)::after {
+    content: "";
+    position: sticky;
+    inset-block-end: 0;
+    display: block;
+    block-size: var(--prl-space-9);
+    margin-block-start: calc(-1 * var(--prl-space-9));
+    background-image: linear-gradient(to bottom, transparent, var(--prl-surface-panel));
+    pointer-events: none;
+  }
+
   /* Visual order only, matching the phone sheet. The DOM keeps equity and the price first
      (commit c722b90e keeps the price explanation uncollapsed before the reading), so screen
      readers and full-width routes still meet the reasoning before the conclusion. */
@@ -1389,6 +1437,10 @@
   .prl-play .prl-coach__jump {
     background-color: Canvas;
     border-block-end-color: CanvasText;
+  }
+
+  .prl-play__coach::after {
+    display: none;
   }
 
   .prl-play__skeleton--header,

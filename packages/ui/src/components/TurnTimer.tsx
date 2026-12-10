@@ -14,7 +14,7 @@
 
 import { type ReactElement, useEffect, useState } from 'react';
 import { cx, type StyleWithVars } from '../cx.ts';
-import { formatChips, pluralise } from '../format.ts';
+import { pluralise } from '../format.ts';
 
 const MS_PER_SECOND = 1000;
 
@@ -83,6 +83,8 @@ function TurnCountdown(props: TurnTimerProps): ReactElement {
   }, [remainingAtFrameMs]);
 
   const secondsLeft = Math.ceil(remainingMs / MS_PER_SECOND);
+  // A bare "238" beside the pot read as another amount, and "238s" overflows the ring's 24px hole.
+  const [figure, unit] = secondsLeft < 60 ? [secondsLeft, 's'] : [Math.ceil(secondsLeft / 60), 'm'];
   /** Strings derived from props, so a re-render of the digits never restarts the animation. */
   const style: StyleWithVars = {
     '--prl-turn-duration': `${budgetMs}ms`,
@@ -97,14 +99,9 @@ function TurnCountdown(props: TurnTimerProps): ReactElement {
       aria-label={`${label}: ${pluralise(clock.budgetSeconds, 'second')} to act`}
     >
       <span className="prl-turn-ring prl-turn-timer__ring" aria-hidden="true" />
-      <span
-        className="prl-turn-timer__value"
-        aria-hidden="true"
-        data-digits={secondsLeft < 100 ? undefined : 3}
-      >
-        {formatChips(secondsLeft)}
-        {/* No unit at three digits. "196s" painted 31.7px of glyphs across a 24px hole at 1440x900. */}
-        {secondsLeft < 100 ? <span className="prl-turn-timer__unit">s</span> : null}
+      <span className="prl-turn-timer__value" aria-hidden="true">
+        {String(figure)}
+        <span className="prl-turn-timer__unit">{unit}</span>
       </span>
     </span>
   );

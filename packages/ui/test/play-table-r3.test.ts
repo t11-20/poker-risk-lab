@@ -50,11 +50,17 @@ describe('the size-button tip', () => {
   });
 });
 
-describe('the phone glance’s three-digit clock', () => {
-  it('takes the 40px ring rather than shrinking the digits below the label floor', () => {
-    // '239' measured 20.6px in the 24px hole of the 32px ring, touching the band.
-    const selector = '.prl-hand-glance__now .prl-turn-timer:has([data-digits="3"])';
-    assert.equal(value(css, selector, '--prl-turn-size'), 'var(--prl-space-10)');
-    assert.equal(value(css, '.prl-turn-timer__value[data-digits="3"]', 'font-size'), undefined);
+describe('the phone glance’s clock', () => {
+  it('keeps the 32px ring, because the countdown never paints more than two digits and a unit', () => {
+    // '239' measured 20.6px in the 24px hole of the 32px ring; minutes ('4m') replaced three digits.
+    assert.equal(
+      value(css, '.prl-hand-glance__now .prl-turn-timer', '--prl-turn-size'),
+      'var(--prl-space-9)',
+    );
+    assert.doesNotMatch(
+      css,
+      /data-digits/u,
+      'a three-digit branch is back, and with it a figure without a unit',
+    );
   });
 });
