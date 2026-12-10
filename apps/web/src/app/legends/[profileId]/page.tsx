@@ -187,7 +187,7 @@ function ObservedTable({
   const halfWidth = formatSpread(observed.confidenceHalfWidth * 100);
   return (
     <div className="prl-stack">
-      <p className="prl-legend-observed__note">
+      <p className="prl-prose">
         {`${note} Every FREQUENCY below carries the same sampling interval of ${halfWidth}, and several of the differences between profiles are narrower than that — which is the whole reason the interval is printed rather than implied. The average bet size is a mean of pot fractions rather than a frequency, so that interval does not describe it and is not printed against it.`}
       </p>
       <ScrollRegion className="prl-legend-table-wrap" label={caption}>
@@ -489,16 +489,27 @@ export default async function ProfilePage({
       <section className="prl-legend-section">
         <h2>What this profile declares, against what you have seen</h2>
         {learn.data.observed === null || learn.data.observedBasis?.kind !== 'your-play' ? (
-          <p className="prl-prose">
-            Nothing yet, and this section will stay empty until your own hands against this style can be
-            counted honestly. The table above measures this model against a fixed reference opponent; this one
-            would measure it against <em>you</em>, which is a different and more useful number — and the
-            server cannot produce it today. Three things are missing rather than one: the saved hand rows
-            cannot record which of the twelve styles sat in a seat, one of the {FREQUENCY_COUNT_WORD}{' '}
-            frequencies asks what a bet was made with, and the action log does not record whether raising was
-            legal on a given turn. An early number here would be more misleading than none, and an invented
-            one would be worse than either.
-          </p>
+          <div className="prl-empty prl-legend-seen">
+            <p>
+              Nothing to compare yet. Your own hands are not recorded per style, so the table above, measured
+              against a fixed reference opponent, is the only measurement for now.
+            </p>
+            <details className="prl-disclose">
+              <summary className="prl-disclose__summary">Why this is empty</summary>
+              <div className="prl-disclose__body prl-prose">
+                <p>
+                  This section would measure the style against <em>you</em>, which is a different and more
+                  useful number than the table above. The server cannot produce it today, for three reasons:
+                </p>
+                <ul>
+                  <li>The saved hand rows cannot record which of the twelve styles sat in a seat.</li>
+                  <li>One of the {FREQUENCY_COUNT_WORD} frequencies asks what a bet was made with.</li>
+                  <li>The action log does not record whether raising was legal on a given turn.</li>
+                </ul>
+                <p>An early number here would mislead more than none, and an invented one would be worse.</p>
+              </div>
+            </details>
+          </div>
         ) : (
           <ObservedTable
             observed={learn.data.observed}
@@ -528,13 +539,13 @@ export default async function ProfilePage({
       </section>
 
       <div className="prl-legend-card__actions">
-        <Link className="prl-btn prl-btn--primary prl-btn--lg" href={legendMatchHref(profile.id, difficulty)}>
+        <Link className="prl-btn prl-btn--primary prl-btn--md" href={legendMatchHref(profile.id, difficulty)}>
           Play this style
           <span className="prl-visually-hidden">
             {`: ${disclosure.archetypeName}, ${difficulty} setting`}
           </span>
         </Link>
-        <Link className="prl-btn prl-btn--secondary prl-btn--lg" href={compareHref([profile.id], difficulty)}>
+        <Link className="prl-btn prl-btn--secondary prl-btn--md" href={compareHref([profile.id], difficulty)}>
           Put it against other styles
         </Link>
       </div>

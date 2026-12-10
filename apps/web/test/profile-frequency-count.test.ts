@@ -102,7 +102,7 @@ describe('the profile page counts the frequencies its own table shows', () => {
     const frequencies = rows.filter((row) => row.includes('± ')).length;
     assert.ok(frequencies > 0 && frequencies < rows.length, `${frequencies} of ${rows.length} rows`);
 
-    const stated = /one of the (\w+) frequencies/u.exec(html);
+    const stated = /\b[Oo]ne of the (\w+) frequencies/u.exec(html);
     assert.ok(stated !== null, 'the page no longer names how many frequencies there are');
     assert.equal(stated[1], WORDS[frequencies], `the table has ${frequencies} frequencies`);
   });

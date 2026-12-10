@@ -1273,8 +1273,130 @@
   grid-template-rows: subgrid;
 }
 
-.prl-legend-columns > .prl-legend-column > .prl-legend-disclaimers {
+.prl-legend-columns > .prl-legend-column > .prl-legend-column__framing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-self: end;
+}
+
+/**
+ * Stacked, the bars were 1,240 to 1,740px apart, so the summary shows whenever the columns wrap.
+ * Each threshold is n x 24rem + (n - 1) x 1.5rem, where `.prl-legend-columns` first fits n in a row.
+ * Without a matching rule the summary, the pointer and the full list all show, never less framing.
+ */
+.prl-legend-compare {
+  container: prl-compare / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-8);
+}
+
+.prl-legend-compare[data-count="1"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
+  display: none;
+}
+
+@container prl-compare (min-width: 49.5rem) {
+  .prl-legend-compare[data-count="2"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
+    display: none;
+  }
+}
+
+@container prl-compare (min-width: 75rem) {
+  .prl-legend-compare[data-count="3"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
+    display: none;
+  }
+}
+
+@container prl-compare (min-width: 100.5rem) {
+  .prl-legend-compare[data-count="4"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
+    display: none;
+  }
+}
+
+@container prl-compare (min-width: 126rem) {
+  .prl-legend-compare[data-count="5"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
+    display: none;
+  }
+}
+
+@container prl-compare (width < 49.5rem) {
+  .prl-legend-compare[data-count="2"] .prl-legend-disclaimers--full {
+    display: none;
+  }
+}
+
+@container prl-compare (width < 75rem) {
+  .prl-legend-compare[data-count="3"] .prl-legend-disclaimers--full {
+    display: none;
+  }
+}
+
+@container prl-compare (width < 100.5rem) {
+  .prl-legend-compare[data-count="4"] .prl-legend-disclaimers--full {
+    display: none;
+  }
+}
+
+@container prl-compare (width < 126rem) {
+  .prl-legend-compare[data-count="5"] .prl-legend-disclaimers--full {
+    display: none;
+  }
+}
+
+.prl-legend-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-6);
+}
+
+.prl-legend-summary__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prl-legend-summary__row {
+  gap: var(--prl-space-3);
+  padding-block: var(--prl-space-5);
+  border-block-end: var(--prl-hairline);
+}
+
+.prl-legend-summary__row:first-child {
+  padding-block-start: 0;
+}
+
+.prl-legend-summary__name {
+  color: var(--prl-text);
+  font-weight: var(--prl-weight-semibold);
+}
+
+.prl-legend-summary__modal {
+  color: var(--prl-text-secondary);
+  font-size: var(--prl-type-body-sm);
+}
+
+.prl-legend-summary__shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--prl-space-2) var(--prl-space-7);
+  margin: 0;
+  padding: 0;
+  color: var(--prl-text);
+  font-size: var(--prl-type-body-sm);
+  list-style: none;
+}
+
+.prl-legend-summary__share {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--prl-space-3);
+}
+
+.prl-legend-summary__probability {
+  font-weight: var(--prl-weight-semibold);
+  font-variant-numeric: var(--prl-numeric);
 }
 
 /**
@@ -1302,13 +1424,11 @@
   }
 }
 
-/* Observed versus declared, and the contrast section */
+/* What you have seen, and the contrast section */
 
-.prl-legend-observed__note {
-  margin: 0;
-  max-width: var(--prl-measure);
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-body-sm);
+/* `.prl-empty` starts its items, so without this the disclosure's rule stops at its summary text. */
+.prl-legend-seen > .prl-disclose {
+  justify-self: stretch;
 }
 
 /** 13rem, because a group is a title and a two-column list: at 168px each label took three lines. */

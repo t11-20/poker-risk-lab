@@ -34,7 +34,7 @@ describe('disclaimerFraming', () => {
     assert.deepEqual(framing.inFull, [ATTRIBUTION_DISCLAIMER, COURSE_PROFILE_DISCLAIMER]);
   });
 
-  it('prints everything when nothing was printed above (profile page, compare columns)', () => {
+  it('prints everything when nothing was printed above (profile page, compare columns on one row)', () => {
     const all = [UNIVERSAL_DISCLAIMER, COURSE_PROFILE_DISCLAIMER];
     assert.deepEqual(disclaimerFraming(all, undefined), { pointer: false, inFull: all });
     assert.deepEqual(disclaimerFraming(all, ''), { pointer: false, inFull: all });
@@ -80,13 +80,24 @@ describe('the screens use the exception only where the full text is above them',
     assert.doesNotMatch(component, /<details|\stitle=\{|line-clamp/u);
   });
 
-  it('the profile page and the compare columns do not pass shownAbove', () => {
+  it('the profile page and the hand comparison do not pass shownAbove', () => {
     for (const parts of [
       ['app', 'legends', '[profileId]', 'page.tsx'],
-      ['app', 'legends', 'compare', 'page.tsx'],
       ['components', 'PostHandComparison.tsx'],
     ] as const) {
       assert.doesNotMatch(read(...parts), /shownAbove/u, parts.join('/'));
     }
+  });
+
+  it('compare passes shownAbove only beside the text it prints once, and keeps the full list too', () => {
+    const page = read('app', 'legends', 'compare', 'page.tsx');
+    assert.equal((page.match(/shownAbove=/gu) ?? []).length, 1);
+    assert.match(page, /shownAbove=\{\{ text: universalDisclaimer, href: `#\$\{FRAMING_ID\}` \}\}/u);
+    assert.match(page, /id=\{FRAMING_ID\}[\s\S]*?\{universalDisclaimer\}/u);
+    // The pointer variant is drawn only when the columns wrap; the one-row layout keeps every entry.
+    assert.match(
+      page,
+      /<ProfileDisclaimers\s+className="prl-legend-disclaimers--full"\s+disclosure=\{entry\.disclosure\}/u,
+    );
   });
 });
