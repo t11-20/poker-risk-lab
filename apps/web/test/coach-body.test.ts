@@ -5,7 +5,9 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { PlayerView } from '@prl/poker-engine';
 import type { TableStageStatus } from '../src/components/TableStage.tsx';
-import { coachBodyFor, noAnalysisReason, readerHasDecisions, reviewHrefFor } from '../src/lib/coach-body.ts';
+import * as coachBody from '../src/lib/coach-body.ts';
+
+const { coachBodyFor, noAnalysisReason, readerHasDecisions, reviewHrefFor } = coachBody;
 
 const WEB_SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
@@ -102,5 +104,27 @@ describe('what the panel says when there is no analysis mid-hand (audit at 6b388
       'There is no analysis of this spot. The Coach prices a decision, so it is computed when one is ' +
       'yours to make — use "Refresh the analysis" to ask for it now.';
     assert.match(old, PRESS, 'the detector no longer recognises the old sentence');
+  });
+});
+
+describe('the phone sheet handle', () => {
+  const handleWord = (coachBody as { handleWord?: (body: string, open: boolean, review: boolean) => string })
+    .handleWord;
+
+  it('offers an analysis only when there is one (REGRESSION)', () => {
+    // It read "Show the analysis" between turns and at the end of a hand, over "Hand over".
+    assert.ok(handleWord, 'coach-body.ts exports no handleWord');
+    assert.equal(handleWord('report', false, false), 'Show the analysis');
+    assert.equal(handleWord('skeleton', false, false), 'Analysis loading');
+    assert.equal(handleWord('hand-over', false, true), 'Hand over: review it');
+    assert.equal(handleWord('hand-over', false, false), 'Hand over');
+    assert.equal(handleWord('unavailable', false, false), 'Coach: waits for your turn');
+  });
+
+  it('says what closing hides', () => {
+    assert.ok(handleWord);
+    assert.equal(handleWord('report', true, false), 'Hide the analysis');
+    assert.equal(handleWord('hand-over', true, true), 'Hide the Coach');
+    assert.equal(handleWord('unavailable', true, false), 'Hide the Coach');
   });
 });

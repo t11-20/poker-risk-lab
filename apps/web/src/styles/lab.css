@@ -399,6 +399,32 @@
   .prl-stage__reveal > .prl-stage__half {
     grid-column: auto;
   }
+
+  /* The assumptions and the certainty note share a row. Each a full row, they were 1,206px boxes around
+     a 60ch column at 1440, two empty slabs one after the other. */
+  .prl-stage .prl-coach {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prl-stage .prl-coach > * {
+    grid-column: 1 / -1;
+  }
+
+  .prl-stage .prl-coach > :is(.prl-assumptions, .prl-uncertainty) {
+    grid-column: auto;
+    align-self: start;
+  }
+}
+
+/* Play's size. At display size the Coach title, and the table's inside "The situation", outranked the
+   20px panel titles around them. */
+.prl-stage .prl-coach__title {
+  font-size: var(--prl-type-heading);
+}
+
+.prl-stage .prl-table__heading {
+  font-size: var(--prl-type-heading);
+  letter-spacing: normal;
 }
 
 .prl-stage__verdict {

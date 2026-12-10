@@ -1270,6 +1270,23 @@
   max-width: var(--prl-measure);
 }
 
+/* The assumptions and the certainty note share a row, as in the Lab (lab.css). Each a full row, they were
+   1,206px boxes around a 60ch column at 1440. */
+@media (min-width: 64em) {
+  .prl-legend-page .prl-coach {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prl-legend-page .prl-coach > * {
+    grid-column: 1 / -1;
+  }
+
+  .prl-legend-page .prl-coach > :is(.prl-assumptions, .prl-uncertainty) {
+    grid-column: auto;
+    align-self: start;
+  }
+}
+
 /* Observed versus declared, and the contrast section */
 
 .prl-legend-observed__note {

@@ -82,8 +82,8 @@ function coachUnavailableReasonOf(live: LiveTableModel): string | undefined {
   return undefined;
 }
 
-/** One line, because the connection card above already says what "Deal me in" does. */
-const IDLE_TABLE_MESSAGE = 'Your table appears here once you are dealt in.';
+/** Not how to start: the connection card above already says what "Deal me in" does. */
+const IDLE_TABLE_MESSAGE = 'Nothing has been dealt yet.';
 
 const STATUS_LEDE: Readonly<Record<TableSocketStatus, string>> = {
   connecting: 'Connecting to the table…',
@@ -162,7 +162,9 @@ function statusSentence(live: LiveTableModel, inLegendMatch: boolean): string {
   return live.status === null ? 'Ready to connect.' : STATUS_LEDE[live.status];
 }
 
+/** Empty in the lobby, where the status line above already says how to start. */
 export function hintSentence(live: HintInput): string {
+  if (live.phase === 'idle') return '';
   if (live.phase !== 'ready' || live.status !== 'live') return 'The table opens once connected.';
   if (live.dealingIn) {
     return live.table.seat === null && live.readerSeat !== null
@@ -623,6 +625,7 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
   const isLive = live.status === 'live';
   /** Focus target for the rescue. `tabIndex={-1}` adds no tab stop. */
   const statusRef = useRef<HTMLParagraphElement | null>(null);
+  const hint = hintSentence(live);
 
   return (
     <Panel
@@ -660,7 +663,7 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
           Not a live region on purpose. The hint flips on every action, and `TableStage`'s turn region
           already announces the turn with the figures in it.
         */}
-        <p className="prl-note">{hintSentence(live)}</p>
+        {hint === '' ? null : <p className="prl-note">{hint}</p>}
       </div>
 
       <ConnectionNotices live={live} />

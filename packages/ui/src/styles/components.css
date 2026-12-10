@@ -2883,7 +2883,7 @@ p.prl-seat__status {
   padding: var(--prl-space-6);
   border: var(--prl-hairline);
   border-radius: var(--prl-radius-1);
-  background-color: var(--prl-surface-inset);
+  background-color: var(--prl-surface-raised);
 }
 
 .prl-coach__section-heading {
@@ -2916,6 +2916,17 @@ p.prl-seat__status {
 .prl-coach__section--equity,
 .prl-coach__section--price {
   grid-column: 1 / -1;
+}
+
+/** The one inset block, so the eye lands on the equity figure first wherever the Coach is hosted. */
+.prl-coach__section--equity {
+  background-color: var(--prl-surface-inset);
+}
+
+/** A bare `p` keeps 16px under it from `base.css`, which parted a figure from its own note. */
+.prl-coach .prl-metric__delta,
+.prl-coach .prl-metric__note {
+  margin: 0;
 }
 
 /** Deliberately no `.prl-coach__always` hook, which a future stylesheet could hide. */
@@ -3401,6 +3412,24 @@ td.prl-candidates__ev,
 
 .prl-stat[data-tone="negative"] .prl-stat__value {
   color: var(--prl-adverse);
+}
+
+/* StatTile in a Coach section */
+
+/** A supporting figure is a ruled row, not a box in a box. The note is a sibling, so it stays under it. */
+.prl-coach__section .prl-stat {
+  gap: var(--prl-space-2);
+  padding: var(--prl-space-5) var(--prl-space-0) var(--prl-space-0);
+  border: 0;
+  border-block-start: var(--prl-hairline);
+  border-radius: var(--prl-radius-0);
+  background-color: transparent;
+}
+
+/* Label over value. `minmax(0, 1fr) auto` let a sentence value collapse the label to ~40px, the defect
+   test:layout was built for. */
+.prl-coach__section .prl-stat__pair {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /** Break-even and pot odds side by side once each has 8rem. */

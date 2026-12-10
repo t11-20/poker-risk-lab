@@ -172,7 +172,7 @@ describe('the chips beside an action', () => {
   });
 
   it('read a figure followed by more words as named', async () => {
-    assert.equal(await line(35, 'called 35 by the server'), 'called 35 by the server');
+    assert.equal(await line(35, 'called 35 automatically'), 'called 35 automatically');
   });
 
   it("are left off a settled seat, whose chips are already in the winners' stacks", async () => {

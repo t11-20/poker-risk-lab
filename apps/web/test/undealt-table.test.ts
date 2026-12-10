@@ -399,7 +399,7 @@ describe('the undealt felt follows the state of the connection and the deal-in f
     assert.ok(idleMessageFor);
     const seated = undealtInput({ seat: 0 });
     assert.equal(idleMessageFor(seated, 'undealt'), 'Deal a hand when ready.');
-    assert.equal(idleMessageFor(seated, 'idle'), 'Your table appears here once you are dealt in.');
+    assert.equal(idleMessageFor(seated, 'idle'), 'Nothing has been dealt yet.');
     const source = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
     assert.match(source, /idleMessage=\{idleMessageFor\(live, status\)\}/u);
   });
@@ -482,5 +482,33 @@ describe('the connection hint and controls wait for the first snapshot', () => {
     assert.doesNotMatch(seatedWelcome, /Deal a hand/u);
     const seatedSnapshot = render(tableAtSnapshot(0, 1));
     assert.match(seatedSnapshot, /Deal a hand/u);
+  });
+});
+
+describe('the lobby says how to start once', () => {
+  it('renders one "Deal me in" instruction and no other how-to-start line (REGRESSION)', () => {
+    // The 390 lobby said it four times: the status line, "The table opens once connected.", the felt's
+    // "Your table appears here once you are dealt in." and the band's "Deal in to play.".
+    seedModel(liveModel(EMPTY_TABLE_STATE, { phase: 'idle', status: null, readerSeat: null }));
+    const html = markup(createElement(liveModule.LiveTable));
+    assert.equal(html.match(/Press “Deal me in”/gu)?.length, 1, 'the status line should say it once');
+    for (const line of [
+      'The table opens once connected.',
+      'appears here once you are dealt in',
+      'Deal in to play.',
+    ]) {
+      assert.ok(!html.includes(line), `the lobby still says "${line}"`);
+    }
+    assert.match(html, /No table yet/u);
+  });
+
+  it('gives the idle hint no sentence, and keeps the one for a connecting table', () => {
+    const { hintSentence } = liveModule;
+    assert.ok(hintSentence);
+    assert.equal(hintSentence(hintInput({ phase: 'idle', status: null })), '');
+    assert.equal(
+      hintSentence(hintInput({ phase: 'ready', status: 'connecting' })),
+      'The table opens once connected.',
+    );
   });
 });

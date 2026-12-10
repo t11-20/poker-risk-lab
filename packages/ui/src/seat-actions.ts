@@ -43,7 +43,7 @@ export function actionWords(entry: LoggedAction, committed: number, allIn: boole
   if (putChipsIn && allIn) words = `${words}, all in`;
   // No cause named. `wasAutomatic` covers both a timeout and a stand-up fold, and only the
   // `seatTimedOut` event tells them apart, which is gone after a reload.
-  return entry.wasAutomatic && words !== '' ? `${words} by the server` : words;
+  return entry.wasAutomatic && words !== '' ? `${words} automatically` : words;
 }
 
 function wordsFor(entry: LoggedAction, seat: SeatView | undefined): string {
