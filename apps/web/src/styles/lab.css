@@ -301,6 +301,28 @@
     column-gap: var(--prl-space-9);
     align-items: start;
   }
+
+  .prl-stage__spot > :has(.prl-stage__chosen) {
+    position: sticky;
+    inset-block-start: calc(var(--prl-sticky-header-h) + var(--prl-space-6));
+  }
+
+  .prl-stage .prl-action-bar__price,
+  .prl-stage .prl-hand-glance {
+    flex: 0 1 auto;
+    align-self: center;
+  }
+}
+
+/* The decision panel already frames these controls. */
+.prl-stage .prl-action-bar {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.prl-stage .prl-sizer__slider {
+  flex-basis: 100%;
 }
 
 /* On the label's width, as Play's narrow column does, or Raise wraps under Fold in 25rem. */
@@ -399,6 +421,32 @@
   .prl-stage__reveal > .prl-stage__half {
     grid-column: auto;
   }
+
+  /* The assumptions and the certainty note share a row. Each a full row, they were 1,206px boxes around
+     a 60ch column at 1440, two empty slabs one after the other. */
+  .prl-stage .prl-coach {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prl-stage .prl-coach > * {
+    grid-column: 1 / -1;
+  }
+
+  .prl-stage .prl-coach > :is(.prl-assumptions, .prl-uncertainty) {
+    grid-column: auto;
+    align-self: start;
+  }
+}
+
+/* Play's size. At display size the Coach title, and the table's inside "The situation", outranked the
+   20px panel titles around them. */
+.prl-stage .prl-coach__title {
+  font-size: var(--prl-type-heading);
+}
+
+.prl-stage .prl-table__heading {
+  font-size: var(--prl-type-heading);
+  letter-spacing: normal;
 }
 
 .prl-stage__verdict {
@@ -411,12 +459,27 @@
   display: grid;
   gap: var(--prl-space-5);
   margin: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-space-15)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+/* Where two 14rem tracks fit but three do not, the fifth of five tiles takes the row, not half of it. */
+@container prl-stage (31.375rem <= width < 46.125rem) {
+  .prl-stage__ev > :nth-child(5):last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Where four 14rem tracks fit inside the panel but five do not, five tiles went four and one. */
+@container prl-stage (60.875rem <= width < 75.625rem) {
+  .prl-stage__ev:has(> :nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .prl-stage__ev-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
   border: 1px solid var(--prl-line-subtle);
@@ -456,9 +519,19 @@
   list-style: none;
 }
 
+@container prl-stage (min-width: 64rem) {
+  .prl-stage__glossary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--prl-space-9);
+    max-width: none;
+  }
+}
+
+/* Stretched to its pair's height in two columns, so the hairlines meet; the text stays at the top. */
 .prl-stage__glossary-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--prl-space-2);
   padding-block-end: var(--prl-space-5);
   border-block-end: var(--prl-hairline);
@@ -577,8 +650,12 @@
   }
 
   .prl-stage__assumptions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: var(--prl-space-9);
+  }
+
+  .prl-stage__assumptions .prl-assumptions {
+    max-width: none;
   }
 }
 

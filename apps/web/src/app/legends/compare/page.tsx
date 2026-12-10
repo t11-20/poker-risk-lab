@@ -346,14 +346,14 @@ function ComparisonBody({
           What each style does with it
         </h2>
         <p className="prl-prose">
-          Each column is one style's weights over the legal actions, before it sampled one. They are
+          Each column is how often one style chose each legal action when sampled from its weights. They are
           tendencies rather than rules, so a column showing 46% on a raise is not a style that raises here —
-          it is a style that raises here slightly more often than not.
+          it is a style that raises here a little less often than not.
         </p>
         <Formula
           eyebrow="Sampling interval"
           expression={`half-width = ${Z_95} x sqrt(p(1 - p) / ${formatChips(trials)}) <= ${formatSpread(halfWidth)}`}
-          explanation={`Every weight below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a weight near 50% — the 95% interval is ${formatSpread(halfWidth)} either side. Two weights closer together than that are not two different answers.`}
+          explanation={`Every share below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a share near 50% — the 95% interval is ${formatSpread(halfWidth)} either side. Two shares closer together than that are not two different answers.`}
         />
         <div className="prl-legend-columns">
           {entries.map((entry) => (
@@ -377,12 +377,12 @@ function ComparisonBody({
 
               <ActionDistribution
                 entries={entry.actionDistribution}
-                label={`Action mix over ${formatChips(trials)} trials`}
+                label={`Share of ${formatChips(trials)} sampled actions`}
                 modalAction={entry.modalAction}
               />
 
               <div className="prl-stack prl-stack--tight">
-                <span className="prl-label">Why this model prefers that</span>
+                <span className="prl-label">Why this model prefers that, by model weight</span>
                 <p>{entry.reasoning.modelPreference}</p>
               </div>
 

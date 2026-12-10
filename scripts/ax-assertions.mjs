@@ -1803,7 +1803,7 @@ export async function driveLiveHand(page, baseUrl, { fresh = false, dwellMs = 0,
   return finishLiveHand(page, evidence, { dwellMs, decide });
 }
 
-// The deal control is disabled until the first frame. After the press it stays mounted, so it adds no step.
+// The deal control is disabled until the first frame and unmounts once the hand starts; no step is kept.
 async function dealAtReconnectedTable(page, evidence) {
   const enabledDeal = tableControlExpression([DEAL_CONTROL], { enabled: true });
   const inProgress = '/A hand is in progress/u.test(document.body.innerText)';

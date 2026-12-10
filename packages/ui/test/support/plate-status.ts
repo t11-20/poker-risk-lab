@@ -4,10 +4,23 @@ export interface StatusText {
   readonly spoken: string;
 }
 
-/** A net line is drawn text then visually hidden words; any other markup in a status line is a bug. */
+/**
+ * A net line is drawn text then visually hidden words, and a turn line is "to act" with what the seat
+ * has in after a drawn dot and a spoken comma. Any other markup in a status line is a bug.
+ */
 export function statusText(inner: string): StatusText {
   const net = /^([^<]+)<span class="prl-visually-hidden">([^<]*)<\/span>$/u.exec(inner);
   if (net !== null) return { shown: net[1] ?? '', spoken: `${net[1] ?? ''}${net[2] ?? ''}` };
+  const turn =
+    /^<span class="prl-seat__turn">to act<\/span>(?:<span aria-hidden="true"> · <\/span><span class="prl-visually-hidden">, <\/span>([^<]+))?$/u.exec(
+      inner,
+    );
+  if (turn !== null) {
+    const rest = turn[1];
+    return rest === undefined
+      ? { shown: 'to act', spoken: 'to act' }
+      : { shown: `to act · ${rest}`, spoken: `to act, ${rest}` };
+  }
   if (inner.includes('<')) throw new Error(`a status line this cannot read: ${inner}`);
   return { shown: inner, spoken: inner };
 }

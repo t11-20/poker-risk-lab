@@ -1,4 +1,7 @@
-/** The evidence behind the home page's figures (see `lib/checks.ts`), as a `<dl>` of claim and test. */
+/**
+ * The evidence behind the home page's figures (see `lib/checks.ts`), as a `<dl>` of claim and test. The
+ * lookup claim is stated once, in its row: read `SiteFooter.tsx`'s header on its scope first.
+ */
 
 import type { Metadata } from 'next';
 import type { ReactElement } from 'react';
@@ -39,24 +42,6 @@ export default function ChecksPage(): ReactElement {
           </div>
         ))}
       </dl>
-
-      {/* Claims only that nothing is looked up. Read `SiteFooter.tsx`'s header on that scope first. */}
-      <section aria-labelledby="checks-source" className="prl-checks__source">
-        <h2 id="checks-source">Where the numbers come from</h2>
-        <p className="prl-checks__prose">
-          Every equity, out, price and expected value is computed from the actual deck at the moment you ask
-          for it. Nothing is looked up: there is no odds table inside the calculation, so there is no lookup
-          that can be quietly wrong. Each figure arrives with its method — exact enumeration or Monte Carlo
-          with an interval — and with the assumptions it was computed under.
-        </p>
-        <p className="prl-checks__prose">
-          There is one exception, and the page tells you about it rather than this paragraph. When the service
-          that computes those figures cannot be reached, a screen falls back to a bundled copy of the same
-          worked example so it is still readable, and says so at the top in a notice you cannot miss. A
-          bundled figure ships with the app instead of being computed for you, so it can be stale — which is
-          exactly why it is labelled where you are reading it and not only down here.
-        </p>
-      </section>
     </div>
   );
 }

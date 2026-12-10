@@ -1186,6 +1186,11 @@
   display: none;
 }
 
+/* Space under the region when a press scrolls it in, so the verdict does not sit on the screen's edge. */
+.prl-learn-quiz__verdict-region {
+  scroll-margin-block-end: var(--prl-space-8);
+}
+
 /**
  * The verdict is in the DOM from first render, so the `aria-live` region exists before its content
  * changes. Several screen readers miss a region inserted with its text. Box styles are on `:not(:empty)`.
@@ -1518,6 +1523,14 @@
   background-color: var(--prl-surface-hover);
 }
 
+/**
+ * The title under its eyebrow at every width. Beside it, a short title ran on as one label from 600px
+ * while a long one wrapped under it, so three like calculators differed.
+ */
+:is(.prl-learn-page, .prl-learn-lesson) .prl-panel__heading > .prl-panel__title {
+  flex-basis: 100%;
+}
+
 /* Responsive. The rail reflows above the prose, and nothing is hidden at any width. */
 
 /**
@@ -1532,11 +1545,6 @@
   .prl-learn-lesson__foot {
     grid-template-columns: minmax(0, 1fr);
     justify-items: stretch;
-  }
-
-  /* Otherwise a short title sat beside its eyebrow and a long one under it, on three like calculators. */
-  :is(.prl-learn-page, .prl-learn-lesson) .prl-panel__heading > .prl-panel__title {
-    flex-basis: 100%;
   }
 }
 

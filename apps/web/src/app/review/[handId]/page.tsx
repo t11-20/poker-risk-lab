@@ -6,7 +6,7 @@
  */
 
 import type { HandReviewResponse } from '@prl/contracts';
-import { Chip, formatSignedUnits, formatUnits, netWord } from '@prl/ui';
+import { Chip, formatSignedUnits, formatUnits, netWord, pluralise } from '@prl/ui';
 import type { Metadata } from 'next';
 import { cache, type ReactElement } from 'react';
 import { BreakableText } from '../../../components/BreakableText.tsx';
@@ -17,7 +17,7 @@ import { endingChipFor } from '../../../lib/hand-ending.ts';
 import { buildHandReplay } from '../../../lib/hand-replay.ts';
 import { formatTimestamp } from '../../../lib/lab-labels.ts';
 import { legendHandReviewHref, legendsCanCompare } from '../../../lib/legend-links.ts';
-import { decisionCount } from '../../../lib/replay-steps.ts';
+import { decisionCount, ownDecisionCount } from '../../../lib/replay-steps.ts';
 import {
   decideReview,
   type ReviewFallbackCause,
@@ -158,6 +158,7 @@ export default async function HandReviewPage({
   const replay = buildHandReplay(review);
   const net = review.hand.heroNet;
   const ending = endingChipFor(review.hand);
+  const actions = pluralise(decisionCount(replay), 'action');
 
   return (
     <div className="prl-container prl-review-page">
@@ -181,7 +182,11 @@ export default async function HandReviewPage({
               className="prl-review-summary__value prl-review-net"
               data-sign={net === null ? 'unknown' : net > 0 ? 'positive' : net < 0 ? 'negative' : 'neutral'}
             >
-              {net === null ? 'not settled' : formatSignedUnits(net)}
+              {net === null ? (
+                'not settled'
+              ) : (
+                <span className="prl-review-net__value">{formatSignedUnits(net)}</span>
+              )}
               {net === null ? null : <span className="prl-review-net__word">{netWord(net)}</span>}
             </span>
           </li>
@@ -192,9 +197,12 @@ export default async function HandReviewPage({
             </Chip>
           </li>
           <li>
-            <span className="prl-label">Decisions</span>
-            {/* Counted as the transport counts them (`decisionCount`). */}
-            <span className="prl-review-summary__value">{String(decisionCount(replay))}</span>
+            <span className="prl-label">Your decisions</span>
+            {/* Counted as the transport's counter counts them: the reader's own, out of every action. */}
+            <span className="prl-review-summary__value">
+              {String(ownDecisionCount(replay))}
+              <span className="prl-review-summary__aside">{` of ${actions}`}</span>
+            </span>
           </li>
         </ul>
       </header>

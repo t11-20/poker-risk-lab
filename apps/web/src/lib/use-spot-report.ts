@@ -15,12 +15,25 @@ import { reportForSpot, type SpotReport } from './spot-analysis.ts';
 import type { SpotReply, SpotRequest } from './spot-worker.ts';
 
 export type ReportState =
-  /** No valid spot, so no numbers. */
-  | { readonly kind: 'idle' }
+  /** No valid spot. `previous` stays up, marked as the last complete spot's, so the page does not blank. */
+  | { readonly kind: 'idle'; readonly previous: CoachReport | null }
   /** `previous` is the last report, shown marked as out of date until the new one lands. */
   | { readonly kind: 'working'; readonly previous: CoachReport | null }
   | { readonly kind: 'ready'; readonly report: CoachReport; readonly ms: number }
   | { readonly kind: 'refused'; readonly message: string };
+
+/**
+ * A refused spot clears the kept report, so a later incomplete spot cannot bring back an earlier
+ * spot's figures under "the last complete spot".
+ */
+export function afterReply(
+  result: SpotReport,
+  ms: number,
+): { readonly last: CoachReport | null; readonly state: ReportState } {
+  return result.ok
+    ? { last: result.report, state: { kind: 'ready', report: result.report, ms } }
+    : { last: null, state: { kind: 'refused', message: result.message } };
+}
 
 /** Typing pauses longer than this between keys, so one run follows a word rather than each letter. */
 const SETTLE_MS = 120;
@@ -38,7 +51,7 @@ interface Runner {
 }
 
 export function useSpotReport(spot: Spot | null): ReportState {
-  const [state, setState] = useState<ReportState>({ kind: 'idle' });
+  const [state, setState] = useState<ReportState>({ kind: 'idle', previous: null });
   const runner = useRef<Runner>({
     worker: null,
     failed: false,
@@ -67,7 +80,7 @@ export function useSpotReport(spot: Spot | null): ReportState {
     if (current === null) {
       run.latest = null;
       run.waiting = null;
-      setState({ kind: 'idle' });
+      setState({ kind: 'idle', previous: run.lastReport });
       return;
     }
     run.latest = { seq, spot: current };
@@ -75,13 +88,9 @@ export function useSpotReport(spot: Spot | null): ReportState {
 
     const settle = (reply: SpotReply, ms: number): void => {
       if (reply.seq !== run.seq) return;
-      const result: SpotReport = reply.result;
-      if (result.ok) {
-        run.lastReport = result.report;
-        setState({ kind: 'ready', report: result.report, ms });
-      } else {
-        setState({ kind: 'refused', message: result.message });
-      }
+      const next = afterReply(reply.result, ms);
+      run.lastReport = next.last;
+      setState(next.state);
     };
 
     const onMainThread = (request: SpotRequest): void => {

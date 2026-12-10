@@ -219,7 +219,9 @@ it('tells a learner what to fill in below the blank Numbers status', () => {
 });
 
 it('points back to marked fields when Numbers is idle without a waiting message', () => {
-  const html = markup(createElement(AnalysisBody, { state: { kind: 'idle' }, waiting: null }));
+  const html = markup(
+    createElement(AnalysisBody, { state: { kind: 'idle', previous: null }, waiting: null }),
+  );
   assert.match(html, /<p class="prl-note">Fix the marked fields and the numbers appear here\.<\/p>/u);
 });
 
@@ -239,7 +241,8 @@ it('uses the same accent and equals glyph for a consistent priced decision', () 
 it('groups the scenario intro and assumptions across a wide panel', () => {
   assert.match(stage, /className="prl-stage__assumptions"[^>]*>[\s\S]*?<AssumptionList/u);
   const wide = declarationsOf(withMedia(lab, '(min-width: 80em)'), '.prl-stage__assumptions');
-  assert.equal(wide.get('grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
+  // Weighted toward the list, so the three-line intro does not leave a column of empty space.
+  assert.equal(wide.get('grid-template-columns'), 'minmax(0, 2fr) minmax(0, 3fr)');
 });
 
 it('reuses the native choice size on editor radios, Legends radios and compare checkboxes', () => {

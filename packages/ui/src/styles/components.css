@@ -932,9 +932,12 @@ p.prl-seat__name {
   font-size: var(--prl-type-label-sm);
 }
 
-/** Words, beside the second outline and the ring, so the turn is never shown by one cue alone. */
+/**
+ * Words, beside the second outline and the ring, so the turn is never shown by one cue alone. The status
+ * line's size, in the caution ink of the rim and the ring.
+ */
 .prl-seat__turn {
-  font-size: var(--prl-type-label);
+  color: var(--prl-caution);
   font-weight: var(--prl-weight-semibold);
 }
 
@@ -1062,6 +1065,10 @@ p.prl-seat__status {
   border-color: var(--prl-line-strong);
 }
 
+.prl-table--history .prl-seat--to-act .prl-seat__turn {
+  color: inherit;
+}
+
 .prl-seat--self .prl-seat__cards {
   grid-area: cards;
   align-self: end;
@@ -1154,8 +1161,8 @@ p.prl-seat__status {
   /* Only the mask's alpha matters. `transparent` punches out the middle. */
   mask-image: radial-gradient(
     farthest-side,
-    transparent calc(100% - var(--prl-space-2)),
-    currentcolor calc(100% - var(--prl-space-2))
+    transparent calc(100% - var(--prl-turn-stroke, var(--prl-space-2))),
+    currentcolor calc(100% - var(--prl-turn-stroke, var(--prl-space-2)))
   );
   animation: prl-turn-drain var(--prl-turn-duration, var(--prl-dur-count)) linear forwards;
   /* After the shorthand, which would otherwise reset the delay to zero. */
@@ -2378,7 +2385,8 @@ p.prl-seat__status {
   max-inline-size: 100%;
 }
 
-.prl-action-bar__idle-action > .prl-btn {
+.prl-action-bar__idle-action > .prl-btn,
+.prl-action-bar__idle-action > .prl-btn-row > .prl-btn {
   max-inline-size: 100%;
 }
 
@@ -2439,8 +2447,10 @@ p.prl-seat__status {
   gap: var(--prl-space-4);
 }
 
+/** A 4px stroke left a 24px hole that "59s", 21.2px by 14px, crowded. The stroke follows the ring's size. */
 .prl-hand-glance__now .prl-turn-timer {
   --prl-turn-size: var(--prl-space-9);
+  --prl-turn-stroke: var(--prl-space-1);
 }
 
 .prl-hand-glance__latest {
@@ -2883,7 +2893,7 @@ p.prl-seat__status {
   padding: var(--prl-space-6);
   border: var(--prl-hairline);
   border-radius: var(--prl-radius-1);
-  background-color: var(--prl-surface-inset);
+  background-color: var(--prl-surface-raised);
 }
 
 .prl-coach__section-heading {
@@ -2916,6 +2926,17 @@ p.prl-seat__status {
 .prl-coach__section--equity,
 .prl-coach__section--price {
   grid-column: 1 / -1;
+}
+
+/** The one inset block, so the eye lands on the equity figure first wherever the Coach is hosted. */
+.prl-coach__section--equity {
+  background-color: var(--prl-surface-inset);
+}
+
+/** A bare `p` keeps 16px under it from `base.css`, which parted a figure from its own note. */
+.prl-coach .prl-metric__delta,
+.prl-coach .prl-metric__note {
+  margin: 0;
 }
 
 /** Deliberately no `.prl-coach__always` hook, which a future stylesheet could hide. */
@@ -3401,6 +3422,18 @@ td.prl-candidates__ev,
 
 .prl-stat[data-tone="negative"] .prl-stat__value {
   color: var(--prl-adverse);
+}
+
+/* StatTile in a Coach section */
+
+/** A supporting figure is a ruled row, not a box in a box. The note is a sibling, so it stays under it. */
+.prl-coach__section .prl-stat {
+  gap: var(--prl-space-2);
+  padding: var(--prl-space-5) var(--prl-space-0) var(--prl-space-0);
+  border: 0;
+  border-block-start: var(--prl-hairline);
+  border-radius: var(--prl-radius-0);
+  background-color: transparent;
 }
 
 /** Break-even and pot odds side by side once each has 8rem. */

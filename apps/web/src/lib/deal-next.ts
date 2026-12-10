@@ -12,8 +12,11 @@ export interface DealNextInput {
   readonly outOfUnits: boolean;
 }
 
-/** Null where the control is not drawn at all. */
+/**
+ * Null where the control is not drawn at all, including during a hand: a disabled pill there read as a
+ * missing step. Out of units it stays disabled beside the notice that links to the reset.
+ */
 export function dealNextState(input: DealNextInput): { readonly disabled: boolean } | null {
-  if (!input.live || input.dealingIn || !input.seated) return null;
-  return { disabled: !input.betweenHands || input.outOfUnits };
+  if (!input.live || input.dealingIn || !input.seated || !input.betweenHands) return null;
+  return { disabled: input.outOfUnits };
 }

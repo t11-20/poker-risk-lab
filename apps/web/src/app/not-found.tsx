@@ -46,10 +46,9 @@ export function NotFoundBody(): ReactElement {
               <span className="prl-notfound__summary">{destination.summary}</span>
             </li>
           ))}
-          {/* After the five and unmarked: see `RECORD_DESTINATION`. */}
+          {/* After the five and unmarked, at the column's edge: a blank slot indented it under Review. */}
           <li className="prl-notfound__item">
             <Link className="prl-notfound__link" href={RECORD_DESTINATION.href}>
-              <SuitMark area={null} />
               <span>{RECORD_DESTINATION.label}</span>
             </Link>
             <span className="prl-notfound__summary">{RECORD_DESTINATION.summary}</span>

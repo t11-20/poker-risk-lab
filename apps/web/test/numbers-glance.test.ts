@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { content } from '@prl/content';
 import type { CoachReport } from '@prl/contracts';
@@ -16,6 +17,9 @@ import { importPage, markup } from './page-render.ts';
 const { NumbersGlance } = await importPage<{ NumbersGlance(props: { state: ReportState }): ReactElement }>(
   '../src/components/NumbersGlance.tsx',
 );
+const { AnalysisBody } = await importPage<{
+  AnalysisBody(props: { state: ReportState; waiting: string | null }): ReactElement;
+}>('../src/components/SpotEditor.tsx');
 const { CoachPanel } = await importPage<{
   CoachPanel(props: { report: CoachReport; title: string }): ReactElement;
 }>('../../../packages/ui/src/index.ts');
@@ -142,7 +146,8 @@ describe('the glance as rendered', () => {
       [{ kind: 'ready', report: PRICED, ms: 1 }, 'Up to date', 2],
       [{ kind: 'working', previous: PRICED }, 'Updating', 2],
       [{ kind: 'working', previous: null }, 'Updating', 0],
-      [{ kind: 'idle' }, 'No numbers yet', 0],
+      [{ kind: 'idle', previous: null }, 'No numbers yet', 0],
+      [{ kind: 'idle', previous: PRICED }, 'Out of date', 0],
       [{ kind: 'refused', message: 'x' }, 'No numbers for this spot', 0],
     ];
     for (const [state, word, count] of cases) {
@@ -161,5 +166,48 @@ describe('the glance as rendered', () => {
       const { html } = glance(state);
       assert.doesNotMatch(html, /aria-live|aria-busy|role="(?:status|alert|log|marquee|timer)"/u);
     }
+  });
+});
+
+describe('the analysis while the spot is incomplete', () => {
+  const FLOP = 'The flop needs all three cards, or none.';
+
+  it('keeps the last complete analysis up, marked as not this spot, instead of blanking (REGRESSION)', () => {
+    const html = markup(
+      createElement(AnalysisBody, { state: { kind: 'idle', previous: PRICED }, waiting: FLOP }),
+    );
+    assert.match(
+      html,
+      /These numbers are for the last complete spot, not this one\. The flop needs all three/u,
+    );
+    assert.ok(html.includes('class="prl-coach'), 'the last analysis was dropped');
+    const notice = html.indexOf('last complete spot');
+    assert.ok(notice >= 0 && notice < html.indexOf('class="prl-coach'), 'the notice does not come first');
+  });
+
+  it('drops the kept report when a spot is refused, so it cannot come back for a later spot', async () => {
+    const { afterReply } = await import('../src/lib/use-spot-report.ts');
+    const priced = afterReply({ ok: true, report: PRICED }, 5);
+    assert.equal(priced.last, PRICED);
+    const refused = afterReply({ ok: false, message: 'These ranges cannot all be dealt at once.' }, 5);
+    assert.equal(refused.last, null, 'a refusal kept the earlier spot’s figures');
+    assert.equal(refused.state.kind, 'refused');
+    const hook = readFileSync(new URL('../src/lib/use-spot-report.ts', import.meta.url), 'utf8');
+    assert.match(hook, /const next = afterReply\(reply\.result, ms\);\s*run\.lastReport = next\.last;/u);
+  });
+
+  it('is handed the last report when the spot stops being complete', () => {
+    const hook = readFileSync(new URL('../src/lib/use-spot-report.ts', import.meta.url), 'utf8');
+    assert.match(
+      hook,
+      /if \(current === null\) \{[^}]*setState\(\{ kind: 'idle', previous: run\.lastReport \}\);/u,
+    );
+  });
+
+  it('shows only what is missing when no spot was ever complete', () => {
+    const html = markup(
+      createElement(AnalysisBody, { state: { kind: 'idle', previous: null }, waiting: FLOP }),
+    );
+    assert.equal(html, `<p class="prl-note">${FLOP}</p>`);
   });
 });

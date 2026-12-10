@@ -2,16 +2,17 @@
  * How far to scroll so a reader can reach the bet sizer on a narrow column. Below 46rem the action row
  * sticks to the viewport bottom, and following it by its nearest edge paints it over the sizer, so a
  * tap on a preset hits a button (390x844).
- * The kept region runs from the street line to the row's in-flow bottom. When it does not fit, the
- * street line goes first, then the row's place in flow, so it sticks over the sizer's readout. The price
- * and `HandGlance` (cards and board) stay while the sizer's controls clear the stuck row, because a bet
- * must not be sized without seeing the price and the cards. A call or fold has no sizer, so the last of
- * the price and the glance stands in for it. Pure, so `node --test` drives it with measured rectangles.
+ * The kept region runs from the street line, where drawn, to the row's in-flow bottom. When it does not
+ * fit, the street line goes first, then the row's place in flow, so it sticks over the sizer's readout.
+ * The price and `HandGlance` (cards and board) stay while the sizer's controls clear the stuck row,
+ * because a bet must not be sized without seeing the price and the cards. A call or fold has no sizer,
+ * so the last of the price and the glance stands in for it. Pure, so `node --test` drives it with
+ * measured rectangles.
  */
 
 /** Viewport coordinates, as `getBoundingClientRect` gives them. */
 export interface SizerGeometry {
-  /** The top of the first thing in the band worth keeping: the street line (at a call or fold the price). */
+  /** The first thing in the band worth keeping: the street line, else (at a call or fold too) the price. */
   readonly regionTop: number;
   /** The top of the price row (pot and price to continue), or null where it is not drawn. */
   readonly priceTop: number | null;
@@ -81,6 +82,8 @@ export interface InFlowGeometry {
   readonly viewBottom: number;
   /** Clearance kept under the row, so the buttons do not sit on the window's edge. */
   readonly air: number;
+  /** The table heading's rows (title, chips, street spine) as [top, bottom], top to bottom. */
+  readonly headerRows: readonly (readonly [number, number])[];
 }
 
 /**
@@ -110,7 +113,49 @@ export function inFlowFollowDelta(geometry: InFlowGeometry): number {
     high = Math.min(high, max);
   }
   // Toward zero, so a whole pixel never crosses the limit it was clamped to.
-  return Math.trunc(Math.min(Math.max(0, low), high));
+  const by = Math.trunc(Math.min(Math.max(0, low), high));
+  return roundToHeaderRows(by, geometry, low, high);
+}
+
+/**
+ * A heading row cut by the header's rule, or with its glyphs flush under it, reads as a rendering fault
+ * (834x1112). Move to the nearer whole state, the row hidden or a quarter of the air below the rule,
+ * within the limits the wishes above set.
+ */
+function roundToHeaderRows(by: number, geometry: InFlowGeometry, low: number, high: number): number {
+  const { headerRows, coverBottom, air } = geometry;
+  const clear = coverBottom + air / 4;
+  let result = by;
+  for (let pass = 0; pass < headerRows.length * 2; pass += 1) {
+    const cut = headerRows.find(([top, bottom]) => bottom - result > coverBottom + 1 && top - result < clear);
+    if (cut === undefined) return result;
+    const from = result;
+    const options = [Math.ceil(cut[1] - coverBottom), Math.floor(cut[0] - clear)]
+      .filter((option) => option >= low && option <= high)
+      .sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+    if (options[0] === undefined) return result;
+    result = options[0];
+  }
+  return result;
+}
+
+export interface ReaderPosition {
+  /** `scrollY` at the reader's last act, moved by every scroll the follow made since. Null before one. */
+  readonly anchor: number | null;
+  readonly scrollY: number;
+  /** A page that shrank below the anchor clamps `scrollY` without the reader moving. */
+  readonly maxScroll: number;
+  readonly viewHeight: number;
+}
+
+/**
+ * Whether the reader has scrolled well up the page since they last acted, to look at the table or the
+ * room. The decision follow then leaves the page alone, since the turn region still says whose turn it
+ * is; pulling it down fought their wheel (390x844, 582 to 1227 against it).
+ */
+export function readerScrolledAway({ anchor, scrollY, maxScroll, viewHeight }: ReaderPosition): boolean {
+  if (anchor === null) return false;
+  return Math.min(anchor, maxScroll) - scrollY > viewHeight / 4;
 }
 
 /**
@@ -168,4 +213,9 @@ export function coachOpenDelta(geometry: CoachOpenGeometry): number {
   if (priceTop >= viewHeight || keepBottom <= 0) return 0;
   if (priceTop >= viewTop && keepBottom <= rowTop) return 0;
   return priceTop - viewTop;
+}
+
+/** Where a follow's own scroll ends, clamped to the page, so that movement is not read as the reader's. */
+export function anchorAfterFollow(scrollY: number, by: number, maxScroll: number): number {
+  return Math.min(Math.max(scrollY + by, 0), maxScroll);
 }

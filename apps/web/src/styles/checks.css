@@ -79,19 +79,3 @@
     column-gap: var(--prl-space-11);
   }
 }
-
-/* The rule spans the rows above it, and the measure is on the text. */
-.prl-checks__source {
-  padding-block-start: var(--prl-space-8);
-  border-block-start: var(--prl-hairline);
-}
-
-.prl-checks__source > * {
-  max-width: var(--prl-measure);
-}
-
-.prl-checks__prose {
-  margin-block: 0 var(--prl-space-5);
-  color: var(--prl-text-secondary);
-  line-height: var(--prl-leading-body);
-}

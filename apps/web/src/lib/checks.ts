@@ -31,7 +31,7 @@ export const PROOF: readonly ProofEntry[] = [
   {
     claim: 'Nothing is looked up in an odds table',
     detail:
-      'A hard-coded odds table is a lie waiting to happen: if it was wrong when it was written, or right for a situation slightly different from yours, nothing in the product will ever say so. No figure here is produced by reading one — every one is computed from the actual deck at the moment you ask, and arrives with its method: exact enumeration, or Monte Carlo with an interval. The single exception is a bundled worked example shown when the calculator cannot be reached, and the page you are on says so at the top when that happens.',
+      'A hard-coded odds table is a lie waiting to happen: if it was wrong when it was written, or right for a situation slightly different from yours, nothing in the product will ever say so. No figure here is produced by reading one — every equity, out, price and expected value is computed from the actual deck at the moment you ask, and arrives with its method (exact enumeration, or Monte Carlo with an interval) and the assumptions it was computed under. The single exception is a bundled copy of the same worked example, shown when the calculator cannot be reached. It ships with the app rather than being computed for you, so it can be stale, and the page you are on says so at the top when that happens.',
     check: 'docs/THREAT-MODEL.md',
   },
 ];

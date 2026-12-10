@@ -608,7 +608,6 @@
 .prl-legend-traits {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -617,15 +616,31 @@
 .prl-legend-traits__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* Two columns stretch a row to its neighbour's height; the bar stays under its own name. */
+  align-content: start;
   gap: var(--prl-space-3);
   margin: 0;
-  padding-block-end: var(--prl-space-6);
+  padding-block: var(--prl-space-5);
   border-block-end: var(--prl-hairline);
 }
 
 .prl-legend-traits__row:last-child {
   padding-block-end: 0;
   border-block-end: 0;
+}
+
+@media (min-width: 56.25em) {
+  .prl-legend-traits {
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(8, auto);
+    column-gap: var(--prl-space-10);
+  }
+
+  .prl-legend-traits__row:nth-child(8n) {
+    padding-block-end: 0;
+    border-block-end: 0;
+  }
 }
 
 /**
@@ -1268,6 +1283,23 @@
  */
 .prl-legend-page :is(.prl-coach__list, .prl-uncertainty__limitations) {
   max-width: var(--prl-measure);
+}
+
+/* The assumptions and the certainty note share a row, as in the Lab (lab.css). Each a full row, they were
+   1,206px boxes around a 60ch column at 1440. */
+@media (min-width: 64em) {
+  .prl-legend-page .prl-coach {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prl-legend-page .prl-coach > * {
+    grid-column: 1 / -1;
+  }
+
+  .prl-legend-page .prl-coach > :is(.prl-assumptions, .prl-uncertainty) {
+    grid-column: auto;
+    align-self: start;
+  }
 }
 
 /* Observed versus declared, and the contrast section */

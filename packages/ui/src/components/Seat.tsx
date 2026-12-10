@@ -194,8 +194,31 @@ export function RosterSeat({
   );
 }
 
-/** Kept when blank, so a plate does not shrink while its seat has yet to act. */
-function StatusLine({ text }: { readonly text: string }): ReactElement {
+/**
+ * Kept when blank, so a plate does not shrink while its seat has yet to act. The turn leads the line, in
+ * the status slot every plate has, rather than as a caption above the name.
+ */
+function StatusLine({
+  text,
+  turn = false,
+}: {
+  readonly text: string;
+  readonly turn?: boolean;
+}): ReactElement {
+  if (turn) {
+    return (
+      <p className="prl-seat__status">
+        <span className="prl-seat__turn">to act</span>
+        {text === '' ? null : (
+          <>
+            <span aria-hidden="true">{' · '}</span>
+            <span className="prl-visually-hidden">{', '}</span>
+            {text}
+          </>
+        )}
+      </p>
+    );
+  }
   return text === '' ? (
     <p className="prl-seat__status" aria-hidden="true">
       {'\u00a0'}
@@ -322,12 +345,14 @@ export function Seat(props: SeatProps): ReactElement {
         ) : (
           <span className="prl-seat__position prl-label prl-visually-hidden">{seat.position}</span>
         )}
-        {seat.isToAct ? <span className="prl-seat__turn">to act</span> : null}
-
         {/* The figure alone is drawn, as on a real table. The label is still spoken. */}
         <SeatDetails name={name} stack={seat.stack} isSelf={seat.isSelf} />
 
-        {settledNet === null ? <StatusLine text={status} /> : <NetLine net={settledNet} />}
+        {settledNet === null ? (
+          <StatusLine text={status} turn={seat.isToAct} />
+        ) : (
+          <NetLine net={settledNet} />
+        )}
       </div>
 
       {seat.isSelf ? hole : null}

@@ -515,6 +515,20 @@
   .prl-play .prl-action-btn__label {
     font-size: var(--prl-type-body-lg);
   }
+
+  /* The glance beside the clock says the latest action, and this line said it again above (390x844).
+     Off the screen rather than out of the tree, because the glance's copy is `aria-hidden`. */
+  .prl-play__decision:has(.prl-hand-glance__latest) > .prl-play__street {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
 }
 
 /* With a narrow column or a short viewport at the reader's text size, the row leaves too little
@@ -593,6 +607,17 @@
   .prl-play__stage:is([data-state="idle"], [data-state="undealt"], [data-state="error"])
     .prl-play__coach:has(> .prl-play__coach-body > .prl-empty) {
     display: none;
+  }
+
+  /* With the sheet gone there is no peek to keep clear of, and its room left a 104px blank band. Child
+     combinators, because a `:has()` nested in `:has()` is invalid and drops the rule. */
+  .prl-play:has(
+    .prl-play__stage:is([data-state="idle"], [data-state="undealt"], [data-state="error"])
+      > .prl-play__coach
+      > .prl-play__coach-body
+      > .prl-empty
+  ) {
+    padding-block-end: var(--prl-space-8);
   }
 }
 
@@ -1027,9 +1052,9 @@
   flex-grow: 1.6;
 }
 
-/* 12.7  THE COACH: A TYPOGRAPHIC HIERARCHY, NOT A STACK OF BOXES
-   The panel is a bordered surface, the equity block one step up, and every other figure a ruled row with a
-   right-aligned value. */
+/* 12.7  THE COACH IN THE RAIL
+   The ruled rows and the inset equity block are the Coach's own (components.css); these are the rail's
+   tighter sizes. */
 
 .prl-play .prl-coach {
   gap: var(--prl-space-5);
@@ -1064,7 +1089,6 @@
   padding: var(--prl-space-5);
   border-color: var(--prl-line);
   border-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-raised);
 }
 
 /** The share, its margin over break-even and its sample count read as one figure. */
@@ -1072,38 +1096,9 @@
   gap: var(--prl-space-1);
 }
 
-/** A bare `p` keeps 16px under it from `base.css`, which parted a figure from its own note. */
-.prl-play .prl-coach .prl-metric__delta,
-.prl-play .prl-coach .prl-metric__note {
-  margin: 0;
-}
-
-/** The equity block gets a lit top edge and a contact shadow, so the eye lands there first. */
-.prl-play .prl-coach__section--equity {
-  background-color: var(--prl-surface-inset);
-}
-
 /** Supporting figures drop to `metric-sm`, so the headline figure is the panel's subject. */
 .prl-play .prl-coach__section:not(.prl-coach__section--equity) .prl-metric__value {
   font-size: var(--prl-type-metric-sm);
-}
-
-/** A supporting figure is a row. The note is a sibling paragraph, so it stays under its figure. */
-.prl-play .prl-coach__section .prl-stat {
-  gap: var(--prl-space-2);
-  padding: var(--prl-space-5) var(--prl-space-0) var(--prl-space-0);
-  border: 0;
-  border-block-start: var(--prl-hairline);
-  border-radius: var(--prl-radius-0);
-  background-color: transparent;
-}
-
-.prl-play .prl-coach__section .prl-stat__pair {
-  /* Label over value. `minmax(0, 1fr) auto` let a sentence value collapse the label to ~40px, the
-     defect test:layout was built for, and `minmax(0, auto)` did not fix it. */
-  grid-template-columns: minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: var(--prl-space-5);
 }
 
 /**

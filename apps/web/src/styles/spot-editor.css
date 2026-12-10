@@ -10,6 +10,11 @@
   min-width: 0;
 }
 
+/* Play's size. At display size the Coach title stacked a second headline 150px under "Numbers". */
+.prl-spot-editor .prl-coach__title {
+  font-size: var(--prl-type-heading);
+}
+
 .prl-spot-editor__bar {
   display: flex;
   flex-wrap: wrap;

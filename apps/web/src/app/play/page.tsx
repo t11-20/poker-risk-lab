@@ -11,6 +11,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
+import { REVIEW_HAND_SHOWDOWN } from '@/fixtures/review.ts';
 import {
   COMPLETED_HAND_ANNOUNCEMENT,
   COMPLETED_HAND_HIGHLIGHT,
@@ -75,9 +76,8 @@ const STATE_LEDE: Readonly<Record<TableStateName, string>> = {
  * friend's table. `describeTable` says who is actually seated.
  */
 const LIVE_LEDE =
-  'A play-money table dealt and settled by the server: five bots to practise against, or a private ' +
-  'table with seats kept for people you invite. Every card, every stack, every pot and every legal ' +
-  'action on this screen arrived over the socket — nothing here is decided in your browser.';
+  'A play-money table dealt and settled by the server: practise against five bots, or open a private ' +
+  'table with seats kept for people you invite.';
 
 const FIXTURE_ROSTERS: Partial<Record<TableStateName, TableRoster>> = {
   undealt: UNDEALT_ROSTER,
@@ -217,6 +217,8 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
               netBySeat: COMPLETED_HAND_NET_BY_SEAT,
               summary: COMPLETED_HAND_SUMMARY,
               dealNext: { disabled: true },
+              // The sample replay, so the band's review button opens a page without a server.
+              reviewHref: `/review/${REVIEW_HAND_SHOWDOWN.hand.id}`,
             }
           : {})}
         {...(state === 'error' ? { errorMessage: TABLE_ERROR_MESSAGE } : {})}

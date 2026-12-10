@@ -130,7 +130,9 @@ describe('nothing on screen claims an absence the fixtures contradict', () => {
     const footer = read('components', 'SiteFooter.tsx');
     assert.match(footer, /never looked up/u);
     assert.match(footer, /href=\{CHECKS_PATH\}/u);
-    const checks = read('app', 'checks', 'page.tsx');
+    // The page renders `PROOF`, so the row in `lib/checks.ts` is where `/checks` states it.
+    assert.match(read('app', 'checks', 'page.tsx'), /\{PROOF\.map\(/u);
+    const checks = read('lib', 'checks.ts');
     assert.match(checks, /Nothing is looked up/u);
     assert.match(checks, /bundled copy/u);
     assert.match(checks, /says so at the top/u);
