@@ -494,7 +494,8 @@ export default async function ProfilePage({
               Nothing to compare yet. Your own hands are not recorded per style
               {stats.stats === null
                 ? '.'
-                : ', so the table above, measured against a fixed reference opponent, is the only measurement for now.'}
+                : ', so the table above, measured against a fixed reference opponent, is the only ' +
+                  'measurement for now.'}
             </p>
             <details className="prl-disclose">
               <summary className="prl-disclose__summary">Why this is empty</summary>
@@ -502,7 +503,8 @@ export default async function ProfilePage({
                 <p>
                   This section would measure the style against <em>you</em>
                   {stats.stats === null
-                    ? ', which is a different and more useful number than a measurement against a fixed reference opponent.'
+                    ? ', which is a different and more useful number than a measurement against a fixed ' +
+                      'reference opponent.'
                     : ', which is a different and more useful number than the table above.'}
                   {' The server cannot produce it today, for three reasons:'}
                 </p>

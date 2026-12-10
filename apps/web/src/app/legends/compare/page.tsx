@@ -491,7 +491,9 @@ function CompareSummary({
 }): ReactElement {
   return (
     <div className="prl-legend-summary">
-      <span className="prl-label">{`The styles side by side: share of ${formatChips(trials)} sampled actions`}</span>
+      <span className="prl-label">
+        {`The styles side by side: share of ${formatChips(trials)} sampled actions`}
+      </span>
       <ul className="prl-legend-summary__list">
         {compareSummaryRows(entries).map((row) => {
           const repeated = repeatedVerbs(row.shares);
