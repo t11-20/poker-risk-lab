@@ -75,6 +75,13 @@ for (const theme of themes) {
 it('gives the current destination a forced-color fill and Play a separate button edge', () => {
   assert.equal(declarationsOf(forced, `${current}::after`).get('display'), 'none');
   assert.equal(declarationsOf(forced, cta).get('border-color'), 'ButtonText');
+  // Once the header is stuck, its (0,3,0) pill-group edge would replace Play's button edge.
+  const stuck = '.prl-shell__header[data-stuck="true"]';
+  assert.equal(declarationsOf(forced, `${stuck} ${cta}`).get('border-color'), 'ButtonText');
+  assert.equal(
+    declarationsOf(forced, `${stuck} ${cta}[aria-current="page"]`).get('border-color'),
+    'Highlight',
+  );
   const currentPlay = `${cta}[aria-current="page"]`;
   for (const selector of [current, currentPlay]) {
     const tab = declarationsOf(forced, selector);

@@ -432,7 +432,8 @@ describe('what the compare page draws', () => {
     ['unechoed', () => live(undefined), SCENARIO_UNAVAILABLE_SENTENCES.unechoed],
   ] as const) {
     it(`draws no spot at all for a scenario the service could not compare (${cause})`, async () => {
-      const { html, posts } = await renderCompare({ scenario: REAL_ID }, compare);
+      const { html, posts, title } = await renderCompare({ scenario: REAL_ID }, compare);
+      assert.notEqual(title, 'Scenario not found', 'an outage was titled as a missing scenario');
       assert.equal(situation(html), '', 'a spot was drawn for a scenario that was not compared');
       assert.ok(!html.includes('prl-card-row'), 'cards were drawn for a scenario that was not compared');
       for (const part of SAMPLE_DRAWN) assert.ok(!html.includes(part), `the sample spot is drawn: ${part}`);

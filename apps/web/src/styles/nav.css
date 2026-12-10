@@ -837,11 +837,18 @@
   line-height: var(--prl-leading-snug);
 }
 
-/* In forced colors the page has a solid fill, Play has a button border and the setting has an inset ring. */
+/* Fills are discarded in forced colors, so the current page takes the Highlight pair, Play a button edge
+   and the chosen setting an inset ring: three marks that cannot be confused. */
 
 @media (forced-colors: active) {
-  .prl-pillbar__cta {
+  /* The stuck header's (0,3,0) pill-group edge would otherwise replace these. */
+  .prl-pillbar__cta,
+  .prl-shell__header[data-stuck="true"] .prl-pillbar__cta {
     border-color: ButtonText;
+  }
+
+  .prl-shell__header[data-stuck="true"] .prl-pillbar__cta[aria-current="page"] {
+    border-color: Highlight;
   }
 
   .prl-nav--pill .prl-nav__link[aria-current="page"],
