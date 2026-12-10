@@ -35,6 +35,28 @@ function under(sheet: string, condition: string): string {
   return withMedia(sheet, condition);
 }
 
+/** The stage width, in rem, at which `columns` verdict tracks fit inside the panel. */
+function fits(columns: number): number {
+  const track = Number(
+    /minmax\(min\(100%, ([\d.]+)rem\)/u.exec(
+      declarationsOf(withMedia(lab), '.prl-stage__ev').get('grid-template-columns') ?? '',
+    )?.[1],
+  );
+  const gap = space(
+    /var\(--prl-space-(\d+)\)/u.exec(
+      declarationsOf(withMedia(lab), '.prl-stage__ev').get('gap') ?? '',
+    )?.[1] ?? '',
+  );
+  const pad = space(
+    /var\(--prl-space-(\d+)\)/u.exec(
+      declarationsOf(withMedia(components), '.prl-panel').get('padding') ?? '',
+    )?.[1] ?? '',
+  );
+  // The panel's 1px border each side, in rem.
+  const chrome = 2 * pad + 2 / 16;
+  return columns * track + (columns - 1) * gap + chrome;
+}
+
 describe('the decision controls inside the Lab panel', () => {
   it('drops the bar’s own box, because the panel already frames it', () => {
     const bar = declarationsOf(withMedia(lab), '.prl-stage .prl-action-bar');
@@ -105,26 +127,8 @@ describe('the reveal uses the width it gets', () => {
   });
 
   it('sets five tiles three and two exactly where auto-fit would leave one alone under four', () => {
-    const track = Number(
-      /minmax\(min\(100%, ([\d.]+)rem\)/u.exec(
-        declarationsOf(withMedia(lab), '.prl-stage__ev').get('grid-template-columns') ?? '',
-      )?.[1],
-    );
-    const gap = space(
-      /var\(--prl-space-(\d+)\)/u.exec(
-        declarationsOf(withMedia(lab), '.prl-stage__ev').get('gap') ?? '',
-      )?.[1] ?? '',
-    );
-    const pad = space(
-      /var\(--prl-space-(\d+)\)/u.exec(
-        declarationsOf(withMedia(components), '.prl-panel').get('padding') ?? '',
-      )?.[1] ?? '',
-    );
-    // The panel's 1px border each side, in rem.
-    const chrome = 2 * pad + 2 / 16;
-    const fits = (columns: number): number => columns * track + (columns - 1) * gap + chrome;
     const band = conditionalBlocks(lab).filter((block) =>
-      block.body.includes('.prl-stage__ev:has(> :nth-child(5))'),
+      block.body.includes('.prl-stage__ev:has(> :nth-child(5)) {'),
     );
     assert.equal(band.length, 1, 'one block should even out five tiles');
     assert.equal(
@@ -136,6 +140,20 @@ describe('the reveal uses the width it gets', () => {
         'grid-template-columns',
       ),
       'repeat(3, minmax(0, 1fr))',
+    );
+  });
+
+  it('lets the fifth tile take the row where only two tracks fit, rather than half of it', () => {
+    const selector = '.prl-stage__ev:has(> :nth-child(5)) > :nth-child(5)';
+    const band = conditionalBlocks(lab).filter((block) => block.body.includes(selector));
+    assert.equal(band.length, 1, 'one block should widen a lone fifth tile');
+    assert.equal(
+      band[0]?.condition,
+      `@container prl-stage (${String(fits(2))}rem <= width < ${String(fits(3))}rem)`,
+    );
+    assert.equal(
+      declarationsOf(withMedia(lab, band[0]?.condition ?? ''), selector).get('grid-column'),
+      '1 / -1',
     );
   });
 
