@@ -89,29 +89,33 @@ export interface InFlowGeometry {
 }
 
 /**
- * Pixels to scroll by (positive is down the page). Each wish narrows the range of scrolls the ones
- * before it allowed, and one that cannot be met is given up. Of what is left, the smallest move wins.
+ * Pixels to scroll by (positive is down the page). Each wish narrows the range the ones before it left,
+ * and one that cannot be met is given up, except the air, which takes what fits. The smallest move wins.
  */
 export function inFlowFollowDelta(geometry: InFlowGeometry): number {
   const { centreTop, platesTop, tableTop, rowTop, rowBottom, columnBottom } = geometry;
   const { coverBottom, viewTop, viewBottom, air } = geometry;
-  const wishes: readonly (readonly [number, number])[] = [
+  const wishes: readonly (readonly [number, number, boolean?])[] = [
     [rowBottom - viewBottom, rowTop - viewTop],
     [Number.NEGATIVE_INFINITY, centreTop - viewTop],
     [Number.NEGATIVE_INFINITY, platesTop - coverBottom],
-    [rowBottom + air - viewBottom, Number.POSITIVE_INFINITY],
+    [rowBottom + air - viewBottom, Number.POSITIVE_INFINITY, true],
     // The column repeats the reader's own plate, which is on the felt above by now.
     [columnBottom === null ? Number.NEGATIVE_INFINITY : columnBottom - viewBottom, Number.POSITIVE_INFINITY],
     [Number.NEGATIVE_INFINITY, tableTop - viewTop],
   ];
   let low = Number.NEGATIVE_INFINITY;
   let high = Number.POSITIVE_INFINITY;
-  for (const [min, max] of wishes) {
-    if (Math.max(low, min) > Math.min(high, max)) continue;
+  for (const [min, max, partial] of wishes) {
+    if (Math.max(low, min) > Math.min(high, max)) {
+      if (partial === true && min > high) low = high;
+      continue;
+    }
     low = Math.max(low, min);
     high = Math.min(high, max);
   }
-  return Math.round(Math.min(Math.max(0, low), high));
+  // Toward zero, so a whole pixel never crosses the limit it was clamped to.
+  return Math.trunc(Math.min(Math.max(0, low), high));
 }
 
 /**

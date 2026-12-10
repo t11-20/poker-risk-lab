@@ -752,7 +752,7 @@ function stuckRowScroll(band: HTMLElement): number | null {
   // band moved the page 71px down and the next sized decision moved it back (360x780).
   const first = (sizer === null ? price : street) ?? bar;
   const rowBox = row.getBoundingClientRect();
-  // `display: none` at the widths where the HUD holds the cards: a zero box is "not drawn", not "at 0".
+  // `display: none` where the plate column holds the cards: a zero box is "not drawn", not "at 0".
   const glance = bar.querySelector<HTMLElement>('.prl-hand-glance');
   const hand = glance?.getBoundingClientRect();
   const drawn = hand !== undefined && hand.height > 0;

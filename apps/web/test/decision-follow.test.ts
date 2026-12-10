@@ -111,6 +111,14 @@ describe('a decision with the row in flow brings the table in above it', () => {
     for (const geometry of [DESKTOP, LAPTOP, TABLET]) assert.equal(inFlowFollowDelta(geometry), 0);
   });
 
+  it('keeps what air fits when all of it would cost the top seat', () => {
+    // A row 10px taller than measured at 1440x900 leaves 6px of the 16.
+    const taller = nearest({ ...DESKTOP, rowBottom: DESKTOP.rowBottom + 10 });
+    const after = scrolled(taller, inFlowFollowDelta(taller));
+    assert.ok(after.platesTop >= VIEW.coverBottom, `plates at ${String(after.platesTop)}`);
+    assert.ok(after.rowBottom < DESKTOP.viewBottom, `row ends at ${String(after.rowBottom)}`);
+  });
+
   it('keeps the buttons whole when nothing else fits', () => {
     const tall = { ...LAPTOP, centreTop: LAPTOP.rowTop - 900 };
     const after = scrolled(tall, inFlowFollowDelta(tall));

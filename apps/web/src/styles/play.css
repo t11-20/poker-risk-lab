@@ -451,8 +451,8 @@
 }
 
 /**
- * Hidden below 900px, where the stacked table already shows the viewer's plate above the band. There
- * the cards and board ride in `.prl-hand-glance` inside the bar instead.
+ * Shown only from 900px beside the controls (46rem of column, section 8.1). Elsewhere the stacked table
+ * shows the viewer's plate above the band, or the cards and board ride in `.prl-hand-glance` instead.
  */
 .prl-play__hud {
   display: none;
@@ -461,8 +461,8 @@
 }
 
 /**
- * `HandGlance` shows where the row sticks (a column under 46rem, section 3.1) and the HUD is hidden
- * (below 900px). So the band never draws the reader's cards twice, and that is decided before paint.
+ * `HandGlance` shows where the row sticks (a column under 46rem, section 3.1), where the HUD is hidden.
+ * So the band never draws the reader's cards twice, and that is decided before paint.
  */
 .prl-play .prl-hand-glance {
   display: none;
@@ -499,8 +499,8 @@
     display: flex;
   }
 
-  /* Two classes, to outrank section 8. Stacked above the bar, the plate pushed the pot and board off a
-     1024x768 view; the glance carries the same cards beside the pot, inside the bar. */
+  /* Two classes, to outrank section 8. Stacked over the bar, the plate pushed the pot and board off at
+     1024x768, where the glance keeps the same cards beside the pot. */
   .prl-play .prl-play__hud {
     display: none;
   }
@@ -935,16 +935,19 @@
     grid-column: 1 / -1;
   }
 
-  /* The felt's pot chip is in view above the band from here, and this row cost 50px of table. */
-  .prl-play .prl-action-bar__price {
-    display: none;
+  /* The felt's pot chip is in view above the band from here, and this row cost 50px of table. Under
+     800px tall the follow gives up the felt's pot (it needed 778px at 1280 wide), so the row stays. */
+  @media (min-height: 50em) {
+    .prl-play .prl-action-bar__price {
+      display: none;
+    }
   }
 
-  /* Where the plate is drawn, the street line heads its column rather than a row of the band, which
-     gave 1440x900 back the top seat. `contain` keeps the line from widening the plate's column. */
+  /* Where the plate is drawn, the street line heads its column, not a row of the band, which gave
+     1440x900 back the top seat. `contain` keeps the line from widening the plate's column. */
   @media (min-width: 56.25em) {
-    /* `1fr`, so a bar taller than the column grows the plate's row and not the gap under the line. */
-    .prl-play__decision:has(> .prl-play__hud) {
+    /* `1fr`, so a bar taller than the column grows the plate's row, not the gap under the line. */
+    .prl-play__decision:has(> .prl-play__hud):has(> .prl-play__street) {
       grid-template-rows: auto 1fr;
     }
 
@@ -955,11 +958,11 @@
       contain: inline-size;
     }
 
-    .prl-play__decision:has(> .prl-play__hud) > .prl-play__hud {
+    .prl-play__decision:has(> .prl-play__hud):has(> .prl-play__street) > .prl-play__hud {
       grid-area: 2 / 1;
     }
 
-    .prl-play__decision:has(> .prl-play__hud) > .prl-action-bar {
+    .prl-play__decision:has(> .prl-play__hud):has(> .prl-play__street) > .prl-action-bar {
       grid-row: 1 / span 2;
     }
   }
@@ -1324,8 +1327,8 @@
     border: 0;
   }
 
-  /* Overlay scrollbars stay hidden until a scroll, so a half-cut line was the rail's only sign that more
-     followed. Sticky inside the scroller, it fades the last 32px until the end, where it rests on padding. */
+  /* Overlay scrollbars stay hidden until a scroll, so a half-cut line was the only sign that more
+     followed. Sticky in the scroller, the fade covers the last 32px and at the end rests on padding. */
   .prl-play__coach:has(> .prl-play__coach-body > .prl-coach)::after {
     content: "";
     position: sticky;

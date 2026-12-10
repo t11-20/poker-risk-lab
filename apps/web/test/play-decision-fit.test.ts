@@ -25,7 +25,10 @@ const PLATE_COLUMN = '.prl-play__decision:has(> .prl-play__hud)';
 
 describe('the decision fits the window with the table above it', () => {
   it('drops the bar’s pot row where the felt’s pot is in view above it (61px at 1440x900)', () => {
-    assert.equal(value(atRuleBodies(play, WIDE), '.prl-play .prl-action-bar__price', 'display'), 'none');
+    const tall = atRuleBodies(atRuleBodies(play, WIDE), '@media (min-height: 50em)');
+    assert.equal(value(tall, '.prl-play .prl-action-bar__price', 'display'), 'none');
+    // Under 800px tall the follow gives up the felt's pot, so the bar's must stay.
+    assert.equal(value(atRuleBodies(play, WIDE), '.prl-play .prl-action-bar__price', 'display'), undefined);
     assert.equal(
       value(atRuleBodies(play, WIDE), '.prl-play__decision', 'padding-block-start'),
       'var(--prl-space-0)',
@@ -41,7 +44,11 @@ describe('the decision fits the window with the table above it', () => {
     const rail = atRuleBodies(atRuleBodies(play, WIDE), RAIL);
     assert.equal(value(rail, `${PLATE_COLUMN} > .prl-play__street`, 'grid-column'), '1');
     assert.equal(value(rail, `${PLATE_COLUMN} > .prl-play__street`, 'contain'), 'inline-size');
-    assert.equal(value(rail, `${PLATE_COLUMN} > .prl-action-bar`, 'grid-row'), '1 / span 2');
+    // Only with a line to head it: an empty first row left the plate a gap below the bar's top.
+    const headed = `${PLATE_COLUMN}:has(> .prl-play__street)`;
+    assert.equal(value(rail, `${headed} > .prl-action-bar`, 'grid-row'), '1 / span 2');
+    assert.equal(value(rail, `${headed} > .prl-play__hud`, 'grid-area'), '2 / 1');
+    assert.equal(value(rail, `${PLATE_COLUMN} > .prl-action-bar`, 'grid-row'), undefined);
   });
 
   it('closes the field’s row gap in a window under 960px tall', () => {
