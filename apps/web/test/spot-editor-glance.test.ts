@@ -109,7 +109,8 @@ describe('where the figures sit', () => {
     const rule = (selector: string): string =>
       new RegExp(`\\n${selector.replaceAll('.', '\\.')} \\{([^}]*)\\}`, 'u').exec(css)?.[1] ?? '';
     assert.match(rule('.prl-spot-editor__glance-figure'), /white-space: nowrap;/u);
-    assert.doesNotMatch(rule('.prl-spot-editor__glance-state'), /white-space: nowrap;/u);
+    // The state carries the reason it is out of date, so no rule may hold it to one line.
+    assert.doesNotMatch(css, /glance-state[^{]*\{[^}]*white-space: nowrap/u);
     assert.match(rule('.prl-spot-editor__glance-interval'), /white-space: normal;/u);
     assert.match(rule('.prl-spot-editor__glance-interval > span'), /white-space: nowrap;/u);
     assert.match(

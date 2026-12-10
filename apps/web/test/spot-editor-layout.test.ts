@@ -65,8 +65,13 @@ describe('spot editor field grids', () => {
     );
     const [, selectors = '', body = ''] = dimmed ?? [];
     assert.ok(dimmed, 'no dimming rule for the out-of-date analysis');
-    for (const part of ['value', 'unit', 'delta'])
+    for (const part of ['value', 'delta'])
       assert.match(selectors, new RegExp(`\\.prl-metric__${part}\\b`, 'u'));
+    // Every figure that reads as current: the tiles' values and the equity bar's percentages too.
+    assert.match(selectors, /\.prl-stat__value\b/u);
+    assert.match(selectors, /\.prl-equity-bar__value\b/u);
+    // The unit is already muted; secondary ink would make it darker, the opposite of dimming.
+    assert.doesNotMatch(selectors, /\.prl-metric__unit\b/u);
     assert.match(selectors, /\.prl-suggestion__action\b/u);
     assert.match(body, /color: var\(--prl-text-secondary\);/u);
   });

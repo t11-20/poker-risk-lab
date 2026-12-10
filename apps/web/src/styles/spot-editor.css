@@ -299,8 +299,9 @@
 .prl-spot-editor__result[data-state="idle"]
   :is(
     .prl-metric__value,
-    .prl-metric__unit,
     .prl-metric__delta,
+    .prl-stat__value,
+    .prl-equity-bar__value,
     .prl-suggestion__action,
     .prl-suggestion__confidence
   ) {
