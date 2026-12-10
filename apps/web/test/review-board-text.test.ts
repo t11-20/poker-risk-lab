@@ -74,7 +74,7 @@ it('links to the bundled sample replay from the empty history during an outage',
       markup(await HistoryPage({ searchParams: Promise.resolve({ state: 'empty' }) })),
     ),
   );
-  assert.match(html, /<div class="prl-empty">/u);
+  assert.match(html, /<div class="prl-empty"><h2>No finished hands yet<\/h2><p>You have not finished/u);
   assert.doesNotMatch(html, /<table/u);
   assert.equal(sampleLinkHref(html), sampleReplayHref);
 });
@@ -90,7 +90,7 @@ it('offers playable links and no sample rows when the live history API returns s
         markup(await HistoryPage({ searchParams: Promise.resolve({}) })),
       ),
   );
-  assert.match(html, /<div class="prl-empty">/u);
+  assert.match(html, /<div class="prl-empty"><h2>This browser has no hand history yet<\/h2><p>/u);
   assert.match(html, /This browser is not signed in, so it has no hand history to show/u);
   assert.doesNotMatch(html, /You have not finished a hand yet/u);
   assert.match(html, /href="\/play">Sit at a table</u);

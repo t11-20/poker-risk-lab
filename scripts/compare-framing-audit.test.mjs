@@ -69,7 +69,7 @@ class Node {
 const item = (text) => new Node('li', { cls: ['prl-legend-disclaimers__item'], text });
 
 /** A rendered compare page: `wrapped` puts each column on its own row, and the CSS shows what it should. */
-function comparePage({ count = 3, wrapped = false, dataCount = count, summaryAttrs = {} } = {}) {
+function comparePage({ count = 3, wrapped = false, dataCount = count, summaryAttrs = {}, locals = [] } = {}) {
   const compare = new Node('section', { cls: ['prl-legend-compare'] });
   compare.dataset.count = String(dataCount);
   const target = new Node('ul', { id: 'what-these-profiles-are' }).add(item(UNIVERSAL));
@@ -80,8 +80,11 @@ function comparePage({ count = 3, wrapped = false, dataCount = count, summaryAtt
     const pointer = new Node('div', { cls: ['prl-legend-disclaimers--pointer'], shown: wrapped });
     grid.add(
       new Node('article', { cls: ['prl-legend-column'], top: wrapped ? index * 400 : 0 }).add(
-        full.add(item(UNIVERSAL), item(LOCAL)),
-        pointer.add(new Node('a', { attrs: { href: '#what-these-profiles-are' } }), item(LOCAL)),
+        full.add(item(UNIVERSAL), ...(locals[index] ?? [LOCAL]).map(item)),
+        pointer.add(
+          new Node('a', { attrs: { href: '#what-these-profiles-are' } }),
+          ...(locals[index] ?? [LOCAL]).map(item),
+        ),
       ),
     );
   }
@@ -180,6 +183,21 @@ describe('compareFramingState', () => {
     page.grid.children[1].children[0].shown = true;
     page.grid.children[1].children[0].children[0].shown = false;
     assert.deepEqual(stateOf(page).problems, ['column 2 must use its pointer while wrapped']);
+  });
+
+  // A non-course profile has no disclaimer of its own, and a column may carry two.
+  it('passes a wrapped column with no disclaimer of its own beside one with two', () => {
+    const page = comparePage({ wrapped: true, locals: [[], [LOCAL, 'A second local note.']] });
+    assert.deepEqual(stateOf(page).problems, []);
+  });
+
+  it('reports a wrapped pointer that keeps one of its column’s two disclaimers', () => {
+    const page = comparePage({ wrapped: true, locals: [[], [LOCAL, 'A second local note.']] });
+    page.grid.children[1].children[1].children.pop();
+    assert.deepEqual(stateOf(page).problems, [
+      'column 2 lacks visible framing',
+      'column 2 must use its pointer while wrapped',
+    ]);
   });
 
   const brokenPointer = {

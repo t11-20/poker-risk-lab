@@ -109,7 +109,7 @@ describe('the profile page counts the frequencies its own table shows', () => {
   it('says as many as the table has rows with an interval', async () => {
     const html = await renderProfile(json(200, STATS));
     assert.equal(readSeenCopy(html).split('the table above').length - 1, 2);
-    const tables = [...html.matchAll(/<table class="prl-legend-table">([\s\S]*?)<\/table>/gu)].map(
+    const tables = [...html.matchAll(/<table class="prl-legend-table[^"]*">([\s\S]*?)<\/table>/gu)].map(
       (match) => match[1] ?? '',
     );
     const simulated = tables.find((table) => table.includes('Hands entered voluntarily'));
@@ -128,7 +128,7 @@ describe('the profile page counts the frequencies its own table shows', () => {
   it('does not refer to a measurements table in either empty-state paragraph during a stats outage', async () => {
     const html = await renderProfile(outage());
     assert.match(html, /The measurement service is not reachable/u);
-    assert.doesNotMatch(html, /<table class="prl-legend-table">/u);
+    assert.doesNotMatch(html, /<table class="prl-legend-table[ "]/u);
     const box = readSeenCopy(html);
     assert.ok(!box.includes('the table above'), 'empty-state copy refers to the missing measurements table');
     assert.match(box, /measurement against a fixed reference opponent/u);

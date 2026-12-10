@@ -86,6 +86,14 @@ describe('the age check’s first paint', () => {
     assert.equal(value(legal, '.prl-gate__link--aside', 'padding-inline'), 'var(--prl-space-0)');
     assert.equal(value(legal, '.prl-gate__link', 'padding-inline'), 'var(--prl-space-5)');
   });
+
+  it('sets the aside apart from "Carry on" by a column gap only (REGRESSION)', () => {
+    // The row's 8px gap left the unpadded link 9px from the pill, reading as part of it.
+    const row = '.prl-btn-row:has(> .prl-gate__link--aside)';
+    assert.equal(value(legal, row, 'column-gap'), 'var(--prl-space-7)');
+    assert.equal(value(legal, row, 'gap'), undefined, 'a row gap would move a wrapped aside down');
+    assert.equal(value(legal, '.prl-gate__link--aside', 'margin-inline-start'), undefined);
+  });
 });
 
 describe('the replay column below the table', () => {

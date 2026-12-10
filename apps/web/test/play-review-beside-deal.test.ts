@@ -73,7 +73,7 @@ it('puts the settled board and pot before the next action in the narrow-column g
   assert.match(context, /Pot paid out.*>200<\/strong>/u);
   assert.match(context, />Board<\/figcaption>/u);
   assert.match(context, />You<\/figcaption>/u);
-  assert.match(context, />Opponent<\/figcaption>/u);
+  assert.match(context, />Opponent — won<\/figcaption>/u);
   assert.equal(context.match(/prl-card--highlighted/gu)?.length, 5);
 });
 

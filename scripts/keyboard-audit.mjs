@@ -2707,6 +2707,18 @@ function portFromOrigin(origin) {
   return port === '' ? '3000' : port;
 }
 
+/** The first two flags naming one port. Each started server takes its port on every interface. */
+export function clashingPorts(owned) {
+  const seen = new Map();
+  for (const [flag, origin] of owned) {
+    const port = portFromOrigin(origin);
+    const earlier = seen.get(port);
+    if (earlier !== undefined) return { first: earlier, second: flag, port };
+    seen.set(port, flag);
+  }
+  return null;
+}
+
 export function wrappedSelectVerdict(snapshot, { value, name }) {
   if (snapshot.missing) return `no select on the page, which shows "${snapshot.heading ?? '(no h1)'}"`;
   if (snapshot.value !== value || !snapshot.selected) {
@@ -2955,14 +2967,31 @@ async function main() {
     if (CDP_PORT !== null && !/^\d{1,5}$/u.test(CDP_PORT)) {
       throw new Error('--cdp-port must name a local Chrome debugging port');
     }
+    // A sweep of nothing is not a pass, and it is refused before any server starts.
+    const routes = selectedRoutes(ROUTES, ROUTE_LIST);
+    if (routes.length === 0) {
+      throw new Error(
+        ROUTE_LIST === null
+          ? 'the route list is empty, so this run would audit no page at all'
+          : `--routes ${ROUTE_LIST} matched nothing in the audit route list`,
+      );
+    }
+    const offlineNeeded = needsOfflineWeb(routes, requestedJourney);
     if (START) {
-      const offlineNeeded = needsOfflineWeb(selectedRoutes(ROUTES, ROUTE_LIST), requestedJourney);
       const owned = [
-        WEB_ORIGIN,
-        ...(WITH_API ? [API_ORIGIN] : []),
-        ...(offlineNeeded ? [OFFLINE_WEB_ORIGIN] : []),
+        ['--web', WEB_ORIGIN],
+        ...(WITH_API ? [['--api', API_ORIGIN]] : []),
+        ...(offlineNeeded ? [['--offline-web', OFFLINE_WEB_ORIGIN]] : []),
       ];
-      for (const url of owned) {
+      // Each port is free before anything starts, so only this catches two servers sent to one port.
+      const clash = clashingPorts(owned);
+      if (clash !== null) {
+        throw new Error(
+          `${clash.first} and ${clash.second} both name port ${clash.port}, and --start starts a server on ` +
+            'each. Pass a different port for one of them.',
+        );
+      }
+      for (const [, url] of owned) {
         await refuseOccupiedPort(
           url,
           '--start drives a server this run started, so it will not score one it did not. Stop it, pass ' +
@@ -3043,16 +3072,7 @@ async function main() {
       );
     }
 
-    // A sweep of nothing is not a pass.
-    const routes = selectedRoutes(ROUTES, ROUTE_LIST);
-    if (routes.length === 0) {
-      throw new Error(
-        ROUTE_LIST === null
-          ? 'the route list is empty, so this run would audit no page at all'
-          : `--routes ${ROUTE_LIST} matched nothing in the audit route list`,
-      );
-    }
-    if (needsOfflineWeb(routes, requestedJourney)) {
+    if (offlineNeeded) {
       await startOfflineWeb(servers);
     }
 

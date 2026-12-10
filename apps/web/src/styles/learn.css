@@ -71,6 +71,11 @@
   margin-block-start: var(--prl-space-5);
 }
 
+/* The figures' gap spaces them. A note's paragraph margin added 16px under two of three figures. */
+.prl-learn-page__figures .prl-metric__note {
+  margin-block-end: var(--prl-space-0);
+}
+
 /* Flex, not the shared auto-fit grid, so an odd figure fills its row instead of half of it. */
 @media (width < 62.5em) {
   .prl-learn-page__figures {
@@ -663,15 +668,16 @@
 }
 
 /**
- * The 44px target comes from padding, so a wrapping heading keeps one hit area. The start border is
- * transparent at rest, so nothing shifts when it becomes current. `align-items: start`, because a
- * shared baseline pulled the 13px index off the first line of a wrapped 15px label.
+ * The 44px target comes from padding, and the start border is transparent at rest so nothing shifts
+ * when it becomes current. `align-items: start` keeps the 13px index on a wrapped label's first line,
+ * and `align-content` centres a one-line label, which sat 6px from the top and 20px from the bottom.
  */
 .prl-learn-contents__link {
   display: grid;
   gap: var(--prl-space-4);
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
+  align-content: center;
   min-height: var(--prl-target-min);
   padding: var(--prl-space-3) var(--prl-space-4);
   border-inline-start: var(--prl-space-1) solid transparent;

@@ -76,6 +76,14 @@ describe('the decision controls inside the Lab panel', () => {
     }
   });
 
+  it('starts the Pot and Your cards labels on one line beside each other', () => {
+    const side = under(lab, '@container prl-stage (min-width: 72rem)');
+    for (const selector of ['.prl-stage .prl-action-bar__price', '.prl-stage .prl-hand-glance']) {
+      // Centred, the shorter Pot block sat 14px below the Your cards label at 1280 and 1440.
+      assert.equal(declarationsOf(side, selector).get('align-self'), 'flex-start', selector);
+    }
+  });
+
   it('keeps the chosen action in view beside the felt once committed, and only then', () => {
     const selector = '.prl-stage__spot > :has(.prl-stage__chosen)';
     const side = declarationsOf(under(lab, '@container prl-stage (min-width: 72rem)'), selector);
@@ -126,6 +134,11 @@ describe('the reveal uses the width it gets', () => {
     const tiles = declarationsOf(withMedia(lab), '.prl-stage__ev');
     assert.equal(tiles.get('grid-template-columns'), 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))');
     assert.equal(declarationsOf(withMedia(lab), '.prl-stage__ev-row').get('align-content'), 'start');
+  });
+
+  it('keeps each fold-assumption tile’s value under its name when the row stretches the tile', () => {
+    // Stretched beside two-line Fold and Call tiles at 1440, a one-line value sat 12px lower than theirs.
+    assert.equal(declarationsOf(withMedia(lab), '.prl-fold-input__row').get('align-content'), 'start');
   });
 
   it('sets five tiles three and two exactly where auto-fit would leave one alone under four', () => {

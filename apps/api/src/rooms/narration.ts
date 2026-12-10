@@ -6,7 +6,7 @@
  * matches the same table to say "You fold".
  */
 
-import { ALL_THEY_HAD, NARRATED_VERBS, NOBODY_MATCHED, unmatchedPartOf } from '@prl/contracts';
+import { ALL_THEY_HAD, NARRATED_VERBS, NOBODY_MATCHED, potsWon, settledAwards } from '@prl/contracts';
 import type {
   ForcedBet,
   HandResult,
@@ -77,7 +77,11 @@ export function showdownSentence(showdown: SeatShowdown, nameOf: NameOf): string
 }
 
 /** `potCount` decides whether pot 0 is "the pot" or "the main pot": a main pot implies a side one. */
-export function awardSentence(award: PotAward, potCount: number, nameOf: NameOf): string {
+export function awardSentence(
+  award: Pick<PotAward, 'potIndex' | 'seat' | 'amount' | 'wasSplit'>,
+  potCount: number,
+  nameOf: NameOf,
+): string {
   const pot =
     potCount <= 1 ? 'the pot' : award.potIndex === 0 ? 'the main pot' : `side pot ${award.potIndex}`;
   return `${nameOf(award.seat)} ${NARRATED_VERBS.win.third} ${amount(award.amount)} from ${pot}${award.wasSplit ? ', split' : ''}.`;
@@ -88,18 +92,15 @@ export function awardSentence(award: PotAward, potCount: number, nameOf: NameOf)
  * not a pot either, so it does not turn "the pot" into "the main pot".
  */
 export function awardSentences(result: Pick<HandResult, 'pots' | 'awards'>, nameOf: NameOf): string[] {
-  const unmatched = new Map(result.pots.map((pot) => [pot.index, unmatchedPartOf(pot, result.pots)]));
-  const potCount = result.pots.filter((pot) => pot.amount > (unmatched.get(pot.index) ?? 0)).length;
+  const potCount = potsWon(result).length;
   const sentences: string[] = [];
-  for (const award of result.awards) {
-    const back = Math.min(award.amount, unmatched.get(award.potIndex) ?? 0);
-    if (back > 0) {
+  for (const award of settledAwards(result)) {
+    if (award.returned > 0) {
       sentences.push(
-        `${nameOf(award.seat)} ${NARRATED_VERBS.getBack.third} ${amount(back)} ${NOBODY_MATCHED}.`,
+        `${nameOf(award.seat)} ${NARRATED_VERBS.getBack.third} ${amount(award.returned)} ${NOBODY_MATCHED}.`,
       );
     }
-    if (award.amount > back)
-      sentences.push(awardSentence({ ...award, amount: award.amount - back }, potCount, nameOf));
+    if (award.won > 0) sentences.push(awardSentence({ ...award, amount: award.won }, potCount, nameOf));
   }
   return sentences;
 }

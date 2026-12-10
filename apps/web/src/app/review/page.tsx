@@ -279,6 +279,7 @@ export default async function ReviewIndexPage({
 
       {hands.length === 0 ? (
         <div className="prl-empty">
+          <h2>{source === 'signedOut' ? 'This browser has no hand history yet' : 'No finished hands yet'}</h2>
           {source === 'signedOut' ? (
             <p>
               This browser is not signed in, so it has no hand history to show. Sitting at a table starts a

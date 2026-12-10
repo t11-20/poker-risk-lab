@@ -216,7 +216,13 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   gap: var(--prl-space-4);
 }
 
+/**
+ * The title gives way to the controls, which wrap under it together when it would fall below 9rem, about
+ * a word a line. No measure cap, which left Show steps adrift mid-row at 1440.
+ */
 .prl-tour__title {
+  flex: 1 1 9rem;
+  max-inline-size: none;
   margin: 0;
   font-size: var(--prl-type-body);
   font-weight: var(--prl-weight-semibold);
@@ -315,9 +321,26 @@ body:has(.prl-tour):not(:has(.prl-play)) {
   line-height: var(--prl-leading-snug);
 }
 
-/** The short first-visit head. A 44px target, the same floor as the other controls. */
+/**
+ * One item, so Skip never wraps alone under Show steps: at 360 that kept the dock 121px, not 101px.
+ * It may still shrink and wrap inside itself, at 300% text, where the pair is wider than a phone.
+ */
+.prl-tour__controls {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--prl-space-4);
+  margin-inline-start: auto;
+}
+
+.prl-tour__close {
+  flex: none;
+}
+
+/** In the first-visit head beside Skip. A 44px target, the same floor as the other controls. */
 .prl-tour__reveal {
-  align-self: start;
+  flex: none;
   min-height: var(--prl-target-min);
   padding: 0;
   border: 0;

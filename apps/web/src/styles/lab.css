@@ -310,10 +310,11 @@
     inset-block-start: calc(var(--prl-sticky-header-h) + var(--prl-space-6));
   }
 
+  /* Both are label-first, so Pot and Your cards share a top line. */
   .prl-stage .prl-action-bar__price,
   .prl-stage .prl-hand-glance {
     flex: 0 1 auto;
-    align-self: center;
+    align-self: flex-start;
   }
 }
 
@@ -736,9 +737,11 @@
   list-style: none;
 }
 
+/* A tile stretched to a taller neighbour keeps its value under its name, with the spare height below. */
 .prl-fold-input__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--prl-space-2);
   padding: var(--prl-space-5);
   border: 1px solid var(--prl-line-subtle);

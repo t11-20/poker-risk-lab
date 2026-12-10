@@ -448,7 +448,8 @@
  */
 .prl-btn:disabled,
 .prl-btn[aria-disabled="true"] {
-  border-color: var(--prl-line-subtle);
+  /* `--prl-line`, because at `--prl-line-subtle` (1.18:1 dark) the edge stopped drawing a button's shape. */
+  border-color: var(--prl-line);
   background-color: transparent;
   color: var(--prl-text-disabled);
   cursor: not-allowed;
@@ -751,18 +752,20 @@
   line-height: var(--prl-leading-snug);
 }
 
+.prl-badge {
+  white-space: nowrap;
+}
+
 /*
- * At 360px with 200% text nowrap chips set page widths (the hand-review demo 564px, 448px once they wrap).
- * Half the one-line height keeps a one-line chip a capsule; a pill radius on three lines cut the glyphs.
+ * At 200% text, nowrap chips made the hand-review demo 564px wide in a 360px viewport (448px with
+ * wrapping), and a table-header badge overflowed its 374px column by 4px in a 390px viewport.
+ * Half the one-line height preserves the capsule without cutting glyphs when the text wraps.
  */
-.prl-chip {
+.prl-chip,
+.prl-table__meta > .prl-badge {
   max-inline-size: 100%;
   border-radius: calc(var(--prl-space-7) / 2);
   white-space: normal;
-}
-
-.prl-badge {
-  white-space: nowrap;
 }
 
 .prl-chip--accent,
@@ -3986,6 +3989,26 @@ td.prl-candidates__ev,
   .prl-action-btn--primary:hover:not(:disabled),
   .prl-action-btn--primary:active:not(:disabled) {
     border-color: Highlight;
+  }
+
+  /* With the fill gone, a primary that only shares its siblings' 1px edge stops leading its row. */
+  .prl-btn--primary:not(:disabled, [aria-disabled="true"]) {
+    border-width: 2px;
+  }
+
+  /* base.css inks every anchor LinkText, louder than a primary's ButtonText. The state forms out-rank
+     the (0,3,0) secondary hover rule, whose colour is forced back to LinkText on an anchor. */
+  a.prl-btn:not([aria-disabled="true"]),
+  a.prl-btn:not([aria-disabled="true"]):hover,
+  a.prl-btn:not([aria-disabled="true"]):active {
+    color: ButtonText;
+  }
+
+  /* The platform greys only a native `:disabled` button, so one that keeps focus would look enabled. */
+  .prl-btn:disabled,
+  .prl-btn[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
   }
 
   /* The fill plate and busy bar are decoration here. The border does the work. */
