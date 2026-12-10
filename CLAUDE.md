@@ -77,6 +77,13 @@ Six more cells paint 99,999 and 999,999 units at 100%, 200% and 300% text. They 
 and whether the glyphs fit inside a pill no narrower than its contents across the compact header's
 wrap decisions. A seventh paints 9,999 units at 300% text on 300 and 310px, where only the toggle
 rule stacks a short balance.
+Two checks measure a state rather than glyphs. On `/lab`, giving a card an attempt status must not
+move its title, question, chips or bottom edge out of line with the other cards in its row, or from
+where they were when it is alone in its row, at 100% and 200% text (390, 834 and 1440px), and
+"Attempted" must stay on one line at 300% on 320 to 390px. On `/legends/compare`, the
+shared disclaimer must sit in the summary exactly when the styles' columns wrap, each column pointing
+to it, and in each column's own list when they fit one row: one to five styles at 100% and 200% text
+from 360 to 2560px, plus both sides of the width where they wrap.
 Unless `--widths`, `--themes` or `--text-scale` names another matrix, the text sweep repeats at
 200% text, light, at 768, 1024 and 1440: with em breakpoints those are the 384, 512 and 720px
 layouts with doubled text. Those windows still hold content up to 768px wide, so the same pass also
@@ -95,11 +102,11 @@ with none of `--routes`, `--widths`, `--themes` or `--text-scale` is held to cov
 which the summary prints. A narrowed run is held to floors scaled to its size, never zero.
 
 `ROUTES` (`scripts/text-layout-audit.mjs`) is the representative glyph-sweep list, not every page:
-`/legends/compare`, `/record`, `/legends/hand-review` and the lessons and scenarios beyond the few it
-names are measured only by the 300% width pass. The gate starts no API. With `--start` and no
-`--routes` it points the web server at an unreachable API, so a local API cannot replace the bundled
-fixtures with other pages. To check API-backed content, pass `--routes` and point `--base-url` at a web
-server connected to the API. `design:contrast` has its own route list.
+`/record`, `/legends/hand-review` and the lessons and scenarios beyond the few it names are measured
+only by the 300% width pass, and `/legends/compare` by that pass and its framing check. The gate starts
+no API. With `--start` and no `--routes` it points the web server at an unreachable API, so a local API
+cannot replace the bundled fixtures with other pages. To check API-backed content, pass `--routes` and
+point `--base-url` at a web server connected to the API. `design:contrast` has its own route list.
 With `--start` (how `verify` runs it) the layout audit also measures
 `/age-check` with the gate on — the question, the refusal and a misread setting — on two more servers,
 3466 and 3468. A run without `--start` measures those servers only when `PRL_LAYOUT_AGE_GATE_ORIGIN`
@@ -116,11 +123,13 @@ at a screenshot. The first probe written for it missed it too, because it compar
 **bounding boxes**: when a track collapses the boxes do not overlap, the *text* overflows the box.
 If you write a layout check, measure the glyphs.
 
-Its negative controls run on every invocation that includes their route: stylesheets injected into
-real pages, one of them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be
-caught. The full matrix has 12 header cells and 26 negative controls, including balance glyphs
-crossing the pill border and clearance shorter than a sticky balance header. A detector that stops
-working fails the gate instead of going quiet.
+Its negative controls run on every invocation that includes their route: stylesheets injected into real
+pages, one of them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be caught. The
+full matrix has 12 header cells and 30 negative controls, including balance glyphs crossing the pill
+border, clearance shorter than a sticky balance header, a Lab status that pushes its card's title down
+and a compare summary hidden while the columns wrap. `--controls-only` runs them all, and like any run
+without a gated server it skips `age-gate-overlap`. A detector that stops working fails the gate instead
+of going quiet.
 
 `pnpm run test:keyboard` is the newest, and it is the only one that was added without writing a
 check. It already drove **real keys through Chrome's own input pipeline** — `Input.dispatchKeyEvent`,
