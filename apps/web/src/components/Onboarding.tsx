@@ -7,18 +7,10 @@
  * renders nothing. A one-off shift on a first visit beats a flash on every return visit.
  */
 
-import { Button, Callout, formatIndex, UNITS_EXPLANATION, useFocusOnChange } from '@prl/ui';
-import Link from 'next/link';
+import { Button, formatIndex, UNITS_EXPLANATION, useFocusOnChange } from '@prl/ui';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 
 const DISMISSED_KEY = 'prl.learn.onboarding.dismissed';
-
-export interface OnboardingProps {
-  /** `null` when every lesson is already marked read. */
-  readonly startHref: string | null;
-  readonly startTitle: string | null;
-  readonly startPosition: number | null;
-}
 
 interface Step {
   readonly title: string;
@@ -50,8 +42,7 @@ const STEPS: readonly Step[] = [
   },
 ];
 
-export function Onboarding(props: OnboardingProps): ReactElement | null {
-  const { startHref, startTitle, startPosition } = props;
+export function Onboarding(): ReactElement | null {
   const [visible, setVisible] = useState(false);
   const [step, setStep] = useState(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -113,17 +104,6 @@ export function Onboarding(props: OnboardingProps): ReactElement | null {
           {paragraph}
         </p>
       ))}
-
-      {isLast && startHref !== null ? (
-        <Callout tone="note" title="Suggested first lesson">
-          <Link className="prl-learn-onboarding__start" href={startHref}>
-            <span className="prl-index" aria-hidden="true">
-              {startPosition === null ? '' : formatIndex(startPosition)}
-            </span>
-            {startTitle ?? 'Start at the top of the curriculum'}
-          </Link>
-        </Callout>
-      ) : null}
 
       <div className="prl-btn-row prl-learn-onboarding__actions">
         <Button variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
