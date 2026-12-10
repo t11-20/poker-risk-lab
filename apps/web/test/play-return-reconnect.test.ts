@@ -231,7 +231,7 @@ describe('the page that does the reconnecting', () => {
     );
     assert.match(
       effect,
-      /if \(loaded\.kind === 'waiting'\) \{\s*setWaitingTable\(true\);\s*return;/u,
+      /const remembered = rememberedRoom\(\);\s*const controller = new AbortController\(\);[\s\S]*?const loaded = await tableOnPageLoad\(remembered, controller\.signal, legendMatch\);\s*if \(controller\.signal\.aborted \|\| loaded === null\) return;\s*if \(loaded\.kind === 'waiting'\) \{\s*setWaitingTable\(true\);\s*return;/u,
       'a fresh tab no longer says the reader’s table is waiting',
     );
     assert.match(

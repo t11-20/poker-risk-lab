@@ -405,8 +405,8 @@ describe('when the decision is not the reader’s, the table is watched', () => 
   });
 
   /**
-   * A reader at the end of a hand with the band in view and the board above it. 1366x768 shows the board
-   * and the band together; at 1280x720 the pot-to-row span needed 778px, so the board comes first.
+   * A reader at the end of a hand with the band in view and the board above it, in geometry built from the
+   * review's windows, not measured: 1366x768, and 1280x720 where play.css measured a 778px pot-to-row span.
    */
   it('keeps the band on screen when the window shows the board with it, and the board when it cannot', () => {
     const fits: WatchGeometry = {
@@ -426,6 +426,7 @@ describe('when the decision is not the reader’s, the table is watched', () => 
     assert.ok(700 - -78 > 720 - 72, 'the board and the band fit together: not the case');
     assert.equal(watchDelta(short), -78 - 72, 'the board is not first at 1280x720');
 
+    let fitted = 0;
     for (let centreTop = -300; centreTop <= 300; centreTop += 25) {
       for (let bandBottom = 400; bandBottom <= 768; bandBottom += 23) {
         const at = {
@@ -435,11 +436,13 @@ describe('when the decision is not the reader’s, the table is watched', () => 
           showdown: { top: centreTop, centreTop },
         };
         if (bandBottom - centreTop > at.viewBottom - at.viewTop) continue;
+        fitted += 1;
         const moved = watchDelta(at);
         const where = `board at ${centreTop - moved}, band ends at ${bandBottom - moved}`;
         assert.ok(centreTop - moved >= at.viewTop && bandBottom - moved <= at.viewBottom, where);
       }
     }
+    assert.ok(fitted > 100, `only ${String(fitted)} geometries fit`);
   });
 
   it('brings a new hand’s band up even for a reader who scrolled away', () => {
