@@ -52,6 +52,41 @@ const keyedOnIntent = (source: string): boolean => {
   );
 };
 
+/**
+ * Pressing Deal is an act, and a hand's first frame can already be the reader's turn. The card's Deal
+ * pressed from the top left the buttons off screen at 834 and 1440 while the anchor was the last fold's.
+ */
+const anchorsEachHand = (source: string): boolean => {
+  const hook = /function useFollowTheTable\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
+  const reset =
+    /useEffect\(\(\) => \{\s*if \(handId === null \|\| handId === anchoredHand\.current\) return;\s*anchoredHand\.current = handId;\s*anchor\.current = window\.scrollY;\s*\}, \[handId\]\);/u.exec(
+      hook,
+    );
+  const turn = hook.indexOf('const away = readerScrolledAway(');
+  return reset !== null && turn > reset.index;
+};
+
+describe('a new hand starts the reader afresh', () => {
+  it('re-anchors on the hand id before the turn effect reads the anchor', () => {
+    assert.ok(anchorsEachHand(live()), 'a hand whose first frame is the reader’s turn keeps the old anchor');
+  });
+
+  it('NEGATIVE CONTROL: the reset inside the watch, which a turn skips, fails the predicate', () => {
+    const old = `function useFollowTheTable(live: LiveTableModel, band: Band): void {
+  useEffect(() => {
+    if (turnEdge === '') return;
+    const away = readerScrolledAway({ anchor: anchor.current });
+  }, [turnEdge]);
+  useEffect(() => {
+    if (watchEdge === null) return;
+    if (dealt) anchor.current = window.scrollY;
+  }, [watchEdge]);
+}
+`;
+    assert.equal(anchorsEachHand(old), false);
+  });
+});
+
 describe('the live table keys its decision follow on that', () => {
   it('skips the scroll for a reader who scrolled away, and anchors on each act', () => {
     assert.ok(keyedOnIntent(live()), 'useFollowTheTable scrolls on every turn edge again');

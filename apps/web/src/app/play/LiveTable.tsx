@@ -841,8 +841,8 @@ function scrollFollowing(anchor: RefObject<number | null>, by: number, reduced: 
 
 /**
  * The connection card pushes the first decision below the fold, and following the bottom of the band
- * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`.
- * `acted` marks where the reader was when they last acted (see `readerScrolledAway`).
+ * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`, and
+ * `acted` marks where the reader last acted (`readerScrolledAway`).
  */
 function useFollowTheTable(
   live: LiveTableModel,
@@ -860,6 +860,16 @@ function useFollowTheTable(
   /** The hand edge at the reader's last sized decision, while the band keeps that decision's height. */
   const held = useRef<string | null>(null);
   const anchor = useRef<number | null>(null);
+  const handId = view?.handId ?? null;
+  const anchoredHand = useRef<string | null>(null);
+
+  // A new hand starts the reader afresh, whoever dealt it. Before the turn's effect, because a hand's
+  // first frame can already be the reader's turn, and the watch below does not run on one.
+  useEffect(() => {
+    if (handId === null || handId === anchoredHand.current) return;
+    anchoredHand.current = handId;
+    anchor.current = window.scrollY;
+  }, [handId]);
 
   // Standing up clears the hand edge, and the watch below runs only on one, so the hold ends here.
   useEffect(() => {
@@ -899,8 +909,6 @@ function useFollowTheTable(
     const hand = watchEdge.slice(0, watchEdge.lastIndexOf(':'));
     const dealt = hand !== watchedHand.current;
     watchedHand.current = hand;
-    // A new hand starts the reader afresh, whoever dealt it.
-    if (dealt) anchor.current = window.scrollY;
     const element = band.current;
     if (element === null) return;
     // Released before measuring, so the end of the hand brings Deal in from an unheld band.

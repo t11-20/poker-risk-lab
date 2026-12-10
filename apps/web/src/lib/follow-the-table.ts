@@ -2,16 +2,17 @@
  * How far to scroll so a reader can reach the bet sizer on a narrow column. Below 46rem the action row
  * sticks to the viewport bottom, and following it by its nearest edge paints it over the sizer, so a
  * tap on a preset hits a button (390x844).
- * The kept region runs from the street line to the row's in-flow bottom. When it does not fit, the
- * street line goes first, then the row's place in flow, so it sticks over the sizer's readout. The price
- * and `HandGlance` (cards and board) stay while the sizer's controls clear the stuck row, because a bet
- * must not be sized without seeing the price and the cards. A call or fold has no sizer, so the last of
- * the price and the glance stands in for it. Pure, so `node --test` drives it with measured rectangles.
+ * The kept region runs from the street line, where drawn, to the row's in-flow bottom. When it does not
+ * fit, the street line goes first, then the row's place in flow, so it sticks over the sizer's readout.
+ * The price and `HandGlance` (cards and board) stay while the sizer's controls clear the stuck row,
+ * because a bet must not be sized without seeing the price and the cards. A call or fold has no sizer,
+ * so the last of the price and the glance stands in for it. Pure, so `node --test` drives it with
+ * measured rectangles.
  */
 
 /** Viewport coordinates, as `getBoundingClientRect` gives them. */
 export interface SizerGeometry {
-  /** The top of the first thing in the band worth keeping: the street line (at a call or fold the price). */
+  /** The first thing in the band worth keeping: the street line, else (at a call or fold too) the price. */
   readonly regionTop: number;
   /** The top of the price row (pot and price to continue), or null where it is not drawn. */
   readonly priceTop: number | null;
