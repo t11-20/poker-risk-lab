@@ -1,7 +1,7 @@
 /**
  * A new decision pulled the page back down while the reader was scrolling up to look at the table
  * (390x844: 1171 to 582 under the wheel, then 582 to 1227 against it). The follow now keeps out of the
- * way of a reader who has scrolled well up since they last acted. Positions are measured scrollY values.
+ * way of a reader who has scrolled away since they last acted. Positions are measured scrollY values.
  */
 
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { anchorAfterFollow, readerScrolledAway } from '../src/lib/follow-the-table.ts';
+import { anchorAfterFollow, readerScrolledAway, watchDelta } from '../src/lib/follow-the-table.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const live = (): string => readFileSync(join(SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
@@ -26,7 +26,24 @@ describe('whether the reader has scrolled away from the band since they last act
   it('says no for a reader who stayed put or only nudged the page', () => {
     assert.equal(readerScrolledAway({ ...PHONE, anchor: 1283, scrollY: 1283 }), false);
     assert.equal(readerScrolledAway({ ...PHONE, anchor: 1283, scrollY: 1203 }), false);
-    assert.equal(readerScrolledAway({ ...PHONE, anchor: 1283, scrollY: 1700 }), false);
+    assert.equal(readerScrolledAway({ ...PHONE, anchor: 1283, scrollY: 1363 }), false);
+  });
+
+  it('leaves the page in place at hand end after the reader scrolls above or below the band', () => {
+    const complete = {
+      bandTop: 240,
+      bandBottom: 630,
+      tableBottom: 50,
+      viewTop: 90,
+      viewBottom: 780,
+      edge: 'complete',
+    } as const;
+    assert.equal(watchDelta(complete), -150);
+    for (const scrollY of [866, 1700]) {
+      const readerAway = readerScrolledAway({ ...PHONE, anchor: 1283, scrollY });
+      assert.equal(readerAway, true, String(scrollY));
+      assert.equal(watchDelta({ ...complete, readerAway }), 0);
+    }
   });
 
   it('says no before the reader has acted at all, so the first decision is still followed', () => {

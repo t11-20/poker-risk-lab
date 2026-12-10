@@ -14,6 +14,16 @@ const STYLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'style
 const css = readFileSync(join(STYLES, 'play.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
 
 const NARROW_COLUMN = '@container prl-play-column (width < 46rem)';
+const WIDE_COLUMN = '@container prl-play-column (min-width: 46rem)';
+
+it('shows revealed hands in the band on short wide tables', () => {
+  const wide = atRuleBodies(css, WIDE_COLUMN);
+  const short = atRuleBodies(wide, '@media (height < 50em)');
+  const shownHands = '.prl-play__showdown:has(> .prl-card-row:not(.prl-play__showdown-board))';
+  assert.equal(value(short, shownHands, 'display'), 'flex');
+  assert.equal(value(short, '.prl-play__showdown-board', 'display'), 'none');
+  assert.equal(value(css, '.prl-play__showdown', 'display'), 'none');
+});
 
 it('puts the reading ahead of the figures at every play width (834 led with Equity and Price)', () => {
   const widths = {

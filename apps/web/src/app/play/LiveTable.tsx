@@ -29,6 +29,7 @@ import {
   anchorAfterFollow,
   inFlowFollowDelta,
   readerScrolledAway,
+  showdownKeep,
   sizerFollowDelta,
   type WatchGeometry,
   watchDelta,
@@ -751,19 +752,18 @@ function inFlowRowScroll(band: HTMLElement): number {
 }
 
 function showdownGeometry(band: HTMLElement): WatchGeometry['showdown'] {
-  const glance = band.querySelector('.prl-play__showdown')?.getBoundingClientRect();
-  if (glance !== undefined && glance.height > 0) return { top: glance.top, centreTop: glance.top };
-  const field = band.parentElement?.querySelector('.prl-table__field');
-  const centre = field?.querySelector('.prl-table__centre');
-  if (field === undefined || field === null || centre == null) return undefined;
-  const centreTop = centre.getBoundingClientRect().top;
-  const revealed = field.querySelectorAll(
-    '.prl-table__opponents .prl-seat__cards .prl-card:not(.prl-card--face-down)',
+  const glance = band.querySelector('.prl-play__showdown');
+  const box = glance?.getBoundingClientRect();
+  const centre = band.parentElement?.querySelector('.prl-table__field .prl-table__centre');
+  const revealed = band.parentElement?.querySelectorAll(
+    '.prl-table__field .prl-table__opponents .prl-seat__cards .prl-card:not(.prl-card--face-down)',
   );
-  return {
-    centreTop,
-    top: Math.min(centreTop, ...Array.from(revealed, (card) => card.getBoundingClientRect().top)),
-  };
+  return showdownKeep({
+    glanceTop: box !== undefined && box.height > 0 ? box.top : null,
+    glanceHasBoard: (glance?.querySelector('.prl-play__showdown-pot')?.getClientRects().length ?? 0) > 0,
+    centreTop: centre == null ? null : centre.getBoundingClientRect().top,
+    revealedTops: Array.from(revealed ?? [], (card) => card.getBoundingClientRect().top),
+  });
 }
 
 function watchScroll(band: HTMLElement, edge: WatchGeometry['edge'], readerAway: boolean): number {

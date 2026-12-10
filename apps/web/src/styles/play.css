@@ -471,6 +471,15 @@
 
 .prl-play__showdown {
   display: none;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--prl-space-3) var(--prl-space-5);
+  min-inline-size: 0;
+}
+
+.prl-play__showdown > .prl-card-row {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 
 .prl-play__showdown-pot {
@@ -515,15 +524,6 @@
 
   .prl-play__showdown {
     display: flex;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    gap: var(--prl-space-3) var(--prl-space-5);
-    min-inline-size: 0;
-  }
-
-  .prl-play__showdown > .prl-card-row {
-    max-inline-size: 100%;
-    overflow-wrap: anywhere;
   }
 
   /* Two classes, to outrank section 8. Stacked over the bar, the plate pushed the pot and board off at
@@ -991,6 +991,18 @@
      800px tall the follow gives up the felt's pot (it needed 778px at 1280 wide), so the row stays. */
   @media (min-height: 50em) {
     .prl-play .prl-action-bar__price {
+      display: none;
+    }
+  }
+
+  /* The hand-end follow can leave the top seats under the header while the board is still in view. */
+  @media (height < 50em) {
+    .prl-play__showdown:has(> .prl-card-row:not(.prl-play__showdown-board)) {
+      display: flex;
+    }
+
+    .prl-play__showdown-pot,
+    .prl-play__showdown-board {
       display: none;
     }
   }
