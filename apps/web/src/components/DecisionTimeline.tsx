@@ -109,21 +109,45 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
     const timeline = timelineRef.current;
     if (button === undefined || timeline === null) return;
     const style = getComputedStyle(timeline);
+    // review.css caps only the side rail, so focus can follow the actual layout at the reader's text size.
     const besideTable = style.maxBlockSize !== 'none';
-
-    if (focusIndex.current === activeIndex) {
-      focusIndex.current = null;
-      button.focus({ preventScroll: besideTable });
+    const moveFocus = focusIndex.current === activeIndex;
+    if (moveFocus) focusIndex.current = null;
+    if (!besideTable) {
+      if (moveFocus) button.focus();
+      return;
     }
-    if (!besideTable) return;
 
-    // Keep arrows inside the rail so moving focus never scrolls the table away.
     const padding = Number.parseFloat(style.scrollPaddingBlockStart);
     const top = timeline.getBoundingClientRect().top + timeline.clientTop + padding;
     const bottom = top + timeline.clientHeight - 2 * padding;
     const marker = button.getBoundingClientRect();
     if (marker.top < top) timeline.scrollTop += marker.top - top;
     else if (marker.bottom > bottom) timeline.scrollTop += marker.bottom - bottom;
+
+    if (!moveFocus) return;
+    // On tablets the sticky transport can cover part of the rail, even below the header.
+    const root = document.documentElement;
+    const scrollPadding = Number.parseFloat(getComputedStyle(root).scrollPaddingBlockStart) || 0;
+    const focused = button.getBoundingClientRect();
+    const transport = timeline
+      .closest('.prl-replay')
+      ?.querySelector('.prl-replay__transport')
+      ?.getBoundingClientRect();
+    const transportOverlaps =
+      transport !== undefined &&
+      transport.top <= scrollPadding &&
+      transport.left < focused.right &&
+      transport.right > focused.left;
+    const viewportTop = transportOverlaps
+      ? Math.max(scrollPadding, transport.bottom + padding)
+      : scrollPadding;
+    if (focused.top < viewportTop) {
+      window.scrollBy({ top: focused.top - viewportTop, behavior: 'instant' });
+    } else if (focused.bottom > root.clientHeight) {
+      window.scrollBy({ top: focused.bottom - root.clientHeight, behavior: 'instant' });
+    }
+    button.focus({ preventScroll: true });
   }, [activeIndex]);
 
   const register = (index: number, node: HTMLButtonElement | null): void => {

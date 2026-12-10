@@ -110,13 +110,6 @@ describe('the components use them', () => {
     );
   });
 
-  it('limits explicit timeline scrolling to the rail', () => {
-    // Scrolling the page on each arrow can hide the table under the site header.
-    assert.doesNotMatch(timeline, /scrollIntoView|window\.scroll/u);
-    assert.match(timeline, /button\.focus\(\{ preventScroll: besideTable \}\)/u);
-    assert.match(timeline, /timeline\.scrollTop/u);
-  });
-
   it('DecisionTimeline renders the actor beside the action (REGRESSION)', () => {
     assert.match(replay, /actor: markerActor\(step, replay\.seatNames\)/u);
     assert.match(timeline, /<span className="prl-timeline__actor" aria-hidden="true">\s*\{marker\.actor\}/u);

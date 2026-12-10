@@ -1568,15 +1568,31 @@ async function auditCoachPeekOcclusion(page) {
 
 async function auditReplayTimeline(page) {
   const route = '/review/hand-0042';
-  const marker = '.prl-timeline__marker[aria-current="step"]';
+  const markers = '.prl-timeline__marker';
+  const marker = `${markers}[aria-current="step"]`;
   const active = () =>
     page.evaluate(`(() => {
       const selected = document.querySelector('${marker}');
       const box = selected?.getBoundingClientRect();
+      const rail = document.querySelector('.prl-timeline');
+      const railTop = rail.getBoundingClientRect().top + rail.clientTop;
+      const railBottom = railTop + rail.clientHeight;
+      const headerBottom = document.querySelector('.prl-shell__header').getBoundingClientRect().bottom;
+      const uncovered = box !== undefined && [0.1, 0.5, 0.9].every((fraction) => {
+        const hit = document.elementFromPoint(box.x + box.width * fraction, box.y + box.height / 2);
+        return selected.contains(hit);
+      });
       return {
         selected: selected?.textContent,
+        step: [...rail.querySelectorAll('${markers}')].indexOf(selected) + 1,
         focused: selected !== null && document.activeElement === selected,
-        inView: box !== undefined && box.top >= 0 && box.bottom <= innerHeight,
+        focusName: document.activeElement.matches('button') ? document.activeElement.textContent.trim() : '',
+        inView: box !== undefined && box.top >= headerBottom - 1 && box.bottom <= innerHeight + 1,
+        inRail: box !== undefined && box.top >= railTop - 1 && box.bottom <= railBottom + 1,
+        uncovered,
+        headerBottom: Math.round(headerBottom),
+        railTop: Math.round(railTop),
+        railBottom: Math.round(railBottom),
         scroll: scrollY,
         top: Math.round(box?.top ?? -1),
         bottom: Math.round(box?.bottom ?? -1),
@@ -1588,6 +1604,135 @@ async function auditReplayTimeline(page) {
       selected.scrollIntoView({ block: 'center', behavior: 'instant' });
       selected.focus({ preventScroll: true });
     })()`);
+  const openWide = async (width, height) => {
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await page.goto(`${WEB_ORIGIN}${route}`);
+    await page.evaluate("document.documentElement.style.scrollBehavior = 'auto'");
+  };
+  const focusMarker = () => page.evaluate(`document.querySelector('${marker}').focus()`);
+  const stepPosition = (view) => `step ${view.step} at y=${view.top}–${view.bottom}`;
+
+  const checkTransport = async (width, height) => {
+    await openWide(width, height);
+    const controls = '.prl-replay__transport .prl-replay__step-button';
+    const stops = await page.evaluate(`[...document.querySelectorAll('${markers}')]
+      .map((button, i) => button.matches('[data-viewer="true"], [data-terminal="true"]') ? i + 1 : 0)
+      .filter(Boolean)`);
+    const failures = [];
+    const pressControl = async (name, expectedStep, expectedFocus, scrollTolerance = 0) => {
+      const before = await active();
+      await page.press('Enter');
+      const after = await active();
+      if (
+        before.step === after.step ||
+        after.step !== expectedStep ||
+        !after.inRail ||
+        Math.abs(after.scroll - before.scroll) > scrollTolerance ||
+        !after.focusName.endsWith(expectedFocus)
+      ) {
+        failures.push(
+          `${name} → ${stepPosition(after)} (expected step ${expectedStep}, rail y=${after.railTop}–` +
+            `${after.railBottom}, scrollY ${before.scroll} → ${after.scroll}, focus "${after.focusName}")`,
+        );
+      }
+    };
+    const focusControl = (index) =>
+      page.evaluate(`document.querySelectorAll('${controls}')[${index}].focus()`);
+    const first = stops[0];
+    const last = stops.at(-1);
+    if (stops.length < 3 || (await active()).step !== first) {
+      throw new Error('The sample hand must open at the first of several transport stops');
+    }
+    await focusControl(1);
+    for (const step of stops.slice(1)) {
+      await pressControl('Next decision', step, step === last ? 'Previous decision' : 'Next decision');
+    }
+    await focusControl(0);
+    for (const step of stops.slice(0, -1).reverse()) {
+      await pressControl('Previous decision', step, step === first ? 'Next decision' : 'Previous decision');
+    }
+
+    await focusMarker();
+    for (let step = first; step < last - 3; step += 1) await page.press('ArrowRight');
+    const beforeJump = await active();
+    const nextOwn = stops.find((step) => step > beforeJump.step && step !== last);
+    const jump = 'Next of your decisions';
+    const hasJump = await page.evaluate(`(() => {
+      const button = [...document.querySelectorAll('.prl-replay button')]
+        .find((button) => button.textContent.trim() === '${jump}');
+      button?.focus();
+      document.querySelector('.prl-timeline').scrollTop = 0;
+      return document.activeElement === button;
+    })()`);
+    // Replacing the bot panel rescues focus to the transport and can shift Chrome's scroll anchor by 3px.
+    if (hasJump && nextOwn !== undefined) await pressControl(jump, nextOwn, 'Next decision', 4);
+    else failures.push(`step ${beforeJump.step} has no forward jump to a reader decision`);
+
+    const label = `${route} at ${width}x${height}: the timeline follows Previous, Next and the jump button`;
+    if (failures.length === 0) ok(label);
+    else bad(label, failures.join('; '));
+  };
+
+  const checkScrolledArrows = async (width, height, entry) => {
+    await openWide(width, height);
+    const label = `${route} at ${width}x${height}: arrow focus clears the sticky bars after ${entry}`;
+    if (entry === 'Tab away and back') {
+      await focusMarker();
+      for (let i = 0; i < 6; i += 1) await page.press('ArrowRight');
+      await page.press('Tab');
+      await page.press('Tab', { shift: true });
+    } else {
+      const target = await page.evaluate(`(() => {
+        window.scrollTo(0, 450);
+        const header = document.querySelector('.prl-shell__header').getBoundingClientRect();
+        const rail = document.querySelector('.prl-timeline').getBoundingClientRect();
+        const top = Math.max(header.bottom, rail.top);
+        const bottom = Math.min(innerHeight, rail.bottom);
+        for (const button of document.querySelectorAll('${markers}')) {
+          const box = button.getBoundingClientRect();
+          if (box.top < top || box.bottom > bottom) continue;
+          const x = box.left + box.width / 2;
+          const y = box.top + box.height / 2;
+          if (button.contains(document.elementFromPoint(x, y))) return { x, y };
+        }
+        return null;
+      })()`);
+      if (target === null) {
+        bad(label, 'no visible timeline marker to click after scrolling');
+        return;
+      }
+      const click = { ...target, button: 'left', clickCount: 1 };
+      await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...click });
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...click });
+    }
+    await page.evaluate(settledPaintSource(width));
+    const start = await active();
+    if (!start.focused || !start.inView || !start.uncovered || start.step < 2 || start.scroll <= 0) {
+      bad(
+        label,
+        `the sequence did not reach a visible focused marker in a scrolled window (y=${start.scroll})`,
+      );
+      return;
+    }
+    const obscured = [];
+    for (let step = start.step - 1; step > 0; step -= 1) {
+      await page.press('ArrowUp');
+      const after = await active();
+      if (after.step !== step || !after.focused || !after.inView || !after.inRail || !after.uncovered) {
+        const hit = after.uncovered ? '' : '; marker obscured';
+        obscured.push(
+          `${stepPosition(after)} (expected ${step}, header ends at ${after.headerBottom}${hit})`,
+        );
+      }
+    }
+    if (obscured.length === 0) ok(label, `all ${start.step - 1} steps visible from scrollY ${start.scroll}`);
+    else bad(label, obscured.join('; '));
+  };
 
   try {
     await page.send('Emulation.setDeviceMetricsOverride', {
@@ -1657,13 +1802,7 @@ async function auditReplayTimeline(page) {
       [1280, 720],
       [834, 1112],
     ]) {
-      await page.send('Emulation.setDeviceMetricsOverride', {
-        width,
-        height,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
-      await page.goto(`${WEB_ORIGIN}${route}`);
+      await openWide(width, height);
       const workspace = () =>
         page.evaluate(`(() => {
           const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect();
@@ -1682,7 +1821,7 @@ async function auditReplayTimeline(page) {
           };
         })()`);
       const opening = await workspace();
-      await page.evaluate(`document.querySelector('${marker}').focus()`);
+      await focusMarker();
       await page.press('Home');
       const start = await active();
       const broken = [];
@@ -1703,7 +1842,12 @@ async function auditReplayTimeline(page) {
       const layout = `${route} at ${width}x${height}: table and timeline in view on all ${count} steps`;
       if (broken.length === 0) ok(layout);
       else bad(layout, broken.join(', '));
+      await checkTransport(width, height);
     }
+    await checkScrolledArrows(1280, 720, 'Tab away and back');
+    await withReducedMotion(page, () => checkScrolledArrows(1024, 768, 'Tab away and back'));
+    await checkScrolledArrows(1440, 900, 'scroll and click');
+    await checkScrolledArrows(834, 1112, 'scroll and click');
   } finally {
     await page.send('Emulation.clearDeviceMetricsOverride');
   }
@@ -2442,7 +2586,7 @@ export function selectedRoutes(routes, filter) {
 
 /**
  * The settle rule waits out every animation, and a decorative turn ring drains for up to 30 s. The
- * journeys run without it, because the live table plays differently under reduced motion.
+ * live-table journey keeps the default motion setting because it plays differently under reduced motion.
  */
 export async function withReducedMotion(page, run) {
   await page.send('Emulation.setEmulatedMedia', {

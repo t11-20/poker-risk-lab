@@ -957,6 +957,7 @@ span.prl-review-table__cell-label {
 
   .prl-replay > .prl-timeline {
     grid-area: span 2 / 2;
+    /* DecisionTimeline uses this cap to keep focus inside the side rail when it fits on screen. */
     max-block-size: min(38rem, calc(100svh - var(--prl-sticky-header-h) - 12rem));
     margin: 0;
     padding: var(--prl-space-5);
