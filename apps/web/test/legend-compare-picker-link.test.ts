@@ -121,7 +121,7 @@ describe('the style columns', () => {
     );
     const column = '.prl-legend-columns > .prl-legend-column';
     assert.equal(ruleValue(css, column, 'grid-template-rows'), 'subgrid');
-    assert.equal(ruleValue(css, `${column} > .prl-legend-disclaimers`, 'align-self'), 'end');
+    assert.equal(ruleValue(css, `${column} > .prl-legend-column__framing`, 'align-self'), 'end');
     const span = Number(/^span (\d+)$/u.exec(ruleValue(css, column, 'grid-row') ?? '')?.[1]);
 
     const entries = COMPARE_FIXTURE.entries.map((entry, index) => ({

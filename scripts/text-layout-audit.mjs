@@ -34,6 +34,7 @@ import { LAB_SCENARIOS } from '../apps/web/src/fixtures/scenarios.ts';
 import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
 import { PROTOCOL_VERSION } from '../packages/contracts/src/api-types.ts';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
+import { auditCompareFraming, COMPARE_ROUTE } from './compare-framing-audit.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { nextPaintFrame, PAINT_SAMPLE, waitForSettledPaint } from './page-settle.mjs';
 
@@ -3295,6 +3296,7 @@ async function main() {
   const failures = [];
   const findings = [];
   const controlResults = [];
+  let compareMeasurements = 0;
   let headerCells = { checked: 0, skipped: 0, sessionRequests: 0 };
   const suppressed = {};
   const servers = [];
@@ -3378,6 +3380,18 @@ async function main() {
         } else {
           console.log(yellow('  skip Lab attempt status layout: this run does not measure /lab'));
         }
+        if (
+          options.routes === null ||
+          options.routes.some((route) => route.split('?')[0] === COMPARE_ROUTE)
+        ) {
+          compareMeasurements = await auditCompareFraming(
+            page,
+            `${options.baseUrl}${COMPARE_ROUTE}`,
+            failures,
+          );
+        } else {
+          console.log(yellow(`  skip Legends framing: this run does not measure ${COMPARE_ROUTE}`));
+        }
         if (passes.some((pass) => pass.routes.some((route) => COACH_FIXTURES.includes(route)))) {
           await checkCoachCorners(page, options.baseUrl, failures);
         } else {
@@ -3415,6 +3429,7 @@ async function main() {
   }
 
   console.log(bold('\nSummary'));
+  if (compareMeasurements > 0) console.log(`  Legends framing     ${compareMeasurements} measurements`);
   const skippedGate = ageGateSkipLine(options);
   if (skippedGate !== null) console.log(`  ${skippedGate}`);
   const skippedSideways = sidewaysSkipLine(options);
