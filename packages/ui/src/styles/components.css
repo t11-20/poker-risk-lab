@@ -1161,8 +1161,8 @@ p.prl-seat__status {
   /* Only the mask's alpha matters. `transparent` punches out the middle. */
   mask-image: radial-gradient(
     farthest-side,
-    transparent calc(100% - var(--prl-space-2)),
-    currentcolor calc(100% - var(--prl-space-2))
+    transparent calc(100% - var(--prl-turn-stroke, var(--prl-space-2))),
+    currentcolor calc(100% - var(--prl-turn-stroke, var(--prl-space-2)))
   );
   animation: prl-turn-drain var(--prl-turn-duration, var(--prl-dur-count)) linear forwards;
   /* After the shorthand, which would otherwise reset the delay to zero. */
@@ -2447,8 +2447,10 @@ p.prl-seat__status {
   gap: var(--prl-space-4);
 }
 
+/** A 4px stroke left a 24px hole that "59s", 21.2px by 14px, crowded. The stroke follows the ring's size. */
 .prl-hand-glance__now .prl-turn-timer {
   --prl-turn-size: var(--prl-space-9);
+  --prl-turn-stroke: var(--prl-space-1);
 }
 
 .prl-hand-glance__latest {

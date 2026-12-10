@@ -23,7 +23,8 @@ const { TableStage } = await importPage<{
 }>('../src/components/TableStage.tsx');
 
 const REVIEW = '/review/hand-7';
-const reviewButton = `<a class="prl-btn prl-btn--secondary prl-btn--md" href="${REVIEW}">Review this hand</a>`;
+const reviewButton =
+  `<a class="prl-btn prl-btn--secondary prl-btn--md" href="${REVIEW}">` + 'Review this hand</a>';
 const idleAction = (html: string): string =>
   /<div class="prl-action-bar__idle-action">([\s\S]*?)<\/div><\/div>/u.exec(html)?.[1] ?? '';
 const card = (html: string): string =>

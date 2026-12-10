@@ -1,4 +1,4 @@
-/** The card's facts read "Your seat  seat 1"; the label already names the seat, so the value is the number. */
+/** The card's facts read "Your seat  seat 1". The label names the seat, so the value is its number. */
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';

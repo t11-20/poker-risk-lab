@@ -58,7 +58,7 @@ describe('the live table keys its decision follow on that', () => {
   });
 
   it('NEGATIVE CONTROL: the follow before, which scrolled on every turn edge, fails the predicate', () => {
-    const old = `function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement | null>): void {
+    const old = `function useFollowTheTable(live: LiveTableModel, band: Band): void {
   useEffect(() => {
     if (turnEdge === '') return;
     const element = band.current;
