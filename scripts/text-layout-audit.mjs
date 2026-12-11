@@ -63,6 +63,7 @@ const ROUTES = [
   '/learn/glossary',
   '/play',
   '/play?state=undealt',
+  '/play?state=enrolment-refused',
   '/play?state=undealt-reader',
   '/play?state=seated-out',
   '/play?state=decision',
@@ -137,6 +138,7 @@ const LARGE_TEXT_PHONE_ROUTES = [
   '/learn/glossary',
   '/play',
   '/play?state=undealt',
+  '/play?state=enrolment-refused',
   '/play?state=undealt-reader',
   '/play?state=seated-out',
   '/play?state=decision',
@@ -390,6 +392,16 @@ const CONTROLS = [
       '.prl-play .prl-coach__section .prl-stat__pair { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; } ' +
       '.prl-play .prl-coach__section .prl-stat__value { justify-content: flex-start; text-align: start; } ' +
       `${NARROW_COACH}`,
+  },
+  {
+    id: 'enrolment-refusal-clipped',
+    route: '/play?state=enrolment-refused',
+    width: 360,
+    expect: 'clipped',
+    what: 'the enrolment refusal message clipped when wrapping is disabled',
+    css:
+      '.prl-play__enrolment-refusal .prl-callout__body { overflow: hidden; } ' +
+      '.prl-play__enrolment-refusal .prl-callout__body > p { white-space: nowrap; }',
   },
   {
     id: 'negative-margin',

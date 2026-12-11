@@ -127,9 +127,10 @@ If you write a layout check, measure the glyphs.
 
 Its negative controls run on every invocation that includes their route: stylesheets injected into real
 pages, one of them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be caught. The
-full matrix has 12 header cells and 30 negative controls, including balance glyphs crossing the pill
-border, clearance shorter than a sticky balance header, a Lab status that pushes its card's title down
-and a compare summary hidden while the columns wrap. `--controls-only` runs them all; like any run without
+full matrix has 12 header cells and 31 negative controls, including a clipped enrolment refusal,
+balance glyphs crossing the pill border, clearance shorter than a sticky balance header, a Lab status
+that pushes its card's title down and a compare summary hidden while the columns wrap.
+`--controls-only` runs them all; like any run without
 `--start` or a gated origin, it skips `age-gate-overlap`. A detector that stops working fails the gate instead
 of going quiet.
 

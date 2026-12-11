@@ -1,12 +1,11 @@
 /**
  * `/play`. Owns the page's single `h1`, and `@prl/ui` emits `h2` and below. The live table is
- * `LiveTable.tsx`. `?state=loading|error|complete|decision` renders a typed fixture so the audits can
- * crawl hard-to-reach states, and only an explicit valid value reaches it. A fixture says so at the
- * top of the page, never in a collapsed disclosure.
+ * `LiveTable.tsx`. A valid `?state=` value gives the audits a fixture for a hard-to-reach state.
+ * A fixture says so at the top of the page, never in a collapsed disclosure.
  */
 
-import type { LegendDifficulty, LegendDifficultyDto } from '@prl/contracts';
-import type { TableRoster } from '@prl/ui';
+import { ERROR_MESSAGES, type LegendDifficulty, type LegendDifficultyDto } from '@prl/contracts';
+import { Panel, type TableRoster } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
@@ -44,6 +43,7 @@ import {
 } from '@/lib/legend-links.ts';
 import { legendMatchCopy } from '@/lib/legend-match-copy.ts';
 import { findProfile, loadLegendProfiles } from '@/lib/legends-data.ts';
+import { EnrolmentRefusal } from './EnrolmentRefusal.tsx';
 import { LiveTable } from './LiveTable.tsx';
 import '@/styles/play.css';
 import { SuitMark } from '@/components/SuitMark.tsx';
@@ -63,6 +63,7 @@ const STATE_LEDE: Readonly<Record<TableStateName, string>> = {
   decision: 'A fixed flop decision priced by the Coach: equity, pot odds, and expected value.',
   loading: 'Waiting for the table. The blocks below match the size of the content that replaces them.',
   error: 'The table is unreachable. Nothing was staked and nothing was sent.',
+  'enrolment-refused': 'An open table after an account without an active enrolment tried to take a seat.',
   undealt: 'An open table with no hand in progress: the felt is present, with the next step stated.',
   'undealt-reader': 'An open table with the reader seated at chair 4 before the next hand.',
   'seated-out': 'A hand in progress with the reader seated at chair 4 but not dealt in.',
@@ -81,6 +82,7 @@ const LIVE_LEDE =
 
 const FIXTURE_ROSTERS: Partial<Record<TableStateName, TableRoster>> = {
   undealt: UNDEALT_ROSTER,
+  'enrolment-refused': UNDEALT_ROSTER,
   'undealt-reader': UNDEALT_READER_ROSTER,
   'seated-out': SEATED_OUT_ROSTER,
 };
@@ -89,6 +91,7 @@ const FIXTURE_ANNOUNCEMENTS: Record<TableStateName, string> = {
   decision: FLOP_DECISION_ANNOUNCEMENT,
   loading: '',
   error: '',
+  'enrolment-refused': UNDEALT_READER_ANNOUNCEMENT,
   complete: COMPLETED_HAND_ANNOUNCEMENT,
   undealt: UNDEALT_READER_ANNOUNCEMENT,
   'undealt-reader': UNDEALT_READER_ANNOUNCEMENT,
@@ -110,7 +113,7 @@ function stagePropsFor(state: TableStateName): {
 } {
   if (state === 'loading') return { status: 'loading', view: null, report: null };
   if (state === 'error') return { status: 'error', view: null, report: null };
-  if (state === 'undealt' || state === 'undealt-reader') {
+  if (state === 'undealt' || state === 'undealt-reader' || state === 'enrolment-refused') {
     return { status: 'undealt', view: null, report: null };
   }
   if (state === 'complete') {
@@ -202,6 +205,12 @@ function FixturePage({ state }: { readonly state: TableStateName }): ReactElemen
           <Link href="/play">/play</Link>.
         </p>
       </div>
+
+      {state === 'enrolment-refused' ? (
+        <Panel className="prl-play__connection prl-play__connection--live" title="This table" tone="inset">
+          <EnrolmentRefusal message={ERROR_MESSAGES.enrolment_required} />
+        </Panel>
+      ) : null}
 
       <TableStage
         {...stageShape}
@@ -306,9 +315,9 @@ export default async function PlayPage({ searchParams }: PlayPageProps): Promise
             <summary className="prl-disclose__summary">Fixture renderings, for design and audit</summary>
             <div className="prl-disclose__body">
               <p>
-                Four states this screen has to handle, rendered from a typed fixture so they can be reviewed
-                without waiting for a live table to reach them. They are not what this page is showing, and no
-                link below opens a socket.
+                States this screen has to handle, rendered from typed fixtures so they can be reviewed without
+                waiting for a live table to reach them. They are not what this page is showing, and no link
+                below opens a socket.
               </p>
               <FixtureLinks current={null} />
             </div>

@@ -17,6 +17,8 @@ import {
   checkCardRowNames,
   checkHiddenCards,
   checkLiveRegions,
+  expectedLiveRegionsFor,
+  JOURNEYS,
 } from './ax-tree-audit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -281,6 +283,18 @@ describe('NEGATIVE CONTROL — live regions', () => {
     assert.ok(
       hit !== undefined,
       `a page with no polite region must be reported: ${JSON.stringify(findings)}`,
+    );
+  });
+
+  it('fires when the enrolment refusal renders no assertive region', () => {
+    const route = JOURNEYS.flatMap(({ routes }) => routes).find(
+      ({ path }) => path === '/play?state=enrolment-refused',
+    );
+    assert.ok(route, 'the enrolment refusal route is missing from the AX journeys');
+    const { findings } = checkLiveRegions(wellFormedTree(), expectedLiveRegionsFor(route));
+    assert.ok(
+      findings.some((finding) => finding.check === 'live-region-missing'),
+      `a refusal page with only a polite region must be reported: ${JSON.stringify(findings)}`,
     );
   });
 
