@@ -158,17 +158,21 @@ interface OutsBucketProps {
    * does not improve two pair.
    */
   readonly areOuts: boolean;
+  /** On the turn the card counted is the river, so nothing comes after it to take the pot back. */
+  readonly street: string;
 }
 
 /** Rule 4. The card faces are in the collapsible breakdown. The count is what a decision needs. */
-function OutsBucket({ kind, count, areOuts }: OutsBucketProps): ReactElement {
+function OutsBucket({ kind, count, areOuts, street }: OutsBucketProps): ReactElement {
   const meaning = areOuts
     ? kind === 'clean'
       ? 'These win the pot against the range assumed below if they arrive.'
       : 'These improve your hand but can still lose — the same card can complete a better hand for an opponent.'
     : kind === 'clean'
       ? 'These keep you in front of the range assumed below, with almost nothing left to go wrong.'
-      : 'These leave you in front but not safe — the card still to come can take the pot back.';
+      : street === 'turn'
+        ? 'These leave you in front but not safe — on each, a hand in the range assumed below beats or ties you.'
+        : 'These leave you in front but not safe — the card still to come can take the pot back.';
   return (
     <div className={cx('prl-outs__bucket', `prl-outs__bucket--${kind}`)}>
       <div className="prl-outs__bucket-head">
@@ -250,8 +254,8 @@ function OutsSection({ outs, equity, street, opponents }: OutsSectionProps): Rea
       <h3 className="prl-coach__section-heading">{heading}</h3>
       {none === null ? null : <p className="prl-coach__prose">{none.lead}</p>}
       <div className="prl-outs__buckets">
-        <OutsBucket kind="clean" count={outs.clean} areOuts={areOuts} />
-        <OutsBucket kind="dirty" count={outs.dirty} areOuts={areOuts} />
+        <OutsBucket kind="clean" count={outs.clean} areOuts={areOuts} street={street} />
+        <OutsBucket kind="dirty" count={outs.dirty} areOuts={areOuts} street={street} />
       </div>
       <Disclose summary={areOuts ? 'Which cards, and why' : 'Why there is no outs count'}>
         {areOuts ? (

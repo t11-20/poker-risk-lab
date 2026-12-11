@@ -428,11 +428,18 @@ function buildRuleOfThumb(outs: OutsResult, cardsToCome: 1 | 2): NonNullable<Equ
     errorPoints: accuracy.errorPoints,
     note:
       `${accuracy.estimate.explanation} ${accuracy.verdict} ` +
-      `The comparison is against the exact chance of one of those ${outs.cleanCount} clean cards ` +
+      `The comparison is against the exact chance of ${outs.cleanCount === 1 ? 'that one clean card' : `one of those ${outs.cleanCount} clean cards`} ` +
       `arriving (${exact.derivation}), not against your equity: hitting and winning are different ` +
-      `questions, and ${outs.dirtyCount === 0 ? 'the dirty-out count is zero here only because every out is clean' : `the ${outs.dirtyCount} dirty outs are exactly the gap between them`}. ` +
+      `questions, and ${gapNote(outs.dirtyCount)}. ` +
       'The shortcut is an approximation and this is its error, stated rather than hidden.',
   };
+}
+
+function gapNote(dirty: number): string {
+  if (dirty === 0) return 'the dirty-out count is zero here only because every out is clean';
+  return dirty === 1
+    ? 'the one dirty out is exactly the gap between them'
+    : `the ${dirty} dirty outs are exactly the gap between them`;
 }
 
 /**
@@ -1602,6 +1609,37 @@ function seatsBehindNotes(
 }
 
 /**
+ * "N of your M outs" is false when `refusal` is set, because there are no outs (see `outs.ts`). On the
+ * turn the card counted is the river, so a dirty one is beaten or tied on it rather than by a later card.
+ */
+function dirtyOutsCaveat(outs: OutsResult, street: Street): string {
+  const dirty = outs.dirtyCount;
+  const one = dirty === 1;
+  if (outs.refusal === null) {
+    if (outs.cleanCount === 0) {
+      if (one) {
+        return 'Your one out is dirty — it improves you without making you safe, so counting it would overstate your chances.';
+      }
+      const all = dirty === 2 ? 'Both your outs are' : `All ${dirty} of your outs are`;
+      return `${all} dirty — they improve you without making you safe, so counting ${dirty === 2 ? 'them' : 'all of them'} would overstate your chances.`;
+    }
+    return `${dirty} of your ${outs.totalOuts} outs ${one ? 'is' : 'are'} dirty — ${one ? 'it improves' : 'they improve'} you without making you safe, so counting ${outs.totalOuts === 2 ? 'both' : 'all of them'} would overstate your chances.`;
+  }
+  const cards =
+    outs.cleanCount > 0
+      ? `${dirty} of the ${outs.cleanCount + dirty} cards that keep you in front ${one ? 'leaves' : 'leave'}`
+      : one
+        ? 'The one card that keeps you in front leaves'
+        : `${dirty === 2 ? 'Both' : `All ${dirty}`} cards that keep you in front leave`;
+  const notOuts = one ? 'it is not an out' : 'they are not outs';
+  const why =
+    street === 'turn'
+      ? `${one ? 'on it' : 'on each of them'} a hand the opponent can hold beats or ties you`
+      : `${one ? 'it is a card' : 'they are the cards'} a river can still take the pot back with`;
+  return `${cards} a way to lose or split — ${notOuts}, because you are not drawing, but ${why}.`;
+}
+
+/**
  * Picks the highest-EV candidate that is ahead without the assumed fold rate, then weakens the claim
  * when the margin is small against a big blind or a wide equity interval could close it. It may never
  * conclude fold while checking is free, and asserts so.
@@ -1676,14 +1714,7 @@ function buildSuggestion(
     whatWouldChangeIt.push(foldRateCaveat(best, input, split));
     whatWouldChangeIt.push('Being raised is not modelled here, so treat the figure as optimistic.');
   }
-  if (outs !== null && outs.dirtyCount > 0) {
-    // "N of your M outs" is false when `refusal` is set, because there are no outs (see `outs.ts`).
-    whatWouldChangeIt.push(
-      outs.refusal === null
-        ? `${outs.dirtyCount} of your ${outs.totalOuts} outs are dirty — they improve you without making you safe, so counting all of them would overstate your chances.`
-        : `${outs.dirtyCount} of the ${outs.cleanCount + outs.dirtyCount} cards that keep you in front leave a way to lose — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.`,
-    );
-  }
+  if (outs !== null && outs.dirtyCount > 0) whatWouldChangeIt.push(dirtyOutsCaveat(outs, input.street));
   if (equitySummary.method === 'monte-carlo') {
     whatWouldChangeIt.push(
       `The equity figure is sampled, ±${intervalPoints.toFixed(2)} points at 95% confidence. A close decision could sit either side of that.`,
@@ -1788,7 +1819,7 @@ function pluralCards(count: number): string {
 }
 
 /** Why the rule of 2 and 4 is missing, naming which part of "a draw with clean outs to come" failed. */
-function refusalNote(refusal: RuleOfThumbRefusal | null): string | null {
+function refusalNote(refusal: RuleOfThumbRefusal | null, cardsToCome: 1 | 2 | null): string | null {
   if (refusal === null) return null;
   switch (refusal.kind) {
     case 'no-cards-to-come':
@@ -1805,10 +1836,10 @@ function refusalNote(refusal: RuleOfThumbRefusal | null): string | null {
         return 'No rule-of-2-and-4 figure here: no card that can come puts you in front, so there are no outs to count.';
       }
       return (
-        `No rule-of-2-and-4 figure here: none of your ${pluralCards(refusal.dirty)} of outs ${refusal.dirty === 1 ? 'is' : 'are'} clean. ` +
+        `No rule-of-2-and-4 figure here: ${refusal.dirty === 1 ? 'your one out is not clean' : refusal.dirty === 2 ? 'neither of your 2 cards of outs is clean' : `none of your ${pluralCards(refusal.dirty)} of outs are clean`}. ` +
         'The shortcut is only ever applied to clean outs, because a card that improves you and improves ' +
-        'them at the same time is not a card you can count on winning with — multiplying it by 4 prices ' +
-        'a win you may not get.'
+        'them at the same time is not a card you can count on winning with — multiplying it by ' +
+        `${cardsToCome === 1 ? 2 : 4} prices a win you may not get.`
       );
     case 'not-a-probability':
       return (
@@ -1819,6 +1850,61 @@ function refusalNote(refusal: RuleOfThumbRefusal | null): string | null {
     default:
       return null;
   }
+}
+
+// With `refusal` set the counts are not outs (see `outs.ts`), and with no clean card there is nothing to
+// split. On the turn the card counted is the river, so a dirty one is beaten or tied on it, not later.
+function outsNotes(outs: OutsResult, street: Street): string[] {
+  if (outs.dirtyCount === 0) return [];
+  const turn = street === 'turn';
+  const improves = turn
+    ? 'A card that improves you is not the same as a card that wins you the hand — the next card is the river, and on a dirty one a hand the opponent can hold still beats or ties you.'
+    : 'A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.';
+  if (outs.refusal !== null) {
+    const inFront = `You are in front already at ${(outs.equityNow * 100).toFixed(1)}%, so no card here rescues anything`;
+    const live = turn
+      ? 'which is worth sitting with: whatever the river is, a hand the opponent can hold beats or ties you on it.'
+      : 'which is worth sitting with: every card that can come leaves somebody live to beat you.';
+    const safe =
+      'Being in front is not the same as being safe, and the difference is invisible if you only count cards.';
+    if (outs.cleanCount > 0) {
+      const one = outs.dirtyCount === 1;
+      const dirtyOnes = turn
+        ? `${one ? 'on the dirty one' : `on each of the ${outs.dirtyCount} dirty ones`} a hand the opponent can hold beats or ties you`
+        : `the ${one ? 'dirty one leaves' : `${outs.dirtyCount} dirty ones leave`} the river a way to take it back`;
+      return [
+        `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty — and notice that neither figure is a number of outs. ` +
+          `${inFront}: these are the cards that keep you in front, and ${dirtyOnes}.`,
+      ];
+    }
+    const one = outs.dirtyCount === 1;
+    const all = outs.dirtyCount === 2 ? 'both cards' : `all ${outs.dirtyCount} cards`;
+    const keeps = turn
+      ? `${one ? 'it keeps you in front, but on it' : 'each keeps you in front, but on each'} a hand the opponent can hold beats or ties you`
+      : `${one ? 'it keeps you in front and leaves' : 'each keeps you in front and leaves'} the river a way to take it back`;
+    return [
+      `Notice that ${one ? 'the one card that keeps you in front is' : `${all} that keep you in front are`} dirty — and notice that ${one ? 'it is not an out' : 'the count is not a number of outs'}. ` +
+        `${inFront}: ${keeps}.`,
+      `${one ? 'That card is not clean' : 'Not one of those cards is clean'}, ${live} ${safe}`,
+    ];
+  }
+  if (outs.cleanCount > 0) {
+    return [
+      `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty, out of ${outs.totalOuts} outs in total. ${improves}`,
+    ];
+  }
+  const one = outs.dirtyCount === 1;
+  const [all, none] =
+    outs.dirtyCount === 2
+      ? ['both your outs are', 'Neither']
+      : [`all ${outs.dirtyCount} of your outs are`, 'None'];
+  const costs = turn
+    ? 'you can hit and still lose or split, because a hand the opponent can hold beats or ties you even then. That is invisible if you only count outs.'
+    : 'you can hit and still lose. That is what a redraw costs you, and it is invisible if you only count outs.';
+  return [
+    `Notice that ${one ? 'your one out is' : all} dirty. ${improves}`,
+    `${one ? 'That out is not clean' : `${none} of these outs is clean`}, which is worth sitting with: ${costs}`,
+  ];
 }
 
 function buildTeachingNotes(
@@ -1853,37 +1939,22 @@ function buildTeachingNotes(
       );
     }
   }
-  // Two wordings, because with `refusal` set there is no outs count to split. See `outs.ts`.
-  if (outs !== null && outs.dirtyCount > 0) {
-    notes.push(
-      outs.refusal === null
-        ? `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty, out of ${outs.totalOuts} outs in total. ` +
-            'A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.'
-        : `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty — and notice that neither figure is a number of outs. ` +
-            `You are in front already at ${(outs.equityNow * 100).toFixed(1)}%, so no card here rescues anything: these are the cards that keep you in front, and the ${outs.dirtyCount} dirty ones leave the river a way to take it back.`,
-    );
-    if (outs.cleanCount === 0) {
-      notes.push(
-        outs.refusal === null
-          ? 'None of these outs is clean, which is worth sitting with: you can hit and still lose. That is what a redraw costs you, and it is invisible if you only count outs.'
-          : 'Not one of those cards is clean, which is worth sitting with: every card that can come leaves somebody live to beat you. Being in front is not the same as being safe, and the difference is invisible if you only count cards.',
-      );
-    }
-  }
+  if (outs !== null) notes.push(...outsNotes(outs, input.street));
   const ruleOfThumb = equitySummary.ruleOfThumb;
   if (ruleOfThumb !== null && outs !== null) {
     const sign = ruleOfThumb.errorPoints >= 0 ? 'over' : 'under';
     notes.push(
       // `estimate` is a fraction, multiplied here exactly once.
       `The rule of 2 and 4 gives ${(ruleOfThumb.estimate * 100).toFixed(0)}% on your ` +
-        `${pluralCards(outs.cleanCount)} of clean outs, ${sign}stating the exact chance of hitting one ` +
-        `of them by ${Math.abs(ruleOfThumb.errorPoints).toFixed(1)} points. Your equity here is ` +
+        `${outs.cleanCount === 1 ? 'one clean out' : `${pluralCards(outs.cleanCount)} of clean outs`}, ` +
+        `${sign}stating the exact chance of hitting ${outs.cleanCount === 1 ? 'it' : 'one of them'} ` +
+        `by ${Math.abs(ruleOfThumb.errorPoints).toFixed(1)} points. Your equity here is ` +
         `${(equitySummary.heroEquity * 100).toFixed(1)}%, which is a different question again: hitting ` +
         'is not the same as winning.',
     );
   } else {
     const refusal = ruleOfThumbRefusalFor(outs, cardsToCome);
-    const withheld = refusalNote(refusal);
+    const withheld = refusalNote(refusal, cardsToCome);
     if (withheld !== null) notes.push(withheld);
   }
   // Both notes describe betting still to come, which an all-in call leaves none of.

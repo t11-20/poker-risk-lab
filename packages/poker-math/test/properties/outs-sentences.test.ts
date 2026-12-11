@@ -278,7 +278,8 @@ test(`P12: a hand behind with no clean out is told the dirty count, or that ther
     });
     const notes = report.teachingNotes.join('\n');
     assert.doesNotMatch(notes, /none of your 0 /u, context);
-    const none = /none of your (\d+) (card|cards) of outs (is|are) clean/u.exec(notes);
+    const none =
+      /(?:none|neither) of your (\d+) cards of outs (?:are|is) clean|your one out is not clean/u.exec(notes);
     const nothing = notes.includes('no card that can come puts you in front, so there are no outs to count');
     if (truth.ahead) {
       assert.ok(!none && !nothing, `${context}: ahead, yet told it has no clean outs`);
@@ -291,9 +292,9 @@ test(`P12: a hand behind with no clean out is told the dirty count, or that ther
       reach.noOuts += 1;
     } else {
       assert.ok(none && !nothing, `${context}: ${truth.dirty} dirty outs, told ${JSON.stringify(notes)}`);
-      assert.equal(Number(none[1]), truth.dirty, `${context}: dirty count`);
-      assert.equal(none[2], agrees(truth.dirty, 'card', 'cards'), context);
-      assert.equal(none[3], agrees(truth.dirty, 'is', 'are'), context);
+      // One dirty out is said as "your one out", never as a count of 1.
+      assert.equal(none[1] === undefined, truth.dirty === 1, `${context}: "${none[0]}"`);
+      if (none[1] !== undefined) assert.equal(Number(none[1]), truth.dirty, `${context}: dirty count`);
       reach[truth.dirty === 1 ? 'oneDirty' : 'dirtyOnly'] += 1;
     }
   }
