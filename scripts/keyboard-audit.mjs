@@ -1848,8 +1848,7 @@ async function auditReplayTimeline(page) {
       hidden.push(`no reveal was needed (forward ${reveals.forward}, back ${reveals.back})`);
     }
     if (scale !== 1) await page.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
-    if (hidden.length === 0)
-      ok(label, `reveals forward ${reveals.forward}, back ${reveals.back}`);
+    if (hidden.length === 0) ok(label, `reveals forward ${reveals.forward}, back ${reveals.back}`);
     else bad(label, `clipped, covered or unfocused steps: ${hidden.join('; ')}`);
   };
 
