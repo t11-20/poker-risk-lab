@@ -112,3 +112,20 @@ describe('the two empty states are empty states', () => {
     assert.match(css, /\.prl-record > \.prl-callout \+ \.prl-panel/u);
   });
 });
+
+describe('the empty state on a phone', () => {
+  const css = read(REPO, 'packages', 'ui', 'src', 'styles', 'components.css');
+  const phone = /@media \(width < 37\.5em\) \{\s*\.prl-empty \{\s*padding: ([^;]+);\s*\}\s*\}/u.exec(css);
+
+  it('pads 24px below 37.5em instead of the 32px it keeps on wider screens', () => {
+    assert.equal(phone?.[1], 'var(--prl-space-8)');
+    assert.match(css, /\n\.prl-empty \{[^}]*padding: var\(--prl-space-9\);/u);
+  });
+
+  it('comes before the narrower 20em inset, so the smallest screens keep their 6px', () => {
+    const narrow = css.search(
+      /@media \(width < 20em\) \{\s*\.prl-panel,[^{]*\.prl-empty \{\s*padding-inline/u,
+    );
+    assert.ok(phone !== null && narrow > phone.index, 'the 37.5em padding would override the 20em inset');
+  });
+});

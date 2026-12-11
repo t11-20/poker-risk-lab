@@ -24,9 +24,22 @@
 
 /** `margin: 0`, or base.css's paragraph margin lifts the word above the buttons it sits beside. */
 .prl-spot-editor__state {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   color: var(--prl-text-secondary);
   font-size: var(--prl-type-body-sm);
+}
+
+/* Holds the success sentence's width, so the bar does not rewrap when Save replaces the shorter word. */
+.prl-spot-editor__state > span,
+.prl-spot-editor__state::before {
+  grid-area: 1 / 1;
+}
+
+.prl-spot-editor__state::before {
+  content: attr(data-save-confirmation);
+  visibility: hidden;
 }
 
 :root {

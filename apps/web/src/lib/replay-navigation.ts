@@ -20,3 +20,21 @@ export function revealReplayStage(
     stage.scrollIntoView({ block: 'start' });
   }
 }
+
+interface Span {
+  readonly left: number;
+  readonly right: number;
+}
+
+export function railFocusTop(
+  replay: Element | null,
+  focused: Span,
+  scrollPadding: number,
+  padding: number,
+): number {
+  // The opaque band can cover a rail marker beyond the edges of the step buttons.
+  const band = replay?.querySelector('.prl-replay__transport-column')?.getBoundingClientRect();
+  const covers =
+    band !== undefined && band.top <= scrollPadding && band.left < focused.right && band.right > focused.left;
+  return covers ? Math.max(scrollPadding, band.bottom + padding) : scrollPadding;
+}

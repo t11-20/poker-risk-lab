@@ -132,9 +132,20 @@ function ReviewUnavailable({
       )}
 
       <nav className="prl-page-nav" aria-label="Hand history">
-        <a href={`/review/${encodeURIComponent(handId)}`}>Try this hand again</a>
-        <a href="/review">All hands</a>
-        {cause === 'signedOut' ? <a href="/play">Open a table</a> : <a href="/lab">Scenario Lab</a>}
+        {cause === 'signedOut' ? (
+          <>
+            <a className="prl-btn prl-btn--primary prl-btn--md" href="/play">
+              Open a table
+            </a>
+            <a href="/review">All hands</a>
+          </>
+        ) : (
+          <>
+            <a href={`/review/${encodeURIComponent(handId)}`}>Try this hand again</a>
+            <a href="/review">All hands</a>
+            <a href="/lab">Scenario Lab</a>
+          </>
+        )}
       </nav>
     </div>
   );

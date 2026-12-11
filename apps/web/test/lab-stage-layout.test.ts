@@ -239,3 +239,14 @@ describe('the decision reveal', () => {
     }
   });
 });
+
+describe('the Lab table spine on a phone', () => {
+  it('tightens the spine column gap below 37.5em, as the replay does', () => {
+    const phone = under(lab, '(width < 37.5em)');
+    assert.equal(
+      declarationsOf(phone, '.prl-stage .prl-table__spine').get('column-gap'),
+      'var(--prl-space-3)',
+    );
+    assert.equal(declarationsOf(withMedia(lab), '.prl-stage .prl-table__spine').get('column-gap'), undefined);
+  });
+});

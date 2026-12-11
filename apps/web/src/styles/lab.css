@@ -512,6 +512,13 @@
   line-height: var(--prl-leading-tight);
 }
 
+.prl-stage__ev-words {
+  font-size: var(--prl-type-body);
+  font-weight: var(--prl-weight-medium);
+  letter-spacing: normal;
+  line-height: var(--prl-leading-snug);
+}
+
 .prl-stage__mistakes,
 .prl-stage__glossary {
   display: grid;
@@ -593,6 +600,10 @@
  * Difficulty and Street share a row from 380px up.
  */
 @media (width < 37.5em) {
+  .prl-stage .prl-table__spine {
+    column-gap: var(--prl-space-3);
+  }
+
   .prl-lab-filters {
     margin-block: var(--prl-space-5);
   }
