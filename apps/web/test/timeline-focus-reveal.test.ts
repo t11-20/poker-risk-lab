@@ -15,7 +15,8 @@ const source = readFileSync(
 ).replace(/\/\/.*|\/\*[\s\S]*?\*\//gu, '');
 
 describe('a keyboard-selected timeline marker', () => {
-  it('is never focused with the browser left to scroll it into view (REGRESSION)', () => {
+  // Source text only: the scroll itself is held by test:keyboard's replay-timeline journey in real Chrome.
+  it('is focused with preventScroll, never left for the browser to scroll into view (REGRESSION)', () => {
     const calls = [...source.matchAll(/\.focus\(([^)]*)\)/gu)].map((match) => match[1] ?? '');
     // A sweep of nothing is not a pass.
     assert.ok(calls.length > 0, 'DecisionTimeline no longer calls focus()');

@@ -144,6 +144,10 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
     const delta = pageRevealDelta(ringed, viewportTop, root.clientHeight);
     if (delta !== 0) window.scrollBy({ top: delta, behavior: 'instant' });
     button.focus({ preventScroll: true });
+    // Pinch zoom shrinks the visual viewport inside the layout one, and only a native reveal pans it.
+    if ((window.visualViewport?.scale ?? 1) > 1) {
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    }
   }, [activeIndex]);
 
   const register = (index: number, node: HTMLButtonElement | null): void => {
