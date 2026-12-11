@@ -28,7 +28,9 @@ It runs every gate even after one fails, then exits non-zero listing them. `buil
 test:bundle` (`scripts/client-bundle-audit.mjs`), which reads the production build and fails if the Node
 `crypto` polyfill reaches any route but `/review/[handId]`, the one page that hashes in the browser, or if
 poker-math's odds code reaches `/terms`, `/privacy` or `/responsible-use`, which would mean the shared layout
-ships it to every route. It is part of the `build` gate, not a seventeenth one, so it touched neither workflow. `security:audit` is
+ships it to every route. The audit also fails when a route exceeds its first-load JS gzip ceiling or a listed
+route disappears from the build. New routes use a 160 KiB ceiling until added to the table.
+It is part of the `build` gate, not a seventeenth one, so it touched neither workflow. `security:audit` is
 itself **fifteen** supply-chain gates (`scripts/supply-chain/audit.mjs`). Those two counts were
 equal for a while — worse than being different, because the lists are unrelated and equal numbers
 look interchangeable — and `test:layout`, `test:keyboard` and then `pinned-action-advisories` have

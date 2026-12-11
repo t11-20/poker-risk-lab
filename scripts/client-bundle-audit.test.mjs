@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -28,17 +29,29 @@ const POKER_MATH = `!function(){${POKER_MATH_MARKERS.map((m) => JSON.stringify(m
 const ROOT = ['static/chunks/runtime.js'];
 const ROUTES = [
   '/',
-  '/privacy',
-  '/responsible-use',
-  '/terms',
+  '/_global-error',
+  '/_not-found',
+  '/age-check',
+  '/checks',
   '/lab',
+  '/lab/[scenarioId]',
+  '/lab/spots',
   '/lab/spots/edit',
   '/learn',
   '/learn/[lessonId]',
+  '/learn/glossary',
+  '/legends',
+  '/legends/[profileId]',
+  '/legends/compare',
+  '/legends/hand-review',
+  '/legends/hand-review/demo',
   '/play',
-  '/review',
+  '/privacy',
   '/record',
+  '/responsible-use',
+  '/review',
   '/review/[handId]',
+  '/terms',
 ];
 
 /**
@@ -71,6 +84,38 @@ describe('client bundle audit', () => {
       sizes.filter((row) => row.polyfill).map((row) => row.route),
       [...ALLOWED_ROUTES.keys()],
     );
+  });
+
+  it('NEGATIVE CONTROL — rejects oversized first-load JS for both listed and new routes', () => {
+    const build = cleanBuild();
+    const chunk = 'static/chunks/oversize.js';
+    build.chunks.set(chunk, `const payload = "${randomBytes(400 * 1024).toString('base64')}";`);
+    build.routes.get('/play').push(chunk);
+    build.routes.set('/new-lesson', [...ROOT, 'static/chunks/layout.js', chunk]);
+    build.expectedRoutes.push('/new-lesson');
+
+    const { problems, sizes } = audit(build);
+    const ceilings = ['/play', '/new-lesson'].map((route) => {
+      const diagnostic = problems.find((problem) => problem.startsWith(`${route} first-load JS`));
+      const size = sizes.find((row) => row.route === route).gzip;
+      const match = /gzip is (\d+) bytes, ceiling (\d+) bytes \((\d+) bytes over\)$/u.exec(diagnostic);
+      assert.ok(match, `missing size, ceiling or overage for ${route}: ${problems.join('\n')}`);
+      const [, measured, ceiling, overage] = match.map(Number);
+      assert.equal(measured, size);
+      assert.equal(overage, size - ceiling);
+      assert.ok(overage > 0);
+      return ceiling;
+    });
+    assert.ok(ceilings[0] > ceilings[1], 'the play route should have a larger ceiling than the default');
+  });
+
+  it('NEGATIVE CONTROL — rejects a ceiling for a route absent from the build', () => {
+    const build = cleanBuild();
+    build.routes.delete('/legends/compare');
+    build.expectedRoutes = build.expectedRoutes.filter((route) => route !== '/legends/compare');
+    assert.deepEqual(audit(build).problems, [
+      '/legends/compare has a first-load JS ceiling but is not in the route manifest',
+    ]);
   });
 
   it('NEGATIVE CONTROL — names every route that ships the polyfill through a shared chunk', () => {
@@ -166,8 +211,8 @@ describe('client bundle audit', () => {
       `/terms does no odds maths (${NO_ODDS_ROUTES.get('/terms')}) but the build has no such route`,
     ]);
     const extra = cleanBuild();
-    extra.expectedRoutes = extra.expectedRoutes.filter((route) => route !== '/terms');
-    assert.deepEqual(audit(extra).problems, ['/terms was read but is not in the route manifest']);
+    extra.routes.set('/unexpected', extra.routes.get('/terms'));
+    assert.deepEqual(audit(extra).problems, ['/unexpected was read but is not in the route manifest']);
   });
 
   it('NEGATIVE CONTROL — catches a lazily loaded chunk that no route lists', () => {
@@ -244,6 +289,7 @@ describe('client bundle audit', () => {
     gone.expectedRoutes = gone.expectedRoutes.filter((route) => route !== POKER_MATH_WITNESS.route);
     assert.deepEqual(audit(gone).problems, [
       `${POKER_MATH_WITNESS.route} must carry poker-math but the build has no such route`,
+      `${POKER_MATH_WITNESS.route} has a first-load JS ceiling but is not in the route manifest`,
     ]);
   });
 
