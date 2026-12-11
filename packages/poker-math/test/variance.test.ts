@@ -770,6 +770,22 @@ test('every figure ships with an explanation and its assumptions', () => {
   }
 });
 
+test('no calculator assumption names a code identifier', () => {
+  // These sentences are shown to learners, who have no API to look a function name up in.
+  const base = { winRateBbPer100: 3, standardDeviationBbPer100: 90 };
+  const notes = [
+    ...projectResults({ hands: 10_000, ...base }).assumptions,
+    ...observedWinRateInterval({ hands: 10_000, observedBbPer100: 3, standardDeviationBbPer100: 90 })
+      .assumptions,
+    ...riskOfRuin({ bankrollBb: 2_000, ...base }).assumptions,
+    ...bankrollForRiskTolerance({ targetRiskOfRuin: 0.05, ...base }).assumptions,
+    ...downswingOutlook({ hands: 10_000, ...base }).assumptions,
+  ];
+  assert.ok(notes.length >= 25, `read only ${notes.length} assumptions`);
+  const named = notes.filter((note) => /\b[a-z]+[A-Z][A-Za-z]*\b/u.test(note));
+  assert.deepEqual(named, [], `assumptions that name a code identifier:\n${named.join('\n')}`);
+});
+
 /**
  * A uniform draw in (0, 1) from the engine's integer generator. 2^26 buckets, offset by half a
  * bucket so the value is never 0 or 1. Box–Muller takes its logarithm.

@@ -406,7 +406,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     id: 'vocal-aggressor',
     disclosure: archetypeDisclosure({
       archetypeName: 'High-Variance Tournament Aggressor',
-      tagline: 'Plays a lot of hands, applies constant pressure, and hates folding.',
+      tagline: 'Plays a lot of hands and applies constant pressure.',
     }),
     traits: VOCAL_AGGRESSOR_TRAITS,
     axes: axesFor(VOCAL_AGGRESSOR_TRAITS),

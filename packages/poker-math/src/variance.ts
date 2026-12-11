@@ -230,8 +230,8 @@ function percent(probability: number): string {
 function normalModelAssumptions(): string[] {
   return [
     'The win rate and standard deviation given are treated as exact. Both are estimates measured from ' +
-      'some sample, and the win rate is by far the harder of the two to pin down — which is what ' +
-      'observedWinRateInterval is for.',
+      'some sample, and the win rate is by far the harder of the two to pin down, which is why a ' +
+      'measured win rate should be read with an interval around it.',
     'Results are treated as normally distributed. One hand is nothing like normal, but a sum over ' +
       'thousands of roughly independent hands is close to it. The approximation is weakest in the ' +
       'extreme tails, where real results are fatter than this model says.',
@@ -299,7 +299,7 @@ export function projectResults(input: {
       'The 95% interval uses the conventional multiplier 1.96, which is 1.959963985 rounded. It ' +
         'covers the middle 95% of samples, so 2.5% finish above the top of it and 2.5% below the bottom.',
       'This describes where a sample of this length ENDS. It says nothing about the worst point along ' +
-        'the way, which is deeper — see downswingOutlook.',
+        'the way, which is deeper.',
     ],
   };
 }
