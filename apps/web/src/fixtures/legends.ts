@@ -1004,8 +1004,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             to: 20,
             cost: 10,
             ev: 16.6575,
-            derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.6664 x (30 + 10) - 10 = 16.66 chips.',
+            derivation: 'EV(call) = equity x (pot + call) - call = 0.6664 x (30 + 10) - 10 = 16.66 chips.',
             potShareIfCalled: 0.6664375,
           },
           {
@@ -1442,7 +1441,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           whatWouldChangeIt: [
             'This assumes a bet of 120 is called by the strongest 72% of the stated range as the board stands and the rest fold. If the whole range called, it would be worth 196.0 units instead of 168.8.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
-            '35 of the 47 cards that keep you in front leave a way to lose — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
+            '35 of the 47 cards that keep you in front leave a way to lose or split — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
           ],
         },
         stackContext: {
@@ -1450,7 +1449,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           spr: 2.8333333333333335,
           potOddsOfferedByPotSizedBet: 0.3333333333333333,
           explanation:
-            'Yours is the shorter stack: you have 340 and the deepest opponent has 340, so at most 340 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 340 / 120 = 2.83. There are 2.83 pots behind, which is the "low" band. One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+            'Yours is the shorter stack: you have 340 and the deepest opponent has 340, so at most 340 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 340 / 120 = 2.83. There are 2.83 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
         },
         assumptions: [
           'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
@@ -1477,7 +1476,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         teachingNotes: [
           'Notice the split: 12 clean and 35 dirty — and notice that neither figure is a number of outs. You are in front already at 87.8%, so no card here rescues anything: these are the cards that keep you in front, and the 35 dirty ones leave the river a way to take it back.',
           'No rule-of-2-and-4 figure here, deliberately: at 87.8% you are already ahead, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
-          'At an SPR of 2.8 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+          'At an SPR of 2.8 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
         ],
       },
       alternatives: [
@@ -1717,8 +1716,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             to: 250,
             cost: 250,
             ev: 89.8601398601399,
-            derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.4248 x (550 + 250) - 250 = 89.86 chips.',
+            derivation: 'EV(call) = equity x (pot + call) - call = 0.4248 x (550 + 250) - 250 = 89.86 chips.',
             potShareIfCalled: 0.42482517482517484,
             allIn: true,
           },
@@ -1766,7 +1764,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         },
         teachingNotes: [
           'The pot is laying you 2.2 to 1, so you need 31.3% to break even on a call. That number depends only on the price — not on your cards.',
-          'Notice the split: 8 clean and 4 dirty, out of 12 outs in total. A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.',
+          'Notice the split: 8 clean and 4 dirty, out of 12 outs in total. A card that improves you is not the same as a card that wins you the hand — the next card is the river, and on a dirty one a hand the opponent can hold still beats or ties you.',
           'The rule of 2 and 4 gives 16% on your 8 cards of clean outs, understating the exact chance of hitting one of them by 1.4 points. Your equity here is 42.5%, which is a different question again: hitting is not the same as winning.',
           'A profitable call can still lose more often than it wins: you are under 50% here and the price is lower than that. Losing this hand would not make the call wrong.',
         ],
