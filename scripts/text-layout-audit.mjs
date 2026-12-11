@@ -1659,7 +1659,6 @@ export function sweepPasses(options) {
     routes,
     themes: options.themes ?? THEMES,
     widths: options.widths ?? WIDTHS,
-    also: [],
     narrowed: options.routes !== null || options.widths !== null || options.themes !== null,
     floors: whole ? DEFAULT_RUN_FLOORS.main : null,
   };
@@ -1699,7 +1698,6 @@ export function sidewaysSkipLine(options) {
 export function sidewaysPlan(options, everyRoute = SIDEWAYS_ROUTES) {
   if (sidewaysSkipLine(options) !== null) return null;
   const routes = options.routes ?? everyRoute;
-  if (routes.length === 0) return null;
   const measurementsWanted = routes.length * SIDEWAYS.widths.length;
   const floor = options.routes === null ? SIDEWAYS_FLOOR : measurementsWanted;
   return { ...SIDEWAYS, routes, measurementsWanted, floor };
@@ -1715,25 +1713,19 @@ export function sidewaysFailures(plan, measurements) {
 
 /** A pass's own matrix, then each further block of cells it measures at the same text size. */
 export function passBlocks(pass) {
-  const head =
-    pass.routes.length === 0 ? [] : [{ routes: pass.routes, themes: pass.themes, widths: pass.widths }];
-  return [...head, ...(pass.also ?? [])];
+  return [{ routes: pass.routes, themes: pass.themes, widths: pass.widths }, ...(pass.also ?? [])];
 }
 
-export function blockPages(block) {
-  return block.routes.map((route) => ({ route }));
-}
-
-const blockCells = (block) => blockPages(block).length * block.themes.length * block.widths.length;
+const blockCells = (block) => block.routes.length * block.themes.length * block.widths.length;
 
 export function sweepMatrix(options) {
   const out = [];
   for (const pass of sweepPasses(options)) {
     for (const block of passBlocks(pass)) {
-      for (const spec of blockPages(block)) {
+      for (const route of block.routes) {
         for (const theme of block.themes) {
           for (const width of block.widths) {
-            out.push({ route: spec.route, theme, width, scale: pass.scale });
+            out.push({ route, theme, width, scale: pass.scale });
           }
         }
       }
@@ -2184,10 +2176,7 @@ function newTally(pass) {
     },
     measurementsWanted: passBlocks(pass).reduce((sum, block) => sum + blockCells(block), 0),
     routesLoaded: 0,
-    routesWanted: passBlocks(pass).reduce(
-      (sum, block) => sum + blockPages(block).length * block.themes.length,
-      0,
-    ),
+    routesWanted: passBlocks(pass).reduce((sum, block) => sum + block.routes.length * block.themes.length, 0),
     textSize: { scale: pass.scale, method: 'not applied' },
   };
 }
@@ -2198,7 +2187,7 @@ async function sweepPass(page, baseUrl, pass, tally, findings, failures, suppres
   tally.textSize.method = page.textSizeMethod;
   const size = (block) =>
     [
-      `${String(blockPages(block).length)} route(s)`,
+      `${String(block.routes.length)} route(s)`,
       `${String(block.themes.length)} theme(s)`,
       `${String(block.widths.length)} width(s)`,
     ].join(' x ');
@@ -2373,22 +2362,21 @@ async function checkLabCardRows(page, options, failures, controlResults) {
 }
 
 async function sweepBlock(page, baseUrl, label, block, tally, findings, failures, suppressed) {
-  for (const spec of blockPages(block)) {
+  for (const route of block.routes) {
     const perRoute = [];
-    const name = spec.route;
     for (const theme of block.themes) {
       try {
-        await openPage(page, `${baseUrl}${spec.route}`, block.unhyphenated === true);
+        await openPage(page, `${baseUrl}${route}`, block.unhyphenated === true);
       } catch (error) {
         const why = error instanceof Error ? error.message : String(error);
-        failures.push(`${name} (${theme}, ${label}) did not load: ${why}`);
+        failures.push(`${route} (${theme}, ${label}) did not load: ${why}`);
         continue;
       }
       let loaded = true;
       for (const width of block.widths) {
-        const context = { route: spec.route, theme, width, scale: page.textScale };
-        const { measurement } = await measure(page, spec.route, theme, width, block.unhyphenated);
-        const where = `${name} (${theme}, ${String(width)}px, ${label})`;
+        const context = { route, theme, width, scale: page.textScale };
+        const { measurement } = await measure(page, route, theme, width, block.unhyphenated);
+        const where = `${route} (${theme}, ${String(width)}px, ${label})`;
         const heading = measurement.heading;
         if (ERROR_BOUNDARY_HEADINGS.some((boundary) => heading.startsWith(boundary))) {
           failures.push(`${where} rendered an error boundary ("${heading}") — nothing on it was measured`);
@@ -2424,7 +2412,7 @@ async function sweepBlock(page, baseUrl, label, block, tally, findings, failures
     const hits = perRoute.reduce((sum, entry) => sum + entry.findings, 0);
     const mark = hits === 0 ? green('ok  ') : red('FAIL');
     console.log(
-      `  ${mark} ${name.padEnd(36)} ${dim(`${String(perRoute.length)} measurement(s), ${String(hits)} finding(s)`)}`,
+      `  ${mark} ${route.padEnd(36)} ${dim(`${String(perRoute.length)} measurement(s), ${String(hits)} finding(s)`)}`,
     );
   }
 }
@@ -3025,27 +3013,17 @@ async function main() {
         const port = new URL(url).port;
         return port === '' ? '3000' : port;
       };
-      const specs = [
-        {
-          label: 'web',
-          url: options.baseUrl,
-          advice: WEB_BUSY,
-          env: {
-            NODE_ENV: 'production',
-            PORT: portOf(options.baseUrl),
-            // Fetch rejects port 1 before connecting, so a running API cannot 404 a bundled scenario id.
-            ...(options.routes === null ? { PRL_API_ORIGIN: 'http://127.0.0.1:1' } : {}),
-          },
-        },
-      ];
-      for (const spec of specs) await refuseOccupiedPort(spec.url, spec.advice);
-      for (const spec of specs) {
-        const server = new ManagedServer(spec.label, ['--filter', '@prl/web', 'start'], spec.url, spec.env);
-        servers.push(server);
-        console.log(dim(`  starting ${spec.label} on ${spec.url} ...`));
-        server.start();
-      }
-      await Promise.all(servers.map((server) => server.waitUntilReady(options.readyTimeoutSeconds)));
+      await refuseOccupiedPort(options.baseUrl, WEB_BUSY);
+      const server = new ManagedServer('web', ['--filter', '@prl/web', 'start'], options.baseUrl, {
+        NODE_ENV: 'production',
+        PORT: portOf(options.baseUrl),
+        // Fetch rejects port 1 before connecting, so a running API cannot 404 a bundled scenario id.
+        ...(options.routes === null ? { PRL_API_ORIGIN: 'http://127.0.0.1:1' } : {}),
+      });
+      servers.push(server);
+      console.log(dim(`  starting web on ${options.baseUrl} ...`));
+      server.start();
+      await server.waitUntilReady(options.readyTimeoutSeconds);
     } else {
       const probe = await fetch(options.baseUrl, { headers: { accept: 'text/html' } }).catch(() => null);
       if (probe === null || !probe.ok) {
