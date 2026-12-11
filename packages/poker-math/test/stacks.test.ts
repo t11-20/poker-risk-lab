@@ -640,11 +640,7 @@ test('the low SPR implication agrees with the number of called bets that put the
       }
       observed.add(calledBets);
 
-      const claim = implication.startsWith(upToTwo)
-        ? [1, 2]
-        : implication.startsWith('One pot-sized bet and a call')
-          ? [1]
-          : [];
+      const claim = implication.startsWith(upToTwo) ? [1, 2] : [];
       assert.ok(
         claim.includes(calledBets),
         `${stack} into ${pot} takes ${calledBets} called bets: ${implication}`,

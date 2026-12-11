@@ -23,8 +23,8 @@ import {
   sprRatios,
 } from './support/spr-figures.ts';
 
-/** The working sentence's figure as main printed it: `ratio`, two places with trailing zeros dropped. */
-function mainTwoPlaces(value: number): string {
+/** The working sentence's figure off a band edge: `ratio`, two places with trailing zeros dropped. */
+function twoPlaces(value: number): string {
   return value.toFixed(2).replace(/0+$/u, '').replace(/\.$/u, '');
 }
 
@@ -83,7 +83,7 @@ describe('the printed SPR reads back inside its own band', () => {
       const ok = accepted(ratio, 2);
       assert.ok(isAccepted(figure, ok), `${ratio.num}/${ratio.den} prints as ${figure} in "${band}"`);
       if (ok.nearEdge) nearEdge += 1;
-      else assert.equal(figure, mainTwoPlaces(result.spr), `${ratio.num}/${ratio.den} changed off an edge`);
+      else assert.equal(figure, twoPlaces(result.spr), `${ratio.num}/${ratio.den} changed off an edge`);
       cases += 1;
     }
     assert.equal(cases, 180_300 + 10_005 + 2001);
@@ -115,7 +115,7 @@ describe('the printed SPR reads back inside its own band', () => {
         const ok = accepted(ratio, 2, atMostOne);
         assert.ok(isAccepted(match[1] ?? '', ok), `${stack} into ${pot} prints ${match[1]}, "${match[2]}"`);
         if (ok.nearEdge) reached += 1;
-        else assert.equal(match[1], mainTwoPlaces(ratio.num / ratio.den), `${stack} into ${pot} changed`);
+        else assert.equal(match[1], twoPlaces(ratio.num / ratio.den), `${stack} into ${pot} changed`);
         if (claim === 1) above += 1;
         else below += 1;
       }

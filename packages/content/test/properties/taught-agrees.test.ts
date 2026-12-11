@@ -1792,9 +1792,7 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
       const needsPayoutGap = /\bwhen the payout ladder pays second place more than last place\b/i.test(
         sentence,
       );
-      const needsThreePlayers = /\bwith three or more players left\b/i.test(sentence);
       for (const [stacks, ladder] of FLIP_SPOTS) {
-        if (needsThreePlayers && stacks.length < 3) continue;
         const paysSecondMoreThanLast = (ladder[1] ?? 0) > (ladder.at(-1) ?? 0);
         const expectsLoss = !needsPayoutGap || paysSecondMoreThanLast;
         const gain = flipGain(stacks, ladder);

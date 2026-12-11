@@ -51,13 +51,13 @@ function nextDown(x: number): number {
 
 const EDGE_DOUBLES = [1, 3, 6, 13].flatMap((edge) => [nextDown(edge), edge, nextUp(edge)]);
 
-/** The tile as main printed it: one place, trailing zeros dropped. */
-function mainTile(spr: number): string {
+/** One place, trailing zeros dropped: what the tile prints for an SPR off a band edge. */
+function onePlaceTile(spr: number): string {
   return spr.toFixed(1).replace(/\.?0+$/u, '');
 }
 
-/** The working sentence as main printed it: two places, trailing zeros dropped. */
-function mainSentence(spr: number): string {
+/** Two places, trailing zeros dropped: what the working sentence prints off a band edge. */
+function twoPlaceSentence(spr: number): string {
   return spr.toFixed(2).replace(/0+$/u, '').replace(/\.$/u, '');
 }
 
@@ -105,8 +105,8 @@ function assertOneFigure(where: string, tile: string, sentence: string, spr: num
     return true;
   }
   assert.ok(gapIn(tile, sentence, 2) <= 5n, `${where}: tile ${tile} is not sentence ${sentence} to a place`);
-  assert.equal(tile, mainTile(spr), `${where}: the tile changed off an edge`);
-  assert.equal(sentence, mainSentence(spr), `${where}: the sentence changed off an edge`);
+  assert.equal(tile, onePlaceTile(spr), `${where}: the tile changed off an edge`);
+  assert.equal(sentence, twoPlaceSentence(spr), `${where}: the sentence changed off an edge`);
   return false;
 }
 
