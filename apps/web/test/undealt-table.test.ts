@@ -535,10 +535,19 @@ it('sets the live table’s changing hint apart from the static line beside it',
   const table = { ...tableAtSnapshot(0, 1), betweenHands: false, view: FLOP_DECISION_VIEW };
   seedModel(liveModel(table, { isMyTurn: true }));
   const html = markup(createElement(liveModule.LiveTable));
-  assert.match(html, /class="[^"]*prl-play__connection--live/u);
-  assert.match(
+  const panel = /<section class="[^"]*\bprl-play__connection--live\b[^"]*"[^>]*>(.*?)<\/section>/su.exec(
     html,
-    /<p class="prl-note prl-play__connection-hint">A hand is in progress — your turn\.<\/p>/u,
+  )?.[1];
+  assert.ok(panel, 'the live connection panel is rendered');
+  const lines = /<div class="prl-play__connection-lines">(.*?)<\/div>/su.exec(panel)?.[1];
+  assert.ok(lines, 'the transport status and hand hint are rendered together');
+  const [status, hint] = [...lines.matchAll(/<p([^>]*)>(.*?)<\/p>/gsu)];
+  assert.equal(status?.[1]?.includes('prl-play__connection-hint'), false);
+  assert.equal(hint?.[2], 'A hand is in progress — your turn.');
+  assert.match(
+    hint?.[1] ?? '',
+    /\bprl-play__connection-hint\b/u,
+    'the changing hint paragraph carries the emphasis class',
   );
 });
 
