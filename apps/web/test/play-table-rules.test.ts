@@ -140,7 +140,16 @@ const PHONE = ['(width < 37.5em)', '(width < 56.25em)', '(width < 37.5em) and (s
 const PHONE_NO_SCRIPT = ['(width < 37.5em)', '(width < 56.25em)', '(scripting: none)'];
 const TABLET = ['(min-width: 37.5em)', '(width < 56.25em)', '(37.5em <= width < 56.25em)'];
 const RAIL = ['(min-width: 37.5em)', '(min-width: 56.25em)'];
-const BANDS = { phone: PHONE, 'phone without scripts': PHONE_NO_SCRIPT, tablet: TABLET, rail: RAIL };
+const TABLET_NO_SCRIPT = [...TABLET, '(scripting: none)'];
+const RAIL_NO_SCRIPT = [...RAIL, '(scripting: none)'];
+const BANDS = {
+  phone: PHONE,
+  'phone without scripts': PHONE_NO_SCRIPT,
+  tablet: TABLET,
+  'tablet without scripts': TABLET_NO_SCRIPT,
+  rail: RAIL,
+  'rail without scripts': RAIL_NO_SCRIPT,
+};
 const EMPTY_COACH = '.prl-play__coach:has(> .prl-play__coach-body > .prl-empty)';
 const HAND_OVER = `[data-state="complete"] ${EMPTY_COACH}`;
 
@@ -201,7 +210,7 @@ describe('one way to the hand review at each width', () => {
       .filter((selector) => /prl-play__(?:coach|band)-review/u.test(selector));
     assert.deepEqual(
       [...new Set(selectors)].sort(),
-      [CLOSED_LINK, LINK, NOTE, BAND_LINK, OPEN_BAND_LINK].sort(),
+      [CLOSED_LINK, LINK, NOTE, OPEN_BAND_LINK].sort(),
     );
   });
 
@@ -220,9 +229,17 @@ describe('one way to the hand review at each width', () => {
     return offers;
   };
 
-  it('gives the open phone sheet or the static phone Coach the only review link', () => {
+  it('gives the open phone sheet the only review link, keeping the band button’s space', () => {
     assert.deepEqual(reviewOffers(PHONE, true), ['link']);
-    assert.deepEqual(reviewOffers(PHONE_NO_SCRIPT, false), ['link']);
+    const phone = withMedia(css, ...PHONE);
+    assert.equal(declarationsOf(phone, OPEN_BAND_LINK).get('visibility'), 'hidden');
+    assert.equal(declarationsOf(phone, OPEN_BAND_LINK).get('display'), undefined);
+  });
+
+  it('leaves the band’s button the only link at every width without scripts', () => {
+    assert.deepEqual(reviewOffers(PHONE_NO_SCRIPT, false), ['band link']);
+    assert.deepEqual(reviewOffers(TABLET_NO_SCRIPT, false), ['band link']);
+    assert.deepEqual(reviewOffers(RAIL_NO_SCRIPT, false), ['band link', 'note']);
   });
 
   it('keeps the closed sheet’s link out of the tab order while the band shows its own', () => {

@@ -1423,9 +1423,9 @@
       z-index: auto;
     }
 
-    /* The static Coach already links to the review; reserve the band's space for layout parity. */
-    .prl-play__band-review {
-      visibility: hidden;
+    /* Nothing opens or closes here, so the band keeps the one review link and the Coach drops its copy. */
+    .prl-play__coach .prl-play__coach-review {
+      display: none;
     }
   }
 
