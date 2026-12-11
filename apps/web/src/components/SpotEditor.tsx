@@ -100,6 +100,9 @@ const HAND_KINDS: readonly { readonly kind: HandKind; readonly label: string }[]
 
 const SAVE_CONFIRMATION = 'Saved in this browser.';
 
+/** A repeated sentence carries a trailing no-break space, so the live region announces it again. */
+const saveSucceeded = (status: string): boolean => status.trimEnd() === SAVE_CONFIRMATION;
+
 function draftsMatch(a: SpotDraft | null, b: SpotDraft): boolean {
   return a !== null && JSON.stringify(a) === JSON.stringify(b);
 }
@@ -383,10 +386,10 @@ interface BarRefs {
 function EditorBar(props: {
   readonly confirming: Removal | null;
   readonly ready: boolean;
-  readonly fromOriginal: boolean;
+  readonly ownEdit: boolean;
   readonly saved: boolean;
   readonly dirty: boolean;
-  readonly saveSucceeded: boolean;
+  readonly status: string;
   readonly refs: BarRefs;
   readonly onSave: () => void;
   readonly onDuplicate: () => void;
@@ -394,7 +397,7 @@ function EditorBar(props: {
   readonly onCancel: () => void;
   readonly onConfirmed: () => void;
 }): ReactElement {
-  const { confirming, ready, fromOriginal, saved, dirty, saveSucceeded, refs } = props;
+  const { confirming, ready, ownEdit, saved, dirty, status, refs } = props;
   const { onSave, onDuplicate, onAsk, onCancel, onConfirmed } = props;
   if (confirming !== null) {
     const deleting = confirming === 'delete';
@@ -419,18 +422,19 @@ function EditorBar(props: {
         Save
       </Button>
       <Button onClick={onDuplicate}>Duplicate</Button>
-      <div className="prl-spot-editor__save-state">
-        <Button
-          ref={saved ? refs.removal : null}
-          onClick={() => onAsk(fromOriginal ? 'reset' : 'delete')}
-          disabled={!saved}
-        >
-          {fromOriginal ? 'Reset to original' : 'Delete'}
+      {ownEdit ? (
+        <Button ref={refs.removal} onClick={() => onAsk('reset')}>
+          Reset to original
         </Button>
-        <p className="prl-spot-editor__state" data-save-confirmation={SAVE_CONFIRMATION}>
-          <span>{saveSucceeded ? SAVE_CONFIRMATION : dirty ? 'Not saved yet' : 'Saved'}</span>
-        </p>
-      </div>
+      ) : null}
+      {!ownEdit && saved ? (
+        <Button ref={refs.removal} onClick={() => onAsk('delete')}>
+          Delete
+        </Button>
+      ) : null}
+      <p className="prl-spot-editor__state" data-save-confirmation={SAVE_CONFIRMATION}>
+        <span>{dirty ? 'Not saved yet' : saveSucceeded(status) ? SAVE_CONFIRMATION : 'Saved'}</span>
+      </p>
     </div>
   );
 }
@@ -494,13 +498,10 @@ function EditorNotes(props: {
         </p>
       ) : null}
       {linked === null ? null : (
-        <p className="prl-note prl-spot-editor__copy">
-          <span
-            aria-hidden={!ownEdit}
-          >{`Your edit of "${linked}". The original scenario is unchanged.`}</span>
-          <span aria-hidden={ownEdit}>
-            {`A copy of "${linked}". Saving keeps your copy in this browser; the original stays as it is.`}
-          </span>
+        <p className="prl-note">
+          {ownEdit
+            ? `Your edit of "${linked}". The original scenario is unchanged.`
+            : `A copy of "${linked}". Saving keeps your copy in this browser; the original stays as it is.`}
         </p>
       )}
     </>
@@ -712,7 +713,8 @@ function StatusNote(props: {
   readonly spots: readonly SavedSpot[];
 }): ReactElement | null {
   const { text, said, spots } = props;
-  if (text === '' || (said !== null && !stillTrue(said, spots))) return null;
+  // The bar's state line already shows a successful save, and the live region announces it.
+  if (text === '' || saveSucceeded(text) || (said !== null && !stillTrue(said, spots))) return null;
   return <p className="prl-note">{text}</p>;
 }
 
@@ -1001,7 +1003,6 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
 
   // An edit of a built-in this page still has. One whose built-in is gone is the player's own spot.
   const ownEdit = editing.id !== null && linked !== undefined;
-  const saveSucceeded = saveStatus.trimEnd() === SAVE_CONFIRMATION;
   return (
     <div
       className={leaving ? 'prl-spot-editor prl-empty' : 'prl-spot-editor'}
@@ -1042,10 +1043,10 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
           <EditorBar
             confirming={asking}
             ready={library.ready}
-            fromOriginal={linked !== undefined}
+            ownEdit={ownEdit}
             saved={editing.id !== null}
             dirty={dirty}
-            saveSucceeded={saveSucceeded}
+            status={saveStatus}
             refs={{ keep: keepRef, save: saveRef, removal: removalRef }}
             onSave={save}
             onDuplicate={duplicate}
@@ -1055,7 +1056,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
             onCancel={ask.cancel}
             onConfirmed={confirm}
           />
-          <StatusNote text={saveSucceeded ? '' : saveStatus} said={said} spots={library.spots} />
+          <StatusNote text={saveStatus} said={said} spots={library.spots} />
 
           <div className="prl-spot-editor__layout">
             <div className="prl-spot-editor__inputs">
