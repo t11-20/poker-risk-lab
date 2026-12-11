@@ -535,7 +535,8 @@
     flex-basis: 100%;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--prl-space-1);
+    /* A highlighted card lifts by `--prl-space-3`, so a bare gap let it cross the label's descenders. */
+    gap: calc(var(--prl-space-3) + var(--prl-space-1));
   }
 
   /* Two classes, to outrank section 8. Stacked over the bar, the plate pushed the pot and board off at

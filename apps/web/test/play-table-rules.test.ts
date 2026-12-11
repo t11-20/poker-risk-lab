@@ -34,6 +34,19 @@ it('starts the shown cards at the same edge under their labels in a narrow colum
   assert.equal(value(narrow, row, 'align-items'), 'flex-start');
 });
 
+it('keeps a lifted winning card clear of the label stacked above it', () => {
+  const components = readFileSync(
+    join(STYLES, '..', '..', '..', '..', 'packages', 'ui', 'src', 'styles', 'components.css'),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//gu, '');
+  assert.equal(value(components, '.prl-card--highlighted', 'translate'), '0 calc(var(--prl-space-3) * -1)');
+  const row = '.prl-play__showdown > .prl-card-row';
+  assert.equal(
+    value(atRuleBodies(css, NARROW_COLUMN), row, 'gap'),
+    'calc(var(--prl-space-3) + var(--prl-space-1))',
+  );
+});
+
 it('aligns a lone Review and widens the bust callout only in a wide play band', () => {
   const wide = atRuleBodies(css, WIDE_COLUMN);
   const action = '.prl-play__decision .prl-action-bar__idle-action';
