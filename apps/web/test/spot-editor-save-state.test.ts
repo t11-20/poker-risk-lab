@@ -150,6 +150,18 @@ describe('a successful Save', () => {
     assert.equal(saveSucceeded('Saved a copy. You are now editing the copy.'), false);
   });
 
+  it('writes the very sentence the state line recognises', () => {
+    // A server render cannot press Save, so the handler's argument is resolved from the source.
+    const editor = read('../src/components/SpotEditor.tsx');
+    const written = /written\(commit\(next\.spots\), ([A-Z_]+|'[^']*')\)/u.exec(editor)?.[1];
+    assert.ok(written !== undefined, 'found no successful-save write');
+    const sentence = written.startsWith("'")
+      ? written.slice(1, -1)
+      : new RegExp(`const ${written} = '([^']*)'`, 'u').exec(editor)?.[1];
+    assert.equal(sentence, CONFIRMATION);
+    assert.equal(saveSucceeded(sentence), true);
+  });
+
   for (const [which, status] of Object.entries(SAVES)) {
     it(`shows once, in the state line, with no note under the bar (${which})`, () => {
       const html = renderEditor(status);

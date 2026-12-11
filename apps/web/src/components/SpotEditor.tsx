@@ -377,7 +377,7 @@ function HandField(props: {
   return null;
 }
 
-export interface BarRefs {
+interface BarRefs {
   readonly keep: RefObject<HTMLButtonElement | null>;
   readonly save: RefObject<HTMLButtonElement | null>;
   readonly removal: RefObject<HTMLButtonElement | null>;

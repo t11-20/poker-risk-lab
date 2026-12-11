@@ -22,7 +22,6 @@ export function revealReplayStage(
 }
 
 interface Span {
-  readonly top: number;
   readonly left: number;
   readonly right: number;
 }

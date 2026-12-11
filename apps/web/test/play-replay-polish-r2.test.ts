@@ -10,11 +10,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { HandReviewResponse } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
-import {
-  atRuleBodies,
-  ruleValue as value,
-  withoutAtRules,
-} from '../../../packages/ui/test/support/css-math.ts';
+import { atRuleBodies, ruleValue as value } from '../../../packages/ui/test/support/css-math.ts';
 import { REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
 import { railFocusTop, revealReplayStage, timelineClickSource } from '../src/lib/replay-navigation.ts';
@@ -42,12 +38,16 @@ describe('the replay transport', () => {
   it('spans the stage’s full width in every layout, so no stage text is sliced at its edge (REGRESSION)', () => {
     // Capped at 60rem below 42em of height, the band ended at x=1000 of a 1240px stage at 1280x600.
     const column = '.prl-replay__transport-column';
-    for (const layout of [
-      withoutAtRules(review),
-      atRuleBodies(review, '@media (min-width: 48em) and (min-height: 42em)'),
-    ]) {
-      assert.equal(value(layout, column, 'max-inline-size'), undefined);
-      assert.equal(value(layout, column, 'inline-size'), undefined);
+    const rules = [...review.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].filter(([, selector = '']) =>
+      selector.includes(column),
+    );
+    assert.ok(rules.length > 0, `read no ${column} rule`);
+    for (const [, selector = '', body = ''] of rules) {
+      assert.doesNotMatch(
+        body,
+        /(?:^|;)\s*(?:max-)?(?:inline-size|width)\s*:/u,
+        `${selector.trim()} caps the band`,
+      );
     }
     assert.equal(value(review, column, 'position'), 'sticky');
   });
@@ -317,14 +317,14 @@ describe('a rail marker focused under the sticky band', () => {
     querySelector: (selector: string) =>
       parts[selector] === undefined ? null : { getBoundingClientRect: () => parts[selector] },
   } as unknown as Element;
-  const rail = { top: 90, left: 1100, right: 1320 };
+  const rail = { left: 1100, right: 1320 };
 
   it('clears the band where it covers the rail beyond the step buttons (REGRESSION)', () => {
     assert.equal(railFocusTop(replay, rail, 77, 12), 159);
   });
 
   it('clears only the header when the band does not cover the marker', () => {
-    assert.equal(railFocusTop(replay, { top: 90, left: 1350, right: 1400 }, 77, 12), 77);
+    assert.equal(railFocusTop(replay, { left: 1350, right: 1400 }, 77, 12), 77);
     assert.equal(railFocusTop(null, rail, 77, 12), 77);
   });
 
