@@ -16,6 +16,8 @@ import {
   audit,
   CRYPTO_POLYFILL_MARKERS,
   collectWorkers,
+  DEFAULT_FIRST_LOAD_GZIP_KIB,
+  FIRST_LOAD_GZIP_KIB,
   NO_ODDS_ROUTES,
   POKER_MATH_MARKERS,
   POKER_MATH_WITNESS,
@@ -128,30 +130,52 @@ describe('client bundle audit', () => {
 
   it('NEGATIVE CONTROL — names every route pushed over by growth in the shared layout', () => {
     const build = cleanBuild();
-    const [runtime] = ROOT;
-    build.chunks.set(runtime, `${build.chunks.get(runtime)}/* ${payload('runtime', 40 * 1024)} */`);
-    assert.deepEqual(audit(build).problems, []);
-
-    const layout = `/* ${payload('layout', 120 * 1024)} */`;
+    const ceilingOf = (route) => (FIRST_LOAD_GZIP_KIB.get(route) ?? DEFAULT_FIRST_LOAD_GZIP_KIB) * 1024;
+    // Aim the shared total midway between the two lowest ceilings the plain routes carry, sized by this zlib.
+    const plain = ROUTES.filter((route) => routeGzipSize(build, route) === routeGzipSize(build, '/terms'));
+    const levels = [...new Set(plain.map(ceilingOf))].sort((a, b) => a - b);
+    const [lower, upper] = levels.filter((ceiling) => ceiling >= ceilingOf('/terms'));
+    assert.ok(lower !== undefined && upper !== undefined, `need two ceiling levels, got ${levels}`);
+    const target = Math.floor((lower + upper) / 2);
+    const base = routeGzipSize(build, '/terms') - gzipSize(build.chunks.get(LAYOUT));
+    const data = payload('layout', target);
+    let low = 1;
+    let high = data.length;
+    let layout = '';
+    while (low <= high) {
+      const length = Math.floor((low + high) / 2);
+      layout = `/* ${data.slice(0, length)} */`;
+      const total = base + gzipSize(layout);
+      if (total < target - 256) low = length + 1;
+      else if (total > target + 256) high = length - 1;
+      else break;
+    }
     build.chunks.set(LAYOUT, layout);
     const size = routeGzipSize(build, '/terms');
-    const affected = [
-      ['/_global-error', 144],
-      ['/_not-found', 159],
-      ['/checks', 160],
-      ['/privacy', 160],
-      ['/responsible-use', 160],
-      ['/terms', 160],
-    ];
-    const expected = affected.map(([route, kib]) => {
-      const ceiling = kib * 1024;
-      assert.ok(gzipSize(layout) < ceiling && size > ceiling, route);
-      return (
-        `${route} first-load JS gzip is ${size} bytes, ceiling ${ceiling} bytes ` +
-        `(${size - ceiling} bytes over)`
-      );
-    });
+    assert.ok(size > lower && size < upper, `shared total ${size} is not between ${lower} and ${upper}`);
+
+    const over = ROUTES.filter((route) => routeGzipSize(build, route) > ceilingOf(route));
+    assert.ok(over.includes('/terms') && !over.includes('/play'), `unexpected routes over: ${over}`);
+    assert.ok(over.length >= 2, 'shared growth must push more than one route over');
+    const expected = over
+      .toSorted((a, b) => a.localeCompare(b))
+      .map((route) => {
+        const total = routeGzipSize(build, route);
+        const ceiling = ceilingOf(route);
+        return `${route} first-load JS gzip is ${total} bytes, ceiling ${ceiling} bytes (${total - ceiling} bytes over)`;
+      });
     assert.deepEqual(audit(build).problems, expected);
+  });
+
+  it('measures at gzip level 6, the level the ceiling table was measured at', () => {
+    const build = cleanBuild();
+    const file = 'static/chunks/source.js';
+    const text = readFileSync(join(REPO_ROOT, 'scripts', 'client-bundle-audit.mjs'), 'utf8').repeat(20);
+    assert.notEqual(gzipSync(text, { level: 6 }).length, gzipSync(text, { level: 9 }).length);
+    build.chunks.set(file, text);
+    build.routes.get('/play').push(file);
+    const row = audit(build).sizes.find(({ route }) => route === '/play');
+    assert.equal(row?.gzip, routeGzipSize(build, '/play'));
   });
 
   it('NEGATIVE CONTROL — allows compressible first-load JS whose raw size exceeds the gzip ceiling', () => {

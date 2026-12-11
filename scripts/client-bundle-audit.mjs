@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Audit the production build because tree-shaking decides whether browser crypto leaks beyond hashing routes
- * through page, worker or lazy chunks, and whether poker-math reaches prose pages.
- * Per-route first-load JS gzip ceilings catch growth, and stale ceilings fail to keep coverage current.
+ * Gate: the bundler's Node `crypto` polyfill (about 135 KB gzip) reaches only the routes that hash in the browser,
+ * poker-math's odds code stays off prose pages, and no route's first-load JS outgrows its gzip ceiling. It reads a
+ * production build, not the source, because only the bundler knows what tree-shaking keeps.
  *
  * Run with:  node scripts/client-bundle-audit.mjs [--dir apps/web/.next] [--json]
  * `pnpm run build` runs it after `next build`.
@@ -55,8 +55,8 @@ export const NO_ODDS_ROUTES = new Map([
 
 // Baseline b148cfb8 plus 8% headroom: Math.ceil(measuredGzipBytes * 1.08 / 1024).
 // The default for new pages uses the /terms baseline as a shared-layout reference.
-const DEFAULT_FIRST_LOAD_GZIP_KIB = 160;
-const FIRST_LOAD_GZIP_KIB = new Map([
+export const DEFAULT_FIRST_LOAD_GZIP_KIB = 160;
+export const FIRST_LOAD_GZIP_KIB = new Map([
   ['/', 164],
   ['/_global-error', 144],
   ['/_not-found', 159],
