@@ -197,7 +197,7 @@ export function scoreDecisionQuality(input: {
   }
 
   // Cap each decision here so an EV gain on one street cannot erase a shortfall on another.
-  const evGivenUp = normalizeZero(Math.min(0, chosen.ev - benchmark.ev));
+  const evGivenUp = Math.min(0, chosen.ev - benchmark.ev);
   const shortfallUnits = Math.abs(evGivenUp);
   const shortfallBigBlinds = shortfallUnits / bigBlind;
   const band = bandForShortfall(shortfallBigBlinds);

@@ -430,6 +430,34 @@ test('scoreDecisionQuality keeps a gain inside the resolution indistinguishable 
   assert.match(quality.note, /the two are not distinguishable here\.$/u);
 });
 
+for (const [gainBigBlinds, distinguishable] of [
+  [0.5, false],
+  [1, true],
+]) {
+  const gainUnits = gainBigBlinds * BIG_BLIND;
+  test(`scoreDecisionQuality calls a ${gainBigBlinds} bb gain on the reading ${distinguishable ? 'distinguishable' : 'inside the resolution'}`, () => {
+    const report = raiseProbeReport();
+    const analysis = {
+      ...report,
+      candidates: report.candidates.map((row) => (row.to === 400 ? { ...row, ev: 30 + gainUnits } : row)),
+    };
+    const quality = scoreDecisionQuality({
+      analysis,
+      chosenAction: { type: 'raise', to: 400 },
+      bigBlind: BIG_BLIND,
+    });
+    assert.equal(quality.band, 'consistent-with-analysis');
+    if (distinguishable) {
+      assert.match(
+        quality.note,
+        /so the two are distinguishable: this action is priced higher than the reading\./u,
+      );
+    } else {
+      assert.match(quality.note, /the two are not distinguishable here\.$/u);
+    }
+  });
+}
+
 test('scoreDecisionQuality names a different row priced level with the reading as level, not as the reading', () => {
   const report = raiseProbeReport();
   const analysis = {

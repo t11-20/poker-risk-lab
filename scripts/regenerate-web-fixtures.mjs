@@ -6,8 +6,9 @@
  *   node scripts/regenerate-web-fixtures.mjs            # rewrite the fixtures
  *   node scripts/regenerate-web-fixtures.mjs --check    # report drift, change nothing
  *
- * `apps/api/test/web-fixture-figures.test.ts` is the guard; if the two disagree, the guard wins.
- * The hand-review rebuild duplicates the guard's helpers on purpose, so one edit cannot move both.
+ * `apps/api/test/web-fixture-figures.test.ts` guards the table and review figures; if the two disagree, the guard
+ * wins, and the rebuild duplicates its helpers so one edit cannot move both. The Legends demo has no such second
+ * guard: `--check`, run by `scripts/regenerate-web-fixtures.test.mjs`, is what holds it.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
