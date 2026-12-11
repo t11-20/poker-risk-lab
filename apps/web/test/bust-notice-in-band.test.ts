@@ -166,6 +166,18 @@ describe('one bust episode is one mounted reset', () => {
     assert.notEqual(step(playing, 'h4', false, 'other').serial, playing.serial);
   });
 
+  it('is what keys the band’s reset; nothing without a DOM can observe a key, so it is read from source', () => {
+    const live = read('app', 'play', 'LiveTable.tsx');
+    assert.match(
+      live,
+      /decisionNotice=\{<UnitsReset key=\{episode\.serial\} table=\{\{ outOfUnits: showBust \}\} \/>\}/u,
+    );
+    assert.match(
+      live,
+      /const episode = useBustEpisode\(\{\s*roomId: table\.room\?\.id \?\? null,\s*handId: table\.view\?\.handId \?\? null,\s*busted: showBust,\s*\}\);/u,
+    );
+  });
+
   it('returns the same episode when nothing changed, so the render-time update settles', () => {
     const episode = step(null, 'h1', false);
     assert.equal(step(episode, 'h1', false), episode);
