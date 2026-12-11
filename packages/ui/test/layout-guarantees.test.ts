@@ -57,17 +57,24 @@ describe('the play screen never pins a surface over the table', () => {
     );
   });
 
-  it('layers the phone sheet and desktop rail but leaves the tablet Coach under the header', () => {
+  it('layers the phone sheet and desktop rail but leaves a static Coach under the header', () => {
     const css = playCss.replace(/\/\*[\s\S]*?\*\//gu, '');
-    const coach = { tag: 'div', classes: ['prl-play__coach'], attrs: {}, states: [] };
     const tablet = '(min-width: 37.5em)';
     const desktop = '(min-width: 56.25em)';
+    const noScript = '(scripting: none)';
     for (const [queries, expected] of [
       [['(width < 37.5em)'], 'var(--prl-z-sheet)'],
+      [['(width < 37.5em)', noScript], 'auto'],
       [[tablet, '(width < 56.25em)'], 'auto'],
+      [[tablet, '(width < 56.25em)', noScript], 'auto'],
       [[tablet, desktop], 'var(--prl-z-sticky)'],
+      [[tablet, desktop, noScript], 'var(--prl-z-sticky)'],
     ] as const) {
-      assert.equal(resolve(withMedia(css, ...queries), coach, 'z-index').value, expected, queries.join(' '));
+      for (const attrs of [{}, { 'data-open': 'false' }]) {
+        const coach = { tag: 'div', classes: ['prl-play__coach'], attrs, states: [] };
+        const label = `${queries.join(' ')} ${JSON.stringify(attrs)}`;
+        assert.equal(resolve(withMedia(css, ...queries), coach, 'z-index').value, expected, label);
+      }
     }
   });
 

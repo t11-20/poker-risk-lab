@@ -51,8 +51,21 @@ it('puts "Review this hand" before Deal in the band once the hand is complete', 
   const action = idleAction(html);
   assert.ok(action.startsWith(`<div class="prl-btn-row">${reviewButton}<button`), action);
   assert.match(action, /<button[^>]*>Deal the next hand<\/button>/u);
-  assert.match(html, /class="[^"]*prl-play__coach-review" href="\/review\/hand-7">Review this hand<\/a>/u);
+  // play.css shows the Coach's own link only in the phone sheet, which covers the band when open.
+  const links = [...html.matchAll(new RegExp(`<a class="([^"]*)" href="${REVIEW}">`, 'gu'))].map(
+    ([, classes = '']) => classes.split(' '),
+  );
+  assert.equal(
+    links.filter((classes) => !classes.includes('prl-play__coach-review')).length,
+    1,
+    'band links',
+  );
+  assert.equal(links.length, 2, 'review links on the finished stage');
   assert.doesNotMatch(html, /Hand over: review it/u);
+  assert.match(
+    html,
+    /<p class="prl-label">Hand over<\/p><a [^>]*>Review this hand<\/a><p class="prl-play__coach-review-note">Find the review below the table\.<\/p>/u,
+  );
 });
 
 it('puts the settled board and pot before the next action in the narrow-column glance', () => {

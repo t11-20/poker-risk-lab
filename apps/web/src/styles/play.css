@@ -660,8 +660,8 @@
 }
 
 /**
- * With nothing to price the closed sheet can only open "No analysis", and at 360x780 it rested over
- * "Deal me in". Scroll padding cannot clear a control already in the first viewport, so the sheet goes.
+ * With nothing to price the Coach can only say "No analysis": as a sheet it rested over "Deal me in" at
+ * 360x780, and stacked under the table at 834 it was a 768px card saying nothing. Only the rail keeps it.
  */
 @media (width < 56.25em) {
   .prl-play__stage:is([data-state="idle"], [data-state="undealt"], [data-state="error"])
@@ -1410,6 +1410,13 @@
     max-block-size: none;
     overflow: visible;
     transform: none;
+  }
+
+  /* No sheet to lift over the page, and 300 painted the static Coach over the sticky header at 390. */
+  @media (width < 37.5em) {
+    .prl-play__coach {
+      z-index: auto;
+    }
   }
 
   .prl-play__handle {

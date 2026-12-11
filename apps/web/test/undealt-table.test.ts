@@ -531,6 +531,17 @@ describe('the connection hint and controls wait for the first snapshot', () => {
   });
 });
 
+it('sets the live table’s changing hint apart from the static line beside it', () => {
+  const table = { ...tableAtSnapshot(0, 1), betweenHands: false, view: FLOP_DECISION_VIEW };
+  seedModel(liveModel(table, { isMyTurn: true }));
+  const html = markup(createElement(liveModule.LiveTable));
+  assert.match(html, /class="[^"]*prl-play__connection--live/u);
+  assert.match(
+    html,
+    /<p class="prl-note prl-play__connection-hint">A hand is in progress — your turn\.<\/p>/u,
+  );
+});
+
 describe('the lobby says how to start once', () => {
   it('renders one "Deal me in" instruction and no other how-to-start line (REGRESSION)', () => {
     // The 390 lobby said it four times: the status line, "The table opens once connected.", the felt's

@@ -8,7 +8,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { atRuleBodies, ruleValue as value, withMedia } from '../../../packages/ui/test/support/css-math.ts';
+import {
+  atRuleBodies,
+  conditionsOf,
+  declarationsOf,
+  ruleValue as value,
+  withMedia,
+} from '../../../packages/ui/test/support/css-math.ts';
 
 const STYLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles');
 const css = readFileSync(join(STYLES, 'play.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
@@ -130,11 +136,98 @@ it('hides the empty Coach until the layout has a rail in the lobby, undealt and 
   assert.deepEqual(states, ['idle', 'undealt', 'error']);
 });
 
-it('hides the repeated hand-over Coach only where it would stack under the outcome note', () => {
-  const tablet = atRuleBodies(css, '@media (37.5em <= width < 56.25em)');
-  const handOver = '[data-state="complete"] .prl-play__coach:has(> .prl-play__coach-body > .prl-empty)';
-  assert.equal(value(tablet, handOver, 'display'), 'none');
-  assert.equal(value(css, handOver, 'display'), undefined);
+const PHONE = ['(width < 37.5em)', '(width < 56.25em)', '(width < 37.5em) and (scripting: enabled)'];
+const PHONE_NO_SCRIPT = ['(width < 37.5em)', '(width < 56.25em)', '(scripting: none)'];
+const TABLET = ['(min-width: 37.5em)', '(width < 56.25em)', '(37.5em <= width < 56.25em)'];
+const RAIL = ['(min-width: 37.5em)', '(min-width: 56.25em)'];
+const BANDS = { phone: PHONE, 'phone without scripts': PHONE_NO_SCRIPT, tablet: TABLET, rail: RAIL };
+const HAND_OVER = '[data-state="complete"] .prl-play__coach:has(> .prl-play__coach-body > .prl-empty)';
+
+/** A selector list split at its top-level commas, so `:is(a, b)` stays one selector. */
+const selectorsOf = (list: string): string[] => list.split(/,(?![^()]*\))/u).map((part) => part.trim());
+
+/** Every selector whose subject is the Coach itself and that sets `display: none`. */
+const coachHides = (sheet: string): string[] =>
+  [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/gu)]
+    .filter(([, , body = '']) => /(?:^|;)\s*display:\s*none\s*(?:;|$)/u.test(body))
+    .flatMap(([, list = '']) => selectorsOf(list))
+    .filter((selector) =>
+      /\.prl-play__coach(?![\w-])[^\s>+~]*$/u.test(selector.replace(/\([^()]*\)/gu, '()')),
+    );
+
+describe('the hand-over Coach card from 600px', () => {
+  it('hides it only where it would stack under the outcome note', () => {
+    assert.equal(declarationsOf(withMedia(css, ...TABLET), HAND_OVER).get('display'), 'none');
+    for (const band of [PHONE, PHONE_NO_SCRIPT, RAIL]) {
+      assert.equal(
+        declarationsOf(withMedia(css, ...band), HAND_OVER).get('display'),
+        undefined,
+        band.join(' '),
+      );
+    }
+  });
+
+  it('hides no Coach that holds a report, between 600 and 899 or on the rail', () => {
+    assert.ok(coachHides(withMedia(css, ...TABLET)).includes(HAND_OVER), 'the sweep reads the hide rules');
+    for (const band of [TABLET, RAIL]) {
+      for (const selector of coachHides(withMedia(css, ...band))) {
+        assert.match(
+          selector,
+          /:has\(> \.prl-play__coach-body > \.prl-empty\)$/u,
+          `${band.join(' ')}: ${selector}`,
+        );
+      }
+    }
+    assert.deepEqual(coachHides(withMedia(css, ...RAIL)), []);
+  });
+});
+
+describe('one way to the hand review at each width', () => {
+  const LINK = '.prl-play__coach .prl-play__coach-review';
+  const CLOSED_LINK = '.prl-play__coach[data-open="false"] .prl-play__coach-review';
+  const NOTE = '.prl-play__coach-review-note';
+
+  it('styles the link and the note with these rules and no others', () => {
+    const selectors = [...css.matchAll(/([^{}@]+)\{/gu)]
+      .flatMap(([, list = '']) => selectorsOf(list))
+      .filter((selector) => selector.includes('coach-review'));
+    assert.deepEqual([...new Set(selectors)].sort(), [CLOSED_LINK, LINK, NOTE].sort());
+  });
+
+  /** What the Coach card offers once the hand is over: its own link, the note, or nothing. */
+  const coachOffers = (band: readonly string[], open: boolean): string[] => {
+    const sheet = withMedia(css, ...band);
+    if (declarationsOf(sheet, HAND_OVER).get('display') === 'none') return [];
+    const offers: string[] = [];
+    const linkShown = declarationsOf(sheet, LINK).get('display') !== 'none';
+    const hidden = open ? undefined : declarationsOf(sheet, CLOSED_LINK).get('visibility');
+    if (linkShown && hidden !== 'hidden') offers.push('link');
+    if (declarationsOf(sheet, NOTE).get('display') !== 'none') offers.push('note');
+    return offers;
+  };
+
+  it('gives the open phone sheet its own link, because the sheet covers the band', () => {
+    assert.deepEqual(coachOffers(PHONE, true), ['link']);
+    assert.deepEqual(coachOffers(PHONE_NO_SCRIPT, false), ['link']);
+  });
+
+  it('keeps the closed sheet’s link out of the tab order while the band shows its own', () => {
+    assert.deepEqual(coachOffers(PHONE, false), []);
+    const closed = atRuleBodies(css, '@media (width < 37.5em) and (scripting: enabled)');
+    assert.equal(declarationsOf(closed, CLOSED_LINK).get('visibility'), 'hidden');
+  });
+
+  it('leaves the band’s button the only link from 600px, with the note on the rail', () => {
+    assert.deepEqual(coachOffers(TABLET, false), []);
+    assert.deepEqual(coachOffers(RAIL, false), ['note']);
+  });
+
+  it('names only conditions the sheet has, so a renamed query cannot drop out of a band', () => {
+    const conditions = conditionsOf(css);
+    for (const [name, band] of Object.entries(BANDS)) {
+      for (const condition of band) assert.ok(conditions.includes(condition), `${name}: ${condition}`);
+    }
+  });
 });
 
 it('emphasizes the changing hint in the live table panel', () => {
