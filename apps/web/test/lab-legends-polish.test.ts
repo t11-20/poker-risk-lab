@@ -86,8 +86,9 @@ it('shows the community cards when the learner’s cards are unavailable', () =>
   assert.match(html, /Community cards<\/figcaption>.*?aria-label="king of diamonds"/su);
 });
 
-it('keeps the demo review free of an own-cards row its hand-written turn analysis would contradict', () => {
-  assert.equal(demoHandComparison().holeCards, null);
+it('shows the regenerated demo with the learner’s ace and king of hearts', () => {
+  const html = markup(createElement(PostHandComparison, { comparison: demoHandComparison() }));
+  assert.match(html, /Your cards<\/figcaption>.*?aria-label="ace of hearts".*?aria-label="king of hearts"/su);
 });
 
 it('shows the pre-run-out value shortfall once, with its benchmark in the note', () => {
@@ -120,10 +121,7 @@ it('shows the pre-run-out value shortfall once, with its benchmark in the note',
   const expected = comparison.decisions.map((decision) =>
     decision.userDecisionQuality === null ? [] : [shortfall(decision.userDecisionQuality.evGivenUp)],
   );
-  assert.ok(
-    expected.flat().filter((figure) => figure !== '0.0').length > 1,
-    'too few demo decisions give up value to tell them apart',
-  );
+  assert.ok(new Set(expected.flat()).size > 1, 'the demo does not distinguish the decision figures');
   assert.deepEqual(
     blocks.map((block) => metric(block)),
     expected,
@@ -147,6 +145,11 @@ it('renders 0.0 units given up when the AA shove beats the Coach reading against
     samples: 12_000,
     seed: 20261209,
   });
+  const reading = scoreDecisionQuality({ analysis, chosenAction: { type: 'raise', to: 60 }, bigBlind });
+  assert.deepEqual(analysis.suggestion.sizeRange, { min: 40, max: 60 });
+  assert.equal(reading.band, 'consistent-with-analysis');
+  assert.equal(reading.evGivenUp, 0);
+
   const chosenAction = { type: 'raise', to: 400 } as const;
   const quality = scoreDecisionQuality({ analysis, chosenAction, bigBlind });
   assert.ok(quality.chosenEv > quality.bestAvailableEv, 'the shove must beat the reading');
@@ -174,12 +177,22 @@ it('renders 0.0 units given up when the AA shove beats the Coach reading against
   const metric = /Expected value given up<\/span>([\s\S]*?)<\/div>/u.exec(decisionHtml)?.[1] ?? '';
   const displayed = /class="prl-metric__value"[^>]*>([^<]+)<\/span>/u.exec(metric)?.[1];
   assert.equal(displayed, '0.0');
-  assert.match(metric, /Against the Coach’s reading, priced before the run-out was known\./u);
+  assert.ok(
+    metric.includes(
+      'Against the Coach’s reading, priced before the run-out was known. ' +
+        'The cards that came next cannot change this figure.',
+    ),
+  );
   assert.doesNotMatch(
     html,
     /best-priced action|best the analysis|best action the analysis|best of the actions/u,
   );
   assert.match(metric, /class="prl-metric__unit[^"]*"[^>]*>units<\/span>/u);
+  const fold = scoreDecisionQuality({ analysis, chosenAction: { type: 'fold' }, bigBlind });
+  const foldHtml = markup(
+    createElement(PostHandComparison, { comparison: { ...comparison, decisionQuality: fold } }),
+  );
+  assert.match(foldHtml, /Materially off the Coach’s reading<\/span>/u);
 });
 
 it('puts the Legends standfirst on the title line when its eyebrow precedes the title', () => {

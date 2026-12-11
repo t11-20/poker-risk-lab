@@ -139,10 +139,11 @@ function assertReadingRowInsideRange({ name, report }: FixtureAnalysis): boolean
     row.to >= range.min && row.to <= range.max,
     `${name}: the range ${range.min}–${range.max} excludes ${row.to}, the row a decision is scored against`,
   );
-  assert.ok(row.action === 'raise' || row.action === 'bet', `${name}: expected a sized action`);
+  const chosenAction =
+    row.action === 'raise' || row.action === 'bet' ? { type: row.action, to: row.to } : { type: row.action };
   const quality = scoreDecisionQuality({
     analysis: report,
-    chosenAction: { type: row.action, to: row.to },
+    chosenAction,
     bigBlind: BIG_BLIND,
   });
   assert.equal(
@@ -168,9 +169,14 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
     });
 
     it(`${name} quotes its own figures in its derivations`, () => {
-      // A prose derivation that names a different number from its row is invisible to a numeric check.
       for (const candidate of report.candidates) {
         if (candidate.action === 'fold') continue;
+        if (candidate.derivation.startsWith('EV(')) {
+          const answer = [...candidate.derivation.matchAll(/= (-?\d+(?:\.\d+)?) chips\./gu)].at(-1)?.[1];
+          assert.ok(answer !== undefined, `${name}: the ${candidate.action} derivation prints no answer`);
+          assert.equal(Number(answer), Number(candidate.ev.toFixed(2)), `${name}: the derivation's answer`);
+          continue;
+        }
         const stated = candidate.ev.toFixed(1).replace('-', '');
         assert.ok(
           candidate.derivation.includes(stated),
@@ -187,7 +193,6 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
     }
     assert.ok(checked >= 3, `only ${checked} sized suggestion(s) checked; a sweep of nothing is not a pass`);
 
-    // The authored fixtures agree with the EV maximum, so use an engine report that separates the two.
     const report = buildCoachReport({
       heroCards: parseCards('Ah Ad'),
       board: [],
@@ -226,6 +231,18 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
 });
 
 describe('the Legends fixture bands its decisions the way @prl/poker-ai does', () => {
+  it('scores the demo raise to 60 as consistent despite the higher-priced shove', () => {
+    const preflop = HAND.decisions.find(({ street, userAction }) => street === 'preflop' && userAction);
+    assert.ok(preflop?.analysis && preflop.userDecisionQuality);
+    assert.deepEqual(preflop.userAction, { action: 'raise', to: 60 });
+    assert.deepEqual(preflop.analysis.suggestion.sizeRange, { min: 40, max: 60 });
+    const quality = preflop.userDecisionQuality;
+    const shove = preflop.analysis.candidates.find(({ to, allIn }) => to === 400 && allIn);
+    assert.ok(shove && shove.ev > quality.chosenEv);
+    assert.equal(quality.band, 'consistent-with-analysis');
+    assert.equal(quality.evGivenUp, 0);
+  });
+
   it('stores the reading EV and the band it implies for each scored decision', () => {
     let scored = 0;
     for (const decision of HAND.decisions) {

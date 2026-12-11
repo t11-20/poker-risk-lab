@@ -401,7 +401,13 @@ test('scoreDecisionQuality gives zero shortfall to a row that beats the reading'
     /^Raising to 400 was priced 73\.5 units ahead of raising to 60, the row the Coach’s reading stands on/u,
   );
   assert.match(quality.note, /36\.75 big blinds/u);
-  assert.match(quality.note, /so the two are distinguishable/u);
+  assert.ok(
+    quality.note.endsWith(
+      'That is more than 0.5 big blinds, the analysis’s own resolution, so the two are distinguishable: ' +
+        'this action is priced higher than the reading. A decision is scored only on what it gives up ' +
+        'against the reading, so a higher price counts as nothing given up and lands in this band.',
+    ),
+  );
   assert.doesNotMatch(quality.note, /not distinguishable|best/u);
 });
 
@@ -435,9 +441,11 @@ test('scoreDecisionQuality names a different row priced level with the reading a
     chosenAction: { type: 'raise', to: 400 },
     bigBlind: BIG_BLIND,
   });
-  assert.match(
-    quality.note,
-    /^Raising to 400 was priced level with raising to 60, the row the Coach’s reading stands on, giving up/u,
+  assert.ok(
+    quality.note.startsWith(
+      'Raising to 400 was priced level with raising to 60, the row the Coach’s reading stands on, ' +
+        'giving up nothing against it,',
+    ),
   );
 });
 
@@ -615,6 +623,7 @@ test('a gain over the reading on one street cannot offset a shortfall on another
   const comparison = buildHandComparison({
     handId: 'hand-under-review',
     handNumber: 4,
+    holeCards: hand.userCards,
     board: hand.board,
     decisions: hand.decisions,
     userSeat: 1,
@@ -701,9 +710,11 @@ test('the outcome-versus-quality note appears on a scored hand where the two dis
   assert.ok(Object.is(wellPlayedLoss.decisionQuality.evGivenUp, 0), 'the scored hand must produce +0');
   assert.ok(wellPlayedLoss.outcomeVersusQualityNote !== null);
   assert.match(wellPlayedLoss.outcomeVersusQualityNote, /Both of those are true at the same time/);
-  assert.match(
-    wellPlayedLoss.outcomeVersusQualityNote,
-    /no more than 0\.0 units behind the Coach’s reading/u,
+  assert.ok(
+    wellPlayedLoss.outcomeVersusQualityNote.startsWith(
+      'This hand lost 180 units, and the analysis supported the line taken: every scored decision landed ' +
+        'no more than 0.0 units behind the Coach’s reading, on its stated assumptions.',
+    ),
   );
   assert.match(wellPlayedLoss.decisionQuality.note, /gave up 0\.0 units against the Coach’s reading/u);
 
@@ -711,7 +722,13 @@ test('the outcome-versus-quality note appears on a scored hand where the two dis
   assert.equal(badlyPlayedWin.decisionQuality.band, 'materially-off');
   assert.ok(badlyPlayedWin.outcomeVersusQualityNote !== null);
   assert.match(badlyPlayedWin.outcomeVersusQualityNote, /does not settle that/);
-  assert.match(badlyPlayedWin.outcomeVersusQualityNote, /expected value against the Coach’s reading/u);
+  const shortfall = Math.abs(badlyPlayedWin.decisionQuality.evGivenUp).toFixed(1);
+  assert.ok(
+    badlyPlayedWin.outcomeVersusQualityNote.startsWith(
+      'This hand won 180 units, and the analysis did not support the line taken: the scored decisions gave ' +
+        `up about ${shortfall} units of expected value against the Coach’s reading, on its stated assumptions.`,
+    ),
+  );
   for (const note of [wellPlayedLoss, badlyPlayedWin].flatMap((hand) => [
     hand.decisionQuality.note,
     hand.outcomeVersusQualityNote ?? '',

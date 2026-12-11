@@ -13,6 +13,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { demoOpponentRange, demoStoredHand } from './legends-demo-hand.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(REPO, 'apps/web/src/fixtures');
@@ -32,12 +33,13 @@ const { readSituation, SCENARIO_ANALYSIS_SAMPLES, SCENARIO_ANALYSIS_SEED } = awa
 );
 const { buildHandReview } = await fromRepo('apps/api/src/review/build-review.ts');
 
-// `buildHandReview` imports `@prl/*` through node_modules, which resolves to `dist/`. So every value
-// that path imports is run from both builds, and a `dist/` that answers differently is refused.
-const REVIEW_ENTRY = join(REPO, 'apps/api/src/review/build-review.ts');
+// The API builders resolve workspace imports to dist, so both fixture paths need stale-build probes.
+const REVIEW_ENTRIES = ['build-review.ts', 'build-comparison.ts'].map((file) =>
+  join(REPO, 'apps/api/src/review', file),
+);
 
-/** Value names `entry`, and every module it imports by relative path, take from each `@prl/*` package. */
-function workspaceImportsReachedFrom(entry) {
+/** Workspace value imports of the entries and every module they reach by relative path. */
+function workspaceImportsReachedFrom(entries) {
   const reached = new Map();
   const seen = new Set();
   const visit = (file) => {
@@ -60,7 +62,7 @@ function workspaceImportsReachedFrom(entry) {
       }
     }
   };
-  visit(entry);
+  for (const entry of entries) visit(entry);
   return new Map(
     [...reached].filter(([, names]) => names.size > 0).map(([from, names]) => [from, [...names].sort()]),
   );
@@ -157,6 +159,39 @@ const SETTLED = [false, true].flatMap((endedByFold) =>
   })),
 );
 
+const srcAi = await fromRepo('packages/poker-ai/src/index.ts');
+const profile = srcAi.PROFILES[0];
+const comparisonReport = buildCoachReport(PROBE);
+const COMPARISON_PROBE = {
+  handId: 'fixtures-probe',
+  handNumber: 1,
+  holeCards: PROBE.heroCards,
+  board: PROBE.board,
+  decisions: [
+    {
+      sequence: 1,
+      seat: 0,
+      action: { type: 'call' },
+      decision: null,
+      view: {
+        handId: 'fixtures-probe',
+        viewerSeat: 0,
+        toAct: 0,
+        config: { bigBlind: PROBE.bigBlind },
+        street: PROBE.street,
+        potTotal: PROBE.pot,
+        amountToCall: PROBE.toCall,
+        legalActions: [{ type: 'call' }, { type: 'fold' }],
+      },
+    },
+  ],
+  userSeat: 0,
+  profile,
+  disclosure: srcAi.profileDisclosure(profile.naming, 'archetype'),
+  chipResult: -PROBE.toCall,
+  analyse: () => comparisonReport,
+};
+
 const DIST_PROBES = {
   '@prl/contracts': {
     showdownWinners: (contracts) => SETTLED.map((result) => contracts.showdownWinners(result)),
@@ -166,6 +201,19 @@ const DIST_PROBES = {
     deriveLegalActions: (math) => PROBE_SPOTS.map((spot) => math.deriveLegalActions(spot)),
     opponentStackAt: (math) => [1, 2, 3].map((seat) => math.opponentStackAt(PROBE_SEATS, seat)),
     parseRange: (math) => math.parseRange(REVIEW_OPPONENT_RANGE, parseCards('Ah Kd 7c')),
+  },
+  '@prl/poker-ai': {
+    buildHandComparison: (ai) => ai.buildHandComparison(COMPARISON_PROBE),
+    ComparisonError: (ai) => {
+      const error = new ai.ComparisonError('comparison probe');
+      return { isError: error instanceof Error, name: error.name, message: error.message };
+    },
+    PROFILES: (ai) => ai.PROFILES,
+    profileDisclosure: (ai) =>
+      srcAi.PROFILES.map(({ naming }) => [
+        ai.profileDisclosure(naming, 'archetype'),
+        ai.profileDisclosure(naming, 'attributed'),
+      ]),
   },
   '@prl/poker-engine': {
     COMMITMENT_VERSION: (engine) => engine.COMMITMENT_VERSION,
@@ -186,7 +234,7 @@ const DIST_PROBES = {
 
 const { REVIEW_OPPONENT_RANGE } = await fromRepo('apps/api/src/review/build-review.ts');
 {
-  const reached = workspaceImportsReachedFrom(REVIEW_ENTRY);
+  const reached = workspaceImportsReachedFrom(REVIEW_ENTRIES);
   const unprobed = [...reached].flatMap(([from, names]) =>
     names.filter((name) => !(name in (DIST_PROBES[from] ?? {}))).map((name) => `${from} ${name}`),
   );
@@ -207,7 +255,7 @@ const { REVIEW_OPPONENT_RANGE } = await fromRepo('apps/api/src/review/build-revi
       const fromSrcAnswer = JSON.stringify(DIST_PROBES[from][name](fromSrc));
       if (fromSrcAnswer !== JSON.stringify(orThrown(() => DIST_PROBES[from][name](fromDist)))) {
         console.error(
-          `${dir}/dist disagrees with its src on ${name}, and \`buildHandReview\` reads the built copy.\n` +
+          `${dir}/dist disagrees with its src on ${name}, and a fixture builder reads the built copy.\n` +
             'The hand-review fixtures would be compared against a stale engine and called current.\n' +
             `Run: pnpm --filter ./${dir} build`,
         );
@@ -218,6 +266,7 @@ const { REVIEW_OPPONENT_RANGE } = await fromRepo('apps/api/src/review/build-revi
   }
 }
 
+const { buildLegendComparison } = await fromRepo('apps/api/src/review/build-comparison.ts');
 const load = (file) => import(pathToFileURL(join(FIXTURES, file)).href);
 
 // Imported from `@prl/content`, which owns the pair that `routes/content.ts` also serves.
@@ -381,7 +430,78 @@ function spliceConstant(source, name, literal) {
   return [...lines.slice(0, start), `${header} ${literal};`, ...lines.slice(end + 1)].join('\n');
 }
 
+function analyseDemoDecision(task) {
+  const heroCards = [...task.spec.heroCards];
+  const board = [...task.spec.board];
+  return buildCoachReport({
+    heroCards,
+    board,
+    street: task.street,
+    opponents: [{ label: 'opponent 1', range: demoOpponentRange(task.street, heroCards, board) }],
+    pot: task.pot,
+    contestablePot: task.contestablePot,
+    toCall: task.toCall,
+    heroCommittedThisStreet: task.heroCommittedThisStreet,
+    heroStack: task.heroStack,
+    opponentStacks: task.opponentStacks,
+    bigBlind: task.bigBlind,
+    legalActions: task.legalActions,
+    samples: task.street === 'preflop' ? 8_000 : 12_000,
+    seed: task.seed,
+  });
+}
+
+async function buildDemoComparison() {
+  const outcome = await buildLegendComparison({
+    ...demoStoredHand(),
+    viewerUserId: 'usr-demo-learner',
+    botProfiles: new Map([['usr-demo-legend', 'patient-technician']]),
+    namingMode: 'archetype',
+    budgetMs: 600_000,
+    analyse: analyseDemoDecision,
+    onAnalysisSkipped: (detail) => {
+      throw new Error(`demo analysis skipped at sequence ${detail.sequence}: ${detail.reason}`);
+    },
+  });
+  if (!outcome.ok) throw new Error(`the demo hand was refused: ${outcome.detail}`);
+  return outcome.comparison;
+}
+
+// The review route appends its fixed-range sentence after the callback. The demo's stated range is
+// street-specific instead, and the Coach report already names it in its own assumptions.
+function withoutFixedReviewRange(report) {
+  return {
+    ...report,
+    assumptions: report.assumptions.filter((assumption) => !assumption.includes(REVIEW_OPPONENT_RANGE)),
+  };
+}
+
+function mergeDemoAuthoredReasoning(generated, stored) {
+  const reasoning = new Map(
+    stored.decisions
+      .filter((decision) => decision.modelReasoning !== null)
+      .map((decision) => [decision.sequence, decision.modelReasoning]),
+  );
+  return {
+    ...generated,
+    decisions: generated.decisions.map((decision) => ({
+      ...decision,
+      modelReasoning: decision.modelAction === null ? null : (reasoning.get(decision.sequence) ?? null),
+      analysis: decision.analysis === null ? null : withoutFixedReviewRange(decision.analysis),
+    })),
+  };
+}
+
 const drift = [];
+
+const legendsPath = join(FIXTURES, 'legends.ts');
+const legendsSource = readFileSync(legendsPath, 'utf8');
+const legendsModule = await import(pathToFileURL(legendsPath).href);
+const generatedDemo = mergeDemoAuthoredReasoning(
+  await buildDemoComparison(),
+  legendsModule.HAND_COMPARISON_FIXTURE,
+);
+const legendsDrift = JSON.stringify(legendsModule.HAND_COMPARISON_FIXTURE) !== JSON.stringify(generatedDemo);
 
 const scenariosModule = await load('scenarios.ts');
 const analysis = {};
@@ -407,6 +527,8 @@ for (const name of ['REVIEW_HAND_SHOWDOWN', 'REVIEW_HAND_FOLDED']) {
   reviews[name] = merged;
 }
 
+const hasAnalysisDrift = drift.length > 0;
+if (legendsDrift) drift.push('legends.ts    HAND_COMPARISON_FIXTURE');
 if (drift.length === 0) {
   console.log('web fixtures are already the analysis the engine produces today');
   process.exit(0);
@@ -419,14 +541,20 @@ if (CHECK_ONLY) {
   process.exit(1);
 }
 
-let scenariosSource = readFileSync(join(FIXTURES, 'scenarios.ts'), 'utf8');
-scenariosSource = spliceConstant(scenariosSource, 'LAB_SCENARIO_ANALYSIS', emit(analysis));
-writeFileSync(join(FIXTURES, 'scenarios.ts'), scenariosSource);
-
-let reviewSource = readFileSync(join(FIXTURES, 'review.ts'), 'utf8');
-for (const name of ['REVIEW_HAND_SHOWDOWN', 'REVIEW_HAND_FOLDED']) {
-  reviewSource = spliceConstant(reviewSource, name, emit(reviews[name]));
+if (legendsDrift) {
+  writeFileSync(legendsPath, spliceConstant(legendsSource, 'HAND_COMPARISON_FIXTURE', emit(generatedDemo)));
 }
-writeFileSync(join(FIXTURES, 'review.ts'), reviewSource);
+
+if (hasAnalysisDrift) {
+  let scenariosSource = readFileSync(join(FIXTURES, 'scenarios.ts'), 'utf8');
+  scenariosSource = spliceConstant(scenariosSource, 'LAB_SCENARIO_ANALYSIS', emit(analysis));
+  writeFileSync(join(FIXTURES, 'scenarios.ts'), scenariosSource);
+
+  let reviewSource = readFileSync(join(FIXTURES, 'review.ts'), 'utf8');
+  for (const name of ['REVIEW_HAND_SHOWDOWN', 'REVIEW_HAND_FOLDED']) {
+    reviewSource = spliceConstant(reviewSource, name, emit(reviews[name]));
+  }
+  writeFileSync(join(FIXTURES, 'review.ts'), reviewSource);
+}
 
 console.log('\nregenerated. Run `pnpm run format` then the fixture guard.');

@@ -70,7 +70,7 @@ export const JOURNEYS = [
       { path: '/review', expect: REVIEW_EMPTY },
       // The populated list, which a signed-out reader sees only when the web app has no API behind it.
       { path: '/review', origin: 'offline', expect: REVIEW_SAMPLE_ROWS },
-      { path: '/legends/hand-review/demo', cards: true, cardRowNames: ['Community cards'] },
+      { path: '/legends/hand-review/demo', cards: true, cardRowNames: ['Your cards', 'Community cards'] },
     ],
   },
 ];

@@ -18,10 +18,8 @@
 import {
   type ActionCandidate,
   type CoachReport,
-  type ComparedDecision,
   type CompareProfilesRequest,
   type CompareProfilesResponse,
-  type DecisionQuality,
   type HandComparison,
   LEGEND_TRAIT_KEYS,
   type LearnFromProfileResponse,
@@ -36,7 +34,7 @@ import {
   type ProfileComparisonEntry,
   type ProfileDisclosureDto,
 } from '@prl/contracts';
-import { evOfBet, evOfCall, evOfRaise } from '@prl/poker-math';
+import { evOfCall, evOfRaise } from '@prl/poker-math';
 
 export const UNIVERSAL_DISCLAIMER =
   'These opponents are educational strategy simulations. Each one is a configurable set of ' +
@@ -872,11 +870,10 @@ const FOLD_CANDIDATE: ActionCandidate = {
 // Expected values
 
 /**
- * `evOfCall`, `evOfBet` and `evOfRaise` are the functions `buildCoachReport` uses, so these candidates
+ * `evOfCall` and `evOfRaise` are the functions `buildCoachReport` uses, so these candidates
  * are the API's own arithmetic. The conventions, from `@prl/poker-math/ev`:
  *
  *     EV(call)  = e x (pot + toCall) - toCall
- *     EV(bet)   = f x pot + (1 - f) x [ e x (pot + 2b) - b ]
  *     EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ]
  *
  * `pot` is what is in the middle BEFORE the action, including the bet being called: what a fold wins.
@@ -897,11 +894,6 @@ function signedUnits(value: number): string {
 /** `EV(call) = e x (pot + toCall) - toCall`, from the shared model. */
 function callEv(pot: number, toCall: number, equity: number): number {
   return evOfCall({ pot, toCall, equity }).ev;
-}
-
-/** `EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ]`, from the shared model. */
-function betEv(pot: number, betSize: number, foldProbability: number, equity: number): number {
-  return evOfBet({ pot, betSize, foldProbability, equityWhenCalled: equity }).ev;
 }
 
 /**
@@ -946,727 +938,882 @@ function breakEvenFoldPercent(input: {
 
 // The hand comparison
 
-const BIG_BLIND = 20;
-
-// Preflop
-
-const PREFLOP_POT = 30;
-const PREFLOP_TO_CALL = 10;
-const PREFLOP_EQUITY = 0.6485;
-const PREFLOP_CALL_EV = callEv(PREFLOP_POT, PREFLOP_TO_CALL, PREFLOP_EQUITY);
-const PREFLOP_RAISE_60_FOLD = 0.42;
-const PREFLOP_RAISE_60_EV = raiseEv({
-  pot: PREFLOP_POT,
-  toCall: PREFLOP_TO_CALL,
-  // Raise TO 60 from a 10-chip small blind: 50 leaves the stack, of which 10 is the call.
-  cost: 50,
-  foldProbability: PREFLOP_RAISE_60_FOLD,
-  equity: PREFLOP_EQUITY,
-});
-const PREFLOP_RAISE_100_FOLD = 0.52;
-const PREFLOP_RAISE_100_EV = raiseEv({
-  pot: PREFLOP_POT,
-  toCall: PREFLOP_TO_CALL,
-  cost: 90,
-  foldProbability: PREFLOP_RAISE_100_FOLD,
-  equity: PREFLOP_EQUITY,
-});
-/** The gap between the two raise sizes, which the suggestion below quotes in big blinds. */
-const PREFLOP_RAISE_GAP = Math.abs(PREFLOP_RAISE_100_EV - PREFLOP_RAISE_60_EV);
-
-/** Preflop: the learner opens for 60 out of a 400-unit stack. */
-const PREFLOP_ANALYSIS: CoachReport = {
-  street: 'preflop',
-  potTotal: 30,
-  toCall: 10,
-  outs: null,
-  equity: {
-    heroEquity: 0.6485,
-    method: 'monte-carlo',
-    trials: 8_000,
-    confidenceHalfWidthPoints: 1,
-    ruleOfThumb: null,
-    perPlayer: [
-      { label: 'You, ace-king suited', equity: 0.6485, win: 0.6355, tie: 0.026 },
-      { label: 'Opponent, assumed top 35% of hands', equity: 0.3515, win: 0.3385, tie: 0.026 },
-    ],
-  },
-  potOdds: potOdds({
-    pot: 30,
-    toCall: 10,
-    heroEquity: 0.6485,
-    explanation:
-      'Completing the small blind costs 10 units into a pot of 30, so a call needs 25% equity to break ' +
-      'even on price alone. That is the floor, not the target: the raise below is priced separately.',
-  }),
-  candidates: [
-    FOLD_CANDIDATE,
-    {
-      action: 'call',
-      cost: 10,
-      ev: PREFLOP_CALL_EV,
-      derivation:
-        `Completing costs 10 into a pot of ${PREFLOP_POT}, so the pot at showdown is 40 and 64.9% of it is ` +
-        `${units(PREFLOP_EQUITY * (PREFLOP_POT + PREFLOP_TO_CALL))} units returned against 10 put in: ` +
-        `${signedUnits(PREFLOP_CALL_EV)} units against folding at zero. It leaves the opponent to act with ` +
-        'the initiative, which this one-action model does not price.',
-      potShareIfCalled: PREFLOP_EQUITY,
-    },
-    {
-      action: 'raise',
-      to: 60,
-      cost: 50,
-      ev: PREFLOP_RAISE_60_EV,
-      derivation:
-        `Raising to 60 risks 50 — the 10 owed plus 40 on top — to win the ${PREFLOP_POT} in the middle. It ` +
-        'takes that 30 outright 42% of the time, and the other 58% it takes 64.9% of a 120-unit pot for the ' +
-        `50 it put in: ${signedUnits(PREFLOP_RAISE_60_EV)} units.`,
-      foldEquityAssumed: PREFLOP_RAISE_60_FOLD,
-      potShareIfCalled: PREFLOP_EQUITY,
-    },
-    {
-      action: 'raise',
-      to: 100,
-      cost: 90,
-      ev: PREFLOP_RAISE_100_EV,
-      derivation:
-        'Raising to 100 risks 90 and folds out more (52% assumed). The bigger fold share is worth less than ' +
-        'the bigger called pot: at 64.9% equity every extra chip that goes in goes in good, so the larger ' +
-        `size prices ahead at ${signedUnits(PREFLOP_RAISE_100_EV)} units.`,
-      foldEquityAssumed: PREFLOP_RAISE_100_FOLD,
-      potShareIfCalled: PREFLOP_EQUITY,
-    },
-  ],
-  suggestion: {
-    action: 'raise',
-    // Both priced sizes, because they are inside a big blind of each other and the table cannot
-    // separate them. A `min` that excluded the higher-valued row would be a range that disagrees
-    // with the numbers underneath it.
-    sizeRange: { min: 60, max: 100 },
-    confidence: 'moderate',
-    reason:
-      'Ace-king suited is ahead of the assumed calling range and plays well with the initiative, so taking ' +
-      `the lead is priced well ahead of limping — ${units(PREFLOP_RAISE_60_EV)} or ` +
-      `${units(PREFLOP_RAISE_100_EV)} against ${units(PREFLOP_CALL_EV)}. The larger size is the better of ` +
-      `the two, by ${units(PREFLOP_RAISE_GAP)} units, which is under a big blind at these stakes — so this ` +
-      'is a range rather than a number.',
-    whatWouldChangeIt: [
-      'The ordering here is driven by equity, not by the fold assumption: above 50% share, more chips in the middle is worth more than more folds, so the model prefers the larger size. That is a property of a one-action model.',
-      'A model that priced later streets would push back towards the smaller size, because a bigger pot out of position is harder to play, and none of that is in these figures.',
-      'An opponent who re-raises very often makes the smaller size better, because it costs less to fold — also not modelled here.',
-    ],
-  },
-  stackContext: {
-    effectiveStack: 400,
-    spr: 400 / 30,
-    potOddsOfferedByPotSizedBet: POT_ODDS_OF_POT_SIZED_BET,
-    explanation:
-      'Twenty big blinds each. The stack-to-pot ratio is high before the flop and collapses the moment ' +
-      'anyone bets twice, so the commitment decision is likely to arrive on the flop or the turn.',
-  },
-  assumptions: [
-    'The opponent defends the top 35% of hands against a small-blind raise. A tighter or looser assumption moves every figure here.',
-    'Fold frequencies are assumed from the profile card, not measured from this session.',
-    'No further betting is modelled beyond the action being priced.',
-  ],
-  uncertainty: {
-    method: 'monte-carlo',
-    summary:
-      'Equity is sampled over 8,000 random run-outs against the assumed range, so it carries a sampling ' +
-      'interval rather than being exact.',
-    confidenceInterval: { level: 0.95, halfWidthPoints: 1 },
-    limitations: [
-      'The opponent is modelled as a range of hands, not as the specific two cards they hold.',
-      'The expected values assume the hand ends after the action being priced, which no real hand does.',
-    ],
-  },
-  teachingNotes: [
-    'Equity and price are two different questions. 25% is what a call needs; 64.9% is what the hand has.',
-    `Raising is priced above limping because a raise buys two things a call does not: the ${PREFLOP_POT} in the middle when they fold, and a bigger pot to take 64.9% of when they do not.`,
-    'A raise is not a bet with a different name. It risks the call as well as the increment — 50 here, not 40 — and an EV that charges only the increment flatters every raise it prices.',
-  ],
-};
-
-// Flop
-
-const FLOP_POT = 120;
-const FLOP_EQUITY = 0.782;
-const FLOP_CHECK_EV = callEv(FLOP_POT, 0, FLOP_EQUITY);
-const FLOP_BET_60_FOLD = 0.22;
-const FLOP_BET_60_EV = betEv(FLOP_POT, 60, FLOP_BET_60_FOLD, FLOP_EQUITY);
-const FLOP_BET_90_FOLD = 0.28;
-const FLOP_BET_90_EV = betEv(FLOP_POT, 90, FLOP_BET_90_FOLD, FLOP_EQUITY);
-const FLOP_BET_135_FOLD = 0.34;
-const FLOP_BET_135_EV = betEv(FLOP_POT, 135, FLOP_BET_135_FOLD, FLOP_EQUITY);
-/** Largest minus smallest, which is the spread the teaching note is about. */
-const FLOP_SIZE_SPREAD = FLOP_BET_135_EV - FLOP_BET_60_EV;
-
-/** Flop: top pair, top kicker, and the learner bets three quarters of the pot. */
-const FLOP_ANALYSIS: CoachReport = {
-  street: 'flop',
-  potTotal: 120,
-  toCall: 0,
-  outs: null,
-  equity: {
-    heroEquity: 0.782,
-    method: 'monte-carlo',
-    trials: 12_000,
-    confidenceHalfWidthPoints: 0.9,
-    ruleOfThumb: null,
-    perPlayer: [
-      { label: 'You, top pair with the best kicker', equity: 0.782, win: 0.775, tie: 0.014 },
-      { label: 'Opponent, assumed flop-continuing range', equity: 0.218, win: 0.211, tie: 0.014 },
-    ],
-  },
-  potOdds: potOdds({
-    pot: 120,
-    toCall: 0,
-    heroEquity: 0.782,
-    explanation:
-      'There is nothing to call, so there is no break-even equity to clear. The question is what a bet is ' +
-      'worth, which is the expected-value table rather than the price.',
-  }),
-  candidates: [
-    {
-      action: 'check',
-      cost: 0,
-      ev: FLOP_CHECK_EV,
-      derivation:
-        `Checking takes a free showdown: 78.2% of the ${FLOP_POT} already in the middle, with nothing further ` +
-        `at risk, so ${signedUnits(FLOP_CHECK_EV)} units. The equity figure is measured over the whole run-out, ` +
-        'so the times a free card beats this hand are already inside it rather than a deduction on top.',
-    },
-    {
-      action: 'bet',
-      to: 60,
-      cost: 60,
-      ev: FLOP_BET_60_EV,
-      derivation:
-        `A half-pot bet takes the ${FLOP_POT} outright 22% of the time, and the other 78% takes 78.2% of a ` +
-        `240-unit pot for the 60 put in: ${signedUnits(FLOP_BET_60_EV)} units.`,
-      foldEquityAssumed: FLOP_BET_60_FOLD,
-      potShareIfCalled: FLOP_EQUITY,
-    },
-    {
-      action: 'bet',
-      to: 90,
-      cost: 90,
-      ev: FLOP_BET_90_EV,
-      derivation:
-        'Three quarters of the pot folds out 28% and charges the draws more when called, returning 78.2% of ' +
-        `a 300-unit pot for the 90 put in: ${signedUnits(FLOP_BET_90_EV)} units.`,
-      foldEquityAssumed: FLOP_BET_90_FOLD,
-      potShareIfCalled: FLOP_EQUITY,
-    },
-    {
-      action: 'bet',
-      to: 135,
-      cost: 135,
-      ev: FLOP_BET_135_EV,
-      derivation:
-        'A larger bet charges the flush draw more still and folds out 34%. Losing those calls costs less ' +
-        'than the bigger pot gains at 78.2% equity, so it is the best-priced size here at ' +
-        `${signedUnits(FLOP_BET_135_EV)} units.`,
-      foldEquityAssumed: FLOP_BET_135_FOLD,
-      potShareIfCalled: FLOP_EQUITY,
-    },
-  ],
-  suggestion: {
-    action: 'bet',
-    sizeRange: { min: 90, max: 135 },
-    confidence: 'reasonable',
-    reason:
-      'Two hearts on the board mean the opponent has draws that are worth charging, and top pair with the ' +
-      'best kicker is ahead of the range that continues. The size is not a detail here: the largest of the ' +
-      `three prices ${units(FLOP_SIZE_SPREAD)} units above the smallest, which is more than a big blind, ` +
-      'and the ordering runs the same way throughout — bigger is better while the hand holds this much of ' +
-      'the pot.',
-    whatWouldChangeIt: [
-      'A board with no draw on it makes checking closer, because there is less to charge.',
-      'This model prices one action and then assumes a showdown. It has no way to charge a bigger bet for the harder turn and river it creates, which is the main reason a real strategy stops short of the largest size the table likes.',
-      'An opponent who folds far more makes the smaller size better: value comes from being called, and this table assumes a fold frequency rather than measuring one.',
-    ],
-  },
-  stackContext: {
-    effectiveStack: 340,
-    spr: 340 / 120,
-    potOddsOfferedByPotSizedBet: POT_ODDS_OF_POT_SIZED_BET,
-    explanation:
-      'A stack-to-pot ratio of 2.8 means one bet and one raise puts the stacks in, so this street decides ' +
-      'whether the hand becomes an all-in.',
-  },
-  assumptions: [
-    'The opponent continues on this flop with pairs, gutshots and both flush draws, and folds the rest.',
-    'Fold frequencies come from the profile card rather than from this session.',
-    'The expected values assume no further betting after the action being priced.',
-  ],
-  uncertainty: {
-    method: 'monte-carlo',
-    summary:
-      'Equity is sampled over 12,000 run-outs against the assumed continuing range, so the figure carries ' +
-      'a sampling interval.',
-    confidenceInterval: { level: 0.95, halfWidthPoints: 0.9 },
-    limitations: [
-      'The three bet sizes priced here are representative, not exhaustive.',
-      'Fold equity is the least reliable input in this table: it is an assumption about behaviour, not a measurement.',
-    ],
-  },
-  teachingNotes: [
-    `The three sizes are not interchangeable: ${units(FLOP_BET_60_EV)}, ${units(FLOP_BET_90_EV)} and ${units(FLOP_BET_135_EV)} units, a spread of ${units(FLOP_SIZE_SPREAD)} — more than a big blind between the ends, though each size and its neighbour are inside one.`,
-    'Two hearts on the board is why a bet beats a check here: a check takes 78.2% of a 120-unit pot and nothing more, while a bet buys the folds as well as a bigger pot to hold 78.2% of.',
-    'Every row above assumes the hand ends after this action. That is what makes the largest size look best, and it is the assumption to argue with rather than the number.',
-  ],
-};
-
-// Turn
-
-const TURN_POT = 550;
-const TURN_TO_CALL = 250;
-const TURN_EQUITY = 0.325;
-/** `0.325 x 800 - 250 = +10.0`, computed rather than typed so it follows an edit to the equity. */
-const TURN_CALL_EV = callEv(TURN_POT, TURN_TO_CALL, TURN_EQUITY);
-
-/** Turn: the learner faces an all-in for their last 250 units. */
-const TURN_ANALYSIS: CoachReport = {
-  street: 'turn',
-  potTotal: 550,
-  toCall: 250,
-  outs: {
-    clean: 2,
-    dirty: 3,
-    total: 5,
-    cleanCards: ['Ks', 'Kc'],
-    dirtyCards: ['As', 'Ad', 'Ac'],
-    explanation:
-      'The two remaining kings make three of a kind, which beats everything in the assumed range. The three ' +
-      'remaining aces make two pair, which improves the hand and still loses to a set — that is what "dirty" ' +
-      'means here, and it is why they are counted separately rather than added in.',
-  },
-  equity: {
-    heroEquity: 0.325,
-    method: 'monte-carlo',
-    trials: 12_000,
-    confidenceHalfWidthPoints: 1.1,
-    ruleOfThumb: {
-      estimate: 0.1,
-      errorPoints: -22.5,
-      note:
-        'Five outs with one card to come gives 10% on the rule of 2. The sampled figure is 32.5% because the ' +
-        'rule only counts the times the hand improves and ignores the times top pair is already ahead. This is ' +
-        'the situation where the shortcut is most misleading.',
-    },
-    perPlayer: [
-      { label: 'You, top pair with the best kicker', equity: 0.325, win: 0.318, tie: 0.014 },
-      { label: 'Opponent, assumed all-in range', equity: 0.675, win: 0.668, tie: 0.014 },
-    ],
-  },
-  potOdds: potOdds({
-    pot: 550,
-    toCall: 250,
-    heroEquity: 0.325,
-    explanation:
-      'Calling 250 into a pot of 550 needs 31.3% to break even: 250 divided by the 800-unit pot the call ' +
-      'creates. The sampled equity is 32.5%, so the call clears the price by 1.3 points — which is inside the ' +
-      'sampling interval, and the note below says so.',
-  }),
-  candidates: [
-    FOLD_CANDIDATE,
-    {
-      action: 'call',
-      cost: 250,
-      ev: TURN_CALL_EV,
-      derivation:
-        `32.5% of the 800-unit pot the call creates is ${units(TURN_EQUITY * (TURN_POT + TURN_TO_CALL))} units ` +
-        `returned on average, against 250 units to call, so ${signedUnits(TURN_CALL_EV)} units measured ` +
-        'against folding at zero.',
-      potShareIfCalled: TURN_EQUITY,
-    },
-  ],
-  suggestion: {
-    action: 'call',
-    confidence: 'low',
-    reason:
-      'The call clears its price by 1.3 points and the sampling interval on the equity figure is ± 1.10 ' +
-      'points, so the margin is roughly the size of the measurement. This is a suggestion at low confidence, ' +
-      'not a conclusion: a slightly tighter assumed all-in range would flip it.',
-    whatWouldChangeIt: [
-      'A tighter assumed all-in range lowers the equity figure below the 31.3% the price needs.',
-      'A wider one raises it, and the call becomes comfortable rather than marginal.',
-      'Nothing about the card that arrives afterwards changes this figure. It is computed before the run-out.',
-    ],
-  },
-  stackContext: {
-    effectiveStack: 250,
-    spr: 250 / 550,
-    potOddsOfferedByPotSizedBet: POT_ODDS_OF_POT_SIZED_BET,
-    explanation:
-      'A stack-to-pot ratio below 1 means the pot is already larger than the stack behind it, so this is a ' +
-      'decision about the whole stack whichever way it goes.',
-  },
-  assumptions: [
-    'The opponent shoves the turn with sets, two pair, and the flush draws that picked up equity — the range its profile card describes.',
-    'The equity figure is against that whole range, not against any particular holding.',
-    'There is no further betting to model: this call closes the action.',
-  ],
-  uncertainty: {
-    method: 'monte-carlo',
-    summary:
-      'Sampled over 12,000 run-outs. The interval is ± 1.10 points and the decision turns on 1.3 points, so ' +
-      'the figure and the margin are almost the same size.',
-    confidenceInterval: { level: 0.95, halfWidthPoints: 1.1 },
-    limitations: [
-      'A margin inside the sampling interval is not a margin you can rely on.',
-      'The assumed shoving range is the largest source of error here, and it is an assumption rather than an observation.',
-    ],
-  },
-  teachingNotes: [
-    'A call that clears its price by less than the interval on the equity figure is a coin-flip dressed as arithmetic. Both figures are shown so that is visible.',
-    'The rule of 2 says 10% here and the sample says 32.5%. The shortcut only counts improvement; it never counts already being ahead.',
-  ],
-};
-
-// The decisions, and the quality bands they land in
-
-/**
- * `QUALITY_BANDS_IN_BIG_BLINDS` from `@prl/poker-ai/comparison`: half a big blind and two big blinds of
- * shortfall. Copied, not imported, because `@prl/poker-ai` reaches the policy code, which does not
- * belong in a browser bundle. `apps/api/test/legend-fixture-figures.test.ts` asserts every band below
- * is the one `bandForShortfall` returns.
- */
-function bandFor(shortfallUnits: number): DecisionQuality['band'] {
-  const bigBlinds = Math.max(0, shortfallUnits) / BIG_BLIND;
-  if (bigBlinds <= 0.5 + 1e-9) return 'consistent-with-analysis';
-  if (bigBlinds <= 2 + 1e-9) return 'slightly-off';
-  return 'materially-off';
-}
-
-/** The action's EV gap and quality band relative to the Coach's reading. */
-function qualityOf(input: {
-  readonly chosenEv: number;
-  readonly bestEv: number;
-  readonly note: (shortfall: number, bigBlinds: string) => string;
-}): DecisionQuality {
-  const shortfall = Math.max(0, input.bestEv - input.chosenEv);
-  return {
-    bestAvailableEv: input.bestEv,
-    chosenEv: input.chosenEv,
-    evGivenUp: shortfall === 0 ? 0 : -shortfall,
-    band: bandFor(shortfall),
-    note: input.note(shortfall, (shortfall / BIG_BLIND).toFixed(2)),
-  };
-}
-
-/** Total shortfall across the three scored decisions, which is what the hand-level band uses. */
-const HAND_SHORTFALL =
-  Math.max(0, PREFLOP_RAISE_100_EV - PREFLOP_RAISE_60_EV) + Math.max(0, FLOP_BET_135_EV - FLOP_BET_90_EV);
-const HAND_BENCHMARK_EV = PREFLOP_RAISE_100_EV + FLOP_BET_135_EV + TURN_CALL_EV;
-
-const DECISIONS: readonly ComparedDecision[] = [
-  {
-    sequence: 1,
-    street: 'preflop',
-    potBefore: 30,
-    toCall: 10,
-    userAction: { action: 'raise', to: 60 },
-    modelAction: null,
-    modelReasoning: null,
-    analysis: PREFLOP_ANALYSIS,
-    alternatives: [
-      {
-        action: 'fold',
-        to: null,
-        ev: 0,
-        note:
-          `Folding: 0.0 units. ${units(PREFLOP_RAISE_60_EV)} units behind the action taken, on the same ` +
-          'assumptions. Folding is the zero point every other figure here is measured against.',
-      },
-      {
-        action: 'call',
-        to: null,
-        ev: PREFLOP_CALL_EV,
-        note:
-          `Calling: ${signedUnits(PREFLOP_CALL_EV)} units. ${units(PREFLOP_RAISE_60_EV - PREFLOP_CALL_EV)} ` +
-          'units behind the action taken, on the same assumptions.',
-      },
-      {
-        action: 'raise',
-        to: 100,
-        ev: PREFLOP_RAISE_100_EV,
-        note:
-          `Raising to 100: ${signedUnits(PREFLOP_RAISE_100_EV)} units. ${units(PREFLOP_RAISE_GAP)} units ` +
-          'AHEAD of the action taken, on the same assumptions.',
-      },
-    ],
-    userDecisionQuality: qualityOf({
-      chosenEv: PREFLOP_RAISE_60_EV,
-      bestEv: PREFLOP_RAISE_100_EV,
-      note: (shortfall, bigBlinds) =>
-        `Raising to 60 was priced ${units(shortfall)} units behind raising to 100, the row the Coach’s reading stands on — ` +
-        `${bigBlinds} big blinds, on the range and fold-equity assumptions stated in that ` +
-        "report. That is inside the 0.5 big blinds this band allows, which is the analysis's own resolution — " +
-        'the two are not distinguishable here.',
-    }),
-    commentary:
-      'Preflop, pot 30, 10 to call, 25.0% needed on price alone: you raised to 60. The review analysis put its ' +
-      `highest expected value on raise to 100 at ${signedUnits(PREFLOP_RAISE_100_EV)} against folding at zero, ` +
-      `with raise to 60 at ${signedUnits(PREFLOP_RAISE_60_EV)} on the same assumptions, at moderate confidence.`,
-  },
-  {
-    sequence: 2,
-    street: 'preflop',
-    potBefore: 80,
-    toCall: 40,
-    userAction: null,
-    modelAction: { action: 'call', to: null },
-    modelReasoning: {
-      modelPreference:
-        'Price: this model prefers to call rather than re-raise here. 40 units to call into 80 needs 33.3% to ' +
-        'break even, and with re-raises preflop set at 0.56 the weight sits on continuing rather than on ' +
-        'contesting the pot from out of position.',
-      drivingTraits: [
-        { key: 'positionSensitivity', label: 'Position awareness', value: 0.92 },
-        { key: 'threeBetTendency', label: 'Re-raises preflop', value: 0.56 },
-        { key: 'vpip', label: 'Hands played', value: 0.25 },
-      ],
-      whatChangedIt: [
-        'Position: this model is out of position for the rest of the hand, and at 0.92 on position awareness that is what keeps the re-raise weight low.',
-        'Stack depth: at twenty big blinds each, adjusts-to-stack-depth of 0.78 pulls towards a decision now rather than a plan for three streets.',
-        'Price: 40 into 80 is 33.3% to break even, which its assumed continuing range clears comfortably.',
-        'Mix: this action was sampled from 3 weighted options rather than applied as a rule, and position awareness is the axis that sets how much of that weight sat here — the same spot can come out differently next time.',
-      ],
-      actionProbabilities: [
-        { action: 'call', probability: 0.58 },
-        { action: 'raise to 180', probability: 0.24 },
-        { action: 'fold', probability: 0.18 },
-      ],
-    },
-    analysis: null,
-    alternatives: [],
-    userDecisionQuality: null,
-    commentary:
-      'Preflop, pot 80, 40 to call, 33.3% needed on price alone: this model called. No analysis is computed for ' +
-      'a model decision, because computing one would require its cards.',
-  },
-  {
-    sequence: 3,
-    street: 'flop',
-    potBefore: 120,
-    toCall: 0,
-    userAction: null,
-    modelAction: { action: 'check', to: null },
-    modelReasoning: {
-      modelPreference:
-        'Board: this model prefers to check here. Keeps-betting sits at 0.58 and applies-pressure at 0.66, and ' +
-        'out of position on a king-high two-tone board the weight moves to seeing what the opener does.',
-      drivingTraits: [
-        { key: 'barrelPersistence', label: 'Keeps betting', value: 0.58 },
-        { key: 'pressureTendency', label: 'Applies pressure', value: 0.66 },
-        { key: 'positionSensitivity', label: 'Position awareness', value: 0.92 },
-      ],
-      whatChangedIt: [
-        'Position: acting first with 0.92 on position awareness is the single largest reason the betting weight is low here.',
-        'Stack depth: a stack-to-pot ratio near 2.8 means a bet now is the first half of a commitment decision, and 0.78 on adjusts-to-stack-depth registers that.',
-        'Sizing: bet size sits at 0.50 and varies-bet-size at 0.62, so when this model does lead it is usually around two thirds of the pot.',
-        'Mix: this action was sampled from 3 weighted options rather than applied as a rule, and keeps betting is the axis that sets how much of that weight sat here — the same spot can come out differently next time.',
-      ],
-      actionProbabilities: [
-        { action: 'check', probability: 0.62 },
-        { action: 'bet 60', probability: 0.27 },
-        { action: 'bet 90', probability: 0.11 },
-      ],
-    },
-    analysis: null,
-    alternatives: [],
-    userDecisionQuality: null,
-    commentary: 'Flop, pot 120, nothing to call: this model checked.',
-  },
-  {
-    sequence: 4,
-    street: 'flop',
-    potBefore: 120,
-    toCall: 0,
-    userAction: { action: 'bet', to: 90 },
-    modelAction: null,
-    modelReasoning: null,
-    analysis: FLOP_ANALYSIS,
-    alternatives: [
-      {
-        action: 'check',
-        to: null,
-        ev: FLOP_CHECK_EV,
-        note:
-          `Checking: ${signedUnits(FLOP_CHECK_EV)} units. ${units(FLOP_BET_90_EV - FLOP_CHECK_EV)} units ` +
-          'behind the action taken, on the same assumptions.',
-      },
-      {
-        action: 'bet',
-        to: 60,
-        ev: FLOP_BET_60_EV,
-        note:
-          `Betting 60: ${signedUnits(FLOP_BET_60_EV)} units. ${units(FLOP_BET_90_EV - FLOP_BET_60_EV)} units ` +
-          'behind the action taken, on the same assumptions.',
-      },
-      {
-        action: 'bet',
-        to: 135,
-        ev: FLOP_BET_135_EV,
-        note:
-          `Betting 135: ${signedUnits(FLOP_BET_135_EV)} units. ${units(FLOP_BET_135_EV - FLOP_BET_90_EV)} units ` +
-          'ahead of the action taken, on the same assumptions.',
-      },
-    ],
-    userDecisionQuality: qualityOf({
-      chosenEv: FLOP_BET_90_EV,
-      bestEv: FLOP_BET_135_EV,
-      note: (shortfall, bigBlinds) =>
-        `Betting 90 was priced ${units(shortfall)} units behind betting 135, the row the Coach’s reading stands on — ` +
-        `${bigBlinds} big blinds, on the range and fold-equity assumptions stated in that ` +
-        'report. That is past the half a big blind this app treats as indistinguishable and well inside the two ' +
-        'big blinds beyond it, so it reads as slightly off rather than as a different plan. The gap is entirely ' +
-        'the size chosen; the decision to bet was the same one the table makes.',
-    }),
-    commentary:
-      'Flop, pot 120, nothing to call: you bet 90. The review analysis put its highest expected value on bet 135 ' +
-      `at ${signedUnits(FLOP_BET_135_EV)} against folding at zero, with bet 90 at ${signedUnits(FLOP_BET_90_EV)} ` +
-      'on the same range and fold-equity assumptions, at reasonable confidence.',
-  },
-  {
-    sequence: 5,
-    street: 'flop',
-    potBefore: 210,
-    toCall: 90,
-    userAction: null,
-    modelAction: { action: 'call', to: null },
-    modelReasoning: {
-      modelPreference:
-        'Price: this model prefers to call. 90 into 210 needs 30.0% to break even, and with folds-under-pressure ' +
-        'at 0.62 the weight is split between continuing and giving the hand up, with continuing slightly ahead.',
-      drivingTraits: [
-        { key: 'foldToPressure', label: 'Folds under pressure', value: 0.62 },
-        { key: 'stackDepthAdjustment', label: 'Adjusts to stack depth', value: 0.78 },
-        { key: 'riskTolerance', label: 'Risk appetite', value: 0.46 },
-      ],
-      whatChangedIt: [
-        'Price: 90 into 210 is 30.0% to break even. A larger bet would move weight onto folding, because 0.62 on folds-under-pressure is a real fold frequency rather than a token one.',
-        'Stack depth: with 250 behind into a 300-unit pot, the next street is all-in or nothing, and 0.78 on adjusts-to-stack-depth prices that in now.',
-        'Position: out of position with 0.92 on position awareness, this model discounts hands that need three streets to realise their value.',
-        'Mix: this action was sampled from 3 weighted options rather than applied as a rule, and folds under pressure is the axis that sets how much of that weight sat here — the same spot can come out differently next time.',
-      ],
-      actionProbabilities: [
-        { action: 'call', probability: 0.54 },
-        { action: 'fold', probability: 0.29 },
-        { action: 'raise to 300', probability: 0.17 },
-      ],
-    },
-    analysis: null,
-    alternatives: [],
-    userDecisionQuality: null,
-    commentary: 'Flop, pot 210, 90 to call, 30.0% needed on price alone: this model called.',
-  },
-  {
-    sequence: 6,
-    street: 'turn',
-    potBefore: 300,
-    toCall: 0,
-    userAction: null,
-    modelAction: { action: 'bet', to: 250 },
-    modelReasoning: {
-      modelPreference:
-        'Commitment: this model prefers to bet its whole remaining 250 here. Adjusts-to-stack-depth is 0.78 and ' +
-        'the stack-to-pot ratio has fallen below 1, so the weight collapses onto committing rather than sizing.',
-      drivingTraits: [
-        { key: 'stackDepthAdjustment', label: 'Adjusts to stack depth', value: 0.78 },
-        { key: 'pressureTendency', label: 'Applies pressure', value: 0.66 },
-        { key: 'barrelPersistence', label: 'Keeps betting', value: 0.58 },
-      ],
-      whatChangedIt: [
-        'Stack depth: 250 behind into a 300-unit pot. Above about forty big blinds this model would size to keep betting; below one stack-to-pot ratio there is nothing to plan for.',
-        'Position: out of position, so betting is how it stops the river being checked back and decided by the last card.',
-        'Sizing: with only 250 left there is no size to choose. Bet size of 0.50 and varies-bet-size of 0.62 have nothing to act on once the stack is smaller than the pot.',
-        'Mix: this action was sampled from 3 weighted options rather than applied as a rule, and adjusts to stack depth is the axis that sets how much of that weight sat here — the same spot can come out differently next time.',
-      ],
-      actionProbabilities: [
-        { action: 'bet 250', probability: 0.41 },
-        { action: 'check', probability: 0.38 },
-        { action: 'bet 120', probability: 0.21 },
-      ],
-    },
-    analysis: null,
-    alternatives: [],
-    userDecisionQuality: null,
-    commentary: 'Turn, pot 300, nothing to call: this model bet 250, which is all of its remaining stack.',
-  },
-  {
-    sequence: 7,
-    street: 'turn',
-    potBefore: 550,
-    toCall: 250,
-    userAction: { action: 'call', to: null },
-    modelAction: null,
-    modelReasoning: null,
-    analysis: TURN_ANALYSIS,
-    alternatives: [
-      {
-        action: 'fold',
-        to: null,
-        ev: 0,
-        note:
-          `Folding: 0.0 units. ${units(TURN_CALL_EV)} units behind the action taken, on the same assumptions. ` +
-          'Folding is the zero point every other figure here is measured against.',
-      },
-    ],
-    userDecisionQuality: qualityOf({
-      chosenEv: TURN_CALL_EV,
-      bestEv: TURN_CALL_EV,
-      note: () =>
-        'Calling was the row the Coach’s reading stands on, giving up nothing against it, ' +
-        'on the range and fold-equity assumptions stated in that report. That is inside the 0.5 big ' +
-        "blinds this band allows, which is the analysis's own resolution — the two are not distinguishable here.",
-    }),
-    commentary:
-      'Turn, pot 550, 250 to call, 31.3% needed on price alone: you called. The review analysis put its highest ' +
-      `expected value on call at ${signedUnits(TURN_CALL_EV)} against folding at zero, at low confidence.`,
-  },
-];
-
-/**
- * A finished hand: played close to the analysis at every scored decision, and lost in full. The preflop
- * raise gives up 5.9 units and the flop bet 15.3, both to the larger size: 21.2 units, 1.06 big blinds,
- * which is `slightly-off`. `chipResult` is the whole 400-unit stack and `decisionQuality` makes no
- * reference to the run-out, so the two stay structurally unrelated.
- */
+// Regenerated from the learner’s cards and the actions in scripts/legends-demo-hand.mjs.
 export const HAND_COMPARISON_FIXTURE: HandComparison = {
   handId: 'hand_9f4c2ab7',
   handNumber: 12,
-  // Null: the hand-written turn analysis counts five outs, which a visible A♥K♥ would contradict.
-  holeCards: null,
+  holeCards: ['Ah', 'Kh'],
   board: ['Kd', '7h', '2h', 'Ts', '3d'],
-  decisions: DECISIONS,
+  decisions: [
+    {
+      sequence: 1,
+      street: 'preflop',
+      potBefore: 30,
+      toCall: 10,
+      userAction: {
+        action: 'raise',
+        to: 60,
+      },
+      modelAction: null,
+      modelReasoning: null,
+      analysis: {
+        street: 'preflop',
+        potTotal: 30,
+        toCall: 10,
+        outs: null,
+        equity: {
+          heroEquity: 0.6664375,
+          method: 'monte-carlo',
+          trials: 8000,
+          confidenceHalfWidthPoints: 1.0092247310123241,
+          ruleOfThumb: null,
+          perPlayer: [
+            {
+              label: 'you',
+              equity: 0.6664375,
+              win: 0.646,
+              tie: 0.040875,
+            },
+            {
+              label: 'opponent 1',
+              equity: 0.3335625,
+              win: 0.313125,
+              tie: 0.040875,
+            },
+          ],
+        },
+        potOdds: {
+          pot: 30,
+          toCall: 10,
+          breakEvenEquity: 0.25,
+          oddsRatio: 3,
+          equitySurplus: 0.4164375,
+          explanation:
+            'You risk 10 to win the 30 already in the middle, a price of 3 to 1. Calling breaks even at 10 / (30 + 10) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 30 is what is in the middle before your own 10 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 66.6% equity, a 41.6 point surplus.',
+        },
+        candidates: [
+          {
+            action: 'fold',
+            cost: 0,
+            ev: 0,
+            derivation:
+              'EV(fold) = 0 chips. Folding is the baseline every other action is measured against: it costs nothing further and risks nothing further. Everything already in the pot is spent either way, so folding is the zero point every other action is measured against.',
+          },
+          {
+            action: 'call',
+            to: 20,
+            cost: 10,
+            ev: 16.6575,
+            derivation:
+              'EV(call) = equity x (pot + toCall) - toCall = 0.6664 x (30 + 10) - 10 = 16.66 chips.',
+            potShareIfCalled: 0.6664375,
+          },
+          {
+            action: 'raise',
+            to: 40,
+            cost: 30,
+            ev: 25.65475,
+            derivation:
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 20) - 30 ] = 10.5 + 15.15 = 25.65 chips. Risks 30 to win 30. Raising by 20 is the smallest raise the rules allow here: 50% of the 40 that would be in the middle once you call. A caller needs 25% equity to break even on the extra 20, and has to continue with 50% of their range for a raise of this size not to print automatically.',
+            foldEquityAssumed: 0.35,
+            potShareIfCalled: 0.6664375,
+          },
+          {
+            action: 'raise',
+            to: 47,
+            cost: 37,
+            ev: 27.16933125,
+            derivation:
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 27) - 37 ] = 10.5 + 16.67 = 27.17 chips. Risks 37 to win 30. Raising by 27 is the ⅔-pot size: 67.5% of the 40 that would be in the middle once you call. A caller needs 28.7% equity to break even on the extra 27, and has to continue with 44.8% of their range for a raise of this size not to print automatically.',
+            foldEquityAssumed: 0.35,
+            potShareIfCalled: 0.6664375,
+          },
+          {
+            action: 'raise',
+            to: 60,
+            cost: 50,
+            ev: 29.982125,
+            derivation:
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 40) - 50 ] = 10.5 + 19.48 = 29.98 chips. Risks 50 to win 30. Raising by 40 is the pot-sized size: 100% of the 40 that would be in the middle once you call. A caller needs 33.3% equity to break even on the extra 40, and has to continue with 37.5% of their range for a raise of this size not to print automatically.',
+            foldEquityAssumed: 0.35,
+            potShareIfCalled: 0.6664375,
+          },
+          {
+            action: 'raise',
+            to: 400,
+            cost: 390,
+            ev: 103.54749999999999,
+            derivation:
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 380) - 390 ] = 10.5 + 93.05 = 103.55 chips. Risks 390 to win 30. Raising by 380 puts your whole remaining stack in. A caller needs 47.5% equity to break even on the extra 380, and has to continue with 7.1% of their range for a raise of this size not to print automatically.',
+            foldEquityAssumed: 0.35,
+            potShareIfCalled: 0.6664375,
+            allIn: true,
+          },
+        ],
+        suggestion: {
+          action: 'raise',
+          sizeRange: {
+            min: 40,
+            max: 60,
+          },
+          confidence: 'moderate',
+          reason:
+            'Raise has the highest expected value against the stated range, by 13.3 units over calling. Raising to 400 shows a higher figure only because every figure here assumes the whole range calls any size, so past a pot-sized raise each extra unit reads as profit. A real opponent folds more of the hands you beat as the size grows, so the reading goes no higher than a pot-sized raise, or all in when that is at most twice the pot.',
+          whatWouldChangeIt: [
+            'This assumes the line wins uncontested 35% of the time. An opponent who folds less often makes it worse.',
+            'Being raised is not modelled here, so treat the figure as optimistic.',
+            'The equity figure is sampled, ±1.01 points at 95% confidence. A close decision could sit either side of that.',
+            'The gap to calling is only 13.3 units, well under a big blind — this is close to indifferent.',
+          ],
+        },
+        stackContext: {
+          effectiveStack: 390,
+          spr: 13,
+          potOddsOfferedByPotSizedBet: 0.3333333333333333,
+          explanation:
+            'Chips already bet this street are still in play: the deepest opponent has 380 behind and 10 more than you in front of them, so 390 can still come against you. Yours is the shorter stack: you have 390 and the deepest opponent has 390, so at most 390 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 390 / 30 = 13. There are 13 pots behind, which is the "high" band. Several streets of betting fit before the stacks are in, so this decision mostly sets up the next one rather than settling the hand. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+        },
+        assumptions: [
+          'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
+          'You hold exactly AhKh.',
+          'Opponent 1 holds any of 380 combinations from "the top 35% of hands, as ordered by the measured strength table", each equally likely.',
+          'Every hand in a range is weighted equally. Real opponents do not play every hand in a range the same way, so treat this as the range assumption, not a prediction.',
+          'Estimated by sampling 8,000 random run-outs, not by exhaustive enumeration.',
+          'No community cards are known yet, so five more cards are still to come.',
+          'Bet and raise figures assume the line wins uncontested 35% of the time. That is an assumption, not something measured: the Scenario Lab lets you change it and watch these figures move.',
+          'The ½-pot raise to 40 risks 30 to win 30. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
+          'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+        ],
+        uncertainty: {
+          method: 'monte-carlo',
+          summary:
+            'Estimated by sampling 8,000 run-outs. The 95% confidence interval is ±1.01 percentage points.',
+          confidenceInterval: {
+            level: 0.95,
+            halfWidthPoints: 1.0092247310123241,
+          },
+          limitations: [
+            'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
+            'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
+            'Equity was estimated from 8,000 sampled run-outs, not enumerated exhaustively.',
+            'No implied odds, reverse implied odds or future-street play are modelled.',
+          ],
+        },
+        teachingNotes: [
+          'The pot is laying you 3.0 to 1, so you need 25.0% to break even on a call. That number depends only on the price — not on your cards.',
+          'At an SPR of 13.0 there is a lot of money left behind, so hands that can keep improving are worth more than their current strength suggests.',
+        ],
+      },
+      alternatives: [
+        {
+          action: 'fold',
+          to: null,
+          ev: 0,
+          note: 'Folding: +0.0 units. 30.0 units behind the action taken, on the same assumptions. Folding is the zero point every other figure here is measured against.',
+        },
+        {
+          action: 'call',
+          to: 20,
+          ev: 16.6575,
+          note: 'Calling: +16.7 units. 13.3 units behind the action taken, on the same assumptions.',
+        },
+        {
+          action: 'raise',
+          to: 40,
+          ev: 25.65475,
+          note: 'Raising to 40: +25.7 units. 4.3 units behind the action taken, on the same assumptions.',
+        },
+        {
+          action: 'raise',
+          to: 47,
+          ev: 27.16933125,
+          note: 'Raising to 47: +27.2 units. 2.8 units behind the action taken, on the same assumptions.',
+        },
+        {
+          action: 'raise',
+          to: 400,
+          ev: 103.54749999999999,
+          note: 'Raising to 400: +103.5 units. 73.6 units ahead of the action taken, on the same assumptions.',
+        },
+      ],
+      userDecisionQuality: {
+        bestAvailableEv: 29.982125,
+        chosenEv: 29.982125,
+        evGivenUp: 0,
+        band: 'consistent-with-analysis',
+        note: 'Raising to 60 was the row the Coach’s reading stands on, giving up nothing against it, on the range and fold-equity assumptions stated in that report. That is inside the 0.5 big blinds this band allows, which is the analysis’s own resolution — the two are not distinguishable here.',
+      },
+      commentary:
+        'Preflop, pot 30, 10 to call, 25.0% needed on price alone: you raised to 60. The review analysis put its highest expected value on raise to 400 at +103.5 units against folding at zero, with raise to 60 at +30.0 units on the same range and fold-equity assumptions, at moderate confidence.',
+    },
+    {
+      sequence: 2,
+      street: 'preflop',
+      potBefore: 80,
+      toCall: 40,
+      userAction: null,
+      modelAction: {
+        action: 'call',
+        to: null,
+      },
+      modelReasoning: {
+        modelPreference:
+          'Price: this model prefers to call rather than re-raise here. 40 units to call into 80 needs 33.3% to break even, and with re-raises preflop set at 0.56 the weight sits on continuing rather than on contesting the pot from out of position.',
+        drivingTraits: [
+          {
+            key: 'positionSensitivity',
+            label: 'Position awareness',
+            value: 0.92,
+          },
+          {
+            key: 'threeBetTendency',
+            label: 'Re-raises preflop',
+            value: 0.56,
+          },
+          {
+            key: 'vpip',
+            label: 'Hands played',
+            value: 0.25,
+          },
+        ],
+        whatChangedIt: [
+          'Position: this model is out of position for the rest of the hand, and at 0.92 on position awareness that is what keeps the re-raise weight low.',
+          'Stack depth: at twenty big blinds each, adjusts-to-stack-depth of 0.78 pulls towards a decision now rather than a plan for three streets.',
+          'Price: 40 into 80 is 33.3% to break even, which its assumed continuing range clears comfortably.',
+          'Mix: this action was sampled from 3 weighted options rather than applied as a rule, and position awareness is the axis that sets how much of that weight sat here — the same spot can come out differently next time.',
+        ],
+        actionProbabilities: [
+          {
+            action: 'call',
+            probability: 0.58,
+          },
+          {
+            action: 'raise to 180',
+            probability: 0.24,
+          },
+          {
+            action: 'fold',
+            probability: 0.18,
+          },
+        ],
+      },
+      analysis: null,
+      alternatives: [],
+      userDecisionQuality: null,
+      commentary: 'Preflop, pot 80, 40 to call, 33.3% needed on price alone: this model called.',
+    },
+    {
+      sequence: 3,
+      street: 'flop',
+      potBefore: 120,
+      toCall: 0,
+      userAction: null,
+      modelAction: {
+        action: 'check',
+        to: null,
+      },
+      modelReasoning: {
+        modelPreference:
+          'Board: this model prefers to check here. Keeps-betting sits at 0.58 and applies-pressure at 0.66, and out of position on a king-high two-tone board the weight moves to seeing what the opener does.',
+        drivingTraits: [
+          {
+            key: 'barrelPersistence',
+            label: 'Keeps betting',
+            value: 0.58,
+          },
+          {
+            key: 'pressureTendency',
+            label: 'Applies pressure',
+            value: 0.66,
+          },
+          {
+            key: 'positionSensitivity',
+            label: 'Position awareness',
+            value: 0.92,
+          },
+        ],
+        whatChangedIt: [
+          'Position: acting first with 0.92 on position awareness is the single largest reason the betting weight is low here.',
+          'Stack depth: a stack-to-pot ratio near 2.8 means a bet now is the first half of a commitment decision, and 0.78 on adjusts-to-stack-depth registers that.',
+          'Sizing: bet size sits at 0.50 and varies-bet-size at 0.62, so when this model does lead it is usually around two thirds of the pot.',
+          'Mix: this action was sampled from 3 weighted options rather than applied as a rule, and keeps betting is the axis that sets how much of that weight sat here — the same spot can come out differently next time.',
+        ],
+        actionProbabilities: [
+          {
+            action: 'check',
+            probability: 0.62,
+          },
+          {
+            action: 'bet 60',
+            probability: 0.27,
+          },
+          {
+            action: 'bet 90',
+            probability: 0.11,
+          },
+        ],
+      },
+      analysis: null,
+      alternatives: [],
+      userDecisionQuality: null,
+      commentary: 'Flop, pot 120, nothing to call: this model checked.',
+    },
+    {
+      sequence: 4,
+      street: 'flop',
+      potBefore: 120,
+      toCall: 0,
+      userAction: {
+        action: 'bet',
+        to: 90,
+      },
+      modelAction: null,
+      modelReasoning: null,
+      analysis: {
+        street: 'flop',
+        potTotal: 120,
+        toCall: 0,
+        outs: {
+          clean: 12,
+          dirty: 35,
+          total: 47,
+          cleanCards: ['3h', '4h', '5h', '6h', 'Jh', '8h', '9h', 'Th', 'Qh', 'Ac', 'As', 'Ad'],
+          dirtyCards: [
+            'Kc',
+            'Ks',
+            '3c',
+            '3s',
+            '4c',
+            '4s',
+            '5c',
+            '5s',
+            '3d',
+            '4d',
+            '5d',
+            '6c',
+            '6s',
+            '7c',
+            '7s',
+            '7d',
+            '8c',
+            '8s',
+            '2c',
+            '2s',
+            '6d',
+            '9c',
+            '9s',
+            'Tc',
+            'Ts',
+            'Jc',
+            'Js',
+            '2d',
+            '8d',
+            '9d',
+            'Td',
+            'Jd',
+            'Qc',
+            'Qs',
+            'Qd',
+          ],
+          explanation:
+            'On Kd 7h 2h you hold Ah Kh — a pair of kings, ace kicker — for 88% equity against "pairs and heart flush draws from the top 35% of hands" (155 combinations still possible). Of the 47 cards that can come next, 12 are clean and 35 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that rescues a hand that is behind, and yours is not behind. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. You are already in front before any card arrives — your equity now is above the same threshold a card has to clear to count as an out — so read the counts as cards that keep you ahead rather than as the size of a draw.',
+        },
+        equity: {
+          heroEquity: 0.8777321603128054,
+          method: 'exact-enumeration',
+          trials: 153450,
+          confidenceHalfWidthPoints: null,
+          ruleOfThumb: null,
+          perPlayer: [
+            {
+              label: 'you',
+              equity: 0.8777321603128054,
+              win: 0.8632062561094819,
+              tie: 0.029051808406647117,
+            },
+            {
+              label: 'opponent 1',
+              equity: 0.12226783968719453,
+              win: 0.10774193548387097,
+              tie: 0.029051808406647117,
+            },
+          ],
+        },
+        potOdds: {
+          pot: 120,
+          toCall: 0,
+          breakEvenEquity: 0,
+          oddsRatio: null,
+          equitySurplus: 0.8777321603128054,
+          explanation: 'Nothing to call, so there is no price to beat — checking keeps you in for free.',
+        },
+        candidates: [
+          {
+            action: 'check',
+            cost: 0,
+            ev: 105.32785923753666,
+            derivation:
+              'EV(check) = equity x pot = 0.8777 x 120 = 105.33 chips. Checking costs nothing and keeps the hand, so it is a call priced at zero: it risks nothing and still holds a share of what is already in the middle. That share is what folding gives up, which is why a free check is never worse than a fold.',
+          },
+          {
+            action: 'fold',
+            cost: 0,
+            ev: 0,
+            derivation:
+              'EV(fold) = 0 chips. Folding is the baseline every other action is measured against: it costs nothing further and risks nothing further. Everything already in the pot is spent either way, so folding is the zero point every other action is measured against.',
+          },
+          {
+            action: 'bet',
+            to: 20,
+            cost: 20,
+            ev: 119.74975562072335,
+            derivation:
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.0452 x 120 + 0.9548 x [ 0.8734 x (120 + 2 x 20) - 20 ] = 5.42 + 114.33 = 119.75 chips. This is the smallest bet the rules allow here. Risks 20 to win 120. A caller needs 12.5% equity to break even, and as a pure bluff it would have to work 14.3% of the time. For bluffs of this size not to print automatically, the player facing it has to continue with 85.7% of their range.',
+            foldEquityAssumed: 0.04516129032258065,
+            potShareIfCalled: 0.8733619983619983,
+            continuingShare: 0.9548387096774194,
+          },
+          {
+            action: 'bet',
+            to: 40,
+            cost: 40,
+            ev: 131.40957966764418,
+            derivation:
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.1419 x 120 + 0.8581 x [ 0.8665 x (120 + 2 x 40) - 40 ] = 17.03 + 114.38 = 131.41 chips. This is the ⅓-pot size. Risks 40 to win 120. A caller needs 20% equity to break even, and as a pure bluff it would have to work 25% of the time. For bluffs of this size not to print automatically, the player facing it has to continue with 75% of their range.',
+            foldEquityAssumed: 0.14193548387096777,
+            potShareIfCalled: 0.8664843928001822,
+            continuingShare: 0.8580645161290322,
+          },
+          {
+            action: 'bet',
+            to: 60,
+            cost: 60,
+            ev: 142.20527859237535,
+            derivation:
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.1806 x 120 + 0.8194 x [ 0.8629 x (120 + 2 x 60) - 60 ] = 21.68 + 120.53 = 142.21 chips. This is the ½-pot size. Risks 60 to win 120. A caller needs 25% equity to break even, and as a pure bluff it would have to work 33.3% of the time. For bluffs of this size not to print automatically, the player facing it has to continue with 66.7% of their range.',
+            foldEquityAssumed: 0.1806451612903226,
+            potShareIfCalled: 0.8629205440229062,
+            continuingShare: 0.8193548387096774,
+          },
+          {
+            action: 'bet',
+            to: 80,
+            cost: 80,
+            ev: 151.63245356793743,
+            derivation:
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.2194 x 120 + 0.7806 x [ 0.859 x (120 + 2 x 80) - 80 ] = 26.32 + 125.31 = 151.63 chips. This is the ⅔-pot size. Risks 80 to win 120. A caller needs 28.6% equity to break even, and as a pure bluff it would have to work 40% of the time. For bluffs of this size not to print automatically, the player facing it has to continue with 60% of their range.',
+            foldEquityAssumed: 0.21935483870967742,
+            potShareIfCalled: 0.8590032556974705,
+            continuingShare: 0.7806451612903226,
+          },
+          {
+            action: 'bet',
+            to: 120,
+            cost: 120,
+            ev: 168.83049853372432,
+            derivation:
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.2774 x 120 + 0.7226 x [ 0.8544 x (120 + 2 x 120) - 120 ] = 33.29 + 135.54 = 168.83 chips. This is the pot-sized size. Risks 120 to win 120. A caller needs 33.3% equity to break even, and as a pure bluff it would have to work 50% of the time. For bluffs of this size not to print automatically, the player facing it has to continue with 50% of their range.',
+            foldEquityAssumed: 0.2774193548387097,
+            potShareIfCalled: 0.8543831168831167,
+            continuingShare: 0.7225806451612903,
+          },
+          {
+            action: 'bet',
+            to: 340,
+            cost: 340,
+            ev: 197.13391984359717,
+            derivation:
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.5677 x 120 + 0.4323 x [ 0.7981 x (120 + 2 x 340) - 340 ] = 68.13 + 129 = 197.13 chips. Risks 340 to win 120. A caller needs 42.5% equity to break even, and as a pure bluff it would have to work 73.9% of the time. For bluffs of this size not to print automatically, the player facing it has to continue with 26.1% of their range. Betting this is your whole stack, so it is also an all-in.',
+            foldEquityAssumed: 0.567741935483871,
+            potShareIfCalled: 0.7980551786521933,
+            continuingShare: 0.432258064516129,
+            allIn: true,
+          },
+        ],
+        suggestion: {
+          action: 'bet',
+          sizeRange: {
+            min: 80,
+            max: 120,
+          },
+          confidence: 'reasonable',
+          reason:
+            'Bet has the highest expected value against the stated range, by 63.5 units over checking. Called only by the strongest 72% of the range, betting 120 is still worth 82.3 units more than checking. Betting 340 shows a higher figure, but it rests on how often a bet that large is assumed to be called, so the reading goes no higher than a pot-sized bet, or all in when that is at most twice the pot.',
+          whatWouldChangeIt: [
+            'This assumes a bet of 120 is called by the strongest 72% of the stated range as the board stands and the rest fold. If the whole range called, it would be worth 196.0 units instead of 168.8.',
+            'Being raised is not modelled here, so treat the figure as optimistic.',
+            '35 of the 47 cards that keep you in front leave a way to lose — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
+          ],
+        },
+        stackContext: {
+          effectiveStack: 340,
+          spr: 2.8333333333333335,
+          potOddsOfferedByPotSizedBet: 0.3333333333333333,
+          explanation:
+            'Yours is the shorter stack: you have 340 and the deepest opponent has 340, so at most 340 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 340 / 120 = 2.83. There are 2.83 pots behind, which is the "low" band. One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+        },
+        assumptions: [
+          'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
+          'You hold exactly AhKh.',
+          'Opponent 1 holds any of 155 combinations from "pairs and heart flush draws from the top 35% of hands", each equally likely.',
+          'Every hand in a range is weighted equally. Real opponents do not play every hand in a range the same way, so treat this as the range assumption, not a prediction.',
+          'Computed by enumerating every showdown the ranges allow — there is no sampling error.',
+          'Bet and raise figures assume a call comes from the strongest hands in the stated range as the board stands and that the rest fold, more of them the larger the size. Those are assumptions, not something measured.',
+          'The ½-pot bet of 60 risks 60 to win 120. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
+          'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+        ],
+        uncertainty: {
+          method: 'exact-enumeration',
+          summary:
+            'Computed exactly over every hand the opponent range allows and every board still to come (153,450 showdowns). There is no sampling error.',
+          confidenceInterval: null,
+          limitations: [
+            'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
+            'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
+            'The clean/dirty split uses documented equity thresholds, and here it is not a count of outs at all — you are already in front of the same bar a card would have to clear. The thresholds are a modelling choice, not a law of the game.',
+            'No implied odds, reverse implied odds or future-street play are modelled.',
+          ],
+        },
+        teachingNotes: [
+          'Notice the split: 12 clean and 35 dirty — and notice that neither figure is a number of outs. You are in front already at 87.8%, so no card here rescues anything: these are the cards that keep you in front, and the 35 dirty ones leave the river a way to take it back.',
+          'No rule-of-2-and-4 figure here, deliberately: at 87.8% you are already ahead, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
+          'At an SPR of 2.8 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+        ],
+      },
+      alternatives: [
+        {
+          action: 'check',
+          to: null,
+          ev: 105.32785923753666,
+          note: 'Checking: +105.3 units. 46.3 units behind the action taken, on the same assumptions.',
+        },
+        {
+          action: 'fold',
+          to: null,
+          ev: 0,
+          note: 'Folding: +0.0 units. 151.6 units behind the action taken, on the same assumptions. Folding is the zero point every other figure here is measured against.',
+        },
+        {
+          action: 'bet',
+          to: 20,
+          ev: 119.74975562072335,
+          note: 'Betting 20: +119.7 units. 31.9 units behind the action taken, on the same assumptions.',
+        },
+        {
+          action: 'bet',
+          to: 40,
+          ev: 131.40957966764418,
+          note: 'Betting 40: +131.4 units. 20.2 units behind the action taken, on the same assumptions.',
+        },
+        {
+          action: 'bet',
+          to: 60,
+          ev: 142.20527859237535,
+          note: 'Betting 60: +142.2 units. 9.4 units behind the action taken, on the same assumptions.',
+        },
+        {
+          action: 'bet',
+          to: 120,
+          ev: 168.83049853372432,
+          note: 'Betting 120: +168.8 units. 17.2 units ahead of the action taken, on the same assumptions.',
+        },
+        {
+          action: 'bet',
+          to: 340,
+          ev: 197.13391984359717,
+          note: 'Betting 340: +197.1 units. 45.5 units ahead of the action taken, on the same assumptions.',
+        },
+      ],
+      userDecisionQuality: {
+        bestAvailableEv: 168.83049853372432,
+        chosenEv: 151.63245356793743,
+        evGivenUp: -17.19804496578689,
+        band: 'slightly-off',
+        note: "Betting 90 was priced 17.2 units behind betting 120, the row the Coach’s reading stands on — 0.86 big blinds, on the range and fold-equity assumptions stated in that report. The analysis priced the sizes the table's sizing buttons offer rather than every size, and the nearest to the 90 taken was 80, so that is the figure used. That is past the 0.5 big blinds the closest band allows and inside 2 — worth working through, and small enough that a different range assumption could account for it.",
+      },
+      commentary:
+        'Flop, pot 120, nothing to call: you bet 90. The review analysis put its highest expected value on bet 340 at +197.1 units against folding at zero, with bet 90 at +151.6 units on the same range and fold-equity assumptions, at reasonable confidence. The nearest size the analysis priced was 80.',
+    },
+    {
+      sequence: 5,
+      street: 'flop',
+      potBefore: 210,
+      toCall: 90,
+      userAction: null,
+      modelAction: {
+        action: 'call',
+        to: null,
+      },
+      modelReasoning: {
+        modelPreference:
+          'Price: this model prefers to call. 90 into 210 needs 30.0% to break even, and with folds-under-pressure at 0.62 the weight is split between continuing and giving the hand up, with continuing slightly ahead.',
+        drivingTraits: [
+          {
+            key: 'foldToPressure',
+            label: 'Folds under pressure',
+            value: 0.62,
+          },
+          {
+            key: 'stackDepthAdjustment',
+            label: 'Adjusts to stack depth',
+            value: 0.78,
+          },
+          {
+            key: 'riskTolerance',
+            label: 'Risk appetite',
+            value: 0.46,
+          },
+        ],
+        whatChangedIt: [
+          'Price: 90 into 210 is 30.0% to break even. A larger bet would move weight onto folding, because 0.62 on folds-under-pressure is a real fold frequency rather than a token one.',
+          'Stack depth: with 250 behind into a 300-unit pot, the next street is all-in or nothing, and 0.78 on adjusts-to-stack-depth prices that in now.',
+          'Position: out of position with 0.92 on position awareness, this model discounts hands that need three streets to realise their value.',
+          'Mix: this action was sampled from 3 weighted options rather than applied as a rule, and folds under pressure is the axis that sets how much of that weight sat here — the same spot can come out differently next time.',
+        ],
+        actionProbabilities: [
+          {
+            action: 'call',
+            probability: 0.54,
+          },
+          {
+            action: 'fold',
+            probability: 0.29,
+          },
+          {
+            action: 'raise to 300',
+            probability: 0.17,
+          },
+        ],
+      },
+      analysis: null,
+      alternatives: [],
+      userDecisionQuality: null,
+      commentary: 'Flop, pot 210, 90 to call, 30.0% needed on price alone: this model called.',
+    },
+    {
+      sequence: 6,
+      street: 'turn',
+      potBefore: 300,
+      toCall: 0,
+      userAction: null,
+      modelAction: {
+        action: 'bet',
+        to: 250,
+      },
+      modelReasoning: {
+        modelPreference:
+          'Commitment: this model prefers to bet its whole remaining 250 here. Adjusts-to-stack-depth is 0.78 and the stack-to-pot ratio has fallen below 1, so the weight collapses onto committing rather than sizing.',
+        drivingTraits: [
+          {
+            key: 'stackDepthAdjustment',
+            label: 'Adjusts to stack depth',
+            value: 0.78,
+          },
+          {
+            key: 'pressureTendency',
+            label: 'Applies pressure',
+            value: 0.66,
+          },
+          {
+            key: 'barrelPersistence',
+            label: 'Keeps betting',
+            value: 0.58,
+          },
+        ],
+        whatChangedIt: [
+          'Stack depth: 250 behind into a 300-unit pot. Above about forty big blinds this model would size to keep betting; below one stack-to-pot ratio there is nothing to plan for.',
+          'Position: out of position, so betting is how it stops the river being checked back and decided by the last card.',
+          'Sizing: with only 250 left there is no size to choose. Bet size of 0.50 and varies-bet-size of 0.62 have nothing to act on once the stack is smaller than the pot.',
+          'Mix: this action was sampled from 3 weighted options rather than applied as a rule, and adjusts to stack depth is the axis that sets how much of that weight sat here — the same spot can come out differently next time.',
+        ],
+        actionProbabilities: [
+          {
+            action: 'bet 250',
+            probability: 0.41,
+          },
+          {
+            action: 'check',
+            probability: 0.38,
+          },
+          {
+            action: 'bet 120',
+            probability: 0.21,
+          },
+        ],
+      },
+      analysis: null,
+      alternatives: [],
+      userDecisionQuality: null,
+      commentary: 'Turn, pot 300, nothing to call: this model bet 250.',
+    },
+    {
+      sequence: 7,
+      street: 'turn',
+      potBefore: 550,
+      toCall: 250,
+      userAction: {
+        action: 'call',
+        to: null,
+      },
+      modelAction: null,
+      modelReasoning: null,
+      analysis: {
+        street: 'turn',
+        potTotal: 550,
+        toCall: 250,
+        outs: {
+          clean: 8,
+          dirty: 4,
+          total: 12,
+          cleanCards: ['3h', '4h', '5h', '6h', '8h', '9h', 'Jh', 'Qh'],
+          dirtyCards: ['Ac', 'Ad', 'As', 'Th'],
+          explanation:
+            'On Kd 7h 2h Ts you hold Ah Kh — a pair of kings, ace kicker — for 42% equity against "sets, two pair and heart flush draws from the flop-continuing range" (26 combinations still possible). Of the 46 cards that can come next, 8 are clean and 4 are dirty, which is 12 outs in total. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out.',
+        },
+        equity: {
+          heroEquity: 0.42482517482517484,
+          method: 'exact-enumeration',
+          trials: 1144,
+          confidenceHalfWidthPoints: null,
+          ruleOfThumb: {
+            estimate: 0.16,
+            errorPoints: -1.391304347826086,
+            note: '8 outs with one card to come, times 2, is roughly 16% — the rule of 2 and 4. It works because one card out of the 46 or so you have not seen is worth a little over 2%, so 2% per out per card is close enough to do in your head. Count clean outs only: a card that improves your hand but hands an opponent a better one at the same time is not an out, and counting it is a bigger error than anything the shortcut itself does. The shortcut understates by 1.4 points here — 16% against an exact 17.4%. Fine as a rough read, but do not hang a marginal call on it. The comparison is against the exact chance of one of those 8 clean cards arriving (One card to come. 8 of the 46 unseen cards win the hand, so the chance is 8/46 = 17.4%. With a single card there is nothing to correct for: the count of outs over the count of unseen cards is the probability.), not against your equity: hitting and winning are different questions, and the 4 dirty outs are exactly the gap between them. The shortcut is an approximation and this is its error, stated rather than hidden.',
+          },
+          perPlayer: [
+            {
+              label: 'you',
+              equity: 0.42482517482517484,
+              win: 0.42482517482517484,
+              tie: 0,
+            },
+            {
+              label: 'opponent 1',
+              equity: 0.5751748251748252,
+              win: 0.5751748251748252,
+              tie: 0,
+            },
+          ],
+        },
+        potOdds: {
+          pot: 550,
+          toCall: 250,
+          breakEvenEquity: 0.3125,
+          oddsRatio: 2.2,
+          equitySurplus: 0.11232517482517484,
+          explanation:
+            'You risk 250 to win the 550 already in the middle, a price of 2.20 to 1. Calling breaks even at 250 / (550 + 250) = 31.3% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 550 is what is in the middle before your own 250 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 42.5% equity, a 11.2 point surplus.',
+        },
+        candidates: [
+          {
+            action: 'fold',
+            cost: 0,
+            ev: 0,
+            derivation:
+              'EV(fold) = 0 chips. Folding is the baseline every other action is measured against: it costs nothing further and risks nothing further. Everything already in the pot is spent either way, so folding is the zero point every other action is measured against.',
+          },
+          {
+            action: 'call',
+            to: 250,
+            cost: 250,
+            ev: 89.8601398601399,
+            derivation:
+              'EV(call) = equity x (pot + toCall) - toCall = 0.4248 x (550 + 250) - 250 = 89.86 chips.',
+            potShareIfCalled: 0.42482517482517484,
+            allIn: true,
+          },
+        ],
+        suggestion: {
+          action: 'call',
+          sizeRange: {
+            min: 250,
+            max: 250,
+          },
+          confidence: 'reasonable',
+          reason: 'Call has the highest expected value against the stated range, by 89.9 units over folding.',
+          whatWouldChangeIt: [
+            'A wider opponent range would raise your equity and can flip a fold into a call.',
+            'A narrower, stronger range does the opposite.',
+            '4 of your 12 outs are dirty — they improve you without making you safe, so counting all of them would overstate your chances.',
+          ],
+        },
+        stackContext: {
+          effectiveStack: 0,
+          spr: 0,
+          potOddsOfferedByPotSizedBet: 0.3333333333333333,
+          explanation:
+            'Every opponent is already all in, so there is no more betting: the only chips that can still move are the ones in front of you now. Your remaining 250 is not a betting stack this hand, it is what you would call from.',
+        },
+        assumptions: [
+          'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
+          'You hold exactly AhKh.',
+          'Opponent 1 holds any of 26 combinations from "sets, two pair and heart flush draws from the flop-continuing range", each equally likely.',
+          'Every hand in a range is weighted equally. Real opponents do not play every hand in a range the same way, so treat this as the range assumption, not a prediction.',
+          'Computed by enumerating every showdown the ranges allow — there is no sampling error.',
+          'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+        ],
+        uncertainty: {
+          method: 'exact-enumeration',
+          summary:
+            'Computed exactly over every hand the opponent range allows and every board still to come (1,144 showdowns). There is no sampling error.',
+          confidenceInterval: null,
+          limitations: [
+            'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
+            'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
+            'The clean/dirty split for outs uses documented equity thresholds. They are a modelling choice, not a law of the game.',
+            'No implied odds, reverse implied odds or future-street play are modelled.',
+          ],
+        },
+        teachingNotes: [
+          'The pot is laying you 2.2 to 1, so you need 31.3% to break even on a call. That number depends only on the price — not on your cards.',
+          'Notice the split: 8 clean and 4 dirty, out of 12 outs in total. A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.',
+          'The rule of 2 and 4 gives 16% on your 8 cards of clean outs, understating the exact chance of hitting one of them by 1.4 points. Your equity here is 42.5%, which is a different question again: hitting is not the same as winning.',
+          'A profitable call can still lose more often than it wins: you are under 50% here and the price is lower than that. Losing this hand would not make the call wrong.',
+        ],
+      },
+      alternatives: [
+        {
+          action: 'fold',
+          to: null,
+          ev: 0,
+          note: 'Folding: +0.0 units. 89.9 units behind the action taken, on the same assumptions. Folding is the zero point every other figure here is measured against.',
+        },
+      ],
+      userDecisionQuality: {
+        bestAvailableEv: 89.8601398601399,
+        chosenEv: 89.8601398601399,
+        evGivenUp: 0,
+        band: 'consistent-with-analysis',
+        note: 'Calling was the row the Coach’s reading stands on, giving up nothing against it, on the range and fold-equity assumptions stated in that report. That is inside the 0.5 big blinds this band allows, which is the analysis’s own resolution — the two are not distinguishable here.',
+      },
+      commentary:
+        'Turn, pot 550, 250 to call, 31.3% needed on price alone: you called. The review analysis put its highest expected value on call at +89.9 units against folding at zero, with call at +89.9 units on the same range and fold-equity assumptions, at reasonable confidence.',
+    },
+  ],
   chipResult: -400,
   decisionQuality: {
-    bestAvailableEv: HAND_BENCHMARK_EV,
-    chosenEv: HAND_BENCHMARK_EV - HAND_SHORTFALL,
-    evGivenUp: -HAND_SHORTFALL,
-    band: bandFor(HAND_SHORTFALL),
-    note:
-      `Across 3 scored decisions this hand, the actions taken gave up ${units(HAND_SHORTFALL)} units against the ` +
-      `Coach’s reading, decision by decision — ${(HAND_SHORTFALL / BIG_BLIND).toFixed(2)} big blinds in total, ` +
-      'summed rather than averaged, because a cost paid on three streets is paid three times. All of it is bet ' +
-      'sizing: the line — raise, bet, call — is the line the analysis prices best at every one of the three. ' +
-      'Every figure here comes from the analysis at each decision and none of it comes from how the hand ended.',
+    bestAvailableEv: 288.6727633938642,
+    chosenEv: 271.4747184280773,
+    evGivenUp: -17.19804496578689,
+    band: 'slightly-off',
+    note: 'Across 3 scored decisions this hand, the actions taken gave up 17.2 units against the Coach’s reading, decision by decision — 0.86 big blinds in total, summed rather than averaged, because a cost paid on three streets is paid three times. Every figure here comes from the analysis at each decision and none of it comes from how the hand ended.',
   },
-  // Null because the band is `slightly-off`: `@prl/poker-ai`'s `outcomeVersusQualityNote` is reserved
-  // for a result and a quality in clear disagreement.
   outcomeVersusQualityNote: null,
   profileId: 'patient-technician',
-  disclosure: archetypeDisclosure({
+  disclosure: {
+    displayName: 'Patient Positional Technician',
     archetypeName: 'Patient Positional Technician',
     tagline: 'Waits, then applies pressure precisely where position gives it an edge.',
-  }),
+    attributed: false,
+    disclaimers: [
+      'These opponents are educational strategy simulations. Each one is a configurable set of tendencies — how often it enters a pot, how aggressively it bets, how much it adjusts to position and stack depth — chosen to contrast with the others so you can feel the difference between styles. They are not real people, not digital copies of anyone, and not endorsed by anyone.',
+    ],
+    shortLabel: 'Patient Positional Technician',
+  },
 };
 
 /** The blind level the bands above are scaled by. Exported so a screen can state it. */
-export const HAND_COMPARISON_BIG_BLIND = BIG_BLIND;
+export const HAND_COMPARISON_BIG_BLIND = 20;
 
 // The same spot, played by several styles
 

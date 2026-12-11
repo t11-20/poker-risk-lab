@@ -316,7 +316,10 @@ function DecisionBlock({ decision }: { readonly decision: ComparedDecision }): R
             decimals={EV_DECIMALS}
             format="units"
             label="Expected value given up"
-            note="Against the Coach’s reading, priced before the run-out was known. The cards that came next cannot change this figure."
+            note={
+              'Against the Coach’s reading, priced before the run-out was known. ' +
+              'The cards that came next cannot change this figure.'
+            }
             size="sm"
             value={shortfall(quality.evGivenUp)}
           />
