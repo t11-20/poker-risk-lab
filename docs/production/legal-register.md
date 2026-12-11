@@ -1039,12 +1039,12 @@ being theoretical.**
 
 **(b)** The page displays `PRL_LEGAL_GOVERNING_LAW` and nothing else. **There is no arbitration
 clause, no class-action waiver and no forum selection in the shipped text**, because writing one
-would be the conclusion this process exists to refuse (`legal-review-requirements.md:110-112`).
+would be the conclusion this process exists to refuse (`legal-review-requirements.md:114-116`).
 
 **(c)** Unset. `/terms` §11 is a bare marker and nothing else.
 
 **(d)** Real prose, replacing the marker and removing the clause from `COUNSEL_CLAUSES` — the two
-are coupled, so neither can be done alone (`legal-review-requirements.md:39-43`).
+are coupled, so neither can be done alone (`legal-review-requirements.md:37-41`).
 
 **(e)** High once money changes hands.
 
