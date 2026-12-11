@@ -51,9 +51,14 @@ describe('the replay transport', () => {
     assert.equal(value(review, '.prl-replay__transport', 'margin-inline'), 'auto');
   });
 
-  it('passes clicks through the open sides of the sticky column while the bar stays interactive', () => {
-    assert.equal(value(review, '.prl-replay__transport-column', 'pointer-events'), 'none');
-    assert.equal(value(review, '.prl-replay__transport', 'pointer-events'), 'auto');
+  it('covers scrolling text across the column without passing clicks to it or growing the bar', () => {
+    const column = '.prl-replay__transport-column';
+    assert.equal(value(review, column, 'background-color'), 'var(--prl-surface-page)');
+    assert.equal(value(review, column, 'pointer-events'), 'auto');
+    assert.equal(value(review, `${column}::before`, 'border-block-end'), 'var(--prl-hairline)');
+    for (const property of ['padding', 'padding-block', 'border', 'border-block-end']) {
+      assert.equal(value(review, column, property), undefined);
+    }
   });
 
   it('holds two headline lines on a phone, so the sticky bar keeps one height', () => {
@@ -171,7 +176,7 @@ describe('the sibling-links row', () => {
   });
 
   it('underlines links at rest and keeps their full target', () => {
-    const link = '.prl-page-nav a';
+    const link = '.prl-page-nav a:where(:not(.prl-btn))';
     assert.equal(value(page, link, 'text-decoration'), 'underline');
     assert.equal(value(page, link, 'font-size'), 'var(--prl-type-body-sm)');
     assert.equal(value(page, link, 'min-height'), 'var(--prl-target-min)');

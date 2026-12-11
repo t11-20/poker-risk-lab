@@ -15,18 +15,45 @@
   font-size: var(--prl-type-heading);
 }
 
-.prl-spot-editor__bar {
+.prl-spot-editor__bar,
+.prl-spot-editor__save-state {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--prl-space-4);
 }
 
-/** `margin: 0`, or base.css's paragraph margin lifts the word above the buttons it sits beside. */
+/* First Save reveals the removal action and changes the copy without moving the editor beneath it. */
+.prl-spot-editor__save-state > :disabled {
+  order: 1;
+  visibility: hidden;
+}
+
+.prl-spot-editor__state,
+.prl-spot-editor__copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.prl-spot-editor__state > span,
+.prl-spot-editor__state::before,
+.prl-spot-editor__copy > span {
+  grid-area: 1 / 1;
+}
+
+.prl-spot-editor__state::before,
+.prl-spot-editor__copy > [aria-hidden="true"] {
+  visibility: hidden;
+}
+
 .prl-spot-editor__state {
   margin: 0;
   color: var(--prl-text-secondary);
   font-size: var(--prl-type-body-sm);
+}
+
+.prl-spot-editor__state::before {
+  content: attr(data-save-confirmation);
 }
 
 :root {

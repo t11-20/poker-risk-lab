@@ -126,13 +126,13 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
     else if (marker.bottom > bottom) timeline.scrollTop += marker.bottom - bottom;
 
     if (!moveFocus) return;
-    // On tablets the sticky transport can cover part of the rail, even below the header.
+    // The sticky band can cover the rail past the edges of the step buttons.
     const root = document.documentElement;
     const scrollPadding = Number.parseFloat(getComputedStyle(root).scrollPaddingBlockStart) || 0;
     const focused = button.getBoundingClientRect();
     const transport = timeline
       .closest('.prl-replay')
-      ?.querySelector('.prl-replay__transport')
+      ?.querySelector('.prl-replay__transport-column')
       ?.getBoundingClientRect();
     const transportOverlaps =
       transport !== undefined &&

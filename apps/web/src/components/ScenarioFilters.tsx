@@ -131,7 +131,7 @@ export function ScenarioFilters(props: ScenarioFiltersProps): ReactElement {
             Apply filters
           </button>
           {/* A link, because a reset button restores defaults without navigating. */}
-          {isFiltered ? (
+          {isFiltered && matching > 0 ? (
             <a className="prl-btn prl-btn--ghost" href={action}>
               Clear all filters
             </a>
