@@ -86,7 +86,9 @@ export interface SprResult {
 const BAND_IMPLICATIONS: Record<SprBand, string> = {
   'very-low':
     'The pot is already larger than what is behind, so a single bet gets the rest of the stack in. There is no later street to hold chips back for: at this depth the decision is effectively made now.',
-  low: 'One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one.',
+  low:
+    'One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. ' +
+    'The live question on this street is whether you are committing, not what happens on the next one.',
   medium:
     'A bet and a raise, or two streets of betting, gets the stacks in. There is room for about one more decision after this one and not much more.',
   high: 'Several streets of betting fit before the stacks are in, so this decision mostly sets up the next one rather than settling the hand.',

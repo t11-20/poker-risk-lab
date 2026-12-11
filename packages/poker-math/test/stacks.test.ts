@@ -618,3 +618,38 @@ test('an all-in opponent does not make the Coach say nothing can change hands (R
   assert.equal(shallow.effective, 90);
   assert.match(shallow.explanation, /at most .* can change hands/u);
 });
+
+test('the low SPR implication agrees with the number of called bets that put the stacks in', () => {
+  const upToTwo =
+    'One or two called bets put the stacks in when each bet is pot-sized or an all-in for less.';
+  const observed = new Set<number>();
+  for (const pot of [100, 20, 257]) {
+    const stacks = [2 * pot, 3 * pot - 0.001, ...Array.from({ length: 2 * pot }, (_, i) => pot + i)];
+    for (const stack of stacks) {
+      const { band, implication } = stackToPotRatio(stack, pot);
+      assert.equal(band, 'low');
+
+      let behind = stack;
+      let potInPlay = pot;
+      let calledBets = 0;
+      while (behind > 0) {
+        const bet = Math.min(potInPlay, behind);
+        behind -= bet;
+        potInPlay += 2 * bet;
+        calledBets += 1;
+      }
+      observed.add(calledBets);
+
+      const claim = implication.startsWith(upToTwo)
+        ? [1, 2]
+        : implication.startsWith('One pot-sized bet and a call')
+          ? [1]
+          : [];
+      assert.ok(
+        claim.includes(calledBets),
+        `${stack} into ${pot} takes ${calledBets} called bets: ${implication}`,
+      );
+    }
+  }
+  assert.deepEqual(observed, new Set([1, 2]));
+});

@@ -762,7 +762,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       spr: 2.6666666666666665,
       potOddsOfferedByPotSizedBet: 0.3333333333333333,
       explanation:
-        'Chips already bet this street are still in play: the deepest opponent has 700 behind and 100 more than you in front of them, so 800 can still come against you. Yours is the shorter stack: you have 800 and the deepest opponent has 800, so at most 800 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 800 / 300 = 2.67. There are 2.67 pots behind, which is the "low" band. One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+        'Chips already bet this street are still in play: the deepest opponent has 700 behind and 100 more than you in front of them, so 800 can still come against you. Yours is the shorter stack: you have 800 and the deepest opponent has 800, so at most 800 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 800 / 300 = 2.67. There are 2.67 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
       'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
@@ -1121,7 +1121,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       spr: 1.8571428571428572,
       potOddsOfferedByPotSizedBet: 0.3333333333333333,
       explanation:
-        'Yours is the shorter stack: you have 520 and the deepest opponent has 520, so at most 520 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 520 / 280 = 1.86. There are 1.86 pots behind, which is the "low" band. One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+        'Yours is the shorter stack: you have 520 and the deepest opponent has 520, so at most 520 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 520 / 280 = 1.86. There are 1.86 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
       'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
@@ -1230,7 +1230,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       spr: 1,
       potOddsOfferedByPotSizedBet: 0.3333333333333333,
       explanation:
-        'Chips already bet this street are still in play: the deepest opponent has 540 behind and 540 more than you in front of them, so 1080 can still come against you. Yours is the shorter stack: you have 900 and the deepest opponent has 1080, so at most 900 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 900 / 900 = 1. There are 1 pots behind, which is the "low" band. One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+        'Chips already bet this street are still in play: the deepest opponent has 540 behind and 540 more than you in front of them, so 1080 can still come against you. Yours is the shorter stack: you have 900 and the deepest opponent has 1080, so at most 900 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 900 / 900 = 1. There are 1 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
       'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',

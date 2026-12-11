@@ -1517,12 +1517,6 @@ const MODEL_OWNED = [
   /\bwhat ICM does not know\b/,
 ];
 
-/** Two equal stacks paid 70/30: linear, so a flip that is even in chips is even in prizes. */
-const HEADS_UP_FLIP: [number[], number[]] = [
-  [200, 200],
-  [70, 30],
-];
-
 /** Each phrase is one heads-up claim, counted on its own so that losing one of them is a shortfall. */
 const HEADS_UP_CLAIMS = [
   /\bwith two players the model is exactly linear in stack size\b/,
@@ -1554,6 +1548,18 @@ const LADDERS3 = [
   [90, 10, 0],
 ];
 const STACK_STEPS = [10, 50, 100, 200, 400];
+
+const FLIP_SPOTS: [number[], number[]][] = [
+  [
+    [200, 200],
+    [70, 30],
+  ],
+  [
+    [100, 100, 100],
+    [40, 30, 30],
+  ],
+  ...LADDERS3.flatMap((ladder) => STACK_STEPS.map((x): [number[], number[]] => [[100, 100, x], ladder])),
+];
 
 /** Hero all in for `h` against a covering `o`, a third stack `x` watching. Prize equity after minus before. */
 function flipGain(stacks: readonly number[], payouts: readonly number[]): number {
@@ -1783,16 +1789,22 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
     }
     if (/\b(?:coin flip|break-even in chips)\b[^.]*\bloses prize equity\b/.test(sentence)) {
       tally.flipLoses += 1;
-      // Unqualified, the claim covers heads-up too, where the model is linear and the flip costs nothing.
-      const threeHanded = LADDERS3.flatMap((ladder) =>
-        STACK_STEPS.map((x): [number[], number[]] => [[100, 100, x], ladder]),
+      const needsPayoutGap = /\bwhen the payout ladder pays second place more than last place\b/i.test(
+        sentence,
       );
-      const spots = /\bwith three or more players left\b/i.test(sentence)
-        ? threeHanded
-        : [...threeHanded, HEADS_UP_FLIP];
-      for (const [stacks, ladder] of spots) {
-        if (!(flipGain(stacks, ladder) < -1e-9))
+      const needsThreePlayers = /\bwith three or more players left\b/i.test(sentence);
+      for (const [stacks, ladder] of FLIP_SPOTS) {
+        if (needsThreePlayers && stacks.length < 3) continue;
+        const paysSecondMoreThanLast = (ladder[1] ?? 0) > (ladder.at(-1) ?? 0);
+        const expectsLoss = !needsPayoutGap || paysSecondMoreThanLast;
+        const gain = flipGain(stacks, ladder);
+        if (expectsLoss && !(gain < -1e-9)) {
           problems.push(`${at}: stacks ${stacks} at ${ladder} lose nothing on a flip`);
+        } else if (!expectsLoss && !near(gain, 0)) {
+          problems.push(
+            `${at}: stacks ${stacks} at ${ladder} change prize equity on a chip-neutral flip despite equal lower payouts`,
+          );
+        }
       }
     }
     if (/\bdepends on the payout schedule and on the other stacks\b/.test(sentence)) {
@@ -1931,6 +1943,19 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
       'M4: heads-up said not to be linear',
       rewriteOnce('the model is exactly linear in stack size', 'the model is still not linear in stack size'),
       /says "not" outside its claim/,
+    ],
+    [
+      'the quiz explanation claims a loss heads-up',
+      rewriteOnce('When the payout ladder pays second place more than last place, the chips', 'The chips'),
+      /icm-q3.*200,200 at 70,30 lose nothing/,
+    ],
+    [
+      'the quiz review advice claims a loss with flat lower payouts',
+      rewriteOnce(
+        'for your tournament life loses prize equity only when the payout ladder pays second place more than last place',
+        'for your tournament life loses prize equity with three or more players left',
+      ),
+      /quiz-tournament-chips-and-icm.*100,100,100 at 40,30,30 lose nothing/,
     ],
     [
       'M5: the three-handed flip said never to lose',
