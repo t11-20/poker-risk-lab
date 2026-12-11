@@ -457,6 +457,10 @@
   font-size: var(--prl-type-body-sm);
 }
 
+.prl-stage :is(.prl-equity-bar, .prl-price__figures) {
+  max-inline-size: var(--prl-measure);
+}
+
 /* At display size "The situation" outranked the panel titles around it. */
 .prl-stage .prl-table__heading {
   font-size: var(--prl-type-heading);
@@ -510,6 +514,13 @@
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-metric);
   line-height: var(--prl-leading-tight);
+}
+
+.prl-stage__ev-words {
+  font-size: var(--prl-type-body);
+  font-weight: var(--prl-weight-medium);
+  letter-spacing: normal;
+  line-height: var(--prl-leading-snug);
 }
 
 .prl-stage__mistakes,
@@ -593,6 +604,10 @@
  * Difficulty and Street share a row from 380px up.
  */
 @media (width < 37.5em) {
+  .prl-stage .prl-table__spine {
+    column-gap: var(--prl-space-3);
+  }
+
   .prl-lab-filters {
     margin-block: var(--prl-space-5);
   }

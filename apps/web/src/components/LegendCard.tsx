@@ -83,12 +83,15 @@ export function LegendCard(props: LegendCardProps): ReactElement {
         ))}
       </div>
 
-      <RadarChart
-        axes={profile.axes}
-        axisLabels="index"
-        className="prl-legend-radar"
-        label={`${disclosure.archetypeName}, sixteen trait axes`}
-      />
+      <figure className="prl-stack prl-stack--tight">
+        <RadarChart
+          axes={profile.axes}
+          axisLabels="index"
+          className="prl-legend-radar"
+          label={`${disclosure.archetypeName}, sixteen trait axes`}
+        />
+        <figcaption className="prl-note">See Full profile for the spoke key.</figcaption>
+      </figure>
 
       <ProfileDisclaimers disclosure={disclosure} {...(shownAbove === undefined ? {} : { shownAbove })} />
 

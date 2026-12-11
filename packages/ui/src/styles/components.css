@@ -1597,6 +1597,12 @@ p.prl-seat__status {
   font-size: var(--prl-type-body);
 }
 
+@media (width < 37.5em) {
+  .prl-empty {
+    padding: var(--prl-space-8);
+  }
+}
+
 /**
  * The name is an h2, under the page's one h1. The default h2 is a display size and would rival
  * that title inside a box that only holds a sentence, so it takes the panel-title size instead.
@@ -3551,6 +3557,12 @@ td.prl-candidates__ev,
   line-height: var(--prl-leading-snug);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* `base.css` resets only `pre code`, so the span variant would draw each line as an inline-code chip. */
+.prl-formula__expression code {
+  padding: 0;
+  background: none;
 }
 
 /* A wrapped line hangs two characters in, so its continuation does not read as a new line. */

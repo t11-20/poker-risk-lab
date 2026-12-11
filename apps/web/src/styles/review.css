@@ -709,7 +709,6 @@ span.prl-review-table__cell-label {
 }
 
 /* 60rem holds two 19rem Coach columns. Full width at 1440 left each prose box more than half empty. */
-.prl-replay__transport-column,
 .prl-replay > .prl-coach,
 .prl-replay > .prl-panel,
 .prl-replay > .prl-timeline {
@@ -744,15 +743,24 @@ span.prl-review-table__cell-label {
   }
 }
 
-/* Sticky, so the step buttons stay over a 1,100px stage. The bar is opaque so nothing reads through. */
+/* The band spans the stage so glyphs can scroll fully out of sight behind it. */
 .prl-replay__transport-column {
   position: sticky;
   z-index: var(--prl-z-sticky);
   isolation: isolate;
   /* The exact sticky height keeps the stage from showing through between the two bars. */
   inset-block-start: var(--prl-sticky-header-h);
-  /* Clicks reach the stage beside the bar, while the bar itself can still receive them. */
-  pointer-events: none;
+  background-color: var(--prl-surface-page);
+}
+
+/* The hairline stays inside the band so the short-viewport sticky budget still holds. */
+.prl-replay__transport-column::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  inset-block-end: 0;
+  border-block-end: var(--prl-hairline);
 }
 
 .prl-replay__transport {
@@ -765,7 +773,6 @@ span.prl-review-table__cell-label {
      only, the bar fit its headline and Next's edge moved 48px under the pointer at 1440. */
   inline-size: min(100%, calc(4 * var(--prl-space-16)));
   margin-inline: auto;
-  pointer-events: auto;
   padding: var(--prl-space-5) var(--prl-space-6);
   /* Sticky over the stage with nothing to lift it, so its edge is the 3:1 one. */
   border: 1px solid var(--prl-line-strong);
@@ -952,10 +959,6 @@ span.prl-review-table__cell-label {
 
   .prl-replay > .prl-replay__instructions {
     grid-column: 1;
-  }
-
-  .prl-replay__transport-column {
-    max-inline-size: none;
   }
 
   .prl-replay > .prl-timeline {

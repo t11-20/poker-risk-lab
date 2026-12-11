@@ -12,6 +12,7 @@ import { NotFoundBody } from '@/app/not-found.tsx';
 import { PostHandComparison } from '@/components/PostHandComparison.tsx';
 import {
   HAND_REVIEW_PARAM,
+  LEGENDS_BACK,
   LEGENDS_COMPARE_PATH,
   LEGENDS_PATH,
   profileHref,
@@ -155,7 +156,7 @@ export default async function HandReviewPage({
   const result = await loadHandComparison(handId, await readerCallOptions());
 
   // Not `notFound()`, which Next 16 renders as an empty document from inside a page.
-  if (!result.ok && result.problem.kind === 'not-found') return <NotFoundBody />;
+  if (!result.ok && result.problem.kind === 'not-found') return <NotFoundBody back={LEGENDS_BACK} />;
   if (!result.ok) return <CannotCompare handId={handId} problem={result.problem} />;
 
   return (

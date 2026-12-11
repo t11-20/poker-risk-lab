@@ -612,7 +612,7 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
           Not a live region on purpose. The hint flips on every action, and `TableStage`'s turn region
           already announces the turn with the figures in it.
         */}
-        {hint === '' ? null : <p className="prl-note">{hint}</p>}
+        {hint === '' ? null : <p className="prl-note prl-play__connection-hint">{hint}</p>}
       </div>
 
       <ConnectionNotices live={live} />

@@ -233,7 +233,16 @@ function CoachHandOver({
     <div className="prl-empty">
       <p className="prl-label">Hand over</p>
       {outcome === null ? null : <p>{outcome}</p>}
-      {reviewHref === undefined ? <p>Nothing left to decide.</p> : <p>Find the review below the table.</p>}
+      {reviewHref === undefined ? (
+        <p>Nothing left to decide.</p>
+      ) : (
+        <>
+          <Link className="prl-btn prl-btn--secondary prl-btn--sm prl-play__coach-review" href={reviewHref}>
+            Review this hand
+          </Link>
+          <p className="prl-play__coach-review-note">Find the review below the table.</p>
+        </>
+      )}
     </div>
   );
 }
@@ -464,9 +473,14 @@ function handGlanceFor(
   );
 }
 
-function seatName(view: PlayerView, seat: number, seatNames: DecisionBandProps['seatNames']): string {
+function seatName(
+  view: PlayerView,
+  seat: number,
+  seatNames: DecisionBandProps['seatNames'],
+  selfName = 'You',
+): string {
   const player = view.seats.find((entry) => entry.seat === seat);
-  return player?.isSelf ? 'You' : (player?.displayName ?? seatNames?.[seat] ?? `Seat ${seat + 1}`);
+  return player?.isSelf ? selfName : (player?.displayName ?? seatNames?.[seat] ?? `Seat ${seat + 1}`);
 }
 
 /** "A", "A and B", "A, B and C". */
@@ -483,7 +497,9 @@ function handOutcome(view: PlayerView | null, seatNames: DecisionBandProps['seat
   if (view === null || view.street !== 'complete' || view.result === null) return null;
   const { pots, total } = potPayout(view.result);
   const clause = (pot: (typeof pots)[number], where: string): string => {
-    const names = nameList(pot.seats.map((seat) => seatName(view, seat, seatNames)));
+    const names = nameList(
+      pot.seats.map((seat, index) => seatName(view, seat, seatNames, index === 0 ? 'You' : 'you')),
+    );
     return `${names} ${pot.seats.length === 1 ? 'won' : 'split'} ${where}`;
   };
   const [only] = pots;
@@ -580,7 +596,7 @@ function DecisionControls({
   // A button, not the card's link, because the review is where the feedback is and Deal skipped past it.
   const review =
     status === 'complete' && reviewHref !== undefined ? (
-      <Link className="prl-btn prl-btn--secondary prl-btn--md" href={reviewHref}>
+      <Link className="prl-btn prl-btn--secondary prl-btn--md prl-play__band-review" href={reviewHref}>
         Review this hand
       </Link>
     ) : null;

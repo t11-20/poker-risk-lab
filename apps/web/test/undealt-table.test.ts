@@ -531,6 +531,26 @@ describe('the connection hint and controls wait for the first snapshot', () => {
   });
 });
 
+it('sets the live table’s changing hint apart from the static line beside it', () => {
+  const table = { ...tableAtSnapshot(0, 1), betweenHands: false, view: FLOP_DECISION_VIEW };
+  seedModel(liveModel(table, { isMyTurn: true }));
+  const html = markup(createElement(liveModule.LiveTable));
+  const panel = /<section class="[^"]*\bprl-play__connection--live\b[^"]*"[^>]*>(.*?)<\/section>/su.exec(
+    html,
+  )?.[1];
+  assert.ok(panel, 'the live connection panel is rendered');
+  const lines = /<div class="prl-play__connection-lines">(.*?)<\/div>/su.exec(panel)?.[1];
+  assert.ok(lines, 'the transport status and hand hint are rendered together');
+  const [status, hint] = [...lines.matchAll(/<p([^>]*)>(.*?)<\/p>/gsu)];
+  assert.equal(status?.[1]?.includes('prl-play__connection-hint'), false);
+  assert.equal(hint?.[2], 'A hand is in progress — your turn.');
+  assert.match(
+    hint?.[1] ?? '',
+    /\bprl-play__connection-hint\b/u,
+    'the changing hint paragraph carries the emphasis class',
+  );
+});
+
 describe('the lobby says how to start once', () => {
   it('renders one "Deal me in" instruction and no other how-to-start line (REGRESSION)', () => {
     // The 390 lobby said it four times: the status line, "The table opens once connected.", the felt's

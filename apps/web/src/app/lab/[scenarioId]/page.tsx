@@ -31,6 +31,8 @@ interface RouteParams {
   readonly scenarioId: string;
 }
 
+const LAB_BACK = { href: '/lab', crumb: 'Scenario Lab', label: 'All scenarios' };
+
 // No generateStaticParams: it changes the build's static-page count, not the response or the route table.
 type ScenarioState = ScenarioLoad<ScenarioResponse>;
 
@@ -134,7 +136,7 @@ export default async function ScenarioPage({
 }): Promise<ReactElement> {
   const { scenarioId } = await params;
   const choice = await scenarioPageFor(scenarioId, loadScenario);
-  if (choice.body === 'not-found') return <NotFoundBody title="Scenario not found" />;
+  if (choice.body === 'not-found') return <NotFoundBody title="Scenario not found" back={LAB_BACK} />;
   if (choice.body === 'unavailable') {
     return (
       <ScenarioUnavailable
@@ -150,7 +152,7 @@ export default async function ScenarioPage({
   const { scenario, analysis, glossary } = choice.response;
   const table = scenarioToPlayerView(scenario);
   // Unparseable seats or cards get a 404, rather than a question without its situation.
-  if (table === null) return <NotFoundBody title="Scenario not found" />;
+  if (table === null) return <NotFoundBody title="Scenario not found" back={LAB_BACK} />;
 
   const seatNames: Record<number, string> = {};
   for (const seat of scenario.seats) seatNames[seat.seat] = scenarioSeatName(seat);

@@ -460,7 +460,7 @@
   line-height: var(--prl-leading-body);
 }
 
-/* The lesson. Two columns from 1280px. DOM order is rail first, matching the visual order, so
+/* The lesson. Two columns from 62.5em. DOM order is rail first, matching the visual order, so
    nothing uses `order` (WCAG 1.3.2). */
 
 /**
@@ -628,7 +628,7 @@
 /* Contents rail */
 
 /**
- * Below 1280px the rail is a block in the flow. From 1280px it is sticky and travels beside the sheet.
+ * Below 62.5em the rail is a block in the flow. From 62.5em it is sticky and travels beside the sheet.
  */
 .prl-learn-contents {
   display: grid;
@@ -1094,8 +1094,6 @@
   border-radius: var(--prl-radius-1);
   background-color: var(--prl-surface-inset);
   color: var(--prl-text);
-  font-variant-numeric: var(--prl-numeric);
-  white-space: pre-wrap;
 }
 
 .prl-term__topics,
@@ -1600,7 +1598,7 @@
 
 /**
  * A phone gets a 16px sheet, not 32px. At 360 the prose went from 262px to 294px wide. The width
- * arithmetic above 1280 and the gutter index at 900 never see this value.
+ * arithmetic and the gutter index, both from 56.25em, never see this value.
  */
 @media (width < 37.5em) {
   .prl-learn-lesson {
@@ -1646,7 +1644,8 @@
 
   /* Inside 82px of entry and 50px of its own box, a glossary formula's 235px run had 164px. */
   .prl-learn-glossary__entry,
-  .prl-learn-glossary__formula {
+  .prl-learn-glossary__formula,
+  .prl-term__formula {
     padding-inline: var(--prl-space-3);
   }
 
@@ -1747,7 +1746,16 @@
   }
 }
 
-@media (min-width: 80em) {
+@media (56.25em <= width < 62.5em) {
+  .prl-learn-lesson {
+    width: min(
+      var(--prl-container),
+      calc(var(--prl-measure) + 2 * var(--prl-learn-sheet-x) + var(--prl-space-11))
+    );
+  }
+}
+
+@media (min-width: 62.5em) {
   /** The lesson page is capped at rail, gutter, reading column and gutter, and centred. */
   /* The sheet's two inline paddings are added, so the measure inside it is still the measure. */
   .prl-learn-lesson {
@@ -1837,6 +1845,7 @@
   .prl-learn-onboarding,
   .prl-learn-glossary__entry,
   .prl-learn-glossary__formula,
+  .prl-term__formula,
   .prl-learn-scenario {
     padding-inline: 12px;
   }

@@ -26,7 +26,7 @@ const { TableStage } = await importPage<{
 
 const REVIEW = '/review/hand-7';
 const reviewButton = [
-  `<a class="prl-btn prl-btn--secondary prl-btn--md" href="${REVIEW}">`,
+  `<a class="prl-btn prl-btn--secondary prl-btn--md prl-play__band-review" href="${REVIEW}">`,
   'Review this hand</a>',
 ].join('');
 const idleAction = (html: string): string =>
@@ -51,9 +51,21 @@ it('puts "Review this hand" before Deal in the band once the hand is complete', 
   const action = idleAction(html);
   assert.ok(action.startsWith(`<div class="prl-btn-row">${reviewButton}<button`), action);
   assert.match(action, /<button[^>]*>Deal the next hand<\/button>/u);
-  assert.equal(html.split(`href="${REVIEW}"`).length - 1, 1, 'review links on the finished stage');
+  // play.css uses the two classes to keep only the active review link visible.
+  const links = [...html.matchAll(new RegExp(`<a class="([^"]*)" href="${REVIEW}">`, 'gu'))].map(
+    ([, classes = '']) => classes.split(' '),
+  );
+  assert.equal(
+    links.filter((classes) => !classes.includes('prl-play__coach-review')).length,
+    1,
+    'band links',
+  );
+  assert.equal(links.length, 2, 'review links on the finished stage');
+  assert.equal(links.filter((classes) => classes.includes('prl-play__band-review')).length, 1);
   assert.doesNotMatch(html, /Hand over: review it/u);
-  assert.match(html, /<p class="prl-label">Hand over<\/p><p>Find the review below the table\.<\/p>/u);
+  const handOver = /<p class="prl-label">Hand over<\/p><a [^>]*>Review this hand<\/a>/u;
+  const railNote = /<p class="prl-play__coach-review-note">Find the review below the table\.<\/p>/u;
+  assert.match(html, new RegExp(handOver.source + railNote.source, 'u'));
 });
 
 it('puts the settled board and pot before the next action in the narrow-column glance', () => {

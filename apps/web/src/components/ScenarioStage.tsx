@@ -103,13 +103,6 @@ function toCommitted(action: TableAction): Committed {
   return { action: action.type, to: null };
 }
 
-/** Says "level with it" when the figure rounds to zero, so the panel never prints "0.0 units behind". */
-function distanceText(behind: number): string {
-  const shown = Number(Math.abs(behind).toFixed(1));
-  if (shown === 0) return 'level with it';
-  return `${formatUnits(shown, { decimals: 1 })} ${behind > 0 ? 'behind it' : 'ahead of it'}`;
-}
-
 /** The benchmark rows of the Verdict panel, or nothing for an unpriced action. See the call site. */
 function BenchmarkRows({
   judgement,
@@ -120,25 +113,38 @@ function BenchmarkRows({
 }): ReactElement | null {
   const { behindBenchmarkUnits: behind, withinAllowance: within } = judgement;
   if (behind === null || within === null) return null;
+  const distance = Number(Math.abs(behind).toFixed(1));
   return (
     <>
       <div className="prl-stage__ev-row">
         <dt className="prl-label">Judged against</dt>
-        <dd className="prl-stage__ev-value">
-          {/* Keyed on the action. A fold is judged against the best no-fold row, which can be negative. */}
-          {action === 'fold'
-            ? `the best row that assumes no folds, worth ${formatSignedUnits(judgement.benchmarkEv, { decimals: 1 })}`
-            : 'folding, worth 0'}
-        </dd>
+        {/* A fold is judged against the best no-fold row, which can be negative. */}
+        {action === 'fold' ? (
+          <dd className="prl-stage__ev-value prl-stage__ev-words">
+            {`the best row that assumes no folds, worth ${formatSignedUnits(judgement.benchmarkEv, { decimals: 1 })}`}
+          </dd>
+        ) : (
+          <dd className="prl-stage__ev-value">
+            <span className="prl-stage__ev-words">folding, worth</span> 0
+          </dd>
+        )}
       </div>
       <div className="prl-stage__ev-row">
         <dt className="prl-label">Distance from that</dt>
-        <dd className="prl-stage__ev-value">{distanceText(behind)}</dd>
+        {distance === 0 ? (
+          <dd className="prl-stage__ev-value prl-stage__ev-words">level with it</dd>
+        ) : (
+          <dd className="prl-stage__ev-value">
+            {formatUnits(distance, { decimals: 1 })}{' '}
+            <span className="prl-stage__ev-words">{behind > 0 ? 'behind it' : 'ahead of it'}</span>
+          </dd>
+        )}
       </div>
       <div className="prl-stage__ev-row">
         <dt className="prl-label">Allowance</dt>
         <dd className="prl-stage__ev-value">
-          {`${within ? 'within' : 'outside'} the allowance of ${formatUnits(judgement.toleranceUnits)}`}
+          <span className="prl-stage__ev-words">{`${within ? 'within' : 'outside'} the allowance of`}</span>{' '}
+          {formatUnits(judgement.toleranceUnits)}
         </dd>
       </div>
     </>
@@ -174,7 +180,7 @@ function VerdictRule(props: {
 }
 
 /** The chip beside the three numbers behind it, so the verdict is an argument the reader can check. */
-function Verdict({
+export function Verdict({
   judgement,
   action,
   server,
@@ -224,13 +230,20 @@ function Verdict({
       <dl className="prl-stage__ev">
         <div className="prl-stage__ev-row">
           <dt className="prl-label">Your action is worth</dt>
-          <dd className="prl-stage__ev-value">{chosenWorth(judgement)}</dd>
+          <dd
+            className={
+              judgement.chosenEv === null ? 'prl-stage__ev-value prl-stage__ev-words' : 'prl-stage__ev-value'
+            }
+          >
+            {chosenWorth(judgement)}
+          </dd>
         </div>
         {judgement.reading === null ? null : (
           <div className="prl-stage__ev-row">
             <dt className="prl-label">One reading of this spot</dt>
             <dd className="prl-stage__ev-value">
-              {`${formatSignedUnits(judgement.reading.ev, { decimals: 1 })} — ${judgement.reading.name}`}
+              {formatSignedUnits(judgement.reading.ev, { decimals: 1 })}{' '}
+              <span className="prl-stage__ev-words">{`— ${judgement.reading.name}`}</span>
             </dd>
             {judgement.reading.span === null ? null : (
               <dd className="prl-note">{readingSpanWords(judgement.reading.span, formatUnits)}</dd>

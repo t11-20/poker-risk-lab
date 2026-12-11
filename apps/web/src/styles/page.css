@@ -152,7 +152,7 @@
   border-block-start: var(--prl-hairline);
 }
 
-.prl-page-nav a {
+.prl-page-nav a:where(:not(.prl-btn)) {
   display: inline-flex;
   align-items: center;
   min-height: var(--prl-target-min);
@@ -165,7 +165,7 @@
   text-underline-offset: 0.2em;
 }
 
-.prl-page-nav a:hover {
+.prl-page-nav a:where(:not(.prl-btn)):hover {
   text-decoration-thickness: 2px;
 }
 

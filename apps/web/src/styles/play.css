@@ -169,6 +169,11 @@
   gap: var(--prl-space-1) var(--prl-space-4);
 }
 
+.prl-play__connection--live .prl-play__connection-hint {
+  color: var(--prl-text);
+  font-weight: var(--prl-weight-medium);
+}
+
 /* The closed invite disclosure shares the button row; opened, it takes a row of its own. */
 @media (min-width: 56.25em) {
   .prl-play__connection--live .prl-play__connection-lines {
@@ -526,6 +531,14 @@
     display: flex;
   }
 
+  .prl-play__showdown > .prl-card-row {
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    /* A highlighted card lifts by `--prl-space-3`, so a bare gap let it cross the label's descenders. */
+    gap: calc(var(--prl-space-3) + var(--prl-space-1));
+  }
+
   /* Two classes, to outrank section 8. Stacked over the bar, the plate pushed the pot and board off at
      1024x768, where the glance keeps the same cards beside the pot. */
   .prl-play .prl-play__hud {
@@ -626,16 +639,43 @@
   z-index: var(--prl-z-sticky);
 }
 
-/**
- * With nothing to price the closed sheet can only open "No analysis", and at 360x780 it rested over
- * "Deal me in". Scroll padding cannot clear a control already in the first viewport, so the sheet goes.
- */
+.prl-play__coach .prl-play__coach-review {
+  display: none;
+}
+
 @media (width < 37.5em) {
+  .prl-play__coach .prl-play__coach-review {
+    display: inline-flex;
+  }
+
+  .prl-play__coach-review-note {
+    display: none;
+  }
+}
+
+@media (width < 37.5em) and (scripting: enabled) {
+  .prl-play__coach[data-open="false"] .prl-play__coach-review {
+    visibility: hidden;
+  }
+
+  /* A short open sheet can leave the band's duplicate in view; keep the band's height when it opens. */
+  .prl-play__stage:has(> .prl-play__coach[data-open="true"]) .prl-play__band-review {
+    visibility: hidden;
+  }
+}
+
+/**
+ * With nothing to price the Coach can only say "No analysis": as a sheet it rested over "Deal me in" at
+ * 360x780, and stacked under the table at 834 it was a 768px card saying nothing. Only the rail keeps it.
+ */
+@media (width < 56.25em) {
   .prl-play__stage:is([data-state="idle"], [data-state="undealt"], [data-state="error"])
     .prl-play__coach:has(> .prl-play__coach-body > .prl-empty) {
     display: none;
   }
+}
 
+@media (width < 37.5em) {
   /* With the sheet gone there is no peek to keep clear of, and its room left a 104px blank band. Child
      combinators, because a `:has()` nested in `:has()` is invalid and drops the rule. */
   .prl-play:has(
@@ -836,6 +876,7 @@
 
   .prl-play__coach {
     position: static;
+    z-index: auto;
     max-block-size: none;
     padding-inline: 0;
     padding-block-end: 0;
@@ -853,6 +894,12 @@
 
   .prl-play__handle-row,
   .prl-play__handle-note {
+    display: none;
+  }
+}
+
+@media (37.5em <= width < 56.25em) {
+  [data-state="complete"] .prl-play__coach:has(> .prl-play__coach-body > .prl-empty) {
     display: none;
   }
 }
@@ -1368,6 +1415,18 @@
     max-block-size: none;
     overflow: visible;
     transform: none;
+  }
+
+  /* No sheet to lift over the page, and 300 painted the static Coach over the sticky header at 390. */
+  @media (width < 37.5em) {
+    .prl-play__coach {
+      z-index: auto;
+    }
+
+    /* Nothing opens or closes here, so the band keeps the one review link and the Coach drops its copy. */
+    .prl-play__coach .prl-play__coach-review {
+      display: none;
+    }
   }
 
   .prl-play__handle {

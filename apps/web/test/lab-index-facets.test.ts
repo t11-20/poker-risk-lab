@@ -105,6 +105,19 @@ describe('the Lab results rendered from the URL', () => {
     );
     assert.equal(/scenarios · (\d+) attempted\./u.exec(html)?.[1], '1');
   });
+
+  it('shows one clear action in the empty state and keeps the filter-bar action for non-empty results', async () => {
+    const { html: empty } = await renderIndex({ topic: 'tournaments', difficulty: 'intro' });
+    assert.match(empty, /Showing <[^>]+>0 of /u);
+    assert.deepEqual(empty.match(/<a[^>]*>Clear all filters<\/a>/gu), [
+      '<a class="prl-btn prl-btn--secondary" href="/lab">Clear all filters</a>',
+    ]);
+
+    const { html: populated } = await renderIndex({ difficulty: 'intro' });
+    assert.deepEqual(populated.match(/<a[^>]*>Clear all filters<\/a>/gu), [
+      '<a class="prl-btn prl-btn--ghost" href="/lab">Clear all filters</a>',
+    ]);
+  });
 });
 
 describe('the Lab facet options', () => {

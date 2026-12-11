@@ -98,6 +98,11 @@ const HAND_KINDS: readonly { readonly kind: HandKind; readonly label: string }[]
   { kind: 'none', label: 'Not modelled' },
 ];
 
+const SAVE_CONFIRMATION = 'Saved in this browser.';
+
+/** A repeated sentence carries a trailing no-break space, so the live region announces it again. */
+export const saveSucceeded = (status: string): boolean => status.trimEnd() === SAVE_CONFIRMATION;
+
 function draftsMatch(a: SpotDraft | null, b: SpotDraft): boolean {
   return a !== null && JSON.stringify(a) === JSON.stringify(b);
 }
@@ -378,12 +383,13 @@ interface BarRefs {
   readonly removal: RefObject<HTMLButtonElement | null>;
 }
 
-function EditorBar(props: {
+export function EditorBar(props: {
   readonly confirming: Removal | null;
   readonly ready: boolean;
   readonly ownEdit: boolean;
   readonly saved: boolean;
   readonly dirty: boolean;
+  readonly status: string;
   readonly refs: BarRefs;
   readonly onSave: () => void;
   readonly onDuplicate: () => void;
@@ -391,7 +397,7 @@ function EditorBar(props: {
   readonly onCancel: () => void;
   readonly onConfirmed: () => void;
 }): ReactElement {
-  const { confirming, ready, ownEdit, saved, dirty, refs } = props;
+  const { confirming, ready, ownEdit, saved, dirty, status, refs } = props;
   const { onSave, onDuplicate, onAsk, onCancel, onConfirmed } = props;
   if (confirming !== null) {
     const deleting = confirming === 'delete';
@@ -426,7 +432,9 @@ function EditorBar(props: {
           Delete
         </Button>
       ) : null}
-      <p className="prl-spot-editor__state">{dirty ? 'Not saved yet' : 'Saved'}</p>
+      <p className="prl-spot-editor__state" data-save-confirmation={SAVE_CONFIRMATION}>
+        <span>{dirty ? 'Not saved yet' : saveSucceeded(status) ? SAVE_CONFIRMATION : 'Saved'}</span>
+      </p>
     </div>
   );
 }
@@ -699,13 +707,14 @@ function cardsErrorText(draft: SpotDraft, shown: FieldErrors): string | undefine
 }
 
 /** Shown under the bar; a prompt's sentence is shown only while it is still true. */
-function StatusNote(props: {
+export function StatusNote(props: {
   readonly text: string;
   readonly said: Said | null;
   readonly spots: readonly SavedSpot[];
 }): ReactElement | null {
   const { text, said, spots } = props;
-  if (text === '' || (said !== null && !stillTrue(said, spots))) return null;
+  // The bar's state line already shows a successful save, and the live region announces it.
+  if (text === '' || saveSucceeded(text) || (said !== null && !stillTrue(said, spots))) return null;
   return <p className="prl-note">{text}</p>;
 }
 
@@ -925,7 +934,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
       refuseSave(next.conflict);
       return;
     }
-    if (!written(commit(next.spots), 'Saved in this browser.')) return;
+    if (!written(commit(next.spots), SAVE_CONFIRMATION)) return;
     take(next.saved);
     const builtIn = next.saved.from !== null && originals[next.saved.from] !== undefined;
     if (!builtIn) showSpotUrl(next.saved.id);
@@ -1037,6 +1046,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
             ownEdit={ownEdit}
             saved={editing.id !== null}
             dirty={dirty}
+            status={saveStatus}
             refs={{ keep: keepRef, save: saveRef, removal: removalRef }}
             onSave={save}
             onDuplicate={duplicate}

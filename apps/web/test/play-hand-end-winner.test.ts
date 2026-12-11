@@ -65,10 +65,11 @@ it('names the showdown winner in the band and in the Coach card, with the pot pa
   const view = redactFor(play(state, [raise(0, 100), call(1)]), { viewerSeat: 1 });
   const html = finished(view, '/review/hand-7');
   assert.deepEqual(captions(html), ['Board', 'Seat 1 — won', 'You']);
-  assert.match(
-    coach(html),
-    /<p>Seat 1 won the pot — 200 units paid out.<\/p><p>Find the review below the table\.<\/p>/u,
-  );
+  assert.match(coach(html), /<p>Seat 1 won the pot — 200 units paid out\.<\/p>/u);
+  assert.match(coach(html), /<p class="prl-play__coach-review-note">Find the review below the table\.<\/p>/u);
+  const reviewLink = /<a\b[^>]*href="\/review\/hand-7"[^>]*>Review this hand<\/a>/gu;
+  assert.match(coach(html), reviewLink, 'the phone sheet has its own link to the hand review');
+  assert.equal([...html.matchAll(reviewLink)].length, 2, 'the band still links to the same review');
 });
 
 it('says the reader won in their own words', () => {
@@ -92,6 +93,16 @@ it('names both seats of a split pot', () => {
   const html = finished(view);
   assert.deepEqual(captions(html), ['Board', 'You — won', 'Opponent — won']);
   assert.match(coach(html), /<p>You and Opponent split the pot — 4 units paid out.<\/p>/u);
+});
+
+it('lowercases the reader when named second in a split pot', () => {
+  const deck = stackedDeck({ 0: '2h3d', 1: '2s3c' }, [1, 0], 'Ah Kd Qc Js Th');
+  const { state } = deal({ stacks: [100, 100], fixedDeck: deck });
+  const view = redactFor(
+    play(state, [call(0), check(1), check(1), check(0), check(1), check(0), check(1), check(0)]),
+    { viewerSeat: 1 },
+  );
+  assert.match(coach(finished(view)), /<p>Seat 1 and you split the pot — 4 units paid out\.<\/p>/u);
 });
 
 it('counts the odd chip in the split-pot total', () => {
@@ -161,7 +172,7 @@ it('lists three names the way a sentence does when the board plays for all of th
   const view = redactFor(play(state, [call(0), call(1), check(2), ...checks, ...checks, ...checks]), {
     viewerSeat: 1,
   });
-  assert.match(coach(finished(view)), /<p>Seat 1, You and Third split the pot — 6 units paid out\.<\/p>/u);
+  assert.match(coach(finished(view)), /<p>Seat 1, you and Third split the pot — 6 units paid out\.<\/p>/u);
 });
 
 it('gives each pot its own winner when different seats win the main and the side pot (REGRESSION)', () => {
@@ -179,7 +190,7 @@ it('keeps a main pot won outright apart from a split side pot (REGRESSION)', () 
   assert.deepEqual(captions(html), ['Board', 'Seat 1 — won', 'Opponent — won', 'You — won']);
   assert.match(
     coach(html),
-    /<p>Seat 1 won the main pot — 150 units\. Opponent and You split side pot 1 — 100 units\.<\/p>/u,
+    /<p>Seat 1 won the main pot — 150 units\. Opponent and you split side pot 1 — 100 units\.<\/p>/u,
   );
 });
 
