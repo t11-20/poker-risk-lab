@@ -43,6 +43,9 @@ interface LessonPageProps {
   readonly params: Promise<{ readonly lessonId: string }>;
 }
 
+const LESSON_NOT_FOUND = 'Lesson not found';
+const CURRICULUM_BACK = { href: LEARN_PATH, crumb: 'Curriculum', label: 'Back to the curriculum' };
+
 /** One load per request for the title and the page, so they cannot disagree about what loaded. */
 const loadLessonOnce = cache(loadLesson);
 
@@ -55,13 +58,13 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
     return { title: loaded.data.lesson.title, description: loaded.data.lesson.summary };
   }
   const summary = lessonSummaryFixture(lessonId);
-  if (summary === null) return { title: 'Lesson not found' };
+  if (summary === null) return { title: LESSON_NOT_FOUND };
   return { title: summary.title, description: summary.summary };
 }
 
 function UnavailableLesson({ lessonId }: { readonly lessonId: string }): ReactElement {
   const summary = lessonSummaryFixture(lessonId);
-  if (summary === null) return <NotFoundBody />;
+  if (summary === null) return <NotFoundBody title={LESSON_NOT_FOUND} back={CURRICULUM_BACK} />;
   return (
     <div className="prl-learn-lesson">
       <header className="prl-learn-lesson__head">
@@ -160,7 +163,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
       ) : null}
 
       <div className="prl-learn-lesson__layout">
-        <LessonContents headings={outline.headings} />
+        <LessonContents headings={outline.headings} hasQuiz={quiz !== null} />
         <div className="prl-learn-lesson__body">
           <LessonBlockRenderer blocks={lesson.blocks} outline={outline} glossary={glossary} />
 
@@ -229,7 +232,7 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
             <Link className="prl-btn prl-btn--secondary prl-btn--md" href={LEARN_PATH}>
               Back to the curriculum
             </Link>
-            <Link className="prl-btn prl-btn--ghost prl-btn--md" href={GLOSSARY_PATH}>
+            <Link className="prl-learn-lesson__foot-link" href={GLOSSARY_PATH}>
               Open the glossary
             </Link>
           </div>

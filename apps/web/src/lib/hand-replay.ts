@@ -28,7 +28,7 @@ export interface ReplayStep {
 export interface ReplayStreet {
   readonly key: string;
   readonly label: string;
-  readonly position: number;
+  readonly phaseNumber: number | null;
   readonly stepIndexes: readonly number[];
 }
 
@@ -528,7 +528,7 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
   const ending = handEnding(review.hand);
   return {
     steps,
-    streets: groupStreets(steps, finished ? ENDING_FRAME[ending].streetLabel : IN_PROGRESS_FRAME.streetLabel),
+    streets: groupStreets(steps, finished ? ending : null),
     viewerSeat,
     seatNames,
     potDerivationDisagrees: disagrees,
@@ -551,24 +551,26 @@ function showdownWinningCards(review: HandReviewResponse, board: readonly number
   return hands.flatMap((hole) => (hole === null ? [] : bestFiveCards([...hole, ...board])));
 }
 
-function groupStreets(steps: readonly ReplayStep[], terminalLabel: string): readonly ReplayStreet[] {
-  const groups: { key: string; label: string; stepIndexes: number[] }[] = [];
+function groupStreets(steps: readonly ReplayStep[], ending: HandEnding | null): readonly ReplayStreet[] {
+  const terminalLabel = ending === null ? IN_PROGRESS_FRAME.streetLabel : ENDING_FRAME[ending].streetLabel;
+  const terminalNumber = ending === 'showdown' ? BETTING_STREETS.length + 1 : null;
+  const groups: (ReplayStreet & { stepIndexes: number[] })[] = [];
 
   for (const step of steps) {
-    const key = step.decision === null ? 'settled' : narrowStreet(step.decision.street);
-    const label = step.decision === null ? terminalLabel : key.toUpperCase();
+    const street = step.decision === null ? null : narrowStreet(step.decision.street);
+    const key = street ?? 'settled';
     const last = groups[groups.length - 1];
     if (last !== undefined && last.key === key) {
       last.stepIndexes.push(step.index);
       continue;
     }
-    groups.push({ key, label, stepIndexes: [step.index] });
+    groups.push({
+      key,
+      label: street?.toUpperCase() ?? terminalLabel,
+      phaseNumber: street === null ? terminalNumber : BETTING_STREETS.indexOf(street) + 1,
+      stepIndexes: [step.index],
+    });
   }
 
-  return groups.map((group, position) => ({
-    key: group.key,
-    label: group.label,
-    position: position + 1,
-    stepIndexes: group.stepIndexes,
-  }));
+  return groups;
 }

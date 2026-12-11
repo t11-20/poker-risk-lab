@@ -6,7 +6,7 @@
  * calls the API, so an edited spot can never be recorded against a built-in scenario's id.
  */
 
-import { Button, CardPicker, CoachPanel, Panel, useFocusRescue } from '@prl/ui';
+import { Button, Callout, CardPicker, CoachPanel, Panel, useFocusRescue } from '@prl/ui';
 import { nextOpenSlot, pickCard, pickMessage, removeCard } from '@prl/ui/card-picker';
 import { formatChips } from '@prl/ui/format';
 import { useSearchParams } from 'next/navigation';
@@ -47,7 +47,7 @@ import {
   withSlotCard,
 } from '../lib/spot-editing.ts';
 import { editorTarget, savedFor, spotAddress } from '../lib/spot-editor-url.ts';
-import { statusText } from '../lib/spot-glance.ts';
+import { CHECK_MARKED_FIELDS, statusText } from '../lib/spot-glance.ts';
 import { askingOn, type Removal, type Said, stillTrue } from '../lib/spot-prompt.ts';
 import {
   duplicateDraft,
@@ -98,6 +98,11 @@ const HAND_KINDS: readonly { readonly kind: HandKind; readonly label: string }[]
   { kind: 'none', label: 'Not modelled' },
 ];
 
+const SAVE_CONFIRMATION = 'Saved in this browser.';
+
+/** A repeated sentence carries a trailing no-break space, so the live region announces it again. */
+export const saveSucceeded = (status: string): boolean => status.trimEnd() === SAVE_CONFIRMATION;
+
 function draftsMatch(a: SpotDraft | null, b: SpotDraft): boolean {
   return a !== null && JSON.stringify(a) === JSON.stringify(b);
 }
@@ -111,6 +116,8 @@ function TextField(props: {
   readonly onChange: (value: string) => void;
   readonly error: string | undefined;
   readonly hint?: string;
+  /** A hint printed once for several fields, such as every opponent's Stack. */
+  readonly describedBy?: string;
   readonly numeric?: boolean;
   readonly suffix?: string;
   readonly disabled?: boolean;
@@ -123,13 +130,18 @@ function TextField(props: {
     onChange,
     error,
     hint,
+    describedBy,
     numeric = false,
     suffix,
     disabled = false,
     wide = false,
   } = props;
   const id = useId();
-  const described = [hint === undefined ? null : `${id}-hint`, error === undefined ? null : `${id}-error`]
+  const described = [
+    hint === undefined ? null : `${id}-hint`,
+    describedBy ?? null,
+    error === undefined ? null : `${id}-error`,
+  ]
     .filter((part) => part !== null)
     .join(' ');
   return (
@@ -195,17 +207,58 @@ export function AnalysisBody({
   readonly state: ReportState;
   readonly waiting: string | null;
 }): ReactNode {
-  if (state.kind === 'idle') {
-    return <p className="prl-note">{waiting ?? 'Fix the marked fields and the numbers appear here.'}</p>;
-  }
   if (state.kind === 'refused') return <p className="prl-field__error">{state.message}</p>;
   const report = state.kind === 'ready' ? state.report : state.previous;
-  if (report === null) return <p className="prl-note">Working out the numbers.</p>;
-  return <CoachPanel report={report} title="The analysis" unnestOnPhone />;
+  if (report === null) {
+    return (
+      <p className="prl-note">
+        {state.kind === 'idle' ? (waiting ?? CHECK_MARKED_FIELDS) : 'Working out the numbers.'}
+      </p>
+    );
+  }
+  return (
+    <>
+      {state.kind === 'idle' ? (
+        <Callout tone="note" title="Out of date">
+          These numbers are for the last complete spot, not this one. {waiting ?? CHECK_MARKED_FIELDS}
+        </Callout>
+      ) : null}
+      <CoachPanel report={report} title="The analysis" unnestOnPhone />
+    </>
+  );
 }
 
 function seatLegend(opponent: OpponentDraft, index: number): string {
   return opponent.name.trim() === '' ? `Opponent ${index + 1}` : opponent.name.trim();
+}
+
+/** The ids of the opponent help printed once above every seat, which each seat's fields point at. */
+interface OpponentHelpIds {
+  readonly stack: string;
+  readonly bet: string;
+  readonly notModelled: string;
+}
+
+/** Once for every seat: five opponents repeated it five times, about 470px a seat at 1440. */
+function OpponentHelp({ ids }: { readonly ids: OpponentHelpIds }): ReactElement {
+  return (
+    <div className="prl-spot-editor__opponent-help">
+      <p className="prl-field__hint">
+        <strong>Stack</strong> <span id={ids.stack}>What they had when this street's betting began.</span>
+      </p>
+      <p className="prl-field__hint">
+        <strong>Bet</strong>{' '}
+        <span id={ids.bet}>Their chips in on this street. The largest bet is the one you face.</span>
+      </p>
+      <p className="prl-field__hint">
+        <strong>Not modelled</strong>{' '}
+        <span id={ids.notModelled}>
+          Still in the hand, but the analysis does not model their cards: it compares your hand with the
+          opponents that have a range or cards.
+        </span>
+      </p>
+    </div>
+  );
 }
 
 function OpponentFields(props: {
@@ -215,10 +268,11 @@ function OpponentFields(props: {
   readonly errors: FieldErrors;
   /** The table-level error's id while it is shown: the hand choices are what a reader changes to fix it. */
   readonly tableErrorId: string | undefined;
+  readonly help: OpponentHelpIds;
   readonly onChange: (change: Partial<Omit<OpponentDraft, 'key'>>, field: OpponentField | null) => void;
   readonly onRemove: () => void;
 }): ReactElement {
-  const { opponent, index, removable, errors, tableErrorId, onChange, onRemove } = props;
+  const { opponent, index, removable, errors, tableErrorId, help, onChange, onRemove } = props;
   const key = (field: OpponentField): FieldKey => opponentField(opponent.key, field);
   const legend = seatLegend(opponent, index);
   const err = (field: Parameters<typeof opponentField>[1]): string | undefined =>
@@ -238,7 +292,7 @@ function OpponentFields(props: {
         <TextField
           label="Stack"
           field={key('stack')}
-          hint="What they had when this street's betting began."
+          describedBy={help.stack}
           numeric
           value={opponent.stack}
           onChange={(stack) => onChange({ stack }, 'stack')}
@@ -247,7 +301,7 @@ function OpponentFields(props: {
         <TextField
           label="Bet"
           field={key('bet')}
-          hint="Their chips in on this street. The largest bet is the one you face."
+          describedBy={help.bet}
           numeric
           value={opponent.bet}
           onChange={(bet) => onChange({ bet }, 'bet')}
@@ -264,7 +318,11 @@ function OpponentFields(props: {
               name={`hand-${opponent.key}`}
               value={choice.kind}
               checked={opponent.handKind === choice.kind}
-              aria-describedby={tableErrorId}
+              aria-describedby={
+                [choice.kind === 'none' ? help.notModelled : null, tableErrorId ?? null]
+                  .filter((part) => part !== null)
+                  .join(' ') || undefined
+              }
               onChange={() => onChange({ handKind: choice.kind }, null)}
             />
             {choice.label}
@@ -299,7 +357,7 @@ function HandField(props: {
   readonly field: FieldKey;
   readonly error: string | undefined;
   readonly onChange: (change: Partial<Omit<OpponentDraft, 'key'>>) => void;
-}): ReactElement {
+}): ReactElement | null {
   const { opponent, legend, field, error, onChange } = props;
   if (opponent.handKind === 'range') {
     return (
@@ -316,12 +374,7 @@ function HandField(props: {
   if (opponent.handKind === 'cards') {
     return <p className="prl-note">Pick their two cards in the Cards panel, under {legend}&rsquo;s hand.</p>;
   }
-  return (
-    <p className="prl-note">
-      Still in the hand, but the analysis does not model their cards: it compares your hand with the opponents
-      that have a range or cards.
-    </p>
-  );
+  return null;
 }
 
 interface BarRefs {
@@ -330,12 +383,13 @@ interface BarRefs {
   readonly removal: RefObject<HTMLButtonElement | null>;
 }
 
-function EditorBar(props: {
+export function EditorBar(props: {
   readonly confirming: Removal | null;
   readonly ready: boolean;
   readonly ownEdit: boolean;
   readonly saved: boolean;
   readonly dirty: boolean;
+  readonly status: string;
   readonly refs: BarRefs;
   readonly onSave: () => void;
   readonly onDuplicate: () => void;
@@ -343,7 +397,7 @@ function EditorBar(props: {
   readonly onCancel: () => void;
   readonly onConfirmed: () => void;
 }): ReactElement {
-  const { confirming, ready, ownEdit, saved, dirty, refs } = props;
+  const { confirming, ready, ownEdit, saved, dirty, status, refs } = props;
   const { onSave, onDuplicate, onAsk, onCancel, onConfirmed } = props;
   if (confirming !== null) {
     const deleting = confirming === 'delete';
@@ -378,7 +432,9 @@ function EditorBar(props: {
           Delete
         </Button>
       ) : null}
-      <p className="prl-spot-editor__state">{dirty ? 'Not saved yet' : 'Saved'}</p>
+      <p className="prl-spot-editor__state" data-save-confirmation={SAVE_CONFIRMATION}>
+        <span>{dirty ? 'Not saved yet' : saveSucceeded(status) ? SAVE_CONFIRMATION : 'Saved'}</span>
+      </p>
     </div>
   );
 }
@@ -398,18 +454,23 @@ function ResultSection({
       aria-labelledby={titleId}
       aria-busy={state.kind === 'working'}
       data-tour="result"
+      data-state={state.kind}
       data-ms={state.kind === 'ready' ? Math.round(state.ms) : undefined}
     >
-      <h2 className="prl-spot-editor__result-title" id={titleId}>
-        Numbers
-      </h2>
-      <p className="prl-spot-editor__status" data-tour="run" data-state={state.kind}>
-        {statusText(state)}
-        <span className="prl-spot-editor__status-note">
-          {' '}
-          &middot; Every change works the numbers out again, here in your browser.
-        </span>
-      </p>
+      <div className="prl-spot-editor__result-head">
+        <h2 className="prl-spot-editor__result-title" id={titleId}>
+          Numbers
+        </h2>
+        <p className="prl-spot-editor__status" data-tour="run" data-state={state.kind}>
+          {statusText(state)}
+          {state.kind === 'idle' ? null : (
+            <span className="prl-spot-editor__status-note">
+              {' '}
+              &middot; Every change works the numbers out again, here in your browser.
+            </span>
+          )}
+        </p>
+      </div>
       <AnalysisBody state={state} waiting={waiting} />
     </section>
   );
@@ -646,13 +707,14 @@ function cardsErrorText(draft: SpotDraft, shown: FieldErrors): string | undefine
 }
 
 /** Shown under the bar; a prompt's sentence is shown only while it is still true. */
-function StatusNote(props: {
+export function StatusNote(props: {
   readonly text: string;
   readonly said: Said | null;
   readonly spots: readonly SavedSpot[];
 }): ReactElement | null {
   const { text, said, spots } = props;
-  if (text === '' || (said !== null && !stillTrue(said, spots))) return null;
+  // The bar's state line already shows a successful save, and the live region announces it.
+  if (text === '' || saveSucceeded(text) || (said !== null && !stillTrue(said, spots))) return null;
   return <p className="prl-note">{text}</p>;
 }
 
@@ -693,6 +755,12 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const rescue = useFocusRescue();
   const cardsErrorId = useId();
   const opponentsErrorId = useId();
+  const helpId = useId();
+  const opponentHelp: OpponentHelpIds = {
+    stack: `${helpId}-stack`,
+    bet: `${helpId}-bet`,
+    notModelled: `${helpId}-none`,
+  };
   // No request, so Save and Duplicate work offline. `null` state, because Next passes a state carrying
   // `__NA` straight through, and its router then writes the old query back on its next history write.
   const showSpotUrl = (id: string): void =>
@@ -752,7 +820,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
   const sync = library.ready ? syncWithStored(held, storedCopy(library.spots, editing), edited) : SAME;
   const adoptable = sync.kind === 'adopt' ? sync.spot : null;
   const cardsError = cardsErrorText(draft, shown);
-  const waiting = shown.size === 0 ? ([...errors.values()][0] ?? null) : null;
+  const waiting = shown.size === 0 ? errors.entries().next().value : undefined;
 
   const say = useCallback((message: string): void => {
     setSaid(null);
@@ -866,7 +934,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
       refuseSave(next.conflict);
       return;
     }
-    if (!written(commit(next.spots), 'Saved in this browser.')) return;
+    if (!written(commit(next.spots), SAVE_CONFIRMATION)) return;
     take(next.saved);
     const builtIn = next.saved.from !== null && originals[next.saved.from] !== undefined;
     if (!builtIn) showSpotUrl(next.saved.id);
@@ -978,6 +1046,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
             ownEdit={ownEdit}
             saved={editing.id !== null}
             dirty={dirty}
+            status={saveStatus}
             refs={{ keep: keepRef, save: saveRef, removal: removalRef }}
             onSave={save}
             onDuplicate={duplicate}
@@ -991,7 +1060,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
 
           <div className="prl-spot-editor__layout">
             <div className="prl-spot-editor__inputs">
-              <NumbersGlance state={report} />
+              <NumbersGlance state={report} waiting={waiting?.[0]} />
               <Panel title="Cards" headingLevel={2} className="prl-spot-editor__cards">
                 <div data-tour="hand-board">
                   {/* Above the slots, because below the 52-card deck it sat a screen away from them at 390px. */}
@@ -1037,6 +1106,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
               <PotPanel draft={draft} err={err} change={change} />
 
               <Panel title="Opponents" headingLevel={2}>
+                <OpponentHelp ids={opponentHelp} />
                 <ol className="prl-spot-editor__opponents">
                   {draft.opponents.map((opponent, index) => (
                     <li key={opponent.key}>
@@ -1046,6 +1116,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
                         removable={draft.opponents.length > 1}
                         errors={shown}
                         tableErrorId={err('opponents') === undefined ? undefined : opponentsErrorId}
+                        help={opponentHelp}
                         onChange={(edit, field) =>
                           change(
                             updateOpponent(draft, opponent.key, edit),
@@ -1076,7 +1147,7 @@ export function SpotEditor({ originals }: SpotEditorProps): ReactElement {
               <AssumptionsPanel draft={draft} error={err('foldRate')} change={change} />
             </div>
 
-            <ResultSection state={report} waiting={waiting} />
+            <ResultSection state={report} waiting={waiting?.[1] ?? null} />
           </div>
         </>
       )}

@@ -15,6 +15,7 @@ import {
   withKeys,
 } from '@prl/ui';
 import type { ReactElement } from 'react';
+import { byVerbOrder } from '@/lib/action-distribution.ts';
 
 export interface ActionShare {
   readonly action: string;
@@ -31,6 +32,7 @@ export interface ActionDistributionProps {
    * Use `mostLikelyAction`.
    */
   readonly modalAction?: string;
+  readonly modalLabel?: string;
   readonly className?: string;
 }
 
@@ -50,7 +52,7 @@ const UNKNOWN_SERIES = 'd';
 
 const SUM_TOLERANCE = 0.005;
 
-const SHARE_DECIMALS = 1;
+export const SHARE_DECIMALS = 1;
 
 function verbOf(action: string): string {
   return action.trim().toLowerCase().split(' ')[0] ?? '';
@@ -61,7 +63,7 @@ export function seriesForAction(action: string): string {
 }
 
 /** Every entry after a verb's first one, so the same fill does not stand for two sizes unmarked. */
-function repeatedVerbs(entries: readonly ActionShare[]): boolean[] {
+export function repeatedVerbs(entries: readonly ActionShare[]): boolean[] {
   const seen = new Set<string>();
   return entries.map((entry) => {
     const verb = verbOf(entry.action);
@@ -71,8 +73,53 @@ function repeatedVerbs(entries: readonly ActionShare[]): boolean[] {
   });
 }
 
+/** Decorative: every caller prints each share as text beside it. */
+export function ActionShareBar({ entries }: { readonly entries: readonly ActionShare[] }): ReactElement {
+  const keyed = withKeys(
+    entries.map((entry) => entry.action),
+    'segment',
+  );
+  const repeated = repeatedVerbs(entries);
+  return (
+    <div aria-hidden="true" className="prl-bar">
+      {entries.map((entry, index) => {
+        const style: StyleWithVars = {
+          '--prl-segment-share': formatPercent(
+            Number.isFinite(entry.probability) ? Math.max(0, entry.probability) : 0,
+            { decimals: SHARE_DECIMALS },
+          ),
+        };
+        return (
+          <span
+            className="prl-bar__segment prl-fill"
+            data-series={seriesForAction(entry.action)}
+            data-repeat={repeated[index] ? 'true' : undefined}
+            key={keyed[index]?.key ?? entry.action}
+            style={style}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/** The swatch a legend row shows for one action, matching its bar segment. */
+export function ActionSwatch(props: { readonly action: string; readonly repeat: boolean }): ReactElement {
+  const { action, repeat } = props;
+  return (
+    <span
+      aria-hidden="true"
+      className="prl-legend-dist__swatch prl-fill"
+      data-series={seriesForAction(action)}
+      data-repeat={repeat ? 'true' : undefined}
+    />
+  );
+}
+
 export function ActionDistribution(props: ActionDistributionProps): ReactElement {
-  const { label, entries, modalAction, className } = props;
+  const { label, modalAction, modalLabel = 'most likely', className } = props;
+  // The server lists each style most likely first; one fixed order lets bars be read across columns.
+  const entries = byVerbOrder(props.entries);
 
   if (entries.length === 0) {
     return (
@@ -100,43 +147,20 @@ export function ActionDistribution(props: ActionDistributionProps): ReactElement
   return (
     <div className={cx('prl-legend-dist', className)}>
       <span className="prl-label">{label}</span>
-      {/* Decorative. The legend below carries every value as text. */}
-      <div aria-hidden="true" className="prl-bar">
-        {entries.map((entry, index) => {
-          const style: StyleWithVars = {
-            '--prl-segment-share': formatPercent(
-              Number.isFinite(entry.probability) ? Math.max(0, entry.probability) : 0,
-              { decimals: SHARE_DECIMALS },
-            ),
-          };
-          return (
-            <span
-              className="prl-bar__segment prl-fill"
-              data-series={seriesForAction(entry.action)}
-              data-repeat={repeated[index] ? 'true' : undefined}
-              key={keyed[index]?.key ?? entry.action}
-              style={style}
-            />
-          );
-        })}
-      </div>
-      <ul className="prl-legend-dist__legend">
+      <ActionShareBar entries={entries} />
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari needs the role when list-style is none. */}
+      <ul className="prl-legend-dist__legend" role="list">
         {entries.map((entry, index) => (
           <li
             className="prl-legend-dist__row"
             data-modal={modalAction !== undefined && modalAction === entry.action ? 'true' : undefined}
             key={keyed[index]?.key ?? entry.action}
           >
-            <span
-              aria-hidden="true"
-              className="prl-legend-dist__swatch prl-fill"
-              data-series={seriesForAction(entry.action)}
-              data-repeat={repeated[index] ? 'true' : undefined}
-            />
+            <ActionSwatch action={entry.action} repeat={repeated[index] === true} />
             <span className="prl-legend-dist__action">
               {entry.action}
               {modalAction !== undefined && modalAction === entry.action ? (
-                <span className="prl-legend-dist__most-likely"> — most likely</span>
+                <span className="prl-legend-dist__most-likely">{` — ${modalLabel}`}</span>
               ) : null}
             </span>
             <span className="prl-legend-dist__probability">

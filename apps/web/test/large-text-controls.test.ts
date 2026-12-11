@@ -300,10 +300,7 @@ describe('a short viewport releases oversized sticky bars', () => {
     const at = (small: number): number[] => {
       const lengths = viewportLengths(48, budgetNav, { small });
       // The editor supplies its measured height when mounted. Its CSS fallback uses the same multiplier.
-      const measured = padding.replace(
-        'var(--prl-spot-glance-h, calc(var(--prl-target-min) + 2 * var(--prl-space-2) + 1px))',
-        '152px',
-      );
+      const measured = padding.replace('var(--prl-spot-glance-h, var(--prl-spot-glance-min-h))', '152px');
       return [glance, measured, pending].map((value) => evaluateCss(value, lengths));
     };
     const [shortGlance, shortPadding, shortPending] = at(700);

@@ -33,6 +33,7 @@ import { TraitBars } from '@/components/TraitBars.tsx';
 import { isResourceRouteId } from '@/lib/api.ts';
 import {
   compareHref,
+  LEGENDS_BACK,
   LEGENDS_HAND_REVIEW_PATH,
   LEGENDS_PATH,
   legendMatchHref,
@@ -56,6 +57,8 @@ interface RouteParams {
 
 /** One list read per request, so the title and the page name a profile from the same answer. */
 const loadProfilesOnce = cache(loadLegendProfiles);
+const loadLearnOnce = cache(loadLearnFromProfile);
+const PROFILE_NOT_FOUND = 'Profile not found';
 
 // No generateStaticParams: it changes the build's static-page count, not the response or the route table.
 const BEST_FOR_WORD: Readonly<Record<LegendProfileCardDto['bestFor'], string>> = {
@@ -74,9 +77,9 @@ export async function generateMetadata({
   readonly params: Promise<RouteParams>;
 }): Promise<Metadata> {
   const { profileId } = await params;
-  const profiles = await loadProfilesOnce();
+  const [profiles, learn] = await Promise.all([loadProfilesOnce(), loadLearnOnce(profileId)]);
   const profile = findProfile(profiles.data.profiles, profileId);
-  if (profile === null) return { title: 'Profile not found' };
+  if (profile === null || learn === null) return { title: PROFILE_NOT_FOUND };
   return {
     title: profile.disclosure.archetypeName,
     description: `${profile.disclosure.tagline} An educational strategy simulation described by sixteen trait values.`,
@@ -185,11 +188,11 @@ function ObservedTable({
   const halfWidth = formatSpread(observed.confidenceHalfWidth * 100);
   return (
     <div className="prl-stack">
-      <p className="prl-legend-observed__note">
-        {`${note} Every FREQUENCY below carries the same sampling interval of ${halfWidth}, and several of the differences between profiles are narrower than that — which is the whole reason the interval is printed rather than implied. The average bet size is a mean of pot fractions rather than a frequency, so that interval does not describe it and is not printed against it.`}
+      <p className="prl-prose">
+        {`${note} Every frequency below carries the same sampling interval of ${halfWidth}, and several of the differences between profiles are narrower than that — which is the whole reason the interval is printed rather than implied. The average bet size is a mean of pot fractions rather than a frequency, so that interval does not describe it and is not printed against it.`}
       </p>
       <ScrollRegion className="prl-legend-table-wrap" label={caption}>
-        <table className="prl-legend-table">
+        <table className="prl-legend-table prl-legend-table--stack">
           <caption>{caption}</caption>
           <thead>
             <tr>
@@ -271,7 +274,7 @@ export default async function ProfilePage({
   // Started together, awaited in dependency order: the same failure wins, and nothing from stats can reach
   // a missing profile. A malformed id is never asked for stats, which would answer 400 (learn returns null).
   const pendingProfiles = loadProfilesOnce();
-  const pendingLearn = loadLearnFromProfile(profileId);
+  const pendingLearn = loadLearnOnce(profileId);
   const pendingStats = isResourceRouteId(profileId) ? loadProfileStats(profileId) : null;
   // Handled here, or an earlier read failing or a missing profile would leave these rejections unhandled.
   pendingLearn.catch(() => undefined);
@@ -280,7 +283,8 @@ export default async function ProfilePage({
   const profiles = await pendingProfiles;
   const profile = findProfile(profiles.data.profiles, profileId);
   const learn = await pendingLearn;
-  if (profile === null || learn === null || pendingStats === null) return <NotFoundBody />;
+  if (profile === null || learn === null || pendingStats === null)
+    return <NotFoundBody title={PROFILE_NOT_FOUND} back={LEGENDS_BACK} />;
 
   const stats = await pendingStats;
 
@@ -455,6 +459,15 @@ export default async function ProfilePage({
               caption={`Frequencies measured over ${pluralise(stats.stats.simulationHands, 'simulated hand')}, with their sampling interval`}
               note={`Measured by playing this model — not declared by it, and not your own play: ${pluralise(stats.stats.simulationHands, 'hand')} heads-up against the ${stats.stats.referenceName} at the ${stats.stats.simulationDifficulty} setting, from seed ${stats.stats.simulationSeed}. The run is deterministic, so these are the same figures every time and anyone can reproduce them.`}
             />
+            {/* The check's quantities are not in this response, so it is described rather than paired. */}
+            <p className="prl-prose">
+              The card above gives each trait as a setting from 0 to 1, so a row here need not match the trait
+              that shares its name. The check below compares seven of those settings with what the run
+              measured, four of them through a different quantity from the row that shares their name, each
+              within a tolerance of its own. Re-raises preflop is compared as the share of opening raises it
+              answers with a re-raise rather than a call, worked out from two settings rather than read off
+              the card.
+            </p>
             <Callout
               tone={stats.stats.divergences.length === 0 ? 'note' : 'warning'}
               title={
@@ -486,16 +499,34 @@ export default async function ProfilePage({
       <section className="prl-legend-section">
         <h2>What this profile declares, against what you have seen</h2>
         {learn.data.observed === null || learn.data.observedBasis?.kind !== 'your-play' ? (
-          <p className="prl-prose">
-            Nothing yet, and this section will stay empty until your own hands against this style can be
-            counted honestly. The table above measures this model against a fixed reference opponent; this one
-            would measure it against <em>you</em>, which is a different and more useful number — and the
-            server cannot produce it today. Three things are missing rather than one: the saved hand rows
-            cannot record which of the twelve styles sat in a seat, one of the {FREQUENCY_COUNT_WORD}{' '}
-            frequencies asks what a bet was made with, and the action log does not record whether raising was
-            legal on a given turn. An early number here would be more misleading than none, and an invented
-            one would be worse than either.
-          </p>
+          <div className="prl-empty prl-legend-seen">
+            <p>
+              Nothing to compare yet. Your own hands are not recorded per style
+              {stats.stats === null
+                ? '.'
+                : ', so the table above, measured against a fixed reference opponent, is the only ' +
+                  'measurement for now.'}
+            </p>
+            <details className="prl-disclose">
+              <summary className="prl-disclose__summary">Why this is empty</summary>
+              <div className="prl-disclose__body prl-prose">
+                <p>
+                  This section would measure the style against <em>you</em>
+                  {stats.stats === null
+                    ? ', which is a different and more useful number than a measurement against a fixed ' +
+                      'reference opponent.'
+                    : ', which is a different and more useful number than the table above.'}
+                  {' The server cannot produce it today, for three reasons:'}
+                </p>
+                <ul>
+                  <li>The saved hand rows cannot record which of the twelve styles sat in a seat.</li>
+                  <li>One of the {FREQUENCY_COUNT_WORD} frequencies asks what a bet was made with.</li>
+                  <li>The action log does not record whether raising was legal on a given turn.</li>
+                </ul>
+                <p>An early number here would mislead more than none, and an invented one would be worse.</p>
+              </div>
+            </details>
+          </div>
         ) : (
           <ObservedTable
             observed={learn.data.observed}
@@ -525,13 +556,13 @@ export default async function ProfilePage({
       </section>
 
       <div className="prl-legend-card__actions">
-        <Link className="prl-btn prl-btn--primary prl-btn--lg" href={legendMatchHref(profile.id, difficulty)}>
+        <Link className="prl-btn prl-btn--primary prl-btn--md" href={legendMatchHref(profile.id, difficulty)}>
           Play this style
           <span className="prl-visually-hidden">
             {`: ${disclosure.archetypeName}, ${difficulty} setting`}
           </span>
         </Link>
-        <Link className="prl-btn prl-btn--secondary prl-btn--lg" href={compareHref([profile.id], difficulty)}>
+        <Link className="prl-btn prl-btn--secondary prl-btn--md" href={compareHref([profile.id], difficulty)}>
           Put it against other styles
         </Link>
       </div>

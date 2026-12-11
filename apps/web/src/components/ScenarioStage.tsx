@@ -32,6 +32,7 @@ import {
   CoachPanel,
   formatSignedUnits,
   formatUnits,
+  HandGlance,
   type LegalAction,
   Panel,
   type PlayerView,
@@ -48,6 +49,7 @@ import {
   readingSpanWords,
   type ScenarioAction,
 } from '../lib/consistency.ts';
+import { decidedView } from '../lib/scenario-view.ts';
 import { verdictRuleSentence } from '../lib/verdict-rule.ts';
 import { FoldEquityControl } from './FoldEquityControl.tsx';
 
@@ -101,13 +103,6 @@ function toCommitted(action: TableAction): Committed {
   return { action: action.type, to: null };
 }
 
-/** Says "level with it" when the figure rounds to zero, so the panel never prints "0.0 units behind". */
-function distanceText(behind: number): string {
-  const shown = Number(Math.abs(behind).toFixed(1));
-  if (shown === 0) return 'level with it';
-  return `${formatUnits(shown, { decimals: 1 })} ${behind > 0 ? 'behind it' : 'ahead of it'}`;
-}
-
 /** The benchmark rows of the Verdict panel, or nothing for an unpriced action. See the call site. */
 function BenchmarkRows({
   judgement,
@@ -118,25 +113,38 @@ function BenchmarkRows({
 }): ReactElement | null {
   const { behindBenchmarkUnits: behind, withinAllowance: within } = judgement;
   if (behind === null || within === null) return null;
+  const distance = Number(Math.abs(behind).toFixed(1));
   return (
     <>
       <div className="prl-stage__ev-row">
         <dt className="prl-label">Judged against</dt>
-        <dd className="prl-stage__ev-value">
-          {/* Keyed on the action. A fold is judged against the best no-fold row, which can be negative. */}
-          {action === 'fold'
-            ? `the best row that assumes no folds, worth ${formatSignedUnits(judgement.benchmarkEv, { decimals: 1 })}`
-            : 'folding, worth 0'}
-        </dd>
+        {/* A fold is judged against the best no-fold row, which can be negative. */}
+        {action === 'fold' ? (
+          <dd className="prl-stage__ev-value prl-stage__ev-words">
+            {`the best row that assumes no folds, worth ${formatSignedUnits(judgement.benchmarkEv, { decimals: 1 })}`}
+          </dd>
+        ) : (
+          <dd className="prl-stage__ev-value">
+            <span className="prl-stage__ev-words">folding, worth</span> 0
+          </dd>
+        )}
       </div>
       <div className="prl-stage__ev-row">
         <dt className="prl-label">Distance from that</dt>
-        <dd className="prl-stage__ev-value">{distanceText(behind)}</dd>
+        {distance === 0 ? (
+          <dd className="prl-stage__ev-value prl-stage__ev-words">level with it</dd>
+        ) : (
+          <dd className="prl-stage__ev-value">
+            {formatUnits(distance, { decimals: 1 })}{' '}
+            <span className="prl-stage__ev-words">{behind > 0 ? 'behind it' : 'ahead of it'}</span>
+          </dd>
+        )}
       </div>
       <div className="prl-stage__ev-row">
         <dt className="prl-label">Allowance</dt>
         <dd className="prl-stage__ev-value">
-          {`${within ? 'within' : 'outside'} the allowance of ${formatUnits(judgement.toleranceUnits)}`}
+          <span className="prl-stage__ev-words">{`${within ? 'within' : 'outside'} the allowance of`}</span>{' '}
+          {formatUnits(judgement.toleranceUnits)}
         </dd>
       </div>
     </>
@@ -172,7 +180,7 @@ function VerdictRule(props: {
 }
 
 /** The chip beside the three numbers behind it, so the verdict is an argument the reader can check. */
-function Verdict({
+export function Verdict({
   judgement,
   action,
   server,
@@ -222,13 +230,20 @@ function Verdict({
       <dl className="prl-stage__ev">
         <div className="prl-stage__ev-row">
           <dt className="prl-label">Your action is worth</dt>
-          <dd className="prl-stage__ev-value">{chosenWorth(judgement)}</dd>
+          <dd
+            className={
+              judgement.chosenEv === null ? 'prl-stage__ev-value prl-stage__ev-words' : 'prl-stage__ev-value'
+            }
+          >
+            {chosenWorth(judgement)}
+          </dd>
         </div>
         {judgement.reading === null ? null : (
           <div className="prl-stage__ev-row">
             <dt className="prl-label">One reading of this spot</dt>
             <dd className="prl-stage__ev-value">
-              {`${formatSignedUnits(judgement.reading.ev, { decimals: 1 })} — ${judgement.reading.name}`}
+              {formatSignedUnits(judgement.reading.ev, { decimals: 1 })}{' '}
+              <span className="prl-stage__ev-words">{`— ${judgement.reading.name}`}</span>
             </dd>
             {judgement.reading.span === null ? null : (
               <dd className="prl-note">{readingSpanWords(judgement.reading.span, formatUnits)}</dd>
@@ -337,6 +352,9 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
   }, [committed, scenario.id]);
 
   const hero = view.seats.find((seat) => seat.isSelf);
+  const hole = hero?.holeCards ?? null;
+  // The hero's plate is the felt's last row, which can sit under the fold while the buttons show.
+  const glance = hole === null ? undefined : <HandGlance hole={hole} board={view.board} labelled />;
   const judgement =
     committed === null
       ? null
@@ -365,59 +383,67 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
         </div>
       </Panel>
 
-      {/* 2. The situation. The question and title are already the page's standfirst and heading. */}
-      <Panel title="The situation" eyebrow="Scenario" index={2} headingLevel={2}>
-        <p className="prl-note">{scenario.facingAction}</p>
-        <PokerTable view={view} seatNames={seatNames} title={`The table, ${scenario.street}`} />
-        <p className="prl-note">
-          This table is read-only and the cards are fixed: a scenario is a stated situation, not a dealt hand,
-          so there is no deck behind it and nothing to prove about one.
-        </p>
-      </Panel>
+      {/* 2 and 3 share a block, so a wide stage can set the decision beside the table it prices. */}
+      <div className="prl-stage__spot">
+        {/* 2. The situation. The question and title are already the page's standfirst and heading. */}
+        <Panel title="The situation" eyebrow="Scenario" index={2} headingLevel={2}>
+          <p className="prl-note">{scenario.facingAction}</p>
+          <PokerTable
+            view={committed === null ? view : decidedView(view)}
+            seatNames={seatNames}
+            title={`The table, ${scenario.street}`}
+          />
+          <p className="prl-note">
+            This table is read-only and the cards are fixed: a scenario is a stated situation, not a dealt
+            hand, so there is no deck behind it and nothing to prove about one.
+          </p>
+        </Panel>
 
-      {/* 3. The decision. */}
-      <Panel title="Your decision" eyebrow="Decide" index={3} headingLevel={2} id={decisionId}>
-        {committed === null ? (
-          <>
-            <p className="prl-prose">
-              {scenario.question} Choose before you read the analysis: nothing is scored, and deciding first
-              is what lets the analysis tell you something about your own reasoning. Once this browser has a
-              guest session, a scenario you decide is marked as attempted on your record; there is no mark,
-              total or streak.
-            </p>
-            <ActionBar
-              legalActions={legalActions}
-              onAct={(action) => setCommitted(toCommitted(action))}
-              pot={view.potTotal}
-              toCall={view.amountToCall}
-              committedThisStreet={hero?.committedThisStreet ?? 0}
-              idleText="This scenario offers no decision to make. That is a fault in the scenario, not something you did."
-            />
-          </>
-        ) : (
-          <div className="prl-stage__chosen">
-            <p className="prl-stage__chosen-line">
-              <span className="prl-label">You chose</span>
-              <span className="prl-stage__chosen-action">
-                {ACTION_WORD[committed.action]}
-                {committed.to === null ? '' : ` to ${formatUnits(committed.to)}`}
-              </span>
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                choseAgain.current = true;
-                setCommitted(null);
-                // The next commit renders once before its effect resets this, showing the last verdict.
-                setServer({ state: 'pending' });
-              }}
-            >
-              Choose again and compare the other line
-            </Button>
-          </div>
-        )}
-      </Panel>
+        {/* 3. The decision. */}
+        <Panel title="Your decision" eyebrow="Decide" index={3} headingLevel={2} id={decisionId}>
+          {committed === null ? (
+            <>
+              <p className="prl-prose">
+                {scenario.question} Choose before you read the analysis: nothing is scored, and deciding first
+                is what lets the analysis tell you something about your own reasoning. Once this browser has a
+                guest session, a scenario you decide is marked as attempted on your record; there is no mark,
+                total or streak.
+              </p>
+              <ActionBar
+                legalActions={legalActions}
+                onAct={(action) => setCommitted(toCommitted(action))}
+                pot={view.potTotal}
+                toCall={view.amountToCall}
+                committedThisStreet={hero?.committedThisStreet ?? 0}
+                context={glance}
+                idleText="This scenario offers no decision to make. That is a fault in the scenario, not something you did."
+              />
+            </>
+          ) : (
+            <div className="prl-stage__chosen">
+              <p className="prl-stage__chosen-line">
+                <span className="prl-label">You chose</span>
+                <span className="prl-stage__chosen-action">
+                  {ACTION_WORD[committed.action]}
+                  {committed.to === null ? '' : ` to ${formatUnits(committed.to)}`}
+                </span>
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  choseAgain.current = true;
+                  setCommitted(null);
+                  // The next commit renders once before its effect resets this, showing the last verdict.
+                  setServer({ state: 'pending' });
+                }}
+              >
+                Choose again and compare the other line
+              </Button>
+            </div>
+          )}
+        </Panel>
+      </div>
 
       {/* 4. The reveal. */}
       {committed === null || judgement === null ? null : (
@@ -462,7 +488,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
           {/* After the verdict, so the decision is judged first, and before the reasoning. */}
           <FoldEquityControl report={analysis} />
 
-          <Panel title="The reasoning" eyebrow="Why" index={6} headingLevel={2}>
+          <Panel title="The reasoning" eyebrow="Why" index={6} className="prl-stage__half" headingLevel={2}>
             {scenario.reasoning.split('\n\n').map((paragraph) => (
               <p className="prl-prose" key={paragraph.slice(0, 48)}>
                 <CardText text={paragraph} />
@@ -470,7 +496,13 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             ))}
           </Panel>
 
-          <Panel title="Ways this spot is commonly misread" eyebrow="Mistakes" index={7} headingLevel={2}>
+          <Panel
+            title="Ways this spot is commonly misread"
+            eyebrow="Mistakes"
+            index={7}
+            className="prl-stage__half"
+            headingLevel={2}
+          >
             <ul className="prl-stage__mistakes">
               {scenario.commonMistakes.map((mistake) => (
                 <li key={mistake.slice(0, 48)}>{mistake}</li>
@@ -478,10 +510,16 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             </ul>
           </Panel>
 
-          <CoachPanel report={analysis} title="The analysis in full" unnestOnPhone />
+          <CoachPanel
+            report={analysis}
+            title="The analysis in full"
+            index={8}
+            eyebrow="Analysis"
+            unnestOnPhone
+          />
 
           {glossary.length === 0 ? null : (
-            <Panel title="Terms used here" eyebrow="Glossary" index={8} headingLevel={2}>
+            <Panel title="Terms used here" eyebrow="Glossary" index={9} headingLevel={2}>
               <dl className="prl-stage__glossary">
                 {glossary.map((entry) => (
                   <GlossaryRow key={entry.id} entry={entry} />

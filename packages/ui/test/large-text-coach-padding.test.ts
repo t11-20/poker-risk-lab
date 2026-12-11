@@ -37,6 +37,8 @@ function own(selector: string, property: string): number {
   return css.search(new RegExp(`(^|\\})\\s*${selector.replace('.', '\\.')} \\{[^}]*${property}:`));
 }
 
+// The standalone .prl-stat rule is checked here for source order. Within a Coach section the shared
+// ruled row has zero inline padding because the section selector has higher specificity.
 const BOXES = ['.prl-coach', '.prl-coach__section', '.prl-suggestion', '.prl-uncertainty', '.prl-stat'];
 const LISTS = ['.prl-coach__list', '.prl-suggestion__changes', '.prl-uncertainty__limitations'];
 

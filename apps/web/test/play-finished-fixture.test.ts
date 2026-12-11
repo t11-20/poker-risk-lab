@@ -5,15 +5,15 @@ import type { ReactElement } from 'react';
 import { ruleValue } from '../../../packages/ui/test/support/css-math.ts';
 import { importPage, markup } from './page-render.ts';
 
-it('gives the large-text layout audit a finished hand with a next-hand button', async () => {
+it('gives the large-text layout audit a finished hand with the review and next-hand buttons', async () => {
   const { default: PlayPage } = await importPage<{
     default: (props: { searchParams: Promise<{ state: string }> }) => Promise<ReactElement>;
   }>('../src/app/play/page.tsx');
   const html = markup(await PlayPage({ searchParams: Promise.resolve({ state: 'complete' }) }));
-  assert.match(
-    html,
-    /class="prl-action-bar__idle-action"><button[^>]* disabled[^>]*>[^<]*Deal the next hand<\/button>/u,
-  );
+  const row = /class="prl-action-bar__idle-action"><div class="prl-btn-row">/u;
+  const review = /<a class="[^"]*\bprl-play__band-review" href="\/review\/hand-0042">Review this hand<\/a>/u;
+  const next = /<button[^>]* disabled[^>]*>[^<]*Deal the next hand<\/button>/u;
+  assert.match(html, new RegExp(row.source + review.source + next.source, 'u'));
 });
 
 it('allows the next-hand button and its wrapper to fit the action bar', () => {

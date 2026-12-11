@@ -369,7 +369,7 @@
   }
 }
 
-/** Filled and semibold, where the secondary is outlined, so the primary action is not told by hue. */
+/** The fill distinguishes the primary from the outlined secondary. */
 .prl-btn--primary {
   border-color: var(--prl-accent-fill);
   color: var(--prl-text-on-accent);
@@ -410,6 +410,7 @@
 .prl-btn--secondary {
   border-color: var(--prl-line-strong);
   background-color: var(--prl-surface-raised);
+  font-weight: var(--prl-weight-semibold);
 }
 
 .prl-btn--secondary:hover:not(:disabled, [aria-disabled="true"]) {
@@ -442,20 +443,21 @@
 }
 
 /**
- * The inset surface, never `opacity`. `[aria-disabled]` covers anchors styled as buttons, and
- * buttons that must keep focus while unavailable, which is why the hover and active rules exclude it too.
+ * No fill, so a control that does nothing ranks below every available one, and never `opacity`.
+ * `[aria-disabled]` covers anchors and buttons that must keep focus while unavailable.
  */
 .prl-btn:disabled,
 .prl-btn[aria-disabled="true"] {
-  border-color: var(--prl-line-subtle);
-  background-color: var(--prl-surface-inset);
+  /* `--prl-line`, because at `--prl-line-subtle` (1.18:1 dark) the edge stopped drawing a button's shape. */
+  border-color: var(--prl-line);
+  background-color: transparent;
   color: var(--prl-text-disabled);
   cursor: not-allowed;
 }
 
 .prl-btn:disabled::before,
 .prl-btn[aria-disabled="true"]::before {
-  background-color: var(--prl-surface-inset);
+  background-color: transparent;
 }
 
 /** Busy stays focusable, so a keyboard user keeps their place. Announced by `aria-busy`. */
@@ -674,9 +676,9 @@
   height: var(--prl-target-min);
   /* Pulls the 44px thumb back onto the centre line of an 8px track. */
   margin-block-start: calc((var(--prl-space-4) - var(--prl-target-min)) / 2);
-  border: 1px solid var(--prl-accent-edge);
+  border: 2px solid var(--prl-accent-edge);
   border-radius: var(--prl-radius-pill);
-  background-color: var(--prl-accent-fill);
+  background-color: var(--prl-surface-panel);
   appearance: none;
 }
 
@@ -690,9 +692,9 @@
 .prl-range::-moz-range-thumb {
   width: var(--prl-target-min);
   height: var(--prl-target-min);
-  border: 1px solid var(--prl-accent-edge);
+  border: 2px solid var(--prl-accent-edge);
   border-radius: var(--prl-radius-pill);
-  background-color: var(--prl-accent-fill);
+  background-color: var(--prl-surface-panel);
 }
 
 .prl-range:disabled {
@@ -750,18 +752,20 @@
   line-height: var(--prl-leading-snug);
 }
 
+.prl-badge {
+  white-space: nowrap;
+}
+
 /*
- * At 360px with 200% text nowrap chips set page widths (the hand-review demo 564px, 448px once they wrap).
- * Half the one-line height keeps a one-line chip a capsule; a pill radius on three lines cut the glyphs.
+ * At 200% text, nowrap chips made the hand-review demo 564px wide in a 360px viewport (448px with
+ * wrapping), and a table-header badge overflowed its 374px column by 4px in a 390px viewport.
+ * Half the one-line height preserves the capsule without cutting glyphs when the text wraps.
  */
-.prl-chip {
+.prl-chip,
+.prl-table__meta > .prl-badge {
   max-inline-size: 100%;
   border-radius: calc(var(--prl-space-7) / 2);
   white-space: normal;
-}
-
-.prl-badge {
-  white-space: nowrap;
 }
 
 .prl-chip--accent,
@@ -932,9 +936,12 @@ p.prl-seat__name {
   font-size: var(--prl-type-label-sm);
 }
 
-/** Words, beside the second outline and the ring, so the turn is never shown by one cue alone. */
+/**
+ * Words, beside the second outline and the ring, so the turn is never shown by one cue alone. The status
+ * line's size, in the caution ink of the rim and the ring.
+ */
 .prl-seat__turn {
-  font-size: var(--prl-type-label);
+  color: var(--prl-caution);
   font-weight: var(--prl-weight-semibold);
 }
 
@@ -1062,6 +1069,10 @@ p.prl-seat__status {
   border-color: var(--prl-line-strong);
 }
 
+.prl-table--history .prl-seat--to-act .prl-seat__turn {
+  color: inherit;
+}
+
 .prl-seat--self .prl-seat__cards {
   grid-area: cards;
   align-self: end;
@@ -1154,8 +1165,8 @@ p.prl-seat__status {
   /* Only the mask's alpha matters. `transparent` punches out the middle. */
   mask-image: radial-gradient(
     farthest-side,
-    transparent calc(100% - var(--prl-space-2)),
-    currentcolor calc(100% - var(--prl-space-2))
+    transparent calc(100% - var(--prl-turn-stroke, var(--prl-space-2))),
+    currentcolor calc(100% - var(--prl-turn-stroke, var(--prl-space-2)))
   );
   animation: prl-turn-drain var(--prl-turn-duration, var(--prl-dur-count)) linear forwards;
   /* After the shorthand, which would otherwise reset the delay to zero. */
@@ -1207,11 +1218,6 @@ p.prl-seat__status {
   line-height: 1;
 }
 
-/* -0.05em. Three 13px semibold digits measured 25.4px in the 24px ring hole at 1440x900. */
-.prl-turn-timer__value[data-digits="3"] {
-  letter-spacing: -0.05em;
-}
-
 .prl-turn-timer__unit {
   color: var(--prl-text-muted);
   font-size: var(--prl-type-label-sm);
@@ -1223,11 +1229,13 @@ p.prl-seat__status {
  * content is visible by default. The observer unobserves after firing.
  */
 .prl-reveal {
+  /* An early intersection restarts the stagger, so cap it on both paths. */
+  --prl-reveal-delay: calc(min(var(--prl-reveal-index, 0), 5) * var(--prl-dur-deal-stagger));
+
   transition:
     opacity var(--prl-dur-reveal) var(--prl-ease-enter),
     transform var(--prl-dur-reveal) var(--prl-ease-enter);
-  /* `--prl-reveal-index` times a token, so the stagger collapses under reduced motion. */
-  transition-delay: calc(var(--prl-reveal-index, 0) * var(--prl-dur-deal-stagger));
+  transition-delay: var(--prl-reveal-delay);
 }
 
 /**
@@ -1241,7 +1249,7 @@ p.prl-seat__status {
   opacity: 0;
   transform: translateY(var(--prl-space-5));
   animation: prl-reveal-deadline var(--prl-dur-out) var(--prl-ease-enter)
-    calc(var(--prl-dur-count) + var(--prl-reveal-index, 0) * var(--prl-dur-deal-stagger)) forwards;
+    calc(var(--prl-dur-count) + var(--prl-reveal-delay)) forwards;
 }
 
 @keyframes prl-reveal-deadline {
@@ -1589,6 +1597,12 @@ p.prl-seat__status {
   font-size: var(--prl-type-body);
 }
 
+@media (width < 37.5em) {
+  .prl-empty {
+    padding: var(--prl-space-8);
+  }
+}
+
 /**
  * The name is an h2, under the page's one h1. The default h2 is a display size and would rival
  * that title inside a box that only holds a sentence, so it takes the panel-title size instead.
@@ -1746,6 +1760,11 @@ p.prl-seat__status {
   align-items: center;
   gap: var(--prl-space-2);
   max-width: 100%;
+}
+
+/* A lifted card can cover the card on the preceding line because translate leaves the line in place. */
+.prl-card-row__cards:has(> .prl-card--highlighted) {
+  row-gap: calc(var(--prl-space-3) + var(--prl-space-1));
 }
 
 .prl-card-row__empty {
@@ -2383,7 +2402,8 @@ p.prl-seat__status {
   max-inline-size: 100%;
 }
 
-.prl-action-bar__idle-action > .prl-btn {
+.prl-action-bar__idle-action > .prl-btn,
+.prl-action-bar__idle-action > .prl-btn-row > .prl-btn {
   max-inline-size: 100%;
 }
 
@@ -2444,13 +2464,10 @@ p.prl-seat__status {
   gap: var(--prl-space-4);
 }
 
+/** A 4px stroke left a 24px hole that "59s", 21.2px by 14px, crowded. The stroke follows the ring's size. */
 .prl-hand-glance__now .prl-turn-timer {
   --prl-turn-size: var(--prl-space-9);
-}
-
-/* Three digits fill the small ring's hole edge to edge; the floor on digit size is 13px. */
-.prl-hand-glance__now .prl-turn-timer:has([data-digits="3"]) {
-  --prl-turn-size: var(--prl-space-10);
+  --prl-turn-stroke: var(--prl-space-1);
 }
 
 .prl-hand-glance__latest {
@@ -2485,16 +2502,18 @@ p.prl-seat__status {
   align-content: center;
   gap: var(--prl-space-1);
   flex: 1 1 var(--prl-space-15);
-  min-height: var(--prl-space-12);
+  min-height: calc(var(--prl-space-12) + var(--prl-space-4));
   padding: var(--prl-space-4) var(--prl-space-6);
+  /* `--prl-line-strong`, because a component boundary needs 3:1 (WCAG 1.4.11). */
   border: 1px solid var(--prl-line-strong);
-  border-radius: var(--prl-radius-1);
-  background-color: transparent;
+  border-radius: var(--prl-radius-3);
+  background-color: var(--prl-surface-inset);
   color: var(--prl-text);
   text-align: center;
   transition:
-    background-color var(--prl-dur-instant) var(--prl-ease-hover),
-    border-color var(--prl-dur-instant) var(--prl-ease-hover);
+    background-color var(--prl-dur-fast) var(--prl-ease-material),
+    border-color var(--prl-dur-fast) var(--prl-ease-material),
+    transform var(--prl-dur-fast) var(--prl-ease-material);
 }
 
 .prl-action-btn:hover:not(:disabled) {
@@ -2502,8 +2521,14 @@ p.prl-seat__status {
   background-color: var(--prl-surface-hover);
 }
 
+.prl-action-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/** Disabled loses its fill instead of fading, which would pull the label towards the backdrop. */
 .prl-action-btn:disabled {
   border-color: var(--prl-line-subtle);
+  background-color: transparent;
   color: var(--prl-text-disabled);
   cursor: not-allowed;
 }
@@ -2531,7 +2556,7 @@ p.prl-seat__status {
   position: absolute;
   z-index: -1;
   inset: 0;
-  border-radius: var(--prl-radius-1);
+  border-radius: var(--prl-radius-3);
   background-color: var(--prl-accent-fill);
   transition: background-color var(--prl-dur-instant) var(--prl-ease-hover);
 }
@@ -2564,8 +2589,8 @@ p.prl-seat__status {
   align-items: center;
   gap: var(--prl-space-4) var(--prl-space-6);
   padding: var(--prl-space-4) var(--prl-space-5);
-  border: var(--prl-hairline);
-  border-radius: var(--prl-radius-2);
+  border: 1px solid var(--prl-line);
+  border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-inset);
 }
 
@@ -2650,12 +2675,17 @@ p.prl-seat__status {
   padding-inline: var(--prl-space-4);
   border: 1px solid var(--prl-line-strong);
   border-radius: var(--prl-radius-pill);
-  background-color: transparent;
+  background-color: var(--prl-surface-inset);
   font-size: var(--prl-type-body-sm);
   font-weight: var(--prl-weight-medium);
   transition:
-    background-color var(--prl-dur-instant) var(--prl-ease-hover),
-    border-color var(--prl-dur-instant) var(--prl-ease-hover);
+    background-color var(--prl-dur-fast) var(--prl-ease-material),
+    border-color var(--prl-dur-fast) var(--prl-ease-material);
+}
+
+/* base.css's `button:disabled` outranks `.prl-preset`; without this a held decision blanks the tray. */
+.prl-preset:disabled {
+  background-color: var(--prl-surface-inset);
 }
 
 .prl-preset:hover:not(:disabled) {
@@ -2687,6 +2717,7 @@ p.prl-seat__status {
 
 .prl-preset[aria-pressed="true"] {
   border-color: var(--prl-accent-edge);
+  background-color: var(--prl-surface-hover);
   color: var(--prl-accent-text);
   font-weight: var(--prl-weight-semibold);
 }
@@ -2858,8 +2889,10 @@ p.prl-seat__status {
 
 /** A smaller minimum gives more, narrower tracks. 15rem was too narrow for a 95% interval figure. */
 /** `min(100%, …)`, or a 19rem floor scrolls a 360px page sideways (auto-fit-tracks.test.ts). */
+/* `start`, so a two-line Outs section keeps its own height instead of stretching 418px to its neighbour. */
 .prl-coach__grid {
   display: grid;
+  align-items: start;
   gap: var(--prl-space-6);
   /* 19rem. */
   grid-template-columns: repeat(
@@ -2877,7 +2910,7 @@ p.prl-seat__status {
   padding: var(--prl-space-6);
   border: var(--prl-hairline);
   border-radius: var(--prl-radius-1);
-  background-color: var(--prl-surface-inset);
+  background-color: var(--prl-surface-raised);
 }
 
 .prl-coach__section-heading {
@@ -2910,6 +2943,17 @@ p.prl-seat__status {
 .prl-coach__section--equity,
 .prl-coach__section--price {
   grid-column: 1 / -1;
+}
+
+/** The one inset block, so the eye lands on the equity figure first wherever the Coach is hosted. */
+.prl-coach__section--equity {
+  background-color: var(--prl-surface-inset);
+}
+
+/** A bare `p` keeps 16px under it from `base.css`, which parted a figure from its own note. */
+.prl-coach .prl-metric__delta,
+.prl-coach .prl-metric__note {
+  margin: 0;
 }
 
 /** Deliberately no `.prl-coach__always` hook, which a future stylesheet could hide. */
@@ -3397,6 +3441,18 @@ td.prl-candidates__ev,
   color: var(--prl-adverse);
 }
 
+/* StatTile in a Coach section */
+
+/** A supporting figure is a ruled row, not a box in a box. The note is a sibling, so it stays under it. */
+.prl-coach__section .prl-stat {
+  gap: var(--prl-space-2);
+  padding: var(--prl-space-5) var(--prl-space-0) var(--prl-space-0);
+  border: 0;
+  border-block-start: var(--prl-hairline);
+  border-radius: var(--prl-radius-0);
+  background-color: transparent;
+}
+
 /** Break-even and pot odds side by side once each has 8rem. */
 .prl-price__figures {
   display: grid;
@@ -3508,6 +3564,12 @@ td.prl-candidates__ev,
   word-break: break-word;
 }
 
+/* `base.css` resets only `pre code`, so the span variant would draw each line as an inline-code chip. */
+.prl-formula__expression code {
+  padding: 0;
+  background: none;
+}
+
 /* A wrapped line hangs two characters in, so its continuation does not read as a new line. */
 .prl-formula__line {
   display: block;
@@ -3612,6 +3674,17 @@ td.prl-candidates__ev,
   max-width: var(--prl-measure);
   font-size: var(--prl-type-body);
   line-height: var(--prl-leading-body);
+}
+
+/* In the Coach the boxes run to the column's edge like every block around them, and the reading inside
+   keeps its measure. Capped, they stopped 160-340px short and left a ragged right edge. */
+.prl-coach .prl-assumptions,
+.prl-coach .prl-uncertainty {
+  max-width: none;
+}
+
+.prl-coach .prl-uncertainty > * {
+  max-width: var(--prl-measure);
 }
 
 /* Metadata under the summary, so secondary and medium: semibold at the smaller size read as a heading. */
@@ -3933,6 +4006,26 @@ td.prl-candidates__ev,
   .prl-action-btn--primary:hover:not(:disabled),
   .prl-action-btn--primary:active:not(:disabled) {
     border-color: Highlight;
+  }
+
+  /* With the fill gone, a primary that only shares its siblings' 1px edge stops leading its row. */
+  .prl-btn--primary:not(:disabled, [aria-disabled="true"]) {
+    border-width: 2px;
+  }
+
+  /* base.css inks every anchor LinkText, louder than a primary's ButtonText. The state forms out-rank
+     the (0,3,0) secondary hover rule, whose colour is forced back to LinkText on an anchor. */
+  a.prl-btn:not([aria-disabled="true"]),
+  a.prl-btn:not([aria-disabled="true"]):hover,
+  a.prl-btn:not([aria-disabled="true"]):active {
+    color: ButtonText;
+  }
+
+  /* The platform greys only a native `:disabled` button, so one that keeps focus would look enabled. */
+  .prl-btn:disabled,
+  .prl-btn[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
   }
 
   /* The fill plate and busy bar are decoration here. The border does the work. */

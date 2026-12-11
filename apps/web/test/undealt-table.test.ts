@@ -90,6 +90,10 @@ const liveModule = await importPage<{
   ) => TableStageStatusShape;
   hintSentence?: (live: HintInput) => string;
   idleMessageFor?: (live: UndealtInput, status: string) => string;
+  idleCopyFor?: (
+    live: UndealtInput & { waitingTable: boolean },
+    status: string,
+  ) => { message: string; title?: string };
   undealtMessage?: (live: UndealtInput) => string;
   ConnectionControls?: (props: { live: LiveTableModel; fallbackRef: { current: null } }) => ReactElement;
 }>(livePath).finally(() => modelHook.deregister());
@@ -172,6 +176,7 @@ function liveModel(table: Table, overrides: Partial<LiveTableModel> = {}): LiveT
   return {
     phase: 'ready',
     resuming: false,
+    waitingTable: false,
     status: 'live',
     closed: null,
     setupError: null,
@@ -399,9 +404,29 @@ describe('the undealt felt follows the state of the connection and the deal-in f
     assert.ok(idleMessageFor);
     const seated = undealtInput({ seat: 0 });
     assert.equal(idleMessageFor(seated, 'undealt'), 'Deal a hand when ready.');
-    assert.equal(idleMessageFor(seated, 'idle'), 'Your table appears here once you are dealt in.');
-    const source = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
-    assert.match(source, /idleMessage=\{idleMessageFor\(live, status\)\}/u);
+    assert.equal(idleMessageFor(seated, 'idle'), 'Nothing has been dealt yet.');
+  });
+
+  it('says the reader’s own table is waiting, on a fresh tab’s felt only', () => {
+    const { idleCopyFor } = liveModule;
+    assert.ok(idleCopyFor);
+    const waiting = { ...undealtInput({ seat: 0 }), waitingTable: true };
+    assert.deepEqual(idleCopyFor(waiting, 'idle'), {
+      message: 'Press “Deal me in” to sit back down.',
+      title: 'Your table is waiting',
+    });
+    assert.deepEqual(idleCopyFor({ ...waiting, waitingTable: false }, 'idle'), {
+      message: 'Nothing has been dealt yet.',
+    });
+    assert.deepEqual(idleCopyFor(waiting, 'undealt'), { message: 'Deal a hand when ready.' });
+  });
+
+  it('draws the waiting table’s title and sentence on the felt', () => {
+    seedModel(liveModel(EMPTY_TABLE_STATE, { phase: 'idle', status: null, waitingTable: true }));
+    const html = markup(createElement(liveModule.LiveTable));
+    assert.match(html, /prl-play__idle-title">Your table is waiting</u);
+    assert.match(html, /Press “Deal me in” to sit back down\./u);
+    assert.doesNotMatch(html, /No table yet/u);
   });
 
   it('maps every live table state to the stage roster props behaviourally', () => {
@@ -467,6 +492,12 @@ describe('the connection hint and controls wait for the first snapshot', () => {
     assert.equal(hintSentence(hintInput({ dealingIn: true, seat: 1 })), 'Dealing a hand.');
   });
 
+  it('leaves out of units between hands to the band’s one notice', () => {
+    const { hintSentence } = liveModule;
+    assert.ok(hintSentence);
+    assert.equal(hintSentence(hintInput({ seat: 0, outOfUnits: true })), '');
+  });
+
   it('draws neither the seat nor deal control between welcome and the first state frame', () => {
     const { ConnectionControls } = liveModule;
     assert.ok(ConnectionControls);
@@ -482,5 +513,69 @@ describe('the connection hint and controls wait for the first snapshot', () => {
     assert.doesNotMatch(seatedWelcome, /Deal a hand/u);
     const seatedSnapshot = render(tableAtSnapshot(0, 1));
     assert.match(seatedSnapshot, /Deal a hand/u);
+  });
+
+  it('leaves every deal after the first to the band (REGRESSION)', () => {
+    const { ConnectionControls } = liveModule;
+    assert.ok(ConnectionControls);
+    const finished = { ...tableAtSnapshot(0, 1), view: COMPLETED_HAND_VIEW };
+    const panel = markup(
+      createElement(ConnectionControls, { live: liveModel(finished), fallbackRef: { current: null } }),
+    );
+    assert.doesNotMatch(panel, />Deal a hand</u, 'the panel offers the next deal beside the band’s');
+    assert.match(panel, />Stand up</u, 'the panel is drawn for a seated reader between hands');
+
+    seedModel(liveModel(finished));
+    const page = markup(createElement(liveModule.LiveTable));
+    assert.deepEqual(page.match(/>Deal (?:a|the next) hand</gu), ['>Deal the next hand<']);
+  });
+});
+
+it('sets the live table’s changing hint apart from the static line beside it', () => {
+  const table = { ...tableAtSnapshot(0, 1), betweenHands: false, view: FLOP_DECISION_VIEW };
+  seedModel(liveModel(table, { isMyTurn: true }));
+  const html = markup(createElement(liveModule.LiveTable));
+  const panel = /<section class="[^"]*\bprl-play__connection--live\b[^"]*"[^>]*>(.*?)<\/section>/su.exec(
+    html,
+  )?.[1];
+  assert.ok(panel, 'the live connection panel is rendered');
+  const lines = /<div class="prl-play__connection-lines">(.*?)<\/div>/su.exec(panel)?.[1];
+  assert.ok(lines, 'the transport status and hand hint are rendered together');
+  const [status, hint] = [...lines.matchAll(/<p([^>]*)>(.*?)<\/p>/gsu)];
+  assert.equal(status?.[1]?.includes('prl-play__connection-hint'), false);
+  assert.equal(hint?.[2], 'A hand is in progress — your turn.');
+  assert.match(
+    hint?.[1] ?? '',
+    /\bprl-play__connection-hint\b/u,
+    'the changing hint paragraph carries the emphasis class',
+  );
+});
+
+describe('the lobby says how to start once', () => {
+  it('renders one "Deal me in" instruction and no other how-to-start line (REGRESSION)', () => {
+    // The 390 lobby said it four times: the status line, "The table opens once connected.", the felt's
+    // "Your table appears here once you are dealt in." and the band's "Deal in to play.".
+    seedModel(liveModel(EMPTY_TABLE_STATE, { phase: 'idle', status: null, readerSeat: null }));
+    const html = markup(createElement(liveModule.LiveTable));
+    assert.equal(html.match(/Press “Deal me in”/gu)?.length, 1, 'the status line should say it once');
+    for (const line of [
+      'The table opens once connected.',
+      'appears here once you are dealt in',
+      'Deal in to play.',
+      'Waiting for the table.',
+    ]) {
+      assert.ok(!html.includes(line), `the lobby still says "${line}"`);
+    }
+    assert.match(html, /No table yet/u);
+  });
+
+  it('gives the idle hint no sentence, and keeps the one for a connecting table', () => {
+    const { hintSentence } = liveModule;
+    assert.ok(hintSentence);
+    assert.equal(hintSentence(hintInput({ phase: 'idle', status: null })), '');
+    assert.equal(
+      hintSentence(hintInput({ phase: 'ready', status: 'connecting' })),
+      'The table opens once connected.',
+    );
   });
 });

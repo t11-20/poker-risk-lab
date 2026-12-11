@@ -21,7 +21,34 @@ export interface HandGlanceProps {
   readonly clock?: TurnClock | null;
   /** One phrase for the latest action, such as "On the river: Calling Station bet 215". */
   readonly latest?: string | null;
+  /** The Lab's decision panel has room for visible group labels. */
+  readonly labelled?: boolean;
   readonly className?: string;
+}
+
+function CardGroup({
+  cards,
+  kind,
+  labelled,
+}: {
+  readonly cards: readonly number[];
+  readonly kind: 'hole' | 'board';
+  readonly labelled: boolean;
+}): ReactElement {
+  const boardClass = kind === 'board' ? 'prl-hand-glance__board' : undefined;
+  const faces = withKeys(cards, kind).map((entry) => (
+    <PlayingCard key={entry.key} card={entry.value} size="sm" />
+  ));
+  return labelled ? (
+    <span className={cx('prl-hand-glance__group', boardClass)} aria-hidden="true">
+      <span className="prl-label">{kind === 'hole' ? 'Your cards' : 'Community cards'}</span>
+      <span className="prl-hand-glance__cards">{faces}</span>
+    </span>
+  ) : (
+    <span className={cx('prl-hand-glance__cards', boardClass)} aria-hidden="true">
+      {faces}
+    </span>
+  );
 }
 
 export function HandGlance({
@@ -29,6 +56,7 @@ export function HandGlance({
   board,
   clock = null,
   latest = null,
+  labelled = false,
   className,
 }: HandGlanceProps): ReactElement {
   return (
@@ -41,18 +69,8 @@ export function HandGlance({
         </span>
       )}
       <span className="prl-hand-glance__hand" role="img" aria-label={handAndBoardName(hole, board)}>
-        <span className="prl-hand-glance__cards" aria-hidden="true">
-          {withKeys(hole, 'hole').map((entry) => (
-            <PlayingCard key={entry.key} card={entry.value} size="sm" />
-          ))}
-        </span>
-        {board.length === 0 ? null : (
-          <span className="prl-hand-glance__cards prl-hand-glance__board" aria-hidden="true">
-            {withKeys(board, 'board').map((entry) => (
-              <PlayingCard key={entry.key} card={entry.value} size="sm" />
-            ))}
-          </span>
-        )}
+        <CardGroup cards={hole} kind="hole" labelled={labelled} />
+        {board.length === 0 ? null : <CardGroup cards={board} kind="board" labelled={labelled} />}
       </span>
     </span>
   );

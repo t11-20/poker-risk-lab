@@ -9,8 +9,9 @@
  * an explanation, not an analysis, because a report needs their two cards, which are sealed or belong
  * to another learner.
  *
- * Motion follows section 5.4 and collapses under reduced motion. Focus moves only to rescue the caret
- * when a transport button disables itself at either end of the hand.
+ * Previous and Next move between the reader's own decisions and the result; the timeline reaches every
+ * action. Motion follows section 5.4 and collapses under reduced motion. Focus moves only to rescue the
+ * caret when a transport button disables itself, or when the bot step's jump button unmounts.
  */
 
 import type { HandReviewResponse } from '@prl/contracts';
@@ -32,12 +33,15 @@ import { type EndingFrame, replayTableOutcome } from '../lib/hand-ending.ts';
 import type { HandReplay as Replay, ReplayStep } from '../lib/hand-replay.ts';
 import { revealReplayStage, type TimelineSelectionSource } from '../lib/replay-navigation.ts';
 import {
+  adjacentStop,
   automaticAside,
   automaticSentence,
   endingFrame,
   markerActor,
   markerShort,
+  nearestOwnDecision,
   openingStepIndex,
+  ownDecisionCount,
   stepCounter,
 } from '../lib/replay-steps.ts';
 import { CommitmentVerifier } from './CommitmentVerifier.tsx';
@@ -46,6 +50,7 @@ import { DecisionTimeline, type TimelineMarker, type TimelineStreet } from './De
 export interface HandReplayProps {
   readonly review: HandReviewResponse;
   readonly replay: Replay;
+  readonly sampleNote?: ReactElement | null;
   /** For tests: a server render opens on a decision, so the terminal frame is otherwise unreachable. */
   readonly initialStepIndex?: number;
 }
@@ -80,18 +85,25 @@ function markerDescription(step: ReplayStep, replay: Replay): string {
   const names = replay.seatNames;
   const who = step.isViewerDecision ? 'you' : (names[decision.seat] ?? `seat ${decision.seat + 1}`);
   const automatic = automaticSentence(step);
-  const analysis = step.analysis === null ? '' : ' An analysis is attached to this decision.';
+  const analysis =
+    step.analysis !== null
+      ? ' An analysis is attached to this decision.'
+      : step.isViewerDecision
+        ? ' No analysis is attached to this decision.'
+        : '';
   return `${decision.street}: ${who} ${actionPhrase(step)}.${automatic}${analysis}`;
 }
 
 /**
- * Who did what, for the transport. Not a live region, because J6.2 fails a step announced twice.
- * "To act:" because a step is positioned before its decision, with the bet not yet in.
+ * Starts with who is to act because the felt shows the state before their decision. Not a live
+ * region, because J6.2 fails a step announced twice.
  */
 function stepHeadline(step: ReplayStep, names: Readonly<Record<number, string>>, frame: EndingFrame): string {
-  if (step.decision === null) return frame.headline;
+  const actor = markerActor(step, names);
+  if (actor === null) return frame.headline;
+  const pronoun = step.isViewerDecision ? 'you' : 'they';
   const automatic = automaticAside(step);
-  return `To act: ${markerActor(step, names) ?? ''} — ${actionPhrase(step)}${automatic}.`;
+  return `${actor} to act — ${pronoun} ${actionPhrase(step)}${automatic}.`;
 }
 
 /**
@@ -132,7 +144,7 @@ function buildStreets(replay: Replay): readonly TimelineStreet[] {
   return replay.streets.map((street) => ({
     key: street.key,
     label: street.label,
-    position: street.position,
+    phaseNumber: street.phaseNumber,
     markerIndexes: street.stepIndexes,
   }));
 }
@@ -248,6 +260,51 @@ function TerminalPanel({
   );
 }
 
+/**
+ * Another seat's step. One line and a way back to the reader's own decisions, because the reasoning
+ * filled the Coach slot on six of ten steps; it stays, folded.
+ */
+function OtherSeatPanel({
+  name,
+  ownStop,
+  onJump,
+}: {
+  readonly name: string;
+  readonly ownStop: { readonly index: number; readonly forward: boolean } | null;
+  readonly onJump: (index: number) => void;
+}): ReactElement {
+  return (
+    <Panel title="Analysis is only for your own decisions" eyebrow="Coach" headingLevel={2}>
+      <p className="prl-prose">
+        This decision belongs to {name}, and it is not analysed — by design, not because something is missing.
+      </p>
+      {ownStop === null ? null : (
+        <p className="prl-btn-row">
+          <Button variant="secondary" size="sm" onClick={() => onJump(ownStop.index)}>
+            {ownStop.forward ? 'Next of your decisions' : 'Previous of your decisions'}
+          </Button>
+        </p>
+      )}
+      <details className="prl-disclose">
+        <summary className="prl-disclose__summary">Why only your own decisions</summary>
+        <div className="prl-disclose__body">
+          <p className="prl-prose">
+            An analysis needs the acting player&rsquo;s two cards. For anybody but you those cards are either
+            sealed for good, because they folded and never showed, or they belong to another learner. Whether
+            a player who folded was bluffing or holding a monster is the information the whole game is played
+            over, and the server will not disclose it after the hand any more than during it.
+          </p>
+          <p className="prl-prose">
+            Picking a plausible hand out of a range and analysing that instead would produce a
+            confident-looking report about a spot that never happened. Step to one of your own markers on the
+            timeline to see a real one.
+          </p>
+        </div>
+      </details>
+    </Panel>
+  );
+}
+
 /** The settled frame rings the winning cards, as the live table does; a decision step rings none. */
 function winningHighlight(
   step: ReplayStep,
@@ -257,7 +314,44 @@ function winningHighlight(
   return { highlightedCards: replay.winningCards, highlightLabel: 'part of the winning hand' };
 }
 
-export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps): ReactElement {
+function ReplayDisclosures({
+  shownSeats,
+  approximateStacks,
+  caption,
+  sampleNote,
+}: {
+  readonly shownSeats: readonly string[];
+  readonly approximateStacks: boolean;
+  readonly caption: string | null;
+  readonly sampleNote: ReactElement | null | undefined;
+}): ReactElement | null {
+  if (caption === null && shownSeats.length === 0 && !approximateStacks && !sampleNote) return null;
+
+  return (
+    <div className="prl-replay__disclosures">
+      {caption === null ? null : <p className="prl-replay__caption">{caption}</p>}
+      {shownSeats.length === 0 ? null : (
+        <p className="prl-replay__caption">
+          {`${shownSeats.join(' and ')} showed their cards at the end of this hand.`} The server has already
+          revealed those cards, so they are visible from the first step instead of appearing at showdown. The
+          analysis does not use them. It uses the same stated range for each opponent, because a range is what
+          you had to decide against at the time.
+        </p>
+      )}
+      {approximateStacks ? (
+        <p className="prl-source-note prl-note">
+          <span className="prl-label">Estimated stacks</span> This hand had more than one winner, and the hand
+          history does not list the blinds as separate actions, so the replay cannot tell exactly which winner
+          paid which blind. The stacks shown are estimates, accurate to within how the pot was split. The pot
+          is the exact amount the server recorded.
+        </p>
+      ) : null}
+      {sampleNote}
+    </div>
+  );
+}
+
+export function HandReplay({ review, replay, sampleNote, initialStepIndex }: HandReplayProps): ReactElement {
   // Opens on the reader's first decision, computed from props so hydration agrees.
   const [stepIndex, setStepIndex] = useState(() => initialStepIndex ?? openingStepIndex(replay));
   const instructionsId = useId();
@@ -265,8 +359,8 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
   const transportRef = useRef<HTMLDivElement | null>(null);
   const replayRef = useRef<HTMLDivElement | null>(null);
   const pointerStep = useRef<number | null>(null);
-  /** Which transport control the reader last pressed, so a scrub from the timeline moves nothing. */
-  const pressed = useRef<'previous' | 'next' | null>(null);
+  /** Which control the reader last pressed, so a scrub from the timeline moves nothing. */
+  const pressed = useRef<'previous' | 'next' | 'jump' | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `stepIndex` is the TRIGGER, not a value read here — the effect asks the DOM what survived rather than deriving anything from the index. Without it, focus is never rescued at either end of the hand.
   useEffect(() => {
@@ -275,6 +369,12 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
     if (which === null) return;
     const row = transportRef.current;
     if (row === null) return;
+    // The bot step's jump button unmounted with its panel. The transport is sticky, so it is on screen.
+    if (which === 'jump') {
+      const live = row.querySelectorAll<HTMLButtonElement>('button:not([disabled])');
+      live[live.length - 1]?.focus({ preventScroll: true });
+      return;
+    }
     // Chrome blurs a newly disabled button after this effect runs, so the caret may still be on it
     // (J6.5) or already on the document. Both cases rescue to the survivor.
     // If this row grows a third control or remounts, use `ActionBar`'s focus tracking instead.
@@ -308,6 +408,9 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
 
   const analysis = step.analysis;
   const counter = stepCounter(step, replay);
+  const previousStop = adjacentStop(replay, step.index, -1);
+  const nextStop = adjacentStop(replay, step.index, 1);
+  const ownStop = step.isViewerDecision ? null : nearestOwnDecision(replay, step.index);
   const frame = endingFrame(replay);
   const tableOutcome = step.decision === null ? replayTableOutcome(replay) : null;
   const netBySeat =
@@ -333,10 +436,11 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
             variant="secondary"
             size="sm"
             className="prl-replay__step-button"
-            disabled={step.index === 0}
+            disabled={previousStop === null}
             onClick={() => {
+              if (previousStop === null) return;
               pressed.current = 'previous';
-              setStepIndex(step.index - 1);
+              setStepIndex(previousStop);
             }}
           >
             <TransportLabel glyph="‹" words="Previous decision" />
@@ -356,10 +460,11 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
             variant="secondary"
             size="sm"
             className="prl-replay__step-button"
-            disabled={step.index === total - 1}
+            disabled={nextStop === null}
             onClick={() => {
+              if (nextStop === null) return;
               pressed.current = 'next';
-              setStepIndex(step.index + 1);
+              setStepIndex(nextStop);
             }}
           >
             <TransportLabel glyph="›" words="Next decision" />
@@ -400,27 +505,29 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
             {...(netBySeat === undefined ? {} : { netBySeat })}
             {...winningHighlight(step, replay)}
           />
-
-          {shownSeats.length === 0 ? null : (
-            <p className="prl-replay__caption">
-              {`${shownSeats.join(' and ')} ${shownSeats.length === 1 ? 'showed' : 'showed'} at the end of this hand, so ${
-                shownSeats.length === 1 ? 'their cards are' : 'those cards are'
-              } visible from the first step of the replay rather than appearing at the showdown — the server has already disclosed them, and hiding them again would be theatre. The analysis does NOT use them: it models every opponent with one stated range, because a range is what you had to decide against at the time.`}
-            </p>
-          )}
-
-          {step.decision === null ? <p className="prl-replay__caption">{frame.caption}</p> : null}
         </div>
 
         <StepMetrics step={step} />
       </div>
 
-      {/* After the table, so the table is on the first screen and every scrub changes what is in view. */}
-      <p className="prl-note" id={instructionsId}>
-        Use the left and right arrow keys to step through the hand one decision at a time, Page Up and Page
-        Down to jump a street, and Home or End for the first and last. The replay opens on your own first
-        decision; Home goes back to the start of the hand. The table, the pot and the analysis all follow the
-        marker you are on.
+      {/* With no decision of the reader's, Previous and Next stop on every action. */}
+      <p className="prl-note prl-replay__instructions" id={instructionsId}>
+        {ownDecisionCount(replay) > 0
+          ? 'Previous and Next move between your own decisions; every other action is on the timeline. '
+          : null}
+        <span className="prl-timeline__keys">
+          On the timeline, use the left and right arrow keys to step one action at a time, Page Up and Page
+          Down to jump a street, and Home or End for the first and last step.{' '}
+        </span>
+        {ownDecisionCount(replay) > 0 ? (
+          <>
+            The replay opens on your own first decision
+            <span className="prl-timeline__keys">; Home goes back to the start of the hand</span>.
+          </>
+        ) : (
+          'The replay opens on the first action.'
+        )}{' '}
+        The table, the pot and the analysis all follow the marker you are on.
       </p>
 
       <DecisionTimeline
@@ -429,6 +536,13 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
         activeIndex={step.index}
         onSelect={pickStep}
         instructionsId={instructionsId}
+      />
+
+      <ReplayDisclosures
+        shownSeats={shownSeats}
+        approximateStacks={replay.forcedBetsApproximate}
+        caption={step.decision === null ? frame.caption : null}
+        sampleNote={sampleNote}
       />
 
       {analysis !== null ? (
@@ -446,25 +560,14 @@ export function HandReplay({ review, replay, initialStepIndex }: HandReplayProps
           </p>
         </Panel>
       ) : (
-        <Panel title="Analysis is only for your own decisions" eyebrow="Coach" headingLevel={2}>
-          <p className="prl-prose">
-            {`This decision belongs to ${
-              replay.seatNames[step.decision.seat] ?? `seat ${step.decision.seat + 1}`
-            }, and it is not analysed — by design, not because something is missing.`}
-          </p>
-          <p className="prl-prose">
-            An analysis needs the acting player&rsquo;s two cards. For anybody but you those cards are either
-            sealed for good, because they folded and never showed, or they belong to another learner. Whether
-            a player who folded was bluffing or holding a monster is the information the whole game is played
-            over, and the server will not disclose it after the hand any more than during it.
-          </p>
-          <p className="prl-prose">
-            Picking a plausible hand out of a range and analysing that instead would produce a
-            confident-looking report about a spot that never happened. Step to one of your own markers — they
-            carry a <span aria-hidden="true">▸</span> and a <span aria-hidden="true">+</span> on the timeline
-            — to see a real one.
-          </p>
-        </Panel>
+        <OtherSeatPanel
+          name={replay.seatNames[step.decision.seat] ?? `seat ${step.decision.seat + 1}`}
+          ownStop={ownStop}
+          onJump={(index) => {
+            pressed.current = 'jump';
+            setStepIndex(index);
+          }}
+        />
       )}
 
       <CommitmentVerifier

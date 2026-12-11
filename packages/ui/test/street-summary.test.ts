@@ -128,11 +128,19 @@ describe('the line names who did what on the street being played', () => {
 describe('the action that closed a street stays said until the next street has one', () => {
   const turnSeats = [seat(0, { isSelf: true }), seat(2), seat(4)];
 
-  it('describes the flop, by name, on a turn nobody has acted on yet', () => {
+  it('describes the flop as earlier on a turn nobody has acted on yet', () => {
     const line = streetSummary(view('turn', [...PREFLOP, ...FLOP], turnSeats), NAMES);
     assert.equal(line?.current, false);
     // 16, not 0, because every seat's `committedThisStreet` is 0 on the turn and the plate reads that.
-    assert.equal(said(line), 'On the flop: You checked · Calling Station bet 16 · Nit called 16');
+    // "On the flop" over four board cards named the wrong street for the decision (live, 390 and 834).
+    assert.equal(said(line), 'Earlier, on the flop: You checked · Calling Station bet 16 · Nit called 16');
+    assert.equal(latestAction(line), 'Earlier, on the flop: Nit called 16');
+  });
+
+  it('says preflop was earlier once the flop is dealt and before anybody acts on it', () => {
+    const line = streetSummary(view('flop', PREFLOP), NAMES);
+    assert.equal(line?.current, false);
+    assert.match(line?.label ?? '', /^Earlier, preflop$/u);
   });
 
   it('moves to the turn as soon as somebody acts on it', () => {

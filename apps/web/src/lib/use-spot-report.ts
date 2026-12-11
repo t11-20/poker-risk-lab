@@ -15,15 +15,38 @@ import { reportForSpot, type SpotReport } from './spot-analysis.ts';
 import type { SpotReply, SpotRequest } from './spot-worker.ts';
 
 export type ReportState =
-  /** No valid spot, so no numbers. */
-  | { readonly kind: 'idle' }
+  /** No valid spot. `previous` stays up, marked as the last complete spot's, so the page does not blank. */
+  | { readonly kind: 'idle'; readonly previous: CoachReport | null }
   /** `previous` is the last report, shown marked as out of date until the new one lands. */
   | { readonly kind: 'working'; readonly previous: CoachReport | null }
   | { readonly kind: 'ready'; readonly report: CoachReport; readonly ms: number }
   | { readonly kind: 'refused'; readonly message: string };
 
+/**
+ * A refused spot clears the kept report, so a later incomplete spot cannot bring back an earlier
+ * spot's figures under "the last complete spot".
+ */
+function afterReply(
+  result: SpotReport,
+  ms: number,
+): { readonly last: CoachReport | null; readonly state: ReportState } {
+  return result.ok
+    ? { last: result.report, state: { kind: 'ready', report: result.report, ms } }
+    : { last: null, state: { kind: 'refused', message: result.message } };
+}
+
 /** Typing pauses longer than this between keys, so one run follows a word rather than each letter. */
 const SETTLE_MS = 120;
+
+interface PricedReport {
+  readonly seq: number;
+  readonly report: CoachReport;
+}
+
+/** An unfinished request can leave an older report behind when the editor becomes incomplete. */
+function reportForIdle(lastCompleteSeq: number | null, priced: PricedReport | null): CoachReport | null {
+  return priced !== null && priced.seq === lastCompleteSeq ? priced.report : null;
+}
 
 interface Runner {
   worker: Worker | null;
@@ -34,11 +57,12 @@ interface Runner {
   latest: SpotRequest | null;
   inFlight: { readonly seq: number; readonly startedAt: number } | null;
   waiting: SpotRequest | null;
-  lastReport: CoachReport | null;
+  lastCompleteSeq: number | null;
+  lastReport: PricedReport | null;
 }
 
 export function useSpotReport(spot: Spot | null): ReportState {
-  const [state, setState] = useState<ReportState>({ kind: 'idle' });
+  const [state, setState] = useState<ReportState>({ kind: 'idle', previous: null });
   const runner = useRef<Runner>({
     worker: null,
     failed: false,
@@ -46,6 +70,7 @@ export function useSpotReport(spot: Spot | null): ReportState {
     latest: null,
     inFlight: null,
     waiting: null,
+    lastCompleteSeq: null,
     lastReport: null,
   });
   // The effect keys on the text, because the editor builds a new `spot` object on every render.
@@ -67,21 +92,18 @@ export function useSpotReport(spot: Spot | null): ReportState {
     if (current === null) {
       run.latest = null;
       run.waiting = null;
-      setState({ kind: 'idle' });
+      setState({ kind: 'idle', previous: reportForIdle(run.lastCompleteSeq, run.lastReport) });
       return;
     }
+    run.lastCompleteSeq = seq;
     run.latest = { seq, spot: current };
-    setState({ kind: 'working', previous: run.lastReport });
+    setState({ kind: 'working', previous: run.lastReport?.report ?? null });
 
     const settle = (reply: SpotReply, ms: number): void => {
       if (reply.seq !== run.seq) return;
-      const result: SpotReport = reply.result;
-      if (result.ok) {
-        run.lastReport = result.report;
-        setState({ kind: 'ready', report: result.report, ms });
-      } else {
-        setState({ kind: 'refused', message: result.message });
-      }
+      const next = afterReply(reply.result, ms);
+      run.lastReport = next.last === null ? null : { seq: reply.seq, report: next.last };
+      setState(next.state);
     };
 
     const onMainThread = (request: SpotRequest): void => {

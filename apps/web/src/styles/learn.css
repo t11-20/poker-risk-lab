@@ -71,6 +71,29 @@
   margin-block-start: var(--prl-space-5);
 }
 
+/* The figures' gap spaces them. A note's paragraph margin added 16px under two of three figures. */
+.prl-learn-page__figures .prl-metric__note {
+  margin-block-end: var(--prl-space-0);
+}
+
+/* Flex, not the shared auto-fit grid, so an odd figure fills its row instead of half of it. */
+@media (width < 62.5em) {
+  .prl-learn-page__figures {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .prl-learn-page__figures > * {
+    flex: 1 1 var(--prl-space-15);
+    min-inline-size: 0;
+  }
+}
+
+/* Only the first lead is the page's lede. At 18px the other two took 360px of a phone before the list. */
+.prl-learn-page__lead + .prl-learn-page__lead {
+  font-size: var(--prl-type-body);
+}
+
 /* The figures span implicit rows, so margins space the text without adding gaps to empty tracks. */
 
 @media (min-width: 62.5em) {
@@ -186,23 +209,9 @@
   background-color: var(--prl-surface-hover);
 }
 
-/** The suggested lesson takes an accent edge and a chip, never the edge alone. */
-.prl-learn-entry[data-start="true"] {
-  border-color: var(--prl-accent-edge);
-}
-
-.prl-learn-entry[data-start="true"]:hover,
-.prl-learn-entry[data-start="true"]:focus-within {
-  border-color: var(--prl-accent-edge);
-}
-
 .prl-learn-entry__index {
   padding-block-start: var(--prl-space-1);
   color: var(--prl-text-faint);
-}
-
-.prl-learn-entry[data-start="true"] .prl-learn-entry__index {
-  color: var(--prl-accent-text);
 }
 
 .prl-learn-entry__body {
@@ -451,14 +460,7 @@
   line-height: var(--prl-leading-body);
 }
 
-.prl-learn-onboarding__start {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--prl-space-4);
-  font-weight: var(--prl-weight-semibold);
-}
-
-/* The lesson. Two columns from 1280px. DOM order is rail first, matching the visual order, so
+/* The lesson. Two columns from 62.5em. DOM order is rail first, matching the visual order, so
    nothing uses `order` (WCAG 1.3.2). */
 
 /**
@@ -509,6 +511,16 @@
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-3);
   background-color: var(--prl-surface-panel);
+  container: prl-learn-sheet / inline-size;
+}
+
+.prl-learn-lesson__body > .prl-panel {
+  padding-inline: var(--prl-learn-sheet-x);
+}
+
+/* The callout's 1px border and its padding, restated below 20em and 10em where components.css narrows it. */
+.prl-learn-lesson__blocks > .prl-callout {
+  --prl-learn-term-shift: calc(-1 * (var(--prl-space-6) + 1px));
 }
 
 /* Every box spans the sheet with its text at the measure, as the calculators do: a capped callout ended
@@ -541,6 +553,8 @@
 
 /* The root already provides the clearance that the shared :target margin adds on other pages. */
 .prl-learn-lesson__heading:target,
+.prl-learn-quiz:target,
+.prl-learn-glossary__jump:target,
 .prl-learn-glossary__letter:target,
 .prl-learn-glossary__entry:target {
   scroll-margin-block-start: var(--prl-space-0);
@@ -553,7 +567,7 @@
 
 /**
  * `position: relative` makes the paragraph the containing block for a glossary popover, so the
- * popover spans the column and is not clipped. See `GlossaryTerm.tsx`.
+ * popover opens below it across the sheet's column and is not clipped. See `GlossaryTerm.tsx`.
  */
 /* `--prl-leading-prose`, the only use in the app. A lesson is long-form reading, and the body token
    is 1.5 for everything else. */
@@ -565,11 +579,14 @@
 }
 
 .prl-learn-lesson__list {
+  --prl-learn-list-indent: var(--prl-space-8);
+  --prl-learn-term-shift: calc(-1 * var(--prl-learn-list-indent));
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-4);
   margin: 0;
-  padding-inline-start: var(--prl-space-8);
+  padding-inline-start: var(--prl-learn-list-indent);
   max-width: var(--prl-measure);
   line-height: var(--prl-leading-prose);
 }
@@ -592,6 +609,14 @@
   grid-column: 1 / -1;
 }
 
+/* A plain link, so the foot has one primary and one secondary button, with a 44px target. */
+.prl-learn-lesson__foot-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-block-size: var(--prl-target-min);
+}
+
 /**
  * Block padding lets the pill grow around a title that wraps (41.6px of text at 360). A one-line label
  * is still under the 44px floor, so its height does not change.
@@ -603,7 +628,7 @@
 /* Contents rail */
 
 /**
- * Below 1280px the rail is a block in the flow. From 1280px it is sticky and travels beside the sheet.
+ * Below 62.5em the rail is a block in the flow. From 62.5em it is sticky and travels beside the sheet.
  */
 .prl-learn-contents {
   display: grid;
@@ -632,20 +657,27 @@
   list-style: none;
 }
 
-.prl-learn-contents__item {
+.prl-learn-contents__item,
+.prl-learn-contents__quiz {
   margin: 0;
 }
 
+.prl-learn-contents__quiz:not(:first-child) {
+  padding-block-start: var(--prl-space-2);
+  border-block-start: var(--prl-hairline);
+}
+
 /**
- * The 44px target comes from padding, so a wrapping heading keeps one hit area. The start border is
- * transparent at rest, so nothing shifts when it becomes current. `align-items: start`, because a
- * shared baseline pulled the 13px index off the first line of a wrapped 15px label.
+ * The 44px target comes from padding, and the start border is transparent at rest so nothing shifts
+ * when it becomes current. `align-items: start` keeps the 13px index on a wrapped label's first line,
+ * and `align-content` centres a one-line label, which sat 6px from the top and 20px from the bottom.
  */
 .prl-learn-contents__link {
   display: grid;
   gap: var(--prl-space-4);
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
+  align-content: center;
   min-height: var(--prl-target-min);
   padding: var(--prl-space-3) var(--prl-space-4);
   border-inline-start: var(--prl-space-1) solid transparent;
@@ -662,6 +694,10 @@
 
 .prl-learn-contents__index {
   font-variant-numeric: var(--prl-numeric);
+}
+
+.prl-learn-contents__quiz .prl-learn-contents__link {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .prl-learn-contents__link:hover {
@@ -683,6 +719,18 @@
 
 .prl-learn-contents__link[aria-current="true"] .prl-learn-contents__index {
   color: var(--prl-accent-text);
+}
+
+.prl-learn-read__actions {
+  --prl-stack-gap: var(--prl-space-0);
+}
+
+.prl-learn-read__actions > .prl-btn-row {
+  margin-block-end: var(--prl-space-0);
+}
+
+.prl-learn-read__status:not(:empty) {
+  margin-block-start: var(--prl-space-6);
 }
 
 /* Takeaways */
@@ -770,8 +818,8 @@
 }
 
 /**
- * Inset, so the calculation reads as recessed into the sheet. `--prl-numeric` adds `lining-nums`,
- * because some sans faces default to old-style figures.
+ * The calculator is already inset, so its inputs and formula are wells in the sheet's colour: on the
+ * inset fill with a subtle edge they measured 1.1:1 and read as smudges.
  */
 .prl-learn-calc__inputs {
   display: grid;
@@ -779,9 +827,14 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-space-15)), 1fr));
   margin: 0;
   padding: var(--prl-space-6);
-  border: 1px solid var(--prl-line-subtle);
+  border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
-  background-color: var(--prl-surface-inset);
+  background-color: var(--prl-surface-panel);
+}
+
+.prl-learn-calc .prl-formula {
+  border: 1px solid var(--prl-line);
+  background-color: var(--prl-surface-panel);
 }
 
 /* Three or four inputs never leave one alone on a row: three go down or across, four go 1, 2 or 4
@@ -828,6 +881,7 @@
   gap: var(--prl-space-4) var(--prl-space-6);
 }
 
+/* `--prl-numeric` adds `lining-nums`, because some sans faces default to old-style figures. */
 .prl-learn-calc__input dd {
   margin: 0;
   overflow-wrap: anywhere;
@@ -935,8 +989,8 @@
   white-space: nowrap;
 }
 
-/* Glossary popover. It spans its paragraph or callout text (both are `position: relative`), so it
-   cannot clip at a line's right edge. */
+/* Glossary popover. It is placed against its paragraph or callout text (both `position: relative`), and
+   in a lesson spans the sheet's column, so it cannot clip at a line's right edge. */
 
 /* Position only, so a callout keeps its own type and measure from `.prl-callout__body`. */
 .prl-learn-callout-text {
@@ -993,6 +1047,15 @@
   animation: prl-term-open var(--prl-dur-slow) var(--prl-ease-material) both;
 }
 
+/* A definition spans the sheet's column, so it hides the full-width boxes it opens over instead of
+   leaving their right-hand side showing. The shift moves it back to the column's edge. */
+.prl-learn-lesson__blocks > .prl-learn-prose .prl-term__panel,
+.prl-learn-lesson__blocks > .prl-learn-lesson__list .prl-term__panel,
+.prl-learn-lesson__blocks > .prl-callout .prl-term__panel {
+  inset-inline: var(--prl-learn-term-shift, 0) auto;
+  inline-size: 100cqi;
+}
+
 @keyframes prl-term-open {
   from {
     opacity: 0;
@@ -1031,8 +1094,6 @@
   border-radius: var(--prl-radius-1);
   background-color: var(--prl-surface-inset);
   color: var(--prl-text);
-  font-variant-numeric: var(--prl-numeric);
-  white-space: pre-wrap;
 }
 
 .prl-term__topics,
@@ -1168,6 +1229,11 @@
 /* An option with no chip renders an empty row, whose grid gap set its note 21px under the hairline. */
 .prl-learn-quiz__option-feedback > .prl-row:empty {
   display: none;
+}
+
+/* Space under the region when a press scrolls it in, so the verdict does not sit on the screen's edge. */
+.prl-learn-quiz__verdict-region {
+  scroll-margin-block-end: var(--prl-space-8);
 }
 
 /**
@@ -1371,13 +1437,31 @@
   gap: var(--prl-space-6);
 }
 
-.prl-learn-glossary__letter {
-  margin: 0;
+.prl-learn-glossary__group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--prl-space-2);
   padding-block-end: var(--prl-space-3);
   border-block-end: var(--prl-hairline);
+}
+
+.prl-learn-glossary__letter {
+  margin: 0;
   color: var(--prl-text-faint);
   font-size: var(--prl-type-display-3);
   letter-spacing: var(--prl-tracking-display-3);
+}
+
+.prl-learn-glossary__to-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--prl-target-min);
+  min-block-size: var(--prl-target-min);
+  color: var(--prl-accent-text);
+  font-size: var(--prl-type-body-sm);
 }
 
 /* `start`, because stretch gave a card its row partner's height (~150px empty under "All-in" at 1440). */
@@ -1502,11 +1586,19 @@
   background-color: var(--prl-surface-hover);
 }
 
+/**
+ * The title under its eyebrow at every width. Beside it, a short title ran on as one label from 600px
+ * while a long one wrapped under it, so three like calculators differed.
+ */
+:is(.prl-learn-page, .prl-learn-lesson) .prl-panel__heading > .prl-panel__title {
+  flex-basis: 100%;
+}
+
 /* Responsive. The rail reflows above the prose, and nothing is hidden at any width. */
 
 /**
  * A phone gets a 16px sheet, not 32px. At 360 the prose went from 262px to 294px wide. The width
- * arithmetic above 1280 and the gutter index at 900 never see this value.
+ * arithmetic and the gutter index, both from 56.25em, never see this value.
  */
 @media (width < 37.5em) {
   .prl-learn-lesson {
@@ -1516,11 +1608,6 @@
   .prl-learn-lesson__foot {
     grid-template-columns: minmax(0, 1fr);
     justify-items: stretch;
-  }
-
-  /* Otherwise a short title sat beside its eyebrow and a long one under it, on three like calculators. */
-  :is(.prl-learn-page, .prl-learn-lesson) .prl-panel__heading > .prl-panel__title {
-    flex-basis: 100%;
   }
 }
 
@@ -1551,9 +1638,14 @@
     --prl-learn-sheet-x: var(--prl-space-3);
   }
 
+  .prl-learn-lesson__blocks > .prl-callout {
+    --prl-learn-term-shift: calc(-1 * (var(--prl-space-3) + 1px));
+  }
+
   /* Inside 82px of entry and 50px of its own box, a glossary formula's 235px run had 164px. */
   .prl-learn-glossary__entry,
-  .prl-learn-glossary__formula {
+  .prl-learn-glossary__formula,
+  .prl-term__formula {
     padding-inline: var(--prl-space-3);
   }
 
@@ -1622,6 +1714,16 @@
   }
 }
 
+/* Lesson cards and glossary entries are lookup lists, so they go two to a row once a card keeps about
+   44 characters a line (376px at 834). Row-major flow keeps 01 beside 02. */
+@media (min-width: 48em) {
+  .prl-learn-group__entries,
+  .prl-learn-glossary__entries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--prl-space-6);
+  }
+}
+
 @media (min-width: 56.25em) {
   /* 48px, so the hanging index clears the sheet's border. At 32px index and gap filled it exactly. */
   .prl-learn-lesson {
@@ -1644,17 +1746,16 @@
   }
 }
 
-@media (min-width: 80em) {
-  /**
-   * Lesson cards and glossary entries go to two columns, because both are lookup lists. Row-major flow
-   * keeps 01 beside 02.
-   */
-  .prl-learn-group__entries,
-  .prl-learn-glossary__entries {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--prl-space-6);
+@media (56.25em <= width < 62.5em) {
+  .prl-learn-lesson {
+    width: min(
+      var(--prl-container),
+      calc(var(--prl-measure) + 2 * var(--prl-learn-sheet-x) + var(--prl-space-11))
+    );
   }
+}
 
+@media (min-width: 62.5em) {
   /** The lesson page is capped at rail, gutter, reading column and gutter, and centred. */
   /* The sheet's two inline paddings are added, so the measure inside it is still the measure. */
   .prl-learn-lesson {
@@ -1692,15 +1793,14 @@
    restated here. */
 
 @media (forced-colors: active) {
+  .prl-learn-contents__link:not([aria-current="true"]) {
+    border-inline-start-color: Canvas;
+  }
+
   .prl-learn-contents__link[aria-current="true"] {
     border-inline-start-color: Highlight;
     outline: var(--prl-focus-width) solid Highlight;
     outline-offset: calc(-1 * var(--prl-focus-width));
-  }
-
-  .prl-learn-entry[data-start="true"] {
-    border-color: Highlight;
-    outline: var(--prl-focus-width) solid Highlight;
   }
 
   .prl-learn-onboarding__step-btn[aria-current="step"] {
@@ -1738,9 +1838,14 @@
     --prl-learn-sheet-x: 12px;
   }
 
+  .prl-learn-lesson__blocks > .prl-callout {
+    --prl-learn-term-shift: calc(-1 * (12px + 1px));
+  }
+
   .prl-learn-onboarding,
   .prl-learn-glossary__entry,
   .prl-learn-glossary__formula,
+  .prl-term__formula,
   .prl-learn-scenario {
     padding-inline: 12px;
   }

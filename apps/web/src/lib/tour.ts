@@ -14,12 +14,6 @@ export const TOUR_DISMISSED_KEY = 'prl.tour.dismissed';
 /** The only page the tour opens on by itself. */
 export const TOUR_FIRST_VISIT_PATH = '/lab';
 
-/**
- * The full guide can cover half the window on a phone or at large text. Read once so resizing does
- * not unmount the control that has focus.
- */
-export const TOUR_COMPACT_QUERY = '(width < 40em), (height < 32em)';
-
 /** The open panel's height above the window's bottom edge, set on the root and read by tour.css. */
 export const TOUR_INSET_PROPERTY = '--prl-tour-inset';
 
@@ -188,8 +182,8 @@ export interface TourState {
   /** Set by any opening or closing, so this page load never opens it by itself a second time. */
   readonly settled: boolean;
   /**
-   * Chosen when the guide opens and kept until it closes. A resize must not change it: the step
-   * list or the "Show steps" button would unmount under focus, and Escape would miss the panel.
+   * Set when the guide opens and kept until it closes, so the step list or the "Show steps" button
+   * never unmounts under focus and Escape always finds the panel.
    */
   readonly compact: boolean;
   /** A compact guide's steps stay hidden until the reader asks. Reset when the guide closes. */
@@ -210,7 +204,7 @@ export const INITIAL_TOUR_STATE: TourState = {
 };
 
 export type TourAction =
-  | { readonly type: 'open-first-visit'; readonly narrow: boolean }
+  | { readonly type: 'open-first-visit' }
   | { readonly type: 'open-from-button' }
   | { readonly type: 'close' }
   | { readonly type: 'set-steps-expanded'; readonly expanded: boolean }
@@ -219,8 +213,8 @@ export type TourAction =
   | { readonly type: 'navigated'; readonly pathname: string };
 
 /**
- * Compactness is fixed while the guide stays open, so a resize cannot unmount a focused control.
- * "How to use" and "Show me" never open it compact; a guide already open keeps the choice it opened with.
+ * Compactness is fixed while the guide stays open, so no focused control unmounts. "How to use" and
+ * "Show me" never open it compact; a guide already open keeps the choice it opened with.
  */
 function compactnessOnOpen(state: TourState, compact: boolean): Pick<TourState, 'compact' | 'stepsExpanded'> {
   if (state.open) return { compact: state.compact, stepsExpanded: state.stepsExpanded };
@@ -235,7 +229,7 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
         ...state,
         open: true,
         opener: 'first-visit',
-        compact: action.narrow,
+        compact: true,
         stepsExpanded: false,
         settled: true,
       };
@@ -245,6 +239,8 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
         open: true,
         opener: state.open ? state.opener : 'button',
         ...compactnessOnOpen(state, false),
+        // "How to use" asks for the steps, so a compact first-visit guide that is already open shows them.
+        stepsExpanded: state.open,
         focusRequest: state.focusRequest + 1,
         settled: true,
       };

@@ -9,13 +9,17 @@ import { content } from '@prl/content';
 import type { CoachReport } from '@prl/contracts';
 import { buildCoachReport } from '@prl/poker-math';
 import { createElement, type ReactElement } from 'react';
+import type { FieldKey } from '../src/lib/spot-validate.ts';
 import type { ReportState } from '../src/lib/use-spot-report.ts';
 import { coachInputFor } from './lab-coach-input.ts';
 import { importPage, markup } from './page-render.ts';
 
-const { NumbersGlance } = await importPage<{ NumbersGlance(props: { state: ReportState }): ReactElement }>(
-  '../src/components/NumbersGlance.tsx',
-);
+const { NumbersGlance } = await importPage<{
+  NumbersGlance(props: { state: ReportState; waiting?: FieldKey }): ReactElement;
+}>('../src/components/NumbersGlance.tsx');
+const { AnalysisBody } = await importPage<{
+  AnalysisBody(props: { state: ReportState; waiting: string | null }): ReactElement;
+}>('../src/components/SpotEditor.tsx');
 const { CoachPanel } = await importPage<{
   CoachPanel(props: { report: CoachReport; title: string }): ReactElement;
 }>('../../../packages/ui/src/index.ts');
@@ -142,7 +146,8 @@ describe('the glance as rendered', () => {
       [{ kind: 'ready', report: PRICED, ms: 1 }, 'Up to date', 2],
       [{ kind: 'working', previous: PRICED }, 'Updating', 2],
       [{ kind: 'working', previous: null }, 'Updating', 0],
-      [{ kind: 'idle' }, 'No numbers yet', 0],
+      [{ kind: 'idle', previous: null }, 'No numbers yet', 0],
+      [{ kind: 'idle', previous: PRICED }, 'Out of date. Check the marked fields.', 0],
       [{ kind: 'refused', message: 'x' }, 'No numbers for this spot', 0],
     ];
     for (const [state, word, count] of cases) {
@@ -161,5 +166,46 @@ describe('the glance as rendered', () => {
       const { html } = glance(state);
       assert.doesNotMatch(html, /aria-live|aria-busy|role="(?:status|alert|log|marquee|timer)"/u);
     }
+  });
+});
+
+describe('the analysis while the spot is incomplete', () => {
+  const FLOP = 'The flop needs all three cards, or none.';
+
+  it('points to the board in the stale glance without repeating the full reason or old figures', () => {
+    const html = markup(
+      createElement(NumbersGlance, { state: { kind: 'idle', previous: PRICED }, waiting: 'board' }),
+    );
+    assert.match(html, /Out of date\. Check the board\./u);
+    assert.doesNotMatch(html, /prl-spot-editor__glance-value/u);
+  });
+
+  it('uses the same marked-fields sentence in the glance and both panel states', () => {
+    for (const previous of [null, PRICED]) {
+      const html = markup(createElement(AnalysisBody, { state: { kind: 'idle', previous }, waiting: null }));
+      assert.match(html, /Check the marked fields\./u);
+    }
+    assert.equal(glance({ kind: 'idle', previous: PRICED }).state, 'Out of date. Check the marked fields.');
+  });
+
+  it('keeps the last complete analysis up, marked as not this spot, instead of blanking (REGRESSION)', () => {
+    const html = markup(
+      createElement(AnalysisBody, { state: { kind: 'idle', previous: PRICED }, waiting: FLOP }),
+    );
+    assert.match(
+      html,
+      /These numbers are for the last complete spot, not this one\. The flop needs all three/u,
+    );
+    assert.match(html, /role="note"[\s\S]*?prl-callout__title">Out of date</u);
+    assert.ok(html.includes('class="prl-coach'), 'the last analysis was dropped');
+    const notice = html.indexOf('last complete spot');
+    assert.ok(notice >= 0 && notice < html.indexOf('class="prl-coach'), 'the notice does not come first');
+  });
+
+  it('shows only what is missing when no spot was ever complete', () => {
+    const html = markup(
+      createElement(AnalysisBody, { state: { kind: 'idle', previous: null }, waiting: FLOP }),
+    );
+    assert.equal(html, `<p class="prl-note">${FLOP}</p>`);
   });
 });

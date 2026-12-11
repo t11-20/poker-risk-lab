@@ -481,11 +481,13 @@ span.prl-review-table__cell-label {
   list-style: none;
 }
 
+/* `start`, or the Ending chip stretched 146px across its column at 390 and read as an empty field. */
 .prl-review-summary > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   align-content: start;
+  justify-items: start;
   min-width: 0;
 }
 
@@ -513,7 +515,30 @@ span.prl-review-table__cell-label {
   line-height: var(--prl-leading-tight);
 }
 
-/* Decision timeline. It wraps to a stack on a narrow screen, so both arrow axes are bound. */
+.prl-review-summary__aside {
+  margin-inline-start: var(--prl-space-3);
+  color: var(--prl-text-muted);
+  font-size: var(--prl-type-label);
+  font-weight: var(--prl-weight-regular);
+  letter-spacing: var(--prl-tracking-label);
+}
+
+/* A touch reader has no arrow keys. Clipped, not removed, so the timeline's description keeps the list. */
+@media (hover: none) and (pointer: coarse) {
+  .prl-timeline__keys {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
+}
+
+/* Decision timeline. It stacks on a narrow screen, so both arrow axes are bound. */
 
 /** Resets a `<fieldset>`'s `min-inline-size: min-content`, which kept it from shrinking to scroll. */
 .prl-timeline {
@@ -591,20 +616,21 @@ span.prl-review-table__cell-label {
   display: flex;
 }
 
-/**
- * A resting marker is recessed, hover takes the accent edge, and the current one is an
- * accent fill lifted 2px. Rest uses `--prl-line`, because its edge carries no meaning. WCAG 1.4.11's
- * 3:1 applies to the current and hovered states, which both take the accent.
- */
-/* Wraps, so a narrow marker puts its action under the name instead of tearing "You" one letter a line. */
+/* A resting marker is recessed and its `--prl-line` edge carries no meaning. WCAG 1.4.11's 3:1 applies
+   to the current and hovered states, which both take the accent. */
+/* Wraps, so a narrow marker puts its action under the name instead of tearing "You" one letter a line.
+   Block padding and no row gap keep a wrapped pair off the borders; one line stays at 44px at 100% text. */
 .prl-timeline__marker {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--prl-space-3);
+  align-content: center;
+  gap: 0 var(--prl-space-3);
   /* 44px, above WCAG 2.2's 24px floor, because a scrub marker is often used one-handed. */
   min-width: var(--prl-target-min);
   min-height: var(--prl-target-min);
+  scroll-margin-block: var(--prl-space-2);
+  padding-block: var(--prl-space-3);
   padding-inline: var(--prl-space-5);
   border: 1px solid var(--prl-line);
   border-radius: var(--prl-radius-2);
@@ -616,12 +642,11 @@ span.prl-review-table__cell-label {
   font-variant-numeric: var(--prl-numeric);
   font-weight: var(--prl-weight-medium);
   cursor: pointer;
-  /* Transform and colour only, on the material band. `--prl-dur-instant` reads as a jump cut. */
+  /* Colour only, on the material band. `--prl-dur-instant` reads as a jump cut. */
   transition:
     background-color var(--prl-dur-fast) var(--prl-ease-material),
     border-color var(--prl-dur-fast) var(--prl-ease-material),
-    color var(--prl-dur-fast) var(--prl-ease-material),
-    transform var(--prl-dur-fast) var(--prl-ease-material);
+    color var(--prl-dur-fast) var(--prl-ease-material);
 }
 
 .prl-timeline__marker:hover {
@@ -639,17 +664,12 @@ span.prl-review-table__cell-label {
   border-style: dashed;
 }
 
-/** `--prl-text-on-accent`, never white. The lift, weight, `aria-current` and glyph also mark it. */
+/** `--prl-text-on-accent`, never white. No lift: in a wrapped row it read as a misaligned pill. */
 .prl-timeline__marker[aria-current="step"] {
   border-color: var(--prl-accent-edge);
   background-color: var(--prl-accent-fill);
   color: var(--prl-text-on-accent);
   font-weight: var(--prl-weight-semibold);
-  transform: translateY(calc(-1 * var(--prl-space-2)));
-}
-
-.prl-timeline__glyph {
-  color: inherit;
 }
 
 .prl-timeline__short {
@@ -663,14 +683,22 @@ span.prl-review-table__cell-label {
   overflow-wrap: anywhere;
 }
 
-/** Ink only. The sentence says it too. */
-.prl-timeline__analysis-mark {
-  color: var(--prl-accent-text);
-  font-weight: var(--prl-weight-bold);
+.prl-timeline__analysis-note {
+  font-size: var(--prl-type-label);
 }
 
-.prl-timeline__marker[aria-current="step"] .prl-timeline__analysis-mark {
-  color: var(--prl-text-on-accent);
+@media (width < 37.5em) {
+  .prl-timeline__street,
+  .prl-timeline__markers,
+  .prl-timeline__marker {
+    inline-size: 100%;
+  }
+
+  .prl-timeline__markers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--prl-space-2);
+  }
 }
 
 .prl-replay {
@@ -681,7 +709,6 @@ span.prl-review-table__cell-label {
 }
 
 /* 60rem holds two 19rem Coach columns. Full width at 1440 left each prose box more than half empty. */
-.prl-replay__transport-column,
 .prl-replay > .prl-coach,
 .prl-replay > .prl-panel,
 .prl-replay > .prl-timeline {
@@ -696,20 +723,44 @@ span.prl-review-table__cell-label {
   border-radius: var(--prl-radius-3);
 }
 
-/* A two-line section keeps its own height instead of stretching 300px to match its neighbour. */
-.prl-replay .prl-coach__grid {
-  align-items: start;
+.prl-replay .prl-coach__title {
+  font-size: var(--prl-type-heading);
 }
 
-/* Sticky, so the step buttons stay over a 1,100px stage. The bar is opaque so nothing reads through. */
+/* The assumptions and certainty note share a row at the same breakpoint as the Legends Coach. */
+@media (min-width: 64em) {
+  .prl-replay .prl-coach {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prl-replay .prl-coach > * {
+    grid-column: 1 / -1;
+  }
+
+  .prl-replay .prl-coach > :is(.prl-assumptions, .prl-uncertainty) {
+    grid-column: auto;
+    align-self: start;
+  }
+}
+
+/* The band spans the stage so glyphs can scroll fully out of sight behind it. */
 .prl-replay__transport-column {
   position: sticky;
   z-index: var(--prl-z-sticky);
   isolation: isolate;
   /* The exact sticky height keeps the stage from showing through between the two bars. */
   inset-block-start: var(--prl-sticky-header-h);
-  /* Clicks reach the stage beside the bar, while the bar itself can still receive them. */
-  pointer-events: none;
+  background-color: var(--prl-surface-page);
+}
+
+/* The hairline stays inside the band so the short-viewport sticky budget still holds. */
+.prl-replay__transport-column::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  inset-block-end: 0;
+  border-block-end: var(--prl-hairline);
 }
 
 .prl-replay__transport {
@@ -722,7 +773,6 @@ span.prl-review-table__cell-label {
      only, the bar fit its headline and Next's edge moved 48px under the pointer at 1440. */
   inline-size: min(100%, calc(4 * var(--prl-space-16)));
   margin-inline: auto;
-  pointer-events: auto;
   padding: var(--prl-space-5) var(--prl-space-6);
   /* Sticky over the stage with nothing to lift it, so its edge is the 3:1 one. */
   border: 1px solid var(--prl-line-strong);
@@ -860,21 +910,169 @@ span.prl-review-table__cell-label {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-space-15)), 1fr));
 }
 
-/**
- * The table is the evidence and stays first in the DOM. From a laptop the figures become its narrow
- * supporting rail instead of a row competing above it; below this width they simply stack after it.
- */
-@media (min-width: 64em) {
-  .prl-replay__stage {
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
-    align-items: start;
+/* Not an `auto` track: at 300% text that grew to the sample note's unbroken code and scrolled the page. */
+.prl-replay__disclosures {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-5);
+}
+
+.prl-replay__disclosures > .prl-source-note {
+  margin: 0;
+}
+
+/* The side rail needs room for readable names and a short hand's current marker at enlarged text sizes. */
+@media (min-width: 48em) and (min-height: 42em) {
+  .prl-replay-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--prl-space-2) var(--prl-space-6);
+    align-items: center;
+    padding-block: var(--prl-space-4) 0;
+    border-block-end: 0;
   }
 
-  .prl-replay__metrics {
-    grid-template-columns: 1fr;
+  .prl-replay-head .prl-page-head__title {
+    grid-column: 1;
+    font-size: var(--prl-type-display-3);
+  }
+
+  .prl-replay-head > .prl-review-summary {
+    grid-area: 1 / 2 / 3 / 3;
+    padding-block: var(--prl-space-4);
+  }
+
+  /* Dense flow lifts the rail beside the table; the key note stays first in reading order (J6.1). */
+  .prl-replay {
+    grid-template-columns: minmax(0, 1fr) clamp(12rem, 26%, 19rem);
+    grid-auto-flow: row dense;
+    align-items: start;
+    gap: var(--prl-space-5) var(--prl-space-6);
+  }
+
+  .prl-replay-head + .prl-replay {
+    margin-block-start: var(--prl-space-5);
+  }
+
+  .prl-replay > :not(.prl-replay__stage, .prl-replay__instructions, .prl-timeline) {
+    grid-column: 1 / -1;
+  }
+
+  .prl-replay > .prl-replay__instructions {
+    grid-column: 1;
+  }
+
+  .prl-replay > .prl-timeline {
+    grid-area: span 2 / 2;
+    /* DecisionTimeline uses this cap to keep focus inside the side rail when it fits on screen. */
+    max-block-size: min(38rem, calc(100svh - var(--prl-sticky-header-h) - 12rem));
+    margin: 0;
+    padding: var(--prl-space-5);
+    overflow-y: auto;
+    scroll-padding-block: var(--prl-space-4);
+    scrollbar-gutter: stable;
+  }
+
+  .prl-timeline__streets,
+  .prl-timeline__markers {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--prl-space-2);
+  }
+
+  .prl-timeline__streets {
     gap: var(--prl-space-6);
-    padding-inline-start: var(--prl-space-6);
-    border-inline-start: var(--prl-hairline);
+  }
+
+  .prl-timeline__street {
+    gap: var(--prl-space-3);
+    padding-inline-start: var(--prl-space-4);
+  }
+
+  .prl-timeline__markers,
+  .prl-timeline__marker {
+    inline-size: 100%;
+  }
+
+  .prl-replay .prl-table {
+    gap: var(--prl-space-2);
+  }
+
+  .prl-replay .prl-table__header {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--prl-space-2) var(--prl-space-4);
+    align-items: center;
+  }
+
+  .prl-replay .prl-table__heading {
+    font-size: var(--prl-type-heading);
+  }
+
+  .prl-replay .prl-table__spine {
+    grid-column: 1 / -1;
+  }
+
+  /* Two opponent rows give the acting seat and the viewer's cards room under the transport at 720px. */
+  .prl-replay .prl-table__field {
+    --prl-table-pad: var(--prl-space-5);
+    --prl-seat-w: 8rem;
+    --prl-felt-inset-top: var(--prl-space-8);
+    --prl-felt-inset-side: calc(var(--prl-seat-w) / 2);
+    --prl-felt-inset-bottom: var(--prl-space-11);
+
+    grid-template-columns: var(--prl-seat-w) minmax(0, 1fr) var(--prl-seat-w);
+    grid-template-rows: repeat(3, auto);
+    row-gap: var(--prl-space-5);
+  }
+
+  .prl-replay .prl-table__field [data-slot="top"] {
+    grid-area: 1 / 2;
+  }
+
+  .prl-replay .prl-table__field [data-slot="left-high"] {
+    grid-area: 1 / 1;
+  }
+
+  .prl-replay .prl-table__field [data-slot="right-high"] {
+    grid-area: 1 / 3;
+  }
+
+  .prl-replay .prl-table__field [data-slot="left-low"] {
+    grid-area: 2 / 1;
+  }
+
+  .prl-replay .prl-table__field [data-slot="right-low"] {
+    grid-area: 2 / 3;
+  }
+
+  .prl-replay .prl-table__field [data-slot="hero"] {
+    grid-area: 3 / 2;
+  }
+
+  .prl-replay .prl-table__centre {
+    grid-area: 2 / 2;
+    padding: var(--prl-space-2) 0;
+  }
+
+  .prl-replay .prl-table__board {
+    --prl-board-card-w: min(
+      var(--prl-space-10),
+      calc((100cqi - 2 * (var(--prl-table-pad) + var(--prl-seat-w)) - 6 * var(--prl-space-4)) / 5)
+    );
+  }
+
+  .prl-replay .prl-table__field .prl-seat {
+    --prl-seat-card: var(--prl-space-8);
+
+    gap: var(--prl-space-4);
+  }
+
+  .prl-replay .prl-seat__disc {
+    inline-size: var(--prl-space-9);
+    block-size: var(--prl-space-9);
+  }
+
+  .prl-replay .prl-seat__disc .prl-turn-timer {
+    --prl-turn-size: calc(var(--prl-space-9) + var(--prl-space-3));
   }
 }
 

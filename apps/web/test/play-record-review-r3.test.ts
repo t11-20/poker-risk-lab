@@ -25,9 +25,9 @@ const TABLET_RECORD = '@media (min-width: 37.5em) and (max-width: 55.99em)';
 const REVIEW_ROW = '@media (min-width: 45em)';
 
 describe('the busted learner’s route back to units', () => {
-  it('anchors both out-of-units links at the Reset panel', () => {
+  it('anchors the single out-of-units link at the Reset panel', () => {
     const live = source(join('app', 'play', 'LiveTable.tsx'));
-    assert.equal(live.match(/href="\/record#reset-units"/gu)?.length, 2);
+    assert.equal(live.match(/href="\/record#reset-units"/gu)?.length, 1);
     const record = source(join('app', 'record', 'page.tsx'));
     assert.match(record, /<Panel[^>]*id="reset-units"/u);
   });
@@ -85,6 +85,14 @@ describe('the age check’s first paint', () => {
     assert.match(gate, /className="prl-gate__link prl-gate__link--aside"/u);
     assert.equal(value(legal, '.prl-gate__link--aside', 'padding-inline'), 'var(--prl-space-0)');
     assert.equal(value(legal, '.prl-gate__link', 'padding-inline'), 'var(--prl-space-5)');
+  });
+
+  it('sets the aside apart from "Carry on" by a column gap only (REGRESSION)', () => {
+    // The row's 8px gap left the unpadded link 9px from the pill, reading as part of it.
+    const row = '.prl-btn-row:has(> .prl-gate__link--aside)';
+    assert.equal(value(legal, row, 'column-gap'), 'var(--prl-space-7)');
+    assert.equal(value(legal, row, 'gap'), undefined, 'a row gap would move a wrapped aside down');
+    assert.equal(value(legal, '.prl-gate__link--aside', 'margin-inline-start'), undefined);
   });
 });
 

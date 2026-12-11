@@ -75,6 +75,18 @@ describe('the lede is true of every table the page can seat a reader at', () => 
     assert.match(words, /a private table with seats kept for people you invite/u);
   });
 
+  it('keeps the lede to what a learner needs before dealing in', () => {
+    // It ran 8 lines at 390 and ended in transport jargon; the live status line says the screen is the
+    // server's own view once there is one.
+    assert.ok(lede !== undefined);
+    const words = lede.replace(/'\s*\+\s*'/gu, '');
+    assert.match(words, /play-money table dealt and settled by the server/u);
+    assert.match(words, /five bots/u);
+    assert.doesNotMatch(words, /socket|browser/u);
+    const live = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
+    assert.match(live, /Everything on this screen is the server’s own view of the table/u);
+  });
+
   it('puts the room line where the room is known', () => {
     const live = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
     assert.match(live, /\{describeTable\(room, live\.table\.userId\)\}/u);

@@ -25,6 +25,7 @@ import {
   auditRoute,
   cardElementVerdict,
   checkDisclosures,
+  clashingPorts,
   computedOnVerdict,
   DESCRIBE_ACTIVE,
   DESCRIBE_TAB_STOP,
@@ -35,6 +36,7 @@ import {
   journeysSkippedFor,
   keyboardVerdict,
   landedOnAgeGate,
+  needsOfflineWeb,
   playManualStepsByKeyboard,
   ROUTE_VIEWPORT,
   ROUTES,
@@ -505,6 +507,39 @@ describe('where the deferred figures were computed', () => {
 });
 
 describe('narrowing the route list', () => {
+  it('needs the offline web app only for a route sweep that includes an offline route', () => {
+    assert.equal(needsOfflineWeb(ROUTES, undefined), true);
+    assert.equal(needsOfflineWeb(selectedRoutes(ROUTES, '/review'), undefined), true);
+    assert.equal(needsOfflineWeb(selectedRoutes(ROUTES, '/lab'), undefined), false);
+    assert.equal(needsOfflineWeb(ROUTES, 'replay-timeline'), false);
+  });
+
+  it('names the first two flags that share a port, whatever the host, and nothing when none do', () => {
+    assert.deepEqual(
+      clashingPorts([
+        ['--web', 'http://localhost:3464'],
+        ['--api', 'http://127.0.0.1:3001'],
+        ['--offline-web', 'http://127.0.0.1:3464'],
+      ]),
+      { first: '--web', second: '--offline-web', port: '3464' },
+    );
+    assert.deepEqual(
+      clashingPorts([
+        ['--web', 'http://127.0.0.1:3464'],
+        ['--api', 'http://127.0.0.1:3001'],
+        ['--offline-web', 'http://127.0.0.1:3001'],
+      ]),
+      { first: '--api', second: '--offline-web', port: '3001' },
+    );
+    assert.equal(
+      clashingPorts([
+        ['--web', 'http://127.0.0.1:3464'],
+        ['--api', 'http://127.0.0.1:3001'],
+      ]),
+      null,
+    );
+  });
+
   it('keeps every route when no filter is given', () => {
     assert.equal(selectedRoutes(ROUTES, null).length, ROUTES.length);
     assert.ok(ROUTES.length >= 12, `only ${ROUTES.length} route(s) are audited`);
@@ -812,7 +847,7 @@ test('the route audits run under reduced motion, which is cleared even when one 
   assert.deepEqual(sent, [reduce, clear]);
 });
 
-test('the gate wraps its route loop, and only its route loop, in reduced motion', () => {
+test('the gate clears the route loop’s reduced-motion setting before the journeys', () => {
   const source = readFileSync(new URL('./keyboard-audit.mjs', import.meta.url), 'utf8');
   const wrapped = source.indexOf('await withReducedMotion(page, async () => {');
   assert.notEqual(wrapped, -1, 'the route loop no longer runs under reduced motion');
@@ -821,6 +856,6 @@ test('the gate wraps its route loop, and only its route loop, in reduced motion'
   const closed = source.indexOf('});', routeLoop);
   assert.ok(
     routeLoop > wrapped && closed < journeys,
-    'the journeys must run after reduced motion is cleared',
+    'the route loop must clear its motion setting before the journeys',
   );
 });

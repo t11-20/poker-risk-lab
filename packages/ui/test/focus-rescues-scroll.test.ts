@@ -122,15 +122,17 @@ describe('the caret lands where it can be seen', () => {
     assert.doesNotMatch(actionRow(old), IN_FLIGHT);
   });
 
-  it('follows the table by bringing the buttons in by the nearest edge, never the band by its bottom', () => {
+  it('brings the buttons in with the table above them', () => {
     // At 390x844 the band is taller than the scroll-padded space, and `block: 'end'` hid the reader's
-    // plate under the header (y -209..12). The buttons by 'nearest' left it at 316..537.
+    // plate under the header (y -209..12). The row is measured, not the band (`decision-follow.test.ts`).
     const follow = (source: string): boolean =>
-      /querySelector<HTMLElement>\('\.prl-action-bar__actions'\) \?\? element/u.test(source) &&
-      /target\.scrollIntoView\(\{ block: 'nearest'/u.test(source) &&
+      /const row = band\.querySelector<HTMLElement>\('\.prl-action-bar__actions'\) \?\? band;/u.test(
+        source,
+      ) &&
+      /return inFlowFollowDelta\(\{/u.test(source) &&
       !/scrollIntoView\(\{ block: 'end'/u.test(source);
     const live = readFileSync(join(WEB_SRC, 'app', 'play', 'LiveTable.tsx'), 'utf8');
-    assert.ok(follow(live), 'useFollowTheTable no longer brings the action row in by its nearest edge');
+    assert.ok(follow(live), 'useFollowTheTable no longer follows the action row with the table above it');
     const old = "element.scrollIntoView({ block: 'end', behavior: reduced ? 'auto' : 'smooth' });";
     assert.equal(follow(old), false, 'NEGATIVE CONTROL: the detector passed the band-by-its-bottom version');
   });

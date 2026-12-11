@@ -152,18 +152,9 @@ export function SpotList({ titles, headingId }: SpotListProps): ReactElement {
     if (library.ready) rescue.rescue(document.getElementById(headingId));
   }, [library, rescue, headingId]);
 
-  // Sized by the empty-state sentence beneath it, the shortest list there can be, so a first visit's
-  // arrival moves nothing below it and a saved list moves it less.
-  if (!library.ready) {
-    return (
-      <div className="prl-spot-list">
-        <div className="prl-empty prl-spot-list__pending">
-          <p className="prl-note">Reading the spots saved in this browser.</p>
-          <p aria-hidden="true">{NONE_SAVED}</p>
-        </div>
-      </div>
-    );
-  }
+  const empty = library.spots.length === 0;
+  // Keep the same link mounted so it retains focus as storage is read or changed.
+  const actionBox = !library.ready ? 'prl-empty prl-spot-list__pending' : empty ? 'prl-empty' : undefined;
 
   return (
     <div
@@ -177,11 +168,14 @@ export function SpotList({ titles, headingId }: SpotListProps): ReactElement {
         {status}
       </p>
       {shown === null || shown.stored !== undefined ? null : <p className="prl-note">{shown.sentence}</p>}
-      {library.spots.length === 0 ? (
-        <div className="prl-empty">
-          <p>{NONE_SAVED}</p>
-        </div>
-      ) : (
+      <div className={actionBox}>
+        {library.ready ? null : <p className="prl-note">Reading the spots saved in this browser.</p>}
+        {actionBox === undefined ? null : <p aria-hidden={library.ready ? undefined : true}>{NONE_SAVED}</p>}
+        <a className="prl-btn prl-btn--primary" href="/lab/spots/edit">
+          New spot
+        </a>
+      </div>
+      {empty ? null : (
         <ul className="prl-spot-list__items">
           {library.spots.map((spot) => {
             const own = !isEditOfBuiltIn(spot, isBuiltIn);

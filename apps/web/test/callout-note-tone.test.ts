@@ -57,11 +57,6 @@ const MOVED = [
     notes: 3,
   },
   {
-    file: ['apps', 'web', 'src', 'components', 'Onboarding.tsx'],
-    title: 'Suggested first lesson',
-    notes: 1,
-  },
-  {
     file: ['apps', 'web', 'src', 'components', 'ScenarioStage.tsx'],
     title: 'This is a comparison, not a mark',
     notes: 1,
@@ -81,7 +76,7 @@ const STAY = [
 
 describe('callouts that are not insights use the note tone', () => {
   it('reads every moved callout and both insights that stay (REGRESSION)', () => {
-    assert.equal(MOVED.length, 8, 'a candidate dropped out of the list, so this can pass over one');
+    assert.equal(MOVED.length, 7, 'a candidate dropped out of the list, so this can pass over one');
     assert.equal(STAY.length, 2, 'an insight dropped out of the list, so this can pass over one');
     const seen = new Set<string>();
     for (const item of MOVED) {
@@ -101,7 +96,7 @@ describe('callouts that are not insights use the note tone', () => {
         `${item.file.join('/')} still has an insight`,
       );
     }
-    assert.equal(seen.size, 6, 'the moved callouts are not in six files');
+    assert.equal(seen.size, 5, 'the moved callouts are not in five files');
     for (const item of STAY) {
       const source = read(...item.file);
       const line = calloutLine(source, item.title);

@@ -117,8 +117,8 @@ The light value of each is declared twice (the `prefers-color-scheme` block and
   are browns, plum and greys, with a fill pattern each.
 * **Accent green and good green are told apart** by hue (the accent leans blue-green, `favourable`
   leans yellow-green) and never by hue alone: a favourable figure carries `▲`/`+`; the primary
-  button is filled and semibold where the others are outlined; the current page is filled and
-  semibold; the quiz's matched verdict carries its mark glyph.
+  button is filled where the others are outlined; the current page is filled and semibold; the
+  quiz's matched verdict carries its mark glyph.
 * **The suit marks** beside the section names (Learn ♠, Lab ♦, Play ♥, Review ♣) take the text
   colour. A red heart or green club there would read as a risk or a result, and the shape plus the
   word already name the place. The header bar no longer carries them: the words name each place, and
@@ -547,7 +547,7 @@ inline styles:
 | Published by | Contract |
 | --- | --- |
 | `Reveal` / `useReveal` | `data-revealed="true" \| "false"`. The **hidden** state must be written as `[data-revealed='false']` — styling `.prl-reveal` bare would leave content invisible whenever the observer never runs |
-| `Reveal` | `--prl-reveal-index`, a unitless stagger position: `transition-delay: calc(var(--prl-reveal-index, 0) * var(--prl-dur-deal-stagger))` |
+| `Reveal` | `--prl-reveal-index`, a unitless stagger position, capped at 5 in `--prl-reveal-delay: calc(min(var(--prl-reveal-index, 0), 5) * var(--prl-dur-deal-stagger))`, which both the transition and the hidden state's deadline use |
 | `Metric` with `countUp` | `.prl-count` on the animated (and `aria-hidden`) figure |
 
 ---
@@ -559,12 +559,12 @@ inline styles:
 * A flat felt oval (§2.6). Seats are placed by a grid (`seatSlot` in `Seat.tsx`), so no seat can
   cover another or the board: portrait below 42rem of table, with the board on its own row,
   landscape from 42rem. The viewer is always bottom centre, and the oval shows at every width.
-* A seat is a **small plain box**: name, stack, one status line, with the position, the dealer
-  button and the turn cues beside the stack. The "Stack" label is spoken, not drawn. An opponent
+* A seat is a **small plain box** with a name, a stack and one status line. The position, dealer
+  button and turn timer sit beside the stack. The "Stack" label is spoken, not drawn. An opponent
   still in the hand shows two small backs inside the box; a folded seat is dashed and muted, with
   no cards.
-* The **seat to act** is marked three ways at once: a second line inside its outline, the words
-  "to act", and the turn-timer ring. Never by colour alone.
+* The **seat to act** has a second line inside its outline and a turn-timer ring. The words
+  "to act" lead the seat's status line in caution ink.
 * The **viewer's seat** has a 2px outline, and its cards, about 58 x 81px, are fanned at -4 and +4
   degrees beside it. Board cards are about 46 x 64px.
 * The **turn timer** is a conic-gradient ring animated with a single custom property, so it
@@ -615,20 +615,27 @@ use `min(var(--prl-radius-pill), 1.6em)` for their radius. One-line labels keep 
 Wrapped labels get rounded corners that scale with the text and leave room for the extra lines.
 
 * **Primary** — one flat accent fill on a `::before` plate, `--prl-text-on-accent` (§2.3 rule 1),
-  semibold. Hover darkens the fill to `--prl-accent-fill-hover`. One per view. Filled and semibold
-  where the secondary is outlined, so the primary is not told by hue (§2.2).
+  semibold. Hover darkens the fill to `--prl-accent-fill-hover`. One per view. Filled where the
+  secondary is outlined, so the primary is not told by hue (§2.2).
 
   The plate exists because `clip-path` clips an element's `outline` too, so the fill lives on a
   pseudo-element at `z-index: -1` and the button's own box stays unclipped, which keeps the focus
   ring whole.
-* **Secondary** — `--prl-surface-raised` with `--prl-line-strong` on all four edges, which is the
+* **Secondary** — semibold on `--prl-surface-raised` with `--prl-line-strong` on all four edges, the
   component boundary WCAG 1.4.11 asks about. Accent border and accent text on hover.
 * **Ghost** — no fill, a `--prl-line-strong` edge, secondary text. Accent on hover.
 * **States.** Hover moves fill and border; press is a `translateY(1px)` and a darker fill. No state
   sets `box-shadow`, because it would delete the focus halo (§4.1).
-* **Disabled** — `--prl-surface-inset` with `--prl-text-disabled`, never `opacity`, which takes a
-  4.5:1 label towards 2:1. `[aria-disabled="true"]` is styled beside `:disabled`, because an anchor
-  drawn as a button cannot carry the attribute the pseudo-class matches.
+* **Disabled** — no fill and no plate, a `--prl-line` edge and `--prl-text-disabled`, so it is
+  the lightest button in its row. `--prl-line-subtle` (1.18:1 dark) stopped drawing a button's shape.
+  Never `opacity`, which takes a 4.5:1 label towards 2:1. `[aria-disabled="true"]` is styled beside
+  `:disabled`, because an anchor drawn as a button cannot carry the attribute the pseudo-class
+  matches.
+* **Forced colors.** An anchor drawn as a button is `ButtonText` at rest, on hover and on press, as a
+  `<button>` is; base.css's `LinkText` would make it louder than the primary beside it. Disabled and
+  `[aria-disabled="true"]` buttons take `GrayText` for edge and label, because the platform greys
+  only a native `:disabled`. An available primary keeps a 2px `Highlight` edge so it still leads its
+  row once its fill is gone.
 * **Action bar buttons** (fold/check/call/bet/raise) are a distinct family: full-width in a
   row, larger target, each with its **cost printed in tabular figures** on the button. A
   player should never have to work out what a button will cost them.
@@ -658,8 +665,9 @@ boundary. Fields use `--prl-surface-inset` and the pill radius. Buttons cap the 
 * The **number input** keeps its native spinners, tabular figures and end alignment: the native
   spinner already responds to arrow keys, respects `step` and is announced correctly, and a bet
   sizer is the last place to reimplement stepping.
-* The **range** is a capsule track with a circular thumb at the full 44px target, and the track
-  grew one step so the knob is not a ball resting on a wire.
+* The **range** is a capsule track with a circular thumb at the full 44px target, a panel-coloured
+  knob ringed in the accent edge, and the track grew one step so the knob is not a ball resting on a
+  wire.
 * **Disabled is stated rather than inherited.** A field with no `:disabled` rule keeps its
   `--prl-line-strong` boundary, which says "you may type here" at the one moment you may not.
 
@@ -794,12 +802,17 @@ Five destinations, in learning order, with the numbered-system motif:
 * Sticky header on the opaque page ground with a `--prl-line` hairline underneath, promoted to
   `--prl-line-strong` past 40px of scroll (an attribute toggled by `IntersectionObserver` on a
   sentinel — no scroll listener). §9.3.
-* Current destination: accent fill, semibold **and** `aria-current="page"`.
+* The current destination uses the neutral active fill, a `::after` ring in `--prl-line-strong`,
+  semibold weight and `aria-current="page"`. Play has its own accent fill and carries an inset
+  ring when current. The Lab count stays outlined so it reads as supporting information.
 * **The theme switch** — Light, Dark, System, three native radios in a fieldset named "Colour
   theme" — sits in the header bar from 860px and in the menu sheet below it, so exactly one copy is
   rendered. System is the default; a choice is saved under `prl-theme` in `localStorage` and applied
-  before first paint. The checked word takes the accent fill and semibold weight, so the state is not
-  colour alone; arrow keys move between options.
+  before first paint. The checked word uses semibold weight and an inset `::before` with a neutral
+  active fill and a `--prl-line-strong` ring. Arrow keys move between options.
+* In forced colors the current bar destination uses the `Highlight` and `HighlightText` pair,
+  including the current Lab tab's count. Play has a `ButtonText` border when another destination
+  is current. The checked theme word has an inset 2px `Highlight` ring in the bar and menu sheet.
 * Below 860px: a full-screen sheet, focus-trapped, `Escape` to close, opening with an accent
   wipe on `--prl-dur-in`.
 * The **units badge** is permanent in the header, always reading `1,000 UNITS` with an
@@ -910,8 +923,9 @@ Two narrower ranges exist for large text. Below `20em` (a window under 320px at 
   - the lesson sheet;
   - `.prl-panel`, `.prl-callout`, `.prl-formula` and `.prl-assumptions` (the lesson calculators);
   - a glossary entry and its formula;
-  - the Coach with its sections, suggestion, uncertainty note and stats. Its lists indent `0.75rem`.
+  - the Coach with its sections, suggestion and uncertainty note. Its lists indent `0.75rem`.
 
+  Coach stats keep zero inline padding on every host because they are ruled rows within a section.
   Legends cards, compare columns, decisions, difficulty frames and picker options pad `0.5rem`.
   Disclaimers pad `0.75rem`. On the legal pages the banner and a naming flag pad `1rem`; the age
   check's panel pads `0.75rem` and its caveats `0.5rem` a side (`apps/web/src/styles/legal.css`).
@@ -960,7 +974,8 @@ enforceable by reading a stylesheet:
    your plate moves beside the controls (a `@container prl-play-column (min-width: 46rem)` query,
    the same threshold the table uses for its oval), and the sizer's presets, slider, bounds and
    readout pair up by intrinsic width. Measured band height at 1440×900: **342px, from 566px.**
-   Nothing is removed, collapsed or hidden at any width to achieve it.
+   Nothing else is removed, collapsed or hidden to achieve it. The bar's pot row is the exception: from
+   46rem of column in a window at least 50em tall it is hidden, because the felt's pot is in view above.
 2. **Nothing on this route may overlap the table.** The check is a hit-test, not a review comment:
    at 1280×800, 1440×900, 1600×900, 1920×1080, 768×1024 and 390×844, `document.elementFromPoint`
    at nine sample points on the pot, the board, the dealer button and each of the six seats must

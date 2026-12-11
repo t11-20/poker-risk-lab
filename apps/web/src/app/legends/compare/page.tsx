@@ -1,8 +1,9 @@
 /**
  * `/legends/compare`, one spot handed to several styles. One shared analysis shows the situation is
  * identical across columns. The takeaway names the disagreement and never picks a winner. Each weight
- * is sampled, so the interval is printed with its arithmetic. Every column carries its profile's
- * disclaimers in full on purpose, because each column must read on its own.
+ * is sampled, so the interval is printed with its arithmetic. When the columns share a row each one
+ * carries its profile's disclaimers in full. When they wrap, a summary above them prints the universal
+ * one once and each column points to it, as `/legends` does (ADR 0011).
  */
 
 import type { CompareProfilesResponse, LegendDifficulty, Scenario } from '@prl/contracts';
@@ -14,15 +15,23 @@ import {
   CoachPanel,
   Formula,
   formatChips,
+  formatProbability,
   formatSpread,
   formatUnits,
+  NOT_A_PROBABILITY,
   parseCardText,
   withKeys,
 } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Fragment, type ReactElement } from 'react';
-import { ActionDistribution } from '@/components/ActionDistribution.tsx';
+import { cache, Fragment, type ReactElement } from 'react';
+import {
+  ActionDistribution,
+  ActionShareBar,
+  ActionSwatch,
+  repeatedVerbs,
+  SHARE_DECIMALS,
+} from '@/components/ActionDistribution.tsx';
 import { ArchetypeName } from '@/components/ArchetypeName.tsx';
 import { CompareChoiceLimit } from '@/components/CompareChoiceLimit.tsx';
 import { DifficultyPicker } from '@/components/DifficultyPicker.tsx';
@@ -35,9 +44,11 @@ import {
   SCENARIO_UNAVAILABLE_SENTENCES,
   scenarioCaveats,
 } from '@/lib/compare-scenario.ts';
+import { compareSummaryRows, type SampledLead, sampledLead } from '@/lib/compare-summary.ts';
 import type { FallbackReason } from '@/lib/fallback.ts';
 import { COMPARE_SCENARIO_PARAM } from '@/lib/lab-compare-link.ts';
 import {
+  LEGENDS_BACK,
   LEGENDS_COMPARE_PATH,
   LEGENDS_HAND_REVIEW_PATH,
   LEGENDS_PATH,
@@ -61,12 +72,44 @@ import {
 } from '@/lib/legends-data.ts';
 import { NotFoundBody } from '../../not-found.tsx';
 
-export const metadata: Metadata = {
+const SCENARIO_NOT_FOUND = 'Scenario not found';
+const compareMetadata: Metadata = {
   title: 'One spot, several styles',
   description:
     'The same decision handed to several opponent profiles, with one shared analysis and a column ' +
     'per style showing the weights it would have sampled its action from.',
 };
+
+const loadProfilesOnce = cache(loadLegendProfiles);
+
+// The title and body share the same comparison, including a 404 from the service.
+const compareScenarioOnce = cache((id: string, difficulty: LegendDifficulty, ...profileIds: string[]) =>
+  decideScenarioComparison(id, (scenarioId) => requestComparison({ scenarioId }, profileIds, difficulty)),
+);
+
+function selectProfiles(query: SearchParams, profiles: Awaited<ReturnType<typeof loadLegendProfiles>>) {
+  const selection = parseCompareSelection(
+    query['profiles'],
+    profiles.data.profiles.map((profile) => profile.id),
+  );
+  const profileIds = selection.ids.length === 0 ? DEFAULT_COMPARE_PROFILE_IDS : selection.ids;
+  return { selection, profileIds };
+}
+
+interface ComparePageProps {
+  readonly searchParams: Promise<SearchParams>;
+}
+
+export async function generateMetadata({ searchParams }: ComparePageProps): Promise<Metadata> {
+  const query = await searchParams;
+  const target = parseCompareTarget(query[COMPARE_SCENARIO_PARAM]);
+  if (target.kind === 'sample') return compareMetadata;
+  if (target.kind === 'missing') return { title: SCENARIO_NOT_FOUND };
+  const { profileIds } = selectProfiles(query, await loadProfilesOnce());
+  const difficulty = parseDifficulty(query[MATCH_DIFFICULTY_PARAM]);
+  const outcome = await compareScenarioOnce(target.scenario.id, difficulty, ...profileIds);
+  return outcome.state === 'missing' ? { title: SCENARIO_NOT_FOUND } : compareMetadata;
+}
 
 /** The 95% normal-approximation multiplier, a convention rather than a measurement. */
 const Z_95 = 1.96;
@@ -75,11 +118,26 @@ const PICKER_HEADING_ID = 'change-comparison';
 const COLUMNS_HEADING_ID = 'what-each-style-does';
 
 const PICKER_NOTE_ID = 'compare-choice-note';
+const FRAMING_ID = 'what-these-profiles-are';
 
 /** The widest a 95% interval on a sampled proportion gets, which is at p = 0.5. */
 function worstCaseHalfWidthPoints(trials: number): number {
   if (!Number.isFinite(trials) || trials <= 0) return Number.NaN;
   return Z_95 * Math.sqrt(0.25 / trials) * 100;
+}
+
+const listFormat = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+function leadTag(lead: SampledLead, trials: number): string {
+  const sample = `in these ${formatChips(trials)} trials`;
+  if (lead.kind === 'tied') return `tied with ${listFormat.format(lead.others)} ${sample}`;
+  return lead.kind === 'close' ? `most often ${sample}` : 'most likely';
+}
+
+function leadSummary(lead: SampledLead, action: string, trials: number): string {
+  const sample = `in these ${formatChips(trials)} trials`;
+  if (lead.kind === 'tied') return `Tied ${sample}: ${listFormat.format([action, ...lead.others])}`;
+  return lead.kind === 'close' ? `Most often ${sample}: ${action}` : `Most likely: ${action}`;
 }
 
 function capitalise(text: string): string {
@@ -108,23 +166,15 @@ interface Shown {
   readonly unavailable: FallbackReason | null;
 }
 
-export default async function ComparePage({
-  searchParams,
-}: {
-  readonly searchParams: Promise<SearchParams>;
-}): Promise<ReactElement> {
+export default async function ComparePage({ searchParams }: ComparePageProps): Promise<ReactElement> {
   const query = await searchParams;
   // Before any fetch, so an id this build can prove is not a scenario costs nothing.
   const target = parseCompareTarget(query[COMPARE_SCENARIO_PARAM]);
-  if (target.kind === 'missing') return <NotFoundBody />;
+  if (target.kind === 'missing') return <NotFoundBody title={SCENARIO_NOT_FOUND} back={LEGENDS_BACK} />;
   const difficulty = parseDifficulty(query[MATCH_DIFFICULTY_PARAM]);
   // The profile list first, because it decides which requested ids are real.
-  const profiles = await loadLegendProfiles();
-  const selection = parseCompareSelection(
-    query['profiles'],
-    profiles.data.profiles.map((profile) => profile.id),
-  );
-  const profileIds = selection.ids.length === 0 ? DEFAULT_COMPARE_PROFILE_IDS : selection.ids;
+  const profiles = await loadProfilesOnce();
+  const { selection, profileIds } = selectProfiles(query, profiles);
   const nameOf = (id: string): string =>
     profiles.data.profiles.find((profile) => profile.id === id)?.disclosure.archetypeName ?? id;
   let shown: Shown;
@@ -142,10 +192,8 @@ export default async function ComparePage({
       unavailable: null,
     };
   } else {
-    const decided = await decideScenarioComparison(target.scenario.id, (scenarioId) =>
-      requestComparison({ scenarioId }, profileIds, difficulty),
-    );
-    if (decided.state === 'missing') return <NotFoundBody />;
+    const decided = await compareScenarioOnce(target.scenario.id, difficulty, ...profileIds);
+    if (decided.state === 'missing') return <NotFoundBody title={SCENARIO_NOT_FOUND} back={LEGENDS_BACK} />;
     shown =
       decided.state === 'live'
         ? {
@@ -234,6 +282,7 @@ export default async function ComparePage({
           difficulty={difficulty}
           scenario={target.kind === 'scenario' ? target.scenario : null}
           spot={shown.spot}
+          universalDisclaimer={profiles.data.universalDisclaimer}
         />
       )}
 
@@ -299,11 +348,13 @@ function ComparisonBody({
   difficulty,
   scenario,
   spot,
+  universalDisclaimer,
 }: {
   readonly comparison: CompareProfilesResponse;
   readonly difficulty: LegendDifficulty;
   readonly scenario: Scenario | null;
   readonly spot: CompareSituation;
+  readonly universalDisclaimer: string;
 }): ReactElement {
   const { entries, trials, takeaway } = comparison;
   const halfWidth = worstCaseHalfWidthPoints(trials);
@@ -346,73 +397,97 @@ function ComparisonBody({
           What each style does with it
         </h2>
         <p className="prl-prose">
-          Each column is one style's weights over the legal actions, before it sampled one. They are
+          Each column is how often one style chose each legal action when sampled from its weights. They are
           tendencies rather than rules, so a column showing 46% on a raise is not a style that raises here —
-          it is a style that raises here slightly more often than not.
+          it is a style that raises here a little less often than not.
         </p>
         <Formula
           eyebrow="Sampling interval"
           expression={`half-width = ${Z_95} x sqrt(p(1 - p) / ${formatChips(trials)}) <= ${formatSpread(halfWidth)}`}
-          explanation={`Every weight below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a weight near 50% — the 95% interval is ${formatSpread(halfWidth)} either side. Two weights closer together than that are not two different answers.`}
+          explanation={`Every share below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a share near 50% — the 95% interval is ${formatSpread(halfWidth)} either side. Two shares closer together than that are not two different answers.`}
         />
-        <div className="prl-legend-columns">
-          {entries.map((entry) => (
-            <article className="prl-legend-column" key={entry.profileId}>
-              <header className="prl-legend-identity">
-                <LegendSigil profileId={entry.profileId} />
-                <div className="prl-legend-identity__names">
-                  <h3 className="prl-legend-identity__archetype prl-legend-profile-name">
-                    <Link href={profileHref(entry.profileId, difficulty)}>
-                      <ArchetypeName name={entry.disclosure.archetypeName} />
-                    </Link>
-                  </h3>
-                  {entry.disclosure.attributed ? (
-                    <span className="prl-legend-identity__attributed prl-label">
-                      {entry.disclosure.displayName}
-                    </span>
-                  ) : null}
-                  <p className="prl-legend-identity__tagline">{entry.disclosure.tagline}</p>
+        {/* `data-count` picks the container width at which every column fits one row (legends.css). */}
+        <div className="prl-legend-compare" data-count={entries.length}>
+          <CompareSummary
+            entries={entries}
+            halfWidth={halfWidth}
+            trials={trials}
+            universalDisclaimer={universalDisclaimer}
+          />
+          <div className="prl-legend-columns">
+            {entries.map((entry) => (
+              <article className="prl-legend-column" key={entry.profileId}>
+                <header className="prl-legend-identity">
+                  <LegendSigil profileId={entry.profileId} />
+                  <div className="prl-legend-identity__names">
+                    <h3 className="prl-legend-identity__archetype prl-legend-profile-name">
+                      <Link href={profileHref(entry.profileId, difficulty)}>
+                        <ArchetypeName name={entry.disclosure.archetypeName} />
+                      </Link>
+                    </h3>
+                    {entry.disclosure.attributed ? (
+                      <span className="prl-legend-identity__attributed prl-label">
+                        {entry.disclosure.displayName}
+                      </span>
+                    ) : null}
+                    <p className="prl-legend-identity__tagline">{entry.disclosure.tagline}</p>
+                  </div>
+                </header>
+
+                <ActionDistribution
+                  entries={entry.actionDistribution}
+                  label={`Share of ${formatChips(trials)} sampled actions`}
+                  modalAction={entry.modalAction}
+                  modalLabel={leadTag(
+                    sampledLead(entry.actionDistribution, entry.modalAction, halfWidth),
+                    trials,
+                  )}
+                />
+
+                <div className="prl-stack prl-stack--tight">
+                  <span className="prl-label">Why this model prefers that, by model weight</span>
+                  <p>{entry.reasoning.modelPreference}</p>
                 </div>
-              </header>
 
-              <ActionDistribution
-                entries={entry.actionDistribution}
-                label={`Action mix over ${formatChips(trials)} trials`}
-                modalAction={entry.modalAction}
-              />
+                <div className="prl-stack prl-stack--tight">
+                  <span className="prl-label">The axes driving it</span>
+                  <dl className="prl-legend-contrast__list">
+                    {entry.reasoning.drivingTraits.map((trait) => (
+                      <Fragment key={trait.key}>
+                        <dt className="prl-legend-contrast__label">{trait.label}</dt>
+                        <dd className="prl-legend-contrast__delta">
+                          {formatChips(trait.value, { decimals: 2 })}
+                          <span className="prl-visually-hidden"> of 1</span>
+                        </dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                </div>
 
-              <div className="prl-stack prl-stack--tight">
-                <span className="prl-label">Why this model prefers that</span>
-                <p>{entry.reasoning.modelPreference}</p>
-              </div>
+                <div className="prl-stack prl-stack--tight">
+                  <span className="prl-label">What would change it</span>
+                  <ul className="prl-prose">
+                    {withKeys(entry.reasoning.whatChangedIt, `changed-${entry.profileId}`).map((note) => (
+                      <li key={note.key}>{note.value}</li>
+                    ))}
+                  </ul>
+                </div>
 
-              <div className="prl-stack prl-stack--tight">
-                <span className="prl-label">The axes driving it</span>
-                <dl className="prl-legend-contrast__list">
-                  {entry.reasoning.drivingTraits.map((trait) => (
-                    <Fragment key={trait.key}>
-                      <dt className="prl-legend-contrast__label">{trait.label}</dt>
-                      <dd className="prl-legend-contrast__delta">
-                        {formatChips(trait.value, { decimals: 2 })}
-                        <span className="prl-visually-hidden"> of 1</span>
-                      </dd>
-                    </Fragment>
-                  ))}
-                </dl>
-              </div>
-
-              <div className="prl-stack prl-stack--tight">
-                <span className="prl-label">What would change it</span>
-                <ul className="prl-prose">
-                  {withKeys(entry.reasoning.whatChangedIt, `changed-${entry.profileId}`).map((note) => (
-                    <li key={note.key}>{note.value}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <ProfileDisclaimers disclosure={entry.disclosure} />
-            </article>
-          ))}
+                {/* One grid item, so the column still spans one subgrid row per child. */}
+                <div className="prl-legend-column__framing">
+                  <ProfileDisclaimers
+                    className="prl-legend-disclaimers--full"
+                    disclosure={entry.disclosure}
+                  />
+                  <ProfileDisclaimers
+                    className="prl-legend-disclaimers--pointer"
+                    disclosure={entry.disclosure}
+                    shownAbove={{ text: universalDisclaimer, href: `#${FRAMING_ID}` }}
+                  />
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -425,5 +500,66 @@ function ComparisonBody({
         </Callout>
       )}
     </>
+  );
+}
+
+/** Shown only while the columns wrap, when their bars are a screen or more apart (legends.css). */
+function CompareSummary({
+  entries,
+  halfWidth,
+  trials,
+  universalDisclaimer,
+}: {
+  readonly entries: CompareProfilesResponse['entries'];
+  readonly halfWidth: number;
+  readonly trials: number;
+  readonly universalDisclaimer: string;
+}): ReactElement {
+  return (
+    <div className="prl-legend-summary">
+      <span className="prl-label">
+        {`The styles side by side: share of ${formatChips(trials)} sampled actions`}
+      </span>
+      <ul className="prl-legend-summary__list">
+        {compareSummaryRows(entries).map((row) => {
+          const repeated = repeatedVerbs(row.shares);
+          const keys = withKeys(
+            row.shares.map((share) => share.action),
+            'share',
+          );
+          return (
+            <li className="prl-legend-summary__row prl-legend-dist" key={row.profileId}>
+              <span className="prl-legend-summary__name">
+                <ArchetypeName name={row.name} />
+              </span>
+              <span className="prl-legend-summary__modal">
+                {row.mostLikely === undefined
+                  ? 'No action reported'
+                  : leadSummary(sampledLead(row.shares, row.mostLikely, halfWidth), row.mostLikely, trials)}
+              </span>
+              <ActionShareBar entries={row.shares} />
+              <ul className="prl-legend-summary__shares">
+                {row.shares.map((share, index) => (
+                  <li className="prl-legend-summary__share" key={keys[index]?.key ?? share.action}>
+                    <ActionSwatch action={share.action} repeat={repeated[index] === true} />
+                    {`${share.action} `}
+                    <span className="prl-legend-summary__probability">
+                      {formatProbability(share.probability, { decimals: SHARE_DECIMALS }) ??
+                        NOT_A_PROBABILITY}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="prl-legend-disclaimers" id={FRAMING_ID}>
+        <span className="prl-legend-disclaimers__title prl-label">What these profiles are</span>
+        <ul className="prl-legend-disclaimers__list">
+          <li className="prl-legend-disclaimers__item">{universalDisclaimer}</li>
+        </ul>
+      </div>
+    </div>
   );
 }

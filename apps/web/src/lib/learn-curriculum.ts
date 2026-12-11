@@ -12,6 +12,7 @@
 import type { ContentId, Difficulty, LessonBlock, LessonSummary, Topic } from '@prl/contracts';
 import { TOPIC_LABELS, TOPICS } from '@prl/contracts';
 import type { LearnDataSource } from './learn-data.ts';
+import { LESSON_QUIZ_ID } from './lesson-contents.ts';
 
 export const DIFFICULTY_LABELS: Readonly<Record<Difficulty, string>> = {
   intro: 'Intro',
@@ -332,8 +333,11 @@ function slugify(text: string, fallback: string): string {
 export function lessonOutline(blocks: readonly LessonBlock[]): LessonOutline {
   const headings: OutlineHeading[] = [];
   const idByBlockIndex = new Map<number, string>();
-  // Seeded with the title's id, so a heading that slugs to it is suffixed rather than duplicated.
-  const used = new Map<string, number>([[LESSON_TITLE_ID, 1]]);
+  // Seeded with the title's and the quiz's ids, so a heading that slugs to one is suffixed, not duplicated.
+  const used = new Map<string, number>([
+    [LESSON_TITLE_ID, 1],
+    [LESSON_QUIZ_ID, 1],
+  ]);
 
   blocks.forEach((block, blockIndex) => {
     if (block.kind !== 'heading') return;

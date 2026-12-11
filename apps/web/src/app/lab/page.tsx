@@ -24,7 +24,7 @@ import {
   optionsFor,
 } from '../../lib/lab-filters.ts';
 import { difficultyLabel, streetLabel, topicLabel } from '../../lib/lab-labels.ts';
-import { listFallsBackToBundle } from '../../lib/lab-scenario-titles.ts';
+import { type FallbackCause, fallbackCause, listFallsBackToBundle } from '../../lib/lab-scenario-titles.ts';
 import { readerCallOptions } from '../../lib/server-session.ts';
 import '../../styles/page.css';
 import '../../styles/lab.css';
@@ -35,23 +35,28 @@ const DESCRIPTION =
 
 const ROUTE = '/lab';
 
-/** Arrays (`?topic=a&topic=b`) take the first entry. */
-function readParam(value: string | string[] | undefined): string {
-  if (Array.isArray(value)) return value[0] ?? FILTER_ANY;
-  return value ?? FILTER_ANY;
-}
+type LabQuery = Record<string, string | string[] | undefined>;
 
-function readSelection(query: Record<string, string | string[] | undefined>): LabSelection {
+function readSelection(query: LabQuery, scenarios: readonly ScenarioSummary[]): LabSelection {
+  const read = (facet: keyof LabSelection): string => {
+    const raw = query[facet];
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    return value !== undefined && scenarios.some((scenario) => scenario[facet] === value)
+      ? value
+      : FILTER_ANY;
+  };
   return {
-    topic: readParam(query['topic']),
-    difficulty: readParam(query['difficulty']),
-    street: readParam(query['street']),
+    topic: read('topic'),
+    difficulty: read('difficulty'),
+    street: read('street'),
   };
 }
 
 interface LabData {
   readonly response: ScenarioListResponse;
   readonly fromFixture: boolean;
+  /** Why the bundled list is shown, or null when the live one loaded. */
+  readonly cause: FallbackCause | null;
 }
 
 /**
@@ -64,6 +69,7 @@ const loadScenarios = cache(async (): Promise<LabData> => {
     return {
       response: await apiGet<ScenarioListResponse>(API_PATHS.scenarios(), reader),
       fromFixture: false,
+      cause: null,
     };
   } catch (error) {
     // A 404 or auth failure is rethrown, so a wrong path cannot pass the fixture's few scenarios off
@@ -77,12 +83,13 @@ const loadScenarios = cache(async (): Promise<LabData> => {
         scenarios: bundled.scenarios.map((scenario) => ({ ...scenario, attempted: false })),
       },
       fromFixture: true,
+      cause: fallbackCause(error),
     };
   }
 });
 
 interface LabIndexProps {
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+  readonly searchParams: Promise<LabQuery>;
 }
 
 /**
@@ -92,13 +99,13 @@ interface LabIndexProps {
  * the bare title and lets the page body report the failure.
  */
 export async function generateMetadata({ searchParams }: LabIndexProps): Promise<Metadata> {
-  const selection = readSelection(await searchParams);
-  if (!isFilteredSelection(selection)) return { title: 'Scenario Lab', description: DESCRIPTION };
   const counted = await loadScenarios().then(
     (data) => data.response.scenarios,
     () => null,
   );
   if (counted === null) return { title: 'Scenario Lab', description: DESCRIPTION };
+  const selection = readSelection(await searchParams, counted);
+  if (!isFilteredSelection(selection)) return { title: 'Scenario Lab', description: DESCRIPTION };
   const matching = counted.filter((scenario) => matchesSelection(scenario, selection)).length;
   return {
     title: `Scenario Lab — ${scenarioCountPhrase(matching, counted.length)} scenarios`,
@@ -143,11 +150,11 @@ function ScenarioCard({
               </Chip>
             </li>
           </ul>
-          {/* A glyph and a word, never a tick that means "passed". */}
-          <p className="prl-lab-card__state" data-attempted={scenario.attempted ? 'true' : 'false'}>
-            <span aria-hidden="true">{scenario.attempted ? '◍ ' : '○ '}</span>
-            {scenario.attempted ? 'Attempted' : 'Not attempted'}
-          </p>
+          {scenario.attempted ? (
+            <p className="prl-lab-card__state">
+              <span aria-hidden="true">◍ </span>Attempted
+            </p>
+          ) : null}
         </article>
       </Reveal>
     </li>
@@ -155,10 +162,9 @@ function ScenarioCard({
 }
 
 export default async function LabIndexPage({ searchParams }: LabIndexProps): Promise<ReactElement> {
-  const selection = readSelection(await searchParams);
-
-  const { response, fromFixture } = await loadScenarios();
+  const { response, fromFixture, cause } = await loadScenarios();
   const all = response.scenarios;
+  const selection = readSelection(await searchParams, all);
   const shown = all.filter((scenario) => matchesSelection(scenario, selection));
   const introCount = all.filter((scenario) => scenario.difficulty === 'intro').length;
 
@@ -199,8 +205,11 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
           <span className="prl-label prl-label--accent">Bundled copy</span> The full list could not be loaded,
           so this is the copy that ships with the app. The scenarios and their questions are real, and the
           analysis behind each one was worked out by the same maths — but it is a partial copy rather than the
-          full set, and it does not know which of them you have attempted, so every card reads as unattempted
-          whatever you have actually done.
+          full set, and it does not know which of them you have attempted.
+          {cause === 'busy'
+            ? ' The service asked for a moment before the next request, so the full list can be ' +
+              'reloaded in about a minute.'
+            : null}
         </p>
       ) : null}
 
@@ -211,6 +220,7 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
         selected={selection}
         matching={shown.length}
         totalAvailable={all.length}
+        attempted={fromFixture ? null : shown.filter((scenario) => scenario.attempted).length}
         anyCounts={{
           topic: anyCountFor(all, selection, 'topic'),
           difficulty: anyCountFor(all, selection, 'difficulty'),

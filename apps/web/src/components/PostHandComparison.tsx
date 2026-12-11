@@ -29,7 +29,6 @@ import {
   Metric,
   NOT_A_PROBABILITY,
   Panel,
-  parseCardText,
   UncertaintyNote,
   withKeys,
 } from '@prl/ui';
@@ -49,6 +48,14 @@ const BAND_WORD: Readonly<Record<DecisionQuality['band'], string>> = {
   'slightly-off': 'Slightly off the Coach’s reading',
   'materially-off': 'Materially off the Coach’s reading',
 };
+
+/**
+ * `evGivenUp` is zero or negative, and "given up" already says which way, so a sign would read as a gain.
+ * The same clamp as `comparison.ts`, so the figure matches the shortfall the note prints.
+ */
+function shortfall(evGivenUp: number): number {
+  return Math.max(0, -evGivenUp);
+}
 
 /** The accent means "computed data", not "well done". An off band is information, so never `adverse`. */
 const BAND_TONE: Readonly<Record<DecisionQuality['band'], 'accent' | 'caution'>> = {
@@ -78,15 +85,6 @@ function capitalise(text: string): string {
 function describeTaken(action: { readonly action: string; readonly to: number | null }): string {
   const verb = ACTION_PAST[action.action] ?? action.action;
   return action.to === null ? verb : `${verb} ${formatUnits(action.to)}`;
-}
-
-function boardCards(board: readonly string[]): readonly number[] {
-  const cards: number[] = [];
-  for (const text of board) {
-    const card = parseCardText(text);
-    if (card !== null) cards.push(card);
-  }
-  return cards;
 }
 
 /** `null` for an exact enumeration. A sampled figure with no half-width gets a sentence in `equityMethodNote`. */
@@ -197,8 +195,10 @@ function DecisionMaths({
         </div>
       </details>
       {/* `h4`, not `h5`. A skipped level breaks heading navigation under the decision's `h3`. */}
-      <AssumptionList headingLevel={4} items={report.assumptions} />
-      <UncertaintyNote headingLevel={4} note={report.uncertainty} />
+      <div className="prl-legend-decision__caveats">
+        <AssumptionList headingLevel={4} items={report.assumptions} />
+        <UncertaintyNote headingLevel={4} note={report.uncertainty} />
+      </div>
     </div>
   );
 }
@@ -212,8 +212,10 @@ function ModelReasoningBlock({
 }): ReactElement {
   return (
     <section className="prl-stack">
-      <h4>Why this model preferred that</h4>
-      <p>{reasoning.modelPreference}</p>
+      <div className="prl-stack prl-stack--tight">
+        <h4>Why this model preferred that</h4>
+        <p>{reasoning.modelPreference}</p>
+      </div>
       <div className="prl-legend-maths">
         {reasoning.drivingTraits.map((trait) => (
           <Metric
@@ -316,7 +318,7 @@ function DecisionBlock({ decision }: { readonly decision: ComparedDecision }): R
             label="Expected value given up"
             note="Against the Coach’s reading, priced before the run-out was known. The cards that came next cannot change this figure."
             size="sm"
-            value={quality.evGivenUp}
+            value={shortfall(quality.evGivenUp)}
           />
           <p>{quality.note}</p>
         </section>
@@ -371,6 +373,14 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
   const { disclosure, decisionQuality } = comparison;
   const result = comparison.chipResult;
   const resultWord = result < 0 ? 'A loss of' : result > 0 ? 'A gain of' : 'Flat:';
+  const communityCards = (
+    <CardRow
+      cards={comparison.board}
+      emptyText="No community cards were dealt"
+      label="Community cards"
+      size="md"
+    />
+  );
 
   return (
     <div className={cx('prl-legend-review', className)}>
@@ -387,7 +397,14 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
         </div>
       </div>
 
-      <CardRow cards={boardCards(comparison.board)} label="Community cards" size="md" />
+      {comparison.holeCards == null ? (
+        communityCards
+      ) : (
+        <div className="prl-legend-situation">
+          <CardRow cards={comparison.holeCards} label="Your cards" size="md" />
+          {communityCards}
+        </div>
+      )}
 
       <ProfileDisclaimers disclosure={disclosure} />
 
@@ -433,7 +450,7 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
             label="Expected value given up"
             note={`Against the Coach’s reading at each decision. ${bandScaleNote(bigBlind)}`}
             size="lg"
-            value={decisionQuality.evGivenUp}
+            value={shortfall(decisionQuality.evGivenUp)}
           />
           <p>{decisionQuality.note}</p>
         </Panel>

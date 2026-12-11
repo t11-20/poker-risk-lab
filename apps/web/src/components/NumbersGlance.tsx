@@ -3,15 +3,22 @@
 import { METHOD_CHIP } from '@prl/ui';
 import { type ReactElement, useEffect, useRef } from 'react';
 import { spotGlance, trackGlanceHeight } from '../lib/spot-glance.ts';
+import type { FieldKey } from '../lib/spot-validate.ts';
 import type { ReportState } from '../lib/use-spot-report.ts';
 
 /** One editor per page, so a fixed id for the glance's link to land on. */
 export const NUMBERS_ID = 'spot-numbers';
 
 /** The headline figures, kept in view while the inputs scroll. Not a live region: it changes per key. */
-export function NumbersGlance({ state }: { readonly state: ReportState }): ReactElement {
+export function NumbersGlance({
+  state,
+  waiting,
+}: {
+  readonly state: ReportState;
+  readonly waiting?: FieldKey | undefined;
+}): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
-  const glance = spotGlance(state);
+  const glance = spotGlance(state, waiting);
   useEffect(() => {
     const strip = ref.current;
     return strip == null ? undefined : trackGlanceHeight(strip, document.documentElement);

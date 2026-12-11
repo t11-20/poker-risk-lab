@@ -72,16 +72,18 @@ import { CoachJumpBar } from './CoachJumpBar.tsx';
 import { EquityBar } from './EquityBar.tsx';
 import { Formula } from './Formula.tsx';
 import { Metric } from './Metric.tsx';
+import { PanelHeading, type PanelProps } from './Panel.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 import { StatTile } from './StatTile.tsx';
 import { Tip } from './Tip.tsx';
 import { METHOD_CHIP, UncertaintyNote } from './UncertaintyNote.tsx';
 
-export interface CoachPanelProps {
+export interface CoachPanelProps extends Pick<PanelProps, 'index' | 'eyebrow'> {
   readonly report: CoachReport;
   readonly title?: string;
   readonly className?: string;
   readonly unnestOnPhone?: boolean;
+  readonly readingFirst?: boolean;
 }
 
 const ACTION_WORD: Readonly<Record<ActionCandidate['action'], string>> = {
@@ -621,7 +623,13 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
           size="md"
           tone={evTone(candidate.ev)}
           countUp
-          note={`${formatSignedUnits(candidate.ev, { decimals: 1 })} compared with folding, and ${formatUnits(candidate.cost)} to take it.`}
+          {...(candidate.action === 'fold'
+            ? {}
+            : {
+                note:
+                  `${formatSignedUnits(candidate.ev, { decimals: 1 })} compared with folding, and ` +
+                  `${formatUnits(candidate.cost)} to take it.`,
+              })}
         />
       )}
 
@@ -729,6 +737,11 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
     depth: `${idPrefix}-depth`,
     details: `${idPrefix}-details`,
   };
+  const figures = [
+    { id: ids.equity, label: 'Equity' },
+    { id: ids.price, label: 'Price' },
+  ];
+  const reading = { id: ids.reading, label: 'Reading' };
 
   return (
     <div className={cx('prl-coach', className)} data-unnest-on-phone={unnestOnPhone || undefined}>
@@ -737,7 +750,13 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
         landmark (axe `landmark-unique`). Pages own landmarks.
       */}
       <div className="prl-coach__header">
-        <h2 className="prl-coach__title">{title}</h2>
+        {props.index === undefined && props.eyebrow === undefined ? (
+          <h2 className="prl-coach__title">{title}</h2>
+        ) : (
+          <div className="prl-panel__header">
+            <PanelHeading {...props} title={title} />
+          </div>
+        )}
         {/* The street only: the pot and the price are on the table, the action bar and in The price. */}
         <p className="prl-coach__summary">
           {report.street === 'preflop' ? 'Before the flop' : `On the ${report.street}`}
@@ -746,9 +765,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
 
       <CoachJumpBar
         items={[
-          { id: ids.equity, label: 'Equity' },
-          { id: ids.price, label: 'Price' },
-          { id: ids.reading, label: 'Reading' },
+          ...(props.readingFirst ? [reading, ...figures] : [...figures, reading]),
           { id: ids.depth, label: 'Depth' },
           { id: ids.details, label: 'Details' },
         ]}

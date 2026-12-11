@@ -12,6 +12,9 @@
  * An age declaration cookie is seeded before the first navigation, so a gated deployment can be
  * audited as configured. Landing on `/age-check` anyway is a failure.
  *
+ * Under `--start` a second web app with no API behind it serves /review's sample rows on 3469, the only
+ * populated hand list a gate can reach. Without `--start` it is measured only when `--offline-web` names one.
+ *
  * Use `--journey replay-timeline`, `learn-recording` or `wrapped-select` to run one journey. With
  * `--cdp-port`, the audit opens and closes a tab in a local Chrome already listening on that port.
  */
@@ -24,10 +27,13 @@ import {
   AGE_GATE_MINIMUM_CEILING,
   AGE_GATE_PATH,
 } from '../apps/web/src/lib/age-gate.ts';
+// Imported so a reworded receipt cannot leave the journey waiting for copy the page no longer renders.
+import { LESSON_READ_CONFIRMATION } from '../apps/web/src/lib/lesson-reads.ts';
 import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { settledPaintSource } from './page-settle.mjs';
+import { REVIEW_EMPTY, REVIEW_SAMPLE_ROWS } from './review-states.mjs';
 import { DEAL_CONTROL, MANUAL_CONTROLS, tableControlExpression } from './table-controls.mjs';
 
 const args = process.argv.slice(2);
@@ -41,6 +47,14 @@ const JSON_OUT = flag('--json', null);
 const START = args.includes('--start');
 const WITH_API = args.includes('--with-api');
 const API_ORIGIN = flag('--api', process.env['PRL_API_ORIGIN'] ?? 'http://127.0.0.1:3001');
+const OFFLINE_WEB_GIVEN =
+  args.includes('--offline-web') || process.env['PRL_WEB_OFFLINE_ORIGIN'] !== undefined;
+const OFFLINE_WEB_ORIGIN = flag(
+  '--offline-web',
+  process.env['PRL_WEB_OFFLINE_ORIGIN'] ?? 'http://127.0.0.1:3469',
+);
+// Port 1 needs root to bind, so nothing can answer there.
+const DEAD_API_ORIGIN = 'http://127.0.0.1:1';
 const READY_TIMEOUT_SECONDS = Number(flag('--ready-timeout', '120'));
 // Narrowing is for rechecking routes. The cross-route journeys run only with the full list.
 const ROUTE_LIST = args.includes('--routes') ? flag('--routes', '') : null;
@@ -525,9 +539,29 @@ export async function auditFocusReach(page) {
   return await tabCensus(page);
 }
 
+/** Set once the offline web app answers; `null` leaves its routes reported as not measured. */
+const offlineWeb = { origin: null };
+
 export async function auditRoute(page, route) {
-  section(`${route.title}  ${DIM}${route.path}${RESET}`);
-  await page.goto(`${WEB_ORIGIN}${route.path}`, { settleDelay: 0 });
+  const origin = route.offline === true ? offlineWeb.origin : WEB_ORIGIN;
+  const where = route.offline === true ? `${route.path} on ${OFFLINE_WEB_ORIGIN}` : route.path;
+  section(`${route.title}  ${DIM}${where}${RESET}`);
+  if (origin === null) {
+    const detail = START
+      ? 'the web app with no API behind it did not start, so this route was not measured'
+      : 'not measured: no web app with no API behind it; pass --start, or --offline-web <origin>';
+    if (START) bad(`${route.title}: server`, detail);
+    else warn(`${route.title}: server`, detail);
+    return;
+  }
+  await page.goto(`${origin}${route.path}`, { settleDelay: 0 });
+  if (route.expect !== undefined && (await page.evaluate(route.expect.test)) !== true) {
+    bad(
+      `${route.title}: state`,
+      `the page is not ${route.expect.what}, so this route's coverage was not measured`,
+    );
+    return;
+  }
 
   const reach = await auditFocusReach(page);
   const { stops, cycled } = reach;
@@ -592,7 +626,7 @@ export async function auditRoute(page, route) {
     ok(`${route.title}: the skip link is the first stop`);
     // A clean load, because the walk may have left `#prl-main` on the URL and a link to the current
     // fragment is a no-op in Chrome.
-    await page.goto(`${WEB_ORIGIN}${route.path}`);
+    await page.goto(`${origin}${route.path}`);
     await resetFocus(page);
     await page.press('Tab');
     await page.press('Enter');
@@ -1568,15 +1602,31 @@ async function auditCoachPeekOcclusion(page) {
 
 async function auditReplayTimeline(page) {
   const route = '/review/hand-0042';
-  const marker = '.prl-timeline__marker[aria-current="step"]';
+  const markers = '.prl-timeline__marker';
+  const marker = `${markers}[aria-current="step"]`;
   const active = () =>
     page.evaluate(`(() => {
       const selected = document.querySelector('${marker}');
       const box = selected?.getBoundingClientRect();
+      const rail = document.querySelector('.prl-timeline');
+      const railTop = rail.getBoundingClientRect().top + rail.clientTop;
+      const railBottom = railTop + rail.clientHeight;
+      const headerBottom = document.querySelector('.prl-shell__header').getBoundingClientRect().bottom;
+      const uncovered = box !== undefined && [0.1, 0.5, 0.9].every((fraction) => {
+        const hit = document.elementFromPoint(box.x + box.width * fraction, box.y + box.height / 2);
+        return selected.contains(hit);
+      });
       return {
         selected: selected?.textContent,
+        step: [...rail.querySelectorAll('${markers}')].indexOf(selected) + 1,
         focused: selected !== null && document.activeElement === selected,
-        inView: box !== undefined && box.top >= 0 && box.bottom <= innerHeight,
+        focusName: document.activeElement.matches('button') ? document.activeElement.textContent.trim() : '',
+        inView: box !== undefined && box.top >= headerBottom - 1 && box.bottom <= innerHeight + 1,
+        inRail: box !== undefined && box.top >= railTop - 1 && box.bottom <= railBottom + 1,
+        uncovered,
+        headerBottom: Math.round(headerBottom),
+        railTop: Math.round(railTop),
+        railBottom: Math.round(railBottom),
         scroll: scrollY,
         top: Math.round(box?.top ?? -1),
         bottom: Math.round(box?.bottom ?? -1),
@@ -1588,6 +1638,135 @@ async function auditReplayTimeline(page) {
       selected.scrollIntoView({ block: 'center', behavior: 'instant' });
       selected.focus({ preventScroll: true });
     })()`);
+  const openWide = async (width, height) => {
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await page.goto(`${WEB_ORIGIN}${route}`);
+    await page.evaluate("document.documentElement.style.scrollBehavior = 'auto'");
+  };
+  const focusMarker = () => page.evaluate(`document.querySelector('${marker}').focus()`);
+  const stepPosition = (view) => `step ${view.step} at y=${view.top}–${view.bottom}`;
+
+  const checkTransport = async (width, height) => {
+    await openWide(width, height);
+    const controls = '.prl-replay__transport .prl-replay__step-button';
+    const stops = await page.evaluate(`[...document.querySelectorAll('${markers}')]
+      .map((button, i) => button.matches('[data-viewer="true"], [data-terminal="true"]') ? i + 1 : 0)
+      .filter(Boolean)`);
+    const failures = [];
+    const pressControl = async (name, expectedStep, expectedFocus, scrollTolerance = 0) => {
+      const before = await active();
+      await page.press('Enter');
+      const after = await active();
+      if (
+        before.step === after.step ||
+        after.step !== expectedStep ||
+        !after.inRail ||
+        Math.abs(after.scroll - before.scroll) > scrollTolerance ||
+        !after.focusName.endsWith(expectedFocus)
+      ) {
+        failures.push(
+          `${name} → ${stepPosition(after)} (expected step ${expectedStep}, rail y=${after.railTop}–` +
+            `${after.railBottom}, scrollY ${before.scroll} → ${after.scroll}, focus "${after.focusName}")`,
+        );
+      }
+    };
+    const focusControl = (index) =>
+      page.evaluate(`document.querySelectorAll('${controls}')[${index}].focus()`);
+    const first = stops[0];
+    const last = stops.at(-1);
+    if (stops.length < 3 || (await active()).step !== first) {
+      throw new Error('The sample hand must open at the first of several transport stops');
+    }
+    await focusControl(1);
+    for (const step of stops.slice(1)) {
+      await pressControl('Next decision', step, step === last ? 'Previous decision' : 'Next decision');
+    }
+    await focusControl(0);
+    for (const step of stops.slice(0, -1).reverse()) {
+      await pressControl('Previous decision', step, step === first ? 'Next decision' : 'Previous decision');
+    }
+
+    await focusMarker();
+    for (let step = first; step < last - 3; step += 1) await page.press('ArrowRight');
+    const beforeJump = await active();
+    const nextOwn = stops.find((step) => step > beforeJump.step && step !== last);
+    const jump = 'Next of your decisions';
+    const hasJump = await page.evaluate(`(() => {
+      const button = [...document.querySelectorAll('.prl-replay button')]
+        .find((button) => button.textContent.trim() === '${jump}');
+      button?.focus();
+      document.querySelector('.prl-timeline').scrollTop = 0;
+      return document.activeElement === button;
+    })()`);
+    // Replacing the bot panel rescues focus to the transport and can shift Chrome's scroll anchor by 3px.
+    if (hasJump && nextOwn !== undefined) await pressControl(jump, nextOwn, 'Next decision', 4);
+    else failures.push(`step ${beforeJump.step} has no forward jump to a reader decision`);
+
+    const label = `${route} at ${width}x${height}: the timeline follows Previous, Next and the jump button`;
+    if (failures.length === 0) ok(label);
+    else bad(label, failures.join('; '));
+  };
+
+  const checkScrolledArrows = async (width, height, entry) => {
+    await openWide(width, height);
+    const label = `${route} at ${width}x${height}: arrow focus clears the sticky bars after ${entry}`;
+    if (entry === 'Tab away and back') {
+      await focusMarker();
+      for (let i = 0; i < 6; i += 1) await page.press('ArrowRight');
+      await page.press('Tab');
+      await page.press('Tab', { shift: true });
+    } else {
+      const target = await page.evaluate(`(() => {
+        window.scrollTo(0, 450);
+        const header = document.querySelector('.prl-shell__header').getBoundingClientRect();
+        const rail = document.querySelector('.prl-timeline').getBoundingClientRect();
+        const top = Math.max(header.bottom, rail.top);
+        const bottom = Math.min(innerHeight, rail.bottom);
+        for (const button of document.querySelectorAll('${markers}')) {
+          const box = button.getBoundingClientRect();
+          if (box.top < top || box.bottom > bottom) continue;
+          const x = box.left + box.width / 2;
+          const y = box.top + box.height / 2;
+          if (button.contains(document.elementFromPoint(x, y))) return { x, y };
+        }
+        return null;
+      })()`);
+      if (target === null) {
+        bad(label, 'no visible timeline marker to click after scrolling');
+        return;
+      }
+      const click = { ...target, button: 'left', clickCount: 1 };
+      await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...click });
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...click });
+    }
+    await page.evaluate(settledPaintSource(width));
+    const start = await active();
+    if (!start.focused || !start.inView || !start.uncovered || start.step < 2 || start.scroll <= 0) {
+      bad(
+        label,
+        `the sequence did not reach a visible focused marker in a scrolled window (y=${start.scroll})`,
+      );
+      return;
+    }
+    const obscured = [];
+    for (let step = start.step - 1; step > 0; step -= 1) {
+      await page.press('ArrowUp');
+      const after = await active();
+      if (after.step !== step || !after.focused || !after.inView || !after.inRail || !after.uncovered) {
+        const hit = after.uncovered ? '' : '; marker obscured';
+        obscured.push(
+          `${stepPosition(after)} (expected ${step}, header ends at ${after.headerBottom}${hit})`,
+        );
+      }
+    }
+    if (obscured.length === 0) ok(label, `all ${start.step - 1} steps visible from scrollY ${start.scroll}`);
+    else bad(label, obscured.join('; '));
+  };
 
   try {
     await page.send('Emulation.setDeviceMetricsOverride', {
@@ -1651,6 +1830,58 @@ async function auditReplayTimeline(page) {
     const label = `${route} at 360x640: arrow keys keep all ${count} markers in view`;
     if (count > 1 && clipped.length === 0) ok(label);
     else bad(label, `clipped or unfocused steps: ${clipped.join(', ')}`);
+
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 720],
+      [834, 1112],
+    ]) {
+      await openWide(width, height);
+      const workspace = () =>
+        page.evaluate(`(() => {
+          const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+          const header = rect('.prl-shell__header');
+          const rail = rect('.prl-timeline');
+          const hero = rect('.prl-seat--self');
+          const acting = rect('.prl-seat--to-act');
+          const transport = rect('.prl-replay__transport');
+          const step = rect('${marker}');
+          const visible = (box) => box && box.top >= header.bottom - 1 && box.bottom <= innerHeight + 1;
+          return {
+            fits: visible(hero) && (!acting || visible(acting)) && visible(transport) &&
+              visible(step) && step.top >= rail.top && step.bottom <= rail.bottom,
+            y: scrollY,
+            heroBottom: Math.round(hero?.bottom ?? -1),
+          };
+        })()`);
+      const opening = await workspace();
+      await focusMarker();
+      await page.press('Home');
+      const start = await active();
+      const broken = [];
+      if (!opening.fits) broken.push(`opening seat bottom ${opening.heroBottom}`);
+      for (let i = 0; i < count; i += 1) {
+        const selected = await active();
+        const view = await workspace();
+        if (!view.fits || !selected.focused || view.y !== start.scroll) {
+          broken.push(`step ${i + 1} (seat bottom ${view.heroBottom}, scrollY ${view.y})`);
+        }
+        if (i + 1 < count) {
+          await page.press('ArrowRight');
+          if ((await active()).selected === selected.selected) {
+            throw new Error(`ArrowRight did not advance past step ${i + 1} at ${width}x${height}`);
+          }
+        }
+      }
+      const layout = `${route} at ${width}x${height}: table and timeline in view on all ${count} steps`;
+      if (broken.length === 0) ok(layout);
+      else bad(layout, broken.join(', '));
+      await checkTransport(width, height);
+    }
+    await checkScrolledArrows(1280, 720, 'Tab away and back');
+    await withReducedMotion(page, () => checkScrolledArrows(1024, 768, 'Tab away and back'));
+    await checkScrolledArrows(1440, 900, 'scroll and click');
+    await checkScrolledArrows(834, 1112, 'scroll and click');
   } finally {
     await page.send('Emulation.clearDeviceMetricsOverride');
   }
@@ -1968,7 +2199,11 @@ async function auditLessonReadRecording(page, recorded) {
   await page.press('Enter');
   const note = `document.querySelector(${JSON.stringify(READ_STATUS)})`;
   if (recorded) {
-    await waitForLearnState(page, `${note}?.textContent.includes('Recorded.')`, 'the completion receipt');
+    await waitForLearnState(
+      page,
+      `${note}?.textContent.includes(${JSON.stringify(LESSON_READ_CONFIRMATION)})`,
+      'the completion receipt',
+    );
     await waitForLearnState(page, `document.activeElement === ${note}`, 'focus on the completion status');
     ok('Lesson read: pressing Enter and recording completion moves focus to its status');
   } else {
@@ -2374,6 +2609,11 @@ export async function playManualStepsByKeyboard(activateByLabel, waitFor) {
   else bad('Private table: manual steps', `"${dealt.name}" was activated by keyboard and no hand started`);
 }
 
+/** One predicate for both refusing and starting the offline web app, so the two cannot drift. */
+export function needsOfflineWeb(routes, journey) {
+  return journey === undefined && routes.some((route) => route.offline === true);
+}
+
 /** Paths in `filter` (comma-separated) select routes; null keeps all of them and an empty filter none. */
 export function selectedRoutes(routes, filter) {
   if (filter === null || filter === undefined) return routes;
@@ -2389,7 +2629,7 @@ export function selectedRoutes(routes, filter) {
 
 /**
  * The settle rule waits out every animation, and a decorative turn ring drains for up to 30 s. The
- * journeys run without it, because the live table plays differently under reduced motion.
+ * live-table journey keeps the default motion setting because it plays differently under reduced motion.
  */
 export async function withReducedMotion(page, run) {
   await page.send('Emulation.setEmulatedMedia', {
@@ -2457,13 +2697,26 @@ export const ROUTES = [
     path: '/play?state=complete',
     extra: [checkCardText, checkDisclosures],
   },
-  { title: 'Hand review', path: '/review' },
+  { title: 'Hand review (no session)', path: '/review', expect: REVIEW_EMPTY },
+  { title: 'Hand review (sample hands)', path: '/review', offline: true, expect: REVIEW_SAMPLE_ROWS },
   { title: 'Your record', path: '/record' },
 ];
 
 function portFromOrigin(origin) {
   const port = new URL(origin).port;
   return port === '' ? '3000' : port;
+}
+
+/** The first two flags naming one port. Each started server takes its port on every interface. */
+export function clashingPorts(owned) {
+  const seen = new Map();
+  for (const [flag, origin] of owned) {
+    const port = portFromOrigin(origin);
+    const earlier = seen.get(port);
+    if (earlier !== undefined) return { first: earlier, second: flag, port };
+    seen.set(port, flag);
+  }
+  return null;
 }
 
 export function wrappedSelectVerdict(snapshot, { value, name }) {
@@ -2601,7 +2854,10 @@ async function withPage(run) {
       await page.send('Runtime.enable');
       await page.send('DOM.enable');
       await page.send('Network.enable');
-      for (const cookie of ageDeclarationCookies(WEB_ORIGIN)) await page.send('Network.setCookie', cookie);
+      const origins = offlineWeb.origin === null ? [WEB_ORIGIN] : [WEB_ORIGIN, offlineWeb.origin];
+      for (const origin of origins) {
+        for (const cookie of ageDeclarationCookies(origin)) await page.send('Network.setCookie', cookie);
+      }
       await page.send('Emulation.setDeviceMetricsOverride', {
         ...ROUTE_VIEWPORT,
         deviceScaleFactor: 1,
@@ -2636,6 +2892,32 @@ async function withPage(run) {
     console.log(`${DIM}  ${version.Browser} — ${HEADFUL ? 'headful' : 'headless'}${RESET}`);
     await useTab(await openTab());
   });
+}
+
+async function startOfflineWeb(servers) {
+  if (!START) {
+    if (!OFFLINE_WEB_GIVEN) return;
+    const answer = await fetch(OFFLINE_WEB_ORIGIN, { headers: { accept: 'text/html' } }).catch(() => null);
+    if (answer?.ok === true) offlineWeb.origin = OFFLINE_WEB_ORIGIN;
+    else bad('Web app with no API', `${OFFLINE_WEB_ORIGIN} is not serving`);
+    return;
+  }
+  const offline = new ManagedServer(
+    'web with no API behind it',
+    ['--filter', '@prl/web', 'start'],
+    OFFLINE_WEB_ORIGIN,
+    { NODE_ENV: 'production', PRL_API_ORIGIN: DEAD_API_ORIGIN, PORT: portFromOrigin(OFFLINE_WEB_ORIGIN) },
+    { dim },
+  );
+  servers.push(offline);
+  console.log(`${DIM}  starting a web app with no API behind it on ${OFFLINE_WEB_ORIGIN}...${RESET}`);
+  offline.start();
+  try {
+    await offline.waitUntilReady(READY_TIMEOUT_SECONDS);
+    offlineWeb.origin = OFFLINE_WEB_ORIGIN;
+  } catch (error) {
+    bad('Web app with no API', error instanceof Error ? error.message : String(error));
+  }
 }
 
 // `/play` is gated under both scopes, so one manual-redirect request answers for either.
@@ -2685,12 +2967,35 @@ async function main() {
     if (CDP_PORT !== null && !/^\d{1,5}$/u.test(CDP_PORT)) {
       throw new Error('--cdp-port must name a local Chrome debugging port');
     }
+    // A sweep of nothing is not a pass, and it is refused before any server starts.
+    const routes = selectedRoutes(ROUTES, ROUTE_LIST);
+    if (routes.length === 0) {
+      throw new Error(
+        ROUTE_LIST === null
+          ? 'the route list is empty, so this run would audit no page at all'
+          : `--routes ${ROUTE_LIST} matched nothing in the audit route list`,
+      );
+    }
+    const offlineNeeded = needsOfflineWeb(routes, requestedJourney);
     if (START) {
-      for (const url of WITH_API ? [WEB_ORIGIN, API_ORIGIN] : [WEB_ORIGIN]) {
+      const owned = [
+        ['--web', WEB_ORIGIN],
+        ...(WITH_API ? [['--api', API_ORIGIN]] : []),
+        ...(offlineNeeded ? [['--offline-web', OFFLINE_WEB_ORIGIN]] : []),
+      ];
+      // Each port is free before anything starts, so only this catches two servers sent to one port.
+      const clash = clashingPorts(owned);
+      if (clash !== null) {
+        throw new Error(
+          `${clash.first} and ${clash.second} both name port ${clash.port}, and --start starts a server on ` +
+            'each. Pass a different port for one of them.',
+        );
+      }
+      for (const [, url] of owned) {
         await refuseOccupiedPort(
           url,
           '--start drives a server this run started, so it will not score one it did not. Stop it, pass ' +
-            'another --web/--api, or leave out --start to drive that server on purpose.',
+            'another --web, --api or --offline-web, or leave out --start to drive that server on purpose.',
         );
       }
       if (WITH_API) {
@@ -2767,14 +3072,8 @@ async function main() {
       );
     }
 
-    // A sweep of nothing is not a pass.
-    const routes = selectedRoutes(ROUTES, ROUTE_LIST);
-    if (routes.length === 0) {
-      throw new Error(
-        ROUTE_LIST === null
-          ? 'the route list is empty, so this run would audit no page at all'
-          : `--routes ${ROUTE_LIST} matched nothing in the audit route list`,
-      );
+    if (offlineNeeded) {
+      await startOfflineWeb(servers);
     }
 
     let journeys = 0;

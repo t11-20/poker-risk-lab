@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { it } from 'node:test';
 import { scenarios } from '@prl/content';
@@ -10,8 +10,10 @@ import { type Context, createElement, type ReactElement, type ReactNode } from '
 import { scoreDecisionQuality } from '../../../packages/poker-ai/src/comparison.ts';
 import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 import type { ActionDistributionProps } from '../src/components/ActionDistribution.tsx';
+import type { LegendCardProps } from '../src/components/LegendCard.tsx';
 import type { ScenarioFiltersProps } from '../src/components/ScenarioFilters.tsx';
 import type { SpotEditorProps } from '../src/components/SpotEditor.tsx';
+import { LEGEND_PROFILES_FIXTURE } from '../src/fixtures/legends.ts';
 import { optionsFor } from '../src/lib/lab-filters.ts';
 import { topicLabel } from '../src/lib/lab-labels.ts';
 import type { ReportState } from '../src/lib/use-spot-report.ts';
@@ -35,6 +37,9 @@ const { default: SpotsPage } = await importPage<{ default(): ReactElement }>('..
 const { ActionDistribution } = await importPage<{
   ActionDistribution(props: ActionDistributionProps): ReactElement;
 }>('../src/components/ActionDistribution.tsx');
+const { LegendCard } = await importPage<{ LegendCard(props: LegendCardProps): ReactElement }>(
+  '../src/components/LegendCard.tsx',
+);
 const { AnalysisBody, SpotEditor } = await importPage<{
   AnalysisBody(props: { state: ReportState; waiting: string | null }): ReactNode;
   SpotEditor(props: SpotEditorProps): ReactElement;
@@ -43,20 +48,86 @@ const { SearchParamsContext } = createRequire(import.meta.url)(
   'next/dist/shared/lib/hooks-client-context.shared-runtime',
 ) as { SearchParamsContext: Context<URLSearchParams | null> };
 
+it('shows the learner’s two named cards beside the community cards', () => {
+  const comparison = { ...demoHandComparison(), holeCards: ['Qs', 'Jc'] };
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  const situation = /<div class="prl-legend-situation">([\s\S]*?)<\/div>/u.exec(html)?.[1] ?? '';
+  const cardsByRow = Array.from(
+    situation.matchAll(/<figcaption[^>]*>([^<]+)<\/figcaption>(.*?)<\/figure>/gu),
+    ([, label, row]) => [
+      label,
+      Array.from((row ?? '').matchAll(/aria-label="([^"]+)"/gu), ([, card]) => card),
+    ],
+  );
+  assert.deepEqual(cardsByRow, [
+    ['Your cards', ['queen of spades', 'jack of clubs']],
+    [
+      'Community cards',
+      ['king of diamonds', 'seven of hearts', 'two of hearts', 'ten of spades', 'three of diamonds'],
+    ],
+  ]);
+});
+
+it('still shows the learner’s cards when the hand ended before the flop', () => {
+  const comparison = { ...demoHandComparison(), holeCards: ['As', 'Jd'], board: [] };
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  assert.match(
+    html,
+    /Your cards<\/figcaption>.*?aria-label="ace of spades".*?aria-label="jack of diamonds"/su,
+  );
+  assert.match(html, /Community cards<\/figcaption>.*?No community cards were dealt/su);
+});
+
+it('shows the community cards when the learner’s cards are unavailable', () => {
+  const comparison = { ...demoHandComparison(), holeCards: null };
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  assert.doesNotMatch(html, /Your cards<\/figcaption>/u);
+  assert.doesNotMatch(html, /prl-legend-situation/u);
+  assert.match(html, /Community cards<\/figcaption>.*?aria-label="king of diamonds"/su);
+});
+
+it('keeps the demo review free of an own-cards row its hand-written turn analysis would contradict', () => {
+  assert.equal(demoHandComparison().holeCards, null);
+});
+
 it('shows the pre-run-out value shortfall once, with its benchmark in the note', () => {
-  const html = markup(createElement(PostHandComparison, { comparison: demoHandComparison() }));
-  const metrics = [
-    ...html.matchAll(
-      /<div class="prl-metric[^"]*"[^>]*>\s*<span[^>]*>Expected value given up<\/span>[\s\S]*?<\/div>/gu,
-    ),
-  ];
-  assert.ok(metrics.length > 1, 'both the hand and its decisions have expected value');
-  for (const [body] of metrics) {
-    assert.doesNotMatch(body, /prl-metric__delta/u);
-    assert.match(body, /prl-metric__value[^>]*>-?\d+\.\d<\/span>/u);
-    assert.match(body, /prl-metric__unit[^>]*>units<\/span>/u);
-    assert.match(body, /prl-metric__note[^>]*>Against the Coach’s reading/u);
-  }
+  const comparison = demoHandComparison();
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  const metric = (part: string): string[] =>
+    [
+      ...part.matchAll(
+        /<div class="prl-metric[^"]*"[^>]*>\s*<span[^>]*>Expected value given up<\/span>[\s\S]*?<\/div>/gu,
+      ),
+    ].map(([body]) => {
+      assert.doesNotMatch(body, /prl-metric__delta/u);
+      assert.match(body, /prl-metric__unit[^>]*>units<\/span>/u);
+      assert.match(body, /prl-metric__note[^>]*>Against the Coach’s reading/u);
+      const value = /prl-metric__value[^>]*>(\d+\.\d)<\/span>/u.exec(body)?.[1];
+      assert.ok(value !== undefined, `not an unsigned figure: ${body}`);
+      return value;
+    });
+  // "Given up" carries the direction, so the figure is the unsigned shortfall the prose names.
+  const shortfall = (evGivenUp: number): string => Math.max(0, -evGivenUp).toFixed(1);
+
+  const hand = shortfall(comparison.decisionQuality.evGivenUp);
+  assert.notEqual(hand, '0.0', 'the demo hand gives up no value, so proves nothing');
+  assert.ok(comparison.decisionQuality.note.includes(`gave up ${hand} units against the Coach’s reading`));
+  const panel = /prl-legend-outcome__quality[\s\S]*?<\/section>/u.exec(html)?.[0] ?? '';
+  assert.deepEqual(metric(panel), [hand], 'the Decision quality panel');
+
+  const blocks = html.split('<li class="prl-legend-decision"').slice(1);
+  assert.equal(blocks.length, comparison.decisions.length);
+  const expected = comparison.decisions.map((decision) =>
+    decision.userDecisionQuality === null ? [] : [shortfall(decision.userDecisionQuality.evGivenUp)],
+  );
+  assert.ok(
+    expected.flat().filter((figure) => figure !== '0.0').length > 1,
+    'too few demo decisions give up value to tell them apart',
+  );
+  assert.deepEqual(
+    blocks.map((block) => metric(block)),
+    expected,
+  );
 });
 
 it('renders 0.0 units given up when the AA shove beats the Coach reading against KK', () => {
@@ -119,17 +190,17 @@ it('puts the Legends standfirst on the title line when its eyebrow precedes the 
   assert.equal(links.get('gap'), declarationsOf(legends, '.prl-legend-nav').get('gap'));
 });
 
-it('recovers narrow reading room while keeping the Lab card footer full bleed', () => {
+it('lets wrapped head links abut at the 44px target pitch rather than adding a row gap', () => {
+  assert.equal(declarationsOf(legends, '.prl-legend-nav').get('gap'), '0 var(--prl-space-7)');
+  assert.equal(declarationsOf(lab, '.prl-lab-shortcuts').get('gap'), '0 var(--prl-space-7)');
+});
+
+it('recovers narrow reading room in Lab cards and empty states', () => {
   const narrow = '(width < 20em)';
   const empty = declarationsOf(withMedia(components, narrow), '.prl-empty');
   assert.equal(empty.get('padding-inline'), 'var(--prl-space-3)');
   const card = declarationsOf(withMedia(lab, narrow), '.prl-lab-card');
-  const footer = declarationsOf(withMedia(lab, narrow), '.prl-lab-card__state');
-  const inset = 'var(--prl-lab-card-inset)';
-  assert.equal(card.get('--prl-lab-card-inset'), 'var(--prl-space-3)');
-  assert.match(card.get('padding') ?? '', /var\(--prl-lab-card-inset\)/u);
-  assert.match(footer.get('padding') ?? '', /var\(--prl-lab-card-inset\)/u);
-  assert.ok(footer.get('margin')?.includes(`calc(-1 * ${inset})`));
+  assert.equal(card.get('padding-inline'), 'var(--prl-space-3)');
 });
 
 it('keeps every counted Topic option in the shared vocabulary and alphabetical order', () => {
@@ -232,8 +303,10 @@ it('tells a learner what to fill in below the blank Numbers status', () => {
 });
 
 it('points back to marked fields when Numbers is idle without a waiting message', () => {
-  const html = markup(createElement(AnalysisBody, { state: { kind: 'idle' }, waiting: null }));
-  assert.match(html, /<p class="prl-note">Fix the marked fields and the numbers appear here\.<\/p>/u);
+  const html = markup(
+    createElement(AnalysisBody, { state: { kind: 'idle', previous: null }, waiting: null }),
+  );
+  assert.match(html, /<p class="prl-note">Check the marked fields\.<\/p>/u);
 });
 
 it('uses the same accent and equals glyph for a consistent priced decision', () => {
@@ -257,7 +330,8 @@ it('uses the same accent and equals glyph for a consistent priced decision', () 
 it('groups the scenario intro and assumptions across a wide panel', () => {
   assert.match(stage, /className="prl-stage__assumptions"[^>]*>[\s\S]*?<AssumptionList/u);
   const wide = declarationsOf(withMedia(lab, '(min-width: 80em)'), '.prl-stage__assumptions');
-  assert.equal(wide.get('grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
+  // Weighted toward the list, so the three-line intro does not leave a column of empty space.
+  assert.equal(wide.get('grid-template-columns'), 'minmax(0, 2fr) minmax(0, 3fr)');
 });
 
 it('reuses the native choice size on editor radios, Legends radios and compare checkboxes', () => {
@@ -306,6 +380,47 @@ it('marks each repeated bet and raise on both its bar segment and swatch', () =>
   assert.equal(segment.get('border-inline-end'), '2px solid var(--prl-surface-raised)');
 });
 
+it('draws every distribution fold, check, call, bet, raise, whatever order the style listed', () => {
+  const html = markup(
+    createElement(ActionDistribution, {
+      label: 'Action weights',
+      entries: [
+        { action: 'raise to 520', probability: 0.4 },
+        { action: 'call', probability: 0.25 },
+        { action: 'raise to 900', probability: 0.15 },
+        { action: 'fold', probability: 0.2 },
+      ],
+      modalAction: 'raise to 520',
+    }),
+  );
+  const segments = [...html.matchAll(/class="prl-bar__segment prl-fill" data-series="(\w)"/gu)];
+  assert.deepEqual(
+    segments.map((match) => match[1]),
+    ['f', 'a', 'c', 'c'],
+  );
+  const rows = [...html.matchAll(/prl-legend-dist__action">([^<]+)/gu)].map((match) => match[1]);
+  assert.deepEqual(rows, ['fold', 'call', 'raise to 520', 'raise to 900']);
+  assert.match(html, /raise to 520<span class="prl-legend-dist__most-likely"> — most likely/u);
+  const repeats = [...html.matchAll(/class="prl-bar__segment[^>]*>/gu)].map((match) =>
+    match[0].includes('data-repeat="true"'),
+  );
+  assert.deepEqual(repeats, [false, false, false, true]);
+
+  const every = markup(
+    createElement(ActionDistribution, {
+      label: 'Action weights',
+      entries: ['raise to 520', 'bet 90', 'check', 'call 40', 'fold'].map((action) => ({
+        action,
+        probability: 0.2,
+      })),
+    }),
+  );
+  assert.deepEqual(
+    [...every.matchAll(/prl-legend-dist__action">([^<]+)/gu)].map((match) => match[1]),
+    ['fold', 'check', 'call 40', 'bet 90', 'raise to 520'],
+  );
+});
+
 it('keeps all six series and both repeated-size fill patterns pairwise distinct', () => {
   const selectors = [
     ...Array.from('abcdef', (series) => [components, `[data-series="${series}"]`] as const),
@@ -320,5 +435,74 @@ it('keeps all six series and both repeated-size fill patterns pairwise distinct'
     assert.ok(pattern, `${selector} needs a fill pattern`);
     assert.ok(!patterns.has(pattern), `${selector} has the same fill as ${patterns.get(pattern)}`);
     patterns.set(pattern, selector);
+  }
+});
+
+it('caps the equity bar and price figures at the measure on Legends and Lab stages only', () => {
+  const sheetsIn = (dir: string) =>
+    readdirSync(new URL(dir, import.meta.url))
+      .filter((name) => name.endsWith('.css'))
+      .map((name) => [name, css(`${dir}${name}`)] as const);
+  const sheets = [
+    ...sheetsIn('../src/styles/'),
+    ...sheetsIn('../src/app/'),
+    ...sheetsIn('../../../packages/ui/src/styles/'),
+  ];
+  for (const expected of ['play.css', 'globals.css', 'base.css', 'components.css']) {
+    assert.ok(
+      sheets.some(([name]) => name === expected),
+      `the sweep must include ${expected}`,
+    );
+  }
+  const capped: string[] = [];
+  for (const [name, sheet] of sheets) {
+    for (const [, selector = '', body = ''] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
+      if (!/\.prl-(?:equity-bar|price__figures)(?![\w-])/u.test(selector)) continue;
+      const cap = /(?:^|;)\s*max-(?:inline-size|width)\s*:\s*([^;]+)/u.exec(body)?.[1]?.trim();
+      if (cap !== undefined) capped.push(`${name}: ${selector.replace(/\s+/gu, ' ').trim()} = ${cap}`);
+    }
+  }
+  assert.deepEqual(capped.toSorted(), [
+    'lab.css: .prl-stage :is(.prl-equity-bar, .prl-price__figures) = var(--prl-measure)',
+    'legends.css: .prl-legend-page :is(.prl-equity-bar, .prl-price__figures) = var(--prl-measure)',
+  ]);
+});
+
+it('sets the action legend flush with its bar and keeps it a list for VoiceOver', () => {
+  const list = declarationsOf(legends, '.prl-legend-dist__legend');
+  assert.equal(list.get('padding'), '0');
+  assert.equal(list.get('list-style'), 'none');
+  const html = markup(
+    createElement(ActionDistribution, {
+      label: 'Action weights',
+      entries: [{ action: 'call', probability: 1 }],
+    }),
+  );
+  assert.match(html, /<ul class="prl-legend-dist__legend" role="list">/u);
+});
+
+it('keeps each model-reasoning heading tight to its paragraph', () => {
+  const comparison = demoHandComparison();
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  const headings = html.match(/<h4>Why this model preferred that<\/h4>/gu) ?? [];
+  assert.ok(headings.length > 0, 'the demo review shows no model reasoning');
+  const tight = html.match(
+    /<div class="prl-stack prl-stack--tight"><h4>Why this model preferred that<\/h4><p>[^<]+<\/p><\/div>/gu,
+  );
+  assert.equal(tight?.length, headings.length);
+});
+
+it('points each index radar to the spoke key on the profile page', () => {
+  const profiles = LEGEND_PROFILES_FIXTURE.profiles;
+  assert.ok(profiles.length > 0, 'no profiles to render');
+  for (const profile of profiles) {
+    const html = markup(createElement(LegendCard, { profile, difficulty: 'realistic' }));
+    const figures = html.match(/<figure class="prl-stack prl-stack--tight">[\s\S]*?<\/figure>/gu) ?? [];
+    const radar = figures.filter((figure) => figure.includes('prl-legend-radar'));
+    assert.equal(radar.length, 1, `${profile.id}: one radar figure`);
+    assert.match(
+      radar[0] ?? '',
+      /<figcaption class="prl-note">See Full profile for the spoke key\.<\/figcaption><\/figure>$/u,
+    );
   }
 });

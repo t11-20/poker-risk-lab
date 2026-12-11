@@ -1638,6 +1638,8 @@ const DECISIONS: readonly ComparedDecision[] = [
 export const HAND_COMPARISON_FIXTURE: HandComparison = {
   handId: 'hand_9f4c2ab7',
   handNumber: 12,
+  // Null: the hand-written turn analysis counts five outs, which a visible A♥K♥ would contradict.
+  holeCards: null,
   board: ['Kd', '7h', '2h', 'Ts', '3d'],
   decisions: DECISIONS,
   chipResult: -400,

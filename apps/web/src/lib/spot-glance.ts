@@ -1,10 +1,20 @@
 import type { CoachReport } from '@prl/contracts';
 import { formatHalfWidth } from '@prl/ui/format';
 import { isProbabilityPoints, NOT_A_PROBABILITY, percentFigure } from '@prl/ui/probability';
+import type { FieldKey } from './spot-validate.ts';
 import type { ReportState } from './use-spot-report.ts';
 
+export const CHECK_MARKED_FIELDS = 'Check the marked fields.';
+
+function glanceReason(field: FieldKey | undefined): string {
+  if (field === undefined) return CHECK_MARKED_FIELDS;
+  if (field === 'hole') return 'Check your cards.';
+  if (field === 'board') return 'Check the board.';
+  return 'Check the spot details.';
+}
+
 export function statusText(state: ReportState): string {
-  if (state.kind === 'idle') return 'No numbers yet';
+  if (state.kind === 'idle') return state.previous === null ? 'No numbers yet' : 'Out of date';
   if (state.kind === 'refused') return 'No numbers for this spot';
   if (state.kind === 'working') return 'Updating';
   return 'Up to date';
@@ -51,9 +61,13 @@ function figuresOf(report: CoachReport): SpotGlance['figures'] {
 }
 
 /** While a new answer is worked out, the last one stays up, marked by the state word as out of date. */
-export function spotGlance(state: ReportState): SpotGlance {
+export function spotGlance(state: ReportState, waiting?: FieldKey): SpotGlance {
   const report = state.kind === 'ready' ? state.report : state.kind === 'working' ? state.previous : null;
-  return { figures: report === null ? [] : figuresOf(report), state: statusText(state) };
+  const status = statusText(state);
+  return {
+    figures: report === null ? [] : figuresOf(report),
+    state: state.kind === 'idle' && state.previous !== null ? `${status}. ${glanceReason(waiting)}` : status,
+  };
 }
 
 /** Read by the stylesheet, so the root's scroll padding clears the glance as well as the header. */

@@ -391,6 +391,7 @@ function buildComparedDecision(input: {
 export function buildHandComparison(input: {
   readonly handId: string;
   readonly handNumber: number;
+  readonly holeCards: readonly Card[] | null;
   readonly board: readonly Card[];
   readonly decisions: readonly RecordedDecision[];
   readonly userSeat: number;
@@ -464,6 +465,7 @@ export function buildHandComparison(input: {
   return {
     handId: input.handId,
     handNumber: input.handNumber,
+    holeCards: input.holeCards?.map(cardToString) ?? null,
     board: input.board.map(cardToString),
     decisions: compared,
     chipResult: input.chipResult,

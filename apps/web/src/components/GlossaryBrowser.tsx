@@ -9,13 +9,15 @@
 
 import type { GlossaryEntry } from '@prl/contracts';
 import { TOPICS } from '@prl/contracts';
-import { Button, Chip, pluralise, SelectWithValue } from '@prl/ui';
+import { Button, Chip, FormulaExpression, pluralise, SelectWithValue } from '@prl/ui';
 import { type ReactElement, useMemo, useRef, useState } from 'react';
 import { topicLabel } from '@/lib/learn-curriculum.ts';
 
 export interface GlossaryBrowserProps {
   readonly entries: readonly GlossaryEntry[];
 }
+
+const INDEX_ID = 'glossary-index';
 
 function initialOf(term: string): string {
   const first = term.trim().charAt(0).toUpperCase();
@@ -87,6 +89,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
   }, [entries]);
 
   const trimmedQuery = query.trim();
+  const isSearching = trimmedQuery !== '';
   const { named, mentioned } = useMemo(
     () =>
       searchGlossary(
@@ -95,13 +98,20 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
       ),
     [entries, query, topic],
   );
-  const groups = useMemo(() => groupByLetter(mentioned), [mentioned]);
+  const groups = useMemo(() => (isSearching ? [] : groupByLetter(mentioned)), [isSearching, mentioned]);
   const resultCount = named.length + mentioned.length;
   const resultGroups = groups.map((group) => ({
     id: `glossary-letter-${group.letter}`,
     label: group.letter,
     entries: group.entries,
   }));
+  if (isSearching && mentioned.length > 0) {
+    resultGroups.push({
+      id: 'glossary-mentioned',
+      label: 'Also mentioned in these definitions',
+      entries: [...mentioned].sort((a, b) => a.term.localeCompare(b.term)),
+    });
+  }
   if (named.length > 0) {
     resultGroups.unshift({
       id: 'glossary-matches',
@@ -179,7 +189,12 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
       ) : (
         <>
           {groups.length === 0 ? null : (
-            <nav className="prl-learn-glossary__jump" aria-label="Jump to a letter">
+            <nav
+              className="prl-learn-glossary__jump"
+              aria-label="Jump to a letter"
+              id={INDEX_ID}
+              tabIndex={-1}
+            >
               {groups.map((group) => (
                 <a
                   className="prl-learn-glossary__jump-link"
@@ -194,9 +209,20 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
 
           {resultGroups.map((group) => (
             <section className="prl-learn-glossary__group" key={group.id}>
-              <h2 className="prl-learn-glossary__letter" id={group.id}>
-                {group.label}
-              </h2>
+              <div className="prl-learn-glossary__group-head">
+                <h2 className="prl-learn-glossary__letter" id={group.id}>
+                  {group.label}
+                </h2>
+                {isSearching ? null : (
+                  <a
+                    className="prl-learn-glossary__to-index"
+                    href={`#${INDEX_ID}`}
+                    aria-label="Back to the A–Z index"
+                  >
+                    A–Z
+                  </a>
+                )}
+              </div>
               {/* Not a `<dl>`, because `dt` forbids headings and heading navigation is how readers move. */}
               <div className="prl-learn-glossary__entries">
                 {group.entries.map((entry) => (
@@ -216,7 +242,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
                     </h3>
                     <p className="prl-learn-glossary__definition">{entry.definition}</p>
                     {entry.formula === undefined ? null : (
-                      <code className="prl-learn-glossary__formula">{entry.formula}</code>
+                      <FormulaExpression className="prl-learn-glossary__formula" expression={entry.formula} />
                     )}
                     <p className="prl-learn-glossary__topics">
                       {entry.topics.map((value) => (

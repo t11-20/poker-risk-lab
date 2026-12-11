@@ -4,13 +4,14 @@
  * A term in running prose that opens its definition. A button, because `title` is unreachable by
  * keyboard and touch. A disclosure, not a dialog: the panel follows the trigger in the DOM, so Tab
  * walks through it with no trap. Escape returns focus to the trigger because the focused node is
- * removed. `aria-controls` is set only while the panel exists. The panel spans its paragraph or callout
- * text (`position: relative` in `learn.css`), so it needs no measurement and cannot overflow sideways.
+ * removed. `aria-controls` is set only while the panel exists. The panel is positioned against its
+ * paragraph or callout text and, in a lesson, sized to the sheet's column (`learn.css`), so it needs no
+ * measurement and cannot overflow sideways.
  * Every element is phrasing content, because a `<div>` inside a `<p>` breaks hydration.
  */
 
 import type { GlossaryEntry } from '@prl/contracts';
-import { Chip } from '@prl/ui';
+import { Chip, FormulaExpression } from '@prl/ui';
 import Link from 'next/link';
 import {
   type ReactElement,
@@ -98,7 +99,9 @@ export function GlossaryTerm(props: GlossaryTermProps): ReactElement {
             <strong className="prl-term__name">{entry.term}</strong>
           </span>
           <span className="prl-term__definition">{entry.definition}</span>
-          {entry.formula === undefined ? null : <code className="prl-term__formula">{entry.formula}</code>}
+          {entry.formula === undefined ? null : (
+            <FormulaExpression as="span" className="prl-term__formula" expression={entry.formula} />
+          )}
           <span className="prl-term__topics">
             {entry.topics.map((topic) => (
               <Chip key={topic}>{topicLabel(topic)}</Chip>

@@ -16,7 +16,6 @@ import {
   opensByItself,
   readTourDismissal,
   rememberTourDismissal,
-  TOUR_COMPACT_QUERY,
   TOUR_DISMISSED_KEY,
   TOUR_FIRST_VISIT_PATH,
   TOUR_INSET_PROPERTY,
@@ -82,7 +81,7 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
     for (const how of ['button', 'escape'] as const) {
       const storage = memoryStorage();
       const store = createTourStore();
-      store.dispatch({ type: 'open-first-visit', narrow: false });
+      store.dispatch({ type: 'open-first-visit' });
       closeTour(store, storage, how);
       assert.equal(store.getSnapshot().open, false, `${how} closes it`);
       assert.equal(storage.data.has(TOUR_DISMISSED_KEY), how === 'button', `${how} and the key`);
@@ -92,10 +91,10 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
   });
 
   it('opens at most once in a page load, even when the skip could not be stored', () => {
-    const skipped = run([{ type: 'open-first-visit', narrow: false }, { type: 'close' }]);
+    const skipped = run([{ type: 'open-first-visit' }, { type: 'close' }]);
     assert.equal(skipped.open, false);
     assert.equal(opensByItself('/lab', 'not-dismissed', skipped.settled), false);
-    assert.equal(run([{ type: 'open-first-visit', narrow: false }], skipped).open, false);
+    assert.equal(run([{ type: 'open-first-visit' }], skipped).open, false);
   });
 
   it('does not open by itself over a link to a fragment, which it would push off a phone screen', () => {
@@ -103,14 +102,11 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
   });
 
   it('closes, unanswered, when the reader leaves the Lab without using it', () => {
-    const left = run([
-      { type: 'open-first-visit', narrow: false },
-      { type: 'navigated', pathname: '/play' },
-    ]);
+    const left = run([{ type: 'open-first-visit' }, { type: 'navigated', pathname: '/play' }]);
     assert.equal(left.open, false);
     assert.equal(left.settled, true);
     const used = run([
-      { type: 'open-first-visit', narrow: false },
+      { type: 'open-first-visit' },
       { type: 'show', step: 'pick-scenario', awaiting: null },
       { type: 'navigated', pathname: '/play' },
     ]);
@@ -119,8 +115,8 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
     assert.equal(asked.open, true);
   });
 
-  it('a narrow first visit opens compact with the steps hidden, and showing them reveals them', () => {
-    const opened = run([{ type: 'open-first-visit', narrow: true }]);
+  it('a first visit opens compact with the steps hidden, and showing them reveals them', () => {
+    const opened = run([{ type: 'open-first-visit' }]);
     assert.equal(opened.open, true);
     assert.equal(opened.compact, true);
     assert.equal(opened.stepsExpanded, false);
@@ -132,21 +128,24 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
     assert.equal(hidden.stepsExpanded, false);
   });
 
-  it('a wide first visit, and one opened from "How to use", are not compact', () => {
-    assert.equal(run([{ type: 'open-first-visit', narrow: false }]).compact, false);
+  it('a first visit is compact at every width, and one opened from "How to use" is not', () => {
+    // The full guide covered the first row of scenarios at 834 and 1440, the page it is there to explain.
+    assert.equal(run([{ type: 'open-first-visit' }]).compact, true);
     assert.equal(run([{ type: 'open-from-button' }]).compact, false);
-    const reopened = run([
-      { type: 'open-first-visit', narrow: true },
-      { type: 'close' },
-      { type: 'open-from-button' },
-    ]);
+    const reopened = run([{ type: 'open-first-visit' }, { type: 'close' }, { type: 'open-from-button' }]);
     assert.equal(reopened.compact, false);
     assert.equal(reopened.stepsExpanded, false);
   });
 
+  it('"How to use" during a compact first visit shows the steps without unmounting the toggle', () => {
+    const asked = run([{ type: 'open-first-visit' }, { type: 'open-from-button' }]);
+    assert.equal(asked.compact, true);
+    assert.equal(asked.stepsExpanded, true);
+  });
+
   it('close resets compactness and whether the steps were expanded', () => {
     const closed = run([
-      { type: 'open-first-visit', narrow: true },
+      { type: 'open-first-visit' },
       { type: 'set-steps-expanded', expanded: true },
       { type: 'close' },
     ]);
@@ -157,14 +156,14 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
 
   it('no action changes compactness while the guide stays open', () => {
     const opened = run([
-      { type: 'open-first-visit', narrow: true },
+      { type: 'open-first-visit' },
       { type: 'show', step: 'pick-scenario', awaiting: null },
     ]);
     assert.equal(opened.compact, true);
     const step = 'pick-scenario' as const;
     // One of every action. `close` is the reset, covered above, so it is not a change while open.
     const samples = {
-      'open-first-visit': { type: 'open-first-visit', narrow: false },
+      'open-first-visit': { type: 'open-first-visit' },
       'open-from-button': { type: 'open-from-button' },
       close: { type: 'close' },
       'set-steps-expanded': { type: 'set-steps-expanded', expanded: true },
@@ -183,7 +182,7 @@ describe('it opens by itself on the Lab, at most once a page load', () => {
   });
 
   it('does not take focus when it opens by itself', () => {
-    const opened = run([{ type: 'open-first-visit', narrow: false }]);
+    const opened = run([{ type: 'open-first-visit' }]);
     assert.equal(opened.open, true);
     assert.equal(opened.focusRequest, 0);
     assert.equal(opened.opener, 'first-visit');
@@ -214,11 +213,7 @@ describe('a storage that throws', () => {
 
 describe('skip, reopen and show', () => {
   it('reopens from "How to use" after a skip, takes focus, and offers Close rather than Skip', () => {
-    const reopened = run([
-      { type: 'open-first-visit', narrow: false },
-      { type: 'close' },
-      { type: 'open-from-button' },
-    ]);
+    const reopened = run([{ type: 'open-first-visit' }, { type: 'close' }, { type: 'open-from-button' }]);
     assert.equal(reopened.open, true);
     assert.equal(reopened.opener, 'button');
     assert.equal(reopened.focusRequest, 1);
@@ -255,8 +250,8 @@ describe('skip, reopen and show', () => {
     const unsubscribe = store.subscribe(() => {
       calls += 1;
     });
-    store.dispatch({ type: 'open-first-visit', narrow: false });
-    store.dispatch({ type: 'open-first-visit', narrow: false });
+    store.dispatch({ type: 'open-first-visit' });
+    store.dispatch({ type: 'open-first-visit' });
     unsubscribe();
     store.dispatch({ type: 'close' });
     assert.equal(calls, 1);
@@ -450,9 +445,9 @@ const ruleOf = (css: string, selector: string): string => {
 };
 
 describe('the panel moves nothing and traps nothing (read from the source)', () => {
-  it('starts compact when the first visit is narrow or short', () => {
-    assert.equal(TOUR_COMPACT_QUERY, '(width < 40em), (height < 32em)');
-    assert.match(PANEL, /matchMedia\(TOUR_COMPACT_QUERY\)/u);
+  it('does not size its first-visit form by the window', () => {
+    assert.match(PANEL, /dispatch\(\{ type: 'open-first-visit' \}\)/u);
+    assert.doesNotMatch(PANEL, /matchMedia/u);
   });
 
   it('is fixed to the bottom of the window, out of the flow, so opening it shifts nothing', () => {
@@ -464,12 +459,20 @@ describe('the panel moves nothing and traps nothing (read from the source)', () 
   });
 
   it('is at most half the window, and past that its steps scroll while the title and Skip stay', () => {
-    assert.match(panelRule(CSS), /max-block-size: min\(\s*50dvh,/u);
+    assert.match(panelRule(CSS), /--prl-tour-max-height: 50dvh;/u);
+    assert.match(panelRule(CSS), /max-block-size: min\(\s*var\(--prl-tour-max-height\),/u);
     assert.match(panelRule(CSS), /calc\(100dvh - var\(--prl-sticky-header-h\) - var\(--prl-target-min\) - /u);
     const body = ruleOf(CSS, '.prl-tour__body');
     assert.match(body, /overflow-y: auto;/u);
     assert.match(body, /min-block-size: 0;/u);
     assert.match(PANEL, /<div className="prl-tour__body">\{stepList\}<\/div>/u);
+  });
+
+  it('caps the expanded phone Lab tour at 40svh and deepens its scroll cue', () => {
+    const phone = withMedia(CSS, '(width < 37.5em)');
+    const rule = declarationsOf(phone, ':root:has(.prl-lab-page) .prl-tour:has(.prl-tour__body)');
+    assert.equal(rule.get('--prl-tour-max-height'), '40svh');
+    assert.equal(rule.get('--prl-tour-cue-size'), 'var(--prl-space-10)');
   });
 
   it('keeps its height as room below every scroll target and the page, and gives it back on close', () => {
@@ -552,5 +555,59 @@ describe('the panel’s stacking', () => {
     );
     assert.equal(inFlow.length, 2, 'expected the /play and the short-window rules');
     for (const body of inFlow) assert.match(body, /z-index: auto;/u);
+  });
+});
+
+// Show steps on a row under the title made the first-visit dock 121px tall, over the Lab's filters at 390.
+describe('the first-visit head', () => {
+  it('puts Show steps in the head, between the title and Skip, so the three share a row', () => {
+    const start = PANEL.indexOf('<div className="prl-tour__head">');
+    const head = PANEL.slice(start, PANEL.indexOf('\n      </div>', start));
+    assert.ok(start >= 0 && head.length > 0, 'no head was read');
+    const reveal = head.indexOf('className="prl-tour__reveal"');
+    assert.ok(reveal > head.indexOf('prl-tour__title'), 'Show steps is not in the head after the title');
+    assert.ok(reveal < head.indexOf('prl-tour__close'), 'Show steps does not come before Skip');
+    assert.equal(PANEL.split('className="prl-tour__reveal"').length, 2, 'one Show steps, in one place');
+  });
+
+  // Two flex items, Skip wrapped alone under Show steps from 341 to 361px and kept the dock 121px tall.
+  it('wraps Show steps and Skip as one item, so Skip never takes a line of its own', () => {
+    const start = PANEL.indexOf('<div className="prl-tour__head">');
+    const head = PANEL.slice(start, PANEL.indexOf('\n      </div>', start));
+    const controls = head.indexOf('<div className="prl-tour__controls">');
+    assert.ok(controls > head.indexOf('prl-tour__title'), 'no controls wrapper after the title');
+    const end = head.indexOf('\n        </div>', controls);
+    assert.ok(end > controls, 'the controls wrapper does not close inside the head');
+    for (const control of ['prl-tour__reveal', 'prl-tour__close']) {
+      const at = head.indexOf(control);
+      assert.ok(at > controls && at < end, `${control} is not inside the controls wrapper`);
+    }
+    // The head's own children are the title and the wrapper, nothing else.
+    const outside = head.slice(0, controls) + head.slice(end);
+    assert.deepEqual(
+      [...outside.matchAll(/<([a-z]+) className="([^"]+)"/gu)].map((match) => match[2]),
+      ['prl-tour__head', 'prl-tour__title'],
+    );
+    const wrapper = declarationsOf(withMedia(CSS), '.prl-tour__controls');
+    assert.equal(wrapper.get('display'), 'flex');
+    assert.equal(wrapper.get('margin-inline-start'), 'auto');
+    // Not `none`: at 300% text the pair is wider than a phone's head and has to wrap inside itself.
+    assert.equal(wrapper.get('flex'), '0 1 auto');
+    assert.equal(wrapper.get('flex-wrap'), 'wrap');
+    // End-aligned, a Show steps wider than the head at 300% text on 320px overflowed off its left edge.
+    assert.equal(wrapper.get('justify-content'), undefined);
+  });
+
+  it('lets the title give way to the two controls, and wraps only when it would fall under 9rem', () => {
+    const head = declarationsOf(withMedia(CSS), '.prl-tour__head');
+    assert.equal(head.get('flex-wrap'), 'wrap');
+    const title = declarationsOf(withMedia(CSS), '.prl-tour__title');
+    assert.equal(title.get('flex'), '1 1 9rem');
+    // base.css caps every `p` at the reading measure, which stranded Show steps mid-row at 1440.
+    assert.equal(title.get('max-inline-size'), 'none');
+    for (const control of ['.prl-tour__reveal', '.prl-tour__close']) {
+      assert.equal(declarationsOf(withMedia(CSS), control).get('flex'), 'none', control);
+    }
+    assert.equal(declarationsOf(withMedia(CSS), '.prl-tour__reveal').get('align-self'), undefined);
   });
 });

@@ -121,7 +121,10 @@ describe('/lab/[scenarioId] 404s an API miss, and not a content id that lacks a 
 
   it('renders the not-found body when scenarioPageFor decides not found', () => {
     // Which id and load reach it, and the fixture fallback, are tested in lab-scenario-load.test.ts.
-    assert.match(page, /choice\.body === 'not-found'\) return <NotFoundBody \/>/u);
+    assert.match(
+      page,
+      /choice\.body === 'not-found'\) return <NotFoundBody title="Scenario not found" [^>]*\/>/u,
+    );
   });
 
   it('still names the scenario it could not stage, from the bundled content', () => {
@@ -135,6 +138,6 @@ describe('/lab/[scenarioId] 404s an API miss, and not a content id that lacks a 
 
   it('leaves the second, legitimate 404 in place', () => {
     // A scenario whose seats or cards will not parse cannot be staged, and that IS a 404.
-    assert.match(page, /if \(table === null\) return <NotFoundBody \/>/u);
+    assert.match(page, /if \(table === null\) return <NotFoundBody title="Scenario not found" [^>]*\/>/u);
   });
 });

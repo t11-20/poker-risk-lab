@@ -4,8 +4,8 @@
  * The play screen's stage: the table, the decision controls and the Coach.
  *
  * Design system section 10 says that at 1280px and up the pot, the player's cards, the price and
- * the Coach's equity figure must be visible at once. The ActionBar is the last block in the table column and is
- * never pinned, because a pinned band covers the block above it (`layout-guarantees.test.ts` asserts
+ * the Coach's equity figure must be visible at once. The ActionBar is never pinned, because a pinned
+ * band covers the block above it (`layout-guarantees.test.ts` asserts
  * no sticky, fixed or absolute on `.prl-play__decision`). Below 600px the Coach is a bottom sheet whose
  * handle is a real `<button>`, and focus entering it expands it (WCAG 2.4.11).
  *
@@ -16,7 +16,7 @@
  * because their frames arrive back to back. A refusal is a `role="alert"`, the only assertive one.
  */
 
-import type { CoachReport } from '@prl/contracts';
+import { type CoachReport, potPayout, showdownWinners } from '@prl/contracts';
 import {
   ActionBar,
   Button,
@@ -24,6 +24,7 @@ import {
   CardRow,
   CoachPanel,
   formatChips,
+  formatUnits,
   HandGlance,
   latestAction,
   type NetBySeat,
@@ -49,7 +50,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { coachBodyFor } from '@/lib/coach-body.ts';
+import { coachBodyFor, handleWord } from '@/lib/coach-body.ts';
 import { coachOpenDelta } from '@/lib/follow-the-table.ts';
 // A value import, not a cycle: `use-live-table.ts` imports this file's types with `import type`.
 import { spokenDecision } from '@/lib/use-live-table.ts';
@@ -94,11 +95,13 @@ interface TableStagePropsBase {
   readonly errorMessage?: string;
   /** What the reader can do before there is a hand to show. */
   readonly idleMessage?: string;
+  readonly idleTitle?: string;
   /** Omit for the fixture path. Acting then disables the controls and says nothing was sent. */
   readonly onAct?: (action: TableAction) => void;
   /** Supplying it hands in-flight state to the caller, which alone knows when a frame was acknowledged. */
   readonly submission?: TableSubmission | null;
   readonly coachUnavailableReason?: string;
+  readonly onRetryCoach?: () => void;
   readonly reviewHref?: string | undefined;
   /** Set when the server acted because the clock ran out. See `autoActed` in `lib/use-live-table.ts`. */
   readonly autoActed?: string | null;
@@ -106,12 +109,9 @@ interface TableStagePropsBase {
   readonly decisionRef?: RefObject<HTMLDivElement | null>;
   /** A standing notice for the band, such as out of units. Not announced. */
   readonly decisionNotice?: ReactNode;
-  /**
-   * The connection card's "Deal the next hand", repeated in the band once a hand is complete, because
-   * the card is a screen or more above by then (y -1,174 at 390x844). Omit where there is no such control.
-   */
+  /** Available in the band between hands. Without `onDeal` it is the fixture's, with no table to deal at. */
   readonly dealNext?:
-    | { readonly onDeal: () => void; readonly disabled: boolean }
+    | { readonly onDeal: () => void }
     | { readonly onDeal?: undefined; readonly disabled: true }
     | undefined;
   readonly idleAction?: ReactNode;
@@ -137,21 +137,29 @@ function StageSkeleton(): ReactElement {
 
 function IdleCopy({
   message,
+  title,
   undealt,
 }: {
   readonly message: string | undefined;
+  readonly title?: string | undefined;
   readonly undealt: boolean;
 }): ReactElement {
   return (
     <div className="prl-play__idle-text">
-      <p className="prl-play__idle-title">{undealt ? 'No hand in progress' : 'No table yet'}</p>
+      <p className="prl-play__idle-title">{title ?? (undealt ? 'No hand in progress' : 'No table yet')}</p>
       <p>{message ?? (undealt ? 'No hand is in progress.' : 'Nothing has been dealt yet.')}</p>
     </div>
   );
 }
 
 /** The table before anybody asked for one. An empty state, not a skeleton, since nothing is loading. */
-function IdleTable({ message }: { readonly message: string | undefined }): ReactElement {
+function IdleTable({
+  message,
+  title,
+}: {
+  readonly message: string | undefined;
+  readonly title: string | undefined;
+}): ReactElement {
   return (
     <div className="prl-play__idle">
       <div aria-hidden="true" className="prl-play__idle-table">
@@ -161,7 +169,7 @@ function IdleTable({ message }: { readonly message: string | undefined }): React
           </span>
         ))}
       </div>
-      <IdleCopy message={message} undealt={false} />
+      <IdleCopy message={message} title={title} undealt={false} />
     </div>
   );
 }
@@ -193,27 +201,47 @@ function CoachSkeleton(): ReactElement {
 }
 
 /** Not a skeleton, because nothing is arriving. Offers no number without the state it came from. */
-function CoachUnavailable({ reason }: { readonly reason: string | undefined }): ReactElement {
+function CoachUnavailable({
+  reason,
+  onRetry,
+}: {
+  readonly reason: string | undefined;
+  readonly onRetry: (() => void) | undefined;
+}): ReactElement {
   return (
     <div className="prl-empty">
       <p className="prl-label">No analysis</p>
       <p>{reason ?? 'The Coach appears when it is your turn.'}</p>
+      {onRetry === undefined ? null : (
+        <Button variant="ghost" size="sm" onClick={onRetry}>
+          Refresh the analysis
+        </Button>
+      )}
     </div>
   );
 }
 
 /** What the panel says once the hand is over, in place of any analysis. See `lib/coach-body.ts`. */
-function CoachHandOver({ reviewHref }: { readonly reviewHref: string | undefined }): ReactElement {
+function CoachHandOver({
+  reviewHref,
+  outcome,
+}: {
+  readonly reviewHref: string | undefined;
+  readonly outcome: string | null;
+}): ReactElement {
   return (
     <div className="prl-empty">
       <p className="prl-label">Hand over</p>
+      {outcome === null ? null : <p>{outcome}</p>}
       {reviewHref === undefined ? (
         <p>Nothing left to decide.</p>
       ) : (
-        <p>
-          <Link href={reviewHref}>Review this hand</Link>
-          {' to see how each of your choices did.'}
-        </p>
+        <>
+          <Link className="prl-btn prl-btn--secondary prl-btn--sm prl-play__coach-review" href={reviewHref}>
+            Review this hand
+          </Link>
+          <p className="prl-play__coach-review-note">Find the review below the table.</p>
+        </>
       )}
     </div>
   );
@@ -260,17 +288,25 @@ function StreetLine({
   if (line === null) return null;
   return (
     <p className="prl-play__street">
-      <span className="prl-label">{line.label}</span>
-      {line.earlier > 0 ? (
-        <span className="prl-play__street-earlier">
-          <span aria-hidden="true">{' …'}</span>
-          <span className="prl-visually-hidden">{`, after ${String(line.earlier)} earlier,`}</span>
-        </span>
-      ) : null}
+      <span className="prl-play__street-heading">
+        <span className="prl-label">{line.label}</span>
+        {line.earlier > 0 ? (
+          <span className="prl-play__street-earlier">
+            <span aria-hidden="true">{' …'}</span>
+            <span className="prl-visually-hidden">{`, after ${String(line.earlier)} earlier,`}</span>
+          </span>
+        ) : null}
+      </span>
       {line.actions.map((phrase, index) => (
         // A street's actions are only appended to, so index plus phrase names one action for good.
         <span key={`${String(line.earlier + index)}:${phrase}`}>
-          {index === 0 ? ' ' : <span aria-hidden="true">{' · '}</span>}
+          {index === 0 ? (
+            ' '
+          ) : (
+            <span aria-hidden="true" className="prl-play__street-separator">
+              {' · '}
+            </span>
+          )}
           {index === 0 ? null : <span className="prl-visually-hidden">{'; '}</span>}
           {phrase}
         </span>
@@ -287,10 +323,10 @@ interface TableRegionPropsBase {
   readonly highlightLabel: string | undefined;
   readonly netBySeat: NetBySeat | undefined;
   readonly announcement: string;
-  readonly summary: readonly string[] | undefined;
   readonly errorMessage: string | undefined;
   readonly idleMessage: string | undefined;
-  readonly reviewHref: string | undefined;
+  readonly idleTitle: string | undefined;
+  readonly autoActed: string | null;
 }
 
 type TableRegionProps = TableRegionPropsBase & TableStageStatusShape;
@@ -298,8 +334,7 @@ type TableRegionProps = TableRegionPropsBase & TableStageStatusShape;
 /** The table, or the empty state, the skeleton or the error that stands in for it. Exactly one. */
 function TableRegion(props: TableRegionProps): ReactElement {
   const { view, turn, seatNames, highlightedCards, highlightLabel, netBySeat } = props;
-  const { announcement, summary, errorMessage, idleMessage, reviewHref } = props;
-  const hasSummary = props.status === 'complete' && summary !== undefined && summary.length > 0;
+  const { announcement, errorMessage, idleMessage, idleTitle, autoActed } = props;
 
   return (
     <div className="prl-play__table">
@@ -311,7 +346,7 @@ function TableRegion(props: TableRegionProps): ReactElement {
         {announcement}
       </div>
 
-      {props.status === 'idle' ? <IdleTable message={idleMessage} /> : null}
+      {props.status === 'idle' ? <IdleTable message={idleMessage} title={idleTitle} /> : null}
       {props.status === 'undealt' ? <UndealtIdleTable message={idleMessage} roster={props.roster} /> : null}
       {props.status === 'loading' ? <StageSkeleton /> : null}
 
@@ -342,32 +377,38 @@ function TableRegion(props: TableRegionProps): ReactElement {
         />
       )}
 
-      {hasSummary ? (
-        <Callout tone="note" title="How the hand ended">
-          <ul className="prl-play__summary">
-            {summary.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <p className="prl-play__summary-note">
-            The result of one hand says almost nothing about the decision that produced it. The hand’s review,
-            which prices each decision in it, is where the useful feedback is.
-          </p>
-          {/* Here as well as in the Coach, which is a collapsed sheet on a phone. */}
-          {reviewHref === undefined ? null : (
-            <p className="prl-play__summary-note">
-              <Link href={reviewHref}>Review this hand</Link>
-            </p>
-          )}
+      {/*
+        Not a live region, since the narration said it. It stays until the next deal, above the band, so
+        the reason a hand was folded is read before Deal.
+      */}
+      {autoActed === null ? null : (
+        <Callout tone="warning" title="The clock ran out">
+          {autoActed}
         </Callout>
-      ) : null}
+      )}
     </div>
   );
 }
 
-const NO_VIEW_LINE: Readonly<Record<'error' | 'idle' | 'waiting', string>> = {
+function HandSummary({ summary }: { readonly summary: readonly string[] }): ReactElement {
+  return (
+    <Callout tone="note" title="How the hand ended">
+      <ul className="prl-play__summary">
+        {summary.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p className="prl-play__summary-note">
+        The result of one hand says almost nothing about the decision that produced it. The hand’s review,
+        which prices each decision in it, is where the useful feedback is.
+      </p>
+    </Callout>
+  );
+}
+
+/** No idle line: the lobby says how to start once, above the table. */
+const NO_VIEW_LINE: Readonly<Record<'error' | 'waiting', string>> = {
   error: 'No controls while the table is unreachable.',
-  idle: 'Deal in to play.',
   waiting: 'Waiting for the table.',
 };
 
@@ -376,15 +417,17 @@ interface DecisionBandProps {
   readonly view: PlayerView | null;
   readonly turn: TurnClock | null;
   readonly seatNames: Readonly<Record<number, string>> | undefined;
+  readonly highlightedCards: readonly number[] | undefined;
+  readonly highlightLabel: string | undefined;
   readonly submission: TableSubmission | null;
   readonly turnAnnouncement: string;
   readonly isLive: boolean;
   readonly onAct: (action: TableAction) => void;
-  readonly autoActed: string | null;
   readonly decisionRef: RefObject<HTMLDivElement | null> | undefined;
   readonly notice: ReactNode;
   readonly dealNext: TableStageProps['dealNext'];
   readonly idleAction: ReactNode;
+  readonly reviewHref: string | undefined;
 }
 
 /** Each title names who decided, the server or this browser, so the reader knows to wait or act. */
@@ -430,14 +473,98 @@ function handGlanceFor(
   );
 }
 
+function seatName(
+  view: PlayerView,
+  seat: number,
+  seatNames: DecisionBandProps['seatNames'],
+  selfName = 'You',
+): string {
+  const player = view.seats.find((entry) => entry.seat === seat);
+  return player?.isSelf ? selfName : (player?.displayName ?? seatNames?.[seat] ?? `Seat ${seat + 1}`);
+}
+
+/** "A", "A and B", "A, B and C". */
+function nameList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`;
+}
+
+/**
+ * Who won, for the Coach card, since a short laptop can hold the winning plate under the header. Pot by
+ * pot as the server narrates it: a seat's own unmatched bet going back is not a win.
+ */
+function handOutcome(view: PlayerView | null, seatNames: DecisionBandProps['seatNames']): string | null {
+  if (view === null || view.street !== 'complete' || view.result === null) return null;
+  const { pots, total } = potPayout(view.result);
+  const clause = (pot: (typeof pots)[number], where: string): string => {
+    const names = nameList(
+      pot.seats.map((seat, index) => seatName(view, seat, seatNames, index === 0 ? 'You' : 'you')),
+    );
+    return `${names} ${pot.seats.length === 1 ? 'won' : 'split'} ${where}`;
+  };
+  const [only] = pots;
+  if (pots.length === 1 && only !== undefined) {
+    return `${clause(only, 'the pot')} — ${formatUnits(total)} paid out.`;
+  }
+  return (
+    pots
+      .map((pot) => {
+        const where = pot.potIndex === 0 ? 'the main pot' : `side pot ${pot.potIndex}`;
+        return `${clause(pot, where)} — ${formatUnits(pot.amount)}.`;
+      })
+      .join(' ') || null
+  );
+}
+
+function ShowdownGlance({
+  view,
+  seatNames,
+  highlightedCards,
+  highlightLabel,
+}: Pick<DecisionBandProps, 'seatNames' | 'highlightedCards' | 'highlightLabel'> & {
+  readonly view: PlayerView;
+}): ReactElement {
+  const paidOut = view.result === null ? view.potTotal : potPayout(view.result).total;
+  const winners = new Set(view.result === null ? [] : showdownWinners(view.result));
+  const highlights = {
+    ...(highlightedCards === undefined ? {} : { highlightedCards }),
+    ...(highlightLabel === undefined ? {} : { highlightLabel }),
+  };
+  return (
+    <div className="prl-play__showdown">
+      <p className="prl-play__showdown-pot">
+        <span className="prl-label">Pot paid out</span> <strong>{formatChips(paidOut)}</strong>
+      </p>
+      {view.board.length === 0 ? null : (
+        <CardRow
+          className="prl-play__showdown-board"
+          label="Board"
+          cards={view.board}
+          size="sm"
+          tight
+          {...highlights}
+        />
+      )}
+      {view.result?.showdowns.map(({ seat, holeCards }) => {
+        // The ring's rule in words, because colour alone does not say who won.
+        const name = `${seatName(view, seat, seatNames)}${winners.has(seat) ? ' — won' : ''}`;
+        return <CardRow key={seat} cards={holeCards} label={name} size="sm" tight {...highlights} />;
+      })}
+    </div>
+  );
+}
+
 interface DecisionControlsProps {
   readonly status: TableStageStatus;
   readonly view: PlayerView | null;
   readonly turn: TurnClock | null;
   readonly seatNames: Readonly<Record<number, string>> | undefined;
+  readonly highlightedCards: readonly number[] | undefined;
+  readonly highlightLabel: string | undefined;
   readonly pending: boolean;
   readonly dealOffer: NonNullable<TableStageProps['dealNext']> | undefined;
   readonly idleAction: ReactNode;
+  readonly reviewHref: string | undefined;
   readonly onAct: (action: TableAction) => void;
 }
 
@@ -446,19 +573,33 @@ function DecisionControls({
   view,
   turn,
   seatNames,
+  highlightedCards,
+  highlightLabel,
   pending,
   dealOffer,
   idleAction,
+  reviewHref,
   onAct,
 }: DecisionControlsProps): ReactElement | null {
-  if (status === 'undealt') return null;
+  if (status === 'undealt' || status === 'idle') return null;
   if (view === null) {
-    return (
-      <p className="prl-play__decision-idle">
-        {NO_VIEW_LINE[status === 'error' || status === 'idle' ? status : 'waiting']}
-      </p>
-    );
+    return <p className="prl-play__decision-idle">{NO_VIEW_LINE[status === 'error' ? status : 'waiting']}</p>;
   }
+  const next =
+    dealOffer === undefined ? (
+      idleAction
+    ) : (
+      <Button variant="primary" onClick={dealOffer.onDeal} disabled={dealOffer.onDeal === undefined}>
+        Deal the next hand
+      </Button>
+    );
+  // A button, not the card's link, because the review is where the feedback is and Deal skipped past it.
+  const review =
+    status === 'complete' && reviewHref !== undefined ? (
+      <Link className="prl-btn prl-btn--secondary prl-btn--md prl-play__band-review" href={reviewHref}>
+        Review this hand
+      </Link>
+    ) : null;
   return (
     <ActionBar
       legalActions={view.legalActions}
@@ -467,24 +608,36 @@ function DecisionControls({
       toCall={view.amountToCall}
       committedThisStreet={view.seats.find((seat) => seat.isSelf)?.committedThisStreet ?? 0}
       disabled={pending}
-      context={handGlanceFor(view, turn, seatNames)}
+      context={
+        view.street === 'complete' ? (
+          <ShowdownGlance
+            view={view}
+            seatNames={seatNames}
+            highlightedCards={highlightedCards}
+            highlightLabel={highlightLabel}
+          />
+        ) : (
+          handGlanceFor(view, turn, seatNames)
+        )
+      }
       idleText={status === 'complete' ? 'Hand over.' : 'Waiting for another player to act.'}
-      {...(dealOffer === undefined
-        ? { idleAction }
-        : {
-            idleAction: (
-              <Button variant="primary" onClick={dealOffer.onDeal} disabled={dealOffer.disabled}>
-                Deal the next hand
-              </Button>
-            ),
-          })}
+      idleAction={
+        review === null ? (
+          next
+        ) : (
+          <div className="prl-btn-row">
+            {review}
+            {next}
+          </div>
+        )
+      }
     />
   );
 }
 
-/** The last block in the table column. Never pinned, see the module comment. */
+/** Never pinned, see the module comment. */
 function DecisionBand(props: DecisionBandProps): ReactElement {
-  const { status, view, turn, seatNames, submission, turnAnnouncement, isLive, onAct, autoActed } = props;
+  const { status, view, turn, seatNames, submission, turnAnnouncement, isLive, onAct } = props;
   const { decisionRef, dealNext } = props;
   const pending = submission !== null && SUBMISSION_IN_FLIGHT.has(submission.status);
   const rejected = submission !== null && SUBMISSION_ALERTS.has(submission.status);
@@ -536,18 +689,21 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
       </div>
 
       {/* Before the plate, so from 46rem it spans the grid and the controls stay on row two. */}
-      <StreetLine view={view} seatNames={seatNames} />
+      {status === 'complete' ? null : <StreetLine view={view} seatNames={seatNames} />}
 
-      {view === null ? null : <HeroReadout view={view} />}
+      {view === null || status === 'complete' ? null : <HeroReadout view={view} />}
 
       <DecisionControls
         status={status}
         view={view}
         turn={turn}
         seatNames={seatNames}
+        highlightedCards={props.highlightedCards}
+        highlightLabel={props.highlightLabel}
         pending={pending}
         dealOffer={offeringDeal ? dealNext : undefined}
         idleAction={props.idleAction}
+        reviewHref={props.reviewHref}
         onAct={(action) => {
           focus.claim();
           onAct(action);
@@ -555,13 +711,6 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
       />
 
       {props.notice}
-
-      {/* Not a live region, since the narration said it. It stays until the next deal. */}
-      {autoActed === null ? null : (
-        <Callout tone="warning" title="The clock ran out">
-          {autoActed}
-        </Callout>
-      )}
 
       {/*
         One wrapper gives the focus rescue a single target. `role="status"` with a label, because
@@ -606,10 +755,19 @@ interface CoachSheetProps {
   readonly report: CoachReport | null;
   readonly status: TableStageStatus;
   readonly coachUnavailableReason: string | undefined;
+  readonly onRetryCoach: (() => void) | undefined;
   readonly reviewHref: string | undefined;
+  readonly outcome: string | null;
 }
 
-function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: CoachSheetProps): ReactElement {
+function CoachSheet({
+  report,
+  status,
+  coachUnavailableReason,
+  onRetryCoach,
+  reviewHref,
+  outcome,
+}: CoachSheetProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [dragPx, setDragPx] = useState<number | null>(null);
   const dragStart = useRef<number | null>(null);
@@ -617,6 +775,26 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
   const handleRef = useRef<HTMLButtonElement | null>(null);
   const handleRowRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const focus = useFocusRescue();
+  const [presses, setPresses] = useState(0);
+  const handledPresses = useRef(0);
+  const retry =
+    onRetryCoach === undefined
+      ? undefined
+      : (): void => {
+          if (bodyRef.current?.contains(document.activeElement)) focus.claim();
+          setPresses((count) => count + 1);
+          onRetryCoach();
+        };
+
+  // The pressed button leaves with the failure. Once per press, so a later unmount moves nothing.
+  const retryShown = onRetryCoach !== undefined;
+  useEffect(() => {
+    if (presses === handledPresses.current) return;
+    handledPresses.current = presses;
+    if (!retryShown) focus.rescue(bodyRef.current);
+  }, [presses, retryShown, focus]);
 
   useEffect(() => {
     const sheet = sheetRef.current;
@@ -737,23 +915,25 @@ function CoachSheet({ report, status, coachUnavailableReason, reviewHref }: Coac
           onPointerCancel={endDrag}
         >
           <span className="prl-play__handle-grip" aria-hidden="true" />
-          <span className="prl-play__handle-word">{open ? 'Hide the analysis' : 'Show the analysis'}</span>
+          <span className="prl-play__handle-word">{handleWord(body, open)}</span>
         </button>
       </div>
-      <p className="prl-play__handle-note">
-        Every figure in the panel rests on stated assumptions. They are at the bottom of it, and they are
-        never hidden.
-      </p>
+      {body === 'report' ? (
+        <p className="prl-play__handle-note">
+          Every figure in the panel rests on stated assumptions. They are at the bottom of it, and they are
+          never hidden.
+        </p>
+      ) : null}
 
-      <div className="prl-play__coach-body">
+      <div className="prl-play__coach-body" ref={bodyRef} tabIndex={-1} onBlurCapture={focus.onBlurCapture}>
         {body === 'hand-over' ? (
-          <CoachHandOver reviewHref={reviewHref} />
+          <CoachHandOver reviewHref={reviewHref} outcome={outcome} />
         ) : body === 'report' && report !== null ? (
-          <CoachPanel report={report} />
+          <CoachPanel report={report} readingFirst />
         ) : body === 'skeleton' ? (
           <CoachSkeleton />
         ) : (
-          <CoachUnavailable reason={coachUnavailableReason} />
+          <CoachUnavailable reason={coachUnavailableReason} onRetry={retry} />
         )}
       </div>
     </div>
@@ -819,10 +999,10 @@ export function TableStage(props: TableStageProps): ReactElement {
           highlightLabel={highlightLabel}
           netBySeat={props.netBySeat}
           announcement={spoken}
-          summary={summary}
           errorMessage={errorMessage}
           idleMessage={idleMessage}
-          reviewHref={props.reviewHref}
+          idleTitle={props.idleTitle}
+          autoActed={props.autoActed ?? null}
         />
         <DecisionBand
           status={status}
@@ -832,20 +1012,27 @@ export function TableStage(props: TableStageProps): ReactElement {
           turnAnnouncement={turnAnnouncement}
           isLive={isLive}
           onAct={act}
-          autoActed={props.autoActed ?? null}
           decisionRef={props.decisionRef}
           seatNames={seatNames}
+          highlightedCards={highlightedCards}
+          highlightLabel={highlightLabel}
           notice={props.decisionNotice}
           dealNext={props.dealNext}
           idleAction={props.idleAction}
+          reviewHref={props.reviewHref}
         />
+        {status === 'complete' && summary !== undefined && summary.length > 0 ? (
+          <HandSummary summary={summary} />
+        ) : null}
       </div>
 
       <CoachSheet
         report={report}
         status={status}
         coachUnavailableReason={props.coachUnavailableReason}
+        onRetryCoach={props.onRetryCoach}
         reviewHref={props.reviewHref}
+        outcome={handOutcome(view, seatNames)}
       />
     </div>
   );

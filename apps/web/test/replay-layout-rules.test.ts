@@ -54,7 +54,22 @@ describe('the analysis under the replay', () => {
 
   it('lets a short section keep its own height (REGRESSION)', () => {
     // "Outs" held two lines and stretched to 400px beside "Stack context".
-    assert.equal(value(css, '.prl-replay .prl-coach__grid', 'align-items'), 'start');
+    assert.equal(value(components, '.prl-coach__grid', 'align-items'), 'start');
+  });
+
+  it('sizes the replay Coach title like its panels', () => {
+    assert.equal(value(css, '.prl-replay .prl-coach__title', 'font-size'), 'var(--prl-type-heading)');
+  });
+
+  it('gives the replay Coach two columns at the wide layout', () => {
+    const wide = atRuleBodies(css, '@media (min-width: 64em)');
+    assert.equal(value(wide, '.prl-replay .prl-coach', 'grid-template-columns'), 'repeat(2, minmax(0, 1fr))');
+    assert.equal(value(wide, '.prl-replay .prl-coach > *', 'grid-column'), '1 / -1');
+    // The rule that puts the two boxes side by side; without it every child spans both columns.
+    assert.match(
+      wide,
+      /\.prl-replay \.prl-coach > :is\(\.prl-assumptions, \.prl-uncertainty\) \{\s*grid-column: auto;/u,
+    );
   });
 });
 
@@ -86,6 +101,28 @@ describe('the replay table on a phone', () => {
 });
 
 describe('the decision timeline', () => {
+  it('aligns the markers to a shared column on narrow screens', () => {
+    const phone = atRuleBodies(css, '@media (width < 37.5em)');
+    assert.equal(value(phone, '.prl-timeline__markers', 'display'), 'grid');
+    for (const selector of ['.prl-timeline__street', '.prl-timeline__markers', '.prl-timeline__marker']) {
+      assert.equal(value(phone, selector, 'inline-size'), '100%', selector);
+    }
+  });
+
+  it("keeps a wrapped marker's two lines off its borders (REGRESSION)", () => {
+    // At 834 a wrapped "Disciplined Specialist / FOLD" was 50px tall with each line 1px from a border.
+    const marker = '.prl-timeline__marker';
+    assert.equal(value(css, marker, 'padding-block'), 'var(--prl-space-3)');
+    assert.equal(value(css, marker, 'gap'), '0 var(--prl-space-3)', 'a row gap pushes the lines apart');
+    assert.equal(value(css, marker, 'align-content'), 'center');
+  });
+
+  it('keeps the current marker level with its neighbours', () => {
+    const current = '.prl-timeline__marker[aria-current="step"]';
+    assert.ok(value(css, current, 'background-color'), 'the current step still needs a visible fill');
+    assert.equal(value(css, current, 'transform'), undefined);
+  });
+
   it('draws no rule across the marker list, which wraps (REGRESSION)', () => {
     // One `::before` at 50% of a wrapped list ran under the first preflop row at 1440 and beside
     // "You RAISE 500" at 390.

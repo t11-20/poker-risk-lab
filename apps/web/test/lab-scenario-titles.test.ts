@@ -23,6 +23,7 @@ describe('a scenario page is titled after its scenario', () => {
       const page = await scenarioPageFor(scenario.id, () => ({
         state: 'unavailable',
         detail: 'down',
+        cause: 'unreachable',
       }));
       named += 1;
       const titled =
@@ -50,6 +51,12 @@ describe('a scenario page is titled after its scenario', () => {
     assert.deepEqual(page.metadata, { title: 'Scenario not found' });
     assert.equal(Object.hasOwn(page.metadata, 'description'), false);
     assert.equal(bundledScenarioTitle('no-such-scenario'), null);
+  });
+
+  it('heads a missing scenario as the tab does, not as a missing page', () => {
+    const page = readFileSync(PAGE, 'utf8');
+    assert.equal(page.match(/<NotFoundBody title="Scenario not found" [^>]*\/>/gu)?.length, 2);
+    assert.doesNotMatch(page, /<NotFoundBody \/>/u);
   });
 
   it('is what the page decides with, not the six-fixture list', () => {

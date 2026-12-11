@@ -823,14 +823,25 @@ const PAINT_WALKER = String.raw`
     return parts.join('>');
   };
 
+  const isDisabledElement = (node) =>
+    node.matches(':disabled') || node.getAttribute('aria-disabled') === 'true';
   const isDisabled = (el) => {
     let node = el;
     while (node !== null) {
-      if (node.matches !== undefined && node.matches(':disabled')) return true;
-      if (node.getAttribute !== undefined && node.getAttribute('aria-disabled') === 'true') return true;
+      if (isDisabledElement(node)) return true;
       node = node.parentElement;
     }
     return false;
+  };
+
+  const isDisabledControl = (el) => {
+    const control = el.closest(
+      'a[href], button, input, select, textarea, option, [role~="button"], [role~="link"], ' +
+        '[role~="checkbox"], [role~="radio"], [role~="switch"], [role~="slider"], [role~="spinbutton"], ' +
+        '[role~="combobox"], [role~="listbox"], [role~="menuitem"], [role~="menuitemcheckbox"], ' +
+        '[role~="menuitemradio"], [role~="option"], [role~="tab"], [role~="textbox"], [role~="treeitem"]',
+    );
+    return control !== null && isDisabledElement(control);
   };
 
   const HIDES_TEXT = HIDES_TEXT_ARGUMENT;
@@ -1221,6 +1232,7 @@ const PAINT_WALKER = String.raw`
               .map((p) => ({ x: p.x, y: p.y })),
             ink: row.ink,
             solidInk: row.solidInk,
+            exempt: isDisabledControl(el),
             shadow: nearShadow(best.x, best.y),
             text: row.text,
           });
@@ -1551,8 +1563,8 @@ export async function measurePage(page, url, label, theme, failures, tally) {
           `Chrome painted ${toHex(painted)} (${delta}/255)  ${probe.sel}`,
       );
     }
-    // The painted pixel is the reader's real background, so it is asserted in its own right.
-    if (probe.solidInk) {
+    // Real pixels are the only ratio check for text excluded by an ancestor's disabled state.
+    if (probe.solidInk && !probe.exempt) {
       const ratio = contrastRatio(composite(probe.ink, painted), painted);
       if (ratio < AA_TEXT) {
         fail(
@@ -1699,7 +1711,7 @@ Passes 1 and 2 read the stylesheets and need nothing. PASS 3 needs the web app B
 function parsePaintedOptions(argv) {
   const options = {
     // 3462 is free. 3000/3001 app and API, 3456/3465/3467 test:ax, 3457 test:csp, 3458/3459 age gate,
-    // 3463 test:layout (3466/3468 its gated age check), 3464 test:keyboard.
+    // 3463 test:layout (3466/3468 its gated age check), 3464/3469 test:keyboard.
     baseUrl: process.env.PRL_CONTRAST_ORIGIN ?? 'http://127.0.0.1:3462',
     start: true,
     headful: false,

@@ -169,6 +169,11 @@
   gap: var(--prl-space-1) var(--prl-space-4);
 }
 
+.prl-play__connection--live .prl-play__connection-hint {
+  color: var(--prl-text);
+  font-weight: var(--prl-weight-medium);
+}
+
 /* The closed invite disclosure shares the button row; opened, it takes a row of its own. */
 @media (min-width: 56.25em) {
   .prl-play__connection--live .prl-play__connection-lines {
@@ -269,7 +274,7 @@
   block-size: var(--prl-space-11);
   border: 1px dashed var(--prl-line-strong);
   border-radius: 50%;
-  background-color: var(--prl-surface-page);
+  background-color: var(--prl-surface-inset);
   color: var(--prl-text);
   font-size: var(--prl-type-body-sm);
   font-weight: var(--prl-weight-semibold);
@@ -395,7 +400,8 @@
   min-width: 0;
 }
 
-.prl-play__table > .prl-callout {
+.prl-play__table > .prl-callout,
+.prl-play__main > .prl-callout {
   max-width: none;
   border-radius: var(--prl-radius-3);
 }
@@ -446,13 +452,13 @@
   font-variant-numeric: var(--prl-numeric);
 }
 
-.prl-play__street > .prl-label {
+.prl-play__street-heading > .prl-label {
   margin-inline-end: var(--prl-space-2);
 }
 
 /**
- * Hidden below 900px, where the stacked table already shows the viewer's plate above the band. There
- * the cards and board ride in `.prl-hand-glance` inside the bar instead.
+ * Shown only from 900px beside the controls (46rem of column, section 8.1). Elsewhere the stacked table
+ * shows the viewer's plate above the band, or the cards and board ride in `.prl-hand-glance` instead.
  */
 .prl-play__hud {
   display: none;
@@ -461,11 +467,33 @@
 }
 
 /**
- * `HandGlance` shows where the row sticks (a column under 46rem, section 3.1) and the HUD is hidden
- * (below 900px). So the band never draws the reader's cards twice, and that is decided before paint.
+ * `HandGlance` shows where the row sticks (a column under 46rem, section 3.1), where the HUD is hidden.
+ * So the band never draws the reader's cards twice, and that is decided before paint.
  */
 .prl-play .prl-hand-glance {
   display: none;
+}
+
+.prl-play__showdown {
+  display: none;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--prl-space-3) var(--prl-space-5);
+  min-inline-size: 0;
+}
+
+.prl-play__showdown > .prl-card-row {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.prl-play__showdown-pot {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.prl-play__showdown-board {
+  flex-basis: 100%;
 }
 
 .prl-play__hud-stats {
@@ -499,6 +527,24 @@
     display: flex;
   }
 
+  .prl-play__showdown {
+    display: flex;
+  }
+
+  .prl-play__showdown > .prl-card-row {
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    /* A highlighted card lifts by `--prl-space-3`, so a bare gap let it cross the label's descenders. */
+    gap: calc(var(--prl-space-3) + var(--prl-space-1));
+  }
+
+  /* Two classes, to outrank section 8. Stacked over the bar, the plate pushed the pot and board off at
+     1024x768, where the glance keeps the same cards beside the pot. */
+  .prl-play .prl-play__hud {
+    display: none;
+  }
+
   /* The 8rem basis wrapped Raise onto a second row, so the sticky row was 169px of an 844px phone. On
      the label's width the three share a row when their words fit, and wrap whole when they do not. */
   .prl-play .prl-action-btn {
@@ -508,6 +554,20 @@
 
   .prl-play .prl-action-btn__label {
     font-size: var(--prl-type-body-lg);
+  }
+
+  /* The glance beside the clock says the latest action, and this line said it again above (390x844).
+     Off the screen rather than out of the tree, because the glance's copy is `aria-hidden`. */
+  .prl-play__decision:has(.prl-hand-glance__latest) > .prl-play__street {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
   }
 }
 
@@ -579,14 +639,52 @@
   z-index: var(--prl-z-sticky);
 }
 
-/**
- * With nothing to price the closed sheet can only open "No analysis", and at 360x780 it rested over
- * "Deal me in". Scroll padding cannot clear a control already in the first viewport, so the sheet goes.
- */
+.prl-play__coach .prl-play__coach-review {
+  display: none;
+}
+
 @media (width < 37.5em) {
+  .prl-play__coach .prl-play__coach-review {
+    display: inline-flex;
+  }
+
+  .prl-play__coach-review-note {
+    display: none;
+  }
+}
+
+@media (width < 37.5em) and (scripting: enabled) {
+  .prl-play__coach[data-open="false"] .prl-play__coach-review {
+    visibility: hidden;
+  }
+
+  /* A short open sheet can leave the band's duplicate in view; keep the band's height when it opens. */
+  .prl-play__stage:has(> .prl-play__coach[data-open="true"]) .prl-play__band-review {
+    visibility: hidden;
+  }
+}
+
+/**
+ * With nothing to price the Coach can only say "No analysis": as a sheet it rested over "Deal me in" at
+ * 360x780, and stacked under the table at 834 it was a 768px card saying nothing. Only the rail keeps it.
+ */
+@media (width < 56.25em) {
   .prl-play__stage:is([data-state="idle"], [data-state="undealt"], [data-state="error"])
     .prl-play__coach:has(> .prl-play__coach-body > .prl-empty) {
     display: none;
+  }
+}
+
+@media (width < 37.5em) {
+  /* With the sheet gone there is no peek to keep clear of, and its room left a 104px blank band. Child
+     combinators, because a `:has()` nested in `:has()` is invalid and drops the rule. */
+  .prl-play:has(
+    .prl-play__stage:is([data-state="idle"], [data-state="undealt"], [data-state="error"])
+      > .prl-play__coach
+      > .prl-play__coach-body
+      > .prl-empty
+  ) {
+    padding-block-end: var(--prl-space-8);
   }
 }
 
@@ -778,6 +876,7 @@
 
   .prl-play__coach {
     position: static;
+    z-index: auto;
     max-block-size: none;
     padding-inline: 0;
     padding-block-end: 0;
@@ -799,8 +898,14 @@
   }
 }
 
+@media (37.5em <= width < 56.25em) {
+  [data-state="complete"] .prl-play__coach:has(> .prl-play__coach-body > .prl-empty) {
+    display: none;
+  }
+}
+
 /* 8. 900px, THE RAIL
-   The Coach is a 22rem sticky rail whose first block is the equity figure. Its `<summary>` elements
+   The Coach is a 22rem sticky rail whose first block is the reading. Its `<summary>` elements
    make it keyboard-scrollable without a `tabindex`. The table's own container query, not this viewport
    query, decides its shape. */
 
@@ -881,11 +986,6 @@
   .prl-play__hud {
     display: flex;
   }
-
-  /* After section 3.1, so this wins from 900 to 1279px, where the block above carries the cards. */
-  .prl-play .prl-hand-glance {
-    display: none;
-  }
 }
 
 /* 8.1  46rem OF COLUMN, YOUR PLATE MOVES BESIDE THE CONTROLS
@@ -900,6 +1000,8 @@
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: var(--prl-space-0);
     align-items: start;
+    /* The field's own padding already parts the band from the table. */
+    padding-block-start: var(--prl-space-0);
   }
 
   .prl-play__hud {
@@ -927,9 +1029,77 @@
     grid-column: 1 / -1;
   }
 
+  .prl-play__decision > .prl-callout {
+    max-width: none;
+  }
+
+  .prl-play__decision .prl-action-bar__idle-action {
+    margin-inline-start: auto;
+  }
+
   /* The street line spans the band too, for the same reason. */
   .prl-play__decision > .prl-play__street {
     grid-column: 1 / -1;
+  }
+
+  /* The felt's pot chip is in view above the band from here, and this row cost 50px of table. Under
+     800px tall the follow gives up the felt's pot (it needed 778px at 1280 wide), so the row stays. */
+  @media (min-height: 50em) {
+    .prl-play .prl-action-bar__price {
+      display: none;
+    }
+  }
+
+  /* The hand-end follow can leave the top seats under the header while the board is still in view. */
+  @media (height < 50em) {
+    .prl-play__showdown:has(> .prl-card-row:not(.prl-play__showdown-board)) {
+      display: flex;
+    }
+
+    .prl-play__showdown-pot,
+    .prl-play__showdown-board {
+      display: none;
+    }
+  }
+
+  /* Where the plate is drawn, the street line heads its column, not a row of the band, which gave
+     1440x900 back the top seat. `contain` keeps the line from widening the plate's column. */
+  @media (min-width: 56.25em) {
+    /* `1fr`, so a bar taller than the column grows the plate's row, not the gap under the line. */
+    .prl-play__decision:has(> .prl-play__hud):has(> .prl-play__street) {
+      grid-template-rows: auto 1fr;
+    }
+
+    .prl-play__decision:has(> .prl-play__hud) > .prl-play__street {
+      display: grid;
+      grid-column: 1;
+      grid-row: 1;
+      gap: var(--prl-space-1);
+      margin-inline-end: var(--prl-space-8);
+      contain: inline-size;
+    }
+
+    .prl-play__decision:has(> .prl-play__hud) .prl-play__street-separator {
+      display: none;
+    }
+
+    .prl-play__decision:has(> .prl-play__hud):has(> .prl-play__street) > .prl-play__hud {
+      grid-area: 2 / 1;
+    }
+
+    .prl-play__decision:has(> .prl-play__hud):has(> .prl-play__street) > .prl-action-bar {
+      grid-row: 1 / span 2;
+    }
+  }
+}
+
+/* In a window under 960px tall the table and the band did not fit together (1046px of 823 at 1440x900).
+   A side seat's disc then sits 17px under the plate above and 13px over its own, as every seat draws it. */
+@media (max-height: 60em) {
+  @container prl-table (min-width: 42rem) {
+    .prl-play .prl-table__field {
+      row-gap: var(--prl-space-6);
+    }
   }
 }
 
@@ -949,9 +1119,9 @@
 }
 
 /* 12. THE MATERIAL OF THE TABLE
-   Surfaces, edges and heights for the shared `@prl/ui` components, scoped as `.prl-play <selector>`
-   so they apply to this screen only and win by one class without `!important`. Flat like the rest of
-   the app: no blur, shadow, gold, metallic gradient or glow. */
+   Play-only surfaces for the shared `@prl/ui` components, scoped as `.prl-play <selector>` so they win
+   by one class without `!important`; the buttons, sizer and knob are the components' own, shared with
+   the Lab. Flat like the rest of the app: no blur, shadow, gold, metallic gradient or glow. */
 
 /* 12.1 to 12.4  THE FELT, THE POT, THE SEATS AND THE CARDS are the shared components' own
    (components.css, PokerTable and Seat), flat and the same on every screen. */
@@ -976,89 +1146,15 @@
   font-variant-numeric: var(--prl-numeric);
 }
 
-/** The border stays `--prl-line-strong`, because a component boundary needs 3:1 (WCAG 1.4.11). */
-.prl-play .prl-action-btn {
-  min-height: calc(var(--prl-space-12) + var(--prl-space-4));
-  border-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-inset);
-  transition:
-    background-color var(--prl-dur-fast) var(--prl-ease-material),
-    border-color var(--prl-dur-fast) var(--prl-ease-material),
-    transform var(--prl-dur-fast) var(--prl-ease-material);
-}
-
-.prl-play .prl-action-btn:hover:not(:disabled) {
-  background-color: var(--prl-surface-hover);
-}
-
-.prl-play .prl-action-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-/** Disabled loses its fill instead of fading, which would pull the label towards the backdrop. */
-.prl-play .prl-action-btn:disabled {
-  background-color: transparent;
-}
-
-/** Wider as well as filled, so the primary action is not told by hue alone. */
+/** Wider as well as filled, so the primary action is not told by hue alone. The fill, corners and
+    sizer tray are in components.css, shared with the Lab; this width is Play's only. */
 .prl-play .prl-action-btn--primary {
   flex-grow: 1.6;
 }
 
-.prl-play .prl-action-btn--primary::before {
-  border-radius: var(--prl-radius-3);
-}
-
-/* 12.6  THE BET SIZER, an inset tray. */
-
-.prl-play .prl-sizer {
-  border-color: var(--prl-line);
-  border-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-inset);
-}
-
-.prl-play .prl-preset {
-  background-color: var(--prl-surface-inset);
-  transition:
-    background-color var(--prl-dur-fast) var(--prl-ease-material),
-    border-color var(--prl-dur-fast) var(--prl-ease-material);
-}
-
-.prl-play .prl-preset[aria-pressed="true"] {
-  background-color: var(--prl-surface-hover);
-}
-
-/**
- * The knob keeps its 44px target, made round, neutral and accent-ringed. The two vendor
- * pseudo-elements cannot share a selector list, because an engine drops a whole list containing a
- * pseudo-element it does not know.
- */
-.prl-play .prl-range::-webkit-slider-runnable-track {
-  height: var(--prl-space-4);
-  border-radius: var(--prl-radius-pill);
-}
-
-.prl-play .prl-range::-moz-range-track {
-  height: var(--prl-space-4);
-  border-radius: var(--prl-radius-pill);
-}
-
-.prl-play .prl-range::-webkit-slider-thumb {
-  margin-block-start: calc((var(--prl-space-4) - var(--prl-target-min)) / 2);
-  border: 2px solid var(--prl-accent-edge);
-  border-radius: var(--prl-radius-pill);
-  background-color: var(--prl-surface-panel);
-}
-
-.prl-play .prl-range::-moz-range-thumb {
-  border: 2px solid var(--prl-accent-edge);
-  border-radius: var(--prl-radius-pill);
-  background-color: var(--prl-surface-panel);
-}
-
-/* 12.7  THE COACH: A TYPOGRAPHIC HIERARCHY, NOT A STACK OF BOXES
-   The panel is a bordered surface, the equity block one step up, and every other figure a ruled row with a
-   right-aligned value. */
+/* 12.7  THE COACH IN THE RAIL
+   The ruled rows and the inset equity block are the Coach's own (components.css); these are the rail's
+   tighter sizes. */
 
 .prl-play .prl-coach {
   gap: var(--prl-space-5);
@@ -1093,7 +1189,6 @@
   padding: var(--prl-space-5);
   border-color: var(--prl-line);
   border-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-raised);
 }
 
 /** The share, its margin over break-even and its sample count read as one figure. */
@@ -1101,45 +1196,9 @@
   gap: var(--prl-space-1);
 }
 
-/** A bare `p` keeps 16px under it from `base.css`, which parted a figure from its own note. */
-.prl-play .prl-coach .prl-metric__delta,
-.prl-play .prl-coach .prl-metric__note {
-  margin: 0;
-}
-
-/** The equity block gets a lit top edge and a contact shadow, so the eye lands there first. */
-.prl-play .prl-coach__section--equity {
-  background-color: var(--prl-surface-inset);
-}
-
 /** Supporting figures drop to `metric-sm`, so the headline figure is the panel's subject. */
 .prl-play .prl-coach__section:not(.prl-coach__section--equity) .prl-metric__value {
   font-size: var(--prl-type-metric-sm);
-}
-
-/** A supporting figure is a row. The note is a sibling paragraph, so it stays under its figure. */
-.prl-play .prl-coach__section .prl-stat {
-  gap: var(--prl-space-2);
-  padding: var(--prl-space-5) var(--prl-space-0) var(--prl-space-0);
-  border: 0;
-  border-block-start: var(--prl-hairline);
-  border-radius: var(--prl-radius-0);
-  background-color: transparent;
-}
-
-.prl-play .prl-coach__section .prl-stat__pair {
-  /* Label over value. `minmax(0, 1fr) auto` let a sentence value collapse the label to ~40px, the
-     defect test:layout was built for, and `minmax(0, auto)` did not fix it. */
-  grid-template-columns: minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: var(--prl-space-5);
-}
-
-.prl-play .prl-coach__section .prl-stat__value {
-  justify-self: end;
-  /* The value is a flex row, so both are needed, or a sentence value lands mid-column. */
-  justify-content: flex-end;
-  text-align: end;
 }
 
 /**
@@ -1265,6 +1324,23 @@
     border-start-end-radius: var(--prl-radius-0);
     background-color: transparent;
   }
+
+  /* The visual order matches the jump links; a screen reader meets equity and price first in the DOM. */
+  .prl-play__coach .prl-coach__header {
+    order: -4;
+  }
+
+  .prl-play__coach .prl-coach__jump {
+    order: -3;
+  }
+
+  .prl-play__coach .prl-coach > .prl-callout {
+    order: -2;
+  }
+
+  .prl-play__coach .prl-suggestion {
+    order: -1;
+  }
 }
 
 /* 12.8.1  THE RAIL'S JUMP STRIP
@@ -1289,23 +1365,17 @@
     border: 0;
   }
 
-  /* Visual order only, matching the phone sheet. The DOM keeps equity and the price first
-     (commit c722b90e keeps the price explanation uncollapsed before the reading), so screen
-     readers and full-width routes still meet the reasoning before the conclusion. */
-  .prl-play__coach .prl-coach__header {
-    order: -4;
-  }
-
-  .prl-play__coach .prl-coach__jump {
-    order: -3;
-  }
-
-  .prl-play__coach .prl-coach > .prl-callout {
-    order: -2;
-  }
-
-  .prl-play__coach .prl-suggestion {
-    order: -1;
+  /* Overlay scrollbars stay hidden until a scroll, so a half-cut line was the only sign that more
+     followed. Sticky in the scroller, the fade covers the last 32px and at the end rests on padding. */
+  .prl-play__coach:has(> .prl-play__coach-body > .prl-coach)::after {
+    content: "";
+    position: sticky;
+    inset-block-end: 0;
+    display: block;
+    block-size: var(--prl-space-9);
+    margin-block-start: calc(-1 * var(--prl-space-9));
+    background-image: linear-gradient(to bottom, transparent, var(--prl-surface-panel));
+    pointer-events: none;
   }
 
   /* `--prl-z-sticky` inside the rail's own stacking context, so a focused control (`--prl-z-raised`
@@ -1345,6 +1415,18 @@
     max-block-size: none;
     overflow: visible;
     transform: none;
+  }
+
+  /* No sheet to lift over the page, and 300 painted the static Coach over the sticky header at 390. */
+  @media (width < 37.5em) {
+    .prl-play__coach {
+      z-index: auto;
+    }
+
+    /* Nothing opens or closes here, so the band keeps the one review link and the Coach drops its copy. */
+    .prl-play__coach .prl-play__coach-review {
+      display: none;
+    }
   }
 
   .prl-play__handle {
@@ -1389,6 +1471,10 @@
   .prl-play .prl-coach__jump {
     background-color: Canvas;
     border-block-end-color: CanvasText;
+  }
+
+  .prl-play__coach:has(> .prl-play__coach-body > .prl-coach)::after {
+    display: none;
   }
 
   .prl-play__skeleton--header,

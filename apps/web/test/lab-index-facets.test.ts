@@ -8,8 +8,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { content } from '@prl/content';
 import type { ScenarioSummary } from '@prl/contracts';
+import type { Metadata } from 'next';
+import type { ReactElement } from 'react';
 import { anyCountFor, FILTER_ANY, type LabSelection, optionsFor } from '../src/lib/lab-filters.ts';
 import { difficultyLabel, streetLabel, topicLabel } from '../src/lib/lab-labels.ts';
+import { importPage, json, markup, outage, withAnonymousRequest, withStubbedFetch } from './page-render.ts';
 
 /** The live list's shape, built from the same bundle the API serves. */
 const SUMMARIES: readonly ScenarioSummary[] = content().scenarios.map((scenario) => ({
@@ -24,6 +27,98 @@ const SUMMARIES: readonly ScenarioSummary[] = content().scenarios.map((scenario)
 
 const UNFILTERED: LabSelection = { topic: FILTER_ANY, difficulty: FILTER_ANY, street: FILTER_ANY };
 const INTRO: LabSelection = { ...UNFILTERED, difficulty: 'intro' };
+
+type Query = Record<string, string | string[]>;
+type PageProps = { searchParams: Promise<Query> };
+const lab = await importPage<{
+  default(props: PageProps): Promise<ReactElement>;
+  generateMetadata(props: PageProps): Promise<Metadata>;
+}>('../src/app/lab/page.tsx');
+
+function renderIndex(query: Query, summaries: readonly ScenarioSummary[] | null = SUMMARIES) {
+  return withStubbedFetch(
+    () => (summaries === null ? outage() : json(200, { scenarios: summaries })),
+    () =>
+      withAnonymousRequest('/lab', async () => {
+        const props = { searchParams: Promise.resolve(query) };
+        const metadata = await lab.generateMetadata(props);
+        return { html: markup(await lab.default(props)), metadata };
+      }),
+  );
+}
+
+describe('the Lab results rendered from the URL', () => {
+  it('treats unknown values as All in the results, controls and title', async () => {
+    for (const query of [{ topic: 'zzz' }, { topic: 'zzz', difficulty: 'zzz', street: ['zzz', 'turn'] }]) {
+      const { html, metadata } = await renderIndex(query as Query);
+      assert.equal(metadata.title, 'Scenario Lab');
+      assert.match(html, new RegExp(`Showing <[^>]+>all ${SUMMARIES.length}</span>`, 'u'));
+      assert.equal(html.match(/class="prl-lab-card"/gu)?.length, SUMMARIES.length);
+      assert.equal(
+        html.match(new RegExp(`value="any" selected="">All \\(${SUMMARIES.length}\\)`, 'gu'))?.length,
+        3,
+      );
+    }
+  });
+
+  it('keeps a valid first value when another facet is unknown', async () => {
+    const introCount = SUMMARIES.filter((scenario) => scenario.difficulty === 'intro').length;
+    const { html, metadata } = await renderIndex({ topic: 'zzz', difficulty: ['intro', 'core'] });
+    assert.equal(metadata.title, `Scenario Lab — ${introCount} of ${SUMMARIES.length} scenarios`);
+    assert.equal(html.match(/class="prl-lab-card"/gu)?.length, introCount);
+    assert.match(html, /value="intro" selected="">Intro/u);
+  });
+
+  it('renders an attempt strip only for the reader’s attempted scenario', async () => {
+    const { html } = await renderIndex(
+      {},
+      SUMMARIES.map((scenario, index) => ({
+        ...scenario,
+        attempted: index === 0,
+      })),
+    );
+    assert.equal(html.match(/class="prl-lab-card__state"/gu)?.length, 1);
+    assert.match(html, /class="prl-lab-card__state"[^>]*><span[^>]*>◍ <\/span>Attempted<\/p>/u);
+    assert.doesNotMatch(html, /Not attempted/u);
+    assert.match(html, /scenarios · 1 attempted\./u);
+  });
+
+  it('omits the attempted count when the bundled copy is shown', async () => {
+    const { html } = await renderIndex({}, null);
+    assert.match(html, /it does not know which of them you have attempted\./u);
+    const summary = /class="prl-lab-filters__summary"[^>]*>(.*?)<\/p>/u.exec(html)?.[1];
+    assert.ok(summary, 'the bundled copy must show a results summary');
+    assert.match(summary, /scenarios/u);
+    assert.doesNotMatch(summary, /· \d+ attempted/u);
+  });
+
+  it('counts attempted scenarios in the filtered results', async () => {
+    const included = SUMMARIES.find((scenario) => scenario.difficulty === 'intro');
+    const excluded = SUMMARIES.find((scenario) => scenario.difficulty === 'core');
+    assert.ok(included && excluded, 'the filter needs an attempted scenario on each side');
+    const { html } = await renderIndex(
+      { difficulty: 'intro' },
+      SUMMARIES.map((scenario) => ({
+        ...scenario,
+        attempted: scenario === included || scenario === excluded,
+      })),
+    );
+    assert.equal(/scenarios · (\d+) attempted\./u.exec(html)?.[1], '1');
+  });
+
+  it('shows one clear action in the empty state and keeps the filter-bar action for non-empty results', async () => {
+    const { html: empty } = await renderIndex({ topic: 'tournaments', difficulty: 'intro' });
+    assert.match(empty, /Showing <[^>]+>0 of /u);
+    assert.deepEqual(empty.match(/<a[^>]*>Clear all filters<\/a>/gu), [
+      '<a class="prl-btn prl-btn--secondary" href="/lab">Clear all filters</a>',
+    ]);
+
+    const { html: populated } = await renderIndex({ difficulty: 'intro' });
+    assert.deepEqual(populated.match(/<a[^>]*>Clear all filters<\/a>/gu), [
+      '<a class="prl-btn prl-btn--ghost" href="/lab">Clear all filters</a>',
+    ]);
+  });
+});
 
 describe('the Lab facet options', () => {
   it('reads a non-empty bundle', () => {

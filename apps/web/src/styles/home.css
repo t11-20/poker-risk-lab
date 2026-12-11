@@ -242,6 +242,7 @@
 }
 
 .prl-spot__caption {
+  max-width: var(--prl-measure);
   color: var(--prl-text-secondary);
   font-size: var(--prl-type-body-sm);
   line-height: var(--prl-leading-body);
@@ -368,6 +369,7 @@
 .prl-home__way-points {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--prl-space-3);
   margin: 0;
   padding-inline-start: var(--prl-space-7);

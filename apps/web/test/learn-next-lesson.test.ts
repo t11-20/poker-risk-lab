@@ -81,6 +81,11 @@ describe('the lesson title anchor', () => {
     const outline = lessonOutline([{ kind: 'heading', text: LESSON_TITLE_ID.replace(/-/g, ' ') }]);
     assert.notEqual(outline.headings[0]?.id, LESSON_TITLE_ID);
   });
+
+  it('nor is the quiz’s, which the contents link to', () => {
+    const outline = lessonOutline([{ kind: 'heading', text: 'Lesson quiz' }]);
+    assert.notEqual(outline.headings[0]?.id, 'lesson-quiz');
+  });
 });
 
 describe('nextLessonStep: Next never promises a lesson this page cannot show (REGRESSION)', () => {

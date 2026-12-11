@@ -10,12 +10,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { type DealNextInput, dealNextState } from '../src/lib/deal-next.ts';
+import { canDealNext, type DealNextInput } from '../src/lib/deal-next.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
 const stage = (): string => read('components', 'TableStage.tsx');
-const live = (): string => read('app', 'play', 'LiveTable.tsx');
 
 const SEATED: DealNextInput = {
   live: true,
@@ -25,35 +24,32 @@ const SEATED: DealNextInput = {
   outOfUnits: false,
 };
 
-describe('dealNextState, shared by the card and the band', () => {
+describe('canDealNext, shared by the card and the band', () => {
   it('offers an enabled deal to a seated reader between hands', () => {
-    assert.deepEqual(dealNextState(SEATED), { disabled: false });
+    assert.equal(canDealNext(SEATED), true);
   });
 
-  it('offers it disabled while a hand runs, or with no units to play', () => {
-    assert.deepEqual(dealNextState({ ...SEATED, betweenHands: false }), { disabled: true });
-    assert.deepEqual(dealNextState({ ...SEATED, outOfUnits: true }), { disabled: true });
+  it('leaves the reset as the next step between hands with no units to play', () => {
+    assert.equal(canDealNext({ ...SEATED, outOfUnits: true }), false);
+  });
+
+  // A pale disabled pill led the card for the whole hand. The band offers Deal when the hand ends.
+  it('offers nothing while a hand runs, with or without units', () => {
+    assert.equal(canDealNext({ ...SEATED, betweenHands: false }), false);
+    assert.equal(canDealNext({ ...SEATED, betweenHands: false, outOfUnits: true }), false);
   });
 
   it('offers nothing off the socket, standing, or while "Deal me in" deals', () => {
-    assert.equal(dealNextState({ ...SEATED, live: false }), null);
-    assert.equal(dealNextState({ ...SEATED, seated: false }), null);
-    assert.equal(dealNextState({ ...SEATED, dealingIn: true }), null);
+    assert.equal(canDealNext({ ...SEATED, live: false }), false);
+    assert.equal(canDealNext({ ...SEATED, seated: false }), false);
+    assert.equal(canDealNext({ ...SEATED, dealingIn: true }), false);
   });
 });
 
 const bandDeals = (source: string): boolean =>
   /const offeringDeal = status === 'complete' && dealNext !== undefined;/u.test(source) &&
   /dealOffer=\{offeringDeal \? dealNext : undefined\}/u.test(source) &&
-  /idleAction: \(\s*<Button variant="primary" onClick=\{dealOffer\.onDeal\} disabled=\{dealOffer\.disabled\}>\s*Deal the next hand\s*<\/Button>/u.test(
-    source,
-  );
-
-const bothFromOneState = (source: string): boolean =>
-  /\{deal === null \? null : \(\s*<Button variant="primary" onClick=\{live\.deal\} disabled=\{deal\.disabled\}>\s*\{table\.view === null \? 'Deal a hand' : 'Deal the next hand'\}/u.test(
-    source,
-  ) &&
-  /\{\.\.\.\(deal === null \? \{\} : \{ dealNext: \{ onDeal: live\.deal, disabled: deal\.disabled \} \}\)\}/u.test(
+  /dealOffer === undefined \? \(\s*idleAction\s*\) : \(\s*<Button variant="primary" onClick=\{dealOffer\.onDeal\} disabled=\{dealOffer\.onDeal === undefined\}>\s*Deal the next hand\s*<\/Button>/u.test(
     source,
   );
 
@@ -63,12 +59,8 @@ const rescuesFocus = (source: string): boolean =>
   /focus\.rescue\(\s*band\.current\?\.querySelector/u.test(source);
 
 describe('"Deal the next hand" is in the band once the hand is complete', () => {
-  it('is drawn by the band, with the card’s action and disabled state', () => {
+  it('is drawn by the band with the deal offer', () => {
     assert.ok(bandDeals(stage()), 'DecisionBand does not draw the deal once the hand is complete');
-  });
-
-  it('takes both copies from one state, so the card and the band cannot disagree', () => {
-    assert.ok(bothFromOneState(live()), 'LiveTable no longer derives both controls from dealNextOf');
   });
 
   it('puts the caret back in the band when the press deals and the control unmounts', () => {
@@ -76,16 +68,32 @@ describe('"Deal the next hand" is in the band once the hand is complete', () => 
   });
 });
 
-const reviewInCard = (source: string): boolean => {
+/** The callout's sentence, with the review offered as a button in the band rather than a link here. */
+const cardRecommendsOnly = (source: string): boolean => {
   const card =
     /<Callout tone="note" title="How the hand ended">([\s\S]*?)<\/Callout>/u.exec(source)?.[1] ?? '';
-  return card.includes('<Link href={reviewHref}>Review this hand</Link>');
+  return card.includes('is where the useful feedback is.') && !card.includes('<Link');
 };
 
-describe('the result card links to the review it recommends', () => {
-  it('carries "Review this hand" when there is a review to open', () => {
-    assert.ok(reviewInCard(stage()), 'the "How the hand ended" card has no review link');
-    assert.match(stage(), /reviewHref=\{props\.reviewHref\}\s*\/>\s*<DecisionBand/u);
+const reviewBesideDeal = (source: string): boolean => {
+  const controls = /function DecisionControls\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
+  const review = /<Link className="([^"]+)" href=\{reviewHref\}>\s*Review this hand\s*<\/Link>/u.exec(
+    controls,
+  );
+  return (
+    /status === 'complete' && reviewHref !== undefined \?/u.test(controls) &&
+    review?.[1] === 'prl-btn prl-btn--secondary prl-btn--md prl-play__band-review' &&
+    /<div className="prl-btn-row">\s*\{review\}\s*\{next\}\s*<\/div>/u.test(controls)
+  );
+};
+
+describe('the review is offered as a button beside the next deal', () => {
+  it('draws "Review this hand" before Deal once the hand is complete and there is a review', () => {
+    assert.ok(reviewBesideDeal(stage()), 'the band offers only Deal at the end of a hand');
+  });
+
+  it('keeps the result card’s sentence and drops its duplicate link', () => {
+    assert.ok(cardRecommendsOnly(stage()), 'the "How the hand ended" card still carries its own link');
   });
 });
 
@@ -100,7 +108,7 @@ const glanceHasNow = (source: string): boolean => {
 describe('the glance above the sizer carries the clock and the latest action', () => {
   it('hands the reader’s own clock and the newest phrase to HandGlance', () => {
     assert.ok(glanceHasNow(stage()), 'handGlanceFor draws the cards without the clock or the latest action');
-    assert.match(stage(), /context=\{handGlanceFor\(view, turn, seatNames\)\}/u);
+    assert.match(stage(), /handGlanceFor\(view, turn, seatNames\)/u);
   });
 });
 
@@ -119,25 +127,24 @@ describe('NEGATIVE CONTROLS: each predicate fails the code it replaced', () => {
     assert.equal(rescuesFocus(old), false);
   });
 
-  it('the card before, whose deal was gated inline', () => {
-    const old = `        {manual && seated ? (
-          <Button variant="primary" onClick={live.deal} disabled={!table.betweenHands || live.outOfUnits}>
-            Deal the next hand
-          </Button>
-        ) : null}`;
-    assert.equal(bothFromOneState(old), false);
-  });
-
-  it('the result card before, which named the review and did not link it', () => {
-    // The predicate matches tone and title, so this fixture uses the current tone.
-    // A leftover `insight` would miss the card and pass without seeing the missing link.
+  it('the result card and band before, which offered the review only as a link in the card', () => {
     const old = `        <Callout tone="note" title="How the hand ended">
           <p className="prl-play__summary-note">
             The result of one hand says almost nothing about the decision that produced it. The hand’s review,
             which prices each decision in it, is where the useful feedback is.
           </p>
-        </Callout>`;
-    assert.equal(reviewInCard(old), false);
+          {reviewHref === undefined ? null : (
+            <p className="prl-play__summary-note">
+              <Link href={reviewHref}>Review this hand</Link>
+            </p>
+          )}
+        </Callout>
+function DecisionControls({ status, dealOffer, idleAction }: DecisionControlsProps): ReactElement | null {
+  return <ActionBar idleAction={idleAction} />;
+}
+`;
+    assert.equal(cardRecommendsOnly(old), false);
+    assert.equal(reviewBesideDeal(old), false);
   });
 
   it('the glance before, which drew only the cards', () => {

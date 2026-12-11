@@ -10,6 +10,11 @@
   min-width: 0;
 }
 
+/* Play's size. At display size the Coach title stacked a second headline 150px under "Numbers". */
+.prl-spot-editor .prl-coach__title {
+  font-size: var(--prl-type-heading);
+}
+
 .prl-spot-editor__bar {
   display: flex;
   flex-wrap: wrap;
@@ -19,9 +24,26 @@
 
 /** `margin: 0`, or base.css's paragraph margin lifts the word above the buttons it sits beside. */
 .prl-spot-editor__state {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   color: var(--prl-text-secondary);
   font-size: var(--prl-type-body-sm);
+}
+
+/* Holds the success sentence's width, so the bar does not rewrap when Save replaces the shorter word. */
+.prl-spot-editor__state > span,
+.prl-spot-editor__state::before {
+  grid-area: 1 / 1;
+}
+
+.prl-spot-editor__state::before {
+  content: attr(data-save-confirmation);
+  visibility: hidden;
+}
+
+:root {
+  --prl-spot-glance-min-h: calc(var(--prl-target-min) + 2 * var(--prl-space-2) + 1px);
 }
 
 .prl-spot-editor__layout {
@@ -31,15 +53,25 @@
   min-width: 0;
 }
 
+.prl-spot-editor__result-head {
+  display: grid;
+  gap: var(--prl-space-3);
+}
+
 @media (min-width: 64rem) {
   .prl-spot-editor__layout {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     align-items: start;
   }
 
-  /* Level with the Cards panel. base.css's first-child reset loses to `h2` on specificity. */
-  .prl-spot-editor__result-title {
-    margin-block-start: 0;
+  .prl-spot-editor__result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--prl-space-4);
+    min-block-size: var(--prl-spot-glance-h, var(--prl-spot-glance-min-h));
+    padding-block: var(--prl-space-2);
+    border-block-end: 1px solid var(--prl-line-strong);
   }
 }
 
@@ -82,8 +114,7 @@
   font-variant-numeric: var(--prl-numeric);
 }
 
-.prl-spot-editor__glance-figure,
-.prl-spot-editor__glance-state {
+.prl-spot-editor__glance-figure {
   white-space: nowrap;
 }
 
@@ -137,7 +168,7 @@
     scroll-padding-block-start: calc(
       var(--prl-scroll-pad-start) +
       var(--prl-header-sticks) *
-      var(--prl-spot-glance-h, calc(var(--prl-target-min) + 2 * var(--prl-space-2) + 1px))
+      var(--prl-spot-glance-h, var(--prl-spot-glance-min-h))
     );
   }
 }
@@ -188,6 +219,20 @@
   margin-block-start: var(--prl-space-6);
   color: var(--prl-text);
   font-weight: var(--prl-weight-medium);
+}
+
+.prl-spot-editor__opponent-help {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-3);
+  margin-block-end: var(--prl-space-6);
+}
+
+/* Each sits in a grid that already spaces it from what follows; base.css's paragraph margin added to that. */
+.prl-spot-editor__opponent-help > .prl-field__hint,
+.prl-spot-editor__inputs .prl-field > .prl-field__hint,
+.prl-spot-editor__inputs .prl-field > .prl-field__error {
+  margin: 0;
 }
 
 .prl-spot-editor__opponents {
@@ -247,11 +292,14 @@
 }
 
 .prl-spot-editor__result-title {
-  font-size: var(--prl-type-display-3);
+  margin: 0;
+  font-size: var(--prl-type-heading);
 }
 
 .prl-spot-editor__status {
+  margin: 0;
   color: var(--prl-text);
+  font-size: var(--prl-type-body-sm);
   font-weight: var(--prl-weight-medium);
 }
 
@@ -260,19 +308,46 @@
   font-weight: var(--prl-weight-regular);
 }
 
-/* One cell, so the box takes the height of the hidden empty-state sentence it will be replaced by. Its own
+.prl-spot-editor__result[data-state="idle"] .prl-coach {
+  border-style: dashed;
+  border-color: var(--prl-line-strong);
+}
+
+.prl-spot-editor__result[data-state="idle"]
+  :is(
+    .prl-metric__value,
+    .prl-metric__delta,
+    .prl-stat__value,
+    .prl-equity-bar__value,
+    .prl-suggestion__action,
+    .prl-suggestion__confidence
+  ) {
+  color: var(--prl-text-muted);
+}
+
+@media (forced-colors: none) {
+  .prl-spot-editor__result[data-state="idle"] :is(.prl-equity-bar__segment, .prl-equity-bar__swatch) {
+    opacity: 0.4;
+  }
+}
+
+/* The pending and empty sentences share a row, reserving the empty state's height before hydration. Its own
    grid, so the stacking does not rest on `.prl-empty` staying one. */
 .prl-spot-list__pending {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
-.prl-spot-list__pending > * {
+.prl-spot-list__pending > p {
   grid-area: 1 / 1;
 }
 
 .prl-spot-list__pending > [aria-hidden="true"] {
   visibility: hidden;
+}
+
+.prl-spot-list .prl-empty > p {
+  margin: 0;
 }
 
 .prl-spot-list__items {
@@ -365,8 +440,7 @@
   }
 
   /* A figure may put its label and value on separate lines to fit the glance. */
-  .prl-spot-editor__glance-figure,
-  .prl-spot-editor__glance-state {
+  .prl-spot-editor__glance-figure {
     white-space: normal;
   }
 }

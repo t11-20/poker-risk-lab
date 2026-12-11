@@ -6,6 +6,8 @@ import { Button, browserAbandonedFocus, Chip, Panel } from '@prl/ui';
 import Link from 'next/link';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import {
+  formatLessonReadTime,
+  LESSON_READ_CONFIRMATION,
   LESSON_READ_GUEST_NOTE,
   type LessonReadOutcome,
   lessonReadNote,
@@ -26,21 +28,6 @@ const [guestNotice, tableAction, tableResult] = LESSON_READ_GUEST_NOTE;
 /** A fresh object per press, so the send effect can guard on identity and a retry posts again. */
 interface Press {
   readonly lessonId: string;
-}
-
-/**
- * The stored row's own timestamp, not this browser's clock. Rendered only after a press, so the
- * locale format cannot cause a hydration mismatch. An unparseable stamp renders no `<time>`.
- */
-function RecordedAt({ iso }: { readonly iso: string }): ReactElement | null {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return null;
-  return (
-    <>
-      {' '}
-      Recorded at <time dateTime={iso}>{at.toLocaleString()}</time>.
-    </>
-  );
 }
 
 export function LessonRead(props: LessonReadProps): ReactElement {
@@ -77,6 +64,8 @@ export function LessonRead(props: LessonReadProps): ReactElement {
 
   const working = outcome.state === 'pending';
   const done = outcome.state === 'recorded';
+  const completedAt = done ? outcome.completedAt : null;
+  const readTime = formatLessonReadTime(completedAt);
 
   useEffect(() => {
     if (!done || !restoreFocus.current) return;
@@ -97,16 +86,17 @@ export function LessonRead(props: LessonReadProps): ReactElement {
         record only counts the lessons you say you have finished. It is counted, never scored: there is no
         percentage complete.
       </p>
-      <div className="prl-stack">
+      <div className="prl-stack prl-learn-read__actions">
         <p className="prl-btn-row">
           {done ? (
             <Chip glyph="✓" tone="favourable">
               Read
             </Chip>
           ) : (
+            // Secondary, so "Next" stays the one primary action at the end of a lesson.
             <Button
               ref={buttonRef}
-              variant="primary"
+              variant="secondary"
               className="prl-learn-titled-btn"
               onClick={() => {
                 if (!working) setPress({ lessonId });
@@ -119,22 +109,28 @@ export function LessonRead(props: LessonReadProps): ReactElement {
           )}
         </p>
         {/* Keep the region mounted so a subsequent result is announced. */}
-        <p className="prl-note" role="status" ref={statusRef} tabIndex={-1}>
+        <p className="prl-note prl-learn-read__status" role="status" ref={statusRef} tabIndex={-1}>
           {outcome.state === 'anonymous' ? (
             <>
               {guestNotice}
               <Link href="/play">{tableAction}</Link>
               {tableResult}
             </>
+          ) : done ? (
+            <>
+              {LESSON_READ_CONFIRMATION}
+              {completedAt === null || readTime === null ? null : (
+                <>
+                  {' at '}
+                  <time dateTime={completedAt}>{readTime}</time>
+                </>
+              )}
+              {'. '}
+              <Link href={RECORD_PATH}>See your record</Link>.
+            </>
           ) : (
             lessonReadNote(outcome)
           )}
-          {outcome.state === 'recorded' ? (
-            <>
-              {outcome.completedAt === null ? null : <RecordedAt iso={outcome.completedAt} />}{' '}
-              <Link href={RECORD_PATH}>See your record</Link>.
-            </>
-          ) : null}
         </p>
       </div>
     </Panel>

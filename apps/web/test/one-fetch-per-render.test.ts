@@ -101,6 +101,32 @@ describe('/learn/[lessonId] loads its lesson once per render', () => {
     assert.ok(html.includes(LIVE_TITLE), 'the body is not the lesson the title names');
     assert.ok(!html.includes('This lesson is the bundled copy'), 'the body fell back under a live title');
   });
+
+  it('links to the quiz exactly once, and only when the lesson has a quiz', async () => {
+    assert.ok(LIVE_ANSWER.quiz !== null, 'the fixture must have a quiz');
+    for (const quiz of [LIVE_ANSWER.quiz, null]) {
+      const { html } = await withStubbedFetch(
+        (call) => (path(call) === LESSON_PATH ? json(200, { ...LIVE_ANSWER, quiz }) : outage()),
+        () => render(lessonPage, lessonProps),
+      );
+      const count = quiz === null ? 0 : 1;
+      assert.equal((html.match(/href="#lesson-quiz"/gu) ?? []).length, count, 'Quiz jump links');
+      assert.equal((html.match(/id="lesson-quiz"/gu) ?? []).length, count, 'Quiz targets');
+      if (quiz !== null) assert.match(html, /href="#lesson-quiz"><span[^>]*>Quiz<\/span>/u);
+    }
+  });
+
+  it('uses the shared opener and titles a missing lesson the same way in the tab and heading', async () => {
+    const missing = 'no-such-lesson';
+    const { title, html } = await withStubbedFetch(outage, () =>
+      render(lessonPage, () => ({ params: Promise.resolve({ lessonId: missing }) })),
+    );
+    assert.equal(title, 'Lesson not found');
+    assert.match(
+      html,
+      /<header class="prl-page-head">[\s\S]*?<h1[^>]*>Lesson not found<\/h1>[\s\S]*?<\/header>/u,
+    );
+  });
 });
 
 const PROFILE = LEGEND_PROFILES_FIXTURE.profiles[0];
@@ -126,7 +152,7 @@ function legendsAnswer(profileId: string, stats: () => Response | Error) {
   };
 }
 
-const NOT_FOUND = '<h1>Page not found</h1>';
+const NOT_FOUND = /<header class="prl-page-head">[\s\S]*?<h1[^>]*>Profile not found<\/h1>/u;
 const apiError = (status: number, code: string): Response =>
   json(status, { error: { code, message: `${code} message`, requestId: 'req_test' } });
 
@@ -181,7 +207,7 @@ describe('/legends/[profileId] loads each resource once, all at once', () => {
   ] as const) {
     it(`renders not-found for a profile the list lacks, whatever stats answers (${label})`, async () => {
       const unknown = 'not-a-modelled-style';
-      const { html } = await withStubbedFetch(
+      const { html, title } = await withStubbedFetch(
         (call) => {
           const p = path(call);
           if (p === PROFILES_PATH) return json(200, LEGEND_PROFILES_FIXTURE);
@@ -191,12 +217,13 @@ describe('/legends/[profileId] loads each resource once, all at once', () => {
         },
         () => render(profilePage, profileProps(unknown)),
       );
-      assert.ok(html.includes(NOT_FOUND), 'a missing profile did not render the not-found screen');
+      assert.equal(title, 'Profile not found');
+      assert.match(html, NOT_FOUND, 'a missing profile did not render the not-found screen');
     });
   }
 
   it('renders not-found, and nothing of the profile, when the API says a listed one is gone', async () => {
-    const { html } = await withStubbedFetch(
+    const { html, title } = await withStubbedFetch(
       (call) => {
         const p = path(call);
         if (p === PROFILES_PATH) return json(200, LEGEND_PROFILES_FIXTURE);
@@ -206,7 +233,8 @@ describe('/legends/[profileId] loads each resource once, all at once', () => {
       },
       () => render(profilePage, profileProps(PROFILE_ID)),
     );
-    assert.ok(html.includes(NOT_FOUND), 'a profile the API calls missing was drawn');
+    assert.equal(title, 'Profile not found');
+    assert.match(html, NOT_FOUND, 'a profile the API calls missing was drawn');
     assert.ok(!html.includes(PROFILE.disclosure.archetypeName), 'the not-found screen shows the profile');
   });
 
@@ -240,7 +268,7 @@ describe('/legends/[profileId] loads each resource once, all at once', () => {
       calls,
       html: (await render(profilePage, profileProps(malformed))).html,
     }));
-    assert.ok(html.includes(NOT_FOUND));
+    assert.match(html, NOT_FOUND);
     assert.deepEqual(
       calls.map(path).filter((p) => p !== PROFILES_PATH),
       [],

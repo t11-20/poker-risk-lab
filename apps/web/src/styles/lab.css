@@ -97,7 +97,7 @@
   list-style: none;
 }
 
-/** Cell and wrapper both stretch, so cards in a row share a height and their state lines align. */
+/** Cell and wrapper both stretch, so cards in a row share a height. */
 .prl-lab-grid__cell,
 .prl-lab-card-wrap {
   display: flex;
@@ -105,22 +105,19 @@
 }
 
 .prl-lab-card-wrap {
+  container: prl-lab-card / inline-size;
   flex: 1 1 auto;
 }
 
-/**
- * Named row tracks give the question the flexible one, so every other part aligns across a row
- * (auto-flow put card 02's chips 21px above card 01's). The state line is a full-bleed footer.
- */
+/** The question absorbs height differences, so the chips sit at the same depth in each row. */
 .prl-lab-card {
-  --prl-lab-card-inset: var(--prl-space-8);
-
   position: relative;
   display: grid;
   flex: 1 1 auto;
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: var(--prl-space-5);
-  padding: var(--prl-space-8) var(--prl-lab-card-inset) 0;
+  padding: var(--prl-space-8);
   border: 1px solid var(--prl-line);
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -140,9 +137,16 @@
 }
 
 .prl-lab-card__index {
+  grid-area: 1 / 1;
   margin: 0;
   color: var(--prl-text-faint);
   font-variant-numeric: var(--prl-numeric);
+}
+
+.prl-lab-card__title,
+.prl-lab-card__question,
+.prl-lab-card__chips {
+  grid-column: 1 / -1;
 }
 
 /** The panel title's face by role, not by the h2 tag, so the Legend and Lab cards match. */
@@ -194,7 +198,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--prl-space-4) var(--prl-space-7);
+  gap: 0 var(--prl-space-7);
   /* Inside the head, under the title, like Legends' links: the head's 8px gap plus this makes 12px. */
   margin-block-start: var(--prl-space-2);
 }
@@ -244,43 +248,113 @@
   white-space: normal;
 }
 
-/**
- * The state strip. Its negative margins equal the card's inline padding. Unattempted is a recessed
- * strip and attempted a darker step in semibold, two cues that survive greyscale, with its own words.
- */
+/** Sharing the index track keeps the chips aligned when only some cards have a status. */
 .prl-lab-card__state {
-  /* `none`, because `base.css` caps every `<p>` at the measure and the strip stopped short of the edge. */
-  max-width: none;
-  margin: var(--prl-space-4) calc(-1 * var(--prl-lab-card-inset)) 0;
-  align-self: end;
-  padding: var(--prl-space-5) var(--prl-lab-card-inset);
-  border-block-start: var(--prl-hairline);
-  border-end-start-radius: var(--prl-radius-3);
-  border-end-end-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-inset);
-  color: var(--prl-text-muted);
-  font-size: var(--prl-type-label);
-  font-weight: var(--prl-weight-medium);
-  letter-spacing: var(--prl-tracking-label);
-  transition:
-    background-color var(--prl-dur-fast) var(--prl-ease-material),
-    color var(--prl-dur-fast) var(--prl-ease-material);
-}
-
-/* Weight as well as fill, so an attempted scenario is not told by colour alone. */
-.prl-lab-card__state[data-attempted="true"] {
+  grid-area: 1 / 2;
+  align-self: start;
+  justify-self: end;
+  max-inline-size: 100%;
+  margin: 0;
+  padding-inline: var(--prl-space-3);
+  border-radius: var(--prl-radius-2);
   background-color: var(--prl-surface-active);
   color: var(--prl-text);
+  font-size: var(--prl-type-label);
   font-weight: var(--prl-weight-semibold);
+  line-height: var(--prl-leading-snug);
+  letter-spacing: var(--prl-tracking-label);
+  overflow-wrap: anywhere;
+}
+
+/* At 300% text the index can leave less room than the status label needs. */
+@container prl-lab-card (inline-size < 8rem) {
+  .prl-lab-card:has(.prl-lab-card__state) {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+
+  .prl-lab-card__state {
+    grid-area: 2 / 1 / 3 / -1;
+  }
 }
 
 /* Staged scenario. One column, so the reader meets the assumptions before the analysis. */
 
 .prl-stage {
+  /* 25rem: Fold, Call and Raise keep one row, and the table beside keeps a 42rem oval from 72rem. */
+  --prl-stage-decision: calc(var(--prl-space-16) * 2.5);
+
+  container-type: inline-size;
+  container-name: prl-stage;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-9);
   margin-block: var(--prl-space-9);
+}
+
+.prl-stage__spot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-9);
+}
+
+/* The table was 1,427px above Fold at 1440x900. Beside it, the felt and the buttons share a screen. */
+@container prl-stage (min-width: 72rem) {
+  .prl-stage__spot {
+    grid-template-columns: minmax(0, 1fr) var(--prl-stage-decision);
+    column-gap: var(--prl-space-9);
+    align-items: start;
+  }
+
+  .prl-stage__spot > :has(.prl-stage__chosen) {
+    position: sticky;
+    inset-block-start: calc(var(--prl-sticky-header-h) + var(--prl-space-6));
+  }
+
+  /* Both are label-first, so Pot and Your cards share a top line. */
+  .prl-stage .prl-action-bar__price,
+  .prl-stage .prl-hand-glance {
+    flex: 0 1 auto;
+    align-self: flex-start;
+  }
+}
+
+/* The decision panel already frames these controls. */
+.prl-stage .prl-action-bar {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.prl-stage .prl-sizer__slider {
+  flex-basis: 100%;
+}
+
+/* On the label's width, as Play's narrow column does, or Raise wraps under Fold in 25rem. */
+.prl-stage .prl-action-btn {
+  flex: 1 1 max-content;
+  padding-inline: var(--prl-space-4);
+}
+
+/* A Lab panel is narrower than Play's bar: at 300% text five board cards overran a 360px window by 11px. */
+.prl-stage .prl-hand-glance__cards {
+  flex-wrap: wrap;
+}
+
+.prl-stage .prl-hand-glance__hand {
+  align-items: flex-start;
+}
+
+.prl-stage .prl-hand-glance__group {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--prl-space-2);
+}
+
+/* The label size Play's column takes under 46rem (play.css), so a narrow Lab panel reads as Play does. */
+@container prl-stage (width < 46rem) {
+  .prl-stage .prl-action-btn__label {
+    font-size: var(--prl-type-body-lg);
+  }
 }
 
 .prl-stage__assumptions {
@@ -347,6 +421,52 @@
   outline: none;
 }
 
+/* The reasoning and the mistakes are each a 52ch column, so two share a row instead of half a panel each. */
+@container prl-stage (min-width: 64rem) {
+  .prl-stage__reveal {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .prl-stage__reveal > * {
+    grid-column: 1 / -1;
+  }
+
+  .prl-stage__reveal > .prl-stage__half {
+    grid-column: auto;
+    align-self: stretch;
+  }
+
+  /* The assumptions and the certainty note share a row. Each a full row, they were 1,206px boxes around
+     a 60ch column at 1440, two empty slabs one after the other. */
+  .prl-stage .prl-coach {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prl-stage .prl-coach > * {
+    grid-column: 1 / -1;
+  }
+
+  .prl-stage .prl-coach > :is(.prl-assumptions, .prl-uncertainty) {
+    grid-column: auto;
+    align-self: start;
+  }
+}
+
+.prl-stage .prl-coach__summary {
+  font-size: var(--prl-type-body-sm);
+}
+
+.prl-stage :is(.prl-equity-bar, .prl-price__figures) {
+  max-inline-size: var(--prl-measure);
+}
+
+/* At display size "The situation" outranked the panel titles around it. */
+.prl-stage .prl-table__heading {
+  font-size: var(--prl-type-heading);
+  letter-spacing: normal;
+}
+
 .prl-stage__verdict {
   display: flex;
   flex-wrap: wrap;
@@ -357,12 +477,27 @@
   display: grid;
   gap: var(--prl-space-5);
   margin: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-space-15)), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+/* Where two 14rem tracks fit but three do not, the fifth of five tiles takes the row, not half of it. */
+@container prl-stage (31.375rem <= width < 46.125rem) {
+  .prl-stage__ev > :nth-child(5):last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Where four 14rem tracks fit inside the panel but five do not, five tiles went four and one. */
+@container prl-stage (60.875rem <= width < 75.625rem) {
+  .prl-stage__ev:has(> :nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .prl-stage__ev-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--prl-space-3);
   padding: var(--prl-space-6);
   border: 1px solid var(--prl-line-subtle);
@@ -379,6 +514,13 @@
   font-weight: var(--prl-weight-semibold);
   letter-spacing: var(--prl-tracking-metric);
   line-height: var(--prl-leading-tight);
+}
+
+.prl-stage__ev-words {
+  font-size: var(--prl-type-body);
+  font-weight: var(--prl-weight-medium);
+  letter-spacing: normal;
+  line-height: var(--prl-leading-snug);
 }
 
 .prl-stage__mistakes,
@@ -402,9 +544,19 @@
   list-style: none;
 }
 
+@container prl-stage (min-width: 64rem) {
+  .prl-stage__glossary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--prl-space-9);
+    max-width: none;
+  }
+}
+
+/* Stretched to its pair's height in two columns, so the hairlines meet; the text stays at the top. */
 .prl-stage__glossary-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--prl-space-2);
   padding-block-end: var(--prl-space-5);
   border-block-end: var(--prl-hairline);
@@ -443,7 +595,7 @@
 
 @media (width < 20em) {
   .prl-lab-card {
-    --prl-lab-card-inset: var(--prl-space-3);
+    padding-inline: var(--prl-space-3);
   }
 }
 
@@ -452,6 +604,10 @@
  * Difficulty and Street share a row from 380px up.
  */
 @media (width < 37.5em) {
+  .prl-stage .prl-table__spine {
+    column-gap: var(--prl-space-3);
+  }
+
   .prl-lab-filters {
     margin-block: var(--prl-space-5);
   }
@@ -523,8 +679,12 @@
   }
 
   .prl-stage__assumptions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: var(--prl-space-9);
+  }
+
+  .prl-stage__assumptions .prl-assumptions {
+    max-width: none;
   }
 }
 
@@ -534,11 +694,6 @@
   .prl-lab-card:hover,
   .prl-lab-card:focus-within {
     border-width: var(--prl-focus-width);
-  }
-
-  /* The fill is discarded here, so an underline carries the attempted state. */
-  .prl-lab-card__state[data-attempted="true"] {
-    text-decoration: underline;
   }
 }
 
@@ -597,9 +752,11 @@
   list-style: none;
 }
 
+/* A tile stretched to a taller neighbour keeps its value under its name, with the spare height below. */
 .prl-fold-input__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: var(--prl-space-2);
   padding: var(--prl-space-5);
   border: 1px solid var(--prl-line-subtle);

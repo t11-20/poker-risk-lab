@@ -27,6 +27,7 @@ import { formatUnits } from '@prl/ui/format';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { TableSubmission } from '@/components/TableStage.tsx';
 import { notifySessionChanged } from './api.ts';
+import { unreadableCoachReason } from './coach-body.ts';
 import {
   BOT_TABLE_REQUEST,
   chooseRoom,
@@ -41,7 +42,7 @@ import {
   listRooms,
   normaliseInviteCode,
   READER_SEAT,
-  resumeRememberedTable,
+  tableOnPageLoad,
 } from './table-rooms.ts';
 import {
   type CloseMeaning,
@@ -276,6 +277,7 @@ export function spokenDecision(action: TableAction): string {
 export const COACH_READY_ANNOUNCEMENT =
   'The analysis of this decision is ready in the Coach panel. On a phone it opens from “Show the analysis”.';
 export const COACH_FAILED_ANNOUNCEMENT = 'The analysis could not be shown.';
+const COACH_REQUEST_PREFIX = 'coach';
 
 /**
  * Must say the table stopped and nothing was staked. Must not claim the cards were kept from anybody,
@@ -514,6 +516,17 @@ function onAckFrame(state: TableState, frame: Extract<WsServerMessage, { type: '
 }
 
 function onErrorFrame(state: TableState, frame: Extract<WsServerMessage, { type: 'error' }>): TableState {
+  // The turn can end on the server before the request arrives, so the refusal is about a decision this
+  // view has left. Only a refusal of the decision still on screen is a failure the reader can retry.
+  if (
+    frame.error.code === 'hand_not_active' &&
+    frame.requestId?.startsWith(`${COACH_REQUEST_PREFIX}-`) === true
+  ) {
+    const asked = state.coachRequest;
+    if (asked === null || asked.requestId !== frame.requestId) return state;
+    const current = asked.key === decisionKey(state.view) && isViewersTurn(state.view, state.betweenHands);
+    if (!current) return { ...state, coachRequest: null };
+  }
   if (state.coachRequest !== null && frame.requestId === state.coachRequest.requestId) {
     const reviewOnly = frame.error.code === 'coach_not_available';
     return {
@@ -809,6 +822,7 @@ export type CoachOff =
 
 export interface LiveTable {
   readonly phase: SetupPhase;
+  readonly waitingTable: boolean;
   /** Reconnecting on load to this tab's table, while `phase` stays `idle`. See `resumeRememberedTable`. */
   readonly resuming: boolean;
   readonly status: TableSocketStatus | null;
@@ -991,6 +1005,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
   const [join, setJoin] = useState<JoinPhase>({ state: 'idle' });
   const [dealIn, setDealIn] = useState<DealIn>('off');
   const [resuming, setResuming] = useState(false);
+  const [waitingTable, setWaitingTable] = useState(false);
   const [switchWarning, setSwitchWarning] = useState<SwitchWarning | null>(null);
 
   const socketRef = useRef<TableSocketHandle | null>(null);
@@ -1017,6 +1032,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
     (press: { readonly fresh?: boolean; readonly confirmed?: boolean }, request = BOT_TABLE_REQUEST) => {
       setupRef.current?.abort();
       setResuming(false);
+      setWaitingTable(false);
       setSwitchWarning(null);
       setPhase('preparing');
       setSetupError(null);
@@ -1057,32 +1073,33 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
   useEffect(() => () => setupRef.current?.abort(), []);
 
   /**
-   * Reconnects on return to `/play`, or to a Legends page whose match is still running. It only
-   * reconnects. No guest is minted and no other room is created or chosen. Runs in an effect because
-   * `sessionStorage` is absent on the server and would mismatch hydration. `dealIn` stays `off`, since
-   * the reader may be mid-hand.
+   * A remembered room reconnects without sitting or dealing. A fresh tab only checks whether it can
+   * tell the reader that a table is waiting.
    */
   useEffect(() => {
     const remembered = rememberedRoom();
-    if (remembered === null) return;
     const controller = new AbortController();
     setupRef.current = controller;
-    setResuming(true);
+    setResuming(remembered !== null);
     void (async (): Promise<void> => {
       try {
-        const resumed = await resumeRememberedTable(remembered, controller.signal, undefined, legendMatch);
-        if (controller.signal.aborted) return;
-        if (resumed === null) {
+        const loaded = await tableOnPageLoad(remembered, controller.signal, legendMatch);
+        if (controller.signal.aborted || loaded === null) return;
+        if (loaded.kind === 'waiting') {
+          setWaitingTable(true);
+          return;
+        }
+        if (loaded.kind === 'gone') {
           // The remembered table is unreachable now. Forget it so the next press does not aim at it. Not
           // on a Legends page, where it may be the bot table that `/play` should still resume.
           if (legendMatch === undefined) rememberRoom(null);
           return;
         }
-        setDisplayName(resumed.session.user.displayName);
+        setDisplayName(loaded.session.user.displayName);
         dispatch({ kind: 'reset' });
         setInviteCode(null);
         setJoin({ state: 'idle' });
-        setRoomId(resumed.room.id);
+        setRoomId(loaded.room.id);
         setPhase('ready');
       } catch {
         // A failed reconnect leaves the first-visit page, and "Deal me in" retries with its own errors.
@@ -1227,7 +1244,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
           return;
         }
         if (rejection.claimedType !== 'coach') return;
-        dispatch({ kind: 'coachFailed', reason: rejection.reason });
+        dispatch({ kind: 'coachFailed', reason: unreadableCoachReason(rejection.reason) });
       },
       onFrame: (frame) => {
         dispatch({ kind: 'frame', frame });
@@ -1325,9 +1342,11 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
 
   const askCoach = useCallback((): void => {
     const handle = socketRef.current;
-    if (handle === null) return;
-    const requestId = newRequestId('coach');
-    const asked = decisionKey(viewRef.current);
+    const currentView = viewRef.current;
+    if (handle === null || !isViewersTurn(currentView, currentView?.street === 'complete')) return;
+    if (pendingRef.current !== null || coachRequestRef.current !== null) return;
+    const requestId = newRequestId(COACH_REQUEST_PREFIX);
+    const asked = decisionKey(currentView);
     // Sent before the dispatch, as in `act`, so a refused request does not open a pending one.
     const delivery = handle.requestCoach(requestId);
     coachAskedRef.current = asked;
@@ -1355,14 +1374,15 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
    * thirty Coach requests a minute. The effect asks once per decision, keyed on the spot.
    */
   const coachOutstanding = table.coachRequest !== null;
+  const decisionPending = table.pending !== null;
 
   useEffect(() => {
     if (!coachDuringHand) return;
     if (!isMyTurn || key === '') return;
-    if (coachOutstanding) return;
+    if (coachOutstanding || decisionPending) return;
     if (coachAskedRef.current === key) return;
     askCoach();
-  }, [coachDuringHand, isMyTurn, key, coachOutstanding, askCoach]);
+  }, [coachDuringHand, isMyTurn, key, coachOutstanding, decisionPending, askCoach]);
 
   const { deadlineMs, serverTimeMs, turnBudgetMs, room } = table;
   const turn = useMemo<TurnClock | null>(
@@ -1399,6 +1419,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
 
   return {
     phase,
+    waitingTable,
     resuming,
     status,
     closed,

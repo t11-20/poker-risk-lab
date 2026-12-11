@@ -12,6 +12,7 @@ import type { SessionAccount } from '../src/auth/session.ts';
 import { closeDatabase, configureDatabase, getSql } from '../src/db.ts';
 import { newHandId, newRoomId, newUserId } from '../src/repositories/ids.ts';
 import type { Db } from '../src/repositories/sql.ts';
+import { buildLegendComparison } from '../src/review/build-comparison.ts';
 import { persistHand } from './helpers/hand-rows.ts';
 import {
   accountFor,
@@ -230,6 +231,102 @@ async function comparisonOf(handId: string): Promise<HandComparison> {
   return JSON.parse(payload) as HandComparison;
 }
 
+describe('the comparison uses the viewer’s stored hole cards', () => {
+  const stored = persistHand({
+    handId: 'hand_viewer_cards',
+    roomId: 'room_viewer_cards',
+    buttonSeat: 1,
+    seats: [
+      { seat: 0, userId: 'learner', displayName: 'Learner', stack: 200 },
+      { seat: 1, userId: 'legend', displayName: 'The Exploiter', stack: 200, isBot: true },
+    ],
+    holeCards: { 0: 'AhKs', 1: '7c2d' },
+    steps: [{ seat: 1, action: { type: 'fold' } }],
+  });
+  const inputFor = (hand: typeof stored) => ({
+    ...hand,
+    botProfiles: new Map([['legend', LEGEND_PROFILE]]),
+    namingMode: 'archetype' as const,
+    // A zero budget leaves no time to analyse, so these tests read the cards without any analysis.
+    budgetMs: 0,
+    analyse: () => {
+      throw new Error('unreachable: a zero budget never starts an analysis');
+    },
+  });
+  const input = inputFor(stored);
+
+  const showdown = persistHand({
+    handId: 'hand_viewer_seat_one',
+    roomId: 'room_viewer_seat_one',
+    buttonSeat: 0,
+    seats: [
+      { seat: 0, userId: 'legend', displayName: 'The Exploiter', stack: 200, isBot: true },
+      { seat: 1, userId: 'learner', displayName: 'Learner', stack: 200 },
+    ],
+    holeCards: { 0: 'JhTs', 1: 'QdQc' },
+    board: 'Qh 7h 2c 4d 9s',
+    steps: [
+      { seat: 0, action: { type: 'call' } },
+      { seat: 1, action: { type: 'check' } },
+      { seat: 1, action: { type: 'check' } },
+      { seat: 0, action: { type: 'check' } },
+      { seat: 1, action: { type: 'check' } },
+      { seat: 0, action: { type: 'check' } },
+      { seat: 1, action: { type: 'check' } },
+      { seat: 0, action: { type: 'check' } },
+    ],
+  });
+  const showdownInput = inputFor(showdown);
+
+  it('returns the viewer’s cards even when only the opponent acted', async () => {
+    const outcome = await buildLegendComparison({ ...input, viewerUserId: 'learner' });
+    assert.ok(outcome.ok);
+    assert.deepEqual(outcome.comparison.holeCards, ['Ah', 'Ks']);
+  });
+
+  it('returns no comparison for a viewer without a seat', async () => {
+    // Guards the pre-existing refusal: a seated viewer is the only caller a comparison can describe.
+    const outcome = await buildLegendComparison({ ...input, viewerUserId: 'stranger' });
+    assert.equal(outcome.ok, false);
+    assert.ok(!('comparison' in outcome));
+  });
+
+  it('does not substitute the opponent’s cards when the viewer’s cards are missing', async () => {
+    const seats = stored.seats.map((seat) =>
+      seat.user_id === 'learner' ? { ...seat, hole_cards: null } : seat,
+    );
+    const outcome = await buildLegendComparison({ ...input, seats, viewerUserId: 'learner' });
+    assert.ok(outcome.ok);
+    assert.equal(outcome.comparison.holeCards, null);
+  });
+
+  it('reads seat one’s cards, never the showdown opponent in seat zero', async () => {
+    const outcome = await buildLegendComparison({ ...showdownInput, viewerUserId: 'learner' });
+    assert.ok(outcome.ok);
+    assert.deepEqual(outcome.comparison.holeCards, ['Qd', 'Qc']);
+  });
+
+  it('does not substitute the shown-down seat zero cards when seat one’s cards are missing', async () => {
+    const seats = showdown.seats.map((seat) =>
+      seat.user_id === 'learner' ? { ...seat, hole_cards: null } : seat,
+    );
+    const outcome = await buildLegendComparison({ ...showdownInput, seats, viewerUserId: 'learner' });
+    assert.ok(outcome.ok);
+    assert.equal(outcome.comparison.holeCards, null);
+  });
+
+  for (const holeCards of [['Qd'], ['Qd', 'Qc', 'Ah']]) {
+    it(`withholds a stored holding of ${holeCards.length} card(s)`, async () => {
+      const seats = showdown.seats.map((seat) =>
+        seat.user_id === 'learner' ? { ...seat, hole_cards: holeCards } : seat,
+      );
+      const outcome = await buildLegendComparison({ ...showdownInput, seats, viewerUserId: 'learner' });
+      assert.ok(outcome.ok);
+      assert.equal(outcome.comparison.holeCards, null);
+    });
+  }
+});
+
 describe('the comparison is of the hand that was asked for', { skip: DB_SKIP_REASON }, () => {
   it('names that hand, that board and that result', async () => {
     const { handA, handB } = live();
@@ -243,6 +340,8 @@ describe('the comparison is of the hand that was asked for', { skip: DB_SKIP_REA
 
     assert.deepEqual(a.board, []);
     assert.deepEqual(b.board, ['Qh', '7h', '2c', '4d', '9s']);
+    assert.deepEqual(a.holeCards, ['Ah', 'Ks']);
+    assert.deepEqual(b.holeCards, ['Qd', 'Qc']);
   });
 
   it('reports the actions that were actually taken, by the seats that took them', async () => {
@@ -357,6 +456,7 @@ describe('a comparison is refused rather than substituted', { skip: DB_SKIP_REAS
       const body = JSON.parse(payload) as Record<string, unknown>;
       assert.equal(body['decisions'], undefined);
       assert.equal(body['board'], undefined);
+      assert.equal(body['holeCards'], undefined);
       assert.ok('error' in body);
     }
   });

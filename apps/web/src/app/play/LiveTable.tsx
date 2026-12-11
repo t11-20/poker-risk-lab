@@ -23,9 +23,17 @@ import {
 import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
-import { noAnalysisReason, readerHasDecisions, reviewHrefFor } from '@/lib/coach-body.ts';
-import { dealNextState } from '@/lib/deal-next.ts';
-import { sizerFollowDelta, type WatchGeometry, watchDelta } from '@/lib/follow-the-table.ts';
+import { coachWaitReason, offersCoachRetry, reviewHrefFor } from '@/lib/coach-body.ts';
+import { canDealNext, showsBustNotice } from '@/lib/deal-next.ts';
+import {
+  anchorAfterFollow,
+  inFlowFollowDelta,
+  readerScrolledAway,
+  showdownKeep,
+  sizerFollowDelta,
+  type WatchGeometry,
+  watchDelta,
+} from '@/lib/follow-the-table.ts';
 import { LEGENDS_PATH, legendMatchHref, PLAY_PATH } from '@/lib/legend-links.ts';
 import { describeTable } from '@/lib/table-description.ts';
 import { INVITE_CODE_EXAMPLE, MAX_INVITE_CODE_INPUT } from '@/lib/table-rooms.ts';
@@ -53,32 +61,13 @@ function coachOffReason(off: NonNullable<LiveTableModel['coachOff']>): string {
   return off.kind === 'expertLegends' ? EXPERT_COACH_REASON : refusedCoachReason(off.serverReason);
 }
 
-/**
- * The panel's default sentence denies there is any table state, so it must not show during a
- * request. `CoachUnavailable` gets only a report or null and cannot tell the two apart. The round
- * trip measured 1.35s locally and the server allows three seconds.
- */
-const COACH_IN_FLIGHT_REASON =
-  'The analysis of this decision has been asked for and has not come back yet. It is computed ' +
-  'server-side from your own redacted view, which takes a moment; nothing is estimated here while ' +
-  'you wait.';
-
 function coachUnavailableReasonOf(live: LiveTableModel): string | undefined {
   if (live.coachOff !== null) return coachOffReason(live.coachOff);
-  if (live.coachProblem !== null) {
-    return (
-      `The server sent an analysis this page could not read: ${live.coachProblem}. ` +
-      'It was refused rather than shown in part. The table itself is unaffected — it is drawn ' +
-      'from separate frames.'
-    );
-  }
-  if (live.table.coachRequest !== null) return COACH_IN_FLIGHT_REASON;
-  if (live.table.view !== null) return noAnalysisReason(live.table.view);
-  return undefined;
+  return coachWaitReason(live.table.view, { isMyTurn: live.isMyTurn, problem: live.coachProblem });
 }
 
-/** One line, because the connection card above already says what "Deal me in" does. */
-const IDLE_TABLE_MESSAGE = 'Your table appears here once you are dealt in.';
+/** Not how to start: the connection card above already says what "Deal me in" does. */
+const IDLE_TABLE_MESSAGE = 'Nothing has been dealt yet.';
 
 const STATUS_LEDE: Readonly<Record<TableSocketStatus, string>> = {
   connecting: 'Connecting to the table…',
@@ -157,16 +146,16 @@ function statusSentence(live: LiveTableModel, inLegendMatch: boolean): string {
   return live.status === null ? 'Ready to connect.' : STATUS_LEDE[live.status];
 }
 
+/** Empty in the lobby, where the status line above already says how to start. */
 export function hintSentence(live: HintInput): string {
+  if (live.phase === 'idle') return '';
   if (live.phase !== 'ready' || live.status !== 'live') return 'The table opens once connected.';
   if (live.dealingIn) {
     return live.table.seat === null && live.readerSeat !== null
       ? `Taking seat ${String(live.readerSeat + 1)} and dealing a hand.`
       : 'Dealing a hand.';
   }
-  if (live.outOfUnits) {
-    return 'You have no units left at this seat, so the server deals every hand without you.';
-  }
+  if (live.outOfUnits && live.table.betweenHands) return '';
   if (live.table.revision === 0 && live.table.view === null) return 'Loading the table…';
   if (live.table.seat === null) {
     // Not a constant seat. At a room reached by invite code seat 1 is the owner's.
@@ -224,26 +213,6 @@ function ConnectionNotices({ live }: ConnectionPanelProps): ReactElement {
           </Callout>
         </div>
       ) : null}
-      {/*
-        Not an alert, because nothing was refused. `outOfUnits` is read off each frame's roster. The
-        last paragraph is the fallback for a server whose reset leaves a taken seat at 0.
-      */}
-      {live.outOfUnits ? (
-        <Callout tone="warning" title="You are out of units">
-          <p>
-            The server deals you out of every hand while your seat has nothing in front of it, so pressing
-            deal now would only deal the bots. Units are free practice counters: reset them to the starting
-            amount to play on.
-          </p>
-          <p>
-            <Link href="/record#reset-units">Reset your units on your record page</Link>
-          </p>
-          <p>
-            This notice goes once the table shows units at your seat. If it is still here after a reset, stand
-            up, reset once more, then take your seat again: you sit down with the reset units.
-          </p>
-        </Callout>
-      ) : null}
       {table.notice !== null && table.noticeCode !== 'enrolment_required' ? (
         <div role="alert">
           <Callout tone="warning" title="The server refused something">
@@ -268,16 +237,14 @@ function controlsSignature(live: ConnectionPanelProps['live']): string {
     live.table.seat !== null ? 'seated' : 'standing',
     live.readerSeat === null ? 'full' : 'free',
     live.table.betweenHands ? 'between' : 'in-hand',
-    live.coachOff === null ? 'coach' : 'no-coach',
     live.dealingIn ? 'dealing-in' : 'manual',
-    readerHasDecisions(live.table.view) ? 'in-the-hand' : 'out-of-the-hand',
     live.join.state,
     live.switchWarning === null ? 'no-switch' : 'switch',
   ].join('/');
 }
 
-function dealNextOf(live: LiveTableModel): ReturnType<typeof dealNextState> {
-  return dealNextState({
+function dealNextOf(live: LiveTableModel): boolean {
+  return canDealNext({
     live: live.status === 'live' && live.table.revision > 0,
     dealingIn: live.dealingIn,
     seated: live.table.seat !== null,
@@ -320,7 +287,7 @@ export function ConnectionControls({
   const { phase, closed, table } = live;
   const isLive = live.status === 'live';
   const seated = table.seat !== null;
-  const deal = dealNextOf(live);
+  const canDealFirst = table.view === null && dealNextOf(live);
 
   const signature = controlsSignature(live);
   const controlsChanged = useChangeWatch(signature);
@@ -358,11 +325,11 @@ export function ConnectionControls({
         {/* Hidden while "Deal me in" runs, so they cannot send a second `sit` or deal. */}
         {takeSeatOffer(live)}
 
-        {deal === null ? null : (
-          <Button variant="primary" onClick={live.deal} disabled={deal.disabled}>
-            {table.view === null ? 'Deal a hand' : 'Deal the next hand'}
+        {canDealFirst ? (
+          <Button variant="primary" onClick={live.deal}>
+            Deal a hand
           </Button>
-        )}
+        ) : null}
 
         {isLive && seated ? (
           <Button variant="secondary" onClick={live.stand}>
@@ -374,17 +341,6 @@ export function ConnectionControls({
           <Link className="prl-btn prl-btn--secondary prl-btn--md" href={LEGENDS_PATH}>
             Choose another opponent
           </Link>
-        ) : null}
-
-        {/* After a fold there is nothing for the Coach to price. */}
-        {isLive &&
-        seated &&
-        !table.betweenHands &&
-        live.coachOff === null &&
-        readerHasDecisions(table.view) ? (
-          <Button variant="ghost" onClick={live.askCoach}>
-            Refresh the analysis
-          </Button>
         ) : null}
       </p>
 
@@ -618,6 +574,7 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
   const isLive = live.status === 'live';
   /** Focus target for the rescue. `tabIndex={-1}` adds no tab stop. */
   const statusRef = useRef<HTMLParagraphElement | null>(null);
+  const hint = hintSentence(live);
 
   return (
     <Panel
@@ -655,7 +612,7 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
           Not a live region on purpose. The hint flips on every action, and `TableStage`'s turn region
           already announces the turn with the figures in it.
         */}
-        <p className="prl-note">{hintSentence(live)}</p>
+        {hint === '' ? null : <p className="prl-note prl-play__connection-hint">{hint}</p>}
       </div>
 
       <ConnectionNotices live={live} />
@@ -674,11 +631,7 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
           </div>
           <div className="prl-play__fact">
             <dt className="prl-label">Your seat</dt>
-            <dd>
-              {live.table.seat === null
-                ? 'watching'
-                : `seat ${String(live.table.seat + 1)}${live.outOfUnits ? ' — out of units' : ''}`}
-            </dd>
+            <dd>{seatFactText({ seat: live.table.seat })}</dd>
           </div>
         </dl>
       )}
@@ -686,32 +639,23 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
   );
 }
 
-/**
- * A short copy of the out-of-units notice in the decision band. At a bust the connection card is
- * off screen above (y -1,203 at 390x844). Not a live region, like the card's.
- */
+/** The number alone, because the label already says "Your seat". */
+export function seatFactText({ seat }: { readonly seat: number | null }): string {
+  if (seat === null) return 'watching';
+  return String(seat + 1);
+}
+
+/** The reset belongs with the band because the bust is visible there. */
 function OutOfUnitsAtTheTable(): ReactElement {
   return (
     <Callout tone="warning" title="You are out of units">
       <p>
-        Your seat has nothing in front of it, so the server deals every hand without you. Units are free
-        practice counters: reset them to the starting amount to play on.
-      </p>
-      <p>
-        <Link href="/record#reset-units">Reset your units on your record page</Link>
+        <Link href="/record#reset-units">Reset your units</Link>
       </p>
     </Callout>
   );
 }
 
-/**
- * The connection card pushes the first decision two screens down (Fold at docY 1746 at 1440x900), so
- * the page follows the table. It scrolls only on the edges the reader waits for, only when the target
- * is out of view, and never while they type elsewhere. A decision brings in a row that does not stick by
- * its nearest edge, never the band by its bottom. Below 900px the band (~715px) is taller than the view
- * (~620px), and aligning its bottom hides the reader's plate under the header. Other edges are watched
- * (`watchDelta`). Viewport only, because focus belongs to the rescues, which all pass `preventScroll`.
- */
 function inView(element: HTMLElement): boolean {
   const box = element.getBoundingClientRect();
   const root = window.getComputedStyle(document.documentElement);
@@ -739,18 +683,20 @@ function stuckRowScroll(band: HTMLElement): number | null {
   if (bar == null || row == null) return null;
   if (window.getComputedStyle(row).position !== 'sticky') return null;
   const root = window.getComputedStyle(document.documentElement);
-  const street = band.querySelector<HTMLElement>('.prl-play__street');
   const after = bar.querySelector<HTMLElement>('.prl-action-bar__note');
   const sizer = bar.querySelector<HTMLElement>('.prl-sizer');
   const price = bar.querySelector<HTMLElement>('.prl-action-bar__price');
-  // The glance repeats the street line's latest action, and keeping the line at a call or fold in a held
-  // band moved the page 71px down and the next sized decision moved it back (360x780).
-  const first = (sizer === null ? price : street) ?? bar;
-  const rowBox = row.getBoundingClientRect();
-  // `display: none` at the widths where the HUD holds the cards: a zero box is "not drawn", not "at 0".
+  // `display: none` where the plate column holds the cards: a zero box is "not drawn", not "at 0".
   const glance = bar.querySelector<HTMLElement>('.prl-hand-glance');
   const hand = glance?.getBoundingClientRect();
   const drawn = hand !== undefined && hand.height > 0;
+  // `play.css` takes the street line off the screen where the glance shows the latest action.
+  const shown = glance?.querySelector('.prl-hand-glance__latest') == null || !drawn;
+  const street = shown ? band.querySelector<HTMLElement>('.prl-play__street') : null;
+  // Keeping the line at a call or fold in a held band moved the page 71px down and the next sized
+  // decision moved it back (360x780).
+  const first = (sizer === null ? price : street) ?? price ?? bar;
+  const rowBox = row.getBoundingClientRect();
   // Without a sizer, the last of the price and the glance is what the stuck row must clear.
   const under = (sizer ?? (drawn ? glance : null) ?? price ?? bar).getBoundingClientRect();
   return sizerFollowDelta({
@@ -772,12 +718,61 @@ function stuckRowScroll(band: HTMLElement): number | null {
   });
 }
 
-function watchScroll(band: HTMLElement, edge: WatchGeometry['edge']): number {
+function inFlowRowScroll(band: HTMLElement): number {
+  const row = band.querySelector<HTMLElement>('.prl-action-bar__actions') ?? band;
+  const field = document.querySelector<HTMLElement>('.prl-table__field');
+  const rowBox = row.getBoundingClientRect();
+  const fieldBox = field?.getBoundingClientRect() ?? rowBox;
+  const top = (selector: string): number => {
+    const tops = [...(field?.querySelectorAll(selector) ?? [])].map(
+      (node) => node.getBoundingClientRect().top,
+    );
+    return tops.length === 0 ? fieldBox.top : Math.min(...tops);
+  };
+  const column = band.querySelector('.prl-play__hud')?.getBoundingClientRect();
+  const root = window.getComputedStyle(document.documentElement);
+  const header = document.querySelector('.prl-table__header');
+  const rows = [...(header?.children ?? [])].map((row) => {
+    const box = row.getBoundingClientRect();
+    return [box.top, box.bottom] as const;
+  });
+  return inFlowFollowDelta({
+    centreTop: top('.prl-table__centre'),
+    platesTop: top('.prl-seat__plate'),
+    tableTop: fieldBox.top,
+    rowTop: rowBox.top,
+    rowBottom: rowBox.bottom,
+    columnBottom: column === undefined || column.height === 0 ? null : column.bottom,
+    coverBottom: document.querySelector('.prl-shell__header')?.getBoundingClientRect().bottom ?? 0,
+    viewTop: Number.parseFloat(root.scrollPaddingBlockStart) || 0,
+    viewBottom: window.innerHeight - (Number.parseFloat(root.scrollPaddingBlockEnd) || 0),
+    air: Number.parseFloat(root.fontSize) || 16,
+    headerRows: rows,
+  });
+}
+
+function showdownGeometry(band: HTMLElement): WatchGeometry['showdown'] {
+  const glance = band.querySelector('.prl-play__showdown');
+  const box = glance?.getBoundingClientRect();
+  const centre = band.parentElement?.querySelector('.prl-table__field .prl-table__centre');
+  const revealed = band.parentElement?.querySelectorAll(
+    '.prl-table__field .prl-table__opponents .prl-seat__cards .prl-card:not(.prl-card--face-down)',
+  );
+  return showdownKeep({
+    glanceTop: box !== undefined && box.height > 0 ? box.top : null,
+    glanceHasBoard: (glance?.querySelector('.prl-play__showdown-pot')?.getClientRects().length ?? 0) > 0,
+    centreTop: centre == null ? null : centre.getBoundingClientRect().top,
+    revealedTops: Array.from(revealed ?? [], (card) => card.getBoundingClientRect().top),
+  });
+}
+
+function watchScroll(band: HTMLElement, edge: WatchGeometry['edge'], readerAway: boolean): number {
   const table =
     document.querySelector<HTMLElement>('.prl-table__hero') ?? document.querySelector('.prl-table__field');
   if (table === null) return 0;
   const root = window.getComputedStyle(document.documentElement);
   const box = band.getBoundingClientRect();
+  const showdown = edge === 'complete' ? showdownGeometry(band) : undefined;
   return watchDelta({
     bandTop: box.top,
     bandBottom: box.bottom,
@@ -785,10 +780,30 @@ function watchScroll(band: HTMLElement, edge: WatchGeometry['edge']): number {
     viewTop: Number.parseFloat(root.scrollPaddingBlockStart) || 0,
     viewBottom: window.innerHeight - (Number.parseFloat(root.scrollPaddingBlockEnd) || 0),
     edge,
+    readerAway,
+    ...(showdown === undefined ? {} : { showdown }),
   });
 }
 
-function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement | null>): void {
+function maxScroll(): number {
+  return document.documentElement.scrollHeight - window.innerHeight;
+}
+
+/** Moves the anchor to where this scroll ends, so the follow's own movement is not read as the reader's. */
+function scrollFollowing(anchor: RefObject<number | null>, by: number, reduced: boolean): void {
+  anchor.current = anchorAfterFollow(window.scrollY, by, maxScroll());
+  window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
+}
+
+/**
+ * The connection card pushes the first decision below the fold, and following the bottom of the band
+ * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`, and
+ * `acted` marks where the reader last acted (`readerScrolledAway`).
+ */
+function useFollowTheTable(
+  live: LiveTableModel,
+  band: RefObject<HTMLDivElement | null>,
+): { readonly acted: () => void } {
   const reduced = usePrefersReducedMotion();
   const view = live.table.view;
   // Set on the edge, so it changes once per turn, not per frame.
@@ -800,6 +815,17 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
   const watchEdge = turnEdge === '' ? handEdge : null;
   /** The hand edge at the reader's last sized decision, while the band keeps that decision's height. */
   const held = useRef<string | null>(null);
+  const anchor = useRef<number | null>(null);
+  const handId = view?.handId ?? null;
+  const anchoredHand = useRef<string | null>(null);
+
+  // A new hand starts the reader afresh, whoever dealt it. Before the turn's effect, because a hand's
+  // first frame can already be the reader's turn, and the watch below does not run on one.
+  useEffect(() => {
+    if (handId === null || handId === anchoredHand.current) return;
+    anchoredHand.current = handId;
+    anchor.current = window.scrollY;
+  }, [handId]);
 
   // Standing up clears the hand edge, and the watch below runs only on one, so the hold ends here.
   useEffect(() => {
@@ -812,6 +838,13 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
     if (turnEdge === '') return;
     const element = band.current;
     if (element === null || typingElsewhere(element)) return;
+    const away = readerScrolledAway({
+      anchor: anchor.current,
+      scrollY: window.scrollY,
+      maxScroll: maxScroll(),
+      viewHeight: window.innerHeight,
+    });
+    const follow = (by: number): void => scrollFollowing(anchor, by, reduced);
     const sized = stuckRowScroll(element);
     if (sized !== null) {
       // The sizer and the row leave when the decision ends, and the page shrank 718px at 390x844.
@@ -819,12 +852,11 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
         held.current = handEdge;
         element.style.minBlockSize = `${element.getBoundingClientRect().height}px`;
       }
-      if (sized !== 0) window.scrollBy({ top: sized, behavior: reduced ? 'auto' : 'smooth' });
+      if (sized !== 0 && !away) follow(sized);
       return;
     }
-    const target = element.querySelector<HTMLElement>('.prl-action-bar__actions') ?? element;
-    if (inView(target)) return;
-    target.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    const by = inFlowRowScroll(element);
+    if (by !== 0 && !away) follow(by);
   }, [turnEdge, handEdge, band, reduced]);
 
   const watchedHand = useRef<string | null>(null);
@@ -842,12 +874,22 @@ function useFollowTheTable(live: LiveTableModel, band: RefObject<HTMLDivElement 
       element.style.minBlockSize = '';
     }
     if (typingElsewhere(element)) return;
-    const by = watchScroll(
-      element,
-      holding ? 'held' : dealt ? 'dealt' : watchEdge.endsWith(':true') ? 'complete' : 'decided',
-    );
-    if (by !== 0) window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
+    const edge = holding ? 'held' : watchEdge.endsWith(':true') ? 'complete' : dealt ? 'dealt' : 'decided';
+    const away = readerScrolledAway({
+      anchor: anchor.current,
+      scrollY: window.scrollY,
+      maxScroll: maxScroll(),
+      viewHeight: window.innerHeight,
+    });
+    const by = watchScroll(element, edge, away);
+    if (by !== 0) scrollFollowing(anchor, by, reduced);
   }, [watchEdge, band, reduced]);
+
+  return {
+    acted: () => {
+      anchor.current = window.scrollY;
+    },
+  };
 }
 
 /** The room can release a seat while its finished hand still carries the old viewer. */
@@ -878,13 +920,24 @@ export function LiveTable({
   const live = useLiveTable(legendMatch === undefined ? {} : { legendMatch });
   const { table } = live;
   const status = stageStatusOf(live);
+  const idle = idleCopyFor(live, status);
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
+  const canRetryCoach = offersCoachRetry({
+    live: live.status === 'live',
+    isMyTurn: live.isMyTurn,
+    coachOff: live.coachOff !== null,
+    problem: live.coachProblem,
+    inFlight: table.coachRequest !== null,
+    decisionPending: table.pending !== null,
+  });
 
-  const act = (action: TableAction): void => live.act(action);
-  const deal = dealNextOf(live);
   const decisionRef = useRef<HTMLDivElement | null>(null);
-  useFollowTheTable(live, decisionRef);
+  const follow = useFollowTheTable(live, decisionRef);
+  const act = (action: TableAction): void => {
+    follow.acted();
+    live.act(action);
+  };
 
   return (
     <>
@@ -902,11 +955,19 @@ export function LiveTable({
         onAct={act}
         autoActed={table.autoActed}
         decisionRef={decisionRef}
-        {...(live.outOfUnits ? { decisionNotice: <OutOfUnitsAtTheTable /> } : {})}
-        {...(deal === null ? {} : { dealNext: { onDeal: live.deal, disabled: deal.disabled } })}
+        {...(showsBustNotice({
+          outOfUnits: live.outOfUnits,
+          betweenHands: table.betweenHands,
+          viewerSeat: table.view?.viewerSeat,
+        })
+          ? { decisionNotice: <OutOfUnitsAtTheTable /> }
+          : {})}
+        {...(dealNextOf(live) ? { dealNext: { onDeal: live.deal } } : {})}
         idleAction={status === 'complete' ? takeSeatOffer(live) : undefined}
-        idleMessage={idleMessageFor(live, status)}
+        idleMessage={idle.message}
+        {...(idle.title === undefined ? {} : { idleTitle: idle.title })}
         {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
+        {...(canRetryCoach ? { onRetryCoach: live.askCoach } : {})}
         {...(status === 'complete' ? { reviewHref: reviewHrefFor(table.view) } : {})}
         {...(highlighted.length === 0
           ? {}
@@ -949,4 +1010,15 @@ export function undealtMessage(live: UndealtInput): string {
 
 export function idleMessageFor(live: UndealtInput, status: TableStageStatus): string {
   return status === 'undealt' ? undealtMessage(live) : IDLE_TABLE_MESSAGE;
+}
+
+/** A fresh tab that found the reader's own table says so, instead of greeting a first visit. */
+export function idleCopyFor(
+  live: UndealtInput & Pick<LiveTableModel, 'waitingTable'>,
+  status: TableStageStatus,
+): { readonly message: string; readonly title?: string } {
+  if (status === 'idle' && live.waitingTable) {
+    return { message: 'Press “Deal me in” to sit back down.', title: 'Your table is waiting' };
+  }
+  return { message: idleMessageFor(live, status) };
 }

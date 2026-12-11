@@ -137,7 +137,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--prl-space-4) var(--prl-space-7);
+  gap: 0 var(--prl-space-7);
 }
 
 /**
@@ -467,9 +467,12 @@
   }
 }
 
-/** A shorter disclaimer leaves its spare space above the box, so the box stays on its actions. */
+/**
+ * A longer disclaimer in the row sizes this track for all three cards. A shorter one stays under its radar
+ * and the spare space falls above the actions, where it reads as padding, not as a 168px hole.
+ */
 .prl-legend-grid > .prl-legend-card > .prl-legend-disclaimers {
-  align-self: end;
+  align-self: start;
 }
 
 /**
@@ -608,7 +611,6 @@
 .prl-legend-traits {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -617,15 +619,31 @@
 .prl-legend-traits__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* Two columns stretch a row to its neighbour's height; the bar stays under its own name. */
+  align-content: start;
   gap: var(--prl-space-3);
   margin: 0;
-  padding-block-end: var(--prl-space-6);
+  padding-block: var(--prl-space-5);
   border-block-end: var(--prl-hairline);
 }
 
 .prl-legend-traits__row:last-child {
   padding-block-end: 0;
   border-block-end: 0;
+}
+
+@media (min-width: 50em) {
+  .prl-legend-traits {
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(8, auto);
+    column-gap: var(--prl-space-10);
+  }
+
+  .prl-legend-traits__row:nth-child(8n) {
+    padding-block-end: 0;
+    border-block-end: 0;
+  }
 }
 
 /**
@@ -735,6 +753,8 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .prl-legend-dist__row {
@@ -1229,11 +1249,52 @@
   white-space: nowrap;
 }
 
+/**
+ * On a phone the four columns were 416px in 358px and "What it counts" wrapped a word a line, so each row
+ * stacks its explanation under its name and figures. The head is clipped, not removed, for screen readers.
+ */
+@media (width < 37.5em) {
+  .prl-legend-table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .prl-legend-table--stack tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--prl-space-2) var(--prl-space-5);
+    padding-block: var(--prl-space-4);
+    border-block-end: var(--prl-hairline);
+  }
+
+  .prl-legend-table--stack tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .prl-legend-table--stack th,
+  .prl-legend-table--stack td {
+    padding: 0;
+    border-block-end: 0;
+  }
+
+  .prl-legend-table--stack tbody th {
+    flex: 1 1 auto;
+  }
+
+  .prl-legend-table--stack tbody td:last-child {
+    flex-basis: 100%;
+  }
+}
+
 /* Compare columns. Reflowed to fit, never removed to fit. */
 
 .prl-legend-columns {
   display: grid;
-  gap: var(--prl-space-8);
+  gap: var(--prl-legend-column-gap);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--prl-legend-card-min)), 1fr));
 }
 
@@ -1258,8 +1319,119 @@
   grid-template-rows: subgrid;
 }
 
-.prl-legend-columns > .prl-legend-column > .prl-legend-disclaimers {
+.prl-legend-columns > .prl-legend-column > .prl-legend-column__framing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-self: end;
+}
+
+/* A size query can't read custom properties, so 1em on this container is the width of one full row.
+   Reset the content's font size so the grid's card minimum and gap size the query alone. */
+.prl-legend-compare {
+  --prl-legend-column-count: 1;
+  --prl-legend-column-gap: var(--prl-space-8);
+  container: prl-compare / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-8);
+  font-size: calc(
+    var(--prl-legend-column-count) *
+    var(--prl-legend-card-min) +
+    (var(--prl-legend-column-count) - 1) *
+    var(--prl-legend-column-gap)
+  );
+}
+
+.prl-legend-compare > * {
+  font-size: var(--prl-type-body);
+}
+
+.prl-legend-compare[data-count="2"] {
+  --prl-legend-column-count: 2;
+}
+
+.prl-legend-compare[data-count="3"] {
+  --prl-legend-column-count: 3;
+}
+
+.prl-legend-compare[data-count="4"] {
+  --prl-legend-column-count: 4;
+}
+
+.prl-legend-compare[data-count="5"] {
+  --prl-legend-column-count: 5;
+}
+
+.prl-legend-compare[data-count="1"] :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
+  display: none;
+}
+
+@container prl-compare (width >= 1em) {
+  .prl-legend-compare :is(.prl-legend-summary, .prl-legend-disclaimers--pointer) {
+    display: none;
+  }
+}
+
+@container prl-compare (width < 1em) {
+  .prl-legend-compare:not([data-count="1"]) .prl-legend-disclaimers--full {
+    display: none;
+  }
+}
+
+.prl-legend-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-6);
+}
+
+.prl-legend-summary__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prl-legend-summary__row {
+  gap: var(--prl-space-3);
+  padding-block: var(--prl-space-5);
+  border-block-end: var(--prl-hairline);
+}
+
+.prl-legend-summary__row:first-child {
+  padding-block-start: 0;
+}
+
+.prl-legend-summary__name {
+  color: var(--prl-text);
+  font-weight: var(--prl-weight-semibold);
+}
+
+.prl-legend-summary__modal {
+  color: var(--prl-text-secondary);
+  font-size: var(--prl-type-body-sm);
+}
+
+.prl-legend-summary__shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--prl-space-2) var(--prl-space-7);
+  margin: 0;
+  padding: 0;
+  color: var(--prl-text);
+  font-size: var(--prl-type-body-sm);
+  list-style: none;
+}
+
+.prl-legend-summary__share {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--prl-space-3);
+}
+
+.prl-legend-summary__probability {
+  font-weight: var(--prl-weight-semibold);
+  font-variant-numeric: var(--prl-numeric);
 }
 
 /**
@@ -1270,13 +1442,44 @@
   max-width: var(--prl-measure);
 }
 
-/* Observed versus declared, and the contrast section */
+.prl-legend-page :is(.prl-equity-bar, .prl-price__figures) {
+  max-inline-size: var(--prl-measure);
+}
 
-.prl-legend-observed__note {
-  margin: 0;
-  max-width: var(--prl-measure);
-  color: var(--prl-text-secondary);
-  font-size: var(--prl-type-body-sm);
+/* The assumptions and the certainty note share a row, as in the Lab (lab.css). Each a full row, they were
+   1,206px boxes around a 60ch column at 1440. */
+.prl-legend-decision__caveats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--prl-space-6);
+}
+
+@media (min-width: 64em) {
+  .prl-legend-page .prl-coach,
+  .prl-legend-decision__caveats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prl-legend-decision__caveats > * {
+    align-self: start;
+    max-inline-size: none;
+  }
+
+  .prl-legend-page .prl-coach > * {
+    grid-column: 1 / -1;
+  }
+
+  .prl-legend-page .prl-coach > :is(.prl-assumptions, .prl-uncertainty) {
+    grid-column: auto;
+    align-self: start;
+  }
+}
+
+/* What you have seen, and the contrast section */
+
+/* `.prl-empty` starts its items, so without this the disclosure's rule stops at its summary text. */
+.prl-legend-seen > .prl-disclose {
+  justify-self: stretch;
 }
 
 /** 13rem, because a group is a title and a two-column list: at 168px each label took three lines. */

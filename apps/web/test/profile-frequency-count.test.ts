@@ -69,19 +69,20 @@ const STATS: ProfileStatsResponse = {
 
 const path = (call: FetchCall): string => new URL(call.url).pathname;
 
-function answer(call: FetchCall): Response | Error {
+function answer(call: FetchCall, stats: Response | Error): Response | Error {
   const p = path(call);
   if (p === API_PATHS.legendProfiles()) return json(200, LEGEND_PROFILES_FIXTURE);
   if (p === API_PATHS.legendProfile(PROFILE.id)) return json(200, LEARN);
-  if (p === API_PATHS.legendProfileStats(PROFILE.id)) return json(200, STATS);
+  if (p === API_PATHS.legendProfileStats(PROFILE.id)) return stats;
   return outage();
 }
 
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
-describe('the profile page counts the frequencies its own table shows', () => {
-  it('says as many as the table has rows with an interval', async () => {
-    const html = await withStubbedFetch(answer, () =>
+function renderProfile(stats: Response | Error) {
+  return withStubbedFetch(
+    (call) => answer(call, stats),
+    () =>
       withRequest(async () =>
         markup(
           await profilePage.default({
@@ -90,8 +91,25 @@ describe('the profile page counts the frequencies its own table shows', () => {
           }),
         ),
       ),
-    );
-    const tables = [...html.matchAll(/<table class="prl-legend-table">([\s\S]*?)<\/table>/gu)].map(
+  );
+}
+
+const readSeenCopy = (html: string) => {
+  const empty = /<div class="prl-empty prl-legend-seen"><p>([^<]+)<\/p>(<details[\s\S]*?<\/details>)/u.exec(
+    html,
+  );
+  assert.ok(empty, 'the empty-state copy and its disclosure must render');
+  const [box, visible = ''] = empty;
+  assert.match(visible, /Nothing to compare yet\..*hands are not recorded per style/u);
+  assert.ok(visible.length <= 200, `visible text is ${visible.length} characters`);
+  return box;
+};
+
+describe('the profile page counts the frequencies its own table shows', () => {
+  it('says as many as the table has rows with an interval', async () => {
+    const html = await renderProfile(json(200, STATS));
+    assert.equal(readSeenCopy(html).split('the table above').length - 1, 2);
+    const tables = [...html.matchAll(/<table class="prl-legend-table[^"]*">([\s\S]*?)<\/table>/gu)].map(
       (match) => match[1] ?? '',
     );
     const simulated = tables.find((table) => table.includes('Hands entered voluntarily'));
@@ -102,8 +120,17 @@ describe('the profile page counts the frequencies its own table shows', () => {
     const frequencies = rows.filter((row) => row.includes('± ')).length;
     assert.ok(frequencies > 0 && frequencies < rows.length, `${frequencies} of ${rows.length} rows`);
 
-    const stated = /one of the (\w+) frequencies/u.exec(html);
+    const stated = /\b[Oo]ne of the (\w+) frequencies/u.exec(html);
     assert.ok(stated !== null, 'the page no longer names how many frequencies there are');
     assert.equal(stated[1], WORDS[frequencies], `the table has ${frequencies} frequencies`);
+  });
+
+  it('does not refer to a measurements table in either empty-state paragraph during a stats outage', async () => {
+    const html = await renderProfile(outage());
+    assert.match(html, /The measurement service is not reachable/u);
+    assert.doesNotMatch(html, /<table class="prl-legend-table[ "]/u);
+    const box = readSeenCopy(html);
+    assert.ok(!box.includes('the table above'), 'empty-state copy refers to the missing measurements table');
+    assert.match(box, /measurement against a fixed reference opponent/u);
   });
 });

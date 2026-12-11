@@ -2,16 +2,17 @@
  * How far to scroll so a reader can reach the bet sizer on a narrow column. Below 46rem the action row
  * sticks to the viewport bottom, and following it by its nearest edge paints it over the sizer, so a
  * tap on a preset hits a button (390x844).
- * The kept region runs from the street line to the row's in-flow bottom. When it does not fit, the
- * street line goes first, then the row's place in flow, so it sticks over the sizer's readout. The price
- * and `HandGlance` (cards and board) stay while the sizer's controls clear the stuck row, because a bet
- * must not be sized without seeing the price and the cards. A call or fold has no sizer, so the last of
- * the price and the glance stands in for it. Pure, so `node --test` drives it with measured rectangles.
+ * The kept region runs from the street line, where drawn, to the row's in-flow bottom. When it does not
+ * fit, the street line goes first, then the row's place in flow, so it sticks over the sizer's readout.
+ * The price and `HandGlance` (cards and board) stay while the sizer's controls clear the stuck row,
+ * because a bet must not be sized without seeing the price and the cards. A call or fold has no sizer,
+ * so the last of the price and the glance stands in for it. Pure, so `node --test` drives it with
+ * measured rectangles.
  */
 
 /** Viewport coordinates, as `getBoundingClientRect` gives them. */
 export interface SizerGeometry {
-  /** The top of the first thing in the band worth keeping: the street line (at a call or fold the price). */
+  /** The first thing in the band worth keeping: the street line, else (at a call or fold too) the price. */
   readonly regionTop: number;
   /** The top of the price row (pot and price to continue), or null where it is not drawn. */
   readonly priceTop: number | null;
@@ -65,6 +66,94 @@ export function sizerFollowDelta(geometry: SizerGeometry): number {
   return keep - whole >= viewTop ? whole : toBottom;
 }
 
+export interface InFlowGeometry {
+  /** The top of the pot and board. */
+  readonly centreTop: number;
+  /** The highest seat plate, the opponents' names. */
+  readonly platesTop: number;
+  /** The field's top edge, discs included. */
+  readonly tableTop: number;
+  readonly rowTop: number;
+  readonly rowBottom: number;
+  /** The bottom of the plate column beside the bar, or null where it is not drawn. */
+  readonly columnBottom: number | null;
+  readonly coverBottom: number;
+  readonly viewTop: number;
+  readonly viewBottom: number;
+  /** Clearance kept under the row, so the buttons do not sit on the window's edge. */
+  readonly air: number;
+  /** The table heading's rows (title, chips, street spine) as [top, bottom], top to bottom. */
+  readonly headerRows: readonly (readonly [number, number])[];
+}
+
+/**
+ * The nearest edge left the buttons flush with the viewport and hid the top seats at 1440x900.
+ * Keep the highest-priority parts visible when the table cannot fit in full.
+ */
+export function inFlowFollowDelta(geometry: InFlowGeometry): number {
+  const { centreTop, platesTop, tableTop, rowTop, rowBottom, columnBottom } = geometry;
+  const { coverBottom, viewTop, viewBottom, air } = geometry;
+  const wishes: readonly (readonly [number, number, boolean?])[] = [
+    [rowBottom - viewBottom, rowTop - viewTop],
+    [Number.NEGATIVE_INFINITY, centreTop - viewTop],
+    [Number.NEGATIVE_INFINITY, platesTop - coverBottom],
+    [rowBottom + air - viewBottom, Number.POSITIVE_INFINITY, true],
+    // The column repeats the reader's own plate, which is on the felt above by now.
+    [columnBottom === null ? Number.NEGATIVE_INFINITY : columnBottom - viewBottom, Number.POSITIVE_INFINITY],
+    [Number.NEGATIVE_INFINITY, tableTop - viewTop],
+  ];
+  let low = Number.NEGATIVE_INFINITY;
+  let high = Number.POSITIVE_INFINITY;
+  for (const [min, max, partial] of wishes) {
+    if (Math.max(low, min) > Math.min(high, max)) {
+      if (partial === true && min > high) low = high;
+      continue;
+    }
+    low = Math.max(low, min);
+    high = Math.min(high, max);
+  }
+  // Toward zero, so a whole pixel never crosses the limit it was clamped to.
+  const by = Math.trunc(Math.min(Math.max(0, low), high));
+  return roundToHeaderRows(by, geometry, low, high);
+}
+
+/**
+ * A heading row cut by the header's rule, or with its glyphs flush under it, reads as a rendering fault
+ * (834x1112). Move to the nearer whole state, the row hidden or a quarter of the air below the rule,
+ * within the limits the wishes above set.
+ */
+function roundToHeaderRows(by: number, geometry: InFlowGeometry, low: number, high: number): number {
+  const { headerRows, coverBottom, air } = geometry;
+  const clear = coverBottom + air / 4;
+  let result = by;
+  for (let pass = 0; pass < headerRows.length * 2; pass += 1) {
+    const cut = headerRows.find(([top, bottom]) => bottom - result > coverBottom + 1 && top - result < clear);
+    if (cut === undefined) return result;
+    const from = result;
+    const options = [Math.ceil(cut[1] - coverBottom), Math.floor(cut[0] - clear)]
+      .filter((option) => option >= low && option <= high)
+      .sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+    if (options[0] === undefined) return result;
+    result = options[0];
+  }
+  return result;
+}
+
+export interface ReaderPosition {
+  /** `scrollY` at the reader's last act, moved by every scroll the follow made since. Null before one. */
+  readonly anchor: number | null;
+  readonly scrollY: number;
+  /** A page that shrank below the anchor clamps `scrollY` without the reader moving. */
+  readonly maxScroll: number;
+  readonly viewHeight: number;
+}
+
+/** The turn region still announces the next turn when the reader has moved away from the band. */
+export function readerScrolledAway({ anchor, scrollY, maxScroll, viewHeight }: ReaderPosition): boolean {
+  if (anchor === null) return false;
+  return Math.abs(Math.min(anchor, maxScroll) - scrollY) > viewHeight / 4;
+}
+
 /**
  * Scroll for when the decision is not the reader's, so the table is on screen again. When the table
  * is off the top and the band fits, the band goes to the bottom edge with the table above it. A reader
@@ -78,6 +167,9 @@ export interface WatchGeometry {
   readonly tableBottom: number;
   readonly viewTop: number;
   readonly viewBottom: number;
+  /** Not at a deal: a new hand is the reader's to play wherever they were looking. */
+  readonly readerAway?: boolean;
+  readonly showdown?: { readonly top: number; readonly centreTop: number };
   /**
    * A deal, or a hand's end for a reader at or below their plate, brings up a band below the view. `held`
    * is the rest of a hand the reader has decided in on a phone: the band keeps its height and its glance
@@ -86,10 +178,41 @@ export interface WatchGeometry {
   readonly edge: 'dealt' | 'decided' | 'complete' | 'held';
 }
 
+/** Viewport tops at a hand's end, as measured. */
+export interface ShowdownMarks {
+  /** The band's list of shown hands, or null where it is not drawn. */
+  readonly glanceTop: number | null;
+  /** Whether that list carries the pot and board itself, as on a narrow column. */
+  readonly glanceHasBoard: boolean;
+  /** The felt's pot and board, or null where there is no field. */
+  readonly centreTop: number | null;
+  /** Opponents' face-up cards on the felt. */
+  readonly revealedTops: readonly number[];
+}
+
+/** What `watchDelta` keeps at a showdown: `top` if it fits with the band, else at least `centreTop`. */
+export function showdownKeep(marks: ShowdownMarks): WatchGeometry['showdown'] {
+  const { glanceTop, glanceHasBoard, centreTop, revealedTops } = marks;
+  if (glanceTop !== null && glanceHasBoard) return { top: glanceTop, centreTop: glanceTop };
+  if (centreTop === null) return undefined;
+  // A short wide table lists the hands in the band, so the felt's board is kept only if both fit.
+  if (glanceTop !== null) return { top: Math.min(centreTop, glanceTop), centreTop: glanceTop };
+  return { centreTop, top: Math.min(centreTop, ...revealedTops) };
+}
+
 /** Pixels to scroll by (negative is up the page), or 0 to leave the page where it is. */
 export function watchDelta(geometry: WatchGeometry): number {
-  const { bandTop, bandBottom, tableBottom, viewTop, viewBottom, edge } = geometry;
-  if (edge === 'held') return 0;
+  const { bandTop, bandBottom, tableBottom, viewTop, viewBottom, edge, readerAway, showdown } = geometry;
+  if (edge === 'held' || (readerAway === true && edge !== 'dealt')) return 0;
+  if (edge === 'complete' && showdown !== undefined) {
+    if (tableBottom > viewBottom && bandTop > viewBottom) return 0;
+    const keepReveals = showdown.top - viewTop;
+    const keepBoard = showdown.centreTop - viewTop;
+    const showNext = bandBottom - viewBottom;
+    // Keep early revealed cards if they fit with the next action. Give up the lower edge before the board.
+    const limit = showNext <= keepReveals ? keepReveals : keepBoard;
+    return Math.trunc(Math.min(Math.max(0, showNext), limit));
+  }
   if (bandBottom - bandTop > viewBottom - viewTop) {
     return edge === 'dealt' && bandTop > viewBottom ? bandTop - viewTop : 0;
   }
@@ -120,4 +243,9 @@ export function coachOpenDelta(geometry: CoachOpenGeometry): number {
   if (priceTop >= viewHeight || keepBottom <= 0) return 0;
   if (priceTop >= viewTop && keepBottom <= rowTop) return 0;
   return priceTop - viewTop;
+}
+
+/** Where a follow's own scroll ends, clamped to the page, so that movement is not read as the reader's. */
+export function anchorAfterFollow(scrollY: number, by: number, maxScroll: number): number {
+  return Math.min(Math.max(scrollY + by, 0), maxScroll);
 }

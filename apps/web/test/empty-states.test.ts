@@ -87,6 +87,18 @@ describe('the two empty states are empty states', () => {
     }
   });
 
+  it('opens both the record and history empty states with an h2 (REGRESSION)', () => {
+    const TAG = '<div className="prl-empty">';
+    for (const file of [CASES[0].file, ['apps', 'web', 'src', 'app', 'review', 'page.tsx']] as const) {
+      const where = file.join('/');
+      const source = read(REPO, ...file);
+      const open = source.indexOf(TAG);
+      assert.ok(open >= 0, `${where} has no empty state`);
+      const block = source.slice(open + TAG.length);
+      assert.ok(block.trimStart().startsWith('<h2>'), `${where} does not open its empty state with an h2`);
+    }
+  });
+
   it('sizes the empty heading with the panel titles, not the display h2', () => {
     const css = read(REPO, 'packages', 'ui', 'src', 'styles', 'components.css');
     assert.match(css, /\.prl-empty > h2 \{[^}]*font-size: var\(--prl-type-heading\);/u);
@@ -98,5 +110,22 @@ describe('the two empty states are empty states', () => {
     assert.match(css, /\.prl-record > \.prl-empty \+ \.prl-panel\s*\{/u);
     // The warning callout is still a callout, so its gap has to stay too.
     assert.match(css, /\.prl-record > \.prl-callout \+ \.prl-panel/u);
+  });
+});
+
+describe('the empty state on a phone', () => {
+  const css = read(REPO, 'packages', 'ui', 'src', 'styles', 'components.css');
+  const phone = /@media \(width < 37\.5em\) \{\s*\.prl-empty \{\s*padding: ([^;]+);\s*\}\s*\}/u.exec(css);
+
+  it('pads 24px below 37.5em instead of the 32px it keeps on wider screens', () => {
+    assert.equal(phone?.[1], 'var(--prl-space-8)');
+    assert.match(css, /\n\.prl-empty \{[^}]*padding: var\(--prl-space-9\);/u);
+  });
+
+  it('comes before the narrower 20em inset, so the smallest screens keep their 6px', () => {
+    const narrow = css.search(
+      /@media \(width < 20em\) \{\s*\.prl-panel,[^{]*\.prl-empty \{\s*padding-inline/u,
+    );
+    assert.ok(phone !== null && narrow > phone.index, 'the 37.5em padding would override the 20em inset');
   });
 });

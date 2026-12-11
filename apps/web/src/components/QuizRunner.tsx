@@ -13,7 +13,8 @@
  *
  * A step the learner takes moves focus to the question heading, which carries "Question N of M" as
  * hidden text. Restoring the place from the URL on load moves nothing.
- * A checked answer moves nothing, because its button stays. "Show the reasoning" unmounts itself, so it
+ * A checked answer keeps focus on its button and scrolls the verdict in, because the option notes it
+ * opens pushed the verdict below the screen. "Show the reasoning" unmounts itself, so it
  * moves focus to the reasoning it revealed. The verdict regions are `role="status"`, so the verdict and
  * its source note are read as one atomic message.
  */
@@ -29,6 +30,7 @@ import {
   Metric,
   Panel,
   useFocusOnChange,
+  usePrefersReducedMotion,
   withKeys,
 } from '@prl/ui';
 import Link from 'next/link';
@@ -43,6 +45,7 @@ import {
   formatQuizValue,
   formatTolerance,
 } from '@/lib/learn-calculations.ts';
+import { LESSON_QUIZ_ID } from '@/lib/lesson-contents.ts';
 import {
   attemptBodyFor,
   gradedAnswer,
@@ -57,6 +60,7 @@ import {
 import { parseQuizPlace, searchWithQuizPlace } from '@/lib/quiz-place.ts';
 import { quizAnswerLabel, quizBandWords, withinTolerance } from '@/lib/quiz-tolerance.ts';
 import { CHOICE_MARKER, numericVerdictSentence, verdictMarker } from '@/lib/quiz-verdict.ts';
+import { beginQuizVerdictScroll } from '@/lib/quiz-verdict-scroll.ts';
 import { RECORD_PATH } from '@/lib/record-data.ts';
 
 /** What the learner did. `revealed` is a decision question, which has nothing to check. */
@@ -105,14 +109,36 @@ function verdictMarkAttributes(matched: boolean): { 'data-matched': string; 'dat
 function QuizVerdictStatus({
   verdict,
   resolved,
+  answer,
 }: {
   readonly verdict: string;
   readonly resolved: ReturnType<typeof resolvedVerdict>;
+  readonly answer: Answer | undefined;
 }): ReactElement {
   const visible = verdict !== '';
+  const region = useRef<HTMLDivElement>(null);
+  const reduced = usePrefersReducedMotion();
+  // The answer this question mounted with, so paging back to an answered question scrolls nothing.
+  const shown = useRef(answer);
+  const scrollFrom = useRef<ReturnType<typeof beginQuizVerdictScroll> | null>(null);
+  useEffect(() => {
+    if (answer === undefined || answer === shown.current) return;
+    shown.current = answer;
+    const scroll = beginQuizVerdictScroll(region.current, reduced);
+    scrollFrom.current = scroll;
+    return scroll.cancel;
+  }, [answer, reduced]);
+
+  useEffect(() => {
+    // The settled note can take more lines than the pending one, so the region is aligned once more.
+    if (answer === undefined || resolved.source === 'pending') return;
+    const scroll = scrollFrom.current;
+    scrollFrom.current = null;
+    scroll?.settle(region.current);
+  }, [answer, resolved.source]);
   // Mount before an answer so both lines are announced together when they change.
   return (
-    <div aria-live="polite" role="status">
+    <div aria-live="polite" className="prl-learn-quiz__verdict-region" ref={region} role="status">
       <p className="prl-learn-quiz__verdict" {...(visible ? verdictMarkAttributes(resolved.matched) : {})}>
         {verdict}
       </p>
@@ -218,7 +244,7 @@ export function MultipleChoice(props: {
           {!answered ? 'Check answer' : selected === chosen ? 'Check again' : 'Check this answer'}
         </Button>
       </div>
-      <QuizVerdictStatus verdict={verdict} resolved={resolved} />
+      <QuizVerdictStatus verdict={verdict} resolved={resolved} answer={answer} />
     </div>
   );
 }
@@ -420,7 +446,7 @@ function NumericQuestion(props: {
         ) : null}
       </div>
 
-      <QuizVerdictStatus verdict={verdict} resolved={resolved} />
+      <QuizVerdictStatus verdict={verdict} resolved={resolved} answer={answer} />
       {submitted === null || target === null ? null : <Working result={target.result} expected={target} />}
     </div>
   );
@@ -495,6 +521,12 @@ function questionBody(
 
 /** One object so the identity is stable across renders. */
 const IDLE_VERDICT: QuizVerdict = { state: 'idle' };
+const PENDING_VERDICT: QuizVerdict = { state: 'pending' };
+
+interface CheckedVerdict {
+  readonly answer: Answer;
+  readonly verdict: QuizVerdict;
+}
 
 /**
  * Replaces the current entry, so stepping adds no history. `null` state, because Next's patched
@@ -518,7 +550,7 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
   /** Counts the learner's own steps. Focus follows this, not `step`, so a restored place moves nothing. */
   const [moves, setMoves] = useState(0);
   const [answers, setAnswers] = useState<ReadonlyMap<ContentId, Answer>>(new Map());
-  const [verdicts, setVerdicts] = useState<ReadonlyMap<ContentId, QuizVerdict>>(new Map());
+  const [verdicts, setVerdicts] = useState<ReadonlyMap<ContentId, CheckedVerdict>>(new Map());
   const [hasRecordedAttempt, setHasRecordedAttempt] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useFocusOnChange(headingRef, moves);
@@ -607,20 +639,20 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
     const signal = submissions.current.signal;
     const questionId = question.id;
     const answerSent = currentAnswer;
-    setVerdicts((current) => new Map(current).set(questionId, { state: 'pending' }));
     void (async () => {
       const verdict = await submitQuizAttempt(quiz.id, body, signal);
       if (signal.aborted) return;
       // An earlier submission still counts on the record even when the question shows a newer answer.
       if (wasRecorded(verdict)) setHasRecordedAttempt(true);
       if (!isLatestPosted(posted.current, questionId, answerSent)) return;
-      setVerdicts((current) => new Map(current).set(questionId, verdict));
+      setVerdicts((current) => new Map(current).set(questionId, { answer: answerSent, verdict }));
     })();
   }, [quiz.id, question, currentAnswer]);
 
   if (question === undefined) {
     return (
       <Panel
+        id={LESSON_QUIZ_ID}
         className="prl-learn-quiz"
         eyebrow="Quiz"
         title={quiz.title}
@@ -657,10 +689,12 @@ export function QuizRunner(props: QuizRunnerProps): ReactElement {
 
   const answer = currentAnswer;
   const answered = answer !== undefined;
-  const server = verdicts.get(question.id) ?? IDLE_VERDICT;
+  const checked = verdicts.get(question.id);
+  const server = answered ? (checked?.answer === answer ? checked.verdict : PENDING_VERDICT) : IDLE_VERDICT;
 
   return (
     <Panel
+      id={LESSON_QUIZ_ID}
       className="prl-learn-quiz"
       eyebrow="Quiz"
       title={quiz.title}

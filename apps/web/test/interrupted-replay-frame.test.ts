@@ -178,8 +178,8 @@ describe('HandReplay takes every terminal string from that frame', () => {
 
   it('puts each string where the frame says', () => {
     assert.match(source, /step\.decision === null \? frame\.tableWord : step\.decision\.street/u);
-    assert.match(source, /if \(step\.decision === null\) return frame\.headline;/u);
-    assert.match(source, /<p className="prl-replay__caption">\{frame\.caption\}<\/p>/u);
+    assert.match(source, /if \(actor === null\) return frame\.headline;/u);
+    assert.match(source, /caption=\{step\.decision === null \? frame\.caption : null\}/u);
     assert.match(source, /<Panel title=\{frame\.resultTitle\} eyebrow="Result"/u);
     assert.equal(
       [...source.matchAll(/markerDescription\(step, replay\)/gu)].length,
@@ -222,6 +222,31 @@ const netRows = (html: string): number => html.match(/class="prl-replay__result-
 const NO_NET_FIGURES =
   'This hand has not finished, so there are no final net figures. The table above is the latest\\s+' +
   'recorded state, not a settlement\\.';
+
+describe('the rendered replay timeline and transport', () => {
+  it('keeps a decision headline in the before-action frame', () => {
+    const own = renderAt(REVIEW_HAND_SHOWDOWN, () => 0);
+    assert.match(own, /class="prl-replay__headline">You to act — you raised to 60 units\.<\/p>/u);
+    const opponent = renderAt(REVIEW_HAND_SHOWDOWN, () => 1);
+    assert.match(opponent, /class="prl-replay__headline">[^<]+ to act — they [^<]+\.<\/p>/u);
+  });
+
+  it('uses phase numbers after a preflop runout and leaves other terminal states unnumbered', () => {
+    const runout = {
+      ...REVIEW_HAND_SHOWDOWN,
+      decisions: REVIEW_HAND_SHOWDOWN.decisions.filter((decision) => decision.street === 'preflop'),
+    };
+    const streetHeads = (review: HandReviewResponse) =>
+      [...renderAt(review, lastStep).matchAll(/class="prl-timeline__street-head">(.*?)<\/p>/gu)].map(
+        ([, head]) => head?.replace(/<[^>]+>/gu, ''),
+      );
+    assert.deepEqual(streetHeads(runout), ['01PREFLOP', '05SHOWDOWN']);
+    assert.deepEqual(streetHeads(REVIEW_HAND_FOLDED), ['01PREFLOP', 'FOLDED OUT']);
+    assert.deepEqual(streetHeads(INTERRUPTED), ['01PREFLOP', 'INTERRUPTED']);
+    const live = { ...REVIEW_HAND_FOLDED, hand: { ...REVIEW_HAND_FOLDED.hand, completedAt: null } };
+    assert.deepEqual(streetHeads(live), ['01PREFLOP', 'IN PROGRESS']);
+  });
+});
 
 describe('the rendered terminal frame', () => {
   it('prints no net rows for a hand still in progress, and says there is no result yet', () => {

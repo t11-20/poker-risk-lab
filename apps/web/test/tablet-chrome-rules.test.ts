@@ -65,7 +65,10 @@ describe('the footer', () => {
   it('pairs the four from 600px and gives the reminder its own row, so neither state leaves a hole', () => {
     assert.equal(boxes, 4);
     assert.match(footer, /<SessionDuration \/>\s*<\/div>\s*<\/footer>/u);
-    assert.match(read('../src/components/SessionDuration.tsx'), /<div className="prl-footer__statement">/u);
+    assert.match(
+      read('../src/components/SessionDuration.tsx'),
+      /<div className="prl-footer__statement prl-footer__sitting">/u,
+    );
     const tablet = blocks(SHELL, '@media (min-width: 37.5em)').join('\n');
     assert.match(
       rule(tablet, '.prl-footer__inner'),
@@ -141,20 +144,19 @@ describe('the replay stage', () => {
     assert.match(rule(REVIEW, '.prl-replay__table-column'), /min-width: 0;/u);
   });
 
-  it('makes the figures a narrow rail only at laptop widths, with one column and a separating rule', () => {
-    const wide = blocks(REVIEW, '@media (min-width: 64em)').join('\n');
+  it('gives the timeline its own scrollable rail when there is room beside the table', () => {
+    const wide = blocks(REVIEW, '@media (min-width: 48em) and (min-height: 42em)').join('\n');
     assert.match(
-      rule(wide, '.prl-replay__stage'),
-      /grid-template-columns: minmax\(0, 1fr\) minmax\(12rem, 15rem\);/u,
+      rule(wide, '.prl-replay'),
+      /grid-template-columns: minmax\(0, 1fr\) clamp\(12rem, 26%, 19rem\);/u,
     );
-    const metrics = rule(wide, '.prl-replay__metrics');
-    assert.match(metrics, /grid-template-columns: 1fr;/u);
-    assert.match(metrics, /border-inline-start: var\(--prl-hairline\);/u);
-    assert.doesNotMatch(
-      rule(REVIEW, '.prl-replay__metrics'),
-      /grid-template-columns: 1fr;/u,
-      'below the laptop breakpoint the metrics use their own compact grid after the table',
-    );
+    // Dense flow puts the rail beside the table while keeping the key note first in reading order (J6.1).
+    assert.match(rule(wide, '.prl-replay'), /grid-auto-flow: row dense;/u);
+    assert.match(rule(wide, '.prl-replay > .prl-replay__instructions'), /grid-column: 1;/u);
+    const rail = rule(wide, '.prl-replay > .prl-timeline');
+    assert.match(rail, /grid-area: span 2 \/ 2;/u);
+    assert.match(rail, /max-block-size:.*var\(--prl-sticky-header-h\)/u);
+    assert.match(rail, /overflow-y: auto;/u);
   });
 });
 

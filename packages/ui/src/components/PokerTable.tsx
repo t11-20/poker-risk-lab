@@ -8,7 +8,7 @@
  * lives in `TableStage`, outside the conditional that renders this, so the first hand is announced.
  */
 
-import { type RoomSummary, unmatchedPartOf } from '@prl/contracts';
+import { potPayout, type RoomSummary } from '@prl/contracts';
 import type { ReactElement, ReactNode } from 'react';
 import { listCardNames } from '../cards.ts';
 import { cx } from '../cx.ts';
@@ -162,15 +162,16 @@ function PhaseSpine({ view, outcome }: PhaseSpineProps): ReactElement {
   );
 }
 
-/** Once paid, chips that went back unmatched were never contested, so they are not shown as a pot. */
 function potsShown(view: PlayerView): { readonly total: number; readonly pots: readonly PotLayer[] } {
   const result = view.result;
   if (result === null) return { total: view.potTotal, pots: view.pots };
-  const back = result.pots.reduce((sum, pot) => sum + unmatchedPartOf(pot, result.pots), 0);
-  const pots = view.pots
-    .map((pot) => ({ ...pot, amount: pot.amount - unmatchedPartOf(pot, view.pots) }))
-    .filter((pot) => pot.amount > 0);
-  return { total: view.potTotal - back, pots };
+  const { total, pots: won } = potPayout(result);
+  const amounts = new Map(won.map(({ potIndex, amount }) => [potIndex, amount]));
+  const pots = result.pots.flatMap((pot) => {
+    const amount = amounts.get(pot.index);
+    return amount === undefined ? [] : [{ ...pot, amount }];
+  });
+  return { total, pots };
 }
 
 /** The most anybody has put in on this street, which a call has to match. None once the pot is paid. */
@@ -212,12 +213,15 @@ function settledNets(view: PlayerView, given: NetBySeat | undefined): NetBySeat 
   return given ?? view.result?.netBySeat ?? {};
 }
 
-/** By position, the name the plates use. Found by chair: the view lists only dealt-in seats. */
-export function toActText(view: Pick<PlayerView, 'toAct' | 'viewerSeat' | 'seats'>, history = false): string {
+/** By the name on the plate, since the plates show no position code. Keyed by chair, as `toAct` is. */
+export function toActText(
+  view: Pick<PlayerView, 'toAct' | 'viewerSeat'>,
+  history = false,
+  names: Readonly<Record<number, string>> = {},
+): string {
   if (view.toAct === null) return '';
   if (view.toAct === view.viewerSeat) return history ? 'You to act' : 'Your turn';
-  const seat = view.seats.find((candidate) => candidate.seat === view.toAct);
-  return seat?.position == null ? `Seat ${String(view.toAct + 1)} to act` : `${seat.position} to act`;
+  return `${names[view.toAct] ?? `Seat ${String(view.toAct + 1)}`} to act`;
 }
 
 function chairOrder(capacity: number, start: number): readonly number[] {
@@ -312,7 +316,7 @@ export function PokerTable(props: PokerTableProps): ReactElement {
           <li className="prl-badge">
             {`Blinds ${formatChips(view.config.smallBlind)}/${formatChips(view.config.bigBlind)}`}
           </li>
-          {view.toAct === null ? null : <li className="prl-badge">{toActText(view, history)}</li>}
+          {view.toAct === null ? null : <li className="prl-badge">{toActText(view, history, handNames)}</li>}
           {view.amountToCall > 0 ? (
             <li className={cx('prl-badge', !history && 'prl-badge--caution')}>
               {`${formatUnits(view.amountToCall)} to call`}

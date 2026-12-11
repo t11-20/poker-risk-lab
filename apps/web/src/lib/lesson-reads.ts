@@ -35,6 +35,24 @@ export const LESSON_READ_GUEST_NOTE = [
     'then on is counted.',
 ] as const;
 
+export const LESSON_READ_CONFIRMATION = 'This lesson is marked read';
+
+// Pin en-GB for day-first dates without seconds. Only a browser-side press supplies a timestamp,
+// so the reader's local time zone cannot cause a hydration mismatch.
+const READ_AT = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+export function formatLessonReadTime(iso: string | null): string | null {
+  if (iso === null) return null;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : READ_AT.format(date);
+}
+
 /** This client only posts `completed: true`, so a null completion means no user to write a row for. */
 export function outcomeFor(response: LessonReadResponse): LessonReadOutcome {
   if (response.completedAt === null) return { state: 'anonymous' };
@@ -69,14 +87,12 @@ export async function submitLessonRead(
  * A function so each failure sentence keeps "nothing was recorded". `'idle'` is empty because the
  * live region is in the DOM from the first render.
  */
-export function lessonReadNote(outcome: LessonReadOutcome): string {
+export function lessonReadNote(outcome: Exclude<LessonReadOutcome, { state: 'recorded' }>): string {
   switch (outcome.state) {
     case 'idle':
       return '';
     case 'pending':
       return 'Recording that you finished this lesson…';
-    case 'recorded':
-      return 'Recorded. This lesson is marked read.';
     case 'anonymous':
       return LESSON_READ_GUEST_NOTE.join('');
     case 'unavailable':
