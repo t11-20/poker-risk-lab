@@ -1557,8 +1557,26 @@ async function auditCoachPeekOcclusion(page) {
   }
 }
 
+export function centreMarkerSource(marker) {
+  return `(() => {
+    const selected = document.querySelector('${marker}');
+    if (selected === null) return { found: false, heading: document.querySelector('h1')?.textContent ?? null };
+    selected.scrollIntoView({ block: 'center', behavior: 'instant' });
+    selected.focus({ preventScroll: true });
+    return { found: true };
+  })()`;
+}
+
+export function timelineMarkerVerdict(snapshot, route) {
+  if (snapshot.found) return null;
+  return `${route} rendered no current timeline marker; the page shows "${snapshot.heading ?? '(no h1)'}"`;
+}
+
 async function auditReplayTimeline(page) {
   const route = '/review/hand-0042';
+  // Earlier journeys mint a guest session, and the API answers 404 for a hand that session does not
+  // own, so the sample replay would render not-found instead of the signed-out fixture.
+  await page.send('Network.clearBrowserCookies');
   const markers = '.prl-timeline__marker';
   const marker = `${markers}[aria-current="step"]`;
   const active = () =>
@@ -1589,12 +1607,10 @@ async function auditReplayTimeline(page) {
         bottom: Math.round(box?.bottom ?? -1),
       };
     })()`);
-  const centreMarker = () =>
-    page.evaluate(`(() => {
-      const selected = document.querySelector('${marker}');
-      selected.scrollIntoView({ block: 'center', behavior: 'instant' });
-      selected.focus({ preventScroll: true });
-    })()`);
+  const centreMarker = async () => {
+    const why = timelineMarkerVerdict(await page.evaluate(centreMarkerSource(marker)), route);
+    if (why !== null) throw new Error(why);
+  };
   const openWide = async (width, height) => {
     await page.send('Emulation.setDeviceMetricsOverride', {
       width,

@@ -17,6 +17,7 @@ import {
   auditLog,
   auditRoute,
   cardElementVerdict,
+  centreMarkerSource,
   checkDisclosures,
   clashingPorts,
   computedOnVerdict,
@@ -34,10 +35,40 @@ import {
   ROUTES,
   STAMP_FOCUSABLE,
   selectedRoutes,
+  timelineMarkerVerdict,
   withReducedMotion,
   wrappedSelectVerdict,
 } from './keyboard-audit.mjs';
 import { settledPaintSource } from './page-settle.mjs';
+
+describe('the replay timeline marker', () => {
+  const marker = '.prl-timeline__marker[aria-current="step"]';
+  const documentWith = (selected) => ({
+    querySelector: (selector) => (selector === 'h1' ? { textContent: 'Hand not found' } : selected),
+  });
+
+  it('names the page it found instead of throwing a TypeError when the timeline is missing', () => {
+    const snapshot = runInNewContext(centreMarkerSource(marker), { document: documentWith(null) });
+    assert.match(
+      timelineMarkerVerdict(snapshot, '/review/hand-0042'),
+      /\/review\/hand-0042 rendered no current timeline marker; the page shows "Hand not found"/u,
+    );
+  });
+
+  it('centres and focuses the marker when it is there', () => {
+    const calls = [];
+    const selected = {
+      scrollIntoView: (options) => calls.push(['scroll', options.block]),
+      focus: (options) => calls.push(['focus', options.preventScroll]),
+    };
+    const snapshot = runInNewContext(centreMarkerSource(marker), { document: documentWith(selected) });
+    assert.equal(timelineMarkerVerdict(snapshot, '/review/hand-0042'), null);
+    assert.deepEqual(calls, [
+      ['scroll', 'center'],
+      ['focus', true],
+    ]);
+  });
+});
 
 describe('the wrapped select verdict', () => {
   const expected = { value: 'fold-equity-and-bluffing', name: 'Topic' };
