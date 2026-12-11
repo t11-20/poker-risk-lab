@@ -201,7 +201,7 @@ jobs:
   # artefact offered to `release-sign.yml`. `scripts/release-gate-coverage.mjs`, run inside
   # `pnpm run test`, fails this pipeline when a `verify` gate is not wired in before `build`.
   browser-gates:
-    name: Contrast, a11y, ax tree, keyboard, painted text and CSP (real Chrome)
+    name: Contrast, a11y, ax tree, keyboard, painted text, CSP and age gate (real Chrome)
     needs: gates
     runs-on: ubuntu-24.04
     # Every browser sweep on top of a full build. `test:ax` and `test:keyboard` each play a hand at a

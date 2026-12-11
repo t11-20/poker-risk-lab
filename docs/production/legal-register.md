@@ -1,7 +1,8 @@
 # Legal register — the decisions counsel has to make, and the facts each one rests on
 
 **Status:** Launch blocker, OPEN · **This document closes nothing** · **Drafted:** 2026-08-25 ·
-**Revised:** 2026-12-12 (age check removed) · **Citations re-derived:** 2026-12-12
+**Revised:** 2026-12-12 (age check removed) · **Citations re-derived:** 2026-12-03, and on
+2026-12-12 those the age-check removal moved
 **Branch:** `production-hardening-2` · **Page text revision under review:** `0.3-draft`
 (`apps/web/src/lib/legal-config.ts`, `LEGAL_REVISION`)
 

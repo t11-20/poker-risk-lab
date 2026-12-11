@@ -6,7 +6,7 @@
 
 **This is a derived working document.** The register is
 [`legal-review-requirements.md`](legal-review-requirements.md) — that file is mechanically coupled to
-the product (`apps/web/test/legal-pages.test.ts:123-138` fails the build if a clause is marked on a
+the product (`apps/web/test/legal-pages.test.ts:101-149` fails the build if a clause is marked on a
 page and missing from it, or listed there and missing from the page it claims) and it is the
 authoritative list. Nothing here may be read as replacing, narrowing or reordering it. The facts
 under each decision come from [`legal-register.md`](legal-register.md); every one of them was re-read
@@ -106,7 +106,7 @@ corrections in §4.**
 paragraph with counsel's wording is a **three-part change that cannot be done in parts**: the prose
 in the page, the clause's removal from `COUNSEL_CLAUSES` (`apps/web/src/lib/legal-config.ts:68-205`),
 and the entry in [`legal-review-requirements.md`](legal-review-requirements.md).
-`apps/web/test/legal-pages.test.ts:86-138` fails on any one of the three done alone — deleting the
+`apps/web/test/legal-pages.test.ts:86-149` fails on any one of the three done alone — deleting the
 register entry without replacing the prose leaves a page with a gap, and deleting the prose without
 the entry leaves a lawyer's list with a phantom on it. `LEGAL_REVISION`
 (`apps/web/src/lib/legal-config.ts:23`) moves in the same change, because `/terms` §12 promises a
@@ -257,7 +257,7 @@ Cost labels used throughout:
 | That row is a **distinct event** from `enrolment.revoked`, because it is a different act: a revocation names an operator who withdrew a place; this is an entitlement ending on nobody's authority | `apps/api/src/repositories/users.ts:287-289` |
 | Those audit rows survive the erasure detached (`audit_log.user_id` is `SET NULL`) and **nothing ever removes them** — so the external `reference` an operator typed outlives the person it was typed about | `db/migrations/0001_initial.sql:855-856`; `docs/production/legal-register.md` §2.12 |
 | Nothing in this software can be told that a refund happened, so any refund policy is enforced by an operator running a revocation by hand | `apps/api/scripts/enrolments.mjs:19` — `revoke` is a CLI verb and nothing else |
-| `/terms` §8 no longer disclaims availability on the basis of being free, and says outright that the technical facts do not settle what the operator owes | `apps/web/src/app/terms/page.tsx:228-250` |
+| `/terms` §8 no longer disclaims availability on the basis of being free, and says outright that the technical facts do not settle what the operator owes | `apps/web/src/app/terms/page.tsx:234-255` |
 
 **The question narrowed on 2026-08-26 and counsel should be given the narrower one.** It is no longer
 "can a destroyed entitlement be evidenced at all" — it can, on both sides. It is: **what does the
@@ -337,11 +337,11 @@ a deployment that charges and one that does not, because the code cannot disting
 
 | Fact | Where to check it |
 |---|---|
-| The shipped text says only that the software is provided as it is and the authors make no warranty. **No cap, no exclusion list, no indemnity** | `apps/web/src/app/terms/page.tsx:253-259` |
-| The clause a lawyer replaces is **one paragraph and one marker**, both in §9 | `apps/web/src/app/terms/page.tsx:253-259` |
-| §8 (Availability) is a different clause carrying a different marker — `refunds-and-cancellation`, A2 above. The register recorded this as "§8" until 2026-08-26 | `apps/web/src/app/terms/page.tsx:228-250` |
-| `LICENSE` covers the software; it does not cover the service a deployer offers | `LICENSE`; `apps/web/src/app/terms/page.tsx:255-257` |
-| The availability facts §8 states are descriptions of how the thing is built, not terms somebody chose: one process is authoritative for a table at a time (`replicas: 1` is correctness, not sizing — ADR 0001, ADR 0013), there is no undo, and the only copies of a reader's rows are the operator's backups | `apps/web/src/app/terms/page.tsx:230-237`; `db/migrations/0005_room_ownership.sql` |
+| The shipped text says only that the software is provided as it is and the authors make no warranty. **No cap, no exclusion list, no indemnity** | `apps/web/src/app/terms/page.tsx:259-264` |
+| The clause a lawyer replaces is **one paragraph and one marker**, both in §9 | `apps/web/src/app/terms/page.tsx:259-264` |
+| §8 (Availability) is a different clause carrying a different marker — `refunds-and-cancellation`, A2 above. The register recorded this as "§8" until 2026-08-26 | `apps/web/src/app/terms/page.tsx:234-255` |
+| `LICENSE` covers the software; it does not cover the service a deployer offers | `LICENSE`; `apps/web/src/app/terms/page.tsx:260-263` |
+| The availability facts §8 states are descriptions of how the thing is built, not terms somebody chose: one process is authoritative for a table at a time (`replicas: 1` is correctness, not sizing — ADR 0001, ADR 0013), there is no undo, and the only copies of a reader's rows are the operator's backups | `apps/web/src/app/terms/page.tsx:235-243`; `db/migrations/0005_room_ownership.sql` |
 
 #### What changes per answer
 
@@ -369,7 +369,7 @@ a deployment that charges and one that does not, because the code cannot disting
 | Fact | Where to check it |
 |---|---|
 | The governing law shown in the page header comes from `PRL_LEGAL_GOVERNING_LAW` and nothing else | `apps/web/src/lib/legal-config.ts:261`; rendered by `readLegalDeployment` at `:254-256` |
-| **There is no arbitration clause, no class-action waiver and no forum selection anywhere in the shipped text** — writing one would be the conclusion this process exists to refuse. §11 is a heading and the marker, with no prose at all between them | `apps/web/src/app/terms/page.tsx:270-273` |
+| **There is no arbitration clause, no class-action waiver and no forum selection anywhere in the shipped text** — writing one would be the conclusion this process exists to refuse. §11 is a heading and the marker, with no prose at all between them | `apps/web/src/app/terms/page.tsx:277-278` |
 | The variable is unset; the page shows the gap marker | `.env.example:533` |
 | A student who was charged is a consumer with a contract, so this stops being theoretical the moment A1 is answered in the "something was sold" direction | — |
 
@@ -586,7 +586,7 @@ in front of them.
 | Backups are encrypted, taken nightly, verified and pruned weekly, and can hold a row for up to roughly six months | `deploy/backup/prl-backup.timer:18`; `scripts/backup.mjs:66-68` |
 | The identity provider learns that a given subject signed in here, and when. It receives no learner content | `apps/api/src/auth/oidc.ts:61` |
 | Metrics carry **no label that is or could be** a user id, session id, room id, hand id, IP or display name; the only request-derived label is the route pattern or the fixed string `unmatched`, and cardinality is hard-capped | `apps/api/src/observability/metrics.ts:5,61-64`; `apps/api/src/observability/registry.ts:16,97-116` |
-| An enrolment's `reference` is meaningful in some system outside this one; **this application never contacts that system**, and only the operator can say what it is. The join runs the other way — somebody holding both databases can link a person to a record there | `db/migrations/0006_cohort_enrolments.sql:32-37`; `apps/web/src/app/privacy/page.tsx:445-460` |
+| An enrolment's `reference` is meaningful in some system outside this one; **this application never contacts that system**, and only the operator can say what it is. The join runs the other way — somebody holding both databases can link a person to a record there | `db/migrations/0006_cohort_enrolments.sql:32-37`; `apps/web/src/app/privacy/page.tsx:467-473` |
 
 #### What changes per answer
 
@@ -713,10 +713,10 @@ these changes an answer; several change what an answer costs.
    file and line citation in this pack and in the register was re-derived on 2026-12-03, and
    `scripts/doc-citations.test.mjs` now fails the build when a cited file is missing or a cited line
    is past its end.
-8. **`test:age-gate` "is release gate eleven of fourteen"** (`legal-register.md` L2(b)) and
-    "**eleventh of the fourteen**" (`legal-review-requirements.md` follow-up 5). `pnpm run verify`
-    ran **sixteen** gates with `test:age-gate` the **thirteenth** until December 2026, when the age
-    check and its gate were removed; `verify` now runs **fifteen**.
+8. **`legal-register.md` L2(b) and `legal-review-requirements.md` follow-up 5 called `test:age-gate`
+    release gate eleven of fourteen.** `pnpm run verify` ran **sixteen** gates with `test:age-gate`
+    the **thirteenth** until December 2026, when the age check and its gate were removed. Both
+    passages were rewritten then, and `verify` now runs **fifteen**.
 9. **A comment beside `accountFootprint` said "the **eight** tables that name the learner"** while
    there were nine subqueries and `prl.enrolments` was among them, so the erasure's self-verification
    did cover it, which is what `legal-register.md` §3.1's "count the subqueries" instruction was for.

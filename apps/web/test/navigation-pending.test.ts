@@ -94,6 +94,8 @@ describe('which presses start the message', () => {
       ['/play', '/learn'],
       ['/play?table=t1', '/learn?next=/play'],
       ['/review', '/play?table=t1'],
+      // No gate bounces this back any more, so the press is announced like any other.
+      ['/play', '/age-check?next=/play'],
     ];
     for (const [destination, current] of cases) {
       assert.equal(
