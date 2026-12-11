@@ -176,6 +176,11 @@ describe('one bust episode is one mounted reset', () => {
       live,
       /const episode = useBustEpisode\(\{\s*roomId: table\.room\?\.id \?\? null,\s*handId: table\.view\?\.handId \?\? null,\s*busted: showBust,\s*\}\);/u,
     );
+    // Without storing the step, each render steps from the first episode and the key stops moving.
+    const hook = /function useBustEpisode\([^)]*\)[^{]*\{([\s\S]*?)\n\}/u.exec(live)?.[1] ?? '';
+    assert.match(hook, /const \[episode, setEpisode\] = useState<BustEpisode>/u);
+    assert.match(hook, /const next = nextBustEpisode\(episode, now\);/u);
+    assert.match(hook, /if \(next !== episode\) setEpisode\(next\);/u);
   });
 
   it('returns the same episode when nothing changed, so the render-time update settles', () => {

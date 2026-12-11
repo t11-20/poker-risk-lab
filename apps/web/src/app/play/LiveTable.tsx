@@ -799,7 +799,7 @@ function scrollFollowing(anchor: RefObject<number | null>, by: number, reduced: 
   window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
 }
 
-/** Advanced during render, not in an effect, so the remount lands in the commit of the frame that caused it. */
+/** Advanced during render, not in an effect, so the remount lands in the frame that caused it. */
 function useBustEpisode(now: BustMoment): BustEpisode {
   const [episode, setEpisode] = useState<BustEpisode>(() => nextBustEpisode(null, now));
   const next = nextBustEpisode(episode, now);
