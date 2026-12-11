@@ -295,11 +295,6 @@ export default function PrivacyPage(): ReactElement {
               storage), and whether you hid it ({codeKey('prl.session.hidden')} in session storage). None of
               these is sent anywhere, attached to your account, or recorded.
             </li>
-            <li>
-              <strong>An age declaration</strong>, if this deployment asks for one. It records the threshold
-              you declared against and nothing else — no date of birth, because none is asked for and there is
-              nowhere to keep one.
-            </li>
           </ul>
           <p>
             One more key holds something the server already has: <strong>which table this tab is at</strong> (

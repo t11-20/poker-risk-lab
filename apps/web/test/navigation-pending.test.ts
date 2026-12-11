@@ -89,29 +89,11 @@ describe('which presses start the message', () => {
     );
   });
 
-  it('not a router press the age gate bounces back to the URL already shown (REGRESSION, PR #35)', () => {
-    // The 303 lands on this exact URL, so nothing changes and nothing would withdraw the message.
-    const toPlay = { destination: at('/play'), documentLoad: false } as const;
-    assert.equal(shouldShowPending({ ...toPlay, current: at('/age-check?next=/play') }), false);
-    assert.equal(shouldShowPending({ ...toPlay, current: at('/age-check?next=%2Fplay') }), false, 'encoded');
-    // The destination's query travels in `next`, so it must match too.
-    assert.equal(
-      shouldShowPending({
-        destination: at('/play?table=t1'),
-        current: at('/age-check?next=%2Fplay%3Ftable%3Dt1'),
-        documentLoad: false,
-      }),
-      false,
-    );
-  });
-
-  it('still a router press from the gate that lands somewhere the shell sees change', () => {
-    // The landing key includes the query, so a bounce that changes it withdraws the message.
+  it('a router press to another pathname, whatever the query on either side', () => {
     const cases: readonly (readonly [string, string])[] = [
-      ['/play', '/age-check'],
-      ['/play', '/age-check?next=/play&declined=yes'],
-      ['/learn', '/age-check?next=/play'],
-      ['/play', '/age-check?next=/review'],
+      ['/play', '/learn'],
+      ['/play?table=t1', '/learn?next=/play'],
+      ['/review', '/play?table=t1'],
     ];
     for (const [destination, current] of cases) {
       assert.equal(
@@ -120,17 +102,6 @@ describe('which presses start the message', () => {
         `${destination} from ${current}`,
       );
     }
-  });
-
-  it('a document load to the gated page from the gate, which replaces the page it was said on', () => {
-    assert.equal(
-      shouldShowPending({
-        destination: at('/play'),
-        current: at('/age-check?next=/play'),
-        documentLoad: true,
-      }),
-      true,
-    );
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * Round-3 play, record, review and age-check rules. Each assertion names the visible defect it guards.
+ * Round-3 play, record and review rules. Each assertion names the visible defect it guards.
  */
 
 import assert from 'node:assert/strict';
@@ -19,7 +19,6 @@ const source = (name: string): string =>
 
 const page = style('page.css');
 const review = style('review.css');
-const legal = style('legal.css');
 
 const TABLET_RECORD = '@media (min-width: 37.5em) and (max-width: 55.99em)';
 const REVIEW_ROW = '@media (min-width: 45em)';
@@ -72,27 +71,6 @@ describe('the replay head’s four facts', () => {
     );
     assert.ok(listRules !== null && listRules.length > 0, 'no summary item rules found');
     for (const rule of listRules) assert.doesNotMatch(rule, /border-inline-start/u);
-  });
-});
-
-describe('the age check’s first paint', () => {
-  it('moves focus without scrolling the page away from its heading', () => {
-    assert.match(source(join('components', 'AgeGate.tsx')), /\.focus\(\{ preventScroll: true \}\)/u);
-  });
-
-  it('aligns only the gate-off aside link with the prose edge', () => {
-    const gate = source(join('components', 'AgeGate.tsx'));
-    assert.match(gate, /className="prl-gate__link prl-gate__link--aside"/u);
-    assert.equal(value(legal, '.prl-gate__link--aside', 'padding-inline'), 'var(--prl-space-0)');
-    assert.equal(value(legal, '.prl-gate__link', 'padding-inline'), 'var(--prl-space-5)');
-  });
-
-  it('sets the aside apart from "Carry on" by a column gap only (REGRESSION)', () => {
-    // The row's 8px gap left the unpadded link 9px from the pill, reading as part of it.
-    const row = '.prl-btn-row:has(> .prl-gate__link--aside)';
-    assert.equal(value(legal, row, 'column-gap'), 'var(--prl-space-7)');
-    assert.equal(value(legal, row, 'gap'), undefined, 'a row gap would move a wrapped aside down');
-    assert.equal(value(legal, '.prl-gate__link--aside', 'margin-inline-start'), undefined);
   });
 });
 

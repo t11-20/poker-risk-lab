@@ -10,7 +10,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { BreakableText } from '@/components/BreakableText.tsx';
-import { AGE_GATE_PATH, readAgeGateConfig } from '@/lib/age-gate.ts';
 import {
   COUNSEL_CLAUSES,
   COUNSEL_MARKER,
@@ -51,7 +50,6 @@ function CounselFlag(props: { readonly clause: CounselClause }): ReactElement {
 
 export default function TermsPage(): ReactElement {
   const deployment = readLegalDeployment();
-  const gate = readAgeGateConfig();
 
   return (
     <div className="prl-container">
@@ -119,21 +117,11 @@ export default function TermsPage(): ReactElement {
 
         <section className="prl-legal__section">
           <h2>3. Who may use it</h2>
-          {gate.mode === 'on' ? (
-            <p>
-              {`This deployment asks visitors to declare that they are ${String(gate.minimumAge)} or older before opening a table. `}
-              <Link href={AGE_GATE_PATH}>That check</Link> is a self-declaration: nothing is verified, no
-              document is asked for and no date of birth is stored. It is a statement by the operator about
-              the audience they intend, not a control that can enforce one.
-            </p>
-          ) : (
-            <p>
-              <strong>This deployment has not set a minimum age.</strong> The software can be configured to
-              ask for a self-declared age before the tables open, and whoever runs this instance has not
-              turned that on. There is no age requirement stated here, because stating one that nothing had
-              decided would be worse than saying so plainly.
-            </p>
-          )}
+          <p>
+            <strong>This software has no age check and states no minimum age.</strong> It does not ask how old
+            you are, and nothing about your age is stored. Whether a play-money simulator needs a minimum age
+            depends on where an instance is offered and to whom, and this page does not answer that.
+          </p>
           <p>
             One person, one account. You may not use this service to build a dataset for another product, to
             run automated play at a scale that degrades it for other readers, or to attempt to reach another

@@ -1,6 +1,6 @@
 /**
  * Round-2 play and replay polish, each rule pinned to what Chrome measured before it. Figures are from
- * `/review/hand-0042`, `/play?state=…`, `/record` and `/age-check` at the widths named.
+ * `/review/hand-0042`, `/play?state=…` and `/record` at the widths named.
  */
 
 import assert from 'node:assert/strict';
@@ -28,7 +28,6 @@ const components = uncommented(
 const review = style('review.css');
 const play = style('play.css');
 const page = style('page.css');
-const legal = style('legal.css');
 
 const PHONE = '@media (width < 37.5em)';
 const COLUMN = '@container prl-play-column (min-width: 46rem)';
@@ -181,7 +180,7 @@ describe('/record from 1024px', () => {
 
 describe('the sibling-links row', () => {
   it('is not capped by the paragraph measure on the five pages that render it as a <p> (REGRESSION)', () => {
-    // 549.8px on /record, /age-check and the legal pages; full width on /review and /lab.
+    // 549.8px on /record and the legal pages; full width on /review and /lab.
     assert.equal(value(page, '.prl-page-nav', 'max-width'), 'none');
   });
 
@@ -191,22 +190,6 @@ describe('the sibling-links row', () => {
     assert.equal(value(page, link, 'font-size'), 'var(--prl-type-body-sm)');
     assert.equal(value(page, link, 'min-height'), 'var(--prl-target-min)');
     assert.equal(value(page, `${link}:hover`, 'text-decoration-thickness'), '2px');
-  });
-});
-
-describe('/age-check', () => {
-  it('ends the panel at the head’s edge, 64px short of it before (REGRESSION)', () => {
-    assert.equal(value(legal, '.prl-gate', 'max-width'), 'none');
-    assert.equal(value(atRuleBodies(legal, PHONE), '.prl-gate', 'padding'), 'var(--prl-space-7)');
-  });
-
-  it('runs the standfirst under the title in one column, every child reset', () => {
-    // Beside the title it was 283px wide over 8 lines; a one-track template alone made an implicit column.
-    const wide = atRuleBodies(legal, '@media (min-width: 62.5em)');
-    const head = '.prl-container:has(> .prl-gate) .prl-page-head';
-    assert.equal(value(wide, head, 'grid-template-columns'), 'minmax(0, 1fr)');
-    assert.equal(value(wide, `${head} > *`, 'grid-column'), '1');
-    assert.equal(value(wide, `${head} > *`, 'grid-row'), 'auto');
   });
 });
 

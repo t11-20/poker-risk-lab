@@ -9,9 +9,6 @@
  * `/api/*` rewrite destination into `.next/routes-manifest.json` at build time, and a build without
  * `PRL_API_REWRITE_ORIGIN` points at `http://localhost:3001`.
  *
- * An age declaration cookie is seeded before the first navigation, so a gated deployment can be
- * audited as configured. Landing on `/age-check` anyway is a failure.
- *
  * Under `--start` a second web app with no API behind it serves /review's sample rows on 3469, the only
  * populated hand list a gate can reach. Without `--start` it is measured only when `--offline-web` names one.
  *
@@ -21,12 +18,6 @@
 
 import { writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-// Imported from the gate itself, so a renamed cookie cannot leave this harness seeding the old one.
-import {
-  AGE_GATE_COOKIE_NAMES,
-  AGE_GATE_MINIMUM_CEILING,
-  AGE_GATE_PATH,
-} from '../apps/web/src/lib/age-gate.ts';
 // Imported so a reworded receipt cannot leave the journey waiting for copy the page no longer renders.
 import { LESSON_READ_CONFIRMATION } from '../apps/web/src/lib/lesson-reads.ts';
 import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
@@ -109,29 +100,6 @@ const unproven = (label, detail) => {
   if (OWNS_API) bad(label, `${detail} (this run started the API itself, so there is nothing else to blame)`);
   else warn(label, detail);
 };
-
-// Segment matching, because `/age-checkers` is not the gate. Requesting the gate itself is allowed.
-export function landedOnAgeGate(requestedPath, landedPath) {
-  const isGate = (path) => path === AGE_GATE_PATH || path.startsWith(`${AGE_GATE_PATH}/`);
-  return isGate(landedPath) && !isGate(requestedPath);
-}
-
-/**
- * `AGE_GATE_MINIMUM_CEILING` is the highest threshold the config can clamp to, so one value satisfies
- * every configuration. The `__Host-` name is seeded only over HTTPS, because Chrome refuses it
- * otherwise.
- */
-export function ageDeclarationCookies(origin) {
-  const url = new URL(origin);
-  const secure = url.protocol === 'https:';
-  return AGE_GATE_COOKIE_NAMES.filter((name) => secure || !name.startsWith('__Host-')).map((name) => ({
-    url: origin,
-    name,
-    value: String(AGE_GATE_MINIMUM_CEILING),
-    path: '/',
-    secure,
-  }));
-}
 
 class Page {
   #socket;
@@ -262,24 +230,13 @@ class Page {
 
   async goto(url, { settleDelay = 250 } = {}) {
     await this.send('Page.navigate', { url });
-    const requested = new URL(url).pathname;
     // `next start` streams, so `load` can fire before the client bundle attaches its handlers.
     for (let attempt = 0; attempt < 100; attempt += 1) {
       await delay(100);
       const state = await this.evaluate(
-        '(() => ({ ready: document.readyState, url: location.href, path: location.pathname }))()',
+        '(() => ({ ready: document.readyState, url: location.href }))()',
       ).catch(() => null);
       if (state === null || state.ready !== 'complete') continue;
-      // Name the age gate's 303 here rather than timing out below.
-      if (landedOnAgeGate(requested, state.path)) {
-        throw new Error(
-          `the age gate intercepted ${requested} and served ${AGE_GATE_PATH} instead. The audit ` +
-            'will not audit the interstitial under this route’s name. The declaration cookie this ' +
-            'harness seeds was refused: check PRL_AGE_GATE_MINIMUM_AGE against ' +
-            `${String(AGE_GATE_MINIMUM_CEILING)}, and that the origin is not HTTPS while the profile ` +
-            'holds only the unprefixed cookie name.',
-        );
-      }
       if (state.url.startsWith(url.split('?')[0])) {
         if (settleDelay > 0) await delay(settleDelay);
         return;
@@ -2854,10 +2811,6 @@ async function withPage(run) {
       await page.send('Runtime.enable');
       await page.send('DOM.enable');
       await page.send('Network.enable');
-      const origins = offlineWeb.origin === null ? [WEB_ORIGIN] : [WEB_ORIGIN, offlineWeb.origin];
-      for (const origin of origins) {
-        for (const cookie of ageDeclarationCookies(origin)) await page.send('Network.setCookie', cookie);
-      }
       await page.send('Emulation.setDeviceMetricsOverride', {
         ...ROUTE_VIEWPORT,
         deviceScaleFactor: 1,
@@ -2918,18 +2871,6 @@ async function startOfflineWeb(servers) {
   } catch (error) {
     bad('Web app with no API', error instanceof Error ? error.message : String(error));
   }
-}
-
-// `/play` is gated under both scopes, so one manual-redirect request answers for either.
-async function probeAgeGate() {
-  const response = await fetch(`${WEB_ORIGIN}/play`, {
-    headers: { accept: 'text/html' },
-    redirect: 'manual',
-  }).catch(() => null);
-  if (response === null) return false;
-  if (response.status < 300 || response.status >= 400) return false;
-  const location = response.headers.get('location') ?? '';
-  return landedOnAgeGate('/play', new URL(location, WEB_ORIGIN).pathname);
 }
 
 async function main() {
@@ -3056,20 +2997,6 @@ async function main() {
       );
       console.error(`${DIM}  Pass --web <origin>, or set PRL_WEB_ORIGIN.${RESET}\n`);
       throw new Error(`${WEB_ORIGIN} is serving something that is not Poker Risk Lab`);
-    }
-
-    if (await probeAgeGate()) {
-      console.log(
-        `${YELLOW}  The age gate is ON at this origin: ${AGE_GATE_PATH} stands in front of /play.${RESET}`,
-      );
-      console.log(
-        `${YELLOW}  A declaration cookie (${AGE_GATE_COOKIE_NAMES.join(' / ')} = ${String(
-          AGE_GATE_MINIMUM_CEILING,
-        )}) is being seeded, so the routes below are the pages themselves.${RESET}`,
-      );
-      console.log(
-        `${YELLOW}  The interstitial itself is NOT audited by this run; give it its own route list.${RESET}`,
-      );
     }
 
     if (offlineNeeded) {

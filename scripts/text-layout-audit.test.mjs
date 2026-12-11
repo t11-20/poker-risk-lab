@@ -18,14 +18,11 @@ import { JOURNEYS } from './ax-tree-audit.mjs';
 import { PAINTED_ROUTES } from './check-contrast.mjs';
 import { nextPaintFrame, PAINT_SAMPLE } from './page-settle.mjs';
 import {
-  AGE_GATE_PAGES,
-  ageGateSkipLine,
   auditSideways,
   CONTROLS,
   chromeTarget,
   clippedRects,
   colorAlpha,
-  controlsFor,
   coverageChecks,
   coverageFailures,
   coverageFloor,
@@ -59,7 +56,6 @@ import {
   passBlocks,
   passCoverageFailures,
   ROUTES,
-  runFloors,
   sameHeaderGeometry,
   segmentsCrossingBreaks,
   sidewaysFailures,
@@ -1210,8 +1206,8 @@ describe('a word broken letter by letter', () => {
     const deadPieces = measurement([box({ broken: [{ text: 'Result', pieces: ['Result'] }] })]);
     assert.equal(findTextDefects(deadPieces, {}).counts.breakTests, 0);
     const problems = coverageFailures({
-      ...FULL_UNGATED_RUN,
-      detector: { ...FULL_UNGATED_RUN.detector, breakTests: 0 },
+      ...FULL_RUN,
+      detector: { ...FULL_RUN.detector, breakTests: 0 },
     });
     assert.match(problems.join('\n'), /only 0 words on two lines or more judged/u);
     // A torn word is reported once, and the words after it are still counted.
@@ -1466,8 +1462,8 @@ describe('an exemption above a text size, held to the clipper it names', () => {
   });
 });
 
-/** The 100% text pass of the 2026-12-09 sweep without gated age-check servers. */
-const FULL_UNGATED_RUN = {
+/** The 100% text pass of the 2026-12-09 sweep, measured without the gated age-check servers. */
+const FULL_RUN = {
   measurements: 250,
   measurementsWanted: 250,
   textBoxes: 45504,
@@ -1489,7 +1485,7 @@ const ONE_WIDTH_ONE_THEME = {
 };
 
 describe('a sweep of nothing is not a pass', () => {
-  const healthy = FULL_UNGATED_RUN;
+  const healthy = FULL_RUN;
 
   it('a full sweep of this app clears every floor', () => {
     assert.deepEqual(coverageFailures(healthy), []);
@@ -1498,7 +1494,7 @@ describe('a sweep of nothing is not a pass', () => {
   it('the default run is held at least as hard as main held it, in both passes (REGRESSION)', () => {
     // verify passes --start, which is the run these floors were measured on.
     const passes = sweepPasses(parseArgs(['--start'], {}));
-    assert.deepEqual(passCoverageFailures(passes, [FULL_UNGATED_RUN, LARGE_TEXT_RUN]), []);
+    assert.deepEqual(passCoverageFailures(passes, [FULL_RUN, LARGE_TEXT_RUN]), []);
     // 5% of the pairs and 20% of the clip and frame tests cleared the per-measurement rates.
     const thinned = (run, share) => ({
       ...run,
@@ -1509,17 +1505,14 @@ describe('a sweep of nothing is not a pass', () => {
         frameTests: Math.floor(run.detector.frameTests * share),
       },
     });
-    const problems = passCoverageFailures(passes, [
-      thinned(FULL_UNGATED_RUN, 0.2),
-      thinned(LARGE_TEXT_RUN, 0.2),
-    ]);
+    const problems = passCoverageFailures(passes, [thinned(FULL_RUN, 0.2), thinned(LARGE_TEXT_RUN, 0.2)]);
     assert.equal(problems.length, 6, problems.join('\n'));
     assert.match(problems[0], /^100% text pass: only 856 text blocks .*clipping ancestor \(floor 2000 /u);
-    assert.match(problems.join('\n'), /100% text pass: only 1901 pairs .*\(floor 12501 /u);
+    assert.match(problems.join('\n'), /100% text pass: only 1901 pairs .*\(floor 12012 /u);
     // main's fixed floors for the full 100% sweep, before they were scaled.
     const main = { textBoxes: 5000, ownBox: 8000, clipTests: 2000, frameTests: 8000, pairs: 8000 };
     for (const [key, floor] of Object.entries(main)) {
-      const held = coverageChecks(FULL_UNGATED_RUN, passes[0].floors).find((c) => c.key === key);
+      const held = coverageChecks(FULL_RUN, passes[0].floors).find((c) => c.key === key);
       assert.ok(
         held.floor >= floor,
         `${key} is held to ${String(held.floor)}, below main's ${String(floor)}`,
@@ -1530,7 +1523,6 @@ describe('a sweep of nothing is not a pass', () => {
   it('a narrowed run is held to floors scaled to its size, never the default run floors', () => {
     for (const argv of [
       ['--routes', '/legends'],
-      ['--routes', '/age-check?next=/play'],
       ['--widths', '360'],
       ['--themes', 'dark'],
       ['--text-scale', '2'],
@@ -1756,12 +1748,7 @@ describe('the scope of the sweep', () => {
 
   it('the matrix is every combination, and a narrowed one is smaller', () => {
     const full = sweepMatrix(parseArgs(['--start'], {})).filter((cell) => cell.scale === 1);
-    const plain = full.filter((cell) => cell.state === undefined);
-    assert.equal(plain.length, ROUTES.length * THEMES.length * WIDTHS.length);
-    const gated = full.filter((cell) => cell.state !== undefined);
-    assert.equal(gated.length, AGE_GATE_PAGES.length * THEMES.length * WIDTHS.length);
-    const unasked = sweepMatrix(parseArgs([], {})).filter((cell) => cell.state !== undefined);
-    assert.equal(unasked.length, 0, 'a run that did not ask for the gated servers still measured them');
+    assert.equal(full.length, ROUTES.length * THEMES.length * WIDTHS.length);
     assert.ok(full.length >= 100, `${String(full.length)} measurements is not a sweep`);
     const narrow = sweepMatrix(parseArgs(['--routes', '/learn', '--widths', '360', '--themes', 'dark']));
     assert.deepEqual(narrow, [{ route: '/learn', theme: 'dark', width: 360, scale: 1 }]);
@@ -1773,10 +1760,7 @@ describe('the scope of the sweep', () => {
       assert.ok(covered.has(check), `${check} has no negative control, so nobody has seen it fire`);
     }
     for (const control of CONTROLS) {
-      const swept =
-        ROUTES.includes(control.route) ||
-        AGE_GATE_PAGES.some((page) => page.route === control.route && page.state === control.state);
-      assert.ok(swept, `${control.id} runs on a route the gate does not sweep`);
+      assert.ok(ROUTES.includes(control.route), `${control.id} runs on a route the gate does not sweep`);
       assert.ok(WIDTHS.includes(control.width));
       assert.match(control.css, /\{/u);
     }
@@ -1785,193 +1769,32 @@ describe('the scope of the sweep', () => {
   });
 });
 
-describe('the age check with the gate on', () => {
-  const cells = (argv) => sweepMatrix(parseArgs(['--start', ...argv], {}));
-
-  it('measures the question, the refusal and a misread setting, and leaves the unset page in place', () => {
-    assert.ok(ROUTES.includes('/age-check'));
-    assert.deepEqual(
-      AGE_GATE_PAGES.map((page) => page.state),
-      ['question', 'refused', 'error'],
-    );
-    assert.equal(
-      AGE_GATE_PAGES.find((page) => page.state === 'refused').route.includes('declined=yes'),
-      true,
-    );
-    assert.notEqual(
-      AGE_GATE_PAGES.find((page) => page.state === 'question').origin,
-      AGE_GATE_PAGES.find((page) => page.state === 'error').origin,
-    );
-    const gated = cells([]).filter((cell) => cell.state !== undefined);
-    assert.ok(gated.length > 0);
-    assert.ok(gated.every((cell) => cell.route.startsWith('/age-check?')));
-    assert.deepEqual(
-      cells(['--routes', '/age-check']).map((cell) => cell.route),
-      Array.from({ length: cells(['--routes', '/age-check']).length }, () => '/age-check'),
-    );
-    assert.deepEqual(
-      [...new Set(cells(['--routes', '/age-check?next=/play']).map((cell) => cell.state))],
-      ['question', 'error'],
-    );
-  });
-
-  it('has a negative control that overlaps text on the gated question', () => {
-    const control = CONTROLS.find((entry) => entry.id === 'age-gate-overlap');
-    assert.ok(control);
-    assert.equal(control.expect, 'collision');
-    assert.equal(control.origin, 'age-gate');
-    assert.equal(control.state, 'question');
-    assert.equal(control.route, AGE_GATE_PAGES.find((page) => page.state === 'question').route);
-    const finding = {
-      check: 'collision',
-      route: control.route,
-      state: 'question',
-      theme: 'dark',
-      width: 1024,
-      sel: 'form.prl-gate__form',
-      text: 'I am 21 or older',
-      other: 'p.prl-gate__caveat',
-      otherText: 'self-declaration',
-      area: 40,
-      dx: 20,
-      dy: 8,
-    };
-    assert.match(formatFinding(finding), /\/age-check\?next=\/play {2}question {2}dark {2}1024px/u);
-  });
-});
-
-describe('a run that did not ask for the gated age check', () => {
-  const states = (options) => [
-    ...new Set(sweepMatrix(options).flatMap((cell) => (cell.state === undefined ? [] : [cell.state]))),
-  ];
-
-  it('skips the gated cells and the overlap control, and says what was not measured', () => {
-    // Putting both origins back into ageGateOrigins() measures these cells and this test fails.
-    const options = parseArgs([], {});
-    assert.deepEqual(states(options), []);
-    assert.equal(
-      controlsFor(options).some((control) => control.id === 'age-gate-overlap'),
-      false,
-    );
-    const covered = new Set(controlsFor(options).map((control) => control.expect));
-    for (const check of CHECKS) assert.ok(covered.has(check), `${check} lost its control`);
-    assert.equal(
-      ageGateSkipLine(options),
-      'not measured: gated /age-check (question, refused, error) and control age-gate-overlap — ' +
-        'neither PRL_LAYOUT_AGE_GATE_ORIGIN nor PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN is set, and ' +
-        '--start was not passed',
-    );
-    assert.equal(ageGateSkipLine(parseArgs(['--no-self-test'], {})).includes('age-gate-overlap'), false);
-  });
-
-  it('holds that run to the floors from before those cells existed, not the higher table', () => {
-    const passes = sweepPasses(parseArgs([], {}));
-    assert.deepEqual(passes[0].floors, {
-      textBoxes: 14225,
-      ownBox: 14225,
-      clipTests: 2000,
-      frameTests: 10153,
-      pairs: 12012,
-      breakTests: 78,
-    });
-    assert.deepEqual(passes[1].floors, {
-      textBoxes: 5507,
-      ownBox: 5507,
-      clipTests: 570,
-      frameTests: 3877,
-      pairs: 2199,
-      breakTests: 76,
-    });
-    const started = sweepPasses(parseArgs(['--start'], {}));
-    assert.deepEqual(started[0].floors, {
-      textBoxes: 14735,
-      ownBox: 14735,
-      clipTests: 2000,
-      frameTests: 10371,
-      pairs: 12501,
-      breakTests: 84,
-    });
-    assert.deepEqual(started[1].floors, {
-      textBoxes: 5678,
-      ownBox: 5678,
-      clipTests: 571,
-      frameTests: 3954,
-      pairs: 2263,
-      breakTests: 82,
-    });
-    assert.ok(passes[0].floors.pairs < started[0].floors.pairs);
-    assert.equal(ageGateSkipLine(parseArgs(['--start'], {})), null);
-  });
-
-  it('scales the floors by the share of gated states the caller named', () => {
-    // One state is the misread setting; two are the question and the refusal.
-    assert.equal(runFloors('main', 1).pairs, 12175);
-    assert.equal(runFloors('main', 2).pairs, 12338);
-    assert.equal(runFloors('large-text', 1).clipTests, 570);
-    assert.equal(runFloors('large-text', 2).breakTests, 80);
-    for (const passId of ['main', 'large-text']) {
-      const none = runFloors(passId, 0);
-      const some = runFloors(passId, 1);
-      const most = runFloors(passId, 2);
-      const all = runFloors(passId, 3);
-      for (const key of Object.keys(all)) {
-        assert.ok(some[key] >= none[key] && some[key] <= all[key], `${passId} ${key} left the range`);
-        assert.ok(most[key] >= some[key] && most[key] <= all[key], `${passId} ${key} left the range`);
-      }
+describe('the default run floors', () => {
+  it('are one table, with or without --start, and a narrowed run is not held to it', () => {
+    for (const argv of [[], ['--start'], ['--no-self-test']]) {
+      const passes = sweepPasses(parseArgs(argv, {}));
+      assert.deepEqual(passes[0].floors, {
+        textBoxes: 14225,
+        ownBox: 14225,
+        clipTests: 2000,
+        frameTests: 10153,
+        pairs: 12012,
+        breakTests: 78,
+      });
+      assert.deepEqual(passes[1].floors, {
+        textBoxes: 5507,
+        ownBox: 5507,
+        clipTests: 570,
+        frameTests: 3877,
+        pairs: 2199,
+        breakTests: 76,
+      });
     }
-    const one = parseArgs([], { PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN: 'http://127.0.0.1:9' });
-    assert.deepEqual(sweepPasses(one)[0].floors, runFloors('main', 1));
-    const two = parseArgs(['--age-gate-url', 'http://127.0.0.1:9'], {});
-    assert.deepEqual(sweepPasses(two)[0].floors, runFloors('main', 2));
-  });
-
-  it('measures an origin the caller named, and only that origin, without --start', () => {
-    const byEnv = parseArgs([], { PRL_LAYOUT_AGE_GATE_ORIGIN: 'http://127.0.0.1:9' });
-    assert.deepEqual(states(byEnv), ['question', 'refused']);
-    assert.equal(byEnv.ageGateUrl, 'http://127.0.0.1:9');
-    assert.equal(
-      controlsFor(byEnv).some((control) => control.id === 'age-gate-overlap'),
-      true,
-    );
-    assert.match(ageGateSkipLine(byEnv), /gated \/age-check \(error\) — PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN/u);
-    assert.equal(ageGateSkipLine(byEnv).includes('age-gate-overlap'), false);
-
-    const byFlag = parseArgs(['--age-gate-error-url', 'http://127.0.0.1:10'], {});
-    assert.deepEqual(states(byFlag), ['error']);
-    assert.equal(
-      controlsFor(byFlag).some((control) => control.id === 'age-gate-overlap'),
-      false,
-    );
-    assert.match(ageGateSkipLine(byFlag), /question, refused/u);
-    assert.match(ageGateSkipLine(byFlag), /control age-gate-overlap/u);
-    assert.match(ageGateSkipLine(byFlag), /PRL_LAYOUT_AGE_GATE_ORIGIN is not set/u);
-
-    const both = parseArgs([], {
-      PRL_LAYOUT_AGE_GATE_ORIGIN: 'http://127.0.0.1:9',
-      PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN: 'http://127.0.0.1:10',
-    });
-    assert.deepEqual(states(both), ['question', 'refused', 'error']);
-    assert.equal(ageGateSkipLine(both), null);
-    assert.equal(originBlank(parseArgs([], { PRL_LAYOUT_AGE_GATE_ORIGIN: '   ' })), true);
-  });
-
-  it('a narrowed run scales its per-measurement floors when the gated cells are left out', () => {
-    const without = sweepMatrix(parseArgs(['--widths', '360'], {})).length;
-    const withStart = sweepMatrix(parseArgs(['--widths', '360', '--start'], {})).length;
-    assert.ok(without < withStart, `${String(without)} is not smaller than ${String(withStart)}`);
-    assert.ok(coverageFloor('pairs', without) < coverageFloor('pairs', withStart));
     assert.ok(sweepPasses(parseArgs(['--widths', '360'], {})).every((pass) => pass.floors === null));
   });
 });
 
-function originBlank(options) {
-  return (
-    sweepMatrix(options).every((cell) => cell.state === undefined) &&
-    options.ageGateUrl === 'http://127.0.0.1:3466'
-  );
-}
-
-// The 200% text pass of the 2026-12-09 sweep without gated age-check servers.
+// The 200% text pass of the 2026-12-09 sweep, measured without the gated age-check servers.
 const LARGE_TEXT_RUN = {
   measurements: 100,
   measurementsWanted: 100,
@@ -1982,37 +1805,27 @@ const LARGE_TEXT_RUN = {
 };
 
 describe('the large-text pass', () => {
-  // `--start` is how verify measures this pass, gated cells included.
+  // `--start` is how verify measures this pass.
   const cells = (argv) => sweepMatrix(parseArgs(['--start', ...argv], {}));
   const large = (argv) => cells(argv).filter((cell) => cell.scale !== 1);
 
   it('the default run also measures every route at 200% text, light, at 768, 1024 and 1440', () => {
-    const extra = large([]).filter((cell) => cell.width !== 360 && cell.state === undefined);
+    const extra = large([]).filter((cell) => cell.width !== 360);
     assert.equal(extra.length, ROUTES.length * 3, 'the default run has no large-text pass');
     assert.deepEqual([...new Set(extra.map((cell) => cell.scale))], [2]);
     assert.deepEqual([...new Set(extra.map((cell) => cell.theme))], ['light']);
     assert.deepEqual([...new Set(extra.map((cell) => cell.width))], [768, 1024, 1440]);
     assert.deepEqual([...new Set(extra.map((cell) => cell.route))], ROUTES);
-    const gatedWide = large([]).filter((cell) => cell.width !== 360 && cell.state !== undefined);
-    assert.equal(gatedWide.length, AGE_GATE_PAGES.length * 3);
-    const total =
-      (ROUTES.length + AGE_GATE_PAGES.length) * (THEMES.length * WIDTHS.length + 3) +
-      LARGE_TEXT_PHONE_ROUTES.length +
-      AGE_GATE_PAGES.length;
+    const total = ROUTES.length * (THEMES.length * WIDTHS.length + 3) + LARGE_TEXT_PHONE_ROUTES.length;
     assert.equal(cells([]).length, total);
   });
 
   it('and the routes clean there at 360px, where content wider than a phone fits 768 (REGRESSION)', () => {
     // The twelve-track grid below 600px puts 560px of /lab in the window: 768 and 1024 hold it.
-    const phone = large([]).filter((cell) => cell.width === 360 && cell.state === undefined);
+    const phone = large([]).filter((cell) => cell.width === 360);
     assert.deepEqual(
       phone.map((cell) => cell.route),
       LARGE_TEXT_PHONE_ROUTES,
-    );
-    const gatedPhone = large([]).filter((cell) => cell.width === 360 && cell.state !== undefined);
-    assert.deepEqual(
-      gatedPhone.map((cell) => cell.state),
-      AGE_GATE_PAGES.map((page) => page.state),
     );
     assert.ok(phone.every((cell) => cell.theme === 'light' && cell.scale === 2));
     // Every route has to fit at 360px and 200% text with hyphenation off.
@@ -2039,7 +1852,6 @@ describe('the large-text pass', () => {
       '/terms',
       '/privacy',
       '/responsible-use',
-      '/age-check',
       '/checks',
     ]) {
       assert.ok(LARGE_TEXT_PHONE_ROUTES.includes(route), `${route} is no longer measured at 360px`);
@@ -2056,13 +1868,8 @@ describe('the large-text pass', () => {
     const hyphenOff = pass.also.filter((block) => block.unhyphenated === true);
     assert.ok(hyphenOff.length >= 1);
     for (const block of hyphenOff) assert.deepEqual(block.widths, [LARGE_TEXT.phoneWidth]);
-    const routePhone = hyphenOff.find((block) => block.origin === undefined);
-    assert.deepEqual(routePhone.routes, LARGE_TEXT_PHONE_ROUTES);
-    const gatedPhone = hyphenOff.filter((block) => block.origin !== undefined);
-    assert.deepEqual(
-      gatedPhone.flatMap((block) => block.pages.map((page) => page.state)),
-      AGE_GATE_PAGES.map((page) => page.state),
-    );
+    assert.equal(hyphenOff.length, 1);
+    assert.deepEqual(hyphenOff[0].routes, LARGE_TEXT_PHONE_ROUTES);
     for (const block of [...passBlocks(main), passBlocks(pass)[0]]) assert.notEqual(block.unhyphenated, true);
     for (const block of pass.also) {
       if (block.unhyphenated === true) continue;
@@ -2106,7 +1913,7 @@ describe('the large-text pass', () => {
 
   it('is replaced by exactly the matrix --text-scale, --widths or --themes names', () => {
     const asked = cells(['--text-scale', '2', '--themes', 'light', '--widths', '768,1024']);
-    const named = (ROUTES.length + AGE_GATE_PAGES.length) * 2;
+    const named = ROUTES.length * 2;
     assert.equal(asked.length, named, 'the cells a --text-scale run named, and no more');
     assert.ok(asked.every((cell) => cell.scale === 2));
     assert.ok(cells(['--text-scale', '1']).every((cell) => cell.scale === 1));
@@ -2122,13 +1929,13 @@ describe('the large-text pass', () => {
   it('cannot borrow coverage from the 100% pass (REGRESSION)', () => {
     const passes = sweepPasses(parseArgs(['--start'], {}));
     const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 0 } };
-    const problems = passCoverageFailures(passes, [FULL_UNGATED_RUN, unclipped]);
+    const problems = passCoverageFailures(passes, [FULL_RUN, unclipped]);
     assert.equal(problems.length, 1, '4,280 clip tests at 100% must not cover a pass with none');
     assert.match(
       problems[0],
-      /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 571 for 100 /u,
+      /^200% text pass: only 0 text blocks .*clipping ancestor \(floor 570 for 100 /u,
     );
-    assert.deepEqual(passCoverageFailures(passes, [FULL_UNGATED_RUN, LARGE_TEXT_RUN]), []);
+    assert.deepEqual(passCoverageFailures(passes, [FULL_RUN, LARGE_TEXT_RUN]), []);
   });
 
   it('is a large size Chrome can set, in a theme and widths the audit knows', () => {
@@ -2144,7 +1951,7 @@ describe('the large-text pass', () => {
     const unclipped = { ...LARGE_TEXT_RUN, detector: { ...LARGE_TEXT_RUN.detector, clipTests: 100 } };
     assert.match(
       coverageFailures(unclipped, floors)[0],
-      /only 100 text blocks .*clipping ancestor \(floor 571 for 100 /u,
+      /only 100 text blocks .*clipping ancestor \(floor 570 for 100 /u,
     );
     assert.match(coverageFailures(unclipped)[0], /\(floor 400 for 100 /u, 'the same cells, narrowed');
   });
@@ -2604,7 +2411,6 @@ describe('the 300% sideways-scroll pass', () => {
     ['--themes', 'light'],
     ['--text-scale', '1'],
     ['--controls-only'],
-    ['--routes', '/age-check?next=/play'],
   ]) {
     it(`skips the sweep and names ${args[0]} in the summary`, () => {
       const options = parseArgs(args);

@@ -7,13 +7,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  ageDeclarationCookies,
   attackMarkup,
   buildVerdict,
   CASES,
   EVENT_HANDLER_ELEMENT_ID,
   injectAttackMarkup,
-  landedOnAgeGate,
   matchesViolation,
   parseArgs,
   WRONG_NONCE,
@@ -311,32 +309,4 @@ test('parseArgs throws the REASON, not "invalid"', () => {
   assert.throws(() => parseArgs(['--ready-timeout', '0']), /positive whole number of seconds/);
   assert.throws(() => parseArgs(['--ready-timeout', 'soon']), /positive whole number of seconds/);
   assert.throws(() => parseArgs(['--with-api']), /only means anything with --start/);
-});
-
-test('landedOnAgeGate matches by segment, never by substring', () => {
-  assert.equal(landedOnAgeGate('/', '/age-check'), true);
-  assert.equal(landedOnAgeGate('/', '/age-check/next'), true);
-  assert.equal(landedOnAgeGate('/', '/age-checkers'), false);
-  assert.equal(landedOnAgeGate('/', '/learn'), false);
-  assert.equal(landedOnAgeGate('/age-check', '/age-check'), false);
-});
-
-test('ageDeclarationCookies omits the __Host- name over plain HTTP', () => {
-  const http = ageDeclarationCookies('http://127.0.0.1:3000');
-  assert.ok(http.length > 0);
-  assert.equal(
-    http.some((cookie) => cookie.name.startsWith('__Host-')),
-    false,
-  );
-  for (const cookie of http) {
-    assert.equal(cookie.secure, false);
-    assert.equal(cookie.path, '/');
-  }
-});
-
-test('ageDeclarationCookies seeds every name over HTTPS, marked secure', () => {
-  const https = ageDeclarationCookies('https://poker.example');
-  assert.ok(https.some((cookie) => cookie.name.startsWith('__Host-')));
-  for (const cookie of https) assert.equal(cookie.secure, true);
-  assert.equal(new Set(https.map((cookie) => cookie.value)).size, 1);
 });

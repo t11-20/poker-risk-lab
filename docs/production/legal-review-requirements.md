@@ -1,8 +1,13 @@
 # Legal review requirements
 
 **Status:** Launch blocker · **Applies to:** every deployment · **Drafted:** 2026-08-22 ·
-**Revised:** 2026-08-25 · **Page text revision under review:** `0.2-draft`
+**Revised:** 2026-12-12 · **Page text revision under review:** `0.3-draft`
 (`apps/web/src/lib/legal-config.ts`)
+
+**What the 2026-12-12 revision changed:** the age check was removed from the software. Entry **2**
+stays open and keeps its number; `/terms` §3 and `/responsible-use` §4 now say the software has no
+age check and states no minimum age, the `/privacy` §3 bullet about an age declaration is gone, and
+the four `PRL_AGE_GATE*` settings no longer exist.
 
 **What the 2026-08-25 revision changed:** entries **10** and **11** are new, added with
 `db/migrations/0006_cohort_enrolments.sql` and the `/terms` §7/§8 rewrite. Entry **5**'s premise
@@ -58,32 +63,25 @@ display whatever `PRL_LEGAL_OPERATOR` and `PRL_LEGAL_CONTACT` contain, and displ
 
 ### 2. `age-threshold` — The minimum age, and whether one is required at all
 
-**Appears on:** `/terms` §3, `/responsible-use` §4, and the gate itself at `/age-check`.
+**Appears on:** `/terms` §3, `/responsible-use` §4.
 
 Is a minimum age required for a free, play-money poker simulator in each place this deployment is
-offered, and if so what is it? Counsel must also say whether an **unverified self-declaration** is
-sufficient, because that is all the gate implements and all it can implement without collecting
-identity documents.
+offered, and if so what is it? The software has no age check and states no threshold, because a
+number chosen by its authors would be a legal conclusion they have no basis for. If counsel requires
+a check, one has to be built: the self-declared gate this software once carried verified nothing and
+was removed in December 2026.
 
 *Facts counsel can rely on:*
 
-* The software ships with **no age gate**. `PRL_AGE_GATE` is unset by default, and the pages say so
-  in an unmissable notice rather than implying a threshold nobody chose. `apps/web/src/lib/age-gate.ts`
-  records the argument for that default and the argument against it.
-* Turning it on is `PRL_AGE_GATE=on`. `PRL_AGE_GATE_MINIMUM_AGE` sets the threshold (13 to 25;
-  18 if unset), `PRL_AGE_GATE_SCOPE` chooses `play` (the simulated tables only) or `site`
-  (everything except these three documents and the gate), and `PRL_AGE_GATE_JURISDICTION` names
-  the place whose rule the threshold is claimed to satisfy. Where that is unset the gate tells the
-  reader, in as many words, that the number is not tied to any jurisdiction.
-* The gate stores a cookie recording the threshold declared against, for 180 days. **No date of
-  birth is collected and there is no column in the schema that could hold one.**
-* The declaration is submitted as a `GET` form so that it works without JavaScript. A third party
-  can therefore cause a reader's browser to submit it by sending them a link. This changes nothing
-  the reader could not do by pressing the button themselves, and there is no account state behind
-  it — but counsel should hear it from us rather than discover it.
-* A reader who declares they are under the threshold is not locked out or recorded; they are shown
-  an explanation and a link to the written material. A lockout on a self-declaration enforces
-  nothing.
+* The software has **no age check**. It does not ask how old a reader is, sets no cookie about it,
+  and has no column in the schema that could hold a date of birth or a declared age.
+  `apps/web/test/legal-pages.test.ts` fails if an `/age-check` route, a `PRL_AGE_*` setting or the
+  old declaration cookie name comes back into the product code.
+* **Why it was removed.** The owner runs this deployment for personal study, and the self-declared
+  gate it replaced was off by default, verified nothing, and cost a release gate and four servers to
+  keep measured. Removing it changes no schema, migration or API.
+* The question above is still open, and both pages still carry its marker. A deployment offered to
+  anybody else needs counsel's answer before it relies on having no check.
 
 ### 3. `play-money-classification` — Whether this is a regulated product anywhere it will be offered
 
@@ -321,18 +319,13 @@ frozen into an image is that defect wearing a different hat.
 | `PRL_LEGAL_HOSTING_REGION` | Where the database and backups live | As above |
 | `PRL_LEGAL_EFFECTIVE_DATE` | `YYYY-MM-DD` these documents took effect | As above; a malformed value is ignored and reported |
 | `PRL_LEGAL_SUPPORT_RESOURCE` | A gambling-support organisation for this audience, as plain text | `/responsible-use` says no organisation is named and why |
-| `PRL_AGE_GATE` | `on` or `off` | No gate, and the pages say nobody has decided |
-| `PRL_AGE_GATE_MINIMUM_AGE` | 13 to 25 | 18, described on the page as a placeholder rather than a determination |
-| `PRL_AGE_GATE_SCOPE` | `play` or `site` | `play` |
-| `PRL_AGE_GATE_JURISDICTION` | The place the threshold is set for | The gate says the threshold is tied to no jurisdiction |
 | `PRL_LEGEND_NAMING` | `archetype` or `attributed` | `archetype`. **Must stay unset until entry 9 is answered.** |
 
-**All eleven are now in `.env.example`.** This line used to say they were not, and that was
-true of the change that produced this document — it has since been done. The three age-gate
-variables that ship with a value are set there (`PRL_AGE_GATE=off`,
-`PRL_AGE_GATE_MINIMUM_AGE=18`, `PRL_AGE_GATE_SCOPE=play`); the other eight are present as
+**All seven are now in `.env.example`.** This line used to say they were not, and that was
+true of the change that produced this document — it has since been done. They are present as
 commented placeholders with the reason beside each, because for these the *unset* behaviour is
-the deliberate one. A blank operator name renders as a visible "not configured" marker, while
+the deliberate one. The four age-gate settings that were listed here left with the age check in
+December 2026. A blank operator name renders as a visible "not configured" marker, while
 a plausible default would read as a reviewed term.
 
 ---
@@ -367,69 +360,21 @@ Engineering work that this review unblocks or depends on. None of it closes a re
    above and `docs/production/legal-register.md` D4 for the derivation. `/privacy` §5 is now
    inaccurate for that category and says everything except sessions is kept "until you delete your
    account"; correcting it is E11 in that register.
-3. **Done: `.env.example` carries all eleven variables above.** This follow-up read "needs the
+3. **Done: `.env.example` carries all seven variables above.** This follow-up read "needs the
    eleven variables above … outside the scope of the change that produced this document and was
-   not edited". They are there now — grep it for `PRL_AGE_GATE`, `PRL_LEGAL_` and
-   `PRL_LEGEND_NAMING`. What is *not* done is anything about their values: every legal placeholder
-   is still commented out, which is the register's problem, not the example file's.
-4. **Stale, and worth recording as stale rather than deleting.** This read: "`a11y-audit.mjs`
-   crawls from `/` and follows links, so a redirect at `/play` would leave the table screens
-   silently unaudited while the report still says PASS." That is no longer true and is the more
-   dangerous half of the original claim, so the correction matters. `a11y-audit.mjs` sends a
-   declaration cookie, compares the URL it LANDED on against the one it asked for, and records any
-   route the gate answered as UNAUDITABLE — which fails the run, with the gate named and with
-   `--routes /age-check` offered as the way to audit the interstitial deliberately. An
-   interstitial can no longer be audited under the name of `/play`.
-   `scripts/keyboard-audit.mjs` drives `/play` directly and fails outright, which is the correct
-   behaviour and always was. The shipped default (no gate) still avoids the question entirely,
-   which remains one of the three reasons it is the default.
-5. **Done: the gate has a browser-level test, and it found the gate broken.** This read: "The gate
-   has no browser-level test. The pure decisions are covered by `apps/web/test/age-gate.test.ts`;
-   that a redirect and a `Set-Cookie` actually reach a browser, and that an in-app router
-   navigation is gated as well as a document navigation, needs a running server and is not covered
-   anywhere yet." `scripts/age-gate-audit.mjs` — `pnpm run test:age-gate` — is that test, and the
-   half this follow-up singled out was the half that was wrong.
-
-   **The defect it found.** The proxy decided whether a request was an in-app router navigation by
-   reading the `rsc` header, which is what the App Router sends. Next deletes that header, with the
-   rest of its `FLIGHT_HEADERS`, before middleware runs. So the branch was dead: **with the gate
-   switched on, a reader who clicked "Play" in the site header from any page went straight to the
-   tables, every time.** Only a hard document navigation was ever gated. It found a second one
-   beside it: the proxy matcher excluded `purpose: prefetch` on the reasoning that a prefetch is
-   not a document, and that header changes nothing on the server — such a request was answered with
-   the complete page, ungated and with no Content-Security-Policy on it. Both are fixed
-   (`isRouterNavigation` and `isRouterPrefetch` in `apps/web/src/lib/guest-bootstrap.ts`), and the
-   pure halves of both are now in `apps/web/test/guest-bootstrap.test.ts` so an ordinary `pnpm test`
-   catches a regression without needing a build.
-
-   **What is now covered**, against a production build the harness starts itself, with the gate
-   switched on at a threshold of 21 (deliberately not the built-in default, so a server that
-   ignored its configuration could not pass): a document navigation to a gated route is redirected
-   with a real 303 and a real `Location`; the declaration's `Set-Cookie` is the shape a browser
-   over plain HTTP will keep, records the threshold rather than a flag, is refused when it names a
-   lower one, and is stored and honoured by a real Chrome that pressed the real button; an in-app
-   router navigation is gated, measured both as a request shape and by clicking the real `<Link>`
-   and asserting that the click travelled as a router fetch rather than as a page load; a router
-   prefetch is not gated and its payload carries neither the page nor the interstitial; and
-   `PRL_AGE_GATE_SCOPE=site` gates `/`, `/learn` and `/lab` while leaving `/age-check`, `/terms`,
-   `/privacy` and `/responsible-use` open. Every refusal has a request beside it that must succeed,
-   and the run refuses to pass unless it refused something, allowed something, and used a browser.
-
-   **It is a release gate.** `test:age-gate` sits in the `pnpm run verify` loop directly after
-   `test:csp` — eleventh of the fourteen, in run order. The production build it needs is already
-   guaranteed there — `build` runs ahead of the browser harnesses, and `test:ax` and `test:csp`
-   depend on exactly the same thing — so it costs about twenty seconds and one more Chrome launch
-   and changes nothing else about the gate's shape. The reason it is in the list rather than beside
-   it: this is the only check in the repository that exercises the age gate switched **on**, the
-   gate is off by default so every other gate runs past it, and the defect above survived from the
-   day the gate landed precisely because nothing did this.
-
-   **What is still not covered.** It is one
-   browser: Chrome. It is plain HTTP, so the `__Host-` cookie name and the `x-forwarded-proto` path
-   a TLS deployment takes are untested, and what is asserted instead is the other half — that over
-   http the cookie is *not* `__Host-` and *not* `Secure`, which is the case that would otherwise be
-   a silent redirect loop. And none of it says anything about the shipped configuration, which has
-   no gate: that is entry 1 above, and it is still open.
+   not edited". They are there now — grep it for `PRL_LEGAL_` and `PRL_LEGEND_NAMING`; the four
+   age-gate settings left with the age check in December 2026. What is *not* done is anything
+   about their values: every legal placeholder is still commented out, which is the register's
+   problem, not the example file's.
+4. **Withdrawn with the age check in December 2026.** This recorded how `a11y-audit.mjs` and
+   `keyboard-audit.mjs` handled a deployment with the age gate switched on. There is no gate now, so
+   neither harness seeds a declaration or looks for an interstitial.
+5. **Withdrawn with the age check in December 2026.** This recorded `scripts/age-gate-audit.mjs`
+   (`pnpm run test:age-gate`), the browser-level test of the gate, and the two defects it found: an
+   in-app navigation that walked past the gate, and a `purpose: prefetch` request answered with the
+   whole page and no Content-Security-Policy. The second fix outlives the gate: the proxy matcher
+   still excludes only `next-router-prefetch`, so a `purpose: prefetch` document gets the policy.
+   The audit, its release gate and `isRouterNavigation` were removed with the age check.
 
 ---
 

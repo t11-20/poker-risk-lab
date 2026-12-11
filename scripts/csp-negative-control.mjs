@@ -19,12 +19,6 @@ import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-// The gate's own constants, so the seeded cookie name is the one the proxy reads.
-import {
-  AGE_GATE_COOKIE_NAMES,
-  AGE_GATE_MINIMUM_CEILING,
-  AGE_GATE_PATH,
-} from '../apps/web/src/lib/age-gate.ts';
 import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 
@@ -190,31 +184,6 @@ export function parseArgs(argv) {
     throw new Error('--with-api only means anything with --start; without it there is no API to start');
   }
   return options;
-}
-
-/**
- * Segment matching, never `includes`, because `/age-checkers` is not the gate. A request FOR the gate
- * does not count, so `--route` can target the interstitial.
- */
-export function landedOnAgeGate(requestedPath, landedPath) {
-  const isGate = (path) => path === AGE_GATE_PATH || path.startsWith(`${AGE_GATE_PATH}/`);
-  return isGate(landedPath) && !isGate(requestedPath);
-}
-
-/**
- * `AGE_GATE_MINIMUM_CEILING` satisfies any configured threshold. The `__Host-` name is seeded only over
- * HTTPS, because Chrome refuses it otherwise.
- */
-export function ageDeclarationCookies(origin) {
-  const url = new URL(origin);
-  const secure = url.protocol === 'https:';
-  return AGE_GATE_COOKIE_NAMES.filter((name) => secure || !name.startsWith('__Host-')).map((name) => ({
-    url: origin,
-    name,
-    value: String(AGE_GATE_MINIMUM_CEILING),
-    path: '/',
-    secure,
-  }));
 }
 
 /**
@@ -519,28 +488,14 @@ async function navigateWithInjection(page, pageUrl, remoteScriptUrl) {
   });
   await page.send('Page.navigate', { url: pageUrl });
 
-  const requested = new URL(pageUrl).pathname;
-  let landed = null;
   for (let attempt = 0; attempt < 200; attempt += 1) {
     await delay(100);
-    const state = await page
-      .evaluate('(() => ({ ready: document.readyState, path: location.pathname }))()')
-      .catch(() => null);
-    if (state === null) continue;
-    landed = state.path;
-    if (state.ready === 'complete') break;
+    const ready = await page.evaluate('document.readyState').catch(() => null);
+    if (ready === 'complete') break;
   }
   await page.send('Fetch.disable');
   await delay(SETTLE_MS);
 
-  if (landed !== null && landedOnAgeGate(requested, landed)) {
-    throw new Error(
-      `the age gate intercepted ${requested} and served ${AGE_GATE_PATH} instead. The declaration ` +
-        'cookie this harness seeds was refused: check PRL_AGE_GATE_MINIMUM_AGE against ' +
-        `${String(AGE_GATE_MINIMUM_CEILING)}, and that the origin is not HTTPS while the profile ` +
-        'holds only the unprefixed cookie name.',
-    );
-  }
   if (outcome.error !== null) throw new Error(`the injection failed: ${outcome.error}`);
   if (!outcome.injected) {
     throw new Error(
@@ -803,9 +758,6 @@ async function main() {
     await withPage(options.headful, async (page, browserVersion) => {
       browser = browserVersion;
       page.on('Log.entryAdded', (params) => logEntries.push(params.entry));
-      for (const cookie of ageDeclarationCookies(options.baseUrl)) {
-        await page.send('Network.setCookie', cookie);
-      }
 
       const cases = CASES.map((testCase) =>
         testCase.id === 'remote-script' ? { ...testCase, blockedUri: disallowed.scriptUrl } : testCase,

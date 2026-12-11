@@ -28,15 +28,12 @@ const CLAIM_FILES: readonly (readonly string[])[] = [
   ['app', 'terms', 'page.tsx'],
   ['app', 'privacy', 'page.tsx'],
   ['app', 'responsible-use', 'page.tsx'],
-  ['components', 'AgeGate.tsx'],
 ];
 
 const LEGAL_FILES: readonly (readonly string[])[] = [
   ['app', 'terms', 'page.tsx'],
   ['app', 'privacy', 'page.tsx'],
   ['app', 'responsible-use', 'page.tsx'],
-  ['components', 'AgeGate.tsx'],
-  ['app', 'age-check', 'page.tsx'],
 ];
 
 /**
@@ -163,8 +160,12 @@ describe('the legal surface claims nothing it cannot stand behind', () => {
 
   it('the pages still make the honest versions of those claims rather than saying nothing', () => {
     // Deleting a sentence would also pass the group above. Each assertion is one honest replacement.
-    const gate = read('components', 'AgeGate.tsx').replace(/\s+/gu, ' ');
-    assert.match(gate, /self-declaration, not a check/u, 'in place of an age-verification claim');
+    const termsAge = proseOf(read('app', 'terms', 'page.tsx')).replace(/\s+/gu, ' ');
+    assert.match(
+      termsAge,
+      /has no age check and states no minimum age/u,
+      'in place of an age-verification claim',
+    );
 
     const privacy = read('app', 'privacy', 'page.tsx').replace(/\s+/gu, ' ');
     assert.match(
@@ -250,7 +251,7 @@ describe('the legal-claim detectors catch a real violation', () => {
 
   it('does not fire on the pages as they are written', () => {
     // A rule that failed on honest prose would be deleted rather than fixed.
-    assert.ok(LEGAL_FILES.length > 3);
+    assert.ok(LEGAL_FILES.length >= 3);
     for (const parts of LEGAL_FILES) {
       const prose = proseOf(read(...parts)).replace(/\s+/gu, ' ');
       for (const { pattern } of FALSIFIED_LEGAL) assert.doesNotMatch(prose, pattern);

@@ -10,7 +10,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { BreakableText } from '@/components/BreakableText.tsx';
-import { AGE_GATE_PATH, readAgeGateConfig } from '@/lib/age-gate.ts';
 import {
   COUNSEL_CLAUSES,
   COUNSEL_MARKER,
@@ -45,7 +44,6 @@ function CounselFlag(props: { readonly clause: CounselClause }): ReactElement {
 
 export default function ResponsibleUsePage(): ReactElement {
   const deployment = readLegalDeployment();
-  const gate = readAgeGateConfig();
 
   return (
     <div className="prl-container">
@@ -136,22 +134,12 @@ export default function ResponsibleUsePage(): ReactElement {
 
         <section className="prl-legal__section">
           <h2>4. Age</h2>
-          {gate.mode === 'on' ? (
-            <p>
-              {`This deployment asks visitors to declare that they are ${String(gate.minimumAge)} or older before opening a table${gate.jurisdiction === null ? '' : `, a threshold its operator set for ${gate.jurisdiction}`}. `}
-              <Link href={AGE_GATE_PATH}>The check</Link> is a self-declaration and nothing more: nothing is
-              verified, no document is requested, and no date of birth is stored anywhere. It is a statement
-              of intent by the operator, not a control that can enforce one.
-            </p>
-          ) : (
-            <p>
-              <strong>This deployment has not set a minimum age.</strong> The software can ask for a
-              self-declared age before the tables open, and that has not been turned on here. Whether a free
-              simulator with no stake and no prize needs an age check at all is a question for the operator’s
-              lawyer rather than one this software answers on their behalf, and it is recorded as an open
-              question in the deployment’s review document.
-            </p>
-          )}
+          <p>
+            <strong>This software has no age check and states no minimum age.</strong> It does not ask how old
+            you are, and nothing about your age is stored. Whether a simulator with no stake and no prize
+            needs a minimum age is a question for whoever runs an instance and their lawyer, and it is
+            recorded as an open question in the deployment’s review document.
+          </p>
           <CounselFlag clause={COUNSEL_CLAUSES['age-threshold']} />
         </section>
 

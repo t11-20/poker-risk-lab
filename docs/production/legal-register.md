@@ -1,8 +1,8 @@
 # Legal register — the decisions counsel has to make, and the facts each one rests on
 
 **Status:** Launch blocker, OPEN · **This document closes nothing** · **Drafted:** 2026-08-25 ·
-**Revised:** 2026-08-25 (enrolment) · **Citations re-derived:** 2026-12-03
-**Branch:** `production-hardening-2` · **Page text revision under review:** `0.2-draft`
+**Revised:** 2026-12-12 (age check removed) · **Citations re-derived:** 2026-12-12
+**Branch:** `production-hardening-2` · **Page text revision under review:** `0.3-draft`
 (`apps/web/src/lib/legal-config.ts`, `LEGAL_REVISION`)
 
 This is input to a lawyer. It contains no legal advice, asserts compliance with no regime, and
@@ -77,7 +77,7 @@ Verified by exhaustive search: no payment SDK in any `package.json`; no route re
 billing, purchase, deposit, withdrawal or cash-out in the complete route inventory
 (`apps/api/src/routes/`); no `balance`, `currency`, `price`, `amount`, `payout` or `prize` column
 anywhere in `db/migrations/`; and exactly two `fetch()` call sites in the whole application
-(`apps/web/src/lib/api.ts:205`, `apps/web/src/lib/guest-bootstrap.ts:104`), both same-origin. The
+(`apps/web/src/lib/api.ts:205`, `apps/web/src/lib/guest-bootstrap.ts:89`), both same-origin. The
 only outbound connection the application can make is to an OIDC identity provider
 (`apps/api/src/auth/oidc.ts`). `.env.example:21` states it in as many words: *"There is no payment
 provider, no wallet and no cash-out, so there is nothing here to configure for any of those."*
@@ -888,7 +888,7 @@ serves every deployer (`apps/web/src/lib/legal-config.ts`, `readLegalDeployment`
 visible
 "not supplied by this deployment" marker rather than a plausible default (`apps/web/src/lib/legal-config.ts:5`).
 
-**(c)** Unset. Both variables are commented placeholders in `.env.example:558-559`. Every reader
+**(c)** Unset. Both variables are commented placeholders in `.env.example:531-532`. Every reader
 today sees the gap marker.
 
 **(d)** Any answer is two environment variables plus a redeploy. If counsel requires a registered
@@ -901,46 +901,31 @@ the failure mode that makes every other clause unenforceable and every contact o
 ### L2 · `age-threshold` — the minimum age, and whether one is needed
 
 **(a)** Is a minimum age required for a play-money poker simulator in each place this is offered?
-If so, what is it, and is an **unverified self-declaration** sufficient? **Does charging a fee, or
-onboarding students who may be minors, change the answer?**
+If so, what is it, and what check must enforce it? **Does charging a fee, or onboarding students who
+may be minors, change the answer?**
 
-**(b)** — verified against `apps/web/src/lib/age-gate.ts`:
+**(b)** — verified against the pages and `apps/web/test/legal-pages.test.ts`:
 
-* **The gate ships OFF.** `PRL_AGE_GATE` is `off` in `.env.example:533`; unset means "nobody has
-  decided", which the pages render as an unmissable notice (`apps/web/src/lib/age-gate.ts:57-58,103-106`).
-* Threshold 13–25, default 18, **clamped into range rather than replaced** so a typo cannot weaken
-  a control (`:37,43-44,142-148`). Every unreadable value resolves to the **stricter** reading —
-  an unrecognised mode shows the gate, an unrecognised scope covers the whole site (`:109-110`).
-* **It verifies nothing and stores no date of birth. There is no column in the schema that could
-  hold one** (`:5`). The declaration is a cookie whose **value is the threshold declared
-  against**, not a flag — so raising 18 to 21 re-asks, where a boolean would have carried every
-  existing reader past the new number (`:187-191`). It lasts **180 days** (`:34`).
-* A reader who declares under-age is **not locked out and not recorded** (`:5,21`).
-* **`/terms`, `/privacy`, `/responsible-use` and `/age-check` are never gated at any scope**
-  (`:66-67`) — a privacy policy readable only by people who already answered a question about
-  themselves is not a privacy policy.
-* **The scope named `play` covers `/play` and nothing else** (`:70`). It does **not** cover
-  `/lab` (the Scenario Lab — simulated poker decisions), `/review` or `/legends`. Counsel should
-  know this: "the simulated tables only" is accurate about `/play` and does not describe every
-  surface on which a reader makes a poker decision. `site` scope covers everything but the four
-  paths above.
-* `test:age-gate` is release gate eleven of fourteen (`package.json`, `verify` script) and is the
-  only check that exercises the gate switched **on**. It found a real defect: with the gate on,
-  clicking "Play" in the header went straight to the tables every time, because the proxy decided
-  in-app navigation by reading a header Next deletes before middleware runs
-  (`legal-review-requirements.md:393-403`). Fixed.
+* **The software has no age check and states no minimum age** (`apps/web/src/app/terms/page.tsx:120-124`,
+  `apps/web/src/app/responsible-use/page.tsx:137-142`). It does not ask how old a reader is, sets no
+  cookie about it, and has no column in the schema that could hold a date of birth or a declared age.
+* **The self-declared gate it once carried was removed in December 2026.** The owner runs this
+  deployment for personal study; the gate was off by default and verified nothing. Removing it
+  changed no schema, migration or API. `apps/web/test/legal-pages.test.ts:233` fails if an
+  `/age-check` route, a `PRL_AGE_*` setting or the old declaration cookie name comes back.
+* The counsel marker stays on both pages, because the question is unanswered, not settled.
 
-**(c)** No gate. Pages say nobody has decided.
+**(c)** No check. The pages say so and state no threshold.
 
-**(d)** *No gate required* → leave as shipped; the notice stays honest. *A threshold* → set three or
-four variables; note the browser harnesses need `PRL_AGE_GATE=off` in their environment or they
-audit the interstitial (`apps/web/src/lib/age-gate.ts:106-107`). *Self-declaration insufficient* → this is not a
-configuration change. It means collecting identity documents, which is a far larger privacy exposure
-than the thing it protects against and needs its own threat-model review (`:5`). *Gate must
-cover every poker surface* → widen `AGE_GATE_PLAY_PREFIXES` at `apps/web/src/lib/age-gate.ts:70` or choose `site`.
+**(d)** *No check required* → leave as shipped. *A self-declared threshold* → a check has to be built
+again: a route, a setting, a cookie, a browser-level test, and page wording that names the threshold.
+*Self-declaration insufficient* → this is not a configuration change. It means collecting identity
+documents, which is a far larger privacy exposure than the thing it protects against and needs its
+own threat-model review. *A check must cover every poker surface* → whatever is built must cover
+`/lab`, `/review` and `/legends` as well as `/play`.
 
 **(e)** High. This is the entry most likely to be read as an assertion about law by a deployer who
-reads nothing else, which is why the shipped default asserts nothing.
+reads nothing else, which is why the shipped software asserts nothing.
 
 ### L3 · `play-money-classification` — is this regulated anywhere
 
@@ -1039,7 +1024,7 @@ no host for any of them (`apps/web/src/lib/csp.ts:24,63`). Reach is the table at
 **`prl_backup` holds `pg_read_all_data`** (`deploy/backup/README.md:62`). `PRL_LEGAL_HOSTING_REGION`
 is what the page displays.
 
-**(c)** Unset (`.env.example:561`).
+**(c)** Unset (`.env.example:534`).
 
 **(d)** One variable, plus whatever the answer requires of the hosting arrangement itself.
 
@@ -1053,12 +1038,12 @@ being theoretical.**
 
 **(b)** The page displays `PRL_LEGAL_GOVERNING_LAW` and nothing else. **There is no arbitration
 clause, no class-action waiver and no forum selection in the shipped text**, because writing one
-would be the conclusion this process exists to refuse (`legal-review-requirements.md:112-114`).
+would be the conclusion this process exists to refuse (`legal-review-requirements.md:110-112`).
 
 **(c)** Unset. `/terms` §11 is a bare marker and nothing else.
 
 **(d)** Real prose, replacing the marker and removing the clause from `COUNSEL_CLAUSES` — the two
-are coupled, so neither can be done alone (`legal-review-requirements.md:34-38`).
+are coupled, so neither can be done alone (`legal-review-requirements.md:39-43`).
 
 **(e)** High once money changes hands.
 
@@ -1104,7 +1089,7 @@ entry 10, `enrolment-and-fees`; `docs/AI-LEGENDS.md`.)
 **(c)** **`PRL_LEGEND_NAMING` is unset and must stay unset** until this is answered in writing.
 Unset resolves to `archetype` — generic style names only — and ADR 0011 makes the safe mode the
 default precisely so a deployer who never reads this cannot ship attributed names by accident
-(`.env.example:578`).
+(`.env.example:551`).
 
 **(d)** *No* → leave unset for ever. *Yes, with permission* → one variable, and the further
 attributed-mode disclaimer already exists.
@@ -1395,7 +1380,7 @@ which point the migration detector re-fires on a table nobody touched. All five 
 
 | Entry | The engineering that an answer triggers |
 |---|---|
-| **L2** age threshold | Config only — **unless** counsel says self-declaration is insufficient (identity documents, new threat model) or that `/lab` and `/review` must be gated (E8) |
+| **L2** age threshold | Nothing, if no check is required. Any threshold means **code**: the age check was removed in December 2026, and identity documents would add a new threat model |
 | **L4** rights | Portability → **E1** |
 | **L5** retention | Deleting hand history → migration + grants + a decision about other players. Guest expiry → **E5, done** on a derived period; a different answer is one constant. Backup window → policy change |
 | **L8** liability | Prose only. **The question has been re-asked without the free-of-charge premise (done)**; what remains is replacing the paragraph in `/terms` §9 |
@@ -1447,10 +1432,9 @@ Independent of any legal answer, with file paths.
 * **E7 · Guardrail-forbidden word.** `apps/web/src/app/record/page.tsx:65` says "balance", which
   `docs/PRODUCT-GUARDRAILS.md:27` forbids. One-word copy fix; consider a lint rule, since the
   guardrail is otherwise enforced only by review. D7.
-* **E8 · Age-gate `play` scope covers only `/play`.** `apps/web/src/lib/age-gate.ts:70`. `/lab`,
-  `/review` and `/legends` are ungated at that scope. Either widen the list or document the choice
-  where a deployer reads it. Blocked on L2. **The register text should not describe `play` as "the
-  simulated tables" without this caveat.**
+* **E8 · Age-gate `play` scope covers only `/play`. — WITHDRAWN, 2026-12-12.** The age check and
+  its scopes were removed. If L2 is answered with a threshold, whatever is built must cover `/lab`,
+  `/review` and `/legends` as well as `/play`; that is recorded in L2(d).
 * **E9 · `/terms` says the service is free. — DONE, 2026-08-25.** The clause was split rather than
   reworded: §7 states what an enrolment record is and that it implies nothing about money, §8 keeps
   the technical availability facts and says outright that they do not settle what the operator owes,

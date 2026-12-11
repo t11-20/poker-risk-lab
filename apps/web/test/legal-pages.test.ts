@@ -10,7 +10,6 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { ReactElement } from 'react';
-import { AGE_GATE_PATH, readAgeGateConfig } from '../src/lib/age-gate.ts';
 import {
   COUNSEL_CLAUSE_IDS,
   COUNSEL_CLAUSES,
@@ -163,10 +162,9 @@ describe('the review document and the pages cannot drift apart', () => {
     assert.match(REVIEW_DOC, /must (?:remain|stay) unset/u);
   });
 
-  it('records the jurisdiction question behind the age threshold, and the shipped default', () => {
-    assert.match(REVIEW_DOC, /PRL_AGE_GATE\b/u);
-    assert.match(REVIEW_DOC, /self-declaration/u);
-    assert.match(REVIEW_DOC, /no age gate/u);
+  it('records the jurisdiction question behind the age threshold, and that there is no check', () => {
+    assert.match(REVIEW_DOC, /no age check/u);
+    assert.match(REVIEW_DOC, /removed in December 2026/u);
   });
 
   it('names all three documents so a reviewer can find them', () => {
@@ -191,23 +189,17 @@ describe('the required disclosures are on the pages', () => {
     );
   });
 
-  it('the age gate states the same warning, where the decision is actually being made', () => {
-    const gate = read('components', 'AgeGate.tsx');
-    assert.match(gate, /PLAY_MONEY_WARNING/u);
-  });
-
   /**
-   * The import alone satisfies the presence check above, so `hidden` on the AgeGate paragraph would
+   * The import alone satisfies the presence check above, so `hidden` on the warning's paragraph would
    * leave every other test passing. These are Next components the `packages/ui` loader cannot compile,
    * so this checks the enclosing element for `hidden`, `aria-hidden`, `display: none` and a falsy guard.
    */
   it('renders the warning in an element a reader can actually see', () => {
     const surfaces: readonly (readonly [string, readonly string[]])[] = [
-      ['the age gate', ['components', 'AgeGate.tsx']],
       ['the responsible-use page', [...PAGES['responsible-use']]],
       ['the terms page', [...PAGES.terms]],
     ];
-    assert.equal(surfaces.length, 3);
+    assert.equal(surfaces.length, 2);
 
     for (const [name, parts] of surfaces) {
       const source = read(...parts);
@@ -234,16 +226,34 @@ describe('the required disclosures are on the pages', () => {
     }
   });
 
-  it('the age gate says outright that it verifies nothing', () => {
-    const gate = flat(read('components', 'AgeGate.tsx'));
-    assert.match(
-      gate,
-      /self-declaration, not a check/u,
-      'the gate must not imply it verified anything. It cannot, and an operator who believes it ' +
-        'did is the person this sentence protects.',
+  /**
+   * The pages say the software has no age check, so a route, a setting or a cookie that brought one
+   * back would make them false. Product code and `.env.example` are read; scripts and docs may name it.
+   */
+  it('has no age check: no /age-check route, no PRL_AGE_GATE setting, no age cookie', () => {
+    for (const page of ['terms', 'responsible-use'] as const) {
+      assert.match(flat(read(...PAGES[page])), /This software has no age check and states no minimum age\./u);
+    }
+    assert.equal(existsSync(join(SRC, 'app', 'age-check')), false, 'an /age-check route exists');
+    const roots = ['apps', 'packages'].flatMap((parent) =>
+      readdirSync(join(REPO, parent)).map((name) => join(parent, name, 'src')),
     );
-    assert.match(gate, /no date of birth is stored/u);
-    assert.match(gate, /Nothing is verified/u);
+    const files = [
+      '.env.example',
+      ...roots
+        .filter((root) => existsSync(join(REPO, root)))
+        .flatMap((root) =>
+          readdirSync(join(REPO, root), { recursive: true, encoding: 'utf8' })
+            .filter((entry) => /\.(ts|tsx|css|mjs|json)$/u.test(entry))
+            .map((entry) => join(root, entry)),
+        ),
+    ];
+    assert.ok(files.length > 100, `read only ${String(files.length)} files`);
+    const ageCheck = /PRL_AGE_|prl_age_check|['"`]\/age-check\b/u;
+    assert.deepEqual(
+      files.filter((file) => ageCheck.test(readFileSync(join(REPO, file), 'utf8'))),
+      [],
+    );
   });
 
   it('the terms describe what the product is and is not', () => {
@@ -367,16 +377,6 @@ describe('the required disclosures are on the pages', () => {
       assert.ok(read(...PAGES[page]).includes('NOT_SUPPLIED'), `${page} must render the gap marker`);
     }
     assert.match(NOT_SUPPLIED, /not supplied/u);
-  });
-
-  it('the documents are reachable without answering the age question', () => {
-    // A privacy policy readable only after declaring something about yourself is not a privacy policy.
-    const config = readAgeGateConfig({ PRL_AGE_GATE: 'on', PRL_AGE_GATE_SCOPE: 'site' });
-    assert.equal(config.scope, 'site');
-    const gateSource = readFileSync(join(SRC, 'lib', 'age-gate.ts'), 'utf8');
-    for (const path of [...Object.values(LEGAL_PATHS), AGE_GATE_PATH]) {
-      assert.ok(gateSource.includes(`'${path}'`), `${path} must be on the always-open list`);
-    }
   });
 });
 

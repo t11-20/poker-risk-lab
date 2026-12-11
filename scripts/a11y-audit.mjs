@@ -15,21 +15,13 @@
  * accname 1.2, required owned/context roles, live regions and media. Elements whose role markup
  * cannot decide are counted as unchecked. A pass does not mean the app is accessible.
  *
- * Routes are crawled from `--routes` through same-origin links. A declaration cookie at the gate's
- * ceiling is sent so an age-gated deployment serves its pages, and a response that landed on
- * `/age-check` is recorded as unauditable. Audit the interstitial with `--routes /age-check`.
+ * Routes are crawled from `--routes` through same-origin links.
  */
 
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-// The gate's own constants, so the cookie this seeds is the one the proxy reads.
-import {
-  AGE_GATE_COOKIE_NAMES,
-  AGE_GATE_MINIMUM_CEILING,
-  AGE_GATE_PATH,
-} from '../apps/web/src/lib/age-gate.ts';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -993,23 +985,6 @@ function portFromOrigin(origin, fallback) {
   return port === '' ? fallback : port;
 }
 
-/**
- * Both cookie names. The proxy takes the lower value when both are present, and `__Host-` rules
- * constrain `Set-Cookie`, not a request header.
- */
-const AGE_DECLARATION_COOKIE = AGE_GATE_COOKIE_NAMES.map(
-  (name) => `${name}=${String(AGE_GATE_MINIMUM_CEILING)}`,
-).join('; ');
-
-/**
- * Segment matching, never `includes`, because `/age-checkers` is not the gate. A request FOR the gate
- * does not count, so `--routes /age-check` audits the interstitial.
- */
-function landedOnAgeGate(requestedPath, landedPath) {
-  const isGate = (path) => path === AGE_GATE_PATH || path.startsWith(`${AGE_GATE_PATH}/`);
-  return isGate(landedPath) && !isGate(requestedPath);
-}
-
 function linksIn(html, baseUrl, pageUrl) {
   const found = new Set();
   const base = new URL(baseUrl);
@@ -1096,26 +1071,6 @@ try {
     console.log(dim(`  auditing the server already running at ${options.baseUrl}\n`));
   }
 
-  // Probe /play once without following redirects or declaring, to record whether a gate is in front.
-  // /play is gated under both scopes.
-  const gateProbe = await fetch(new URL('/play', options.baseUrl), {
-    headers: { accept: 'text/html' },
-    redirect: 'manual',
-  }).catch(() => null);
-  const ageGateOn =
-    gateProbe !== null &&
-    gateProbe.status >= 300 &&
-    gateProbe.status < 400 &&
-    landedOnAgeGate('/play', new URL(gateProbe.headers.get('location') ?? '/', options.baseUrl).pathname);
-  if (ageGateOn) {
-    console.log(yellow(`  The age gate is ON at this origin: ${AGE_GATE_PATH} stands in front of /play.`));
-    console.log(
-      yellow(`  Every request below carries a declaration (${AGE_DECLARATION_COOKIE}), so the routes`),
-    );
-    console.log(yellow('  audited are the pages themselves and not the interstitial.'));
-    console.log(dim(`  The interstitial is a page too: audit it with --routes ${AGE_GATE_PATH}.\n`));
-  }
-
   const queue = options.routes.map((route) => ({ route, depth: 0 }));
   const seen = new Set(options.routes);
   const results = [];
@@ -1128,7 +1083,7 @@ try {
     let html;
     try {
       response = await fetch(pageUrl, {
-        headers: { accept: 'text/html', cookie: AGE_DECLARATION_COOKIE },
+        headers: { accept: 'text/html' },
         signal: AbortSignal.timeout(options.requestTimeoutSeconds * 1000),
       });
       html = await response.text();
@@ -1139,20 +1094,6 @@ try {
     if (!response.ok) {
       // An error page is not the markup this app ships.
       fetchFailures.push({ route, reason: `HTTP ${response.status}` });
-      continue;
-    }
-    // `fetch` follows the gate's 303 silently, so only the landing URL shows whether this is the
-    // route that was asked for.
-    const landedPath = new URL(response.url === '' ? pageUrl : response.url).pathname;
-    if (landedOnAgeGate(new URL(pageUrl).pathname, landedPath)) {
-      fetchFailures.push({
-        route,
-        reason:
-          `the age gate answered with ${landedPath}. This route was NOT audited: the interstitial ` +
-          'is not the page. The declaration cookie this audit sends was refused — check ' +
-          `PRL_AGE_GATE_MINIMUM_AGE against ${String(AGE_GATE_MINIMUM_CEILING)}. To audit the gate ` +
-          `itself, run with --routes ${AGE_GATE_PATH}.`,
-      });
       continue;
     }
     const contentType = response.headers.get('content-type') ?? '';
@@ -1257,8 +1198,6 @@ try {
       'required and is not automated anywhere.',
     baseUrl: options.baseUrl,
     wcagOnly: options.wcagOnly,
-    // Recorded so a run past an age gate can be told apart from one against an ungated deployment.
-    ageGate: { detected: ageGateOn, declarationSent: AGE_DECLARATION_COOKIE },
     generatedAt: new Date().toISOString(),
     routes: results.map((result) => ({
       route: result.route,

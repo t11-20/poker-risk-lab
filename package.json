@@ -32,7 +32,6 @@
     "test:keyboard": "PRL_WEB_ORIGIN=http://127.0.0.1:3464 node --env-file-if-exists=.env scripts/keyboard-audit.mjs --start --with-api",
     "test:ax": "PRL_WEB_ORIGIN=http://127.0.0.1:3456 node --env-file-if-exists=.env scripts/ax-tree-audit.mjs --start --with-api",
     "test:csp": "PRL_WEB_ORIGIN=http://127.0.0.1:3457 node scripts/csp-negative-control.mjs --start",
-    "test:age-gate": "node scripts/age-gate-audit.mjs",
     "test:layout": "node scripts/text-layout-audit.mjs --start",
     "test:bundle": "node scripts/client-bundle-audit.mjs",
     "test:load": "node scripts/load-test.mjs",

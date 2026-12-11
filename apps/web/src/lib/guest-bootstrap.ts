@@ -42,8 +42,8 @@ export function isPrefetch(headers: Headers): boolean {
 
 /**
  * Only `next-router-prefetch` changes what Next renders (a 264-byte segment tree instead of the 38KB
- * page, measured on `/play`). `purpose: prefetch` gets the whole page, so the age gate and CSP must
- * treat it as a page request. `next-router-segment-prefetch` is stripped before middleware.
+ * page, measured on `/play`). `purpose: prefetch` gets the whole page, so the CSP must treat it as a
+ * page request. `next-router-segment-prefetch` is stripped before middleware.
  */
 export function isRouterPrefetch(headers: Headers): boolean {
   return headers.get('next-router-prefetch') !== null;
@@ -60,21 +60,6 @@ export function isDocumentNavigation(headers: Headers): boolean {
   const dest = headers.get('sec-fetch-dest');
   // A missing header (curl, a health check, the smoke test) is treated as a document.
   return dest === null || dest === 'document';
-}
-
-/**
- * An in-app `<Link>` navigation, used by the age gate.
- * Next strips its `FLIGHT_HEADERS` (`rsc` included) before middleware, so `rsc` is null here today
- * and `Sec-Fetch-Dest: empty` is the real test (measured by `scripts/age-gate-audit.mjs`). The `rsc`
- * line stays for a runtime that stops stripping it and sends no `Sec-Fetch-*`. This app's own fetches
- * go to the API prefix, which the proxy matcher excludes. GET and HEAD only, so a future Server
- * Action (a POST with `empty`) is not redirected.
- */
-export function isRouterNavigation(headers: Headers, method: string): boolean {
-  if (isRouterPrefetch(headers)) return false;
-  if (method !== 'GET' && method !== 'HEAD') return false;
-  if (headers.get('rsc') !== null) return true;
-  return headers.get('sec-fetch-dest') === 'empty';
 }
 
 export interface MintedGuest {

@@ -35,7 +35,6 @@ const ROUTES = [
   '/',
   '/_global-error',
   '/_not-found',
-  '/age-check',
   '/checks',
   '/lab',
   '/lab/[scenarioId]',
