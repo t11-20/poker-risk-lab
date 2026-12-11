@@ -17,9 +17,8 @@ const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...
 
 const handed = (source: string): boolean =>
   /showsBustNotice\(\{\s*outOfUnits: live\.outOfUnits,\s*betweenHands: table\.betweenHands,/u.test(source) &&
-  /viewerSeat: table\.view\?\.viewerSeat,\s*\}\)\s*\?\s*\{ decisionNotice: <OutOfUnitsAtTheTable \/> \}/u.test(
-    source,
-  );
+  /const decisionNotice = \(\s*<UnitsReset\b[^>]*table=\{\{ outOfUnits: showBust \}\}/u.test(source) &&
+  /decisionNotice=\{decisionNotice\}/u.test(source);
 
 const rendered = (source: string): boolean => {
   const band = /function DecisionBand\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
@@ -27,8 +26,7 @@ const rendered = (source: string): boolean => {
 };
 
 function bandNotice(source: string): string {
-  const body = /function OutOfUnitsAtTheTable\(\): ReactElement \{([\s\S]*?)\n\}\n/u.exec(source)?.[1] ?? '';
-  return body.replace(/\s+/gu, ' ');
+  return /<Callout[\s\S]*?You are out of units[\s\S]*?<\/Callout>/u.exec(source)?.[0] ?? '';
 }
 
 describe('who is told they are out of units', () => {
@@ -52,16 +50,37 @@ describe('the out-of-units notice is where the reader is looking', () => {
     assert.ok(rendered(read('components', 'TableStage.tsx')), 'DecisionBand does not render its notice');
   });
 
-  it('says the reader is out, and links to the reset', () => {
-    const words = bandNotice(read('app', 'play', 'LiveTable.tsx'));
-    assert.match(words, /title="You are out of units"/u);
-    assert.match(words, /<Link href="\/record#reset-units">Reset your units<\/Link>/u);
+  it('keeps the reset above the Deal button that a restack adds', () => {
+    const stage = read('components', 'TableStage.tsx');
+    assert.match(stage, /\{props\.notice\}\s*<DecisionControls\b/u);
+  });
+
+  it('reserves the hidden connection hint’s height for the restack frame', () => {
+    const live = read('app', 'play', 'LiveTable.tsx');
+    const css = read('styles', 'play.css');
+    assert.match(live, /aria-hidden=\{hintHidden \|\| undefined\}>\s*\{hintHidden \? reservedHint : hint\}/u);
+    assert.match(css, /\.prl-play__connection-hint\[aria-hidden="true"\] \{\s*visibility: hidden;/u);
+  });
+
+  it('says the reader is out and puts the shared reset button inside the warning', () => {
+    const reset = read('app', 'record', 'UnitsReset.tsx');
+    const words = bandNotice(reset);
+    assert.ok(words, 'the out-of-units warning must be part of the shared reset');
+    assert.match(words, /\{controls\}/u);
+    assert.match(reset, /Reset my units to the starting amount/u);
   });
 
   it('is not a live region: the bust was narrated as it happened, and an alert would say it twice', () => {
-    const words = bandNotice(read('app', 'play', 'LiveTable.tsx'));
+    const words = bandNotice(read('app', 'record', 'UnitsReset.tsx'));
     assert.ok(words.length > 0, 'the band notice was not found; the sweep is over nothing');
     assert.doesNotMatch(words, /role=|aria-live/u);
+  });
+
+  it('lets the shared reset finish when a restack frame clears the bust', () => {
+    const live = read('app', 'play', 'LiveTable.tsx');
+    const reset = read('app', 'record', 'UnitsReset.tsx');
+    assert.ok(handed(live), 'the decision band must keep the control mounted across the restack frame');
+    assert.match(reset, /if \(table\?\.outOfUnits === false && reset\.state === 'idle'\) return null;/u);
   });
 
   it('NEGATIVE CONTROLS: the predicates fail the code before, which showed it in the card only', () => {

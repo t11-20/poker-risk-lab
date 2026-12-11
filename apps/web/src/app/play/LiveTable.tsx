@@ -22,6 +22,7 @@ import {
 } from '@prl/ui';
 import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { UnitsReset } from '@/app/record/UnitsReset.tsx';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { coachWaitReason, offersCoachRetry, reviewHrefFor } from '@/lib/coach-body.ts';
 import { canDealNext, showsBustNotice } from '@/lib/deal-next.ts';
@@ -68,6 +69,8 @@ function coachUnavailableReasonOf(live: LiveTableModel): string | undefined {
 
 /** Not how to start: the connection card above already says what "Deal me in" does. */
 const IDLE_TABLE_MESSAGE = 'Nothing has been dealt yet.';
+const UNDEALT_HINT = 'No hand is in progress.';
+const BETWEEN_HANDS_HINT = 'Between hands. Deal when ready.';
 
 const STATUS_LEDE: Readonly<Record<TableSocketStatus, string>> = {
   connecting: 'Connecting to the table…',
@@ -163,10 +166,8 @@ export function hintSentence(live: HintInput): string {
       ? 'Every seat is taken.'
       : `Seat ${String(live.readerSeat + 1)} is open — take it to join.`;
   }
-  if (live.table.view === null) return 'No hand is in progress.';
-  if (live.table.betweenHands) {
-    return 'Between hands. Deal when ready.';
-  }
+  if (live.table.view === null) return UNDEALT_HINT;
+  if (live.table.betweenHands) return BETWEEN_HANDS_HINT;
   return live.isMyTurn
     ? 'A hand is in progress — your turn.'
     : 'A hand is in progress — waiting for another seat.';
@@ -575,6 +576,9 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
   /** Focus target for the rescue. `tabIndex={-1}` adds no tab stop. */
   const statusRef = useRef<HTMLParagraphElement | null>(null);
   const hint = hintSentence(live);
+  // Restacking restores this line above the table. Reserve its height so the reader stays in place.
+  const hintHidden = hint === '' && isLive && live.outOfUnits && live.table.betweenHands;
+  const reservedHint = live.table.view === null ? UNDEALT_HINT : BETWEEN_HANDS_HINT;
 
   return (
     <Panel
@@ -612,7 +616,11 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
           Not a live region on purpose. The hint flips on every action, and `TableStage`'s turn region
           already announces the turn with the figures in it.
         */}
-        {hint === '' ? null : <p className="prl-note prl-play__connection-hint">{hint}</p>}
+        {hint === '' && !hintHidden ? null : (
+          <p className="prl-note prl-play__connection-hint" aria-hidden={hintHidden || undefined}>
+            {hintHidden ? reservedHint : hint}
+          </p>
+        )}
       </div>
 
       <ConnectionNotices live={live} />
@@ -643,17 +651,6 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
 export function seatFactText({ seat }: { readonly seat: number | null }): string {
   if (seat === null) return 'watching';
   return String(seat + 1);
-}
-
-/** The reset belongs with the band because the bust is visible there. */
-function OutOfUnitsAtTheTable(): ReactElement {
-  return (
-    <Callout tone="warning" title="You are out of units">
-      <p>
-        <Link href="/record#reset-units">Reset your units</Link>
-      </p>
-    </Callout>
-  );
 }
 
 function inView(element: HTMLElement): boolean {
@@ -920,6 +917,17 @@ export function LiveTable({
   const live = useLiveTable(legendMatch === undefined ? {} : { legendMatch });
   const { table } = live;
   const status = stageStatusOf(live);
+  const showBust = showsBustNotice({
+    outOfUnits: live.outOfUnits,
+    betweenHands: table.betweenHands,
+    viewerSeat: table.view?.viewerSeat,
+  });
+  const decisionNotice = (
+    <UnitsReset
+      key={`${table.room?.id ?? ''}/${table.view?.handId ?? ''}`}
+      table={{ outOfUnits: showBust }}
+    />
+  );
   const idle = idleCopyFor(live, status);
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
@@ -955,13 +963,7 @@ export function LiveTable({
         onAct={act}
         autoActed={table.autoActed}
         decisionRef={decisionRef}
-        {...(showsBustNotice({
-          outOfUnits: live.outOfUnits,
-          betweenHands: table.betweenHands,
-          viewerSeat: table.view?.viewerSeat,
-        })
-          ? { decisionNotice: <OutOfUnitsAtTheTable /> }
-          : {})}
+        decisionNotice={decisionNotice}
         {...(dealNextOf(live) ? { dealNext: { onDeal: live.deal } } : {})}
         idleAction={status === 'complete' ? takeSeatOffer(live) : undefined}
         idleMessage={idle.message}

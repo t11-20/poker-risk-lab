@@ -693,6 +693,9 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
 
       {view === null || status === 'complete' ? null : <HeroReadout view={view} />}
 
+      {/* A restack can add Deal. Keep it below the reset so it cannot push the focused control down. */}
+      {props.notice}
+
       <DecisionControls
         status={status}
         view={view}
@@ -709,8 +712,6 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
           onAct(action);
         }}
       />
-
-      {props.notice}
 
       {/*
         One wrapper gives the focus rescue a single target. `role="status"` with a label, because
