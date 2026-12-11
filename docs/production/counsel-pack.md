@@ -41,7 +41,7 @@ word "units"; `packages/content/test/scenarios.test.ts:268-282` fails the build 
 |---|---|
 | No balance, currency, price, purchase, payout, prize or transfer column exists anywhere in the schema, and no table that could be a ledger of value | `db/migrations/0001_initial.sql:4-9` |
 | The enrolment migration adds no amount, currency, processor, receipt or refund arithmetic either | `db/migrations/0006_cohort_enrolments.sql:25-30` |
-| No payment dependency, no checkout route, no money-shaped table name — checked over `apps/web/src`, `apps/api/src` and every `packages/*/src` on every build | `apps/web/test/legal-pages.test.ts:716-719` (money words), `:759-765` (the source roots), `:912-943` (the migration sweep) |
+| No payment dependency, no checkout route, no money-shaped table name — checked over `apps/web/src`, `apps/api/src` and every `packages/*/src` on every build | `apps/web/test/legal-pages.test.ts:748-751` (money words), `:759-765` (the source roots), `:912-943` (the migration sweep) |
 | The application's only outbound connection is to an OIDC identity provider, if one is configured | `apps/api/src/auth/oidc.ts:631,640`; the web app's three `fetch` sites are all same-origin (`apps/web/src/lib/api.ts:205`, `apps/web/src/lib/guest-bootstrap.ts:89,109`) |
 | No analytics, error reporting, CDN, remote font or advertising — not disabled, absent; the content-security policy has no host for any of them | `apps/web/src/lib/csp.ts:24,63` |
 
@@ -204,7 +204,7 @@ Cost labels used throughout:
 | Fact | Where to check it |
 |---|---|
 | This software still cannot take money — no processor, no checkout route, no amount, currency or price column, in this migration or anywhere in the schema | `db/migrations/0006_cohort_enrolments.sql:25-30`; `db/migrations/0001_initial.sql:4-9` |
-| A test fails the build on a money-shaped dependency, table name or source file, **in either posture the page can be in**, and money words fail unconditionally | `apps/web/test/legal-pages.test.ts:716-719,912-943,970-992` |
+| A test fails the build on a money-shaped dependency, table name or source file, **in either posture the page can be in**, and money words fail unconditionally | `apps/web/test/legal-pages.test.ts:748-751,912-943,970-992` |
 | An enrolment records **that** somebody is entitled and **who said so**; the `reference` is opaque and may be the word `scholarship` | `db/migrations/0006_cohort_enrolments.sql:32-37,285-289,333-335` |
 | `granted_by` is free text and deliberately not a foreign key: there is no instructor table and **no admin role in this product** | `db/migrations/0006_cohort_enrolments.sql:277-281,330-332` |
 | Entitlement is the intersection of the enrolment's window and the cohort's; a cohort that has ended entitles nobody | `db/migrations/0006_cohort_enrolments.sql:83-99` |
@@ -400,7 +400,7 @@ a deployment that charges and one that does not, because the code cannot disting
 
 | Fact | Where to check it |
 |---|---|
-| `/privacy` §2 is a table-by-table inventory taken from the schema and the repositories. It is a description of fact and it is **checked**: a migration that adds a table `/privacy` does not account for fails the build. It has fired three times — `prl.room_ownership`, then `prl.cohorts` and `prl.enrolments` | `apps/web/test/legal-pages.test.ts:408-421` |
+| `/privacy` §2 is a table-by-table inventory taken from the schema and the repositories. It is a description of fact and it is **checked**: a migration that adds a table `/privacy` does not account for fails the build. It has fired three times — `prl.room_ownership`, then `prl.cohorts` and `prl.enrolments` | `apps/web/test/legal-pages.test.ts:454-467` |
 | **Re-checked 2026-08-27:** `db/migrations/0007_audit_forbidden_keys.sql` landed after the register was written and **creates no table**, so the inventory is still complete | `db/migrations/0007_audit_forbidden_keys.sql` (no `CREATE TABLE`) |
 | An account row holds a display name and **no email, no password and no date of birth** — not blank columns: no such columns exist | `db/migrations/0001_initial.sql:229-258` |
 | An account is created for a visitor **automatically**, on opening a lesson, without being asked for anything | `apps/web/src/app/privacy/page.tsx:206-221` |
