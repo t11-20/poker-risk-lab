@@ -141,7 +141,8 @@ const PHONE_NO_SCRIPT = ['(width < 37.5em)', '(width < 56.25em)', '(scripting: n
 const TABLET = ['(min-width: 37.5em)', '(width < 56.25em)', '(37.5em <= width < 56.25em)'];
 const RAIL = ['(min-width: 37.5em)', '(min-width: 56.25em)'];
 const BANDS = { phone: PHONE, 'phone without scripts': PHONE_NO_SCRIPT, tablet: TABLET, rail: RAIL };
-const HAND_OVER = '[data-state="complete"] .prl-play__coach:has(> .prl-play__coach-body > .prl-empty)';
+const EMPTY_COACH = '.prl-play__coach:has(> .prl-play__coach-body > .prl-empty)';
+const HAND_OVER = `[data-state="complete"] ${EMPTY_COACH}`;
 
 /** A selector list split at its top-level commas, so `:is(a, b)` stays one selector. */
 const selectorsOf = (list: string): string[] => list.split(/,(?![^()]*\))/u).map((part) => part.trim());
@@ -167,18 +168,23 @@ describe('the hand-over Coach card from 600px', () => {
     }
   });
 
-  it('hides no Coach that holds a report, between 600 and 899 or on the rail', () => {
-    assert.ok(coachHides(withMedia(css, ...TABLET)).includes(HAND_OVER), 'the sweep reads the hide rules');
-    for (const band of [TABLET, RAIL]) {
-      for (const selector of coachHides(withMedia(css, ...band))) {
-        assert.match(
-          selector,
-          /:has\(> \.prl-play__coach-body > \.prl-empty\)$/u,
-          `${band.join(' ')}: ${selector}`,
-        );
-      }
-    }
-    assert.deepEqual(coachHides(withMedia(css, ...RAIL)), []);
+  it('keeps a complete Coach with content visible from 600px to 899px', () => {
+    const tablet = withMedia(css, ...TABLET);
+    const hides = coachHides(tablet);
+    assert.ok(hides.includes(HAND_OVER), 'the sweep includes the empty hand-over card');
+    assert.equal(declarationsOf(tablet, '.prl-play__coach').get('display'), 'grid');
+    assert.deepEqual(
+      hides.filter((selector) => !selector.endsWith(EMPTY_COACH)),
+      [],
+      'a complete Coach without an empty card must stay visible',
+    );
+  });
+
+  it('keeps the complete Coach visible in the 56.25em rail', () => {
+    assert.deepEqual(coachHides(atRuleBodies(css, '@media (min-width: 56.25em)')), []);
+    const rail = withMedia(css, ...RAIL);
+    assert.equal(declarationsOf(rail, '.prl-play__coach').get('display'), 'grid');
+    assert.deepEqual(coachHides(rail), []);
   });
 });
 
