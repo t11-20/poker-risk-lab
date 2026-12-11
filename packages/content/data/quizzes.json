@@ -1377,7 +1377,7 @@
       {
         "kind": "multipleChoice",
         "id": "icm-q3",
-        "prompt": "In a tournament that pays several places, how does the equity you actually need to call an all-in compare with the chip break-even figure you just computed?",
+        "prompt": "Suppose three or more players are left, that call would be for your last chips, and the prizes still to be won pay second place more than last place. How does the equity you actually need compare with the chip break-even figure you just computed?",
         "options": [
           "It is the same, because chips are chips",
           "It cannot be compared at all",
