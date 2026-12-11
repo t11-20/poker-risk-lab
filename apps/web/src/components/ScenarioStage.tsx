@@ -179,7 +179,7 @@ function VerdictRule(props: {
 }
 
 /** The chip beside the three numbers behind it, so the verdict is an argument the reader can check. */
-function Verdict({
+export function Verdict({
   judgement,
   action,
   server,
