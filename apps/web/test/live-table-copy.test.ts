@@ -2,9 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import type { WsServerMessage } from '@prl/contracts';
 import { ApiRequestError } from '../src/lib/api.ts';
 import {
@@ -65,15 +63,6 @@ describe('a seated reader with nothing left is out of units', () => {
     assert.equal(outOfUnits(busted), true);
     const restacked = tableReducer(busted, { kind: 'frame', frame: frame(2, 1000) });
     assert.equal(outOfUnits(restacked), false);
-  });
-
-  it('offers one reset notice at a bust', () => {
-    const source = readFileSync(
-      join(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src'), 'app', 'play', 'LiveTable.tsx'),
-      'utf8',
-    );
-    assert.equal(source.match(/title="You are out of units"/gu)?.length, 1);
-    assert.equal(source.match(/href="\/record#reset-units"/gu)?.length, 1);
   });
 });
 

@@ -38,7 +38,7 @@ const CASES = [
       'A record belongs to one learner, and this browser has not started one — so there is nothing to show ' +
         'you here, and an empty page would look like a record of having done nothing, which is a different ' +
         'claim. Opening a table starts a guest session straight away, with no email and no password, and ' +
-        'everything you do from then on is counted here. Open a table, or start reading.',
+        'everything you do from then on is counted here.',
     ],
   },
   {
@@ -85,6 +85,15 @@ describe('the two empty states are empty states', () => {
         assert.ok(block.includes(link), `${where} lost ${link}`);
       }
     }
+  });
+
+  it('offers the table and curriculum as buttons after the signed-out record explanation', () => {
+    const record = CASES[0];
+    const block = emptyBlock(read(REPO, ...record.file), record.title, record.file.join('/'));
+    const row = block.split('<div className="prl-btn-row">')[1];
+    assert.ok(row, 'the signed-out record needs a button row after its explanation');
+    assert.match(row, /<Link className="prl-btn prl-btn--primary" href="\/play">\s*Open a table/u);
+    assert.match(row, /<Link className="prl-btn prl-btn--secondary" href=\{LEARN_PATH\}>\s*Start reading/u);
   });
 
   it('opens both the record and history empty states with an h2 (REGRESSION)', () => {

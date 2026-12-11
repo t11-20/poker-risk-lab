@@ -13,7 +13,7 @@ export type CalloutTone = 'insight' | 'warning' | 'misconception' | 'note';
 
 export interface CalloutProps {
   readonly tone: CalloutTone;
-  readonly title?: string;
+  readonly title?: ReactNode;
   readonly children: ReactNode;
   readonly className?: string;
 }

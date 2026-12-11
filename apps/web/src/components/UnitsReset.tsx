@@ -7,18 +7,27 @@
  */
 
 import { API_PATHS, type ResetUnitsResponse } from '@prl/contracts';
-import { Button, formatUnits } from '@prl/ui';
+import { Button, Callout, formatUnits } from '@prl/ui';
 import Link from 'next/link';
 import { type ReactElement, useState } from 'react';
+import { SteadyText } from '@/components/SteadyText.tsx';
 import { apiSend, fetchSession, safeFetch } from '@/lib/api.ts';
 
-type ResetState =
+export type ResetState =
   | { readonly state: 'idle' }
   | { readonly state: 'working' }
   | { readonly state: 'done'; readonly units: number }
   | { readonly state: 'failed'; readonly message: string };
 
-export function UnitsReset(): ReactElement {
+/** At the table, `outOfUnits` says whether the reader is still out. Without it, `/record`'s panel. */
+export interface TableReset {
+  readonly outOfUnits: boolean;
+}
+
+const OUT_TITLE = 'You are out of units';
+const AFTER_TITLE = 'Practice units';
+
+export function UnitsReset({ table }: { readonly table?: TableReset }): ReactElement | null {
   const [reset, setReset] = useState<ResetState>({ state: 'idle' });
 
   const run = (): void => {
@@ -48,13 +57,28 @@ export function UnitsReset(): ReactElement {
     })();
   };
 
-  return (
+  return <UnitsResetView table={table} reset={reset} onReset={run} />;
+}
+
+export function UnitsResetView({
+  table,
+  reset,
+  onReset,
+}: {
+  readonly table: TableReset | undefined;
+  readonly reset: ResetState;
+  readonly onReset: () => void;
+}): ReactElement | null {
+  // The socket can clear the bust before the HTTP receipt arrives. Keep the button and its focus.
+  if (table?.outOfUnits === false && reset.state === 'idle') return null;
+
+  const controls = (
     <div className="prl-stack">
       <p className="prl-btn-row">
         {/* `aria-disabled` with the guard in `run`, not `disabled`, which blurs the focused button to <body>. */}
         <Button
           variant="secondary"
-          onClick={run}
+          onClick={onReset}
           aria-disabled={reset.state === 'working' ? true : undefined}
           aria-busy={reset.state === 'working' ? true : undefined}
         >
@@ -65,12 +89,14 @@ export function UnitsReset(): ReactElement {
       <p className="prl-note" role="status">
         {reset.state === 'done'
           ? // `formatUnits`, so this reads "1,000 units" like the footer and the header badge.
-            `Done. You are back to ${formatUnits(reset.units)}. Nothing else changed: the hands you have played, and every figure on this page derived from them, are exactly as they were.`
+            table === undefined
+            ? `Done. You are back to ${formatUnits(reset.units)}. Nothing else changed: the hands you have played, and every figure on this page derived from them, are exactly as they were.`
+            : `Done. You are back to ${formatUnits(reset.units)}.`
           : reset.state === 'failed'
             ? reset.message
             : ''}
       </p>
-      {reset.state === 'done' ? (
+      {table === undefined && reset.state === 'done' ? (
         <p className="prl-btn-row">
           <Link className="prl-btn prl-btn--secondary prl-btn--sm" href="/play">
             Back to your table
@@ -78,5 +104,21 @@ export function UnitsReset(): ReactElement {
         </p>
       ) : null}
     </div>
+  );
+
+  if (table === undefined) return controls;
+  // Both titles hold their height, so the restack's swap cannot move the focused button.
+  return (
+    <Callout
+      tone={table.outOfUnits ? 'warning' : 'note'}
+      title={
+        <SteadyText
+          text={table.outOfUnits ? OUT_TITLE : AFTER_TITLE}
+          alternatives={[OUT_TITLE, AFTER_TITLE]}
+        />
+      }
+    >
+      {controls}
+    </Callout>
   );
 }

@@ -43,7 +43,7 @@ export const RECORD_EXPLANATIONS: Readonly<Record<RecordFigureName, string>> = {
   quizQuestionsAnswered:
     'Different questions you have answered, right or wrong. Answering one question five times is one question answered, and whether it matched does not appear in this figure at all.',
   handsPlayed:
-    'Seats you held in hands that finished. A hand still in progress has not been played yet, which is also why it contributes nothing to the figure below.',
+    'Seats you held in hands that finished. A hand still in progress has not been played yet, which is also why it contributes nothing to the net figure on this page.',
   unitsNetLifetime:
     'The sum of your per-hand results in free practice units. This is not a balance — nothing in Poker Risk Lab holds money or a balance — and it is as likely to be negative as positive. That is what variance looks like.',
 };

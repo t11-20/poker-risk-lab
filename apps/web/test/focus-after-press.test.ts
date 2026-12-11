@@ -61,7 +61,7 @@ describe('a busy button keeps the caret (REGRESSION)', () => {
     },
     {
       name: 'UnitsReset',
-      source: code(read('apps', 'web', 'src', 'app', 'record', 'UnitsReset.tsx')),
+      source: code(read('apps', 'web', 'src', 'components', 'UnitsReset.tsx')),
       label: "{reset.state === 'working' ? 'Resetting…'",
       guard: /const run = \(\): void => \{\s*if \(reset\.state === 'working'\) return;/u,
     },

@@ -25,29 +25,25 @@ const TABLET_RECORD = '@media (min-width: 37.5em) and (max-width: 55.99em)';
 const REVIEW_ROW = '@media (min-width: 45em)';
 
 describe('the busted learner’s route back to units', () => {
-  it('anchors the single out-of-units link at the Reset panel', () => {
+  it('resets at the table instead of sending the learner away to /record', () => {
     const live = source(join('app', 'play', 'LiveTable.tsx'));
-    assert.equal(live.match(/href="\/record#reset-units"/gu)?.length, 1);
-    const record = source(join('app', 'record', 'page.tsx'));
-    assert.match(record, /<Panel[^>]*id="reset-units"/u);
+    assert.doesNotMatch(live, /\/record#reset-units/u);
+    assert.match(live, /<UnitsReset\b/u);
   });
 
   it('offers the table only after a real reset, outside the polite status sentence', async () => {
-    const reset = source(join('app', 'record', 'UnitsReset.tsx'));
+    const reset = source(join('components', 'UnitsReset.tsx'));
     assert.match(reset, /href="\/play"[^>]*>\s*Back to your table\s*<\//u);
     const statusAt = reset.indexOf('role="status"');
     const statusEnd = reset.indexOf('</p>', statusAt);
     const linkAt = reset.indexOf('Back to your table');
     assert.ok(statusAt >= 0 && statusEnd > statusAt, 'the status paragraph itself must be found');
     assert.ok(linkAt > statusEnd, 'the action must not be part of role=status');
-    assert.match(
-      reset,
-      /\{reset\.state === 'done' \? \(\s*<p className="prl-btn-row">\s*<Link[^>]*href="\/play"/u,
-      'the link must be guarded by the done state itself, not always shown or shown after a failure',
-    );
+    const receiptLink = reset.slice(statusEnd, linkAt);
+    assert.match(receiptLink, /\{table === undefined && reset\.state === 'done' \? \(/u);
 
     const { UnitsReset } = await importPage<{ UnitsReset: () => ReactElement }>(
-      '../src/app/record/UnitsReset.tsx',
+      '../src/components/UnitsReset.tsx',
     );
     const initial = markup(createElement(UnitsReset));
     assert.match(initial, /role="status"/u);

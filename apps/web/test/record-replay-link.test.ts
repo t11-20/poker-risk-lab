@@ -5,7 +5,7 @@ import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared
 import { createElement, type ReactElement } from 'react';
 import { importPage, json, markup, outage, withAnonymousRequest, withStubbedFetch } from './page-render.ts';
 
-it('offers replay alongside the progress figures when the learner has finished a hand', async () => {
+async function renderRecord(response: Response): Promise<string> {
   const { default: RecordPage } = await importPage<{ default: () => Promise<ReactElement> }>(
     '../src/app/record/page.tsx',
   );
@@ -21,6 +21,16 @@ it('offers replay alongside the progress figures when the learner has finished a
     prefetch: unexpectedNavigation,
     bfcacheId: 'record',
   };
+  return withStubbedFetch(
+    (call) => (new URL(call.url).pathname === API_PATHS.progress() ? response : outage()),
+    () =>
+      withAnonymousRequest('/record', async () =>
+        markup(createElement(AppRouterContext.Provider, { value: router }, await RecordPage())),
+      ),
+  );
+}
+
+it('offers replay alongside the progress figures when the learner has finished a hand', async () => {
   const render = (handsPlayed: number) => {
     const progress: ProgressResponse = {
       handsPlayed,
@@ -30,18 +40,23 @@ it('offers replay alongside the progress figures when the learner has finished a
       topicsTouched: [],
       unitsNetLifetime: 0,
     };
-    return withStubbedFetch(
-      (call) => (new URL(call.url).pathname === API_PATHS.progress() ? json(200, progress) : outage()),
-      () =>
-        withAnonymousRequest('/record', async () =>
-          markup(createElement(AppRouterContext.Provider, { value: router }, await RecordPage())),
-        ),
-    );
+    return renderRecord(json(200, progress));
   };
 
   const played = await render(1);
   const link = /<a[^>]*href="\/review"[^>]*>Replay your hands<\/a>/u;
   const figures = played.slice(played.indexOf('prl-record__figures'), played.indexOf('prl-record__lists'));
   assert.ok(link.test(figures));
+  assert.match(played, /<button[^>]*>Reset my units to the starting amount<\/button>/u);
   assert.doesNotMatch(await render(0), link);
+});
+
+it('offers a working route to the table in the Reset panel when signed out', async () => {
+  const page = await renderRecord(
+    json(401, { error: { code: 'not_authenticated', message: 'No session.', requestId: 'req-1' } }),
+  );
+  const panel = /id="reset-units"[^>]*>([\s\S]*?)<\/section>/u.exec(page)?.[1];
+  assert.ok(panel, 'the signed-out reader still gets the Reset panel');
+  assert.match(panel, /<a[^>]*href="\/play"[^>]*>Open a table<\/a>/u);
+  assert.doesNotMatch(panel, /<button\b/u);
 });

@@ -64,7 +64,7 @@ describe('the record lists', () => {
 
 describe('the record page', () => {
   const page = readFileSync(new URL('../src/app/record/page.tsx', import.meta.url), 'utf8');
-  const reset = readFileSync(new URL('../src/app/record/UnitsReset.tsx', import.meta.url), 'utf8');
+  const reset = readFileSync(new URL('../src/components/UnitsReset.tsx', import.meta.url), 'utf8');
 
   it('renders the resolved lists, not the raw arrays joined with commas (REGRESSION)', () => {
     assert.doesNotMatch(page, /\.join\(', '\)/u);

@@ -84,7 +84,7 @@ const HELD: readonly HeldCopy[] = [
     where: 'record page ResetPanel, first paragraph',
     file: 'app/record/page.tsx',
     start: 'function ResetPanel(',
-    end: '<UnitsReset />',
+    end: '</Panel>',
     sentences: [
       'Units are free practice counters with no value of any kind: they cannot be bought, transferred, ' +
         'redeemed or cashed out. Resetting them puts your balance back to the starting amount and puts ' +
@@ -96,12 +96,22 @@ const HELD: readonly HeldCopy[] = [
     where: 'record page ResetPanel, second paragraph',
     file: 'app/record/page.tsx',
     start: 'function ResetPanel(',
-    end: '<UnitsReset />',
+    end: '</Panel>',
     sentences: [
       'It does not erase anything. The hands you have played stay in your history, and the net figure ' +
-        'above is a sum over those hands rather than a balance \u2014 so it does not move either. A reset ' +
-        'that quietly rewrote a finished table\u2019s numbers would be editing the record instead of ' +
-        'clearing the board.',
+        'on this page is a sum over those hands rather than a balance \u2014 so it does not move either. ' +
+        'A reset that quietly rewrote a finished table\u2019s numbers would be editing ' +
+        'the record instead of clearing the board.',
+    ],
+  },
+  {
+    where: 'record page hands-played figure',
+    file: 'lib/record-data.ts',
+    start: "'Seats you held",
+    end: 'unitsNetLifetime:',
+    sentences: [
+      'Seats you held in hands that finished. A hand still in progress has not been played yet, which is ' +
+        'also why it contributes nothing to the net figure on this page.',
     ],
   },
   {

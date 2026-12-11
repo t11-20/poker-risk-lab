@@ -94,7 +94,7 @@ interface TableStagePropsBase {
   readonly summary?: readonly string[];
   readonly errorMessage?: string;
   /** What the reader can do before there is a hand to show. */
-  readonly idleMessage?: string;
+  readonly idleMessage?: ReactNode;
   readonly idleTitle?: string;
   /** Omit for the fixture path. Acting then disables the controls and says nothing was sent. */
   readonly onAct?: (action: TableAction) => void;
@@ -140,7 +140,7 @@ function IdleCopy({
   title,
   undealt,
 }: {
-  readonly message: string | undefined;
+  readonly message: ReactNode;
   readonly title?: string | undefined;
   readonly undealt: boolean;
 }): ReactElement {
@@ -157,7 +157,7 @@ function IdleTable({
   message,
   title,
 }: {
-  readonly message: string | undefined;
+  readonly message: ReactNode;
   readonly title: string | undefined;
 }): ReactElement {
   return (
@@ -178,7 +178,7 @@ function UndealtIdleTable({
   message,
   roster,
 }: {
-  readonly message: string | undefined;
+  readonly message: ReactNode;
   readonly roster: TableRoster;
 }): ReactElement {
   return (
@@ -324,7 +324,7 @@ interface TableRegionPropsBase {
   readonly netBySeat: NetBySeat | undefined;
   readonly announcement: string;
   readonly errorMessage: string | undefined;
-  readonly idleMessage: string | undefined;
+  readonly idleMessage: ReactNode;
   readonly idleTitle: string | undefined;
   readonly autoActed: string | null;
 }
@@ -693,6 +693,9 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
 
       {view === null || status === 'complete' ? null : <HeroReadout view={view} />}
 
+      {/* A restack can add Deal. Keep it below the reset so it cannot push the focused control down. */}
+      {props.notice}
+
       <DecisionControls
         status={status}
         view={view}
@@ -709,8 +712,6 @@ function DecisionBand(props: DecisionBandProps): ReactElement {
           onAct(action);
         }}
       />
-
-      {props.notice}
 
       {/*
         One wrapper gives the focus rescue a single target. `role="status"` with a label, because

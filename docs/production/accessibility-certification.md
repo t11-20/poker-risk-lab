@@ -660,7 +660,7 @@ Set up: load `/play` and activate **"Deal me in"**. That one control opens the b
 your seat and deals the first hand. Two controls remain for later: **"Take seat N"**, shown when
 you are at the table without a seat (after "Stand up", or at an invite-code room, where seat 1 is
 the owner's), and **"Deal the next hand"**, in the decision band while you are seated between hands with
-units left; out of units, the band shows "Reset your units" instead.
+units left; out of units, the band shows "Reset my units to the starting amount" instead.
 
 | # | Checked by | Step (keys) | Assertion | Result |
 |---|---|---|---|---|
