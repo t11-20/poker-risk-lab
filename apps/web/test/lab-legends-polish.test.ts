@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { it } from 'node:test';
 import { scenarios } from '@prl/content';
@@ -7,8 +7,10 @@ import type { HandComparison } from '@prl/contracts';
 import { type Context, createElement, type ReactElement, type ReactNode } from 'react';
 import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 import type { ActionDistributionProps } from '../src/components/ActionDistribution.tsx';
+import type { LegendCardProps } from '../src/components/LegendCard.tsx';
 import type { ScenarioFiltersProps } from '../src/components/ScenarioFilters.tsx';
 import type { SpotEditorProps } from '../src/components/SpotEditor.tsx';
+import { LEGEND_PROFILES_FIXTURE } from '../src/fixtures/legends.ts';
 import { optionsFor } from '../src/lib/lab-filters.ts';
 import { topicLabel } from '../src/lib/lab-labels.ts';
 import type { ReportState } from '../src/lib/use-spot-report.ts';
@@ -32,6 +34,9 @@ const { default: SpotsPage } = await importPage<{ default(): ReactElement }>('..
 const { ActionDistribution } = await importPage<{
   ActionDistribution(props: ActionDistributionProps): ReactElement;
 }>('../src/components/ActionDistribution.tsx');
+const { LegendCard } = await importPage<{ LegendCard(props: LegendCardProps): ReactElement }>(
+  '../src/components/LegendCard.tsx',
+);
 const { AnalysisBody, SpotEditor } = await importPage<{
   AnalysisBody(props: { state: ReportState; waiting: string | null }): ReactNode;
   SpotEditor(props: SpotEditorProps): ReactElement;
@@ -370,5 +375,66 @@ it('keeps all six series and both repeated-size fill patterns pairwise distinct'
     assert.ok(pattern, `${selector} needs a fill pattern`);
     assert.ok(!patterns.has(pattern), `${selector} has the same fill as ${patterns.get(pattern)}`);
     patterns.set(pattern, selector);
+  }
+});
+
+it('caps the equity bar and price figures at the measure on Legends and Lab stages only', () => {
+  const sheets = readdirSync(new URL('../src/styles/', import.meta.url))
+    .filter((name) => name.endsWith('.css'))
+    .map((name) => [name, css(`../src/styles/${name}`)] as const);
+  assert.ok(
+    sheets.some(([name]) => name === 'play.css'),
+    'the sweep must include /play',
+  );
+  const capped: string[] = [];
+  for (const [name, sheet] of [...sheets, ['components.css', components] as const]) {
+    for (const [, selector = '', body = ''] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
+      if (!/\.prl-(?:equity-bar|price__figures)(?![\w-])/u.test(selector)) continue;
+      const cap = /(?:^|;)\s*max-(?:inline-size|width)\s*:\s*([^;]+)/u.exec(body)?.[1]?.trim();
+      if (cap !== undefined) capped.push(`${name}: ${selector.replace(/\s+/gu, ' ').trim()} = ${cap}`);
+    }
+  }
+  assert.deepEqual(capped.toSorted(), [
+    'lab.css: .prl-stage :is(.prl-equity-bar, .prl-price__figures) = var(--prl-measure)',
+    'legends.css: .prl-legend-page :is(.prl-equity-bar, .prl-price__figures) = var(--prl-measure)',
+  ]);
+});
+
+it('sets the action legend flush with its bar and keeps it a list for VoiceOver', () => {
+  const list = declarationsOf(legends, '.prl-legend-dist__legend');
+  assert.equal(list.get('padding'), '0');
+  assert.equal(list.get('list-style'), 'none');
+  const html = markup(
+    createElement(ActionDistribution, {
+      label: 'Action weights',
+      entries: [{ action: 'call', probability: 1 }],
+    }),
+  );
+  assert.match(html, /<ul class="prl-legend-dist__legend" role="list">/u);
+});
+
+it('keeps each model-reasoning heading tight to its paragraph', () => {
+  const comparison = demoHandComparison();
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  const headings = html.match(/<h4>Why this model preferred that<\/h4>/gu) ?? [];
+  assert.ok(headings.length > 0, 'the demo review shows no model reasoning');
+  const tight = html.match(
+    /<div class="prl-stack prl-stack--tight"><h4>Why this model preferred that<\/h4><p>[^<]+<\/p><\/div>/gu,
+  );
+  assert.equal(tight?.length, headings.length);
+});
+
+it('points each index radar to the spoke key on the profile page', () => {
+  const profiles = LEGEND_PROFILES_FIXTURE.profiles;
+  assert.ok(profiles.length > 0, 'no profiles to render');
+  for (const profile of profiles) {
+    const html = markup(createElement(LegendCard, { profile, difficulty: 'realistic' }));
+    const figures = html.match(/<figure class="prl-stack prl-stack--tight">[\s\S]*?<\/figure>/gu) ?? [];
+    const radar = figures.filter((figure) => figure.includes('prl-legend-radar'));
+    assert.equal(radar.length, 1, `${profile.id}: one radar figure`);
+    assert.match(
+      radar[0] ?? '',
+      /<figcaption class="prl-note">See Full profile for the spoke key\.<\/figcaption><\/figure>$/u,
+    );
   }
 });
