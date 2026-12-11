@@ -10,10 +10,14 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { HandReviewResponse } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
-import { atRuleBodies, ruleValue as value } from '../../../packages/ui/test/support/css-math.ts';
+import {
+  atRuleBodies,
+  declarationsOf,
+  ruleValue as value,
+} from '../../../packages/ui/test/support/css-math.ts';
 import { REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
-import { revealReplayStage, timelineClickSource } from '../src/lib/replay-navigation.ts';
+import { railFocusTop, revealReplayStage, timelineClickSource } from '../src/lib/replay-navigation.ts';
 import { importPage, markup } from './page-render.ts';
 
 // After page-render's hooks, which compile the package's `.tsx`.
@@ -35,9 +39,11 @@ const COLUMN = '@container prl-play-column (min-width: 46rem)';
 const LIVE = '.prl-play:has(.prl-play__connection--live)';
 
 describe('the replay transport', () => {
-  it('centres the sticky transport on the same column as the timeline', () => {
+  it('spans the stage’s full width in every layout, so no stage text is sliced at its edge (REGRESSION)', () => {
+    // Capped at 60rem below 42em of height, the band ended at x=1000 of a 1240px stage at 1280x600.
     const column = '.prl-replay__transport-column';
-    assert.equal(value(review, column, 'max-inline-size'), 'calc(6 * var(--prl-space-16))');
+    assert.equal(declarationsOf(review, column).get('max-inline-size'), undefined);
+    assert.equal(declarationsOf(review, column).get('inline-size'), undefined);
     assert.equal(value(review, column, 'position'), 'sticky');
   });
 
@@ -54,7 +60,7 @@ describe('the replay transport', () => {
   it('covers scrolling text across the column without passing clicks to it or growing the bar', () => {
     const column = '.prl-replay__transport-column';
     assert.equal(value(review, column, 'background-color'), 'var(--prl-surface-page)');
-    assert.equal(value(review, column, 'pointer-events'), 'auto');
+    assert.equal(declarationsOf(review, column).get('pointer-events'), undefined);
     assert.equal(value(review, `${column}::before`, 'border-block-end'), 'var(--prl-hairline)');
     for (const property of ['padding', 'padding-block', 'border', 'border-block-end']) {
       assert.equal(value(review, column, property), undefined);
@@ -293,5 +299,37 @@ describe('a marker picked under an off-screen table', () => {
     assert.deepEqual(measureReveal(-200, 400), { calls: [], margin: '' });
     assert.deepEqual(measureReveal(400, 1_000), { calls: [], margin: '' });
     assert.deepEqual(measureReveal(50, 400), { calls: [], margin: '' });
+  });
+});
+
+describe('a rail marker focused under the sticky band', () => {
+  // 1440x900: the band spans the grid at x 96-1344, the step buttons' bar is centred at 400-1040, and
+  // the rail is the right-hand column.
+  const parts: Record<string, { top: number; bottom: number; left: number; right: number }> = {
+    '.prl-replay__transport-column': { top: 77, bottom: 147, left: 96, right: 1344 },
+    '.prl-replay__transport': { top: 77, bottom: 147, left: 400, right: 1040 },
+  };
+  const replay = {
+    querySelector: (selector: string) =>
+      parts[selector] === undefined ? null : { getBoundingClientRect: () => parts[selector] },
+  } as unknown as Element;
+  const rail = { top: 90, left: 1100, right: 1320 };
+
+  it('clears the band where it covers the rail beyond the step buttons (REGRESSION)', () => {
+    assert.equal(railFocusTop(replay, rail, 77, 12), 159);
+  });
+
+  it('clears only the header when the band does not cover the marker', () => {
+    assert.equal(railFocusTop(replay, { top: 90, left: 1350, right: 1400 }, 77, 12), 77);
+    assert.equal(railFocusTop(null, rail, 77, 12), 77);
+  });
+
+  it('ignores a band that has not reached its sticky top', () => {
+    const below = {
+      querySelector: () => ({
+        getBoundingClientRect: () => ({ ...parts['.prl-replay__transport-column'], top: 300 }),
+      }),
+    } as unknown as Element;
+    assert.equal(railFocusTop(below, rail, 77, 12), 77);
   });
 });

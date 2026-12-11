@@ -11,7 +11,7 @@
 
 import { formatIndex } from '@prl/ui';
 import { type KeyboardEvent, type ReactElement, useLayoutEffect, useRef } from 'react';
-import { type TimelineSelectionSource, timelineClickSource } from '../lib/replay-navigation.ts';
+import { railFocusTop, type TimelineSelectionSource, timelineClickSource } from '../lib/replay-navigation.ts';
 
 export interface TimelineMarker {
   readonly index: number;
@@ -126,22 +126,10 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
     else if (marker.bottom > bottom) timeline.scrollTop += marker.bottom - bottom;
 
     if (!moveFocus) return;
-    // The sticky band can cover the rail past the edges of the step buttons.
     const root = document.documentElement;
     const scrollPadding = Number.parseFloat(getComputedStyle(root).scrollPaddingBlockStart) || 0;
     const focused = button.getBoundingClientRect();
-    const transport = timeline
-      .closest('.prl-replay')
-      ?.querySelector('.prl-replay__transport-column')
-      ?.getBoundingClientRect();
-    const transportOverlaps =
-      transport !== undefined &&
-      transport.top <= scrollPadding &&
-      transport.left < focused.right &&
-      transport.right > focused.left;
-    const viewportTop = transportOverlaps
-      ? Math.max(scrollPadding, transport.bottom + padding)
-      : scrollPadding;
+    const viewportTop = railFocusTop(timeline.closest('.prl-replay'), focused, scrollPadding, padding);
     if (focused.top < viewportTop) {
       window.scrollBy({ top: focused.top - viewportTop, behavior: 'instant' });
     } else if (focused.bottom > root.clientHeight) {

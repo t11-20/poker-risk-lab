@@ -709,7 +709,6 @@ span.prl-review-table__cell-label {
 }
 
 /* 60rem holds two 19rem Coach columns. Full width at 1440 left each prose box more than half empty. */
-.prl-replay__transport-column,
 .prl-replay > .prl-coach,
 .prl-replay > .prl-panel,
 .prl-replay > .prl-timeline {
@@ -744,6 +743,7 @@ span.prl-review-table__cell-label {
   }
 }
 
+/* Not capped like the columns around it: the band covers the full-width stage, which a 60rem band sliced. */
 .prl-replay__transport-column {
   position: sticky;
   z-index: var(--prl-z-sticky);
@@ -751,7 +751,6 @@ span.prl-review-table__cell-label {
   /* The exact sticky height keeps the stage from showing through between the two bars. */
   inset-block-start: var(--prl-sticky-header-h);
   background-color: var(--prl-surface-page);
-  pointer-events: auto;
 }
 
 /* The hairline stays inside the band so the short-viewport sticky budget still holds. */
@@ -960,10 +959,6 @@ span.prl-review-table__cell-label {
 
   .prl-replay > .prl-replay__instructions {
     grid-column: 1;
-  }
-
-  .prl-replay__transport-column {
-    max-inline-size: none;
   }
 
   .prl-replay > .prl-timeline {
