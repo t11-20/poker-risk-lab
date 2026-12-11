@@ -276,7 +276,7 @@ describe('DevtoolsReplies', () => {
     const senders = scripts.filter((name) =>
       readFileSync(new URL(name, root), 'utf8').includes('JSON.stringify({ id, method'),
     );
-    assert.ok(senders.length >= 6, `found ${senders.length} DevTools senders; the scan read too little`);
+    assert.ok(senders.length >= 5, `found ${senders.length} DevTools senders; the scan read too little`);
     const unbounded = senders.filter((name) => {
       const source = readFileSync(new URL(name, root), 'utf8');
       return (

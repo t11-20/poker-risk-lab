@@ -1,10 +1,8 @@
 /**
  * Whether a press is a navigation slow enough to announce, and what to say. Not `loading.tsx`, which
  * `test/app-shell-streaming.test.ts` refuses because its Suspense boundary flushes headers before the
- * status is decided. Its one import is the leaf `age-gate.ts`, so it loads under `node --test`.
+ * status is decided.
  */
-
-import { ageCheckLocation } from './age-gate.ts';
 
 /** Below this a navigation is quick enough that a message would only flash. */
 export const PENDING_DELAY_MS = 400;
@@ -29,20 +27,7 @@ export function shouldShowPending(input: PendingInput): boolean {
   if (destination.origin !== current.origin) return false;
   if (destination.pathname === current.pathname && destination.search === current.search) return false;
   if (documentLoad) return true;
-  if (destination.pathname === current.pathname) return false;
-  return !landsWhereItWasPressed(destination, current);
-}
-
-/**
- * On `/age-check?next=/play` a router press to `/play` bounces back to the same URL, so the message
- * could never be withdrawn. Asks the gate's own `ageCheckLocation` and compares parsed parameters.
- * The destination is assumed gated, because silence is the safe direction.
- */
-function landsWhereItWasPressed(destination: URL, current: URL): boolean {
-  const bounce = new URL(ageCheckLocation(destination.pathname, destination.search), current);
-  return (
-    bounce.pathname === current.pathname && bounce.searchParams.toString() === current.searchParams.toString()
-  );
+  return destination.pathname !== current.pathname;
 }
 
 /**

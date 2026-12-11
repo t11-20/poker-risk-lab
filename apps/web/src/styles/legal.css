@@ -1,5 +1,5 @@
 /**
- * The legal, responsible-use and age-check screens, namespaced `.prl-legal-*` and `.prl-gate-*`.
+ * The legal and responsible-use screens, namespaced `.prl-legal-*`.
  * Every value is a `--prl-*` token, with the exceptions `components.css` lists. No shadows on the
  * document, and nothing animates. `--prl-line-subtle` measures 1.44:1, so a border that marks a
  * state uses `--prl-line-strong`, `--prl-caution` or the accent.
@@ -14,8 +14,7 @@
  * The column plus `--prl-space-9` per side, centred. `:has()` because the tests read these class names
  * and the markup is fixed.
  */
-.prl-container:has(> .prl-legal),
-.prl-container:has(> .prl-gate) {
+.prl-container:has(> .prl-legal) {
   width: min(100% - 2 * var(--prl-gutter), calc(var(--prl-measure) + 2 * var(--prl-space-9)));
 }
 
@@ -226,130 +225,4 @@ p.prl-legal-flag__mark {
   margin-inline-start: 0;
   color: var(--prl-text-secondary);
   line-height: var(--prl-leading-body);
-}
-
-/* The age check. A page, not an overlay, so it needs no scrim, trap or z-index. */
-
-/** A bordered panel, above the inset metadata well. */
-.prl-gate {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-7);
-  /* The container already holds the measure plus padding; a second cap ended the panel 64px short of
-     the head and the link row. */
-  max-width: none;
-  margin-block: var(--prl-space-10);
-  padding: var(--prl-space-10);
-  border: 1px solid var(--prl-line);
-  border-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-panel);
-}
-
-/* 40px sides left 276px of text under a 358px head at 390. Before the 20em block, which must win. */
-@media (width < 37.5em) {
-  .prl-gate {
-    padding: var(--prl-space-7);
-  }
-}
-
-/* The column is one measure wide, so the head's two halves squeezed the standfirst to 283px beside the
-   title. Every child is reset, or the standfirst's own column and row would make an implicit track. */
-@media (min-width: 62.5em) {
-  .prl-container:has(> .prl-gate) .prl-page-head {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .prl-container:has(> .prl-gate) .prl-page-head > * {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .prl-container:has(> .prl-gate) .prl-page-head__standfirst {
-    margin-block-start: var(--prl-space-5);
-  }
-}
-
-.prl-gate__title {
-  margin: 0;
-  font-size: var(--prl-type-display-3);
-  line-height: var(--prl-leading-tight);
-}
-
-.prl-gate p {
-  margin: 0;
-  line-height: var(--prl-leading-body);
-}
-
-/* The path to the legal register is one token, 190px past the panel at 360px with 200% text. */
-.prl-gate code {
-  overflow-wrap: anywhere;
-}
-
-/** Inset rather than small print, because these paragraphs say what the control does not do. */
-.prl-gate__caveat {
-  padding: var(--prl-space-6) var(--prl-space-7);
-  border: var(--prl-hairline);
-  border-radius: var(--prl-radius-2);
-  background-color: var(--prl-surface-inset);
-  color: var(--prl-text);
-}
-
-/*
- * Only with large text on a phone, and after the caveat so it wins: 80px sides left the gate 134px, and
- * "deployment" in the title needs 225; "jurisdiction" in a caveat needs 205.
- */
-@media (width < 20em) {
-  .prl-gate {
-    padding: var(--prl-space-5);
-  }
-
-  .prl-gate__caveat {
-    padding-inline: var(--prl-space-4);
-  }
-}
-
-.prl-gate__form {
-  margin: 0;
-}
-
-/** The decline link matches the button's size and weight. A quieter "no" would be manipulative. */
-.prl-gate__link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--prl-target-min);
-  padding-inline: var(--prl-space-5);
-  font-size: var(--prl-type-body);
-  font-weight: var(--prl-weight-medium);
-}
-
-/* Only the gate-off aside. The gate-on decline keeps the button's size and weight by guardrail. */
-.prl-gate__link--aside {
-  padding-inline: var(--prl-space-0);
-}
-
-/* Room enough that the unpadded aside does not read as part of the pill. A column gap, so a wrapped
-   aside still starts at the prose edge. */
-.prl-btn-row:has(> .prl-gate__link--aside) {
-  column-gap: var(--prl-space-7);
-}
-
-/* A row that leads with a text link starts at the prose's edge, its 44px target kept: the link's 12px
-   padding set its text in from the paragraph above. */
-.prl-btn-row:has(> .prl-gate__link:first-child) {
-  margin-inline-start: calc(-1 * var(--prl-space-5));
-}
-
-.prl-gate__problems {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--prl-space-4);
-  padding: var(--prl-space-7);
-  border: 1px solid var(--prl-caution);
-  border-radius: var(--prl-radius-3);
-  background-color: var(--prl-surface-inset);
-}
-
-.prl-gate__problems ul {
-  margin: 0;
-  padding-inline-start: var(--prl-space-7);
 }

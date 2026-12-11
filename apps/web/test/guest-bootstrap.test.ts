@@ -12,7 +12,6 @@ import {
   hasSessionCookie,
   isDocumentNavigation,
   isPrefetch,
-  isRouterNavigation,
   isRouterPrefetch,
   mintGuestSession,
   pathNeedsGuest,
@@ -72,7 +71,7 @@ describe('only a top-level document navigation mints', () => {
 
   it('reports a purpose:prefetch document as the document Next will answer it with', () => {
     // Next answers `purpose: prefetch` with the complete document, so it is a document navigation for
-    // the age gate and the CSP. Not minting for it is a separate rule, at the call site in `src/proxy.ts`.
+    // the CSP. Not minting for it is a separate rule, at the call site in `src/proxy.ts`.
     assert.equal(isDocumentNavigation(headers({ purpose: 'prefetch', 'sec-fetch-dest': 'document' })), true);
     assert.equal(isPrefetch(headers({ purpose: 'prefetch' })), true);
     assert.equal(isRouterPrefetch(headers({ purpose: 'prefetch' })), false);
@@ -85,57 +84,6 @@ describe('only a top-level document navigation mints', () => {
     assert.equal(isPrefetch(headers({})), false);
     assert.equal(isRouterPrefetch(headers({})), false);
     assert.equal(isPrefetch(headers({ purpose: 'navigate' })), false);
-  });
-});
-
-/**
- * The age gate's half. Next deletes `rsc` and the other `FLIGHT_HEADERS` before middleware runs, so
- * a router navigation arrives as `sec-fetch-dest: empty` with no `rsc`. These pin the decision, and
- * `scripts/age-gate-audit.mjs` proves the headers in a real Chrome. Neither is sufficient alone.
- */
-describe('an in-app router navigation is a navigation for gating, and a prefetch is not', () => {
-  const headers = (entries: Record<string, string>): Headers => new Headers(entries);
-
-  it('accepts the shape a router navigation really arrives in', () => {
-    // No `rsc` header, because Next has already removed it. This is the regression.
-    assert.equal(isRouterNavigation(headers({ 'sec-fetch-dest': 'empty' }), 'GET'), true);
-    assert.equal(
-      isRouterNavigation(
-        headers({ 'sec-fetch-dest': 'empty', 'sec-fetch-mode': 'cors', 'sec-fetch-site': 'same-origin' }),
-        'GET',
-      ),
-      true,
-    );
-    assert.equal(isRouterNavigation(headers({ rsc: '1' }), 'GET'), true);
-  });
-
-  it('refuses a prefetch under either spelling', () => {
-    // Redirecting a prefetch would cache the interstitial for a page the reader never opened.
-    assert.equal(isRouterNavigation(headers({ 'sec-fetch-dest': 'empty', rsc: '1' }), 'GET'), true);
-    assert.equal(
-      isRouterNavigation(headers({ 'sec-fetch-dest': 'empty', 'next-router-prefetch': '1' }), 'GET'),
-      false,
-    );
-    assert.equal(isRouterNavigation(headers({ rsc: '1', 'next-router-prefetch': '1' }), 'GET'), false);
-    // `purpose: prefetch` is not excluded, because Next answers it with the page (see `isRouterPrefetch`).
-    assert.equal(
-      isRouterNavigation(headers({ 'sec-fetch-dest': 'empty', purpose: 'prefetch' }), 'GET'),
-      true,
-    );
-  });
-
-  it('refuses the requests that are not navigations at all', () => {
-    // A document is `isDocumentNavigation`'s to report, and the proxy asks both.
-    assert.equal(isRouterNavigation(headers({ 'sec-fetch-dest': 'document' }), 'GET'), false);
-    assert.equal(isRouterNavigation(headers({ 'sec-fetch-dest': 'image' }), 'GET'), false);
-    assert.equal(isRouterNavigation(headers({ 'sec-fetch-dest': 'script' }), 'GET'), false);
-    assert.equal(isRouterNavigation(headers({}), 'GET'), false);
-  });
-
-  it('refuses a POST, so a Server Action is never answered with a redirect', () => {
-    // A Server Action posts to the page's URL with `sec-fetch-dest: empty`, and a redirect would break it.
-    assert.equal(isRouterNavigation(headers({ 'sec-fetch-dest': 'empty' }), 'POST'), false);
-    assert.equal(isRouterNavigation(headers({ 'sec-fetch-dest': 'empty' }), 'HEAD'), true);
   });
 });
 

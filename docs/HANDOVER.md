@@ -45,23 +45,22 @@ repository defines is green; none of those four is a gate.
 Everything below is reproducible. Nothing here should be taken on the strength of this file — the
 repository's own rule is that if a document and the code disagree, the code is right.
 
-**What `verify` needs before it can run**, because four of its sixteen gates fail for want of a
+**What `verify` needs before it can run**, because four of its fifteen gates fail for want of a
 tool rather than a defect and that is a confusing first impression:
 
 | Needed by | What | If it is missing |
 | --- | --- | --- |
 | everything | Node **24.22.3** and pnpm 11.29.0 (`corepack enable`), then `pnpm install --frozen-lockfile` | — |
 | `test`, `db:verify`, `test:a11y`, `test:ax`, `test:keyboard` | PostgreSQL on `DATABASE_URL` — `cp .env.example .env`, set `SESSION_COOKIE_SECRET`, then `pnpm run db:setup` | the database-backed suites SKIP LOUDLY, naming what was skipped; a quiet skip would be a pass. **The summary line will still say `skipped 0`** — Node counts skipped *tests*, and a skipped suite registers none — so read the `﹣` lines, not the counter. Two consequences: `node --test` without `--env-file-if-exists=../../.env` (which the package script passes and a hand-typed `npx tsx --test` does not) silently runs a third of `repositories.test.ts`, and a negative control run that way can "pass" against code it never reached. **`verify` as a whole cannot go green over no SQL**, which is the question that matters and is closed by construction rather than by a guard: `TEST_DATABASE_URL` is derived from `DATABASE_URL` itself, and `apps/api/scripts/verify-schema.mjs` exits 1 when that is unset, so a database-less run fails at `db:verify` and is listed |
-| `design:contrast`, `test:ax`, `test:layout`, `test:csp`, `test:age-gate`, `test:keyboard` | Chrome, found automatically or via `CHROME_PATH` | the gate FAILS rather than skipping — these measure a real browser and a pass without one would be worth nothing |
+| `design:contrast`, `test:ax`, `test:layout`, `test:csp`, `test:keyboard` | Chrome, found automatically or via `CHROME_PATH` | the gate FAILS rather than skipping — these measure a real browser and a pass without one would be worth nothing |
 | `security:audit` | Docker, for the container CVE scan; and network access, for OSV and the GitHub Actions advisory corpus | `--offline` skips the network gates and **exits 2** — deliberately not a valid release audit |
 
-The browser gates start their own servers. Ports they take: 3456, 3457, 3458/3459, 3462, 3463,
-3464/3469, 3465/3467, 3466/3468 for the gated age check in `test:layout`, and 3000/3001 for the API and
-web app. A gate that binds a port another process holds fails for a reason that has nothing to do
+The browser gates start their own servers. Ports they take: 3456, 3457, 3459, 3462, 3463,
+3464/3469, 3465/3467, and 3000/3001 for the API and web app. A gate that binds a port another process holds fails for a reason that has nothing to do
 with what it measures.
 
 ```bash
-pnpm run verify          # 16 gates, ~50 min. Expect: "=== verify: every gate passed ==="
+pnpm run verify          # 15 gates, ~50 min. Expect: "=== verify: every gate passed ==="
 pnpm run db:verify       # every documented schema security property holds
 node scripts/staging.mjs status   # four services healthy, api and web matching the manifest
 pnpm run security:containers      # 0 blocking, 0 unfixable, 0 allowed
@@ -73,8 +72,8 @@ the whole story rather than the first failure.
 **It may take hours rather than the ~50 minutes above, and that is the machine, not the repo.**
 `test` runs `--test-concurrency=1` with per-file process isolation, so a large suite is serial by
 construction, and the Chrome gates are starved by anything else on the box. If a runner kills it on
-a duration cap, run it in batches — the gates are independent, and four batches of four report the
-same thing as one run of sixteen. Two things to watch when you do: **`pnpm run verify | tail` reports
+a duration cap, run it in batches — the gates are independent, and four batches report the
+same thing as one run of fifteen. Two things to watch when you do: **`pnpm run verify | tail` reports
 `tail`'s exit code, not the gate's**, which is how a run that failed `lint` reached me labelled a
 success; and a `nohup ... &` wrapper reports the shell's. Read the log for
 `=== verify: every gate passed ===` rather than trusting a number.
@@ -263,8 +262,8 @@ Reviewing it the way it was written means distrusting green results. Specificall
   claim that actually drifted and it drifted four times. The soak figure is not, and neither is
   anything else in the file, so treat every other precise number there as unverified until you
   re-derive it.
-- **Counts drift.** `verify` is sixteen and `security:audit` is fifteen; those were both fourteen and
-  the equal numbers hid a stale claim for weeks. `readiness-report.test.mjs` now attributes each
+- **Counts drift.** `verify` and `security:audit` are both fifteen again; they were both fourteen once,
+  and the equal numbers hid a stale claim for weeks. `readiness-report.test.mjs` now attributes each
   "N gates" claim by its nearest marker, but only for that document.
 - **The frozen report.** `docs/production/final-readiness-report.md` is joined to the release
   manifest by a test, and it records superseded measurements *beside* current ones on purpose. Check
@@ -303,7 +302,7 @@ have formed their own view than before.
 ### Prompt 1 — cold start: does the green result survive a stranger?
 
 > Read `docs/HANDOVER.md` §1, then reproduce it from a cold checkout without trusting anything else
-> in that file. Get `pnpm run verify` to 16 of 16 yourself and tell me what you had to do that §1
+> in that file. Get `pnpm run verify` to 15 of 15 yourself and tell me what you had to do that §1
 > does not mention — a missing tool, an unstated env var, a port collision, a step that only works
 > because of something already on my machine. Then tell me which gates would still have passed if
 > the thing they measure were broken. I am more interested in the second answer than the first.

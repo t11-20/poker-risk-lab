@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Tests for the pure half of `scripts/keyboard-audit.mjs`, the poker-action matcher, the age gate
- * predicate, which card elements need a name, and the gate wiring in `package.json`. An action button's
+ * Tests for the pure half of `scripts/keyboard-audit.mjs`, the poker-action matcher, which card
+ * elements need a name, and the gate wiring in `package.json`. An action button's
  * `textContent` is `Fold0 units`, and `/^fold\b/i` misses it, so the old matcher checked one button in three.
  * The names below are what Chrome reported for `/play?state=decision`. Reverting the matcher fails
  * 5 of 21 tests.
@@ -12,18 +12,12 @@ import { readFileSync } from 'node:fs';
 import { describe, it, test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import {
-  AGE_GATE_COOKIE_NAMES,
-  AGE_GATE_MINIMUM_CEILING,
-  hasAgeDeclaration,
-  readAgeGateConfig,
-} from '../apps/web/src/lib/age-gate.ts';
-import {
   actionControlName,
-  ageDeclarationCookies,
   auditFocusReach,
   auditLog,
   auditRoute,
   cardElementVerdict,
+  centreMarkerSource,
   checkDisclosures,
   clashingPorts,
   computedOnVerdict,
@@ -35,17 +29,46 @@ import {
   isPokerActionName,
   journeysSkippedFor,
   keyboardVerdict,
-  landedOnAgeGate,
   needsOfflineWeb,
   playManualStepsByKeyboard,
   ROUTE_VIEWPORT,
   ROUTES,
   STAMP_FOCUSABLE,
   selectedRoutes,
+  timelineMarkerVerdict,
   withReducedMotion,
   wrappedSelectVerdict,
 } from './keyboard-audit.mjs';
 import { settledPaintSource } from './page-settle.mjs';
+
+describe('the replay timeline marker', () => {
+  const marker = '.prl-timeline__marker[aria-current="step"]';
+  const documentWith = (selected) => ({
+    querySelector: (selector) => (selector === 'h1' ? { textContent: 'Hand not found' } : selected),
+  });
+
+  it('names the page it found instead of throwing a TypeError when the timeline is missing', () => {
+    const snapshot = runInNewContext(centreMarkerSource(marker), { document: documentWith(null) });
+    assert.match(
+      timelineMarkerVerdict(snapshot, '/review/hand-0042'),
+      /\/review\/hand-0042 rendered no current timeline marker; the page shows "Hand not found"/u,
+    );
+  });
+
+  it('centres and focuses the marker when it is there', () => {
+    const calls = [];
+    const selected = {
+      scrollIntoView: (options) => calls.push(['scroll', options.block]),
+      focus: (options) => calls.push(['focus', options.preventScroll]),
+    };
+    const snapshot = runInNewContext(centreMarkerSource(marker), { document: documentWith(selected) });
+    assert.equal(timelineMarkerVerdict(snapshot, '/review/hand-0042'), null);
+    assert.deepEqual(calls, [
+      ['scroll', 'center'],
+      ['focus', true],
+    ]);
+  });
+});
 
 describe('the wrapped select verdict', () => {
   const expected = { value: 'fold-equity-and-bluffing', name: 'Topic' };
@@ -338,66 +361,6 @@ describe('the verdict main() exits on', () => {
     assert.equal(keyboardVerdict({ passed: 0, failed: 0 }), 'no check ran at all, so nothing was proven.');
     assert.equal(keyboardVerdict({ passed: 1, failed: 0 }), null);
     assert.equal(keyboardVerdict({ passed: 1, failed: 1 }), '1 check(s) failed.');
-  });
-});
-
-describe('noticing that the gate answered instead of the page', () => {
-  it('fires when a route was replaced by the interstitial', () => {
-    assert.equal(landedOnAgeGate('/play', '/age-check'), true);
-    assert.equal(landedOnAgeGate('/', '/age-check'), true);
-    assert.equal(landedOnAgeGate('/play', '/age-check/'), true);
-  });
-
-  it('does not fire when the gate is the page that was asked for', () => {
-    // So the interstitial can be audited as itself.
-    assert.equal(landedOnAgeGate('/age-check', '/age-check'), false);
-  });
-
-  it('does not fire on a path that merely starts with the same letters', () => {
-    // Segments, never `includes`, as `age-gate.ts` states at `matchesPrefix`.
-    assert.equal(landedOnAgeGate('/play', '/age-checkers'), false);
-    assert.equal(landedOnAgeGate('/play', '/play'), false);
-    assert.equal(landedOnAgeGate('/learn', '/learn/pot-odds'), false);
-  });
-});
-
-describe('the declaration the harness seeds', () => {
-  it('is accepted by the gate itself, for every threshold the gate can hold', () => {
-    // The harness's cookie must be the one the proxy reads, so feed it to the gate's own predicate.
-    const header = ageDeclarationCookies('https://lab.example')
-      .map((cookie) => `${cookie.name}=${cookie.value}`)
-      .join('; ');
-    for (const minimum of [13, 18, 21, AGE_GATE_MINIMUM_CEILING]) {
-      assert.equal(hasAgeDeclaration(header, minimum), true, `a gate set to ${minimum} refused the seed`);
-    }
-    const config = readAgeGateConfig({ PRL_AGE_GATE: 'on', PRL_AGE_GATE_MINIMUM_AGE: '99' });
-    assert.equal(hasAgeDeclaration(header, config.minimumAge), true);
-  });
-
-  it('sends the prefixed name only where a browser would accept it', () => {
-    const overHttp = ageDeclarationCookies('http://127.0.0.1:3210');
-    assert.deepEqual(
-      overHttp.map((cookie) => cookie.name),
-      ['prl_age_check'],
-      'a `__Host-` cookie cannot be set over plain HTTP; Chrome refuses it and the seed is then ' +
-        'silently absent',
-    );
-    assert.equal(overHttp[0].secure, false);
-
-    const overHttps = ageDeclarationCookies('https://lab.example');
-    assert.deepEqual(
-      overHttps.map((cookie) => cookie.name),
-      [...AGE_GATE_COOKIE_NAMES],
-    );
-    for (const cookie of overHttps) assert.equal(cookie.secure, true);
-  });
-
-  it('declares a value the gate can parse at all', () => {
-    // `readDeclaredAge` refuses anything but one to three digits.
-    for (const cookie of ageDeclarationCookies('https://lab.example')) {
-      assert.match(cookie.value, /^\d{1,3}$/u);
-      assert.equal(cookie.path, '/');
-    }
   });
 });
 

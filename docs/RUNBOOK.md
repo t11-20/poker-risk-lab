@@ -11,7 +11,7 @@ Everything you need to run, verify, and operate Poker Risk Lab.
 | Node | **24.22.3** | `.nvmrc` and `.node-version` pin 24.22.3, which CI and the images use. `engines` accepts `>=24.18.0 <25` and `engineStrict` refuses anything outside that; the test runner relies on Node 24's native TypeScript execution |
 | pnpm | **11.29.0** | Pinned with an integrity hash in `packageManager`, verified by Corepack. `engines` accepts `>=11.29.0 <12` |
 | Docker | any recent, **running** | PostgreSQL 16 for local development; `db:setup` starts it with `docker compose` |
-| Google Chrome or Chromium | any current | **Only for `verify`**, not for the first run: `design:contrast`, `test:ax`, `test:keyboard`, `test:layout`, `test:csp` and `test:age-gate` drive a real headless Chrome over the DevTools Protocol. Found at the usual install paths, or set `CHROME_PATH`; without one those gates stop with `no Chrome found` |
+| Google Chrome or Chromium | any current | **Only for `verify`**, not for the first run: `design:contrast`, `test:ax`, `test:keyboard`, `test:layout` and `test:csp` drive a real headless Chrome over the DevTools Protocol. Found at the usual install paths, or set `CHROME_PATH`; without one those gates stop with `no Chrome found` |
 
 ```bash
 corepack enable            # uses the packageManager field, so the hash is checked
@@ -171,7 +171,7 @@ never receive another player's hole cards. A guardrail that skips is not a guard
 
 | Command | What it does |
 | --- | --- |
-| `pnpm run security:audit` | **All fifteen supply-chain gates.** Itself one of the *sixteen* gates inside `pnpm run verify`, which is the release gate as a whole. The two numbers were coincidentally equal — fourteen and fourteen — until `test:layout` and then `test:keyboard` were added to `verify` and `pinned-action-advisories` was added to the audit; they are unrelated lists and were never comparable. It was eleven until `image-provenance`, `log-policy` and `keyless-signing-identity` were added |
+| `pnpm run security:audit` | **All fifteen supply-chain gates.** Itself one of the *fifteen* gates inside `pnpm run verify`, which is the release gate as a whole. The two numbers were coincidentally equal — fourteen and fourteen — until `test:layout` and then `test:keyboard` were added to `verify` and `pinned-action-advisories` was added to the audit, and are fifteen and fifteen again since `test:age-gate` left `verify` in December 2026; they are unrelated lists and were never comparable. It was eleven until `image-provenance`, `log-policy` and `keyless-signing-identity` were added |
 | `pnpm run security:audit -- --offline` | Skips the four network gates and **exits 2** — *not* a valid release audit |
 | `pnpm run security:policy` | Is the supply-chain policy actually in effect? |
 | `pnpm run security:hygiene` | Source encoding, NUL bytes, hidden/bidi characters |
@@ -254,17 +254,18 @@ boundary working, not a broken command.
 ```bash
 pnpm run verify
 # security:audit · security:hygiene · lint · build · typecheck · design:contrast
-# test · test:a11y · test:ax · test:keyboard · test:layout · test:csp · test:age-gate
-# test:exhaustive · test:simulation · db:verify
-# — sixteen gates. This comment said fifteen, and fourteen, and thirteen, and before that
+# test · test:a11y · test:ax · test:keyboard · test:layout · test:csp · test:exhaustive
+# test:simulation · db:verify
+# — fifteen gates. This comment said sixteen, fifteen, fourteen, thirteen, and before that
 #   eleven. The eleven was a comment that had fallen behind the loop (test:ax and test:csp
 #   were missing from it, not from package.json); thirteen was correct until test:age-gate
-#   joined, fourteen until test:layout did, and fifteen until test:keyboard did.
+#   joined, fourteen until test:layout did, fifteen until test:keyboard did, and sixteen
+#   until test:age-gate left with the age check in December 2026.
 #   Read the list in package.json, never this comment, if the two ever disagree.
 ```
 
 It takes no arguments and has no `--help`. `pnpm run verify --help` is not a way to ask what it does:
-pnpm appends `--help` to the end of the script, where the last `printf` ignores it, and **all sixteen
+pnpm appends `--help` to the end of the script, where the last `printf` ignores it, and **all fifteen
 gates run** — several minutes, two of them starting their own API on :3001. Measured with a
 throwaway script `echo RAN; printf done`: `pnpm run x --help` printed `RAN`. The list above, or the
 `for gate in` clause in `package.json`, is the description.

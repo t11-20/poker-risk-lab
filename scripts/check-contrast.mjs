@@ -1710,8 +1710,8 @@ Passes 1 and 2 read the stylesheets and need nothing. PASS 3 needs the web app B
 
 function parsePaintedOptions(argv) {
   const options = {
-    // 3462 is free. 3000/3001 app and API, 3456/3465/3467 test:ax, 3457 test:csp, 3458/3459 age gate,
-    // 3463 test:layout (3466/3468 its gated age check), 3464/3469 test:keyboard.
+    // 3462 is free. 3000/3001 app and API, 3456/3459/3465/3467 test:ax, 3457 test:csp, 3463 test:layout,
+    // 3464/3469 test:keyboard.
     baseUrl: process.env.PRL_CONTRAST_ORIGIN ?? 'http://127.0.0.1:3462',
     start: true,
     headful: false,

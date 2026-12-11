@@ -135,14 +135,6 @@ describe('refuseOccupiedPort, as each gate words it', () => {
         'another --base-url/--api-url, or pass --no-start to audit that server on purpose.',
     },
     {
-      script: 'age-gate-audit.mjs',
-      args: (_url, port) => ['--port', String(port), '--ready-timeout', '1'],
-      advice:
-        'This harness starts the servers it measures, so it will not reuse one it did not configure. ' +
-        'Stop it, or pass --port/--site-port.',
-      needsBuild: true,
-    },
-    {
       script: 'ax-tree-audit.mjs',
       args: (url) => ['--start', '--base-url', url, '--ready-timeout', '1'],
       advice:
@@ -183,17 +175,11 @@ describe('refuseOccupiedPort, as each gate words it', () => {
         'pass another --base-url, or leave out --start to measure that server on purpose.',
     },
   ];
-  const built = existsSync(join(REPO, 'apps', 'web', '.next', 'BUILD_ID'));
-
   for (const row of ROWS) {
-    const skip =
-      row.needsBuild && !built
-        ? `${row.script} reads apps/web/.next/BUILD_ID before it probes a port; run pnpm run build`
-        : false;
-    it(`${row.script} refuses ${row.label ?? 'with its own sentence'} and exits 1`, { skip }, async () => {
+    it(`${row.script} refuses ${row.label ?? 'with its own sentence'} and exits 1`, async () => {
       const { port, close } = await listener();
       try {
-        const run = await runGate(row.script, row.args(`http://127.0.0.1:${port}`, port));
+        const run = await runGate(row.script, row.args(`http://127.0.0.1:${port}`));
         assert.ok(
           run.output.includes(`something is already listening on 127.0.0.1:${port}. ${row.advice}`),
           run.output,
@@ -300,57 +286,6 @@ describe('keyboard-audit.mjs owns the offline web port only when the run audits 
   });
 });
 
-describe('text-layout-audit.mjs refuses each gated server in its own words', () => {
-  const ageGate =
-    '--start measures a web app this run started, so it will not score one it did not. Stop it, ' +
-    'pass another PRL_LAYOUT_AGE_GATE_ORIGIN, or leave out --start to measure that server on purpose.';
-  const ageGateError =
-    '--start measures a web app this run started, so it will not score one it did not. Stop it, ' +
-    'pass another PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN, or leave out --start to measure that server on purpose.';
-
-  async function occupied(flag, advice, envName) {
-    const { port, close } = await listener();
-    const web = await freePort();
-    const other = await freePort();
-    try {
-      const urls = {
-        '--base-url': `http://127.0.0.1:${web}`,
-        '--age-gate-url': `http://127.0.0.1:${other}`,
-        '--age-gate-error-url': `http://127.0.0.1:${other}`,
-      };
-      urls[flag] = `http://127.0.0.1:${port}`;
-      const run = await runGate('text-layout-audit.mjs', [
-        '--start',
-        '--base-url',
-        urls['--base-url'],
-        '--age-gate-url',
-        urls['--age-gate-url'],
-        '--age-gate-error-url',
-        urls['--age-gate-error-url'],
-        '--ready-timeout',
-        '1',
-      ]);
-      assert.ok(
-        run.output.includes(`something is already listening on 127.0.0.1:${port}. ${advice}`),
-        run.output,
-      );
-      const otherAdvice = envName === 'PRL_LAYOUT_AGE_GATE_ORIGIN' ? ageGateError : ageGate;
-      assert.equal(run.output.includes(otherAdvice), false, run.output);
-      assert.equal(run.code, 1, run.output);
-    } finally {
-      await close();
-    }
-  }
-
-  it('an occupied gated age check names PRL_LAYOUT_AGE_GATE_ORIGIN and exits 1', async () => {
-    await occupied('--age-gate-url', ageGate, 'PRL_LAYOUT_AGE_GATE_ORIGIN');
-  });
-
-  it('an occupied misread setting names PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN and exits 1', async () => {
-    await occupied('--age-gate-error-url', ageGateError, 'PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN');
-  });
-});
-
 describe('chromePath', () => {
   const INSTALLED = [
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -411,7 +346,6 @@ describe('Chrome, as each gate launches it', () => {
   after(() => site?.close());
 
   const COMMON = ['--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling'];
-  // age-gate-audit launches Chrome only after two production servers answer; test:age-gate covers it.
   const ROWS = [
     {
       script: 'ax-tree-audit.mjs',
@@ -485,35 +419,13 @@ describe('Chrome, as each gate launches it', () => {
     });
   }
 
-  it('text-layout-audit.mjs without --start skips the gated servers and still launches Chrome', async () => {
+  it('text-layout-audit.mjs without --start launches Chrome against the server it was given', async () => {
     rmSync(LOG, { force: true });
     const run = await runGate('text-layout-audit.mjs', ['--base-url', await siteUrl()], {
       CHROME_PATH: FAKE,
       PRL_FAKE_CHROME_LOG: LOG,
     });
-    assert.match(
-      run.output,
-      /not measured: gated \/age-check \(question, refused, error\) and control age-gate-overlap/u,
-    );
-    assert.match(
-      run.output,
-      /neither PRL_LAYOUT_AGE_GATE_ORIGIN nor PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN is set/u,
-    );
-    assert.match(run.output, /--start was not passed/u);
     assert.equal(readFileSync(LOG, 'utf8').trim().split('\n').length, 1);
-    assert.equal(run.code, 1, run.output);
-  });
-
-  it('text-layout-audit.mjs without --start still requires an origin the caller named', async () => {
-    rmSync(LOG, { force: true });
-    const run = await runGate('text-layout-audit.mjs', ['--base-url', await siteUrl()], {
-      CHROME_PATH: FAKE,
-      PRL_FAKE_CHROME_LOG: LOG,
-      PRL_LAYOUT_AGE_GATE_ORIGIN: 'http://127.0.0.1:1',
-    });
-    assert.match(run.output, /http:\/\/127\.0\.0\.1:1 is not serving the gated age check/u);
-    assert.match(run.output, /gated \/age-check \(error\)/u);
-    assert.equal(existsSync(LOG), false, 'Chrome launched even though the named origin was down');
     assert.equal(run.code, 1, run.output);
   });
 });
@@ -624,7 +536,6 @@ describe('ManagedServer', () => {
 describe('one copy of each helper', () => {
   const GATES = [
     'a11y-audit.mjs',
-    'age-gate-audit.mjs',
     'ax-tree-audit.mjs',
     'check-contrast.mjs',
     'csp-negative-control.mjs',
@@ -636,7 +547,7 @@ describe('one copy of each helper', () => {
 
   it('no gate defines its own, and every gate imports the shared one', () => {
     const read = GATES.map((script) => [script, readFileSync(join(REPO, 'scripts', script), 'utf8')]);
-    assert.equal(read.length, 7);
+    assert.equal(read.length, 6);
     for (const [script, source] of read) {
       assert.doesNotMatch(source, LOCAL_COPY, `${script} carries its own copy`);
       assert.match(

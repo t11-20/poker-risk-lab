@@ -1,5 +1,5 @@
 /**
- * /terms, /privacy, /responsible-use and /age-check at 320px and at 360px with 200% text, held as the rules
+ * /terms, /privacy and /responsible-use at 320px and at 360px with 200% text, held as the rules
  * that fixed them. Each was measured with `test:layout`; none moves a pixel at 360px or wider at 16px text.
  */
 
@@ -97,18 +97,18 @@ describe('the legal pages at 320px, and at 360px with 200% text', () => {
   // a contact address with no hyphen made /privacy 399px at 360 and 200%, an env name widened the gate.
   it('gives every grid one track that can shrink by default', () => {
     const grids = ALL.filter((rule) => !rule.conditional && value(rule.body, 'display') === 'grid');
-    assert.ok(grids.length >= 8, `found only ${String(grids.length)} grids in legal.css`);
+    assert.ok(grids.length >= 6, `found only ${String(grids.length)} grids in legal.css`);
     for (const selector of grids.flatMap((rule) => rule.selectors)) {
       assert.equal(unconditionalValue(selector, 'grid-template-columns'), 'minmax(0, 1fr)', selector);
     }
   });
 
   // `anywhere` breaks a prose word mid-letter, so it is kept to elements that hold one token each.
-  it('lets only tokens break anywhere: a table name and a code path', () => {
+  it('lets only tokens break anywhere: a table name', () => {
     const anywhere = ALL.filter((rule) => value(rule.body, 'overflow-wrap') === 'anywhere');
     assert.deepEqual(
       anywhere.flatMap((rule) => rule.selectors),
-      ['.prl-legal__inventory dt', '.prl-gate code'],
+      ['.prl-legal__inventory dt'],
     );
   });
 
@@ -126,18 +126,10 @@ describe('the legal pages at 320px, and at 360px with 200% text', () => {
   });
 });
 
-describe('the age gate’s panel at 360px with 200% text', () => {
-  // 80px sides left 134px for "deployment" (225px), and a caveat's 40px sides too little for "jurisdiction".
-  it('narrows the gate and its caveats only with large text on a phone', () => {
-    assert.equal(narrowValue('.prl-gate', 'padding'), 'var(--prl-space-5)');
-    assert.equal(narrowValue('.prl-gate__caveat', 'padding-inline'), 'var(--prl-space-4)');
-  });
-});
-
 // A narrow rule has the same specificity as the rule it overrides, so it wins only by coming later.
 it('puts every narrow rule after each unconditional rule for the same selector', () => {
   const selectors = narrow.flatMap((rule) => rule.selectors);
-  assert.ok(selectors.length >= 4, `found only ${String(selectors.length)} narrow selectors`);
+  assert.ok(selectors.length >= 2, `found only ${String(selectors.length)} narrow selectors`);
   for (const rule of narrow) {
     for (const selector of rule.selectors) {
       const base = ALL.filter((one) => !one.conditional && one.selectors.includes(selector));

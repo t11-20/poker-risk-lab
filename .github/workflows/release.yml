@@ -201,7 +201,7 @@ jobs:
   # artefact offered to `release-sign.yml`. `scripts/release-gate-coverage.mjs`, run inside
   # `pnpm run test`, fails this pipeline when a `verify` gate is not wired in before `build`.
   browser-gates:
-    name: Contrast, a11y, ax tree, keyboard, painted text, CSP and age gate (real Chrome)
+    name: Contrast, a11y, ax tree, keyboard, painted text and CSP (real Chrome)
     needs: gates
     runs-on: ubuntu-24.04
     # Every browser sweep on top of a full build. `test:ax` and `test:keyboard` each play a hand at a
@@ -318,10 +318,6 @@ jobs:
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         run: pnpm run test:csp -- --out csp-negative-control.json
 
-      - name: Age gate
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
-        run: pnpm run test:age-gate -- --out age-gate-report.json
-
       - name: Painted text
         # Measures glyphs, not element boxes: a collapsed grid track overflows its text while the
         # boxes never overlap, which every other gate here passes.
@@ -339,7 +335,6 @@ jobs:
             ax-tree-report.json
             keyboard-report.json
             csp-negative-control.json
-            age-gate-report.json
             text-layout-report.json
           if-no-files-found: warn
           retention-days: 14

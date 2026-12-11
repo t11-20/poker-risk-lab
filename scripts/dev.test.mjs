@@ -214,7 +214,7 @@ describe('the root .env reaches next dev', () => {
   const envFile = scratch('.env');
   writeFileSync(
     envFile,
-    'PRL_AGE_GATE=on\nPRL_API_ORIGIN=http://from-file:3001\nPRL_LEGAL_OPERATOR="A Lab"\n',
+    'PRL_LEGEND_NAMING=archetype\nPRL_API_ORIGIN=http://from-file:3001\nPRL_LEGAL_OPERATOR="A Lab"\n',
   );
 
   it('gives the web every variable in the file, the shell winning (REGRESSION)', async () => {
@@ -226,9 +226,9 @@ describe('the root .env reaches next dev', () => {
         command: process.execPath,
         args: [
           '-e',
-          `const { PRL_AGE_GATE, PRL_API_ORIGIN, PRL_LEGAL_OPERATOR } = process.env;
+          `const { PRL_LEGEND_NAMING, PRL_API_ORIGIN, PRL_LEGAL_OPERATOR } = process.env;
            require('node:fs').writeFileSync(${JSON.stringify(seen)},
-             JSON.stringify({ PRL_AGE_GATE, PRL_API_ORIGIN, PRL_LEGAL_OPERATOR }));
+             JSON.stringify({ PRL_LEGEND_NAMING, PRL_API_ORIGIN, PRL_LEGAL_OPERATOR }));
            setInterval(() => {}, 1000);`,
         ],
       }));
@@ -236,7 +236,7 @@ describe('the root .env reaches next dev', () => {
     await waitFor(() => existsSync(seen), 'the web stub');
     assert.equal(await settle(run, 0), 'still running');
     assert.deepEqual(JSON.parse(readFileSync(seen, 'utf8')), {
-      PRL_AGE_GATE: 'on',
+      PRL_LEGEND_NAMING: 'archetype',
       PRL_API_ORIGIN: 'http://from-shell:3001',
       PRL_LEGAL_OPERATOR: 'A Lab',
     });
@@ -244,7 +244,7 @@ describe('the root .env reaches next dev', () => {
 
   it('leaves the API to read the file itself, so --watch picks up an edit', () => {
     const [api] = devTargets({ base: {}, envFile }).filter((target) => target.label === 'api');
-    assert.equal(api.env.PRL_AGE_GATE, undefined);
+    assert.equal(api.env.PRL_LEGEND_NAMING, undefined);
   });
 
   it('reads no variables when there is no file', () => {

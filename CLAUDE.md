@@ -18,11 +18,11 @@ against the repo — if a statement here and the code disagree, the code is righ
 
 ## The gate
 
-`pnpm run verify` is the release gate: **sixteen** gates, in order —
+`pnpm run verify` is the release gate: **fifteen** gates, in order —
 
     security:audit  security:hygiene  lint  build  typecheck  design:contrast  test
-    test:a11y  test:ax  test:keyboard  test:layout  test:csp  test:age-gate
-    test:exhaustive  test:simulation  db:verify
+    test:a11y  test:ax  test:keyboard  test:layout  test:csp  test:exhaustive
+    test:simulation  db:verify
 
 It runs every gate even after one fails, then exits non-zero listing them. `build` ends with `pnpm run
 test:bundle` (`scripts/client-bundle-audit.mjs`), which reads the production build and fails if the Node
@@ -30,14 +30,14 @@ test:bundle` (`scripts/client-bundle-audit.mjs`), which reads the production bui
 poker-math's odds code reaches `/terms`, `/privacy` or `/responsible-use`, which would mean the shared layout
 ships it to every route. The audit also fails when a route exceeds its first-load JS gzip ceiling or a listed
 route disappears from the build. New routes use a 160 KiB ceiling until added to the table.
-It is part of the `build` gate, not a seventeenth one, so it touched neither workflow. `security:audit` is
+It is part of the `build` gate, not a sixteenth one, so it touched neither workflow. `security:audit` is
 itself **fifteen** supply-chain gates (`scripts/supply-chain/audit.mjs`). Those two counts were
 equal for a while — worse than being different, because the lists are unrelated and equal numbers
 look interchangeable — and `test:layout`, `test:keyboard` and then `pinned-action-advisories` have
-since made them sixteen and fifteen. Read each count off its own list anyway; they will collide
-again.
+since made them sixteen and fifteen. Removing `test:age-gate` with the age check in December 2026 made
+them fifteen and fifteen again, so read each count off its own list.
 
-The newest of the fifteen is `action-advisories.mjs`, and it exists because **pinning is not
+The newest of `security:audit`'s fifteen is `action-advisories.mjs`, and it exists because **pinning is not
 safety**. `ci-pinning.mjs` proves all 61 action references are full commit SHAs, which stops a tag
 being repointed — and does nothing at all about a pinned SHA of a version an advisory was later
 published against, which stays pinned and stays vulnerable for ever. It resolves each pin to a
@@ -109,12 +109,6 @@ only by the 300% width pass, and `/legends/compare` by that pass and its framing
 no API. With `--start` and no `--routes` it points the web server at an unreachable API, so a local API
 cannot replace the bundled fixtures with other pages. To check API-backed content, pass `--routes` and
 point `--base-url` at a web server connected to the API. `design:contrast` has its own route list.
-With `--start` (how `verify` runs it) the layout audit also measures
-`/age-check` with the gate on — the question, the refusal and a misread setting — on two more servers,
-3466 and 3468. A run without `--start` measures those servers only when `PRL_LAYOUT_AGE_GATE_ORIGIN`
-or `PRL_LAYOUT_AGE_GATE_ERROR_ORIGIN` names them; otherwise it skips the gated cells and the
-`age-gate-overlap` control, says so in the summary, and holds the coverage floors to the cells it
-asked for.
 
 `test:layout` exists because `.prl-play .prl-coach__section .prl-stat__pair` shipped as
 `grid-template-columns: minmax(0, 1fr) auto`. A bare `auto` track is floored at max-content, so a
@@ -127,12 +121,10 @@ If you write a layout check, measure the glyphs.
 
 Its negative controls run on every invocation that includes their route: stylesheets injected into real
 pages, one of them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be caught. The
-full matrix has 12 header cells and 31 negative controls, including a clipped enrolment refusal,
+full matrix has 12 header cells and 30 negative controls, including a clipped enrolment refusal,
 balance glyphs crossing the pill border, clearance shorter than a sticky balance header, a Lab status
 that pushes its card's title down and a compare summary hidden while the columns wrap.
-`--controls-only` runs them all; like any run without
-`--start` or a gated origin, it skips `age-gate-overlap`. A detector that stops working fails the gate instead
-of going quiet.
+`--controls-only` runs them all. A detector that stops working fails the gate instead of going quiet.
 
 `pnpm run test:keyboard` is the newest, and it is the only one that was added without writing a
 check. It already drove **real keys through Chrome's own input pipeline** — `Input.dispatchKeyEvent`,
