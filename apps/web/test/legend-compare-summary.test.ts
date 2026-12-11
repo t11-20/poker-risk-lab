@@ -242,7 +242,7 @@ describe('the rendered compare summary', () => {
   });
 
   it('names both actions of an exact tie the API returned, in the tag and the summary', async () => {
-    // compareProfilesOnSpot over every profile: Kh Qh on As 9c 4d, flop, pot 210, to call 84,
+    // compareProfilesOnSpot, mixed-game-generalist: Kh Qh on As 9c 4d, flop, pot 210, to call 84,
     // realistic, 40 trials.
     const comparisonEntries = entries.map((style, index) =>
       index === 1
@@ -269,6 +269,34 @@ describe('the rendered compare summary', () => {
       /fold<span class="prl-legend-dist__most-likely"> — tied with raise in these 40 trials<\/span>/u,
     );
     assert.doesNotMatch(columns[1] ?? '', /most often|most likely/u);
+  });
+
+  it('names every action of a three-way tie in the tag and the summary', async () => {
+    const comparisonEntries = entries.map((style, index) =>
+      index === 1
+        ? {
+            ...style,
+            modalAction: 'call',
+            actionDistribution: [
+              { action: 'call', probability: 0.3, medianSizeToPotFraction: null },
+              { action: 'fold', probability: 0.3, medianSizeToPotFraction: null },
+              { action: 'raise', probability: 0.3, medianSizeToPotFraction: 0.8 },
+              { action: 'check', probability: 0.1, medianSizeToPotFraction: null },
+            ],
+          }
+        : style,
+    );
+    const html = await renderCompare(comparisonEntries);
+    const rows = readSummary(html).split('<li class="prl-legend-summary__row prl-legend-dist">').slice(1);
+    const columns = html.split('<article class="prl-legend-column">').slice(1);
+    assert.match(
+      rows[1] ?? '',
+      /class="prl-legend-summary__modal">Tied in these 40 trials: call, fold and raise</u,
+    );
+    assert.match(
+      columns[1] ?? '',
+      /call<span class="prl-legend-dist__most-likely"> — tied with fold and raise in these 40 trials<\/span>/u,
+    );
   });
 
   it('prints the shared disclaimer and keeps each column’s own framing in both variants', async () => {

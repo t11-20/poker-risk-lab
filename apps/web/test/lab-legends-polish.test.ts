@@ -379,15 +379,23 @@ it('keeps all six series and both repeated-size fill patterns pairwise distinct'
 });
 
 it('caps the equity bar and price figures at the measure on Legends and Lab stages only', () => {
-  const sheets = readdirSync(new URL('../src/styles/', import.meta.url))
-    .filter((name) => name.endsWith('.css'))
-    .map((name) => [name, css(`../src/styles/${name}`)] as const);
-  assert.ok(
-    sheets.some(([name]) => name === 'play.css'),
-    'the sweep must include /play',
-  );
+  const sheetsIn = (dir: string) =>
+    readdirSync(new URL(dir, import.meta.url))
+      .filter((name) => name.endsWith('.css'))
+      .map((name) => [name, css(`${dir}${name}`)] as const);
+  const sheets = [
+    ...sheetsIn('../src/styles/'),
+    ...sheetsIn('../src/app/'),
+    ...sheetsIn('../../../packages/ui/src/styles/'),
+  ];
+  for (const expected of ['play.css', 'globals.css', 'base.css', 'components.css']) {
+    assert.ok(
+      sheets.some(([name]) => name === expected),
+      `the sweep must include ${expected}`,
+    );
+  }
   const capped: string[] = [];
-  for (const [name, sheet] of [...sheets, ['components.css', components] as const]) {
+  for (const [name, sheet] of sheets) {
     for (const [, selector = '', body = ''] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
       if (!/\.prl-(?:equity-bar|price__figures)(?![\w-])/u.test(selector)) continue;
       const cap = /(?:^|;)\s*max-(?:inline-size|width)\s*:\s*([^;]+)/u.exec(body)?.[1]?.trim();
