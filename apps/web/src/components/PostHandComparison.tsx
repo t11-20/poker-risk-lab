@@ -45,8 +45,8 @@ const EV_DECIMALS = 1;
 
 const BAND_WORD: Readonly<Record<DecisionQuality['band'], string>> = {
   'consistent-with-analysis': 'Consistent with the analysis',
-  'slightly-off': 'Slightly off the Coach’s reading',
-  'materially-off': 'Materially off the Coach’s reading',
+  'slightly-off': 'Slightly off the row the Coach’s reading stands on',
+  'materially-off': 'Materially off the row the Coach’s reading stands on',
 };
 
 /**

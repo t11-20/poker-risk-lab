@@ -192,7 +192,7 @@ it('renders 0.0 units given up when the AA shove beats the Coach reading against
   const foldHtml = markup(
     createElement(PostHandComparison, { comparison: { ...comparison, decisionQuality: fold } }),
   );
-  assert.match(foldHtml, /Materially off the Coach’s reading<\/span>/u);
+  assert.match(foldHtml, /Materially off the row the Coach’s reading stands on<\/span>/u);
 });
 
 it('puts the Legends standfirst on the title line when its eyebrow precedes the title', () => {
@@ -327,7 +327,7 @@ it('uses the same accent and equals glyph for a consistent priced decision', () 
   assert.match(html, /data-tone="accent"[^>]*><span[^>]*>=<\/span>Consistent with the analysis/u);
   assert.match(
     html,
-    /data-tone="caution"[^>]*><span class="prl-chip__glyph" aria-hidden="true">≠<\/span>Slightly off the Coach’s reading<\/span>/u,
+    /data-tone="caution"[^>]*><span class="prl-chip__glyph" aria-hidden="true">≠<\/span>Slightly off the row the Coach’s reading stands on<\/span>/u,
   );
   assert.match(html, /Against the Coach’s reading at each decision\./u);
   assert.doesNotMatch(
