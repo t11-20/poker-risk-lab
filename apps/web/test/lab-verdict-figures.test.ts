@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
 import { scenarioById } from '@prl/content';
 import { buildCoachReport } from '@prl/poker-math';
+import { formatSignedUnits, formatUnits } from '@prl/ui/format';
 import type { ReactElement } from 'react';
 import { declarationsOf } from '../../../packages/ui/test/support/css-math.ts';
 import { LAB_SCENARIO_ANALYSIS, LAB_SCENARIOS } from '../src/fixtures/scenarios.ts';
@@ -83,12 +84,12 @@ judgements.push({
 it('keeps every figure at metric size and sets the words around it at body size', () => {
   const seen = { figureWithWords: 0, foldSentence: 0, notEvaluated: 0, notPriced: 0 };
   for (const { label, judgement, action } of judgements) {
-    for (const value of values(markup(createVerdict(judgement, action)))) {
+    const html = markup(createVerdict(judgement, action));
+    for (const value of values(html)) {
       if (value.whole) continue;
       assert.match(value.figure, FIGURE, `${label}: "${value.figure}" is set at figure size`);
       if (value.words !== '') seen.figureWithWords += 1;
     }
-    const html = markup(createVerdict(judgement, action));
     if (html.includes('the best row that assumes no folds, worth')) seen.foldSentence += 1;
     if (html.includes('not evaluated in this scenario')) seen.notEvaluated += 1;
     if (html.includes('the analysis did not price this action')) seen.notPriced += 1;
@@ -105,39 +106,62 @@ function row(html: string, term: string): string | undefined {
   return at?.[1]?.replace(/<[^>]+>/gu, '');
 }
 
-it('describes distance and allowance relative to the benchmark for each action', () => {
+it('names the chosen action’s worth, reading, benchmark, distance and allowance', () => {
   const seen = { behind: 0, ahead: 0, level: 0, within: 0, outside: 0 };
+  const signed = (ev: number): string => formatSignedUnits(ev, { decimals: 1 });
   for (const { label, judgement, action } of judgements) {
     const html = markup(createVerdict(judgement, action));
-    const { behindBenchmarkUnits: behind, withinAllowance: within } = judgement;
+    const {
+      chosenEv,
+      reading,
+      benchmarkEv,
+      behindBenchmarkUnits: behind,
+      withinAllowance: within,
+    } = judgement;
+    const worth =
+      chosenEv !== null
+        ? signed(chosenEv)
+        : judgement.setAside
+          ? 'not evaluated in this scenario'
+          : 'the analysis did not price this action';
+    assert.equal(row(html, 'Your action is worth'), worth, label);
+    assert.equal(
+      row(html, 'One reading of this spot'),
+      reading === null ? undefined : `${signed(reading.ev)} — ${reading.name}`,
+      label,
+    );
     if (behind === null || within === null) {
-      assert.equal(row(html, 'Distance from that'), undefined, label);
+      for (const term of ['Judged against', 'Distance from that', 'Allowance']) {
+        assert.equal(row(html, term), undefined, label);
+      }
       continue;
     }
-    if (action !== 'fold') assert.equal(row(html, 'Judged against'), 'folding, worth 0', label);
+    assert.equal(
+      row(html, 'Judged against'),
+      action === 'fold'
+        ? `the best row that assumes no folds, worth ${signed(benchmarkEv)}`
+        : 'folding, worth 0',
+      label,
+    );
 
     // Rounded to the figure's one decimal, so a distance never reads "0.0 units behind it".
     const distance = Number(Math.abs(behind).toFixed(1));
     const kind = distance === 0 ? 'level' : behind > 0 ? 'behind' : 'ahead';
     seen[kind] += 1;
-    const text = row(html, 'Distance from that');
-    if (kind === 'level') assert.equal(text, 'level with it', label);
-    else {
-      const match = /^([\d.,]+) units? (behind it|ahead of it)$/u.exec(text ?? '');
-      assert.ok(match, `${label}: "${text}"`);
-      assert.equal(Number(match[1]?.replaceAll(',', '')), distance, label);
-      assert.equal(match[2], kind === 'behind' ? 'behind it' : 'ahead of it', label);
-    }
-
-    seen[within ? 'within' : 'outside'] += 1;
-    assert.match(
-      row(html, 'Allowance') ?? '',
-      new RegExp(`^${within ? 'within' : 'outside'} the allowance of [\\d,]+ units?$`, 'u'),
+    assert.equal(
+      row(html, 'Distance from that'),
+      kind === 'level'
+        ? 'level with it'
+        : `${formatUnits(distance, { decimals: 1 })} ${kind === 'behind' ? 'behind it' : 'ahead of it'}`,
       label,
     );
-    if (judgement.reading !== null) {
-      assert.match(row(html, 'One reading of this spot') ?? '', /^[+\u2212-]?[\d.,]+ units? — \S/u, label);
-    }
+
+    seen[within ? 'within' : 'outside'] += 1;
+    assert.equal(
+      row(html, 'Allowance'),
+      `${within ? 'within' : 'outside'} the allowance of ${formatUnits(judgement.toleranceUnits)}`,
+      label,
+    );
   }
   for (const [kind, count] of Object.entries(seen)) assert.ok(count > 0, `no ${kind} distance was rendered`);
 });
