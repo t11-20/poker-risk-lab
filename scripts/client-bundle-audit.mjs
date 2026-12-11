@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 /**
- * Gate: the bundler's Node `crypto` polyfill (about 135 KB gzip) reaches only the routes that hash in
- * the browser, and `@prl/poker-math`'s odds code stays off pages that do no odds maths. It reads a
- * production build of apps/web, not the source, because whether a barrel import pulls a module in is
- * decided by tree-shaking and `"sideEffects"`, which only the bundler knows. Every route's first-load JS,
- * every worker and every lazily loaded chunk are checked for the polyfill.
+ * Audit the production build because tree-shaking decides whether browser crypto leaks beyond hashing routes
+ * through page, worker or lazy chunks, and whether poker-math reaches prose pages.
+ * Per-route first-load JS gzip ceilings catch growth, and stale ceilings fail to keep coverage current.
  *
  * Run with:  node scripts/client-bundle-audit.mjs [--dir apps/web/.next] [--json]
  * `pnpm run build` runs it after `next build`.

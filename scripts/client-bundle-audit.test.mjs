@@ -5,11 +5,12 @@
  */
 
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import {
   ALLOWED_ROUTES,
   audit,
@@ -27,6 +28,7 @@ import {
 const POLYFILL = `!function(){${CRYPTO_POLYFILL_MARKERS.map((m) => JSON.stringify(m)).join(';')}}();`;
 const POKER_MATH = `!function(){${POKER_MATH_MARKERS.map((m) => JSON.stringify(m)).join(';')}}();`;
 const ROOT = ['static/chunks/runtime.js'];
+const LAYOUT = 'static/chunks/layout.js';
 const ROUTES = [
   '/',
   '/_global-error',
@@ -64,16 +66,37 @@ function cleanBuild() {
       'static/chunks/runtime.js',
       'e.v(e.r(1).f("static/chunks/turbopack-worker-a.js",["static/chunks/w.js"]))',
     ],
-    ['static/chunks/layout.js', 'layout'],
+    [LAYOUT, 'layout'],
     ['static/chunks/w.js', 'worker code'],
     ['static/chunks/turbopack-worker-a.js', 'worker entry'],
     ['static/chunks/proof.js', POLYFILL],
     ['static/chunks/coach.js', POKER_MATH],
   ]);
-  const routes = new Map(ROUTES.map((route) => [route, [...ROOT, 'static/chunks/layout.js']]));
+  const routes = new Map(ROUTES.map((route) => [route, [...ROOT, LAYOUT]]));
   routes.get('/review/[handId]').push('static/chunks/proof.js');
   routes.get(POKER_MATH_WITNESS.route).push('static/chunks/coach.js');
   return { expectedRoutes: [...ROUTES], routes, chunks, workers: collectWorkers(chunks) };
+}
+
+const gzipSize = (text) => gzipSync(text, { level: 6 }).length;
+const routeGzipSize = ({ routes, chunks }, route) =>
+  routes.get(route).reduce((sum, file) => sum + gzipSize(chunks.get(file)), 0);
+const payload = (key, bytes) => createHash('shake256', { outputLength: bytes }).update(key).digest('base64');
+
+// Leave room for a tiny separate chunk whose fixed gzip overhead lets the fixture hit the exact byte.
+function chunkBelowBoundary(route, budget) {
+  const data = payload(route, budget);
+  let low = 1;
+  let high = data.length;
+  while (low <= high) {
+    const length = Math.floor((low + high) / 2);
+    const text = data.slice(0, length);
+    const remaining = budget - gzipSize(text);
+    if (remaining < 28) high = length - 1;
+    else if (remaining > 60) low = length + 1;
+    else return { text, remaining };
+  }
+  assert.fail(`could not size the boundary fixture for ${route}`);
 }
 
 describe('client bundle audit', () => {
@@ -86,28 +109,92 @@ describe('client bundle audit', () => {
     );
   });
 
-  it('NEGATIVE CONTROL — rejects oversized first-load JS for both listed and new routes', () => {
+  it('NEGATIVE CONTROL — sums chunks that individually fit but together exceed a ceiling', () => {
     const build = cleanBuild();
-    const chunk = 'static/chunks/oversize.js';
-    build.chunks.set(chunk, `const payload = "${randomBytes(400 * 1024).toString('base64')}";`);
-    build.routes.get('/play').push(chunk);
-    build.routes.set('/new-lesson', [...ROOT, 'static/chunks/layout.js', chunk]);
-    build.expectedRoutes.push('/new-lesson');
-
-    const { problems, sizes } = audit(build);
-    const ceilings = ['/play', '/new-lesson'].map((route) => {
-      const diagnostic = problems.find((problem) => problem.startsWith(`${route} first-load JS`));
-      const size = sizes.find((row) => row.route === route).gzip;
-      const match = /gzip is (\d+) bytes, ceiling (\d+) bytes \((\d+) bytes over\)$/u.exec(diagnostic);
-      assert.ok(match, `missing size, ceiling or overage for ${route}: ${problems.join('\n')}`);
-      const [, measured, ceiling, overage] = match.map(Number);
-      assert.equal(measured, size);
-      assert.equal(overage, size - ceiling);
-      assert.ok(overage > 0);
-      return ceiling;
-    });
-    assert.ok(ceilings[0] > ceilings[1], 'the play route should have a larger ceiling than the default');
+    const ceiling = 249 * 1024;
+    const files = build.routes.get('/play');
+    for (const name of ['table', 'seats', 'controls']) {
+      const file = `static/chunks/${name}.js`;
+      build.chunks.set(file, payload(name, 90 * 1024));
+      files.push(file);
+    }
+    assert.ok(files.every((file) => gzipSize(build.chunks.get(file)) < ceiling));
+    const size = routeGzipSize(build, '/play');
+    assert.ok(size > ceiling);
+    assert.deepEqual(audit(build).problems, [
+      `/play first-load JS gzip is ${size} bytes, ceiling ${ceiling} bytes (${size - ceiling} bytes over)`,
+    ]);
   });
+
+  it('NEGATIVE CONTROL — names every route pushed over by growth in the shared layout', () => {
+    const build = cleanBuild();
+    const [runtime] = ROOT;
+    build.chunks.set(runtime, `${build.chunks.get(runtime)}/* ${payload('runtime', 40 * 1024)} */`);
+    assert.deepEqual(audit(build).problems, []);
+
+    const layout = `/* ${payload('layout', 120 * 1024)} */`;
+    build.chunks.set(LAYOUT, layout);
+    const size = routeGzipSize(build, '/terms');
+    const affected = [
+      ['/_global-error', 144],
+      ['/_not-found', 159],
+      ['/checks', 160],
+      ['/privacy', 160],
+      ['/responsible-use', 160],
+      ['/terms', 160],
+    ];
+    const expected = affected.map(([route, kib]) => {
+      const ceiling = kib * 1024;
+      assert.ok(gzipSize(layout) < ceiling && size > ceiling, route);
+      return (
+        `${route} first-load JS gzip is ${size} bytes, ceiling ${ceiling} bytes ` +
+        `(${size - ceiling} bytes over)`
+      );
+    });
+    assert.deepEqual(audit(build).problems, expected);
+  });
+
+  it('NEGATIVE CONTROL — allows compressible first-load JS whose raw size exceeds the gzip ceiling', () => {
+    const build = cleanBuild();
+    const file = 'static/chunks/compressible.js';
+    const text = 'x'.repeat(300 * 1024);
+    build.chunks.set(file, text);
+    build.routes.get('/play').push(file);
+    assert.ok(Buffer.byteLength(text) > 249 * 1024 && routeGzipSize(build, '/play') < 249 * 1024);
+    assert.deepEqual(audit(build).problems, []);
+  });
+
+  for (const [route, kib] of [
+    ['/play', 249],
+    ['/new-lesson', 160],
+  ]) {
+    it(`NEGATIVE CONTROL — ${route} passes at its gzip ceiling and fails one byte over`, () => {
+      const build = cleanBuild();
+      if (!build.routes.has(route)) {
+        build.expectedRoutes.push(route);
+        build.routes.set(route, [...ROOT, LAYOUT]);
+      }
+      const ceiling = kib * 1024;
+      const { text, remaining } = chunkBelowBoundary(route, ceiling - routeGzipSize(build, route));
+      const body = 'static/chunks/boundary.js';
+      const pad = 'static/chunks/pad.js';
+      const padLength = remaining - gzipSize('') + 1;
+      const padding = Array.from({ length: padLength }, (_, i) => String.fromCharCode(33 + i)).join('');
+      build.routes.get(route).push(body, pad);
+      build.chunks.set(body, text);
+      build.chunks.set(pad, padding.slice(0, -1));
+      assert.equal(routeGzipSize(build, route), ceiling);
+      const atCeiling = audit(build);
+      assert.equal(atCeiling.sizes.find((row) => row.route === route).ceiling, ceiling);
+      assert.deepEqual(atCeiling.problems, []);
+
+      build.chunks.set(pad, padding);
+      assert.equal(routeGzipSize(build, route), ceiling + 1);
+      assert.deepEqual(audit(build).problems, [
+        `${route} first-load JS gzip is ${ceiling + 1} bytes, ceiling ${ceiling} bytes (1 bytes over)`,
+      ]);
+    });
+  }
 
   it('NEGATIVE CONTROL — rejects a ceiling for a route absent from the build', () => {
     const build = cleanBuild();
