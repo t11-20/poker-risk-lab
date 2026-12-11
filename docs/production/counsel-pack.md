@@ -41,8 +41,8 @@ word "units"; `packages/content/test/scenarios.test.ts:268-282` fails the build 
 |---|---|
 | No balance, currency, price, purchase, payout, prize or transfer column exists anywhere in the schema, and no table that could be a ledger of value | `db/migrations/0001_initial.sql:4-9` |
 | The enrolment migration adds no amount, currency, processor, receipt or refund arithmetic either | `db/migrations/0006_cohort_enrolments.sql:25-30` |
-| No payment dependency, no checkout route, no money-shaped table name — checked over `apps/web/src`, `apps/api/src` and every `packages/*/src` on every build | `apps/web/test/legal-pages.test.ts:754-755` (money words), `:823-825` (the source roots), `:967-999` (the migration sweep) |
-| The application's only outbound connection is to an OIDC identity provider, if one is configured | `apps/api/src/auth/oidc.ts:631,640`; the web app's three `fetch` sites are all same-origin (`apps/web/src/lib/api.ts:205`, `apps/web/src/lib/guest-bootstrap.ts:89,109`) |
+| No payment dependency, no checkout route, no money-shaped table name — checked over `apps/web/src`, `apps/api/src` and every `packages/*/src` on every build | `apps/web/test/legal-pages.test.ts:768-769` (money words), `:837-839` (the source roots), `:981-1013` (the migration sweep) |
+| The application's only outbound connection is to an OIDC identity provider, if one is configured | `apps/api/src/auth/oidc.ts:631,640`; the web app's three `fetch` sites are all same-origin (`apps/web/src/lib/api.ts:236`, `apps/web/src/lib/guest-bootstrap.ts:89,109`) |
 | No analytics, error reporting, CDN, remote font or advertising — not disabled, absent; the content-security policy has no host for any of them | `apps/web/src/lib/csp.ts:24,63` |
 
 One thing to hear from us rather than find: `prl.hand_actions` has a column called `amount_paid`
@@ -204,7 +204,7 @@ Cost labels used throughout:
 | Fact | Where to check it |
 |---|---|
 | This software still cannot take money — no processor, no checkout route, no amount, currency or price column, in this migration or anywhere in the schema | `db/migrations/0006_cohort_enrolments.sql:25-30`; `db/migrations/0001_initial.sql:4-9` |
-| A test fails the build on a money-shaped dependency, table name or source file, **in either posture the page can be in**, and money words fail unconditionally | `apps/web/test/legal-pages.test.ts:754-755,936-965,967-999,1022-1050` |
+| A test fails the build on a money-shaped dependency, table name or source file, **in either posture the page can be in**, and money words fail unconditionally | `apps/web/test/legal-pages.test.ts:768-769,950-979,981-1013,1036-1064` |
 | An enrolment records **that** somebody is entitled and **who said so**; the `reference` is opaque and may be the word `scholarship` | `db/migrations/0006_cohort_enrolments.sql:32-37,285-289,333-335` |
 | `granted_by` is free text and deliberately not a foreign key: there is no instructor table and **no admin role in this product** | `db/migrations/0006_cohort_enrolments.sql:277-281,330-332` |
 | Entitlement is the intersection of the enrolment's window and the cohort's; a cohort that has ended entitles nobody | `db/migrations/0006_cohort_enrolments.sql:83-99` |
@@ -695,7 +695,7 @@ these changes an answer; several change what an answer costs.
    It also weakens E4's proposal, which was to narrow the identity-provider scope to `openid` and
    let the learner rename themselves afterwards — that second half has to be built first.
 5. **`legal-register.md` §1: "exactly two `fetch()` call sites in the whole application."** There
-   are three (`apps/web/src/lib/api.ts:205`, `apps/web/src/lib/guest-bootstrap.ts:89,109`). All
+   are three (`apps/web/src/lib/api.ts:236`, `apps/web/src/lib/guest-bootstrap.ts:89,109`). All
    three are same-origin and the conclusion holds unchanged.
 6. **`legal-register.md` L11(b) and entry 11: "the word 'refund' appears nowhere in the
    application."** Looser than the code supports. It occurs as this clause's own id and question

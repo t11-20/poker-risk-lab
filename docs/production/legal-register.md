@@ -78,7 +78,7 @@ Verified by exhaustive search: no payment SDK in any `package.json`; no route re
 billing, purchase, deposit, withdrawal or cash-out in the complete route inventory
 (`apps/api/src/routes/`); no `balance`, `currency`, `price`, `amount`, `payout` or `prize` column
 anywhere in `db/migrations/`; and exactly two `fetch()` call sites in the whole application
-(`apps/web/src/lib/api.ts:205`, `apps/web/src/lib/guest-bootstrap.ts:89`), both same-origin. The
+(`apps/web/src/lib/api.ts:236`, `apps/web/src/lib/guest-bootstrap.ts:89`), both same-origin. The
 only outbound connection the application can make is to an OIDC identity provider
 (`apps/api/src/auth/oidc.ts`). `.env.example:21` states it in as many words: *"There is no payment
 provider, no wallet and no cash-out, so there is nothing here to configure for any of those."*

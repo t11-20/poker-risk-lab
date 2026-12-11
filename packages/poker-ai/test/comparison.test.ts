@@ -433,7 +433,7 @@ test('scoreDecisionQuality keeps a gain inside the resolution indistinguishable 
 for (const [gainBigBlinds, distinguishable] of [
   [0.5, false],
   [1, true],
-]) {
+] as const) {
   const gainUnits = gainBigBlinds * BIG_BLIND;
   test(`scoreDecisionQuality calls a ${gainBigBlinds} bb gain on the reading ${distinguishable ? 'distinguishable' : 'inside the resolution'}`, () => {
     const report = raiseProbeReport();
