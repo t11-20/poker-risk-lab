@@ -208,10 +208,7 @@ describe('one way to the hand review at each width', () => {
     const selectors = [...css.matchAll(/([^{}@]+)\{/gu)]
       .flatMap(([, list = '']) => selectorsOf(list))
       .filter((selector) => /prl-play__(?:coach|band)-review/u.test(selector));
-    assert.deepEqual(
-      [...new Set(selectors)].sort(),
-      [CLOSED_LINK, LINK, NOTE, OPEN_BAND_LINK].sort(),
-    );
+    assert.deepEqual([...new Set(selectors)].sort(), [CLOSED_LINK, LINK, NOTE, OPEN_BAND_LINK].sort());
   });
 
   const reviewOffers = (band: readonly string[], open: boolean): string[] => {
