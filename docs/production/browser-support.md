@@ -36,7 +36,7 @@ Minimum version that supports each feature without a flag or prefix.
 | `@property` | turn timer, radar | 85 | 85 | 128 | 16.4 | covered |
 | `@media (scripting)` | play, components | 120 | 120 | 113 | 17 | covered |
 | Media query range syntax | every `width < …` | 104 | 104 | 102 | 16.4 | covered |
-| Popover API, `:popover-open` | `Tip` | 114 | 114 | 125 | 17 | covered |
+| Popover API, `:popover-open` | `Tip` | 114 | 114 | 125 | 17; iOS 17, partial; iOS 18.3 | covered |
 | `text-wrap: balance` | headings | 114 | 114 | 121 | 17.5 | covered |
 | `sign()` | nav, inside `@supports` | 138 | 138 | 118 | 15.4 | covered |
 | `lh` unit | review | 109 | 109 | 120 | 16.4 | covered |
@@ -49,14 +49,16 @@ Minimum version that supports each feature without a flag or prefix.
 | Module workers | calculator, spot editor | 80 | 80 | 114 | 15 | covered |
 | `Array.prototype.toSorted()` | client code | 110 | 110 | 115 | 16 | covered |
 | `text-wrap: pretty` | paragraphs | 117 | 117 | no | 26 | **not in Firefox** |
-| `accent-color` | form controls | 93 | 93 | 92 | 26.2 | **not in Safari 26.0–26.1** |
+| `accent-color` | form controls | 93 | 93 | 92 | 15.4, partial; 26.2 | **partial in Safari 26.0–26.1** |
 | `overscroll-behavior` | sheets, rails | 144 | 18 | 150 | 16, partial | **partial in Safari** |
 
-Below the floor, each of the last three is progressive enhancement, never breakage:
+At the floor, each of the last three degrades without breaking anything:
 
 - **`text-wrap: pretty`** — Firefox wraps paragraphs normally. Safari applies it to the whole paragraph,
   so its lines are shorter than Chrome's.
-- **`accent-color`** — Safari 26.0 and 26.1 draw checkboxes and radios in the system colour.
+- **`accent-color`** — Safari and iOS Safari 26.0 and 26.1 apply the accent to checkboxes and radios but,
+  per the BCD note, do not keep a minimum contrast for the control (<https://webkit.org/b/244233>). Not
+  measured here.
 - **`overscroll-behavior: contain`** — Safari ignores it on a container with nothing to scroll, so the
   page may scroll on past the end of a short sheet.
 
