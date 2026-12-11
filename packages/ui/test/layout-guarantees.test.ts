@@ -8,6 +8,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { resolve } from './support/css-cascade.ts';
+import { withMedia } from './support/css-math.ts';
 
 const componentsCss = readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8');
 const playCss = readFileSync(new URL('../../../apps/web/src/styles/play.css', import.meta.url), 'utf8');
@@ -53,6 +55,20 @@ describe('the play screen never pins a surface over the table', () => {
       blocks.some((block) => /position\s*:\s*sticky/.test(block)),
       'the rail carries the equity figure and must not scroll away',
     );
+  });
+
+  it('layers the phone sheet and desktop rail but leaves the tablet Coach under the header', () => {
+    const css = playCss.replace(/\/\*[\s\S]*?\*\//gu, '');
+    const coach = { tag: 'div', classes: ['prl-play__coach'], attrs: {}, states: [] };
+    const tablet = '(min-width: 37.5em)';
+    const desktop = '(min-width: 56.25em)';
+    for (const [queries, expected] of [
+      [['(width < 37.5em)'], 'var(--prl-z-sheet)'],
+      [[tablet, '(width < 56.25em)'], 'auto'],
+      [[tablet, desktop], 'var(--prl-z-sticky)'],
+    ] as const) {
+      assert.equal(resolve(withMedia(css, ...queries), coach, 'z-index').value, expected, queries.join(' '));
+    }
   });
 
   it('reflows the band on a container query, at the same threshold the table uses', () => {

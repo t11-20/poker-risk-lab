@@ -51,9 +51,8 @@ it('puts "Review this hand" before Deal in the band once the hand is complete', 
   const action = idleAction(html);
   assert.ok(action.startsWith(`<div class="prl-btn-row">${reviewButton}<button`), action);
   assert.match(action, /<button[^>]*>Deal the next hand<\/button>/u);
-  assert.equal(html.split(`href="${REVIEW}"`).length - 1, 1, 'review links on the finished stage');
+  assert.match(html, /class="[^"]*prl-play__coach-review" href="\/review\/hand-7">Review this hand<\/a>/u);
   assert.doesNotMatch(html, /Hand over: review it/u);
-  assert.match(html, /<p class="prl-label">Hand over<\/p><p>Find the review below the table\.<\/p>/u);
 });
 
 it('puts the settled board and pot before the next action in the narrow-column glance', () => {

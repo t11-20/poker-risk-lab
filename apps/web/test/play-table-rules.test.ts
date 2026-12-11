@@ -26,6 +26,14 @@ it('shows revealed hands in the band on short wide tables', () => {
   assert.equal(value(css, '.prl-play__showdown', 'display'), 'none');
 });
 
+it('starts the shown cards at the same edge under their labels in a narrow column', () => {
+  const narrow = atRuleBodies(css, NARROW_COLUMN);
+  const row = '.prl-play__showdown > .prl-card-row';
+  assert.equal(value(narrow, row, 'flex-basis'), '100%');
+  assert.equal(value(narrow, row, 'flex-direction'), 'column');
+  assert.equal(value(narrow, row, 'align-items'), 'flex-start');
+});
+
 it('aligns a lone Review and widens the bust callout only in a wide play band', () => {
   const wide = atRuleBodies(css, WIDE_COLUMN);
   const action = '.prl-play__decision .prl-action-bar__idle-action';
@@ -99,14 +107,27 @@ describe('the Coach rail from 900px', () => {
   });
 });
 
-it('hides an empty phone Coach sheet in the lobby, undealt and error states', () => {
-  const phone = atRuleBodies(css, '@media (width < 37.5em)');
+it('hides the empty Coach until the layout has a rail in the lobby, undealt and error states', () => {
+  const stacked = atRuleBodies(css, '@media (width < 56.25em)');
   const hidden =
     /\.prl-play__stage:is\(([^)]+)\)\s+\.prl-play__coach:has\(> \.prl-play__coach-body > \.prl-empty\)\s*\{\s*display: none;/u.exec(
-      phone,
+      stacked,
     );
   const states = [...(hidden?.[1] ?? '').matchAll(/\[data-state="([^"]+)"\]/gu)].map((match) => match[1]);
   assert.deepEqual(states, ['idle', 'undealt', 'error']);
+});
+
+it('hides the repeated hand-over Coach only where it would stack under the outcome note', () => {
+  const tablet = atRuleBodies(css, '@media (37.5em <= width < 56.25em)');
+  const handOver = '[data-state="complete"] .prl-play__coach:has(> .prl-play__coach-body > .prl-empty)';
+  assert.equal(value(tablet, handOver, 'display'), 'none');
+  assert.equal(value(css, handOver, 'display'), undefined);
+});
+
+it('emphasizes the changing hint in the live table panel', () => {
+  const hint = '.prl-play__connection--live .prl-play__connection-hint';
+  assert.equal(value(css, hint, 'color'), 'var(--prl-text)');
+  assert.equal(value(css, hint, 'font-weight'), 'var(--prl-weight-medium)');
 });
 
 it('lets the finished-hand cards meet the edge of the play column', () => {
