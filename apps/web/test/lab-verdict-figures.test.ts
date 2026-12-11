@@ -97,19 +97,49 @@ it('keeps every figure at metric size and sets the words around it at body size'
   for (const [kind, count] of Object.entries(seen)) assert.ok(count > 0, `no ${kind} value was rendered`);
 });
 
-it('keeps the words of each value as they were', () => {
-  const call = judgements.find(
-    ({ judgement, action }) => action === 'call' && judgement.chosenEv !== null && judgement.reading !== null,
+/** The plain text of the value under the label `term`, or undefined when the panel has no such row. */
+function row(html: string, term: string): string | undefined {
+  const at = new RegExp(`<dt class="prl-label">${term}</dt>(?:<!--.*?-->)*<dd[^>]*>(.*?)</dd>`, 'u').exec(
+    html,
   );
-  assert.ok(call !== undefined, 'premise: a priced call with a reading');
-  // The same strings main rendered: only the span boundaries changed.
-  const text = [...markup(createVerdict(call.judgement, call.action)).matchAll(/<dd[^>]*>(.*?)<\/dd>/gu)].map(
-    ([, body = '']) => body.replace(/<[^>]+>/gu, ''),
-  );
-  assert.ok(text.includes('folding, worth 0'), text.join(' | '));
-  assert.ok(text.some((value) => /^[\d.,]+ units? (?:behind it|ahead of it)$|^level with it$/u.test(value)));
-  assert.ok(text.some((value) => /^(?:within|outside) the allowance of [\d,]+ units?$/u.test(value)));
-  assert.ok(text.some((value) => /^[+\u2212-]?[\d.,]+ units? — \S/u.test(value)));
+  return at?.[1]?.replace(/<[^>]+>/gu, '');
+}
+
+it('keeps the words of each value: splitting off the figure changes no text', () => {
+  const seen = { behind: 0, ahead: 0, level: 0, within: 0, outside: 0 };
+  for (const { label, judgement, action } of judgements) {
+    const html = markup(createVerdict(judgement, action));
+    const { behindBenchmarkUnits: behind, withinAllowance: within } = judgement;
+    if (behind === null || within === null) {
+      assert.equal(row(html, 'Distance from that'), undefined, label);
+      continue;
+    }
+    if (action !== 'fold') assert.equal(row(html, 'Judged against'), 'folding, worth 0', label);
+
+    // Rounded to the figure's one decimal, so a distance never reads "0.0 units behind it".
+    const distance = Number(Math.abs(behind).toFixed(1));
+    const kind = distance === 0 ? 'level' : behind > 0 ? 'behind' : 'ahead';
+    seen[kind] += 1;
+    const text = row(html, 'Distance from that');
+    if (kind === 'level') assert.equal(text, 'level with it', label);
+    else {
+      const match = /^([\d.,]+) units? (behind it|ahead of it)$/u.exec(text ?? '');
+      assert.ok(match, `${label}: "${text}"`);
+      assert.equal(Number(match[1]?.replaceAll(',', '')), distance, label);
+      assert.equal(match[2], kind === 'behind' ? 'behind it' : 'ahead of it', label);
+    }
+
+    seen[within ? 'within' : 'outside'] += 1;
+    assert.match(
+      row(html, 'Allowance') ?? '',
+      new RegExp(`^${within ? 'within' : 'outside'} the allowance of [\\d,]+ units?$`, 'u'),
+      label,
+    );
+    if (judgement.reading !== null) {
+      assert.match(row(html, 'One reading of this spot') ?? '', /^[+\u2212-]?[\d.,]+ units? — \S/u, label);
+    }
+  }
+  for (const [kind, count] of Object.entries(seen)) assert.ok(count > 0, `no ${kind} distance was rendered`);
 });
 
 it('sets the words at body size beside a metric-size figure', () => {

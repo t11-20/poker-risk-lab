@@ -118,6 +118,7 @@ function BenchmarkRows({
     <>
       <div className="prl-stage__ev-row">
         <dt className="prl-label">Judged against</dt>
+        {/* A fold is judged against the best no-fold row, which can be negative. */}
         {action === 'fold' ? (
           <dd className="prl-stage__ev-value prl-stage__ev-words">
             {`the best row that assumes no folds, worth ${formatSignedUnits(judgement.benchmarkEv, { decimals: 1 })}`}
