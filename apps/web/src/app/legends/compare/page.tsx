@@ -38,14 +38,13 @@ import { DifficultyPicker } from '@/components/DifficultyPicker.tsx';
 import { FallbackText } from '@/components/FallbackText.tsx';
 import { LegendSigil } from '@/components/LegendSigil.tsx';
 import { ProfileDisclaimers } from '@/components/ProfileDisclaimers.tsx';
-import type { WeightedActionShare } from '@/lib/action-distribution.ts';
 import {
   decideScenarioComparison,
   parseCompareTarget,
   SCENARIO_UNAVAILABLE_SENTENCES,
   scenarioCaveats,
 } from '@/lib/compare-scenario.ts';
-import { compareSummaryRows } from '@/lib/compare-summary.ts';
+import { compareSummaryRows, type SampledLead, sampledLead } from '@/lib/compare-summary.ts';
 import type { FallbackReason } from '@/lib/fallback.ts';
 import { COMPARE_SCENARIO_PARAM } from '@/lib/lab-compare-link.ts';
 import {
@@ -126,14 +125,18 @@ function worstCaseHalfWidthPoints(trials: number): number {
   return Z_95 * Math.sqrt(0.25 / trials) * 100;
 }
 
-function sampledLeadLabel(shares: readonly WeightedActionShare[], trials: number, halfWidth: number): string {
-  const [first, second] = shares
-    .map((share) => share.probability)
-    .filter(Number.isFinite)
-    .toSorted((a, b) => b - a);
-  return first !== undefined && second !== undefined && (first - second) * 100 <= halfWidth
-    ? `most often in these ${formatChips(trials)} trials`
-    : 'most likely';
+const listFormat = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+function leadTag(lead: SampledLead, trials: number): string {
+  const sample = `in these ${formatChips(trials)} trials`;
+  if (lead.kind === 'tied') return `tied with ${listFormat.format(lead.others)} ${sample}`;
+  return lead.kind === 'close' ? `most often ${sample}` : 'most likely';
+}
+
+function leadSummary(lead: SampledLead, action: string, trials: number): string {
+  const sample = `in these ${formatChips(trials)} trials`;
+  if (lead.kind === 'tied') return `Tied ${sample}: ${listFormat.format([action, ...lead.others])}`;
+  return lead.kind === 'close' ? `Most often ${sample}: ${action}` : `Most likely: ${action}`;
 }
 
 function capitalise(text: string): string {
@@ -434,7 +437,10 @@ function ComparisonBody({
                   entries={entry.actionDistribution}
                   label={`Share of ${formatChips(trials)} sampled actions`}
                   modalAction={entry.modalAction}
-                  modalLabel={sampledLeadLabel(entry.actionDistribution, trials, halfWidth)}
+                  modalLabel={leadTag(
+                    sampledLead(entry.actionDistribution, entry.modalAction, halfWidth),
+                    trials,
+                  )}
                 />
 
                 <div className="prl-stack prl-stack--tight">
@@ -528,7 +534,7 @@ function CompareSummary({
               <span className="prl-legend-summary__modal">
                 {row.mostLikely === undefined
                   ? 'No action reported'
-                  : `${capitalise(sampledLeadLabel(row.shares, trials, halfWidth))}: ${row.mostLikely}`}
+                  : leadSummary(sampledLead(row.shares, row.mostLikely, halfWidth), row.mostLikely, trials)}
               </span>
               <ActionShareBar entries={row.shares} />
               <ul className="prl-legend-summary__shares">

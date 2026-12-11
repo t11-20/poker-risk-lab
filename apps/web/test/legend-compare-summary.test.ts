@@ -9,7 +9,7 @@ import { describe, it } from 'node:test';
 import { API_PATHS, type CompareProfilesResponse } from '@prl/contracts';
 import type { ReactElement } from 'react';
 import { COMPARE_FIXTURE, LEGEND_PROFILES_FIXTURE, UNIVERSAL_DISCLAIMER } from '../src/fixtures/legends.ts';
-import { compareSummaryRows } from '../src/lib/compare-summary.ts';
+import { compareSummaryRows, sampledLead } from '../src/lib/compare-summary.ts';
 import { importPage, json, markup, outage, sessionAnswer, withStubbedFetch } from './page-render.ts';
 
 const entry = (
@@ -87,6 +87,32 @@ describe('compareSummaryRows', () => {
     ]);
     assert.equal(rows[0]?.mostLikely, 'call');
     assert.equal(rows[1]?.mostLikely, 'raise to 1,200');
+  });
+});
+
+describe('sampledLead', () => {
+  const shares = (...pairs: readonly (readonly [string, number])[]) =>
+    pairs.map(([action, probability]) => ({ action, probability }));
+
+  it('calls a gap equal to the half-width a clear lead, and qualifies only a strictly closer one', () => {
+    const top = shares(['call', 0.5], ['fold', 0.25]);
+    assert.equal((0.5 - 0.25) * 100, 25, 'the boundary must be exact in binary or it proves nothing');
+    assert.deepEqual(sampledLead(top, 'call', 25), { kind: 'clear' });
+    assert.deepEqual(sampledLead(top, 'call', 25.000_001), { kind: 'close' });
+    assert.deepEqual(sampledLead(top, 'call', 24.999_999), { kind: 'clear' });
+  });
+
+  it('ranks only finite shares', () => {
+    const close = shares(['fold', Number.NaN], ['call', 0.4], ['raise', 0.375]);
+    assert.deepEqual(sampledLead(close, 'call', 15.5), { kind: 'close' });
+    const infinite = shares(['fold', Number.POSITIVE_INFINITY], ['call', 0.4], ['raise', 0.375]);
+    assert.deepEqual(sampledLead(infinite, 'call', 15.5), { kind: 'close' });
+  });
+
+  it('names every action tied with the lead, and none when one share stands alone', () => {
+    const three = shares(['fold', 0.3], ['call', 0.3], ['raise', 0.3], ['check', 0.1]);
+    assert.deepEqual(sampledLead(three, 'call', 15.5), { kind: 'tied', others: ['fold', 'raise'] });
+    assert.deepEqual(sampledLead(shares(['call', 1]), 'call', 15.5), { kind: 'clear' });
   });
 });
 
@@ -213,6 +239,35 @@ describe('the rendered compare summary', () => {
     assert.match(smallSample, / — most often in these 20 trials<\/span>/u);
     assert.match(readSummary(fullSample), /Most likely: call/u);
     assert.match(fullSample, / — most likely<\/span>/u);
+  });
+
+  it('names both actions of an exact tie the API returned, in the tag and the summary', async () => {
+    // compareProfilesOnSpot, every profile, Kh Qh on As 9c 4d, flop, pot 210, to call 84, realistic, 40 trials.
+    const comparisonEntries = entries.map((style, index) =>
+      index === 1
+        ? {
+            ...style,
+            modalAction: 'fold',
+            actionDistribution: [
+              { action: 'fold', probability: 0.4, medianSizeToPotFraction: null },
+              { action: 'raise', probability: 0.4, medianSizeToPotFraction: 0.8 },
+              { action: 'call', probability: 0.2, medianSizeToPotFraction: null },
+            ],
+          }
+        : style,
+    );
+    const html = await renderCompare(comparisonEntries);
+    const rows = readSummary(html).split('<li class="prl-legend-summary__row prl-legend-dist">').slice(1);
+    const columns = html.split('<article class="prl-legend-column">').slice(1);
+    assert.match(
+      rows[1] ?? '',
+      /class="prl-legend-summary__modal">Tied in these 40 trials: fold and raise</u,
+    );
+    assert.match(
+      columns[1] ?? '',
+      /fold<span class="prl-legend-dist__most-likely"> — tied with raise in these 40 trials<\/span>/u,
+    );
+    assert.doesNotMatch(columns[1] ?? '', /most often|most likely/u);
   });
 
   it('prints the shared disclaimer and keeps each column’s own framing in both variants', async () => {
