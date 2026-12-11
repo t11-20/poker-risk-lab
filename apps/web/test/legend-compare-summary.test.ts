@@ -242,7 +242,8 @@ describe('the rendered compare summary', () => {
   });
 
   it('names both actions of an exact tie the API returned, in the tag and the summary', async () => {
-    // compareProfilesOnSpot, every profile, Kh Qh on As 9c 4d, flop, pot 210, to call 84, realistic, 40 trials.
+    // compareProfilesOnSpot over every profile: Kh Qh on As 9c 4d, flop, pot 210, to call 84,
+    // realistic, 40 trials.
     const comparisonEntries = entries.map((style, index) =>
       index === 1
         ? {
