@@ -34,6 +34,12 @@ export function ratio(value: number): string {
   return atMostTwoDecimals(value);
 }
 
+/** A ratio to `places` decimal places with trailing zeros dropped: `ratio` when `places` is 2. */
+export function ratioAt(value: number, places: number): string {
+  const safe = value === 0 ? 0 : value;
+  return trimZeros(safe.toFixed(places));
+}
+
 /** A probability as a decimal fraction, to at most 4 places: 1/3 becomes "0.3333". */
 export function frac(value: number): string {
   const safe = value === 0 ? 0 : value;
@@ -45,4 +51,24 @@ export function percent(value: number): string {
   const points = value === 0 ? 0 : value * 100;
   const digits = points !== 0 && Math.abs(points) < 0.1 ? 3 : 1;
   return `${trimZeros(points.toFixed(digits))}%`;
+}
+
+export function placesInside(
+  value: number,
+  decimals: number,
+  holds: (shown: number) => boolean,
+  round: (value: number, places: number) => number = fixed,
+): number {
+  // Try both sides of a decimal tie within the band so binary rounding cannot make two readouts disagree.
+  const hair = Math.abs(value) * 1e-12;
+  const near = [value - hair, value, value + hair].filter(holds);
+  // 20 places resolve every double below 1e5 from a whole-number edge.
+  for (let places = decimals; places <= 20; places += 1) {
+    if (near.every((candidate) => holds(round(candidate, places)))) return places;
+  }
+  throw new RangeError(`${value} has no figure inside its own band`);
+}
+
+function fixed(value: number, places: number): number {
+  return Number(value.toFixed(places));
 }

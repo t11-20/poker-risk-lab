@@ -23,6 +23,7 @@ import {
   projectResults,
   riskOfRuin,
   ruleOf24,
+  sprPlaces,
   stackToPotRatio,
 } from '@prl/poker-math';
 import type { MetricFormat } from '@prl/ui';
@@ -433,7 +434,7 @@ function resolveSpr(calculation: Extract<LiveCalculation, { kind: 'spr' }>): Cal
         scale: 'ratio',
         format: 'number',
         unit: null,
-        decimals: 1,
+        decimals: sprPlaces(result.spr, 1),
         emphasis: 'lead',
         note: result.implication,
       },
@@ -794,8 +795,23 @@ export function expectedAnswerFor(
 }
 
 /** A figure rendered for reading, in the unit the question declared. */
-export function formatQuizValue(value: number, unit: QuizUnit): string {
-  return `${formatChips(value, { decimals: UNIT_DECIMALS[unit] })} ${UNIT_WORDS[unit]}`;
+export function formatQuizValue(value: number, unit: QuizUnit, decimals = UNIT_DECIMALS[unit]): string {
+  return `${formatChips(value, { decimals })} ${UNIT_WORDS[unit]}`;
+}
+
+/**
+ * An answer and the computed figure as a verdict quotes them, at one precision: an SPR's is the card's,
+ * so "computed 0.96" sits under a card reading 0.96 rather than a rounded "1.0" across the band edge.
+ */
+export function quizVerdictFigures(
+  question: Extract<QuizQuestion, { kind: 'numeric' }>,
+  yours: number,
+  computed: number,
+): { readonly yours: string; readonly computed: string } {
+  const unit = question.unit;
+  const isSpr = question.calculation.kind === 'spr' && question.field === 'spr';
+  const places = isSpr ? sprPlaces(computed, UNIT_DECIMALS[unit]) : UNIT_DECIMALS[unit];
+  return { yours: formatQuizValue(yours, unit, places), computed: formatQuizValue(computed, unit, places) };
 }
 
 /**

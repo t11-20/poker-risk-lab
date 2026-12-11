@@ -978,7 +978,7 @@
       {
         "kind": "list",
         "items": [
-          "The chips you stand to win are worth less each than the chips you stand to lose. With three or more players left, an all-in that is an exact coin flip in chips is a loss in prize terms when your tournament life is on the line. Heads-up it is not: with two players the model is exactly linear in stack size, so a chip-neutral flip is prize-neutral too.",
+          "Read the payout ladder as the prizes still to be won, one for each player left. When the payout ladder pays second place more than last place, the chips you stand to win are worth less each than the chips you stand to lose, so an all-in that is an exact coin flip in chips is a loss in prize terms when your tournament life is on the line. Heads-up it is not: with two players the model is exactly linear in stack size, so a chip-neutral flip is prize-neutral too. A winner-take-all prize is the other linear case, and so is any ladder that pays every place below first the same.",
           "Survival has value of its own, which it never has in a cash game. Folding is sometimes worth chips it would not be worth if chips were linear.",
           "A large stack can pressure a medium one, because busting costs the medium stack far more than the large stack risks, and both players know it.",
           "The break-even equity that the chip arithmetic gives you understates what you need when calling risks elimination. How much it understates depends on the payout schedule and on the other stacks, so it is not a fixed markup you can memorise — and heads-up, where the model is linear, it understates by nothing at all."

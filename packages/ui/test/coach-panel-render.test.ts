@@ -367,6 +367,20 @@ test('a hand already in front is not given an outs count', async () => {
   );
 });
 
+test('on the turn the dirty bucket does not promise a card after the river', async () => {
+  // The card counted on the turn is the river, so a dirty one is beaten or tied on it, not later.
+  const turn = await render({ ...ALREADY_AHEAD, street: 'turn' });
+  assert.ok(!turn.includes('the card still to come'), 'no card comes after the river');
+  assert.ok(turn.includes('a hand in the range assumed below beats or ties you'), 'what a dirty river means');
+
+  const flop = await render(ALREADY_AHEAD);
+  assert.ok(
+    flop.includes('the card still to come can take the pot back'),
+    'on the flop the river is still to come',
+  );
+  assert.ok(!flop.includes('beats or ties you'), 'and the turn sentence stays on the turn');
+});
+
 test('a real draw keeps its outs count', async () => {
   // The control. A nine-out flush draw at 39.5% is behind, so the count must stay.
   const markup = await render(NINE_OUT_DRAW);
