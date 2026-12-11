@@ -1769,9 +1769,10 @@ async function auditReplayTimeline(page) {
   };
 
   // The ring (box plus scroll-margin) must sit inside the visual viewport and below the sticky step band.
-  const revealed = () =>
+  // With no step, the selected marker; with one, that step's marker, to ask whether a press must scroll to it.
+  const revealed = (step) =>
     page.evaluate(`(() => {
-      const selected = document.querySelector('${marker}');
+      const selected = ${step === undefined ? `document.querySelector('${marker}')` : `document.querySelectorAll('${markers}')[${step - 1}]`};
       const box = selected.getBoundingClientRect();
       const style = getComputedStyle(selected);
       const margin = Number.parseFloat(style.scrollMarginBlockStart) || 0;
@@ -1821,12 +1822,12 @@ async function auditReplayTimeline(page) {
     const reveals = { forward: 0, back: 0 };
     const sweep = async (key, direction, steps) => {
       for (const step of steps) {
-        const before = await revealed();
+        // Scroll anchoring moves the page on most presses, so a reveal counts only where one was needed.
+        if (!(await revealed(step)).clear) reveals[direction] += 1;
         await page.press(key);
         await page.evaluate(settledPaintSource(width));
         const view = await active();
         const after = await revealed();
-        if (after.moved !== before.moved) reveals[direction] += 1;
         if (view.step !== step || !view.focused || !view.uncovered || !after.clear) {
           hidden.push(`${direction} ${view.step} (expected ${step}, ${after.at})`);
         }
@@ -1847,7 +1848,7 @@ async function auditReplayTimeline(page) {
       hidden.push(`no reveal was needed (forward ${reveals.forward}, back ${reveals.back})`);
     }
     if (scale !== 1) await page.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
-    if (count > 1 && hidden.length === 0)
+    if (hidden.length === 0)
       ok(label, `reveals forward ${reveals.forward}, back ${reveals.back}`);
     else bad(label, `clipped, covered or unfocused steps: ${hidden.join('; ')}`);
   };
