@@ -12,7 +12,6 @@ import type { HandReviewResponse } from '@prl/contracts';
 import { createElement, type ReactElement } from 'react';
 import {
   atRuleBodies,
-  declarationsOf,
   ruleValue as value,
   withoutAtRules,
 } from '../../../packages/ui/test/support/css-math.ts';
