@@ -37,7 +37,7 @@ look interchangeable — and `test:layout`, `test:keyboard` and then `pinned-act
 since made them sixteen and fifteen. Removing `test:age-gate` with the age check in December 2026 made
 them fifteen and fifteen again, so read each count off its own list.
 
-The newest of the fifteen is `action-advisories.mjs`, and it exists because **pinning is not
+The newest of `security:audit`'s fifteen is `action-advisories.mjs`, and it exists because **pinning is not
 safety**. `ci-pinning.mjs` proves all 61 action references are full commit SHAs, which stops a tag
 being repointed — and does nothing at all about a pinned SHA of a version an advisory was later
 published against, which stays pinned and stays vulnerable for ever. It resolves each pin to a

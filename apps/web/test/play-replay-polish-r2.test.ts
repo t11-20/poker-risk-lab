@@ -179,7 +179,7 @@ describe('/record from 1024px', () => {
 });
 
 describe('the sibling-links row', () => {
-  it('is not capped by the paragraph measure on the five pages that render it as a <p> (REGRESSION)', () => {
+  it('is not capped by the paragraph measure on the four pages that render it as a <p> (REGRESSION)', () => {
     // 549.8px on /record and the legal pages; full width on /review and /lab.
     assert.equal(value(page, '.prl-page-nav', 'max-width'), 'none');
   });

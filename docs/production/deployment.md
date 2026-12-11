@@ -13,7 +13,7 @@ commit
   │
   ├─ 1  supply-chain gates, hygiene, lint, typecheck  .github/workflows/release.yml: gates
   ├─ 2  full suite + exhaustive + simulation, real database                     : tests
-  ├─ 2b contrast, a11y, ax tree, keyboard, painted text, CSP, age gate, Chrome  : browser-gates
+  ├─ 2b contrast, a11y, ax tree, keyboard, painted text, CSP, Chrome            : browser-gates
   ├─ 3  BUILD ONCE — both images, digests recorded (needs 2 AND 2b)             : build
   ├─ 4  container CVE scan of those exact images                                : container-scan
   ├─ 5  staging deploy on those digests + smoke/E2E                             : staging

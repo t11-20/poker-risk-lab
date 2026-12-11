@@ -1462,7 +1462,7 @@ describe('an exemption above a text size, held to the clipper it names', () => {
   });
 });
 
-/** The 100% text pass of the 2026-12-09 sweep, measured without the gated age-check servers. */
+/** The 100% text pass of the 2026-12-09 sweep. */
 const FULL_RUN = {
   measurements: 250,
   measurementsWanted: 250,
@@ -1794,7 +1794,7 @@ describe('the default run floors', () => {
   });
 });
 
-// The 200% text pass of the 2026-12-09 sweep, measured without the gated age-check servers.
+// The 200% text pass of the 2026-12-09 sweep.
 const LARGE_TEXT_RUN = {
   measurements: 100,
   measurementsWanted: 100,

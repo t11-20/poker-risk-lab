@@ -956,6 +956,7 @@ jobs:
   # No teardown step: each script stops the servers it starts in a `finally`, including on a failing
   # check. Only a job timeout leaks a `next start`, and that destroys the runner a moment later.
   browser-gates:
+    # Still says "age gate": main's branch protection requires a check by this exact name.
     name: Contrast, painted text, CSP and age gate (real Chrome)
     needs: [supply-chain, changes]
     if: needs.supply-chain.outputs.heavy == 'true'

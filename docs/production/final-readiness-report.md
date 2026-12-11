@@ -813,11 +813,9 @@ under a real network partition.
    own right and needs counsel, not engineering: operator identity, governing law, the age
    threshold, retention *periods*, and whether erasure must delete hand history rather than detach
    it. The engineering follow-ups it depended on are done — the sweeps run, `.env.example` carries
-   every variable, and the audit harnesses refuse an age-gated route rather than passing it.
-6. **The age gate's browser test covers the gate switched on, in Chrome, over plain HTTP.**
-   `pnpm run test:age-gate`, in `verify`, proves its refusals and the declaration cookie in a
-   production build. It does not cover the shipped default, which leaves the gate off, `__Host-`
-   cookies over TLS, other browsers or `x-forwarded-proto`.
+   every variable.
+6. **Withdrawn, December 2026.** This was a limit of the age gate's browser test. The age check
+   was removed, and `test:age-gate` left `verify` with it; the number is kept so 7 and 8 keep theirs.
 7. **`slow-simulation` is sensitive to a busy host** — it fails under contention and passes
    isolated, which is a property of the drill rather than of the system.
 8. **The secret scanner's stated blind spots**: a credential split across two literals, a

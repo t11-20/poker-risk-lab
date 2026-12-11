@@ -25,14 +25,12 @@ A pnpm workspace of six libraries and two applications.
 | `@prl/api` | Fastify 5 REST + WebSocket server, PostgreSQL persistence | fastify, @fastify/*, postgres, ws |
 | `@prl/web` | Next.js 16 App Router client | next, react, react-dom |
 
-**19 web routes** (`find apps/web/src/app -name page.tsx`): `/`, `/learn`,
-`/learn/[lessonId]`, `/learn/glossary`, `/lab`, `/lab/[scenarioId]`, `/play`, `/legends`,
-`/legends/[profileId]`, `/legends/compare`, `/legends/hand-review`,
-`/legends/hand-review/demo`, `/review`, `/review/[handId]`, `/record`, `/age-check`,
-`/privacy`, `/terms`, `/responsible-use`. This said thirteen and listed thirteen; the six it
-was missing are the ones added since — the hand-review demo, the recorder, and the four
-age-gate and legal pages, which are exactly the routes a reader auditing the compliance
-surface would come here to find.
+**21 web routes** (`find apps/web/src/app -name page.tsx`): `/`, `/learn`,
+`/learn/[lessonId]`, `/learn/glossary`, `/lab`, `/lab/[scenarioId]`, `/lab/spots`,
+`/lab/spots/edit`, `/checks`, `/play`, `/legends`, `/legends/[profileId]`, `/legends/compare`,
+`/legends/hand-review`, `/legends/hand-review/demo`, `/review`, `/review/[handId]`, `/record`,
+`/privacy`, `/terms`, `/responsible-use`. Read the count off that command, not this list: the
+three legal pages are the routes a reader auditing the compliance surface comes here to find.
 
 **8 API route modules:** auth, calc, content, hands, legends, progress, rooms, plus the
 router index that mounts them under `/api/v1`.
