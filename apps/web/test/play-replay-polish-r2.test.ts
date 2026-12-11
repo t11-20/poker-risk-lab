@@ -14,6 +14,7 @@ import {
   atRuleBodies,
   declarationsOf,
   ruleValue as value,
+  withoutAtRules,
 } from '../../../packages/ui/test/support/css-math.ts';
 import { REVIEW_HAND_SHOWDOWN } from '../src/fixtures/review.ts';
 import { buildHandReplay } from '../src/lib/hand-replay.ts';
@@ -42,8 +43,13 @@ describe('the replay transport', () => {
   it('spans the stage’s full width in every layout, so no stage text is sliced at its edge (REGRESSION)', () => {
     // Capped at 60rem below 42em of height, the band ended at x=1000 of a 1240px stage at 1280x600.
     const column = '.prl-replay__transport-column';
-    assert.equal(declarationsOf(review, column).get('max-inline-size'), undefined);
-    assert.equal(declarationsOf(review, column).get('inline-size'), undefined);
+    for (const layout of [
+      withoutAtRules(review),
+      atRuleBodies(review, '@media (min-width: 48em) and (min-height: 42em)'),
+    ]) {
+      assert.equal(value(layout, column, 'max-inline-size'), undefined);
+      assert.equal(value(layout, column, 'inline-size'), undefined);
+    }
     assert.equal(value(review, column, 'position'), 'sticky');
   });
 
