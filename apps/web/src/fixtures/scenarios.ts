@@ -788,7 +788,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     teachingNotes: [
       'The pot is laying you 3.0 to 1, so you need 25.0% to break even on a call. That number depends only on the price — not on your cards.',
       'The rule of 2 and 4 gives 8% on your 4 cards of clean outs, understating the exact chance of hitting one of them by 1.1 points. Your equity here is 9.1%, which is a different question again: hitting is not the same as winning.',
-      'At an SPR of 2.7 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+      'At an SPR of 2.7 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
     ],
   },
   'preflop-set-mining-odds': {
@@ -1148,7 +1148,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     teachingNotes: [
       'Notice the split: 2 clean and 38 dirty — and notice that neither figure is a number of outs. You are in front already at 64.5%, so no card here rescues anything: these are the cards that keep you in front, and the 38 dirty ones leave the river a way to take it back.',
       'No rule-of-2-and-4 figure here, deliberately: at 64.5% you are already ahead, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
-      'At an SPR of 1.9 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+      'At an SPR of 1.9 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
     ],
   },
   'river-bluff-catch-range': {
@@ -1255,7 +1255,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     },
     teachingNotes: [
       'The pot is laying you 1.7 to 1, so you need 37.5% to break even on a call. That number depends only on the price — not on your cards.',
-      'At an SPR of 1.0 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+      'At an SPR of 1.0 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
     ],
   },
   'preflop-squeeze-fold-equity': {

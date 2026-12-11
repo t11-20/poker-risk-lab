@@ -810,7 +810,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         teachingNotes: [
           'The pot is laying you 3.0 to 1, so you need 25.0% to break even on a call. That number depends only on the price — not on your cards.',
           'The rule of 2 and 4 gives 24% on your 12 cards of clean outs, understating the exact chance of hitting one of them by 2.1 points. Your equity here is 32.1%, which is a different question again: hitting is not the same as winning.',
-          'At an SPR of 2.2 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+          'At an SPR of 2.2 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
           'A profitable call can still lose more often than it wins: you are under 50% here and the price is lower than that. Losing this hand would not make the call wrong.',
         ],
       },
@@ -980,7 +980,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         },
         teachingNotes: [
           'The pot is laying you 3.6 to 1, so you need 21.7% to break even on a call. That number depends only on the price — not on your cards.',
-          'At an SPR of 1.0 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+          'At an SPR of 1.0 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
         ],
       },
     },

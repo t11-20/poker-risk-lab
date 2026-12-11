@@ -48,7 +48,7 @@ import {
 } from './odds.ts';
 import { computeOuts, type OutsResult } from './outs.ts';
 import { exactRange, type ParsedRange } from './ranges.ts';
-import { sprPlaces } from './spr-band.ts';
+import { sprBandFor, sprPlaces } from './spr-band.ts';
 import { effectiveStack, type SizingOption, sizingOptionAt, stackToPotRatio } from './stacks.ts';
 import {
   type OfferedSize,
@@ -1960,9 +1960,14 @@ function buildTeachingNotes(
   }
   // Both notes describe betting still to come, which an all-in call leaves none of.
   const bettingToCome = stacks.effectiveStack > 0 && !heroCallIsAllIn;
-  if (bettingToCome && stacks.spr < 3) {
+  const sprBand = sprBandFor(stacks.spr);
+  if (bettingToCome && sprBand === 'very-low') {
     notes.push(
       `At an SPR of ${stacks.spr.toFixed(sprPlaces(stacks.spr, 1))} the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.`,
+    );
+  } else if (bettingToCome && sprBand === 'low') {
+    notes.push(
+      `At an SPR of ${stacks.spr.toFixed(sprPlaces(stacks.spr, 1))} the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.`,
     );
   } else if (bettingToCome && stacks.spr > 10) {
     notes.push(
