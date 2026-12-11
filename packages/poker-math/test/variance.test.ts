@@ -780,9 +780,13 @@ test('no calculator assumption names a code identifier', () => {
     ...riskOfRuin({ bankrollBb: 2_000, ...base }).assumptions,
     ...bankrollForRiskTolerance({ targetRiskOfRuin: 0.05, ...base }).assumptions,
     ...downswingOutlook({ hands: 10_000, ...base }).assumptions,
+    ...downswingOutlook({ hands: 10_000, ...base, thresholdsBb: [100, 500] }).assumptions,
   ];
   assert.ok(notes.length >= 25, `read only ${notes.length} assumptions`);
-  const named = notes.filter((note) => /\b[a-z]+[A-Z][A-Za-z]*\b/u.test(note));
+  // camelCase names ending in digits (`winRateBbPer100`), PascalCase types and SCREAMING_SNAKE constants.
+  const named = notes.filter((note) =>
+    /\b(?:[a-z]+[A-Z]\w*|[A-Z][a-z]+[A-Z]\w*|[A-Z]+_[A-Z0-9_]+)\b/u.test(note),
+  );
   assert.deepEqual(named, [], `assumptions that name a code identifier:\n${named.join('\n')}`);
 });
 

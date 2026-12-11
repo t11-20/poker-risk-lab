@@ -241,6 +241,11 @@ describe('the Legends fixture is a fixture, not a measurement', () => {
         `${card.id}: the fixture's style notes are stale`,
       );
       assert.deepEqual(card.learnFrom, profile.learnFrom, `${card.id}: the fixture's learnFrom is stale`);
+      assert.equal(
+        card.disclosure.tagline,
+        profile.naming.archetypeTagline,
+        `${card.id}: the fixture's tagline is stale`,
+      );
       assert.deepEqual(
         card.counterStrategy,
         profile.counterStrategy,
