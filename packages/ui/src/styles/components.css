@@ -1762,6 +1762,11 @@ p.prl-seat__status {
   max-width: 100%;
 }
 
+/* A lifted card can cover the card on the preceding line because translate leaves the line in place. */
+.prl-card-row__cards:has(> .prl-card--highlighted) {
+  row-gap: max(var(--prl-space-2), calc(var(--prl-space-3) + var(--prl-space-1)));
+}
+
 .prl-card-row__empty {
   color: var(--prl-text-muted);
   font-size: var(--prl-type-body-sm);

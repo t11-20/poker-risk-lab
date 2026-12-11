@@ -66,6 +66,20 @@ describe('the hand-end centre', () => {
   });
 });
 
+it('leaves clearance for a lifted card on a wrapped card row', () => {
+  const lift = value(css, '.prl-card--highlighted', 'translate');
+  const liftToken = /^0 calc\((var\(--prl-space-\d+\)) \* -1\)$/u.exec(lift ?? '')?.[1];
+  assert.ok(liftToken);
+
+  const row = '.prl-card-row__cards';
+  const gap = value(css, row, 'gap');
+  assert.equal(gap, 'var(--prl-space-2)');
+  assert.equal(
+    value(css, `${row}:has(> .prl-card--highlighted)`, 'row-gap'),
+    `max(${gap}, calc(${liftToken} + var(--prl-space-1)))`,
+  );
+});
+
 describe('the bet-size slider', () => {
   it('gives the slider and the number field a line of their own, so the slider takes the free width', () => {
     // On a shared line with the min/max text the slider was 151px in a 615px sizer at 1440.
