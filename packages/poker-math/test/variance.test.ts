@@ -7,7 +7,18 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDeterministicRandomForTests, type RandomSource } from '@prl/poker-engine';
+import { createDeterministicRandomForTests, parseCards, type RandomSource } from '@prl/poker-engine';
+import {
+  breakEvenBluffFrequency,
+  evOfBet,
+  evOfCall,
+  evOfCheck,
+  evOfFold,
+  evOfRaise,
+  evOfSemiBluff,
+  requiredFoldEquity,
+} from '../src/ev.ts';
+import { pushFoldChipEv } from '../src/icm.ts';
 import {
   bankrollForRiskTolerance,
   downswingOutlook,
@@ -413,7 +424,11 @@ test('riskOfRuin matches the closed form at a point chosen to be exact', () => {
   assertClose(oneOverE.probability, 1 / Math.E, 1e-12, 'exponent of -1 gives 1/e');
 
   assert.equal(result.bankrollBb, bankrollBb, 'inputs are echoed for display');
-  assert.match(result.formula, /exp\(-2 × bankroll × winRate \/ sd²\)/, 'the formula is stated, not implied');
+  assert.match(
+    result.formula,
+    /exp\(-2 × bankroll × win rate \/ sd²\)/,
+    'the formula is stated, not implied',
+  );
   assert.match(result.formula, /never depends on the block length/, 'the unit cancellation is derived');
 });
 
@@ -770,24 +785,77 @@ test('every figure ships with an explanation and its assumptions', () => {
   }
 });
 
-test('no calculator assumption names a code identifier', () => {
+test('no calculator text names a code identifier', () => {
   // These sentences are shown to learners, who have no API to look a function name up in.
   const base = { winRateBbPer100: 3, standardDeviationBbPer100: 90 };
+  const projection = projectResults({ hands: 10_000, ...base });
+  const intervalInput = { hands: 10_000, standardDeviationBbPer100: base.standardDeviationBbPer100 };
+  const interval = observedWinRateInterval({ ...intervalInput, observedBbPer100: 3 });
+  const zeroInterval = observedWinRateInterval({ ...intervalInput, observedBbPer100: 0 });
+  const precision = handsNeededForPrecision({
+    standardDeviationBbPer100: base.standardDeviationBbPer100,
+    desiredHalfWidthBbPer100: 1,
+  });
+  const ruin = riskOfRuin({ bankrollBb: 2_000, ...base });
+  const zeroRuin = riskOfRuin({ bankrollBb: 2_000, ...base, winRateBbPer100: 0 });
+  const sizing = bankrollForRiskTolerance({ targetRiskOfRuin: 0.05, ...base });
+  const outlook = downswingOutlook({ hands: 10_000, ...base });
   const notes = [
-    ...projectResults({ hands: 10_000, ...base }).assumptions,
-    ...observedWinRateInterval({ hands: 10_000, observedBbPer100: 3, standardDeviationBbPer100: 90 })
-      .assumptions,
-    ...riskOfRuin({ bankrollBb: 2_000, ...base }).assumptions,
-    ...bankrollForRiskTolerance({ targetRiskOfRuin: 0.05, ...base }).assumptions,
-    ...downswingOutlook({ hands: 10_000, ...base }).assumptions,
+    ...projection.assumptions,
+    ...interval.assumptions,
+    ...ruin.assumptions,
+    ...sizing.assumptions,
+    ...outlook.assumptions,
     ...downswingOutlook({ hands: 10_000, ...base, thresholdsBb: [100, 500] }).assumptions,
   ];
   assert.ok(notes.length >= 25, `read only ${notes.length} assumptions`);
+
+  const bet = { pot: 100, betSize: 50, foldProbability: 0.3, equityWhenCalled: 0.2 };
+  const ev = [
+    evOfFold(),
+    evOfCall({ pot: 100, toCall: 50, equity: 0.4 }),
+    evOfCheck({ pot: 100, equity: 0.4 }),
+    evOfBet(bet),
+    evOfRaise({ ...bet, toCall: 50, raiseBy: 100 }),
+    evOfSemiBluff(bet),
+  ];
+  const foldEquity = [requiredFoldEquity(bet), requiredFoldEquity({ ...bet, equityWhenCalled: 0.4 })];
+  const pushFold = pushFoldChipEv({
+    heroCards: parseCards('As Kh'),
+    stackBb: 10,
+    smallBlindBb: 0.5,
+    bigBlindBb: 1,
+    callerRangeNotation: 'TT+, AQs+, AKo',
+    samples: 1_000,
+  });
+  const readSets = [
+    ['variance assumptions', notes],
+    [
+      'variance explanations',
+      [projection, interval, zeroInterval, precision, ruin, zeroRuin, sizing, outlook].map(
+        (result) => result.explanation,
+      ),
+    ],
+    ['risk of ruin formulas', [ruin.formula, zeroRuin.formula]],
+    ['EV derivations', ev.map((result) => result.derivation)],
+    [
+      'EV explanations',
+      [
+        ...foldEquity.map((result) => result.explanation),
+        breakEvenBluffFrequency(bet.pot, bet.betSize).explanation,
+      ],
+    ],
+    ['EV assumptions', [...ev, ...foldEquity].flatMap((result) => result.assumptions)],
+    ['push/fold assumptions', pushFold.assumptions],
+  ] as const;
+
   // camelCase names ending in digits (`winRateBbPer100`), PascalCase types and SCREAMING_SNAKE constants.
-  const named = notes.filter((note) =>
-    /\b(?:[a-z]+[A-Z]\w*|[A-Z][a-z]+[A-Z]\w*|[A-Z]+_[A-Z0-9_]+)\b/u.test(note),
-  );
-  assert.deepEqual(named, [], `assumptions that name a code identifier:\n${named.join('\n')}`);
+  const identifier = /\b(?:[a-z]+[A-Z]\w*|[A-Z][a-z]+[A-Z]\w*|[A-Z]+_[A-Z0-9_]+)\b/u;
+  const named = readSets.flatMap(([label, strings]) => {
+    assert.ok(strings.length > 0 && strings.every((line) => line.trim().length > 0), `empty ${label}`);
+    return strings.filter((line) => identifier.test(line)).map((line) => `${label}: ${line}`);
+  });
+  assert.deepEqual(named, [], `calculator text that names a code identifier:\n${named.join('\n')}`);
 });
 
 /**

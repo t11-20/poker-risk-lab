@@ -586,7 +586,10 @@ test('push/fold assumptions say it is chip EV only and name the opponent model',
   const joined = result.assumptions.join(' ').toLowerCase();
   assert.ok(result.assumptions.length >= 6);
   assert.ok(joined.includes('chip ev only'), 'must say the prize ladder is not in the figure');
-  assert.ok(joined.includes('icmvschipev'), 'must point at the ICM-aware function');
+  assert.ok(
+    joined.includes('a payout structure often reverses the answer.'),
+    'must say how payouts can change the reading',
+  );
   assert.ok(joined.includes('heads-up'), 'must state the heads-up framing');
   assert.ok(
     joined.includes('at least as many chips as you'),

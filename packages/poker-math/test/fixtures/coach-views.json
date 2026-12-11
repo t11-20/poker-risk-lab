@@ -691,7 +691,7 @@
           "to": 15,
           "cost": 15,
           "ev": 13.81745381745382,
-          "derivation": "EV(call) = equity x (pot + toCall) - toCall = 0.5763 x (35 + 15) - 15 = 13.82 chips.",
+          "derivation": "EV(call) = equity x (pot + call) - call = 0.5763 x (35 + 15) - 15 = 13.82 chips.",
           "potShareIfCalled": 0.5763490763490764
         },
         {
@@ -1056,7 +1056,7 @@
           "to": 60,
           "cost": 50,
           "ev": -6.817916666666676,
-          "derivation": "EV(call) = equity x (pot + toCall) - toCall = 0.2334 x (135 + 50) - 50 = -6.82 chips.",
+          "derivation": "EV(call) = equity x (pot + call) - call = 0.2334 x (135 + 50) - 50 = -6.82 chips.",
           "potShareIfCalled": 0.23341666666666663,
           "allIn": true
         }
@@ -1413,7 +1413,7 @@
           "to": 40,
           "cost": 40,
           "ev": -34.42970822281167,
-          "derivation": "EV(call) = equity x (pot + toCall) - toCall = 0.0557 x (60 + 40) - 40 = -34.43 chips.",
+          "derivation": "EV(call) = equity x (pot + call) - call = 0.0557 x (60 + 40) - 40 = -34.43 chips.",
           "potShareIfCalled": 0.05570291777188329
         },
         {

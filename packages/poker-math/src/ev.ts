@@ -149,7 +149,9 @@ export function evOfCall(input: { pot: number; toCall: number; equity: number })
   return {
     ev,
     terms,
-    derivation: `EV(call) = equity x (pot + toCall) - toCall = ${frac(equity)} x (${chips(pot)} + ${chips(toCall)}) - ${chips(toCall)} = ${chips(ev)} chips.`,
+    derivation:
+      'EV(call) = equity x (pot + call) - call = ' +
+      `${frac(equity)} x (${chips(pot)} + ${chips(toCall)}) - ${chips(toCall)} = ${chips(ev)} chips.`,
     assumptions: [
       ZERO_POINT_NOTE,
       `"Pot" is the ${chips(pot)} in the middle before your call, including the bet you are calling.`,

@@ -407,7 +407,7 @@ export function handsNeededForPrecision(input: {
   const explanation = [
     `Measuring a win rate to ±${halfWidth.toFixed(1)} bb/100 at`,
     `${(confidence * 100).toFixed(0)}% confidence, with a standard deviation of ${rate(deviation)},`,
-    `needs ${hands(handCount)}: N = 100 × (z × sd / halfWidth)² = 100 × (${z.toFixed(6)} ×`,
+    `needs ${hands(handCount)}: N = 100 × (z × sd / half width)² = 100 × (${z.toFixed(6)} ×`,
     `${deviation.toFixed(1)} / ${halfWidth.toFixed(1)})², rounded up.`,
     'The square is the part worth remembering: halving the half-width multiplies the hands by four,',
     'and a standard deviation 10% higher costs 21% more hands.',
@@ -488,7 +488,7 @@ export function riskOfRuin(input: {
           'edge, so no bankroll size appears in the answer.',
         ].join(' ')
       : [
-          'P(ruin) = exp(-2 × bankroll × winRate / sd²) =',
+          'P(ruin) = exp(-2 × bankroll × win rate / sd²) =',
           `exp(-2 × ${bankrollBb.toFixed(0)} × ${winRate.toFixed(1)} / ${deviation.toFixed(1)}²) =`,
           `exp(${exponent.toFixed(4)}) = ${percent(probability)}.`,
           'Derivation: treat one block of 100 hands as one time step, so the drift per step is the win',
@@ -496,8 +496,9 @@ export function riskOfRuin(input: {
           `(${(deviation * deviation).toFixed(0)} bb² per 100 hands).`,
           'For Brownian motion with drift µ and variance rate σ², started a distance B above an',
           'absorbing barrier, the probability of ever touching the barrier is exp(-2µB/σ²).',
-          'Substituting µ = winRate and σ² = sd² gives the formula above.',
-          'The units cancel: winRate is bb per 100 hands and sd² is bb² per 100 hands, so winRate/sd²',
+          'Substituting µ = win rate, B = bankroll and σ² = sd² (sd is the standard deviation) gives ' +
+            'the formula above.',
+          'The units cancel: the win rate is bb per 100 hands and sd² is bb² per 100 hands, so win rate / sd²',
           'is per bb, and multiplying by a bankroll in bb leaves a dimensionless number. Choose a',
           'different block length and both drift and variance scale by the same factor, so the answer',
           'never depends on the block length — only on the ratio of edge to variance per big blind of',
@@ -570,7 +571,7 @@ export function bankrollForRiskTolerance(input: {
   const explanation = [
     `Holding the risk of ruin at ${percent(target)} with a win rate of ${rate(winRate)} and a standard`,
     `deviation of ${rate(deviation)} takes ${bb(bankrollBb)} behind you:`,
-    `bankroll = sd² × ln(1 / target) / (2 × winRate) = ${(deviation * deviation).toFixed(0)} ×`,
+    `bankroll = sd² × ln(1 / target) / (2 × win rate) = ${(deviation * deviation).toFixed(0)} ×`,
     `${Math.log(1 / target).toFixed(4)} / ${(2 * winRate).toFixed(1)}.`,
     'The shape matters more than the number. The requirement grows with the SQUARE of the standard',
     'deviation, so a game 10% noisier needs 21% more bankroll, while it grows only with the LOGARITHM',

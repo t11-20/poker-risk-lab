@@ -106,7 +106,7 @@ const NINE_OUT_DRAW: CoachReport = {
       to: 50,
       cost: 50,
       ev: 9.235,
-      derivation: 'EV(call) = equity x (pot + toCall) - toCall.',
+      derivation: 'EV(call) = equity x (pot + call) - call.',
       potShareIfCalled: 0.3949,
     },
     {
@@ -267,7 +267,7 @@ const EVERY_FIGURE_IMPOSSIBLE: CoachReport = {
       to: 50,
       cost: 50,
       ev: 9.235,
-      derivation: 'EV(call) = equity x (pot + toCall) - toCall.',
+      derivation: 'EV(call) = equity x (pot + call) - call.',
       foldEquityAssumed: 3,
       potShareIfCalled: 9,
     },
