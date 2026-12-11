@@ -66,18 +66,46 @@ describe('the hand-end centre', () => {
   });
 });
 
-it('leaves clearance for a lifted card on a wrapped card row', () => {
-  const lift = value(css, '.prl-card--highlighted', 'translate');
-  const liftToken = /^0 calc\((var\(--prl-space-\d+\)) \* -1\)$/u.exec(lift ?? '')?.[1];
-  assert.ok(liftToken);
+describe('a wrapped card row', () => {
+  it('clears a lifted card from the line above, which it covered by 4px at 360 with 200% text', () => {
+    const lift = value(css, '.prl-card--highlighted', 'translate');
+    const liftToken = /^0 calc\((var\(--prl-space-\d+\)) \* -1\)$/u.exec(lift ?? '')?.[1];
+    assert.ok(liftToken, `unexpected lift ${lift}`);
+    assert.equal(
+      value(css, '.prl-card-row__cards:has(> .prl-card--highlighted)', 'row-gap'),
+      `calc(${liftToken} + var(--prl-space-1))`,
+    );
+  });
 
-  const row = '.prl-card-row__cards';
-  const gap = value(css, row, 'gap');
-  assert.equal(gap, 'var(--prl-space-2)');
-  assert.equal(
-    value(css, `${row}:has(> .prl-card--highlighted)`, 'row-gap'),
-    `max(${gap}, calc(${liftToken} + var(--prl-space-1)))`,
-  );
+  it('has no other rule, in any block, that moves the lift or the gap of a row that can wrap', () => {
+    // Board and seat rows never wrap, so their own gaps cannot put a lifted card into the line above.
+    const nowrap = ['.prl-table__board .prl-card-row__cards', '.prl-seat__cards .prl-card-row__cards'];
+    for (const context of nowrap) assert.equal(value(css, context, 'flex-wrap'), 'nowrap', context);
+    const allowed = new Map([
+      ['.prl-card--highlighted', 'translate: 0 calc(var(--prl-space-3) * -1)'],
+      ['.prl-card-row__cards', 'gap: var(--prl-space-2)'],
+      [
+        '.prl-card-row__cards:has(> .prl-card--highlighted)',
+        'row-gap: calc(var(--prl-space-3) + var(--prl-space-1))',
+      ],
+    ]);
+    const found: string[] = [];
+    for (const [, list = '', body = ''] of css.matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
+      const selector = list.replace(/\s+/gu, ' ').trim();
+      const lifts = /\.prl-card--highlighted(?![\w-])/u.test(selector);
+      const row = /\.prl-card-row__cards(?![\w-])/u.test(selector);
+      if (!lifts && !row) continue;
+      if (row && nowrap.some((context) => selector.endsWith(context))) continue;
+      for (const [, property = '', declared = ''] of body.matchAll(/(?:^|;)\s*([a-z-]+)\s*:\s*([^;]+)/gu)) {
+        if (!['translate', 'gap', 'row-gap'].includes(property)) continue;
+        found.push(`${selector} { ${property}: ${declared.trim()} }`);
+      }
+    }
+    assert.deepEqual(
+      found,
+      [...allowed].map(([selector, declaration]) => `${selector} { ${declaration} }`),
+    );
+  });
 });
 
 describe('the bet-size slider', () => {
