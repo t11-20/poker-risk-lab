@@ -42,6 +42,15 @@ export const JOURNEYS = [
     title: 'Poker table and Coach',
     routes: [
       { path: '/play?state=undealt' },
+      {
+        path: '/play?state=enrolment-refused',
+        expect: {
+          what: 'an unenrolled learner refused a seat',
+          test: `document.querySelector('.prl-play__enrolment-refusal')?.textContent
+            .includes('A seat at a table is part of a course') === true`,
+        },
+        liveRegions: [{ politeness: 'assertive', atLeast: 1 }],
+      },
       { path: '/play?state=undealt-reader' },
       { path: '/play?state=seated-out', cards: true },
       { path: '/play?state=decision', cards: true, interact: true },
@@ -90,6 +99,11 @@ const ERROR_BOUNDARY_HEADINGS = [
 const JOURNEY_KEYS_FOR_HELP = JOURNEYS.map((journey) => journey.key).join(', ');
 
 const EXPECTED_LIVE_REGIONS = [{ politeness: 'polite', atLeast: 1 }];
+
+/** Every page keeps its polite region; a route may also require others, such as an alert it renders on load. */
+export function expectedLiveRegionsFor(route) {
+  return [...EXPECTED_LIVE_REGIONS, ...(route.liveRegions ?? [])];
+}
 
 /**
  * A second web app whose `PRL_API_ORIGIN` points at nothing, for 8.2 (the web server's own fetch
@@ -1048,7 +1062,7 @@ async function auditRoute(page, journey, route, origins) {
     }
   }
 
-  const regions = checkLiveRegions(nodes, EXPECTED_LIVE_REGIONS);
+  const regions = checkLiveRegions(nodes, expectedLiveRegionsFor(route));
   if (regions.findings.length === 0) {
     ok(
       `${label}: live regions`,

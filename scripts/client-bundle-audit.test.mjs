@@ -5,15 +5,19 @@
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import {
   ALLOWED_ROUTES,
   audit,
   CRYPTO_POLYFILL_MARKERS,
   collectWorkers,
+  DEFAULT_FIRST_LOAD_GZIP_KIB,
+  FIRST_LOAD_GZIP_KIB,
   NO_ODDS_ROUTES,
   POKER_MATH_MARKERS,
   POKER_MATH_WITNESS,
@@ -26,19 +30,32 @@ import {
 const POLYFILL = `!function(){${CRYPTO_POLYFILL_MARKERS.map((m) => JSON.stringify(m)).join(';')}}();`;
 const POKER_MATH = `!function(){${POKER_MATH_MARKERS.map((m) => JSON.stringify(m)).join(';')}}();`;
 const ROOT = ['static/chunks/runtime.js'];
+const LAYOUT = 'static/chunks/layout.js';
 const ROUTES = [
   '/',
-  '/privacy',
-  '/responsible-use',
-  '/terms',
+  '/_global-error',
+  '/_not-found',
+  '/age-check',
+  '/checks',
   '/lab',
+  '/lab/[scenarioId]',
+  '/lab/spots',
   '/lab/spots/edit',
   '/learn',
   '/learn/[lessonId]',
+  '/learn/glossary',
+  '/legends',
+  '/legends/[profileId]',
+  '/legends/compare',
+  '/legends/hand-review',
+  '/legends/hand-review/demo',
   '/play',
-  '/review',
+  '/privacy',
   '/record',
+  '/responsible-use',
+  '/review',
   '/review/[handId]',
+  '/terms',
 ];
 
 /**
@@ -51,16 +68,37 @@ function cleanBuild() {
       'static/chunks/runtime.js',
       'e.v(e.r(1).f("static/chunks/turbopack-worker-a.js",["static/chunks/w.js"]))',
     ],
-    ['static/chunks/layout.js', 'layout'],
+    [LAYOUT, 'layout'],
     ['static/chunks/w.js', 'worker code'],
     ['static/chunks/turbopack-worker-a.js', 'worker entry'],
     ['static/chunks/proof.js', POLYFILL],
     ['static/chunks/coach.js', POKER_MATH],
   ]);
-  const routes = new Map(ROUTES.map((route) => [route, [...ROOT, 'static/chunks/layout.js']]));
+  const routes = new Map(ROUTES.map((route) => [route, [...ROOT, LAYOUT]]));
   routes.get('/review/[handId]').push('static/chunks/proof.js');
   routes.get(POKER_MATH_WITNESS.route).push('static/chunks/coach.js');
   return { expectedRoutes: [...ROUTES], routes, chunks, workers: collectWorkers(chunks) };
+}
+
+const gzipSize = (text) => gzipSync(text, { level: 6 }).length;
+const routeGzipSize = ({ routes, chunks }, route) =>
+  routes.get(route).reduce((sum, file) => sum + gzipSize(chunks.get(file)), 0);
+const payload = (key, bytes) => createHash('shake256', { outputLength: bytes }).update(key).digest('base64');
+
+// Leave room for a tiny separate chunk whose fixed gzip overhead lets the fixture hit the exact byte.
+function chunkBelowBoundary(route, budget) {
+  const data = payload(route, budget);
+  let low = 1;
+  let high = data.length;
+  while (low <= high) {
+    const length = Math.floor((low + high) / 2);
+    const text = data.slice(0, length);
+    const remaining = budget - gzipSize(text);
+    if (remaining < 28) high = length - 1;
+    else if (remaining > 60) low = length + 1;
+    else return { text, remaining };
+  }
+  assert.fail(`could not size the boundary fixture for ${route}`);
 }
 
 describe('client bundle audit', () => {
@@ -71,6 +109,124 @@ describe('client bundle audit', () => {
       sizes.filter((row) => row.polyfill).map((row) => row.route),
       [...ALLOWED_ROUTES.keys()],
     );
+  });
+
+  it('NEGATIVE CONTROL — sums chunks that individually fit but together exceed a ceiling', () => {
+    const build = cleanBuild();
+    const ceiling = 249 * 1024;
+    const files = build.routes.get('/play');
+    for (const name of ['table', 'seats', 'controls']) {
+      const file = `static/chunks/${name}.js`;
+      build.chunks.set(file, payload(name, 90 * 1024));
+      files.push(file);
+    }
+    assert.ok(files.every((file) => gzipSize(build.chunks.get(file)) < ceiling));
+    const size = routeGzipSize(build, '/play');
+    assert.ok(size > ceiling);
+    assert.deepEqual(audit(build).problems, [
+      `/play first-load JS gzip is ${size} bytes, ceiling ${ceiling} bytes (${size - ceiling} bytes over)`,
+    ]);
+  });
+
+  it('NEGATIVE CONTROL — names every route pushed over by growth in the shared layout', () => {
+    const build = cleanBuild();
+    const ceilingOf = (route) => (FIRST_LOAD_GZIP_KIB.get(route) ?? DEFAULT_FIRST_LOAD_GZIP_KIB) * 1024;
+    // Aim the shared total midway between the two lowest ceilings the plain routes carry, sized by this zlib.
+    const plain = ROUTES.filter((route) => routeGzipSize(build, route) === routeGzipSize(build, '/terms'));
+    const levels = [...new Set(plain.map(ceilingOf))].sort((a, b) => a - b);
+    const [lower, upper] = levels.filter((ceiling) => ceiling >= ceilingOf('/terms'));
+    assert.ok(lower !== undefined && upper !== undefined, `need two ceiling levels, got ${levels}`);
+    const target = Math.floor((lower + upper) / 2);
+    const base = routeGzipSize(build, '/terms') - gzipSize(build.chunks.get(LAYOUT));
+    const data = payload('layout', target);
+    let low = 1;
+    let high = data.length;
+    let layout = '';
+    while (low <= high) {
+      const length = Math.floor((low + high) / 2);
+      layout = `/* ${data.slice(0, length)} */`;
+      const total = base + gzipSize(layout);
+      if (total < target - 256) low = length + 1;
+      else if (total > target + 256) high = length - 1;
+      else break;
+    }
+    build.chunks.set(LAYOUT, layout);
+    const size = routeGzipSize(build, '/terms');
+    assert.ok(size > lower && size < upper, `shared total ${size} is not between ${lower} and ${upper}`);
+
+    const over = ROUTES.filter((route) => routeGzipSize(build, route) > ceilingOf(route));
+    assert.ok(over.includes('/terms') && !over.includes('/play'), `unexpected routes over: ${over}`);
+    assert.ok(over.length >= 2, 'shared growth must push more than one route over');
+    const expected = over
+      .toSorted((a, b) => a.localeCompare(b))
+      .map((route) => {
+        const total = routeGzipSize(build, route);
+        const ceiling = ceilingOf(route);
+        return `${route} first-load JS gzip is ${total} bytes, ceiling ${ceiling} bytes (${total - ceiling} bytes over)`;
+      });
+    assert.deepEqual(audit(build).problems, expected);
+  });
+
+  it('measures at gzip level 6, the level the ceiling table was measured at', () => {
+    const build = cleanBuild();
+    const file = 'static/chunks/source.js';
+    const text = readFileSync(join(REPO_ROOT, 'scripts', 'client-bundle-audit.mjs'), 'utf8').repeat(20);
+    assert.notEqual(gzipSync(text, { level: 6 }).length, gzipSync(text, { level: 9 }).length);
+    build.chunks.set(file, text);
+    build.routes.get('/play').push(file);
+    const row = audit(build).sizes.find(({ route }) => route === '/play');
+    assert.equal(row?.gzip, routeGzipSize(build, '/play'));
+  });
+
+  it('NEGATIVE CONTROL — allows compressible first-load JS whose raw size exceeds the gzip ceiling', () => {
+    const build = cleanBuild();
+    const file = 'static/chunks/compressible.js';
+    const text = 'x'.repeat(300 * 1024);
+    build.chunks.set(file, text);
+    build.routes.get('/play').push(file);
+    assert.ok(Buffer.byteLength(text) > 249 * 1024 && routeGzipSize(build, '/play') < 249 * 1024);
+    assert.deepEqual(audit(build).problems, []);
+  });
+
+  for (const [route, kib] of [
+    ['/play', 249],
+    ['/new-lesson', 160],
+  ]) {
+    it(`NEGATIVE CONTROL — ${route} passes at its gzip ceiling and fails one byte over`, () => {
+      const build = cleanBuild();
+      if (!build.routes.has(route)) {
+        build.expectedRoutes.push(route);
+        build.routes.set(route, [...ROOT, LAYOUT]);
+      }
+      const ceiling = kib * 1024;
+      const { text, remaining } = chunkBelowBoundary(route, ceiling - routeGzipSize(build, route));
+      const body = 'static/chunks/boundary.js';
+      const pad = 'static/chunks/pad.js';
+      const padLength = remaining - gzipSize('') + 1;
+      const padding = Array.from({ length: padLength }, (_, i) => String.fromCharCode(33 + i)).join('');
+      build.routes.get(route).push(body, pad);
+      build.chunks.set(body, text);
+      build.chunks.set(pad, padding.slice(0, -1));
+      assert.equal(routeGzipSize(build, route), ceiling);
+      const atCeiling = audit(build);
+      assert.equal(atCeiling.sizes.find((row) => row.route === route).ceiling, ceiling);
+      assert.deepEqual(atCeiling.problems, []);
+
+      build.chunks.set(pad, padding);
+      assert.equal(routeGzipSize(build, route), ceiling + 1);
+      assert.deepEqual(audit(build).problems, [
+        `${route} first-load JS gzip is ${ceiling + 1} bytes, ceiling ${ceiling} bytes (1 bytes over)`,
+      ]);
+    });
+  }
+
+  it('NEGATIVE CONTROL — rejects a ceiling for a route absent from the build', () => {
+    const build = cleanBuild();
+    build.routes.delete('/legends/compare');
+    build.expectedRoutes = build.expectedRoutes.filter((route) => route !== '/legends/compare');
+    assert.deepEqual(audit(build).problems, [
+      '/legends/compare has a first-load JS ceiling but is not in the route manifest',
+    ]);
   });
 
   it('NEGATIVE CONTROL — names every route that ships the polyfill through a shared chunk', () => {
@@ -166,8 +322,8 @@ describe('client bundle audit', () => {
       `/terms does no odds maths (${NO_ODDS_ROUTES.get('/terms')}) but the build has no such route`,
     ]);
     const extra = cleanBuild();
-    extra.expectedRoutes = extra.expectedRoutes.filter((route) => route !== '/terms');
-    assert.deepEqual(audit(extra).problems, ['/terms was read but is not in the route manifest']);
+    extra.routes.set('/unexpected', extra.routes.get('/terms'));
+    assert.deepEqual(audit(extra).problems, ['/unexpected was read but is not in the route manifest']);
   });
 
   it('NEGATIVE CONTROL — catches a lazily loaded chunk that no route lists', () => {
@@ -244,6 +400,7 @@ describe('client bundle audit', () => {
     gone.expectedRoutes = gone.expectedRoutes.filter((route) => route !== POKER_MATH_WITNESS.route);
     assert.deepEqual(audit(gone).problems, [
       `${POKER_MATH_WITNESS.route} must carry poker-math but the build has no such route`,
+      `${POKER_MATH_WITNESS.route} has a first-load JS ceiling but is not in the route manifest`,
     ]);
   });
 

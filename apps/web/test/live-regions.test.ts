@@ -611,9 +611,17 @@ describe('a refusal interrupts, and everything else is polite', () => {
     );
     assert.match(
       live,
-      /\{table\.notice !== null && table\.noticeCode === 'enrolment_required' \? \(\s*<div role="alert">/u,
+      new RegExp(
+        String.raw`\{table\.notice !== null && table\.noticeCode === 'enrolment_required' \? \(\s*` +
+          String.raw`<EnrolmentRefusal message=\{table\.notice\}`,
+        'u',
+      ),
       'the enrolment refusal is permanent until an operator acts, so it is the one the reader most ' +
         'needs announced rather than merely drawn',
+    );
+    assert.match(
+      read('app', 'play', 'EnrolmentRefusal.tsx'),
+      /<div role="alert" className="prl-play__enrolment-refusal">/u,
     );
     assert.match(
       live,
