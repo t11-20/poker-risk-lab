@@ -1,8 +1,9 @@
 /**
  * SPR bands, edges 1, 3, 6, 13: lower-inclusive and upper-exclusive, with the top band strictly above
- * 13. A leaf with no imports, because `@prl/ui` formats the band in the layout every route loads, and
- * anything this module imported would load there too.
+ * 13. The shared layout formats SPR, so this module depends only on pure number formatting.
  */
+
+import { placesInside } from './format.ts';
 
 export type SprBand = 'very-low' | 'low' | 'medium' | 'high' | 'very-high';
 
@@ -13,4 +14,14 @@ export function sprBandFor(spr: number): SprBand {
   if (spr < 6) return 'medium';
   if (spr <= 13) return 'high';
   return 'very-high';
+}
+
+// Precise figures near a band edge must agree across the tile, note and working.
+export function sprPlaces(
+  spr: number,
+  decimals: number,
+  round?: (value: number, places: number) => number,
+): number {
+  const band = sprBandFor(spr);
+  return placesInside(spr, decimals, (shown) => sprBandFor(shown) === band, round);
 }

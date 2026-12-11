@@ -10,9 +10,9 @@
  * A pot-sized bet lays the caller exactly 1/3 with an MDF of exactly 1/2 (asserted in the tests).
  */
 
-import { chips, percent, ratio } from './format.ts';
+import { chips, percent, placesInside, ratio, ratioAt } from './format.ts';
 import { type DefenceFrequency, defenceFrequency, priceLaidByBet } from './odds.ts';
-import { type SprBand, sprBandFor } from './spr-band.ts';
+import { type SprBand, sprBandFor, sprPlaces } from './spr-band.ts';
 
 export class StackError extends Error {
   override readonly name = 'StackError';
@@ -103,13 +103,14 @@ export function stackToPotRatio(effectiveStackSize: number, pot: number): SprRes
 
   const spr = effectiveStackSize / pot;
   const band = sprBandFor(spr);
+  const shown = ratioAt(spr, sprPlaces(spr, 2));
 
   return {
     effectiveStack: effectiveStackSize,
     pot,
     spr,
     band,
-    explanation: `SPR = effective stack / pot = ${chips(effectiveStackSize)} / ${chips(pot)} = ${ratio(spr)}. There are ${ratio(spr)} pots behind, which is the "${band}" band.`,
+    explanation: `SPR = effective stack / pot = ${chips(effectiveStackSize)} / ${chips(pot)} = ${shown}. There are ${shown} pots behind, which is the "${band}" band.`,
     implication: `${BAND_IMPLICATIONS[band]}${SPR_CAVEAT}`,
   };
 }
@@ -247,6 +248,10 @@ export function commitmentThreshold(input: { effectiveStack: number; pot: number
   const behind = stack - pot;
   const potAfter = 3 * pot;
   const sprAfter = behind / potAfter;
+  const shownAfter = ratioAt(
+    sprAfter,
+    placesInside(sprAfter, 2, (shown) => shown <= 1 === sprAfter <= 1),
+  );
   const landmark =
     sprAfter <= 1
       ? ' That is 1 or below, so one more pot-sized bet puts the rest in: the stacks are two called bets from being all-in.'
@@ -254,7 +259,7 @@ export function commitmentThreshold(input: { effectiveStack: number; pot: number
 
   return {
     sprAfterPotSizedBet: sprAfter,
-    note: `Bet the pot (${chips(pot)}) and get called: the pot becomes ${chips(potAfter)} and you have ${chips(behind)} behind, an SPR of ${ratio(sprAfter)}.${landmark}`,
+    note: `Bet the pot (${chips(pot)}) and get called: the pot becomes ${chips(potAfter)} and you have ${chips(behind)} behind, an SPR of ${shownAfter}.${landmark}`,
     assumptions,
   };
 }

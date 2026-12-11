@@ -161,7 +161,7 @@ export {
   RangeParseError,
 } from './ranges.ts';
 export { type FoldEquityRepricing, type RepricedRow, repriceAtFoldEquity } from './reprice.ts';
-export { type SprBand, sprBandFor } from './spr-band.ts';
+export { type SprBand, sprBandFor, sprPlaces } from './spr-band.ts';
 export {
   commitmentThreshold,
   effectiveStack,

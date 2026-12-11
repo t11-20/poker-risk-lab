@@ -32,6 +32,7 @@ import {
   projectResults,
   riskOfRuin,
   ruleOf24,
+  sprPlaces,
   stackToPotRatio,
 } from '@prl/poker-math';
 import { cardNotationText } from './cards.ts';
@@ -63,6 +64,8 @@ export interface Figure {
   readonly unit: QuizUnit;
   /** Empty for a bare number, where the grading unit's word would be false. */
   readonly words?: string;
+  /** Places to print, where the unit's would read in another band than the label names. */
+  readonly decimals?: number;
   /** A parameter the content stated rather than a result. The caption already says it. */
   readonly input?: true;
 }
@@ -83,6 +86,8 @@ export interface Expected {
   readonly unit: QuizUnit;
   readonly tolerance: number;
   readonly working: string;
+  /** The figure's own places, so a verdict quotes it as the lesson card printed it. */
+  readonly decimals?: number;
 }
 
 /** A fraction in 0..1 as percentage POINTS, which is how a learner answers. */
@@ -218,6 +223,7 @@ function compute(calculation: LiveCalculation): Calculation {
           spr: {
             label: `Stack-to-pot ratio (${spr.band.replace('-', ' ')})`,
             value: spr.spr,
+            decimals: sprPlaces(spr.spr, UNIT_DECIMALS.ratio, printedAs),
             unit: 'ratio',
             words: '',
           },
@@ -386,14 +392,28 @@ export function expectedAnswer(question: NumericQuestion): Expected {
     unit: question.unit,
     tolerance: question.tolerance,
     working: `${computed.working} ${computed.method}`,
+    ...(field.decimals === undefined ? {} : { decimals: field.decimals }),
   };
 }
 
+/** A figure as `figureLine` prints it, read back, since `toLocaleString` rounds ties unlike `toFixed`. */
+function printedAs(value: number, places: number): number {
+  return Number(
+    value.toLocaleString('en-US', {
+      minimumFractionDigits: places,
+      maximumFractionDigits: places,
+      useGrouping: false,
+    }),
+  );
+}
+
 export function figureLine(figure: Figure): string {
-  if (figure.words === undefined) return `${figure.label}: ${figureText(figure.value, figure.unit)}`;
+  const decimals = figure.decimals ?? UNIT_DECIMALS[figure.unit];
+  if (figure.words === undefined)
+    return `${figure.label}: ${figureText(figure.value, figure.unit, decimals)}`;
   const number = figure.value.toLocaleString('en-US', {
-    minimumFractionDigits: UNIT_DECIMALS[figure.unit],
-    maximumFractionDigits: UNIT_DECIMALS[figure.unit],
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   });
   return `${figure.label}: ${figure.words === '' ? number : `${number} ${figure.words}`}`;
 }
@@ -458,7 +478,7 @@ export function verdictDecimals(answer: number, expected: Expected, accepted: bo
     expected.tolerance,
     toleranceDecimals(expected.tolerance, UNIT_DECIMALS[expected.unit]),
   );
-  let decimals = UNIT_DECIMALS[expected.unit];
+  let decimals = expected.decimals ?? UNIT_DECIMALS[expected.unit];
   while (decimals < 20 && Number(answer.toFixed(decimals)) !== answer) decimals += 1;
   for (; decimals < 12; decimals += 1) {
     const gap = Math.abs(shown(answer, decimals) - shown(expected.value, decimals));

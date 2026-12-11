@@ -9,7 +9,7 @@
  * Nothing here clamps. An impossible number is shown as is, so the bug that produced it stays visible.
  */
 
-import { sprBandFor } from '@prl/poker-math';
+import { sprBandFor, sprPlaces } from '@prl/poker-math';
 
 /** Every component that renders this pairs it with real text, because a lone em dash is ambiguous. */
 export const NOT_AVAILABLE = '—';
@@ -197,7 +197,7 @@ export function describeSpr(spr: number): SprDescription {
         'SPR is the effective stack divided by the pot, so it has no value until there are chips in the middle.',
     };
   }
-  const shown = trimTrailingZeros(formatFixed(spr, 1));
+  const shown = trimTrailingZeros(formatFixed(spr, sprPlaces(spr, 1)));
   // The edges come from `@prl/poker-math`, because `CoachPanel` shows this label above that module's
   // prose and separate edges made them disagree on five Lab scenarios. The band names stay local.
   const band = sprBandFor(spr);
