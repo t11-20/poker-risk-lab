@@ -261,12 +261,7 @@ describe('the required disclosures are on the pages', () => {
       ...readFileSync(join(REPO, '.env.example'), 'utf8').matchAll(/^[#\s]*([A-Z][A-Z0-9_]*)=/gmu),
     ];
     assert.ok(settings.length > 50, `read only ${String(settings.length)} settings from .env.example`);
-    assert.deepEqual(
-      settings
-        .map((match) => match[1] ?? '')
-        .filter((name) => /(?:^|_)(?:AGE_GATE|MIN(?:IMUM)?_AGE)(?:_|$)/u.test(name)),
-      [],
-    );
+    assert.deepEqual(settings.map((match) => match[1] ?? '').filter(isAgeSetting), []);
   });
 
   it('the terms describe what the product is and is not', () => {
@@ -602,7 +597,26 @@ describe('the retention periods on /privacy are the ones the code implements', (
   });
 });
 
+/** A setting that would configure an age check, whatever it is called. */
+const isAgeSetting = (name: string): boolean =>
+  /(?:^|_)(?:AGE_GATE|AGE_CHECK|MIN(?:IMUM)?_AGE)(?:_|$)/u.test(name);
+
 describe('the detectors catch a real violation', () => {
+  it('refuses an age setting however it is named', () => {
+    for (const name of [
+      'PRL_AGE_GATE',
+      'AGE_CHECK_ENABLED',
+      'NEXT_PUBLIC_AGE_CHECK',
+      'PRL_MINIMUM_AGE',
+      'MIN_AGE',
+    ]) {
+      assert.ok(isAgeSetting(name), name);
+    }
+    for (const name of ['PRL_SESSION_MAX_AGE_SECONDS', 'IMAGE_GATEWAY', 'PRL_COHORT_SIZE']) {
+      assert.ok(!isAgeSetting(name), name);
+    }
+  });
+
   it('names an age check however its path is spelled, and not a word that only contains one', () => {
     for (const path of [
       'app/age-check/page.tsx',

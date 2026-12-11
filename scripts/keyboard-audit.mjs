@@ -1575,9 +1575,11 @@ export function timelineMarkerVerdict(snapshot, route) {
 async function auditReplayTimeline(page) {
   const route = '/review/hand-0042';
   // Earlier journeys mint a guest session, and the API answers 404 for a hand that session does not
-  // own, so the sample replay would render not-found. Only this origin's: --cdp-port may be a real profile.
+  // own, so the sample replay would render not-found. Host-only cookies of this host alone, because
+  // --cdp-port may be a real profile; CDP cannot tell ports apart, so another app on this host loses its too.
+  const host = new URL(WEB_ORIGIN).hostname;
   const { cookies } = await page.send('Network.getCookies', { urls: [WEB_ORIGIN] });
-  for (const { name, domain, path } of cookies) {
+  for (const { name, domain, path } of cookies.filter((cookie) => cookie.domain === host)) {
     await page.send('Network.deleteCookies', { name, domain, path });
   }
   const markers = '.prl-timeline__marker';
