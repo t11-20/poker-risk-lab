@@ -818,8 +818,18 @@ test('no calculator text names a code identifier', () => {
     evOfBet(bet),
     evOfRaise({ ...bet, toCall: 50, raiseBy: 100 }),
     evOfSemiBluff(bet),
+    // Branches the plain spot never reaches: a caller who can raise, and a semi-bluff ahead at showdown.
+    evOfBet({ ...bet, callerCanRaise: true }),
+    evOfRaise({ ...bet, toCall: 50, raiseBy: 100, callerCanRaise: true }),
+    evOfSemiBluff({ ...bet, equityWhenCalled: 0.6 }),
   ];
-  const foldEquity = [requiredFoldEquity(bet), requiredFoldEquity({ ...bet, equityWhenCalled: 0.4 })];
+  const foldEquity = [
+    requiredFoldEquity(bet),
+    requiredFoldEquity({ ...bet, equityWhenCalled: 0.4 }),
+    // Called and worth more than the pot, and an empty pot that can only be won by a fold.
+    requiredFoldEquity({ ...bet, equityWhenCalled: 0.9 }),
+    requiredFoldEquity({ ...bet, pot: 0 }),
+  ];
   const pushFold = pushFoldChipEv({
     heroCards: parseCards('As Kh'),
     stackBb: 10,
