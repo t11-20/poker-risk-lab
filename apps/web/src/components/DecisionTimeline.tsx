@@ -11,7 +11,12 @@
 
 import { formatIndex } from '@prl/ui';
 import { type KeyboardEvent, type ReactElement, useLayoutEffect, useRef } from 'react';
-import { railFocusTop, type TimelineSelectionSource, timelineClickSource } from '../lib/replay-navigation.ts';
+import {
+  pageRevealDelta,
+  railFocusTop,
+  type TimelineSelectionSource,
+  timelineClickSource,
+} from '../lib/replay-navigation.ts';
 
 export interface TimelineMarker {
   readonly index: number;
@@ -113,28 +118,31 @@ export function DecisionTimeline(props: DecisionTimelineProps): ReactElement {
     const besideTable = style.maxBlockSize !== 'none';
     const moveFocus = focusIndex.current === activeIndex;
     if (moveFocus) focusIndex.current = null;
-    if (!besideTable) {
-      if (moveFocus) button.focus();
-      return;
+
+    const padding = Number.parseFloat(style.scrollPaddingBlockStart) || 0;
+    if (besideTable) {
+      const top = timeline.getBoundingClientRect().top + timeline.clientTop + padding;
+      const bottom = top + timeline.clientHeight - 2 * padding;
+      const marker = button.getBoundingClientRect();
+      if (marker.top < top) timeline.scrollTop += marker.top - top;
+      else if (marker.bottom > bottom) timeline.scrollTop += marker.bottom - bottom;
     }
 
-    const padding = Number.parseFloat(style.scrollPaddingBlockStart);
-    const top = timeline.getBoundingClientRect().top + timeline.clientTop + padding;
-    const bottom = top + timeline.clientHeight - 2 * padding;
-    const marker = button.getBoundingClientRect();
-    if (marker.top < top) timeline.scrollTop += marker.top - top;
-    else if (marker.bottom > bottom) timeline.scrollTop += marker.bottom - bottom;
-
     if (!moveFocus) return;
+    // Measured in every layout: a bare `focus()` left the stacked marker above the viewport in Safari 27,
+    // whose scroll anchoring moves the page when the stage above the timeline changes height.
     const root = document.documentElement;
     const scrollPadding = Number.parseFloat(getComputedStyle(root).scrollPaddingBlockStart) || 0;
     const focused = button.getBoundingClientRect();
     const viewportTop = railFocusTop(timeline.closest('.prl-replay'), focused, scrollPadding, padding);
-    if (focused.top < viewportTop) {
-      window.scrollBy({ top: focused.top - viewportTop, behavior: 'instant' });
-    } else if (focused.bottom > root.clientHeight) {
-      window.scrollBy({ top: focused.bottom - root.clientHeight, behavior: 'instant' });
-    }
+    // The marker's own `scroll-margin` keeps its focus ring on screen, as a native scroll would.
+    const margin = getComputedStyle(button);
+    const ringed = {
+      top: focused.top - (Number.parseFloat(margin.scrollMarginBlockStart) || 0),
+      bottom: focused.bottom + (Number.parseFloat(margin.scrollMarginBlockEnd) || 0),
+    };
+    const delta = pageRevealDelta(ringed, viewportTop, root.clientHeight);
+    if (delta !== 0) window.scrollBy({ top: delta, behavior: 'instant' });
     button.focus({ preventScroll: true });
   }, [activeIndex]);
 

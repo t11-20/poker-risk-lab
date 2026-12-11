@@ -26,6 +26,17 @@ interface Span {
   readonly right: number;
 }
 
+/** How far to scroll the page so `focused` sits between `viewportTop` and `viewportBottom`; 0 if it does. */
+export function pageRevealDelta(
+  focused: { readonly top: number; readonly bottom: number },
+  viewportTop: number,
+  viewportBottom: number,
+): number {
+  if (focused.top < viewportTop) return focused.top - viewportTop;
+  if (focused.bottom > viewportBottom) return focused.bottom - viewportBottom;
+  return 0;
+}
+
 export function railFocusTop(
   replay: Element | null,
   focused: Span,
