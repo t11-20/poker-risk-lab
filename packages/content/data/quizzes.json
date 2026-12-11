@@ -1385,7 +1385,7 @@
           "You need more, because losing eliminates you and elimination costs more in prize terms than the chips you stand to win are worth"
         ],
         "correctIndex": 3,
-        "explanation": "The chips you can win are worth less each than the chips you can lose, so a call that is exactly break-even in chips loses prize equity when your tournament life is at stake. How much more you need depends on the payout schedule and on the other stacks, which is why it is a shape rather than a fixed markup you can memorise. In the special case of a winner-take-all structure, the two figures coincide, because then chips really are linear.",
+        "explanation": "With three or more players left, the chips you can win are worth less each than the chips you can lose, so a call that is exactly break-even in chips loses prize equity when your tournament life is at stake. How much more you need depends on the payout schedule and on the other stacks, which is why it is a shape rather than a fixed markup you can memorise. In the special case of a winner-take-all structure, the two figures coincide, because then chips really are linear.",
         "optionNotes": [
           "Chips are chips in a cash game. A payout schedule is exactly what breaks that.",
           "They compare perfectly well; the chip figure is the floor and the prize requirement sits above it.",
@@ -1442,6 +1442,6 @@
         ]
       }
     ],
-    "reviewAdvice": "The pair to hold together is the second and third questions: the chip arithmetic is exact and it is only the floor. If you can explain why a coin flip for your tournament life loses prize equity in a structure that pays more than one place, and also say what ICM does not know, you have the honest version of this topic. Keep the framing in mind too - this lab awards nothing of value, so the payout schedule here is arithmetic to reason about rather than anything at stake."
+    "reviewAdvice": "The pair to hold together is the second and third questions: the chip arithmetic is exact and it is only the floor. If you can explain why, with three or more players left, a coin flip for your tournament life loses prize equity in a structure that pays more than one place, and also say what ICM does not know, you have the honest version of this topic. Keep the framing in mind too - this lab awards nothing of value, so the payout schedule here is arithmetic to reason about rather than anything at stake."
   }
 ]
