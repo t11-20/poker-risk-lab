@@ -263,7 +263,7 @@ describe('the required disclosures are on the pages', () => {
     assert.ok(settings.length > 50, `read only ${String(settings.length)} settings from .env.example`);
     assert.deepEqual(
       settings
-        .map((match) => match[1])
+        .map((match) => match[1] ?? '')
         .filter((name) => /(?:^|_)(?:AGE_GATE|MIN(?:IMUM)?_AGE)(?:_|$)/u.test(name)),
       [],
     );
