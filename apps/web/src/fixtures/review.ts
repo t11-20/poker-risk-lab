@@ -267,8 +267,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             to: 20,
             cost: 20,
             ev: -6.155833333333327,
-            derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.2769 x (30 + 20) - 20 = -6.16 chips.',
+            derivation: 'EV(call) = equity x (pot + call) - call = 0.2769 x (30 + 20) - 20 = -6.16 chips.',
             potShareIfCalled: 0.2768833333333335,
           },
           {
@@ -483,8 +482,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             to: 65,
             cost: 65,
             ev: 47.64237084501403,
-            derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.4332 x (195 + 65) - 65 = 47.64 chips.',
+            derivation: 'EV(call) = equity x (pot + call) - call = 0.4332 x (195 + 65) - 65 = 47.64 chips.',
             potShareIfCalled: 0.43323988786543854,
           },
           {
@@ -691,8 +689,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             to: 130,
             cost: 130,
             ev: 37.1239298817774,
-            derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.3214 x (390 + 130) - 130 = 37.12 chips.',
+            derivation: 'EV(call) = equity x (pot + call) - call = 0.3214 x (390 + 130) - 130 = 37.12 chips.',
             potShareIfCalled: 0.32139217284957194,
           },
           {
@@ -886,7 +883,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 200,
             ev: 706.5365853658536,
             derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.9854 x (720 + 200) - 200 = 706.54 chips.',
+              'EV(call) = equity x (pot + call) - call = 0.9854 x (720 + 200) - 200 = 706.54 chips.',
             potShareIfCalled: 0.9853658536585366,
           },
           {
@@ -1125,8 +1122,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             to: 20,
             cost: 20,
             ev: -6.108333333333331,
-            derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.2778 x (30 + 20) - 20 = -6.11 chips.',
+            derivation: 'EV(call) = equity x (pot + call) - call = 0.2778 x (30 + 20) - 20 = -6.11 chips.',
             potShareIfCalled: 0.2778333333333334,
           },
           {

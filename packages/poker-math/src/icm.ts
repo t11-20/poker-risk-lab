@@ -492,8 +492,7 @@ export function pushFoldChipEv(input: {
     `${Math.abs(chipEvOfPush - chipEvOfFold).toFixed(3)} big blinds.`;
 
   const assumptions = [
-    'Chip EV only. No prize ladder, no ICM, no later hands — pass the same spot to icmVsChipEv to see ' +
-      'what a payout structure does to it, because it often reverses the answer.',
+    'Chip EV only. No prize ladder, no ICM, no later hands. A payout structure often reverses the answer.',
     'Heads-up: you in the small blind, one big blind behind, nobody else in the hand.',
     `The big blind has at least as many chips as you, so a call makes the pot exactly ${2 * stackBb} big blinds with nothing ` +
       'returned.',

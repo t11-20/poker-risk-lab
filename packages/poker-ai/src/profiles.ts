@@ -104,7 +104,7 @@ const PROFILE_LIST: readonly StrategyProfile[] = [
     naming: {
       id: 'vocal-aggressor',
       archetypeName: 'High-Variance Tournament Aggressor',
-      archetypeTagline: 'Plays a lot of hands, applies constant pressure, and hates folding.',
+      archetypeTagline: 'Plays a lot of hands and applies constant pressure.',
       attributedName: 'Phil Hellmuth',
     },
     traits: makeTraits({

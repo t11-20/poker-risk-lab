@@ -496,7 +496,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         to: 65,
         cost: 65,
         ev: 34.92929292929293,
-        derivation: 'EV(call) = equity x (pot + toCall) - toCall = 0.3843 x (195 + 65) - 65 = 34.93 chips.',
+        derivation: 'EV(call) = equity x (pot + call) - call = 0.3843 x (195 + 65) - 65 = 34.93 chips.',
         potShareIfCalled: 0.3843434343434343,
       },
       {
@@ -676,8 +676,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         to: 100,
         cost: 100,
         ev: -63.63636363636363,
-        derivation:
-          'EV(call) = equity x (pot + toCall) - toCall = 0.0909 x (300 + 100) - 100 = -63.64 chips.',
+        derivation: 'EV(call) = equity x (pot + call) - call = 0.0909 x (300 + 100) - 100 = -63.64 chips.',
         potShareIfCalled: 0.09090909090909091,
       },
       {
@@ -839,7 +838,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         to: 90,
         cost: 80,
         ev: -2.9824999999999875,
-        derivation: 'EV(call) = equity x (pot + toCall) - toCall = 0.3851 x (120 + 80) - 80 = -2.98 chips.',
+        derivation: 'EV(call) = equity x (pot + call) - call = 0.3851 x (120 + 80) - 80 = -2.98 chips.',
         potShareIfCalled: 0.3850875,
       },
       {
@@ -1199,8 +1198,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         to: 540,
         cost: 540,
         ev: -189.72972972972968,
-        derivation:
-          'EV(call) = equity x (pot + toCall) - toCall = 0.2432 x (900 + 540) - 540 = -189.73 chips.',
+        derivation: 'EV(call) = equity x (pot + call) - call = 0.2432 x (900 + 540) - 540 = -189.73 chips.',
         potShareIfCalled: 0.24324324324324326,
       },
       {
@@ -1306,7 +1304,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         to: 60,
         cost: 40,
         ev: 44.702,
-        derivation: 'EV(call) = equity x (pot + toCall) - toCall = 0.4458 x (150 + 40) - 40 = 44.7 chips.',
+        derivation: 'EV(call) = equity x (pot + call) - call = 0.4458 x (150 + 40) - 40 = 44.7 chips.',
         potShareIfCalled: 0.4458,
       },
       {
