@@ -68,10 +68,10 @@ Below the floor, each of the last three is progressive enhancement, never breaka
   scrolls the marker into view itself in every layout.
 - **Glyph fallback.** Archivo has no suit symbols or `▪`. Each engine borrows them from a different system
   font, so suit marks are smaller in Safari than in Chrome. They are decorative and `aria-hidden`.
-- **`upgrade-insecure-requests` on `http://localhost`.** Safari, iOS Safari included, upgrades every
-  subresource of a plain-http page to https. A production build served over http shows unstyled in Safari.
-  Chrome exempts localhost. Production is https only. To look at a local build in Safari, put a TLS proxy in
-  front of it.
+- **`upgrade-insecure-requests` on `http://localhost`.** iOS Safari 26.5 and Playwright's WebKit upgrade
+  every subresource of a plain-http localhost page to https. A production build served over http renders
+  unstyled in them. macOS Safari was not tested. Chrome exempts localhost. Production is https only. To look
+  at a local build in Safari, put a TLS proxy in front of it.
 
 ## How this was checked
 
@@ -91,7 +91,18 @@ What was not covered:
   could not drive it.
 - **Firefox and Edge.** No pass was run for either. Every feature in the table is within their floors.
 
-Playwright's WebKit build is ahead of shipping Safari. It misplaces a `<fieldset>` legend when the fieldset
-sets `display: grid`, `grid-template-columns` and `min-width` together. Shipping Safari 26.5 and 27.0
-render that correctly, so the spot editor's opponent fieldsets were left as they are. Watch for the bug in
-the next Safari.
+**Open check, Safari 27.1 and 27.2.** Playwright's WebKit build, which reports Safari 27.2, misplaces a
+`<fieldset>` legend when the fieldset sets `display: grid`, `grid-template-columns` and `min-width`
+together. The legend sits inside the box and the top border is cut across the width. That combination is
+on the spot editor's opponent fieldsets.
+
+| Safari version | Result |
+| --- | --- |
+| iOS 26.5 Simulator | correct |
+| iOS 27.0 Simulator | correct |
+| 27.1, 27.2 | not tested |
+
+The fieldsets were left unchanged: the label stays readable and every control usable. If real Safari 27.2
+reproduces it, replacing `grid-template-columns: minmax(0, 1fr)` with `grid-auto-columns: minmax(0, 1fr)`
+on `.prl-spot-editor__opponent` gives the same single column. In a minimal repro in that WebKit build, it
+put the legend back on the border.
