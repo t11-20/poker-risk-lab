@@ -212,8 +212,10 @@ function ModelReasoningBlock({
 }): ReactElement {
   return (
     <section className="prl-stack">
-      <h4>Why this model preferred that</h4>
-      <p>{reasoning.modelPreference}</p>
+      <div className="prl-stack prl-stack--tight">
+        <h4>Why this model preferred that</h4>
+        <p>{reasoning.modelPreference}</p>
+      </div>
       <div className="prl-legend-maths">
         {reasoning.drivingTraits.map((trait) => (
           <Metric

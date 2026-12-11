@@ -457,6 +457,10 @@
   font-size: var(--prl-type-body-sm);
 }
 
+.prl-stage :is(.prl-equity-bar, .prl-price__figures) {
+  max-inline-size: var(--prl-measure);
+}
+
 /* At display size "The situation" outranked the panel titles around it. */
 .prl-stage .prl-table__heading {
   font-size: var(--prl-type-heading);
