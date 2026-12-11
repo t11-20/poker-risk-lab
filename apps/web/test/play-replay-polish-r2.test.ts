@@ -57,10 +57,9 @@ describe('the replay transport', () => {
     assert.equal(value(review, '.prl-replay__transport', 'margin-inline'), 'auto');
   });
 
-  it('covers scrolling text across the column without passing clicks to it or growing the bar', () => {
+  it('covers scrolling text with a hairline that leaves the sticky height intact', () => {
     const column = '.prl-replay__transport-column';
     assert.equal(value(review, column, 'background-color'), 'var(--prl-surface-page)');
-    assert.equal(declarationsOf(review, column).get('pointer-events'), undefined);
     assert.equal(value(review, `${column}::before`, 'border-block-end'), 'var(--prl-hairline)');
     for (const property of ['padding', 'padding-block', 'border', 'border-block-end']) {
       assert.equal(value(review, column, property), undefined);

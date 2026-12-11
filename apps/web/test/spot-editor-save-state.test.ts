@@ -186,6 +186,8 @@ describe('every other sentence', () => {
     refusalSentence('full'),
     refusalSentence('unavailable'),
     'Saved a copy. You are now editing the copy.',
+    'Updated with the copy saved in another tab.',
+    'Loaded the copy saved in another tab.',
   ];
 
   for (const sentence of others) {

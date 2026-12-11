@@ -105,7 +105,7 @@ function row(html: string, term: string): string | undefined {
   return at?.[1]?.replace(/<[^>]+>/gu, '');
 }
 
-it('keeps the words of each value: splitting off the figure changes no text', () => {
+it('describes distance and allowance relative to the benchmark for each action', () => {
   const seen = { behind: 0, ahead: 0, level: 0, within: 0, outside: 0 };
   for (const { label, judgement, action } of judgements) {
     const html = markup(createVerdict(judgement, action));

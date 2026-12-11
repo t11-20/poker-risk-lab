@@ -743,7 +743,7 @@ span.prl-review-table__cell-label {
   }
 }
 
-/* Not capped like the columns around it: the band covers the full-width stage, which a 60rem band sliced. */
+/* The band spans the stage so glyphs can scroll fully out of sight behind it. */
 .prl-replay__transport-column {
   position: sticky;
   z-index: var(--prl-z-sticky);
