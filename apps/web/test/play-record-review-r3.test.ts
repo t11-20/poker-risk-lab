@@ -25,13 +25,14 @@ const TABLET_RECORD = '@media (min-width: 37.5em) and (max-width: 55.99em)';
 const REVIEW_ROW = '@media (min-width: 45em)';
 
 describe('the busted learner’s route back to units', () => {
-  it('keeps the Reset panel addressable from the footer', () => {
-    const record = source(join('app', 'record', 'page.tsx'));
-    assert.match(record, /<Panel[^>]*id="reset-units"/u);
+  it('resets at the table instead of sending the learner away to /record', () => {
+    const live = source(join('app', 'play', 'LiveTable.tsx'));
+    assert.doesNotMatch(live, /\/record#reset-units/u);
+    assert.match(live, /<UnitsReset\b/u);
   });
 
   it('offers the table only after a real reset, outside the polite status sentence', async () => {
-    const reset = source(join('app', 'record', 'UnitsReset.tsx'));
+    const reset = source(join('components', 'UnitsReset.tsx'));
     assert.match(reset, /href="\/play"[^>]*>\s*Back to your table\s*<\//u);
     const statusAt = reset.indexOf('role="status"');
     const statusEnd = reset.indexOf('</p>', statusAt);
@@ -42,7 +43,7 @@ describe('the busted learner’s route back to units', () => {
     assert.match(receiptLink, /\{table === undefined && reset\.state === 'done' \? \(/u);
 
     const { UnitsReset } = await importPage<{ UnitsReset: () => ReactElement }>(
-      '../src/app/record/UnitsReset.tsx',
+      '../src/components/UnitsReset.tsx',
     );
     const initial = markup(createElement(UnitsReset));
     assert.match(initial, /role="status"/u);

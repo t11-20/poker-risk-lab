@@ -178,6 +178,20 @@
   visibility: hidden;
 }
 
+/* Every text a line may become shares one cell, so the hidden ones hold the tallest's height. */
+.prl-play__steady {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.prl-play__steady > * {
+  grid-area: 1 / 1;
+}
+
+.prl-play__steady > [aria-hidden="true"] {
+  visibility: hidden;
+}
+
 /* The closed invite disclosure shares the button row; opened, it takes a row of its own. */
 @media (min-width: 56.25em) {
   .prl-play__connection--live .prl-play__connection-lines {

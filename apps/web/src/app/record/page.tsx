@@ -9,6 +9,7 @@ import { Callout, Metric, Panel, pluralise } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
+import { UnitsReset } from '@/components/UnitsReset.tsx';
 import { LEARN_PATH } from '@/lib/learn-data.ts';
 import {
   loadRecord,
@@ -21,7 +22,6 @@ import { type RecordEntry, recordLists } from '@/lib/record-links.ts';
 import { recordPanelNumbers } from '@/lib/record-panels.ts';
 import { readerCallOptions } from '@/lib/server-session.ts';
 import { AccountDeletion } from './DeleteAccount.tsx';
-import { UnitsReset } from './UnitsReset.tsx';
 import '../../styles/page.css';
 
 export const metadata: Metadata = {

@@ -94,7 +94,7 @@ interface TableStagePropsBase {
   readonly summary?: readonly string[];
   readonly errorMessage?: string;
   /** What the reader can do before there is a hand to show. */
-  readonly idleMessage?: string;
+  readonly idleMessage?: ReactNode;
   readonly idleTitle?: string;
   /** Omit for the fixture path. Acting then disables the controls and says nothing was sent. */
   readonly onAct?: (action: TableAction) => void;
@@ -140,7 +140,7 @@ function IdleCopy({
   title,
   undealt,
 }: {
-  readonly message: string | undefined;
+  readonly message: ReactNode;
   readonly title?: string | undefined;
   readonly undealt: boolean;
 }): ReactElement {
@@ -157,7 +157,7 @@ function IdleTable({
   message,
   title,
 }: {
-  readonly message: string | undefined;
+  readonly message: ReactNode;
   readonly title: string | undefined;
 }): ReactElement {
   return (
@@ -178,7 +178,7 @@ function UndealtIdleTable({
   message,
   roster,
 }: {
-  readonly message: string | undefined;
+  readonly message: ReactNode;
   readonly roster: TableRoster;
 }): ReactElement {
   return (
@@ -324,7 +324,7 @@ interface TableRegionPropsBase {
   readonly netBySeat: NetBySeat | undefined;
   readonly announcement: string;
   readonly errorMessage: string | undefined;
-  readonly idleMessage: string | undefined;
+  readonly idleMessage: ReactNode;
   readonly idleTitle: string | undefined;
   readonly autoActed: string | null;
 }

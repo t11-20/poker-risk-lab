@@ -1,8 +1,7 @@
 /**
  * A reader who busts is told so in the decision band, not only in the card a screen above (at
- * 390x844 that card was at y -1,203 at the moment of a bust). Both components import `@prl/ui`, which
- * this runner cannot load, so the wiring is read from source and each predicate is run against the
- * text it replaced, where it must fail.
+ * 390x844 that card was at y -1,203 at the moment of a bust), and can reset there. The band's reset is
+ * rendered as a server render would; the band's own ordering is read from `TableStage.tsx`.
  */
 
 import assert from 'node:assert/strict';
@@ -10,23 +9,43 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { showsBustNotice } from '../src/lib/deal-next.ts';
+import { createElement, type ReactElement } from 'react';
+import { ruleValue } from '../../../packages/ui/test/support/css-math.ts';
+import type { ResetState, TableReset } from '../src/components/UnitsReset.tsx';
+import { type BustEpisode, nextBustEpisode, showsBustNotice } from '../src/lib/deal-next.ts';
+import { importPage, markup } from './page-render.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
 
-const handed = (source: string): boolean =>
-  /showsBustNotice\(\{\s*outOfUnits: live\.outOfUnits,\s*betweenHands: table\.betweenHands,/u.test(source) &&
-  /const decisionNotice = \(\s*<UnitsReset\b[^>]*table=\{\{ outOfUnits: showBust \}\}/u.test(source) &&
-  /decisionNotice=\{decisionNotice\}/u.test(source);
+const { UnitsReset, UnitsResetView } = await importPage<{
+  UnitsReset: (props: { table?: TableReset }) => ReactElement | null;
+  UnitsResetView: (props: {
+    table: TableReset | undefined;
+    reset: ResetState;
+    onReset: () => void;
+  }) => ReactElement | null;
+}>('../src/components/UnitsReset.tsx');
 
-const rendered = (source: string): boolean => {
-  const band = /function DecisionBand\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
-  return band.includes('className="prl-play__decision"') && band.includes('{props.notice}');
-};
+const OUT = 'You are out of units';
+const AFTER = 'Practice units';
+const BUTTON = /<button[^>]*>Reset my units to the starting amount<\/button>/u;
 
-function bandNotice(source: string): string {
-  return /<Callout[\s\S]*?You are out of units[\s\S]*?<\/Callout>/u.exec(source)?.[0] ?? '';
+const atTable = (outOfUnits: boolean): string => markup(createElement(UnitsReset, { table: { outOfUnits } }));
+const viewAtTable = (outOfUnits: boolean, reset: ResetState): string =>
+  markup(createElement(UnitsResetView, { table: { outOfUnits }, reset, onReset: () => undefined }));
+
+/** The title cell: what is shown, and what is laid out hidden beside it. */
+function titles(html: string): { readonly shown: string[]; readonly hidden: string[] } {
+  const cell = /<p class="prl-callout__title"><span class="prl-play__steady">([\s\S]*?)<\/span><\/p>/u.exec(
+    html,
+  );
+  assert.ok(cell, 'the callout title must be one steady cell');
+  const spans = [...(cell[1] ?? '').matchAll(/<span( aria-hidden="true")?>([^<]*)<\/span>/gu)];
+  return {
+    shown: spans.filter((m) => m[1] === undefined).map((m) => m[2] ?? ''),
+    hidden: spans.filter((m) => m[1] !== undefined).map((m) => m[2] ?? ''),
+  };
 }
 
 describe('who is told they are out of units', () => {
@@ -41,61 +60,114 @@ describe('who is told they are out of units', () => {
   });
 });
 
-describe('the out-of-units notice is where the reader is looking', () => {
-  it('is handed to the decision band when the reader is out of units', () => {
-    assert.ok(handed(read('app', 'play', 'LiveTable.tsx')), 'LiveTable does not hand the band the notice');
+describe('the band’s reset callout, rendered', () => {
+  it('warns a busted reader and puts the shared reset button inside the warning', () => {
+    const html = atTable(true);
+    assert.match(html, /^<div class="prl-callout prl-callout--warning" role="note">/u);
+    assert.deepEqual(titles(html), { shown: [OUT], hidden: [AFTER] });
+    assert.match(html, BUTTON);
   });
 
-  it('is rendered by the band', () => {
-    assert.ok(rendered(read('components', 'TableStage.tsx')), 'DecisionBand does not render its notice');
+  it('draws nothing for a reader with units who has not reset', () => {
+    assert.equal(atTable(false), '');
+  });
+
+  it('after a reset the restack clears, says so as a note with the table’s own receipt', () => {
+    const html = viewAtTable(false, { state: 'done', units: 1000 });
+    assert.match(html, /^<div class="prl-callout prl-callout--note" role="note">/u);
+    assert.deepEqual(titles(html), { shown: [AFTER], hidden: [OUT] });
+    assert.match(html, /<p class="prl-note" role="status">Done\. You are back to 1,000 units\.<\/p>/u);
+    assert.doesNotMatch(html, /every figure on this page|Back to your table/u);
+    assert.match(html, BUTTON, 'the focused button stays where it was');
+  });
+
+  it('keeps the busy button mounted when the restack lands before the receipt', () => {
+    const html = viewAtTable(false, { state: 'working' });
+    assert.match(html, /<button[^>]*aria-disabled="true"[^>]*>Resetting…<\/button>/u);
+  });
+
+  it('keeps /record’s own receipt and its way back to the table', () => {
+    const html = markup(
+      createElement(UnitsResetView, {
+        table: undefined,
+        reset: { state: 'done', units: 1000 },
+        onReset: () => undefined,
+      }),
+    );
+    assert.doesNotMatch(html, /prl-callout/u);
+    assert.match(
+      html,
+      /Done\. You are back to 1,000 units\. Nothing else changed: the hands you have played/u,
+    );
+    assert.match(html, />Back to your table<\/a>/u);
+  });
+});
+
+describe('the band’s reset is not a new live region', () => {
+  const roles = (html: string): string[] =>
+    [...html.matchAll(/\s(role|aria-live)="([^"]+)"/gu)].map(([, name, value]) => `${name}=${value}`);
+
+  it('holds only the note and /record’s own polite status line, empty at mount', () => {
+    const table = atTable(true);
+    assert.deepEqual(roles(table), ['role=note', 'role=status']);
+    assert.match(table, /<p class="prl-note" role="status"><\/p>/u);
+    // The status line is the one /record has always mounted; the table adds no other.
+    assert.deepEqual(roles(markup(createElement(UnitsReset, {}))), ['role=status']);
+  });
+});
+
+describe('nothing above the focused reset button changes height when the reset lands', () => {
+  it('lays both titles out in one cell, the inactive one hidden', () => {
+    for (const html of [atTable(true), viewAtTable(false, { state: 'done', units: 1000 })]) {
+      const { shown, hidden } = titles(html);
+      assert.deepEqual([...shown, ...hidden].sort(), [OUT, AFTER].sort());
+    }
+    const css = read('styles', 'play.css').replace(/\/\*[\s\S]*?\*\//gu, '');
+    assert.equal(ruleValue(css, '.prl-play__steady', 'display'), 'grid');
+    assert.equal(ruleValue(css, '.prl-play__steady > *', 'grid-area'), '1 / 1');
+    assert.equal(ruleValue(css, '.prl-play__steady > [aria-hidden="true"]', 'visibility'), 'hidden');
   });
 
   it('keeps the reset above the Deal button that a restack adds', () => {
     const stage = read('components', 'TableStage.tsx');
-    assert.match(stage, /\{props\.notice\}\s*<DecisionControls\b/u);
+    const band = /function DecisionBand\([\s\S]*?\n\}\n/u.exec(stage)?.[0] ?? '';
+    assert.ok(band.includes('className="prl-play__decision"'), 'DecisionBand was not found');
+    assert.match(band, /\{props\.notice\}\s*<DecisionControls\b/u);
+  });
+});
+
+describe('one bust episode is one mounted reset', () => {
+  const step = (
+    prev: BustEpisode | null,
+    handId: string | null,
+    busted: boolean,
+    roomId = 'room',
+  ): BustEpisode => nextBustEpisode(prev, { roomId, handId, busted });
+
+  it('survives a hand another member deals while the reader is out, and the restack that clears it', () => {
+    const busted = step(null, 'h1', true);
+    const dealtOut = step(busted, 'h2', true);
+    assert.equal(dealtOut.serial, busted.serial, 'a deal by another member must not remount the reset');
+    const restacked = step(dealtOut, 'h2', false);
+    assert.equal(restacked.serial, busted.serial, 'the restack must not drop the receipt or the focus');
+    assert.equal(restacked.bustSeen, true);
   });
 
-  it('reserves the hidden connection hint’s height for the restack frame', () => {
-    const live = read('app', 'play', 'LiveTable.tsx');
-    const css = read('styles', 'play.css');
-    assert.match(live, /aria-hidden=\{hintHidden \|\| undefined\}>\s*\{hintHidden \? reservedHint : hint\}/u);
-    assert.match(css, /\.prl-play__connection-hint\[aria-hidden="true"\] \{\s*visibility: hidden;/u);
+  it('ends at the first hand after the bust has cleared, so the receipt does not carry into it', () => {
+    const restacked = step(step(null, null, true), null, false);
+    const next = step(restacked, 'h3', false);
+    assert.notEqual(next.serial, restacked.serial);
+    assert.equal(next.bustSeen, false);
   });
 
-  it('says the reader is out and puts the shared reset button inside the warning', () => {
-    const reset = read('app', 'record', 'UnitsReset.tsx');
-    const words = bandNotice(reset);
-    assert.ok(words, 'the out-of-units warning must be part of the shared reset');
-    assert.match(words, /\{controls\}/u);
-    assert.match(reset, /Reset my units to the starting amount/u);
+  it('starts afresh at a later bust and at another room', () => {
+    const playing = step(step(null, 'h1', true), 'h4', false);
+    assert.notEqual(step(playing, 'h4', true).serial, playing.serial);
+    assert.notEqual(step(playing, 'h4', false, 'other').serial, playing.serial);
   });
 
-  it('is not a live region: the bust was narrated as it happened, and an alert would say it twice', () => {
-    const words = bandNotice(read('app', 'record', 'UnitsReset.tsx'));
-    assert.ok(words.length > 0, 'the band notice was not found; the sweep is over nothing');
-    assert.doesNotMatch(words, /role=|aria-live/u);
-  });
-
-  it('lets the shared reset finish when a restack frame clears the bust', () => {
-    const live = read('app', 'play', 'LiveTable.tsx');
-    const reset = read('app', 'record', 'UnitsReset.tsx');
-    assert.ok(handed(live), 'the decision band must keep the control mounted across the restack frame');
-    assert.match(reset, /if \(table\?\.outOfUnits === false && reset\.state === 'idle'\) return null;/u);
-  });
-
-  it('NEGATIVE CONTROLS: the predicates fail the code before, which showed it in the card only', () => {
-    const oldStage = `function DecisionBand(props: DecisionBandProps): ReactElement {
-  return (
-    <div className="prl-play__decision">
-      {autoActed === null ? null : <Callout tone="warning" title="The clock ran out">{autoActed}</Callout>}
-    </div>
-  );
-}
-`;
-    assert.equal(rendered(oldStage), false);
-    const oldLive = `        decisionRef={decisionRef}
-        idleMessage={IDLE_TABLE_MESSAGE}`;
-    assert.equal(handed(oldLive), false);
-    assert.equal(bandNotice(oldLive), '');
+  it('returns the same episode when nothing changed, so the render-time update settles', () => {
+    const episode = step(null, 'h1', false);
+    assert.equal(step(episode, 'h1', false), episode);
   });
 });

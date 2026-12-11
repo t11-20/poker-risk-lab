@@ -11,13 +11,12 @@ import { fileURLToPath } from 'node:url';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
-/** What a reader sees after JSX markup and string concatenation are resolved. */
+/** What a reader sees: JSX comments and `{' '}` dropped, tags stripped, whitespace collapsed. */
 function readerProse(source: string): string {
   return source
     .replace(/\{\/\*[\s\S]*?\*\/\}/gu, '')
     .replace(/\{' '\}/gu, ' ')
     .replace(/<[^>]*>/gu, '')
-    .replace(/' \+\s*'/gu, '')
     .replace(/\s+/gu, ' ')
     .trim();
 }
