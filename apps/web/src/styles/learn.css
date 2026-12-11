@@ -1096,11 +1096,6 @@
   color: var(--prl-text);
 }
 
-.prl-term__formula code {
-  padding: 0;
-  background: none;
-}
-
 .prl-term__topics,
 .prl-term__related,
 .prl-term__actions {
@@ -1850,6 +1845,7 @@
   .prl-learn-onboarding,
   .prl-learn-glossary__entry,
   .prl-learn-glossary__formula,
+  .prl-term__formula,
   .prl-learn-scenario {
     padding-inline: 12px;
   }
