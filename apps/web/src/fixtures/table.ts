@@ -22,6 +22,7 @@ export const TABLE_STATES = [
   'decision',
   'loading',
   'error',
+  'enrolment-refused',
   'complete',
   'undealt',
   'undealt-reader',

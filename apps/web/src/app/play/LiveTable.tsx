@@ -41,6 +41,7 @@ import { INVITE_CODE_EXAMPLE, MAX_INVITE_CODE_INPUT } from '@/lib/table-rooms.ts
 import { closeIsQuiet, type TableSocketStatus } from '@/lib/table-socket.ts';
 import { keepLabel } from '@/lib/table-switch.ts';
 import { type LiveTable as LiveTableModel, type SwitchWarning, useLiveTable } from '@/lib/use-live-table.ts';
+import { EnrolmentRefusal } from './EnrolmentRefusal.tsx';
 
 /**
  * Used only when this page opened an Expert match itself. A `coach_not_available` refusal carries no
@@ -198,21 +199,9 @@ function ConnectionNotices({ live }: ConnectionPanelProps): ReactElement {
           {closed.detail}
         </Callout>
       )}
-      {/*
-        Refusals use `role="alert"` and mount only with a notice, because an alert fires on insertion.
-        `enrolment_required` gets its own panel because it lasts until an operator acts. It has no
-        "get access" control on purpose. Nobody can enrol themselves from this page.
-      */}
+      {/* Refusals mount only with a notice because an alert fires on insertion. */}
       {table.notice !== null && table.noticeCode === 'enrolment_required' ? (
-        <div role="alert">
-          <Callout tone="warning" title="A seat at a table is part of a course">
-            <p>{table.notice}</p>
-            <p>
-              Nothing else on this site is affected. The lessons, the Scenario Lab, the glossary and the
-              Legends pages are open to everybody, and none of them needs a seat at a table.
-            </p>
-          </Callout>
-        </div>
+        <EnrolmentRefusal message={table.notice} />
       ) : null}
       {table.notice !== null && table.noticeCode !== 'enrolment_required' ? (
         <div role="alert">
