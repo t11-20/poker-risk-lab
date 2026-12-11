@@ -4,7 +4,10 @@ import { createRequire } from 'node:module';
 import { it } from 'node:test';
 import { scenarios } from '@prl/content';
 import type { HandComparison } from '@prl/contracts';
+import { parseCards } from '@prl/poker-engine';
+import { buildCoachReport, exactRange } from '@prl/poker-math';
 import { type Context, createElement, type ReactElement, type ReactNode } from 'react';
+import { scoreDecisionQuality } from '../../../packages/poker-ai/src/comparison.ts';
 import { declarationsOf, withMedia } from '../../../packages/ui/test/support/css-math.ts';
 import type { ActionDistributionProps } from '../src/components/ActionDistribution.tsx';
 import type { LegendCardProps } from '../src/components/LegendCard.tsx';
@@ -83,8 +86,9 @@ it('shows the community cards when the learner’s cards are unavailable', () =>
   assert.match(html, /Community cards<\/figcaption>.*?aria-label="king of diamonds"/su);
 });
 
-it('keeps the demo review free of an own-cards row its hand-written turn analysis would contradict', () => {
-  assert.equal(demoHandComparison().holeCards, null);
+it('shows the regenerated demo with the learner’s ace and king of hearts', () => {
+  const html = markup(createElement(PostHandComparison, { comparison: demoHandComparison() }));
+  assert.match(html, /Your cards<\/figcaption>.*?aria-label="ace of hearts".*?aria-label="king of hearts"/su);
 });
 
 it('shows the pre-run-out value shortfall once, with its benchmark in the note', () => {
@@ -98,7 +102,7 @@ it('shows the pre-run-out value shortfall once, with its benchmark in the note',
     ].map(([body]) => {
       assert.doesNotMatch(body, /prl-metric__delta/u);
       assert.match(body, /prl-metric__unit[^>]*>units<\/span>/u);
-      assert.match(body, /prl-metric__note[^>]*>Against the best/u);
+      assert.match(body, /prl-metric__note[^>]*>Against the Coach’s reading/u);
       const value = /prl-metric__value[^>]*>(\d+\.\d)<\/span>/u.exec(body)?.[1];
       assert.ok(value !== undefined, `not an unsigned figure: ${body}`);
       return value;
@@ -108,7 +112,7 @@ it('shows the pre-run-out value shortfall once, with its benchmark in the note',
 
   const hand = shortfall(comparison.decisionQuality.evGivenUp);
   assert.notEqual(hand, '0.0', 'the demo hand gives up no value, so proves nothing');
-  assert.match(comparison.decisionQuality.note, new RegExp(`${hand.replace('.', '\\.')} units behind`, 'u'));
+  assert.ok(comparison.decisionQuality.note.includes(`gave up ${hand} units against the Coach’s reading`));
   const panel = /prl-legend-outcome__quality[\s\S]*?<\/section>/u.exec(html)?.[0] ?? '';
   assert.deepEqual(metric(panel), [hand], 'the Decision quality panel');
 
@@ -117,14 +121,78 @@ it('shows the pre-run-out value shortfall once, with its benchmark in the note',
   const expected = comparison.decisions.map((decision) =>
     decision.userDecisionQuality === null ? [] : [shortfall(decision.userDecisionQuality.evGivenUp)],
   );
-  assert.ok(
-    expected.flat().filter((figure) => figure !== '0.0').length > 1,
-    'too few demo decisions give up value to tell them apart',
-  );
+  assert.ok(new Set(expected.flat()).size > 1, 'the demo does not distinguish the decision figures');
   assert.deepEqual(
     blocks.map((block) => metric(block)),
     expected,
   );
+});
+
+it('renders 0.0 units given up when the AA shove beats the Coach reading against KK', () => {
+  const bigBlind = 20;
+  const analysis = buildCoachReport({
+    heroCards: parseCards('Ah Ad'),
+    board: [],
+    street: 'preflop',
+    opponents: [{ label: 'an opponent', range: exactRange(parseCards('Kc Kd')) }],
+    pot: 30,
+    contestablePot: 30,
+    toCall: 10,
+    heroCommittedThisStreet: 10,
+    heroStack: 390,
+    opponentStacks: [{ behind: 380, committedThisStreet: 20 }],
+    bigBlind,
+    samples: 12_000,
+    seed: 20261209,
+  });
+  const reading = scoreDecisionQuality({ analysis, chosenAction: { type: 'raise', to: 60 }, bigBlind });
+  assert.deepEqual(analysis.suggestion.sizeRange, { min: 40, max: 60 });
+  assert.equal(reading.band, 'consistent-with-analysis');
+  assert.equal(reading.evGivenUp, 0);
+
+  const chosenAction = { type: 'raise', to: 400 } as const;
+  const quality = scoreDecisionQuality({ analysis, chosenAction, bigBlind });
+  assert.ok(quality.chosenEv > quality.bestAvailableEv, 'the shove must beat the reading');
+
+  const comparison: HandComparison = {
+    ...demoHandComparison(),
+    decisions: [
+      {
+        sequence: 1,
+        street: analysis.street,
+        potBefore: analysis.potTotal,
+        toCall: analysis.toCall,
+        userAction: { action: chosenAction.type, to: chosenAction.to },
+        modelAction: null,
+        modelReasoning: null,
+        analysis,
+        alternatives: [],
+        userDecisionQuality: quality,
+        commentary: '',
+      },
+    ],
+  };
+  const html = markup(createElement(PostHandComparison, { comparison }));
+  const decisionHtml = html.slice(html.indexOf('<li class="prl-legend-decision"'));
+  const metric = /Expected value given up<\/span>([\s\S]*?)<\/div>/u.exec(decisionHtml)?.[1] ?? '';
+  const displayed = /class="prl-metric__value"[^>]*>([^<]+)<\/span>/u.exec(metric)?.[1];
+  assert.equal(displayed, '0.0');
+  assert.ok(
+    metric.includes(
+      'Against the Coach’s reading, priced before the run-out was known. ' +
+        'The cards that came next cannot change this figure.',
+    ),
+  );
+  assert.doesNotMatch(
+    html,
+    /best-priced action|best the analysis|best action the analysis|best of the actions/u,
+  );
+  assert.match(metric, /class="prl-metric__unit[^"]*"[^>]*>units<\/span>/u);
+  const fold = scoreDecisionQuality({ analysis, chosenAction: { type: 'fold' }, bigBlind });
+  const foldHtml = markup(
+    createElement(PostHandComparison, { comparison: { ...comparison, decisionQuality: fold } }),
+  );
+  assert.match(foldHtml, /Materially off the row the Coach’s reading stands on<\/span>/u);
 });
 
 it('puts the Legends standfirst on the title line when its eyebrow precedes the title', () => {
@@ -259,7 +327,12 @@ it('uses the same accent and equals glyph for a consistent priced decision', () 
   assert.match(html, /data-tone="accent"[^>]*><span[^>]*>=<\/span>Consistent with the analysis/u);
   assert.match(
     html,
-    /data-tone="caution"[^>]*><span class="prl-chip__glyph" aria-hidden="true">≠<\/span>Slightly off the best-priced action<\/span>/u,
+    /data-tone="caution"[^>]*><span class="prl-chip__glyph" aria-hidden="true">≠<\/span>Slightly off the row the Coach’s reading stands on<\/span>/u,
+  );
+  assert.match(html, /Against the Coach’s reading at each decision\./u);
+  assert.doesNotMatch(
+    html,
+    /best-priced action|best the analysis|best action the analysis|best of the actions/u,
   );
   assert.match(stage, /tone=\{consistent \? 'accent' : 'caution'\} glyph=\{consistent \? '=' : '≠'\}/u);
   assert.match(stage, /'Consistent with the analysis'/u);

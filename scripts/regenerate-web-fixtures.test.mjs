@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 /**
- * `fixtures:check` reads the engine from `src/`, but `buildHandReview` reaches `poker-math` and
- * `poker-engine` through node_modules, which is `dist/`. A stale `dist/` must be refused, not compared
- * and called current (fix abd6c127). The stale build is served by a module hook, so no build output is
- * touched.
+ * The API's hand-review and Legends comparison builders resolve workspace imports to `dist/`.
+ * A module hook exercises the refusal path without editing build output.
  */
 
 import assert from 'node:assert/strict';
@@ -16,19 +14,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = join(REPO_ROOT, 'scripts', 'regenerate-web-fixtures.mjs');
-const REVIEW = join(REPO_ROOT, 'apps', 'api', 'src', 'review', 'build-review.ts');
+const REVIEW_ENTRIES = ['build-review.ts', 'build-comparison.ts'].map((file) =>
+  join(REPO_ROOT, 'apps', 'api', 'src', 'review', file),
+);
 const distOf = (pkg) => pathToFileURL(join(REPO_ROOT, 'packages', pkg, 'dist', 'index.js')).href;
 
 const dataUrl = (source) => `data:text/javascript,${encodeURIComponent(source)}`;
 
-/** Runs `--check` with `pkg`'s dist replaced by `source`, which may import the real one as `?real`. */
-function checkWithDist(pkg, source) {
-  const hooks = `
-    export async function load(url, context, next) {
-      if (url !== ${JSON.stringify(distOf(pkg))}) return next(url, context);
-      return { format: 'module', shortCircuit: true, source: ${JSON.stringify(source)} };
-    }`;
-  const register = `import { register } from 'node:module'; register(${JSON.stringify(dataUrl(hooks))});`;
+function checkWithHook(hook) {
+  const register = `import { register } from 'node:module'; register(${JSON.stringify(dataUrl(hook))});`;
   return spawnSync(process.execPath, ['--import', dataUrl(register), SCRIPT, '--check'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
@@ -36,26 +30,74 @@ function checkWithDist(pkg, source) {
   });
 }
 
+/** Runs `--check` with `pkg`'s dist replaced by `source`, which may import the real one as `?real`. */
+function checkWithDist(pkg, source) {
+  return checkWithHook(`
+    export async function load(url, context, next) {
+      if (url !== ${JSON.stringify(distOf(pkg))}) return next(url, context);
+      return { format: 'module', shortCircuit: true, source: ${JSON.stringify(source)} };
+    }`);
+}
+
 const realOf = (pkg) => JSON.stringify(`${distOf(pkg)}?real`);
 
-// Read from the review's own import lines, so a name the script's walk missed shows up as a diff.
+// Mutate the module in memory so a concurrent web source scan never sees a temporary .ts file.
+function checkWithChangedLegends(before, after) {
+  const fixture = pathToFileURL(join(REPO_ROOT, 'apps', 'web', 'src', 'fixtures', 'legends.ts')).href;
+  return checkWithHook(`
+    export async function load(url, context, next) {
+      const loaded = await next(url, context);
+      if (url !== ${JSON.stringify(fixture)}) return loaded;
+      const source = Buffer.from(loaded.source).toString('utf8');
+      const before = ${JSON.stringify(before)};
+      if (source.split(before).length !== 2) throw new Error('expected exactly one ' + before);
+      return { ...loaded, source: source.replace(before, ${JSON.stringify(after)}) };
+    }`);
+}
+
+describe('NEGATIVE CONTROL — Legends demo fixture drift', () => {
+  for (const [name, before, after] of [
+    [
+      'a derived figure',
+      'confidenceHalfWidthPoints: 1.0092247310123241',
+      'confidenceHalfWidthPoints: 1.1092247310123241',
+    ],
+    ['a hole card', "holeCards: ['Ah', 'Kh'],", "holeCards: ['Ac', 'Kh'],"],
+  ]) {
+    it(`--check refuses a fixture copy with ${name} changed`, () => {
+      const run = checkWithChangedLegends(before, after);
+      assert.equal(run.status, 1, `${run.stdout}\n${run.stderr}`);
+      assert.match(run.stdout, /legends\.ts\s+HAND_COMPARISON_FIXTURE/u);
+      assert.match(run.stderr, /--check: not rewriting/u);
+    });
+  }
+});
+
+// Read both builders' import lines independently so a name the script missed shows up as a diff.
 const REVIEW_IMPORTS = new Map();
-for (const [, clause, pkg] of readFileSync(REVIEW, 'utf8').matchAll(
-  /^import \{([^}]*)\} from '@prl\/([a-z-]+)';/gmu,
-)) {
-  const names = clause
-    .split(',')
-    .map((specifier) => specifier.trim())
-    .filter((specifier) => specifier !== '' && !specifier.startsWith('type '))
-    .map((specifier) => specifier.split(/\s+as\s+/u)[0]);
-  REVIEW_IMPORTS.set(pkg, [...(REVIEW_IMPORTS.get(pkg) ?? []), ...names].sort());
+for (const entry of REVIEW_ENTRIES) {
+  for (const [, clause, pkg] of readFileSync(entry, 'utf8').matchAll(
+    /^import \{([^}]*)\} from '@prl\/([a-z-]+)';/gmu,
+  )) {
+    const names = clause
+      .split(',')
+      .map((specifier) => specifier.trim())
+      .filter((specifier) => specifier !== '' && !specifier.startsWith('type '))
+      .map((specifier) => specifier.split(/\s+as\s+/u)[0]);
+    REVIEW_IMPORTS.set(pkg, [...new Set([...(REVIEW_IMPORTS.get(pkg) ?? []), ...names])].sort());
+  }
 }
 
 describe('fixtures:check and a workspace dist that disagrees with its src', () => {
-  it('still has the reason to look: the hand review reaches each package through dist', () => {
-    assert.deepEqual([...REVIEW_IMPORTS.keys()].sort(), ['contracts', 'poker-engine', 'poker-math']);
+  it('still has the reason to look: hand review and Legends comparison reach each package through dist', () => {
+    assert.deepEqual([...REVIEW_IMPORTS.keys()].sort(), [
+      'contracts',
+      'poker-ai',
+      'poker-engine',
+      'poker-math',
+    ]);
     for (const pkg of REVIEW_IMPORTS.keys()) {
-      assert.equal(pathToFileURL(createRequire(REVIEW).resolve(`@prl/${pkg}`)).href, distOf(pkg));
+      assert.equal(pathToFileURL(createRequire(REVIEW_ENTRIES[1]).resolve(`@prl/${pkg}`)).href, distOf(pkg));
     }
   });
 
@@ -64,7 +106,7 @@ describe('fixtures:check and a workspace dist that disagrees with its src', () =
     assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
     assert.match(run.stdout, /already the analysis the engine produces today/u);
     for (const [pkg, names] of REVIEW_IMPORTS) {
-      assert.ok(names.length > 0, `read no value import of @prl/${pkg} from build-review.ts`);
+      assert.ok(names.length > 0, `read no value import of @prl/${pkg} from the review builders`);
       assert.ok(
         run.stdout.includes(`@prl/${pkg} dist agrees with src on ${names.join(', ')}.\n`),
         `the script did not report probing exactly ${names.join(', ')} from @prl/${pkg}:\n${run.stdout}`,
@@ -95,6 +137,18 @@ describe('fixtures:check and a workspace dist that disagrees with its src', () =
       });
     }
   }
+
+  it('refuses a poker-ai dist that drops the learner’s hole cards before reporting fixture drift', () => {
+    const real = realOf('poker-ai');
+    const stale = `
+      import * as real from ${real};
+      export * from ${real};
+      export const buildHandComparison = (input) => ({ ...real.buildHandComparison(input), holeCards: null });`;
+    const run = checkWithDist('poker-ai', stale);
+    assert.equal(run.status, 78, `${run.stdout}\n${run.stderr}`);
+    assert.match(run.stderr, /packages\/poker-ai\/dist disagrees with its src on buildHandComparison\b/u);
+    assert.doesNotMatch(run.stdout, /stale computed figures/u);
+  });
 
   it('refuses a dist parseRange that has stopped removing blocked combinations', () => {
     const real = realOf('poker-math');

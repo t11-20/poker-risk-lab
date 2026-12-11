@@ -22,10 +22,19 @@ import {
   bandForShortfall,
   outcomeVersusQualityNote,
   PROFILES,
+  scoreDecisionQuality,
   TRAIT_DESCRIPTIONS,
   TRAIT_LABELS,
 } from '@prl/poker-ai';
-import { evOfBet, evOfCall, evOfRaise } from '@prl/poker-math';
+import { parseCards } from '@prl/poker-engine';
+import {
+  buildCoachReport,
+  evOfBet,
+  evOfCall,
+  evOfRaise,
+  exactRange,
+  suggestedCandidate,
+} from '@prl/poker-math';
 import { profileContrasts } from '../src/routes/rooms.ts';
 
 const FIXTURE = resolve(
@@ -102,8 +111,13 @@ function recompute(report: CoachReport, candidate: ActionCandidate): number {
   }
 }
 
-function analyses(): readonly { readonly name: string; readonly report: CoachReport }[] {
-  const found: { name: string; report: CoachReport }[] = [];
+interface FixtureAnalysis {
+  readonly name: string;
+  readonly report: CoachReport;
+}
+
+function analyses(): readonly FixtureAnalysis[] {
+  const found: FixtureAnalysis[] = [];
   for (const decision of HAND.decisions) {
     if (decision.analysis !== null) {
       found.push({
@@ -114,6 +128,30 @@ function analyses(): readonly { readonly name: string; readonly report: CoachRep
   }
   found.push({ name: 'the compare spot', report: COMPARE.analysis });
   return found;
+}
+
+function assertReadingRowInsideRange({ name, report }: FixtureAnalysis): boolean {
+  const range = report.suggestion.sizeRange;
+  if (range === undefined) return false;
+  const row = suggestedCandidate(report);
+  assert.ok(row?.to !== undefined, `${name}: the sized suggestion has no priced size`);
+  assert.ok(
+    row.to >= range.min && row.to <= range.max,
+    `${name}: the range ${range.min}–${range.max} excludes ${row.to}, the row a decision is scored against`,
+  );
+  const chosenAction =
+    row.action === 'raise' || row.action === 'bet' ? { type: row.action, to: row.to } : { type: row.action };
+  const quality = scoreDecisionQuality({
+    analysis: report,
+    chosenAction,
+    bigBlind: BIG_BLIND,
+  });
+  assert.equal(
+    quality.bestAvailableEv,
+    row.ev,
+    `${name}: the scorer uses a different EV than the reading's ${row.action} to ${row.to}`,
+  );
+  return true;
 }
 
 describe('the Legends fixture prices every action the way @prl/poker-math does', () => {
@@ -131,9 +169,14 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
     });
 
     it(`${name} quotes its own figures in its derivations`, () => {
-      // A prose derivation that names a different number from its row is invisible to a numeric check.
       for (const candidate of report.candidates) {
         if (candidate.action === 'fold') continue;
+        if (candidate.derivation.startsWith('EV(')) {
+          const answer = [...candidate.derivation.matchAll(/= (-?\d+(?:\.\d+)?) chips\./gu)].at(-1)?.[1];
+          assert.ok(answer !== undefined, `${name}: the ${candidate.action} derivation prints no answer`);
+          assert.equal(Number(answer), Number(candidate.ev.toFixed(2)), `${name}: the derivation's answer`);
+          continue;
+        }
         const stated = candidate.ev.toFixed(1).replace('-', '');
         assert.ok(
           candidate.derivation.includes(stated),
@@ -143,43 +186,88 @@ describe('the Legends fixture prices every action the way @prl/poker-math does',
     });
   }
 
-  it('the suggested size range contains the best-priced action', () => {
-    for (const { name, report } of analyses()) {
-      const range = report.suggestion.sizeRange;
-      if (range === undefined) continue;
-      const best = [...report.candidates].sort((left, right) => right.ev - left.ev)[0];
-      assert.ok(best !== undefined);
-      if (best.to === undefined) continue;
-      assert.ok(
-        best.to >= range.min && best.to <= range.max,
-        `${name}: the range ${range.min}–${range.max} excludes ${best.to}, which is the best-priced size`,
-      );
+  it('fixture and engine scoring rows lie inside their suggestion size ranges', () => {
+    let checked = 0;
+    for (const analysis of analyses()) {
+      if (assertReadingRowInsideRange(analysis)) checked += 1;
     }
+    assert.ok(checked >= 3, `only ${checked} sized suggestion(s) checked; a sweep of nothing is not a pass`);
+
+    const report = buildCoachReport({
+      heroCards: parseCards('Ah Ad'),
+      board: [],
+      street: 'preflop',
+      opponents: [{ label: 'an opponent', range: exactRange(parseCards('Kc Kd')) }],
+      pot: 30,
+      contestablePot: 30,
+      toCall: 10,
+      heroCommittedThisStreet: 10,
+      heroStack: 390,
+      opponentStacks: [{ behind: 380, committedThisStreet: 20 }],
+      bigBlind: BIG_BLIND,
+      samples: 12_000,
+      seed: 20261209,
+    });
+    const reading = suggestedCandidate(report);
+    assert.ok(reading !== null, 'the engine report must name a priced row');
+    assert.ok(
+      Math.max(...report.candidates.map(({ ev }) => ev)) > reading.ev,
+      'the engine report must price a row higher than its reading',
+    );
+    assert.ok(assertReadingRowInsideRange({ name: 'the engine preflop spot', report }));
+  });
+
+  it('control: a compare range with no priced raise excludes the scoring row', () => {
+    const report = COMPARE.analysis;
+    const narrowed: CoachReport = {
+      ...report,
+      suggestion: { ...report.suggestion, sizeRange: { min: 521, max: 521 } },
+    };
+    assert.throws(
+      () => assertReadingRowInsideRange({ name: 'the compare spot', report: narrowed }),
+      /the range 521–521 excludes \d+, the row a decision is scored against/u,
+    );
   });
 });
 
 describe('the Legends fixture bands its decisions the way @prl/poker-ai does', () => {
-  it('scores each decision against the best row the analysis priced', () => {
+  it('scores the demo raise to 60 as consistent despite the higher-priced shove', () => {
+    const preflop = HAND.decisions.find(({ street, userAction }) => street === 'preflop' && userAction);
+    assert.ok(preflop?.analysis && preflop.userDecisionQuality);
+    assert.deepEqual(preflop.userAction, { action: 'raise', to: 60 });
+    assert.deepEqual(preflop.analysis.suggestion.sizeRange, { min: 40, max: 60 });
+    const quality = preflop.userDecisionQuality;
+    const shove = preflop.analysis.candidates.find(({ to, allIn }) => to === 400 && allIn);
+    assert.ok(shove && shove.ev > quality.chosenEv);
+    assert.equal(quality.band, 'consistent-with-analysis');
+    assert.equal(quality.evGivenUp, 0);
+  });
+
+  it('stores the reading EV and the band it implies for each scored decision', () => {
+    let scored = 0;
     for (const decision of HAND.decisions) {
       const quality: DecisionQuality | null = decision.userDecisionQuality;
       if (quality === null || decision.analysis === null) continue;
-      const best = Math.max(...decision.analysis.candidates.map((candidate) => candidate.ev));
+      const benchmark = suggestedCandidate(decision.analysis);
+      assert.ok(benchmark !== null, `decision ${decision.sequence}: the reading names no priced row`);
       assert.ok(
-        Math.abs(quality.bestAvailableEv - best) < 1e-9,
-        `decision ${decision.sequence}: best available is ${best}, stored ${quality.bestAvailableEv}`,
+        Math.abs(quality.bestAvailableEv - benchmark.ev) < 1e-9,
+        `decision ${decision.sequence}: reading EV ${benchmark.ev}, stored ${quality.bestAvailableEv}`,
       );
-      assert.ok(Math.abs(quality.evGivenUp - (quality.chosenEv - quality.bestAvailableEv)) < 1e-9);
+      assert.equal(quality.evGivenUp, Math.min(0, quality.chosenEv - quality.bestAvailableEv));
       assert.equal(
         quality.band,
-        bandForShortfall(Math.max(0, -quality.evGivenUp) / BIG_BLIND),
+        bandForShortfall(Math.abs(quality.evGivenUp) / BIG_BLIND),
         `decision ${decision.sequence} is in the wrong band for its own shortfall`,
       );
+      scored += 1;
     }
+    assert.ok(scored >= 3, `scored ${scored} fixture decisions, expected at least 3`);
   });
 
   it('bands the hand, and lets that decide whether the outcome note exists', () => {
     const quality = HAND.decisionQuality;
-    assert.equal(quality.band, bandForShortfall(Math.max(0, -quality.evGivenUp) / BIG_BLIND));
+    assert.equal(quality.band, bandForShortfall(Math.abs(quality.evGivenUp) / BIG_BLIND));
     // `slightly-off` returns null on purpose, so an authored note must not outlive the band that earns it.
     assert.equal(
       HAND.outcomeVersusQualityNote,
@@ -187,17 +275,18 @@ describe('the Legends fixture bands its decisions the way @prl/poker-ai does', (
     );
   });
 
-  it('sums the per-decision figures into the hand-level ones', () => {
+  it('sums the reading EV and shortfall across scored decisions', () => {
     let best = 0;
-    let chosen = 0;
+    let shortfall = 0;
     for (const decision of HAND.decisions) {
       const quality = decision.userDecisionQuality;
       if (quality === null) continue;
       best += quality.bestAvailableEv;
-      chosen += quality.chosenEv;
+      shortfall -= quality.evGivenUp;
     }
     assert.ok(Math.abs(HAND.decisionQuality.bestAvailableEv - best) < 1e-9);
-    assert.ok(Math.abs(HAND.decisionQuality.chosenEv - chosen) < 1e-9);
+    assert.ok(Math.abs(HAND.decisionQuality.chosenEv - (best - shortfall)) < 1e-9);
+    assert.ok(Math.abs(HAND.decisionQuality.evGivenUp + shortfall) < 1e-9);
   });
 });
 
