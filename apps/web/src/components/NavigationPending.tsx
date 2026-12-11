@@ -4,7 +4,7 @@
  * The "this is loading" pill on the page the reader pressed something on. The reasoning is in
  * `lib/navigation-pending.ts`. One listener on `window`, so it runs after React's document listener
  * and `defaultPrevented` says whether `Link` took the press. Withdrawn when pathname or query lands
- * (the age gate can redirect by query alone), on a bfcache `pageshow`, and at `PENDING_CEILING_MS`.
+ * (a GET form can change the query alone), on a bfcache `pageshow`, and at `PENDING_CEILING_MS`.
  * The status region is always present and empty at rest, so its text is announced.
  */
 

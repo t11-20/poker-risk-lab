@@ -102,36 +102,61 @@ describe('P10: one SPR classifier', () => {
     }
   });
 
-  /** "12.3 — high" read back as tenths, refusing a trailing ".0", a second decimal or a stray comma. */
-  function labelTenths(label: string, band: string): number | null {
-    const match = /^(\d{1,3}(?:,\d{3})*)(?:\.([1-9]))? — (\w+)$/u.exec(label);
+  /**
+   * "12.3 — high", or "0.96 — committed" at an edge, read back as a figure and its places, refusing a
+   * trailing zero, a stray comma or a band other than `band`.
+   */
+  function labelFigure(label: string, band: string): { value: number; places: number } | null {
+    const match = /^(\d{1,3}(?:,\d{3})*)(?:\.(\d*[1-9]))? — (\w+)$/u.exec(label);
     if (match === null || match[3] !== band || /^0\d/u.test(match[1] ?? '')) return null;
-    return Number((match[1] ?? '').replaceAll(',', '')) * 10 + Number(match[2] ?? 0);
+    const fraction = match[2] ?? '';
+    return { value: Number(`${(match[1] ?? '').replaceAll(',', '')}.${fraction}0`), places: fraction.length };
   }
 
-  it('proved (exhaustive over the same 2,001 SPRs) and property-tested (the same 5,000 seeded reals + 4 wide examples): the label shows the ratio to within a tenth, at most one decimal, then its band', (t) => {
+  /** Whether a tenth a reader could round `spr` to (both, at an exact tie) reads in another band. */
+  function aTenthLeavesTheBand(spr: number, tenthsTimesTen: readonly number[]): boolean {
+    return tenthsTimesTen.some((tenths) => bandByRule(tenths / 10) !== bandByRule(spr));
+  }
+
+  it('proved (exhaustive over the same 2,001 SPRs) and property-tested (the same 5,000 seeded reals + 4 wide examples): the label shows the nearest tenth then its band, or more places only where a tenth would read in another band', (t) => {
     const { grid, random } = sprCases();
-    const reach = { fractional: 0, grouped: 0 };
+    const reach = { fractional: 0, grouped: 0, edge: 0 };
     grid.forEach((spr, k) => {
       const { label, band } = describeSpr(spr);
-      const tenths = labelTenths(label, band);
-      // spr = k/100, so the shown tenths T are under a tenth away exactly when |10T - k| < 10. Which way
-      // it rounds is left open: keeping a ratio inside its band may move it off the nearest tenth.
-      assert.ok(tenths !== null && Math.abs(10 * tenths - k) < 10, `SPR ${spr}: "${label}"`);
-      if (tenths % 10 !== 0) reach.fractional += 1;
+      const figure = labelFigure(label, band);
+      assert.ok(figure !== null, `SPR ${spr}: "${label}"`);
+      // spr = k/100, whose nearest tenths are k/10 rounded, both of them when k ends in 5.
+      const nearest = k % 10 === 5 ? [(k - 5) / 10, (k + 5) / 10] : [Math.round(k / 10)];
+      if (aTenthLeavesTheBand(spr, nearest)) {
+        assert.equal(Math.round(figure.value * 100), k, `SPR ${spr} at an edge: "${label}"`);
+        assert.equal(figure.places, 2, `SPR ${spr} at an edge: "${label}"`);
+        reach.edge += 1;
+      } else {
+        assert.ok(figure.places <= 1, `SPR ${spr}: "${label}"`);
+        assert.ok(nearest.includes(Math.round(figure.value * 10)), `SPR ${spr}: "${label}"`);
+      }
+      if (figure.value !== Math.trunc(figure.value)) reach.fractional += 1;
     });
     // Seeded reals stop below 1,000, so the grouped labels come from scripted wide ratios.
     const wide = [1000, 1234.56, 99_999.94, 123_456.75];
     for (const spr of [...random, ...wide]) {
       const { label, band } = describeSpr(spr);
-      const tenths = labelTenths(label, band);
-      assert.ok(tenths !== null && Math.abs(tenths / 10 - spr) < 0.1, `SPR ${spr}: "${label}"`);
-      if (tenths % 10 !== 0) reach.fractional += 1;
+      const figure = labelFigure(label, band);
+      assert.ok(figure !== null, `SPR ${spr}: "${label}"`);
+      const step = 10 ** -figure.places;
+      assert.ok(Math.abs(figure.value - spr) <= step / 2 + 1e-9, `SPR ${spr}: "${label}"`);
+      if (aTenthLeavesTheBand(spr, [Math.round(spr * 10)])) {
+        assert.ok(figure.places >= 2, `SPR ${spr} at an edge: "${label}"`);
+        reach.edge += 1;
+      } else assert.ok(figure.places <= 1, `SPR ${spr}: "${label}"`);
+      if (figure.value !== Math.trunc(figure.value)) reach.fractional += 1;
       if (label.includes(',')) reach.grouped += 1;
     }
     t.diagnostic(`reach ${JSON.stringify(reach)}`);
     assert.ok(reach.fractional >= 5000, `labels with a tenth reached ${reach.fractional}, floor 5000`);
     assert.equal(reach.grouped, wide.length, `labels of 1,000 or more reached ${reach.grouped}`);
+    // k = 95..99, 295..299, 595..599 and 1301..1304 on the grid alone.
+    assert.ok(reach.edge >= 19, `labels at a band edge reached ${reach.edge}, floor 19`);
   });
 
   it('proved (exhaustive over the same 2,001 SPRs): the sentence under the tile names a range that holds the ratio', (t) => {

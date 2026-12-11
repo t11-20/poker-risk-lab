@@ -106,7 +106,7 @@ const NINE_OUT_DRAW: CoachReport = {
       to: 50,
       cost: 50,
       ev: 9.235,
-      derivation: 'EV(call) = equity x (pot + toCall) - toCall.',
+      derivation: 'EV(call) = equity x (pot + call) - call.',
       potShareIfCalled: 0.3949,
     },
     {
@@ -267,7 +267,7 @@ const EVERY_FIGURE_IMPOSSIBLE: CoachReport = {
       to: 50,
       cost: 50,
       ev: 9.235,
-      derivation: 'EV(call) = equity x (pot + toCall) - toCall.',
+      derivation: 'EV(call) = equity x (pot + call) - call.',
       foldEquityAssumed: 3,
       potShareIfCalled: 9,
     },
@@ -365,6 +365,20 @@ test('a hand already in front is not given an outs count', async () => {
     markup.includes('An out is a card that rescues a hand that is behind, and you are not behind'),
     'the refusal has to carry its reason, exactly as the rule-of-thumb refusal does',
   );
+});
+
+test('on the turn the dirty bucket does not promise a card after the river', async () => {
+  // The card counted on the turn is the river, so a dirty one is beaten or tied on it, not later.
+  const turn = await render({ ...ALREADY_AHEAD, street: 'turn' });
+  assert.ok(!turn.includes('the card still to come'), 'no card comes after the river');
+  assert.ok(turn.includes('a hand in the range assumed below beats or ties you'), 'what a dirty river means');
+
+  const flop = await render(ALREADY_AHEAD);
+  assert.ok(
+    flop.includes('the card still to come can take the pot back'),
+    'on the flop the river is still to come',
+  );
+  assert.ok(!flop.includes('beats or ties you'), 'and the turn sentence stays on the turn');
 });
 
 test('a real draw keeps its outs count', async () => {

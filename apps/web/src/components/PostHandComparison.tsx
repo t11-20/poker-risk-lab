@@ -45,8 +45,8 @@ const EV_DECIMALS = 1;
 
 const BAND_WORD: Readonly<Record<DecisionQuality['band'], string>> = {
   'consistent-with-analysis': 'Consistent with the analysis',
-  'slightly-off': 'Slightly off the best-priced action',
-  'materially-off': 'Materially off the best-priced action',
+  'slightly-off': 'Slightly off the row the Coach’s reading stands on',
+  'materially-off': 'Materially off the row the Coach’s reading stands on',
 };
 
 /**
@@ -316,7 +316,10 @@ function DecisionBlock({ decision }: { readonly decision: ComparedDecision }): R
             decimals={EV_DECIMALS}
             format="units"
             label="Expected value given up"
-            note="Against the best action the analysis priced before the run-out was known. The cards that came next cannot change this figure."
+            note={
+              'Against the Coach’s reading, priced before the run-out was known. ' +
+              'The cards that came next cannot change this figure.'
+            }
             size="sm"
             value={shortfall(quality.evGivenUp)}
           />
@@ -448,7 +451,7 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
             decimals={EV_DECIMALS}
             format="units"
             label="Expected value given up"
-            note={`Against the best the analysis priced at each decision. ${bandScaleNote(bigBlind)}`}
+            note={`Against the Coach’s reading at each decision. ${bandScaleNote(bigBlind)}`}
             size="lg"
             value={shortfall(decisionQuality.evGivenUp)}
           />

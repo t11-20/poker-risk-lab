@@ -9,6 +9,7 @@ import { Callout, Metric, Panel, pluralise } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactElement } from 'react';
+import { UnitsReset } from '@/components/UnitsReset.tsx';
 import { LEARN_PATH } from '@/lib/learn-data.ts';
 import {
   loadRecord,
@@ -21,7 +22,6 @@ import { type RecordEntry, recordLists } from '@/lib/record-links.ts';
 import { recordPanelNumbers } from '@/lib/record-panels.ts';
 import { readerCallOptions } from '@/lib/server-session.ts';
 import { AccountDeletion } from './DeleteAccount.tsx';
-import { UnitsReset } from './UnitsReset.tsx';
 import '../../styles/page.css';
 
 export const metadata: Metadata = {
@@ -57,7 +57,13 @@ function RecordList({
 }
 
 /** Shown in every state. Its number is the page's, because it is 01 when it is the only panel. */
-function ResetPanel({ index }: { readonly index: number }): ReactElement {
+function ResetPanel({
+  index,
+  signedOut,
+}: {
+  readonly index: number;
+  readonly signedOut: boolean;
+}): ReactElement {
   return (
     <Panel
       title="Reset your units"
@@ -73,11 +79,19 @@ function ResetPanel({ index }: { readonly index: number }): ReactElement {
         anything, and you may do it as often as you like.
       </p>
       <p className="prl-prose">
-        It does not erase anything. The hands you have played stay in your history, and the net figure above
-        is a sum over those hands rather than a balance — so it does not move either. A reset that quietly
-        rewrote a finished table’s numbers would be editing the record instead of clearing the board.
+        It does not erase anything. The hands you have played stay in your history, and the net figure on this
+        page is a sum over those hands rather than a balance — so it does not move either. A reset that
+        quietly rewrote a finished table’s numbers would be editing the record instead of clearing the board.
       </p>
-      <UnitsReset />
+      {signedOut ? (
+        <p className="prl-btn-row">
+          <Link className="prl-btn prl-btn--secondary" href="/play">
+            Open a table
+          </Link>
+        </p>
+      ) : (
+        <UnitsReset />
+      )}
     </Panel>
   );
 }
@@ -109,9 +123,16 @@ export default async function RecordPage(): Promise<ReactElement> {
             A record belongs to one learner, and this browser has not started one — so there is nothing to
             show you here, and an empty page would look like a record of having done nothing, which is a
             different claim. Opening a table starts a guest session straight away, with no email and no
-            password, and everything you do from then on is counted here.{' '}
-            <Link href="/play">Open a table</Link>, or <Link href={LEARN_PATH}>start reading</Link>.
+            password, and everything you do from then on is counted here.
           </p>
+          <div className="prl-btn-row">
+            <Link className="prl-btn prl-btn--primary" href="/play">
+              Open a table
+            </Link>
+            <Link className="prl-btn prl-btn--secondary" href={LEARN_PATH}>
+              Start reading
+            </Link>
+          </div>
         </div>
       ) : null}
 
@@ -186,7 +207,7 @@ export default async function RecordPage(): Promise<ReactElement> {
         </Panel>
       ) : null}
 
-      <ResetPanel index={resetIndex} />
+      <ResetPanel index={resetIndex} signedOut={record.state === 'signedOut'} />
 
       {/*
         Last, below the reset, so a reader looking for one does not hit the other. Rendered

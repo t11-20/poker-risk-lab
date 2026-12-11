@@ -22,9 +22,17 @@ import {
 } from '@prl/ui';
 import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { SteadyText } from '@/components/SteadyText.tsx';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
+import { UnitsReset } from '@/components/UnitsReset.tsx';
 import { coachWaitReason, offersCoachRetry, reviewHrefFor } from '@/lib/coach-body.ts';
-import { canDealNext, showsBustNotice } from '@/lib/deal-next.ts';
+import {
+  type BustEpisode,
+  type BustMoment,
+  canDealNext,
+  nextBustEpisode,
+  showsBustNotice,
+} from '@/lib/deal-next.ts';
 import {
   anchorAfterFollow,
   inFlowFollowDelta,
@@ -145,6 +153,16 @@ function statusSentence(live: LiveTableModel, inLegendMatch: boolean): string {
   }
   if (live.phase === 'failed') return 'The table could not be prepared. The reason is below.';
   return live.status === null ? 'Ready to connect.' : STATUS_LEDE[live.status];
+}
+
+/**
+ * While a bust hides the hint, the sentence the restack will bring back, kept hidden in its place so the
+ * table below does not move under the reader's focus. Null when nothing is hidden.
+ */
+export function reservedHint(live: HintInput): string | null {
+  if (!live.outOfUnits || hintSentence(live) !== '') return null;
+  const restored = hintSentence({ ...live, outOfUnits: false });
+  return restored === '' ? null : restored;
 }
 
 /** Empty in the lobby, where the status line above already says how to start. */
@@ -564,6 +582,7 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
   /** Focus target for the rescue. `tabIndex={-1}` adds no tab stop. */
   const statusRef = useRef<HTMLParagraphElement | null>(null);
   const hint = hintSentence(live);
+  const reserved = reservedHint(live);
 
   return (
     <Panel
@@ -601,7 +620,14 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
           Not a live region on purpose. The hint flips on every action, and `TableStage`'s turn region
           already announces the turn with the figures in it.
         */}
-        {hint === '' ? null : <p className="prl-note prl-play__connection-hint">{hint}</p>}
+        {hint === '' && reserved === null ? null : (
+          <p
+            className="prl-note prl-play__connection-hint"
+            aria-hidden={reserved === null ? undefined : true}
+          >
+            {reserved ?? hint}
+          </p>
+        )}
       </div>
 
       <ConnectionNotices live={live} />
@@ -632,17 +658,6 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
 export function seatFactText({ seat }: { readonly seat: number | null }): string {
   if (seat === null) return 'watching';
   return String(seat + 1);
-}
-
-/** The reset belongs with the band because the bust is visible there. */
-function OutOfUnitsAtTheTable(): ReactElement {
-  return (
-    <Callout tone="warning" title="You are out of units">
-      <p>
-        <Link href="/record#reset-units">Reset your units</Link>
-      </p>
-    </Callout>
-  );
 }
 
 function inView(element: HTMLElement): boolean {
@@ -784,6 +799,14 @@ function scrollFollowing(anchor: RefObject<number | null>, by: number, reduced: 
   window.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
 }
 
+/** Advanced during render, not in an effect, so the remount lands in the frame that caused it. */
+function useBustEpisode(now: BustMoment): BustEpisode {
+  const [episode, setEpisode] = useState<BustEpisode>(() => nextBustEpisode(null, now));
+  const next = nextBustEpisode(episode, now);
+  if (next !== episode) setEpisode(next);
+  return next;
+}
+
 /**
  * The connection card pushes the first decision below the fold, and following the bottom of the band
  * can hide the reader's plate under the header. Focus is handled separately with `preventScroll`, and
@@ -909,7 +932,17 @@ export function LiveTable({
   const live = useLiveTable(legendMatch === undefined ? {} : { legendMatch });
   const { table } = live;
   const status = stageStatusOf(live);
-  const idle = idleCopyFor(live, status);
+  const showBust = showsBustNotice({
+    outOfUnits: live.outOfUnits,
+    betweenHands: table.betweenHands,
+    viewerSeat: table.view?.viewerSeat,
+  });
+  const episode = useBustEpisode({
+    roomId: table.room?.id ?? null,
+    handId: table.view?.handId ?? null,
+    busted: showBust,
+  });
+  const idle = idleCopyFor(live, status, episode.bustSeen);
   const highlighted = live.highlightedCards;
   const coachUnavailableReason = coachUnavailableReasonOf(live);
   const canRetryCoach = offersCoachRetry({
@@ -944,16 +977,16 @@ export function LiveTable({
         onAct={act}
         autoActed={table.autoActed}
         decisionRef={decisionRef}
-        {...(showsBustNotice({
-          outOfUnits: live.outOfUnits,
-          betweenHands: table.betweenHands,
-          viewerSeat: table.view?.viewerSeat,
-        })
-          ? { decisionNotice: <OutOfUnitsAtTheTable /> }
-          : {})}
+        decisionNotice={<UnitsReset key={episode.serial} table={{ outOfUnits: showBust }} />}
         {...(dealNextOf(live) ? { dealNext: { onDeal: live.deal } } : {})}
         idleAction={status === 'complete' ? takeSeatOffer(live) : undefined}
-        idleMessage={idle.message}
+        idleMessage={
+          idle.alternatives === undefined ? (
+            idle.message
+          ) : (
+            <SteadyText text={idle.message} alternatives={idle.alternatives} />
+          )
+        }
         {...(idle.title === undefined ? {} : { idleTitle: idle.title })}
         {...(coachUnavailableReason === undefined ? {} : { coachUnavailableReason })}
         {...(canRetryCoach ? { onRetryCoach: live.askCoach } : {})}
@@ -1001,13 +1034,25 @@ export function idleMessageFor(live: UndealtInput, status: TableStageStatus): st
   return status === 'undealt' ? undealtMessage(live) : IDLE_TABLE_MESSAGE;
 }
 
-/** A fresh tab that found the reader's own table says so, instead of greeting a first visit. */
+/**
+ * A fresh tab that found the reader's own table says so, instead of greeting a first visit. After a bust
+ * with no hand to show, the undealt sentence swaps when the reset lands, so both are laid out.
+ */
 export function idleCopyFor(
   live: UndealtInput & Pick<LiveTableModel, 'waitingTable'>,
   status: TableStageStatus,
-): { readonly message: string; readonly title?: string } {
+  bustSeen = false,
+): { readonly message: string; readonly title?: string; readonly alternatives?: readonly string[] } {
   if (status === 'idle' && live.waitingTable) {
     return { message: 'Press “Deal me in” to sit back down.', title: 'Your table is waiting' };
   }
-  return { message: idleMessageFor(live, status) };
+  const message = idleMessageFor(live, status);
+  if (status !== 'undealt' || !bustSeen) return { message };
+  return {
+    message,
+    alternatives: [
+      undealtMessage({ ...live, outOfUnits: true }),
+      undealtMessage({ ...live, outOfUnits: false }),
+    ],
+  };
 }

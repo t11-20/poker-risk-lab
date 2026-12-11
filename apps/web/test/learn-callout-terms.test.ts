@@ -1,7 +1,7 @@
 /**
- * The lesson page says each listed term is a button the first time it appears in the paragraphs, lists
- * and callouts. The renderer imports Next and cannot load under `node --test`, so which block kinds reach
- * `Prose` is read from its source and replayed over the bundled lesson.
+ * The lesson page says a listed term's first use in the paragraphs, lists and callouts is a button. The
+ * renderer imports Next and cannot load under `node --test`, so which block kinds reach `Prose` is read
+ * from its source and replayed over the bundled lesson.
  */
 
 import assert from 'node:assert/strict';

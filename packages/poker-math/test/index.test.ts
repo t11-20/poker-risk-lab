@@ -140,8 +140,12 @@ test('the error classes are part of the surface, not implementation detail', () 
 });
 
 // The layout every route loads formats the band, so anything this module imported would ship to every route.
-test('spr-band.ts imports nothing', () => {
+test('SPR display depends only on pure number formatting', () => {
   const source = readFileSync(new URL('../src/spr-band.ts', import.meta.url), 'utf8');
   assert.ok(source.includes('export function sprBandFor'), 'read the wrong file');
-  assert.doesNotMatch(source, /^\s*(?:import\b|export\b[^;]*\bfrom\b)/mu);
+  assert.ok(source.includes("import { placesInside } from './format.ts';"));
+  const dependency = /^\s*(?:import\b|export\b[^;]*\bfrom\b)/mu;
+  assert.doesNotMatch(source.replace("import { placesInside } from './format.ts';", ''), dependency);
+  const formatting = readFileSync(new URL('../src/format.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(formatting, dependency);
 });

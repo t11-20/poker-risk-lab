@@ -89,6 +89,7 @@ const liveModule = await importPage<{
     table: Pick<TableState, 'room' | 'userId'>,
   ) => TableStageStatusShape;
   hintSentence?: (live: HintInput) => string;
+  reservedHint?: (live: HintInput) => string | null;
   idleMessageFor?: (live: UndealtInput, status: string) => string;
   idleCopyFor?: (
     live: UndealtInput & { waitingTable: boolean },
@@ -577,5 +578,71 @@ describe('the lobby says how to start once', () => {
       hintSentence(hintInput({ phase: 'ready', status: 'connecting' })),
       'The table opens once connected.',
     );
+  });
+});
+
+describe('a busted reader resets at the table, and the restack moves nothing above the button', () => {
+  const RESET = />Reset my units to the starting amount<\/button>/u;
+  const band = (html: string): string => html.slice(html.indexOf('class="prl-play__decision"'));
+  const hint = (html: string): string | undefined =>
+    /<p class="prl-note prl-play__connection-hint"[^>]*>[^<]*<\/p>/u.exec(html)?.[0];
+  const finished = (): Table => ({ ...tableAtSnapshot(0, 1), view: COMPLETED_HAND_VIEW });
+
+  it('puts the reset in the band, under a warning, only for a reader who is out', () => {
+    seedModel(liveModel(finished(), { outOfUnits: true }));
+    const busted = band(markup(createElement(liveModule.LiveTable)));
+    assert.match(busted, /class="prl-callout prl-callout--warning"/u);
+    assert.match(busted, RESET);
+
+    seedModel(liveModel(finished()));
+    assert.doesNotMatch(markup(createElement(liveModule.LiveTable)), RESET);
+  });
+
+  it('keeps the hint’s line, hidden, exactly while the bust hides it', () => {
+    seedModel(liveModel(finished(), { outOfUnits: true }));
+    assert.equal(
+      hint(markup(createElement(liveModule.LiveTable))),
+      '<p class="prl-note prl-play__connection-hint" aria-hidden="true">Between hands. Deal when ready.</p>',
+    );
+    seedModel(liveModel(finished()));
+    assert.equal(
+      hint(markup(createElement(liveModule.LiveTable))),
+      '<p class="prl-note prl-play__connection-hint">Between hands. Deal when ready.</p>',
+    );
+  });
+
+  it('reserves the hint only when a bust has emptied it, as the line the restack brings back', () => {
+    const { reservedHint } = liveModule;
+    assert.ok(reservedHint);
+    const out = { outOfUnits: true, seat: 0 } as const;
+    assert.equal(
+      reservedHint(hintInput({ ...out, view: COMPLETED_HAND_VIEW })),
+      'Between hands. Deal when ready.',
+    );
+    assert.equal(reservedHint(hintInput(out)), 'No hand is in progress.');
+    assert.equal(reservedHint(hintInput({ seat: 0, view: COMPLETED_HAND_VIEW })), null);
+    // Dealt out of another member's hand: the band warns, but the hint is shown, so nothing is held.
+    const dealtOut = hintInput({ ...out, view: FLOP_DECISION_VIEW });
+    assert.equal(reservedHint({ ...dealtOut, table: { ...dealtOut.table, betweenHands: false } }), null);
+    assert.equal(reservedHint(hintInput({ outOfUnits: true, phase: 'idle', status: null })), null);
+    assert.equal(reservedHint(hintInput({ ...out, dealingIn: true })), null);
+  });
+
+  it('lays out both undealt sentences while the bust can swap them, and only then', () => {
+    seedModel(liveModel(tableAtSnapshot(0, 1), { outOfUnits: true }));
+    const busted = markup(createElement(liveModule.LiveTable));
+    assert.match(
+      busted,
+      /<span class="prl-play__steady"><span>Reset your units to be dealt in\.<\/span><span aria-hidden="true">Deal a hand when ready\.<\/span><\/span>/u,
+    );
+    assert.equal(
+      hint(busted),
+      '<p class="prl-note prl-play__connection-hint" aria-hidden="true">No hand is in progress.</p>',
+    );
+
+    seedModel(liveModel(tableAtSnapshot(0, 1)));
+    const seated = markup(createElement(liveModule.LiveTable));
+    assert.match(seated, /<p>Deal a hand when ready\.<\/p>/u);
+    assert.doesNotMatch(seated, /prl-play__steady/u);
   });
 });

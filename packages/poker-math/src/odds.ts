@@ -289,6 +289,7 @@ export function probabilityOfHitting(outs: number, unseen: number, cardsToCome: 
   }
 
   const misses = unseen - outs;
+  const outsWord = `${outs} ${outs === 1 ? 'out' : 'outs'}`;
 
   if (streets === 1) {
     const probability = outs / unseen;
@@ -298,7 +299,7 @@ export function probabilityOfHitting(outs: number, unseen: number, cardsToCome: 
       cardsToCome: streets,
       probability,
       derivation:
-        `One card to come. ${outs} of the ${unseen} unseen cards win the hand, so the chance is ` +
+        `One card to come. ${outs} of the ${unseen} unseen cards ${outs === 1 ? 'wins' : 'win'} the hand, so the chance is ` +
         `${outs}/${unseen} = ${percent(probability)}. With a single card there is nothing to correct ` +
         'for: the count of outs over the count of unseen cards is the probability.',
     };
@@ -314,9 +315,9 @@ export function probabilityOfHitting(outs: number, unseen: number, cardsToCome: 
       probability: 1,
       derivation:
         misses === 0
-          ? `Two cards to come with ${outs} outs and ${unseen} cards unseen: every card left in the ` +
+          ? `Two cards to come with ${outsWord} and ${unseen} cards unseen: every card left in the ` +
             'deck is an out, so there is nothing that can miss and hitting is certain — 100%.'
-          : `Two cards to come, ${outs} outs, ${unseen} cards unseen. Exactly one card misses, and two ` +
+          : `Two cards to come, ${outsWord}, ${unseen} cards unseen. Exactly one card misses, and two ` +
             'cards cannot both be that one card, so at least one out has to arrive — 100%.',
     };
   }
@@ -330,13 +331,17 @@ export function probabilityOfHitting(outs: number, unseen: number, cardsToCome: 
     cardsToCome: streets,
     probability,
     derivation:
-      `Two cards to come, ${outs} outs, ${unseen} cards unseen. Count the misses instead of the hits: ` +
+      `Two cards to come, ${outsWord}, ${unseen} cards unseen. Count the misses instead of the hits: ` +
       `${misses} cards do not help. The turn misses ${misses}/${unseen} of the time, and with one ` +
       `miss now gone the river misses ${misses - 1}/${unseen - 1} of the time, so both cards miss ` +
       `(${misses}/${unseen}) x (${misses - 1}/${unseen - 1}) = ${percent(missBoth)} of the time. ` +
       `Hitting at least one is whatever is left: 1 - ${percent(missBoth)} = ${percent(probability)}. ` +
-      `Adding ${outs}/${unseen} + ${outs}/${unseen - 1} instead would count every run-out that hits ` +
-      'twice twice over, and overstate the chance.',
+      (outs === 0
+        ? 'There is nothing to add up instead: with no outs, every way of counting gives 0%.'
+        : `Adding ${outs}/${unseen} + ${outs}/${unseen - 1} instead would ` +
+          (outs === 1
+            ? `overstate the chance: the river's 1/${unseen - 1} holds only once the turn has missed.`
+            : 'count every run-out that hits twice twice over, and overstate the chance.')),
   };
 }
 

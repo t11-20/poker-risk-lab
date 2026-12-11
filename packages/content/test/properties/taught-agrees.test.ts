@@ -1480,7 +1480,8 @@ interface ModelTally {
   exponentLinear: number;
   sameExponent: number;
   finiteLower: number;
-  threeHanded: number;
+  flipLoses: number;
+  flatBelowFirst: number;
   markupVaries: number;
   headsUpLinear: number;
   winnerTakeAll: number;
@@ -1498,7 +1499,8 @@ const MODEL_FLOORS: ModelTally = {
   exponentLinear: 3,
   sameExponent: 2,
   finiteLower: 2,
-  threeHanded: 1,
+  flipLoses: 3,
+  flatBelowFirst: 1,
   markupVaries: 2,
   headsUpLinear: 3,
   winnerTakeAll: 1,
@@ -1512,6 +1514,7 @@ const MODEL_OWNED = [
   /\btripling it does not divide the risk by three\b/,
   /\bso it is not a fixed markup you can memorise\b/,
   /\bwhich is powerful but not the largest effect here\b/,
+  /\bwhat ICM does not know\b/,
 ];
 
 /** Each phrase is one heads-up claim, counted on its own so that losing one of them is a shortfall. */
@@ -1546,7 +1549,59 @@ const LADDERS3 = [
 ];
 const STACK_STEPS = [10, 50, 100, 200, 400];
 
-/** Hero all in for `h` against a covering `o`, a third stack `x` watching. Prize equity after minus before. */
+/** Ladders that pay every place below first the same, where the model is linear and a flip costs nothing. */
+const FLAT3 = [
+  [40, 30, 30],
+  [50, 25, 25],
+  [100, 0, 0],
+];
+const LADDERS4 = [
+  [40, 30, 20, 10],
+  [50, 30, 20, 0],
+  [40, 30, 15, 15],
+  [50, 30, 10, 10],
+  [40, 25, 25, 10],
+];
+const FLAT4 = [
+  [40, 20, 20, 20],
+  [100, 0, 0, 0],
+];
+
+/** Hero `h` all in against `o` (equal, slightly more, three times), a third stack `x` across the steps, any more at 100. */
+const stackGrid = (others: number): number[][] =>
+  STACK_STEPS.flatMap((h) =>
+    [h, h + 50, 3 * h].flatMap((o) => STACK_STEPS.map((x) => [h, o, x, ...Array(others - 1).fill(100)])),
+  );
+
+const FLIP_SPOTS: [number[], number[]][] = [
+  [
+    [200, 200],
+    [70, 30],
+  ],
+  [
+    [100, 100, 100],
+    [40, 30, 30],
+  ],
+  ...[...LADDERS3, ...FLAT3].flatMap((ladder) =>
+    stackGrid(1).map((stacks): [number[], number[]] => [stacks, ladder]),
+  ),
+  ...[...LADDERS4, ...FLAT4].flatMap((ladder) =>
+    stackGrid(2).map((stacks): [number[], number[]] => [stacks, ladder]),
+  ),
+];
+
+const paysBelowFirstAlike = (ladder: readonly number[]): boolean =>
+  ladder.slice(1).every((prize) => prize === ladder[1]);
+
+/** icm-q2's call of hero's last 8 into 13 at exactly the chip break-even 8/21, minus folding. */
+function breakEvenCallGain(payouts: readonly number[], x: number): number {
+  const fold = icmShares([8, 13, x], payouts)[0] ?? 0;
+  const win = icmShares([21, 0, x], payouts)[0] ?? 0;
+  const lose = payouts.at(-1) ?? 0;
+  return (8 / 21) * win + (13 / 21) * lose - fold;
+}
+
+/** Hero all in for `h` against a covering `o`, the other stacks watching. Prize equity after minus before. */
 function flipGain(stacks: readonly number[], payouts: readonly number[]): number {
   const [h = 0, o = 0, ...rest] = stacks;
   const before = icmShares(stacks, payouts)[0] ?? 0;
@@ -1756,20 +1811,42 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
       }
     }
     if (
-      /\bthree or more players left, an all-in that is an exact coin flip in chips is a loss in prize terms\b/.test(
+      /\b(?:coin flip|break-even in chips)\b[^.]*\b(?:loses prize equity|is a loss in prize terms)\b/.test(
         sentence,
       )
     ) {
-      tally.threeHanded += 1;
-      for (const ladder of LADDERS3) {
-        for (const h of STACK_STEPS) {
-          for (const o of [h, h + 50, 3 * h]) {
-            for (const x of STACK_STEPS) {
-              if (!(flipGain([h, o, x], ladder) < 0))
-                problems.push(`${at}: stacks ${h}/${o}/${x} at ${ladder} lose nothing`);
-            }
-          }
+      tally.flipLoses += 1;
+      const needsPayoutGap = /\bwhen the payout ladder pays second place more than last place\b/i.test(
+        sentence,
+      );
+      for (const [stacks, ladder] of FLIP_SPOTS) {
+        const paysSecondMoreThanLast = (ladder[1] ?? 0) > (ladder.at(-1) ?? 0);
+        const expectsLoss = !needsPayoutGap || paysSecondMoreThanLast;
+        const gain = flipGain(stacks, ladder);
+        if (expectsLoss && !(gain < -1e-9)) {
+          problems.push(`${at}: stacks ${stacks} at ${ladder} lose nothing on a flip`);
+        } else if (!expectsLoss && !near(gain, 0)) {
+          problems.push(
+            `${at}: stacks ${stacks} at ${ladder} change prize equity on a chip-neutral flip despite equal lower payouts`,
+          );
         }
+      }
+      for (const ladder of [...LADDERS3, ...FLAT3]) {
+        for (const x of [9, 40, 200]) {
+          const expectsLoss = !needsPayoutGap || (ladder[1] ?? 0) > (ladder.at(-1) ?? 0);
+          const gain = breakEvenCallGain(ladder, x);
+          if (expectsLoss ? !(gain < -1e-9) : !near(gain, 0))
+            problems.push(`${at}: icm-q2's call at 8/21 beside ${x} at ${ladder} gains ${gain}`);
+        }
+      }
+    }
+    if (/\bpays every place below first the same\b/.test(sentence)) {
+      tally.flatBelowFirst += 1;
+      const flat = FLIP_SPOTS.filter(([, ladder]) => paysBelowFirstAlike(ladder));
+      if (flat.length === 0) problems.push(`${at}: no flat ladder to check`);
+      for (const [stacks, ladder] of flat) {
+        const gain = flipGain(stacks, ladder);
+        if (!near(gain, 0)) problems.push(`${at}: stacks ${stacks} at ${ladder} move ${gain} on a flip`);
       }
     }
     if (/\bdepends on the payout schedule and on the other stacks\b/.test(sentence)) {
@@ -1910,9 +1987,43 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
       /says "not" outside its claim/,
     ],
     [
+      'the quiz explanation claims a loss heads-up',
+      rewriteOnce(
+        'When the payout ladder pays second place more than last place, the chips you can win',
+        'The chips you can win',
+      ),
+      /icm-q3.*200,200 at 70,30 lose nothing/,
+    ],
+    [
+      'the quiz review advice claims a loss with flat lower payouts',
+      rewriteOnce(
+        'for your tournament life loses prize equity only when the payout ladder pays second place more than last place',
+        'for your tournament life loses prize equity with three or more players left',
+      ),
+      /quiz-tournament-chips-and-icm.*100,100,100 at 40,30,30 lose nothing/,
+    ],
+    [
+      'the flat-ladder case falls out of its shape',
+      rewriteOnce('pays every place below first the same', 'pays every place below first alike'),
+      /read 0 flatBelowFirst claims, floor 1/,
+    ],
+    [
+      'the flat-ladder case said not to be linear',
+      rewriteOnce('and so is any ladder that pays', 'and so is not any ladder that pays'),
+      /says "not" outside its claim/,
+    ],
+    [
+      'the lesson restored to a loss with three or more players left whatever the ladder',
+      rewriteOnce(
+        'Read the payout ladder as the prizes still to be won, one for each player left. When the payout ladder pays second place more than last place, the chips you stand to win are worth less each than the chips you stand to lose, so an',
+        'The chips you stand to win are worth less each than the chips you stand to lose. With three or more players left, an',
+      ),
+      /tournament-chips-and-icm.*100,100,100 at 40,30,30 lose nothing/,
+    ],
+    [
       'M5: the three-handed flip said never to lose',
       rewriteOnce('is a loss in prize terms', 'is never a loss in prize terms'),
-      /read 0 threeHanded claims/,
+      /read 2 flipLoses claims/,
     ],
     [
       'risk said to fall with the deviation',
@@ -1956,7 +2067,7 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
     [
       'the three-handed flip said to gain',
       rewriteOnce('is a loss in prize terms', 'is a gain rather than a loss in prize terms'),
-      /read 0 threeHanded claims/,
+      /read 2 flipLoses claims/,
     ],
     [
       'a finite stretch said to raise the risk',

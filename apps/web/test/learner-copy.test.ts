@@ -15,7 +15,7 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
 const FILES: readonly string[] = [
   'app/record/page.tsx',
-  'app/record/UnitsReset.tsx',
+  'components/UnitsReset.tsx',
   'app/record/DeleteAccount.tsx',
   'lib/record-data.ts',
   'lib/quiz-attempts.ts',

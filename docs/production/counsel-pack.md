@@ -2,11 +2,11 @@
 
 **Status:** Launch blocker, OPEN · **This document closes nothing and answers nothing** ·
 **Assembled:** 2026-08-27 · **Branch:** `production-hardening-2` ·
-**Page text under review:** `0.2-draft` (`apps/web/src/lib/legal-config.ts:23`)
+**Page text under review:** `0.3-draft` (`apps/web/src/lib/legal-config.ts:23`)
 
 **This is a derived working document.** The register is
 [`legal-review-requirements.md`](legal-review-requirements.md) — that file is mechanically coupled to
-the product (`apps/web/test/legal-pages.test.ts:124-139` fails the build if a clause is marked on a
+the product (`apps/web/test/legal-pages.test.ts:101-149` fails the build if a clause is marked on a
 page and missing from it, or listed there and missing from the page it claims) and it is the
 authoritative list. Nothing here may be read as replacing, narrowing or reordering it. The facts
 under each decision come from [`legal-register.md`](legal-register.md); every one of them was re-read
@@ -41,8 +41,8 @@ word "units"; `packages/content/test/scenarios.test.ts:268-282` fails the build 
 |---|---|
 | No balance, currency, price, purchase, payout, prize or transfer column exists anywhere in the schema, and no table that could be a ledger of value | `db/migrations/0001_initial.sql:4-9` |
 | The enrolment migration adds no amount, currency, processor, receipt or refund arithmetic either | `db/migrations/0006_cohort_enrolments.sql:25-30` |
-| No payment dependency, no checkout route, no money-shaped table name — checked over `apps/web/src`, `apps/api/src` and every `packages/*/src` on every build | `apps/web/test/legal-pages.test.ts:716-719` (money words), `:759-765` (the source roots), `:912-943` (the migration sweep) |
-| The application's only outbound connection is to an OIDC identity provider, if one is configured | `apps/api/src/auth/oidc.ts:631,640`; the web app's three `fetch` sites are all same-origin (`apps/web/src/lib/api.ts:205`, `apps/web/src/lib/guest-bootstrap.ts:104,124`) |
+| No payment dependency, no checkout route, no money-shaped table name — checked over `apps/web/src`, `apps/api/src` and every `packages/*/src` on every build | `apps/web/test/legal-pages.test.ts:768-769` (money words), `:837-839` (the source roots), `:981-1013` (the migration sweep) |
+| The application's only outbound connection is to an OIDC identity provider, if one is configured | `apps/api/src/auth/oidc.ts:631,640`; the web app's three `fetch` sites are all same-origin (`apps/web/src/lib/api.ts:236`, `apps/web/src/lib/guest-bootstrap.ts:89,109`) |
 | No analytics, error reporting, CDN, remote font or advertising — not disabled, absent; the content-security policy has no host for any of them | `apps/web/src/lib/csp.ts:24,63` |
 
 One thing to hear from us rather than find: `prl.hand_actions` has a column called `amount_paid`
@@ -54,7 +54,7 @@ and the reset is unconditional and never penalised (`apps/api/src/routes/auth.ts
 
 **What `/terms` says about it now.** §7 ("What access to this costs, and what the software records
 about it") and §8 ("Availability") are the two clauses that carry the commercial question
-(`apps/web/src/app/terms/page.tsx:210`, `:240`). §7 used to read *"This service is provided free of
+(`apps/web/src/app/terms/page.tsx:201`, `:234`). §7 used to read *"This service is provided free of
 charge…"*, and every promise §8 withheld was withheld on that footing. That sentence was removed on
 2026-08-25 — not replaced with its opposite, which would have asserted a fee this software cannot
 establish. §7 now states what an enrolment record holds and says outright that **an enrolment record
@@ -104,9 +104,9 @@ corrections in §4.**
 
 **One structural cost that applies to every entry below, so it is stated once.** Replacing a marked
 paragraph with counsel's wording is a **three-part change that cannot be done in parts**: the prose
-in the page, the clause's removal from `COUNSEL_CLAUSES` (`apps/web/src/lib/legal-config.ts:68-206`),
+in the page, the clause's removal from `COUNSEL_CLAUSES` (`apps/web/src/lib/legal-config.ts:68-205`),
 and the entry in [`legal-review-requirements.md`](legal-review-requirements.md).
-`apps/web/test/legal-pages.test.ts:87-139` fails on any one of the three done alone — deleting the
+`apps/web/test/legal-pages.test.ts:86-149` fails on any one of the three done alone — deleting the
 register entry without replacing the prose leaves a page with a gap, and deleting the prose without
 the entry leaves a lawyer's list with a phantom on it. `LEGAL_REVISION`
 (`apps/web/src/lib/legal-config.ts:23`) moves in the same change, because `/terms` §12 promises a
@@ -155,7 +155,7 @@ that has answered every other entry and not these three still cannot charge anyb
 | # | Clause id | Review entry | Register | What is unanswered |
 |---|---|---|---|---|
 | **C1** | `play-money-classification` | 3 | L3 | Whether this is a regulated product anywhere it is offered. **Highest blast radius in the pack** — `docs/THREAT-MODEL.md:17-22` rests several security severity ratings on the absence of financial motive |
-| **C2** | `age-threshold` | 2 | L2 | Whether a minimum age is required, what it is, and whether an unverified self-declaration is enough |
+| **C2** | `age-threshold` | 2 | L2 | Whether a minimum age is required, what it is, and what check would have to be built |
 | **C3** | `international-transfer` | 8 | L6 | Where the database and backups sit, who administers them, what that requires |
 | **C4** | `ai-legend-naming` | 9 | L9 | Whether attributed opponent names may be displayed. **Already fenced by a safe default**, so it blocks a feature rather than the launch |
 
@@ -183,7 +183,7 @@ Cost labels used throughout:
 ### A1 · `enrolment-and-fees` — what an enrolment is, and what the operator has sold
 
 **Blocks:** taking money · **Review entry 10 · register L10** ·
-**Flagged on** `/terms` §7 (`apps/web/src/app/terms/page.tsx:236`, under the heading at `:210`).
+**Flagged on** `/terms` §7 (`apps/web/src/app/terms/page.tsx:230`, under the heading at `:201`).
 
 #### The decision
 
@@ -204,7 +204,7 @@ Cost labels used throughout:
 | Fact | Where to check it |
 |---|---|
 | This software still cannot take money — no processor, no checkout route, no amount, currency or price column, in this migration or anywhere in the schema | `db/migrations/0006_cohort_enrolments.sql:25-30`; `db/migrations/0001_initial.sql:4-9` |
-| A test fails the build on a money-shaped dependency, table name or source file, **in either posture the page can be in**, and money words fail unconditionally | `apps/web/test/legal-pages.test.ts:716-719,912-943,970-992` |
+| A test fails the build on a money-shaped dependency, table name or source file, **in either posture the page can be in**, and money words fail unconditionally | `apps/web/test/legal-pages.test.ts:768-769,950-979,981-1013,1036-1064` |
 | An enrolment records **that** somebody is entitled and **who said so**; the `reference` is opaque and may be the word `scholarship` | `db/migrations/0006_cohort_enrolments.sql:32-37,285-289,333-335` |
 | `granted_by` is free text and deliberately not a foreign key: there is no instructor table and **no admin role in this product** | `db/migrations/0006_cohort_enrolments.sql:277-281,330-332` |
 | Entitlement is the intersection of the enrolment's window and the cohort's; a cohort that has ended entitles nobody | `db/migrations/0006_cohort_enrolments.sql:83-99` |
@@ -223,7 +223,7 @@ Cost labels used throughout:
 | Fee is collected entirely off-platform; access stays ungated | `/terms` §7's factual half already fits. Counsel's wording replaces the marked paragraph | **Page wording** |
 | Fee off-platform; access must be gated on entitlement | Nothing new is built — the check exists and the read is indexed for a request path (`db/migrations/0006_cohort_enrolments.sql:358-373`). Set `PRL_ENROLMENT_REQUIRED=enforced` and decide what an unenrolled reader is shown | **Configuration**, plus page wording |
 | Gating must cover more than a seat (lessons, the lab) | A second decision the choke point does not make. New refusals on new surfaces, and a decision about the prospective-student browsing surface | **Code** |
-| Pre-contract disclosures must appear on a page this application serves | A new page, reachable without an account like the other three — and it must be on the age gate's always-open list (`apps/web/src/lib/age-gate.ts:66-67`) or it is unreadable behind a gate | **Code** |
+| Pre-contract disclosures must appear on a page this application serves | A new page, reachable without an account like the other three | **Code** |
 | Acceptance must be recorded | A new column or table, a new `/privacy` inventory entry, a new retention period, and a `/privacy` inventory test that will fail until the page accounts for it | **Migration** |
 | Nothing has been sold (grants only) | Answer is recorded; §7's factual half stands | **Recorded** + page wording |
 
@@ -232,7 +232,7 @@ Cost labels used throughout:
 ### A2 · `refunds-and-cancellation` — refunds, cancellation, and what an interruption costs the reader
 
 **Blocks:** taking money · **Review entry 11 · register L11** ·
-**Flagged on** `/terms` §8 (`apps/web/src/app/terms/page.tsx:261`, under the heading at `:240`).
+**Flagged on** `/terms` §8 (`apps/web/src/app/terms/page.tsx:255`, under the heading at `:234`).
 
 #### The decision
 
@@ -249,7 +249,7 @@ Cost labels used throughout:
 
 | Fact | Where to check it |
 |---|---|
-| There is no refund concept at any layer — no amount, no order, no receipt, nothing that could record money going back. Revoking an enrolment ends access and returns nothing | `db/migrations/0006_cohort_enrolments.sql:25-30`. **Checked rather than asserted:** the word "refund" occurs in application source only as this clause's own id and question text (`apps/web/src/lib/legal-config.ts:53,136-145,202`, `apps/web/src/app/terms/page.tsx:261`). No implementation, no column, no route. The register's "appears nowhere in the application" is looser than the code supports |
+| There is no refund concept at any layer — no amount, no order, no receipt, nothing that could record money going back. Revoking an enrolment ends access and returns nothing | `db/migrations/0006_cohort_enrolments.sql:25-30`. **Checked rather than asserted:** the word "refund" occurs in application source only as this clause's own id and question text (`apps/web/src/lib/legal-config.ts:53,135-144,201`, `apps/web/src/app/terms/page.tsx:255`). No implementation, no column, no route. The register's "appears nowhere in the application" is looser than the code supports |
 | Revocation is a **record, not an erasure**: `revoked_at`, `revoked_by` and `revoked_reason` are written into the row and the row stays. A `CHECK` refuses a partial revocation, so a withdrawal with no stated reason cannot be recorded at all | `db/migrations/0006_cohort_enrolments.sql:294-321,339-342` |
 | A re-grant after a revocation works: the uniqueness index is partial on `revoked_at IS NULL` | `db/migrations/0006_cohort_enrolments.sql:354-356` |
 | **Deleting an account destroys the enrolment.** `user_id` is `ON DELETE CASCADE`, so `POST /me/delete` removes every place the reader held, live or revoked | `db/migrations/0006_cohort_enrolments.sql:269-270`, argued at `:168-193`; `apps/api/src/routes/auth.ts:582-589` |
@@ -257,7 +257,7 @@ Cost labels used throughout:
 | That row is a **distinct event** from `enrolment.revoked`, because it is a different act: a revocation names an operator who withdrew a place; this is an entitlement ending on nobody's authority | `apps/api/src/repositories/users.ts:287-289` |
 | Those audit rows survive the erasure detached (`audit_log.user_id` is `SET NULL`) and **nothing ever removes them** — so the external `reference` an operator typed outlives the person it was typed about | `db/migrations/0001_initial.sql:855-856`; `docs/production/legal-register.md` §2.12 |
 | Nothing in this software can be told that a refund happened, so any refund policy is enforced by an operator running a revocation by hand | `apps/api/scripts/enrolments.mjs:19` — `revoke` is a CLI verb and nothing else |
-| `/terms` §8 no longer disclaims availability on the basis of being free, and says outright that the technical facts do not settle what the operator owes | `apps/web/src/app/terms/page.tsx:240-262` |
+| `/terms` §8 no longer disclaims availability on the basis of being free, and says outright that the technical facts do not settle what the operator owes | `apps/web/src/app/terms/page.tsx:234-255` |
 
 **The question narrowed on 2026-08-26 and counsel should be given the narrower one.** It is no longer
 "can a destroyed entitlement be evidenced at all" — it can, on both sides. It is: **what does the
@@ -279,8 +279,8 @@ exists and names nobody.
 ### A3 · `operator-identity` — who operates this deployment
 
 **Blocks:** taking money · **Review entry 1 · register L1** ·
-**Flagged on** `/terms` §2 (`apps/web/src/app/terms/page.tsx:114`) **and** `/privacy` §7
-(`apps/web/src/app/privacy/page.tsx:467`).
+**Flagged on** `/terms` §2 (`apps/web/src/app/terms/page.tsx:115`) **and** `/privacy` §7
+(`apps/web/src/app/privacy/page.tsx:476`).
 
 #### The decision
 
@@ -295,12 +295,12 @@ exists and names nobody.
 | Fact | Where to check it |
 |---|---|
 | The software is published under the MIT licence and can be run by anyone, and **one image serves every deployer** — the operator name is read from the server environment at request time rather than inlined at build | `LICENSE:1-3`; `apps/web/src/lib/legal-config.ts:4-5` |
-| The pages render `PRL_LEGAL_OPERATOR` and `PRL_LEGAL_CONTACT` from the **server environment at request time**, never a build-time constant — `NEXT_PUBLIC_*` is banned in this repository for exactly this reason | `apps/web/src/lib/legal-config.ts:4-5,260-261` |
-| Unset renders a visible "not supplied by this deployment" marker, never a plausible-looking default | `apps/web/src/lib/legal-config.ts:5,297` |
-| Both are unset today: commented placeholders | `.env.example:558-559` |
-| Operator-supplied strings are stripped of C0/C1 controls, zero-width characters and bidi overrides before rendering, and truncated at 160 characters — a company name that reorders the sentence around it is a real way for a legal page to say something it does not say | `apps/web/src/lib/legal-config.ts:223-237,252` |
-| `PRL_LEGAL_EFFECTIVE_DATE` is validated for shape **and** reality (`2026-02-31` matches the pattern and is not a date); a malformed value is ignored and reported on the page | `apps/web/src/lib/legal-config.ts:267-274` |
-| While any of operator, contact, governing law, hosting region or effective date is missing, all three pages carry a "not ready to be relied on" notice | `apps/web/src/lib/legal-config.ts:219,286-292` |
+| The pages render `PRL_LEGAL_OPERATOR` and `PRL_LEGAL_CONTACT` from the **server environment at request time**, never a build-time constant — `NEXT_PUBLIC_*` is banned in this repository for exactly this reason | `apps/web/src/lib/legal-config.ts:4-5,259-260` |
+| Unset renders a visible "not supplied by this deployment" marker, never a plausible-looking default | `apps/web/src/lib/legal-config.ts:5,296` |
+| Both are unset today: commented placeholders | `.env.example:531-532` |
+| Operator-supplied strings are stripped of C0/C1 controls, zero-width characters and bidi overrides before rendering, and truncated at 160 characters — a company name that reorders the sentence around it is a real way for a legal page to say something it does not say | `apps/web/src/lib/legal-config.ts:222-236,251` |
+| `PRL_LEGAL_EFFECTIVE_DATE` is validated for shape **and** reality (`2026-02-31` matches the pattern and is not a date); a malformed value is ignored and reported on the page | `apps/web/src/lib/legal-config.ts:266-273` |
+| While any of operator, contact, governing law, hosting region or effective date is missing, all three pages carry a "not ready to be relied on" notice | `apps/web/src/lib/legal-config.ts:218,285-291` |
 
 #### What changes per answer
 
@@ -315,13 +315,13 @@ exists and names nobody.
 ### B1 · `liability-and-warranty` — warranty disclaimer and limitation of liability
 
 **Blocks:** launch, once money is involved · **Review entry 5 · register L8** ·
-**Flagged on** `/terms` §9, Liability (`apps/web/src/app/terms/page.tsx:270`, heading at `:265`).
+**Flagged on** `/terms` §9, Liability (`apps/web/src/app/terms/page.tsx:264`, heading at `:259`).
 
 **Read this first.** The premise this entry carried — *"and that the software is offered free of
 charge"* — was **withdrawn rather than answered** on 2026-08-25. It was true when written and stopped
 being something this software can establish the moment the schema grew a record of who holds a place
 in a course. It was not replaced with its opposite, which would have asserted a fee. The reasoning is
-recorded beside the question at `apps/web/src/lib/legal-config.ts:114-119`. **Counsel must answer for
+recorded beside the question at `apps/web/src/lib/legal-config.ts:113-118`. **Counsel must answer for
 a deployment that charges and one that does not, because the code cannot distinguish them.**
 
 #### The decision
@@ -337,11 +337,11 @@ a deployment that charges and one that does not, because the code cannot disting
 
 | Fact | Where to check it |
 |---|---|
-| The shipped text says only that the software is provided as it is and the authors make no warranty. **No cap, no exclusion list, no indemnity** | `apps/web/src/app/terms/page.tsx:265-271` |
-| The clause a lawyer replaces is **one paragraph and one marker**, both in §9 | `apps/web/src/app/terms/page.tsx:265-271` |
-| §8 (Availability) is a different clause carrying a different marker — `refunds-and-cancellation`, A2 above. The register recorded this as "§8" until 2026-08-26 | `apps/web/src/app/terms/page.tsx:240-262` |
-| `LICENSE` covers the software; it does not cover the service a deployer offers | `LICENSE`; `apps/web/src/app/terms/page.tsx:267-269` |
-| The availability facts §8 states are descriptions of how the thing is built, not terms somebody chose: one process is authoritative for a table at a time (`replicas: 1` is correctness, not sizing — ADR 0001, ADR 0013), there is no undo, and the only copies of a reader's rows are the operator's backups | `apps/web/src/app/terms/page.tsx:242-249`; `db/migrations/0005_room_ownership.sql` |
+| The shipped text says only that the software is provided as it is and the authors make no warranty. **No cap, no exclusion list, no indemnity** | `apps/web/src/app/terms/page.tsx:259-264` |
+| The clause a lawyer replaces is **one paragraph and one marker**, both in §9 | `apps/web/src/app/terms/page.tsx:259-264` |
+| §8 (Availability) is a different clause carrying a different marker — `refunds-and-cancellation`, A2 above. The register recorded this as "§8" until 2026-08-26 | `apps/web/src/app/terms/page.tsx:234-255` |
+| `LICENSE` covers the software; it does not cover the service a deployer offers | `LICENSE`; `apps/web/src/app/terms/page.tsx:260-263` |
+| The availability facts §8 states are descriptions of how the thing is built, not terms somebody chose: one process is authoritative for a table at a time (`replicas: 1` is correctness, not sizing — ADR 0001, ADR 0013), there is no undo, and the only copies of a reader's rows are the operator's backups | `apps/web/src/app/terms/page.tsx:235-243`; `db/migrations/0005_room_ownership.sql` |
 
 #### What changes per answer
 
@@ -355,7 +355,7 @@ a deployment that charges and one that does not, because the code cannot disting
 ### B2 · `governing-law` — governing law and where a dispute is heard
 
 **Blocks:** launch, once money is involved · **Review entry 4 · register L7** ·
-**Flagged on** `/terms` §11 (`apps/web/src/app/terms/page.tsx:284`, heading at `:283`).
+**Flagged on** `/terms` §11 (`apps/web/src/app/terms/page.tsx:278`, heading at `:277`).
 
 #### The decision
 
@@ -368,9 +368,9 @@ a deployment that charges and one that does not, because the code cannot disting
 
 | Fact | Where to check it |
 |---|---|
-| The governing law shown in the page header comes from `PRL_LEGAL_GOVERNING_LAW` and nothing else | `apps/web/src/lib/legal-config.ts:262`; rendered by `readLegalDeployment` at `:255-257` |
-| **There is no arbitration clause, no class-action waiver and no forum selection anywhere in the shipped text** — writing one would be the conclusion this process exists to refuse. §11 is a heading and the marker, with no prose at all between them | `apps/web/src/app/terms/page.tsx:282-285` |
-| The variable is unset; the page shows the gap marker | `.env.example:560` |
+| The governing law shown in the page header comes from `PRL_LEGAL_GOVERNING_LAW` and nothing else | `apps/web/src/lib/legal-config.ts:261`; rendered by `readLegalDeployment` at `:254-256` |
+| **There is no arbitration clause, no class-action waiver and no forum selection anywhere in the shipped text** — writing one would be the conclusion this process exists to refuse. §11 is a heading and the marker, with no prose at all between them | `apps/web/src/app/terms/page.tsx:277-278` |
+| The variable is unset; the page shows the gap marker | `.env.example:533` |
 | A student who was charged is a consumer with a contract, so this stops being theoretical the moment A1 is answered in the "something was sold" direction | — |
 
 #### What changes per answer
@@ -400,7 +400,7 @@ a deployment that charges and one that does not, because the code cannot disting
 
 | Fact | Where to check it |
 |---|---|
-| `/privacy` §2 is a table-by-table inventory taken from the schema and the repositories. It is a description of fact and it is **checked**: a migration that adds a table `/privacy` does not account for fails the build. It has fired three times — `prl.room_ownership`, then `prl.cohorts` and `prl.enrolments` | `apps/web/test/legal-pages.test.ts:408-421` |
+| `/privacy` §2 is a table-by-table inventory taken from the schema and the repositories. It is a description of fact and it is **checked**: a migration that adds a table `/privacy` does not account for fails the build. It has fired three times — `prl.room_ownership`, then `prl.cohorts` and `prl.enrolments` | `apps/web/test/legal-pages.test.ts:454-467` |
 | **Re-checked 2026-08-27:** `db/migrations/0007_audit_forbidden_keys.sql` landed after the register was written and **creates no table**, so the inventory is still complete | `db/migrations/0007_audit_forbidden_keys.sql` (no `CREATE TABLE`) |
 | An account row holds a display name and **no email, no password and no date of birth** — not blank columns: no such columns exist | `db/migrations/0001_initial.sql:229-258` |
 | An account is created for a visitor **automatically**, on opening a lesson, without being asked for anything | `apps/web/src/app/privacy/page.tsx:206-221` |
@@ -429,7 +429,7 @@ a deployment that charges and one that does not, because the code cannot disting
 ### B4 · `retention-and-deletion` — the periods, and what erasure must remove
 
 **Blocks:** launch, once money is involved · **Review entry 7 · register L5** ·
-**Flagged on** `/privacy` §5 (`apps/web/src/app/privacy/page.tsx:389`, heading at `:346`).
+**Flagged on** `/privacy` §5 (`apps/web/src/app/privacy/page.tsx:398`, heading at `:355`).
 
 #### The decision
 
@@ -479,8 +479,8 @@ a deployment that charges and one that does not, because the code cannot disting
 ### C1 · `play-money-classification` — is this a regulated product anywhere it will be offered
 
 **Blocks:** launch, whether or not anybody is charged · **Review entry 3 · register L3** ·
-**Flagged on** `/terms` §10, Regulatory status (`apps/web/src/app/terms/page.tsx:279`) **and**
-`/responsible-use` §6 (`apps/web/src/app/responsible-use/page.tsx:190`).
+**Flagged on** `/terms` §10, Regulatory status (`apps/web/src/app/terms/page.tsx:273`) **and**
+`/responsible-use` §6 (`apps/web/src/app/responsible-use/page.tsx:179`).
 
 **Highest blast radius in this pack.** `docs/THREAT-MODEL.md:17-22` records that the absence of a
 financial motive is what lets collusion and bot-farming be rated low severity, so an answer here
@@ -525,53 +525,42 @@ Question 3 did not exist when this entry was written and is the one thing in it 
 ### C2 · `age-threshold` — the minimum age, and whether one is required at all
 
 **Blocks:** launch, whether or not anybody is charged · **Review entry 2 · register L2** ·
-**Flagged on** `/terms` §3 (`apps/web/src/app/terms/page.tsx:140`) **and** `/responsible-use` §4
-(`apps/web/src/app/responsible-use/page.tsx:154`), with the gate itself at `/age-check`.
+**Flagged on** `/terms` §3 (`apps/web/src/app/terms/page.tsx:131`) **and** `/responsible-use` §4
+(`apps/web/src/app/responsible-use/page.tsx:143`).
 
 #### The decision
 
 1. **Is a minimum age required for a play-money poker simulator** in each place this deployment is
    offered?
-2. **If so, what is it?** (13–25 is the band the code accepts.)
-3. **Is an unverified self-declaration sufficient?** Yes / no. This is the load-bearing one: a
-   self-declaration is all the gate implements and all it can implement without collecting identity
-   documents.
-4. **Which surfaces must a gate cover** — the tables only, every surface on which a reader makes a
+2. **If so, what is it, and what check must enforce it?** The software has none to configure: the
+   self-declared gate it once carried verified nothing and was removed in December 2026.
+3. **Which surfaces must a check cover** — the tables only, every surface on which a reader makes a
    poker decision, or the whole site?
-5. **Does onboarding students who may be minors change any of the above?**
+4. **Does onboarding students who may be minors change any of the above?**
 
 #### Facts counsel can rely on
 
 | Fact | Where to check it |
 |---|---|
-| **The software ships with no age gate.** `PRL_AGE_GATE` is `off`, and the pages say in an unmissable notice that nobody has decided, rather than implying a threshold nobody chose | `.env.example:533`; `apps/web/src/lib/age-gate.ts:57,103-106` |
-| The threshold band is 13–25, default 18, and an out-of-range value is **clamped into the band rather than replaced by the default** — falling back to a lower number would quietly weaken a control the deployer meant to be strict | `apps/web/src/lib/age-gate.ts:37,39-44` |
-| **Every unreadable value resolves to the stricter reading**: an unrecognised mode shows the gate, an unrecognised scope covers the whole site. A misconfiguration is never the reason a gate is skipped, and each one lands in `problems`, which the pages render | `apps/web/src/lib/age-gate.ts:109-110` |
-| **It verifies nothing and stores no date of birth. There is no column in the schema that could hold one.** Real verification means identity documents — a far larger privacy exposure than the thing it protects against, needing its own threat-model review | `apps/web/src/lib/age-gate.ts:5` |
-| The cookie's **value is the threshold declared against**, not a flag, so raising 18 to 21 re-asks. A boolean would have carried every existing reader past the new number. It lasts 180 days | `apps/web/src/lib/age-gate.ts:34,187-191` |
-| A reader who declares they are under the threshold is **not locked out and not recorded** — they are shown why the gate exists and where the reading material is. A lockout on a self-declaration enforces nothing | `apps/web/src/lib/age-gate.ts:5,21` |
-| **The declaration is accepted on a `GET`**, so it works with JavaScript disabled and with no route handler. A third party can therefore cause a reader's browser to submit it by sending them a link — which changes nothing the reader could not do by pressing the button, and there is no account state behind it. Counsel should hear it from us | `apps/web/src/lib/age-gate.ts:282-286,291-300` |
-| **`/terms`, `/privacy`, `/responsible-use` and `/age-check` are never gated at any scope.** A privacy policy readable only by people who already answered a question about themselves is not a privacy policy | `apps/web/src/lib/age-gate.ts:66-67` |
-| **The scope named `play` covers `/play` and nothing else.** It does **not** cover `/lab` (the scenario lab — simulated poker decisions), `/review` or `/legends`. "The simulated tables only" is accurate about `/play` and does not describe every surface on which a reader makes a poker decision | `apps/web/src/lib/age-gate.ts:70` |
-| The gate switched **on** is exercised by a release gate that starts its own production build and drives a real browser, at a threshold deliberately not the built-in default so a server ignoring its configuration cannot pass | `package.json` (`test:age-gate` in the `verify` loop); `scripts/age-gate-audit.mjs` |
-| **That check found a real defect**: with the gate on, clicking "Play" in the site header went straight to the tables every time, because in-app navigation was decided by a header Next deletes before middleware runs. Fixed, with the pure halves under ordinary unit test | `apps/web/src/lib/guest-bootstrap.ts:48,59,74`; `docs/production/legal-review-requirements.md` follow-up 5 |
+| **The software has no age check and states no minimum age.** It does not ask how old a reader is, and nothing about age is stored | `apps/web/src/app/terms/page.tsx:120-124`; `apps/web/src/app/responsible-use/page.tsx:137-142` |
+| **There is no column in the schema that could hold a date of birth or a declared age**, and no cookie records one | `db/migrations`; `apps/web/src/app/privacy/page.tsx` §3 lists every browser key |
+| A test fails the build if an `/age-check` route, a `PRL_AGE_*` setting or the old declaration cookie name returns to the product code | `apps/web/test/legal-pages.test.ts:233` |
+| **Why it was removed**: the owner runs this deployment for personal study, and the gate was off by default and verified nothing. Removing it changed no schema, migration or API | `docs/production/legal-review-requirements.md` entry 2 |
 
 #### What changes per answer
 
 | Answer | What changes | Cost |
 |---|---|---|
-| No gate is required | Leave as shipped; the notice stays honest. Answer recorded, prose replaces the markers | **Recorded** + page wording |
-| A threshold, on the tables only | `PRL_AGE_GATE=on`, `PRL_AGE_GATE_MINIMUM_AGE`, `PRL_AGE_GATE_SCOPE=play`, `PRL_AGE_GATE_JURISDICTION`. Note: the browser harnesses need `PRL_AGE_GATE=off` in their own environment or they audit the interstitial | **Configuration** |
-| The gate must cover every poker surface | Widen `AGE_GATE_PLAY_PREFIXES` (`apps/web/src/lib/age-gate.ts:70`) or choose `PRL_AGE_GATE_SCOPE=site` | **Configuration** or a one-line **code** change (register E8) |
+| No check is required | Leave as shipped. Answer recorded, prose replaces the markers | **Recorded** + page wording |
+| A self-declared threshold is enough | A check has to be built again: a route, a setting, a cookie and a browser-level test, and the pages rewritten to name the threshold | **Code** + page wording |
 | Self-declaration is insufficient | **Not a configuration change.** Collecting identity documents, a new data category in the inventory, a new retention period, and its own threat-model review | **Migration** + code + a new review |
-| A jurisdiction must be named | `PRL_AGE_GATE_JURISDICTION`. Unset, the gate tells the reader in as many words that the number is tied to no jurisdiction | **Configuration** |
 
 ---
 
 ### C3 · `international-transfer` — where the data sits, and who may reach it
 
 **Blocks:** launch, whether or not anybody is charged · **Review entry 8 · register L6** ·
-**Flagged on** `/privacy` §7 (`apps/web/src/app/privacy/page.tsx:466`, heading at `:450`).
+**Flagged on** `/privacy` §7 (`apps/web/src/app/privacy/page.tsx:475`, heading at `:459`).
 
 #### The decision
 
@@ -592,12 +581,12 @@ in front of them.
 |---|---|
 | The application makes **no outbound connection** other than to its own database and, if configured, an OIDC identity provider | `apps/api/src/auth/oidc.ts:631,640` |
 | No analytics, error reporting, CDN, remote font or advertising — the content-security policy has no host for any of them | `apps/web/src/lib/csp.ts:24,63` |
-| `PRL_LEGAL_HOSTING_REGION` is what the page displays, and it is unset | `apps/web/src/lib/legal-config.ts:263`; `.env.example:561` |
+| `PRL_LEGAL_HOSTING_REGION` is what the page displays, and it is unset | `apps/web/src/lib/legal-config.ts:262`; `.env.example:534` |
 | **The widest reader in the system is the backup role**: `pg_read_all_data` — every row of every table, including every hole card ever dealt — plus `CREATEDB` and membership of the migrating role | `deploy/backup/README.md:61-64` |
 | Backups are encrypted, taken nightly, verified and pruned weekly, and can hold a row for up to roughly six months | `deploy/backup/prl-backup.timer:18`; `scripts/backup.mjs:66-68` |
 | The identity provider learns that a given subject signed in here, and when. It receives no learner content | `apps/api/src/auth/oidc.ts:61` |
 | Metrics carry **no label that is or could be** a user id, session id, room id, hand id, IP or display name; the only request-derived label is the route pattern or the fixed string `unmatched`, and cardinality is hard-capped | `apps/api/src/observability/metrics.ts:5,61-64`; `apps/api/src/observability/registry.ts:16,97-116` |
-| An enrolment's `reference` is meaningful in some system outside this one; **this application never contacts that system**, and only the operator can say what it is. The join runs the other way — somebody holding both databases can link a person to a record there | `db/migrations/0006_cohort_enrolments.sql:32-37`; `apps/web/src/app/privacy/page.tsx:450-465` |
+| An enrolment's `reference` is meaningful in some system outside this one; **this application never contacts that system**, and only the operator can say what it is. The join runs the other way — somebody holding both databases can link a person to a record there | `db/migrations/0006_cohort_enrolments.sql:32-37`; `apps/web/src/app/privacy/page.tsx:467-473` |
 
 #### What changes per answer
 
@@ -613,8 +602,8 @@ in front of them.
 ### C4 · `ai-legend-naming` — name, image and likeness for attributed opponent profiles
 
 **Blocks:** a feature, not the launch · **Review entry 9 · register L9** ·
-**Flagged on** `/terms` §5 (`apps/web/src/app/terms/page.tsx:184`) **and** `/responsible-use` §5
-(`apps/web/src/app/responsible-use/page.tsx:166`).
+**Flagged on** `/terms` §5 (`apps/web/src/app/terms/page.tsx:175`) **and** `/responsible-use` §5
+(`apps/web/src/app/responsible-use/page.tsx:155`).
 
 **This entry is already fenced, which is why it is last.** `PRL_LEGEND_NAMING` is unset and resolves
 to `archetype` — generic style names only. ADR 0011 makes the safe mode the default precisely so that
@@ -638,7 +627,7 @@ must stay unset. Answering it "no" costs nothing at all; the product is complete
 | The reasoning type has no field capable of holding a mental state | `packages/contracts/src/legends.ts:124-141` |
 | Disclaimers are **structured data**: there is no code path producing a profile card without them. They state that the profiles are "not real people, not digital copies of anyone, and not endorsed by" anyone. Attributed mode adds a further one | `packages/poker-ai/src/labelling.ts:44,74,92` |
 | Some subjects under consideration have died. That changes nothing about the analysis: being unable to object is not a reason to be less careful | `docs/adr/0011-strategy-profiles-not-celebrity-simulation.md` |
-| The variable is a commented placeholder in the example environment file | `.env.example:578` |
+| The variable is a commented placeholder in the example environment file | `.env.example:551` |
 
 #### What changes per answer
 
@@ -706,11 +695,11 @@ these changes an answer; several change what an answer costs.
    It also weakens E4's proposal, which was to narrow the identity-provider scope to `openid` and
    let the learner rename themselves afterwards — that second half has to be built first.
 5. **`legal-register.md` §1: "exactly two `fetch()` call sites in the whole application."** There
-   are three (`apps/web/src/lib/api.ts:205`, `apps/web/src/lib/guest-bootstrap.ts:104,124`). All
+   are three (`apps/web/src/lib/api.ts:236`, `apps/web/src/lib/guest-bootstrap.ts:89,109`). All
    three are same-origin and the conclusion holds unchanged.
 6. **`legal-register.md` L11(b) and entry 11: "the word 'refund' appears nowhere in the
    application."** Looser than the code supports. It occurs as this clause's own id and question
-   text (`apps/web/src/lib/legal-config.ts:53,136-145,202`; `apps/web/src/app/terms/page.tsx:261`).
+   text (`apps/web/src/lib/legal-config.ts:53,135-144,201`; `apps/web/src/app/terms/page.tsx:255`).
    On 2026-08-27 it also occurred in a rate-limiter comment in `apps/api/src/routes/auth.ts`, since
    removed. **The substantive claim — no refund mechanism, no column, no route — is unaffected**,
    and is stated in the checkable form under **A2**.
@@ -724,10 +713,10 @@ these changes an answer; several change what an answer costs.
    file and line citation in this pack and in the register was re-derived on 2026-12-03, and
    `scripts/doc-citations.test.mjs` now fails the build when a cited file is missing or a cited line
    is past its end.
-8. **`test:age-gate` "is release gate eleven of fourteen"** (`legal-register.md` L2(b)) and
-    "**eleventh of the fourteen**" (`legal-review-requirements.md` follow-up 5). `pnpm run verify`
-    now runs **sixteen** gates and `test:age-gate` is the **thirteenth**. The claim it is the only
-    check exercising the gate switched on still holds.
+8. **`legal-register.md` L2(b) and `legal-review-requirements.md` follow-up 5 called `test:age-gate`
+    release gate eleven of fourteen.** `pnpm run verify` ran **sixteen** gates with `test:age-gate`
+    the **thirteenth** until December 2026, when the age check and its gate were removed. Both
+    passages were rewritten then, and `verify` now runs **fifteen**.
 9. **A comment beside `accountFootprint` said "the **eight** tables that name the learner"** while
    there were nine subqueries and `prl.enrolments` was among them, so the erasure's self-verification
    did cover it, which is what `legal-register.md` §3.1's "count the subqueries" instruction was for.

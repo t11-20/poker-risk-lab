@@ -496,7 +496,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         to: 65,
         cost: 65,
         ev: 34.92929292929293,
-        derivation: 'EV(call) = equity x (pot + toCall) - toCall = 0.3843 x (195 + 65) - 65 = 34.93 chips.',
+        derivation: 'EV(call) = equity x (pot + call) - call = 0.3843 x (195 + 65) - 65 = 34.93 chips.',
         potShareIfCalled: 0.3843434343434343,
       },
       {
@@ -676,8 +676,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         to: 100,
         cost: 100,
         ev: -63.63636363636363,
-        derivation:
-          'EV(call) = equity x (pot + toCall) - toCall = 0.0909 x (300 + 100) - 100 = -63.64 chips.',
+        derivation: 'EV(call) = equity x (pot + call) - call = 0.0909 x (300 + 100) - 100 = -63.64 chips.',
         potShareIfCalled: 0.09090909090909091,
       },
       {
@@ -762,7 +761,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       spr: 2.6666666666666665,
       potOddsOfferedByPotSizedBet: 0.3333333333333333,
       explanation:
-        'Chips already bet this street are still in play: the deepest opponent has 700 behind and 100 more than you in front of them, so 800 can still come against you. Yours is the shorter stack: you have 800 and the deepest opponent has 800, so at most 800 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 800 / 300 = 2.67. There are 2.67 pots behind, which is the "low" band. One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+        'Chips already bet this street are still in play: the deepest opponent has 700 behind and 100 more than you in front of them, so 800 can still come against you. Yours is the shorter stack: you have 800 and the deepest opponent has 800, so at most 800 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 800 / 300 = 2.67. There are 2.67 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
       'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
@@ -788,7 +787,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     teachingNotes: [
       'The pot is laying you 3.0 to 1, so you need 25.0% to break even on a call. That number depends only on the price — not on your cards.',
       'The rule of 2 and 4 gives 8% on your 4 cards of clean outs, understating the exact chance of hitting one of them by 1.1 points. Your equity here is 9.1%, which is a different question again: hitting is not the same as winning.',
-      'At an SPR of 2.7 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+      'At an SPR of 2.7 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
     ],
   },
   'preflop-set-mining-odds': {
@@ -839,7 +838,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         to: 90,
         cost: 80,
         ev: -2.9824999999999875,
-        derivation: 'EV(call) = equity x (pot + toCall) - toCall = 0.3851 x (120 + 80) - 80 = -2.98 chips.',
+        derivation: 'EV(call) = equity x (pot + call) - call = 0.3851 x (120 + 80) - 80 = -2.98 chips.',
         potShareIfCalled: 0.3850875,
       },
       {
@@ -1113,7 +1112,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       whatWouldChangeIt: [
         'This assumes the line wins uncontested 15% of the time. Here a fold is worth less to you than a call, so an opponent who folds more often makes it worse.',
         'Being raised is not modelled here, so treat the figure as optimistic.',
-        '38 of the 40 cards that keep you in front leave a way to lose — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
+        '38 of the 40 cards that keep you in front leave a way to lose or split — they are not outs, because you are not drawing, but they are the cards a river can still take the pot back with.',
       ],
     },
     stackContext: {
@@ -1121,7 +1120,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       spr: 1.8571428571428572,
       potOddsOfferedByPotSizedBet: 0.3333333333333333,
       explanation:
-        'Yours is the shorter stack: you have 520 and the deepest opponent has 520, so at most 520 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 520 / 280 = 1.86. There are 1.86 pots behind, which is the "low" band. One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+        'Yours is the shorter stack: you have 520 and the deepest opponent has 520, so at most 520 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 520 / 280 = 1.86. There are 1.86 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
       'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
@@ -1148,7 +1147,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     teachingNotes: [
       'Notice the split: 2 clean and 38 dirty — and notice that neither figure is a number of outs. You are in front already at 64.5%, so no card here rescues anything: these are the cards that keep you in front, and the 38 dirty ones leave the river a way to take it back.',
       'No rule-of-2-and-4 figure here, deliberately: at 64.5% you are already ahead, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
-      'At an SPR of 1.9 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+      'At an SPR of 1.9 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
     ],
   },
   'river-bluff-catch-range': {
@@ -1199,8 +1198,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         to: 540,
         cost: 540,
         ev: -189.72972972972968,
-        derivation:
-          'EV(call) = equity x (pot + toCall) - toCall = 0.2432 x (900 + 540) - 540 = -189.73 chips.',
+        derivation: 'EV(call) = equity x (pot + call) - call = 0.2432 x (900 + 540) - 540 = -189.73 chips.',
         potShareIfCalled: 0.24324324324324326,
       },
       {
@@ -1230,7 +1228,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       spr: 1,
       potOddsOfferedByPotSizedBet: 0.3333333333333333,
       explanation:
-        'Chips already bet this street are still in play: the deepest opponent has 540 behind and 540 more than you in front of them, so 1080 can still come against you. Yours is the shorter stack: you have 900 and the deepest opponent has 1080, so at most 900 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 900 / 900 = 1. There are 1 pots behind, which is the "low" band. One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+        'Chips already bet this street are still in play: the deepest opponent has 540 behind and 540 more than you in front of them, so 1080 can still come against you. Yours is the shorter stack: you have 900 and the deepest opponent has 1080, so at most 900 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 900 / 900 = 1. There are 1 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
     },
     assumptions: [
       'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
@@ -1255,7 +1253,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     },
     teachingNotes: [
       'The pot is laying you 1.7 to 1, so you need 37.5% to break even on a call. That number depends only on the price — not on your cards.',
-      'At an SPR of 1.0 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+      'At an SPR of 1.0 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
     ],
   },
   'preflop-squeeze-fold-equity': {
@@ -1306,7 +1304,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         to: 60,
         cost: 40,
         ev: 44.702,
-        derivation: 'EV(call) = equity x (pot + toCall) - toCall = 0.4458 x (150 + 40) - 40 = 44.7 chips.',
+        derivation: 'EV(call) = equity x (pot + call) - call = 0.4458 x (150 + 40) - 40 = 44.7 chips.',
         potShareIfCalled: 0.4458,
       },
       {

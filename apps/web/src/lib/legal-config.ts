@@ -20,9 +20,9 @@ export type LegalPageKey = 'terms' | 'privacy' | 'responsible-use';
  * source, not the deployment. `-draft` means nobody qualified has reviewed it. §11 promises the
  * revision changes with the text.
  */
-export const LEGAL_REVISION = '0.2-draft';
+export const LEGAL_REVISION = '0.3-draft';
 
-export const LEGAL_DRAFTED_ON = '2026-08-25';
+export const LEGAL_DRAFTED_ON = '2026-12-12';
 
 /** Worded as an outstanding action, and always rendered as text, never colour alone (GUARDRAILS §6). */
 export const COUNSEL_MARKER = 'Requires legal review before launch';
@@ -81,11 +81,10 @@ export const COUNSEL_CLAUSES: Readonly<Record<CounselClauseId, CounselClause>> =
     subject: 'The minimum age, and whether one is required at all',
     question:
       'Is a minimum age required for a free, play-money poker simulator in each place this ' +
-      'deployment is offered, and if so what is it? The software ships with no gate and no ' +
+      'deployment is offered, and if so what is it? The software has no age check and states no ' +
       'threshold, because a number chosen by its authors would be a legal conclusion they have no ' +
-      'basis for. Counsel must also say whether an unverified self-declaration is sufficient, since ' +
-      'that is all the gate implements and all it can implement without collecting identity ' +
-      'documents.',
+      'basis for. If counsel requires a check, one has to be built: the self-declared gate this ' +
+      'software once carried verified nothing and was removed in December 2026.',
   },
   'play-money-classification': {
     id: 'play-money-classification',
@@ -223,8 +222,8 @@ export interface LegalDeployment {
 /**
  * Removes C0 and C1 controls, zero-width characters and bidi overrides (the `users_display_name_shape`
  * set), because React escapes markup but not a right-to-left override. A code-point walk, because
- * biome refuses control characters in a regex. Duplicated from `cleanLabel` in `age-gate.ts` because
- * both are leaf modules. Split out to stay under biome's cognitive-complexity ceiling.
+ * biome refuses control characters in a regex. Split out to stay under biome's cognitive-complexity
+ * ceiling.
  */
 function isRemovable(code: number): boolean {
   if (code < 0x20) return true;

@@ -60,7 +60,6 @@ export const FIRST_LOAD_GZIP_KIB = new Map([
   ['/', 164],
   ['/_global-error', 144],
   ['/_not-found', 159],
-  ['/age-check', 162],
   ['/checks', 160],
   ['/lab', 162],
   ['/lab/[scenarioId]', 235],

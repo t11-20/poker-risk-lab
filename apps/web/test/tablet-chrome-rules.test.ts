@@ -48,7 +48,7 @@ function blocks(source: string, prelude: string): string[] {
 
 describe('the page head', () => {
   it('sets one gap under itself, whatever follows, and outranks a block’s own top margin', () => {
-    const gap = rule(PAGE, '.prl-page-head + :not(.prl-gate)');
+    const gap = rule(PAGE, '.prl-page-head + :not(.prl-page-head)');
     assert.match(gap, /margin-block-start: var\(--prl-space-11\);/u);
   });
 

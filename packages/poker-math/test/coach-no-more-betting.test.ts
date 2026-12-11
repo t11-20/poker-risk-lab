@@ -9,15 +9,15 @@ import { parseCards } from '@prl/poker-engine';
 import { buildCoachReport, type OpponentStack } from '../src/coach.ts';
 import { exactRange } from '../src/ranges.ts';
 
-function facing(opponentStacks: readonly OpponentStack[], toCall: number) {
+function facing(opponentStacks: readonly OpponentStack[], toCall: number, pot = 1300) {
   // Q♥J♣ on 6♠ 8♠ 7♦ 8♦ 5♥ against 9♣9♦, the river all-in of the audit: 1,300 in the middle.
   return buildCoachReport({
     heroCards: parseCards('Qh Jc'),
     board: parseCards('6s 8s 7d 8d 5h'),
     street: 'river',
     opponents: [{ label: 'the shover', range: exactRange(parseCards('9c 9d')) }],
-    pot: 1300,
-    contestablePot: 1300,
+    pot,
+    contestablePot: pot,
     toCall,
     heroCommittedThisStreet: 0,
     heroStack: 764,
@@ -58,4 +58,11 @@ test('a call that puts hero all in drops the SPR band and its note, though the o
       report.teachingNotes.join('\n'),
     );
   }
+});
+
+test('an all-in call in the low band drops its note too', () => {
+  // 764 into 400 is an SPR of 1.9, where the low band's sentence describes a pot-sized bet still to come.
+  const report = facing([{ behind: 400, committedThisStreet: 764 }], 764, 400);
+  assert.equal(report.candidates.find((row) => row.action === 'call')?.allIn, true);
+  assert.ok(!report.teachingNotes.some((note) => /SPR/.test(note)), report.teachingNotes.join('\n'));
 });

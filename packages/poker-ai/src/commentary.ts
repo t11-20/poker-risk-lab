@@ -292,7 +292,7 @@ function sameAction(left: Action, right: Action): boolean {
 // Shared with comparison.ts, which imports this file.
 
 /** Throws on an empty candidate list. */
-export function bestCandidate(analysis: CoachReport): ActionCandidate {
+function bestCandidate(analysis: CoachReport): ActionCandidate {
   let best: ActionCandidate | null = null;
   for (const candidate of analysis.candidates) {
     if (best === null || candidate.ev > best.ev) best = candidate;
@@ -898,7 +898,7 @@ export function outcomeVersusQualityNote(input: {
   if (chipResult < 0 && quality.band === 'consistent-with-analysis') {
     return publishCommentary(
       `This hand lost ${size} units, and the analysis supported the line taken: every scored decision landed ` +
-        `within ${shortfall} units of the best expected value the report found, on its stated assumptions. ` +
+        `no more than ${shortfall} units behind the Coach’s reading, on its stated assumptions. ` +
         'Both of those are true at the same time. A line the maths supports loses a large share of the time — ' +
         'that is what variance is, and one hand carries almost no information about the reasoning behind it. ' +
         'The result here is not evidence against the decisions, and there is nothing in it that needs changing.',
@@ -909,7 +909,7 @@ export function outcomeVersusQualityNote(input: {
   if (chipResult > 0 && quality.band === 'materially-off') {
     return publishCommentary(
       `This hand won ${size} units, and the analysis did not support the line taken: the scored decisions gave ` +
-        `up about ${shortfall} units of expected value against the best the report found, on its stated ` +
+        `up about ${shortfall} units of expected value against the Coach’s reading, on its stated ` +
         'assumptions. The result does not settle that. One hand cannot show whether a decision was sound, so a ' +
         'win is not evidence for the decisions that produced it — which is why the chips and the analysis are ' +
         'reported side by side here, and why neither is ever used to explain the other.',

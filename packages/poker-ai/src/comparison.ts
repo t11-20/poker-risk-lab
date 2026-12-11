@@ -18,8 +18,8 @@ import type {
   HandComparison,
 } from '@prl/contracts';
 import { type Action, type Card, cardToString, type PlayerView } from '@prl/poker-engine';
+import { suggestedCandidate } from '@prl/poker-math';
 import {
-  bestCandidate,
   candidateForAction,
   commentOnDecision,
   explainModelDecision,
@@ -90,20 +90,38 @@ function bandNote(input: {
   readonly band: DecisionQuality['band'];
   readonly shortfallUnits: number;
   readonly shortfallBigBlinds: number;
+  /** The uncapped amount the chosen row is priced above the reading; zero when it is not above. */
+  readonly gainUnits: number;
+  readonly bigBlind: number;
+  readonly isReading: boolean;
   readonly chosenLabel: string;
-  readonly bestLabel: string;
+  readonly readingLabel: string;
   readonly sizeNote: string;
 }): string {
-  // A zero shortfall gets its own sentence rather than "0.0 units behind itself".
+  const assumptions = `on the range and fold-equity assumptions stated in that report.${input.sizeNote}`;
+  const gainBigBlinds = input.gainUnits / input.bigBlind;
+  // A zero gap gets its own sentence rather than "0.0 units behind itself".
   const measured =
-    input.shortfallUnits < 0.05
-      ? `${input.chosenLabel} was the best-priced action in the analysis, giving up nothing against the ` +
-        `alternatives it considered, on the range and fold-equity assumptions stated in that report.${input.sizeNote}`
-      : `${input.chosenLabel} was priced ${formatUnits(input.shortfallUnits)} units behind ${input.bestLabel}, ` +
-        `the best of the actions the analysis priced — ${input.shortfallBigBlinds.toFixed(2)} big blinds, on the ` +
-        `range and fold-equity assumptions stated in that report.${input.sizeNote}`;
+    input.shortfallUnits >= 0.05
+      ? `${input.chosenLabel} was priced ${formatUnits(input.shortfallUnits)} units behind ${input.readingLabel}, ` +
+        `the row the Coach’s reading stands on — ${input.shortfallBigBlinds.toFixed(2)} big blinds, ${assumptions}`
+      : input.gainUnits >= 0.05
+        ? `${input.chosenLabel} was priced ${formatUnits(input.gainUnits)} units ahead of ${input.readingLabel}, ` +
+          `the row the Coach’s reading stands on — ${gainBigBlinds.toFixed(2)} big blinds, ${assumptions}`
+        : input.isReading
+          ? `${input.chosenLabel} was the row the Coach’s reading stands on, giving up nothing against it, ${assumptions}`
+          : `${input.chosenLabel} was priced level with ${input.readingLabel}, the row the Coach’s reading stands on, giving up ` +
+            `nothing against it, ${assumptions}`;
   switch (input.band) {
     case 'consistent-with-analysis':
+      if (gainBigBlinds > QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis + BAND_EPSILON) {
+        return (
+          `${measured} That is more than ${QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis} big blinds, the ` +
+          'analysis’s own resolution, so the two are distinguishable: this action is priced higher than the ' +
+          'reading. A decision is scored only on what it gives up against the reading, so a higher price counts ' +
+          'as nothing given up and lands in this band.'
+        );
+      }
       return (
         `${measured} That is inside the ${QUALITY_BANDS_IN_BIG_BLINDS.consistentWithAnalysis} big blinds this ` +
         'band allows, which is the analysis’s own resolution — the two are not distinguishable here.'
@@ -150,11 +168,11 @@ export function analysisEvaluatedAction(analysis: CoachReport, action: Action): 
   return candidateForAction(analysis, action) !== null;
 }
 
-/**
- * Compares the chosen action with the best action the analysis priced. `evGivenUp` is
- * `chosenEv - bestAvailableEv`, so it is zero or negative.
- * `bigBlind` is a parameter because `CoachReport` does not carry one, and a guess would move every band.
- */
+function normalizeZero(value: number): number {
+  return value === 0 ? 0 : value;
+}
+
+/** `bigBlind` is explicit because the report does not carry one, and guessing would move every band. */
 export function scoreDecisionQuality(input: {
   readonly analysis: CoachReport;
   readonly chosenAction: Action;
@@ -164,7 +182,12 @@ export function scoreDecisionQuality(input: {
   if (!Number.isFinite(bigBlind) || bigBlind <= 0) {
     throw new ComparisonError(`bigBlind must be a positive finite number, received ${bigBlind}`);
   }
-  const best = bestCandidate(analysis);
+  const benchmark = suggestedCandidate(analysis);
+  if (benchmark === null) {
+    throw new ComparisonError(
+      `malformed CoachReport: the reading suggests "${analysis.suggestion.action}" without a priced row`,
+    );
+  }
   const chosen = candidateForAction(analysis, chosenAction);
   if (chosen === null) {
     throw new ComparisonError(
@@ -173,8 +196,9 @@ export function scoreDecisionQuality(input: {
     );
   }
 
-  const evGivenUp = chosen.ev - best.ev;
-  const shortfallUnits = Math.max(0, -evGivenUp);
+  // Cap each decision here so an EV gain on one street cannot erase a shortfall on another.
+  const evGivenUp = Math.min(0, chosen.ev - benchmark.ev);
+  const shortfallUnits = Math.abs(evGivenUp);
   const shortfallBigBlinds = shortfallUnits / bigBlind;
   const band = bandForShortfall(shortfallBigBlinds);
 
@@ -183,9 +207,8 @@ export function scoreDecisionQuality(input: {
     chosenTotal !== null && chosen.to !== undefined && chosen.to !== chosenTotal
       ? ` The analysis priced the sizes the table's sizing buttons offer rather than every size, and the nearest to the ${chosenTotal} taken was ${chosen.to}, so that is the figure used.`
       : '';
-
   return {
-    bestAvailableEv: best.ev,
+    bestAvailableEv: benchmark.ev,
     chosenEv: chosen.ev,
     evGivenUp,
     band,
@@ -193,8 +216,12 @@ export function scoreDecisionQuality(input: {
       band,
       shortfallUnits,
       shortfallBigBlinds,
+      gainUnits: Math.max(0, chosen.ev - benchmark.ev),
+      bigBlind,
+      // A size matched to the nearest priced row is not that row, so it is "level with" it.
+      isReading: chosen === benchmark && sizeNote === '',
       chosenLabel: capitalise(nameChosen(chosenAction)),
-      bestLabel: nameAction(best.action, best.to ?? null),
+      readingLabel: nameAction(benchmark.action, benchmark.to ?? null),
       sizeNote,
     }),
   };
@@ -278,10 +305,9 @@ function actionDto(action: Action): { readonly action: string; readonly to: numb
 interface ScoredTotals {
   readonly count: number;
   readonly bestAvailableEv: number;
-  readonly chosenEv: number;
+  readonly shortfallUnits: number;
 }
 
-/** Summed, not averaged, because half a big blind lost on three streets costs one and a half. */
 function aggregateQuality(totals: ScoredTotals, bigBlind: number): DecisionQuality {
   if (totals.count === 0) {
     return {
@@ -297,19 +323,18 @@ function aggregateQuality(totals: ScoredTotals, bigBlind: number): DecisionQuali
       ),
     };
   }
-  const evGivenUp = totals.chosenEv - totals.bestAvailableEv;
-  const shortfallUnits = Math.max(0, -evGivenUp);
+  const { bestAvailableEv, shortfallUnits } = totals;
   const shortfallBigBlinds = shortfallUnits / bigBlind;
   const band = bandForShortfall(shortfallBigBlinds);
   const plural = totals.count === 1 ? 'decision' : 'decisions';
   return {
-    bestAvailableEv: totals.bestAvailableEv,
-    chosenEv: totals.chosenEv,
-    evGivenUp,
+    bestAvailableEv,
+    chosenEv: bestAvailableEv - shortfallUnits,
+    evGivenUp: normalizeZero(-shortfallUnits),
     band,
     note: publishCommentary(
-      `Across ${totals.count} scored ${plural} this hand, the actions taken were ${formatUnits(shortfallUnits)} ` +
-        `units behind the best the analysis priced at each point — ${shortfallBigBlinds.toFixed(2)} big blinds in ` +
+      `Across ${totals.count} scored ${plural} this hand, the actions taken gave up ${formatUnits(shortfallUnits)} ` +
+        `units against the Coach’s reading, decision by decision — ${shortfallBigBlinds.toFixed(2)} big blinds in ` +
         'total, summed rather than averaged, because a cost paid on three streets is paid three times. Every ' +
         'figure here comes from the analysis at each decision and none of it comes from how the hand ended.',
       'aggregateQuality.scored',
@@ -399,7 +424,7 @@ export function buildHandComparison(input: {
   let previousSequence = Number.NEGATIVE_INFINITY;
   let count = 0;
   let bestTotal = 0;
-  let chosenTotal = 0;
+  let shortfallTotal = 0;
 
   for (const recorded of input.decisions) {
     validateRecorded(recorded, input.handId, previousSequence);
@@ -418,7 +443,7 @@ export function buildHandComparison(input: {
       quality = scoreDecisionQuality({ analysis, chosenAction: recorded.action, bigBlind });
       count += 1;
       bestTotal += quality.bestAvailableEv;
-      chosenTotal += quality.chosenEv;
+      shortfallTotal -= quality.evGivenUp;
     }
     compared.push(
       buildComparedDecision({
@@ -433,7 +458,7 @@ export function buildHandComparison(input: {
   }
 
   const decisionQuality = aggregateQuality(
-    { count, bestAvailableEv: bestTotal, chosenEv: chosenTotal },
+    { count, bestAvailableEv: bestTotal, shortfallUnits: shortfallTotal },
     bigBlind,
   );
 

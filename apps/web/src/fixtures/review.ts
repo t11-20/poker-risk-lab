@@ -267,8 +267,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             to: 20,
             cost: 20,
             ev: -6.155833333333327,
-            derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.2769 x (30 + 20) - 20 = -6.16 chips.',
+            derivation: 'EV(call) = equity x (pot + call) - call = 0.2769 x (30 + 20) - 20 = -6.16 chips.',
             potShareIfCalled: 0.2768833333333335,
           },
           {
@@ -483,8 +482,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             to: 65,
             cost: 65,
             ev: 47.64237084501403,
-            derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.4332 x (195 + 65) - 65 = 47.64 chips.',
+            derivation: 'EV(call) = equity x (pot + call) - call = 0.4332 x (195 + 65) - 65 = 47.64 chips.',
             potShareIfCalled: 0.43323988786543854,
           },
           {
@@ -691,8 +689,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             to: 130,
             cost: 130,
             ev: 37.1239298817774,
-            derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.3214 x (390 + 130) - 130 = 37.12 chips.',
+            derivation: 'EV(call) = equity x (pot + call) - call = 0.3214 x (390 + 130) - 130 = 37.12 chips.',
             potShareIfCalled: 0.32139217284957194,
           },
           {
@@ -782,7 +779,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           spr: 2.2435897435897436,
           potOddsOfferedByPotSizedBet: 0.3333333333333333,
           explanation:
-            'Chips already bet this street are still in play: the deepest opponent has 745 behind and 130 more than you in front of them, so 875 can still come against you. Yours is the shorter stack: you have 875 and the deepest opponent has 875, so at most 875 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 875 / 390 = 2.24. There are 2.24 pots behind, which is the "low" band. One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+            'Chips already bet this street are still in play: the deepest opponent has 745 behind and 130 more than you in front of them, so 875 can still come against you. Yours is the shorter stack: you have 875 and the deepest opponent has 875, so at most 875 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 875 / 390 = 2.24. There are 2.24 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
         },
         assumptions: [
           'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
@@ -810,7 +807,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         teachingNotes: [
           'The pot is laying you 3.0 to 1, so you need 25.0% to break even on a call. That number depends only on the price — not on your cards.',
           'The rule of 2 and 4 gives 24% on your 12 cards of clean outs, understating the exact chance of hitting one of them by 2.1 points. Your equity here is 32.1%, which is a different question again: hitting is not the same as winning.',
-          'At an SPR of 2.2 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+          'At an SPR of 2.2 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
           'A profitable call can still lose more often than it wins: you are under 50% here and the price is lower than that. Losing this hand would not make the call wrong.',
         ],
       },
@@ -886,7 +883,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 200,
             ev: 706.5365853658536,
             derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.9854 x (720 + 200) - 200 = 706.54 chips.',
+              'EV(call) = equity x (pot + call) - call = 0.9854 x (720 + 200) - 200 = 706.54 chips.',
             potShareIfCalled: 0.9853658536585366,
           },
           {
@@ -954,7 +951,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           spr: 1.0347222222222223,
           potOddsOfferedByPotSizedBet: 0.3333333333333333,
           explanation:
-            'Chips already bet this street are still in play: the deepest opponent has 545 behind and 200 more than you in front of them, so 745 can still come against you. Yours is the shorter stack: you have 745 and the deepest opponent has 745, so at most 745 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 745 / 720 = 1.03. There are 1.03 pots behind, which is the "low" band. One pot-sized bet and a call puts the stacks in. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
+            'Chips already bet this street are still in play: the deepest opponent has 545 behind and 200 more than you in front of them, so 745 can still come against you. Yours is the shorter stack: you have 745 and the deepest opponent has 745, so at most 745 can change hands. You can neither win nor lose more than you brought to the hand. SPR = effective stack / pot = 745 / 720 = 1.03. There are 1.03 pots behind, which is the "low" band. One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. The live question on this street is whether you are committing, not what happens on the next one. SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.',
         },
         assumptions: [
           'The hand is played to the river with no further betting — this is raw equity, not the value of the spot.',
@@ -980,7 +977,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         },
         teachingNotes: [
           'The pot is laying you 3.6 to 1, so you need 21.7% to break even on a call. That number depends only on the price — not on your cards.',
-          'At an SPR of 1.0 the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.',
+          'At an SPR of 1.0 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
         ],
       },
     },
@@ -1125,8 +1122,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             to: 20,
             cost: 20,
             ev: -6.108333333333331,
-            derivation:
-              'EV(call) = equity x (pot + toCall) - toCall = 0.2778 x (30 + 20) - 20 = -6.11 chips.',
+            derivation: 'EV(call) = equity x (pot + call) - call = 0.2778 x (30 + 20) - 20 = -6.11 chips.',
             potShareIfCalled: 0.2778333333333334,
           },
           {

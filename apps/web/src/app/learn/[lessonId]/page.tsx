@@ -188,15 +188,10 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
           )}
 
           {glossary.length === 0 ? null : (
-            <Panel
-              className="prl-learn-terms"
-              eyebrow="Vocabulary"
-              title="Terms this lesson uses"
-              headingLevel={2}
-            >
+            <Panel className="prl-learn-terms" eyebrow="Vocabulary" title="Related terms" headingLevel={2}>
               <p className="prl-note">
-                Each of these is a button the first time it appears in the lesson's paragraphs, lists and
-                callouts. The full definitions, with cross-references, are in the glossary.
+                Where one of these appears in the lesson's paragraphs, lists and callouts, its first use is a
+                button. The full definitions, with cross-references, are in the glossary.
               </p>
               <ul className="prl-learn-terms__list">
                 {glossary.map((entry) => (

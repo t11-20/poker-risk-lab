@@ -9,9 +9,6 @@
  * `/api/*` rewrite destination into `.next/routes-manifest.json` at build time, and a build without
  * `PRL_API_REWRITE_ORIGIN` points at `http://localhost:3001`.
  *
- * An age declaration cookie is seeded before the first navigation, so a gated deployment can be
- * audited as configured. Landing on `/age-check` anyway is a failure.
- *
  * Under `--start` a second web app with no API behind it serves /review's sample rows on 3469, the only
  * populated hand list a gate can reach. Without `--start` it is measured only when `--offline-web` names one.
  *
@@ -21,12 +18,6 @@
 
 import { writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-// Imported from the gate itself, so a renamed cookie cannot leave this harness seeding the old one.
-import {
-  AGE_GATE_COOKIE_NAMES,
-  AGE_GATE_MINIMUM_CEILING,
-  AGE_GATE_PATH,
-} from '../apps/web/src/lib/age-gate.ts';
 // Imported so a reworded receipt cannot leave the journey waiting for copy the page no longer renders.
 import { LESSON_READ_CONFIRMATION } from '../apps/web/src/lib/lesson-reads.ts';
 import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
@@ -109,29 +100,6 @@ const unproven = (label, detail) => {
   if (OWNS_API) bad(label, `${detail} (this run started the API itself, so there is nothing else to blame)`);
   else warn(label, detail);
 };
-
-// Segment matching, because `/age-checkers` is not the gate. Requesting the gate itself is allowed.
-export function landedOnAgeGate(requestedPath, landedPath) {
-  const isGate = (path) => path === AGE_GATE_PATH || path.startsWith(`${AGE_GATE_PATH}/`);
-  return isGate(landedPath) && !isGate(requestedPath);
-}
-
-/**
- * `AGE_GATE_MINIMUM_CEILING` is the highest threshold the config can clamp to, so one value satisfies
- * every configuration. The `__Host-` name is seeded only over HTTPS, because Chrome refuses it
- * otherwise.
- */
-export function ageDeclarationCookies(origin) {
-  const url = new URL(origin);
-  const secure = url.protocol === 'https:';
-  return AGE_GATE_COOKIE_NAMES.filter((name) => secure || !name.startsWith('__Host-')).map((name) => ({
-    url: origin,
-    name,
-    value: String(AGE_GATE_MINIMUM_CEILING),
-    path: '/',
-    secure,
-  }));
-}
 
 class Page {
   #socket;
@@ -262,24 +230,13 @@ class Page {
 
   async goto(url, { settleDelay = 250 } = {}) {
     await this.send('Page.navigate', { url });
-    const requested = new URL(url).pathname;
     // `next start` streams, so `load` can fire before the client bundle attaches its handlers.
     for (let attempt = 0; attempt < 100; attempt += 1) {
       await delay(100);
       const state = await this.evaluate(
-        '(() => ({ ready: document.readyState, url: location.href, path: location.pathname }))()',
+        '(() => ({ ready: document.readyState, url: location.href }))()',
       ).catch(() => null);
       if (state === null || state.ready !== 'complete') continue;
-      // Name the age gate's 303 here rather than timing out below.
-      if (landedOnAgeGate(requested, state.path)) {
-        throw new Error(
-          `the age gate intercepted ${requested} and served ${AGE_GATE_PATH} instead. The audit ` +
-            'will not audit the interstitial under this route’s name. The declaration cookie this ' +
-            'harness seeds was refused: check PRL_AGE_GATE_MINIMUM_AGE against ' +
-            `${String(AGE_GATE_MINIMUM_CEILING)}, and that the origin is not HTTPS while the profile ` +
-            'holds only the unprefixed cookie name.',
-        );
-      }
       if (state.url.startsWith(url.split('?')[0])) {
         if (settleDelay > 0) await delay(settleDelay);
         return;
@@ -1600,8 +1557,31 @@ async function auditCoachPeekOcclusion(page) {
   }
 }
 
+export function centreMarkerSource(marker) {
+  return `(() => {
+    const selected = document.querySelector('${marker}');
+    if (selected === null) return { found: false, heading: document.querySelector('h1')?.textContent ?? null };
+    selected.scrollIntoView({ block: 'center', behavior: 'instant' });
+    selected.focus({ preventScroll: true });
+    return { found: true };
+  })()`;
+}
+
+export function timelineMarkerVerdict(snapshot, route) {
+  if (snapshot.found) return null;
+  return `${route} rendered no current timeline marker; the page shows "${snapshot.heading ?? '(no h1)'}"`;
+}
+
 async function auditReplayTimeline(page) {
   const route = '/review/hand-0042';
+  // Earlier journeys mint a guest session, and the API answers 404 for a hand that session does not
+  // own, so the sample replay would render not-found. Host-only cookies of this host alone, because
+  // --cdp-port may be a real profile; CDP cannot tell ports apart, so another app on this host loses its too.
+  const host = new URL(WEB_ORIGIN).hostname;
+  const { cookies } = await page.send('Network.getCookies', { urls: [WEB_ORIGIN] });
+  for (const { name, domain, path } of cookies.filter((cookie) => cookie.domain === host)) {
+    await page.send('Network.deleteCookies', { name, domain, path });
+  }
   const markers = '.prl-timeline__marker';
   const marker = `${markers}[aria-current="step"]`;
   const active = () =>
@@ -1632,12 +1612,10 @@ async function auditReplayTimeline(page) {
         bottom: Math.round(box?.bottom ?? -1),
       };
     })()`);
-  const centreMarker = () =>
-    page.evaluate(`(() => {
-      const selected = document.querySelector('${marker}');
-      selected.scrollIntoView({ block: 'center', behavior: 'instant' });
-      selected.focus({ preventScroll: true });
-    })()`);
+  const centreMarker = async () => {
+    const why = timelineMarkerVerdict(await page.evaluate(centreMarkerSource(marker)), route);
+    if (why !== null) throw new Error(why);
+  };
   const openWide = async (width, height) => {
     await page.send('Emulation.setDeviceMetricsOverride', {
       width,
@@ -1768,6 +1746,90 @@ async function auditReplayTimeline(page) {
     else bad(label, obscured.join('; '));
   };
 
+  // The ring (box plus scroll-margin) must sit inside the visual viewport and below the sticky step band.
+  // With no step, the selected marker; with one, that step's marker, to ask whether a press must scroll to it.
+  const revealed = (step) =>
+    page.evaluate(`(() => {
+      const selected = ${step === undefined ? `document.querySelector('${marker}')` : `document.querySelectorAll('${markers}')[${step - 1}]`};
+      const box = selected.getBoundingClientRect();
+      const style = getComputedStyle(selected);
+      const margin = Number.parseFloat(style.scrollMarginBlockStart) || 0;
+      const band = document.querySelector('.prl-replay__transport-column').getBoundingClientRect();
+      const view = visualViewport;
+      const top = Math.max(view.offsetTop, band.bottom);
+      const bottom = view.offsetTop + view.height;
+      const ringTop = box.top - margin;
+      const ringBottom = box.bottom + (Number.parseFloat(style.scrollMarginBlockEnd) || 0);
+      return {
+        margin,
+        scale: view.scale,
+        clear: ringTop >= top - 0.5 && ringBottom <= bottom + 0.5,
+        at: 'ring y=' + Math.round(ringTop) + '–' + Math.round(ringBottom) +
+          ', clear ' + Math.round(top) + '–' + Math.round(bottom),
+        moved: scrollY + view.offsetTop,
+      };
+    })()`);
+  const checkStackedArrows = async (width, height, scale, count) => {
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.goto(`${WEB_ORIGIN}${route}`);
+    await page.evaluate("document.documentElement.style.scrollBehavior = 'auto'");
+    await centreMarker();
+    await page.press('Home');
+    await page.evaluate(settledPaintSource(width));
+    // Pinch zoom is a page scale. The first marker starts just below the band, inside the zoomed view.
+    if (scale !== 1) {
+      await page.evaluate(`(() => {
+        const band = document.querySelector('.prl-replay__transport-column').getBoundingClientRect();
+        const top = document.querySelector('${marker}').getBoundingClientRect().top;
+        window.scrollBy({ top: top - band.bottom - 48, behavior: 'instant' });
+      })()`);
+      await page.send('Emulation.setPageScaleFactor', { pageScaleFactor: scale });
+    }
+    const label = `${route} at ${width}x${height}, scale ${scale}: arrows keep all ${count} markers in view`;
+    const start = await revealed();
+    if (start.scale !== scale || start.margin <= 0 || !start.clear) {
+      bad(label, `the sweep did not start at scale ${scale} with a visible ringed marker (${start.at})`);
+      return;
+    }
+    const hidden = [];
+    const reveals = { forward: 0, back: 0 };
+    const sweep = async (key, direction, steps) => {
+      for (const step of steps) {
+        // Scroll anchoring moves the page on most presses, so a reveal counts only where one was needed.
+        if (!(await revealed(step)).clear) reveals[direction] += 1;
+        await page.press(key);
+        await page.evaluate(settledPaintSource(width));
+        const view = await active();
+        const after = await revealed();
+        if (view.step !== step || !view.focused || !view.uncovered || !after.clear) {
+          hidden.push(`${direction} ${view.step} (expected ${step}, ${after.at})`);
+        }
+      }
+    };
+    await sweep(
+      'ArrowRight',
+      'forward',
+      Array.from({ length: count - 1 }, (_, i) => i + 2),
+    );
+    await sweep(
+      'ArrowLeft',
+      'back',
+      Array.from({ length: count - 1 }, (_, i) => count - 1 - i),
+    );
+    // A sweep that never had to scroll proves nothing about the reveal.
+    if (reveals.forward === 0 || reveals.back === 0) {
+      hidden.push(`no reveal was needed (forward ${reveals.forward}, back ${reveals.back})`);
+    }
+    if (scale !== 1) await page.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    if (hidden.length === 0) ok(label, `reveals forward ${reveals.forward}, back ${reveals.back}`);
+    else bad(label, `clipped, covered or unfocused steps: ${hidden.join('; ')}`);
+  };
+
   try {
     await page.send('Emulation.setDeviceMetricsOverride', {
       width: 390,
@@ -1805,31 +1867,14 @@ async function auditReplayTimeline(page) {
       }
     }
 
-    await page.send('Emulation.setDeviceMetricsOverride', {
-      width: 360,
-      height: 640,
-      deviceScaleFactor: 2,
-      mobile: true,
-    });
-    await page.goto(`${WEB_ORIGIN}${route}`);
-    await centreMarker();
-    await page.press('Home');
     const count = await page.evaluate("document.querySelectorAll('.prl-timeline__marker').length");
-    const clipped = [];
-    for (let i = 0; i < count; i += 1) {
-      await page.evaluate(settledPaintSource(360));
-      const after = await active();
-      if (!after.focused || !after.inView) clipped.push(`${i + 1} (y=${after.top}–${after.bottom})`);
-      if (i + 1 < count) {
-        await page.press('ArrowRight');
-        if ((await active()).selected === after.selected) {
-          throw new Error(`ArrowRight did not advance past step ${i + 1}`);
-        }
-      }
+    for (const [width, height, scale] of [
+      [360, 640, 1],
+      [390, 844, 1],
+      [390, 844, 2],
+    ]) {
+      await checkStackedArrows(width, height, scale, count);
     }
-    const label = `${route} at 360x640: arrow keys keep all ${count} markers in view`;
-    if (count > 1 && clipped.length === 0) ok(label);
-    else bad(label, `clipped or unfocused steps: ${clipped.join(', ')}`);
 
     for (const [width, height] of [
       [1440, 900],
@@ -1883,6 +1928,7 @@ async function auditReplayTimeline(page) {
     await checkScrolledArrows(1440, 900, 'scroll and click');
     await checkScrolledArrows(834, 1112, 'scroll and click');
   } finally {
+    await page.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
     await page.send('Emulation.clearDeviceMetricsOverride');
   }
 }
@@ -2854,10 +2900,6 @@ async function withPage(run) {
       await page.send('Runtime.enable');
       await page.send('DOM.enable');
       await page.send('Network.enable');
-      const origins = offlineWeb.origin === null ? [WEB_ORIGIN] : [WEB_ORIGIN, offlineWeb.origin];
-      for (const origin of origins) {
-        for (const cookie of ageDeclarationCookies(origin)) await page.send('Network.setCookie', cookie);
-      }
       await page.send('Emulation.setDeviceMetricsOverride', {
         ...ROUTE_VIEWPORT,
         deviceScaleFactor: 1,
@@ -2918,18 +2960,6 @@ async function startOfflineWeb(servers) {
   } catch (error) {
     bad('Web app with no API', error instanceof Error ? error.message : String(error));
   }
-}
-
-// `/play` is gated under both scopes, so one manual-redirect request answers for either.
-async function probeAgeGate() {
-  const response = await fetch(`${WEB_ORIGIN}/play`, {
-    headers: { accept: 'text/html' },
-    redirect: 'manual',
-  }).catch(() => null);
-  if (response === null) return false;
-  if (response.status < 300 || response.status >= 400) return false;
-  const location = response.headers.get('location') ?? '';
-  return landedOnAgeGate('/play', new URL(location, WEB_ORIGIN).pathname);
 }
 
 async function main() {
@@ -3056,20 +3086,6 @@ async function main() {
       );
       console.error(`${DIM}  Pass --web <origin>, or set PRL_WEB_ORIGIN.${RESET}\n`);
       throw new Error(`${WEB_ORIGIN} is serving something that is not Poker Risk Lab`);
-    }
-
-    if (await probeAgeGate()) {
-      console.log(
-        `${YELLOW}  The age gate is ON at this origin: ${AGE_GATE_PATH} stands in front of /play.${RESET}`,
-      );
-      console.log(
-        `${YELLOW}  A declaration cookie (${AGE_GATE_COOKIE_NAMES.join(' / ')} = ${String(
-          AGE_GATE_MINIMUM_CEILING,
-        )}) is being seeded, so the routes below are the pages themselves.${RESET}`,
-      );
-      console.log(
-        `${YELLOW}  The interstitial itself is NOT audited by this run; give it its own route list.${RESET}`,
-      );
     }
 
     if (offlineNeeded) {

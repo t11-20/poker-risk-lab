@@ -147,7 +147,7 @@ describe('a legal page head at 1000px and wider', () => {
 
   // The sheets load in an order neither file controls, so the override has to win on specificity alone.
   it('outranks the shared two-column head it overrides', () => {
-    // Only the legal pages' own rule competes; the age check's override in legal.css cannot reach them.
+    // Only the legal pages' own rule competes.
     for (const [shared, own, property, wanted] of [
       ['.prl-page-head', head, 'grid-template-columns', 'minmax(0, 1fr)'],
       ['.prl-page-head__standfirst', standfirst, 'grid-column', '1'],

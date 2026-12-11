@@ -1,8 +1,4 @@
-/**
- * The worked example, at a URL that says demo. Nothing routes here on failure. The hand is 1.06 big
- * blinds behind (`slightly-off`), so the result-versus-reasoning callout does not appear.
- * `HAND_COMPARISON_BIG_BLIND` is passed only here, because only this hand's blind level is known.
- */
+/** The bundled example has its own address so a failed live review cannot pass for a learner's hand. */
 
 import { Callout } from '@prl/ui';
 import type { Metadata } from 'next';
