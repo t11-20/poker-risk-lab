@@ -551,15 +551,6 @@ const CONTROLS = new Map([
     },
   ],
   [
-    'scripts/age-gate-audit.mjs',
-    {
-      kind: 'verdict',
-      fn: 'buildVerdict',
-      test: 'scripts/age-gate-audit.test.mjs',
-      title: 'buildVerdict refuses a run that never refused anything [empty subject: verdict]',
-    },
-  ],
-  [
     'scripts/supply-chain/audit.mjs',
     {
       kind: 'inventory',
@@ -719,7 +710,7 @@ describe('invariant 30: every scanner the release gate runs refuses an empty sub
   it('each control is the kind it claims, read from the test and the scanner (proved, exhaustive over the controls)', () => {
     // The empty-repository rows are run, message and all, by the first describe above.
     const named = [...CONTROLS].filter(([, control]) => control.kind !== 'empty-repository');
-    assert.ok(named.length >= 11, `${named.length} named controls`);
+    assert.ok(named.length >= 10, `${named.length} named controls`);
     assert.deepEqual(
       named.flatMap(([scanner, control]) => controlProblems(scanner, control)),
       [],

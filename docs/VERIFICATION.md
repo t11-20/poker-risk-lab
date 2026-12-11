@@ -659,15 +659,13 @@ The honest section.
 
 ### What the release gate actually enforces
 
-`pnpm run verify` runs **sixteen** gates, reports each, and exits non-zero if any failed. Every
+`pnpm run verify` runs **fifteen** gates, reports each, and exits non-zero if any failed. Every
 section of this document is mapped onto it here, because "we check that" and "the release checks
 that" are different sentences and this project has confused them before. (This said *eleven*, then
-*thirteen*, then *fourteen*, then *fifteen*: eleven was the count before `test:ax` and `test:csp`
-joined the loop in `package.json`, thirteen was right until `test:age-gate` joined it, fourteen until
-`test:layout` did, and fifteen until `test:keyboard` did. Read the count off that loop, not off this
-sentence. Nothing in the table below maps onto
-`test:age-gate` — it enforces a control this document makes no claim about, and
-`docs/production/legal-review-requirements.md` follow-up 5 is where it is described.)
+*thirteen*, then *fourteen*, then *fifteen*, then *sixteen*: eleven was the count before `test:ax` and
+`test:csp` joined the loop in `package.json`, thirteen was right until `test:age-gate` joined it,
+fourteen until `test:layout` did, fifteen until `test:keyboard` did, and sixteen until `test:age-gate`
+left with the age check in December 2026. Read the count off that loop, not off this sentence.)
 
 | This document's claim | Enforced by |
 | --- | --- |

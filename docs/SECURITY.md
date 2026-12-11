@@ -253,14 +253,15 @@ Artifacts land in `docs/sbom/`: the SBOM, the OSV report and the provenance repo
 SBOM is content-derived and byte-stable, so `git diff` shows dependency changes rather than
 a fresh timestamp.
 
-`security:audit` and `security:hygiene` are **two of the sixteen gates in `pnpm run verify`**, which
+`security:audit` and `security:hygiene` are **two of the fifteen gates in `pnpm run verify`**, which
 is the release gate as a whole (`RUNBOOK.md` §3). They are the first two it runs, and it runs the
-other fourteen whether or not they pass — a supply-chain failure must not be the reason nobody found out
+other thirteen whether or not they pass — a supply-chain failure must not be the reason nobody found out
 that the schema check also fails. (This has said *eleven and nine*, then *thirteen and eleven*, then
-*fourteen and twelve*, and is now sixteen and fourteen: the loop in `package.json` gained `test:ax`
-and `test:csp`, then `test:age-gate`, then `test:layout` and `test:keyboard`. Do not read the fifteen
-inside `security:audit` as the same number — it was the same one by coincidence for a while, and is
-not any more. Read each off its own list.)
+*fourteen and twelve*, then *sixteen and fourteen*, and is now fifteen and thirteen: the loop in
+`package.json` gained `test:ax` and `test:csp`, then `test:age-gate`, then `test:layout` and
+`test:keyboard`, and lost `test:age-gate` with the age check in December 2026. Do not read the fifteen
+inside `security:audit` as the same number — it is equal again by coincidence, over an unrelated
+list. Read each off its own list.)
 
 Findings are not waived to unblock a release — fix the dependency, pin an older version, or remove
 it. The single escape hatch is an entry in `scripts/supply-chain/osv-allowlist.json`, which requires

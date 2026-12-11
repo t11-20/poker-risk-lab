@@ -726,8 +726,8 @@ these changes an answer; several change what an answer costs.
    is past its end.
 8. **`test:age-gate` "is release gate eleven of fourteen"** (`legal-register.md` L2(b)) and
     "**eleventh of the fourteen**" (`legal-review-requirements.md` follow-up 5). `pnpm run verify`
-    now runs **sixteen** gates and `test:age-gate` is the **thirteenth**. The claim it is the only
-    check exercising the gate switched on still holds.
+    ran **sixteen** gates with `test:age-gate` the **thirteenth** until December 2026, when the age
+    check and its gate were removed; `verify` now runs **fifteen**.
 9. **A comment beside `accountFootprint` said "the **eight** tables that name the learner"** while
    there were nine subqueries and `prl.enrolments` was among them, so the erasure's self-verification
    did cover it, which is what `legal-register.md` §3.1's "count the subqueries" instruction was for.

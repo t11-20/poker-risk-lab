@@ -946,17 +946,13 @@ jobs:
   #   * `test:csp` is the browser-level negative control. Everything else that touches the
   #     Content-Security-Policy asserts the policy's VALUE or that the header ARRIVED, and `fetch` does
   #     not enforce a policy; only this proves a browser refuses the injection.
-  #   * `test:age-gate`: the age gate is a LEGAL control that is OFF by default, so a gate that silently
-  #     failed would look identical to the shipped configuration.
   #   * `test:layout` measures `Range.getClientRects()` over every text node on every route, in both
   #     themes, at 360/768/1024/1440/1920, because boxes can sit apart while their text overlaps. Its six
   #     injected negative controls run first, so a broken detector fails the job rather than going quiet.
   #
-  # None needs `.env` or a `DATABASE_URL`: `test:csp` does not pass `--with-api`, and every server the
-  # age-gate audit starts is a web app it configures itself (`PRL_AGE_GATE=on`, two scopes on two ports,
-  # because a gate that is off cannot be measured). Ports are the scripts' own and do not collide: 3457
-  # for the CSP control, 3458 and 3459 for the age gate, 3462 for contrast, 3463 for painted text
-  # (3466 and 3468 for its gated age check).
+  # None needs `.env` or a `DATABASE_URL`: `test:csp` does not pass `--with-api`. Ports are the scripts'
+  # own and do not collide: 3457 for the CSP control, 3462 for contrast, 3463 for painted text (3466 and
+  # 3468 for its gated age check).
   #
   # No teardown step: each script stops the servers it starts in a `finally`, including on a failing
   # check. Only a job timeout leaks a `next start`, and that destroys the runner a moment later.
@@ -1019,10 +1015,6 @@ jobs:
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         run: pnpm run test:csp -- --out csp-negative-control.json
 
-      - name: Age gate
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
-        run: pnpm run test:age-gate -- --out age-gate-report.json
-
       - name: Painted text
         # Six negative controls first, a defect of each shape put back into a real page, then every
         # route x 2 themes x 5 widths. The controls matter most: a sweep reporting nothing and a
@@ -1039,7 +1031,6 @@ jobs:
           name: browser-gate-reports
           path: |
             csp-negative-control.json
-            age-gate-report.json
             text-layout-report.json
           if-no-files-found: warn
           retention-days: 14

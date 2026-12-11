@@ -28,7 +28,7 @@
 > | `pnpm run release:sign` | both published to `127.0.0.1:5001`, **signed by digest**, each with a CycloneDX 1.7 SBOM attestation (api 104 components, web 62); the registry digest equals the build digest for both (`tiedBy: manifest-digest`). The signature record is committed as `bb288b9` |
 > | `pnpm run security:image-provenance` | PASS, posture **KEY** — both signatures and both SBOM attestations verify against the committed `deploy/signing/cosign.pub` |
 > | `pnpm run staging up`, from a clean detached checkout of `6b3886e` | migrations applied; every service running and healthy; both running containers confirmed to be the manifest digests from `docker inspect`, not from a tag; `/api/v1/ready` answers 200 over TLS with the chain verified against the local CA; **73-check strict smoke over TLS passed**; X-Forwarded-For overwritten 24/24 against forged client addresses; HSTS single-sourced; `staging-verified.json` written. Deployed from the local image store with `pull_policy never`, so that record's `deployedFromRegistryByDigest` is `false`. The staging certificate expires in 8 days; `pnpm run staging init` renews it |
-> | `pnpm run verify` | **15 of 16 gates passed and `test` failed** — on exactly three checks, all in `scripts/readiness-report.test.mjs` and all the join of this document to the manifest: the candidate SHA was still `0b01f90ce510`, the api digest it stated was not in the manifest, and the manifest's api digest was not in the document. That is the gate doing what it was written for, and this re-freeze is what closes it. Behind it: 4,164 of 4,167 tests passing and 3 failing (unit 1,685 across eight packages, API 1,088, scripts 1,391 of 1,394). Per gate: `security:audit` **15 of 15**, `release-image-signatures` included; `test:ax` 117 checks, 0 failed; `test:keyboard` 149 checks; `test:layout` 160 measurements over 34,118 painted text elements, 0 findings, 7 of 7 negative controls caught; `test:csp` 11; `test:age-gate` 36; `test:exhaustive` all 133,784,560 seven-card hands; `test:simulation` 24 of 24 |
+> | `pnpm run verify` | **15 of the 16 then in the loop passed and `test` failed** — on exactly three checks, all in `scripts/readiness-report.test.mjs` and all the join of this document to the manifest: the candidate SHA was still `0b01f90ce510`, the api digest it stated was not in the manifest, and the manifest's api digest was not in the document. That is the gate doing what it was written for, and this re-freeze is what closes it. Behind it: 4,164 of 4,167 tests passing and 3 failing (unit 1,685 across eight packages, API 1,088, scripts 1,391 of 1,394). Per gate: `security:audit` **15 of 15**, `release-image-signatures` included; `test:ax` 117 checks, 0 failed; `test:keyboard` 149 checks; `test:layout` 160 measurements over 34,118 painted text elements, 0 findings, 7 of 7 negative controls caught; `test:csp` 11; `test:age-gate` 36; `test:exhaustive` all 133,784,560 seven-card hands; `test:simulation` 24 of 24 |
 >
 > **Not re-run at `6b3886ed3246`:** `test:load`, `test:drills`, `alerts:verify`, `alerts:preflight`,
 > `alerts:ack`, `alerts:unit`, `backup` and `certify:screen-reader`. Each needs the observability
@@ -147,8 +147,9 @@
 > tests passing, 0
 > failures**.
 >
-> **`verify` is sixteen gates, and on 2026-08-27 all sixteen passed: `=== verify: every gate
-> passed ===`, exit 0, 3,694 tests, 0 failures.** `security:audit`'s own fifteen all pass with it,
+> **On 2026-08-27 `verify` ran sixteen and all sixteen passed: `=== verify: every gate
+> passed ===`, exit 0, 3,694 tests, 0 failures.** `pnpm run verify` is fifteen gates since
+> `test:age-gate` left it with the age check in December 2026. `security:audit`'s own fifteen all pass with it,
 > `release-image-signatures` included — the run before this one was 15 of 16 on exactly that gate,
 > because the images had been rebuilt for CVE-2026-14456 and not yet re-signed. Signing and
 > deploying closed it. (An earlier run at `27014bb2` was 15 of 16 with 3,643 tests; the difference
@@ -384,7 +385,7 @@ shell, node path and a Node version below the `engines` floor. The base is now
 
 | Gate | Result | Capture |
 | --- | --- | --- |
-| `pnpm run verify` | **every gate passed, exit 0** — all **16 gates**, **3,694 tests, 0 failures**, measured 2026-08-27 after the CVE rebuild was signed and deployed. (This row previously recorded the `7e861ae0a9f1` run: all fifteen of the gates that existed then, with 3,586 tests passing.) | `verify-green.log` |
+| `pnpm run verify` | **every gate passed, exit 0** — all **16** of the gates that existed then, **3,694 tests, 0 failures**, measured 2026-08-27 after the CVE rebuild was signed and deployed. (This row previously recorded the `7e861ae0a9f1` run: all fifteen of the gates that existed then, with 3,586 tests passing.) | `verify-green.log` |
 | `pnpm run security:audit` | **every gate passed** — all 14 of the gates that existed then; `release-image-signatures`, `log policy` and `keyless-signing-identity` had all been added on 2026-08-25. `security:audit` is **fifteen gates** since `pinned-action-advisories` was added on 2026-08-27, and this row predates it | inside `verify-6.log` |
 | API tests | **994 / 994** | inside `verify-13.log` |
 | Script tests | **1,165 / 1,165** | inside `verify-13.log` |
