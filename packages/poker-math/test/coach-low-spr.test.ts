@@ -33,7 +33,7 @@ describe('the Coach low-SPR note agrees with the arithmetic of its own band', ()
     assert.ok(!note.includes(COMMITS_NOW), note);
   });
 
-  it('proved (exhaustive over stacks 1..299 into pots of 100 and 37): each band names a claim its numbers make true', () => {
+  it('proved (exhaustive over every whole stack below three pots, into pots of 100 and 37): each band names a claim its numbers make true', () => {
     const seen = { 'very-low': 0, low: 0 };
     for (const pot of [100, 37]) {
       for (let stack = 1; stack < 3 * pot; stack += 1) {
