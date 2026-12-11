@@ -9,7 +9,7 @@
 
 import type { GlossaryEntry } from '@prl/contracts';
 import { TOPICS } from '@prl/contracts';
-import { Button, Chip, pluralise, SelectWithValue } from '@prl/ui';
+import { Button, Chip, FormulaExpression, pluralise, SelectWithValue } from '@prl/ui';
 import { type ReactElement, useMemo, useRef, useState } from 'react';
 import { topicLabel } from '@/lib/learn-curriculum.ts';
 
@@ -89,6 +89,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
   }, [entries]);
 
   const trimmedQuery = query.trim();
+  const isSearching = trimmedQuery !== '';
   const { named, mentioned } = useMemo(
     () =>
       searchGlossary(
@@ -97,13 +98,20 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
       ),
     [entries, query, topic],
   );
-  const groups = useMemo(() => groupByLetter(mentioned), [mentioned]);
+  const groups = useMemo(() => (isSearching ? [] : groupByLetter(mentioned)), [isSearching, mentioned]);
   const resultCount = named.length + mentioned.length;
   const resultGroups = groups.map((group) => ({
     id: `glossary-letter-${group.letter}`,
     label: group.letter,
     entries: group.entries,
   }));
+  if (isSearching && mentioned.length > 0) {
+    resultGroups.push({
+      id: 'glossary-mentioned',
+      label: 'Also mentioned in these definitions',
+      entries: [...mentioned].sort((a, b) => a.term.localeCompare(b.term)),
+    });
+  }
   if (named.length > 0) {
     resultGroups.unshift({
       id: 'glossary-matches',
@@ -205,7 +213,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
                 <h2 className="prl-learn-glossary__letter" id={group.id}>
                   {group.label}
                 </h2>
-                {group.id === 'glossary-matches' ? null : (
+                {isSearching ? null : (
                   <a
                     className="prl-learn-glossary__to-index"
                     href={`#${INDEX_ID}`}
@@ -234,7 +242,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
                     </h3>
                     <p className="prl-learn-glossary__definition">{entry.definition}</p>
                     {entry.formula === undefined ? null : (
-                      <code className="prl-learn-glossary__formula">{entry.formula}</code>
+                      <FormulaExpression className="prl-learn-glossary__formula" expression={entry.formula} />
                     )}
                     <p className="prl-learn-glossary__topics">
                       {entry.topics.map((value) => (

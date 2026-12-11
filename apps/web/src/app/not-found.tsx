@@ -19,12 +19,25 @@ export const metadata: Metadata = {
   title: DEFAULT_TITLE,
 };
 
+interface NotFoundBodyProps {
+  readonly title?: string;
+  readonly back?: { readonly href: string; readonly crumb: string; readonly label: string };
+}
+
 /** Rendered by dynamic pages so a missing id still ships a real heading and nav. */
-export function NotFoundBody({ title = DEFAULT_TITLE }: { readonly title?: string } = {}): ReactElement {
+export function NotFoundBody({ title = DEFAULT_TITLE, back }: NotFoundBodyProps = {}): ReactElement {
   return (
     <div className="prl-container">
       <header className="prl-page-head">
-        <p className="prl-label prl-label--strong">404</p>
+        {back === undefined ? (
+          <p className="prl-label prl-label--strong">404</p>
+        ) : (
+          <p className="prl-eyebrow">
+            <Link className="prl-crumb" href={back.href}>
+              {back.crumb}
+            </Link>
+          </p>
+        )}
         <h1 className="prl-display-2 prl-page-head__title">{title}</h1>
         <p className="prl-page-head__standfirst">
           There is nothing at this address. It may have moved, or the link may have been mistyped. These are
@@ -34,7 +47,15 @@ export function NotFoundBody({ title = DEFAULT_TITLE }: { readonly title?: strin
       </header>
 
       <p className="prl-btn-row">
-        <Link className="prl-btn prl-btn--primary prl-btn--md" href="/">
+        {back === undefined ? null : (
+          <Link className="prl-btn prl-btn--primary prl-btn--md" href={back.href}>
+            {back.label}
+          </Link>
+        )}
+        <Link
+          className={`prl-btn prl-btn--${back === undefined ? 'primary' : 'secondary'} prl-btn--md`}
+          href="/"
+        >
           Go to the home page
         </Link>
       </p>

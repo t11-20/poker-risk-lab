@@ -55,7 +55,7 @@ describe('a scenario page is titled after its scenario', () => {
 
   it('heads a missing scenario as the tab does, not as a missing page', () => {
     const page = readFileSync(PAGE, 'utf8');
-    assert.equal(page.match(/<NotFoundBody title="Scenario not found" \/>/gu)?.length, 2);
+    assert.equal(page.match(/<NotFoundBody title="Scenario not found" [^>]*\/>/gu)?.length, 2);
     assert.doesNotMatch(page, /<NotFoundBody \/>/u);
   });
 
