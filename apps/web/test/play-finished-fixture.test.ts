@@ -10,10 +10,10 @@ it('gives the large-text layout audit a finished hand with the review and next-h
     default: (props: { searchParams: Promise<{ state: string }> }) => Promise<ReactElement>;
   }>('../src/app/play/page.tsx');
   const html = markup(await PlayPage({ searchParams: Promise.resolve({ state: 'complete' }) }));
-  assert.match(
-    html,
-    /class="prl-action-bar__idle-action"><div class="prl-btn-row"><a class="prl-btn prl-btn--secondary prl-btn--md" href="\/review\/hand-0042">Review this hand<\/a><button[^>]* disabled[^>]*>[^<]*Deal the next hand<\/button>/u,
-  );
+  const row = /class="prl-action-bar__idle-action"><div class="prl-btn-row">/u;
+  const review = /<a class="[^"]*\bprl-play__band-review" href="\/review\/hand-0042">Review this hand<\/a>/u;
+  const next = /<button[^>]* disabled[^>]*>[^<]*Deal the next hand<\/button>/u;
+  assert.match(html, new RegExp(row.source + review.source + next.source, 'u'));
 });
 
 it('allows the next-hand button and its wrapper to fit the action bar', () => {

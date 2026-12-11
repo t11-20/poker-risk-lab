@@ -63,10 +63,9 @@ it('puts "Review this hand" before Deal in the band once the hand is complete', 
   assert.equal(links.length, 2, 'review links on the finished stage');
   assert.equal(links.filter((classes) => classes.includes('prl-play__band-review')).length, 1);
   assert.doesNotMatch(html, /Hand over: review it/u);
-  assert.match(
-    html,
-    /<p class="prl-label">Hand over<\/p><a [^>]*>Review this hand<\/a><p class="prl-play__coach-review-note">Find the review below the table\.<\/p>/u,
-  );
+  const handOver = /<p class="prl-label">Hand over<\/p><a [^>]*>Review this hand<\/a>/u;
+  const railNote = /<p class="prl-play__coach-review-note">Find the review below the table\.<\/p>/u;
+  assert.match(html, new RegExp(handOver.source + railNote.source, 'u'));
 });
 
 it('puts the settled board and pot before the next action in the narrow-column glance', () => {
