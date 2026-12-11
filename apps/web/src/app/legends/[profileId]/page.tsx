@@ -33,6 +33,7 @@ import { TraitBars } from '@/components/TraitBars.tsx';
 import { isResourceRouteId } from '@/lib/api.ts';
 import {
   compareHref,
+  LEGENDS_BACK,
   LEGENDS_HAND_REVIEW_PATH,
   LEGENDS_PATH,
   legendMatchHref,
@@ -283,7 +284,7 @@ export default async function ProfilePage({
   const profile = findProfile(profiles.data.profiles, profileId);
   const learn = await pendingLearn;
   if (profile === null || learn === null || pendingStats === null)
-    return <NotFoundBody title={PROFILE_NOT_FOUND} />;
+    return <NotFoundBody title={PROFILE_NOT_FOUND} back={LEGENDS_BACK} />;
 
   const stats = await pendingStats;
 

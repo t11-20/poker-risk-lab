@@ -44,6 +44,7 @@ interface LessonPageProps {
 }
 
 const LESSON_NOT_FOUND = 'Lesson not found';
+const CURRICULUM_BACK = { href: '/learn', crumb: 'Curriculum', label: 'Back to the curriculum' };
 
 /** One load per request for the title and the page, so they cannot disagree about what loaded. */
 const loadLessonOnce = cache(loadLesson);
@@ -63,7 +64,7 @@ export async function generateMetadata({ params }: LessonPageProps): Promise<Met
 
 function UnavailableLesson({ lessonId }: { readonly lessonId: string }): ReactElement {
   const summary = lessonSummaryFixture(lessonId);
-  if (summary === null) return <NotFoundBody title={LESSON_NOT_FOUND} />;
+  if (summary === null) return <NotFoundBody title={LESSON_NOT_FOUND} back={CURRICULUM_BACK} />;
   return (
     <div className="prl-learn-lesson">
       <header className="prl-learn-lesson__head">

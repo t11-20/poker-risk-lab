@@ -1094,8 +1094,11 @@
   border-radius: var(--prl-radius-1);
   background-color: var(--prl-surface-inset);
   color: var(--prl-text);
-  font-variant-numeric: var(--prl-numeric);
-  white-space: pre-wrap;
+}
+
+.prl-term__formula code {
+  padding: 0;
+  background: none;
 }
 
 .prl-term__topics,
@@ -1646,7 +1649,8 @@
 
   /* Inside 82px of entry and 50px of its own box, a glossary formula's 235px run had 164px. */
   .prl-learn-glossary__entry,
-  .prl-learn-glossary__formula {
+  .prl-learn-glossary__formula,
+  .prl-term__formula {
     padding-inline: var(--prl-space-3);
   }
 
@@ -1747,7 +1751,16 @@
   }
 }
 
-@media (min-width: 80em) {
+@media (56.25em <= width < 62.5em) {
+  .prl-learn-lesson {
+    width: min(
+      var(--prl-container),
+      calc(var(--prl-measure) + 2 * var(--prl-learn-sheet-x) + var(--prl-space-11))
+    );
+  }
+}
+
+@media (min-width: 62.5em) {
   /** The lesson page is capped at rail, gutter, reading column and gutter, and centred. */
   /* The sheet's two inline paddings are added, so the measure inside it is still the measure. */
   .prl-learn-lesson {

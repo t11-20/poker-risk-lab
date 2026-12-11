@@ -18,6 +18,7 @@ export const MATCH_PROFILE_PARAM = 'profile';
 export const MATCH_DIFFICULTY_PARAM = 'difficulty';
 
 export const LEGENDS_PATH = '/legends';
+export const LEGENDS_BACK = { href: LEGENDS_PATH, crumb: 'AI Legends', label: 'All profiles' } as const;
 export const LEGENDS_COMPARE_PATH = '/legends/compare';
 export const LEGENDS_HAND_REVIEW_PATH = '/legends/hand-review';
 /** Read by the hand-review page, built by every link to one hand there. */

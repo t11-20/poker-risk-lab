@@ -48,6 +48,7 @@ import { compareSummaryRows } from '@/lib/compare-summary.ts';
 import type { FallbackReason } from '@/lib/fallback.ts';
 import { COMPARE_SCENARIO_PARAM } from '@/lib/lab-compare-link.ts';
 import {
+  LEGENDS_BACK,
   LEGENDS_COMPARE_PATH,
   LEGENDS_HAND_REVIEW_PATH,
   LEGENDS_PATH,
@@ -155,7 +156,7 @@ export default async function ComparePage({ searchParams }: ComparePageProps): P
   const query = await searchParams;
   // Before any fetch, so an id this build can prove is not a scenario costs nothing.
   const target = parseCompareTarget(query[COMPARE_SCENARIO_PARAM]);
-  if (target.kind === 'missing') return <NotFoundBody title={SCENARIO_NOT_FOUND} />;
+  if (target.kind === 'missing') return <NotFoundBody title={SCENARIO_NOT_FOUND} back={LEGENDS_BACK} />;
   const difficulty = parseDifficulty(query[MATCH_DIFFICULTY_PARAM]);
   // The profile list first, because it decides which requested ids are real.
   const profiles = await loadProfilesOnce();
@@ -178,7 +179,7 @@ export default async function ComparePage({ searchParams }: ComparePageProps): P
     };
   } else {
     const decided = await compareScenarioOnce(target.scenario.id, difficulty, ...profileIds);
-    if (decided.state === 'missing') return <NotFoundBody title={SCENARIO_NOT_FOUND} />;
+    if (decided.state === 'missing') return <NotFoundBody title={SCENARIO_NOT_FOUND} back={LEGENDS_BACK} />;
     shown =
       decided.state === 'live'
         ? {

@@ -130,7 +130,7 @@ describe('the rendered glossary', () => {
   const entries = [
     entry('equity', 'Equity', 'Your share of the pot.'),
     entry('bluff', 'Bluff', 'A bet can deny equity.'),
-    entry('outs', 'Outs', 'Cards that help.'),
+    { ...entry('outs', 'Outs', 'Cards that help equity.'), formula: 'first line\nsecond line' },
   ];
   const render = (query?: string): string => {
     if (query !== undefined) seedSearch(query);
@@ -154,15 +154,15 @@ describe('the rendered glossary', () => {
 
   it('puts name matches before prose matches and announces both in the live count', () => {
     const html = render(' Equity ');
-    assert.match(html, /aria-live="polite">2 terms of 3 shown\.<\/p>/u);
+    assert.match(html, /aria-live="polite">3 terms, 0 topics\.<\/p>/u);
     assert.match(
       html,
       /id="glossary-matches">Terms matching “Equity”<\/h2>[\s\S]*?<article[^>]* id="equity"/u,
     );
-    assert.match(html, /id="glossary-letter-B">B<\/h2>[\s\S]*?<article[^>]* id="bluff"/u);
+    assert.match(html, /id="glossary-mentioned">Also mentioned in these definitions<\/h2>/u);
     assert.deepEqual(
       [...html.matchAll(/<article[^>]* id="([^"]+)"/gu)].map(([, id]) => id),
-      ['equity', 'bluff'],
+      ['equity', 'bluff', 'outs'],
     );
   });
 
@@ -176,13 +176,24 @@ describe('the rendered glossary', () => {
     assert.match(empty, /Nothing matches that/u);
   });
 
-  it('returns from each letter to the A–Z index, including under a filter', () => {
+  it('returns from each letter to the A–Z index and omits the index during a query', () => {
     const full = render();
     assert.equal(full.match(/id="glossary-index"/gu)?.length, 1);
     assert.equal(full.match(/href="#glossary-index"/gu)?.length, 3);
-    const filtered = render('equity');
-    assert.equal(filtered.match(/id="glossary-index"/gu)?.length, 1);
-    assert.equal(filtered.match(/href="#glossary-index"/gu)?.length, 1);
-    assert.match(filtered, /id="glossary-letter-B">B<\/h2><a[^>]*href="#glossary-index"/u);
+    for (const filtered of [render('equity'), render('help')]) {
+      assert.doesNotMatch(filtered, /(?:id|href)="#?glossary-(?:index|letter-)/u);
+      assert.match(filtered, /id="glossary-mentioned">Also mentioned in these definitions<\/h2>/u);
+    }
+  });
+
+  it('renders glossary formulas with the lesson’s per-line markup and exact text', () => {
+    const html = render('outs');
+    const expression =
+      /<pre class="prl-formula__expression prl-learn-glossary__formula">([\s\S]*?)<\/pre>/u.exec(html)?.[1];
+    assert.equal(
+      expression,
+      '<span class="prl-formula__line"><code>first line\n</code></span>' +
+        '<span class="prl-formula__line"><code>second line</code></span>',
+    );
   });
 });
