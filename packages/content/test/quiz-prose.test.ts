@@ -19,3 +19,12 @@ test('rule24-q2 points at the question about where the rule goes wrong, which co
   if (pointer[1] === 'the next') assert.equal(target, at + 1, 'the next question is not that one');
   else assert.ok(target > at, 'the question it points at comes before it');
 });
+
+test('icm-q3 states every premise its "you need more" answer depends on', () => {
+  // Heads-up, winner-take-all or a flat ladder below first, a chip-neutral call costs no prize equity.
+  const quiz = quizById('quiz-tournament-chips-and-icm');
+  const prompt = quiz?.questions.find((question) => question.id === 'icm-q3')?.prompt ?? '';
+  assert.match(prompt, /\bthree or more players are left\b/u, prompt);
+  assert.match(prompt, /\byour last chips\b/u, prompt);
+  assert.match(prompt, /\bpay second place more than last place\b/u, prompt);
+});

@@ -1567,7 +1567,7 @@ const FLAT4 = [
   [100, 0, 0, 0],
 ];
 
-/** Hero `h` all in against `o` (equal, slightly more, three times), the other stacks across the steps. */
+/** Hero `h` all in against `o` (equal, slightly more, three times), a third stack `x` across the steps, any more at 100. */
 const stackGrid = (others: number): number[][] =>
   STACK_STEPS.flatMap((h) =>
     [h, h + 50, 3 * h].flatMap((o) => STACK_STEPS.map((x) => [h, o, x, ...Array(others - 1).fill(100)])),
@@ -1601,7 +1601,7 @@ function breakEvenCallGain(payouts: readonly number[], x: number): number {
   return (8 / 21) * win + (13 / 21) * lose - fold;
 }
 
-/** Hero all in for `h` against a covering `o`, a third stack `x` watching. Prize equity after minus before. */
+/** Hero all in for `h` against a covering `o`, the other stacks watching. Prize equity after minus before. */
 function flipGain(stacks: readonly number[], payouts: readonly number[]): number {
   const [h = 0, o = 0, ...rest] = stacks;
   const before = icmShares(stacks, payouts)[0] ?? 0;
