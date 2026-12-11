@@ -129,8 +129,9 @@ describe('glossary search', () => {
 describe('the rendered glossary', () => {
   const entries = [
     entry('equity', 'Equity', 'Your share of the pot.'),
-    entry('bluff', 'Bluff', 'A bet can deny equity.'),
     { ...entry('outs', 'Outs', 'Cards that help equity.'), formula: 'first line\nsecond line' },
+    entry('bluff', 'Bluff', 'A bet can deny equity.'),
+    entry('price', 'Price', 'What a call costs.'),
   ];
   const render = (query?: string): string => {
     if (query !== undefined) seedSearch(query);
@@ -145,16 +146,16 @@ describe('the rendered glossary', () => {
 
   it('initially shows every term under its letter and announces the full count', () => {
     const html = render();
-    assert.match(html, /aria-live="polite">3 terms, 0 topics\.<\/p>/u);
+    assert.match(html, /aria-live="polite">4 terms, 0 topics\.<\/p>/u);
     const termIds = [...html.matchAll(/<article[^>]* id="([^"]+)"/gu)].map(([, id]) => id);
-    assert.deepEqual(termIds, ['bluff', 'equity', 'outs']);
+    assert.deepEqual(termIds, ['bluff', 'equity', 'outs', 'price']);
     assert.match(html, /aria-label="Jump to a letter"/u);
     assert.doesNotMatch(html, /id="glossary-matches"/u);
   });
 
   it('puts name matches before prose matches and announces both in the live count', () => {
     const html = render(' Equity ');
-    assert.match(html, /aria-live="polite">3 terms, 0 topics\.<\/p>/u);
+    assert.match(html, /aria-live="polite">3 terms of 4 shown\.<\/p>/u);
     assert.match(
       html,
       /id="glossary-matches">Terms matching “Equity”<\/h2>[\s\S]*?<article[^>]* id="equity"/u,
@@ -172,14 +173,14 @@ describe('the rendered glossary', () => {
     assert.doesNotMatch(named, /aria-label="Jump to a letter"/u);
     assert.doesNotMatch(named, /href="#glossary-index"/u);
     const empty = render('missing');
-    assert.match(empty, /aria-live="polite">0 terms of 3 shown\.<\/p>/u);
+    assert.match(empty, /aria-live="polite">0 terms of 4 shown\.<\/p>/u);
     assert.match(empty, /Nothing matches that/u);
   });
 
   it('returns from each letter to the A–Z index and omits the index during a query', () => {
     const full = render();
     assert.equal(full.match(/id="glossary-index"/gu)?.length, 1);
-    assert.equal(full.match(/href="#glossary-index"/gu)?.length, 3);
+    assert.equal(full.match(/href="#glossary-index"/gu)?.length, 4);
     for (const filtered of [render('equity'), render('help')]) {
       assert.doesNotMatch(filtered, /(?:id|href)="#?glossary-(?:index|letter-)/u);
       assert.match(filtered, /id="glossary-mentioned">Also mentioned in these definitions<\/h2>/u);
