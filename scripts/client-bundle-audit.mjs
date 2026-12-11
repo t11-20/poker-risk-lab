@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 /**
- * Gate: the bundler's Node `crypto` polyfill (about 135 KB gzip) reaches only the routes that hash in
- * the browser, and `@prl/poker-math`'s odds code stays off pages that do no odds maths. It reads a
- * production build of apps/web, not the source, because whether a barrel import pulls a module in is
- * decided by tree-shaking and `"sideEffects"`, which only the bundler knows. Every route's first-load JS,
- * every worker and every lazily loaded chunk are checked for the polyfill.
+ * Gate: the bundler's Node `crypto` polyfill (about 135 KB gzip) reaches only the routes that hash in the browser,
+ * poker-math's odds code stays off prose pages, and no route's first-load JS outgrows its gzip ceiling. It reads a
+ * production build, not the source, because only the bundler knows what tree-shaking keeps.
  *
  * Run with:  node scripts/client-bundle-audit.mjs [--dir apps/web/.next] [--json]
  * `pnpm run build` runs it after `next build`.
@@ -53,6 +51,36 @@ export const NO_ODDS_ROUTES = new Map([
   ['/terms', 'the terms of use are legal prose'],
   ['/privacy', 'the privacy notice is legal prose'],
   ['/responsible-use', 'the responsible-use page is prose and links'],
+]);
+
+// Baseline b148cfb8 plus 8% headroom: Math.ceil(measuredGzipBytes * 1.08 / 1024).
+// The default for new pages uses the /terms baseline as a shared-layout reference.
+export const DEFAULT_FIRST_LOAD_GZIP_KIB = 160;
+export const FIRST_LOAD_GZIP_KIB = new Map([
+  ['/', 164],
+  ['/_global-error', 144],
+  ['/_not-found', 159],
+  ['/age-check', 162],
+  ['/checks', 160],
+  ['/lab', 162],
+  ['/lab/[scenarioId]', 235],
+  ['/lab/spots', 174],
+  ['/lab/spots/edit', 233],
+  ['/learn', 165],
+  ['/learn/[lessonId]', 209],
+  ['/learn/glossary', 163],
+  ['/legends', 165],
+  ['/legends/[profileId]', 164],
+  ['/legends/compare', 165],
+  ['/legends/hand-review', 164],
+  ['/legends/hand-review/demo', 164],
+  ['/play', 249],
+  ['/privacy', 160],
+  ['/record', 171],
+  ['/responsible-use', 160],
+  ['/review', 162],
+  ['/review/[handId]', 371],
+  ['/terms', 160],
 ]);
 
 /** Entry kinds that load with the page; `error`, `not-found` and `global-error` load only on failure. */
@@ -259,10 +287,24 @@ export function audit({ expectedRoutes, routes, chunks, workers }) {
         files: files.length,
         raw: texts.reduce((sum, text) => sum + Buffer.byteLength(text), 0),
         gzip: texts.reduce((sum, text) => sum + gzipBytes(text), 0),
+        ceiling: (FIRST_LOAD_GZIP_KIB.get(route) ?? DEFAULT_FIRST_LOAD_GZIP_KIB) * 1024,
         polyfill: carries(files).length > 0,
       };
     })
     .sort((a, b) => a.route.localeCompare(b.route));
+  for (const { route, gzip, ceiling } of sizes) {
+    if (gzip > ceiling) {
+      problems.push(
+        `${route} first-load JS gzip is ${gzip} bytes, ceiling ${ceiling} bytes ` +
+          `(${gzip - ceiling} bytes over)`,
+      );
+    }
+  }
+  for (const route of FIRST_LOAD_GZIP_KIB.keys()) {
+    if (!expectedRoutes.includes(route)) {
+      problems.push(`${route} has a first-load JS ceiling but is not in the route manifest`);
+    }
+  }
   return { problems, sizes, marked: [...marked] };
 }
 
@@ -277,9 +319,8 @@ function main(argv) {
     console.log(`First-load JS per route, ${dir.startsWith(REPO_ROOT) ? relative(REPO_ROOT, dir) : dir}:`);
     for (const row of result.sizes) {
       const flag = row.polyfill ? '  crypto polyfill' : '';
-      console.log(
-        `  ${row.route.padEnd(36)} ${kb(row.raw).padStart(8)} raw ${kb(row.gzip).padStart(7)} gzip${flag}`,
-      );
+      const size = `${kb(row.raw).padStart(8)} raw ${kb(row.gzip).padStart(7)} gzip`;
+      console.log(`  ${row.route.padEnd(36)} ${size} / ${kb(row.ceiling)} ceiling${flag}`);
     }
   }
   if (result.problems.length > 0) {
@@ -287,9 +328,11 @@ function main(argv) {
     return 1;
   }
   // stderr, so `--json` output stays one parseable document.
+  const noOdds = [...NO_ODDS_ROUTES.keys()].join(', ');
   console.error(
     `\nclient-bundle-audit: the crypto polyfill reaches only ${[...ALLOWED_ROUTES.keys()].join(', ')}; ` +
-      `poker-math reaches ${POKER_MATH_WITNESS.route} and none of ${[...NO_ODDS_ROUTES.keys()].join(', ')}`,
+      `poker-math reaches ${POKER_MATH_WITNESS.route} and none of ${noOdds}; ` +
+      `all ${result.sizes.length} routes are within their first-load JS gzip ceilings`,
   );
   return 0;
 }

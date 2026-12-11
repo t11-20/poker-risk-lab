@@ -28,7 +28,9 @@ It runs every gate even after one fails, then exits non-zero listing them. `buil
 test:bundle` (`scripts/client-bundle-audit.mjs`), which reads the production build and fails if the Node
 `crypto` polyfill reaches any route but `/review/[handId]`, the one page that hashes in the browser, or if
 poker-math's odds code reaches `/terms`, `/privacy` or `/responsible-use`, which would mean the shared layout
-ships it to every route. It is part of the `build` gate, not a seventeenth one, so it touched neither workflow. `security:audit` is
+ships it to every route. The audit also fails when a route exceeds its first-load JS gzip ceiling or a listed
+route disappears from the build. New routes use a 160 KiB ceiling until added to the table.
+It is part of the `build` gate, not a seventeenth one, so it touched neither workflow. `security:audit` is
 itself **fifteen** supply-chain gates (`scripts/supply-chain/audit.mjs`). Those two counts were
 equal for a while — worse than being different, because the lists are unrelated and equal numbers
 look interchangeable — and `test:layout`, `test:keyboard` and then `pinned-action-advisories` have
@@ -125,9 +127,10 @@ If you write a layout check, measure the glyphs.
 
 Its negative controls run on every invocation that includes their route: stylesheets injected into real
 pages, one of them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be caught. The
-full matrix has 12 header cells and 30 negative controls, including balance glyphs crossing the pill
-border, clearance shorter than a sticky balance header, a Lab status that pushes its card's title down
-and a compare summary hidden while the columns wrap. `--controls-only` runs them all; like any run without
+full matrix has 12 header cells and 31 negative controls, including a clipped enrolment refusal,
+balance glyphs crossing the pill border, clearance shorter than a sticky balance header, a Lab status
+that pushes its card's title down and a compare summary hidden while the columns wrap.
+`--controls-only` runs them all; like any run without
 `--start` or a gated origin, it skips `age-gate-overlap`. A detector that stops working fails the gate instead
 of going quiet.
 
