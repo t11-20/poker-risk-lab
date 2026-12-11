@@ -101,7 +101,7 @@ const HAND_KINDS: readonly { readonly kind: HandKind; readonly label: string }[]
 const SAVE_CONFIRMATION = 'Saved in this browser.';
 
 /** A repeated sentence carries a trailing no-break space, so the live region announces it again. */
-const saveSucceeded = (status: string): boolean => status.trimEnd() === SAVE_CONFIRMATION;
+export const saveSucceeded = (status: string): boolean => status.trimEnd() === SAVE_CONFIRMATION;
 
 function draftsMatch(a: SpotDraft | null, b: SpotDraft): boolean {
   return a !== null && JSON.stringify(a) === JSON.stringify(b);
@@ -377,13 +377,13 @@ function HandField(props: {
   return null;
 }
 
-interface BarRefs {
+export interface BarRefs {
   readonly keep: RefObject<HTMLButtonElement | null>;
   readonly save: RefObject<HTMLButtonElement | null>;
   readonly removal: RefObject<HTMLButtonElement | null>;
 }
 
-function EditorBar(props: {
+export function EditorBar(props: {
   readonly confirming: Removal | null;
   readonly ready: boolean;
   readonly ownEdit: boolean;
@@ -707,7 +707,7 @@ function cardsErrorText(draft: SpotDraft, shown: FieldErrors): string | undefine
 }
 
 /** Shown under the bar; a prompt's sentence is shown only while it is still true. */
-function StatusNote(props: {
+export function StatusNote(props: {
   readonly text: string;
   readonly said: Said | null;
   readonly spots: readonly SavedSpot[];
