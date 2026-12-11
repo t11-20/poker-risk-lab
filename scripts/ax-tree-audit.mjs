@@ -100,6 +100,11 @@ const JOURNEY_KEYS_FOR_HELP = JOURNEYS.map((journey) => journey.key).join(', ');
 
 const EXPECTED_LIVE_REGIONS = [{ politeness: 'polite', atLeast: 1 }];
 
+/** Every page keeps its polite region; a route may also require others, such as an alert it renders on load. */
+export function expectedLiveRegionsFor(route) {
+  return [...EXPECTED_LIVE_REGIONS, ...(route.liveRegions ?? [])];
+}
+
 /**
  * A second web app whose `PRL_API_ORIGIN` points at nothing, for 8.2 (the web server's own fetch
  * fails) and /review's sample rows. Port 1 needs root to bind, so nothing can be listening there.
@@ -1057,7 +1062,7 @@ async function auditRoute(page, journey, route, origins) {
     }
   }
 
-  const regions = checkLiveRegions(nodes, [...EXPECTED_LIVE_REGIONS, ...(route.liveRegions ?? [])]);
+  const regions = checkLiveRegions(nodes, expectedLiveRegionsFor(route));
   if (regions.findings.length === 0) {
     ok(
       `${label}: live regions`,
