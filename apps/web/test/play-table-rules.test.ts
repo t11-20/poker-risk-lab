@@ -192,19 +192,27 @@ describe('one way to the hand review at each width', () => {
   const LINK = '.prl-play__coach .prl-play__coach-review';
   const CLOSED_LINK = '.prl-play__coach[data-open="false"] .prl-play__coach-review';
   const NOTE = '.prl-play__coach-review-note';
+  const BAND_LINK = '.prl-play__band-review';
+  const OPEN_BAND_LINK = '.prl-play__stage:has(> .prl-play__coach[data-open="true"]) .prl-play__band-review';
 
   it('styles the link and the note with these rules and no others', () => {
     const selectors = [...css.matchAll(/([^{}@]+)\{/gu)]
       .flatMap(([, list = '']) => selectorsOf(list))
-      .filter((selector) => selector.includes('coach-review'));
-    assert.deepEqual([...new Set(selectors)].sort(), [CLOSED_LINK, LINK, NOTE].sort());
+      .filter((selector) => /prl-play__(?:coach|band)-review/u.test(selector));
+    assert.deepEqual(
+      [...new Set(selectors)].sort(),
+      [CLOSED_LINK, LINK, NOTE, BAND_LINK, OPEN_BAND_LINK].sort(),
+    );
   });
 
-  /** What the Coach card offers once the hand is over: its own link, the note, or nothing. */
-  const coachOffers = (band: readonly string[], open: boolean): string[] => {
+  const reviewOffers = (band: readonly string[], open: boolean): string[] => {
     const sheet = withMedia(css, ...band);
-    if (declarationsOf(sheet, HAND_OVER).get('display') === 'none') return [];
     const offers: string[] = [];
+    const bandLink = declarationsOf(sheet, BAND_LINK, ...(open ? [OPEN_BAND_LINK] : []));
+    if (bandLink.get('display') !== 'none' && bandLink.get('visibility') !== 'hidden') {
+      offers.push('band link');
+    }
+    if (declarationsOf(sheet, HAND_OVER).get('display') === 'none') return offers;
     const linkShown = declarationsOf(sheet, LINK).get('display') !== 'none';
     const hidden = open ? undefined : declarationsOf(sheet, CLOSED_LINK).get('visibility');
     if (linkShown && hidden !== 'hidden') offers.push('link');
@@ -212,20 +220,22 @@ describe('one way to the hand review at each width', () => {
     return offers;
   };
 
-  it('gives the open phone sheet its own link, because the sheet covers the band', () => {
-    assert.deepEqual(coachOffers(PHONE, true), ['link']);
-    assert.deepEqual(coachOffers(PHONE_NO_SCRIPT, false), ['link']);
+  it('gives the open phone sheet or the static phone Coach the only review link', () => {
+    assert.deepEqual(reviewOffers(PHONE, true), ['link']);
+    assert.deepEqual(reviewOffers(PHONE_NO_SCRIPT, false), ['link']);
   });
 
   it('keeps the closed sheet’s link out of the tab order while the band shows its own', () => {
-    assert.deepEqual(coachOffers(PHONE, false), []);
+    assert.deepEqual(reviewOffers(PHONE, false), ['band link']);
     const closed = atRuleBodies(css, '@media (width < 37.5em) and (scripting: enabled)');
     assert.equal(declarationsOf(closed, CLOSED_LINK).get('visibility'), 'hidden');
   });
 
   it('leaves the band’s button the only link from 600px, with the note on the rail', () => {
-    assert.deepEqual(coachOffers(TABLET, false), []);
-    assert.deepEqual(coachOffers(RAIL, false), ['note']);
+    for (const open of [false, true]) {
+      assert.deepEqual(reviewOffers(TABLET, open), ['band link']);
+      assert.deepEqual(reviewOffers(RAIL, open), ['band link', 'note']);
+    }
   });
 
   it('names only conditions the sheet has, so a renamed query cannot drop out of a band', () => {

@@ -26,7 +26,7 @@ const { TableStage } = await importPage<{
 
 const REVIEW = '/review/hand-7';
 const reviewButton = [
-  `<a class="prl-btn prl-btn--secondary prl-btn--md" href="${REVIEW}">`,
+  `<a class="prl-btn prl-btn--secondary prl-btn--md prl-play__band-review" href="${REVIEW}">`,
   'Review this hand</a>',
 ].join('');
 const idleAction = (html: string): string =>
@@ -51,7 +51,7 @@ it('puts "Review this hand" before Deal in the band once the hand is complete', 
   const action = idleAction(html);
   assert.ok(action.startsWith(`<div class="prl-btn-row">${reviewButton}<button`), action);
   assert.match(action, /<button[^>]*>Deal the next hand<\/button>/u);
-  // play.css shows the Coach's own link only in the phone sheet, which covers the band when open.
+  // play.css uses the two classes to keep only the active review link visible.
   const links = [...html.matchAll(new RegExp(`<a class="([^"]*)" href="${REVIEW}">`, 'gu'))].map(
     ([, classes = '']) => classes.split(' '),
   );
@@ -61,6 +61,7 @@ it('puts "Review this hand" before Deal in the band once the hand is complete', 
     'band links',
   );
   assert.equal(links.length, 2, 'review links on the finished stage');
+  assert.equal(links.filter((classes) => classes.includes('prl-play__band-review')).length, 1);
   assert.doesNotMatch(html, /Hand over: review it/u);
   assert.match(
     html,

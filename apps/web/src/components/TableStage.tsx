@@ -596,7 +596,7 @@ function DecisionControls({
   // A button, not the card's link, because the review is where the feedback is and Deal skipped past it.
   const review =
     status === 'complete' && reviewHref !== undefined ? (
-      <Link className="prl-btn prl-btn--secondary prl-btn--md" href={reviewHref}>
+      <Link className="prl-btn prl-btn--secondary prl-btn--md prl-play__band-review" href={reviewHref}>
         Review this hand
       </Link>
     ) : null;

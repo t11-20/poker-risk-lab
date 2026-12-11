@@ -657,6 +657,11 @@
   .prl-play__coach[data-open="false"] .prl-play__coach-review {
     visibility: hidden;
   }
+
+  /* A short open sheet can leave the band's duplicate in view; keep the band's height when it opens. */
+  .prl-play__stage:has(> .prl-play__coach[data-open="true"]) .prl-play__band-review {
+    visibility: hidden;
+  }
 }
 
 /**
@@ -1416,6 +1421,11 @@
   @media (width < 37.5em) {
     .prl-play__coach {
       z-index: auto;
+    }
+
+    /* The static Coach already links to the review; reserve the band's space for layout parity. */
+    .prl-play__band-review {
+      visibility: hidden;
     }
   }
 
