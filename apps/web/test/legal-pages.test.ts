@@ -230,7 +230,7 @@ describe('the required disclosures are on the pages', () => {
    * The pages say the software has no age check, so a route, a setting or a cookie that brought one
    * back would make them false. Product code and `.env.example` are read; scripts and docs may name it.
    */
-  it('has no age check: no /age-check route, no PRL_AGE_GATE setting, no age cookie', () => {
+  it('has no age check: no age-check route or component, no age setting, no old age cookie name', () => {
     for (const page of ['terms', 'responsible-use'] as const) {
       assert.match(flat(read(...PAGES[page])), /This software has no age check and states no minimum age\./u);
     }
@@ -252,6 +252,19 @@ describe('the required disclosures are on the pages', () => {
     const ageCheck = /PRL_AGE_|prl_age_check|['"`]\/age-check\b/u;
     assert.deepEqual(
       files.filter((file) => ageCheck.test(readFileSync(join(REPO, file), 'utf8'))),
+      [],
+    );
+    const entries = readdirSync(SRC, { recursive: true, encoding: 'utf8' });
+    assert.ok(entries.length > 100, `listed only ${String(entries.length)} entries under apps/web/src`);
+    assert.deepEqual(entries.filter(isAgeCheckPath), [], 'a route or component named for an age check');
+    const settings = [
+      ...readFileSync(join(REPO, '.env.example'), 'utf8').matchAll(/^[#\s]*([A-Z][A-Z0-9_]*)=/gmu),
+    ];
+    assert.ok(settings.length > 50, `read only ${String(settings.length)} settings from .env.example`);
+    assert.deepEqual(
+      settings
+        .map((match) => match[1])
+        .filter((name) => /(?:^|_)(?:AGE_GATE|MIN(?:IMUM)?_AGE)(?:_|$)/u.test(name)),
       [],
     );
   });
@@ -590,6 +603,25 @@ describe('the retention periods on /privacy are the ones the code implements', (
 });
 
 describe('the detectors catch a real violation', () => {
+  it('names an age check however its path is spelled, and not a word that only contains one', () => {
+    for (const path of [
+      'app/age-check/page.tsx',
+      'components/AgeGate.tsx',
+      'lib/agegate.ts',
+      'app/Age_Check',
+    ]) {
+      assert.equal(isAgeCheckPath(path), true, path);
+    }
+    for (const path of [
+      'components/PageGate.tsx',
+      'lib/page-check.ts',
+      'lib/usage-gate.ts',
+      'packageCheck',
+    ]) {
+      assert.equal(isAgeCheckPath(path), false, path);
+    }
+  });
+
   it('catches a clause whose marker has been removed from a page', () => {
     const real = read(...PAGES.terms);
     const clause = COUNSEL_CLAUSES['governing-law'];
@@ -1233,3 +1265,9 @@ describe('the guest retention promise on /privacy', () => {
     );
   });
 });
+
+/** `AgeGate`, `age-check` and `agegate` count; `page-gate` and `pageCheck` do not. */
+function isAgeCheckPath(path: string): boolean {
+  const words = path.replace(/([a-z0-9])([A-Z])/gu, '$1-$2').toLowerCase();
+  return /(?:^|[^a-z])age[-_]?(?:check|gate)/u.test(words);
+}
