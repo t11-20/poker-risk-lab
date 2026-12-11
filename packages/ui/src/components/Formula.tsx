@@ -1,7 +1,7 @@
 /**
  * A formula with the sentence that explains it. The explanation is required so a formula cannot be
- * decoration. Expressions are plain text in a `<pre>` that wraps rather than clips on a phone, and
- * plain text leaves no injection surface.
+ * decoration. Expressions are plain text that wraps rather than clips on a phone, and plain text leaves
+ * no injection surface. `FormulaExpression` takes `as="span"` where only phrasing content may go.
  */
 
 import type { ReactElement } from 'react';
@@ -40,6 +40,7 @@ export function FormulaExpression({
 }): ReactElement {
   return (
     <Element className={cx('prl-formula__expression', className)}>
+      {/* The block is outside `code`, so its line boxes keep the outer font's strut and pitch. */}
       {expressionLines(expression).map((line) => (
         <span className="prl-formula__line" key={line.offset}>
           <code>{line.text}</code>

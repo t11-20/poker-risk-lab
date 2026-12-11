@@ -24,6 +24,7 @@ interface NotFoundBodyProps {
   readonly back?: { readonly href: string; readonly crumb: string; readonly label: string };
 }
 
+/** Rendered by dynamic pages so a missing id still ships a real heading and nav. */
 export function NotFoundBody({ title = DEFAULT_TITLE, back }: NotFoundBodyProps = {}): ReactElement {
   return (
     <div className="prl-container">

@@ -44,7 +44,7 @@ interface LessonPageProps {
 }
 
 const LESSON_NOT_FOUND = 'Lesson not found';
-const CURRICULUM_BACK = { href: '/learn', crumb: 'Curriculum', label: 'Back to the curriculum' };
+const CURRICULUM_BACK = { href: LEARN_PATH, crumb: 'Curriculum', label: 'Back to the curriculum' };
 
 /** One load per request for the title and the page, so they cannot disagree about what loaded. */
 const loadLessonOnce = cache(loadLesson);
