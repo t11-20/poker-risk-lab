@@ -77,11 +77,12 @@ const cardRecommendsOnly = (source: string): boolean => {
 
 const reviewBesideDeal = (source: string): boolean => {
   const controls = /function DecisionControls\([\s\S]*?\n\}\n/u.exec(source)?.[0] ?? '';
+  const review = /<Link className="([^"]+)" href=\{reviewHref\}>\s*Review this hand\s*<\/Link>/u.exec(
+    controls,
+  );
   return (
     /status === 'complete' && reviewHref !== undefined \?/u.test(controls) &&
-    /<Link className="prl-btn prl-btn--secondary prl-btn--md" href=\{reviewHref\}>\s*Review this hand\s*<\/Link>/u.test(
-      controls,
-    ) &&
+    review?.[1] === 'prl-btn prl-btn--secondary prl-btn--md prl-play__band-review' &&
     /<div className="prl-btn-row">\s*\{review\}\s*\{next\}\s*<\/div>/u.test(controls)
   );
 };
