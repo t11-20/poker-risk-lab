@@ -57,10 +57,16 @@ it('leaves the popover formula the lesson formula’s size and leading', () => {
   const lesson = declarationsOf(ui, '.prl-formula__expression');
   assert.equal(lesson.get('font-size'), 'var(--prl-type-body-sm)');
   assert.equal(lesson.get('line-height'), 'var(--prl-leading-snug)');
-  const popover = declarationsOf(learn, '.prl-term__formula');
-  assert.ok(popover.size > 0, 'read no .prl-term__formula rule');
-  for (const property of ['font-size', 'line-height', 'font-family', 'white-space']) {
-    assert.equal(popover.get(property), undefined, `.prl-term__formula overrides ${property}`);
+  const popoverRules = [...learn.matchAll(/([^{}]+)\{([^{}]*)\}/gu)].filter(([, selector = '']) =>
+    selector.includes('prl-term__formula'),
+  );
+  assert.ok(popoverRules.length > 0, 'read no .prl-term__formula rule');
+  for (const [, selector = '', body = ''] of popoverRules) {
+    assert.doesNotMatch(
+      body,
+      /(?:^|;)\s*(?:font(?:-[a-z]+)?|line-height|white-space)\s*:/u,
+      `${selector.trim()} overrides the lesson formula's type`,
+    );
   }
   const code = declarationsOf(ui, '.prl-formula__expression code');
   assert.equal(code.get('padding'), '0');

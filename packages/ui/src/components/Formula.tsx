@@ -1,7 +1,7 @@
 /**
  * A formula with the sentence that explains it. The explanation is required so a formula cannot be
  * decoration. Expressions are plain text that wraps rather than clips on a phone, and plain text leaves
- * no injection surface. `FormulaExpression` takes `as="span"` where only phrasing content may go.
+ * no injection surface.
  */
 
 import type { ReactElement } from 'react';
