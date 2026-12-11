@@ -1724,6 +1724,20 @@ describe('the scope of the sweep', () => {
     assert.ok(!route.cards && !route.interact, 'the undealt table has neither cards nor a decision');
   });
 
+  it('covers the enrolment refusal in the text sweep and the accessibility tree', () => {
+    const path = '/play?state=enrolment-refused';
+    assert.ok(ROUTES.includes(path), 'the enrolment refusal is missing from layout');
+    assert.ok(LARGE_TEXT_PHONE_ROUTES.includes(path), 'the enrolment refusal is missing at 360px and 200%');
+    const control = CONTROLS.find((entry) => entry.route === path);
+    assert.equal(control?.expect, 'clipped', 'clipped text in the refusal must fail the layout audit');
+
+    const table = JOURNEYS.find(({ key }) => key === 'table');
+    const route = table?.routes.find((entry) => entry.path === path);
+    assert.ok(route?.expect, 'the AX audit must verify that the refusal is on the page');
+    assert.deepEqual(route.liveRegions, [{ politeness: 'assertive', atLeast: 1 }]);
+    assert.ok(!route.cards && !route.interact, 'a learner refused a seat has no cards or decision');
+  });
+
   it('covers both seated-reader fixture states in the browser gates', () => {
     const table = JOURNEYS.find(({ key }) => key === 'table');
     for (const [path, cards] of [

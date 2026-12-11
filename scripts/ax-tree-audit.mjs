@@ -42,6 +42,15 @@ export const JOURNEYS = [
     title: 'Poker table and Coach',
     routes: [
       { path: '/play?state=undealt' },
+      {
+        path: '/play?state=enrolment-refused',
+        expect: {
+          what: 'an unenrolled learner refused a seat',
+          test: `document.querySelector('.prl-play__enrolment-refusal')?.textContent
+            .includes('A seat at a table is part of a course') === true`,
+        },
+        liveRegions: [{ politeness: 'assertive', atLeast: 1 }],
+      },
       { path: '/play?state=undealt-reader' },
       { path: '/play?state=seated-out', cards: true },
       { path: '/play?state=decision', cards: true, interact: true },
@@ -1048,7 +1057,7 @@ async function auditRoute(page, journey, route, origins) {
     }
   }
 
-  const regions = checkLiveRegions(nodes, EXPECTED_LIVE_REGIONS);
+  const regions = checkLiveRegions(nodes, [...EXPECTED_LIVE_REGIONS, ...(route.liveRegions ?? [])]);
   if (regions.findings.length === 0) {
     ok(
       `${label}: live regions`,
