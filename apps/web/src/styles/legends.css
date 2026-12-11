@@ -753,6 +753,8 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--prl-space-3);
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .prl-legend-dist__row {
@@ -1438,6 +1440,10 @@
  */
 .prl-legend-page :is(.prl-coach__list, .prl-uncertainty__limitations) {
   max-width: var(--prl-measure);
+}
+
+.prl-legend-page :is(.prl-equity-bar, .prl-price__figures) {
+  max-inline-size: var(--prl-measure);
 }
 
 /* The assumptions and the certainty note share a row, as in the Lab (lab.css). Each a full row, they were

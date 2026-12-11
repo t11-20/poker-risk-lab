@@ -44,7 +44,7 @@ import {
   SCENARIO_UNAVAILABLE_SENTENCES,
   scenarioCaveats,
 } from '@/lib/compare-scenario.ts';
-import { compareSummaryRows } from '@/lib/compare-summary.ts';
+import { compareSummaryRows, type SampledLead, sampledLead } from '@/lib/compare-summary.ts';
 import type { FallbackReason } from '@/lib/fallback.ts';
 import { COMPARE_SCENARIO_PARAM } from '@/lib/lab-compare-link.ts';
 import {
@@ -123,6 +123,20 @@ const FRAMING_ID = 'what-these-profiles-are';
 function worstCaseHalfWidthPoints(trials: number): number {
   if (!Number.isFinite(trials) || trials <= 0) return Number.NaN;
   return Z_95 * Math.sqrt(0.25 / trials) * 100;
+}
+
+const listFormat = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+function leadTag(lead: SampledLead, trials: number): string {
+  const sample = `in these ${formatChips(trials)} trials`;
+  if (lead.kind === 'tied') return `tied with ${listFormat.format(lead.others)} ${sample}`;
+  return lead.kind === 'close' ? `most often ${sample}` : 'most likely';
+}
+
+function leadSummary(lead: SampledLead, action: string, trials: number): string {
+  const sample = `in these ${formatChips(trials)} trials`;
+  if (lead.kind === 'tied') return `Tied ${sample}: ${listFormat.format([action, ...lead.others])}`;
+  return lead.kind === 'close' ? `Most often ${sample}: ${action}` : `Most likely: ${action}`;
 }
 
 function capitalise(text: string): string {
@@ -393,7 +407,12 @@ function ComparisonBody({
         />
         {/* `data-count` picks the container width at which every column fits one row (legends.css). */}
         <div className="prl-legend-compare" data-count={entries.length}>
-          <CompareSummary entries={entries} trials={trials} universalDisclaimer={universalDisclaimer} />
+          <CompareSummary
+            entries={entries}
+            halfWidth={halfWidth}
+            trials={trials}
+            universalDisclaimer={universalDisclaimer}
+          />
           <div className="prl-legend-columns">
             {entries.map((entry) => (
               <article className="prl-legend-column" key={entry.profileId}>
@@ -418,6 +437,10 @@ function ComparisonBody({
                   entries={entry.actionDistribution}
                   label={`Share of ${formatChips(trials)} sampled actions`}
                   modalAction={entry.modalAction}
+                  modalLabel={leadTag(
+                    sampledLead(entry.actionDistribution, entry.modalAction, halfWidth),
+                    trials,
+                  )}
                 />
 
                 <div className="prl-stack prl-stack--tight">
@@ -482,10 +505,12 @@ function ComparisonBody({
 /** Shown only while the columns wrap, when their bars are a screen or more apart (legends.css). */
 function CompareSummary({
   entries,
+  halfWidth,
   trials,
   universalDisclaimer,
 }: {
   readonly entries: CompareProfilesResponse['entries'];
+  readonly halfWidth: number;
   readonly trials: number;
   readonly universalDisclaimer: string;
 }): ReactElement {
@@ -507,7 +532,9 @@ function CompareSummary({
                 <ArchetypeName name={row.name} />
               </span>
               <span className="prl-legend-summary__modal">
-                {row.mostLikely === undefined ? 'No action reported' : `Most likely: ${row.mostLikely}`}
+                {row.mostLikely === undefined
+                  ? 'No action reported'
+                  : leadSummary(sampledLead(row.shares, row.mostLikely, halfWidth), row.mostLikely, trials)}
               </span>
               <ActionShareBar entries={row.shares} />
               <ul className="prl-legend-summary__shares">

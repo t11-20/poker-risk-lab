@@ -32,6 +32,7 @@ export interface ActionDistributionProps {
    * Use `mostLikelyAction`.
    */
   readonly modalAction?: string;
+  readonly modalLabel?: string;
   readonly className?: string;
 }
 
@@ -116,7 +117,7 @@ export function ActionSwatch(props: { readonly action: string; readonly repeat: 
 }
 
 export function ActionDistribution(props: ActionDistributionProps): ReactElement {
-  const { label, modalAction, className } = props;
+  const { label, modalAction, modalLabel = 'most likely', className } = props;
   // The server lists each style most likely first; one fixed order lets bars be read across columns.
   const entries = byVerbOrder(props.entries);
 
@@ -147,7 +148,8 @@ export function ActionDistribution(props: ActionDistributionProps): ReactElement
     <div className={cx('prl-legend-dist', className)}>
       <span className="prl-label">{label}</span>
       <ActionShareBar entries={entries} />
-      <ul className="prl-legend-dist__legend">
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari needs the role when list-style is none. */}
+      <ul className="prl-legend-dist__legend" role="list">
         {entries.map((entry, index) => (
           <li
             className="prl-legend-dist__row"
@@ -158,7 +160,7 @@ export function ActionDistribution(props: ActionDistributionProps): ReactElement
             <span className="prl-legend-dist__action">
               {entry.action}
               {modalAction !== undefined && modalAction === entry.action ? (
-                <span className="prl-legend-dist__most-likely"> — most likely</span>
+                <span className="prl-legend-dist__most-likely">{` — ${modalLabel}`}</span>
               ) : null}
             </span>
             <span className="prl-legend-dist__probability">
