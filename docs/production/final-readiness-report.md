@@ -1,10 +1,44 @@
 # Final readiness report
 
-**Candidate SHA:** `6b3886ed3246938528e10574635701c4e563d36a`
+**Candidate SHA:** `c53598a3b9c41499e9976c73b13117250975863e`
 **Tree at freeze:** clean — the release manifest records `dirty: false`.
 **Branch:** `main`
-**Date:** 2026-11-12
-**Host:** Darwin arm64, Node v24.18.0, pnpm 11.10.0, Docker 29.6.1, cosign v3.1.3, trivy 0.72.0
+**Date:** 2026-12-12
+**Host:** Darwin arm64, Node v24.18.0, pnpm 11.29.0, Docker 29.6.1, cosign v3.1.3, trivy 0.72.0
+
+> ## Re-frozen 2026-12-12 at `c53598a3b9c4`
+>
+> The header now names `c53598a3b9c4`: `main`, 2,292 commits, 1,292 files, 158,275 inserted and
+> 103,555 deleted lines past `6b3886ed3246`, with PR merges #30 to #272 in that range
+> (`git rev-list --count 6b3886e..c53598a`, `git diff --shortstat 6b3886e c53598a`,
+> `git log --merges 6b3886e..c53598a`). Two migrations are new in the range: `0009` adds a nullable
+> `hand_actions.automatic_reason` column with two CHECKs, and `0010` grants `prl_app` read access to
+> the migration ledger. Neither rewrites a row. As with the banner below, **every figure under the
+> banners that this one does not name was measured at `6b3886ed3246` or earlier and is left as
+> captured.**
+>
+> **Measured at `c53598a3b9c4` on 2026-12-12, in `go-live.md`'s order:**
+>
+> | Step | Result |
+> | --- | --- |
+> | `pnpm run release:artifacts` | both images built from a clean tree, `dirty: false`; artefact checks all passed — no markdown, no `.env` and no credential material among the 487 (api) and 1,097 (web) files under `/app` outside `node_modules`; both run as `node` |
+> | `pnpm run security:containers` | trivy 0.72.0, floor HIGH, allowlist empty: **api 0, web 0** at or above HIGH, 0 unfixable, both on alpine 3.24.4 |
+> | `pnpm run release:sign` | both published to `127.0.0.1:5001`, **signed by digest**, each with a CycloneDX 1.7 SBOM attestation (api 105 components, web 62); the registry digest equals the build digest for both (`tiedBy: manifest-digest`). The signature record is committed on the same branch as this banner |
+> | `pnpm run security:image-provenance` | PASS, posture **KEY** — both signatures and both SBOM attestations verify against the committed `deploy/signing/cosign.pub` |
+> | `pnpm run staging up`, from the checkout whose only commit past `c53598a` was the signature record | migrations applied, which takes the database through `0010`; every service running and healthy; both running containers confirmed to be the manifest digests from `docker inspect`; `/api/v1/ready` answers 200 over TLS; **73-check strict smoke over TLS passed**; X-Forwarded-For overwritten 24/24 against forged client addresses; HSTS single-sourced; `staging-verified.json` written. Deployed from the local image store, as on 2026-11-12. The staging certificate is valid until 2027-02-11 |
+> | `pnpm run verify` | **exit 0, all fifteen gates passed** (`=== verify: every gate passed ===`), run at `7545d80e`, the branch commit that joined this report to the release manifest, one commit before this banner. The `test` gate's node:test summaries sum to 3,680 passing and 0 failing. Per gate: `security:audit` **15 of 15**, `release-image-signatures` included; `test:ax` 152 checks, 0 failed; `test:keyboard` 264 checks; `test:layout` 250 measurements at 100% text and 100 at 200%, the 300% sideways-scroll pass 104 of 104 across 52 routes, 30 of 30 negative controls caught; `test:csp` 11; `test:exhaustive` all 133,784,560 seven-card hands; `test:simulation` 24 of 24; `db:verify` every documented schema property holds |
+>
+> **Not re-run at `c53598a3b9c4`:** `test:load`, `test:drills`, `alerts:verify`, `alerts:preflight`,
+> `alerts:ack`, `backup` and `certify:screen-reader`, for the reasons the banner below gives.
+> `git diff --stat 6b3886e c53598a -- deploy/staging/observability scripts/drills` is not empty:
+> the drills and the rule files changed only in comments, except for one new rule, `BackupStale`,
+> and its rule test. `pnpm run alerts:unit`, which needs Docker and no deployment, was run on
+> 2026-12-12 and passed: `promtool test rules`, 12 of 12 files `SUCCESS` against the current
+> `alert-rules.yml`. No alert rule has been shown to ground against a live scrape of the new images.
+>
+> **The age check is gone.** The product dropped its age check in December 2026, so `test:age-gate`
+> is no longer one of `verify`'s gates. The `test:age-gate` figures in the banners and rows below are
+> captures of runs that had it, and are left as captured.
 
 > ## Re-frozen 2026-11-12 at `6b3886ed3246`
 >
@@ -166,12 +200,13 @@
 > document. Each claim is now attributed to the list it is about by its nearest preceding marker,
 > and a claim naming neither list is refused rather than guessed at.
 
-This candidate supersedes `0b01f90ce510` (re-frozen 2026-11-12, first banner above), which in
-turn superseded `b292b2ac234c`. `b292b2ac234c` was frozen with two open blockers and a
+This candidate supersedes `6b3886ed3246` (replaced on 2026-12-12, first banner above), which
+superseded `0b01f90ce510` (replaced on 2026-11-12, second banner), which in turn superseded
+`b292b2ac234c`. `b292b2ac234c` was frozen with two open blockers and a
 disagreement between two reviews; reconciling the disagreement found defects neither review had,
 and an adversarial audit of the whole repository found more. Everything below is measured against
 `0b01f90ce510` or earlier unless a line says otherwise; what was re-measured at `6b3886ed3246` is
-in the 2026-11-12 banner and nowhere else.
+in the 2026-11-12 banner, and what was re-measured at `c53598a3b9c4` is in the 2026-12-12 banner.
 
 ---
 
@@ -430,25 +465,38 @@ manifest were two records with nothing joining them. The signature record is the
 that has to reconcile a digest with the manifest's, which is why the drift surfaced here.
 **The digests this candidate built, signed and runs are the ones below**, and they are what
 `deploy/staging/release-manifest.json` and `deploy/staging/release-signatures.json` both record
-(re-frozen 2026-11-12; the table after this one holds the two pairs it replaced):
+(re-frozen 2026-12-12; the tables after this one hold the three pairs it replaced):
 
-| Service | Digest built, pushed, **signed** and **deployed** at `6b3886ed3246` |
+| Service | Digest built, pushed, **signed** and **deployed** at `c53598a3b9c4` |
+| --- | --- |
+| api | `sha256:f0083406c8cd0e7b88c972fe8e4a897a24b032444c1de8f2756fb720511e8b3b` |
+| web | `sha256:3eab4311b85fb98cc593e207bebc9d0bf9848ff7c3cac7aadc063c99ff3247d7` |
+
+**This pair is the live one**: built at `c53598a3b9c4` on 2026-12-12, published to the promotion
+registry, signed by digest with a CycloneDX SBOM attestation each (api 105 components, web 62), and
+deployed to staging the same day, where `staging up` confirmed from `docker inspect` that both
+running containers are these digests and the container scan reports 0 findings at or above HIGH
+against them — each step with its command in the 2026-12-12 banner.
+
+**Superseded 2026-12-12 — the `6b3886ed3246` pair, NOT this candidate's.** It was built, signed and
+deployed on 2026-11-12 and is what staging ran until 2026-12-12. Scanned on 2026-12-12 at the HIGH
+floor with that day's database
+(`trivy image --scanners vuln --severity HIGH,CRITICAL prl-<service>:6b3886ed3246`, trivy 0.72.0),
+it carried **15 findings at or above HIGH** — api 8 HIGH, web 7 HIGH, 0 CRITICAL —
+0 of them unfixable. It scanned clean when it was built; the database changed, not the bytes.
+
+| Service | Superseded — built at `6b3886ed3246`, deployed 2026-11-12 to 2026-12-12 |
 | --- | --- |
 | api | `sha256:c620ee527970a5519c4284e20b7ca3f5cb43bfcdda976d7af9fca151c99fabf0` |
 | web | `sha256:b0739f9d8281bd1ea5441fd0ecccb24b6d9f36fa603f4e44cc996c0528751e9a` |
 
-**This pair is the live one**: built at `6b3886ed3246` on 2026-11-12, published to the promotion
-registry, signed by digest with a CycloneDX SBOM attestation each (api 104 components, web 62), and
-deployed to staging the same day, where `staging up` confirmed from `docker inspect` that both
-running containers are these digests and the container scan reports 0 findings at or above HIGH
-against them — each step with its command in the 2026-11-12 banner.
-
 **Superseded 2026-11-12 — the `0b01f90ce510` pair, NOT this candidate's.** It was built on
-2026-08-26, signed and deployed on 2026-08-27, and it is what staging ran until today — for about
-two of those months with its postgres and proxy gone, see the banner. It is kept visible for the
-same reason the pair beside it is. Scanned today at the HIGH floor with today's database
+2026-08-26, signed and deployed on 2026-08-27, and it is what staging ran until 2026-11-12 — for
+about two of those months with its postgres and proxy gone, see the 2026-11-12 banner. It is kept
+visible for the same reason the pair beside it is. Scanned on 2026-11-12 at the HIGH floor with that
+day's database
 (`trivy image --scanners vuln --severity HIGH,CRITICAL prl-<service>:0b01f90ce510`, trivy 0.72.0,
-against the local copies of the two images), the pair carries **30 findings at or above HIGH** —
+against the local copies of the two images), the pair carried **30 findings at or above HIGH** —
 api 17 HIGH; web 8 HIGH and 5 CRITICAL — 0 of them unfixable. Not a byte of either image changed
 since the gate table's row recorded 0 against them; the database did, which is the caveat that
 scan prints on every run. It is the second pair in this document to scan clean when built and be
