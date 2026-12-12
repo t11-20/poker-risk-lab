@@ -88,12 +88,19 @@ function digestsIn(markdown) {
   return [...new Set([...markdown.matchAll(/sha256:[0-9a-f]{64}/gu)].map((match) => match[0]))];
 }
 
-// The `| Service |` header of the table a digest's first occurrence sits in, or null outside a table.
-function tableHeaderOf(markdown, digest) {
-  const at = markdown.indexOf(digest);
-  if (at === -1) return null;
-  const headers = [...markdown.slice(0, at).matchAll(/^\| Service \|.*$/gmu)];
-  return headers.at(-1)?.[0] ?? null;
+// The column header above each table cell that states a digest. Prose mentions are not returned, so a
+// digest stated only outside a table yields [].
+function columnHeadersOf(markdown, digest) {
+  const lines = markdown.split('\n');
+  const headers = [];
+  for (const [index, line] of lines.entries()) {
+    if (!line.startsWith('|') || !line.includes(digest)) continue;
+    let top = index;
+    while (top > 0 && lines[top - 1].startsWith('|')) top -= 1;
+    const column = line.split('|').findIndex((cell) => cell.includes(digest));
+    headers.push(lines[top].split('|')[column]?.trim() ?? '');
+  }
+  return headers;
 }
 
 const SUPERSEDED_HEADER = /Superseded|NOT this candidate/u;
@@ -151,14 +158,19 @@ describe('the readiness report cannot drift from the release manifest', () => {
     const short = MANIFEST.commit?.shortSha;
     assert.ok(typeof short === 'string' && short.length >= 7, 'the manifest has no short SHA');
     for (const [service, digest] of manifestDigests()) {
-      const header = tableHeaderOf(REPORT, digest);
-      assert.ok(header !== null, `${service} ${digest} is not stated in a table`);
-      assert.ok(header.includes(`\`${short}\``), `${service} ${digest} sits under "${header}", not ${short}`);
-      assert.doesNotMatch(
-        header,
-        SUPERSEDED_HEADER,
-        `${service} ${digest} is the release but sits under "${header}"`,
-      );
+      const headers = columnHeadersOf(REPORT, digest);
+      assert.ok(headers.length > 0, `${service} ${digest} is not stated in any table`);
+      for (const header of headers) {
+        assert.ok(
+          header.includes(`\`${short}\``),
+          `${service} ${digest} sits under "${header}", not ${short}`,
+        );
+        assert.doesNotMatch(
+          header,
+          SUPERSEDED_HEADER,
+          `${service} ${digest} is the release but sits under "${header}"`,
+        );
+      }
     }
   });
 
@@ -182,27 +194,34 @@ describe('the readiness report keeps its superseded digests and can see one', ()
     }
   });
 
-  it('lists every superseded digest under a header that says so (REGRESSION)', () => {
+  it('lists every superseded digest under a column header that says so (REGRESSION)', () => {
     for (const [digest, why] of SUPERSEDED) {
-      const header = tableHeaderOf(REPORT, digest);
-      assert.ok(header !== null, `${digest} (${why}) is not stated in a table`);
-      assert.match(
-        header,
-        SUPERSEDED_HEADER,
-        `${digest} (${why}) sits under "${header}", which reads as the release`,
-      );
+      const headers = columnHeadersOf(REPORT, digest);
+      assert.ok(headers.length > 0, `${digest} (${why}) is not stated in any table`);
+      for (const header of headers) {
+        assert.match(
+          header,
+          SUPERSEDED_HEADER,
+          `${digest} (${why}) sits under "${header}", which reads as the release`,
+        );
+      }
     }
   });
 
-  it('the header check sees a superseded pair relabelled as the release (NEGATIVE CONTROL)', () => {
-    const digest = [...SUPERSEDED.keys()].at(-1);
-    const header = tableHeaderOf(REPORT, digest);
-    const relabelled = REPORT.replace(
-      header,
-      '| Service | Digest built, pushed, **signed** and **deployed** |',
+  it("the header lookup reads each cell's column and ignores prose (NEGATIVE CONTROL)", () => {
+    const [a, b] = [`sha256:${'a'.repeat(64)}`, `sha256:${'b'.repeat(64)}`];
+    const table = [
+      '| Service | Superseded — old pair | Digest **deployed** at `abc1234` |',
+      '| --- | --- | --- |',
+      `| api | \`${a}\` | \`${b}\` |`,
+    ].join('\n');
+    assert.deepEqual(columnHeadersOf(table, a), ['Superseded — old pair']);
+    assert.doesNotMatch(columnHeadersOf(table, b)[0], SUPERSEDED_HEADER, 'a relabelled column passed');
+    assert.deepEqual(columnHeadersOf(`${table}\n\nStaging now runs \`${a}\`.`, a), ['Superseded — old pair']);
+    assert.deepEqual(
+      columnHeadersOf(`${table}\n\nStaging now runs \`${a}\`.`.replace(`| \`${a}\` `, '| - '), a),
+      [],
     );
-    assert.doesNotMatch(tableHeaderOf(relabelled, digest), SUPERSEDED_HEADER);
-    assert.equal(tableHeaderOf('no table here sha256:x', 'sha256:x'), null);
   });
 
   it('frames the superseded digests as superseded, in the same paragraph (NEGATIVE CONTROL)', () => {
