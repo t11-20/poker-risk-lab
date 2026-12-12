@@ -1,10 +1,10 @@
 # Final readiness report
 
-**Candidate SHA:** `6b3886ed3246938528e10574635701c4e563d36a`
+**Candidate SHA:** `c53598a3b9c41499e9976c73b13117250975863e`
 **Tree at freeze:** clean — the release manifest records `dirty: false`.
 **Branch:** `main`
-**Date:** 2026-11-12
-**Host:** Darwin arm64, Node v24.18.0, pnpm 11.10.0, Docker 29.6.1, cosign v3.1.3, trivy 0.72.0
+**Date:** 2026-12-12
+**Host:** Darwin arm64, Node v24.18.0, pnpm 11.29.0, Docker 29.6.1, cosign v3.1.3, trivy 0.72.0
 
 > ## Re-frozen 2026-11-12 at `6b3886ed3246`
 >
@@ -430,18 +430,29 @@ manifest were two records with nothing joining them. The signature record is the
 that has to reconcile a digest with the manifest's, which is why the drift surfaced here.
 **The digests this candidate built, signed and runs are the ones below**, and they are what
 `deploy/staging/release-manifest.json` and `deploy/staging/release-signatures.json` both record
-(re-frozen 2026-11-12; the table after this one holds the two pairs it replaced):
+(re-frozen 2026-12-12; the tables after this one hold the three pairs it replaced):
 
-| Service | Digest built, pushed, **signed** and **deployed** at `6b3886ed3246` |
+| Service | Digest built, pushed, **signed** and **deployed** at `c53598a3b9c4` |
+| --- | --- |
+| api | `sha256:f0083406c8cd0e7b88c972fe8e4a897a24b032444c1de8f2756fb720511e8b3b` |
+| web | `sha256:3eab4311b85fb98cc593e207bebc9d0bf9848ff7c3cac7aadc063c99ff3247d7` |
+
+**This pair is the live one**: built at `c53598a3b9c4` on 2026-12-12, published to the promotion
+registry, signed by digest with a CycloneDX SBOM attestation each (api 105 components, web 62), and
+deployed to staging the same day, where `staging up` confirmed from `docker inspect` that both
+running containers are these digests and the container scan reports 0 findings at or above HIGH
+against them — each step with its command in the 2026-12-12 banner.
+
+**Superseded 2026-12-12 — the `6b3886ed3246` pair, NOT this candidate's.** It was built, signed and
+deployed on 2026-11-12 and is what staging ran until today. Scanned today at the HIGH floor with
+today's database (`trivy image --scanners vuln --severity HIGH,CRITICAL prl-<service>:6b3886ed3246`,
+trivy 0.72.0), it carries **15 findings at or above HIGH** — api 8 HIGH, web 7 HIGH, 0 CRITICAL —
+0 of them unfixable. It scanned clean when it was built; the database changed, not the bytes.
+
+| Service | Superseded — built at `6b3886ed3246`, deployed 2026-11-12 to 2026-12-12 |
 | --- | --- |
 | api | `sha256:c620ee527970a5519c4284e20b7ca3f5cb43bfcdda976d7af9fca151c99fabf0` |
 | web | `sha256:b0739f9d8281bd1ea5441fd0ecccb24b6d9f36fa603f4e44cc996c0528751e9a` |
-
-**This pair is the live one**: built at `6b3886ed3246` on 2026-11-12, published to the promotion
-registry, signed by digest with a CycloneDX SBOM attestation each (api 104 components, web 62), and
-deployed to staging the same day, where `staging up` confirmed from `docker inspect` that both
-running containers are these digests and the container scan reports 0 findings at or above HIGH
-against them — each step with its command in the 2026-11-12 banner.
 
 **Superseded 2026-11-12 — the `0b01f90ce510` pair, NOT this candidate's.** It was built on
 2026-08-26, signed and deployed on 2026-08-27, and it is what staging ran until today — for about

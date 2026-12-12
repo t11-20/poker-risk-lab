@@ -72,6 +72,15 @@ const SUPERSEDED = new Map([
     'sha256:e1c04b0e4f5f1d940280c09cda74e23981120d9f9fdacb72b3995199b9864af3',
     'the web digest from the same build, replaced on the same day',
   ],
+  // The 6b3886ed3246 pair, deployed 2026-11-12 until 2026-12-12.
+  [
+    'sha256:c620ee527970a5519c4284e20b7ca3f5cb43bfcdda976d7af9fca151c99fabf0',
+    'the api digest built at 6b3886ed3246, deployed 2026-11-12, replaced by the c53598a3b9c4 pair',
+  ],
+  [
+    'sha256:b0739f9d8281bd1ea5441fd0ecccb24b6d9f36fa603f4e44cc996c0528751e9a',
+    'the web digest from the same build, replaced on the same day',
+  ],
 ]);
 
 function digestsIn(markdown) {
