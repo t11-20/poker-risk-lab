@@ -199,12 +199,13 @@
 > document. Each claim is now attributed to the list it is about by its nearest preceding marker,
 > and a claim naming neither list is refused rather than guessed at.
 
-This candidate supersedes `0b01f90ce510` (re-frozen 2026-11-12, first banner above), which in
-turn superseded `b292b2ac234c`. `b292b2ac234c` was frozen with two open blockers and a
+This candidate supersedes `6b3886ed3246` (replaced on 2026-12-12, first banner above), which
+superseded `0b01f90ce510` (replaced on 2026-11-12, second banner), which in turn superseded
+`b292b2ac234c`. `b292b2ac234c` was frozen with two open blockers and a
 disagreement between two reviews; reconciling the disagreement found defects neither review had,
 and an adversarial audit of the whole repository found more. Everything below is measured against
 `0b01f90ce510` or earlier unless a line says otherwise; what was re-measured at `6b3886ed3246` is
-in the 2026-11-12 banner and nowhere else.
+in the 2026-11-12 banner, and what was re-measured at `c53598a3b9c4` is in the 2026-12-12 banner.
 
 ---
 
