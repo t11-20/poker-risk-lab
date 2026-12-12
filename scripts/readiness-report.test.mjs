@@ -88,17 +88,20 @@ function digestsIn(markdown) {
   return [...new Set([...markdown.matchAll(/sha256:[0-9a-f]{64}/gu)].map((match) => match[0]))];
 }
 
-// The column header above each table cell that states a digest. Prose mentions are not returned, so a
-// digest stated only outside a table yields [].
+// The column header above each table cell that states a digest, blockquoted and indented tables
+// included. Prose is not returned, so a digest stated only outside a table yields []. Rows without a
+// leading pipe are read as prose; the report writes none.
 function columnHeadersOf(markdown, digest) {
-  const lines = markdown.split('\n');
+  const rows = markdown.split('\n').map((line) => /^[ >]*(\|.*)$/u.exec(line)?.[1] ?? null);
   const headers = [];
-  for (const [index, line] of lines.entries()) {
-    if (!line.startsWith('|') || !line.includes(digest)) continue;
+  for (const [index, row] of rows.entries()) {
+    if (row === null || !row.includes(digest)) continue;
     let top = index;
-    while (top > 0 && lines[top - 1].startsWith('|')) top -= 1;
-    const column = line.split('|').findIndex((cell) => cell.includes(digest));
-    headers.push(lines[top].split('|')[column]?.trim() ?? '');
+    while (top > 0 && rows[top - 1] !== null) top -= 1;
+    const header = rows[top].split('|');
+    for (const [column, cell] of row.split('|').entries()) {
+      if (cell.includes(digest)) headers.push(header[column]?.trim() ?? '');
+    }
   }
   return headers;
 }
@@ -222,6 +225,17 @@ describe('the readiness report keeps its superseded digests and can see one', ()
       columnHeadersOf(`${table}\n\nStaging now runs \`${a}\`.`.replace(`| \`${a}\` `, '| - '), a),
       [],
     );
+    const second = ['| Host | Running now |', '| --- | --- |', `| staging | \`${a}\` |`].join('\n');
+    assert.deepEqual(columnHeadersOf(`${table}\n\n${second}`, a), ['Superseded — old pair', 'Running now']);
+    assert.deepEqual(columnHeadersOf(table.replace(`\`${b}\``, `\`${a}\``), a), [
+      'Superseded — old pair',
+      'Digest **deployed** at `abc1234`',
+    ]);
+    const quoted = table
+      .split('\n')
+      .map((line) => `>   ${line}`)
+      .join('\n');
+    assert.deepEqual(columnHeadersOf(quoted, a), ['Superseded — old pair']);
   });
 
   it('frames the superseded digests as superseded, in the same paragraph (NEGATIVE CONTROL)', () => {
