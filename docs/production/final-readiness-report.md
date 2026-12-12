@@ -6,6 +6,39 @@
 **Date:** 2026-12-12
 **Host:** Darwin arm64, Node v24.18.0, pnpm 11.29.0, Docker 29.6.1, cosign v3.1.3, trivy 0.72.0
 
+> ## Re-frozen 2026-12-12 at `c53598a3b9c4`
+>
+> The header now names `c53598a3b9c4`: `main`, 2,292 commits, 1,292 files, 158,275 inserted and
+> 103,555 deleted lines past `6b3886ed3246`, with PR merges #30 to #272 in that range
+> (`git rev-list --count 6b3886e..c53598a`, `git diff --shortstat 6b3886e c53598a`,
+> `git log --merges 6b3886e..c53598a`). Two migrations are new in the range: `0009` adds a nullable
+> `hand_actions.automatic_reason` column with two CHECKs, and `0010` grants `prl_app` read access to
+> the migration ledger. Neither rewrites a row. As with the banner below, **every figure under the
+> banners that this one does not name was measured at `6b3886ed3246` or earlier and is left as
+> captured.**
+>
+> **Measured at `c53598a3b9c4` on 2026-12-12, in `go-live.md`'s order:**
+>
+> | Step | Result |
+> | --- | --- |
+> | `pnpm run release:artifacts` | both images built from a clean tree, `dirty: false`; artefact checks all passed — no markdown, no `.env` and no credential material among the 487 (api) and 1,097 (web) files under `/app` outside `node_modules`; both run as `node` |
+> | `pnpm run security:containers` | trivy 0.72.0, floor HIGH, allowlist empty: **api 0, web 0** at or above HIGH, 0 unfixable, both on alpine 3.24.4 |
+> | `pnpm run release:sign` | both published to `127.0.0.1:5001`, **signed by digest**, each with a CycloneDX 1.7 SBOM attestation (api 105 components, web 62); the registry digest equals the build digest for both (`tiedBy: manifest-digest`). The signature record is committed on the same branch as this banner |
+> | `pnpm run security:image-provenance` | PASS, posture **KEY** — both signatures and both SBOM attestations verify against the committed `deploy/signing/cosign.pub` |
+> | `pnpm run staging up`, from the checkout whose only commit past `c53598a` was the signature record | migrations `0009` and `0010` applied; every service running and healthy; both running containers confirmed to be the manifest digests from `docker inspect`; `/api/v1/ready` answers 200 over TLS; **73-check strict smoke over TLS passed**; X-Forwarded-For overwritten 24/24 against forged client addresses; HSTS single-sourced; `staging-verified.json` written. Deployed from the local image store, as on 2026-11-12. The staging certificate is valid until 2027-02-11 |
+> | `pnpm run verify` | **exit 0, all fifteen gates passed** (`=== verify: every gate passed ===`), run at `7545d80e`, the branch commit that joined this report to the release manifest, one commit before this banner. The `test` gate's node:test summaries sum to 3,680 passing and 0 failing. Per gate: `security:audit` **15 of 15**, `release-image-signatures` included; `test:ax` 152 checks, 0 failed; `test:keyboard` 264 checks; `test:layout` 250 measurements at 100% text and 100 at 200%, the 300% sideways-scroll pass 104 of 104 across 52 routes, 30 of 30 negative controls caught; `test:csp` 11; `test:exhaustive` all 133,784,560 seven-card hands; `test:simulation` 24 of 24; `db:verify` every documented schema property holds |
+>
+> **Not re-run at `c53598a3b9c4`:** `test:load`, `test:drills`, `alerts:verify`, `alerts:preflight`,
+> `alerts:ack`, `backup` and `certify:screen-reader`, for the reasons the banner below gives. `git diff --stat 6b3886e c53598a -- deploy/staging/observability scripts/drills` is
+> not empty: the drills and the rule files changed only in comments, except for one new rule,
+> `BackupStale`, and its rule test. `pnpm run alerts:unit`, which needs Docker and no deployment, was
+> run today and passed: `promtool test rules`, 12 of 12 files `SUCCESS` against the current
+> `alert-rules.yml`. No alert rule has been shown to ground against a live scrape of the new images.
+>
+> **The age check is gone.** The product dropped its age check in December 2026, so `test:age-gate`
+> is no longer one of `verify`'s gates. The `test:age-gate` figures in the banners and rows below are
+> captures of runs that had it, and are left as captured.
+
 > ## Re-frozen 2026-11-12 at `6b3886ed3246`
 >
 > The header now names `6b3886ed3246`: `main`, 245 commits, 332 files and 34,932 inserted lines
