@@ -72,7 +72,8 @@ const SUPERSEDED = new Map([
     'sha256:e1c04b0e4f5f1d940280c09cda74e23981120d9f9fdacb72b3995199b9864af3',
     'the web digest from the same build, replaced on the same day',
   ],
-  // The 6b3886ed3246 pair, deployed 2026-11-12 until 2026-12-12.
+  // The 6b3886ed3246 pair, deployed 2026-11-12 until 2026-12-12. Its scan on the day it was replaced
+  // found HIGH advisories it did not have when built, which is the record this keeps.
   [
     'sha256:c620ee527970a5519c4284e20b7ca3f5cb43bfcdda976d7af9fca151c99fabf0',
     'the api digest built at 6b3886ed3246, deployed 2026-11-12, replaced by the c53598a3b9c4 pair',
@@ -86,6 +87,16 @@ const SUPERSEDED = new Map([
 function digestsIn(markdown) {
   return [...new Set([...markdown.matchAll(/sha256:[0-9a-f]{64}/gu)].map((match) => match[0]))];
 }
+
+// The `| Service |` header of the table a digest's first occurrence sits in, or null outside a table.
+function tableHeaderOf(markdown, digest) {
+  const at = markdown.indexOf(digest);
+  if (at === -1) return null;
+  const headers = [...markdown.slice(0, at).matchAll(/^\| Service \|.*$/gmu)];
+  return headers.at(-1)?.[0] ?? null;
+}
+
+const SUPERSEDED_HEADER = /Superseded|NOT this candidate/u;
 
 function manifestDigests() {
   const images = MANIFEST.images ?? {};
@@ -134,6 +145,23 @@ describe('the readiness report cannot drift from the release manifest', () => {
     }
   });
 
+  it('lists the manifest digests under a header naming the candidate, not a superseded one (REGRESSION)', {
+    skip: SKIP_REASON,
+  }, () => {
+    const short = MANIFEST.commit?.shortSha;
+    assert.ok(typeof short === 'string' && short.length >= 7, 'the manifest has no short SHA');
+    for (const [service, digest] of manifestDigests()) {
+      const header = tableHeaderOf(REPORT, digest);
+      assert.ok(header !== null, `${service} ${digest} is not stated in a table`);
+      assert.ok(header.includes(`\`${short}\``), `${service} ${digest} sits under "${header}", not ${short}`);
+      assert.doesNotMatch(
+        header,
+        SUPERSEDED_HEADER,
+        `${service} ${digest} is the release but sits under "${header}"`,
+      );
+    }
+  });
+
   it('the comparison would reject a digest the manifest does not hold (NEGATIVE CONTROL)', {
     skip: SKIP_REASON,
   }, () => {
@@ -152,6 +180,29 @@ describe('the readiness report keeps its superseded digests and can see one', ()
     for (const [digest, why] of SUPERSEDED) {
       assert.ok(REPORT.includes(digest), `${digest} is exempted as "${why}" but is no longer in the report`);
     }
+  });
+
+  it('lists every superseded digest under a header that says so (REGRESSION)', () => {
+    for (const [digest, why] of SUPERSEDED) {
+      const header = tableHeaderOf(REPORT, digest);
+      assert.ok(header !== null, `${digest} (${why}) is not stated in a table`);
+      assert.match(
+        header,
+        SUPERSEDED_HEADER,
+        `${digest} (${why}) sits under "${header}", which reads as the release`,
+      );
+    }
+  });
+
+  it('the header check sees a superseded pair relabelled as the release (NEGATIVE CONTROL)', () => {
+    const digest = [...SUPERSEDED.keys()].at(-1);
+    const header = tableHeaderOf(REPORT, digest);
+    const relabelled = REPORT.replace(
+      header,
+      '| Service | Digest built, pushed, **signed** and **deployed** |',
+    );
+    assert.doesNotMatch(tableHeaderOf(relabelled, digest), SUPERSEDED_HEADER);
+    assert.equal(tableHeaderOf('no table here sha256:x', 'sha256:x'), null);
   });
 
   it('frames the superseded digests as superseded, in the same paragraph (NEGATIVE CONTROL)', () => {

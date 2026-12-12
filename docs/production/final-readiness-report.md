@@ -25,14 +25,15 @@
 > | `pnpm run security:containers` | trivy 0.72.0, floor HIGH, allowlist empty: **api 0, web 0** at or above HIGH, 0 unfixable, both on alpine 3.24.4 |
 > | `pnpm run release:sign` | both published to `127.0.0.1:5001`, **signed by digest**, each with a CycloneDX 1.7 SBOM attestation (api 105 components, web 62); the registry digest equals the build digest for both (`tiedBy: manifest-digest`). The signature record is committed on the same branch as this banner |
 > | `pnpm run security:image-provenance` | PASS, posture **KEY** — both signatures and both SBOM attestations verify against the committed `deploy/signing/cosign.pub` |
-> | `pnpm run staging up`, from the checkout whose only commit past `c53598a` was the signature record | migrations `0009` and `0010` applied; every service running and healthy; both running containers confirmed to be the manifest digests from `docker inspect`; `/api/v1/ready` answers 200 over TLS; **73-check strict smoke over TLS passed**; X-Forwarded-For overwritten 24/24 against forged client addresses; HSTS single-sourced; `staging-verified.json` written. Deployed from the local image store, as on 2026-11-12. The staging certificate is valid until 2027-02-11 |
+> | `pnpm run staging up`, from the checkout whose only commit past `c53598a` was the signature record | migrations applied, which takes the database through `0010`; every service running and healthy; both running containers confirmed to be the manifest digests from `docker inspect`; `/api/v1/ready` answers 200 over TLS; **73-check strict smoke over TLS passed**; X-Forwarded-For overwritten 24/24 against forged client addresses; HSTS single-sourced; `staging-verified.json` written. Deployed from the local image store, as on 2026-11-12. The staging certificate is valid until 2027-02-11 |
 > | `pnpm run verify` | **exit 0, all fifteen gates passed** (`=== verify: every gate passed ===`), run at `7545d80e`, the branch commit that joined this report to the release manifest, one commit before this banner. The `test` gate's node:test summaries sum to 3,680 passing and 0 failing. Per gate: `security:audit` **15 of 15**, `release-image-signatures` included; `test:ax` 152 checks, 0 failed; `test:keyboard` 264 checks; `test:layout` 250 measurements at 100% text and 100 at 200%, the 300% sideways-scroll pass 104 of 104 across 52 routes, 30 of 30 negative controls caught; `test:csp` 11; `test:exhaustive` all 133,784,560 seven-card hands; `test:simulation` 24 of 24; `db:verify` every documented schema property holds |
 >
 > **Not re-run at `c53598a3b9c4`:** `test:load`, `test:drills`, `alerts:verify`, `alerts:preflight`,
-> `alerts:ack`, `backup` and `certify:screen-reader`, for the reasons the banner below gives. `git diff --stat 6b3886e c53598a -- deploy/staging/observability scripts/drills` is
-> not empty: the drills and the rule files changed only in comments, except for one new rule,
-> `BackupStale`, and its rule test. `pnpm run alerts:unit`, which needs Docker and no deployment, was
-> run today and passed: `promtool test rules`, 12 of 12 files `SUCCESS` against the current
+> `alerts:ack`, `backup` and `certify:screen-reader`, for the reasons the banner below gives.
+> `git diff --stat 6b3886e c53598a -- deploy/staging/observability scripts/drills` is not empty:
+> the drills and the rule files changed only in comments, except for one new rule, `BackupStale`,
+> and its rule test. `pnpm run alerts:unit`, which needs Docker and no deployment, was run on
+> 2026-12-12 and passed: `promtool test rules`, 12 of 12 files `SUCCESS` against the current
 > `alert-rules.yml`. No alert rule has been shown to ground against a live scrape of the new images.
 >
 > **The age check is gone.** The product dropped its age check in December 2026, so `test:age-gate`
@@ -478,9 +479,10 @@ running containers are these digests and the container scan reports 0 findings a
 against them — each step with its command in the 2026-12-12 banner.
 
 **Superseded 2026-12-12 — the `6b3886ed3246` pair, NOT this candidate's.** It was built, signed and
-deployed on 2026-11-12 and is what staging ran until today. Scanned today at the HIGH floor with
-today's database (`trivy image --scanners vuln --severity HIGH,CRITICAL prl-<service>:6b3886ed3246`,
-trivy 0.72.0), it carries **15 findings at or above HIGH** — api 8 HIGH, web 7 HIGH, 0 CRITICAL —
+deployed on 2026-11-12 and is what staging ran until 2026-12-12. Scanned on 2026-12-12 at the HIGH
+floor with that day's database
+(`trivy image --scanners vuln --severity HIGH,CRITICAL prl-<service>:6b3886ed3246`, trivy 0.72.0),
+it carried **15 findings at or above HIGH** — api 8 HIGH, web 7 HIGH, 0 CRITICAL —
 0 of them unfixable. It scanned clean when it was built; the database changed, not the bytes.
 
 | Service | Superseded — built at `6b3886ed3246`, deployed 2026-11-12 to 2026-12-12 |
@@ -489,11 +491,12 @@ trivy 0.72.0), it carries **15 findings at or above HIGH** — api 8 HIGH, web 7
 | web | `sha256:b0739f9d8281bd1ea5441fd0ecccb24b6d9f36fa603f4e44cc996c0528751e9a` |
 
 **Superseded 2026-11-12 — the `0b01f90ce510` pair, NOT this candidate's.** It was built on
-2026-08-26, signed and deployed on 2026-08-27, and it is what staging ran until today — for about
-two of those months with its postgres and proxy gone, see the banner. It is kept visible for the
-same reason the pair beside it is. Scanned today at the HIGH floor with today's database
+2026-08-26, signed and deployed on 2026-08-27, and it is what staging ran until 2026-11-12 — for
+about two of those months with its postgres and proxy gone, see the 2026-11-12 banner. It is kept
+visible for the same reason the pair beside it is. Scanned on 2026-11-12 at the HIGH floor with that
+day's database
 (`trivy image --scanners vuln --severity HIGH,CRITICAL prl-<service>:0b01f90ce510`, trivy 0.72.0,
-against the local copies of the two images), the pair carries **30 findings at or above HIGH** —
+against the local copies of the two images), the pair carried **30 findings at or above HIGH** —
 api 17 HIGH; web 8 HIGH and 5 CRITICAL — 0 of them unfixable. Not a byte of either image changed
 since the gate table's row recorded 0 against them; the database did, which is the caveat that
 scan prints on every run. It is the second pair in this document to scan clean when built and be
