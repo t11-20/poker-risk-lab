@@ -110,9 +110,7 @@ export default async function RecordPage(): Promise<ReactElement> {
         <h1 className="prl-page-head__title prl-display-2">What you have actually done</h1>
         {/* A fact, not a design choice. `prl` has no column a score could be stored in. */}
         <p className="prl-page-head__standfirst">
-          Six counts and three lists, and nothing else. There is no score on this page, no percentage
-          complete, no streak and no rank, and there is nowhere in Poker Risk Lab for one to be kept: what you
-          have done is counted, never graded.
+          Six counts and three lists. Nothing here is scored: no percentage, no streak and no rank.
         </p>
       </header>
 
@@ -120,10 +118,8 @@ export default async function RecordPage(): Promise<ReactElement> {
         <div className="prl-empty">
           <h2>This browser has no record yet</h2>
           <p>
-            A record belongs to one learner, and this browser has not started one — so there is nothing to
-            show you here, and an empty page would look like a record of having done nothing, which is a
-            different claim. Opening a table starts a guest session straight away, with no email and no
-            password, and everything you do from then on is counted here.
+            Open a table to start a guest session, with no email or password. Everything you do after that is
+            counted here.
           </p>
           <div className="prl-btn-row">
             <Link className="prl-btn prl-btn--primary" href="/play">
@@ -140,10 +136,7 @@ export default async function RecordPage(): Promise<ReactElement> {
         <Callout tone="warning" title="Your record could not be fetched">
           {/* Its own paragraph, because a transport or status reason ends without a full stop. */}
           <p>{record.reason}</p>
-          <p>
-            Nothing is shown rather than zeroes: a zero here would be a claim about your record, and this page
-            does not have one to make.
-          </p>
+          <p>Your counts are hidden until the record loads, because zeroes would be wrong.</p>
         </Callout>
       ) : null}
 

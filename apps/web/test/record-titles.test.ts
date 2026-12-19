@@ -79,8 +79,7 @@ describe('the record page', () => {
     );
     assert.deepEqual(paragraphs, [
       '{record.reason}',
-      'Nothing is shown rather than zeroes: a zero here would be a claim about your record, and this page ' +
-        'does not have one to make.',
+      'Your counts are hidden until the record loads, because zeroes would be wrong.',
     ]);
   });
 
