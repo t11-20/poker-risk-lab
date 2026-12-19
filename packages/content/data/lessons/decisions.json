@@ -2,7 +2,7 @@
   {
     "id": "pot-odds",
     "title": "Pot odds: the price the pot is offering",
-    "summary": "A bet turns the pot into a price, and break-even equity is that same price rewritten as the share of the time you need to end up with the pot.",
+    "summary": "A bet sets a price: how often you must win the pot for a call to break even.",
     "topic": "pot-odds-and-ev",
     "difficulty": "core",
     "readingOrder": 8,
@@ -11,25 +11,25 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Every bet you face is a price. Someone has put units in the middle and told you what it costs to keep playing. Before you think about your cards at all, you can work out exactly what that price asks of you, because it is arithmetic on chips you can see. This is the one part of a poker decision with no guesswork in it, which is why it is the right place to start."
+        "text": "Every bet you face sets a price, called the pot odds. You can work it out from the chips you can see, with no guesswork. That makes it the place to begin."
       },
       {
         "kind": "heading",
-        "text": "Two ways to write the same price"
+        "text": "Two ways to write the price"
       },
       {
         "kind": "prose",
-        "text": "The price can be written as a ratio or as a share. The ratio answers 'how much can I win compared with what I have to put in'. The share answers 'how often do I need to end up with this pot for calling to be no worse than folding'. They are one fact in two costumes. The ratio is easier to say out loud; the share is easier to compare against an equity estimate, which is what you actually want to do with it."
+        "text": "You can write the price two ways. The ratio compares the pot with what you must call. The share, called break-even equity, is how often you must win for a call to break even."
       },
       {
         "kind": "formula",
         "expression": "pot odds as a ratio = (units in the pot, including their bet) : (units you must call)",
-        "explanation": "Read it as 'the pot is laying me X to one'. Notice that your cards appear nowhere in it. This is a statement about chips, not about your hand."
+        "explanation": "Say it as 'the pot is laying me X to one'. Your cards are not in it: it is about chips only."
       },
       {
         "kind": "formula",
         "expression": "break-even equity = call / (pot including their bet + call)",
-        "explanation": "If you call, you either take the whole middle - their bet, everything from earlier streets, and your own call coming back to you - or you lose the call. Calling breaks even when equity x (pot + call) = call, and solving for equity gives this fraction. It is the smallest share of the time you can end up with the pot without losing units by calling instead of folding."
+        "explanation": "Divide what you must call by the pot after your call. Your own call counts, because you get it back when you win. The answer is how often you must win the pot for calling to do no worse than folding."
       },
       {
         "kind": "liveCalculation",
@@ -39,7 +39,7 @@
           "pot": 120,
           "toCall": 60
         },
-        "caption": "A pot-sized bet on the river: there were 60 in the middle, your opponent made it 60 more, so the pot stands at 120 and calling costs 60."
+        "caption": "A pot-sized bet on the river. There was 60 in the middle and your opponent bet 60. The pot is now 120, and calling costs 60."
       },
       {
         "kind": "liveCalculation",
@@ -49,7 +49,7 @@
           "pot": 90,
           "toCall": 30
         },
-        "caption": "A half-pot bet in the same spot: 60 in the middle, they bet 30, so the pot stands at 90 and calling costs 30."
+        "caption": "A half-pot bet in the same spot: 60 in the middle, and they bet 30. The pot is 90, and calling costs 30."
       },
       {
         "kind": "liveCalculation",
@@ -59,17 +59,17 @@
           "pot": 180,
           "toCall": 120
         },
-        "caption": "An overbet: 60 in the middle, they bet 120, so the pot stands at 180 and calling costs 120."
+        "caption": "An overbet, a bet bigger than the pot: 60 in the middle, and they bet 120. The pot is 180, and calling costs 120."
       },
       {
         "kind": "prose",
-        "text": "Look at what changed across those three calculators, and what did not. Your cards did not change. The board did not change. Only the size of the bet relative to the pot changed, and with it the share of the time you need to end up with the pot. That relationship is the entire mechanism by which bet sizing works: a size is a demand, and the bettor gets to choose how large a demand to make."
+        "text": "Across those three, only the size of the bet changed, not your cards or the board. A bigger bet, compared with the pot, asks you to win more often. The bettor picks the size."
       },
       {
         "kind": "callout",
         "tone": "insight",
-        "title": "The price is only half of the comparison",
-        "text": "Pot odds tell you what the pot demands. They cannot tell you whether you can supply it. The other half is equity, the share of the time you end up with the pot, and that depends entirely on what you assume your opponent can hold. Change the assumed range and the equity changes with it, so every comparison you make carries that assumption inside it whether you say so or not."
+        "title": "The price is half the comparison",
+        "text": "Your equity is the other half: how often your hand wins if all the cards are dealt. It depends on your opponent's range, all the hands they could hold here. Change the range and the equity changes too."
       },
       {
         "kind": "heading",
@@ -79,17 +79,17 @@
         "kind": "list",
         "ordered": true,
         "items": [
-          "Work out the price from the chips. What share does the pot demand? This part is exact.",
-          "Estimate your equity against a range you can actually defend, rather than against the single hand you fear or the single hand you hope for.",
-          "Compare the two. If your estimated equity is above what the price demands, then under those assumptions calling gains units compared with folding.",
-          "Say the assumption out loud. 'If they bet this way with every flush draw and every top pair' is a claim you can be wrong about, and the arithmetic inherits your error without complaint."
+          "Work out the price from the chips. This part is exact.",
+          "Estimate your equity against a range you can defend, not the one hand you fear or hope for.",
+          "Compare the two. If your equity is above the price, calling gains chips over folding, as long as your assumptions hold.",
+          "Say your assumption out loud, such as 'they bet like this with every flush draw and every pair'. If it is wrong, so is the answer."
         ]
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "'I have a draw, so I have to call'",
-        "text": "A draw is not a licence. The price can be higher than the draw can pay, and no amount of wanting the card changes the fraction. The opposite error is just as common and less discussed: folding a hand whose equity comfortably clears a cheap price because the hand 'feels weak'. The arithmetic has no opinion about how your hand feels."
+        "text": "A draw does not oblige you to call. The price can be more than the draw is worth, however much you want the card. The opposite error is common too: folding a hand that clears a cheap price because it 'feels weak'."
       },
       {
         "kind": "heading",
@@ -97,31 +97,30 @@
       },
       {
         "kind": "prose",
-        "text": "Break-even equity compares calling with folding, for the units on the table right now, assuming the hand stops after this call. Real hands have more streets and more options than that, so treat the comparison as a floor to reason from rather than a verdict."
+        "text": "Break-even equity compares calling with folding, for the chips in the pot now. It assumes the hand ends after this call. Real hands have more streets and more choices, so treat it as a starting point, not a verdict."
       },
       {
         "kind": "list",
         "items": [
-          "Implied odds: units you may win on later streets if you get there. These make a call better than the immediate price suggests, but only to the extent those units are genuinely likely to arrive - against an opponent who shuts down when the scary card lands, they may not.",
-          "Reverse implied odds: hands that improve into second best. Making your draw and still losing is the most expensive way to be right about your outs.",
-          "Raising: the comparison above was call against fold. Sometimes a raise beats both, and pot odds will never tell you so, because a raise changes the price instead of paying it.",
-          "Extra players: each additional caller changes both the price and what you have to beat, usually in opposite directions.",
-          "Position: the same equity is easier to convert into units when you act last, which is a real effect that no pot-odds fraction contains."
+          "Implied odds: extra chips you expect to win later if you hit. They make a call better than the price suggests, but only if those chips are likely to come.",
+          "Reverse implied odds: chips you expect to lose later with a second-best hand. Hitting your draw and still losing is the costliest way to be right.",
+          "Raising: sometimes a raise beats both calling and folding. Pot odds cannot show it, because a raise changes the price instead of paying it.",
+          "More players: each extra caller changes both the price and what you must beat, usually in opposite directions.",
+          "Position: the same equity is easier to turn into chips when you act last."
         ]
       },
       {
         "kind": "callout",
         "tone": "warning",
-        "title": "Numbers borrow their confidence from their assumptions",
-        "text": "A break-even figure is exact arithmetic on units you can count. An equity figure is an estimate against a range you guessed at. Reporting the second with the precision of the first is the most common way an honest calculation turns into a misleading one. Whenever this app shows you an equity number, it shows you the range it used beside it, for exactly this reason."
+        "title": "Exact price, estimated equity",
+        "text": "A break-even figure is exact: you can count the chips. An equity figure is an estimate against a range you guessed. Never state the second as precisely as the first."
       }
     ],
     "keyTakeaways": [
-      "A bet turns the pot into a price, and that price can be read either as a ratio or as the share of the time you need to end up with the pot.",
-      "Break-even equity is the call divided by the pot after your call, because your own call is part of what you take down when you win.",
-      "Larger bets relative to the pot demand a larger share, and smaller bets demand less, which is why sizing is a lever rather than a habit.",
-      "The price is exact; your equity is an estimate that depends on the range you assume, so state the assumption whenever you state the conclusion.",
-      "Pot odds compare calling with folding only. Implied odds, reverse implied odds, raising, extra players and position all sit outside the fraction."
+      "Break-even equity is your call divided by the pot after your call.",
+      "A bigger bet, compared with the pot, asks you to win more often.",
+      "The price is exact; your equity is an estimate from the range you assume.",
+      "Pot odds compare calling with folding, as if no betting came later."
     ],
     "quizId": "quiz-pot-odds",
     "glossaryTerms": ["pot-odds", "break-even-equity", "equity", "implied-odds", "reverse-implied-odds"]

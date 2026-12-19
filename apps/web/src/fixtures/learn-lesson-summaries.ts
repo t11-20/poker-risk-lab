@@ -10,8 +10,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
   {
     id: 'pot-odds',
     title: 'Pot odds: the price the pot is offering',
-    summary:
-      'A bet turns the pot into a price, and break-even equity is that same price rewritten as the share of the time you need to end up with the pot.',
+    summary: 'A bet sets a price: how often you must win the pot for a call to break even.',
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
     readingOrder: 8,

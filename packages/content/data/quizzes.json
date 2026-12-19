@@ -653,73 +653,73 @@
       {
         "kind": "multipleChoice",
         "id": "pot-odds-q1",
-        "prompt": "Which of these describes break-even equity correctly?",
+        "prompt": "Which of these describes break-even equity?",
         "options": [
-          "The chance that you currently hold the best hand",
-          "The share of the time you must end up with the pot for calling to be no better or worse than folding",
+          "The chance that you hold the best hand right now",
+          "How often you must win the pot for calling to do no better or worse than folding",
           "The share of the pot that already belongs to you",
           "The chance that your opponent is bluffing"
         ],
         "correctIndex": 1,
-        "explanation": "Break-even equity is the price translated into a required frequency. It comes entirely from the chips - what you must call, against what the pot will hold once you have called - and it makes no reference to your cards, their cards, or their intentions.",
+        "explanation": "Break-even equity is the price, written as how often you must win. It comes from the chips alone: your call, over the pot after your call. Your cards and theirs play no part.",
         "optionNotes": [
-          "Whether you are ahead now is a separate question, and you can be behind while comfortably clearing the price.",
-          "Correct: it is the frequency at which calling and folding come out level.",
-          "None of the pot belongs to you until you win it, which is why folding is worth exactly zero.",
-          "Their bluffing frequency affects your equity, but break-even equity is computed from chips alone."
+          "That is a separate question. You can be behind and still clear the price.",
+          "Correct: at that rate, calling and folding come out level.",
+          "None of the pot is yours until you win it, which is why folding is worth zero.",
+          "Bluffs affect your equity. Break-even equity comes from the chips alone."
         ]
       },
       {
         "kind": "numeric",
         "id": "pot-odds-q2",
-        "prompt": "There was 50 in the middle on the river and your opponent bet 50, so the pot now stands at 100 and calling costs you 50. What share of the time do you need to end up with the pot for calling to break even?",
+        "prompt": "There was 50 in the middle on the river, and your opponent bet 50. The pot is now 100, and calling costs 50. What share of the time must you win the pot for calling to break even?",
         "calculation": { "kind": "potOdds", "pot": 100, "toCall": 50 },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
-        "explanation": "Take what you must put in and divide it by what the pot contains once you have put it in - which means your own call belongs in the denominator, because your call comes back to you out of the pot you take down. Deriving it beats remembering it, since the same derivation handles every size."
+        "explanation": "Divide what you must put in by the pot after your call. Your own call counts, because you get it back when you win. Work it out each time: the same sum handles every bet size."
       },
       {
         "kind": "numeric",
         "id": "pot-odds-q3",
-        "prompt": "Same river, different size: there was 60 in the middle and your opponent bet 120, so the pot stands at 180 and calling costs 120. What share of the time do you now need to end up with the pot?",
+        "prompt": "Same river, different size. There was 60 in the middle, and your opponent bet 120. The pot is 180, and calling costs 120. What share of the time must you win now?",
         "calculation": { "kind": "potOdds", "pot": 180, "toCall": 120 },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
-        "explanation": "Use the same fraction as the previous question, with the new numbers. Then compare the two answers: your cards and the board did not change between them, only their choice of size did. That comparison is the entire reason bet sizing is a lever, and it is worth feeling it as a single moving quantity rather than two separate sums."
+        "explanation": "Use the same fraction with the new numbers. Your cards and the board did not change; only the bet size did. That is why bet size is a lever."
       },
       {
         "kind": "numeric",
         "id": "pot-odds-q4",
-        "prompt": "On the turn the pot stands at 90 including your opponent's bet, and calling costs 30. Expressed as 'how many to one', what price is the pot laying you?",
+        "prompt": "On the turn the pot is 90, including your opponent's bet, and calling costs 30. As 'how many to one', what price is the pot laying you?",
         "calculation": { "kind": "potOdds", "pot": 90, "toCall": 30 },
         "field": "oddsRatio",
         "unit": "ratio",
         "tolerance": 0.2,
-        "explanation": "The ratio compares what is in the middle with what you must put in. Enter it as a single number - a price of two and a half to one would be entered as 2.5. Both forms of the price carry the same information, and being able to move between them quickly is worth more than preferring one."
+        "explanation": "The ratio compares the pot with what you must call. Enter one number: two and a half to one would be 2.5. The ratio and the share carry the same information."
       },
       {
         "kind": "multipleChoice",
         "id": "pot-odds-q5",
-        "prompt": "You work out that the price is asking for about a quarter, and you estimate your equity against their range at about a third. What follows?",
+        "prompt": "You work out that the price asks for about a quarter. You estimate your equity against their range at about a third. What follows?",
         "options": [
           "Calling is the optimal play",
-          "Under your range assumption, calling gains chips compared with folding - though raising might do better still, and the assumption could be wrong",
+          "Under your range assumption, calling gains chips over folding; raising might do better, and the assumption could be wrong",
           "Your hand is a favourite to win the pot",
           "You should call every time you are in this spot"
         ],
         "correctIndex": 1,
-        "explanation": "Clearing the price means calling beats folding, and that is genuinely all it means. Two limits come with it. Your equity estimate rests on an assumed range, so a wrong assumption makes the comparison wrong. And the comparison was call against fold: it says nothing at all about raising, which sometimes beats both.",
+        "explanation": "Clearing the price means calling beats folding, and nothing more. Your equity rests on an assumed range, which could be wrong. Raising was not compared, and sometimes it beats both.",
         "optionNotes": [
-          "Optimal is a claim about every available action. You have compared two of them.",
-          "Correct: it beats folding under the stated assumption, with raising uncompared and the assumption still open to challenge.",
-          "A third of the time is not a favourite; you will lose this pot far more often than you win it, and the call still gains chips.",
-          "Always is too strong. Change their range or their sizing and the comparison changes with it."
+          "'Optimal' is a claim about every action. You compared only two.",
+          "Correct: it beats folding if your assumption holds. Raising was not compared.",
+          "Winning a third of the time is not a favourite. You lose this pot more often than you win it, and the call still gains chips.",
+          "Too strong. Change their range or their bet size and the answer changes."
         ]
       }
     ],
-    "reviewAdvice": "Watch which half of the comparison you are least comfortable with. The price is exact arithmetic and should become automatic; the equity is an estimate that depends on a range you chose, and that is where the real thinking lives. If you found yourself wanting a table of numbers to memorise, resist it - the fraction is faster than the table and works at every size."
+    "reviewAdvice": "The price is exact arithmetic, so practise it until it is automatic. The equity is an estimate from a range you chose, and that is where the real thinking is."
   },
   {
     "id": "quiz-expected-value",
