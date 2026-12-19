@@ -103,15 +103,15 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'multipleChoice',
         id: 'counting-outs-q1',
         prompt:
-          'You hold two hearts and exactly two hearts are on the flop. How many cards in the deck complete your flush?',
+          'You hold two hearts and exactly two hearts are on the flop. How many unseen cards complete your flush?',
         options: ['Nine', 'Eleven', 'Thirteen', 'Four'],
         correctIndex: 0,
         explanation:
-          'There are thirteen cards of each suit. You can see four of them: two in your hand and two on the board. That leaves the rest of the suit unaccounted for, and every one of them makes five hearts. This subtraction is the whole method for counting outs, and it is worth doing rather than remembering.',
+          'There are thirteen cards of each suit. You can see four of them: two in your hand and two on the board. Every heart left makes your flush, and that subtraction is the whole method.',
         optionNotes: [
           'Correct: thirteen in the suit, minus the four you can see.',
-          'Eleven would mean only two hearts were accounted for. All four visible hearts have to come out of the count.',
-          'Thirteen is the number in the suit before removing the ones you can already see.',
+          'Eleven takes away only two of the four hearts you can see.',
+          'Thirteen is the whole suit, before removing the ones you can see.',
           'Four is how many hearts you can see, not how many are left.',
         ],
       },
@@ -119,7 +119,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'multipleChoice',
         id: 'counting-outs-q2',
         prompt:
-          'You have both a flush draw and a straight draw, and one particular card would complete both at once. How should that card be counted?',
+          'You have a flush draw and a straight draw, and one card would complete both at once. How should you count that card?',
         options: [
           'As two outs, since it makes two different hands',
           'As one out, because one card can only arrive once',
@@ -128,19 +128,19 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 1,
         explanation:
-          'Outs are cards, not hands. You are counting how many of the unseen cards help you, and a single card is a single card however many ways it improves you. Double counting overlapping outs is one of the most common ways a count comes out too high.',
+          'Outs are cards, not hands. One card is one out, however many ways it helps you. Counting overlapping outs twice is one of the commonest ways to count too high.',
         optionNotes: [
-          'Two outs would mean two cards can arrive, and there is only one of that card left in the deck.',
-          'Correct: one card is one out, no matter how many draws it completes.',
-          'There is nothing fractional about it; the card either arrives or it does not.',
-          'It is certainly an out, and often one of your best ones, since it makes the stronger of the two hands.',
+          'Only one of that card is left, so it can arrive only once.',
+          'Correct: one card is one out, however many draws it completes.',
+          'Nothing is fractional here: the card arrives or it does not.',
+          'It is an out, and often one of your best, because it makes the stronger hand.',
         ],
       },
       {
         kind: 'multipleChoice',
         id: 'counting-outs-q3',
         prompt:
-          'Some of the cards that improve your hand would leave you with the second-best hand against the holdings your opponent is most likely to have. What should you do with those cards?',
+          'Some cards that improve your hand would still leave you second best against the hands your opponent most likely holds. What should you do with those cards?',
         options: [
           'Count them fully; an improvement is an improvement',
           "Count them twice, because they also make your opponent's hand less likely",
@@ -149,19 +149,19 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 3,
         explanation:
-          "An out is only useful if it wins. A card that improves you into second place costs you money rather than saving you, because you will happily pay off the rest of the hand with it. Discounting is unavoidably a judgement call, which is exactly why you should say the judgement out loud: 'I am counting these as two-thirds, because I think a third of their range has me beaten even when this card comes'.",
+          "An out helps only if it wins. A card that leaves you second best costs you units, because you keep paying with a losing hand. Discounting is a judgment, so say it aloud: 'I count these as two-thirds, because I think a third of their hands still beat me.'",
         optionNotes: [
-          'Counting every improvement is how a drawing hand ends up looking far better than it is.',
-          'Cards that help you do not make their hand less likely; that is a different idea called blockers, and it applies to cards you already hold.',
-          'Requiring the best possible hand is too strict and throws away plenty of genuine outs.',
-          'Correct: discount them, and state the assumption you are discounting on.',
+          'Counting every improvement makes a draw look far better than it is.',
+          'Cards that help you do not make their hand less likely. That idea, blockers, is about cards you already hold.',
+          'Demanding the best possible hand is too strict and throws away good outs.',
+          'Correct: discount them, and say what you are assuming.',
         ],
       },
       {
         kind: 'numeric',
         id: 'counting-outs-q4',
         prompt:
-          'You hold Th 9h, the board is Ah 7h 2c 4d, and your opponent has turned over As Ks - so only the river is left. How many of the remaining cards give you the winning hand?',
+          'You hold Th 9h, the board is Ah 7h 2c 4d, and your opponent has turned over As Ks, so only the river is left. How many of the remaining cards give you the winning hand?',
         calculation: {
           kind: 'outs',
           heroCards: 'Th9h',
@@ -172,20 +172,20 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'count',
         tolerance: 0.5,
         explanation:
-          'Work it out in two steps. First, what do you need to beat a pair of aces? Second, how many cards deliver it, once you have removed every card you can already see. Be careful with the near misses: pairing one of your own cards does not get you there, so those cards are not outs at all, whatever they may feel like. Because there is exactly one card to come, an out here is simply a card that wins - there is no later street for the picture to change on.',
+          'First ask what beats a pair of aces, then count the cards that give you it, leaving out every card you can see. Pairing one of your own cards does not beat them, so those cards are not outs. With one card to come, an out is simply a card that wins.',
       },
       {
         kind: 'decision',
         id: 'counting-outs-q5',
         prompt:
-          "You hold two of a suit and two more of that suit are on the board, which looks like a routine flush draw - except the opponent's cards are face up and they hold two higher cards of the same suit. Decide whether you should call or fold, and then ask where your genuine chances are actually coming from.",
+          "You hold two cards of one suit, and two more of that suit are on the board: it looks like an ordinary flush draw. But your opponent's cards are face up, and they hold two higher cards of the same suit. Decide whether to call or fold, then ask where your winning chances really come from.",
         scenarioId: 'eq-dominated-flush-draw-turn',
         explanation:
-          "This spot is built to punish the reflex 'I have a flush draw, so I have nine outs'. The cards that complete your flush give the opponent a better one, so they are not outs at all - they are the most expensive cards in the deck for you, because you will happily pay off with a hand that cannot win. Your real chances come from somewhere else entirely, and the app counts them for you once you look. Two habits to take from it. Count outs against what your opponent can hold rather than against your own hand in isolation. And notice that being face up is a teaching convenience: away from a lesson you would be estimating how often their range contains two of your suit, and that estimate is exactly what makes drawing to a second-best flush so costly.",
+          'The cards that complete your flush give your opponent a better one, so they are not outs. Your winning chances come from elsewhere, and the app counts them for you. Always count outs against what your opponent can hold.',
       },
     ],
     reviewAdvice:
-      'Counting outs is subtraction and honesty in equal parts: the subtraction is easy, and deciding which cards actually win is where the work is. If your instinct was to count everything that improved your hand, that is the habit worth attacking, and the discounting question is the one to reread. Try recounting the last question as though your opponent held two black aces instead, and notice how the count moves.',
+      'Counting outs is easy subtraction plus an honest judgment of which cards really win. Try the numeric question again as if your opponent held two black aces, and watch the count move.',
   },
   {
     id: 'quiz-rule-of-2-and-4',
@@ -205,19 +205,19 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 0,
         explanation:
-          'After a flop there are around fifty cards you cannot see, so any one specific card is close to one in fifty, which is about two percent. Multiply by how many cards help you and you have a workable estimate. The rule is arithmetic on the size of the deck, which is why it is stable and easy to remember.',
+          'After the flop about fifty cards are unseen, so any one card is close to one in fifty: about two percent. Multiply by the number of cards that help you and you have a quick estimate.',
         optionNotes: [
-          'Correct: one unseen card out of roughly fifty is about two percent, so outs times two is a chance.',
-          'Nothing doubles between streets. Doubling appears in the rule because there are two cards to come, not because probability grows.',
-          "Cards in other players' hands are unknown to you and are correctly treated as part of the unseen deck.",
-          'One card is dealt on the turn and one on the river; the flop is three at once.',
+          'Correct: one unseen card in roughly fifty is about two percent, so outs times two is a chance.',
+          'Nothing doubles between streets. The rule doubles because two cards are to come, not because chances grow.',
+          'Cards in other hands are unseen by you, so they are rightly counted with the deck.',
+          'The turn and the river are one card each; the flop is three at once.',
         ],
       },
       {
         kind: 'numeric',
         id: 'rule24-q2',
         prompt:
-          'You have nine cards that would win you the hand, and both the turn and the river are still to come. What percentage does the rule of 2 and 4 estimate?',
+          'Nine cards would win you the hand, and both the turn and the river are still to come. What percentage does the rule of 2 and 4 estimate?',
         calculation: {
           kind: 'ruleOf24',
           outs: 9,
@@ -227,7 +227,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'percent',
         tolerance: 1,
         explanation:
-          'Apply the rule as stated: with two cards to come, multiply the outs by four. This is deliberately an estimate you can do at a table in a second, and a later question is about where it goes wrong. Enter the estimate the rule gives, not a more exact figure you may know from elsewhere.',
+          "With two cards to come, multiply the outs by four. Enter the rule's estimate, not a more exact figure; a later question is about where it goes wrong.",
       },
       {
         kind: 'numeric',
@@ -243,7 +243,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'percent',
         tolerance: 1,
         explanation:
-          'With one card to come the multiplier is two rather than four. Compare this with your previous answer and notice that seeing one card instead of two costs you about half your chances, which is why the price you are willing to pay on the flop and on the turn are not the same. Nothing about your hand changed between the two questions.',
+          'With one card left, the multiplier is two. Seeing one card instead of two roughly halves your chance, which is why the price worth paying differs between the flop and the turn. Nothing about your hand changed.',
       },
       {
         kind: 'multipleChoice',
@@ -257,19 +257,19 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 0,
         explanation:
-          'Two separate problems appear together. Arithmetically, multiplying by four drifts upwards as the out count rises, so with a large draw the estimate is too generous. Strategically, times four assumes you get to see both cards, which is only true if you are all in or the betting stops - and if another bet is coming on the turn, you are paying now for one card, not two.',
+          'With many outs, times four runs high. It also assumes you see both cards, which holds only if someone is all-in or the betting stops. Facing a bet on the turn, you are paying now for one card.',
         optionNotes: [
-          'Correct: large out counts overstate, and unpaid streets are not guaranteed.',
-          'With few outs the estimate is quite close, which is where the rule is at its most reliable.',
-          'Whether they are bluffing changes what you are drawing against, not the accuracy of an arithmetic shortcut.',
-          'Pot size changes the price you are comparing against, not the estimate itself.',
+          'Correct: big out counts make it run high, and the second card is not free if more betting comes.',
+          'With few outs the estimate is close; that is where the rule works best.',
+          'A bluff changes what you are drawing against, not the arithmetic.',
+          'The pot changes the price you compare against, not the estimate.',
         ],
       },
       {
         kind: 'numeric',
         id: 'rule24-q5',
         prompt:
-          'You hold Th 9h, the flop is Ah 7h 2c, and your opponent shows you As Ks. Estimate your equity with the rule of 4 first, then compute it exactly: what share of the pot is your hand worth?',
+          'You hold Th 9h, the flop is Ah 7h 2c, and your opponent shows you As Ks. Estimate your equity with the rule of 4 first, then work it out exactly: what share of the pot is your hand worth?',
         calculation: {
           kind: 'equity',
           heroCards: 'Th9h',
@@ -280,11 +280,11 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'percent',
         tolerance: 5,
         explanation:
-          'Count your winning cards first, apply the rule, write your estimate down, and only then look at the computed figure. The gap between them, in whichever direction it falls, is the useful part of this question, so pay attention to the sign of your error rather than just its size. The estimate can come out too high, because some cards that look like outs do not actually win and because your opponent can improve too. It can also come out too low, because a simple out count misses the runouts where you get there in a way you were not counting - pairing up twice, or two cards arriving that make a hand you never listed. The rule is a tool for one second of thinking at the table, not a claim about the deck.',
+          'Write your estimate down before you look at the exact figure, then note which way you were wrong. The estimate runs high when some outs do not win or your opponent improves. It runs low when it misses ways to win you never counted, such as pairing both your cards.',
       },
     ],
     reviewAdvice:
-      "The rule is worth trusting for what it is: a fast estimate whose error you should be able to describe. If you can say in one sentence why the times-four version drifts high with big draws, and why it assumes a street you may have to pay for, you have got everything from this quiz that matters. The exact figures are the app's job; the estimate and its known biases are yours.",
+      'Treat the rule as a fast estimate whose error you can describe. If you can say why the four-times version runs high with big draws, and why it assumes a free second card, you have what matters.',
   },
   {
     id: 'quiz-pot-odds',

@@ -163,7 +163,7 @@
       {
         "kind": "multipleChoice",
         "id": "all-ins-q1",
-        "prompt": "Three players go all in on the same hand. Their stacks were 20, 100 and 100. How are the chips organised before the showdown?",
+        "prompt": "Three players go all in on the same hand. Their stacks were 20, 100 and 100. How are the chips split before the showdown?",
         "options": [
           "One pot of 220 that all three can win",
           "Three separate pots, one for each player's contribution",
@@ -171,18 +171,18 @@
           "A main pot of 60 that all three can win, plus a side pot of 160 that only the two larger stacks can win"
         ],
         "correctIndex": 3,
-        "explanation": "Each player can only win as much as they risked, from each opponent. The short stack put in 20, so 20 from each of the three forms a main pot of 60 that all three are eligible for. The extra 80 from each of the larger stacks forms a side pot of 160, contested only by them. The two pots add back to the total that went in.",
+        "explanation": "Each player can win only as much as they risked, from each opponent. The short stack put in 20, so 20 from each of the three forms a main pot of 60 that all three are eligible for. The extra 80 from each of the larger stacks forms a side pot of 160, contested only by them.",
         "optionNotes": [
-          "A single pot would let the short stack win chips they never risked, which table stakes does not allow.",
-          "Pots are formed by matched contribution levels, not one per player; three all-ins at two distinct levels make two pots.",
-          "The main pot collects the matched amount from everyone, not just the short stack's own chips.",
-          "Correct: a main pot capped at the short stack's contribution from every player, plus a side pot between the players who put in more."
+          "One pot would let the short stack win chips it never risked, which table stakes forbids.",
+          "Pots form at each level of matched chips, not one per player; two levels make two pots.",
+          "The main pot takes the matched 20 from every player, not only the short stack's own chips.",
+          "Correct: a main pot of the short stack's amount from each player, and a side pot for the two who put in more."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "all-ins-q2",
-        "prompt": "A player is all in on the flop, and two other players keep betting on the turn and river. Can the all-in player win those later bets?",
+        "prompt": "A player is all in on the flop, and two others keep betting on the turn and river. Can the all-in player win those later bets?",
         "options": [
           "Yes, if they have the best hand at showdown",
           "No, those chips form a side pot the all-in player is not eligible for",
@@ -190,18 +190,18 @@
           "Only if they announced they wanted to be included"
         ],
         "correctIndex": 1,
-        "explanation": "You can win only what you were able to match. Chips wagered after you were all in were never matched by you, so they go into a side pot decided among the players who put them in. This is why a short stack can win the main pot while the side pot goes elsewhere.",
+        "explanation": "You can win only what you were able to match. Chips bet after you went all in were never matched by you, so they form a side pot for the players who bet them. That is how a short stack can win the main pot while the side pot goes elsewhere.",
         "optionNotes": [
-          "Having the best hand wins every pot you are eligible for, and eligibility is the part that is limited here.",
-          "Correct: unmatched chips form a side pot with its own set of eligible players.",
-          "There is no half share; eligibility is all or nothing for a given pot.",
-          "There is nothing to announce. Eligibility follows from the chips, not from intent."
+          "The best hand wins every pot it can win, and this player cannot win that one.",
+          "Correct: those chips form a side pot the all-in player cannot win.",
+          "There is no half share; you can win a pot or you cannot.",
+          "Nothing needs announcing: the chips decide who can win."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "all-ins-q3",
-        "prompt": "At showdown, the all-in short stack has the best hand of the three players. Who wins what?",
+        "prompt": "At showdown, the all-in short stack has the best of the three hands. Who wins what?",
         "options": [
           "The short stack wins everything, because they have the best hand",
           "The short stack wins the main pot and the side pot is returned to whoever bet it",
@@ -209,18 +209,18 @@
           "The short stack wins the main pot, and the better of the remaining two hands wins the side pot"
         ],
         "correctIndex": 3,
-        "explanation": "Each pot is awarded to the best hand among the players eligible for that pot. The short stack is eligible only for the main pot and wins it. The side pot is contested between the two larger stacks, and the better of their two hands takes it, whether or not that hand would have beaten the short stack.",
+        "explanation": "Each pot goes to the best hand among the players who can win it. The short stack can win only the main pot, and takes it. The better of the other two hands takes the side pot, whether or not it beat the short stack.",
         "optionNotes": [
-          "Best hand does not override eligibility; you cannot win chips you never risked.",
-          "Returning chips happens for a genuinely uncalled bet, not for a side pot that two players both contested.",
-          "Splitting only happens when eligible hands actually tie.",
-          "Correct: each pot goes to the best eligible hand, evaluated pot by pot."
+          "The best hand cannot win chips it never risked.",
+          "Chips come back only for an uncalled bet, not for a side pot that two players contested.",
+          "A side pot is split only if the two hands tie.",
+          "Correct: each pot goes to the best hand among the players who can win it."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "all-ins-q4",
-        "prompt": "You bet 200 all in and your opponent, who has only 120 left, calls with all of it. What happens to the difference?",
+        "prompt": "You bet 200 all in, and your opponent, who has only 120 left, calls with all of it. What happens to the difference?",
         "options": [
           "The extra 80 is returned to you before the showdown",
           "The extra 80 stays in the pot and the winner takes it",
@@ -228,16 +228,16 @@
           "Your opponent must find the rest from outside their stack"
         ],
         "correctIndex": 0,
-        "explanation": "Only matched chips can be won. The uncalled portion of a bet comes straight back to the bettor, before any cards are revealed. Under table stakes, a player can only ever be asked for the chips already in front of them at the start of the hand.",
+        "explanation": "Only matched chips can be won. The unmatched part of a bet goes straight back to the bettor before the cards are shown. Under table stakes, nobody can be asked for more than they had in front of them.",
         "optionNotes": [
-          "Correct: an uncalled bet is returned, because nobody covered it.",
-          "Leaving it in would mean you could lose chips your opponent never risked against you.",
-          "Mismatched stacks are ordinary; that is exactly what side pots and returned bets exist to handle.",
-          "Adding chips mid-hand is what table stakes forbids."
+          "Correct: nobody matched it, so it comes back to you.",
+          "Then you could lose chips your opponent never risked against you.",
+          "Uneven stacks are normal; returned bets and side pots exist for them.",
+          "Adding chips during a hand is what table stakes forbids."
         ]
       }
     ],
-    "reviewAdvice": "The single idea underneath all four questions is that you can win only what you were able to match. If you can restate that in your own words and then rebuild the main-pot and side-pot arithmetic from it, the details will not need memorising. Come back to this one after playing a few hands with mismatched stacks, where the structure becomes obvious rather than abstract."
+    "reviewAdvice": "Every question here rests on one idea: you can win only what you were able to match. Rebuild the main pot and side pot from that idea, and nothing needs memorising."
   },
   {
     "id": "quiz-position-basics",
@@ -256,51 +256,51 @@
           "The right to see your opponent's cards at showdown"
         ],
         "correctIndex": 1,
-        "explanation": "Position is an information advantage, and that is its whole basis. When you act last you have seen their action before choosing yours; when you act first you must commit to a decision that they get to respond to. The cards are dealt at random regardless of where you sit.",
+        "explanation": "Position is an information advantage. Acting last, you see their action before choosing yours; acting first, you make a choice they can respond to. Where you sit does not change the cards you are dealt.",
         "optionNotes": [
-          "Card distribution is independent of seat. What changes with position is what you know when you decide.",
+          "Your seat has no effect on the cards you get. Position changes what you know when you decide.",
           "Correct: you decide with more information than anyone else in the hand.",
-          "The big blind does get a discount preflop, but that comes from having already posted, not from position.",
-          "Showdown order follows the last aggressor and the betting, and it is a minor effect compared with acting last on every street."
+          "The big blind does pay less before the flop, but that comes from its posted blind, not from position.",
+          "Acting last gives you no right to see cards. Who shows first at a showdown follows the betting."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "position-q2",
-        "prompt": "In a hand that reaches the flop, which of these seats has the worst position for the rest of the hand?",
+        "prompt": "In a hand that reaches the flop, which seat has the worst position for the rest of the hand?",
         "options": ["The button", "The cutoff", "The small blind", "Under the gun"],
         "correctIndex": 2,
-        "explanation": "From the flop onwards the order is fixed by distance to the left of the button, so the small blind acts first on every remaining street. Under the gun is the worst seat preflop, but once the flop comes the blinds are the first to act, and the small blind is first of all.",
+        "explanation": "After the flop, action starts left of the button, so the small blind acts first on every later street. Under the gun is the worst seat before the flop, but from the flop on the blinds act first.",
         "optionNotes": [
-          "The button is the best postflop seat, acting last on every street.",
-          "The cutoff acts immediately before the button, and last of all when the button folds, which makes it one of the better seats.",
-          "Correct: the small blind acts first on the flop, turn and river.",
-          "Under the gun is worst preflop, but postflop the blinds act before it."
+          "The button acts last on every street after the flop, so it is the best seat.",
+          "The cutoff, the seat just to the right of the button, acts last if the button has folded.",
+          "Correct: the small blind acts first on the flop, the turn and the river.",
+          "Under the gun is the worst seat before the flop, but after it the blinds act first."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "position-q3",
-        "prompt": "Which statement about position is stated carefully enough to be defensible?",
+        "prompt": "Which statement about position is careful enough to defend?",
         "options": [
           "Position means you win the hand more often",
           "Position matters only when you have a strong hand",
           "Position means you should always bet when checked to",
-          "Position lets you make the same decisions with more information, which tends to convert more of your equity into chips"
+          "Position lets you make the same decisions with more information, which tends to turn more of your equity into units"
         ],
         "correctIndex": 3,
-        "explanation": "The defensible claim is about information and equity realisation, not about outcomes. Sitting in position does not change your cards or guarantee a result; it changes how much of what your cards are worth you actually collect, because you are choosing between options later than everyone else.",
+        "explanation": "The careful claim is about information, not results. Position does not change your cards or promise a result. It changes how much of their worth you collect, because you choose after everyone else.",
         "optionNotes": [
-          "Winning more often is an outcome claim, and position does not touch the deal.",
-          "Position helps most with marginal and drawing hands, because those are the ones where extra information changes your decision.",
-          "Always is the problem. A default of betting when checked to is a habit, and habits are exploitable.",
-          "Correct: it is an information advantage that improves how much equity you realise."
+          "This is a claim about results. Position does not change the cards; it changes how much you collect.",
+          "Position helps most with middling hands and draws, where extra information changes your decision.",
+          "'Always' is the problem: a fixed habit is easy for opponents to exploit.",
+          "Correct: it is an information advantage that raises how much of your equity you collect."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "position-q4",
-        "prompt": "You are out of position with a marginal hand on the flop. Which consequence of that follows directly from the acting order?",
+        "prompt": "You are out of position with a middling hand on the flop. Which consequence follows directly from the order of acting?",
         "options": [
           "Your equity is lower than it would be in position",
           "You can no longer bluff",
@@ -308,16 +308,16 @@
           "You must decide whether to bet before knowing whether they wanted to bet"
         ],
         "correctIndex": 3,
-        "explanation": "The acting order is the mechanism, so the consequence has to be about what you know when you act. Out of position, every decision is made first and can be responded to. Your raw equity, the number your two cards are worth against their range, is unchanged; what changes is how easily you turn it into chips.",
+        "explanation": "The order of acting decides what you know when you act. Out of position, you choose first and they respond. Your equity is unchanged; what changes is how easily you collect it.",
         "optionNotes": [
-          "Equity comes from the cards. Position affects how much of it you keep, which is a different quantity.",
-          "Bluffing out of position is harder to get right but perfectly possible, and sometimes better because it is unexpected.",
-          "Future deals are unrelated to this hand in every way.",
-          "Correct: you act without their action, and they act knowing yours."
+          "Equity comes from the cards. Position changes how much of it you keep.",
+          "Bluffing when you act first is harder to get right, but still possible.",
+          "Future deals have nothing to do with this hand.",
+          "Correct: you act without seeing their action, and they act knowing yours."
         ]
       }
     ],
-    "reviewAdvice": "Position is one idea used in many places, so the useful check is whether you can explain it without using the word 'position': you act after them, so you know more than they did. If the third question gave you pause, that is the most valuable one here, because it is about stating an advantage precisely rather than overselling it."
+    "reviewAdvice": "Check that you can explain position without the word: you act after them, so you know more than they did. The third question matters most, because it states an advantage without overselling it."
   },
   {
     "id": "quiz-blinds-and-the-option",
@@ -336,18 +336,18 @@
           "To make sure the best hand wins more often"
         ],
         "correctIndex": 2,
-        "explanation": "Without money in the middle, the correct strategy would be to wait for a perfect hand for ever, and nobody would ever have a reason to enter a pot. Blinds create a small prize that makes contesting pots worthwhile, which is what generates the whole game.",
+        "explanation": "With nothing in the middle, you could wait for a perfect hand for ever, and nobody would have a reason to play. The blinds put a small prize in every pot, and fighting for it is what makes the game.",
         "optionNotes": [
-          "Dealing speed is unaffected by whether blinds are posted.",
-          "Acting order comes from the button's position, not from the blinds themselves, though the two rotate together.",
-          "Correct: forced bets create something to play for and give waiting a cost.",
-          "Blinds have no effect on which hand wins; they change what is at stake."
+          "Blinds do not change how fast the cards are dealt.",
+          "The order of acting comes from the button, though the blinds move with it.",
+          "Correct: forced bets give everyone something to play for, so waiting has a cost.",
+          "Blinds do not change which hand wins; they change what is at stake."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "blinds-q2",
-        "prompt": "Preflop, several players just call the big blind and nobody raises. The action reaches the big blind. What is 'the option'?",
+        "prompt": "Before the flop, several players just call the big blind and nobody raises. The action reaches the big blind. What is 'the option'?",
         "options": [
           "The big blind may raise, or check and see the flop, because their posted blind already covers the call",
           "The big blind may take their blind back and fold for free",
@@ -355,18 +355,18 @@
           "The big blind may look at one community card before deciding"
         ],
         "correctIndex": 0,
-        "explanation": "The big blind has already put in the amount everyone else called, so nothing is owed. That leaves two sensible actions: check and take the flop, or raise. The name simply refers to the choice being theirs.",
+        "explanation": "The big blind already put in what everyone else called, so nothing is owed. That leaves two sensible choices: check and see the flop, or raise. The option is simply that choice.",
         "optionNotes": [
-          "Correct: the blind already counts as the call, so checking is available.",
+          "Correct: the blind already counts as the call, so the big blind can check.",
           "A posted blind is in the pot and cannot be taken back.",
-          "Folding when nothing is owed would be giving up a free flop, and checking is always available.",
-          "No player ever sees a community card ahead of the others."
+          "Nothing is owed, so checking is allowed; folding would throw away a free flop.",
+          "No player ever sees a shared card before the others."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "blinds-q3",
-        "prompt": "Facing a preflop raise, why is the price to continue better for the big blind than for anyone else?",
+        "prompt": "Facing a raise before the flop, why is the price to continue better for the big blind than for anyone else?",
         "options": [
           "Part of what the big blind owes is already in the pot, so the extra amount needed is smaller",
           "The big blind is allowed to call for less than the raise",
@@ -374,18 +374,18 @@
           "The big blind can raise more cheaply than others"
         ],
         "correctIndex": 0,
-        "explanation": "The blind is already posted, so continuing costs only the difference between the raise and what is already in front of them. That smaller cost against a pot that also contains their own blind and the small blind is a better price than a player from another seat is getting. Acting last preflop is a separate, real advantage that arrives at the same time.",
+        "explanation": "The blind is already in, so continuing costs only the difference between the raise and the blind. Paying less to win the same pot is a better price than another seat gets. Acting last before the flop is a separate advantage.",
         "optionNotes": [
           "Correct: the posted blind reduces what is left to pay, which improves the price.",
-          "There is no discount on the amount required; the total is the same, and part of it is simply already paid.",
-          "Acting last preflop is true and useful, but the question is about price, and the price comes from the posted blind.",
-          "Raise sizes are identical for every seat."
+          "The total is the same; part of it is simply already paid.",
+          "Acting last before the flop is true, but the question is about price, which comes from the posted blind.",
+          "A raise has the same minimum size from every seat."
         ]
       },
       {
         "kind": "numeric",
         "id": "blinds-q4",
-        "prompt": "Blinds are 1 and 2. One player raises to 6 and everyone folds to you in the big blind. Your 2 is already posted, so calling costs 4 more, and the pot contains 9: your 2, the small blind's 1, and the raiser's 6. What share of the time do you need to end up with the pot for calling to break even?",
+        "prompt": "Blinds are 1 and 2. One player raises to 6 and everyone folds to you in the big blind. Your 2 is already in, so calling costs 4 more, and the pot holds 9: your 2, the small blind's 1, and the raiser's 6. What share of the time must you win for calling to break even?",
         "calculation": {
           "kind": "potOdds",
           "pot": 9,
@@ -394,10 +394,10 @@
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 2,
-        "explanation": "Break-even equity is what you must put in divided by what the pot holds once you have put it in, so the denominator includes your own call. Work it out from the four numbers in the question rather than from a remembered figure, and note how much the already-posted blind improves the fraction: a player in another seat facing the same raise would be paying the full amount into a smaller pot. This is only the immediate price, and it says nothing about how well your hand will play out of position afterwards."
+        "explanation": "Divide what you must put in by what the pot holds after your call. The blind you already posted makes the price better. But this is only the price: it says nothing about playing the hand out of position afterwards."
       }
     ],
-    "reviewAdvice": "The theme is that a posted blind is money already spent, which improves the price but does not improve the hand. If the last question was fiddly, redo it slowly writing down what the pot contains before your call - that habit is worth more than the answer. Consider also what the numeric price leaves out: you would be playing the hand out of position, which the fraction knows nothing about."
+    "reviewAdvice": "A posted blind is already spent: it improves the price but not the hand. If the last question was fiddly, redo it and write down what the pot holds before your call. The price also ignores that you will act first after the flop."
   },
   {
     "id": "quiz-reading-the-board",
@@ -496,21 +496,21 @@
       {
         "kind": "multipleChoice",
         "id": "counting-outs-q1",
-        "prompt": "You hold two hearts and exactly two hearts are on the flop. How many cards in the deck complete your flush?",
+        "prompt": "You hold two hearts and exactly two hearts are on the flop. How many unseen cards complete your flush?",
         "options": ["Nine", "Eleven", "Thirteen", "Four"],
         "correctIndex": 0,
-        "explanation": "There are thirteen cards of each suit. You can see four of them: two in your hand and two on the board. That leaves the rest of the suit unaccounted for, and every one of them makes five hearts. This subtraction is the whole method for counting outs, and it is worth doing rather than remembering.",
+        "explanation": "There are thirteen cards of each suit. You can see four of them: two in your hand and two on the board. Every heart left makes your flush, and that subtraction is the whole method.",
         "optionNotes": [
           "Correct: thirteen in the suit, minus the four you can see.",
-          "Eleven would mean only two hearts were accounted for. All four visible hearts have to come out of the count.",
-          "Thirteen is the number in the suit before removing the ones you can already see.",
+          "Eleven takes away only two of the four hearts you can see.",
+          "Thirteen is the whole suit, before removing the ones you can see.",
           "Four is how many hearts you can see, not how many are left."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "counting-outs-q2",
-        "prompt": "You have both a flush draw and a straight draw, and one particular card would complete both at once. How should that card be counted?",
+        "prompt": "You have a flush draw and a straight draw, and one card would complete both at once. How should you count that card?",
         "options": [
           "As two outs, since it makes two different hands",
           "As one out, because one card can only arrive once",
@@ -518,18 +518,18 @@
           "It should not be counted at all"
         ],
         "correctIndex": 1,
-        "explanation": "Outs are cards, not hands. You are counting how many of the unseen cards help you, and a single card is a single card however many ways it improves you. Double counting overlapping outs is one of the most common ways a count comes out too high.",
+        "explanation": "Outs are cards, not hands. One card is one out, however many ways it helps you. Counting overlapping outs twice is one of the commonest ways to count too high.",
         "optionNotes": [
-          "Two outs would mean two cards can arrive, and there is only one of that card left in the deck.",
-          "Correct: one card is one out, no matter how many draws it completes.",
-          "There is nothing fractional about it; the card either arrives or it does not.",
-          "It is certainly an out, and often one of your best ones, since it makes the stronger of the two hands."
+          "Only one of that card is left, so it can arrive only once.",
+          "Correct: one card is one out, however many draws it completes.",
+          "Nothing is fractional here: the card arrives or it does not.",
+          "It is an out, and often one of your best, because it makes the stronger hand."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "counting-outs-q3",
-        "prompt": "Some of the cards that improve your hand would leave you with the second-best hand against the holdings your opponent is most likely to have. What should you do with those cards?",
+        "prompt": "Some cards that improve your hand would still leave you second best against the hands your opponent most likely holds. What should you do with those cards?",
         "options": [
           "Count them fully; an improvement is an improvement",
           "Count them twice, because they also make your opponent's hand less likely",
@@ -537,18 +537,18 @@
           "Discount them, and be explicit that you are doing so and why"
         ],
         "correctIndex": 3,
-        "explanation": "An out is only useful if it wins. A card that improves you into second place costs you money rather than saving you, because you will happily pay off the rest of the hand with it. Discounting is unavoidably a judgement call, which is exactly why you should say the judgement out loud: 'I am counting these as two-thirds, because I think a third of their range has me beaten even when this card comes'.",
+        "explanation": "An out helps only if it wins. A card that leaves you second best costs you units, because you keep paying with a losing hand. Discounting is a judgment, so say it aloud: 'I count these as two-thirds, because I think a third of their hands still beat me.'",
         "optionNotes": [
-          "Counting every improvement is how a drawing hand ends up looking far better than it is.",
-          "Cards that help you do not make their hand less likely; that is a different idea called blockers, and it applies to cards you already hold.",
-          "Requiring the best possible hand is too strict and throws away plenty of genuine outs.",
-          "Correct: discount them, and state the assumption you are discounting on."
+          "Counting every improvement makes a draw look far better than it is.",
+          "Cards that help you do not make their hand less likely. That idea, blockers, is about cards you already hold.",
+          "Demanding the best possible hand is too strict and throws away good outs.",
+          "Correct: discount them, and say what you are assuming."
         ]
       },
       {
         "kind": "numeric",
         "id": "counting-outs-q4",
-        "prompt": "You hold Th 9h, the board is Ah 7h 2c 4d, and your opponent has turned over As Ks - so only the river is left. How many of the remaining cards give you the winning hand?",
+        "prompt": "You hold Th 9h, the board is Ah 7h 2c 4d, and your opponent has turned over As Ks, so only the river is left. How many of the remaining cards give you the winning hand?",
         "calculation": {
           "kind": "outs",
           "heroCards": "Th9h",
@@ -558,17 +558,17 @@
         "field": "cleanCount",
         "unit": "count",
         "tolerance": 0.5,
-        "explanation": "Work it out in two steps. First, what do you need to beat a pair of aces? Second, how many cards deliver it, once you have removed every card you can already see. Be careful with the near misses: pairing one of your own cards does not get you there, so those cards are not outs at all, whatever they may feel like. Because there is exactly one card to come, an out here is simply a card that wins - there is no later street for the picture to change on."
+        "explanation": "First ask what beats a pair of aces, then count the cards that give you it, leaving out every card you can see. Pairing one of your own cards does not beat them, so those cards are not outs. With one card to come, an out is simply a card that wins."
       },
       {
         "kind": "decision",
         "id": "counting-outs-q5",
-        "prompt": "You hold two of a suit and two more of that suit are on the board, which looks like a routine flush draw - except the opponent's cards are face up and they hold two higher cards of the same suit. Decide whether you should call or fold, and then ask where your genuine chances are actually coming from.",
+        "prompt": "You hold two cards of one suit, and two more of that suit are on the board: it looks like an ordinary flush draw. But your opponent's cards are face up, and they hold two higher cards of the same suit. Decide whether to call or fold, then ask where your winning chances really come from.",
         "scenarioId": "eq-dominated-flush-draw-turn",
-        "explanation": "This spot is built to punish the reflex 'I have a flush draw, so I have nine outs'. The cards that complete your flush give the opponent a better one, so they are not outs at all - they are the most expensive cards in the deck for you, because you will happily pay off with a hand that cannot win. Your real chances come from somewhere else entirely, and the app counts them for you once you look. Two habits to take from it. Count outs against what your opponent can hold rather than against your own hand in isolation. And notice that being face up is a teaching convenience: away from a lesson you would be estimating how often their range contains two of your suit, and that estimate is exactly what makes drawing to a second-best flush so costly."
+        "explanation": "The cards that complete your flush give your opponent a better one, so they are not outs. Your winning chances come from elsewhere, and the app counts them for you. Always count outs against what your opponent can hold."
       }
     ],
-    "reviewAdvice": "Counting outs is subtraction and honesty in equal parts: the subtraction is easy, and deciding which cards actually win is where the work is. If your instinct was to count everything that improved your hand, that is the habit worth attacking, and the discounting question is the one to reread. Try recounting the last question as though your opponent held two black aces instead, and notice how the count moves."
+    "reviewAdvice": "Counting outs is easy subtraction plus an honest judgment of which cards really win. Try the numeric question again as if your opponent held two black aces, and watch the count move."
   },
   {
     "id": "quiz-rule-of-2-and-4",
@@ -587,18 +587,18 @@
           "Because two cards are dealt on every street"
         ],
         "correctIndex": 0,
-        "explanation": "After a flop there are around fifty cards you cannot see, so any one specific card is close to one in fifty, which is about two percent. Multiply by how many cards help you and you have a workable estimate. The rule is arithmetic on the size of the deck, which is why it is stable and easy to remember.",
+        "explanation": "After the flop about fifty cards are unseen, so any one card is close to one in fifty: about two percent. Multiply by the number of cards that help you and you have a quick estimate.",
         "optionNotes": [
-          "Correct: one unseen card out of roughly fifty is about two percent, so outs times two is a chance.",
-          "Nothing doubles between streets. Doubling appears in the rule because there are two cards to come, not because probability grows.",
-          "Cards in other players' hands are unknown to you and are correctly treated as part of the unseen deck.",
-          "One card is dealt on the turn and one on the river; the flop is three at once."
+          "Correct: one unseen card in roughly fifty is about two percent, so outs times two is a chance.",
+          "Nothing doubles between streets. The rule doubles because two cards are to come, not because chances grow.",
+          "Cards in other hands are unseen by you, so they are rightly counted with the deck.",
+          "The turn and the river are one card each; the flop is three at once."
         ]
       },
       {
         "kind": "numeric",
         "id": "rule24-q2",
-        "prompt": "You have nine cards that would win you the hand, and both the turn and the river are still to come. What percentage does the rule of 2 and 4 estimate?",
+        "prompt": "Nine cards would win you the hand, and both the turn and the river are still to come. What percentage does the rule of 2 and 4 estimate?",
         "calculation": {
           "kind": "ruleOf24",
           "outs": 9,
@@ -607,7 +607,7 @@
         "field": "estimatePercent",
         "unit": "percent",
         "tolerance": 1,
-        "explanation": "Apply the rule as stated: with two cards to come, multiply the outs by four. This is deliberately an estimate you can do at a table in a second, and a later question is about where it goes wrong. Enter the estimate the rule gives, not a more exact figure you may know from elsewhere."
+        "explanation": "With two cards to come, multiply the outs by four. Enter the rule's estimate, not a more exact figure; a later question is about where it goes wrong."
       },
       {
         "kind": "numeric",
@@ -621,7 +621,7 @@
         "field": "estimatePercent",
         "unit": "percent",
         "tolerance": 1,
-        "explanation": "With one card to come the multiplier is two rather than four. Compare this with your previous answer and notice that seeing one card instead of two costs you about half your chances, which is why the price you are willing to pay on the flop and on the turn are not the same. Nothing about your hand changed between the two questions."
+        "explanation": "With one card left, the multiplier is two. Seeing one card instead of two roughly halves your chance, which is why the price worth paying differs between the flop and the turn. Nothing about your hand changed."
       },
       {
         "kind": "multipleChoice",
@@ -634,18 +634,18 @@
           "When the pot is small"
         ],
         "correctIndex": 0,
-        "explanation": "Two separate problems appear together. Arithmetically, multiplying by four drifts upwards as the out count rises, so with a large draw the estimate is too generous. Strategically, times four assumes you get to see both cards, which is only true if you are all in or the betting stops - and if another bet is coming on the turn, you are paying now for one card, not two.",
+        "explanation": "With many outs, times four runs high. It also assumes you see both cards, which holds only if someone is all-in or the betting stops. Facing a bet on the turn, you are paying now for one card.",
         "optionNotes": [
-          "Correct: large out counts overstate, and unpaid streets are not guaranteed.",
-          "With few outs the estimate is quite close, which is where the rule is at its most reliable.",
-          "Whether they are bluffing changes what you are drawing against, not the accuracy of an arithmetic shortcut.",
-          "Pot size changes the price you are comparing against, not the estimate itself."
+          "Correct: big out counts make it run high, and the second card is not free if more betting comes.",
+          "With few outs the estimate is close; that is where the rule works best.",
+          "A bluff changes what you are drawing against, not the arithmetic.",
+          "The pot changes the price you compare against, not the estimate."
         ]
       },
       {
         "kind": "numeric",
         "id": "rule24-q5",
-        "prompt": "You hold Th 9h, the flop is Ah 7h 2c, and your opponent shows you As Ks. Estimate your equity with the rule of 4 first, then compute it exactly: what share of the pot is your hand worth?",
+        "prompt": "You hold Th 9h, the flop is Ah 7h 2c, and your opponent shows you As Ks. Estimate your equity with the rule of 4 first, then work it out exactly: what share of the pot is your hand worth?",
         "calculation": {
           "kind": "equity",
           "heroCards": "Th9h",
@@ -655,10 +655,10 @@
         "field": "heroEquity",
         "unit": "percent",
         "tolerance": 5,
-        "explanation": "Count your winning cards first, apply the rule, write your estimate down, and only then look at the computed figure. The gap between them, in whichever direction it falls, is the useful part of this question, so pay attention to the sign of your error rather than just its size. The estimate can come out too high, because some cards that look like outs do not actually win and because your opponent can improve too. It can also come out too low, because a simple out count misses the runouts where you get there in a way you were not counting - pairing up twice, or two cards arriving that make a hand you never listed. The rule is a tool for one second of thinking at the table, not a claim about the deck."
+        "explanation": "Write your estimate down before you look at the exact figure, then note which way you were wrong. The estimate runs high when some outs do not win or your opponent improves. It runs low when it misses ways to win you never counted, such as pairing both your cards."
       }
     ],
-    "reviewAdvice": "The rule is worth trusting for what it is: a fast estimate whose error you should be able to describe. If you can say in one sentence why the times-four version drifts high with big draws, and why it assumes a street you may have to pay for, you have got everything from this quiz that matters. The exact figures are the app's job; the estimate and its known biases are yours."
+    "reviewAdvice": "Treat the rule as a fast estimate whose error you can describe. If you can say why the four-times version runs high with big draws, and why it assumes a free second card, you have what matters."
   },
   {
     "id": "quiz-pot-odds",
