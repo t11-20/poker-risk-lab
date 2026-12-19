@@ -732,7 +732,8 @@ describe('a rendered page names no age in years', () => {
     const rendered = await loadAgeSurfaces();
     for (const name of ['terms', 'privacy']) {
       const surface = rendered.find((item) => item.name === name);
-      assert.ok(surface?.html.includes(LEGAL_DRAFTED_ON), `${name} no longer prints the draft date`);
+      assert.ok(surface, `${name} was not rendered`);
+      assert.ok(surface.html.includes(LEGAL_DRAFTED_ON), `${name} no longer prints the draft date`);
       assert.equal(
         surface.text.includes(LEGAL_DRAFTED_ON),
         false,
