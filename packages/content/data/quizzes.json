@@ -688,17 +688,8 @@
       {
         "kind": "numeric",
         "id": "pot-odds-q2",
-<<<<<<< HEAD
-        "prompt": "There was 50 in the middle on the river and your opponent bet 50, so the pot now stands at 100 and calling costs you 50. What share of the time do you need to end up with the pot for calling to break even?",
-        "calculation": {
-          "kind": "potOdds",
-          "pot": 100,
-          "toCall": 50
-        },
-=======
         "prompt": "There was 50 in the middle on the river, and your opponent bet 50. The pot is now 100, and calling costs 50. What share of the time must you win the pot for calling to break even?",
         "calculation": { "kind": "potOdds", "pot": 100, "toCall": 50 },
->>>>>>> copy-lessons-b
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
@@ -707,17 +698,8 @@
       {
         "kind": "numeric",
         "id": "pot-odds-q3",
-<<<<<<< HEAD
-        "prompt": "Same river, different size: there was 60 in the middle and your opponent bet 120, so the pot stands at 180 and calling costs 120. What share of the time do you now need to end up with the pot?",
-        "calculation": {
-          "kind": "potOdds",
-          "pot": 180,
-          "toCall": 120
-        },
-=======
         "prompt": "Same river, different size. There was 60 in the middle, and your opponent bet 120. The pot is 180, and calling costs 120. What share of the time must you win now?",
         "calculation": { "kind": "potOdds", "pot": 180, "toCall": 120 },
->>>>>>> copy-lessons-b
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
@@ -726,17 +708,8 @@
       {
         "kind": "numeric",
         "id": "pot-odds-q4",
-<<<<<<< HEAD
-        "prompt": "On the turn the pot stands at 90 including your opponent's bet, and calling costs 30. Expressed as 'how many to one', what price is the pot laying you?",
-        "calculation": {
-          "kind": "potOdds",
-          "pot": 90,
-          "toCall": 30
-        },
-=======
         "prompt": "On the turn the pot is 90, including your opponent's bet, and calling costs 30. As 'how many to one', what price is the pot laying you?",
         "calculation": { "kind": "potOdds", "pot": 90, "toCall": 30 },
->>>>>>> copy-lessons-b
         "field": "oddsRatio",
         "unit": "ratio",
         "tolerance": 0.2,
@@ -773,18 +746,8 @@
       {
         "kind": "numeric",
         "id": "ev-q1",
-<<<<<<< HEAD
-        "prompt": "The pot stands at 120 including your opponent's bet, and calling costs 40. Assume that against the range you have put them on, you end up with the pot 40 times in 100. In chips, what is the expected value of calling rather than folding?",
-        "calculation": {
-          "kind": "callEv",
-          "pot": 120,
-          "toCall": 40,
-          "equity": 0.4
-        },
-=======
         "prompt": "The pot is 120, including your opponent's bet, and calling costs 40. Assume that against their range you win the pot 40 times in 100. In chips, what is the expected value of calling rather than folding?",
         "calculation": { "kind": "callEv", "pot": 120, "toCall": 40, "equity": 0.4 },
->>>>>>> copy-lessons-b
         "field": "ev",
         "unit": "chips",
         "tolerance": 3,
@@ -793,18 +756,8 @@
       {
         "kind": "numeric",
         "id": "ev-q2",
-<<<<<<< HEAD
-        "prompt": "A different spot: the pot stands at 80 including their bet, calling costs 40, and this time your hand only gets there 20 times in 100. In chips, what is the expected value of calling? The answer may be negative.",
-        "calculation": {
-          "kind": "callEv",
-          "pot": 80,
-          "toCall": 40,
-          "equity": 0.2
-        },
-=======
         "prompt": "A different spot: the pot is 80, including their bet, and calling costs 40. This time you win only 20 times in 100. In chips, what is the expected value of calling? The answer may be negative.",
         "calculation": { "kind": "callEv", "pot": 80, "toCall": 40, "equity": 0.2 },
->>>>>>> copy-lessons-b
         "field": "ev",
         "unit": "chips",
         "tolerance": 3,
@@ -996,17 +949,8 @@
       {
         "kind": "numeric",
         "id": "bet-sizing-q2",
-<<<<<<< HEAD
-        "prompt": "The pot is 100 and you bet 50, so your opponent must call 50 into a pot of 150. What share of the time does your size require them to win for calling to break even?",
-        "calculation": {
-          "kind": "potOdds",
-          "pot": 150,
-          "toCall": 50
-        },
-=======
         "prompt": "The pot is 100 and you bet 50, so your opponent must call 50 into a pot of 150. How often must they win for calling to break even?",
         "calculation": { "kind": "potOdds", "pot": 150, "toCall": 50 },
->>>>>>> copy-lessons-b
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
@@ -1015,17 +959,8 @@
       {
         "kind": "numeric",
         "id": "bet-sizing-q3",
-<<<<<<< HEAD
-        "prompt": "Same pot of 100, but this time you overbet to 200, so they must call 200 into a pot of 300. What share of the time does this size require them to win?",
-        "calculation": {
-          "kind": "potOdds",
-          "pot": 300,
-          "toCall": 200
-        },
-=======
         "prompt": "Same pot of 100, but this time you overbet 200, so they must call 200 into a pot of 300. How often must they win now?",
         "calculation": { "kind": "potOdds", "pot": 300, "toCall": 200 },
->>>>>>> copy-lessons-b
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
@@ -1096,11 +1031,7 @@
         "kind": "numeric",
         "id": "spr-q2",
         "prompt": "You reach the flop with a pot of 20, and the shorter of the two stacks has 60 behind. What is the stack-to-pot ratio?",
-        "calculation": {
-          "kind": "spr",
-          "effectiveStack": 60,
-          "pot": 20
-        },
+        "calculation": { "kind": "spr", "effectiveStack": 60, "pot": 20 },
         "field": "spr",
         "unit": "ratio",
         "tolerance": 0.2,
@@ -1110,11 +1041,7 @@
         "kind": "numeric",
         "id": "spr-q3",
         "prompt": "Same flop and the same pot of 20, but this time the shorter stack has 260 behind. What is the stack-to-pot ratio now?",
-        "calculation": {
-          "kind": "spr",
-          "effectiveStack": 260,
-          "pot": 20
-        },
+        "calculation": { "kind": "spr", "effectiveStack": 260, "pot": 20 },
         "field": "spr",
         "unit": "ratio",
         "tolerance": 0.5,
@@ -1456,17 +1383,8 @@
       {
         "kind": "numeric",
         "id": "icm-q2",
-<<<<<<< HEAD
-        "prompt": "Blinds are 1 and 2. A player with exactly 5 big blinds moves all in, everyone folds, and you are in the big blind with 2 already posted, so calling costs 8 more. The pot contains 13: their 10, your 2 and the small blind's 1. In pure chip terms, what share of the time do you need to win for calling to break even?",
-        "calculation": {
-          "kind": "potOdds",
-          "pot": 13,
-          "toCall": 8
-        },
-=======
         "prompt": "Blinds are 1 and 2. A player with exactly 5 big blinds moves all-in, and everyone folds to you in the big blind. Your 2 is posted, so calling costs 8 more. The pot holds 13: their 10, your 2 and the small blind's 1. In pure chip terms, how often must you win for calling to break even?",
         "calculation": { "kind": "potOdds", "pot": 13, "toCall": 8 },
->>>>>>> copy-lessons-b
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 2,
@@ -1514,11 +1432,7 @@
         "kind": "numeric",
         "id": "icm-q6",
         "prompt": "Two players remain. Stacks are 300 and 100. The prizes are 70 and 30. Under the independent chip model, what share of the prize pool does the 300-stack hold? Answer as a percentage.",
-        "calculation": {
-          "kind": "icm",
-          "stacks": [300, 100],
-          "payouts": [70, 30]
-        },
+        "calculation": { "kind": "icm", "stacks": [300, 100], "payouts": [70, 30] },
         "field": "chipLeaderShare",
         "unit": "percent",
         "tolerance": 0.5,
