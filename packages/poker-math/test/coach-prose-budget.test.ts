@@ -26,6 +26,7 @@ interface Budget {
 
 const BUDGETS: readonly Budget[] = [
   { field: 'potOdds.summary', text: (report) => [report.potOdds.summary ?? ''], total: 60 },
+  { field: 'suggestion.reason', text: (report) => [report.suggestion.reason], total: 60, perSentence: 25 },
   { field: 'assumptions', text: (report) => report.assumptions, total: 100, perItem: 30 },
   {
     field: 'uncertainty.summary and limitations',
@@ -78,6 +79,7 @@ test('each field padded past its ceiling fails (control)', () => {
   const padded: CoachReport = {
     ...report,
     potOdds: { ...report.potOdds, summary: `${report.potOdds.summary ?? ''} ${padding}` },
+    suggestion: { ...report.suggestion, reason: `${report.suggestion.reason} ${padding}` },
     assumptions: [...report.assumptions.slice(0, -1), `${report.assumptions.at(-1) ?? ''} ${padding}`],
     uncertainty: { ...report.uncertainty, summary: `${report.uncertainty.summary} ${padding}` },
   };
@@ -91,5 +93,9 @@ test('each field padded past its ceiling fails (control)', () => {
   assert.ok(
     found.some((line) => line.includes('an item of')),
     'the per-item ceiling did not fail',
+  );
+  assert.ok(
+    found.some((line) => line.includes('a sentence of')),
+    'the per-sentence ceiling did not fail',
   );
 });

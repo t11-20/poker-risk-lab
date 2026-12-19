@@ -1059,7 +1059,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           },
           confidence: 'moderate',
           reason:
-            'Raise has the highest expected value against the stated range, by 13.3 units over calling. Raising to 400 shows a higher figure only because every figure here assumes the whole range calls any size, so past a pot-sized raise each extra unit reads as profit. A real opponent folds more of the hands you beat as the size grows, so the reading goes no higher than a pot-sized raise, or all in when that is at most twice the pot.',
+            'Raising is ahead by 13.3 units over calling. Raising to 400 shows a higher figure only because every figure here assumes the whole range calls any size. Past a pot-sized raise, each extra unit then reads as profit, but real opponents fold more of the hands you beat as the size grows. So the reading goes no higher than a pot-sized raise, or all in when that is at most twice the pot.',
           whatWouldChangeIt: [
             'This assumes the line wins uncontested 35% of the time. An opponent who folds less often makes it worse.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
@@ -1434,7 +1434,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           },
           confidence: 'reasonable',
           reason:
-            'Bet has the highest expected value against the stated range, by 63.5 units over checking. Called only by the strongest 72% of the range, betting 120 is still worth 82.3 units more than checking. Betting 340 shows a higher figure, but it rests on how often a bet that large is assumed to be called, so the reading goes no higher than a pot-sized bet, or all in when that is at most twice the pot.',
+            'Betting is ahead by 63.5 units over checking. Called only by the strongest 72% of the range, betting 120 is still worth 82.3 units more than checking. Betting 340 shows a higher figure, but it rests on how often a bet that large is assumed to be called. So the reading goes no higher than a pot-sized bet, or all in when that is at most twice the pot.',
           whatWouldChangeIt: [
             'This assumes a bet of 120 is called by the strongest 72% of the stated range as the board stands and the rest fold. If the whole range called, it would be worth 196.0 units instead of 168.8.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
@@ -1723,7 +1723,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             max: 250,
           },
           confidence: 'reasonable',
-          reason: 'Call has the highest expected value against the stated range, by 89.9 units over folding.',
+          reason: 'Calling is ahead by 89.9 units over folding.',
           whatWouldChangeIt: [
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',

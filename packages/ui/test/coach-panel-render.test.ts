@@ -123,7 +123,7 @@ const NINE_OUT_DRAW: CoachReport = {
     action: 'call',
     sizeRange: { min: 50, max: 50 },
     confidence: 'moderate',
-    reason: 'call has the highest expected value against the stated range.',
+    reason: 'Calling is ahead by 9.2 units over folding.',
     whatWouldChangeIt: ['A narrower, stronger range does the opposite.'],
   },
   stackContext: {
@@ -174,7 +174,7 @@ const CHECKED_TO: CoachReport = {
   suggestion: {
     action: 'check',
     confidence: 'reasonable',
-    reason: 'check has the highest expected value against the stated range.',
+    reason: 'Checking is ahead by 0.4 units over betting 50.',
     whatWouldChangeIt: ['Nothing about the range can make folding better than a free check.'],
   },
   uncertainty: {

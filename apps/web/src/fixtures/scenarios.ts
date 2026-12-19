@@ -576,8 +576,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         max: 65,
       },
       confidence: 'moderate',
-      reason:
-        'Call has the highest expected value against the stated range, by 15.0 units over raising to 130.',
+      reason: 'Calling is ahead by 15.0 units over raising to 130.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
@@ -751,7 +750,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     suggestion: {
       action: 'fold',
       confidence: 'reasonable',
-      reason: 'Fold has the highest expected value against the stated range, by 63.6 units over calling.',
+      reason: 'Folding is ahead by 63.6 units over calling.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
@@ -897,7 +896,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       action: 'fold',
       confidence: 'low',
       reason:
-        'Fold comes out ahead of calling by only 3.0 units, under a quarter of a big blind — treat this as close to indifferent rather than as a recommendation. Raising to 170 shows a higher figure only because it assumes they fold 30% of the time, which nothing here measures. It beats folding only if they fold more than 15.1% of the time.',
+        'Folding is ahead of calling by only 3.0 units, under a quarter of a big blind. Treat this as a near tie. Raising to 170 looks better only because it assumes they fold 30% of the time, which is a guess. It beats folding only if they fold more than 15.1% of the time.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
@@ -1103,7 +1102,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       },
       confidence: 'reasonable',
       reason:
-        'Bet has the highest expected value against the stated range, by 143.2 units over checking. Betting 520 is more than the pot. It is kept because a pot-sized bet would leave under a third of the pot behind, but its figure assumes the whole range calls any size, and a real opponent folds more of the hands you beat as the size grows.',
+        'Betting is ahead by 143.2 units over checking. Betting 520 is more than the pot. It is kept because a pot-sized bet would leave under a third of the pot behind. Its figure assumes the whole range calls any size, but real opponents fold more of the hands you beat as the size grows.',
       whatWouldChangeIt: [
         'This assumes the line wins uncontested 15% of the time. Here a fold is worth less to you than a call, so an opponent who folds more often makes it worse.',
         'Being raised is not modelled here, so treat the figure as optimistic.',
@@ -1210,7 +1209,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     suggestion: {
       action: 'fold',
       confidence: 'reasonable',
-      reason: 'Fold has the highest expected value against the stated range, by 189.7 units over calling.',
+      reason: 'Folding is ahead by 189.7 units over calling.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
@@ -1368,12 +1367,12 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       },
       confidence: 'low',
       reason:
-        'Call comes out ahead of raising to 100 (counted as always called) by only 4.3 units, under a quarter of a big blind — treat this as close to indifferent rather than as a recommendation. Raising to 100 shows a higher figure only because it assumes they fold 40% of the time, which nothing here measures. It beats calling only if they fold more than 4% of the time.',
+        'Calling is ahead of raising to 100 (if always called) by only 4.3 units, under a quarter of a big blind. Treat this as a near tie. Raising to 100 looks better only because it assumes they fold 40% of the time, which is a guess. It beats calling only if they fold more than 4% of the time.',
       whatWouldChangeIt: [
         'A wider opponent range would raise your equity and can flip a fold into a call.',
         'A narrower, stronger range does the opposite.',
         'The equity figure is sampled, ±0.47 points at 95% confidence. A close decision could sit either side of that.',
-        'The gap to raising to 100 (counted as always called) is only 4.3 units, well under a big blind — this is close to indifferent.',
+        'The gap to raising to 100 (if always called) is only 4.3 units, well under a big blind — this is close to indifferent.',
       ],
     },
     stackContext: {

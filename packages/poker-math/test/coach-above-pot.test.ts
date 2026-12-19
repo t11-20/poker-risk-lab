@@ -39,10 +39,10 @@ test('a bet reading stops at pot, though the all-in row reads higher on the tabl
   assert.deepEqual(report.suggestion.sizeRange, { min: 100, max: 100 });
   assert.equal(
     report.suggestion.reason,
-    'Bet has the highest expected value against the stated range, by 65.0 units over checking. ' +
+    'Betting is ahead by 65.0 units over checking. ' +
       'Betting 1000 shows a higher figure only because every figure here assumes the whole range calls ' +
-      'any size, so past a pot-sized bet each extra unit reads as profit. A real opponent folds more of ' +
-      'the hands you beat as the size grows, so the reading goes no higher than a pot-sized bet, or all ' +
+      'any size. Past a pot-sized bet, each extra unit then reads as profit, but real opponents fold more ' +
+      'of the hands you beat as the size grows. So the reading goes no higher than a pot-sized bet, or all ' +
       'in when that is at most twice the pot.',
   );
 });
@@ -54,10 +54,7 @@ test('a raise reading stops at the pot after the call', () => {
   assert.equal(ev(report, 250), '280.0');
   assert.equal(report.suggestion.action, 'raise');
   assert.deepEqual(report.suggestion.sizeRange, { min: 250, max: 250 });
-  assert.match(
-    report.suggestion.reason,
-    /^Raise has the highest expected value .* by 130\.0 units over calling\. /,
-  );
+  assert.match(report.suggestion.reason, /^Raising is ahead by 130\.0 units over calling\. /);
   assert.match(
     report.suggestion.reason,
     /Raising to 1000 shows a higher figure .* no higher than a pot-sized raise, or all in when/,

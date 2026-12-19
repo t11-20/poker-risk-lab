@@ -328,7 +328,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           action: 'fold',
           confidence: 'moderate',
           reason:
-            'Fold has the highest expected value of the lines that do not rely on an assumed fold rate, by 6.2 units over calling. Raising to 40 shows a higher figure only because it assumes they fold 35% of the time, which nothing here measures. It beats folding only if they fold more than 33.5% of the time.',
+            'Folding is ahead by 6.2 units over calling. Raising to 40 looks better only because it assumes they fold 35% of the time, which is a guess. It beats folding only if they fold more than 33.5% of the time.',
           whatWouldChangeIt: [
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',
@@ -558,12 +558,12 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           },
           confidence: 'moderate',
           reason:
-            "Call has the highest expected value of the lines that do not rely on an assumed fold rate, by 17.2 units over raising to 130 (counted against the hands that call it). Raising to 195 shows a higher figure only because it assumes the weakest 31% of the range folds to it, which nothing here measures. Called only by the strongest 69% of the range, it is worth 13.9 units, behind calling's 47.6.",
+            "Calling is ahead by 17.2 units over raising to 130 (against the hands that call it). Raising to 195 looks better only because it assumes the weakest 31% of the range folds to it, which is a guess. Called only by the strongest 69%, it is worth 13.9 units, behind calling's 47.6.",
           whatWouldChangeIt: [
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',
             '7 of your 15 outs are dirty — they improve you without making you safe, so counting all of them would overstate your chances.',
-            'The gap to raising to 130 (counted against the hands that call it) is only 17.2 units, well under a big blind — this is close to indifferent.',
+            'The gap to raising to 130 (against the hands that call it) is only 17.2 units, well under a big blind — this is close to indifferent.',
           ],
         },
         stackContext: {
@@ -763,7 +763,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           },
           confidence: 'reasonable',
           reason:
-            "Call has the highest expected value of the lines that do not rely on an assumed fold rate, by 37.1 units over folding. Raising to 260 shows a higher figure only because it assumes the weakest 25% of the range folds to it, which nothing here measures. Called only by the strongest 75% of the range, it loses 25.5 units, behind calling's 37.1.",
+            "Calling is ahead by 37.1 units over folding. Raising to 260 looks better only because it assumes the weakest 25% of the range folds to it, which is a guess. Called only by the strongest 75%, it loses 25.5 units, behind calling's 37.1.",
           whatWouldChangeIt: [
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',
@@ -933,7 +933,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           },
           confidence: 'reasonable',
           reason:
-            'Raise has the highest expected value against the stated range, by 345.6 units over calling. Called only by the strongest 66% of the range, raising to 745 is still worth 514.1 units more than calling.',
+            'Raising is ahead by 345.6 units over calling. Called only by the strongest 66% of the range, raising to 745 is still worth 514.1 units more than calling.',
           whatWouldChangeIt: [
             'This assumes a raise to 745 is called by the strongest 66% of the stated range as the board stands and the rest fold. If the whole range called, it would be worth 1235.6 units instead of 1052.1.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
@@ -1172,7 +1172,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           action: 'fold',
           confidence: 'moderate',
           reason:
-            'Fold has the highest expected value of the lines that do not rely on an assumed fold rate, by 6.1 units over calling. Raising to 40 shows a higher figure only because it assumes they fold 35% of the time, which nothing here measures. It beats folding only if they fold more than 33.3% of the time.',
+            'Folding is ahead by 6.1 units over calling. Raising to 40 looks better only because it assumes they fold 35% of the time, which is a guess. It beats folding only if they fold more than 33.3% of the time.',
           whatWouldChangeIt: [
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',

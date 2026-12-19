@@ -1310,17 +1310,17 @@ function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: Coa
   const line = row.action === 'bet' ? `Betting ${row.to}` : `Raising to ${row.to}`;
   if (whenCalled >= reading.ev) {
     return (
-      ` ${line} shows a higher figure only if the weaker hands fold as assumed. Called by the whole ` +
-      `range it is behind ${reading.action}ing.`
+      ` ${line} looks better only if the weaker hands fold as assumed. Called by every hand, it is ` +
+      `behind ${reading.action}ing.`
     );
   }
   const narrowed = row.continuingShare !== undefined && row.continuingShare < 1;
   const shown =
-    ` ${line} shows a higher figure only because it assumes ` +
+    ` ${line} looks better only because it assumes ` +
     (narrowed
-      ? `the weakest ${shareOf(1 - (row.continuingShare ?? 1))} of the range folds to it, `
-      : `they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time, `) +
-    'which nothing here measures.';
+      ? `the weakest ${shareOf(1 - (row.continuingShare ?? 1))} of the range folds to it`
+      : `they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time`) +
+    ', which is a guess.';
   if (narrowed) {
     const [worth, bar] = [whenCalled.toFixed(1), reading.ev.toFixed(1)];
     const value =
@@ -1329,7 +1329,7 @@ function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: Coa
       reading.ev === 0
         ? `, where ${lineName(reading)} loses nothing`
         : `, ${worth === bar ? 'a fraction of a unit ' : ''}behind ${lineName(reading)}'s ${bar}`;
-    return `${shown} Called only by the strongest ${shareOf(row.continuingShare)} of the range, ${value}${behind}.`;
+    return `${shown} Called only by the strongest ${shareOf(row.continuingShare)}, ${value}${behind}.`;
   }
   const needed = foldRateReaching(reading.ev, whenFolded, whenCalled);
   return `${shown} It beats ${reading.action}ing only if they fold more than ${percent(needed)} of the time.`;
@@ -1389,22 +1389,22 @@ function abovePotNote(
 ): string {
   if (abovePot(best, input, 1)) {
     const kind = best.action === 'bet' ? 'bet' : 'raise';
-    const kept = ` ${capitalised(lineName(best))} is more than the pot. It is kept because a pot-sized ${kind} would leave under a third of the pot behind, but its figure `;
+    const kept = ` ${capitalised(lineName(best))} is more than the pot. It is kept because a pot-sized ${kind} would leave under a third of the pot behind. Its figure `;
     return best.continuingShare === undefined
-      ? `${kept}assumes the whole range calls any size, and a real opponent folds more of the hands you beat as the size grows.`
+      ? `${kept}assumes the whole range calls any size, but real opponents fold more of the hands you beat as the size grows.`
       : `${kept}rests on how often a ${kind} that large is assumed to be called.`;
   }
   const shown = ranked.find((row) => setAside.get(row) === 'above-pot');
   if (shown === undefined || shown.ev <= best.ev) return '';
   const kind = shown.action === 'bet' ? 'bet' : 'raise';
-  const limit = `the reading goes no higher than a pot-sized ${kind}, or all in when that is at most twice the pot.`;
+  const limit = `So the reading goes no higher than a pot-sized ${kind}, or all in when that is at most twice the pot.`;
   if (shown.continuingShare !== undefined) {
-    return ` ${capitalised(lineName(shown))} shows a higher figure, but it rests on how often a ${kind} that large is assumed to be called, so ${limit}`;
+    return ` ${capitalised(lineName(shown))} shows a higher figure, but it rests on how often a ${kind} that large is assumed to be called. ${limit}`;
   }
   return (
     ` ${capitalised(lineName(shown))} shows a higher figure only because every figure here assumes the ` +
-    `whole range calls any size, so past a pot-sized ${kind} each extra unit reads as profit. A real ` +
-    `opponent folds more of the hands you beat as the size grows, so ${limit}`
+    `whole range calls any size. Past a pot-sized ${kind}, each extra unit then reads as profit, but real ` +
+    `opponents fold more of the hands you beat as the size grows. ${limit}`
   );
 }
 
@@ -1444,8 +1444,8 @@ function rivalOf(
 /** Named, because the table shows a set-aside row at its fold-rate figure, not the one measured to. */
 function nameOfRival(rival: Rival | undefined): string {
   if (rival === undefined) return 'the next-best action';
-  const counted = rival.byCallers ? 'against the hands that call it' : 'as always called';
-  return `${lineName(rival.row)}${rival.alwaysCalled ? ` (counted ${counted})` : ''}`;
+  const counted = rival.byCallers ? 'against the hands that call it' : 'if always called';
+  return `${lineName(rival.row)}${rival.alwaysCalled ? ` (${counted})` : ''}`;
 }
 
 /** Empty unless the highest row of another action sits above the rival on the table only by the fold rate. */
@@ -1456,7 +1456,7 @@ function readsCloserNote(
 ) {
   const shown = ranked.find((c) => c.action !== best.action);
   if (shown === undefined || rival === undefined || shown === rival.row || shown.ev <= rival.value) return '';
-  const closer = ` ${capitalised(lineName(shown))} reads closer on the table only because it assumes`;
+  const closer = ` ${capitalised(lineName(shown))} looks closer in the table only because it assumes`;
   // Priced against the hands that continue, the fold rate is who does not call, not a separate guess.
   if (shown.continuingShare !== undefined && shown.continuingShare < 1) {
     return `${closer} the weakest ${shareOf(1 - shown.continuingShare)} of the range folds to it.`;
@@ -1503,9 +1503,8 @@ function cappedAheadOf(
 ): string | null {
   if (margin >= 0 || rival === undefined || setAside.get(rival.row) !== 'above-pot') return null;
   return (
-    `${capitalised(best.action)} is the reading only because ${lineName(rival.row)} is more than the pot. ` +
-    `${capitalised(nameOfRival(rival))} comes out ahead by ${(-margin).toFixed(1)} units — treat this as ` +
-    'close rather than as a recommendation.'
+    `${ACTION_GERUND[best.action]} is the reading only because ${lineName(rival.row)} is more than the pot. ` +
+    `${capitalised(nameOfRival(rival))} is ahead by ${(-margin).toFixed(1)} units, so treat this as close.`
   );
 }
 
@@ -1564,6 +1563,15 @@ function overtakerOf(
 }
 
 /** A row as the reading names it: "calling", "raising to 88". */
+/** Opens the reason, as the table's own rows read: "Calling is ahead by…". */
+const ACTION_GERUND: Readonly<Record<CoachAction, string>> = {
+  fold: 'Folding',
+  check: 'Checking',
+  call: 'Calling',
+  bet: 'Betting',
+  raise: 'Raising',
+};
+
 function lineName(row: ActionCandidate): string {
   if (row.action === 'bet') return `betting ${chips(row.to ?? row.cost)}`;
   if (row.action === 'raise') return `raising to ${chips(row.to ?? row.cost)}`;
@@ -1777,19 +1785,19 @@ function buildSuggestion(
     whatWouldChangeIt.push('A different assumption about the opponent range would change the numbers.');
   }
 
-  // Capitalised to open the sentence, and in units to match every figure beside it on the panel.
-  const actionWord = `${best.action.charAt(0).toUpperCase()}${best.action.slice(1)}`;
+  // In units, to match every figure beside it on the panel. The fold-rate note, when there is one,
+  // says why a row the table shows higher is not the reading.
+  const actionWord = ACTION_GERUND[best.action];
   const setAside = best.action === top.action ? '' : foldRateNote(top, best, input, split);
-  const against =
-    setAside === '' ? 'against the stated range' : 'of the lines that do not rely on an assumed fold rate';
+  const ahead = `${actionWord} is ahead by ${margin.toFixed(1)} units over ${rivalName}.`;
   const byMargin =
     openBehind !== null
-      ? `${actionWord} has the highest expected value ${against}, by ${margin.toFixed(1)} units over ${rivalName}, but the price leaves out what ${yetToMatch(openBehind)} would put in — treat this as close rather than as a recommendation.`
+      ? `${ahead} The price leaves out what ${yetToMatch(openBehind)} would put in, so treat this as close.`
       : confidence === 'low' && smallMargin
-        ? `${actionWord} comes out ahead of ${rivalName} by ${onlyUnits(margin)}, under a quarter of a big blind — treat this as close to indifferent rather than as a recommendation.`
+        ? `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}, under a quarter of a big blind. Treat this as a near tie.`
         : confidence === 'low' && overtaker !== undefined
-          ? `${actionWord} has the highest expected value ${against}, by ${margin.toFixed(1)} units over ${rivalName}, but the equity is sampled to ±${intervalPoints.toFixed(2)} points, and at the ${overtaker.end} end ${nameOfRival(overtaker)} comes out ahead by ${overtaker.ahead.toFixed(1)} units — treat this as close rather than as a recommendation.`
-          : `${actionWord} has the highest expected value ${against}, by ${margin.toFixed(1)} units over ${rivalName}.`;
+          ? `${ahead} Your share is sampled to ±${intervalPoints.toFixed(2)} points, and at the ${overtaker.end} end ${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units, so treat this as close.`
+          : ahead;
   const bar = { name: barRow === undefined ? 'folding' : lineName(barRow), ev: measuredBest };
   const reason =
     (cappedAhead ?? byMargin) +
