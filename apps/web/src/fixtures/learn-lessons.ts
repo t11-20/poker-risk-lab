@@ -451,8 +451,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
   {
     id: 'pot-odds',
     title: 'Pot odds: the price the pot is offering',
-    summary:
-      'A bet turns the pot into a price, and break-even equity is that same price rewritten as the share of the time you need to end up with the pot.',
+    summary: 'A bet sets a price: how often you must win the pot for a call to break even.',
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
     readingOrder: 8,
@@ -461,27 +460,27 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'Every bet you face is a price. Someone has put units in the middle and told you what it costs to keep playing. Before you think about your cards at all, you can work out exactly what that price asks of you, because it is arithmetic on chips you can see. This is the one part of a poker decision with no guesswork in it, which is why it is the right place to start.',
+        text: 'Every bet you face sets a price, called the pot odds. You can work it out from the chips you can see, with no guesswork. That makes it the place to begin.',
       },
       {
         kind: 'heading',
-        text: 'Two ways to write the same price',
+        text: 'Two ways to write the price',
       },
       {
         kind: 'prose',
-        text: "The price can be written as a ratio or as a share. The ratio answers 'how much can I win compared with what I have to put in'. The share answers 'how often do I need to end up with this pot for calling to be no worse than folding'. They are one fact in two costumes. The ratio is easier to say out loud; the share is easier to compare against an equity estimate, which is what you actually want to do with it.",
+        text: 'You can write the price two ways. The ratio compares the pot with what you must call. The share, called break-even equity, is how often you must win for a call to break even.',
       },
       {
         kind: 'formula',
         expression: 'pot odds as a ratio = (units in the pot, including their bet) : (units you must call)',
         explanation:
-          "Read it as 'the pot is laying me X to one'. Notice that your cards appear nowhere in it. This is a statement about chips, not about your hand.",
+          "Say it as 'the pot is laying me X to one'. Your cards are not in it: it is about chips only.",
       },
       {
         kind: 'formula',
         expression: 'break-even equity = call / (pot including their bet + call)',
         explanation:
-          'If you call, you either take the whole middle - their bet, everything from earlier streets, and your own call coming back to you - or you lose the call. Calling breaks even when equity x (pot + call) = call, and solving for equity gives this fraction. It is the smallest share of the time you can end up with the pot without losing units by calling instead of folding.',
+          'Divide what you must call by the pot after your call. Your own call counts, because you get it back when you win. The answer is how often you must win the pot for calling to do no worse than folding.',
       },
       {
         kind: 'liveCalculation',
@@ -492,7 +491,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           toCall: 60,
         },
         caption:
-          'A pot-sized bet on the river: there were 60 in the middle, your opponent made it 60 more, so the pot stands at 120 and calling costs 60.',
+          'A pot-sized bet on the river. There was 60 in the middle and your opponent bet 60. The pot is now 120, and calling costs 60.',
       },
       {
         kind: 'liveCalculation',
@@ -503,7 +502,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           toCall: 30,
         },
         caption:
-          'A half-pot bet in the same spot: 60 in the middle, they bet 30, so the pot stands at 90 and calling costs 30.',
+          'A half-pot bet in the same spot: 60 in the middle, and they bet 30. The pot is 90, and calling costs 30.',
       },
       {
         kind: 'liveCalculation',
@@ -514,17 +513,17 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           toCall: 120,
         },
         caption:
-          'An overbet: 60 in the middle, they bet 120, so the pot stands at 180 and calling costs 120.',
+          'An overbet, a bet bigger than the pot: 60 in the middle, and they bet 120. The pot is 180, and calling costs 120.',
       },
       {
         kind: 'prose',
-        text: 'Look at what changed across those three calculators, and what did not. Your cards did not change. The board did not change. Only the size of the bet relative to the pot changed, and with it the share of the time you need to end up with the pot. That relationship is the entire mechanism by which bet sizing works: a size is a demand, and the bettor gets to choose how large a demand to make.',
+        text: 'Across those three, only the size of the bet changed, not your cards or the board. A bigger bet, compared with the pot, asks you to win more often. The bettor picks the size.',
       },
       {
         kind: 'callout',
         tone: 'insight',
-        title: 'The price is only half of the comparison',
-        text: 'Pot odds tell you what the pot demands. They cannot tell you whether you can supply it. The other half is equity, the share of the time you end up with the pot, and that depends entirely on what you assume your opponent can hold. Change the assumed range and the equity changes with it, so every comparison you make carries that assumption inside it whether you say so or not.',
+        title: 'The price is half the comparison',
+        text: "Your equity is the other half: how often your hand wins if all the cards are dealt. It depends on your opponent's range, all the hands they could hold here. Change the range and the equity changes too.",
       },
       {
         kind: 'heading',
@@ -534,17 +533,17 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'list',
         ordered: true,
         items: [
-          'Work out the price from the chips. What share does the pot demand? This part is exact.',
-          'Estimate your equity against a range you can actually defend, rather than against the single hand you fear or the single hand you hope for.',
-          'Compare the two. If your estimated equity is above what the price demands, then under those assumptions calling gains units compared with folding.',
-          "Say the assumption out loud. 'If they bet this way with every flush draw and every top pair' is a claim you can be wrong about, and the arithmetic inherits your error without complaint.",
+          'Work out the price from the chips. This part is exact.',
+          'Estimate your equity against a range you can defend, not the one hand you fear or hope for.',
+          'Compare the two. If your equity is above the price, calling gains chips over folding, as long as your assumptions hold.',
+          "Say your assumption out loud, such as 'they bet like this with every flush draw and every pair'. If it is wrong, so is the answer.",
         ],
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: "'I have a draw, so I have to call'",
-        text: "A draw is not a licence. The price can be higher than the draw can pay, and no amount of wanting the card changes the fraction. The opposite error is just as common and less discussed: folding a hand whose equity comfortably clears a cheap price because the hand 'feels weak'. The arithmetic has no opinion about how your hand feels.",
+        text: "A draw does not oblige you to call. The price can be more than the draw is worth, however much you want the card. The opposite error is common too: folding a hand that clears a cheap price because it 'feels weak'.",
       },
       {
         kind: 'heading',
@@ -552,31 +551,30 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Break-even equity compares calling with folding, for the units on the table right now, assuming the hand stops after this call. Real hands have more streets and more options than that, so treat the comparison as a floor to reason from rather than a verdict.',
+        text: 'Break-even equity compares calling with folding, for the chips in the pot now. It assumes the hand ends after this call. Real hands have more streets and more choices, so treat it as a starting point, not a verdict.',
       },
       {
         kind: 'list',
         items: [
-          'Implied odds: units you may win on later streets if you get there. These make a call better than the immediate price suggests, but only to the extent those units are genuinely likely to arrive - against an opponent who shuts down when the scary card lands, they may not.',
-          'Reverse implied odds: hands that improve into second best. Making your draw and still losing is the most expensive way to be right about your outs.',
-          'Raising: the comparison above was call against fold. Sometimes a raise beats both, and pot odds will never tell you so, because a raise changes the price instead of paying it.',
-          'Extra players: each additional caller changes both the price and what you have to beat, usually in opposite directions.',
-          'Position: the same equity is easier to convert into units when you act last, which is a real effect that no pot-odds fraction contains.',
+          'Implied odds: extra chips you expect to win later if you hit. They make a call better than the price suggests, but only if those chips are likely to come.',
+          'Reverse implied odds: chips you expect to lose later with a second-best hand. Hitting your draw and still losing is the costliest way to be right.',
+          'Raising: sometimes a raise beats both calling and folding. Pot odds cannot show it, because a raise changes the price instead of paying it.',
+          'More players: each extra caller changes both the price and what you must beat, usually in opposite directions.',
+          'Position: the same equity is easier to turn into chips when you act last.',
         ],
       },
       {
         kind: 'callout',
         tone: 'warning',
-        title: 'Numbers borrow their confidence from their assumptions',
-        text: 'A break-even figure is exact arithmetic on units you can count. An equity figure is an estimate against a range you guessed at. Reporting the second with the precision of the first is the most common way an honest calculation turns into a misleading one. Whenever this app shows you an equity number, it shows you the range it used beside it, for exactly this reason.',
+        title: 'Exact price, estimated equity',
+        text: 'A break-even figure is exact: you can count the chips. An equity figure is an estimate against a range you guessed. Never state the second as precisely as the first.',
       },
     ],
     keyTakeaways: [
-      'A bet turns the pot into a price, and that price can be read either as a ratio or as the share of the time you need to end up with the pot.',
-      'Break-even equity is the call divided by the pot after your call, because your own call is part of what you take down when you win.',
-      'Larger bets relative to the pot demand a larger share, and smaller bets demand less, which is why sizing is a lever rather than a habit.',
-      'The price is exact; your equity is an estimate that depends on the range you assume, so state the assumption whenever you state the conclusion.',
-      'Pot odds compare calling with folding only. Implied odds, reverse implied odds, raising, extra players and position all sit outside the fraction.',
+      'Break-even equity is your call divided by the pot after your call.',
+      'A bigger bet, compared with the pot, asks you to win more often.',
+      'The price is exact; your equity is an estimate from the range you assume.',
+      'Pot odds compare calling with folding, as if no betting came later.',
     ],
     quizId: 'quiz-pot-odds',
     glossaryTerms: ['pot-odds', 'break-even-equity', 'equity', 'implied-odds', 'reverse-implied-odds'],
@@ -585,7 +583,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     id: 'expected-value',
     title: 'Expected value: what a decision is worth',
     summary:
-      'EV is the average result of a decision repeated for ever, computed per decision rather than per hand, which is why a hand that is losing can still be a call worth making.',
+      'EV is the average result of a decision made many times. A call can be worth making even when your hand is behind.',
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
     readingOrder: 9,
@@ -594,7 +592,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'Expected value is the average result of a decision, if you could make that same decision under the same conditions over and over again. It is not a prediction about this hand. It is a way of ranking the options in front of you by what they gain on average, so that you can choose between them for a reason instead of by feel.',
+        text: 'Expected value, or EV, is the average result of a decision if you made it many times over. It is not a prediction about this hand. It ranks your choices by what each one gains on average.',
       },
       {
         kind: 'heading',
@@ -604,27 +602,27 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'formula',
         expression: 'EV = sum over outcomes of (how often that outcome happens x units won or lost in it)',
         explanation:
-          'That is the whole definition, and it is not specific to poker. Every outcome, weighted by its frequency. The difficulty in poker is never the sum; it is knowing the frequencies.',
+          'Weight each outcome by how often it happens, then add them up. The sum is easy; knowing how often each outcome happens is the hard part.',
       },
       {
         kind: 'formula',
         expression: 'EV of calling = equity x (pot + call) - call',
         explanation:
-          'Equivalently, equity x pot - (1 - equity) x call: you win the middle plus your own call when you get there, and you lose the call when you do not. Set this to zero and you recover break-even equity from the previous lesson, which is a good sign - the two ideas are the same arithmetic asked in different directions.',
+          'The same as equity x pot - (1 - equity) x call. In words: when you win, you gain the pot; when you lose, you lose your call. Set it to zero and you get break-even equity from the previous lesson.',
       },
       {
         kind: 'heading',
-        text: 'Zero has to mean something',
+        text: 'Folding is zero',
       },
       {
         kind: 'prose',
-        text: 'Every EV is a comparison, so it needs a baseline, and folding is the natural zero. The units already in the middle are not yours: you neither win nor lose them by folding. Units you put in on earlier streets are in the same position. They belong to the pot now, and no decision you make can bring them back to you except by winning the pot outright.',
+        text: 'Every EV is measured against folding, which counts as zero. The chips already in the pot are not yours, so folding neither wins nor loses them. That includes chips you put in on earlier streets.',
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: "'I have already put a third of my stack in, so I am committed'",
-        text: 'This reverses the logic. Past investment cannot obligate a future call, because the past units are gone either way. What past investment does do is change the price: a bigger pot lowers the share you need, which sometimes makes continuing correct for a reason that has nothing to do with commitment. Same conclusion occasionally, completely different reasoning - and the reasoning is the part that transfers to the next hand.',
+        text: 'Chips you already put in are gone whether you call or fold, so they cannot be a reason to call. They do make the pot bigger, and a bigger pot lowers your break-even equity. So calling is sometimes right, but because of the price, not because you are committed.',
       },
       {
         kind: 'liveCalculation',
@@ -635,7 +633,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           equity: 0.4,
         },
         caption:
-          'The pot stands at 120 including their bet, calling costs 40, and we are assuming that against the range we have put them on we end up with the pot 40 times in 100. The equity here is an assumption, stated so you can argue with it.',
+          'The pot is 120, including their bet, and calling costs 40. Assume that against their range you win 40 times in 100. That equity is an assumption, stated so you can argue with it.',
       },
       {
         kind: 'liveCalculation',
@@ -646,25 +644,25 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           equity: 0.2,
         },
         caption:
-          'A smaller pot, a bigger bet relative to it, and a hand that gets there only 20 times in 100. The sign of the answer is the point of this one.',
+          'A smaller pot, a bigger bet relative to it, and a hand that wins only 20 times in 100. Watch whether the answer is above or below zero.',
       },
       {
         kind: 'heading',
-        text: 'Why a hand that is behind can be a call worth making',
+        text: 'Behind, but worth calling',
       },
       {
         kind: 'prose',
-        text: "Being behind and having a profitable call are not in conflict, because they answer different questions. 'Behind' describes who would win if the hand stopped this instant. The call describes whether a price is worth paying. If the pot is asking for roughly a quarter and your hand delivers roughly a third, then calling gains units even though the hand loses far more often than it wins. You will lose most of those pots and still be glad you called all of them.",
+        text: "'Behind' says who would win if the hand stopped now. A good call says the price is worth paying. Say the pot odds ask you to win about a quarter of the time, and you win about a third.",
       },
       {
         kind: 'prose',
-        text: "This is the single most useful thing EV does for you: it separates 'am I winning right now' from 'is this a good decision'. Most of the frustration people feel at a poker table comes from having only the first question available.",
+        text: "Then calling gains chips, even though you lose most of those pots. That is the most useful thing EV does: it separates 'am I winning now?' from 'is this a good decision?'",
       },
       {
         kind: 'callout',
         tone: 'insight',
         title: 'EV is per decision, not per hand',
-        text: 'A hand is a chain of decisions, and they are scored separately. You can play the flop well and the river badly, or reach an excellent spot and hand the units straight back. Reviewing a hand means grading each decision against the information you had at the time, in the order you had it. Grading the hand by how it finished mixes together decisions you made and cards you did not choose.',
+        text: 'A hand is a chain of decisions, and each one is graded on its own. You can play the flop well and the river badly. Grade each decision on what you knew at the time, not on how the hand finished.',
       },
       {
         kind: 'heading',
@@ -673,11 +671,10 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'It is not a promise. A call that gains units on average can lose ten times in a row without anything being wrong with the calculation.',
-          'It is not exact. The pot and the bet are exact; the equity is an estimate against an assumed range, and the EV inherits every bit of that uncertainty.',
-          'It is not a ranking of your options unless you compute all of them. Comparing call with fold tells you nothing whatsoever about raise.',
-          'It is not a measure of how well you played, once the result arrives. Results are the noisiest evidence available to you, which is the subject of the variance lesson.',
-          'It is not a moral judgement. A decision with lower EV that you understand is often worth more to you than a higher-EV one you copied.',
+          'Not a promise. A call that gains chips on average can lose ten times in a row.',
+          'Not exact. The pot and the bet are exact; the equity is an estimate against an assumed range, and the EV carries that doubt.',
+          'Not a full ranking unless you work out every option. Comparing call with fold says nothing about raising.',
+          'Not a score for how you played, once the result is in. Results are noisy evidence, which is the subject of the variance lesson.',
         ],
       },
       {
@@ -688,11 +685,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
     ],
     keyTakeaways: [
-      'EV is the average result of a decision over many repetitions, weighting every outcome by how often it happens.',
-      'Folding is the zero point, because units already in the pot are not yours and cannot be lost by folding.',
-      'Setting the EV of a call to zero gives back break-even equity, so pot odds and EV are one idea approached from two directions.',
-      'A hand that is behind can still be a call that gains units, because the question is whether your equity clears the price, not whether you are ahead.',
-      'EV grades decisions, not results, and it is only as reliable as the range assumption used to estimate equity.',
+      'EV is the average result of a decision, weighting each outcome by how often it happens.',
+      'Folding is zero: the chips already in the pot are not yours to lose.',
+      'Set the EV of a call to zero and you get break-even equity.',
+      'A hand that is behind can still be a call that gains chips.',
+      'EV grades decisions, not results, and is only as good as your range assumption.',
     ],
     quizId: 'quiz-expected-value',
     glossaryTerms: ['expected-value', 'break-even-equity', 'equity', 'pot-odds', 'variance'],
@@ -700,8 +697,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
   {
     id: 'fold-equity',
     title: 'Fold equity: a bet that can win twice',
-    summary:
-      'Betting can profit two different ways - they fold now, or you improve later - and a semi-bluff is the hand that collects from both at once.',
+    summary: 'A bet can win two ways: they fold now, or you win when they call. A semi-bluff collects both.',
     topic: 'fold-equity-and-bluffing',
     difficulty: 'core',
     readingOrder: 11,
@@ -710,36 +706,40 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'When you call, there is exactly one way to win: hold the better hand at the end. When you bet, there are two. Your opponent can fold, and you take the pot with no showdown at all; or they can call, and you can still get there. Fold equity is the name for the first of those paths, and adding it to the second is what makes betting a genuinely different action rather than a louder call.',
+        text: 'When you call, you win only by holding the best hand at the end. When you bet, you have two ways to win: your opponent folds, or they call and you still win. Fold equity is what a bet gains because opponents may fold.',
       },
       {
         kind: 'formula',
         expression: 'EV of betting = f x pot + (1 - f) x [e x (pot + bet) - (1 - e) x bet]',
         explanation:
-          'Here f is how often they fold and e is your equity when they do not. The first term is the pot you collect when they give up. The second is the showdown you have bought, weighted by how often you have to play it. The formula assumes the hand ends after this bet, which keeps it readable at the cost of ignoring later streets.',
+          'Here f is how often they fold, and e is your equity when they call. The first part is the pot you take when they fold. The second is the showdown you play when they call, and the formula ignores later streets.',
       },
       {
         kind: 'heading',
-        text: 'Two consequences worth more than the formula',
+        text: 'What follows from it',
       },
       {
         kind: 'list',
         items: [
-          'A hand with no chance of improving can still be a profitable bet, if it folds them out often enough. That is a pure bluff, and its break-even point is a fold frequency rather than an equity.',
-          'A hand with a draw collects from both terms at once. That is a semi-bluff, and it is why the very same hand at the very same price can be a poor call and a good bet.',
+          'A hand with no chance to improve can still be a good bet if they fold often enough. That is a pure bluff: a bet with a weak hand, made so opponents fold.',
+          'A hand with a draw collects both ways. That is a semi-bluff: a bet with a hand that is behind but can improve.',
         ],
       },
       {
         kind: 'callout',
         tone: 'insight',
         title: 'The same hand, two different questions',
-        text: "Calling asks 'is my equity above the price?'. Betting asks 'do the folds I win plus the showdowns I win add up to more than the units I am risking?'. A flush draw facing a large bet can fail the first test and pass the second, because betting collects pots that calling can never collect. Noticing that the two questions are different is most of the skill here.",
+        text: 'Calling asks: is my equity above the price? Betting asks: do the folds plus the showdowns I win add up to more than I risk? A flush draw facing a big bet can fail the first test and pass the second.',
       },
       {
         kind: 'formula',
         expression: 'break-even fold frequency for a pure bluff = bet / (pot + bet)',
         explanation:
-          'The same shape as break-even equity, with your bet in the place of their call. This quantity is usually called alpha. Bet larger and you need folds more often; bet smaller and you need them less often, though a fold still wins the same pot and smaller bets tend to get fewer of them. Its complement, the pot divided by pot plus bet, is how often the player facing the bet has to continue for your bluffs not to be free - the minimum defence frequency, which is a property of a whole strategy and not an instruction about any one hand.',
+          'This is how often a pure bluff must work to break even. Players call it alpha. Bet larger and you need folds more often; bet smaller and you need them less often, though a fold still wins the same pot and smaller bets tend to get fewer of them.',
+      },
+      {
+        kind: 'prose',
+        text: 'One minus alpha, the pot divided by pot plus bet, is the minimum defence frequency. It is how often the player facing your bet must continue so your bluffs are not free. It describes a whole strategy, not what to do with one hand.',
       },
       {
         kind: 'liveCalculation',
@@ -751,7 +751,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           equityWhenCalled: 0.3,
         },
         caption:
-          'A semi-bluff: the pot is 100, you bet 50, we assume they fold half the time, and we assume that when they call you end up with the pot 30 times in 100.',
+          'A semi-bluff: the pot is 100 and you bet 50. Assume they fold 50 times in 100, and that when they call you win 30 times in 100.',
       },
       {
         kind: 'liveCalculation',
@@ -763,57 +763,54 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           equityWhenCalled: 0.3,
         },
         caption:
-          'The identical bet with the identical cards, against a player who folds far less often. Nothing about your hand changed between these two calculators; only a claim about a person did.',
+          'The identical bet with the identical cards, against a player who folds far less often. Between these two calculators, only a claim about a person changed.',
       },
       {
         kind: 'heading',
-        text: 'The honest part: you are guessing about a human being',
+        text: 'The fold rate is a guess',
       },
       {
         kind: 'prose',
-        text: 'Look at what goes into that formula. The pot is a fact. Your bet size is your choice. Your equity when called is an estimate against an assumed range, which is uncertain but at least it is arithmetic. The fold frequency is something else entirely: a claim about how a particular person will react to a particular bet. You cannot look it up, and you will not measure it in an evening.',
+        text: 'The pot is a fact, and your bet size is your choice. Your equity when called is an estimate, but it is arithmetic about cards. How often they fold is a guess about how one person reacts, and you cannot look it up.',
       },
       {
         kind: 'prose',
-        text: 'The habit that follows is to compute the decision twice, once with a pessimistic fold estimate and once with an optimistic one, and see whether the conclusion survives both. If it does, you have a bet. If it flips, you have learned something more useful than an answer: your play is a read rather than a calculation, and it is worth saying so out loud, to yourself, in those words.',
+        text: 'So work the decision out twice: once with a low fold guess and once with a high one. If both say bet, you have a bet. If they disagree, your play rests on a read, a guess about this player, so say so.',
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: "'Bluffing is about nerve'",
-        text: 'The chips have no way of knowing whether you were brave. A bet either has enough fold equity plus enough real equity to justify itself against the range that continues, or it does not. Choosing bluffs by mood produces the two classic errors in a matched pair: bluffing at the player who never folds, and never bluffing at the player who folds to everything.',
+        text: 'Chips cannot tell whether you were brave. Bluffing by mood leads to two errors: bluffing the player who never folds, and never bluffing the one who folds to everything.',
       },
       {
         kind: 'heading',
-        text: 'Ask which hands fold, not how often',
+        text: 'Ask which hands fold',
       },
       {
         kind: 'prose',
-        text: 'A fold percentage is a summary of something far more concrete: which of their holdings can pass, and which cannot. Working upwards from their holdings to a frequency is much more reliable than picking a percentage out of the air, and it keeps you honest about the board. A bet that only folds hands you were already beating has bought you very little. A bet that folds hands with real equity against you has bought you a great deal, even when it gets called some of the time.',
+        text: 'A fold rate sums up which of their hands can fold and which cannot, so start from their hands. A bet that folds only hands you already beat gains little. One that folds hands with real equity against you gains a lot, even when it is sometimes called.',
       },
       {
         kind: 'list',
         items: [
-          'Board texture: the same size gets far more folds on a board that misses their range than on one that hits it, because folding is easy when nothing connects.',
-          'Position: a bet from the seat that acts last is harder to continue against, since they must act first again on the next street with no new information.',
-          'Number of opponents: every one of them has to fold, so fold equity shrinks quickly in a multiway pot even when each individual is fold-prone.',
-          "Blockers: holding a card that would have made their strongest continuing hand removes some of those combinations, which nudges the same bet's fold frequency upwards.",
-          'Your own story: sizes and lines that are consistent with a strong hand fold more often, but only against opponents who are actually watching. Against those who are not, story is decoration.',
+          'Board texture, how the shared cards connect: the same bet gets more folds on a board that misses their range.',
+          'Position: a bet from the seat that acts last is harder to call, because they must act first again next street.',
+          'More opponents: every one of them must fold, so fold equity shrinks fast when several players are in.',
+          'Blockers: holding a card their strongest hands need makes those hands less likely, so they fold a little more.',
         ],
       },
       {
         kind: 'callout',
         tone: 'warning',
         title: 'Fold equity is not a licence either',
-        text: 'The formula is happy to tell you that a bet is profitable given the fold frequency you fed it, and it has no way of knowing you were optimistic. If you find that every bet you consider is profitable, the estimate is doing the work rather than the situation, and the assumption is the thing to examine.',
+        text: 'The formula trusts whatever fold rate you give it. If every bet you consider looks profitable, your fold guess is doing the work, so check it.',
       },
     ],
     keyTakeaways: [
-      'A bet can profit two ways: folds now, and equity later. Calling only ever collects the second.',
-      'A pure bluff breaks even at a fold frequency of bet divided by pot plus bet, so larger bluffs must work more often.',
-      'A semi-bluff collects from both terms at once, which is why the same hand and price can favour betting while disfavouring calling.',
-      'The fold frequency is a claim about a person, not a measurable constant, so test whether your conclusion survives both an optimistic and a pessimistic estimate.',
-      'Board texture, position, the number of opponents and your blockers all move the real fold frequency, so reason from which hands can fold rather than from a percentage.',
+      'A bet wins through folds now and showdowns later; a call wins only at showdown.',
+      'A pure bluff breaks even at a fold rate of bet divided by pot plus bet.',
+      'The fold rate is a guess about a person, so test a low and a high guess.',
     ],
     quizId: 'quiz-fold-equity',
     glossaryTerms: ['fold-equity', 'semi-bluff', 'bluff', 'alpha', 'minimum-defence-frequency'],
@@ -822,7 +819,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     id: 'stack-to-pot-ratio',
     title: 'Stack-to-pot ratio: why depth changes the hand',
     summary:
-      'The same cards on the same board play completely differently depending on how much is behind relative to the pot, and preflop sizing is what chooses that ratio.',
+      'The same cards play differently depending on how much is behind compared with the pot. Your bets before the flop choose that.',
     topic: 'bet-sizing-and-spr',
     difficulty: 'core',
     readingOrder: 13,
@@ -831,13 +828,13 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'Two players, the same two cards, the same flop, and the hand plays out in two entirely different ways. Most of the time the reason is not psychological. It is the ratio between the units left behind and the units already in the middle, because that ratio decides how many decisions are still to come and how large they can be.',
+        text: 'Two players, the same cards and the same flop, and the hand can still play out two ways. The reason is usually the stack-to-pot ratio, or SPR: the smaller stack divided by the pot. It decides how many decisions are left, and how big they can be.',
       },
       {
         kind: 'formula',
         expression: 'SPR = effective stack / pot',
         explanation:
-          'Measured at the start of a street, usually the flop. The effective stack is the smaller of the two stacks in play, because neither player can win or lose more than the shorter one holds. In a multiway pot there is one SPR per opponent, and the shortest of them usually drives what happens.',
+          'Measure it at the start of a street, usually the flop. The effective stack is the smaller of the two stacks: the most that can change hands. With several opponents there is one ratio for each, and the shortest stack usually drives what happens.',
       },
       {
         kind: 'liveCalculation',
@@ -847,7 +844,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           pot: 20,
         },
         caption:
-          'A raised and re-raised pot left 20 in the middle with only 20 behind. Count how many bets fit in what remains.',
+          'A raised and re-raised pot left 20 in the middle and only 20 behind. Count how many bets fit in what is left.',
       },
       {
         kind: 'liveCalculation',
@@ -861,15 +858,19 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'heading',
-        text: 'Low ratio: commitment is nearly decided already',
+        text: 'Low ratio: one decision left',
       },
       {
         kind: 'prose',
-        text: 'When only about a pot-sized bet remains, the hand has collapsed into a single question: are you continuing or not? There is no room for your opponent to apply pressure over three streets, no room for them to represent much, and no room for a draw to be paid off if it arrives. Top pair is enough hand for that single decision far more often than it would be with deep stacks, not because it beats more hands than usual, but because there is not enough left behind for it to matter that it beats fewer.',
+        text: 'When only about one pot-sized bet is left, the hand comes down to one question: do you continue or not? Your opponent has no room to keep betting over three streets. A draw has no room to get paid when it hits.',
       },
       {
         kind: 'prose',
-        text: 'Draws suffer at a low ratio for the mirror-image reason. A draw pays a price now for a payoff later, and the payoff is capped by what is behind. When almost nothing is behind, the implied odds that justify chasing have nowhere to come from, and the draw is left relying on the immediate price alone.',
+        text: 'So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. It beats no more hands than usual. With so little left behind, losing to a better hand costs you only about one more bet.',
+      },
+      {
+        kind: 'prose',
+        text: 'Draws suffer at a low ratio for the mirror reason. A draw pays now for a payoff later, and the payoff is capped by what is behind. With almost nothing behind, implied odds have nowhere to come from, so the draw has only its pot odds now.',
       },
       {
         kind: 'heading',
@@ -877,49 +878,47 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'When many pot-sized bets remain, that same top pair has to survive three streets of betting from a range that includes plenty of hands beating it, and the units behind are exactly what makes that expensive. The chips behind are simultaneously the payoff a draw is chasing and the pressure a made hand must withstand. Hands whose value comes from occasionally making something enormous gain as the ratio rises. So does position, because more streets means more decisions made with information.',
+        text: 'At a ratio of 13, three pot-sized bets still fit, one for each street, and top pair must survive them all. Hands that sometimes make something huge gain as the ratio rises. So does position, which raises your equity realisation: how much of your winning chance you actually collect.',
       },
       {
         kind: 'callout',
         tone: 'insight',
         title: 'The same hand, two different jobs',
-        text: "At a low ratio, top pair is a hand you are happy to commit with. At a high ratio, it is a hand you would like to win a medium pot with and avoid a huge one. Neither statement is about the cards. Both are about how much is behind, which is why naming a hand's strength without naming the stack depth is answering half the question.",
+        text: 'At a low ratio, top pair is a hand you are happy to put all your chips in with. At a high ratio, you would like to win a medium pot with it and avoid a huge one. Both statements are about how much is behind, not about the cards.',
       },
       {
         kind: 'heading',
-        text: 'You choose the ratio before the flop',
+        text: 'You choose the ratio preflop',
       },
       {
         kind: 'prose',
-        text: 'SPR is not handed to you. It is the result of how large the preflop pot became relative to the stacks, and that is decided by raise sizes and by how many players came along. Raising more before the flop lowers the ratio and makes postflop decisions simpler and more mechanical. Keeping the pot small raises the ratio and leaves more decisions to be made, which is an advantage if you would rather be the one making them.',
+        text: 'The ratio comes from how big the pot got preflop, compared with the stacks. Bigger raises and more callers make the pot bigger and the ratio lower, which keeps later decisions simple. A small pot keeps the ratio high and leaves more decisions to make.',
       },
       {
         kind: 'prose',
-        text: 'Neither choice is universally better, and anyone who tells you otherwise has skipped over the assumptions. Under the assumption that you would rather commit with a strong pair than navigate three streets, a lower ratio serves you. Under the assumption that you can out-decide your opponent on later streets, a higher one does. The point is that you get to pick which game you play, and you pick it before the flop.',
+        text: 'Neither is always better. If you would rather put your chips in with a strong pair than play three streets, a low ratio suits you. If you expect to out-play your opponent later in the hand, a high one does.',
       },
       {
         kind: 'list',
         items: [
-          'The effective stack is the smaller stack, so against a short stack you are in a low-ratio pot no matter how deep you are.',
+          'The effective stack is the smaller stack, so against a short stack the ratio is low however deep you are.',
           'A low ratio rewards hands that make a strong pair and punishes hands that need a lot behind to get paid.',
-          'A high ratio rewards implied odds, position, and the willingness to fold a made hand when the story stops making sense.',
-          'Every extra preflop caller shrinks the ratio, because the pot grows while the stacks do not.',
-          'Antes and forced bets do the same thing more slowly, which is why the same chip count is deep in one blind level and short in another.',
+          'A high ratio rewards implied odds, position, and being willing to fold a strong-looking hand when the story stops making sense.',
+          'Every extra caller before the flop lowers the ratio, because the pot grows while the stacks do not.',
+          'Antes and bigger blinds grow the pot before the flop too, so the same chip count gives a lower ratio when the blinds are higher.',
         ],
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: "'Top pair is a strong hand'",
-        text: 'It is a strong hand at some depths and a marginal one at others, and it is the same two cards in both cases. If you catch yourself ranking hands without reference to what is behind, you are ranking them for a game that does not exist.',
+        text: 'It is strong at some depths and only fair at others, with the same two cards. Ranking hands without asking what is behind ranks them for a game that does not exist.',
       },
     ],
     keyTakeaways: [
-      'SPR is the effective stack divided by the pot, and the effective stack is always the smaller of the two.',
-      'At a low ratio the hand becomes one commitment decision, which makes strong pairs comfortable and draws poorly paid.',
-      'At a high ratio one pair must survive several streets of pressure, which favours implied odds, position and the ability to fold.',
-      'Preflop raise sizing and the number of callers choose the ratio, so you are selecting which postflop game to play before you see the flop.',
-      "A hand's strength cannot be stated without stating the stack depth it is being judged at.",
+      'SPR is the effective stack divided by the pot, and the effective stack is the smaller one.',
+      'At a low ratio strong pairs are comfortable and draws are poorly paid. At a high ratio one pair is fragile.',
+      'Preflop raise sizes and the number of callers choose the ratio before you see the flop.',
     ],
     quizId: 'quiz-stack-to-pot-ratio',
     glossaryTerms: [
@@ -937,7 +936,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     id: 'sample-size-and-risk-of-ruin',
     title: 'Sample size and risk of ruin',
     summary:
-      'How many hands it takes before results mean anything, and how bankroll, edge and variance combine to decide whether a bad stretch ends the experiment.',
+      'How many hands it takes before results mean anything, and how big a bankroll you need to survive the wait.',
     topic: 'variance-and-bankroll',
     difficulty: 'advanced',
     readingOrder: 16,
@@ -946,18 +945,18 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'Two questions look separate and turn out to be one. How many hands before my results mean anything? And how large a buffer do I need so that a bad stretch does not end the experiment before the answer arrives? Both are settled by comparing the size of an edge with the size of the noise around it, and both answers are less comfortable than people expect.',
+        text: 'How many hands before your results mean anything? How big a bankroll, the total chips kept for playing, do you need so a bad stretch does not end things first? Both answers come from comparing your edge with the noise around it.',
       },
       {
         kind: 'heading',
-        text: "Why the honest answer is 'more hands than you think'",
+        text: 'More hands than you think',
       },
       {
         kind: 'formula',
         expression:
           'width of the uncertainty around a win rate is proportional to standard deviation / square root of (hands / 100)',
         explanation:
-          'The square root is the entire story. To halve your uncertainty you need four times the hands; to divide it by ten you need a hundred times as many. Your edge, meanwhile, does not grow at all, so the ratio of signal to noise improves painfully slowly.',
+          'The square root is the whole story. To halve your uncertainty you need four times the hands; to divide it by ten you need a hundred times as many. Your win rate, the average you win per 100 hands, stays the same, so the signal improves painfully slowly against the noise.',
       },
       {
         kind: 'liveCalculation',
@@ -968,7 +967,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           hands: 20000,
         },
         caption:
-          "A modest assumed edge against a typical assumed standard deviation, over a sample many players would call meaningful. Read the bounds as 'what an ordinary result could look like'.",
+          'A win rate of 3 big blinds per 100 hands and a standard deviation of 90, over 20,000 hands. Many players would call that a meaningful sample. Read the bounds as what an ordinary result could look like.',
       },
       {
         kind: 'liveCalculation',
@@ -979,13 +978,13 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           hands: 500000,
         },
         caption:
-          'The same assumptions over a sample most players never reach. It is worth looking at these bounds before trusting any win-rate claim, including your own.',
+          'The same win rate of 3 and standard deviation of 90, over 500,000 hands: a sample most players never reach. Check bounds like these before trusting any win-rate claim, including your own.',
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: "'I have twenty thousand hands, so I know my win rate'",
-        text: "You know an interval, and at that length the interval is usually wide enough to hold both a decent winner and a loser. Quoting the midpoint as a fact throws away the part of the measurement that was doing the honest work. The correct sentence is longer and much less quotable: 'my results are consistent with anything between these two numbers'.",
+        text: "You know an interval, and at that length the interval is usually wide enough to hold both a decent winner and a loser. Quoting the midpoint as fact throws away the honest part. The true sentence is longer: 'my results fit anything between these two numbers'.",
       },
       {
         kind: 'heading',
@@ -993,14 +992,14 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Now the second question. Suppose you play a game with a genuinely positive edge, staking a fixed amount, and you keep going until either the bankroll is gone or it grows without bound. There is a standard model for how often the first ending happens, and its shape teaches more than its output does.',
+        text: 'Now the second question. Say your edge is real, you never change stakes, and you play until the bankroll is gone or grows without limit. A standard model says how often it is gone first: that is the risk of ruin, the chance of losing your whole bankroll.',
       },
       {
         kind: 'formula',
         expression:
           'risk of ruin is approximately e^(-2 x win rate x bankroll / standard deviation^2), with the bankroll in big blinds and both rates per 100 hands',
         explanation:
-          'Three features matter more than the formula: risk falls exponentially as the bankroll grows, it falls exponentially as the edge grows, and it rises with the standard deviation, which enters the exponent squared. That squaring is why the standard deviation has more leverage than the other two, though the risk itself does not scale as its square — it cannot, being a probability. Double the standard deviation in the calculator below and watch what the risk actually does.',
+          'Risk falls exponentially as the bankroll grows, and it falls exponentially as the edge grows. It rises with the standard deviation, which enters the exponent squared. So the standard deviation has the most leverage, though the risk does not grow as its square: it is a probability.',
       },
       {
         kind: 'liveCalculation',
@@ -1011,7 +1010,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           standardDeviationBbPer100: 90,
         },
         caption:
-          "A real edge and a bankroll that sounds substantial when you say it out loud. The model's answer tends to surprise people the first time they see it.",
+          'A bankroll of 1000 big blinds, a win rate of 3 big blinds per 100 hands and a standard deviation of 90. The answer surprises most people the first time.',
       },
       {
         kind: 'liveCalculation',
@@ -1036,20 +1035,20 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'That last pair of calculators is the most useful thing on this page. Tripling your edge and tripling your buffer buy you the same reduction in risk, so a player who cannot easily do the first can always do the second. And because the standard deviation is squared, choosing a lower-variance game does more for your survival than either, which is an unglamorous conclusion that most people would rather not reach.',
+        text: 'That last pair is the most useful thing on this page. Tripling your edge and tripling your bankroll cut the risk by the same amount, and the second is open to everyone. Because the standard deviation is squared, halving your swings does more than doubling your bankroll or your edge.',
       },
       {
         kind: 'heading',
-        text: 'What the model assumes, and why that matters more than its answer',
+        text: 'What the model assumes',
       },
       {
         kind: 'list',
         items: [
-          'A fixed win rate. Yours is not fixed: it moves with the games you sit in, your concentration, and what you have recently learned.',
-          'Independent results with a normal shape. Poker results have fatter tails than a normal curve, because the biggest pots are much bigger than average, and fat tails make this model optimistic.',
-          'No change of stakes, ever. Moving up when ahead and down when behind changes the problem completely, and mechanically doing so is one of the few genuinely free improvements available.',
-          'A player who does not tilt. There is no term in the formula for the decisions you make after a bad hour, and those are usually the expensive ones.',
-          "Playing for ever. 'Ruin before unbounded growth' is mathematically convenient and nobody's actual objective, which is worth remembering before quoting the output as a plan.",
+          'A fixed win rate. Yours moves with the games you choose, your focus, and what you have learned.',
+          'Independent results with a normal, bell-shaped spread. Poker has fat tails, rare huge swings, because the biggest pots are far bigger than average. Fat tails make this model optimistic.',
+          'No change of stakes, ever. Moving down when behind and up when ahead changes the problem, and doing it by rule is a free improvement.',
+          'A player who never tilts. The formula has no term for the decisions you make after a bad hour, and those are usually the costly ones.',
+          "Playing for ever. Nobody's actual goal is 'ruin or endless growth', so do not quote the output as a plan.",
         ],
       },
       {
@@ -1064,15 +1063,17 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Sample size tells you how long you must wait before results become evidence. Risk of ruin tells you how large a buffer that wait requires. The uncomfortable part is that they point the same way: the noisier the game, the longer the wait and the bigger the buffer, both at once. The practical response is not to play faster. It is to make the edge larger and the swings smaller where you can, and to judge yourself on decisions in the meantime, because decisions are the only signal that arrives quickly enough to learn from.',
+        text: 'Sample size says how long to wait before results become evidence. Risk of ruin says how big a bankroll that wait needs. The more variance in the game, the longer the wait and the bigger the bankroll.',
+      },
+      {
+        kind: 'prose',
+        text: 'So raise your edge and cut your swings where you can. Meanwhile, judge yourself on decisions: they are the only signal that arrives quickly enough to learn from.',
       },
     ],
     keyTakeaways: [
-      'Uncertainty about a win rate shrinks with the square root of the number of hands, so cutting it in half takes four times as many hands.',
-      'Samples in the tens of thousands of hands usually leave an interval wide enough to contain both a winner and a loser, so the midpoint alone is not a result.',
-      'Risk of ruin falls exponentially with bankroll and with edge, and rises with the standard deviation, which enters the exponent squared and makes variance the dominant term.',
-      'Tripling the edge and tripling the bankroll reduce risk of ruin identically, so the buffer is the lever available to everyone.',
-      'The model assumes a fixed edge, normal results, unchanged stakes, no tilt and infinite play, and those assumptions do not all point the same way. Fat tails and tilt make the real risk higher than the number shown; moving down when the bankroll shrinks, and playing a finite stretch rather than for ever, both make it lower.',
+      'Uncertainty about a win rate shrinks with the square root of the hands, so halving it takes four times as many.',
+      'Risk of ruin falls exponentially with bankroll and with edge, and rises with the standard deviation, which enters the exponent squared and makes it dominant.',
+      'The model assumes a fixed edge, normal results, unchanged stakes, no tilt and infinite play, and those assumptions do not all point the same way. Fat tails and tilt make the real risk higher than the number shown. Moving down when the bankroll shrinks, and playing a finite stretch rather than for ever, both make it lower.',
     ],
     quizId: 'quiz-sample-size-and-risk-of-ruin',
     glossaryTerms: ['sample-size', 'risk-of-ruin', 'bankroll', 'standard-deviation', 'variance'],
@@ -1081,7 +1082,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     id: 'tournament-chips-and-icm',
     title: 'Tournaments: chips stop being units of value',
     summary:
-      'Once a payout schedule exists, chips convert to prize equity along a curve rather than a line, and that single fact reshapes stack depth, pressure and short-stack play.',
+      'Once prizes are paid by finishing place, chips can stop being worth a fixed amount each. That changes how you play short and deep stacks.',
     topic: 'tournaments',
     difficulty: 'advanced',
     readingOrder: 17,
@@ -1090,7 +1091,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'Everything up to here has treated a chip as a chip: winning one is worth exactly as much as losing one, so maximising chips and maximising value are the same task. A payout schedule breaks that assumption, and once it is broken several familiar conclusions have to be rebuilt.',
+        text: "Until now a chip has been a chip: winning one is worth as much as losing one. A tournament's prize ladder breaks that, and several earlier conclusions change.",
       },
       {
         kind: 'callout',
@@ -1100,33 +1101,34 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'heading',
-        text: 'Why chips stop being linear',
+        text: 'Why chips change value',
       },
       {
         kind: 'prose',
-        text: 'In a cash game your stack converts to value at a fixed rate. In a tournament your stack converts to an expected share of a fixed prize pool, and that conversion flattens as your stack grows. Doubling a very short stack helps enormously, because being nearly out is very bad. Doubling an already large stack helps much less, because you cannot finish better than first and the prize for first does not grow when you do. The mapping from chips to expected prize is a curve that bends downwards, and every consequence below comes from that one shape.',
+        text: 'Outside a tournament, each chip is worth the same. In a tournament your stack turns into a share of a fixed prize pool, and each extra chip adds less as the stack grows. Doubling a tiny stack helps a lot; doubling a big one helps less, since first place pays the same however many chips you hold.',
       },
       {
         kind: 'formula',
         expression:
           'expected prize = sum over finishing places of (chance of finishing there x prize for that place)',
         explanation:
-          'The independent chip model, or ICM, estimates those chances from stack sizes alone: your chance of finishing first is your share of the chips in play, and the later places follow by applying the same rule to whoever is left. It is a crude bridge from chips to prizes, and a genuinely useful one.',
+          'The independent chip model, or ICM, estimates those chances from the stacks alone. Your chance of finishing first is your share of the chips in play, and later places follow by the same rule among the players left. It is a rough bridge from chips to prizes, and a useful one.',
       },
       {
         kind: 'list',
         items: [
-          'Read the payout ladder as the prizes still to be won, one for each player left. When the payout ladder pays second place more than last place, the chips you stand to win are worth less each than the chips you stand to lose, so an all-in that is an exact coin flip in chips is a loss in prize terms when your tournament life is on the line. Heads-up it is not: with two players the model is exactly linear in stack size, so a chip-neutral flip is prize-neutral too. A winner-take-all prize is the other linear case, and so is any ladder that pays every place below first the same.',
-          'Survival has value of its own, which it never has in a cash game. Folding is sometimes worth chips it would not be worth if chips were linear.',
-          'A large stack can pressure a medium one, because busting costs the medium stack far more than the large stack risks, and both players know it.',
-          'The break-even equity that the chip arithmetic gives you understates what you need when calling risks elimination. How much it understates depends on the payout schedule and on the other stacks, so it is not a fixed markup you can memorise — and heads-up, where the model is linear, it understates by nothing at all.',
+          'Read the payout ladder as the prizes still to be won, one for each player left. When the payout ladder pays second place more than last place, a coin flip for all your chips is a loss in prize terms. On such a ladder each chip you can win is worth less than each chip you can lose.',
+          'Heads-up it is different: with two players the model is exactly linear in stack size, so a chip-neutral flip is prize-neutral too. Linear means every chip is worth the same. A winner-take-all prize is the other linear case, and so is any ladder that pays every place below first the same.',
+          'Survival has value of its own, which it never has outside a tournament. So folding is sometimes right where the chip count alone says call.',
+          'A big stack can pressure a medium one, because busting costs the medium stack far more than the big stack risks.',
+          'The break-even equity from the chip arithmetic understates what you need when calling risks elimination. How much it understates depends on the payout schedule and on the other stacks, so it is not a fixed markup you can memorise. And heads-up, where the model is linear, it understates by nothing at all.',
         ],
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: "'ICM says fold'",
-        text: 'ICM is a model with strong assumptions, not an oracle. It ignores position, blind levels, the fact that some players are better than others, and the possibility that the next hand is played badly by everybody. It is at its most trustworthy in the shape of its answers - risking elimination costs more than the chips suggest - and least trustworthy in the exact size of them. Quote the shape, not the decimal.',
+        text: 'ICM is a model, not an oracle: it ignores position, the size of the blinds, skill and how the next hands are played. Trust the shape of its answer, that risking elimination costs more than the chips suggest, more than its exact size.',
       },
       {
         kind: 'liveCalculation',
@@ -1136,15 +1138,15 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           payouts: [70, 30],
         },
         caption:
-          'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the short stack is worth more than its chips, because busting the leader is how second place becomes first. Malmuth–Harville, computed here from the stacks and the ladder — not stored as a number.',
+          'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the short stack is worth more than its chips, because busting the leader is how second place becomes first.',
       },
       {
         kind: 'heading',
-        text: 'Measure your stack in big blinds',
+        text: 'Stacks in big blinds',
       },
       {
         kind: 'prose',
-        text: "In a cash game stack depth changes slowly. In a tournament the blinds climb, so the same number of chips is a deep stack at one level and a short one two levels later. The only stable unit is the big blind, and the useful question about a stack is never 'how many chips' but 'how many bets'. A hundred big blinds has room for a raise, a call, a bet and a real decision on every street. Ten big blinds has room for one commitment.",
+        text: 'The blinds climb, so the same chips make a deep stack at one level and a short one two levels later. So measure a stack in big blinds: how many bets it holds. A hundred big blinds has room for real decisions on every street to the river; ten has room for one decision.',
       },
       {
         kind: 'liveCalculation',
@@ -1154,7 +1156,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           pot: 6,
         },
         caption:
-          'Measured in big blinds: a 100 big blind stack raised to 2 and both blinds called, leaving 98 behind with 6 in the middle. Several streets of decisions are still ahead.',
+          'In big blinds: a 100 big blind stack raised to 2 and both blinds called, leaving 98 behind with 6 in the middle. Several streets of decisions are still ahead.',
       },
       {
         kind: 'liveCalculation',
@@ -1164,54 +1166,51 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           pot: 6,
         },
         caption:
-          'The identical preflop action from a 12 big blind stack: 10 behind, 6 in the middle. Barely more than one pot-sized bet remains, so the flop is effectively the last decision.',
+          'The same preflop action from a 12 big blind stack: 10 behind, 6 in the middle. Barely more than one pot-sized bet is left, so the flop is close to the last decision.',
       },
       {
         kind: 'prose',
-        text: 'That is the same arithmetic as the stack-to-pot ratio lesson, and it is doing the same work. What tournaments add is that the ratio drifts downwards on its own as the blinds rise, whether or not you play a hand.',
+        text: 'That is the same arithmetic as the stack-to-pot ratio lesson. What tournaments add is that the ratio drifts down by itself as the blinds and antes rise, even if you fold every hand.',
       },
       {
         kind: 'heading',
-        text: 'Why short stacks push or fold',
+        text: 'Short stacks: all-in or fold',
       },
       {
         kind: 'prose',
-        text: 'With very few big blinds, the intermediate actions stop existing in any useful sense. Raising a quarter of your stack and then folding to a re-raise throws away chips you cannot spare. Raising a quarter of your stack and then calling the rest is moving all in with extra steps and less fold equity. So the decision collapses to two options: all in, or fold. This is not a stylistic preference or a display of aggression; it is what happens to a decision tree when the stack is too small to hold branches.',
+        text: 'With very few big blinds, the in-between actions stop making sense. Raise a quarter of your stack and fold to a re-raise, and you throw away chips you cannot spare. Raise and then call the rest, and you have moved all-in with extra steps and less fold equity.',
       },
       {
         kind: 'prose',
-        text: 'It also makes short-stack play the most analysable part of tournaments. A two-option decision can be studied exhaustively in a way that a deep-stacked river spot never can, which is why this corner of the game has clearer answers than the rest of it. Clearer, but still conditional: every answer depends on assumptions about how often opponents call.',
+        text: 'So the choice shrinks to two: all-in or fold. That plan is called push/fold, and with only two branches it can be studied far more fully than deep-stack play. Its answers are clearer, but they still depend on how often you assume opponents call.',
       },
       {
         kind: 'list',
         items: [
-          'Blinds and antes mean that folding every hand has a growing cost, so waiting is not free and gets less free every level.',
-          'Moving in first carries fold equity; calling an all-in carries none. That is the main reason a short stack would rather be the one applying pressure, under any reasonable assumption about how often opponents fold.',
-          'Whether you cover your opponent or they cover you changes the calculation more than most players expect, because only the covered stack can actually be eliminated.',
-          'The chip price to call an all-in is exact arithmetic, and it is the floor rather than the requirement once elimination is on the table.',
+          'Moving all-in first carries fold equity; calling an all-in carries none. That is the main reason a short stack would rather be the one who bets.',
+          'Whether you have more chips than your opponent, and so cover them, matters more than most players expect. Only the covered stack can be knocked out.',
+          'The chip price to call an all-in is exact, and it is the floor, not the requirement, once elimination is at stake.',
         ],
       },
       {
         kind: 'heading',
-        text: 'The bubble, and the jumps up the ladder',
+        text: 'The bubble and the pay jumps',
       },
       {
         kind: 'prose',
-        text: 'The distortion is largest wherever the payout schedule jumps: just before the first paid place, and at every step near the end. At those moments the difference between finishing one place higher and one place lower is at its largest, so the cost of elimination peaks and the value of chips won is at its lowest by comparison. The result is a stretch of play where most players correctly become unwilling to risk elimination, which in turn creates exactly the pressure that anyone with chips to spare can apply. Both halves of that come from the same downward-bending curve.',
+        text: 'It matters most where the payouts jump: just before the first paid place, called the bubble, and at each step near the end. There, being knocked out costs the most compared with the chips you could win. So most players rightly avoid risking elimination, and anyone with chips to spare can pressure them.',
       },
       {
         kind: 'callout',
         tone: 'insight',
         title: 'Two games, one deck',
-        text: 'Tournament and cash decisions differ because the objective differs, not because the cards behave differently. Equity, pot odds and fold equity are computed identically in both. What changes is the units the answer is converted into before you compare it with the alternative - and that conversion is the whole of tournament strategy.',
+        text: 'Equity, pot odds and fold equity are computed the same way in and out of tournaments. What changes is that the answer becomes prize value before you compare options, and that is the heart of tournament strategy.',
       },
     ],
     keyTakeaways: [
-      'A payout schedule makes chips convert to expected prize along a curve that bends downwards, so chips won are worth less each than chips risked.',
-      'ICM estimates finishing chances from stack sizes alone, which makes it a useful first approximation and a poor oracle: trust its direction, not its decimals.',
-      'Stack depth in a tournament is only meaningful in big blinds, because the blinds rise and the ratio falls even when you fold every hand.',
-      'Short stacks collapse to all-in or fold because the stack is too small to support later decisions, not because aggression is a virtue.',
-      'Chip break-even equity is a floor: when calling risks elimination you need more, and how much more depends on the schedule and the other stacks.',
+      'A prize ladder turns chips into prize value along a curve that bends down, so chips won are usually worth less each than chips risked.',
+      'ICM estimates finishing chances from the stacks alone: trust its direction, not its decimals.',
+      'The chip break-even figure is a floor: when calling risks elimination, you need at least that, and usually more.',
     ],
     quizId: 'quiz-tournament-chips-and-icm',
     glossaryTerms: ['icm', 'push-fold', 'm-ratio', 'effective-stack', 'ante', 'river', 'stack'],

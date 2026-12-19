@@ -10,8 +10,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
   {
     id: 'pot-odds',
     title: 'Pot odds: the price the pot is offering',
-    summary:
-      'A bet turns the pot into a price, and break-even equity is that same price rewritten as the share of the time you need to end up with the pot.',
+    summary: 'A bet sets a price: how often you must win the pot for a call to break even.',
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
     readingOrder: 8,
@@ -24,7 +23,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'expected-value',
     title: 'Expected value: what a decision is worth',
     summary:
-      'EV is the average result of a decision repeated for ever, computed per decision rather than per hand, which is why a hand that is losing can still be a call worth making.',
+      'EV is the average result of a decision made many times. A call can be worth making even when your hand is behind.',
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
     readingOrder: 9,
@@ -36,8 +35,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
   {
     id: 'fold-equity',
     title: 'Fold equity: a bet that can win twice',
-    summary:
-      'Betting can profit two different ways - they fold now, or you improve later - and a semi-bluff is the hand that collects from both at once.',
+    summary: 'A bet can win two ways: they fold now, or you win when they call. A semi-bluff collects both.',
     topic: 'fold-equity-and-bluffing',
     difficulty: 'core',
     readingOrder: 11,
@@ -49,8 +47,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
   {
     id: 'bet-sizing',
     title: 'Bet sizing: what a size is trying to do',
-    summary:
-      'A size is a plan expressed in chips: it sets the price your opponent is offered, how often a bluff must work, and how big the pot will be on the next street.',
+    summary: "Your bet size sets their price, how often your bluff must work, and the next street's pot.",
     topic: 'bet-sizing-and-spr',
     difficulty: 'core',
     readingOrder: 12,
@@ -63,7 +60,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'stack-to-pot-ratio',
     title: 'Stack-to-pot ratio: why depth changes the hand',
     summary:
-      'The same cards on the same board play completely differently depending on how much is behind relative to the pot, and preflop sizing is what chooses that ratio.',
+      'The same cards play differently depending on how much is behind compared with the pot. Your bets before the flop choose that.',
     topic: 'bet-sizing-and-spr',
     difficulty: 'core',
     readingOrder: 13,
@@ -76,7 +73,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'ranges-and-combos',
     title: 'Ranges: what they can have, not what they have',
     summary:
-      'Replace guessing at one holding with counting all the holdings consistent with the action, and see how your own cards change those counts.',
+      'Stop guessing one hand. Count all the hands that fit the action, and see how your own cards change the count.',
     topic: 'ranges',
     difficulty: 'advanced',
     readingOrder: 15,
@@ -89,7 +86,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'variance',
     title: 'Variance: when a correct decision loses',
     summary:
-      'Why good decisions lose often, what a downswing actually is, and the only reliable way to tell a broken process from an unlucky one.',
+      'Good decisions often lose. Learn what a downswing is, and how to tell a bad process from bad luck.',
     topic: 'variance-and-bankroll',
     difficulty: 'core',
     readingOrder: 14,
@@ -102,7 +99,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'sample-size-and-risk-of-ruin',
     title: 'Sample size and risk of ruin',
     summary:
-      'How many hands it takes before results mean anything, and how bankroll, edge and variance combine to decide whether a bad stretch ends the experiment.',
+      'How many hands it takes before results mean anything, and how big a bankroll you need to survive the wait.',
     topic: 'variance-and-bankroll',
     difficulty: 'advanced',
     readingOrder: 16,
@@ -115,7 +112,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'tournament-chips-and-icm',
     title: 'Tournaments: chips stop being units of value',
     summary:
-      'Once a payout schedule exists, chips convert to prize equity along a curve rather than a line, and that single fact reshapes stack depth, pressure and short-stack play.',
+      'Once prizes are paid by finishing place, chips can stop being worth a fixed amount each. That changes how you play short and deep stacks.',
     topic: 'tournaments',
     difficulty: 'advanced',
     readingOrder: 17,

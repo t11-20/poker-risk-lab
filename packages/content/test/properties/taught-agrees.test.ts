@@ -2015,8 +2015,8 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
     [
       'the lesson restored to a loss with three or more players left whatever the ladder',
       rewriteOnce(
-        'Read the payout ladder as the prizes still to be won, one for each player left. When the payout ladder pays second place more than last place, the chips you stand to win are worth less each than the chips you stand to lose, so an',
-        'The chips you stand to win are worth less each than the chips you stand to lose. With three or more players left, an',
+        'When the payout ladder pays second place more than last place, a coin flip',
+        'With three or more players left, a coin flip',
       ),
       /tournament-chips-and-icm.*100,100,100 at 40,30,30 lose nothing/,
     ],
