@@ -462,6 +462,7 @@ test('bash -n accepts both scripts', () => {
 test('old bash and sh are refused by name', () => {
   // /bin/sh is dash on CI's Ubuntu and bash 3.2 on macOS, so both reach the refusal for real.
   const shells = ['/bin/sh'];
+  if (existsSync('/bin/dash')) shells.push('/bin/dash');
   const system = bashVersion('/bin/bash');
   if (system !== null && !bashAtLeast44(system)) shells.push('/bin/bash');
   for (const shell of shells) {
