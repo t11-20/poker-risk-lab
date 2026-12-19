@@ -377,7 +377,8 @@ bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" rollback
 The command refuses when there is no previous release, when that release has no `images.env`,
 and when the previous release is the one already running. A rollback that stops after it has
 moved `current` can be run again: the target is kept in `rollback-state` until the services
-are up. If the demo is public, run resume after `done:`.
+are up. After a rollback `previous-release` names the running release, so a second rollback
+refuses rather than moving `current` again. If the demo is public, run resume after `done:`.
 
 ## 12. When something fails
 
