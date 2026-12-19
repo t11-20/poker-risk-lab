@@ -193,7 +193,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'reading-the-board',
     title: 'Reading the board',
     summary:
-      'How to find your actual best five cards, what beats what, and the traps that make a strong-looking hand worth nothing.',
+      'Find your best five cards, know what beats what, and spot the boards that make a strong hand weak.',
     topic: 'hand-reading-and-outs',
     difficulty: 'intro',
     readingOrder: 3,
