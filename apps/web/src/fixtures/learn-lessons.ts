@@ -18,6 +18,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       'Follow one hand from the posted blinds to the showdown: what gets dealt, who acts when, and the four chances to bet.',
     topic: 'rules-and-flow',
     difficulty: 'intro',
+    readingOrder: 1,
     estimatedMinutes: 8,
     prerequisites: [],
     blocks: [
@@ -141,6 +142,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       'Counting the cards that improve you, and the difference between an out that wins the pot and one that merely improves your hand.',
     topic: 'hand-reading-and-outs',
     difficulty: 'core',
+    readingOrder: 6,
     estimatedMinutes: 12,
     prerequisites: ['reading-the-board'],
     blocks: [
@@ -296,6 +298,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       'The table-friendly shortcut from outs to a percentage: what it approximates, why it works, and where it drifts.',
     topic: 'probability-and-equity',
     difficulty: 'core',
+    readingOrder: 7,
     estimatedMinutes: 10,
     prerequisites: ['counting-outs'],
     blocks: [
@@ -438,6 +441,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       'A bet turns the pot into a price, and break-even equity is that same price rewritten as the share of the time you need to end up with the pot.',
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
+    readingOrder: 8,
     estimatedMinutes: 10,
     prerequisites: ['betting-actions', 'counting-outs'],
     blocks: [
@@ -570,6 +574,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       'EV is the average result of a decision repeated for ever, computed per decision rather than per hand, which is why a hand that is losing can still be a call worth making.',
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
+    readingOrder: 9,
     estimatedMinutes: 11,
     prerequisites: ['pot-odds'],
     blocks: [
@@ -685,6 +690,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       'Betting can profit two different ways - they fold now, or you improve later - and a semi-bluff is the hand that collects from both at once.',
     topic: 'fold-equity-and-bluffing',
     difficulty: 'core',
+    readingOrder: 11,
     estimatedMinutes: 11,
     prerequisites: ['pot-odds', 'expected-value'],
     blocks: [
@@ -805,6 +811,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       'The same cards on the same board play completely differently depending on how much is behind relative to the pot, and preflop sizing is what chooses that ratio.',
     topic: 'bet-sizing-and-spr',
     difficulty: 'core',
+    readingOrder: 13,
     estimatedMinutes: 10,
     prerequisites: ['bet-sizing'],
     blocks: [
@@ -919,6 +926,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       'How many hands it takes before results mean anything, and how bankroll, edge and variance combine to decide whether a bad stretch ends the experiment.',
     topic: 'variance-and-bankroll',
     difficulty: 'advanced',
+    readingOrder: 16,
     estimatedMinutes: 12,
     prerequisites: ['variance'],
     blocks: [
@@ -1062,6 +1070,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       'Once a payout schedule exists, chips convert to prize equity along a curve rather than a line, and that single fact reshapes stack depth, pressure and short-stack play.',
     topic: 'tournaments',
     difficulty: 'advanced',
+    readingOrder: 17,
     estimatedMinutes: 12,
     prerequisites: ['expected-value', 'stack-to-pot-ratio'],
     blocks: [

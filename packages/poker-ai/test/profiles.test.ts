@@ -13,8 +13,10 @@ import {
   PROFILES,
   ProfileError,
   profileCard,
+  profileReaderTexts,
   requireProfile,
   type StrategyProfile,
+  sharedProfileReaderTexts,
   validateProfiles,
 } from '../src/profiles.ts';
 import { makeTraits } from '../src/traits.ts';
@@ -122,4 +124,34 @@ test('volume-grinder really does lead on the quantity its styleNote names', () =
   const grinderTraits = expressTraits(grinder, 'realistic');
   const specialist = expressTraits(requireProfile('reading-pressure-specialist'), 'realistic');
   assert.ok(specialist.vpip > grinderTraits.vpip, 'the profile that out-3-bets it is the looser one');
+});
+
+const OLD_REAL_MONEY_SENTENCE = 'Uses large sizes when it wants you to make a decision for real money.';
+
+test('reader-facing profile copy refuses the money language the lessons refuse', () => {
+  const shared = sharedProfileReaderTexts();
+  let scanned = shared.length;
+  for (const profile of PROFILES) scanned += profileReaderTexts(profile).length;
+  assert.ok(PROFILES.length >= 12, `read ${PROFILES.length} profiles`);
+  assert.ok(scanned > PROFILES.length, `scanned ${scanned} strings`);
+  assert.equal(
+    PROFILES.some((profile) => profileReaderTexts(profile).some((text) => /real money/i.test(text))),
+    false,
+  );
+
+  const base = requireProfile('reading-pressure-specialist');
+  const bad: StrategyProfile = {
+    ...base,
+    styleNotes: [...base.styleNotes, OLD_REAL_MONEY_SENTENCE],
+  };
+  let thrown = null;
+  try {
+    validateProfiles([bad]);
+  } catch (error) {
+    thrown = error;
+  }
+  const message = thrown instanceof Error ? thrown.message : String(thrown);
+  console.log(`NEGATIVE CONTROL profile language: ${message}`);
+  assert.ok(thrown instanceof ProfileError);
+  assert.match(message, /real money/);
 });

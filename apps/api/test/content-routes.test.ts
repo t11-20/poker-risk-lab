@@ -230,10 +230,16 @@ describe('reading lessons, scenarios and the glossary', () => {
       const response = await get(app, '/api/v1/content/lessons');
       const lessons = recordsAt(response.body, 'lessons');
       assert.ok(lessons.length > 0);
+      assert.equal(lessons[0]?.['id'], 'hand-flow');
+      let previousOrder = 0;
       for (const lesson of lessons) {
         assert.equal(lesson['completed'], false, 'an anonymous reader has completed nothing');
         assert.equal(typeof lesson['title'], 'string');
         assert.equal(typeof lesson['estimatedMinutes'], 'number');
+        const order = lesson['readingOrder'];
+        assert.equal(typeof order, 'number', `${String(lesson['id'])} readingOrder`);
+        assert.ok(typeof order === 'number' && order > previousOrder);
+        if (typeof order === 'number') previousOrder = order;
       }
       const seen = new Set<string>();
       for (const lesson of lessons) {

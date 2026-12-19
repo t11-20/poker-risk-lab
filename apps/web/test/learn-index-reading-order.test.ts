@@ -33,6 +33,7 @@ const FROM_FILES: readonly LessonSummary[] = lessons().map((lesson) => ({
   topic: lesson.topic,
   difficulty: lesson.difficulty,
   estimatedMinutes: lesson.estimatedMinutes,
+  readingOrder: lesson.readingOrder,
   prerequisites: lesson.prerequisites,
   completed: false,
 }));

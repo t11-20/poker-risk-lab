@@ -4,6 +4,7 @@ export * from './api-paths.ts';
 export * from './api-types.ts';
 export * from './content-types.ts';
 export * from './errors.ts';
+export * from './learner-language.ts';
 export * from './legends.ts';
 export * from './narration.ts';
 export * from './quiz-tolerance.ts';

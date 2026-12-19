@@ -5,6 +5,7 @@
     "summary": "A bet turns the pot into a price, and break-even equity is that same price rewritten as the share of the time you need to end up with the pot.",
     "topic": "pot-odds-and-ev",
     "difficulty": "core",
+    "readingOrder": 8,
     "estimatedMinutes": 10,
     "prerequisites": ["betting-actions", "counting-outs"],
     "blocks": [
@@ -131,6 +132,7 @@
     "summary": "EV is the average result of a decision repeated for ever, computed per decision rather than per hand, which is why a hand that is losing can still be a call worth making.",
     "topic": "pot-odds-and-ev",
     "difficulty": "core",
+    "readingOrder": 9,
     "estimatedMinutes": 11,
     "prerequisites": ["pot-odds"],
     "blocks": [
@@ -241,6 +243,7 @@
     "summary": "Betting can profit two different ways - they fold now, or you improve later - and a semi-bluff is the hand that collects from both at once.",
     "topic": "fold-equity-and-bluffing",
     "difficulty": "core",
+    "readingOrder": 11,
     "estimatedMinutes": 11,
     "prerequisites": ["pot-odds", "expected-value"],
     "blocks": [
@@ -356,6 +359,7 @@
     "summary": "A size is a plan expressed in chips: it sets the price your opponent is offered, how often a bluff must work, and how big the pot will be on the next street.",
     "topic": "bet-sizing-and-spr",
     "difficulty": "core",
+    "readingOrder": 12,
     "estimatedMinutes": 11,
     "prerequisites": ["pot-odds", "fold-equity"],
     "blocks": [
@@ -471,6 +475,7 @@
     "summary": "The same cards on the same board play completely differently depending on how much is behind relative to the pot, and preflop sizing is what chooses that ratio.",
     "topic": "bet-sizing-and-spr",
     "difficulty": "core",
+    "readingOrder": 13,
     "estimatedMinutes": 10,
     "prerequisites": ["bet-sizing"],
     "blocks": [
@@ -581,6 +586,7 @@
     "summary": "Replace guessing at one holding with counting all the holdings consistent with the action, and see how your own cards change those counts.",
     "topic": "ranges",
     "difficulty": "advanced",
+    "readingOrder": 15,
     "estimatedMinutes": 12,
     "prerequisites": ["reading-the-board", "expected-value"],
     "blocks": [
@@ -704,6 +710,7 @@
     "summary": "Why good decisions lose often, what a downswing actually is, and the only reliable way to tell a broken process from an unlucky one.",
     "topic": "variance-and-bankroll",
     "difficulty": "core",
+    "readingOrder": 14,
     "estimatedMinutes": 12,
     "prerequisites": ["expected-value"],
     "blocks": [
@@ -815,6 +822,7 @@
     "summary": "How many hands it takes before results mean anything, and how bankroll, edge and variance combine to decide whether a bad stretch ends the experiment.",
     "topic": "variance-and-bankroll",
     "difficulty": "advanced",
+    "readingOrder": 16,
     "estimatedMinutes": 12,
     "prerequisites": ["variance"],
     "blocks": [
@@ -949,6 +957,7 @@
     "summary": "Once a payout schedule exists, chips convert to prize equity along a curve rather than a line, and that single fact reshapes stack depth, pressure and short-stack play.",
     "topic": "tournaments",
     "difficulty": "advanced",
+    "readingOrder": 17,
     "estimatedMinutes": 12,
     "prerequisites": ["expected-value", "stack-to-pot-ratio"],
     "blocks": [

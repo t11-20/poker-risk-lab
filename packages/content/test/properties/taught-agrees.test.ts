@@ -1498,7 +1498,7 @@ const MODEL_FLOORS: ModelTally = {
   ruinDirection: 10,
   exponentLinear: 3,
   sameExponent: 2,
-  finiteLower: 2,
+  finiteLower: 3,
   flipLoses: 3,
   flatBelowFirst: 1,
   markupVaries: 2,
@@ -2036,7 +2036,7 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
     [
       'a finite stretch said not to lower the risk',
       rewriteOnce('for ever, both make it lower', 'for ever, both do not make it lower'),
-      /read 1 finiteLower claims/,
+      /read 2 finiteLower claims/,
     ],
     [
       'bankroll and edge said not to enter alike',
@@ -2072,7 +2072,7 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
     [
       'a finite stretch said to raise the risk',
       rewriteOnce('for ever, both make it lower', 'for ever, both make it higher rather than lower'),
-      /read 1 finiteLower claims/,
+      /read 2 finiteLower claims/,
     ],
     [
       'bankroll and edge said to fail to enter alike',

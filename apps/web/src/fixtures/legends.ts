@@ -497,7 +497,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     styleNotes: [
       'Plays a wide range and re-raises frequently.',
       'Keeps betting on the turn and river after taking the lead on the flop.',
-      'Uses large sizes when it wants you to make a decision for real money.',
+      'Uses large bets to force a hard decision.',
     ],
     counterStrategy: [
       'Widen your continuing range. Folding to a wide aggressor is how you lose slowly.',

@@ -1,8 +1,9 @@
 /**
  * Turns a list of lessons into a curriculum, and a lesson's headings into an outline. Pure functions.
  *
- * A number is a position down reading order (prerequisites, then difficulty, then the given order),
- * derived every time so it cannot go stale. The cards, the numbers and "Next" all follow that one order.
+ * A number is `readingOrder` when every summary carries one. A list with none is a test fixture and
+ * sorts by difficulty, then the order given. Prerequisites are emitted first either way. The cards,
+ * the numbers and "Next" all follow that one order.
  * Reading order splits topics, so groups are runs of one difficulty and the topic is on each card.
  * `unlocked` is information only. Nothing may use it to disable a link.
  * `completed` on the wire cannot say "unknown", so `completionKnown` is required and `completed` and
@@ -90,8 +91,9 @@ export interface Curriculum {
 }
 
 /**
- * Prerequisites first, then difficulty, then the order given. Content validation rejects cycles, but a
- * fixture or API response could carry one, so `visiting` emits the lesson rather than overflow the stack.
+ * Prerequisites first, then `readingOrder`. A list that does not carry the number sorts by difficulty
+ * instead: the synthetic curricula in tests have no number, and the shipped list always does.
+ * A cycle in a fixture cannot overflow the stack, because `visiting` emits the lesson and stops.
  */
 function readingOrder(summaries: readonly LessonSummary[]): readonly LessonSummary[] {
   const byId = new Map(summaries.map((summary) => [summary.id, summary]));
@@ -111,7 +113,9 @@ function readingOrder(summaries: readonly LessonSummary[]): readonly LessonSumma
     out.push(summary);
   };
 
+  const numbered = summaries.every((summary) => typeof summary.readingOrder === 'number');
   const sorted = [...summaries].sort((a, b) => {
+    if (numbered) return (a.readingOrder ?? 0) - (b.readingOrder ?? 0);
     const left = asDifficulty(a.difficulty);
     const right = asDifficulty(b.difficulty);
     // An unknown difficulty sorts last. It is more likely new advanced material than a new intro.

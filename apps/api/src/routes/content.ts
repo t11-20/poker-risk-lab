@@ -695,6 +695,7 @@ function lessonSummary(lesson: Lesson, completed: ReadonlySet<string>): LessonSu
     topic: lesson.topic,
     difficulty: lesson.difficulty,
     estimatedMinutes: lesson.estimatedMinutes,
+    readingOrder: lesson.readingOrder,
     prerequisites: lesson.prerequisites,
     ...(lesson.quizId === undefined ? {} : { quizId: lesson.quizId }),
     completed: completed.has(lesson.id),

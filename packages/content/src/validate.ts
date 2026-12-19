@@ -624,6 +624,7 @@ function validateLesson(problems: Problems, path: string, raw: unknown): Lesson 
       summary: '',
       topic: 'rules-and-flow',
       difficulty: 'intro',
+      readingOrder: 0,
       estimatedMinutes: 1,
       prerequisites: [],
       blocks: [],
@@ -642,6 +643,7 @@ function validateLesson(problems: Problems, path: string, raw: unknown): Lesson 
     summary: requireString(problems, `${path}.summary`, raw['summary'], { min: 10, max: 400 }),
     topic: requireOneOf(problems, `${path}.topic`, raw['topic'], TOPICS),
     difficulty: requireOneOf(problems, `${path}.difficulty`, raw['difficulty'], DIFFICULTIES),
+    readingOrder: requireInteger(problems, `${path}.readingOrder`, raw['readingOrder'], { min: 1 }),
     estimatedMinutes: requireInteger(problems, `${path}.estimatedMinutes`, raw['estimatedMinutes'], {
       min: 1,
       max: 120,
@@ -1616,6 +1618,7 @@ export function validateContent(raw: RawContent): ContentBundle {
   checkGlossaryReferences(problems, glossary, scenarios, known);
 
   detectPrerequisiteCycles(problems, lessons);
+  checkReadingOrder(problems, lessons);
   problems.throwIfAny();
 
   return { version: raw.version, lessons, quizzes, scenarios, glossary };
@@ -1716,6 +1719,43 @@ function assertUniqueIds(problems: Problems, where: string, records: readonly { 
     if (record.id === '') continue;
     if (seen.has(record.id)) problems.add(where, `duplicate id "${record.id}"`);
     seen.add(record.id);
+  }
+}
+
+/**
+ * `readingOrder` is the curriculum. A gap, a duplicate, or a prerequisite numbered later would
+ * let a file-name sort decide what a novice reads next.
+ */
+function checkReadingOrder(problems: Problems, lessons: readonly Lesson[]): void {
+  const byOrder = new Map<number, string>();
+  for (const lesson of lessons) {
+    if (lesson.readingOrder < 1) continue;
+    const previous = byOrder.get(lesson.readingOrder);
+    if (previous !== undefined) {
+      problems.add(
+        `lesson "${lesson.id}".readingOrder`,
+        `duplicates ${lesson.readingOrder}, already used by "${previous}"`,
+      );
+    }
+    byOrder.set(lesson.readingOrder, lesson.id);
+  }
+  for (let position = 1; position <= lessons.length; position += 1) {
+    if (!byOrder.has(position)) {
+      problems.add('lessons.readingOrder', `no lesson is numbered ${position}`);
+    }
+  }
+  const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+  for (const lesson of lessons) {
+    for (const prerequisiteId of lesson.prerequisites) {
+      const prerequisite = byId.get(prerequisiteId);
+      if (prerequisite === undefined || prerequisite.readingOrder < 1 || lesson.readingOrder < 1) {
+        continue;
+      }
+      if (prerequisite.readingOrder >= lesson.readingOrder) {
+        const numbered = `${prerequisite.readingOrder}, which is not before ${lesson.readingOrder}`;
+        problems.add(`lesson "${lesson.id}".readingOrder`, `"${prerequisiteId}" is numbered ${numbered}`);
+      }
+    }
   }
 }
 

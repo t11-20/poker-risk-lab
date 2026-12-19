@@ -40,6 +40,11 @@ export interface LessonSummary {
   readonly topic: string;
   readonly difficulty: string;
   readonly estimatedMinutes: number;
+  /**
+   * Present on every summary the API and the offline fixture send. Absent only on a synthetic list
+   * a test builds, which then sorts by difficulty instead.
+   */
+  readonly readingOrder?: number;
   readonly prerequisites: readonly ContentId[];
   readonly quizId?: ContentId;
   readonly completed: boolean;

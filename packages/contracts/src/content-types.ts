@@ -146,6 +146,11 @@ export interface Lesson {
   readonly summary: string;
   readonly topic: Topic;
   readonly difficulty: Difficulty;
+  /**
+   * Position in the curriculum, starting at 1. File order is not this number: the lessons live in
+   * two files, and a sort by file name teaches pot odds before the rule it was written to follow.
+   */
+  readonly readingOrder: number;
   /** Rough reading time in minutes, for the learner's planning. */
   readonly estimatedMinutes: number;
   /** Lessons that should be read first. */

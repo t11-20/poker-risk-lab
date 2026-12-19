@@ -5,6 +5,7 @@
     "summary": "Follow one hand from the posted blinds to the showdown: what gets dealt, who acts when, and the four chances to bet.",
     "topic": "rules-and-flow",
     "difficulty": "intro",
+    "readingOrder": 1,
     "estimatedMinutes": 8,
     "prerequisites": [],
     "blocks": [
@@ -107,6 +108,7 @@
     "summary": "Check, call, bet, raise, fold and all-in — what each one costs, the minimum-raise rule, and why every raise should be stated as a total.",
     "topic": "rules-and-flow",
     "difficulty": "intro",
+    "readingOrder": 2,
     "estimatedMinutes": 9,
     "prerequisites": ["hand-flow"],
     "blocks": [
@@ -210,6 +212,7 @@
     "summary": "Why a short stack can never win more than it risked, how pot layers are built from each player's commitment, and the all-in that does not reopen the betting.",
     "topic": "rules-and-flow",
     "difficulty": "core",
+    "readingOrder": 10,
     "estimatedMinutes": 10,
     "prerequisites": ["hand-flow", "betting-actions"],
     "blocks": [
@@ -307,6 +310,7 @@
     "summary": "Position is a count of how many players act after you — and it changes what a hand is worth without changing what the cards are worth.",
     "topic": "positions-and-blinds",
     "difficulty": "intro",
+    "readingOrder": 3,
     "estimatedMinutes": 9,
     "prerequisites": ["hand-flow"],
     "blocks": [
@@ -397,6 +401,7 @@
     "summary": "What the blinds actually buy, why the big blind still has an action left, and the rule inversion that catches almost everybody heads-up.",
     "topic": "positions-and-blinds",
     "difficulty": "core",
+    "readingOrder": 4,
     "estimatedMinutes": 9,
     "prerequisites": ["hand-flow", "position-basics"],
     "blocks": [
@@ -514,6 +519,7 @@
     "summary": "How to find your actual best five cards, what beats what, and the traps that make a strong-looking hand worth nothing.",
     "topic": "hand-reading-and-outs",
     "difficulty": "intro",
+    "readingOrder": 5,
     "estimatedMinutes": 11,
     "prerequisites": ["hand-flow"],
     "blocks": [
@@ -638,6 +644,7 @@
     "summary": "Counting the cards that improve you, and the difference between an out that wins the pot and one that merely improves your hand.",
     "topic": "hand-reading-and-outs",
     "difficulty": "core",
+    "readingOrder": 6,
     "estimatedMinutes": 12,
     "prerequisites": ["reading-the-board"],
     "blocks": [
@@ -751,6 +758,7 @@
     "summary": "The table-friendly shortcut from outs to a percentage: what it approximates, why it works, and where it drifts.",
     "topic": "probability-and-equity",
     "difficulty": "core",
+    "readingOrder": 7,
     "estimatedMinutes": 10,
     "prerequisites": ["counting-outs"],
     "blocks": [
