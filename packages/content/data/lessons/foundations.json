@@ -247,7 +247,7 @@
   {
     "id": "all-ins-and-side-pots",
     "title": "All-ins and side pots",
-    "summary": "Why a short stack can never win more than it risked, how pot layers are built from each player's commitment, and the all-in that does not reopen the betting.",
+    "summary": "Why an all-in player can win only what they risked, how side pots are built, and when betting stays closed.",
     "topic": "rules-and-flow",
     "difficulty": "core",
     "readingOrder": 10,
@@ -256,7 +256,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Poker is played under table stakes: you play a hand with the units in front of you and cannot add to them mid-hand. That single rule has two consequences that are really the same consequence read from both ends. Nobody can bet you off a hand by wagering more than you can cover. And you cannot win more from an opponent than you yourself put at risk."
+        "text": "Poker is played under table stakes: you play only with the units in front of you, and cannot add more during a hand. So nobody can bet you out of a hand with more than you have. And you cannot win more from an opponent than you put at risk."
       },
       {
         "kind": "heading",
@@ -264,7 +264,7 @@
       },
       {
         "kind": "prose",
-        "text": "Imagine you are all-in for a small amount and two opponents keep betting each other. Those units are going into a contest you are no longer part of. They form a separate pot that only the players who matched it can win. You cannot lose it, and you cannot win it. If that feels unfair in the moment, notice that the alternative would be strictly worse: to be able to win those units you would have to have been able to lose them."
+        "text": "Say you are all-in for a small amount and two opponents keep betting. Those extra units go into a separate pot that only the players who matched them can win. You could not lose that pot, so you cannot win it either."
       },
       {
         "kind": "heading",
@@ -272,41 +272,45 @@
       },
       {
         "kind": "prose",
-        "text": "A live dealer does this with their hands, pushing chips into separate piles. The app does the same thing with arithmetic. Take every player's total commitment for the hand — including players who folded, whose units stay in the middle — and sort those amounts smallest first. Each distinct amount is a cap, and the units between one cap and the next form one layer of the pot."
+        "text": "Take every player's total for the hand, including players who folded, and sort the totals from smallest up. Each different total is a cap. The units between one cap and the next form one layer of the pot."
       },
       {
         "kind": "formula",
         "expression": "layer amount = sum over all contributors of ( min(their total commitment, this cap) - min(their total commitment, previous cap) )",
-        "explanation": "Read it as: everybody pays into a layer up to that layer's cap and no further. The lowest layer is the main pot; each layer above it is a side pot. Nothing is created or destroyed — the layers add back up to exactly what was committed."
+        "explanation": "Everybody pays into a layer up to its cap and no further. The lowest layer is the main pot, the part every remaining player can win; each layer above it is a side pot. The layers add up to exactly what went in."
       },
       {
         "kind": "formula",
         "expression": "eligible for a layer  <=>  still holding cards  AND  total commitment >= that layer's cap",
-        "explanation": "Both conditions are needed. Folded players fill the layers but can win nothing, which is the precise sense in which a fold is a donation to whoever remains eligible. And a player who is all-in for less than a cap is not eligible for that layer no matter how good their hand is."
+        "explanation": "Both conditions are needed. Folded players add units to layers but can win none of them. A player all-in for less than a cap cannot win that layer, however good their hand."
       },
       {
         "kind": "heading",
-        "text": "A worked structure"
+        "text": "A worked example"
       },
       {
         "kind": "prose",
-        "text": "Three players get all-in on the same hand. Call them Short, Middle and Deep, with Short having the fewest units and Deep the most. The first cap is Short's commitment: all three reached it, so all three can win that layer — the main pot. The second cap is Middle's commitment: only Middle and Deep reached it, so only they can win the layer between the first cap and the second, and Short has contributed nothing to it. Finally, whatever Deep committed above Middle's cap was matched by nobody still holding cards, so it comes straight back to Deep. A dealer calls that returning the uncalled bet."
+        "text": "Three players are all-in: Short has the fewest units, Middle more, Deep the most. The first cap is Short's total; all three reached it, so all three can win that layer, the main pot. The second cap is Middle's total; only Middle and Deep reached it, so only they can win that side pot."
       },
       {
         "kind": "prose",
-        "text": "Notice what the structure did not need: the pot totals. The layers are determined entirely by who committed how much, and each layer's eligibility list follows from the caps. Once you can see the caps, you can read any multi-way all-in — including tables where four or five players are in for different amounts, which is just the same rule applied more times."
+        "text": "Whatever Deep put in above Middle's total was matched by nobody still in the hand, so it goes straight back to Deep. That is returning the uncalled bet: the part of a bet nobody matched."
+      },
+      {
+        "kind": "prose",
+        "text": "You did not need the pot totals, only who put in how much. The same rule works when four or five players are all-in for different amounts."
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "The best hand does not win \"the pot\" — it wins each pot it is eligible for",
-        "text": "If Short holds the best hand, Short takes the main pot and nothing else; the side pot goes to whichever of Middle and Deep has the better hand. One showdown, two winners. That is not a quirk: each player won exactly the units they had at risk."
+        "text": "If Short has the best hand, Short takes the main pot and nothing else. The side pot goes to the better hand of Middle and Deep. One showdown can have two winners: each pot goes to the best hand among the players who can win it."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"I was all-in and I had the best hand, so I should get everything\"",
-        "text": "A familiar frustration: you commit your last units, two bigger stacks call, you show the winner, and units still go elsewhere. Nothing went wrong. You were never able to win units you could not have lost — the same rule that protects a short stack from being bet off a hand also caps what it can collect."
+        "text": "You put in your last units, two bigger stacks keep betting, you show the best hand, and some units still go elsewhere. Nothing went wrong. The rule that stops a short stack being bet out of a hand also caps what it can win."
       },
       {
         "kind": "heading",
@@ -314,21 +318,33 @@
       },
       {
         "kind": "prose",
-        "text": "One rule surprises almost everyone the first time. If a player goes all-in for more than the current bet but for less than a legal minimum raise, that is a legal raise but an incomplete one. Players who had already acted at the old bet level may call the extra or fold — but they may not raise. Players who have not yet acted are unaffected and may still raise. If someone does make a complete raise, the action reopens for everyone again."
+        "text": "Suppose a player goes all-in for more than the current bet, but less than a full minimum raise. That is an incomplete raise. Players who already acted at the old bet may call the extra or fold, but may not raise."
+      },
+      {
+        "kind": "prose",
+        "text": "Players who have not yet acted may still raise. If anyone makes a full raise, the betting reopens for everyone."
       },
       {
         "kind": "callout",
         "tone": "warning",
         "title": "If \"raise\" is missing from your options, this is usually why",
-        "text": "The app recomputes what is legal for you every single turn rather than trusting your memory of the street. When an action you expected is absent, read the note next to your options: the incomplete-raise rule accounts for most such cases."
+        "text": "The app works out your legal actions again on every turn. When an action you expected is missing, read the note next to your options; the incomplete-raise rule explains most cases."
       },
       {
         "kind": "heading",
-        "text": "Why this changes decisions, not just bookkeeping"
+        "text": "Why this changes decisions"
       },
       {
         "kind": "prose",
-        "text": "Once a side pot exists there are two contests running at once, and they can pull in different directions. Two players with units behind, facing a third who is already all-in, contest the side pot only between themselves, while all three contest the main pot. That has a consequence worth seeing: if one of them bets the other out of the hand, only one hand is left to beat the all-in player, whereas if both take their hands to a showdown, either one could. It is why you will see players check a hand down when someone is all-in. Be careful with the conclusion, though — that benefit is shared rather than personal, so it does not follow that checking down is best for either of them individually. In a tournament it can be, because busting a player changes everyone's share of the payout structure, which is what the independent chip model is for."
+        "text": "A side pot means two contests at once. All three players compete for the main pot. Only the two with units left compete for the side pot."
+      },
+      {
+        "kind": "prose",
+        "text": "If one of those two bets the other out, the all-in player has one hand to beat instead of two. So players sometimes check to the end when someone is all-in. That helps the two of them together, not always each one."
+      },
+      {
+        "kind": "prose",
+        "text": "In a tournament it can help each one, because knocking a player out changes everyone's share of the prizes. The tournament lesson covers that."
       },
       {
         "kind": "liveCalculation",
@@ -337,16 +353,16 @@
           "heroCards": "AhAd",
           "opponents": ["KsKh", "7c7d"]
         },
-        "caption": "Three players all-in preflop with these exact hands. Ask the app how often each one wins. Then notice what the answer cannot tell you: who wins which layer. Equity comes from the cards; the layers come from the stacks. You need both to know how the units actually move."
+        "caption": "Three players all-in before the flop with these hands. Ask the app how often each one wins. Equity comes from the cards and the layers from the stacks, so you need both to know who wins what."
       }
     ],
     "keyTakeaways": [
-      "Table stakes means you can win from each opponent only as much as you had in front of you, so an all-in short stack caps what it can collect.",
-      "Pot layers come from sorting every player's total commitment: each distinct commitment is a cap, and the units between caps form one layer.",
-      "You are eligible for a layer only if you still hold cards and your commitment reached that layer's cap; folded units fill layers but win nothing.",
-      "Units nobody still in the hand matched are returned to whoever bet them, because there was no one who could have won them.",
-      "One showdown can pay two different winners, and that is the rule working correctly rather than luck being unjust.",
-      "An all-in that raises by less than a legal minimum does not reopen the betting for players who have already acted."
+      "Table stakes means you can win from each opponent only what you had in front of you.",
+      "Sort every player's total: each different total is a cap, and the units between caps form a layer.",
+      "You can win a layer only if you still hold cards and your total reached its cap.",
+      "Units nobody still in the hand matched go back to whoever bet them.",
+      "One showdown can pay two different winners; that is the rule working.",
+      "An all-in that raises by less than a full minimum raise does not reopen the betting for players who already acted."
     ],
     "quizId": "quiz-all-ins-and-side-pots",
     "glossaryTerms": [

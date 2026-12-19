@@ -154,7 +154,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'all-ins-and-side-pots',
     title: 'All-ins and side pots',
     summary:
-      "Why a short stack can never win more than it risked, how pot layers are built from each player's commitment, and the all-in that does not reopen the betting.",
+      'Why an all-in player can win only what they risked, how side pots are built, and when betting stays closed.',
     topic: 'rules-and-flow',
     difficulty: 'core',
     readingOrder: 10,
