@@ -590,6 +590,12 @@ weaker claim than either.
 
 ## 6. Global assertions (check once per platform, on any page)
 
+The `auto` rows in this section, and the journeys in section 7, certify the page after the entry
+notice is closed. The gates that drive them seed the `prl.notice.closed` session storage key before
+the first load, so the notice is not open over the page they score. `test:ax` audits the open notice
+itself, before that seed: dialog role, the name "Read this first", modal, the description, and the
+background out of the accessibility tree.
+
 | # | Checked by | Assertion | Result |
 |---|---|---|---|
 | G1 | auto | On loading `/`, the reader announces the document title **"Poker Risk Lab — a decision laboratory for poker"**. | |
@@ -619,9 +625,9 @@ weaker claim than either.
 
 ## 7. The six journeys
 
-Each journey starts from a freshly loaded page at the URL given. Run each one **without looking at
-the screen** wherever you can; the point is not whether the information exists but whether it
-arrives.
+Each journey starts from a freshly loaded page at the URL given. The entry notice is already closed:
+the same seed stays for the tab. Run each one **without looking at the screen** wherever you can; the
+point is not whether the information exists but whether it arrives.
 
 ### Journey 1 — Learn (the curriculum index) · `/learn`
 

@@ -1,9 +1,9 @@
 # Legal register — the decisions counsel has to make, and the facts each one rests on
 
 **Status:** Launch blocker, OPEN · **This document closes nothing** · **Drafted:** 2026-08-25 ·
-**Revised:** 2026-12-12 (age check removed) · **Citations re-derived:** 2026-12-03, and on
-2026-12-12 those the age-check removal moved
-**Branch:** `production-hardening-2` · **Page text revision under review:** `0.3-draft`
+**Revised:** 2026-12-19 (adult notice and network-provider disclosure) ·
+**Citations re-derived:** 2026-12-03, with affected citations updated since
+**Branch:** `production-hardening-2` · **Page text revision under review:** `0.5-draft`
 (`apps/web/src/lib/legal-config.ts`, `LEGAL_REVISION`)
 
 This is input to a lawyer. It contains no legal advice, asserts compliance with no regime, and
@@ -907,16 +907,19 @@ may be minors, change the answer?**
 
 **(b)** — verified against the pages and `apps/web/test/legal-pages.test.ts`:
 
-* **The software has no age check and states no minimum age** (`apps/web/src/app/terms/page.tsx:120-124`,
-  `apps/web/src/app/responsible-use/page.tsx:137-142`). It does not ask how old a reader is, sets no
-  cookie about it, and has no column in the schema that could hold a date of birth or a declared age.
-* **The self-declared gate it once carried was removed in December 2026.** The owner runs this
-  deployment for personal study; the gate was off by default and verified nothing. Removing it
-  changed no schema, migration or API. `apps/web/test/legal-pages.test.ts:233` fails if an
+* **The software has no age check.** It says it is written for adults and names no age in years
+  (`apps/web/src/app/terms/page.tsx:120-126`, `apps/web/src/app/responsible-use/page.tsx:137-144`).
+  It does not ask how old a reader is, sets no cookie about it, and has no column in the schema
+  that could hold a date of birth or a declared age.
+* The entry notice restates the adult-audience sentence, asks nothing and is not an age check.
+* **The self-declared gate it once carried was removed in December 2026.** On 2026-12-12 the owner
+  was running this deployment for personal study and decided to run a public interview demo.
+  The gate was off by default and verified nothing. Removing it changed no schema, migration or API.
+  `apps/web/test/legal-pages.test.ts:322` fails if an
   `/age-check` route, a `PRL_AGE_*` setting or the old declaration cookie name comes back.
 * The counsel marker stays on both pages, because the question is unanswered, not settled.
 
-**(c)** No check. The pages say so and state no threshold.
+**(c)** The pages state the intended audience and carry the review marker. There is no check.
 
 **(d)** *No check required* → leave as shipped. *A self-declared threshold* → a check has to be built
 again: a route, a setting, a cookie, a browser-level test, and page wording that names the threshold.
@@ -1021,7 +1024,12 @@ or disclosure does that require? **Who administers the backup host, given the ro
 
 **(b)** The application makes **no outbound connection** other than to its own database and, if
 configured, an OIDC provider — no analytics, no error reporting, no CDN, no remote font; the CSP has
-no host for any of them (`apps/web/src/lib/csp.ts:24,63`). Reach is the table at §2.10, and
+no host for any of them (`apps/web/src/lib/csp.ts:24,63`). An instance may sit behind a network
+provider that terminates the browser’s encrypted connection. Such a provider sees the visitor’s IP
+address and every request and response in full, decrypted — cookies, display name, hand data and
+pages — before the application’s redaction or the web server’s reduction applies, and its logging
+and retention are set by the operator’s account with that provider, not by this software
+(`apps/web/src/app/privacy/page.tsx:473-477`). Reach is the table at §2.10, and
 **`prl_backup` holds `pg_read_all_data`** (`deploy/backup/README.md:62`). `PRL_LEGAL_HOSTING_REGION`
 is what the page displays.
 
@@ -1039,12 +1047,12 @@ being theoretical.**
 
 **(b)** The page displays `PRL_LEGAL_GOVERNING_LAW` and nothing else. **There is no arbitration
 clause, no class-action waiver and no forum selection in the shipped text**, because writing one
-would be the conclusion this process exists to refuse (`legal-review-requirements.md:114-116`).
+would be the conclusion this process exists to refuse (`legal-review-requirements.md:119-121`).
 
 **(c)** Unset. `/terms` §11 is a bare marker and nothing else.
 
 **(d)** Real prose, replacing the marker and removing the clause from `COUNSEL_CLAUSES` — the two
-are coupled, so neither can be done alone (`legal-review-requirements.md:37-41`).
+are coupled, so neither can be done alone (`legal-review-requirements.md:41-45`).
 
 **(e)** High once money changes hands.
 

@@ -23,18 +23,25 @@ import {
   computedOnVerdict,
   DESCRIBE_ACTIVE,
   DESCRIBE_TAB_STOP,
+  entryNoticeSkipLine,
   FOCUS_STYLE,
   FOCUSABLE_SET,
   insideClosedDetails,
   isPokerActionName,
   journeysSkippedFor,
   keyboardVerdict,
+  NOTICE_BACKGROUND_INERT,
+  NOTICE_RELEASE_PROBE,
   needsOfflineWeb,
+  noticeClosedVerdict,
+  noticeReleasedVerdict,
   playManualStepsByKeyboard,
   ROUTE_VIEWPORT,
   ROUTES,
+  readNoticeRelease,
   STAMP_FOCUSABLE,
   selectedRoutes,
+  shiftTabVerdict,
   timelineMarkerVerdict,
   withReducedMotion,
   wrappedSelectVerdict,
@@ -821,4 +828,118 @@ test('the gate clears the route loop’s reduced-motion setting before the journ
     routeLoop > wrapped && closed < journeys,
     'the route loop must clear its motion setting before the journeys',
   );
+});
+
+describe('closing the entry notice', () => {
+  const closed = { open: false, closed: '1' };
+
+  it('names an open notice, a missing marker and the wrong next stop', () => {
+    assert.equal(
+      noticeClosedVerdict({ open: true, closed: null }, 'Skip to main content'),
+      'the notice is still open',
+    );
+    assert.equal(
+      noticeClosedVerdict({ open: false, closed: null }, 'Skip to main content'),
+      'the closed marker is null, not 1',
+    );
+    assert.equal(noticeClosedVerdict(closed, 'Carry on'), 'the next Tab landed on "Carry on"');
+    assert.equal(noticeClosedVerdict(closed, 'Skip to main content'), null);
+  });
+
+  it('checks the scroll lock before inert, height and movement', () => {
+    const released = { locked: false, inert: [], tall: true, moved: true };
+    assert.equal(noticeReleasedVerdict(released), null);
+    assert.equal(
+      noticeReleasedVerdict({ ...released, locked: true, inert: ['.prl-app'], tall: false, moved: false }),
+      'data-notice-open is still set',
+    );
+    assert.equal(
+      noticeReleasedVerdict({ ...released, inert: ['.prl-skip-link', '.prl-app'] }),
+      'still inert: .prl-skip-link, .prl-app',
+    );
+    assert.equal(
+      noticeReleasedVerdict({ ...released, tall: false, moved: false }),
+      'the page is not taller than the viewport, so scrolling was not exercised',
+    );
+    assert.equal(noticeReleasedVerdict({ ...released, moved: false }), 'the document did not scroll');
+  });
+
+  it('measures movement with a wheel, which overflow:hidden can refuse', async () => {
+    assert.equal(NOTICE_RELEASE_PROBE.includes('scrollTo('), false);
+    const sent = [];
+    const pageFor = (tops) => {
+      let read = 0;
+      return {
+        sent,
+        evaluate: (expression) => {
+          if (expression === NOTICE_RELEASE_PROBE) {
+            return { locked: false, inert: [], tall: true, scrollTop: 0 };
+          }
+          if (String(expression).includes('scrollTop')) return tops[Math.min(read++, tops.length - 1)];
+          return null;
+        },
+        send: (method, params) => {
+          sent.push([method, params.type]);
+        },
+      };
+    };
+    sent.length = 0;
+    const moved = await readNoticeRelease(pageFor([240]), 1440);
+    assert.deepEqual(sent, [['Input.dispatchMouseEvent', 'mouseWheel']]);
+    assert.equal(moved.moved, true);
+    sent.length = 0;
+    const held = await readNoticeRelease(pageFor([0, 0, 0, 0, 0, 0, 0, 0]), 390);
+    assert.equal(held.moved, false);
+    assert.deepEqual(sent, [['Input.dispatchMouseEvent', 'mouseWheel']]);
+  });
+});
+
+describe('the background-inert probe', () => {
+  const documentFor = (found) => ({
+    querySelector(selector) {
+      if (!Object.hasOwn(found, selector)) return null;
+      const inert = found[selector];
+      if (inert === null) return null;
+      return { closest: (wanted) => (wanted === '[inert]' && inert ? { inert: true } : null) };
+    },
+  });
+
+  it('is true only when the skip link and the page are both inert', () => {
+    const probe = (found) => runInNewContext(NOTICE_BACKGROUND_INERT, { document: documentFor(found) });
+    const both = { '.prl-skip-link': true, '.prl-app': true };
+    assert.equal(probe(both), true);
+    assert.equal(probe({ ...both, '.prl-skip-link': false }), false);
+    assert.equal(probe({ ...both, '.prl-app': false }), false);
+    assert.equal(probe({ ...both, '.prl-skip-link': null }), false);
+    assert.equal(probe({ ...both, '.prl-app': null }), false);
+  });
+});
+
+describe('a narrowed keyboard run says it did not open the notice', () => {
+  it('is quiet for the full run and for the entry-notice journey', () => {
+    assert.equal(entryNoticeSkipLine(null, null), null);
+    assert.equal(entryNoticeSkipLine('entry-notice', null), null);
+    assert.equal(entryNoticeSkipLine('entry-notice', '/'), null);
+  });
+
+  it('names --journey, --routes, or both', () => {
+    assert.equal(entryNoticeSkipLine('table', null), 'skip entry notice: --journey table does not open it');
+    assert.equal(entryNoticeSkipLine(null, '/play'), 'skip entry notice: --routes /play does not open it');
+    assert.equal(
+      entryNoticeSkipLine('table', '/play'),
+      'skip entry notice: --journey table and --routes /play do not open it',
+    );
+  });
+});
+
+describe('Shift+Tab from the notice title', () => {
+  const trapped = { taken: true, landed: 'Leave', inside: true };
+
+  it('passes only when the notice took the key and focus is on Leave inside it', () => {
+    assert.equal(shiftTabVerdict(trapped), null);
+    assert.match(shiftTabVerdict({ ...trapped, taken: false }), /did not take Shift\+Tab/u);
+    assert.match(shiftTabVerdict({ ...trapped, taken: null }), /did not take Shift\+Tab/u);
+    assert.match(shiftTabVerdict({ ...trapped, landed: 'Carry on' }), /landed on "Carry on"/u);
+    assert.match(shiftTabVerdict({ ...trapped, inside: false }), /landed on "Leave"/u);
+  });
 });

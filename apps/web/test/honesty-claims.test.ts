@@ -163,7 +163,7 @@ describe('the legal surface claims nothing it cannot stand behind', () => {
     const termsAge = proseOf(read('app', 'terms', 'page.tsx')).replace(/\s+/gu, ' ');
     assert.match(
       termsAge,
-      /has no age check and states no minimum age/u,
+      /has no age check and names no age in years/u,
       'in place of an age-verification claim',
     );
 

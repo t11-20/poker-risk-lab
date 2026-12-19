@@ -58,7 +58,7 @@ const HELD: readonly HeldCopy[] = [
     ],
   },
   {
-    where: 'footer “What this is”, second paragraph',
+    where: 'footer “What this is”, third paragraph',
     file: 'components/SiteFooter.tsx',
     start: '<p className="prl-footer__heading prl-label">What this is</p>',
     end: '<p className="prl-footer__heading prl-label">Where the numbers come from</p>',
