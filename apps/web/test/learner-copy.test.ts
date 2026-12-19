@@ -31,6 +31,9 @@ const FILES: readonly string[] = [
   'components/FoldEquityControl.tsx',
   'lib/consistency.ts',
   'lib/verdict-rule.ts',
+  'app/review/page.tsx',
+  'app/review/[handId]/page.tsx',
+  'app/review/[handId]/error.tsx',
 ];
 
 /** Developer-facing shapes. Each is something a learner was shown, or its near neighbour. */

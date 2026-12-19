@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
 import { API_PATHS } from '@prl/contracts';
 import type { ReactElement } from 'react';
@@ -39,7 +38,7 @@ it('renders board ranks and suits as text with the full spoken card names', asyn
   assert.match(html, /class="prl-chip">unknown</u);
 });
 
-it('keeps the sample rows during an outage and breaks the source path on the sample replay', async () => {
+it('keeps the sample rows during an outage and says where the sample replay came from, in plain words', async () => {
   const { default: HistoryPage } = await importPage<{
     default: (props: { searchParams: Promise<object> }) => Promise<ReactElement>;
   }>('../src/app/review/page.tsx');
@@ -60,9 +59,12 @@ it('keeps the sample rows during an outage and breaks the source path on the sam
   assert.equal(pages[0]?.match(/<tr>/gu)?.length, 7, 'six sample rows and a header');
   const eyebrow = /<p class="prl-eyebrow">([\s\S]*?)<\/p>/u.exec(pages[1] ?? '')?.[1] ?? '';
   assert.match(eyebrow, / · Sample hand$/u);
-  assert.match(replayText ?? '', /It comes from src\/fixtures\/review\.ts, which was generated/u);
-  const source = readFileSync(new URL('../src/app/review/[handId]/page.tsx', import.meta.url), 'utf8');
-  assert.match(source, /<BreakableText>src\/fixtures\/review\.ts<\/BreakableText>/u);
+  assert.match(replayText ?? '', /Sample hand Your hands could not be loaded, so this is a sample, not one/u);
+  assert.match(
+    replayText ?? '',
+    /Its analysis and its deal check were made the same way as for a real hand\./u,
+  );
+  assert.doesNotMatch(replayText ?? '', /src\/fixtures|buildHandReview|endpoint/u);
 });
 
 it('links to the bundled sample replay from the empty history during an outage', async () => {
@@ -91,11 +93,11 @@ it('offers playable links and no sample rows when the live history API returns s
       ),
   );
   assert.match(html, /<div class="prl-empty"><h2>This browser has no hand history yet<\/h2><p>/u);
-  assert.match(html, /This browser is not signed in, so it has no hand history to show/u);
+  assert.match(html, /This browser has no guest session yet, so it has no hand history to show/u);
   assert.doesNotMatch(html, /You have not finished a hand yet/u);
   assert.match(html, /href="\/play">Sit at a table</u);
   assert.equal(sampleLinkHref(html), sampleReplayHref);
-  assert.doesNotMatch(html, /<table|Fixture data/u);
+  assert.doesNotMatch(html, /<table|prl-label--accent">Sample hand</u);
 });
 
 it('offers no sample replay to a signed-in reader with no hands, whose session would 404 it', async () => {

@@ -1779,8 +1779,8 @@ describe('NEGATIVE CONTROL — 6.7, a failing deck proof nobody is interrupted f
       note: {
         title: '9 positions proved against the published root',
         spoken:
-          'Your browser first checked that the reveal names the same Merkle root and the same hand ' +
-          'context as the ones published above, and refused to go any further unless they matched.',
+          'Your browser checked 9 revealed cards against the Merkle root above. Each one sat in the ' +
+          'deck position claimed for it, so these cards were set before anybody acted.',
       },
       noteAx: { role: 'note', ignored: false },
       facts: [
