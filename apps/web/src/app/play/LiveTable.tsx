@@ -74,6 +74,10 @@ function coachUnavailableReasonOf(live: LiveTableModel): string | undefined {
 /** Not how to start: the connection card above already says what "Deal me in" does. */
 const IDLE_TABLE_MESSAGE = 'Nothing has been dealt yet.';
 
+// A `return` of this sentence is wider than the column limit, and the warning test reads it whole.
+const BOT_TABLE_IDLE =
+  'Press “Deal me in” to sit at your bot table. No sign-up needed. A new table starts with 1,000 units.';
+
 const STATUS_LEDE: Readonly<Record<TableSocketStatus, string>> = {
   connecting: 'Connecting to the table…',
   handshaking: 'Connected. Loading the table…',
@@ -134,9 +138,7 @@ function statusSentence(live: LiveTableModel, inLegendMatch: boolean): string {
   }
   if (live.phase === 'idle') {
     // A held table is reused when one exists. Only a new table starts at 1,000 units.
-    return (
-      'Press “Deal me in” to sit at your bot table. No sign-up needed. A new table starts with 1,000 units.'
-    );
+    return BOT_TABLE_IDLE;
   }
   if (live.phase === 'preparing') {
     return 'Setting up your table…';

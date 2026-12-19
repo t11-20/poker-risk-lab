@@ -138,7 +138,7 @@ function jsxProse(source: string): string[] {
   const withoutLiterals = source.replace(/'(?:\\.|[^'\n])*'|"(?:\\.|[^"\n])*"|`(?:[^`\\]|\\.)*`/gu, '""');
   const pieces: string[] = [];
   for (const match of withoutLiterals.matchAll(/>([^<]+)</gu)) {
-    const text = match[1].replace(/\s+/gu, ' ').trim();
+    const text = (match[1] ?? '').replace(/\s+/gu, ' ').trim();
     if (!/\s/u.test(text) || !/[A-Za-z]{3}/u.test(text) || /[{}();=]/u.test(text)) continue;
     pieces.push(text);
   }
