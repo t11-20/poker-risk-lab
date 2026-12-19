@@ -23,7 +23,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'expected-value',
     title: 'Expected value: what a decision is worth',
     summary:
-      'EV is the average result of a decision repeated for ever, computed per decision rather than per hand, which is why a hand that is losing can still be a call worth making.',
+      'EV is the average result of a decision made many times. A call can be worth making even when your hand is behind.',
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
     readingOrder: 9,

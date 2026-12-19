@@ -128,7 +128,7 @@
   {
     "id": "expected-value",
     "title": "Expected value: what a decision is worth",
-    "summary": "EV is the average result of a decision repeated for ever, computed per decision rather than per hand, which is why a hand that is losing can still be a call worth making.",
+    "summary": "EV is the average result of a decision made many times. A call can be worth making even when your hand is behind.",
     "topic": "pot-odds-and-ev",
     "difficulty": "core",
     "readingOrder": 9,
@@ -137,7 +137,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Expected value is the average result of a decision, if you could make that same decision under the same conditions over and over again. It is not a prediction about this hand. It is a way of ranking the options in front of you by what they gain on average, so that you can choose between them for a reason instead of by feel."
+        "text": "Expected value, or EV, is the average result of a decision if you made it many times over. It is not a prediction about this hand. It ranks your choices by what each one gains on average."
       },
       {
         "kind": "heading",
@@ -146,26 +146,26 @@
       {
         "kind": "formula",
         "expression": "EV = sum over outcomes of (how often that outcome happens x units won or lost in it)",
-        "explanation": "That is the whole definition, and it is not specific to poker. Every outcome, weighted by its frequency. The difficulty in poker is never the sum; it is knowing the frequencies."
+        "explanation": "Weight each outcome by how often it happens, then add them up. The sum is easy; knowing how often each outcome happens is the hard part."
       },
       {
         "kind": "formula",
         "expression": "EV of calling = equity x (pot + call) - call",
-        "explanation": "Equivalently, equity x pot - (1 - equity) x call: you win the middle plus your own call when you get there, and you lose the call when you do not. Set this to zero and you recover break-even equity from the previous lesson, which is a good sign - the two ideas are the same arithmetic asked in different directions."
+        "explanation": "The same as equity x pot - (1 - equity) x call. In words: when you win, you gain the pot; when you lose, you lose your call. Set it to zero and you get break-even equity from the previous lesson."
       },
       {
         "kind": "heading",
-        "text": "Zero has to mean something"
+        "text": "Folding is zero"
       },
       {
         "kind": "prose",
-        "text": "Every EV is a comparison, so it needs a baseline, and folding is the natural zero. The units already in the middle are not yours: you neither win nor lose them by folding. Units you put in on earlier streets are in the same position. They belong to the pot now, and no decision you make can bring them back to you except by winning the pot outright."
+        "text": "Every EV is measured against folding, which counts as zero. The chips already in the pot are not yours, so folding neither wins nor loses them. That includes chips you put in on earlier streets."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "'I have already put a third of my stack in, so I am committed'",
-        "text": "This reverses the logic. Past investment cannot obligate a future call, because the past units are gone either way. What past investment does do is change the price: a bigger pot lowers the share you need, which sometimes makes continuing correct for a reason that has nothing to do with commitment. Same conclusion occasionally, completely different reasoning - and the reasoning is the part that transfers to the next hand."
+        "text": "Chips you already put in are gone whether you call or fold, so they cannot be a reason to call. They do make the pot bigger, and a bigger pot lowers your break-even equity. So calling is sometimes right, but because of the price, not because you are committed."
       },
       {
         "kind": "liveCalculation",
@@ -175,7 +175,7 @@
           "toCall": 40,
           "equity": 0.4
         },
-        "caption": "The pot stands at 120 including their bet, calling costs 40, and we are assuming that against the range we have put them on we end up with the pot 40 times in 100. The equity here is an assumption, stated so you can argue with it."
+        "caption": "The pot is 120, including their bet, and calling costs 40. Assume that against their range you win 40 times in 100. That equity is an assumption, stated so you can argue with it."
       },
       {
         "kind": "liveCalculation",
@@ -185,25 +185,25 @@
           "toCall": 40,
           "equity": 0.2
         },
-        "caption": "A smaller pot, a bigger bet relative to it, and a hand that gets there only 20 times in 100. The sign of the answer is the point of this one."
+        "caption": "A smaller pot, a bigger bet relative to it, and a hand that wins only 20 times in 100. Watch whether the answer is above or below zero."
       },
       {
         "kind": "heading",
-        "text": "Why a hand that is behind can be a call worth making"
+        "text": "Behind, but worth calling"
       },
       {
         "kind": "prose",
-        "text": "Being behind and having a profitable call are not in conflict, because they answer different questions. 'Behind' describes who would win if the hand stopped this instant. The call describes whether a price is worth paying. If the pot is asking for roughly a quarter and your hand delivers roughly a third, then calling gains units even though the hand loses far more often than it wins. You will lose most of those pots and still be glad you called all of them."
+        "text": "'Behind' says who would win if the hand stopped now. A good call says the price is worth paying. Say the pot odds ask you to win about a quarter of the time, and you win about a third."
       },
       {
         "kind": "prose",
-        "text": "This is the single most useful thing EV does for you: it separates 'am I winning right now' from 'is this a good decision'. Most of the frustration people feel at a poker table comes from having only the first question available."
+        "text": "Then calling gains chips, even though you lose most of those pots. That is the most useful thing EV does: it separates 'am I winning now?' from 'is this a good decision?'"
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "EV is per decision, not per hand",
-        "text": "A hand is a chain of decisions, and they are scored separately. You can play the flop well and the river badly, or reach an excellent spot and hand the units straight back. Reviewing a hand means grading each decision against the information you had at the time, in the order you had it. Grading the hand by how it finished mixes together decisions you made and cards you did not choose."
+        "text": "A hand is a chain of decisions, and each one is graded on its own. You can play the flop well and the river badly. Grade each decision on what you knew at the time, not on how the hand finished."
       },
       {
         "kind": "heading",
@@ -212,11 +212,10 @@
       {
         "kind": "list",
         "items": [
-          "It is not a promise. A call that gains units on average can lose ten times in a row without anything being wrong with the calculation.",
-          "It is not exact. The pot and the bet are exact; the equity is an estimate against an assumed range, and the EV inherits every bit of that uncertainty.",
-          "It is not a ranking of your options unless you compute all of them. Comparing call with fold tells you nothing whatsoever about raise.",
-          "It is not a measure of how well you played, once the result arrives. Results are the noisiest evidence available to you, which is the subject of the variance lesson.",
-          "It is not a moral judgement. A decision with lower EV that you understand is often worth more to you than a higher-EV one you copied."
+          "Not a promise. A call that gains chips on average can lose ten times in a row.",
+          "Not exact. The pot and the bet are exact; the equity is an estimate against an assumed range, and the EV carries that doubt.",
+          "Not a full ranking unless you work out every option. Comparing call with fold says nothing about raising.",
+          "Not a score for how you played, once the result is in. Results are noisy evidence, which is the subject of the variance lesson."
         ]
       },
       {
@@ -227,11 +226,11 @@
       }
     ],
     "keyTakeaways": [
-      "EV is the average result of a decision over many repetitions, weighting every outcome by how often it happens.",
-      "Folding is the zero point, because units already in the pot are not yours and cannot be lost by folding.",
-      "Setting the EV of a call to zero gives back break-even equity, so pot odds and EV are one idea approached from two directions.",
-      "A hand that is behind can still be a call that gains units, because the question is whether your equity clears the price, not whether you are ahead.",
-      "EV grades decisions, not results, and it is only as reliable as the range assumption used to estimate equity."
+      "EV is the average result of a decision, weighting each outcome by how often it happens.",
+      "Folding is zero: the chips already in the pot are not yours to lose.",
+      "Set the EV of a call to zero and you get break-even equity.",
+      "A hand that is behind can still be a call that gains chips.",
+      "EV grades decisions, not results, and is only as good as your range assumption."
     ],
     "quizId": "quiz-expected-value",
     "glossaryTerms": ["expected-value", "break-even-equity", "equity", "pot-odds", "variance"]

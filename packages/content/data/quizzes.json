@@ -730,27 +730,27 @@
       {
         "kind": "numeric",
         "id": "ev-q1",
-        "prompt": "The pot stands at 120 including your opponent's bet, and calling costs 40. Assume that against the range you have put them on, you end up with the pot 40 times in 100. In chips, what is the expected value of calling rather than folding?",
+        "prompt": "The pot is 120, including your opponent's bet, and calling costs 40. Assume that against their range you win the pot 40 times in 100. In chips, what is the expected value of calling rather than folding?",
         "calculation": { "kind": "callEv", "pot": 120, "toCall": 40, "equity": 0.4 },
         "field": "ev",
         "unit": "chips",
         "tolerance": 3,
-        "explanation": "Two outcomes, each with a weight. When you win, you collect the middle plus your own call coming back; when you lose, you are out the call. Weight each by how often it happens and add them. Folding is the zero point, so the answer is how many chips calling gains or loses relative to giving up. Remember that the equity here was assumed rather than measured, and the answer is only as good as that assumption."
+        "explanation": "There are two outcomes. When you win, you gain the pot; when you lose, you lose your call. Weight each by how often it happens and add them, remembering that the equity was assumed."
       },
       {
         "kind": "numeric",
         "id": "ev-q2",
-        "prompt": "A different spot: the pot stands at 80 including their bet, calling costs 40, and this time your hand only gets there 20 times in 100. In chips, what is the expected value of calling? The answer may be negative.",
+        "prompt": "A different spot: the pot is 80, including their bet, and calling costs 40. This time you win only 20 times in 100. In chips, what is the expected value of calling? The answer may be negative.",
         "calculation": { "kind": "callEv", "pot": 80, "toCall": 40, "equity": 0.2 },
         "field": "ev",
         "unit": "chips",
         "tolerance": 3,
-        "explanation": "Same two outcomes, same weighting, worse numbers on both sides: a bigger bet relative to the pot and less equity. A negative result means folding is the better of those two options by that many chips on average. Note that it does not mean the call loses every time - it means the wins are not large or frequent enough to pay for the losses."
+        "explanation": "Same two outcomes, worse numbers: a bigger bet compared with the pot, and less equity. A negative answer means folding is better by that many chips on average. It does not mean the call loses every time."
       },
       {
         "kind": "multipleChoice",
         "id": "ev-q3",
-        "prompt": "Why is folding treated as expected value of zero?",
+        "prompt": "Why is folding treated as an expected value of zero?",
         "options": [
           "Because folding costs you the pot",
           "Because the chips already in the pot are not yours, so folding neither wins nor loses them",
@@ -758,54 +758,54 @@
           "Because folding is always the safest option"
         ],
         "correctIndex": 1,
-        "explanation": "The pot is not yours until you win it. Folding declines a chance at it without paying anything further, so it is the natural baseline every other option is measured against. Chips you committed earlier are already in the pot and cannot be recovered by any decision except winning it.",
+        "explanation": "The pot is not yours until you win it. Folding gives up a chance at it without paying anything more. Chips you put in earlier are already in the pot.",
         "optionNotes": [
-          "You cannot lose something you never owned; declining a chance at the pot is not the same as paying for it.",
-          "Correct: folding is the do-nothing option, so it is the zero that other actions are compared with.",
-          "Those chips are already spent whatever you do next, which is why they should not enter this decision at all.",
-          "Safety is not the measure. Folding can be the worst available option in chips terms and still feel safest."
+          "You cannot lose what you never owned. Turning down a chance at the pot is not paying for it.",
+          "Correct: folding is the do-nothing choice, the zero that other choices are compared with.",
+          "Those chips are spent whatever you do next, so they do not belong in this decision.",
+          "Safety is not the measure. Folding can be the worst choice in chips and still feel safest."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "ev-q4",
-        "prompt": "You made a call your arithmetic said gained chips, and you lost the pot. What does that tell you about the call?",
+        "prompt": "Your arithmetic said a call gained chips, and you lost the pot. What does that tell you about the call?",
         "options": [
           "It was a mistake, since it lost",
           "That your equity estimate was too high",
           "It was correct, because you did the arithmetic",
-          "Almost nothing on its own; a call that gains chips on average can lose most of the individual times you make it"
+          "Almost nothing on its own; a call that gains chips on average can lose most of the times you make it"
         ],
         "correctIndex": 3,
-        "explanation": "One result carries almost no information about a decision. A call needing a quarter and delivering a third loses two times in three and still gains chips on average each time it is made. What can be reviewed is the input: was the price computed correctly, and was the range you assumed defensible? Those you can check. The outcome you cannot.",
+        "explanation": "One result says almost nothing about a decision. A call that needs a quarter and wins a third loses two times in three, and still gains chips on average. What you can review is the input: the price and the range you assumed.",
         "optionNotes": [
-          "This is the single most expensive habit of thought in poker: grading decisions by their results.",
-          "It might have been, but a single loss is no evidence either way. Test the estimate against the range, not against the river card.",
-          "Doing arithmetic is not the same as doing correct arithmetic on defensible assumptions, so this is too comfortable a conclusion.",
-          "Correct: the result is nearly uninformative, and the inputs are what can be reviewed."
+          "This grades a decision by its result, which is a very costly habit.",
+          "It might have been, but one loss is no evidence either way. Test the estimate against the range, not the river card.",
+          "Arithmetic on weak assumptions can still be wrong, so this is too comfortable.",
+          "Correct: one result says almost nothing. Review the inputs instead."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "ev-q5",
-        "prompt": "Your calculation shows that calling gains chips. Which further step is worth taking before you act?",
+        "prompt": "Your calculation shows that calling gains chips. What is worth doing before you act?",
         "options": [
-          "Compute the alternatives too, since call versus fold says nothing about raising",
+          "Work out the other options too, since call versus fold says nothing about raising",
           "Nothing; a positive result settles the decision",
-          "Increase your estimate of your equity to be sure",
+          "Increase your equity estimate to be sure",
           "Check whether you have lost with this hand before"
         ],
         "correctIndex": 0,
-        "explanation": "EV ranks the options you actually compute. A profitable call can be the second-best action, and raising is a genuinely different decision with different mechanics - it can win the pot immediately, which calling never does. Comparing two options and announcing a best one is the most common gap between arithmetic and decision-making.",
+        "explanation": "EV ranks only the options you work out. A call that gains chips can still be second best. Raising is a different decision: it can win the pot at once, which calling never does.",
         "optionNotes": [
-          "Correct: you have compared two options out of three, so you know less than the conclusion suggests.",
-          "It settles the comparison you performed, not the decision in front of you.",
-          "Adjusting an estimate to support a conclusion inverts the whole method.",
-          "Previous hands with these cards are irrelevant; the deck has no memory and neither should your reasoning."
+          "Correct: you compared two options out of three.",
+          "It settles the comparison you made, not the whole decision.",
+          "Changing an estimate to support a conclusion turns the method upside down.",
+          "Past hands with these cards do not matter; the deck has no memory."
         ]
       }
     ],
-    "reviewAdvice": "Two ideas here do most of the work: folding is zero, and a decision is graded on its inputs rather than its result. If the negative answer in the second question felt strange, sit with it - being able to say 'on average this call loses chips, even though it sometimes wins the pot' is exactly the fluency you are building. Nothing here is scored, so the questions you hesitated on are the useful output."
+    "reviewAdvice": "Two ideas do most of the work: folding is zero, and a decision is graded on its inputs, not its result. If a negative answer felt strange, stay with it: a call can lose chips on average and still win the pot sometimes."
   },
   {
     "id": "quiz-fold-equity",
