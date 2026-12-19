@@ -86,7 +86,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'variance',
     title: 'Variance: when a correct decision loses',
     summary:
-      'Why good decisions lose often, what a downswing actually is, and the only reliable way to tell a broken process from an unlucky one.',
+      'Good decisions often lose. Learn what a downswing is, and how to tell a bad process from bad luck.',
     topic: 'variance-and-bankroll',
     difficulty: 'core',
     readingOrder: 14,

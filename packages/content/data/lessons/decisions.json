@@ -686,7 +686,7 @@
   {
     "id": "variance",
     "title": "Variance: when a correct decision loses",
-    "summary": "Why good decisions lose often, what a downswing actually is, and the only reliable way to tell a broken process from an unlucky one.",
+    "summary": "Good decisions often lose. Learn what a downswing is, and how to tell a bad process from bad luck.",
     "topic": "variance-and-bankroll",
     "difficulty": "core",
     "readingOrder": 14,
@@ -695,21 +695,21 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "A correct decision is a bet on a distribution, and distributions do not settle up at the end of the evening. This lesson is about what that feels like from the inside, and about the only dependable way to tell whether a bad stretch is telling you something or nothing at all."
+        "text": "Variance is how far results swing around their average. It means a good decision can lose, and results do not even out by the end of the evening. This lesson shows how to tell whether a bad stretch means anything."
       },
       {
         "kind": "heading",
-        "text": "Why correct decisions lose so often"
+        "text": "Why good decisions lose"
       },
       {
         "kind": "prose",
-        "text": "Most profitable poker decisions are nowhere near certain. A call that gains units can easily be a hand that loses much more often than it wins; it only has to win more often than the price demands. Repeat that call a hundred times and the losses will outnumber the wins while the units still pile up. So 'it lost' carries very little information about 'it was wrong', and the two stay only loosely connected over surprisingly long stretches."
+        "text": "Most profitable decisions are far from certain. A call that gains chips can lose much more often than it wins; it only has to win more often than the price asks. So 'it lost' says very little about 'it was wrong'."
       },
       {
         "kind": "callout",
         "tone": "insight",
-        "title": "Frequency and magnitude are different questions",
-        "text": "How often you win and how much you win are separate, and profit is made of both. A strategy that wins most of its pots can lose units steadily, and one that loses most of its pots can gain steadily. Any time you find yourself reasoning from how often something happened, check whether the size of the outcomes belongs in the sentence too."
+        "title": "How often versus how much",
+        "text": "How often you win and how much you win are separate, and profit needs both. A strategy that wins most pots can still lose chips, and one that loses most pots can still gain."
       },
       {
         "kind": "liveCalculation",
@@ -719,11 +719,11 @@
           "standardDeviationBbPer100": 100,
           "hands": 10000
         },
-        "caption": "Assume a genuine edge of 5 big blinds per 100 hands and a standard deviation of 100 big blinds per 100 hands - both stated as assumptions, not measured. Over 10,000 hands, this is how wide the range of ordinary outcomes is."
+        "caption": "Assume an edge of 5 big blinds per 100 hands and a standard deviation of 100 big blinds per 100 hands. Both are assumptions, not measurements. Over 10,000 hands, this is how wide ordinary results run."
       },
       {
         "kind": "prose",
-        "text": "Look at what that interval contains. At that sample size, a player with a real edge can post a losing stretch without anything being wrong, and a player with no edge at all can post a handsome winning one. Both are unremarkable. Neither result would be evidence of much, which is exactly the problem with learning from results."
+        "text": "The standard deviation, a measure of how far results swing from average, makes that range wide. At a sample size of 10,000 hands, a real edge can show a loss, and no edge can show a big win. Neither result proves much, which is the trouble with learning from results."
       },
       {
         "kind": "liveCalculation",
@@ -733,50 +733,50 @@
           "standardDeviationBbPer100": 100,
           "hands": 250000
         },
-        "caption": "The same assumed edge and the same assumed standard deviation over a far longer stretch. Compare the width of this interval with the previous one: twenty-five times the hands, and the spread is five times as wide, because it grows with the square root of the hands rather than with the hands. What narrows is the uncertainty about the win rate itself, which this calculator does not show."
+        "caption": "Compare the width of this interval with the previous one: twenty-five times the hands, and the spread is five times as wide. The spread grows with the square root of the hands rather than with the hands. What narrows is the uncertainty about the win rate itself, which this calculator does not show."
       },
       {
         "kind": "heading",
-        "text": "What a downswing actually is"
+        "text": "What a downswing is"
       },
       {
         "kind": "prose",
-        "text": "A downswing is not a mechanism. It has no memory, no momentum and no intentions. It is what a random walk with a small upward drift looks like when the noise is much larger than the drift: long stretches below the previous high, interrupted by recoveries that are equally unremarkable. The reason it feels like a force is that human pattern recognition is excellent and probability is not intuitive, so a run that was entirely expected arrives feeling like a message."
+        "text": "A downswing is a long losing stretch, with no memory and no momentum. It is what a small edge looks like when luck swings much more than the edge: long spells below your best total, then recoveries. It feels like a message because people see patterns everywhere, and it is not one."
       },
       {
         "kind": "callout",
         "tone": "warning",
-        "title": "Two thoughts that cost more than the downswing did",
-        "text": "The first is 'I am due'. This is false: the deck keeps no record of what it dealt you and owes you nothing. The second is 'I need to get back to even', which quietly swaps your goal from making good decisions to reaching a number, and every decision made in service of a number is worse than the one you would otherwise have made. If you notice either thought, the useful response is to stop and review decisions - not to play more hands, and not to adjust your aggression to compensate for the past."
+        "title": "Two costly thoughts",
+        "text": "'I am due' is false: the deck keeps no record and owes you nothing. 'I need to get back to even' swaps good decisions for a number, and invites tilt: playing worse because of how you feel. If you notice either thought, stop and review your decisions, rather than playing more or betting harder to make up for it."
       },
       {
         "kind": "heading",
-        "text": "Telling a bad process from bad luck"
+        "text": "Bad process or bad luck?"
       },
       {
         "kind": "prose",
-        "text": "Results cannot audit themselves on any timescale you will reach quickly, so audit the inputs instead. This is slower and much less satisfying than reading a graph, and it is the only thing that works."
+        "text": "Results cannot judge themselves on any timescale you will reach soon, so judge the inputs instead. It is slower and less satisfying than reading a graph, and it is the only thing that works."
       },
       {
         "kind": "list",
         "ordered": true,
         "items": [
-          "Sample your own decisions, not your biggest pots. Big pots are selected by their outcomes, which is precisely the bias you are trying to escape.",
-          "For each decision, write down the price, the range you assumed, and the alternative you rejected. If you cannot reconstruct those three things, the decision was not made on purpose.",
-          "Look for repeated categories rather than individual disasters. Three calls that all ignored reverse implied odds is a finding. One brutal river is not.",
-          "Ask whether the decision would still look right with the ending hidden. If your reasoning only works because you know how it turned out, it is not reasoning.",
-          "Track how often you take each kind of action, not just how many units you have. Frequencies converge far faster than results do, so they tell you about yourself much sooner."
+          "Sample your own decisions, not your biggest pots. Big pots are picked by their outcome, which is the bias you are trying to escape.",
+          "For each decision, write down the price, the range you assumed and the option you rejected. If you cannot rebuild those three, the decision was not made on purpose.",
+          "Look for repeated kinds of error, not single disasters. Three calls that all ignored reverse implied odds are a finding; one brutal river is not.",
+          "Ask whether the decision still looks right with the ending hidden. If it only works because you know the result, it is not reasoning.",
+          "Track how often you take each action, not just your chips. Those frequencies settle far faster than results do."
         ]
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "'I run worse than everybody else'",
-        "text": "Almost everyone believes this, which is itself the evidence against it. Losses are remembered as stories and wins as background, so recall is already biased before any counting begins. This is also the plainest argument for written records: they are boring, and they do not flatter or accuse."
+        "text": "Almost everyone believes this, which is itself evidence against it. Losses are remembered as stories and wins as background, so memory is biased before you count anything. Written records fix that: they are boring, and they neither flatter nor accuse."
       },
       {
         "kind": "prose",
-        "text": "Variance is symmetric, and upswings mislead at least as effectively as downswings. A winning month is not a verdict on your process either. Reviewing decisions after good results is rarer, harder to motivate, and worth more than reviewing after bad ones, because nothing is prompting you to do it."
+        "text": "Variance works both ways: upswings mislead as much as downswings. A winning month is not a verdict on your process either. Reviewing after good results is rarer and worth more, because nothing prompts you to do it."
       },
       {
         "kind": "callout",
@@ -786,11 +786,10 @@
       }
     ],
     "keyTakeaways": [
-      "A decision that gains units on average can lose most of the time, so 'it lost' is weak evidence about 'it was wrong'.",
-      "Over samples of tens of thousands of hands, ordinary results still cover both winning and losing stretches for the same underlying edge.",
-      "A downswing has no memory or momentum; it is what noise larger than the drift looks like, and 'I am due' is simply false.",
-      "Audit decisions rather than results: record the price, the assumed range and the rejected alternative, and look for repeated categories of error.",
-      "Variance is symmetric, so upswings mislead too, and reviewing after good results is the rarer and more valuable habit."
+      "A decision that gains chips on average can still lose most of the time.",
+      "Over tens of thousands of hands, the same edge can still show a win or a loss.",
+      "A downswing has no memory or momentum, and 'I am due' is false.",
+      "Judge decisions, not results: record the price, the range and the option you rejected."
     ],
     "quizId": "quiz-variance",
     "glossaryTerms": ["variance", "standard-deviation", "downswing", "sample-size", "tilt", "river"]

@@ -1171,21 +1171,21 @@
           "The call was wrong",
           "You should stop making that call",
           "You are due for it to hold up soon",
-          "Nothing about the call; a call needing a quarter and delivering a third loses most of the time by design"
+          "Nothing about the call; a call that needs a quarter and wins a third loses most of the time anyway"
         ],
         "correctIndex": 3,
-        "explanation": "Most profitable calls lose more often than they win. They only have to win more often than the price demands, and ten repetitions is far too few to tell those two things apart. What can be reviewed is whether the price and the range assumption were right, and nine losses tell you nothing about either.",
+        "explanation": "Most profitable calls lose more often than they win; they only have to win more often than the price asks. Ten tries is far too few to tell the difference. Review whether the price and the range were right: nine losses say nothing about either.",
         "optionNotes": [
-          "This grades a decision by its results, which is the habit variance exists to break.",
-          "Stopping would mean abandoning a decision because of noise, which is how a small sample turns into a permanent leak.",
-          "Being 'due' is false. The deck keeps no account of what it has dealt you.",
-          "Correct: losing most of the time is compatible with gaining chips every time you call."
+          "This grades a decision by its results, the habit variance teaches you to break.",
+          "Stopping would drop a good decision because of noise, turning a small sample into a lasting mistake.",
+          "Being 'due' is false. The deck keeps no record of what it dealt you.",
+          "Correct: losing most of the time fits with each call gaining chips on average."
         ]
       },
       {
         "kind": "numeric",
         "id": "variance-q2",
-        "prompt": "Assume a genuine win rate of 5 big blinds per 100 hands and a standard deviation of 100 big blinds per 100 hands. Over 10,000 hands, what share of samples does the model say finish below break-even - that is, show a loss for a player whose every decision was profitable?",
+        "prompt": "Assume a win rate of 5 big blinds per 100 hands and a standard deviation of 100 big blinds per 100 hands. Over 10,000 hands, what share of samples does the model say show a loss, even though every decision was profitable?",
         "calculation": {
           "kind": "variance",
           "winRateBbPer100": 5,
@@ -1195,12 +1195,12 @@
         "field": "probabilityOfLoss",
         "unit": "percent",
         "tolerance": 5,
-        "explanation": "Two scaling laws decide this. The expected result adds up block by block, so it grows with the number of hundred-hand blocks in the sample; the spread grows only with the square root of that number, because variances add and deviations do not. Compare the two at this sample length before you compute, and you will already know whether the answer is going to be small or uncomfortably large. Then read the result as a statement about samples rather than about players: the same real edge produces winning and losing stretches this long. Note also that the win rate and the standard deviation are both assumptions here - in real life you would be estimating those too, which widens the uncertainty rather than narrowing it."
+        "explanation": "The expected result grows with the number of 100-hand blocks, but the spread grows only with its square root. Compare the two at this length, and you can guess whether the answer is small or large. Both figures are assumptions here; in real play you would estimate them too, which adds uncertainty."
       },
       {
         "kind": "numeric",
         "id": "variance-q3",
-        "prompt": "Now assume a win rate of 3 big blinds per 100 hands with a standard deviation of 90 big blinds per 100 hands, over 100,000 hands. In big blinds, how far from its expectation does the model say a sample that long typically lands - that is, the standard deviation of the total result?",
+        "prompt": "Assume a win rate of 3 big blinds per 100 hands and a standard deviation of 90 big blinds per 100 hands. You play 100,000 hands. In big blinds, what is the standard deviation of your total result? That is how far from average such a sample typically lands.",
         "calculation": {
           "kind": "variance",
           "winRateBbPer100": 3,
@@ -1210,7 +1210,7 @@
         "field": "standardDeviationBb",
         "unit": "bigBlinds",
         "tolerance": 60,
-        "explanation": "The sample is a thousand blocks of 100 hands, and the deviation per block is given. Deviations do not add across blocks - variances do - so the total spread grows with the square root of the number of blocks rather than with the number itself. Work that multiplier out before you compute anything. Then hold the answer next to the expected result over the same stretch and notice which of the two is larger: that comparison, and not either figure on its own, is why a graph covering this many hands can still be read several different ways. An ordinary upswing flatters a modest edge just as thoroughly as a downswing buries it."
+        "explanation": "The sample is a thousand blocks of 100 hands. Variances add across blocks and deviations do not, so the spread grows with the square root of a thousand. Compare it with the expected result over the same hands: the two are close, which is why such a graph can be read several ways."
       },
       {
         "kind": "multipleChoice",
@@ -1218,17 +1218,17 @@
         "prompt": "Which of these is the most reliable way to tell a broken process from bad luck?",
         "options": [
           "Look at the graph over your most recent few thousand hands",
-          "Review a sample of your decisions against the price and the range you assumed at the time, looking for repeated categories of error",
+          "Review a sample of your decisions against the price and the range you assumed at the time, looking for repeated kinds of error",
           "Count how many times your draws came in compared with what you expected",
           "Ask whether you feel like you are playing well"
         ],
         "correctIndex": 1,
-        "explanation": "Results are the noisiest evidence available, so audit the inputs instead. Take a sample of decisions that is not selected by outcome, reconstruct the price and the assumption behind each, and look for patterns rather than disasters. Three calls that all ignored reverse implied odds is a finding; one brutal river is not.",
+        "explanation": "Results are the noisiest evidence, so check the inputs instead. Take decisions that were not picked by their outcome, rebuild the price and the assumption behind each, and look for patterns. Three calls that all ignored reverse implied odds are a finding; one brutal river is not.",
         "optionNotes": [
           "A few thousand hands is well inside the range where the graph could show almost anything.",
-          "Correct: sample decisions, not outcomes, and look for repeated categories.",
-          "Draw frequencies do converge faster than money, but they say nothing about whether your decisions were right.",
-          "Feeling is worth noticing and is not evidence; it is also strongly influenced by the recent results you are trying to see past."
+          "Correct: sample decisions, not outcomes, and look for repeated kinds of error.",
+          "Draw frequencies settle faster than results, but they say nothing about whether your decisions were right.",
+          "A feeling is worth noticing but is not evidence, and recent results sway it."
         ]
       },
       {
@@ -1238,20 +1238,20 @@
         "options": [
           "Conclude that your recent adjustments are working",
           "Increase your stakes to take advantage of the run",
-          "Review your decisions with the same scepticism you would use after a bad week, since variance flatters as easily as it punishes",
+          "Review your decisions as sceptically as after a bad week, since variance flatters as easily as it punishes",
           "Nothing: good results need no explanation"
         ],
         "correctIndex": 2,
-        "explanation": "Variance is symmetric, and an upswing is exactly as uninformative as a downswing of the same length. Reviewing after good results is rarer and more valuable precisely because nothing is prompting you to do it, and it is when a genuine leak is most likely to be mistaken for a strength.",
+        "explanation": "An upswing is as uninformative as a downswing of the same length. Reviewing after good results is rarer and worth more, because nothing prompts you to do it. It is when a real leak, a weakness in your play, is most easily mistaken for a strength.",
         "optionNotes": [
-          "A week is far too short to attribute to an adjustment, however satisfying the story is.",
-          "Treating a short run as evidence of an edge is the same error as treating a bad run as evidence of a leak, in the direction that costs more.",
-          "Correct: review with the same scepticism in both directions.",
-          "Good results need explanation just as much as bad ones, and are far less likely to receive it."
+          "A week is far too short to credit to an adjustment, however good the story.",
+          "Treating a short run as proof of an edge is the same error as reading a bad run as a leak, and here it costs more.",
+          "Correct: review with the same scepticism both ways.",
+          "Good results need explaining as much as bad ones, and get it far less often."
         ]
       }
     ],
-    "reviewAdvice": "The numeric questions are here to be surprising rather than difficult: the noise at these sample sizes is large enough to contain almost any story you might want to tell. If you take one habit away, make it auditing decisions rather than results, in both directions. And if a question about being 'due' still felt tempting, that instinct is worth naming clearly - it is the most reliably expensive thought in the game."
+    "reviewAdvice": "The number questions show how much noise there is at these sample sizes. Judge decisions rather than results, after good runs as well as bad ones."
   },
   {
     "id": "quiz-sample-size-and-risk-of-ruin",
