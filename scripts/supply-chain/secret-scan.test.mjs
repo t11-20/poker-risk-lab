@@ -436,7 +436,22 @@ describe('the gate as a whole', () => {
         return false;
       }
     };
-    for (const { path } of MUST_BE_IGNORED) {
+    // Written out rather than read from MUST_BE_IGNORED, so dropping a path from both lists still fails.
+    const documented = [
+      '.env',
+      'deploy/backup/backup.env',
+      'deploy/staging/tls/staging-ca-key.pem',
+      'deploy/staging/observability/metrics-token',
+      'deploy/demo/demo.env',
+      'deploy/demo/tunnel.env',
+    ];
+    const scanned = new Set(MUST_BE_IGNORED.map(({ path }) => path));
+    assert.ok(scanned.size >= documented.length, `MUST_BE_IGNORED has only ${scanned.size} paths`);
+    for (const path of documented) {
+      assert.ok(scanned.has(path), `MUST_BE_IGNORED omits ${path}`);
+      assert.equal(ignored(path), true, `no ignore rule matches ${path}`);
+    }
+    for (const path of scanned) {
       assert.equal(ignored(path), true, `no ignore rule matches ${path}`);
     }
   });

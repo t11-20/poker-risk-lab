@@ -1,8 +1,8 @@
 # Poker Risk Lab on an existing Oracle ARM server
 
-This is a first-install guide for the public, play-money interview demo. You need an existing
-single-operator Oracle Ampere A1 VPS, Bash, a Mac with a signed release and its local registry,
-and a domain you control. Stop at the first failed check.
+This guide installs, updates and rolls back the public, play-money interview demo. You need an
+existing single-operator Oracle Ampere A1 VPS, Bash, a Mac with a signed release and its local
+registry, and a domain you control. Stop at the first failed check.
 The commands below run on the **VPS** unless marked **Mac**. Use separate terminals for each.
 
 The browser sees one HTTPS hostname. A named Cloudflare Tunnel reaches nginx over a dedicated
@@ -10,6 +10,8 @@ Docker bridge on the same host. nginx sends `/api/`, including `/api/v1/ws`, to 
 and other requests to Next.js. PostgreSQL uses a separate project volume. No service publishes
 a host port. The tunnel connector needs outbound access to Cloudflare on port 7844.
 There is no Workers build, public image registry or second public hostname.
+Each new browser tab first shows a short **Read this first** notice, which asks the visitor for
+nothing. A separate change adds it, so a release built before that change does not show it.
 
 The repository's [legal review register](legal-review-requirements.md) remains open. The pages
 carry draft language and guest activity is stored. The app says it is written for adults, names
@@ -18,6 +20,11 @@ no age and has no age check. Decide what to publish before step 8. The separate
 
 The database bootstrap and credential generation are for first install only. Step 3 can affect
 every service on the domain. The app starts privately in step 6 and goes public in step 8.
+Later releases follow §9, which reuses steps 2 and 4.
+
+Everything lives in `~/prl-demo`. `demo.env` and `tunnel.env` there are shared by every release.
+Each release gets its own `releases/<id>` directory holding its archive, signature record,
+`images.env`, `demo-nginx.conf` and `demo.yaml`, and `current` points at the one that runs.
 
 ## 1. Check the existing machine
 
@@ -63,13 +70,19 @@ an existing engine on a shared machine. Confirm space on the Docker data filesys
 Leave a few GB of RAM and disk headroom for the demo, database growth and image updates.
 The example assumes the project name `prl-demo`, TCP port 15001 on loopback and subnet
 `172.30.245.0/29` are unused. If the subnet overlaps a Docker network or host route, choose a
-free subnet and update the subnet and all connector address spellings in §4, including the regex.
+free one and change all three `PRL_DEMO_` values in `demo.env` in step 3 before step 4:
+`PRL_DEMO_EDGE_SUBNET`, `PRL_DEMO_PROXY_IP` and `PRL_DEMO_CONNECTOR_IP`. Both addresses are fixed,
+so neither can take the other's. Step 4 derives nginx's trusted peer and its 403 rule from the
+connector address. It refuses the gateway (the subnet's first host), network and broadcast
+addresses, and a proxy address equal to the connector's.
 
 ## 2. Verify and transfer the release
 
 In a second **Mac** terminal, from the repository root, set the same SSH alias.
-Verify the signatures and scan the images using the matching build manifest. Transfer the
-deployment files from the commit named in the verified signature record.
+Verify the signatures and scan the images using the matching build manifest. The application
+files come from the commit named in the verified signature record. The demo overlay and nginx
+generator come from this checkout's commit, because the current signed release predates them.
+Those two paths must have no local changes.
 
 ```bash
 VPS=your-oracle-ssh-alias
@@ -79,19 +92,25 @@ pnpm run security:containers
 curl -fsS http://127.0.0.1:5001/v2/
 RELEASE=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["commit"]["sha"])' "$RECORD")
 git cat-file -e "$RELEASE^{commit}"
+git diff --quiet HEAD -- deploy/demo scripts/demo && TOOLS=$(git rev-parse HEAD)
+ID=$(date -u +%Y%m%dT%H%M%SZ)-${RELEASE:0:12}
+echo "$ID"
 ```
 
-Create a **new**, private directory. A pre-existing directory means stop and inspect the
-existing installation. The SQL migrations in the archive give you the expected filenames.
-The migration job runs the SQL already bundled in the signed API image.
+Create a **new**, private release directory. On a first install `~/prl-demo` must not exist:
+`ssh "$VPS" 'test ! -e prl-demo'` must succeed, otherwise stop and inspect it. The SQL
+migrations in the archive give you the expected filenames. The migration job runs the SQL
+already bundled in the signed API image.
 
 ```bash
 set -o pipefail
-ssh "$VPS" 'umask 077 && mkdir "$HOME/prl-demo"' &&
+ssh "$VPS" "umask 077 && mkdir -p prl-demo/releases prl-demo/backups && mkdir prl-demo/releases/$ID" &&
 git archive "$RELEASE" docker-compose.staging.yml deploy/staging/nginx.conf \
   apps/api/scripts/migrate.mjs apps/api/src/migration-files.ts db/roles db/migrations |
-  ssh "$VPS" 'cd "$HOME/prl-demo" && tar -xf -' &&
-scp "$RECORD" "$VPS:prl-demo/"
+  ssh "$VPS" "cd prl-demo/releases/$ID && tar -xf -" &&
+git archive "$TOOLS" deploy/demo/demo.yaml scripts/demo/make-demo-nginx.py |
+  ssh "$VPS" "cd prl-demo/releases/$ID && tar -xf -" &&
+scp "$RECORD" "$VPS:prl-demo/releases/$ID/"
 ```
 
 Open a temporary reverse SSH forward from the **Mac**. This gives processes on the VPS
@@ -102,11 +121,13 @@ trusted host with SSH GatewayPorts disabled. Do not open a public registry port.
 ssh -o ExitOnForwardFailure=yes -N -R 127.0.0.1:15001:127.0.0.1:5001 "$VPS"
 ```
 
-Back on the VPS, check that the listener is **only** on 127.0.0.1. If it is on all interfaces,
-end the forward immediately. Pull by the signed digests. Docker verifies the content on pull.
+Back on the VPS, set `ID` to the value the Mac printed. Check that the listener is **only** on
+127.0.0.1. If it is on all interfaces, end the forward immediately. Pull by the signed digests.
+Docker verifies the content on pull.
 
 ```bash
-cd "$HOME/prl-demo"
+ID=paste-the-id-the-mac-printed
+cd "$HOME/prl-demo/releases/$ID"
 umask 077
 set -o pipefail
 ss -lnt 'sport = :15001'
@@ -146,7 +167,8 @@ with pull policy `never`. Keep the Mac's registry and signing key private and av
    `prl-demo` and select Docker. Copy just the token from the connector command into your
    password manager. The Compose service below runs the connector. Leave the route unpublished.
 3. On the VPS, pull the [pinned cloudflared release][cloudflared-release] from the official image.
-   Enter the token at the hidden prompt. Keep `demo.env` and `tunnel.env` private. If you keep
+   Enter the token at the hidden prompt. This writes `demo.env` and `tunnel.env` once, in
+   `~/prl-demo`, for every release to share. Keep both private. If you keep
    local copies in a checkout, use the ignored paths `deploy/demo/demo.env` and
    `deploy/demo/tunnel.env`. Docker administrators can read container environment variables.
 
@@ -180,120 +202,58 @@ PRL_STAGING_HTTPS_PORT=18443
 PRL_LEGAL_OPERATOR=
 PRL_LEGAL_CONTACT=
 PRL_LEGAL_HOSTING_REGION=
+PRL_DEMO_EDGE_SUBNET=172.30.245.0/29
+PRL_DEMO_PROXY_IP=172.30.245.3
+PRL_DEMO_CONNECTOR_IP=172.30.245.2
 ''')
 PY
 ```
 
 Edit `demo.env` privately. Set the actual public HTTPS origin with no trailing slash,
 operator, contact and hosting region. Quote values containing spaces with single quotes.
+Change the three `PRL_DEMO_` values together only if step 1 found the subnet in use.
 The `PRL_STAGING_` names and two port values satisfy interpolation of the base file.
 Both host port mappings are removed below. Never copy the development or staging secrets.
 
 ## 4. Configure the private proxy and demo services
 
-Use the same VPS shell in `~/prl-demo`. Generate an nginx config that retains the release's
-WebSocket handling, privacy logging and HSTS. Cloudflare terminates HTTPS and the connector
-reaches nginx over a dedicated Docker bridge. Never publish nginx's HTTP port on the host.
+Use the same VPS shell, with `ID` still set. Generate an nginx config from this release's
+`nginx.conf` that retains its WebSocket handling, privacy logging and HSTS. Cloudflare
+terminates HTTPS and the connector reaches nginx over a dedicated Docker bridge. Never publish
+nginx's HTTP port on the host. The generator stops if the release's nginx config has changed
+shape, or if the `PRL_DEMO_` addresses in `demo.env` cannot work. It prints no other value.
 
 ```bash
-python3 - <<'PY'
-from pathlib import Path
-s = Path('deploy/staging/nginx.conf').read_text()
-start = s.index('    # 8443, not 443:')
-end = s.index('    # Drop the upstream', start)
-s = s[s.index('pid /tmp/nginx.pid;'):start] + '''    listen 8080;
-    server_name _;
-    set_real_ip_from 172.30.245.2;
-    real_ip_header CF-Connecting-IP;
-    if ($realip_remote_addr !~ "^(172[.]30[.]245[.]2|127[.]0[.]0[.]1)$") { return 403; }
-
-''' + s[end:]
-assert s.count('X-Forwarded-Proto $scheme;') == 1
-s = s.replace('X-Forwarded-Proto $scheme;', 'X-Forwarded-Proto https;')
-with open('demo-nginx.conf', 'x') as f:
-    f.write(s)
-PY
-chmod 644 demo-nginx.conf
+cd "$HOME/prl-demo/releases/$ID"
+python3 scripts/demo/make-demo-nginx.py ../../demo.env < deploy/staging/nginx.conf > demo-nginx.conf.new &&
+mv demo-nginx.conf.new demo-nginx.conf && chmod 644 demo-nginx.conf
+test -e demo.yaml || cp deploy/demo/demo.yaml demo.yaml
 ```
 
-The overlay clears the host port mappings, opens guest seating and gives the deployer login
-to a one-shot job. The serving image omits the migration runner and its TypeScript helper,
-so the job mounts both read-only from the release archive.
+The overlay `demo.yaml` holds no secrets. It clears the host port mappings, opens guest seating,
+fixes both addresses on the `edge` bridge and gives the deployer login to a one-shot job. The
+serving image omits the migration runner and its TypeScript helper, so the job mounts both
+read-only from the release archive. Read it before continuing.
+
+On a first install only, point `current` at this release. `-n` makes it refuse an existing link.
 
 ```bash
-(set -C
-cat > demo.yaml <<'YAML'
-services:
-  postgres:
-    ports: !reset []
-  api:
-    pull_policy: never
-    environment:
-      PRL_ENROLMENT_REQUIRED: "off"
-  web:
-    pull_policy: never
-    environment:
-      PUBLIC_WEB_ORIGIN: ${PRL_STAGING_PUBLIC_ORIGIN:?}
-      PRL_LEGAL_OPERATOR: ${PRL_LEGAL_OPERATOR:?}
-      PRL_LEGAL_CONTACT: ${PRL_LEGAL_CONTACT:?}
-      PRL_LEGAL_HOSTING_REGION: ${PRL_LEGAL_HOSTING_REGION:?}
-  proxy:
-    ports: !reset []
-    networks: [default, edge]
-    volumes: !override
-      - ./demo-nginx.conf:/etc/nginx/nginx.conf:ro
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/ready"]
-  connector:
-    profiles: [tunnel]
-    image: ${CLOUDFLARED_IMAGE:?}
-    pull_policy: never
-    restart: unless-stopped
-    command: ["tunnel", "--no-autoupdate", "run"]
-    env_file: ./tunnel.env
-    depends_on:
-      proxy:
-        condition: service_healthy
-    networks:
-      edge:
-        ipv4_address: 172.30.245.2
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    logging:
-      driver: json-file
-      options: {max-size: "10m", max-file: "3"}
-  migrate:
-    profiles: [tools]
-    image: ${PRL_API_IMAGE:?}
-    pull_policy: never
-    environment:
-      NODE_ENV: production
-      DATABASE_MIGRATION_URL: postgres://prl_deployer:${DEPLOYER_PASSWORD:?}@postgres:5432/prl
-    command: ["node", "apps/api/scripts/migrate.mjs", "up"]
-    volumes:
-      - ./apps/api/scripts/migrate.mjs:/app/apps/api/scripts/migrate.mjs:ro
-      - ./apps/api/src/migration-files.ts:/app/apps/api/src/migration-files.ts:ro
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-networks:
-  edge:
-    ipam:
-      config:
-        - subnet: 172.30.245.0/29
-YAML
-)
+ln -sn "releases/$ID" "$HOME/prl-demo/current"
 ```
 
 Define this Bash function again after reconnecting. Always use the same project name.
-The quiet check validates the configuration without printing credentials. On an SELinux-enforcing
-host, if a bind mount gets a permission denial, assign an appropriate container file label to
-these specific new files. Keep SELinux enabled.
+`PRL_DEMO_RELEASE` selects another release directory for §9. The quiet check validates the
+configuration without printing credentials.
+On an SELinux-enforcing host, if a bind mount gets a permission denial, assign an appropriate
+container file label to these specific new files. Keep SELinux enabled.
 
 ```bash
-cd "$HOME/prl-demo"
 prl_demo_compose() {
-  docker compose -p prl-demo --env-file images.env --env-file demo.env \
-    -f docker-compose.staging.yml -f demo.yaml "$@"
+  local dir
+  dir=$(cd -P "${PRL_DEMO_RELEASE:-$HOME/prl-demo/current}" && pwd) || return
+  docker compose -p prl-demo --project-directory "$dir" \
+    --env-file "$dir/images.env" --env-file "$HOME/prl-demo/demo.env" \
+    -f "$dir/docker-compose.staging.yml" -f "$dir/demo.yaml" "$@"
 }
 prl_demo_compose --profile '*' config --quiet
 prl_demo_compose --profile '*' config --services
@@ -310,6 +270,7 @@ Start only this project's PostgreSQL instance. The base volume name contains the
 Check that the volume is new and the database has no existing application schema or logins.
 
 ```bash
+cd "$HOME/prl-demo/current"
 prl_demo_compose up -d --wait postgres
 prl_demo_compose ps
 prl_demo_admin() {
@@ -326,51 +287,73 @@ SQL
 
 Expect database `prl`, user `prl_admin`, an empty schema result and zero role rows.
 If any differ, stop. For a fresh instance create the two privilege roles, then the two
-login roles. This reads only generated hexadecimal passwords from the private file. It does
-not put passwords in command history. Keep tracing off.
+login roles. The block reads the generated hexadecimal passwords from `demo.env` and sends
+PostgreSQL only a SCRAM verifier for each, never the password. Nothing is put in command
+history. Keep tracing off.
 
 ```bash
 prl_demo_admin < db/roles/0001_privilege_roles.sql
 python3 - <<'PY' | prl_demo_admin
-import re
+import base64, hashlib, hmac, os, re
 from pathlib import Path
-values = dict(line.split('=', 1) for line in Path('demo.env').read_text().splitlines() if '=' in line)
-api = values['PRL_STAGING_API_DB_PASSWORD']
-deployer = values['DEPLOYER_PASSWORD']
-assert all(re.fullmatch('[0-9a-f]{64}', s) for s in (api, deployer))
-print(f"""BEGIN;
-CREATE ROLE prl_api LOGIN PASSWORD '{api}';
-CREATE ROLE prl_deployer LOGIN PASSWORD '{deployer}';
-GRANT prl_app TO prl_api;
-GRANT prl_migrator TO prl_deployer;
-GRANT CREATE ON DATABASE prl TO prl_migrator;
-COMMIT;""")
+env = Path.home() / 'prl-demo' / 'demo.env'
+values = dict(line.split('=', 1) for line in env.read_text().splitlines() if '=' in line)
+
+def verifier(password):
+    salt, rounds = os.urandom(16), 4096
+    salted = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, rounds)
+    client = hmac.new(salted, b'Client Key', 'sha256').digest()
+    server = hmac.new(salted, b'Server Key', 'sha256').digest()
+    stored = hashlib.sha256(client).digest()
+    b64 = lambda raw: base64.b64encode(raw).decode()
+    return f'SCRAM-SHA-256${rounds}:{b64(salt)}${b64(stored)}:{b64(server)}'
+
+print('BEGIN;')
+for role, key, group in (('prl_api', 'PRL_STAGING_API_DB_PASSWORD', 'prl_app'),
+                         ('prl_deployer', 'DEPLOYER_PASSWORD', 'prl_migrator')):
+    assert re.fullmatch('[0-9a-f]{64}', values[key]), key
+    print(f"DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{role}') THEN "
+          f"CREATE ROLE {role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; "
+          "END IF; END $$;")
+    print(f"ALTER ROLE {role} LOGIN PASSWORD '{verifier(values[key])}';")
+    print(f'GRANT {group} TO {role};')
+print('COMMIT;')
 PY
-prl_demo_compose run --rm -T --no-deps migrate
 ```
 
-After a successful migration, withdraw the bootstrap privilege. The API login must have
-schema usage and no schema creation permission. Do not load development seeds.
+Both commands are safe to run again. The first creates only missing privilege roles. The second
+is one transaction: an error rolls all of it back, and a re-run creates only missing logins and
+sets their passwords from `demo.env` again. If either stopped part-way, read the error and run
+both again. A PostgreSQL log line about a failed statement can then hold a verifier at most.
+
+Run the first migration as the deployer. The block grants the bootstrap privilege, runs the
+one-shot job, and withdraws the privilege whether or not the job succeeded. If the job failed,
+read its output, fix the cause and run the whole block again. The runner skips files already in
+its ledger. The API login must have schema usage and no schema creation permission. Do not
+load development seeds.
 
 ```bash
+prl_demo_admin -c 'GRANT CREATE ON DATABASE prl TO prl_migrator;'
+prl_demo_compose run --rm -T --no-deps migrate; migrated=$?
 prl_demo_admin <<'SQL'
 REVOKE CREATE ON DATABASE prl FROM prl_migrator;
 SELECT has_schema_privilege('prl_api','prl','USAGE') AS can_use,
        has_schema_privilege('prl_api','prl','CREATE') AS can_create;
 SQL
+test "$migrated" = 0 && echo 'migration job succeeded'
 ```
 
-Compare the ledger's count and last filename with the release's migration files.
+Compare the ledger's count and last filename with the release's migration files. Run this
+from the release directory whose job you just ran.
 
 ```bash
-expected=$(python3 - <<'PY'
+expected=$(python3 -c '
 import re
 from pathlib import Path
-files = sorted(p.name for p in Path('db/migrations').iterdir()
-               if p.is_file() and re.fullmatch(r'[0-9]{4}_[a-z0-9]+(?:_[a-z0-9]+)*\.sql', p.name))
-print(f'{len(files)}|{files[-1]}')
-PY
-)
+files = sorted(p.name for p in Path("db/migrations").iterdir()
+               if p.is_file() and re.fullmatch(r"[0-9]{4}_[a-z0-9]+(?:_[a-z0-9]+)*\.sql", p.name))
+print(f"{len(files)}|{files[-1]}")
+')
 actual=$(prl_demo_admin -Atc 'SELECT count(*), max(version COLLATE "C") FROM prl.schema_migrations;')
 printf 'Expected %s\nApplied  %s\n' "$expected" "$actual"
 test "$actual" = "$expected"
@@ -443,9 +426,12 @@ If operator or privacy decisions are pending, keep the route unpublished while r
    These names and scopes are verified against the linked docs. The live dashboard and edge
    behavior still need checking on your zone.
 3. In **Networking → Tunnels → prl-demo → Routes → Add route → Published application**,
-   enter the exact hostname from `demo.env`, leave the path blank and set the service to
-   **HTTP** at **`proxy:8080`**. Preserve the original Host header. The connector resolves
-   `proxy` via Docker DNS. Save the route. This is the point at which traffic can arrive.
+   enter the subdomain and choose the domain so the hostname matches `demo.env` exactly, and
+   leave the path blank. The form has one **Service URL** field: enter `http://proxy:8080`
+   literally. Leave the additional application settings at their defaults. Cloudflare's
+   examples use `localhost` or an IP address. Here the connector runs on the `edge` bridge and
+   resolves `proxy` through Docker DNS. Select **Add route**. This is the point at which traffic
+   can arrive. [Tunnel setup][cf-route]
 4. From the **Mac**, replace the example with the real origin. Check HTTPS without bypassing
    certificate verification and verify that plain HTTP redirects to the same hostname.
 
@@ -466,6 +452,7 @@ curl -sSI "http://${ORIGIN#https://}/"
 6. Enable and test the external uptime alert. Share the link only after these checks.
    The local staging smoke result covers a different ingress and enrolment policy.
 
+[cf-route]: https://developers.cloudflare.com/tunnel/get-started/
 [cf-websockets]: https://developers.cloudflare.com/network/websockets/
 [cf-config]: https://developers.cloudflare.com/rules/configuration-rules/settings/
 [cf-rum]: https://developers.cloudflare.com/web-analytics/get-started/
@@ -479,9 +466,82 @@ To stop public access without disturbing the database or other projects, run
 `prl_demo_compose stop connector`. This disconnects users. To resume, run
 `prl_demo_compose up -d connector`. For a longer pause also disable the route in Cloudflare.
 
-For later releases, schedule downtime outside interviews, verify a fresh backup and save
-the current digest pair. Transfer the next signed images and matching migration inputs.
-Review the overlay against the new base. Apply forward migrations as the deployer and
-start the new app pair. Repeat the private and public checks. If an update fails,
-return to the previous signed pair only if it supports the migrated schema. Keep the
-database volume and schema intact. See [rollback verification](rollback-verification.md).
+### Update to a later signed release
+
+Schedule downtime outside interviews. Each release keeps its own directory, so the previous
+one stays intact for a rollback. `demo.env` and `tunnel.env` are not regenerated.
+
+1. On the VPS, record the running release.
+
+   ```bash
+   OLD=$(basename "$(cd -P "$HOME/prl-demo/current" && pwd)")
+   echo "$OLD"
+   ```
+
+2. Repeat step 2 with the new signed record: the Mac checks, transfer, forward and pull. It
+   prints a new `ID` and creates a new release directory with its own `images.env`.
+3. Repeat step 4's first block in the new directory. It generates `demo-nginx.conf` from the
+   **new** `nginx.conf` and copies the new `demo.yaml`. Review what changed against the
+   running release before going further. Then check the new configuration without switching.
+
+   ```bash
+   cd "$HOME/prl-demo/releases/$ID"
+   diff -u "../$OLD/docker-compose.staging.yml" docker-compose.staging.yml
+   diff -u "../$OLD/demo.yaml" demo.yaml
+   diff -u "../$OLD/demo-nginx.conf" demo-nginx.conf
+   export PRL_DEMO_RELEASE="$HOME/prl-demo/releases/$ID"
+   prl_demo_compose --profile '*' config --quiet
+   prl_demo_compose --profile '*' config --images
+   ```
+
+   A new service, volume or environment variable in the base file may need a matching overlay
+   change. Edit this release's `demo.yaml` only, and stop if the change is not understood.
+4. Take a backup and check that it can be read. It holds every guest record, so keep it
+   private and delete it once the update is confirmed and the off-host backup has run.
+
+   ```bash
+   backup="$HOME/prl-demo/backups/prl-$(date -u +%Y%m%dT%H%M%SZ).dump"
+   (set -C; prl_demo_compose exec -T postgres sh -ec '
+     export PGPASSWORD="$POSTGRES_PASSWORD"
+     exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+   ' > "$backup") && test -s "$backup"
+   prl_demo_compose exec -T postgres pg_restore -l < "$backup" | grep -c 'TABLE DATA'
+   ```
+
+5. With `PRL_DEMO_RELEASE` still exported, run the new release's migration job with the new API
+   image, then step 5's ledger comparison from the new directory. The schema already exists,
+   so the bootstrap privilege is not granted again.
+
+   ```bash
+   prl_demo_compose run --rm -T --no-deps migrate
+   ```
+
+6. Switch `current` to the new release and start the new pair. Restarting the API interrupts
+   hands in progress. If the demo is public, then run `prl_demo_compose up -d connector` so the
+   connector takes this release's settings. Leave it stopped if the demo is paused.
+
+   ```bash
+   ln -sfn "releases/$ID" "$HOME/prl-demo/current"
+   unset PRL_DEMO_RELEASE
+   prl_demo_compose up -d --wait api web proxy
+   ```
+
+7. Repeat the checks in step 6 and step 8.4.
+
+### Roll back
+
+Return to the previous release only if its pair supports the schema now in the database. Run
+step 5's ledger comparison from `releases/$OLD`. If it matches, no migration was added and the
+rollback is safe by construction. If it does not, the previous pair must be shown to run
+against the newer schema ([rollback verification](rollback-verification.md)). Never run the
+previous release's migration job against a newer ledger. Keep the database volume and schema
+intact. Otherwise keep the new release and fix forward, or plan a restore of the step 4 backup
+with the [backup design](backup-restore.md).
+
+```bash
+ln -sfn "releases/$OLD" "$HOME/prl-demo/current"
+prl_demo_compose up -d --wait api web proxy
+```
+
+If the demo is public, run `prl_demo_compose up -d connector` as in the update. Then repeat the
+checks in step 6 and step 8.4.
