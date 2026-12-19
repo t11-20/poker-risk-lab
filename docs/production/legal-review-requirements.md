@@ -1,7 +1,7 @@
 # Legal review requirements
 
 **Status:** Launch blocker · **Applies to:** every deployment · **Drafted:** 2026-08-22 ·
-**Revised:** 2026-12-19 · **Page text revision under review:** `0.4-draft`
+**Revised:** 2026-12-19 · **Page text revision under review:** `0.5-draft`
 (`apps/web/src/lib/legal-config.ts`)
 
 **What the 2026-12-19 revision changed:** the footer and the pages in entry **2** now say the
@@ -79,6 +79,7 @@ this software once carried verified nothing and was removed in December 2026.
   and has no column in the schema that could hold a date of birth or a declared age.
   `apps/web/test/legal-pages.test.ts` fails if an `/age-check` route, a `PRL_AGE_*` setting or the
   old declaration cookie name comes back into the product code.
+* The entry notice restates the adult-audience sentence, asks nothing and is not an age check.
 * **Why it was removed.** On 2026-12-12 the owner was running this deployment for personal study.
   The self-declared gate was off by default, verified nothing, and cost a release gate and four
   servers to keep measured. Removing it changed no schema, migration or API.

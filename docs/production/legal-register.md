@@ -3,7 +3,7 @@
 **Status:** Launch blocker, OPEN · **This document closes nothing** · **Drafted:** 2026-08-25 ·
 **Revised:** 2026-12-19 (adult notice and network-provider disclosure) ·
 **Citations re-derived:** 2026-12-03, with affected citations updated since
-**Branch:** `production-hardening-2` · **Page text revision under review:** `0.4-draft`
+**Branch:** `production-hardening-2` · **Page text revision under review:** `0.5-draft`
 (`apps/web/src/lib/legal-config.ts`, `LEGAL_REVISION`)
 
 This is input to a lawyer. It contains no legal advice, asserts compliance with no regime, and
@@ -911,10 +911,11 @@ may be minors, change the answer?**
   (`apps/web/src/app/terms/page.tsx:121-124`, `apps/web/src/app/responsible-use/page.tsx:138-141`).
   It does not ask how old a reader is, sets no cookie about it, and has no column in the schema
   that could hold a date of birth or a declared age.
+* The entry notice restates the adult-audience sentence, asks nothing and is not an age check.
 * **The self-declared gate it once carried was removed in December 2026.** On 2026-12-12 the owner
   was running this deployment for personal study and decided to run a public interview demo.
   The gate was off by default and verified nothing. Removing it changed no schema, migration or API.
-  `apps/web/test/legal-pages.test.ts:264` fails if an
+  `apps/web/test/legal-pages.test.ts:271` fails if an
   `/age-check` route, a `PRL_AGE_*` setting or the old declaration cookie name comes back.
 * The counsel marker stays on both pages, because the question is unanswered, not settled.
 
@@ -1025,7 +1026,7 @@ or disclosure does that require? **Who administers the backup host, given the ro
 configured, an OIDC provider — no analytics, no error reporting, no CDN, no remote font; the CSP has
 no host for any of them (`apps/web/src/lib/csp.ts:24,63`). An instance may use a network provider
 that handles incoming requests first, terminates the browser’s encrypted connection and sees the
-visitor’s IP address (`apps/web/src/app/privacy/page.tsx:465-467`). Reach is the table at §2.10, and
+visitor’s IP address (`apps/web/src/app/privacy/page.tsx:470-472`). Reach is the table at §2.10, and
 **`prl_backup` holds `pg_read_all_data`** (`deploy/backup/README.md:62`). `PRL_LEGAL_HOSTING_REGION`
 is what the page displays.
 

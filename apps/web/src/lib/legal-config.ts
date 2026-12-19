@@ -20,7 +20,7 @@ export type LegalPageKey = 'terms' | 'privacy' | 'responsible-use';
  * source, not the deployment. `-draft` means nobody qualified has reviewed it. §12 promises the
  * revision changes with the text.
  */
-export const LEGAL_REVISION = '0.4-draft';
+export const LEGAL_REVISION = '0.5-draft';
 
 export const LEGAL_DRAFTED_ON = '2026-12-19';
 
@@ -294,3 +294,8 @@ export function readLegalDeployment(
 
 /** Never a plausible-looking placeholder. */
 export const NOT_SUPPLIED = 'not supplied by this deployment';
+
+/** One constant, because the footer and the entry notice must say the same thing. */
+export const ADULT_NOTICE =
+  'It is written for adults. It does not ask your age and cannot check it; ' +
+  'if you are not an adult where you live, it is not meant for you.';

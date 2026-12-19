@@ -10,6 +10,7 @@ import Link from 'next/link';
 import type { ReactElement } from 'react';
 import { SuitMark } from '@/components/SuitMark.tsx';
 import { CHECKS_PATH } from '@/lib/checks.ts';
+import { ADULT_NOTICE } from '@/lib/legal-config.ts';
 import { DOCUMENT_DESTINATIONS, NAV_DESTINATIONS, RECORD_DESTINATION } from '@/lib/nav.ts';
 import { RECORD_PATH } from '@/lib/record-data.ts';
 import { SessionDuration } from './SessionDuration.tsx';
@@ -54,10 +55,7 @@ export function SiteFooter(): ReactElement {
             Hold’em. It is <strong>not a gambling product</strong>: there is no real money in it, nothing to
             buy, nothing to win and no way to cash anything out.
           </p>
-          <p className="prl-footer__prose">
-            It is written for adults. It does not ask your age and cannot check it; if you are not an adult
-            where you live, it is not meant for you.
-          </p>
+          <p className="prl-footer__prose">{ADULT_NOTICE}</p>
           <p className="prl-footer__prose">
             Chips are <strong>units</strong> — free practice counters with no monetary value, which you can{' '}
             {/* The claim needs this link. Plain, because `prl-footer__link` is an inline-flex box. */}

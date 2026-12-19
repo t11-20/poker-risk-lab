@@ -22,6 +22,7 @@ import {
   NOT_SUPPLIED,
   PLAY_MONEY_WARNING,
   readLegalDeployment,
+  ADULT_NOTICE as SHARED_ADULT_NOTICE,
 } from '../src/lib/legal-config.ts';
 import { blankDraft, blankOpponent } from '../src/lib/spot.ts';
 import { serialiseLibrary } from '../src/lib/spot-storage.ts';
@@ -48,6 +49,7 @@ const PAGES: Readonly<Record<LegalPageKey, readonly string[]>> = {
 const PAGE_KEYS = Object.keys(PAGES) as readonly LegalPageKey[];
 
 const FOOTER = ['components', 'SiteFooter.tsx'] as const;
+const ENTRY_NOTICE = ['components', 'EntryNotice.tsx'] as const;
 const ADULT_NOTICE =
   'It is written for adults. It does not ask your age and cannot check it; ' +
   'if you are not an adult where you live, it is not meant for you.';
@@ -205,8 +207,13 @@ describe('the required disclosures are on the pages', () => {
   const disclosures = [
     { parts: PAGES['responsible-use'], text: '{PLAY_MONEY_WARNING}', name: 'play-money warning' },
     { parts: PAGES.terms, text: '{PLAY_MONEY_WARNING}', name: 'play-money warning' },
-    { parts: FOOTER, text: ADULT_NOTICE, name: 'adult notice' },
+    { parts: FOOTER, text: '{ADULT_NOTICE}', name: 'adult notice' },
+    { parts: ENTRY_NOTICE, text: '{ADULT_NOTICE}', name: 'adult notice' },
   ];
+
+  it('the footer and the entry notice share the decided adult sentence', () => {
+    assert.equal(SHARED_ADULT_NOTICE, ADULT_NOTICE);
+  });
   for (const { parts, text, name } of disclosures) {
     const path = parts.join('/');
     it(`${path} renders the ${name} visibly`, () => {
@@ -248,10 +255,10 @@ describe('the required disclosures are on the pages', () => {
     });
   }
 
-  for (const parts of [FOOTER, PAGES.terms, PAGES['responsible-use']]) {
+  for (const parts of [FOOTER, ENTRY_NOTICE, PAGES.terms, PAGES['responsible-use']]) {
     const path = parts.join('/');
     it(`${path} names no age in years`, () => {
-      const source = flat(read(...parts));
+      const source = flat(read(...parts) + (parts === ENTRY_NOTICE ? SHARED_ADULT_NOTICE : ''));
       const ages = numericAgePatterns.flatMap((pattern) => source.match(pattern)?.[0] ?? []);
       assert.deepEqual(ages, [], `${path} names an age in years`);
     });

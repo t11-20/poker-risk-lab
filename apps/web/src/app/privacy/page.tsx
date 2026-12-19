@@ -267,6 +267,11 @@ export default function PrivacyPage(): ReactElement {
               the first paint so the page does not flash.
             </li>
             <li>
+              <strong>Whether you closed the entry notice</strong> in this tab ({codeKey('prl.notice.closed')}{' '}
+              in session storage). It records that the notice was closed, nothing about you, is not sent
+              anywhere, and is gone when you close the tab.
+            </li>
+            <li>
               <strong>Whether you dismissed the first-run explainer</strong> on the curriculum page (
               {codeKey('prl.learn.onboarding.dismissed')} in local storage).
             </li>

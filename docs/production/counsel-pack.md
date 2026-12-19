@@ -2,11 +2,11 @@
 
 **Status:** Launch blocker, OPEN · **This document closes nothing and answers nothing** ·
 **Assembled:** 2026-08-27 · **Branch:** `production-hardening-2` ·
-**Page text under review:** `0.4-draft` (`apps/web/src/lib/legal-config.ts:23`)
+**Page text under review:** `0.5-draft` (`apps/web/src/lib/legal-config.ts:23`)
 
 **This is a derived working document.** The register is
 [`legal-review-requirements.md`](legal-review-requirements.md) — that file is mechanically coupled to
-the product (`apps/web/test/legal-pages.test.ts:113-163` fails the build if a clause is marked on a
+the product (`apps/web/test/legal-pages.test.ts:115-165` fails the build if a clause is marked on a
 page and missing from it, or listed there and missing from the page it claims) and it is the
 authoritative list. Nothing here may be read as replacing, narrowing or reordering it. The facts
 under each decision come from [`legal-register.md`](legal-register.md); every one of them was re-read
@@ -41,7 +41,7 @@ word "units"; `packages/content/test/scenarios.test.ts:268-282` fails the build 
 |---|---|
 | No balance, currency, price, purchase, payout, prize or transfer column exists anywhere in the schema, and no table that could be a ledger of value | `db/migrations/0001_initial.sql:4-9` |
 | The enrolment migration adds no amount, currency, processor, receipt or refund arithmetic either | `db/migrations/0006_cohort_enrolments.sql:25-30` |
-| No payment dependency, no checkout route, no money-shaped table name — checked over `apps/web/src`, `apps/api/src` and every `packages/*/src` on every build | `apps/web/test/legal-pages.test.ts:768-769` (money words), `:837-839` (the source roots), `:981-1013` (the migration sweep) |
+| No payment dependency, no checkout route, no money-shaped table name — checked over `apps/web/src`, `apps/api/src` and every `packages/*/src` on every build | `apps/web/test/legal-pages.test.ts:775-776` (money words), `:844-846` (the source roots), `:988-1020` (the migration sweep) |
 | The application's only outbound connection is to an OIDC identity provider, if one is configured | `apps/api/src/auth/oidc.ts:631,640`; the web app's three `fetch` sites are all same-origin (`apps/web/src/lib/api.ts:236`, `apps/web/src/lib/guest-bootstrap.ts:89,109`) |
 | No analytics, error reporting, CDN, remote font or advertising — not disabled, absent; the content-security policy has no host for any of them | `apps/web/src/lib/csp.ts:24,63` |
 
@@ -106,7 +106,7 @@ corrections in §4.**
 paragraph with counsel's wording is a **three-part change that cannot be done in parts**: the prose
 in the page, the clause's removal from `COUNSEL_CLAUSES` (`apps/web/src/lib/legal-config.ts:68-205`),
 and the entry in [`legal-review-requirements.md`](legal-review-requirements.md).
-`apps/web/test/legal-pages.test.ts:113-163` fails on any one of the three done alone — deleting the
+`apps/web/test/legal-pages.test.ts:115-165` fails on any one of the three done alone — deleting the
 register entry without replacing the prose leaves a page with a gap, and deleting the prose without
 the entry leaves a lawyer's list with a phantom on it. `LEGAL_REVISION`
 (`apps/web/src/lib/legal-config.ts:23`) moves in the same change, because `/terms` §12 promises a
@@ -204,7 +204,7 @@ Cost labels used throughout:
 | Fact | Where to check it |
 |---|---|
 | This software still cannot take money — no processor, no checkout route, no amount, currency or price column, in this migration or anywhere in the schema | `db/migrations/0006_cohort_enrolments.sql:25-30`; `db/migrations/0001_initial.sql:4-9` |
-| A test fails the build on a money-shaped dependency, table name or source file, **in either posture the page can be in**, and money words fail unconditionally | `apps/web/test/legal-pages.test.ts:768-769,950-979,981-1013,1036-1064` |
+| A test fails the build on a money-shaped dependency, table name or source file, **in either posture the page can be in**, and money words fail unconditionally | `apps/web/test/legal-pages.test.ts:775-776,957-986,988-1020,1043-1071` |
 | An enrolment records **that** somebody is entitled and **who said so**; the `reference` is opaque and may be the word `scholarship` | `db/migrations/0006_cohort_enrolments.sql:32-37,285-289,333-335` |
 | `granted_by` is free text and deliberately not a foreign key: there is no instructor table and **no admin role in this product** | `db/migrations/0006_cohort_enrolments.sql:277-281,330-332` |
 | Entitlement is the intersection of the enrolment's window and the cohort's; a cohort that has ended entitles nobody | `db/migrations/0006_cohort_enrolments.sql:83-99` |
@@ -301,7 +301,7 @@ exists and names nobody.
 
 **Blocks:** taking money · **Review entry 1 · register L1** ·
 **Flagged on** `/terms` §2 (`apps/web/src/app/terms/page.tsx:115`) **and** `/privacy` §7
-(`apps/web/src/app/privacy/page.tsx:478`).
+(`apps/web/src/app/privacy/page.tsx:483`).
 
 #### The decision
 
@@ -428,7 +428,7 @@ a deployment that charges and one that does not, because the code cannot disting
 
 | Fact | Where to check it |
 |---|---|
-| `/privacy` §2 is a table-by-table inventory taken from the schema and the repositories. It is a description of fact and it is **checked**: a migration that adds a table `/privacy` does not account for fails the build. It has fired three times — `prl.room_ownership`, then `prl.cohorts` and `prl.enrolments` | `apps/web/test/legal-pages.test.ts:454-467` |
+| `/privacy` §2 is a table-by-table inventory taken from the schema and the repositories. It is a description of fact and it is **checked**: a migration that adds a table `/privacy` does not account for fails the build. It has fired three times — `prl.room_ownership`, then `prl.cohorts` and `prl.enrolments` | `apps/web/test/legal-pages.test.ts:461-474` |
 | **Re-checked 2026-08-27:** `db/migrations/0007_audit_forbidden_keys.sql` landed after the register was written and **creates no table**, so the inventory is still complete | `db/migrations/0007_audit_forbidden_keys.sql` (no `CREATE TABLE`) |
 | An account row holds a display name and **no email, no password and no date of birth** — not blank columns: no such columns exist | `db/migrations/0001_initial.sql:229-258` |
 | An account is created for a visitor **automatically**, on opening a lesson, without being asked for anything | `apps/web/src/app/privacy/page.tsx:206-221` |
@@ -457,7 +457,7 @@ a deployment that charges and one that does not, because the code cannot disting
 ### B4 · `retention-and-deletion` — the periods, and what erasure must remove
 
 **Blocks:** launch, once money is involved · **Review entry 7 · register L5** ·
-**Flagged on** `/privacy` §5 (`apps/web/src/app/privacy/page.tsx:398`, heading at `:355`).
+**Flagged on** `/privacy` §5 (`apps/web/src/app/privacy/page.tsx:403`, heading at `:360`).
 
 #### The decision
 
@@ -570,10 +570,11 @@ Question 3 did not exist when this entry was written and is the one thing in it 
 
 * **The software has no age check.** It says it is written for adults and names no age in years
   (`apps/web/src/app/terms/page.tsx:121-124`, `apps/web/src/app/responsible-use/page.tsx:138-141`).
+* The entry notice restates the adult-audience sentence, asks nothing and is not an age check.
 * There is no column in the schema that could hold a date of birth or a declared age, and no
   cookie records one (`db/migrations` and `apps/web/src/app/privacy/page.tsx` §3).
 * A test fails the build if an `/age-check` route, a `PRL_AGE_*` setting or the old declaration
-  cookie name returns to the product code (`apps/web/test/legal-pages.test.ts:264`).
+  cookie name returns to the product code (`apps/web/test/legal-pages.test.ts:271`).
 * **Why the check was removed.** On 2026-12-12 the owner was running this deployment for personal
   study and decided to run a public interview demo. The check was off by default and verified
   nothing. Removing it changed no schema, migration or API
@@ -592,7 +593,7 @@ Question 3 did not exist when this entry was written and is the one thing in it 
 ### C3 · `international-transfer` — where the data sits, and who may reach it
 
 **Blocks:** launch, whether or not anybody is charged · **Review entry 8 · register L6** ·
-**Flagged on** `/privacy` §7 (`apps/web/src/app/privacy/page.tsx:477`, heading at `:459`).
+**Flagged on** `/privacy` §7 (`apps/web/src/app/privacy/page.tsx:482`, heading at `:464`).
 
 #### The decision
 
@@ -621,11 +622,11 @@ in front of them.
 
 An instance may use a network provider that handles incoming requests first, terminates the
 browser’s encrypted connection and sees the visitor’s IP address
-(`apps/web/src/app/privacy/page.tsx:465-467`).
+(`apps/web/src/app/privacy/page.tsx:470-472`).
 
 An enrolment's `reference` is meaningful in some system outside this one. The application never
 contacts it. Only the operator can name it, and someone with both databases can link the records
-(`db/migrations/0006_cohort_enrolments.sql:32-37`, `apps/web/src/app/privacy/page.tsx:469-475`).
+(`db/migrations/0006_cohort_enrolments.sql:32-37`, `apps/web/src/app/privacy/page.tsx:474-480`).
 
 #### What changes per answer
 
