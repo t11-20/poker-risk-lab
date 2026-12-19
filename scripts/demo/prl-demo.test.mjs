@@ -397,6 +397,18 @@ function linkCurrent(home, id) {
   symlinkSync(path.join(home, 'releases', id), path.join(home, 'current'));
 }
 
+function shellWords(line) {
+  const parsed = spawnSync(vpsBash, ['-c', 'eval "set -- $1"; printf "%s\\0" "$@"', 'parse', line], {
+    encoding: 'utf8',
+  });
+  assert.equal(parsed.status, 0, parsed.stderr);
+  return parsed.stdout.split('\0').filter((word) => word.length > 0);
+}
+
+function stopLines(stderr) {
+  return stderr.split('\n').filter((line) => line.startsWith('stop:'));
+}
+
 function readCurrent(home) {
   const link = path.join(home, 'current');
   if (!existsSync(link)) return '';
@@ -479,6 +491,51 @@ test('migrate job failure still revokes', () => {
     assert.match(trace, /REVOKE/);
     assert.match(trace, /prl_migrator/);
     assert.equal(trace.includes('has_schema_privilege'), false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('schema privilege SQL is one argument', () => {
+  const { home, record, bin } = makeHome();
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    const result = runDemo(['install', 'rel-a'], {
+      PRL_DEMO_HOME: home,
+      PATH_BIN: bin,
+      DOCKER_RECORD: record,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const line = readFileSync(record, 'utf8')
+      .split('\n')
+      .find((entry) => entry.includes('has_schema_privilege'));
+    assert.ok(line);
+    const words = shellWords(line).filter((word) => word.includes('has_schema_privilege'));
+    assert.equal(words.length, 1);
+    assert.match(words[0], /'USAGE'/);
+    assert.match(words[0], /'CREATE'/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('a failing substitution prints stop once', () => {
+  const { home, record, bin } = makeHome();
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    const result = runDemo(['install', 'rel-a'], {
+      PRL_DEMO_HOME: home,
+      PATH_BIN: bin,
+      DOCKER_RECORD: record,
+      DOCKER_FAIL_SUBSTR: 'has_schema_privilege',
+    });
+    assert.notEqual(result.status, 0);
+    assert.deepEqual(stopLines(result.stderr), ['stop: migrate failed']);
+    assert.match(readFileSync(record, 'utf8'), /REVOKE/);
   } finally {
     rmSync(home, { recursive: true, force: true });
     rmSync(bin, { recursive: true, force: true });

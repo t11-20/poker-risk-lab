@@ -41,6 +41,10 @@ on_err() {
   if [ "$code" -eq 0 ]; then
     code=1
   fi
+  # A substitution has its own trap. Leaving it quiet means the parent prints one stop line.
+  if [ "${BASH_SUBSHELL:-0}" -gt 0 ]; then
+    exit "$code"
+  fi
   printf 'stop: %s failed\n' "$STEP" >&2
   printf 'next: %s\n' "$NEXT" >&2
   exit "$code"
@@ -332,7 +336,7 @@ require_ledger() {
 }
 
 migrate_release() {
-  local dir=$1 priv
+  local dir=$1 priv query
   STEP=migrate
   NEXT='the bootstrap privilege was revoked; read the lines above and run the same command again'
   migrate_dir=$(physical_dir "$dir")
@@ -344,11 +348,10 @@ migrate_release() {
   revoke_bootstrap
   migrate_needs_revoke=0
   NEXT='the bootstrap privilege was revoked; the API login cannot use schema prl'
-  priv=$(
-    psql_at "$migrate_dir" -c \
-      "SELECT has_schema_privilege('prl_api','prl','USAGE') || '|' ||" \
-      " has_schema_privilege('prl_api','prl','CREATE');"
-  )
+  # Two quoted strings would be two arguments, so the SELECT would end at ||.
+  query="SELECT has_schema_privilege('prl_api','prl','USAGE') || '|' ||"
+  query="$query has_schema_privilege('prl_api','prl','CREATE');"
+  priv=$(psql_at "$migrate_dir" -c "$query")
   priv=${priv%$'\r'}
   [ "$priv" = 't|f' ]
 }
