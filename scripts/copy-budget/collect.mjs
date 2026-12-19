@@ -157,7 +157,7 @@ export function collectUnits() {
   for (const lesson of lessons) units.push(unit(`lesson/${lesson.id}`, lessonChunks(lesson)));
   for (const quiz of quizzes) units.push(unit(`quiz/${quiz.id}`, quizChunks(quiz)));
   for (const entry of glossary) {
-    const chunks = [entry.term, entry.definition];
+    const chunks = [entry.term, entry.short, entry.definition];
     if (typeof entry.formula === 'string') chunks.push(entry.formula);
     units.push(unit(`glossary/${entry.id}`, chunks));
   }
