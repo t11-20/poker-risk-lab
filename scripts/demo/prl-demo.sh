@@ -752,7 +752,8 @@ start_connector() {
     case "$state" in
       "running ${first#* }") ;;
       *)
-        NEXT='the connector is restarting; run logs connector, correct TUNNEL_TOKEN in tunnel.env, run publish'
+        NEXT='the connector is restarting; run logs connector, correct TUNNEL_TOKEN in tunnel.env,'
+        NEXT="$NEXT then run the same command again"
         printf 'connector state: %s\n' "$state" >&2
         false
         ;;

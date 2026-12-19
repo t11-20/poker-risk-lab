@@ -155,8 +155,9 @@ That command reads the signature record, runs `pnpm run security:image-provenanc
 entry notice and one line for the adult sentence, from the release commit those images were
 built from. If either scan fails, or the tooling in this checkout is edited, it prints `stop:`
 and transfers nothing. A passing run copies the release archive, the demo tooling and the
-images to the VPS through the forward, then prints the release id and one `next:` line. That
-line is the install or update command. Copy it. End the forward with **Ctrl-C** after `done:`.
+images to the VPS through the forward, then prints the release id and `next: on the VPS, run
+the line below`. The line under it is the install or update command. Copy that line, not the
+`next:` line. End the forward with **Ctrl-C** after `done:`.
 The VPS then uses the local images with pull policy `never`. Keep the Mac's registry and
 signing key private.
 
@@ -164,8 +165,8 @@ The container scan has to pass. There is no switch that skips it.
 
 ## 4. Write the private settings
 
-On the VPS, the script pulls the [pinned cloudflared release][cloudflared-release] before it
-asks for anything, then prompts. The token is not echoed. The origin is `https://host` with
+Connect to the VPS with the `ssh` line from step 1. On the VPS, the script pulls the
+[pinned cloudflared release][cloudflared-release] before it asks for anything, then prompts. The token is not echoed. The origin is `https://host` with
 no path and no trailing slash. Operator, contact and hosting region are one line each.
 
 ```bash
@@ -198,8 +199,9 @@ local copy in a checkout, use the ignored paths `deploy/demo/demo.env` and
 
 ## 5. Install the release
 
-On the VPS, run the `next:` line the Mac printed. It already contains the release id. Do not
-retype the id. The command installs that release only when `releases/<id>/images.env` is
+On the VPS, run the line the Mac printed under `next:`. It already contains the release id. Do
+not retype the id. If you lost it, `status` names each transferred release and prints the
+install line for the newest. The command installs that release only when `releases/<id>/images.env` is
 present, generates the proxy config, starts the database, grants the migration role only for
 the duration of the job, revokes it again, and starts the API, web and proxy. It does not
 start the tunnel. A second install of the same id is safe. An install will not move `current`
@@ -281,9 +283,10 @@ When you publish:
 These names and scopes are verified against the linked docs. The live dashboard and edge
 behavior still need checking on your zone.
 
-Start the connector. It must come up on the connector address in `demo.env`. A token the
-connector rejects makes that container restart; correct `TUNNEL_TOKEN` and run the same command
-again. Pause, below, is the kill switch.
+Start the connector. It must come up on the connector address in `demo.env`, and the command
+watches it for ten seconds. A token Cloudflare rejects makes the container restart, and the
+command stops with `stop: connector failed`. Correct `TUNNEL_TOKEN` in `tunnel.env` and run the
+same command again. Pause, below, is the kill switch.
 
 ```bash
 bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" publish
@@ -349,6 +352,11 @@ update. `previous-release` is written only when `current` actually changes to a 
 release, so running the line twice does not make rollback point at the release you just
 installed. If that id is already current, the command says so and changes nothing.
 
+An update that stopped before it moved `current` leaves the old release running. Run the same
+line to finish it, or run the line for a later release, which replaces it. Rollback refuses in
+that state, because the release it would return to is not the one running. An update that
+stopped after it moved `current` can be finished with the same line or undone with rollback.
+
 Restarting the API interrupts hands. Update starts the API, web and proxy, not the connector.
 If the demo is public, run resume after `done:` so the connector is the one for this release.
 
@@ -390,7 +398,8 @@ bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" logs
 bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" logs api
 ```
 
-The service name is `api`, `web`, `proxy`, `postgres`, `connector` or `migrate`.
+The service name is `api`, `web`, `proxy`, `postgres` or `connector`. The migration job's
+output is printed by install and update themselves.
 
 - After a reconnect, `status` prints the running release. You do not need the id from the
   earlier terminal.

@@ -295,6 +295,12 @@ $2"
 cmd=\${1:-}
 shift || true
 case "$cmd" in
+  pull)
+    got=$(cat || true)
+    if [ -n "$got" ]; then
+      printf 'PULL-READ\\n' >> "$rec.stdin"
+    fi
+    ;;
   inspect) handle_inspect "$@" ;;
   run) handle_run "$@" ;;
   compose) handle_compose "$@" ;;
@@ -453,17 +459,16 @@ test('bash -n accepts both scripts', () => {
   }
 });
 
-test('old bash is refused by name', () => {
-  const source = readFileSync(prlDemo, 'utf8');
-  assert.match(source, /needs bash 4\.4 or newer/);
+test('old bash and sh are refused by name', () => {
+  // /bin/sh is dash on CI's Ubuntu and bash 3.2 on macOS, so both reach the refusal for real.
+  const shells = ['/bin/sh'];
   const system = bashVersion('/bin/bash');
-  assert.ok(system, '/bin/bash did not report a version');
-  if (!bashAtLeast44(system)) {
-    const result = spawnSync('/bin/bash', [prlDemo, 'status'], { encoding: 'utf8' });
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /stop: prl-demo.sh needs bash 4\.4 or newer/);
-    assert.match(result.stderr, /this is bash /);
-    return;
+  if (system !== null && !bashAtLeast44(system)) shells.push('/bin/bash');
+  for (const shell of shells) {
+    const result = spawnSync(shell, [prlDemo, 'status'], { encoding: 'utf8' });
+    assert.equal(result.status, 1, `${shell}\n${result.stderr}`);
+    assert.deepEqual(stopLines(result.stderr), ['stop: prl-demo.sh needs bash 4.4 or newer'], shell);
+    assert.match(result.stderr, /next: run it with bash 4\.4 or newer \(this is bash /);
   }
   const { home, bin, record } = makeHome();
   try {
@@ -923,6 +928,461 @@ exit 0
     assert.match(result.stderr, /stop:/);
     assert.match(result.stderr, /security:containers/);
     assert.match(result.stderr, /nothing was transferred/);
+    assert.equal(readFileSync(sshLog, 'utf8'), '');
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+function runDemoAsync(args, extra) {
+  return new Promise((resolve) => {
+    const child = spawn(vpsBash, [prlDemo, ...args], { env: demoEnv(extra), cwd: repo });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.stdin.end(extra.input ?? '');
+    child.on('close', (status, signal) => resolve({ status, signal, stdout, stderr }));
+  });
+}
+
+function resetCounters(record) {
+  for (const suffix of ['.calls', '.state', '.once']) rmSync(`${record}${suffix}`, { force: true });
+  writeFileSync(record, '');
+}
+
+const scenarios = [
+  { name: 'install', setup: [], args: ['install', 'rel-a'] },
+  { name: 'update', setup: [['install', 'rel-a']], args: ['update', 'rel-b'] },
+  {
+    name: 'rollback',
+    setup: [
+      ['install', 'rel-a'],
+      ['update', 'rel-b'],
+    ],
+    args: ['rollback'],
+  },
+  { name: 'backup', setup: [['install', 'rel-a']], args: ['backup'] },
+  { name: 'publish', setup: [['install', 'rel-a']], args: ['publish'] },
+  { name: 'pause', setup: [['install', 'rel-a']], args: ['pause'] },
+  { name: 'resume', setup: [['install', 'rel-a']], args: ['resume'] },
+  { name: 'status', setup: [['install', 'rel-a']], args: ['status'] },
+  { name: 'logs', setup: [['install', 'rel-a']], args: ['logs', 'api'] },
+];
+
+async function prepared(scenario) {
+  const made = makeHome();
+  const extra = { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record };
+  writePrivateEnv(made.home);
+  seedRelease(made.home, 'rel-a');
+  seedRelease(made.home, 'rel-b');
+  for (const step of scenario.setup) {
+    const result = await runDemoAsync(step, extra);
+    assert.equal(result.status, 0, `${scenario.name} setup ${step.join(' ')}\n${result.stderr}`);
+  }
+  resetCounters(made.record);
+  return { ...made, extra };
+}
+
+// A copy of a prepared home, with current re-pointed into the copy, costs no install run.
+function cloneHome(template) {
+  const made = makeHome();
+  cpSync(template.home, made.home, { recursive: true, verbatimSymlinks: true });
+  const link = path.join(made.home, 'current');
+  if (existsSync(path.join(template.home, 'current'))) {
+    const name = path.basename(realpathSync(path.join(template.home, 'current')));
+    rmSync(link, { force: true });
+    symlinkSync(path.join(made.home, 'releases', name), link);
+  }
+  resetCounters(made.record);
+  return { ...made, extra: { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record } };
+}
+
+function cleanup(made) {
+  rmSync(made.home, { recursive: true, force: true });
+  rmSync(made.bin, { recursive: true, force: true });
+}
+
+async function pooled(jobs, size) {
+  const results = [];
+  let next = 0;
+  async function worker() {
+    while (next < jobs.length) {
+      const index = next;
+      next += 1;
+      results[index] = await jobs[index]();
+    }
+  }
+  await Promise.all(Array.from({ length: size }, () => worker()));
+  return results;
+}
+
+test('failing any docker call stops by step name, and the same command then finishes', async () => {
+  const jobs = [];
+  const templates = [];
+  for (const scenario of scenarios) {
+    const template = await prepared(scenario);
+    templates.push(template);
+    const green = cloneHome(template);
+    let calls;
+    try {
+      const result = await runDemoAsync(scenario.args, green.extra);
+      assert.equal(result.status, 0, `${scenario.name}\n${result.stderr}`);
+      calls = Number(readFileSync(`${green.record}.calls`, 'utf8').trim());
+    } finally {
+      cleanup(green);
+    }
+    assert.ok(calls >= 1, `${scenario.name} made no docker call`);
+    for (let at = 1; at <= calls; at += 1) {
+      jobs.push(async () => {
+        const made = cloneHome(template);
+        try {
+          const failed = await runDemoAsync(scenario.args, { ...made.extra, DOCKER_FAIL_AT: String(at) });
+          const label = `${scenario.name} call ${at}\n${failed.stderr}`;
+          assert.notEqual(failed.status, 0, label);
+          const stops = stopLines(failed.stderr);
+          assert.equal(stops.length, 1, label);
+          assert.notEqual(stops[0], 'stop: prl-demo failed', label);
+          assert.match(failed.stderr, /\nnext: /, label);
+          assert.doesNotMatch(failed.stdout, /^done:/m, label);
+          resetCounters(made.record);
+          const again = await runDemoAsync(scenario.args, made.extra);
+          assert.equal(again.status, 0, `${scenario.name} retry after call ${at}\n${again.stderr}`);
+          assert.match(again.stdout, /^done:/m);
+          return 1;
+        } finally {
+          cleanup(made);
+        }
+      });
+    }
+  }
+  try {
+    const done = await pooled(jobs, 6);
+    assert.ok(done.length >= scenarios.length, 'a sweep of nothing is not a pass');
+  } finally {
+    for (const template of templates) cleanup(template);
+  }
+});
+
+test('no compose exec or run, and no pull, reads the command stdin', async () => {
+  const made = makeHome();
+  const extra = { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record };
+  try {
+    const answers = `${tokenMarker}\nhttps://poker-risk-lab.example.com\nOp\nowner@example.com\nap-sydney\n`;
+    const setup = await runDemoAsync(['setup'], { ...extra, input: answers });
+    assert.equal(setup.status, 0, setup.stderr);
+    seedRelease(made.home, 'rel-a');
+    seedRelease(made.home, 'rel-b');
+    const steps = [
+      ['install', 'rel-a'],
+      ['publish'],
+      ['pause'],
+      ['resume'],
+      ['update', 'rel-b'],
+      ['backup'],
+      ['rollback'],
+      ['status'],
+      ['logs'],
+    ];
+    for (const step of steps) {
+      const result = await runDemoAsync(step, { ...extra, input: 'STDIN-SENTINEL\n'.repeat(64) });
+      assert.equal(result.status, 0, `${step.join(' ')}\n${result.stderr}`);
+    }
+    assert.match(readFileSync(made.record, 'utf8'), / exec /);
+    const leaked = existsSync(`${made.record}.stdin`) ? readFileSync(`${made.record}.stdin`, 'utf8') : '';
+    assert.equal(leaked, '');
+  } finally {
+    cleanup(made);
+  }
+});
+
+test('no secret reaches docker argv or output across every command', async () => {
+  const made = makeHome();
+  const extra = { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record };
+  try {
+    const answers = `${tokenMarker}\nhttps://poker-risk-lab.example.com\nOp\nowner@example.com\nap-sydney\n`;
+    let text = '';
+    const setup = await runDemoAsync(['setup'], { ...extra, input: answers });
+    assert.equal(setup.status, 0, setup.stderr);
+    text += setup.stdout + setup.stderr;
+    const env = readFileSync(path.join(made.home, 'demo.env'), 'utf8');
+    const secrets = [...env.matchAll(/^[A-Z_]+=([0-9a-f]{64})$/gm)].map((match) => match[1]);
+    assert.equal(secrets.length, 5, 'setup wrote five generated secrets');
+    seedRelease(made.home, 'rel-a');
+    seedRelease(made.home, 'rel-b');
+    for (const step of [
+      ['install', 'rel-a'],
+      ['publish'],
+      ['update', 'rel-b'],
+      ['backup'],
+      ['status'],
+      ['logs'],
+    ]) {
+      const result = await runDemoAsync(step, extra);
+      assert.equal(result.status, 0, `${step.join(' ')}\n${result.stderr}`);
+      text += result.stdout + result.stderr;
+    }
+    const trace = readFileSync(made.record, 'utf8');
+    assert.match(trace, /scram-roles/);
+    assertNoSecrets(`${trace}\n${text}`, [...secrets, tokenMarker]);
+  } finally {
+    cleanup(made);
+  }
+});
+
+for (const signal of ['SIGTERM', 'SIGHUP', 'SIGINT']) {
+  test(`a ${signal} during the migrate job still revokes`, async () => {
+    const made = makeHome();
+    try {
+      writePrivateEnv(made.home);
+      seedRelease(made.home, 'rel-a');
+      const child = spawn(vpsBash, [prlDemo, 'install', 'rel-a'], {
+        cwd: repo,
+        env: demoEnv({
+          PRL_DEMO_HOME: made.home,
+          PATH_BIN: made.bin,
+          DOCKER_RECORD: made.record,
+          DOCKER_SLEEP: '2',
+          DOCKER_SLEEP_ON: '--no-deps migrate',
+        }),
+      });
+      let stderr = '';
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk;
+      });
+      child.stdin.end();
+      const closed = new Promise((resolve) => child.on('close', (status) => resolve(status)));
+      const deadline = Date.now() + 10000;
+      while (!readFileSync(made.record, 'utf8').includes('--no-deps migrate')) {
+        if (Date.now() > deadline) throw new Error('the migrate job never started');
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      child.kill(signal);
+      const status = await closed;
+      assert.notEqual(status, 0);
+      const trace = readFileSync(made.record, 'utf8');
+      const migrateAt = trace.indexOf('--no-deps migrate');
+      // The record is %q-quoted, so the SQL appears with escaped spaces.
+      assert.ok(
+        trace.indexOf('REVOKE\\ CREATE\\ ON\\ DATABASE\\ prl\\ FROM\\ prl_migrator', migrateAt) > migrateAt,
+        trace,
+      );
+      assert.ok(trace.indexOf('has_database_privilege', migrateAt) > migrateAt, trace);
+      assert.equal(existsSync(path.join(made.home, '.lock')), false);
+      const said = signal === 'SIGHUP' ? readFileSync(path.join(made.home, 'hangup.log'), 'utf8') : stderr;
+      assert.match(said, /stop: migrate was/);
+    } finally {
+      cleanup(made);
+    }
+  });
+}
+
+test('a rollback after a switched update clears that update', () => {
+  const made = makeHome();
+  const extra = { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record };
+  try {
+    writePrivateEnv(made.home);
+    seedRelease(made.home, 'rel-a');
+    seedRelease(made.home, 'rel-b');
+    assert.equal(runDemo(['install', 'rel-a'], extra).status, 0);
+    const stopped = runDemo(['update', 'rel-b'], {
+      ...extra,
+      DOCKER_FAIL_SUBSTR: 'up -d --wait api web proxy',
+      DOCKER_FAIL_ONCE: '1',
+    });
+    assert.notEqual(stopped.status, 0);
+    assert.equal(readCurrent(made.home), 'rel-b');
+    assert.match(readFileSync(path.join(made.home, 'update-state'), 'utf8'), /switch/);
+    const other = runDemo(['update', 'rel-a'], extra);
+    assert.notEqual(other.status, 0);
+    assert.match(other.stderr, /already moved current/);
+    const back = runDemo(['rollback'], extra);
+    assert.equal(back.status, 0, back.stderr);
+    assert.equal(readCurrent(made.home), 'rel-a');
+    assert.equal(existsSync(path.join(made.home, 'update-state')), false);
+    resetCounters(made.record);
+    const forward = runDemo(['update', 'rel-b'], extra);
+    assert.equal(forward.status, 0, forward.stderr);
+    assert.equal(readCurrent(made.home), 'rel-b');
+    assert.equal(readFileSync(path.join(made.home, 'previous-release'), 'utf8').trim(), 'rel-a');
+    assert.match(readFileSync(made.record, 'utf8'), /--no-deps migrate/);
+  } finally {
+    cleanup(made);
+  }
+});
+
+test('an update that stopped before the switch blocks rollback and can be replaced', () => {
+  const made = makeHome();
+  const extra = { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record };
+  try {
+    writePrivateEnv(made.home);
+    seedRelease(made.home, 'rel-a');
+    seedRelease(made.home, 'rel-b');
+    seedRelease(made.home, 'rel-c');
+    assert.equal(runDemo(['install', 'rel-a'], extra).status, 0);
+    assert.equal(runDemo(['update', 'rel-b'], extra).status, 0);
+    const stopped = runDemo(['update', 'rel-c'], { ...extra, DOCKER_FAIL_SUBSTR: '--no-deps migrate' });
+    assert.notEqual(stopped.status, 0);
+    const refused = runDemo(['rollback'], extra);
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /stopped before it moved current/);
+    assert.equal(readCurrent(made.home), 'rel-b');
+    assert.equal(existsSync(path.join(made.home, 'rollback-state')), false);
+    rmSync(path.join(made.home, 'releases', 'rel-a'), { recursive: true });
+    seedRelease(made.home, 'rel-d');
+    const replaced = runDemo(['update', 'rel-d'], extra);
+    assert.equal(replaced.status, 0, replaced.stderr);
+    assert.match(replaced.stdout, /replacing the unfinished update to rel-c; rel-b is still running/);
+    assert.equal(readCurrent(made.home), 'rel-d');
+    assert.equal(readFileSync(path.join(made.home, 'previous-release'), 'utf8').trim(), 'rel-b');
+  } finally {
+    cleanup(made);
+  }
+});
+
+test('update refuses while a rollback is unfinished', () => {
+  const made = makeHome();
+  const extra = { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record };
+  try {
+    writePrivateEnv(made.home);
+    seedRelease(made.home, 'rel-a');
+    seedRelease(made.home, 'rel-b');
+    assert.equal(runDemo(['install', 'rel-a'], extra).status, 0);
+    assert.equal(runDemo(['update', 'rel-b'], extra).status, 0);
+    const stopped = runDemo(['rollback'], {
+      ...extra,
+      DOCKER_FAIL_SUBSTR: 'up -d --wait api web proxy',
+      DOCKER_FAIL_ONCE: '1',
+    });
+    assert.notEqual(stopped.status, 0);
+    const refused = runDemo(['update', 'rel-b'], extra);
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /a rollback to rel-a is unfinished/);
+    assert.equal(readCurrent(made.home), 'rel-a');
+  } finally {
+    cleanup(made);
+  }
+});
+
+test('publish stops when the connector restarts', () => {
+  const made = makeHome();
+  const extra = { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record };
+  try {
+    writePrivateEnv(made.home);
+    seedRelease(made.home, 'rel-a');
+    assert.equal(runDemo(['install', 'rel-a'], extra).status, 0);
+    const restarting = runDemo(['publish'], { ...extra, DOCKER_CONNECTOR_RESTARTS: '1' });
+    assert.notEqual(restarting.status, 0);
+    assert.deepEqual(stopLines(restarting.stderr), ['stop: connector failed']);
+    assert.match(restarting.stderr, /TUNNEL_TOKEN/);
+    assert.doesNotMatch(restarting.stdout, /^done:/m);
+    resetCounters(made.record);
+    const running = runDemo(['publish'], extra);
+    assert.equal(running.status, 0, running.stderr);
+    assert.match(running.stdout, /done: connector is running at 172\.30\.245\.2/);
+  } finally {
+    cleanup(made);
+  }
+});
+
+test('status names the transferred release when nothing is current', () => {
+  const made = makeHome();
+  const extra = { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record };
+  try {
+    writePrivateEnv(made.home);
+    seedRelease(made.home, '20261201T000000Z-aaaaaaaaaaaa');
+    seedRelease(made.home, '20261219T000000Z-bbbbbbbbbbbb');
+    const result = runDemo(['status'], extra);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /transferred: 20261201T000000Z-aaaaaaaaaaaa/);
+    assert.match(
+      result.stderr,
+      /next: run: bash "\$\{PRL_DEMO_HOME:-\$HOME\/prl-demo\}\/prl-demo.sh" install 20261219T000000Z-bbbbbbbbbbbb/,
+    );
+  } finally {
+    cleanup(made);
+  }
+});
+
+test('install of an unknown id on a fresh home changes nothing', () => {
+  const made = makeHome();
+  const extra = { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record };
+  try {
+    writePrivateEnv(made.home);
+    const result = runDemo(['install', 'no-such'], extra);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /refusing: no images.env for release no-such/);
+    assert.equal(existsSync(path.join(made.home, 'current')), false);
+    assert.equal(readFileSync(made.record, 'utf8'), '');
+  } finally {
+    cleanup(made);
+  }
+});
+
+for (const [label, body] of [
+  ['fails', '#!/bin/bash\nexit 1\n'],
+  ['prints a short value', '#!/bin/bash\nprintf "abc\\n"\n'],
+]) {
+  test(`setup writes nothing when openssl ${label}`, () => {
+    const made = makeHome();
+    writeExecutable(path.join(made.bin, 'openssl'), body);
+    try {
+      const result = runDemo(['setup'], {
+        PRL_DEMO_HOME: made.home,
+        PATH_BIN: made.bin,
+        DOCKER_RECORD: made.record,
+        input: `${tokenMarker}\nhttps://poker-risk-lab.example.com\nOp\nowner@example.com\nap-sydney\n`,
+      });
+      assert.notEqual(result.status, 0);
+      assert.deepEqual(stopLines(result.stderr), ['stop: passwords failed']);
+      assert.equal(existsSync(path.join(made.home, 'demo.env')), false);
+      assert.equal(existsSync(path.join(made.home, 'tunnel.env')), false);
+    } finally {
+      cleanup(made);
+    }
+  });
+}
+
+function releaseStubs(provenanceStatus) {
+  const bin = mkdtempSync(path.join(tmpdir(), 'prl-rel-'));
+  const sshLog = path.join(bin, 'ssh-log');
+  writeFileSync(sshLog, '');
+  writeExecutable(
+    path.join(bin, 'pnpm'),
+    `#!/bin/bash
+if [ "\${1:-}" = run ] && [ "\${2:-}" = security:image-provenance ]; then
+  exit ${provenanceStatus}
+fi
+if [ "\${1:-}" = run ] && [ "\${2:-}" = security:containers ]; then
+  exit 0
+fi
+exit 1
+`,
+  );
+  for (const name of ['ssh', 'scp']) {
+    writeExecutable(path.join(bin, name), `#!/bin/bash\nprintf '%s\\n' "$*" >> ${JSON.stringify(sshLog)}\n`);
+  }
+  return { bin, sshLog };
+}
+
+test('demo-release.sh refuses a failing provenance gate and extra arguments', () => {
+  const { bin, sshLog } = releaseStubs(1);
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  try {
+    const failed = spawnSync('/bin/bash', [demoRelease, 'prl-vps'], { encoding: 'utf8', cwd: repo, env });
+    assert.notEqual(failed.status, 0);
+    assert.match(failed.stderr, /stop: a release gate failed \(security:image-provenance/);
+    const extraArg = spawnSync('/bin/bash', [demoRelease, 'prl-vps', '--skip-scan'], {
+      encoding: 'utf8',
+      cwd: repo,
+      env,
+    });
+    assert.notEqual(extraArg.status, 0);
+    assert.match(extraArg.stderr, /stop: usage: demo-release.sh <ssh-alias>/);
     assert.equal(readFileSync(sshLog, 'utf8'), '');
   } finally {
     rmSync(bin, { recursive: true, force: true });
