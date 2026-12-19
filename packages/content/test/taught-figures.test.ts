@@ -670,7 +670,8 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
   },
   {
     where: 'lesson reading-the-board — a counterfeited deuce is the lowest kicker, not a split',
-    quote: 'Any opponent with an ace and a higher kicker beats you.',
+    quote:
+      'so your deuce is now the lowest kicker there is. Any opponent with an ace and a higher kicker beats you.',
     source: () => lessonText('reading-the-board'),
     expect: () => {
       const board = 'As 7c 2h 7d';

@@ -60,8 +60,8 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'Everyone able to act has had a turn and matched the largest bet, or everyone checked. Nobody waits for a player who is all-in, with no units left.',
-          'Everyone else folded. The last player wins at once and need not show their cards.',
+          'Everyone able to act has had a turn and matched the largest bet, or nobody bet. Nobody waits for a player who is all-in, with no units left.',
+          'Everyone else folded, giving up the hand. The last player wins at once and need not show their cards.',
           'At most one player still in has units left. The rest of the cards are dealt with no more betting.',
         ],
       },
@@ -101,7 +101,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'On your turn the app shows which actions are legal. If one you expected is missing, a rule explains why, and the next lesson covers most of them.',
+        text: 'If an action you expected is missing on your turn, a rule explains why, and the next lesson covers most of them.',
       },
     ],
     keyTakeaways: [
@@ -162,7 +162,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'A clean out makes you the winner and keeps you there. A price comparison built on clean outs is honest.',
+          'A clean out makes you the winner and keeps you there.',
           'A dirty out puts you in front, but you can still lose: your opponent may catch up on a later card.',
           'An imaginary out improves your hand and still leaves you behind. It is not an out at all.',
         ],
@@ -173,7 +173,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'You hold the ten of hearts and the nine of clubs on a flop of the queen, seven and deuce of hearts: four hearts. Your opponent holds the ace of hearts and the king of clubs, so any heart that makes your flush makes theirs higher.',
+        text: 'You hold the ten of hearts and the nine of clubs. The flop is the queen, seven and deuce of hearts, so you have a flush draw: four hearts, needing one more. Your opponent holds the ace of hearts and the king of clubs, so any heart that makes your flush makes theirs higher.',
       },
       {
         kind: 'list',
@@ -242,7 +242,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           opponentCards: 'QsJd',
         },
         caption:
-          'Four to a flush again, plus two cards higher than any on the board. This time you hold the ace of hearts, so no opponent can make a better flush. You already win more than half the time, so the app lists no outs at all.',
+          'Four to a flush again, plus two cards higher than any on the board. This time you hold the ace of hearts, so no opponent can make a better flush. Ask the app for the split: every out here is clean, and you already win more than half the time.',
       },
       {
         kind: 'callout',
@@ -260,7 +260,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'At the table you rarely know their cards, so you think about their range: all the hands a player could hold here. Equity, how often your hand wins if all the cards are dealt, weighs every card against every hand in it. Counting outs is the quick version you can do in your head.',
+        text: 'At the table you rarely know their cards, so you think about their range: all the hands a player could hold here. Equity, how often your hand wins if all the cards are dealt, weighs every card against every hand in it. Counting outs is the quick, in-your-head version.',
       },
       {
         kind: 'callout',
