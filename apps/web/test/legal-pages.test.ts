@@ -10,7 +10,12 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { ReactElement } from 'react';
-import { findAll, type MarkupElement, markupTree } from '../../../packages/ui/test/support/markup-tree.ts';
+import {
+  findAll,
+  hasClass,
+  type MarkupElement,
+  markupTree,
+} from '../../../packages/ui/test/support/markup-tree.ts';
 import {
   COUNSEL_CLAUSE_IDS,
   COUNSEL_CLAUSES,
@@ -194,7 +199,41 @@ const NETWORK_PROVIDER_NOTICE =
   'described in section 4 apply to anything. What it logs and how long it keeps that are set by the ' +
   'operator’s account with that provider, not by this software.';
 
-// Checked on the render, because source text cannot show a hidden ancestor, a JSX comment or a dead guard.
+// Checked on the render: source text cannot show a hidden ancestor, and a clipped utility, a closed
+// `<details>` body, `<noscript>` and `<template>` are off the page a reader sees.
+const VISUALLY_HIDDEN_CLASS = 'prl-visually-hidden';
+
+const inlineStyle = (property: string, value: string): RegExp =>
+  new RegExp(String.raw`(?:^|;)\s*${property}\s*:\s*${value}\s*(?:!important\s*)?(?:;|$)`, 'iu');
+
+/** A closed `<details>` still shows its `<summary>`, so text there is on the page. */
+function inSummaryOf(element: MarkupElement, details: MarkupElement): boolean {
+  for (
+    let node: MarkupElement | null = element;
+    node !== null && node !== details;
+    node = node.parentElement
+  ) {
+    if (node.tag === 'summary' && node.parentElement === details) return true;
+  }
+  return false;
+}
+
+function concealment(ancestor: MarkupElement, textElement: MarkupElement): string | null {
+  const style = ancestor.attributes.get('style') ?? '';
+  if (ancestor.hasAttribute('hidden')) return 'is hidden';
+  if (ancestor.attributes.get('aria-hidden') === 'true') return 'is hidden from the a11y tree';
+  if (inlineStyle('display', 'none').test(style)) return 'has display: none';
+  if (inlineStyle('visibility', 'hidden').test(style)) return 'has visibility: hidden';
+  if (hasClass(ancestor, VISUALLY_HIDDEN_CLASS)) return 'is visually hidden';
+  if (ancestor.tag === 'noscript' || ancestor.tag === 'template') {
+    return `is inside <${ancestor.tag}>, which is not shown`;
+  }
+  if (ancestor.tag === 'details' && !ancestor.hasAttribute('open') && !inSummaryOf(textElement, ancestor)) {
+    return 'is inside a closed <details>';
+  }
+  return null;
+}
+
 function visibleDisclosure(root: MarkupElement, text: string, name: string): MarkupElement {
   const containsText = (element: MarkupElement): boolean => flat(element.inner).includes(text);
   const [element] = findAll(
@@ -204,18 +243,8 @@ function visibleDisclosure(root: MarkupElement, text: string, name: string): Mar
   );
   assert.ok(element, `${name} is missing from the render`);
   for (let ancestor: MarkupElement | null = element; ancestor; ancestor = ancestor.parentElement) {
-    const location = `${name} inside <${ancestor.tag}>`;
-    assert.ok(!ancestor.hasAttribute('hidden'), `${location} is hidden`);
-    assert.notEqual(
-      ancestor.attributes.get('aria-hidden'),
-      'true',
-      `${location} is hidden from the a11y tree`,
-    );
-    assert.doesNotMatch(
-      ancestor.attributes.get('style') ?? '',
-      /(?:^|;)\s*display\s*:\s*none\s*(?:!important\s*)?(?:;|$)/iu,
-      `${location} has display: none`,
-    );
+    const reason = concealment(ancestor, element);
+    assert.equal(reason, null, `${name} inside <${ancestor.tag}> ${reason ?? 'is visible'}`);
   }
   return element;
 }
@@ -226,22 +255,60 @@ const ageWords =
 const ageNumber = String.raw`(?:\d{1,3}|${ageWords})`;
 // A bare comparison is ambiguous outside a likely threshold range or when it counts a named unit.
 const bareThreshold = `(?:1[2-9]|2[01]|${ageWords})`;
+// Rounds, sessions and streets are counts a page states, the way hands and players already are.
 const quantityUnits =
   '(?:seconds?|minutes?|hours?|days?|weeks?|months?|hands?|units?|players?|seats?|cards?|outs?|chips?|' +
-  'big blinds?|bb|percent|times)';
-const numericAgePatterns = [
-  new RegExp(String.raw`(?<![\d,.])\b${ageNumber}\+(?!\s*${quantityUnits}\b)`, 'iu'),
-  new RegExp(
-    String.raw`\b${ageNumber}\s+(?:or (?:older|younger|over|under)|and (?:over|older|up)|years? old)\b`,
-    'iu',
-  ),
-  new RegExp(String.raw`\bage[ds]?(?:\s+of)?(?:\s*:\s*|\s+)${ageNumber}\b`, 'iu'),
-  new RegExp(String.raw`\b${ageNumber}-years?-old\b`, 'iu'),
-  new RegExp(String.raw`\b(?:under|over)-${ageNumber}s\b`, 'iu'),
-  new RegExp(
-    String.raw`\b(?:under|over|at least)\s+${bareThreshold}\b(?![.,]\d|%|[ -]${quantityUnits}\b)`,
-    'iu',
-  ),
+  'big blinds?|bb|percent|times|rounds?|sessions?|streets?)';
+// A following quantity is not an age. Widen the unit list above rather than dropping a phrasing.
+const notAQuantity = String.raw`(?!\s*(?:${quantityUnits})\b)`;
+
+/** One expression per way a page names an age. A pattern that matches no sample guards nothing. */
+const numericAgePatterns: readonly { readonly name: string; readonly pattern: RegExp }[] = [
+  {
+    name: 'plus',
+    pattern: new RegExp(String.raw`(?<![\d,.])\b${ageNumber}\+(?!\s*${quantityUnits}\b)`, 'iu'),
+  },
+  {
+    name: 'comparison',
+    pattern: new RegExp(
+      String.raw`\b${ageNumber}\s+(?:or\s+(?:older|younger|over|under|more|above)` +
+        String.raw`|and\s+(?:over|older|up|above|more))\b${notAQuantity}`,
+      'iu',
+    ),
+  },
+  {
+    name: 'years',
+    pattern: new RegExp(
+      String.raw`\b${ageNumber}[\s-]years?(?:[\s-]old|\s+or\s+(?:older|younger)|\s+of\s+age)\b`,
+      'iu',
+    ),
+  },
+  {
+    name: 'age-label',
+    pattern: new RegExp(
+      String.raw`\bage[ds]?(?:\s+of)?(?:\s+is)?(?:\s*:\s*|\s+)${ageNumber}\b${notAQuantity}`,
+      'iu',
+    ),
+  },
+  {
+    name: 'cohort',
+    pattern: new RegExp(String.raw`\b(?:under|over)(?:-|\s+)${ageNumber}s\b${notAQuantity}`, 'iu'),
+  },
+  {
+    name: 'threshold',
+    pattern: new RegExp(
+      String.raw`\b(?:under|over|at least)\s+${bareThreshold}\b(?![.,]\d|%|[ -]${quantityUnits}\b)`,
+      'iu',
+    ),
+  },
+  {
+    name: 'than',
+    pattern: new RegExp(String.raw`\b(?:older|younger)\s+than\s+${ageNumber}\b${notAQuantity}`, 'iu'),
+  },
+  {
+    name: 'must-be',
+    pattern: new RegExp(String.raw`\bmust\s+be\s+${ageNumber}\b${notAQuantity}`, 'iu'),
+  },
 ];
 
 describe('the required disclosures are on the pages', () => {
@@ -296,7 +363,7 @@ describe('the required disclosures are on the pages', () => {
   for (const { name, copy } of ageSurfaces) {
     it(`${name} names no age in years`, () => {
       const prose = flat(copy());
-      const matches = numericAgePatterns.flatMap((pattern) => prose.match(pattern)?.[0] ?? []);
+      const matches = numericAgePatterns.flatMap(({ pattern }) => prose.match(pattern)?.[0] ?? []);
       assert.deepEqual(matches, [], `${name} names an age in years`);
     });
   }
@@ -711,6 +778,32 @@ describe('the detectors catch a real violation', () => {
     ['at least sixteen', true],
     ['aged twelve', true],
     ['twenty-one or older', true],
+    ['18 years or older', true],
+    ['eighteen years or older', true],
+    ['18 years of age', true],
+    ['eighteen years of age', true],
+    ['18 or above', true],
+    ['eighteen or above', true],
+    ['18 and above', true],
+    ['eighteen and above', true],
+    ['older than 18', true],
+    ['older than eighteen', true],
+    ['younger than 18', true],
+    ['younger than eighteen', true],
+    ['The minimum age is 18', true],
+    ['the minimum age is eighteen', true],
+    ['you must be 18', true],
+    ['you must be eighteen', true],
+    ['21 or more', true],
+    ['twenty-one or more', true],
+    ['over 18s', true],
+    ['over eighteens', true],
+    ['under 18s', true],
+    ['under eighteens', true],
+    ['for over 18s only', true],
+    ['for over eighteens only', true],
+    ['eighteen+', true],
+    ['over-eighteens', true],
     ['under 90 minutes', false],
     ['over 100 hands', false],
     ['under 60 days', false],
@@ -720,6 +813,7 @@ describe('the detectors catch a real violation', () => {
     ['2026', false],
     ['over 20 units', false],
     ['at least 2 players', false],
+    ['at least 3 players', false],
     ['1,000 units', false],
     ['at least 18 players', false],
     ['over twenty-one hands', false],
@@ -729,16 +823,75 @@ describe('the detectors catch a real violation', () => {
     ['5+ players', false],
     ['over 18%', false],
     ['under 15 outs', false],
+    ['21 outs', false],
     ['at least 20 big blinds', false],
+    ['18 big blinds', false],
+    ['over 13 rounds', false],
+    ['at least twelve sessions', false],
+    ['over 12 streets', false],
+    ['21 or more players', false],
+    ['older than 18 hands', false],
+    ['you must be 18 players', false],
+    ['over eighteen minutes', false],
   ] as const;
   for (const [sample, expected] of samples) {
     it(`numeric age detector ${expected ? 'matches' : 'ignores'} "${sample}"`, () => {
       assert.equal(
-        numericAgePatterns.some((pattern) => pattern.test(sample)),
+        numericAgePatterns.some(({ pattern }) => pattern.test(sample)),
         expected,
       );
     });
   }
+
+  it('every age pattern matches at least one phrase that names an age', () => {
+    // A pattern absent from this list never fails a page, so an empty match set is a broken guard.
+    const positives = samples.filter(([, namesAge]) => namesAge).map(([sample]) => sample);
+    assert.ok(numericAgePatterns.length >= 8, `only ${String(numericAgePatterns.length)} age patterns`);
+    assert.ok(positives.length > 20, `only ${String(positives.length)} phrases name an age`);
+    const dead = numericAgePatterns.filter(
+      ({ pattern }) => !positives.some((sample) => pattern.test(sample)),
+    );
+    assert.deepEqual(
+      dead.map(({ name }) => name),
+      [],
+    );
+  });
+
+  const SHOWN = 'The disclosure sentence.';
+  const shows = (source: string): void => {
+    assert.doesNotThrow(() => visibleDisclosure(markupTree(source), SHOWN, 'sample'));
+  };
+  const conceals = (source: string, reason: RegExp): void => {
+    assert.throws(() => visibleDisclosure(markupTree(source), SHOWN, 'sample'), reason);
+  };
+
+  it('treats the visually-hidden class as hidden, on the element and on an ancestor', () => {
+    conceals(`<p class="${VISUALLY_HIDDEN_CLASS}">${SHOWN}</p>`, /visually hidden/u);
+    conceals(`<div class="${VISUALLY_HIDDEN_CLASS}"><p>${SHOWN}</p></div>`, /visually hidden/u);
+    shows(`<p class="prl-prose">${SHOWN}</p>`);
+  });
+
+  it('names the visually-hidden class base.css actually defines', () => {
+    const css = readFileSync(join(REPO, 'packages/ui/src/styles/base.css'), 'utf8');
+    assert.match(css, new RegExp(String.raw`\.${VISUALLY_HIDDEN_CLASS}\s*\{`, 'u'));
+  });
+
+  it('treats a closed details as hidden, and its summary as shown', () => {
+    conceals(`<details><summary>More</summary><p>${SHOWN}</p></details>`, /closed <details>/u);
+    shows(`<details><summary><span>${SHOWN}</span></summary><p>More</p></details>`);
+    shows(`<details open><p>${SHOWN}</p></details>`);
+  });
+
+  it('treats inline visibility: hidden as hidden', () => {
+    conceals(`<p style="visibility: hidden">${SHOWN}</p>`, /visibility: hidden/u);
+    conceals(`<div style="color: red; visibility: hidden"><p>${SHOWN}</p></div>`, /visibility: hidden/u);
+    shows(`<p style="visibility: visible">${SHOWN}</p>`);
+  });
+
+  it('treats noscript and template as hidden', () => {
+    conceals(`<noscript><p>${SHOWN}</p></noscript>`, /inside <noscript>/u);
+    conceals(`<template><p>${SHOWN}</p></template>`, /inside <template>/u);
+  });
 
   it('refuses an age setting however it is named', () => {
     for (const name of [
