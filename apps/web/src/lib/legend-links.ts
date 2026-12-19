@@ -119,7 +119,7 @@ export function selectionNotices(
       `${selection.dropped.map(nameOf).join(', ')} ` +
       `${selection.dropped.length === 1 ? 'was' : 'were'} left out`;
     notices.push(
-      `This page compares two to five styles at a time, and ${picked} were picked. ` +
+      `This page compares two to five styles, and ${picked} were picked. ` +
         (live
           ? `It is showing the first ${first} in the order they were named; ${leftOut}. `
           : `Only the first ${first} in the order they were named were asked for; ${leftOut}. `) +
@@ -137,8 +137,8 @@ export function selectionNotices(
   }
   if (live && selection.tooFew) {
     notices.push(
-      `Only one style was picked. Its column is below, but a comparison needs at least ${String(MIN_COMPARE_PROFILES)}: ` +
-        'with one there is nothing for it to disagree with, so there is no takeaway. Tick another below.',
+      `Only one style was picked. Its column is below. A comparison needs at least ${String(MIN_COMPARE_PROFILES)}, ` +
+        'so there is no takeaway. Tick another below.',
     );
   }
   return notices;

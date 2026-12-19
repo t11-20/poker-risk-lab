@@ -26,6 +26,12 @@ const FILES: readonly string[] = [
   'components/QuizRunner.tsx',
   'components/ScenarioStage.tsx',
   'app/legends/page.tsx',
+  'app/legends/[profileId]/page.tsx',
+  'app/legends/hand-review/page.tsx',
+  'app/legends/hand-review/demo/page.tsx',
+  'components/PostHandComparison.tsx',
+  'components/DifficultyPicker.tsx',
+  'lib/legends-data.ts',
   'app/lab/page.tsx',
   'app/lab/[scenarioId]/page.tsx',
 ];

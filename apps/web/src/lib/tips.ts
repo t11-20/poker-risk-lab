@@ -3,7 +3,7 @@
  * (`test/tips-copy.test.ts`). Keyed by what they sit beside.
  */
 
-import type { TipCopy } from '@prl/ui/tips';
+import { type TipCopy, UI_TIPS } from '@prl/ui/tips';
 
 export const WEB_TIPS = {
   labTopic: {
@@ -22,6 +22,9 @@ export const WEB_TIPS = {
     term: 'the opponent setting',
     text: 'It changes how the bot plays and whether the Coach can help you during the hand.',
   },
+  // The Coach's own wording, so the hand review never explains one figure two ways.
+  shareOfPot: UI_TIPS.heroShare,
+  callNeeds: UI_TIPS.breakEven,
   reviewOrder: {
     term: 'the order',
     text: 'Choose which hands come first, such as your newest or the one with the biggest pot.',

@@ -127,7 +127,7 @@ describe('the profile page counts the frequencies its own table shows', () => {
 
   it('does not refer to a measurements table in either empty-state paragraph during a stats outage', async () => {
     const html = await renderProfile(outage());
-    assert.match(html, /The measurement service is not reachable/u);
+    assert.match(html, /The measurement service could not be reached/u);
     assert.doesNotMatch(html, /<table class="prl-legend-table[ "]/u);
     const box = readSeenCopy(html);
     assert.ok(!box.includes('the table above'), 'empty-state copy refers to the missing measurements table');

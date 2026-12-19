@@ -27,6 +27,6 @@ test('the bundled copy contrasts as many profiles, on as many axes, as the API s
     for (const contrast of contrasts) assert.equal(contrast.differences.length, axes, profile.id);
   }
   const page = read('apps/web/src/app/legends/[profileId]/page.tsx').replace(/\s+/gu, ' ');
-  assert.match(page, /against each of the three most different profiles/u);
+  assert.match(page, /The three styles least like this one/u);
   assert.equal(profiles, 3, 'the page says three');
 });

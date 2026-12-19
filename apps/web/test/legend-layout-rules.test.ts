@@ -386,7 +386,7 @@ describe('legends layout rules', () => {
     });
 
     it('caps the Provenance panel the same way (REGRESSION)', () => {
-      assert.match(profilePage, /<Panel\s+className="prl-legend-provenance"\s+eyebrow="Provenance"/u);
+      assert.match(profilePage, /<Panel\s+className="prl-legend-provenance"\s+eyebrow="Source"/u);
       assert.match(rule('.prl-legend-provenance'), cap);
     });
   });
