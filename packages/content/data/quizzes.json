@@ -922,33 +922,33 @@
           "To make the pot as large as possible"
         ],
         "correctIndex": 0,
-        "explanation": "A value bet wants a call from a worse hand, which makes the best size the largest one that worse hands will still pay. That is a question about your opponent and the board rather than about how strong your hand feels to you.",
+        "explanation": "A value bet wants a call from a worse hand. So the best size is the largest one that worse hands will still pay. That depends on your opponent and the board, not on how strong your hand feels.",
         "optionNotes": [
           "Correct: value comes from calls by hands you beat.",
-          "Folding out worse hands wins you nothing you were not already going to win.",
-          "Information is a by-product, and a costly one to buy on purpose.",
-          "Pot size is a means, not a goal; a size nobody calls builds no pot at all."
+          "Folding out worse hands is not value: a value bet wants their calls.",
+          "Information is a side effect, and a costly one to buy on purpose.",
+          "Pot size is a means, not a goal; a size nobody calls builds no pot."
         ]
       },
       {
         "kind": "numeric",
         "id": "bet-sizing-q2",
-        "prompt": "The pot is 100 and you bet 50, so your opponent must call 50 into a pot of 150. What share of the time does your size require them to win for calling to break even?",
+        "prompt": "The pot is 100 and you bet 50, so your opponent must call 50 into a pot of 150. How often must they win for calling to break even?",
         "calculation": { "kind": "potOdds", "pot": 150, "toCall": 50 },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
-        "explanation": "This is the same fraction as the pot-odds lesson, computed from the other side of the table: their call, over the pot once their call is in. The point of doing it as the bettor is that the answer is something you chose. Work out what your size demands before you make it, rather than afterwards."
+        "explanation": "It is the pot-odds fraction from the other side: their call, over the pot after their call. As the bettor, you chose this answer. Work it out before you bet, not after."
       },
       {
         "kind": "numeric",
         "id": "bet-sizing-q3",
-        "prompt": "Same pot of 100, but this time you overbet to 200, so they must call 200 into a pot of 300. What share of the time does this size require them to win?",
+        "prompt": "Same pot of 100, but this time you overbet 200, so they must call 200 into a pot of 300. How often must they win now?",
         "calculation": { "kind": "potOdds", "pot": 300, "toCall": 200 },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
-        "explanation": "Compare with your previous answer. Same board, same hand, same opponent: the only difference is the number you chose, and it changed what their draw has to be worth. That is the lever. Remember the other edge of it - the larger size also means that if you were bluffing, the bluff has to work more often."
+        "explanation": "Same board, hand and opponent; only your size changed, and with it what their draw must be worth. That is the lever. The bigger size also means a bluff must work more often."
       },
       {
         "kind": "multipleChoice",
@@ -961,12 +961,12 @@
           "It makes the pot too big to control"
         ],
         "correctIndex": 1,
-        "explanation": "The scheme works right up until someone notices. Once a size reliably reveals your holding, your opponent gets to make correct decisions every time without any information about your cards, which costs you more than the sizing could ever earn. The fix is to choose sizes from the situation, so that one size covers several different holdings.",
+        "explanation": "The scheme works until someone notices. Then your size reveals your hand, and they can decide correctly every time. Choose sizes from the spot instead, so one size covers several hands.",
         "optionNotes": [
-          "It does maximise value against opponents who are not paying attention, which is why it survives so long as a habit.",
-          "Correct: a readable size hands over the information your cards were supposed to be hiding.",
-          "There is no rule limiting size beyond your own stack.",
-          "Pot control is a real consideration and not the main flaw in this scheme."
+          "It does win more from opponents who are not paying attention, which is why the habit lasts.",
+          "Correct: a readable size gives away what your cards were meant to hide.",
+          "No rule limits your size beyond your own stack.",
+          "Pot size matters, but it is not the main flaw here."
         ]
       },
       {
@@ -980,16 +980,16 @@
           "Work backwards from the river, since flop and turn sizes determine whether the stacks arrive smoothly or awkwardly"
         ],
         "correctIndex": 3,
-        "explanation": "Bets are measured against the pot, so they compound: today's size sets tomorrow's pot. If you know where you want to end up, you can pick sizes that get there without a final bet that is either a fraction of the pot or more than anyone has left. Planning this on the flop is far easier than discovering it on the river.",
+        "explanation": "Bets are measured against the pot, so today's size sets tomorrow's pot. If you know where you want to end up, pick sizes that get there without an awkward last bet. Planning on the flop is easier than finding out on the river.",
         "optionNotes": [
-          "Streets are connected by the pot, which carries your last decision into the next one.",
-          "Chips left over are not the goal; arriving at the river with a workable relationship between pot and stack is.",
-          "Betting the maximum immediately throws away the streets on which they could have called more in total.",
+          "The pot links the streets, carrying one decision into the next.",
+          "Chips left over are not the goal; reaching the river with a workable pot and stack is.",
+          "Betting everything at once gives up the streets where they could have paid more in total.",
           "Correct: plan the sizes as a sequence, because the pot compounds."
         ]
       }
     ],
-    "reviewAdvice": "The two numeric questions are worth redoing until the fraction is instant, because a size you have not priced is a size you have not chosen. The deeper habit is asking what a bet is for before asking how big it should be. If your answer to 'what is this bet trying to do' is ever 'I have a good hand', that is the gap this lesson is aimed at."
+    "reviewAdvice": "Redo the two number questions until the fraction is instant. Then ask what each bet is for before asking how big it should be."
   },
   {
     "id": "quiz-stack-to-pot-ratio",

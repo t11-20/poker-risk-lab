@@ -346,7 +346,7 @@
   {
     "id": "bet-sizing",
     "title": "Bet sizing: what a size is trying to do",
-    "summary": "A size is a plan expressed in chips: it sets the price your opponent is offered, how often a bluff must work, and how big the pot will be on the next street.",
+    "summary": "Your bet size sets their price, how often your bluff must work, and the next street's pot.",
     "topic": "bet-sizing-and-spr",
     "difficulty": "core",
     "readingOrder": 12,
@@ -355,29 +355,29 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Before choosing a size, it helps to be able to say in one sentence what you want the bet to accomplish. Different goals want different sizes, some goals are in tension with each other, and a size chosen without a goal is just a habit. The useful question is never 'how much should I bet with this hand' but 'what am I trying to make happen, and what size makes it most likely'."
+        "text": "Before you pick a size, say in one sentence what the bet should do. Different goals want different sizes, and a size with no goal is just a habit. Ask what you want to happen, then which size makes it most likely."
       },
       {
         "kind": "heading",
-        "text": "What a size can be trying to do"
+        "text": "What a size can do"
       },
       {
         "kind": "list",
         "items": [
-          "Get called by worse. The size that collects the most from a value bet is the largest one they will still call with, which is a question about them and the board rather than about how strong your hand feels.",
-          "Charge a draw. Every size hands your opponent a price, and a larger one hands them a worse price. If they have to pay more than their draw is worth, their call is your gain even when they hit.",
-          "Deny equity. Folding out a hand that would have won some of the time is worth units, even when winning the pot immediately was not the plan.",
-          "Make folding correct for hands that beat you. This only works if the size is large enough to make their marginal hand's continuation unprofitable, so it is a claim about their range, not about your confidence.",
-          "Set up the next street. Today's size determines tomorrow's pot, and therefore how committed both stacks will be when the decision matters most."
+          "Get called by worse. A value bet is a bet you want worse hands to call. The best size is the largest one they will still call, which depends on them and the board, not on how strong your hand feels.",
+          "Charge a draw. A bigger bet gives a drawing opponent a worse price. If they pay more than their draw is worth, their call gains you chips on average, even though they sometimes hit.",
+          "Deny equity. Fold equity counts even when you are ahead: folding out a hand that would sometimes have won gains you chips.",
+          "Make hands that beat you fold. This works only if the size makes calling a losing play for those hands, so it is a claim about their range, not your confidence.",
+          "Set up the next street. Today's size sets tomorrow's pot, and with it the stack-to-pot ratio: the smaller stack divided by the pot."
         ]
       },
       {
         "kind": "heading",
-        "text": "Sizing chooses the price you lay"
+        "text": "Your size sets their price"
       },
       {
         "kind": "prose",
-        "text": "The clearest way to feel what a size does is to compute the price from the other side of the table. Both calculators below describe the same board and the same hand, in a pot of 100. The only difference is what you chose to bet."
+        "text": "To feel what a size does, work out the pot odds from the other side of the table. Both calculators use the same board, the same hand and a pot of 100. Only your bet differs."
       },
       {
         "kind": "liveCalculation",
@@ -386,7 +386,7 @@
           "pot": 150,
           "toCall": 50
         },
-        "caption": "A half-pot bet: 100 in the middle, you bet 50, so your opponent is being asked to call 50 into a pot of 150."
+        "caption": "A half-pot bet: 100 in the middle, and you bet 50. Your opponent must call 50 into a pot of 150."
       },
       {
         "kind": "liveCalculation",
@@ -395,57 +395,55 @@
           "pot": 300,
           "toCall": 200
         },
-        "caption": "A double-pot overbet in the same spot: 100 in the middle, you bet 200, so they are asked to call 200 into a pot of 300."
+        "caption": "A double-pot overbet in the same spot: 100 in the middle, and you bet 200. They must call 200 into a pot of 300."
       },
       {
         "kind": "prose",
-        "text": "The small size lets almost anything continue, which is fine when continues are what you want - if your hand is strong and their range is weak, a cheap price keeps them in. The large size makes a much bigger demand, which is what you want when you hold the made hand and they hold the draw. Neither is better in the abstract. They accomplish different things, and the situation decides which thing you want."
+        "text": "The small size lets almost anything continue, which you want when your hand is strong and theirs is weak. The large size asks much more, which you want when you are ahead and they are drawing. Neither is better in general; the spot decides."
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "Bigger bets cut both ways",
-        "text": "Increasing your size raises the price you charge a draw and raises how often a bluff must work, at the same time and for the same arithmetic reason. That is why size is genuinely a trade-off rather than a dial with a best setting: you cannot demand more from their calls without also demanding more from your own bluffs."
+        "text": "A bigger size raises the price you charge a draw. It also raises how often your bluff must work, for the same arithmetic reason. You cannot ask more of their calls without asking more of your own bluffs."
       },
       {
         "kind": "heading",
-        "text": "The cost of sizing by hand strength"
+        "text": "Sizing by hand strength"
       },
       {
         "kind": "prose",
-        "text": "The most natural sizing rule is also the most exploitable: big with strong hands, small with weak ones. It works until somebody notices. Once your size announces your holding, your opponent gets to play almost perfectly against you without seeing a single card, which is a larger edge than any size could ever buy back."
+        "text": "The most natural rule is big bets with strong hands and small bets with weak ones. It works until someone notices. Then your size tells them your hand, and they can play almost perfectly against you."
       },
       {
         "kind": "prose",
-        "text": "The repair is not to randomise for the sake of it. It is to choose sizes from the situation - board, stack depth, ranges, opponent - rather than from your own hand, so that any given size covers several different holdings. Then a size tells your opponent something true about the spot and very little about your cards."
+        "text": "The fix is not to pick sizes at random. Choose them from the spot: the board, the stack depth, the ranges and the opponent. Then one size covers several hands and tells them little about yours."
       },
       {
         "kind": "callout",
         "tone": "warning",
-        "title": "Be careful what you claim about balance",
-        "text": "Solvers do produce elaborate mixtures of sizes, and it is tempting to quote them as rules. The honest version is narrower than the usual one: if your size reveals your hand, you have given away information for free. How to mix beyond that point depends on assumptions about your opponent's whole strategy, which you almost certainly cannot verify while sitting at the table."
+        "title": "Keep the claim narrow",
+        "text": "The safe claim is narrow: if your bet size reveals your hand, you give away information for free. Advice to mix your sizes in exact proportions goes further than you can check at the table."
       },
       {
         "kind": "heading",
-        "text": "Sizing and the shape of the pot"
+        "text": "Sizes build the pot"
       },
       {
         "kind": "prose",
-        "text": "Bets are measured against the pot, so betting compounds. A pot-sized bet called turns the pot into three times what it was; two of those in a row leave you playing a very large pot with whatever is left. If you intend to have your whole stack in by the river, you can work backwards from that and pick sizes that arrive smoothly rather than discovering on the river that you have an awkward amount behind. If you would rather keep the pot small, small sizes preserve that option. Either way, this decision is much easier to make on the flop than to discover on the river."
+        "text": "Bets are measured against the pot, so they compound: a pot-sized bet that is called makes the pot three times as big. To get all the chips in by the river, plan your sizes from the flop. To keep the pot small, bet small."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "'Bet half the pot' is not a strategy",
-        "text": "A default size is useful scaffolding and there is nothing wrong with having one. But a default that never moves ignores board texture, stack depth, the number of opponents and who you are playing, all of which change what a size can accomplish. The default is where you start thinking, not where you stop."
+        "text": "A default size is a fine place to start. But a default that never moves ignores the board, the stack depth, the number of opponents and who you are playing. Start thinking there; do not stop there."
       }
     ],
     "keyTakeaways": [
-      "A size should have a stated job: get called by worse, charge a draw, deny equity, or shape the pot for later streets.",
-      "Your size sets the exact price your opponent is offered, which is why the same hand plays differently behind different sizes.",
-      "Larger sizes demand more equity from their calls and more folds from your bluffs at the same time, so size is a trade-off rather than a dial with a correct setting.",
-      "Sizing by hand strength leaks information; sizing from the situation lets one size cover several holdings.",
-      "Bets compound against the pot, so choose flop sizes with the river in mind rather than the other way round."
+      "Give each size a job: get called by worse, charge a draw, deny equity, or shape the pot.",
+      "A bigger size asks more of their calls and of your own bluffs at once.",
+      "Choose sizes from the spot, not from your hand, so a size gives little away."
     ],
     "quizId": "quiz-bet-sizing",
     "glossaryTerms": [

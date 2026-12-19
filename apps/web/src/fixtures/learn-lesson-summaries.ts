@@ -47,8 +47,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
   {
     id: 'bet-sizing',
     title: 'Bet sizing: what a size is trying to do',
-    summary:
-      'A size is a plan expressed in chips: it sets the price your opponent is offered, how often a bluff must work, and how big the pot will be on the next street.',
+    summary: "Your bet size sets their price, how often your bluff must work, and the next street's pot.",
     topic: 'bet-sizing-and-spr',
     difficulty: 'core',
     readingOrder: 12,
