@@ -189,8 +189,15 @@ export interface CoachInput {
   readonly heroCards: readonly Card[];
   readonly board: readonly Card[];
   readonly street: Street;
-  /** One entry per opponent still in the hand. */
-  readonly opponents: readonly { readonly label: string; readonly range: ParsedRange }[];
+  /**
+   * One entry per opponent still in the hand. `rangeName` says what the range is when it has a short
+   * name, such as "the strongest 40%", so the assumptions need not list every hand in it.
+   */
+  readonly opponents: readonly {
+    readonly label: string;
+    readonly range: ParsedRange;
+    readonly rangeName?: string;
+  }[];
   /** Chips in the middle, excluding hero's pending call. Every chip, contestable or not. */
   readonly pot: number;
   /**
@@ -590,6 +597,48 @@ function theyCallSentence(behind: CallIfTheyCall): string {
   );
 }
 
+/** One decimal place, as the panel's tiles print a share, so the summary and the tiles agree. */
+function tilePercent(fraction: number): string {
+  return `${(fraction * 100).toFixed(1)}%`;
+}
+
+/**
+ * The short form of the price. Its figures are the summary's own fields, and the side-pot and raise
+ * caveats are left to the pot tile and the limitations, which already state them.
+ */
+function priceSummary(
+  contestablePot: number,
+  toCall: number,
+  heroEquity: number,
+  breakEvenEquity: number,
+  pricedPotByPot: boolean,
+  behind: CallIfTheyCall | null,
+): string {
+  if (toCall === 0) return 'Nothing to call, so checking is free.';
+  const price =
+    `Calling costs ${chips(toCall)} to win the ${chips(contestablePot)} in the pot, so you need ` +
+    `a ${tilePercent(breakEvenEquity)} share to break even.`;
+  // Equity against the whole table does not price a call into pots with different players in them.
+  if (pricedPotByPot) {
+    return `${price} An opponent all in for less splits the pot, so the call row prices it pot by pot.`;
+  }
+  const gap = (Math.abs(heroEquity - breakEvenEquity) * 100).toFixed(1);
+  const verdict =
+    gap === '0.0'
+      ? 'right at break-even'
+      : heroEquity > breakEvenEquity
+        ? `${gap} points more`
+        : `${gap} points short`;
+  const yours = ` Yours is ${tilePercent(heroEquity)}, ${verdict}.`;
+  if (behind === null) return `${price}${yours}`;
+  const who =
+    behind.seats === 1 ? '1 player after you still has' : `${behind.seats} players after you still have`;
+  return (
+    `${price}${yours} ${who} to match the bet. If they call too, the pot is ${chips(behind.pot)} and ` +
+    `you need ${tilePercent(behind.breakEvenEquity)}.`
+  );
+}
+
 /**
  * `PotOddsSummary.pot` is the contestable pot, so the price and the pot it is into are the same pot.
  * `CoachReport.potTotal` carries the whole middle beside it.
@@ -616,6 +665,7 @@ function buildPotOddsSummary(
     breakEvenEquity: odds.breakEvenEquity,
     oddsRatio: odds.oddsRatio,
     equitySurplus: heroEquity - odds.breakEvenEquity,
+    summary: priceSummary(contestablePot, toCall, heroEquity, odds.breakEvenEquity, pricedPotByPot, behind),
     explanation:
       toCall === 0
         ? 'Nothing to call, so there is no price to beat — checking keeps you in for free.'
@@ -1260,17 +1310,17 @@ function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: Coa
   const line = row.action === 'bet' ? `Betting ${row.to}` : `Raising to ${row.to}`;
   if (whenCalled >= reading.ev) {
     return (
-      ` ${line} shows a higher figure only if the weaker hands fold as assumed. Called by the whole ` +
-      `range it is behind ${reading.action}ing.`
+      ` ${line} looks better only if the weaker hands fold as assumed. Called by every hand, it is ` +
+      `behind ${reading.action}ing.`
     );
   }
   const narrowed = row.continuingShare !== undefined && row.continuingShare < 1;
   const shown =
-    ` ${line} shows a higher figure only because it assumes ` +
+    ` ${line} looks better only because it assumes ` +
     (narrowed
-      ? `the weakest ${shareOf(1 - (row.continuingShare ?? 1))} of the range folds to it, `
-      : `they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time, `) +
-    'which nothing here measures.';
+      ? `the weakest ${shareOf(1 - (row.continuingShare ?? 1))} of the range folds to it`
+      : `they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time`) +
+    ', which is a guess.';
   if (narrowed) {
     const [worth, bar] = [whenCalled.toFixed(1), reading.ev.toFixed(1)];
     const value =
@@ -1279,7 +1329,7 @@ function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: Coa
       reading.ev === 0
         ? `, where ${lineName(reading)} loses nothing`
         : `, ${worth === bar ? 'a fraction of a unit ' : ''}behind ${lineName(reading)}'s ${bar}`;
-    return `${shown} Called only by the strongest ${shareOf(row.continuingShare)} of the range, ${value}${behind}.`;
+    return `${shown} Called only by the strongest ${shareOf(row.continuingShare)}, ${value}${behind}.`;
   }
   const needed = foldRateReaching(reading.ev, whenFolded, whenCalled);
   return `${shown} It beats ${reading.action}ing only if they fold more than ${percent(needed)} of the time.`;
@@ -1339,22 +1389,22 @@ function abovePotNote(
 ): string {
   if (abovePot(best, input, 1)) {
     const kind = best.action === 'bet' ? 'bet' : 'raise';
-    const kept = ` ${capitalised(lineName(best))} is more than the pot. It is kept because a pot-sized ${kind} would leave under a third of the pot behind, but its figure `;
+    const kept = ` ${capitalised(lineName(best))} is more than the pot. It is kept because a pot-sized ${kind} would leave under a third of the pot behind. Its figure `;
     return best.continuingShare === undefined
-      ? `${kept}assumes the whole range calls any size, and a real opponent folds more of the hands you beat as the size grows.`
+      ? `${kept}assumes the whole range calls any size, but real opponents fold more of the hands you beat as the size grows.`
       : `${kept}rests on how often a ${kind} that large is assumed to be called.`;
   }
   const shown = ranked.find((row) => setAside.get(row) === 'above-pot');
   if (shown === undefined || shown.ev <= best.ev) return '';
   const kind = shown.action === 'bet' ? 'bet' : 'raise';
-  const limit = `the reading goes no higher than a pot-sized ${kind}, or all in when that is at most twice the pot.`;
+  const limit = `So the reading goes no higher than a pot-sized ${kind}, or all in when that is at most twice the pot.`;
   if (shown.continuingShare !== undefined) {
-    return ` ${capitalised(lineName(shown))} shows a higher figure, but it rests on how often a ${kind} that large is assumed to be called, so ${limit}`;
+    return ` ${capitalised(lineName(shown))} shows a higher figure, but it rests on how often a ${kind} that large is assumed to be called. ${limit}`;
   }
   return (
     ` ${capitalised(lineName(shown))} shows a higher figure only because every figure here assumes the ` +
-    `whole range calls any size, so past a pot-sized ${kind} each extra unit reads as profit. A real ` +
-    `opponent folds more of the hands you beat as the size grows, so ${limit}`
+    `whole range calls any size. Past a pot-sized ${kind}, each extra unit then reads as profit, but real ` +
+    `opponents fold more of the hands you beat as the size grows. ${limit}`
   );
 }
 
@@ -1394,8 +1444,8 @@ function rivalOf(
 /** Named, because the table shows a set-aside row at its fold-rate figure, not the one measured to. */
 function nameOfRival(rival: Rival | undefined): string {
   if (rival === undefined) return 'the next-best action';
-  const counted = rival.byCallers ? 'against the hands that call it' : 'as always called';
-  return `${lineName(rival.row)}${rival.alwaysCalled ? ` (counted ${counted})` : ''}`;
+  const counted = rival.byCallers ? 'against the hands that call it' : 'if always called';
+  return `${lineName(rival.row)}${rival.alwaysCalled ? ` (${counted})` : ''}`;
 }
 
 /** Empty unless the highest row of another action sits above the rival on the table only by the fold rate. */
@@ -1406,7 +1456,7 @@ function readsCloserNote(
 ) {
   const shown = ranked.find((c) => c.action !== best.action);
   if (shown === undefined || rival === undefined || shown === rival.row || shown.ev <= rival.value) return '';
-  const closer = ` ${capitalised(lineName(shown))} reads closer on the table only because it assumes`;
+  const closer = ` ${capitalised(lineName(shown))} looks closer in the table only because it assumes`;
   // Priced against the hands that continue, the fold rate is who does not call, not a separate guess.
   if (shown.continuingShare !== undefined && shown.continuingShare < 1) {
     return `${closer} the weakest ${shareOf(1 - shown.continuingShare)} of the range folds to it.`;
@@ -1453,9 +1503,8 @@ function cappedAheadOf(
 ): string | null {
   if (margin >= 0 || rival === undefined || setAside.get(rival.row) !== 'above-pot') return null;
   return (
-    `${capitalised(best.action)} is the reading only because ${lineName(rival.row)} is more than the pot. ` +
-    `${capitalised(nameOfRival(rival))} comes out ahead by ${(-margin).toFixed(1)} units — treat this as ` +
-    'close rather than as a recommendation.'
+    `${ACTION_GERUND[best.action]} is the reading only because ${lineName(rival.row)} is more than the pot. ` +
+    `${capitalised(nameOfRival(rival))} is ahead by ${(-margin).toFixed(1)} units, so treat this as close.`
   );
 }
 
@@ -1514,6 +1563,15 @@ function overtakerOf(
 }
 
 /** A row as the reading names it: "calling", "raising to 88". */
+/** Opens the reason, as the table's own rows read: "Calling is ahead by…". */
+const ACTION_GERUND: Readonly<Record<CoachAction, string>> = {
+  fold: 'Folding',
+  check: 'Checking',
+  call: 'Calling',
+  bet: 'Betting',
+  raise: 'Raising',
+};
+
 function lineName(row: ActionCandidate): string {
   if (row.action === 'bet') return `betting ${chips(row.to ?? row.cost)}`;
   if (row.action === 'raise') return `raising to ${chips(row.to ?? row.cost)}`;
@@ -1727,19 +1785,19 @@ function buildSuggestion(
     whatWouldChangeIt.push('A different assumption about the opponent range would change the numbers.');
   }
 
-  // Capitalised to open the sentence, and in units to match every figure beside it on the panel.
-  const actionWord = `${best.action.charAt(0).toUpperCase()}${best.action.slice(1)}`;
+  // In units, to match every figure beside it on the panel. The fold-rate note, when there is one,
+  // says why a row the table shows higher is not the reading.
+  const actionWord = ACTION_GERUND[best.action];
   const setAside = best.action === top.action ? '' : foldRateNote(top, best, input, split);
-  const against =
-    setAside === '' ? 'against the stated range' : 'of the lines that do not rely on an assumed fold rate';
+  const ahead = `${actionWord} is ahead by ${margin.toFixed(1)} units over ${rivalName}.`;
   const byMargin =
     openBehind !== null
-      ? `${actionWord} has the highest expected value ${against}, by ${margin.toFixed(1)} units over ${rivalName}, but the price leaves out what ${yetToMatch(openBehind)} would put in — treat this as close rather than as a recommendation.`
+      ? `${ahead} The price leaves out what ${yetToMatch(openBehind)} would put in, so treat this as close.`
       : confidence === 'low' && smallMargin
-        ? `${actionWord} comes out ahead of ${rivalName} by ${onlyUnits(margin)}, under a quarter of a big blind — treat this as close to indifferent rather than as a recommendation.`
+        ? `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}, under a quarter of a big blind. Treat this as a near tie.`
         : confidence === 'low' && overtaker !== undefined
-          ? `${actionWord} has the highest expected value ${against}, by ${margin.toFixed(1)} units over ${rivalName}, but the equity is sampled to ±${intervalPoints.toFixed(2)} points, and at the ${overtaker.end} end ${nameOfRival(overtaker)} comes out ahead by ${overtaker.ahead.toFixed(1)} units — treat this as close rather than as a recommendation.`
-          : `${actionWord} has the highest expected value ${against}, by ${margin.toFixed(1)} units over ${rivalName}.`;
+          ? `${ahead} Your share is sampled to ±${intervalPoints.toFixed(2)} points, and at the ${overtaker.end} end ${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units, so treat this as close.`
+          : ahead;
   const bar = { name: barRow === undefined ? 'folding' : lineName(barRow), ev: measuredBest };
   const reason =
     (cappedAhead ?? byMargin) +
@@ -1764,35 +1822,31 @@ function buildUncertainty(
   outs: OutsResult | null,
   behind: CallIfTheyCall | null,
 ): UncertaintyNote {
+  // The method and the interval are said once, here and in the line under it, not in each limitation.
   const limitations: string[] = [
-    'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
-    'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
+    'Betting on later rounds, and what you could win or lose there.',
+    'How opponents really play: here every hand they could hold counts the same.',
   ];
-  if (result.method === 'monte-carlo') {
-    limitations.push(
-      `Equity was estimated from ${result.trials.toLocaleString('en-US')} sampled run-outs, not enumerated exhaustively.`,
-    );
-  }
   if (input.opponents.length > 1) {
     limitations.push(
       behind === null
-        ? 'Against several opponents the analysis assumes all of them see the river, which overstates your risk when some would fold.'
-        : `Against several opponents the equity assumes all of them see the river, but the price leaves out what ${yetToMatch(behind)} would put in. Together that is the least a call is worth if nobody raises; a raise behind you, which is not modelled, can cost the whole call.`,
+        ? 'Your share assumes every opponent stays to the end, which overstates your risk when some would fold.'
+        : `A raise from ${yetToMatch(behind)}, which could cost the whole call. Your share assumes every opponent stays to the end.`,
     );
   }
   if (outs !== null) {
     limitations.push(
       outs.refusal === null
-        ? 'The clean/dirty split for outs uses documented equity thresholds. They are a modelling choice, not a law of the game.'
-        : 'The clean/dirty split uses documented equity thresholds, and here it is not a count of outs at all — you are already in front of the same bar a card would have to clear. The thresholds are a modelling choice, not a law of the game.',
+        ? 'Clean and dirty outs use cut-offs the Coach chose, not rules of the game.'
+        : 'Clean and dirty use cut-offs the Coach chose, and you are already ahead, so no card counts as an out.',
     );
   }
-  limitations.push('No implied odds, reverse implied odds or future-street play are modelled.');
 
+  const count = result.trials.toLocaleString('en-US');
   const summary =
     result.method === 'exact-enumeration'
-      ? `Computed exactly over ${enumeratedOver(input)} (${result.trials.toLocaleString('en-US')} ${result.trials === 1 ? 'showdown' : 'showdowns'}). There is no sampling error.`
-      : `Estimated by sampling ${result.trials.toLocaleString('en-US')} run-outs. The 95% confidence interval is ±${(result.confidence?.halfWidthPoints ?? 0).toFixed(2)} percentage points.`;
+      ? `An exact count over ${enumeratedOver(input)}: ${count} ${result.trials === 1 ? 'showdown' : 'showdowns'}.`
+      : `An estimate from ${count} random deals.`;
 
   return {
     method: result.method,
@@ -1807,11 +1861,8 @@ function buildUncertainty(
 
 /** What an exact count runs over: every opponent hand, times every board still to come before the river. */
 function enumeratedOver(input: CoachInput): string {
-  const hands =
-    input.opponents.length === 1
-      ? 'every hand the opponent range allows'
-      : 'every combination of hands the opponent ranges allow';
-  return input.street === 'river' ? hands : `${hands} and every board still to come`;
+  const hands = input.opponents.length === 1 ? 'the opponent range' : 'the opponent ranges';
+  return input.street === 'river' ? hands : `${hands} and every board to come`;
 }
 
 /** "9 cards" / "1 card". Counts read as cards here, not as a bare number. */
@@ -2042,21 +2093,28 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   const suggestion = buildSuggestion(candidates, input, equitySummary, outs, split, behind);
   const uncertainty = buildUncertainty(equityResult, input, outs, behind);
 
-  const assumptions = [...equityResult.assumptions];
+  // The Coach's own list, not the equity calculator's: the method is stated under "How certain is
+  // this?", and a range shared by several seats is stated once.
+  const assumptions = [
+    'Your share assumes no more betting from here to the showdown.',
+    `You hold exactly ${heroRange.notation}.`,
+    ...rangeAssumptions(input),
+  ];
+  const worked: string[] = [];
   if (candidates.some((candidate) => candidate.action === 'bet' || candidate.action === 'raise')) {
     const rate = `${(foldEquity * 100).toFixed(0)}% of the time`;
     assumptions.push(
       candidates.some((candidate) => candidate.continuingShare !== undefined)
         ? continuingAssumption(candidates)
         : (split.allIn.length > 0
-            ? `Bet and raise figures assume everyone who can still fold does so ${rate}. ${allInClause(split)}, so even then the pot they are in goes to showdown.`
-            : `Bet and raise figures assume the line wins uncontested ${rate}.`) +
-            ' That is an assumption, not something measured: the Scenario Lab lets you change it and watch these figures move.',
+            ? `Bet and raise figures assume everyone who can fold does so ${rate}. ${allInClause(split)}, so that pot still goes to a showdown.`
+            : `Bet and raise figures assume everyone else folds to them ${rate}.`) +
+            ` That is a guess, not a measurement. ${SCENARIO_LAB_POINTER}`,
     );
-    assumptions.push(halfPotBreakEven(input, candidates, split));
+    worked.push(halfPotBreakEven(input, candidates, split));
   }
   assumptions.push(
-    'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+    'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
   );
 
   if (assumptions.length === 0) {
@@ -2077,23 +2135,60 @@ export function buildCoachReport(input: CoachInput): CoachReport {
     stackContext,
     assumptions,
     uncertainty,
-    teachingNotes: buildTeachingNotes(
-      input,
-      potOddsSummary,
-      equitySummary,
-      outs,
-      stackContext,
-      cardsToCome,
-      heroCallIsAllIn,
-    ),
+    teachingNotes: [
+      ...buildTeachingNotes(
+        input,
+        potOddsSummary,
+        equitySummary,
+        outs,
+        stackContext,
+        cardsToCome,
+        heroCallIsAllIn,
+      ),
+      ...worked,
+    ],
   };
+}
+
+/** Read by `apps/bot`, which has no Scenario Lab and swaps this sentence for its own. */
+export const SCENARIO_LAB_POINTER = 'You can change it in the Scenario Lab.';
+
+function capitalisedLabel(label: string): string {
+  return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
+}
+
+function namesList(labels: readonly string[]): string {
+  const named = labels.map(capitalisedLabel);
+  return named.length === 1 ? (named[0] ?? '') : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
+}
+
+/** One line per distinct range, naming every seat that holds it, so six-handed play states it once. */
+function rangeAssumptions(input: CoachInput): string[] {
+  const groups = new Map<string, { labels: string[]; range: ParsedRange; name: string | undefined }>();
+  for (const opponent of input.opponents) {
+    const key = `${opponent.rangeName ?? ''}\u0000${opponent.range.notation}\u0000${opponent.range.combos.length}`;
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, { labels: [opponent.label], range: opponent.range, name: opponent.rangeName });
+    } else group.labels.push(opponent.label);
+  }
+  return [...groups.values()].map(({ labels, range, name }) => {
+    const who = namesList(labels);
+    const several = labels.length > 1;
+    if (range.combos.length === 1)
+      return `${who} ${several ? 'each hold' : 'holds'} exactly ${range.notation}.`;
+    const hold = `${who} ${several ? 'each hold' : 'holds'} one of ${range.combos.length} starting hands`;
+    return name === undefined
+      ? `${hold}, each equally likely: ${range.notation}.`
+      : `${hold} from ${name}, each equally likely.`;
+  });
 }
 
 /** What the rows priced against the hands that continue assume, said so that it holds when none of them folds. */
 function continuingAssumption(candidates: readonly ActionCandidate[]): string {
   return candidates.some((candidate) => restsOnAssumedFoldEquity(candidate))
-    ? 'Bet and raise figures assume a call comes from the strongest hands in the stated range as the board stands and that the rest fold, more of them the larger the size. Those are assumptions, not something measured.'
-    : 'Bet and raise figures assume the whole stated range calls every size here, so none of them rests on a fold. That is an assumption, not something measured.';
+    ? 'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.'
+    : 'Bet and raise figures assume the whole range calls every size here, so none of them rests on a fold. That is a guess, not a measurement.';
 }
 
 /**

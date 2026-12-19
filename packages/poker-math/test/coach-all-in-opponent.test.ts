@@ -68,8 +68,12 @@ test('worst hand: a fold by B still leaves the main pot to A, so a bet has no fo
   near(evAt(report, 'bet', 10), -6.5, 'minimum bet');
   near(evAt(report, 'check'), 0, 'check');
   assert.equal(report.suggestion.action, 'check');
-  const prose = [report.suggestion.reason, ...report.assumptions].join(' ');
-  assert.doesNotMatch(prose, /wins uncontested/, 'the main pot can never be won uncontested here');
+  const prose = [report.suggestion.reason, ...report.assumptions, ...report.teachingNotes].join(' ');
+  assert.doesNotMatch(
+    prose,
+    /wins uncontested|everyone else folds/,
+    'the main pot is never won uncontested here',
+  );
   assert.doesNotMatch(prose, /fold more than/, 'no bet is set aside on the fold rate');
   // Everyone who can fold folding is worth exactly 0, so the ½-pot bet only gets back to even if they
   // always do.
@@ -147,7 +151,7 @@ test('the whole-field model stands when nobody is all in, three-way, one seat ye
     assert.equal(row.potShareIfCalled, e);
     assert.match(row.derivation, /^EV\(raise\) = f x pot/);
   }
-  assert.match(report.assumptions.join(' '), /wins uncontested 35% of the time/);
+  assert.match(report.assumptions.join(' '), /everyone else folds to them 35% of the time/);
 });
 
 test('heads-up against an all-in, nothing is priced on a fold', () => {
@@ -158,7 +162,7 @@ test('heads-up against an all-in, nothing is priced on a fold', () => {
   assert.deepEqual(reading.spot.opponentStacks, [{ behind: 0, committedThisStreet: 500, winnable: 510 }]);
   const report = buildCoachReport(coachInputFor(reading.spot));
   assert.ok(report.candidates.every((row) => row.foldEquityAssumed === undefined));
-  assert.doesNotMatch(report.assumptions.join(' '), /uncontested|fold rate|folds? \d/);
+  assert.doesNotMatch(report.assumptions.join(' '), /uncontested|fold rate|folds? (?:to them )?\d/);
   const e = report.equity.heroEquity;
   near(evAt(report, 'call'), e * (510 + 490) - 490, 'call');
 });
@@ -234,7 +238,7 @@ test('a raise that loses called and loses more when B folds cannot break even at
   // -40. B folds: the main pot goes to A, less the 100 hero matched: -100. 0.35 x -100 + 0.65 x -40.
   const report = facingAJam();
   near(evAt(report, 'raise', 400), -61, 'raise to 400');
-  const half = report.assumptions.find((line) => line.startsWith('The ½-pot raise to 400'));
+  const half = report.teachingNotes.find((line) => line.startsWith('The ½-pot raise to 400'));
   assert.match(half ?? '', /cannot break even at any fold frequency/);
   assert.doesNotMatch(half ?? '', /already break-even/);
 });
@@ -260,7 +264,7 @@ test('a raise that wins called and loses when B folds breaks even only below a f
     ],
   });
   near(evAt(report, 'raise', 700), -22, 'raise to 700');
-  const half = report.assumptions.find((line) => line.startsWith('The ½-pot raise to 700'));
+  const half = report.teachingNotes.find((line) => line.startsWith('The ½-pot raise to 700'));
   assert.match(half ?? '', /fold more than 17% of the time/);
   assert.doesNotMatch(half ?? '', /does not need anyone to fold/);
 });

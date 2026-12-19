@@ -113,7 +113,9 @@ test('the half-pot break-even line prices the raise the ½-pot button offers', (
     }),
   );
   assert.ok(report.candidates.some((candidate) => candidate.action === 'raise' && candidate.to === 28));
-  const line = report.assumptions.find((assumption) => assumption.includes('½-pot'));
+  // A worked example, not an assumption, so it is a teaching note.
+  assert.ok(!report.assumptions.some((assumption) => assumption.includes('½-pot')));
+  const line = report.teachingNotes.find((note) => note.includes('½-pot'));
   assert.equal(
     line,
     'The ½-pot raise to 28 risks 28 to win 26. To break even it would need to win uncontested 39% of the ' +
@@ -179,7 +181,7 @@ test('with no equity when called, the half-pot line is the bet / (pot + bet) fig
   });
   assert.equal(report.equity.heroEquity, 0);
   assert.equal(
-    report.assumptions.find((assumption) => assumption.includes('½-pot')),
+    report.teachingNotes.find((note) => note.includes('½-pot')),
     'The ½-pot bet of 42 risks 42 to win 84. To break even it would need to win uncontested 33% of the ' +
       'time: with no equity when called, that is 42 / (84 + 42).',
   );

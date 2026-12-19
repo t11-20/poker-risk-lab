@@ -123,7 +123,7 @@ const NINE_OUT_DRAW: CoachReport = {
     action: 'call',
     sizeRange: { min: 50, max: 50 },
     confidence: 'moderate',
-    reason: 'call has the highest expected value against the stated range.',
+    reason: 'Calling is ahead by 9.2 units over folding.',
     whatWouldChangeIt: ['A narrower, stronger range does the opposite.'],
   },
   stackContext: {
@@ -174,7 +174,7 @@ const CHECKED_TO: CoachReport = {
   suggestion: {
     action: 'check',
     confidence: 'reasonable',
-    reason: 'check has the highest expected value against the stated range.',
+    reason: 'Checking is ahead by 0.4 units over betting 50.',
     whatWouldChangeIt: ['Nothing about the range can make folding better than a free check.'],
   },
   uncertainty: {
@@ -362,7 +362,7 @@ test('a hand already in front is not given an outs count', async () => {
   );
 
   assert.ok(
-    markup.includes('An out is a card that rescues a hand that is behind, and you are not behind'),
+    markup.includes('An out is a card that rescues a hand that is behind. You are already ahead'),
     'the refusal has to carry its reason, exactly as the rule-of-thumb refusal does',
   );
 });
@@ -487,14 +487,14 @@ test('no figure the panel renders as a percentage can be impossible, whatever it
   );
 
   // Withheld sections stay labelled, because an absent tile reads as a figure the app never computes.
-  for (const label of ['Your share of the pot', 'Break-even equity', 'Price a pot-sized bet would offer']) {
+  for (const label of ['Your share of the pot', 'Share a call needs']) {
     assert.ok(markup.includes(label), `the "${label}" figure should still be labelled`);
   }
   assert.equal(
     markup.split('not a probability').length - 1,
-    // 3 stat tiles, 2 `EquityBar` rows, 1 `EquityBar` detail (the 0 tie rate is real),
-    // 2 EV-table assumptions and the rule-of-2-and-4 refusal.
-    9,
+    // 2 stat tiles, 2 `EquityBar` rows, 1 `EquityBar` detail (the 0 tie rate is real),
+    // 2 EV-table assumptions and the rule-of-2-and-4 refusal. The pot-sized-bet tile is gone.
+    8,
     'every refused figure should say so, and the count is fixed so a lost refusal is visible',
   );
 
@@ -583,7 +583,7 @@ test('a size range reads as totals the Coach priced, and equal ends print one si
   assert.equal(spread.action, 'Raise to 120–380 units');
   assert.ok(
     spread.markup.includes(
-      'Of the raise sizes the Coach priced from 120 to 380 units, raising to 200 has the highest expected value, and each of the others is within one big blind of it.',
+      'Raising to 200 is worth the most of the sizes from 120 to 380 units, and each other size is within one big blind of it.',
     ),
     'a span says what its ends mean',
   );
@@ -592,7 +592,7 @@ test('a size range reads as totals the Coach priced, and equal ends print one si
   const call = await suggesting({ action: 'call', sizeRange: { min: 50, max: 50 } });
   assert.equal(call.action, 'Call — 50 units');
   for (const { markup } of [single, call])
-    assert.doesNotMatch(markup, /priced from/u, 'one size has no span');
+    assert.doesNotMatch(markup, /of the sizes from/u, 'one size has no span');
 });
 
 test('under a size range, the EV is the size the reading names, not the smallest (REGRESSION)', async () => {
@@ -615,7 +615,7 @@ test('under a size range, the EV is the size the reading names, not the smallest
   );
   assert.ok(
     markup.includes(
-      'Of the raise sizes the Coach priced from 120 to 380 units, raising to 380 has the highest expected value, and each of the others is within one big blind of it.',
+      'Raising to 380 is worth the most of the sizes from 120 to 380 units, and each other size is within one big blind of it.',
     ),
     'the sentence names the size the EV belongs to',
   );
@@ -628,7 +628,7 @@ test('a Fold reading is not compared with folding (REGRESSION)', async () => {
     suggestion: { ...NINE_OUT_DRAW.suggestion, action: 'fold' },
   });
   assert.doesNotMatch(fold, /compared with folding/u);
-  assert.match(fold, /Expected value of that line/u, 'the figure itself stays');
+  assert.match(fold, /What this choice is worth/u, 'the figure itself stays');
   const call = await render({
     ...NINE_OUT_DRAW,
     suggestion: { ...NINE_OUT_DRAW.suggestion, action: 'call' },
@@ -744,7 +744,7 @@ test('a spot with no outs count names its own reason, not another street’s', a
 });
 
 test('an exact count names showdowns, which a complete river has without any board to come', async () => {
-  const note = (markup: string) => /(\d[\d,]*) (\w+) enumerated\./u.exec(markup)?.slice(1);
+  const note = (markup: string) => /exact enumeration of (\d[\d,]*) (\w+)\./u.exec(markup)?.slice(1);
   assert.deepEqual(note(await render(NINE_OUT_DRAW)), ['990', 'showdowns']);
   const river: CoachReport = {
     ...NINE_OUT_DRAW,
@@ -754,7 +754,7 @@ test('an exact count names showdowns, which a complete river has without any boa
   };
   const markup = await render(river);
   assert.deepEqual(note(markup), ['417', 'showdowns']);
-  assert.doesNotMatch(markup, /boards? enumerated/u);
+  assert.doesNotMatch(markup, /enumeration of \d[\d,]* boards?/u);
 });
 
 test('the derivation and the uncertainty note count what the equity tile counts (REGRESSION)', async () => {
@@ -774,17 +774,18 @@ test('the derivation and the uncertainty note count what the equity tile counts 
   );
   assert.equal(sentenceOf(river, 'Equity came from'), 'Equity came from exact enumeration of 417 showdowns.');
   // A label, as the sampled line is; the summary above it already says there is no sampling error.
-  assert.match(river, /Confidence interval: none, because nothing in this figure was sampled\./u);
+  assert.match(river, /Margin of error: none\. Every possible deal was counted\./u);
   assert.doesNotMatch(river, /Every remaining board/u, 'a complete river has no board to come');
   const sampled = await render(CHECKED_TO);
   assert.equal(
     sentenceOf(sampled, 'Equity came from'),
     'Equity came from Monte Carlo sampling of 40,000 runs.',
   );
-  assert.match(text(sampled), /40,000 runs sampled\./u, 'the tile names the same count');
+  // The count is said once, so the equity tile no longer repeats it in a note.
+  assert.doesNotMatch(text(sampled), /runs sampled|showdowns enumerated/u, 'the tile does not restate it');
 });
 
-test('with no more betting, the stack section shows no SPR band and no pot-sized-bet price', async () => {
+test('with no more betting, the stack section shows no SPR band', async () => {
   const stackText = (markup: string): string => {
     const start = markup.indexOf('>Stack context</h3>');
     assert.notEqual(start, -1, 'the Stack context section is rendered');
@@ -799,7 +800,9 @@ test('with no more betting, the stack section shows no SPR band and no pot-sized
   assert.doesNotMatch(closed, /committed|Price a pot-sized bet would offer|33\.3%/u);
   assert.match(closed, /No more betting/u);
   const open = stackText(await render(NINE_OUT_DRAW));
-  assert.match(open, /Price a pot-sized bet would offer/u, 'control: a stack behind keeps both tiles');
+  assert.match(open, /4 — medium/u, 'control: a stack behind keeps its SPR band');
+  // A pot-sized bet always lays a third, so that tile said the same on every hand and is gone.
+  assert.doesNotMatch(open, /Price a pot-sized bet would offer|33\.3%/u);
   assert.doesNotMatch(open, /No more betting/u);
 });
 
@@ -855,7 +858,7 @@ test('a tip opens beside what it explains, so neither equity tip covers the shar
   assert.ok(equity.inner.includes('Your share of the pot'), 'the share is inside what the equity tip avoids');
   assert.ok(equity.inner.includes('prl-metric__value'), 'and so is its figure');
   // The method says how the share was found, and at 390px a bubble under its own row sat on the share.
-  const method = subjectOf('exact and monte carlo');
+  const method = subjectOf('exact count and estimate');
   assert.ok(method.inner.includes('Your share of the pot'), 'the share is inside what the method tip avoids');
 });
 
@@ -941,9 +944,8 @@ test('what would change the reading is collapsed, and the reading and its caveat
     assert.ok(outside.includes(report.suggestion.reason), 'so does the reason');
     // A substring of the caveat stays true after the rest of the sentence is deleted.
     const disclaimer =
-      'A suggestion that follows from the assumptions listed below \u2014 not a claim about the best ' +
-      'play. Poker has no single correct action in a spot like this, and different assumptions about ' +
-      'the opponent give different answers.';
+      'A suggestion based on the assumptions below, not a claim about the best play. Different ' +
+      'assumptions about your opponent give different answers.';
     assert.ok(
       outside.replace(/\s+/gu, ' ').includes(disclaimer),
       'the full disclaimer, not only the caveat clause',
@@ -1028,9 +1030,57 @@ test('the interval sentence keeps the two decimals the figure beside the equity 
   const tree = markupTree(await render(CHECKED_TO));
   const [sentence] = findAll(tree, (element) => hasClass(element, 'prl-uncertainty__interval'));
   assert.ok(sentence !== undefined, 'the interval sentence renders');
-  assert.equal(plain(sentence), '95% confidence interval: ± 0.35 points.');
+  assert.equal(plain(sentence), 'Margin of error: ± 0.35 points (95% confidence).');
   // The equity Metric's own interval, not the whole panel: the sentence above already holds that text.
   const figures = findAll(tree, (element) => hasClass(element, 'prl-metric__interval'));
   assert.ok(figures.length > 0, 'the equity figure carries an interval');
   for (const figure of figures) assert.equal(plain(figure), '± 0.35 points');
+});
+
+test('the price shows its summary, and the working behind it is one click away (REGRESSION)', async () => {
+  const summary = 'Calling costs 50 to win the 100 in the pot, so you need a 33.3% share to break even.';
+  const html = await render({ ...NINE_OUT_DRAW, potOdds: { ...NINE_OUT_DRAW.potOdds, summary } });
+  const tree = markupTree(html);
+  const [price] = findAll(tree, (element) => hasClass(element, 'prl-coach__section--price'));
+  assert.ok(price !== undefined, 'the price section renders');
+  assert.ok(price.inner.includes(summary), 'the summary sits under the tiles');
+  assert.ok(!price.inner.includes(NINE_OUT_DRAW.potOdds.explanation), 'the working is not in the open');
+  const derived = findAll(tree, (element) => element.tag === 'details').find((details) =>
+    details.inner.includes('How these figures are derived'),
+  );
+  assert.ok(derived?.inner.includes(NINE_OUT_DRAW.potOdds.explanation), 'the working is in the disclosure');
+  assert.equal(html.split(NINE_OUT_DRAW.potOdds.explanation).length - 1, 1, 'and is said once');
+});
+
+test('a report from before the summary shows the working in its place, once', async () => {
+  assert.equal(NINE_OUT_DRAW.potOdds.summary, undefined, 'the fixture is an older report');
+  const html = await render(NINE_OUT_DRAW);
+  const [price] = findAll(markupTree(html), (element) => hasClass(element, 'prl-coach__section--price'));
+  assert.ok(price?.inner.includes(NINE_OUT_DRAW.potOdds.explanation), 'the working stands in for it');
+  assert.equal(html.split(NINE_OUT_DRAW.potOdds.explanation).length - 1, 1, 'and is not repeated');
+});
+
+test('the Coach explains expected value, the assumed hands and the margin of error in tips', async () => {
+  const html = await render(CHECKED_TO);
+  for (const term of ['expected value', 'the assumed hands', 'margin of error']) {
+    assert.ok(html.includes(`About ${term}<`), `no tip about ${term}`);
+  }
+  // The lists are shared with the Lab and Review, which ask for no tip and so gain no tab stop.
+  const AssumptionList = await loadComponent<{ items: readonly string[] }>(
+    'components/AssumptionList',
+    'AssumptionList',
+  );
+  const UncertaintyNote = await loadComponent<{ note: CoachReport['uncertainty'] }>(
+    'components/UncertaintyNote',
+    'UncertaintyNote',
+  );
+  const bare = renderToStaticMarkup(
+    createElement(
+      Fragment,
+      null,
+      createElement(AssumptionList, { items: CHECKED_TO.assumptions }),
+      createElement(UncertaintyNote, { note: CHECKED_TO.uncertainty }),
+    ),
+  );
+  assert.doesNotMatch(bare, /<button/u);
 });
