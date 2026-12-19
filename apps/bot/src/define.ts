@@ -91,7 +91,12 @@ function editDistance(left: string, right: string): number {
 }
 
 export function entryText(entry: GlossaryEntry): string {
-  const lines = [entry.term, '', entry.definition];
+  // A reader meets the plain meaning first. The full definition stays, because that is what a
+  // button is tested to include, and an empty short must not drop it.
+  const short = typeof entry.short === 'string' ? entry.short.trim() : '';
+  const lines = [entry.term, ''];
+  if (short !== '' && short !== entry.definition.trim()) lines.push(short, '');
+  lines.push(entry.definition);
   if (entry.formula !== undefined) lines.push('', `Formula: ${entry.formula}`);
   if (seeAlsoOf(entry).length > 0) lines.push('', 'See also:');
   return lines.join('\n');

@@ -40,6 +40,7 @@ import {
   type TableAction,
 } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useRef, useState } from 'react';
+import { glossaryLead, glossaryRest } from '@/lib/glossary-lead.ts';
 import { API_PATHS, apiSend, fetchSession, safeFetch } from '../lib/api.ts';
 import {
   type Consistency,
@@ -266,7 +267,8 @@ function GlossaryRow({ entry }: { readonly entry: GlossaryEntry }): ReactElement
     <div className="prl-stage__glossary-row">
       <dt>{entry.term}</dt>
       <dd>
-        {entry.definition}
+        <strong>{glossaryLead(entry)}</strong>
+        {glossaryRest(entry) === null ? null : ` ${glossaryRest(entry)}`}
         {entry.formula === undefined ? null : (
           <span className="prl-mono prl-stage__glossary-formula">{entry.formula}</span>
         )}

@@ -38,12 +38,14 @@ const { GlossaryBrowser, searchGlossary } = await importPage<{
   ): { named: readonly GlossaryEntry[]; mentioned: readonly GlossaryEntry[] };
 }>(component).finally(() => reactHook.deregister());
 
+const PLAIN = 'a plain five word meaning';
+
 const entry = (
   id: string,
   term: string,
   definition = '',
   aliases: readonly string[] = [],
-): GlossaryEntry => ({ id, term, definition, aliases, topics: [] });
+): GlossaryEntry => ({ id, term, short: PLAIN, definition, aliases, topics: [] });
 
 describe('glossary search', () => {
   it('ranks exact terms and aliases, then prefixes, then other name matches and finally definitions', () => {
@@ -137,6 +139,29 @@ describe('the rendered glossary', () => {
     if (query !== undefined) seedSearch(query);
     return markup(createElement(GlossaryBrowser, { entries }));
   };
+
+  it('shows the short meaning before the full definition', () => {
+    const html = render();
+    assert.match(
+      html,
+      /<p class="prl-learn-glossary__definition"><strong>a plain five word meaning<\/strong> Your share of the pot\.<\/p>/u,
+    );
+  });
+
+  it('falls back to the definition when an older payload omits the short meaning', () => {
+    const legacy = {
+      id: 'old',
+      term: 'Old term',
+      definition: 'The full old definition here.',
+      topics: [],
+    } as unknown as GlossaryEntry;
+    const html = markup(createElement(GlossaryBrowser, { entries: [legacy] }));
+    assert.match(
+      html,
+      /<p class="prl-learn-glossary__definition"><strong>The full old definition here\.<\/strong><\/p>/u,
+    );
+    assert.equal(html.split('The full old definition here.').length - 1, 1);
+  });
 
   it('wraps the visible value of the labelled topic filter', () => {
     const html = render();
