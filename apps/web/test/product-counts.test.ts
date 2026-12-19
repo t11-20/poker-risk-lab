@@ -59,7 +59,8 @@ const STATED_COUNTS: readonly StatedCount[] = [
   {
     where: 'home page — scenario count',
     page: HOME,
-    phrase: (n) => `${n} scenarios, each carrying a claim`,
+    // The home bullet names the count. `/checks` still says every scenario carries a claim.
+    phrase: (n) => `${n} scenarios`,
     computed: () => stats.scenarios,
   },
   {

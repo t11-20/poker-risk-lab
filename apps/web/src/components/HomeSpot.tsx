@@ -76,15 +76,14 @@ export function HomeSpot({ spot }: { readonly spot: Spot }): ReactElement {
           <span className="prl-spot__bar-need" />
         </div>
         <figcaption className="prl-spot__caption" id="home-spot-caption">
-          Your {formatUnits(spot.toCall)} would be {need} of a {formatUnits(total)} pot, so that is the share
-          you need to break even. Over all {spot.runouts.toLocaleString('en-GB')} ways the turn and river can
-          fall, you win {formatPercent(spot.win)}
-          {spot.tie > 0 ? ` and split the pot ${formatPercent(spot.tie)}` : ''} of the time.{' '}
+          Your {formatUnits(spot.toCall)} would be {need} of a pot of {formatUnits(total)}, so you need a{' '}
+          {need} share to break even. You win {formatPercent(spot.win)}
+          {spot.tie > 0 ? ` and split the pot ${formatPercent(spot.tie)}` : ''} of the{' '}
+          {spot.runouts.toLocaleString('en-GB')} ways the turn and river can fall.{' '}
           {/* Equity assumes no more betting to the river (`equity.ts`), so the conclusion states that. */}
           If nobody bets again before the river, the call {pays ? 'pays' : 'costs'} at this price. A bet on
-          the turn can make you fold before you see that share;{' '}
-          <Link href={lessonHref('pot-odds')}>the pot odds lesson</Link> covers what later betting does to a
-          price.
+          the turn can make you fold first. <Link href={lessonHref('pot-odds')}>The pot odds lesson</Link>{' '}
+          explains that.
         </figcaption>
       </div>
     </figure>

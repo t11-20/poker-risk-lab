@@ -17,21 +17,21 @@ export interface ProcessStep {
 }
 
 export const PROCESS_STEPS: readonly ProcessStep[] = [
-  { label: 'Learn', area: 'learn', detail: 'Core concepts, with every assumption stated.' },
+  { label: 'Learn', area: 'learn', detail: 'Read one idea at a time.' },
   {
     label: 'Calculate',
     area: 'lab',
-    detail: 'Equity, outs, pot odds and break-even — computed, never looked up.',
+    detail: 'Work out your odds and the price of a call.',
   },
   {
     label: 'Decide',
     area: 'play',
-    detail: 'Act with every option’s price in view.',
+    detail: 'Play a hand with each option’s cost shown.',
   },
   {
     label: 'Review',
     area: 'review',
-    detail: 'Judge each decision apart from the runout.',
+    detail: 'Look back at each choice, not the result.',
   },
 ];
 
