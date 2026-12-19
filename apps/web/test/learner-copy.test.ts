@@ -34,6 +34,8 @@ const FILES: readonly string[] = [
   'app/review/page.tsx',
   'app/review/[handId]/page.tsx',
   'app/review/[handId]/error.tsx',
+  'lib/checks.ts',
+  'app/checks/page.tsx',
 ];
 
 /** Developer-facing shapes. Each is something a learner was shown, or its near neighbour. */
