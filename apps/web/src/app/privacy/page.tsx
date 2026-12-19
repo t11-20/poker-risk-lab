@@ -267,6 +267,11 @@ export default function PrivacyPage(): ReactElement {
               the first paint so the page does not flash.
             </li>
             <li>
+              <strong>Whether you closed the entry notice</strong> in this tab ({codeKey('prl.notice.closed')}{' '}
+              in session storage). It records that the notice was closed, nothing about you, is not sent
+              anywhere, and is gone when you close the tab.
+            </li>
+            <li>
               <strong>Whether you dismissed the first-run explainer</strong> on the curriculum page (
               {codeKey('prl.learn.onboarding.dismissed')} in local storage).
             </li>
@@ -463,6 +468,13 @@ export default function PrivacyPage(): ReactElement {
             fonts loaded from anywhere. The only outbound connection it can make is to an identity provider,
             and only if this deployment has configured one and you choose to sign in through it — in which
             case that provider learns that you signed in here.
+          </p>
+          <p>
+            An instance may sit behind a network provider that ends the encrypted connection from your
+            browser. Such a provider sees your IP address and every request and response in full, decrypted —
+            cookies, your display name, hand data and the pages you receive — before the reduction and
+            redaction described in section 4 apply to anything. What it logs and how long it keeps that are
+            set by the operator’s account with that provider, not by this software.
           </p>
           <p>
             One thing points outwards without any connection being made. If you have been enrolled in a class,

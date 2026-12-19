@@ -31,12 +31,14 @@ import {
   escapeAmount,
   exemptionFailures,
   exemptionReport,
+  FULL_RUN_NEGATIVE_CONTROLS,
   findTextDefects,
   foldWord,
   fontSizesFor,
   formatExemption,
   formatFinding,
   frameSides,
+  fullRunControlCountFailure,
   headerCellsFor,
   headerViolations,
   injectSheet,
@@ -50,6 +52,7 @@ import {
   measure,
   NO_HYPHENATION,
   nearestFrame,
+  noticeGeometryProblems,
   Page,
   parseArgs,
   parseTextIndent,
@@ -2513,5 +2516,113 @@ describe('the 300% sideways-scroll pass', () => {
       assert.equal(failures.length, 1, JSON.stringify(fault));
       assert.match(failures[0], new RegExp(reason, 'u'));
     }
+  });
+});
+
+describe('the open entry notice', () => {
+  const clean = () => ({
+    root: { scrollWidth: 320, clientWidth: 320 },
+    notice: { scrollWidth: 320, clientWidth: 320 },
+    controls: [
+      { name: 'Carry on', reachable: true, w: 120, h: 44 },
+      { name: 'Leave', reachable: true, w: 120, h: 44 },
+    ],
+    title: { top: 16, bottom: 48, height: 32 },
+    viewportHeight: 1200,
+  });
+
+  it('is quiet when the notice fits, including on the measured edges', () => {
+    assert.deepEqual(noticeGeometryProblems(clean()), []);
+    const edge = clean();
+    edge.root.scrollWidth = edge.root.clientWidth + 1;
+    edge.notice.scrollWidth = edge.notice.clientWidth + 1;
+    edge.controls[1] = { ...edge.controls[1], w: edge.controls[0].w + 1, h: edge.controls[0].h - 1 };
+    edge.title = { top: -0.5, bottom: edge.viewportHeight + 0.5, height: 1 };
+    assert.deepEqual(noticeGeometryProblems(edge), []);
+  });
+
+  it('names a missing notice, a sideways page and a sideways notice', () => {
+    assert.deepEqual(noticeGeometryProblems(null), ['the notice is not open']);
+    const page = clean();
+    page.root = { scrollWidth: 400, clientWidth: 320 };
+    assert.deepEqual(noticeGeometryProblems(page), ['the page scrolls sideways (400 > 320)']);
+    const notice = clean();
+    notice.notice = { scrollWidth: 500, clientWidth: 320 };
+    assert.deepEqual(noticeGeometryProblems(notice), ['the notice scrolls sideways (500 > 320)']);
+  });
+
+  it('names a control count other than two, and a control that cannot be reached', () => {
+    for (const count of [0, 1, 3]) {
+      const geometry = clean();
+      geometry.controls = Array.from({ length: count }, () => ({
+        name: 'Carry on',
+        reachable: true,
+        w: 120,
+        h: 44,
+      }));
+      assert.deepEqual(noticeGeometryProblems(geometry), [`${count} controls, expected 2`]);
+    }
+    const hidden = clean();
+    hidden.controls[1] = { ...hidden.controls[1], reachable: false };
+    assert.deepEqual(noticeGeometryProblems(hidden), ['Leave cannot be reached']);
+  });
+
+  it('names controls that differ in width and controls that differ in height', () => {
+    const wider = clean();
+    wider.controls[1] = { ...wider.controls[1], w: 140 };
+    assert.deepEqual(noticeGeometryProblems(wider), ['the controls differ in size (120x44 and 140x44)']);
+    const taller = clean();
+    taller.controls[1] = { ...taller.controls[1], h: 60 };
+    assert.deepEqual(noticeGeometryProblems(taller), ['the controls differ in size (120x44 and 120x60)']);
+  });
+
+  it('names a missing title, and a title scrolled out of the viewport', () => {
+    for (const title of [null, undefined]) {
+      const geometry = clean();
+      geometry.title = title;
+      assert.deepEqual(noticeGeometryProblems(geometry), ['the title is missing']);
+    }
+    for (const viewportHeight of [null, undefined]) {
+      const geometry = clean();
+      geometry.viewportHeight = viewportHeight;
+      assert.deepEqual(noticeGeometryProblems(geometry), ['the title is missing']);
+    }
+    const above = clean();
+    above.title = { top: -0.6, bottom: 20, height: 20 };
+    assert.deepEqual(noticeGeometryProblems(above), ['the title is out of view']);
+    const below = clean();
+    below.title = { top: 1100, bottom: below.viewportHeight + 0.6, height: 32 };
+    assert.deepEqual(noticeGeometryProblems(below), ['the title is out of view']);
+    const flat = clean();
+    flat.title = { top: 16, bottom: 16, height: 0 };
+    assert.deepEqual(noticeGeometryProblems(flat), ['the title is out of view']);
+  });
+});
+
+describe('the full run is held to the control total CLAUDE.md states', () => {
+  it('fails only when that run records a different number', () => {
+    const whole = parseArgs([]);
+    const off = FULL_RUN_NEGATIVE_CONTROLS - 1;
+    const drifted =
+      `${off} negative controls were recorded, and the full run is held to ` +
+      String(FULL_RUN_NEGATIVE_CONTROLS);
+    assert.equal(fullRunControlCountFailure(whole, FULL_RUN_NEGATIVE_CONTROLS), null);
+    assert.equal(fullRunControlCountFailure(whole, off), drifted);
+    for (const argv of [
+      ['--routes', '/'],
+      ['--no-self-test'],
+      ['--controls-only'],
+      ['--widths', '360'],
+      ['--themes', 'light'],
+      ['--text-scale', '2'],
+    ]) {
+      assert.equal(fullRunControlCountFailure(parseArgs(argv), off), null, argv.join(' '));
+    }
+  });
+
+  it('reads the same number out of CLAUDE.md', () => {
+    const claude = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'CLAUDE.md'), 'utf8');
+    const stated = [...claude.matchAll(/(\d+) negative controls/gu)].map((match) => Number(match[1]));
+    assert.deepEqual(stated, [FULL_RUN_NEGATIVE_CONTROLS]);
   });
 });

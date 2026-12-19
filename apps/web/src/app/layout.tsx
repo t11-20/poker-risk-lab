@@ -11,12 +11,14 @@
 import '@fontsource-variable/archivo/wdth.css';
 import '@prl/ui/styles.css';
 import './globals.css';
+import '@/styles/entry-notice.css';
 import '@/styles/nav.css';
 import '@/styles/tour.css';
 
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import type { ReactElement, ReactNode } from 'react';
+import { EntryNotice } from '@/components/EntryNotice.tsx';
 import { GuidedTour } from '@/components/GuidedTour.tsx';
 import { RouteAnnouncer } from '@/components/RouteAnnouncer.tsx';
 import { SiteFooter } from '@/components/SiteFooter.tsx';
@@ -55,6 +57,7 @@ export default async function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body>
         <script nonce={nonce}>{THEME_BOOT_SCRIPT}</script>
+        <EntryNotice />
         <a className="prl-skip-link" href={`#${MAIN_ID}`}>
           Skip to main content
         </a>

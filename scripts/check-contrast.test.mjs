@@ -14,7 +14,7 @@ import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { measurePage } from './check-contrast.mjs';
+import { entryNoticeSkipLine, measurePage } from './check-contrast.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = resolve(HERE, 'check-contrast.mjs');
@@ -400,4 +400,11 @@ test('measurePage reports a permanent aria-busy region before any attempt to wal
     false,
   );
   assert.match(failures[0].line, /fixture .*section\.prl-spot-editor__result.*painted layer was not scored/u);
+});
+
+test('a contrast run that leaves / out says the entry notice was not measured', () => {
+  assert.equal(entryNoticeSkipLine(null), null);
+  assert.equal(entryNoticeSkipLine(['/', '/learn']), null);
+  assert.equal(entryNoticeSkipLine(['/learn']), 'skip entry notice: this run does not measure /');
+  assert.equal(entryNoticeSkipLine(['/lab', '/play']), 'skip entry notice: this run does not measure /');
 });
