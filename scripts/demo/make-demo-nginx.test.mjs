@@ -5,13 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  CONNECTOR_IP_KEY,
-  NGINX_CONF_TARGET,
-  PROXY_IP_KEY,
-  PROXY_PORT,
-  SUBNET_KEY,
-} from './make-demo-nginx.mjs';
+import { CONNECTOR_IP_KEY, PROXY_IP_KEY, PROXY_PORT, SUBNET_KEY } from './make-demo-nginx.mjs';
 
 const script = fileURLToPath(new URL('./make-demo-nginx.mjs', import.meta.url));
 const staging = readFileSync(new URL('../../deploy/staging/nginx.conf', import.meta.url), 'utf8');
@@ -42,8 +36,16 @@ function refused(input, edge, message) {
   assert.equal(result.stdout, '');
   if (typeof message === 'string') assert.ok(result.stderr.includes(message), result.stderr);
   else assert.match(result.stderr, message);
+  assert.doesNotMatch(result.stderr, /IPv6/);
   assert.doesNotMatch(result.stderr, /not-read/);
   return result;
+}
+
+// One service body, so a key that merely appears somewhere in the file does not satisfy the tie.
+function serviceBody(yaml, name) {
+  const match = yaml.match(new RegExp(`^  ${name}:\\n((?:    .*\\n)*)`, 'm'));
+  assert.ok(match, `service ${name} is missing`);
+  return match[1];
 }
 
 function blocks(config) {
@@ -155,13 +157,28 @@ test('the connector address in demo.env drives both peer checks', () => {
   assert.doesNotMatch(moved.stdout, /172\.30\.245|172\[\.\]30/);
 });
 
-test('the overlay uses the generator constants for keys, port and mount', () => {
+test('the overlay ties each address to its service and the port to the proxy healthcheck', () => {
   const overlay = readFileSync(new URL('../../deploy/demo/demo.yaml', import.meta.url), 'utf8');
-  for (const key of [SUBNET_KEY, PROXY_IP_KEY, CONNECTOR_IP_KEY]) {
-    assert.match(overlay, new RegExp(`\\$\\{${key}:\\?\\}`));
-  }
-  assert.match(overlay, new RegExp(`http://127\\.0\\.0\\.1:${PROXY_PORT}/api/v1/ready`));
-  assert.match(overlay, new RegExp(`\\./demo-nginx\\.conf:${NGINX_CONF_TARGET.replaceAll('/', '\\/')}:ro`));
+  const guide = readFileSync(new URL('../../docs/production/oracle-demo.md', import.meta.url), 'utf8');
+  const compose = readFileSync(new URL('../../docker-compose.staging.yml', import.meta.url), 'utf8');
+  const proxy = serviceBody(overlay, 'proxy');
+  const connector = serviceBody(overlay, 'connector');
+  assert.match(proxy, /ipv4_address: \$\{PRL_DEMO_PROXY_IP:\?\}/);
+  assert.doesNotMatch(proxy, /PRL_DEMO_CONNECTOR_IP/);
+  assert.match(connector, /ipv4_address: \$\{PRL_DEMO_CONNECTOR_IP:\?\}/);
+  assert.doesNotMatch(connector, /PRL_DEMO_PROXY_IP/);
+  assert.match(overlay, /subnet: \$\{PRL_DEMO_EDGE_SUBNET:\?\}/);
+  const healthAt = proxy.indexOf('healthcheck:');
+  assert.notEqual(healthAt, -1);
+  assert.match(proxy.slice(healthAt), new RegExp(`http://127\\.0\\.0\\.1:${PROXY_PORT}/api/v1/ready`));
+  assert.doesNotMatch(proxy.slice(0, healthAt), new RegExp(`127\\.0\\.0\\.1:${PROXY_PORT}`));
+  assert.doesNotMatch(connector, new RegExp(`127\\.0\\.0\\.1:${PROXY_PORT}`));
+  const mount = proxy.match(/^\s+- \.\/([^:\s]+):([^:\s]+):ro\s*$/m);
+  assert.ok(mount, proxy);
+  const [, file, target] = mount;
+  assert.match(guide, new RegExp(`> ${file}\\.new`));
+  assert.match(guide, new RegExp(`mv ${file}\\.new ${file}`));
+  assert.ok(serviceBody(compose, 'proxy').includes(`'-c', '${target}'`));
   const result = render(staging);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, new RegExp(`listen ${PROXY_PORT};`));
@@ -198,7 +215,7 @@ for (const [name, edge, message] of [
   [
     'an unparseable address',
     { ...EDGE, [SUBNET_KEY]: 'not-a-cidr' },
-    /demo\.env has an invalid edge address: 'not-a-cidr' does not appear to be an IPv4 or IPv6 network/,
+    /demo\.env has an invalid edge address: 'not-a-cidr' is not an IPv4 network/,
   ],
 ]) {
   test(`refuses an edge network that gives ${name}`, () => {
@@ -261,6 +278,48 @@ test('refuses a directive before pid', () => {
   refused(`worker_processes 2;\n${staging}`, EDGE, /unexpected directive before pid: worker_processes 2;/);
 });
 
+for (const [name, edge, message] of [
+  [
+    'an octet above 255',
+    { ...EDGE, [PROXY_IP_KEY]: '172.30.245.256' },
+    /demo\.env has an invalid edge address: '172\.30\.245\.256' is not an IPv4 address/,
+  ],
+  [
+    'a leading zero',
+    { ...EDGE, [CONNECTOR_IP_KEY]: '172.30.245.02' },
+    /demo\.env has an invalid edge address: '172\.30\.245\.02' is not an IPv4 address/,
+  ],
+  [
+    'host bits set',
+    { ...EDGE, [SUBNET_KEY]: '172.30.245.1/29' },
+    /demo\.env has an invalid edge address: 172\.30\.245\.1\/29 has host bits set/,
+  ],
+  [
+    'a prefix above 32',
+    { ...EDGE, [SUBNET_KEY]: '172.30.245.0/33' },
+    /demo\.env has an invalid edge address: '172\.30\.245\.0\/33' is not an IPv4 network/,
+  ],
+  [
+    'an IPv6 network',
+    { ...EDGE, [SUBNET_KEY]: 'fd00::/64' },
+    /demo\.env has an invalid edge address: 'fd00::\/64' is not an IPv4 network/,
+  ],
+  [
+    'a /31',
+    { ...EDGE, [SUBNET_KEY]: '172.30.245.0/31' },
+    /demo\.env has an invalid edge address: 172\.30\.245\.0\/31 has no gateway/,
+  ],
+  [
+    'a /32',
+    { ...EDGE, [SUBNET_KEY]: '172.30.245.0/32' },
+    /demo\.env has an invalid edge address: 172\.30\.245\.0\/32 has no gateway/,
+  ],
+]) {
+  test(`refuses an edge network with ${name}`, () => {
+    refused(staging, edge, message);
+  });
+}
+
 test('refuses an add_header in the replaced server region', () => {
   const changed = spliceBefore(
     staging,
@@ -268,6 +327,32 @@ test('refuses an add_header in the replaced server region', () => {
     '    add_header X-Frame-Options "DENY" always;\n',
   );
   refused(changed, EDGE, /unexpected directive before Strict-Transport-Security: add_header /);
+});
+
+test('refuses a second directive on an ssl_ line in the replaced server region', () => {
+  const changed = spliceBefore(
+    staging,
+    '    proxy_hide_header Strict-Transport-Security;\n',
+    '    ssl_session_tickets off; add_header X-Frame-Options "DENY" always;\n',
+  );
+  refused(
+    changed,
+    EDGE,
+    /unexpected directive before Strict-Transport-Security: ssl_session_tickets off; add_header /,
+  );
+});
+
+test('refuses a directive between server and listen in the replaced server region', () => {
+  const marker = '  server {\n';
+  const at = staging.indexOf(marker);
+  assert.notEqual(at, -1);
+  const insertion = '    add_header X-Frame-Options "DENY" always;\n';
+  const changed = staging.slice(0, at + marker.length) + insertion + staging.slice(at + marker.length);
+  refused(
+    changed,
+    EDGE,
+    /unexpected directive before Strict-Transport-Security: add_header X-Frame-Options "DENY" always;/,
+  );
 });
 
 test('refuses a location in the replaced server region', () => {
