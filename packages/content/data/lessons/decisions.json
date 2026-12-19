@@ -607,7 +607,7 @@
         "kind": "callout",
         "tone": "insight",
         "title": "Count, do not guess",
-        "text": "Whether they are more likely to hold a flush or a set (three of a kind with a pocket pair) is a claim you can settle. Count the combinations of each that survive once your cards and the board are removed. Hands that feel equally likely often differ by a factor of two or three, and the bigger count is often the one that felt rarer."
+        "text": "Which is more likely here, a flush or a set (three of a kind with a pocket pair)? Counting settles it: count the combinations of each that survive once your cards and the board are removed. Hands that feel equally likely often differ by a factor of two or three, and the bigger count is often the one that felt rarer."
       },
       {
         "kind": "heading",
