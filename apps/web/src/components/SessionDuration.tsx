@@ -116,7 +116,8 @@ export function SessionDuration(): ReactElement | null {
       {/* Mounted empty. The first reminder is at least fifteen minutes later, so it is announced. */}
       <p className="prl-footer__prose" role="status">
         {reminderDue
-          ? `You asked to be reminded after ${pluralise(reminderMinutes, 'minute')}, and that has passed. Nothing has changed, nothing is waiting for you, and nothing happens if you stop here.`
+          ? 'Your reminder for ' +
+            `${pluralise(reminderMinutes, 'minute')} is up. Nothing is lost if you stop here.`
           : ''}
       </p>
 
@@ -140,9 +141,8 @@ export function SessionDuration(): ReactElement | null {
       </p>
 
       <p className="prl-note">
-        Counted in this tab only, from when the page first loaded. It is not sent anywhere, not attached to
-        your account and not recorded — closing the tab is the whole of forgetting it. Hiding it lasts for
-        this tab; a new one brings it back.
+        Counted in this tab only, from when you opened it, and never sent anywhere. Hiding it lasts until you
+        open a new tab.
       </p>
     </div>
   );

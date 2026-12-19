@@ -67,9 +67,9 @@ export function SiteFooter(): ReactElement {
         <div className="prl-footer__statement">
           <p className="prl-footer__heading prl-label">Where the numbers come from</p>
           <p className="prl-footer__prose">
-            Every figure is computed from the actual deck when you ask for it, never looked up, and arrives
-            with its method and assumptions. <Link href={CHECKS_PATH}>How the numbers are checked</Link> says
-            what tests that, and where a bundled copy is shown instead.
+            Every number is worked out from the cards, never looked up.{' '}
+            <Link href={CHECKS_PATH}>How the numbers are checked</Link> says how, and when you see a stored
+            copy instead.
           </p>
         </div>
 

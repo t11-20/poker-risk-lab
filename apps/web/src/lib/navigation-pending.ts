@@ -51,7 +51,7 @@ export function formDestination(
 /** The two slow routes say why they are slow, because a bare "loading" over two seconds reads as a fault. */
 export function pendingMessage(pathname: string): string {
   if (/^\/review\/[^/]+$/u.test(pathname)) {
-    return 'Opening the hand. Its replay is rebuilt from the action log, which takes a second or two.';
+    return 'Opening the hand. This takes a second or two.';
   }
   if (pathname === '/legends/compare') {
     return 'Comparing the styles. Each one is run many times over the same spot, which takes a moment.';

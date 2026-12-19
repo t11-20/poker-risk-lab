@@ -27,8 +27,8 @@ import '../../styles/page.css';
 export const metadata: Metadata = {
   title: 'Your record',
   description:
-    'What you have read, tried, answered and played, counted and never scored — the control that ' +
-    'resets your practice units to the starting amount, and the one that deletes your account.',
+    'What you have read, tried, answered and played. Nothing here is scored. You can reset your units ' +
+    'or delete your account.',
 };
 
 /** `unitsNetLifetime` is the only signed figure, so only it is formatted as units. */

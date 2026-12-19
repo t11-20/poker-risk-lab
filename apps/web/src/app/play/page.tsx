@@ -51,8 +51,8 @@ import { SuitMark } from '@/components/SuitMark.tsx';
 export const metadata: Metadata = {
   title: 'Play',
   description:
-    'A six-handed play-money table with the Coach beside it: equity with its interval, the price, ' +
-    'the expected value of every line, and the assumptions all of them rest on.',
+    'A six-handed play-money table, with the Coach beside you. You see your odds, the price of a call, ' +
+    'and what each choice is worth.',
 };
 
 interface PlayPageProps {

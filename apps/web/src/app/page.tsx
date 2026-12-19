@@ -25,8 +25,8 @@ export const metadata: Metadata = {
   // `absolute`, so the layout's `%s — Poker Risk Lab` template does not produce the name twice.
   title: { absolute: 'Poker Risk Lab — a decision laboratory for poker' },
   description:
-    'Play no-limit hold’em with the probability, expected value and variance behind every ' +
-    'decision computed in front of you. Free practice units, no real money, nothing looked up.',
+    'Play no-limit hold’em with free practice units. Each choice shows its odds and what it is worth. ' +
+    'No real money, and nothing is looked up.',
 };
 
 interface CapabilityModule {
