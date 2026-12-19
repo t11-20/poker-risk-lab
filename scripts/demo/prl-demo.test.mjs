@@ -72,6 +72,12 @@ rec=\${DOCKER_RECORD:?}
 } >> "$rec"
 joined=" $* "
 do_fail=0
+calls="$rec.calls"
+n=$(( $(cat "$calls" 2>/dev/null || printf 0) + 1 ))
+printf '%s\\n' "$n" > "$calls"
+if [ -n "\${DOCKER_FAIL_AT:-}" ] && [ "$DOCKER_FAIL_AT" = "$n" ]; then
+  do_fail=1
+fi
 if [ -n "\${DOCKER_FAIL_SUBSTR:-}" ]; then
   case "$joined" in
     *"$DOCKER_FAIL_SUBSTR"*) do_fail=1 ;;
@@ -87,7 +93,7 @@ if [ "$do_fail" -eq 1 ] && [ "\${DOCKER_FAIL_ONCE:-}" = 1 ]; then
 fi
 if [ -n "\${DOCKER_SLEEP:-}" ] && [ -n "\${DOCKER_SLEEP_ON:-}" ]; then
   case "$joined" in
-    *"$DOCKER_SLEEP_ON"*) sleep "$DOCKER_SLEEP" ;;
+    *"$DOCKER_SLEEP_ON"*) /bin/sleep "$DOCKER_SLEEP" ;;
   esac
 fi
 if [ "$do_fail" -eq 1 ]; then
@@ -143,8 +149,18 @@ handle_inspect() {
       esac
       sed -n "s/^\${key}=//p" "$home/current/images.env"
       ;;
-    *IPAddress*)
+    *IPAMConfig*)
       sed -n 's/^PRL_DEMO_CONNECTOR_IP=//p' "$home/demo.env"
+      ;;
+    *State.Status*)
+      state_calls="$rec.state"
+      k=$(( $(cat "$state_calls" 2>/dev/null || printf 0) + 1 ))
+      printf '%s\\n' "$k" > "$state_calls"
+      if [ -n "\${DOCKER_CONNECTOR_RESTARTS:-}" ] && [ "$k" -gt 1 ]; then
+        printf 'restarting 1\\n'
+      else
+        printf 'running 0\\n'
+      fi
       ;;
     *)
       printf 'stub\\n'
@@ -212,6 +228,10 @@ handle_compose() {
       esac
       ;;
     exec|run)
+      got=$(cat || true)
+      case "$got" in
+        *STDIN-SENTINEL*) printf 'SENTINEL-READ %s\\n' "$sub" >> "$rec.stdin" ;;
+      esac
       case "$rest" in
         *has_database_privilege*) printf 'f\\n' ;;
         *has_schema_privilege*) printf 't|f\\n' ;;
@@ -223,7 +243,6 @@ handle_compose() {
         *'/api/v1/ready'*) printf '{"status":"ready"}\\n' ;;
         *) ;;
       esac
-      cat >/dev/null || true
       ;;
     *)
       cat >/dev/null || true
@@ -291,6 +310,8 @@ function writeExecutable(file, body) {
 function makeBin() {
   const bin = mkdtempSync(path.join(tmpdir(), 'prl-bin-'));
   writeExecutable(path.join(bin, 'docker'), dockerStub);
+  // The connector watch sleeps between looks. The stub answers at once, so the wait is idle.
+  writeExecutable(path.join(bin, 'sleep'), '#!/bin/bash\nexit 0\n');
   return bin;
 }
 
@@ -306,6 +327,8 @@ function demoEnv(extra = {}) {
     DOCKER_NODE: process.execPath,
   };
   const dockerKeys = [
+    'DOCKER_FAIL_AT',
+    'DOCKER_CONNECTOR_RESTARTS',
     'DOCKER_FAIL_SUBSTR',
     'DOCKER_FAIL_ONCE',
     'DOCKER_SLEEP',

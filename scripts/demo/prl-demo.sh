@@ -2,16 +2,19 @@
 # One demo action per run. The release id and any update in progress live in files, so closing
 # the terminal cannot drop them or point a later command at the wrong release.
 
+# Checked before any bash-only syntax, so sh and an old bash both reach this line.
+case "${BASH_VERSION:-}" in
+  4.[4-9]* | [5-9].* | [1-9][0-9].*) ;;
+  *)
+    printf 'stop: prl-demo.sh needs bash 4.4 or newer\n' >&2
+    printf 'next: run it with bash 4.4 or newer (this is bash %s)\n' "${BASH_VERSION:-unknown}" >&2
+    exit 1
+    ;;
+esac
+
 # -E makes a failing command inside a function run the trap below. Without it the shell
 # exits and the stop: line is never printed.
 set -Eeuo pipefail
-
-if [ -z "${BASH_VERSINFO:-}" ] || [ "${BASH_VERSINFO[0]}" -lt 4 ] \
-  || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -lt 4 ]; }; then
-  printf 'stop: prl-demo.sh needs bash 4.4 or newer\n' >&2
-  printf 'next: run it with bash 4.4 or newer (this is bash %s)\n' "${BASH_VERSION:-unknown}" >&2
-  exit 1
-fi
 
 # A failing command inside $(...) must not look like an empty success.
 shopt -s inherit_errexit
@@ -31,6 +34,7 @@ migrate_needs_revoke=0
 migrate_dir=''
 allow_schema=0
 log_service=''
+backup_path=''
 replace_env=0
 demo_home=''
 project=''
@@ -69,8 +73,23 @@ finish() {
   exit "$code"
 }
 
+on_hangup() {
+  # The terminal is gone. The revoke in finish still runs, and its lines go to a private file.
+  if [ -n "$demo_home" ] && [ -d "$demo_home" ]; then
+    exec >>"$demo_home/hangup.log" 2>&1 </dev/null
+  else
+    exec >/dev/null 2>&1 </dev/null
+  fi
+  printf 'stop: %s was interrupted by a hangup\n' "$STEP" >&2
+  exit 129
+}
+
 trap on_err ERR
 trap finish EXIT
+# Each signal still runs finish, which revokes. These name the step that was cut short.
+trap on_hangup HUP
+trap 'printf "stop: %s was interrupted\n" "$STEP" >&2; exit 130' INT
+trap 'printf "stop: %s was stopped\n" "$STEP" >&2; exit 143' TERM
 
 stop() {
   printf 'stop: %s\n' "$1" >&2
@@ -444,7 +463,8 @@ backup_to() {
   listing=$(compose_in "$dir" exec -T postgres pg_restore -l < "$backup_file")
   count=$(printf '%s\n' "$listing" | grep -c 'TABLE DATA' || true)
   [ "$count" -ge 1 ]
-  printf '%s\n' "$backup_file"
+  # A global, not stdout: $(backup_to) would set STEP in a subshell and lose the step name.
+  backup_path=$backup_file
 }
 
 link_first_install() {
@@ -582,6 +602,17 @@ write_env_line() {
   esac
 }
 
+new_password() {
+  local value
+  value=$(openssl rand -hex 32)
+  # printf "$(openssl ...)" would write an empty password when openssl fails.
+  case "$value" in
+    *[!0-9a-f]*) false ;;
+  esac
+  [ "${#value}" -eq 64 ]
+  printf '%s\n' "$value"
+}
+
 write_private() {
   local dest=$1 tmp
   tmp=$(mktemp "$demo_home/.secret.XXXXXX")
@@ -591,7 +622,7 @@ write_private() {
 }
 
 cmd_setup() {
-  local token origin operator contact region
+  local token origin operator contact region superuser api_db cookie metrics deployer
   STEP=setup
   NEXT='fix the error above and run setup again'
   mkdir -p "$demo_home"
@@ -607,7 +638,7 @@ cmd_setup() {
   fi
   STEP=cloudflared
   NEXT='check that this host can reach Docker Hub, then run setup again'
-  docker pull "$CLOUDFLARED_IMAGE"
+  docker pull "$CLOUDFLARED_IMAGE" </dev/null
   STEP=setup
   NEXT='run setup again and answer each prompt'
   read_answer 'Cloudflare tunnel token' 1
@@ -625,13 +656,22 @@ cmd_setup() {
   reject_text operator "$operator"
   reject_text contact "$contact"
   reject_text 'hosting region' "$region"
+  STEP=passwords
+  NEXT='openssl rand did not return 64 hex characters; fix openssl and run setup again'
+  superuser=$(new_password)
+  api_db=$(new_password)
+  cookie=$(new_password)
+  metrics=$(new_password)
+  deployer=$(new_password)
+  STEP=setup
+  NEXT='fix the error above and run setup again'
   {
     printf 'CLOUDFLARED_IMAGE=%s\n' "$CLOUDFLARED_IMAGE"
-    printf 'PRL_STAGING_DB_SUPERUSER_PASSWORD=%s\n' "$(openssl rand -hex 32)"
-    printf 'PRL_STAGING_API_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
-    printf 'PRL_STAGING_SESSION_COOKIE_SECRET=%s\n' "$(openssl rand -hex 32)"
-    printf 'PRL_STAGING_METRICS_TOKEN=%s\n' "$(openssl rand -hex 32)"
-    printf 'DEPLOYER_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+    printf 'PRL_STAGING_DB_SUPERUSER_PASSWORD=%s\n' "$superuser"
+    printf 'PRL_STAGING_API_DB_PASSWORD=%s\n' "$api_db"
+    printf 'PRL_STAGING_SESSION_COOKIE_SECRET=%s\n' "$cookie"
+    printf 'PRL_STAGING_METRICS_TOKEN=%s\n' "$metrics"
+    printf 'DEPLOYER_PASSWORD=%s\n' "$deployer"
     printf '%s\n' \
       'PRL_STAGING_DB_SUPERUSER=prl_admin' \
       'PRL_STAGING_DB_NAME=prl' \
@@ -678,17 +718,25 @@ cmd_install() {
   done_line "installed $name"
 }
 
+connector_state() {
+  local state
+  state=$(docker inspect --format '{{.State.Status}} {{.RestartCount}}' "$1")
+  printf '%s\n' "${state%$'\r'}"
+}
+
 start_connector() {
-  local dir ip cid got
+  local dir ip cid got state first count=0
   dir=$(physical_dir "$demo_home/current")
   STEP=connector
   NEXT='check the tunnel token and outbound port 7844, then run the same command again'
-  compose_in "$dir" up -d connector </dev/null
+  compose_in "$dir" --profile tunnel up -d connector </dev/null
   ip=$(env_value PRL_DEMO_CONNECTOR_IP "$demo_home/demo.env")
-  cid=$(compose_in "$dir" ps -q connector)
+  cid=$(compose_in "$dir" --profile tunnel ps -a -q connector)
   cid=${cid%$'\r'}
   [ -n "$cid" ]
-  got=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$cid")
+  # The configured address, not the live one: a restarting container has no live address.
+  got=$(docker inspect --format \
+    '{{range .NetworkSettings.Networks}}{{with .IPAMConfig}}{{.IPv4Address}} {{end}}{{end}}' "$cid")
   case " $got " in
     *" $ip "*) ;;
     *)
@@ -697,6 +745,21 @@ start_connector() {
       ;;
   esac
   printf 'connector address: %s\n' "$ip"
+  # cloudflared exits within a second or two on a token it cannot use, and Docker restarts it.
+  first=$(connector_state "$cid")
+  while [ "$count" -lt 10 ]; do
+    state=$(connector_state "$cid")
+    case "$state" in
+      "running ${first#* }") ;;
+      *)
+        NEXT='the connector is restarting; run logs connector, correct TUNNEL_TOKEN in tunnel.env, run publish'
+        printf 'connector state: %s\n' "$state" >&2
+        false
+        ;;
+    esac
+    sleep 1
+    count=$((count + 1))
+  done
   done_line "connector is running at $ip"
 }
 
@@ -716,7 +779,7 @@ cmd_pause() {
   if [ ! -e "$demo_home/current" ]; then
     stop 'no release is current' 'there is no connector to pause'
   fi
-  compose_in "$(physical_dir "$demo_home/current")" stop connector </dev/null
+  compose_in "$(physical_dir "$demo_home/current")" --profile tunnel stop connector </dev/null
   done_line 'connector stopped'
 }
 
@@ -741,13 +804,30 @@ host_ports_ok() {
   printf 'A value such as 3000/tcp is inside a container. It is not a published host port.\n'
 }
 
+# Prints each transferred release to stderr and leaves the newest id on stdout.
+list_releases() {
+  local file name newest=''
+  for file in "$demo_home"/releases/*/images.env; do
+    [ -f "$file" ] || continue
+    name=$(basename "$(dirname "$file")")
+    printf 'transferred: %s\n' "$name" >&2
+    newest=$name
+  done
+  printf '%s\n' "$newest"
+}
+
 cmd_status() {
-  local dir id previous ports
+  local dir id previous ports newest
   STEP=status
   NEXT='run setup if this host has no demo yet, then install the release demo-release.sh printed'
   need_demo
+  newest=$(list_releases)
   if [ ! -e "$demo_home/current" ]; then
-    stop 'no release is current' 'run the install line demo-release.sh printed, then status'
+    if [ -n "$newest" ]; then
+      stop 'no release is current' \
+        "run: bash \"\${PRL_DEMO_HOME:-\$HOME/prl-demo}/prl-demo.sh\" install $newest"
+    fi
+    stop 'no release is current' 'run demo-release.sh on the Mac, then the install line it printed'
   fi
   dir=$(physical_dir "$demo_home/current")
   id=$(running_id)
@@ -758,8 +838,8 @@ cmd_status() {
   fi
   printf 'release: %s\n' "$id"
   printf 'previous: %s\n' "${previous:-none}"
-  compose_in "$dir" ps
-  ports=$(compose_in "$dir" ps --format '{{.Ports}}')
+  compose_in "$dir" --profile tunnel ps -a
+  ports=$(compose_in "$dir" --profile tunnel ps --format '{{.Ports}}')
   host_ports_ok "$ports"
   if [ -f "$demo_home/update-state" ]; then
     printf 'update in progress: %s\n' "$(sed -n 's/^id=//p' "$demo_home/update-state")"
@@ -777,23 +857,23 @@ cmd_logs() {
   fi
   dir=$(physical_dir "$demo_home/current")
   if [ -n "$log_service" ]; then
-    compose_in "$dir" logs --tail 50 "$log_service" </dev/null
+    compose_in "$dir" --profile tunnel logs --tail 50 "$log_service" </dev/null
   else
-    compose_in "$dir" logs --tail 50 </dev/null
+    compose_in "$dir" --profile tunnel logs --tail 50 </dev/null
   fi
   done_line 'logs'
 }
 
 cmd_backup() {
-  local dir path
+  local dir
   need_demo
   if [ ! -e "$demo_home/current" ]; then
     stop 'no release is current' 'start the demo with install before taking a backup'
   fi
   require_private_env
   dir=$(physical_dir "$demo_home/current")
-  path=$(backup_to "$dir")
-  done_line "wrote $path"
+  backup_to "$dir"
+  done_line "wrote $backup_path"
 }
 
 prepare_update() {
@@ -801,12 +881,22 @@ prepare_update() {
   require_id "$id"
   require_images "$id"
   require_private_env
+  if [ -f "$demo_home/rollback-state" ]; then
+    stop "a rollback to $(sed -n 's/^target=//p' "$demo_home/rollback-state") is unfinished" \
+      'run rollback again to finish it, then run this update'
+  fi
   if [ -f "$demo_home/update-state" ]; then
     read_update_state
-    if [ "$update_id" != "$id" ]; then
-      stop "an update to $update_id is unfinished" "run: prl-demo.sh update $update_id"
+    if [ "$update_id" = "$id" ]; then
+      return 0
     fi
-    return 0
+    if step_done switch; then
+      stop "an update to $update_id already moved current" \
+        "run update $update_id to finish it, or rollback to return to $update_from"
+    fi
+    # current never moved, so the unfinished update can be left behind.
+    printf 'replacing the unfinished update to %s; %s is still running\n' "$update_id" "$update_from"
+    rm -f "$demo_home/update-state"
   fi
   if [ ! -e "$demo_home/current" ]; then
     stop 'no release is current' 'run install for the first release; update is for a later one'
@@ -840,7 +930,8 @@ cmd_update() {
     mark_step config
   fi
   if ! step_done backup; then
-    backup_to "$old_dir" >/dev/null
+    backup_to "$old_dir"
+    printf 'backup: %s\n' "$backup_path"
     mark_step backup
   fi
   if ! step_done migrate; then
@@ -851,12 +942,11 @@ cmd_update() {
     require_ledger "$new_dir"
     mark_step ledger
   fi
-  if ! step_done switch; then
-    STEP=switch
-    NEXT='run update again; previous-release is written only when current changes'
-    switch_current "$new_dir" "$update_id"
-    mark_step switch
-  fi
+  # Always, not once: switch_current does nothing when current is already this release.
+  STEP=switch
+  NEXT='run update again; previous-release is written only when current changes'
+  switch_current "$new_dir" "$update_id"
+  mark_step switch
   if ! step_done up; then
     STEP=up
     NEXT='the new release is current; run update again to start its services'
@@ -892,6 +982,13 @@ cmd_rollback() {
         ;;
     esac
   else
+    if [ -f "$demo_home/update-state" ]; then
+      read_update_state
+      if ! step_done switch; then
+        stop "refusing rollback: the update to $update_id stopped before it moved current" \
+          "$update_from is still running; run update $update_id to finish it, or update to a later id"
+      fi
+    fi
     if [ ! -f "$demo_home/previous-release" ]; then
       stop 'refusing rollback: no previous release' \
         'status shows the running release; there is nothing to roll back to'
@@ -930,6 +1027,8 @@ cmd_rollback() {
     phase=switched
     write_rollback_state "$target" "$from" switched
   fi
+  # The update that moved current is over. Left behind, it would restart that release.
+  rm -f "$demo_home/update-state"
   assert_private_ready "$dir"
   rm -f "$demo_home/rollback-state"
   done_line "rolled back to $target"
@@ -1001,10 +1100,10 @@ case "$cmd" in
     fi
     log_service=${1:-}
     case "$log_service" in
-      '' | api | web | proxy | postgres | connector | migrate) ;;
+      '' | api | web | proxy | postgres | connector) ;;
       *)
         stop "unknown service $(printf '%q' "$log_service")" \
-          'use api, web, proxy, postgres, connector, migrate, or omit it'
+          'use api, web, proxy, postgres, connector, or omit it'
         ;;
     esac
     cmd_logs

@@ -36,7 +36,7 @@ stop() {
 
 cleanup_incoming() {
   if [ "$incoming_made" -eq 1 ] && [ -n "$vps_alias" ] && [ -n "$inc_q" ]; then
-    ssh "$vps_alias" "rm -rf $inc_q" || true
+    ssh "$vps_alias" "rm -rf $inc_q" </dev/null || true
     incoming_made=0
   fi
 }
@@ -123,15 +123,16 @@ case "$cmd" in
     web=$3
     inc=$demo/releases/.incoming-$1
     chmod 644 "$inc/apps/api/scripts/migrate.mjs" "$inc/apps/api/src/migration-files.ts"
-    docker pull "$api" >&2
-    docker pull "$web" >&2
-    arch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$api") || exit 1
+    # This script arrives on stdin. A command that read stdin would swallow the rest of it.
+    docker pull "$api" </dev/null >&2
+    docker pull "$web" </dev/null >&2
+    arch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$api" </dev/null) || exit 1
     arch=${arch%$'\r'}
     if [ "$arch" != 'linux/arm64' ]; then
       printf 'api image is %s, not linux/arm64\n' "$arch" >&2
       exit 1
     fi
-    arch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$web") || exit 1
+    arch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$web" </dev/null) || exit 1
     arch=${arch%$'\r'}
     if [ "$arch" != 'linux/arm64' ]; then
       printf 'web image is %s, not linux/arm64\n' "$arch" >&2
@@ -153,6 +154,27 @@ case "$cmd" in
     ;;
 esac
 EOF
+}
+
+# bash 3.2 misparses a heredoc inside $(...), so the heredoc lives in a function.
+read_record() {
+  node - "$record_path" <<'NODE'
+const fs = require("fs");
+const record = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+function out(key, value) {
+  if (typeof value !== "string" || /[\n\r]/.test(value)) process.exit(2);
+  process.stdout.write(key + "=" + value + "\n");
+}
+if (!record || !record.commit || !record.images || !record.images.api || !record.images.web) {
+  process.exit(2);
+}
+out("sha", record.commit.sha);
+out("registry", record.registry);
+out("apiRepo", record.images.api.repository);
+out("apiDigest", record.images.api.registryDigest);
+out("webRepo", record.images.web.repository);
+out("webDigest", record.images.web.registryDigest);
+NODE
 }
 
 if [ "$#" -ne 1 ]; then
@@ -197,24 +219,7 @@ api_digest=
 web_repo=
 web_digest=
 record_text=
-if record_text=$(node - "$record_path" <<'NODE'
-const fs = require("fs");
-const record = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-function out(key, value) {
-  if (typeof value !== "string" || /[\n\r]/.test(value)) process.exit(2);
-  process.stdout.write(key + "=" + value + "\n");
-}
-if (!record || !record.commit || !record.images || !record.images.api || !record.images.web) {
-  process.exit(2);
-}
-out("sha", record.commit.sha);
-out("registry", record.registry);
-out("apiRepo", record.images.api.repository);
-out("apiDigest", record.images.api.registryDigest);
-out("webRepo", record.images.web.repository);
-out("webDigest", record.images.web.registryDigest);
-NODE
-); then
+if record_text=$(read_record); then
   record_ok=1
 else
   record_ok=0
@@ -333,5 +338,6 @@ case "$verb" in
       'read the lines above and run demo-release.sh again'
     ;;
 esac
-printf 'next: bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" %s %s\n' "$verb" "$id"
+printf 'next: on the VPS, run the line below\n'
+printf 'bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" %s %s\n' "$verb" "$id"
 printf 'done: transferred %s\n' "$id"
