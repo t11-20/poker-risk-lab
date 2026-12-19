@@ -14,11 +14,6 @@ import { readStorage, writeStorage } from '@/lib/session-sitting.ts';
 /** The attribute `entry-notice.css` uses to lock scrolling while the notice is open. */
 const NOTICE_OPEN_ATTRIBUTE = 'data-notice-open';
 
-/** Programmatic focus does not match `:focus-visible`, so the ring is on `:focus` in entry-notice.css. */
-function focusTitle(title: HTMLElement): void {
-  title.focus();
-}
-
 export function EntryNoticeDialog({
   titleId,
   bodyId,
@@ -91,12 +86,12 @@ export function EntryNotice(): ReactElement | null {
     root.setAttribute(NOTICE_OPEN_ATTRIBUTE, 'true');
     // The title is the start of a notice that can be taller than the viewport. Focusing a control
     // below it scrolls that start away, and Chrome blurs a focused element that then becomes inert.
-    focusTitle(title);
+    title.focus();
     const background = inertBackgroundOf(notice).filter((element) => !element.inert);
     for (const element of background) element.inert = true;
     const onFocusIn = (event: FocusEvent): void => {
       if (event.target instanceof Node && notice.contains(event.target)) return;
-      focusTitle(title);
+      title.focus();
     };
     // On the document, so Escape still closes it when a click has left focus on the body.
     const onKeyDown = (event: KeyboardEvent): void => {

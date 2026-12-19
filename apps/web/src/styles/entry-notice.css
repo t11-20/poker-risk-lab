@@ -49,8 +49,8 @@
 }
 
 /*
- * Programmatic focus on the title does not match `:focus-visible`, and base.css clears that outline.
- * The ring is on `:focus` because the notice opens there.
+ * Scripted focus matches `:focus-visible` only when the last input was not a pointer, and base.css
+ * clears the outline otherwise. The notice opens on the title, so the ring is on `:focus`.
  */
 .prl-entry-notice__title:focus {
   outline: var(--prl-focus-width) solid var(--prl-focus-color);

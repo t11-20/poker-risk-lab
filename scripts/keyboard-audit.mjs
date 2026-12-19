@@ -2945,6 +2945,13 @@ export function noticeClosedVerdict(state, nextStop) {
   return null;
 }
 
+/** A trap that works takes the key. Landing on Leave alone is also what Chrome's own wrap can do. */
+export function shiftTabVerdict({ taken, landed, inside }) {
+  if (taken !== true) return `the notice did not take Shift+Tab (defaultPrevented ${String(taken)})`;
+  if (landed !== 'Leave' || !inside) return `Shift+Tab from the title landed on "${landed}"`;
+  return null;
+}
+
 /**
  * Whether the notice has released the page. Movement is not measured here: `overflow: hidden` does
  * not stop a scripted `scrollTo`, so a scroll written from this page would pass while the page is locked.
@@ -2963,12 +2970,10 @@ export const NOTICE_RELEASE_PROBE = `(() => {
 
 const NOTICE_SCROLL_TOP = 'document.scrollingElement === null ? 0 : document.scrollingElement.scrollTop';
 
-/**
- * A wheel is real input. `overflow: hidden` ignores `scrollTo`, so only a wheel can show the lock.
- */
+/** A wheel is real input, which `overflow: hidden` refuses, so only a wheel can show the lock. */
 export async function readNoticeRelease(page, width) {
   const before = await page.evaluate(NOTICE_RELEASE_PROBE);
-  const x = Math.min(120, Math.max(8, width / 2));
+  const x = Math.min(120, width / 2);
   await page.send('Input.dispatchMouseEvent', {
     type: 'mouseWheel',
     x,
@@ -3028,25 +3033,39 @@ async function auditEntryNotice(page) {
       await atViewport(width, 844);
     }
   };
-  // Headless Chrome leaves the document unfocused, so `:focus` does not match the title and the ring
-  // is invisible. The trap also refocuses the title on focusin, which would make the blurred read match.
+  // Headless Chrome leaves the document unfocused, so `:focus` does not match the title. Emulation
+  // also reports a hidden tab as visible, so it is off again before any other check reads the page.
   const titleFocus = async () => {
     await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-    await page.evaluate(`document.querySelector('.prl-entry-notice__title')?.focus()`);
-    await page.evaluate(`document.addEventListener('focusin', window.__prlHoldTitleFocus = (event) => {
-      const notice = document.querySelector('.prl-entry-notice');
-      if (notice === null || !(event.target instanceof Node) || !notice.contains(event.target)) {
-        event.stopImmediatePropagation();
-      }
-    }, true)`);
     try {
-      return await page.evaluate(FOCUS_STYLE);
+      await page.evaluate(`document.querySelector('.prl-entry-notice__title')?.focus()`);
+      const onTitle = await page.evaluate(
+        `document.activeElement === document.querySelector('.prl-entry-notice__title')`,
+      );
+      const style = await page.evaluate(FOCUS_STYLE);
+      await page.evaluate(`document.querySelector('.prl-entry-notice__title')?.focus()`);
+      return onTitle ? style : null;
     } finally {
-      await page.evaluate(`(() => {
-        document.removeEventListener('focusin', window.__prlHoldTitleFocus, true);
-        document.querySelector('.prl-entry-notice__title')?.focus();
-      })()`);
+      await page.send('Emulation.setFocusEmulationEnabled', { enabled: false });
     }
+  };
+  // Where focus lands after the browser's own Shift+Tab is not stable in headless Chrome, so the trap
+  // is judged by whether the key was taken: `defaultPrevented`, read after the notice's listener ran.
+  const shiftTabFromTitle = async () => {
+    await page.evaluate(`(() => {
+      window.__prlShiftTabTaken = null;
+      const read = (event) => {
+        if (event.key !== 'Tab' || !event.shiftKey) return;
+        window.__prlShiftTabTaken = event.defaultPrevented;
+        window.removeEventListener('keydown', read);
+      };
+      window.addEventListener('keydown', read);
+    })()`);
+    await page.press('Tab', { shift: true });
+    const taken = await page.evaluate('window.__prlShiftTabTaken');
+    const landed = await active();
+    const inside = await page.evaluate(`document.activeElement?.closest('.prl-entry-notice') !== null`);
+    return shiftTabVerdict({ taken, landed, inside });
   };
   const closeWith = async (exit, width) => {
     await page.press(exit);
@@ -3080,52 +3099,39 @@ async function auditEntryNotice(page) {
       ring?.visible ? null : 'no visible change against the blurred title',
       'Entry notice: the title shows a focus indicator',
     );
-    await page.press('Tab', { shift: true });
-    const backward = await active();
-    const stayed = await page.evaluate(`document.activeElement?.closest('.prl-entry-notice') !== null`);
-    check(
-      backward === 'Leave' && stayed ? null : `Shift+Tab from the title landed on "${backward}"`,
-      'Entry notice: Shift+Tab from the title wraps to Leave',
-    );
+    check(await shiftTabFromTitle(), 'Entry notice: Shift+Tab from the title wraps to Leave');
     if (width === 1440) {
       await openFresh();
-      // Capture runs before the notice's bubble listener, so Shift+Tab gets the browser default.
-      await page.evaluate(`(() => {
-        const outside = document.createElement('button');
-        outside.type = 'button';
-        outside.textContent = 'Outside';
-        document.body.prepend(outside);
-        document.addEventListener('keydown', (event) => {
-          const title = document.querySelector('.prl-entry-notice__title');
-          if (event.key === 'Tab' && event.shiftKey && document.activeElement === title) {
-            event.stopImmediatePropagation();
-          }
-        }, true);
-      })()`);
-      await page.press('Tab', { shift: true });
-      const slipped = await active();
-      if (slipped === 'Leave') {
-        bad(
-          'Entry notice control',
-          'Shift+Tab from the title still wrapped after the atTitle branch was bypassed',
-        );
+      // Capture on the document runs before the notice's own listener there and stops it.
+      await page.evaluate(`document.addEventListener('keydown', (event) => {
+        const title = document.querySelector('.prl-entry-notice__title');
+        if (event.key === 'Tab' && event.shiftKey && document.activeElement === title) {
+          event.stopImmediatePropagation();
+        }
+      }, true)`);
+      const untrapped = await shiftTabFromTitle();
+      if (untrapped === null) {
+        bad('Entry notice control', 'the Shift+Tab check passed with the notice listener bypassed');
       } else {
-        ok('Entry notice control: with the atTitle branch bypassed, Shift+Tab leaves the title', slipped);
+        ok('Entry notice control: with the notice listener bypassed, the Shift+Tab check fails', untrapped);
       }
       await openFresh();
       // A constructed sheet: the CSP has no 'unsafe-inline' for style-src, so an injected style element
       // never applies and this control would pass while the ring stayed.
       const removed = await page.evaluate(`(() => {
         const sheet = new CSSStyleSheet();
+        const title = '.prl-entry-notice__title';
         sheet.replaceSync(
-          '.prl-entry-notice__title:focus,.prl-entry-notice__title:focus-visible{outline:none !important;box-shadow:none !important}',
+          title + ':focus,' + title + ':focus-visible{outline:none !important;box-shadow:none !important}',
         );
         document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
         return sheet.cssRules.length;
       })()`);
       const bare = await titleFocus();
       if (removed === 0) bad('Entry notice control', 'the ring override parsed to no rules');
-      else if (bare?.visible) {
+      else if (bare === null)
+        bad('Entry notice control', 'focus was not on the title, so nothing was measured');
+      else if (bare.visible) {
         bad('Entry notice control', 'the title focus check passed with the ring removed');
       } else {
         ok('Entry notice control: with the ring removed, the title focus check fails');

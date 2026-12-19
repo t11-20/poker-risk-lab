@@ -41,6 +41,7 @@ import {
   readNoticeRelease,
   STAMP_FOCUSABLE,
   selectedRoutes,
+  shiftTabVerdict,
   timelineMarkerVerdict,
   withReducedMotion,
   wrappedSelectVerdict,
@@ -928,5 +929,17 @@ describe('a narrowed keyboard run says it did not open the notice', () => {
       entryNoticeSkipLine('table', '/play'),
       'skip entry notice: --journey table and --routes /play do not open it',
     );
+  });
+});
+
+describe('Shift+Tab from the notice title', () => {
+  const trapped = { taken: true, landed: 'Leave', inside: true };
+
+  it('passes only when the notice took the key and focus is on Leave inside it', () => {
+    assert.equal(shiftTabVerdict(trapped), null);
+    assert.match(shiftTabVerdict({ ...trapped, taken: false }), /did not take Shift\+Tab/u);
+    assert.match(shiftTabVerdict({ ...trapped, taken: null }), /did not take Shift\+Tab/u);
+    assert.match(shiftTabVerdict({ ...trapped, landed: 'Carry on' }), /landed on "Carry on"/u);
+    assert.match(shiftTabVerdict({ ...trapped, inside: false }), /landed on "Leave"/u);
   });
 });
