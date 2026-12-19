@@ -17,7 +17,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'multipleChoice',
         id: 'hand-flow-q1',
         prompt:
-          "A hand of no-limit hold'em has reached the river with two players still in. How many cards has each player been dealt face down, and how many community cards are showing?",
+          'A hand has reached the river with two players still in. How many cards has each player been dealt face down, and how many community cards are showing?',
         options: [
           'Two face down, five community cards',
           'Two face down, four community cards',
@@ -26,33 +26,33 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 0,
         explanation:
-          'Each player is dealt two private cards at the start, and the community cards arrive in three instalments: three at once on the flop, one on the turn, one on the river. By the river there are five community cards on the table, and each player makes their best five-card hand from the seven cards available to them.',
+          'Each player gets two private cards. The community cards come three on the flop, one on the turn and one on the river. By the river there are five, and each player makes the best five-card hand from seven.',
         optionNotes: [
-          'Correct: two private cards plus five community cards, which is seven cards to choose five from.',
-          'Four community cards is the turn, one street earlier. This is a natural slip because the turn and river are both single cards.',
-          "Three face down is a different game entirely. Hold'em always deals exactly two private cards.",
-          'Three community cards is the flop. Tempting if you are counting the cards that arrive together and forgetting the two single cards that follow.',
+          'Correct: two private cards and five community cards, which is seven cards to make five from.',
+          'Four community cards is the turn, one street earlier.',
+          "Hold'em always deals exactly two private cards.",
+          'Three community cards is the flop. The turn and the river each add one more.',
         ],
       },
       {
         kind: 'multipleChoice',
         id: 'hand-flow-q2',
-        prompt: 'How many betting rounds are there in a hand that runs all the way to showdown?',
+        prompt: 'How many betting rounds are there in a hand that goes all the way to a showdown?',
         options: ['Three', 'Five', 'Four', 'Two'],
         correctIndex: 2,
         explanation:
-          'There is a betting round before the flop, one after the flop, one after the turn and one after the river: four in total. The pattern is that every time new information arrives, the players get to act on it.',
+          'There is a round before the flop, then one after each of the flop, the turn and the river: four in all. Each time new cards arrive, players get to act on them.',
         optionNotes: [
-          'Three counts the postflop streets and forgets that the preflop round is a betting round too.',
-          'Five would require a fifth street. There are only three community-card deals and one preflop round.',
+          'Three forgets the round before the flop.',
+          'Five would need a fifth street. There is one round before the flop and one after each deal of shared cards.',
           'Correct: preflop, flop, turn and river.',
-          'Two undercounts badly; each of the three community-card deals is followed by its own round of betting.',
+          'Each of the three deals of shared cards has its own round, plus the one before the flop.',
         ],
       },
       {
         kind: 'multipleChoice',
         id: 'hand-flow-q3',
-        prompt: 'Preflop, the action starts to the left of the big blind. Who acts first on the flop?',
+        prompt: 'Before the flop, the action starts left of the big blind. Who acts first on the flop?',
         options: [
           'The player who bet last on the previous street',
           'Whoever was dealt in first',
@@ -61,12 +61,12 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 3,
         explanation:
-          'From the flop onwards, action begins with the first remaining player to the left of the button and ends with the button, which is why the button acts last on every postflop street. Preflop is the exception, because the blinds have already put money in and act at the end of that round instead.',
+          'From the flop on, action starts with the first player still in to the left of the button and ends with the button. Before the flop the blinds have already put units in, so they act at the end of that round.',
         optionNotes: [
-          'Who bet last does not set the order. Order is fixed by seat relative to the button, not by what happened before.',
-          'Deal order has no effect on betting order at all.',
-          'The button acts last postflop, not first. This is worth remembering precisely because it is the seat everyone wants.',
-          'Correct: the button always acts last after the flop, so action starts with the nearest active player on its left.',
+          'The order is fixed by seat, not by who bet last.',
+          'The order of the deal has no effect on the order of betting.',
+          'The button acts last after the flop, not first.',
+          'Correct: the button acts last after the flop, so action starts with the nearest player still in on its left.',
         ],
       },
       {
@@ -81,17 +81,17 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 0,
         explanation:
-          'A hand ends the moment only one player remains. That player takes the pot, and because there was no showdown, nobody is entitled to see their cards. This is the reason a bet has two ways to win: at showdown, or by everyone else giving up.',
+          'A hand ends when only one player remains. That player wins the pot without showing. So a bet can win two ways: at a showdown, or when everyone else folds.',
         optionNotes: [
-          'Correct: no showdown means no obligation to reveal anything.',
-          'Showing is only required when two or more players reach a showdown and the pot is contested.',
-          'There is nothing left to settle once one player remains, so no further cards are dealt.',
-          'Folding forfeits any claim on the pot, whatever street it happened on.',
+          'Correct: with no showdown, they never have to show their cards.',
+          'Players show cards only at a showdown, when two or more are still in.',
+          'With one player left there is nothing to settle, so no more cards are dealt.',
+          'Folding gives up any claim on the pot, on any street.',
         ],
       },
     ],
     reviewAdvice:
-      'If any of these felt uncertain, reread the order of streets and the acting order. It is worth being able to say out loud, without hesitation, how many cards arrive on each street and who acts first, because every later idea in this course is built on that sequence. There is no score here: the point is to notice which parts you had to think twice about.',
+      'If any of these felt unsure, reread the order of the streets and who acts first. Every later lesson builds on that order.',
   },
   {
     id: 'quiz-counting-outs',

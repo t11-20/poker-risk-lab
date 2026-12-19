@@ -8,7 +8,7 @@
       {
         "kind": "multipleChoice",
         "id": "hand-flow-q1",
-        "prompt": "A hand of no-limit hold'em has reached the river with two players still in. How many cards has each player been dealt face down, and how many community cards are showing?",
+        "prompt": "A hand has reached the river with two players still in. How many cards has each player been dealt face down, and how many community cards are showing?",
         "options": [
           "Two face down, five community cards",
           "Two face down, four community cards",
@@ -16,32 +16,32 @@
           "Two face down, three community cards"
         ],
         "correctIndex": 0,
-        "explanation": "Each player is dealt two private cards at the start, and the community cards arrive in three instalments: three at once on the flop, one on the turn, one on the river. By the river there are five community cards on the table, and each player makes their best five-card hand from the seven cards available to them.",
+        "explanation": "Each player gets two private cards. The community cards come three on the flop, one on the turn and one on the river. By the river there are five, and each player makes the best five-card hand from seven.",
         "optionNotes": [
-          "Correct: two private cards plus five community cards, which is seven cards to choose five from.",
-          "Four community cards is the turn, one street earlier. This is a natural slip because the turn and river are both single cards.",
-          "Three face down is a different game entirely. Hold'em always deals exactly two private cards.",
-          "Three community cards is the flop. Tempting if you are counting the cards that arrive together and forgetting the two single cards that follow."
+          "Correct: two private cards and five community cards, which is seven cards to make five from.",
+          "Four community cards is the turn, one street earlier.",
+          "Hold'em always deals exactly two private cards.",
+          "Three community cards is the flop. The turn and the river each add one more."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "hand-flow-q2",
-        "prompt": "How many betting rounds are there in a hand that runs all the way to showdown?",
+        "prompt": "How many betting rounds are there in a hand that goes all the way to a showdown?",
         "options": ["Three", "Five", "Four", "Two"],
         "correctIndex": 2,
-        "explanation": "There is a betting round before the flop, one after the flop, one after the turn and one after the river: four in total. The pattern is that every time new information arrives, the players get to act on it.",
+        "explanation": "There is a round before the flop, then one after each of the flop, the turn and the river: four in all. Each time new cards arrive, players get to act on them.",
         "optionNotes": [
-          "Three counts the postflop streets and forgets that the preflop round is a betting round too.",
-          "Five would require a fifth street. There are only three community-card deals and one preflop round.",
+          "Three forgets the round before the flop.",
+          "Five would need a fifth street. There is one round before the flop and one after each deal of shared cards.",
           "Correct: preflop, flop, turn and river.",
-          "Two undercounts badly; each of the three community-card deals is followed by its own round of betting."
+          "Each of the three deals of shared cards has its own round, plus the one before the flop."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "hand-flow-q3",
-        "prompt": "Preflop, the action starts to the left of the big blind. Who acts first on the flop?",
+        "prompt": "Before the flop, the action starts left of the big blind. Who acts first on the flop?",
         "options": [
           "The player who bet last on the previous street",
           "Whoever was dealt in first",
@@ -49,12 +49,12 @@
           "The first player still in the hand to the left of the button"
         ],
         "correctIndex": 3,
-        "explanation": "From the flop onwards, action begins with the first remaining player to the left of the button and ends with the button, which is why the button acts last on every postflop street. Preflop is the exception, because the blinds have already put money in and act at the end of that round instead.",
+        "explanation": "From the flop on, action starts with the first player still in to the left of the button and ends with the button. Before the flop the blinds have already put units in, so they act at the end of that round.",
         "optionNotes": [
-          "Who bet last does not set the order. Order is fixed by seat relative to the button, not by what happened before.",
-          "Deal order has no effect on betting order at all.",
-          "The button acts last postflop, not first. This is worth remembering precisely because it is the seat everyone wants.",
-          "Correct: the button always acts last after the flop, so action starts with the nearest active player on its left."
+          "The order is fixed by seat, not by who bet last.",
+          "The order of the deal has no effect on the order of betting.",
+          "The button acts last after the flop, not first.",
+          "Correct: the button acts last after the flop, so action starts with the nearest player still in on its left."
         ]
       },
       {
@@ -68,16 +68,16 @@
           "The pot is split between everyone who was still in on the flop"
         ],
         "correctIndex": 0,
-        "explanation": "A hand ends the moment only one player remains. That player takes the pot, and because there was no showdown, nobody is entitled to see their cards. This is the reason a bet has two ways to win: at showdown, or by everyone else giving up.",
+        "explanation": "A hand ends when only one player remains. That player wins the pot without showing. So a bet can win two ways: at a showdown, or when everyone else folds.",
         "optionNotes": [
-          "Correct: no showdown means no obligation to reveal anything.",
-          "Showing is only required when two or more players reach a showdown and the pot is contested.",
-          "There is nothing left to settle once one player remains, so no further cards are dealt.",
-          "Folding forfeits any claim on the pot, whatever street it happened on."
+          "Correct: with no showdown, they never have to show their cards.",
+          "Players show cards only at a showdown, when two or more are still in.",
+          "With one player left there is nothing to settle, so no more cards are dealt.",
+          "Folding gives up any claim on the pot, on any street."
         ]
       }
     ],
-    "reviewAdvice": "If any of these felt uncertain, reread the order of streets and the acting order. It is worth being able to say out loud, without hesitation, how many cards arrive on each street and who acts first, because every later idea in this course is built on that sequence. There is no score here: the point is to notice which parts you had to think twice about."
+    "reviewAdvice": "If any of these felt unsure, reread the order of the streets and who acts first. Every later lesson builds on that order."
   },
   {
     "id": "quiz-betting-actions",
@@ -88,7 +88,7 @@
       {
         "kind": "multipleChoice",
         "id": "betting-actions-q1",
-        "prompt": "Your opponent has bet. Which set of actions is available to you?",
+        "prompt": "Your opponent has bet. Which actions can you take?",
         "options": [
           "Check, call or raise",
           "Fold, call or raise",
@@ -96,26 +96,26 @@
           "Any of check, fold, call or raise"
         ],
         "correctIndex": 1,
-        "explanation": "Checking means passing the action along without putting chips in, which is only possible when nothing is owed. Once a bet is in front of you, you owe chips to continue, so the three ways forward are giving up, matching, or increasing.",
+        "explanation": "You can check only when nothing is owed. Facing a bet you owe units to continue, so you can give up, match the bet or increase it.",
         "optionNotes": [
-          "Checking is unavailable when you owe chips; that is the whole difference between checking and calling.",
+          "You cannot check when you owe units; that is the difference between checking and calling.",
           "Correct: facing a bet, you can fold, call or raise.",
-          "Raising is always available too, up to your remaining stack in no-limit.",
-          "This adds checking, which is exactly the action a bet takes away from you."
+          "Raising is normally possible too, up to your whole stack.",
+          "This adds checking, which is exactly what a bet takes away."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "betting-actions-q2",
-        "prompt": "The pot is 30 and your opponent bets 20. Ignoring any all-in situation, what is the smallest legal raise you can make?",
+        "prompt": "The pot is 30 and your opponent bets 20. Ignoring all-ins, what is the smallest legal raise you can make?",
         "options": ["A total of 30", "A total of 50", "A total of 40", "Any amount above 20"],
         "correctIndex": 2,
-        "explanation": "A raise has to increase the bet by at least as much as the last increment. The last increment was 20 (from nothing to 20), so the smallest raise adds another 20, making your total 40. Note that this rule refers to the size of the previous bet, not to the size of the pot.",
+        "explanation": "A raise must add at least as much as the last increment. The last increment was 20 (from nothing to 20), so the smallest raise adds another 20, making your total 40. The rule uses the size of the last bet, not the pot.",
         "optionNotes": [
-          "A total of 30 raises by only 10, which is less than the previous increment.",
-          "A total of 50 is legal but not the smallest legal raise; it increases by 30.",
-          "Correct: match the 20 and increase by at least another 20.",
-          "Any amount above 20 would allow a raise of a single chip, which the minimum-raise rule exists to prevent."
+          "A total of 30 adds only 10, which is less than the last increment.",
+          "A total of 50 is legal but not the smallest; it adds 30.",
+          "Correct: match the 20, then add at least another 20.",
+          "That would allow a raise of a single unit, which the minimum raise exists to prevent."
         ]
       },
       {
@@ -129,26 +129,30 @@
           "Twice the size of the last bet"
         ],
         "correctIndex": 1,
-        "explanation": "No-limit means the ceiling is your own stack: you can always move all in. Anything above what your opponent can match is simply returned to you, since they cannot lose more than they have, so the effective ceiling in practice is the smaller of the two stacks.",
+        "explanation": "No-limit means your own stack is the ceiling: you can always go all-in. Any part your opponent cannot match comes back to you. So in practice the most at risk is the smaller of the two stacks.",
         "optionNotes": [
-          "A pot ceiling is a different betting structure, not no-limit.",
-          "Correct: your stack is the limit, which is what 'no limit' refers to.",
-          "Their stack limits what can be won, not what you may legally push forward.",
-          "Doubling the last bet is a minimum-raise idea, not a maximum."
+          "A cap at the size of the pot is a different game, not no-limit.",
+          "Correct: your stack is the limit, which is what 'no limit' means.",
+          "Their stack limits what you can win from them, not what you may bet.",
+          "Doubling the last bet is about the minimum raise, not a maximum."
         ]
       },
       {
         "kind": "numeric",
         "id": "betting-actions-q4",
-        "prompt": "You face a bet on the turn. Counting your opponent's bet, the pot now stands at 60, and calling costs you 20. Expressed as 'how many to one', what price is the pot laying you?",
-        "calculation": { "kind": "potOdds", "pot": 60, "toCall": 20 },
+        "prompt": "You face a bet on the turn. Counting your opponent's bet, the pot is now 60, and calling costs you 20. As 'how many to one', what price is the pot offering you?",
+        "calculation": {
+          "kind": "potOdds",
+          "pot": 60,
+          "toCall": 20
+        },
         "field": "oddsRatio",
         "unit": "ratio",
         "tolerance": 0.2,
-        "explanation": "The ratio form compares what is already in the middle with what you must put in to keep playing: pot against call. Answer it as a single number - a price of two and a half to one would be entered as 2.5. Notice that your cards never enter this calculation - it is a statement about chips, and it is the same for everyone at the table. The pot-odds lesson turns this ratio into a required share of the time you need to win."
+        "explanation": "Compare what is already in the pot with what you must put in: pot against call. Enter one number; two and a half to one would be 2.5. Your cards play no part here: the price is the same for everyone at the table."
       }
     ],
-    "reviewAdvice": "The two things worth checking here are the minimum-raise rule and the fact that a bet removes checking from your options. If the ratio question was awkward, that is normal on a first pass: it is the arithmetic the pot-odds lesson is built around, so it will come back with more support. Nothing here is scored or unlocked - it is only a way to see which ideas have landed."
+    "reviewAdvice": "Check two things: the minimum raise, and that a bet takes checking away. The ratio question comes back in the pot-odds lesson, so do not worry if it felt new."
   },
   {
     "id": "quiz-all-ins-and-side-pots",
@@ -382,7 +386,11 @@
         "kind": "numeric",
         "id": "blinds-q4",
         "prompt": "Blinds are 1 and 2. One player raises to 6 and everyone folds to you in the big blind. Your 2 is already posted, so calling costs 4 more, and the pot contains 9: your 2, the small blind's 1, and the raiser's 6. What share of the time do you need to end up with the pot for calling to break even?",
-        "calculation": { "kind": "potOdds", "pot": 9, "toCall": 4 },
+        "calculation": {
+          "kind": "potOdds",
+          "pot": 9,
+          "toCall": 4
+        },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 2,
@@ -408,18 +416,18 @@
           "An open-ended straight draw"
         ],
         "correctIndex": 2,
-        "explanation": "Nothing in your hand matches anything on the board, so you have no pair: your hand is ace high. Two of your suit are on the board alongside your two, giving four hearts in total, which is a draw and not yet a made flush.",
+        "explanation": "None of your cards pairs the board, so you have ace high. Two hearts in your hand and two on the board make four hearts: a flush draw, which needs one more, not a flush.",
         "optionNotes": [
-          "An ace in your hand is not a pair unless another ace appears. Holding the highest card is easy to confuse with holding a pair of them.",
-          "A flush needs five cards of one suit. Four is a draw, and the difference between four and five is the whole lesson.",
-          "Correct: ace high plus a four-card flush draw, with two overcards to the queen as well.",
-          "A straight draw would need four cards to a run; ace-king with a lone queen is two cards short."
+          "A single ace is not a pair until another ace comes.",
+          "A flush needs five cards of one suit. You have four, which is a draw.",
+          "Correct: ace high, four hearts toward a flush, and two cards higher than the queen.",
+          "A straight draw needs four cards in a row. Ace, king and queen are only three."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "reading-board-q2",
-        "prompt": "The flop is 9s 9d 4c. What is the best possible hand anyone could hold at this moment?",
+        "prompt": "The flop is 9s 9d 4c. What is the best hand anyone could hold right now?",
         "options": [
           "Two nines, for four of a kind",
           "A nine and a four, for a full house",
@@ -427,12 +435,12 @@
           "One nine, for three of a kind"
         ],
         "correctIndex": 0,
-        "explanation": "With a pair already on the board, the two remaining nines make four of a kind, which is the ceiling here. A nine with a four is a full house and second best. Work out the ceiling of a board before you decide how much you like your hand on it.",
+        "explanation": "With a pair of nines on the board, a player holding the other two nines has four of a kind. A nine with a four makes a full house, which is second best. Find the best possible hand before you judge your own.",
         "optionNotes": [
-          "Correct: the two nines still in the deck are the strongest possible holding on this board.",
-          "A full house is very strong and still loses to quads, which are available here.",
-          "A flush is impossible: the three board cards are three different suits, so no five cards of one suit exist yet.",
-          "Trips with one nine is beaten by both quads and a full house."
+          "Correct: the other two nines make four of a kind, the best hand possible here.",
+          "A full house loses to four of a kind, which is possible here.",
+          "No flush is possible yet: the three board cards are all different suits.",
+          "Three of a kind loses to both four of a kind and a full house."
         ]
       },
       {
@@ -446,18 +454,18 @@
           "Only a set is a threat, because the board is low"
         ],
         "correctIndex": 2,
-        "explanation": "Three connected cards mean several two-card combinations already make a straight, and plenty more are one card away. Two clubs also mean a flush draw exists. Your pair is strong in isolation and this is one of the worst possible textures for it, which is a fact about the board rather than about your cards.",
+        "explanation": "With three cards in a row, several two-card hands already make a straight, and many more are one card away. Two clubs mean a flush draw is possible too. Your aces are strong on their own, and this board is one of the worst for them.",
         "optionNotes": [
-          "Aces are not the best possible hand: made straights beat them, and they exist on this board already.",
-          "The flush is only one of the threats, and on this texture it is not even the most immediate one.",
-          "Correct: made straights, straight draws and a flush draw are all live here.",
-          "Sets are a threat on every board. What makes this one dangerous is the connectedness."
+          "Aces are not the best hand: straights are already possible on this board.",
+          "The flush draw is only one threat, and not the most urgent one.",
+          "Correct: made straights, straight draws and a flush draw are all possible.",
+          "Three of a kind is a threat on any board. Here the cards in a row are the bigger danger."
         ]
       },
       {
         "kind": "numeric",
         "id": "reading-board-q4",
-        "prompt": "Back to the first question's board: you hold Ah Kh, the flop is Qh 7h 2c, and this time you know your opponent holds exactly Qs Jc. With two cards still to come, what share of the pot is your hand worth?",
+        "prompt": "Same board as the first question: you hold Ah Kh, the flop is Qh 7h 2c, and this time your opponent holds exactly Qs Jc. With two cards still to come, what share of the pot is your hand worth?",
         "calculation": {
           "kind": "equity",
           "heroCards": "AhKh",
@@ -467,17 +475,17 @@
         "field": "heroEquity",
         "unit": "percent",
         "tolerance": 5,
-        "explanation": "Before you compute it, try estimating: count the cards that would give you the better hand, remember that two cards are still coming, and remember that your opponent can improve as well. Then compare your estimate with the exact figure. Two things are worth taking away regardless of how close you were. First, being behind right now and being worth a large share of the pot are entirely compatible. Second, this figure is only exact because we told you their two cards; against a range of holdings the answer would be different, and in a real hand you never get that information."
+        "explanation": "Estimate first: count the cards that win for you, and remember that two cards are coming and that your opponent can improve too. Their pair of queens is ahead right now, yet your hand wins a little more than half the time. The figure is exact only because you know their cards."
       },
       {
         "kind": "decision",
         "id": "reading-board-q5",
-        "prompt": "Read this river board back to yourself before you decide anything: what hands does it allow, and which of them would have to be holding two specific cards? Then work out how many of the holdings your opponent could be betting actually got there, and decide whether you should call or fold.",
+        "prompt": "Read this river board first: which hands does it allow, and which of them need two specific cards? Then count how many of the hands your opponent could be betting got there, and decide whether to call or fold.",
         "scenarioId": "rk-counting-the-combos-that-beat-you",
-        "explanation": "This is board reading and counting in sequence, which is the order they are useful in. First establish what the board makes possible, because a threat you have not noticed cannot be counted. Then count how many of the holdings in their betting range actually make it - and notice that a suited hand class only completes a flush in one of its suits, which is where an unexamined fear of 'they could have a flush' usually falls apart. The app computes the count and the price against the stated range; the assumption that they also bet with hands that missed is doing real work, and the scenario says so. Change that assumption and the answer can change with it."
+        "explanation": "First read what the board allows, then count the hands in their range, all the hands they could be betting, that beat you. A suited hand makes a flush only when its suit is the suit on the board. The answer also rests on the stated assumption that they bet some hands that missed."
       }
     ],
-    "reviewAdvice": "The habit this quiz is training is asking two questions in order: what do I have, and what is the best hand this board allows? Most board-reading errors come from answering only the first. If the numeric question surprised you, note whether your estimate was too high or too low, and see whether the same bias shows up when you try the next one."
+    "reviewAdvice": "Ask two questions in order: what do I have, and what is the best hand this board allows? Most board-reading mistakes come from asking only the first."
   },
   {
     "id": "quiz-counting-outs",
@@ -591,7 +599,11 @@
         "kind": "numeric",
         "id": "rule24-q2",
         "prompt": "You have nine cards that would win you the hand, and both the turn and the river are still to come. What percentage does the rule of 2 and 4 estimate?",
-        "calculation": { "kind": "ruleOf24", "outs": 9, "cardsToCome": 2 },
+        "calculation": {
+          "kind": "ruleOf24",
+          "outs": 9,
+          "cardsToCome": 2
+        },
         "field": "estimatePercent",
         "unit": "percent",
         "tolerance": 1,
@@ -601,7 +613,11 @@
         "kind": "numeric",
         "id": "rule24-q3",
         "prompt": "Same hand one street later: you still have nine winning cards, but only the river is to come. What does the rule estimate now?",
-        "calculation": { "kind": "ruleOf24", "outs": 9, "cardsToCome": 1 },
+        "calculation": {
+          "kind": "ruleOf24",
+          "outs": 9,
+          "cardsToCome": 1
+        },
         "field": "estimatePercent",
         "unit": "percent",
         "tolerance": 1,
@@ -673,7 +689,11 @@
         "kind": "numeric",
         "id": "pot-odds-q2",
         "prompt": "There was 50 in the middle on the river and your opponent bet 50, so the pot now stands at 100 and calling costs you 50. What share of the time do you need to end up with the pot for calling to break even?",
-        "calculation": { "kind": "potOdds", "pot": 100, "toCall": 50 },
+        "calculation": {
+          "kind": "potOdds",
+          "pot": 100,
+          "toCall": 50
+        },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
@@ -683,7 +703,11 @@
         "kind": "numeric",
         "id": "pot-odds-q3",
         "prompt": "Same river, different size: there was 60 in the middle and your opponent bet 120, so the pot stands at 180 and calling costs 120. What share of the time do you now need to end up with the pot?",
-        "calculation": { "kind": "potOdds", "pot": 180, "toCall": 120 },
+        "calculation": {
+          "kind": "potOdds",
+          "pot": 180,
+          "toCall": 120
+        },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
@@ -693,7 +717,11 @@
         "kind": "numeric",
         "id": "pot-odds-q4",
         "prompt": "On the turn the pot stands at 90 including your opponent's bet, and calling costs 30. Expressed as 'how many to one', what price is the pot laying you?",
-        "calculation": { "kind": "potOdds", "pot": 90, "toCall": 30 },
+        "calculation": {
+          "kind": "potOdds",
+          "pot": 90,
+          "toCall": 30
+        },
         "field": "oddsRatio",
         "unit": "ratio",
         "tolerance": 0.2,
@@ -731,7 +759,12 @@
         "kind": "numeric",
         "id": "ev-q1",
         "prompt": "The pot stands at 120 including your opponent's bet, and calling costs 40. Assume that against the range you have put them on, you end up with the pot 40 times in 100. In chips, what is the expected value of calling rather than folding?",
-        "calculation": { "kind": "callEv", "pot": 120, "toCall": 40, "equity": 0.4 },
+        "calculation": {
+          "kind": "callEv",
+          "pot": 120,
+          "toCall": 40,
+          "equity": 0.4
+        },
         "field": "ev",
         "unit": "chips",
         "tolerance": 3,
@@ -741,7 +774,12 @@
         "kind": "numeric",
         "id": "ev-q2",
         "prompt": "A different spot: the pot stands at 80 including their bet, calling costs 40, and this time your hand only gets there 20 times in 100. In chips, what is the expected value of calling? The answer may be negative.",
-        "calculation": { "kind": "callEv", "pot": 80, "toCall": 40, "equity": 0.2 },
+        "calculation": {
+          "kind": "callEv",
+          "pot": 80,
+          "toCall": 40,
+          "equity": 0.2
+        },
         "field": "ev",
         "unit": "chips",
         "tolerance": 3,
@@ -934,7 +972,11 @@
         "kind": "numeric",
         "id": "bet-sizing-q2",
         "prompt": "The pot is 100 and you bet 50, so your opponent must call 50 into a pot of 150. What share of the time does your size require them to win for calling to break even?",
-        "calculation": { "kind": "potOdds", "pot": 150, "toCall": 50 },
+        "calculation": {
+          "kind": "potOdds",
+          "pot": 150,
+          "toCall": 50
+        },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
@@ -944,7 +986,11 @@
         "kind": "numeric",
         "id": "bet-sizing-q3",
         "prompt": "Same pot of 100, but this time you overbet to 200, so they must call 200 into a pot of 300. What share of the time does this size require them to win?",
-        "calculation": { "kind": "potOdds", "pot": 300, "toCall": 200 },
+        "calculation": {
+          "kind": "potOdds",
+          "pot": 300,
+          "toCall": 200
+        },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 1.5,
@@ -1015,7 +1061,11 @@
         "kind": "numeric",
         "id": "spr-q2",
         "prompt": "You reach the flop with a pot of 20, and the shorter of the two stacks has 60 behind. What is the stack-to-pot ratio?",
-        "calculation": { "kind": "spr", "effectiveStack": 60, "pot": 20 },
+        "calculation": {
+          "kind": "spr",
+          "effectiveStack": 60,
+          "pot": 20
+        },
         "field": "spr",
         "unit": "ratio",
         "tolerance": 0.2,
@@ -1025,7 +1075,11 @@
         "kind": "numeric",
         "id": "spr-q3",
         "prompt": "Same flop and the same pot of 20, but this time the shorter stack has 260 behind. What is the stack-to-pot ratio now?",
-        "calculation": { "kind": "spr", "effectiveStack": 260, "pot": 20 },
+        "calculation": {
+          "kind": "spr",
+          "effectiveStack": 260,
+          "pot": 20
+        },
         "field": "spr",
         "unit": "ratio",
         "tolerance": 0.5,
@@ -1368,7 +1422,11 @@
         "kind": "numeric",
         "id": "icm-q2",
         "prompt": "Blinds are 1 and 2. A player with exactly 5 big blinds moves all in, everyone folds, and you are in the big blind with 2 already posted, so calling costs 8 more. The pot contains 13: their 10, your 2 and the small blind's 1. In pure chip terms, what share of the time do you need to win for calling to break even?",
-        "calculation": { "kind": "potOdds", "pot": 13, "toCall": 8 },
+        "calculation": {
+          "kind": "potOdds",
+          "pot": 13,
+          "toCall": 8
+        },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 2,
@@ -1416,7 +1474,11 @@
         "kind": "numeric",
         "id": "icm-q6",
         "prompt": "Two players remain. Stacks are 300 and 100. The prizes are 70 and 30. Under the independent chip model, what share of the prize pool does the 300-stack hold? Answer as a percentage.",
-        "calculation": { "kind": "icm", "stacks": [300, 100], "payouts": [70, 30] },
+        "calculation": {
+          "kind": "icm",
+          "stacks": [300, 100],
+          "payouts": [70, 30]
+        },
         "field": "chipLeaderShare",
         "unit": "percent",
         "tolerance": 0.5,

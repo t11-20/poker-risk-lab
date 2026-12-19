@@ -41,7 +41,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           'Post. Before any cards are dealt, the two players left of the button put in forced bets called blinds. The first posts the small blind, the next the larger big blind. With only two players this works differently, and the blinds lesson covers that separately.',
           'Deal. Each player gets two private cards, face down. Only you see yours.',
           'Preflop betting. This first round comes before any shared card. The player left of the big blind acts first, and the turn to act passes to the left.',
-          'Flop. Three shared cards are dealt face up in the middle. The second betting round starts with the first player still in to the left of the button.',
+          'Flop. Three shared cards, also called community cards, are dealt face up in the middle. The second betting round starts with the first player still in to the left of the button.',
           'Turn. A fourth shared card, then the third betting round, in the same order.',
           'River. A fifth and last shared card, then the fourth and last betting round.',
           'Showdown. If two or more players are still in, they compare hands. The best five-card hand wins the pot: all the units bet so far.',
