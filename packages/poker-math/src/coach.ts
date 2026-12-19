@@ -189,8 +189,15 @@ export interface CoachInput {
   readonly heroCards: readonly Card[];
   readonly board: readonly Card[];
   readonly street: Street;
-  /** One entry per opponent still in the hand. */
-  readonly opponents: readonly { readonly label: string; readonly range: ParsedRange }[];
+  /**
+   * One entry per opponent still in the hand. `rangeName` says what the range is when it has a short
+   * name, such as "the strongest 40%", so the assumptions need not list every hand in it.
+   */
+  readonly opponents: readonly {
+    readonly label: string;
+    readonly range: ParsedRange;
+    readonly rangeName?: string;
+  }[];
   /** Chips in the middle, excluding hero's pending call. Every chip, contestable or not. */
   readonly pot: number;
   /**
@@ -1807,35 +1814,31 @@ function buildUncertainty(
   outs: OutsResult | null,
   behind: CallIfTheyCall | null,
 ): UncertaintyNote {
+  // The method and the interval are said once, here and in the line under it, not in each limitation.
   const limitations: string[] = [
-    'This is raw equity: the hand is treated as running to the river with no further betting. Real hands have more streets and more decisions.',
-    'Every hand in the opponent range is weighted equally. Real opponents do not play every hand in a range the same way.',
+    'Betting on later rounds, and what you could win or lose there.',
+    'How opponents really play: here every hand they could hold counts the same.',
   ];
-  if (result.method === 'monte-carlo') {
-    limitations.push(
-      `Equity was estimated from ${result.trials.toLocaleString('en-US')} sampled run-outs, not enumerated exhaustively.`,
-    );
-  }
   if (input.opponents.length > 1) {
     limitations.push(
       behind === null
-        ? 'Against several opponents the analysis assumes all of them see the river, which overstates your risk when some would fold.'
-        : `Against several opponents the equity assumes all of them see the river, but the price leaves out what ${yetToMatch(behind)} would put in. Together that is the least a call is worth if nobody raises; a raise behind you, which is not modelled, can cost the whole call.`,
+        ? 'Your share assumes every opponent stays to the end, which overstates your risk when some would fold.'
+        : `A raise from ${yetToMatch(behind)}, which could cost the whole call. Your share assumes every opponent stays to the end.`,
     );
   }
   if (outs !== null) {
     limitations.push(
       outs.refusal === null
-        ? 'The clean/dirty split for outs uses documented equity thresholds. They are a modelling choice, not a law of the game.'
-        : 'The clean/dirty split uses documented equity thresholds, and here it is not a count of outs at all — you are already in front of the same bar a card would have to clear. The thresholds are a modelling choice, not a law of the game.',
+        ? 'Clean and dirty outs use cut-offs the Coach chose, not rules of the game.'
+        : 'Clean and dirty use cut-offs the Coach chose, and you are already ahead, so no card counts as an out.',
     );
   }
-  limitations.push('No implied odds, reverse implied odds or future-street play are modelled.');
 
+  const count = result.trials.toLocaleString('en-US');
   const summary =
     result.method === 'exact-enumeration'
-      ? `Computed exactly over ${enumeratedOver(input)} (${result.trials.toLocaleString('en-US')} ${result.trials === 1 ? 'showdown' : 'showdowns'}). There is no sampling error.`
-      : `Estimated by sampling ${result.trials.toLocaleString('en-US')} run-outs. The 95% confidence interval is ±${(result.confidence?.halfWidthPoints ?? 0).toFixed(2)} percentage points.`;
+      ? `An exact count over ${enumeratedOver(input)}: ${count} ${result.trials === 1 ? 'showdown' : 'showdowns'}.`
+      : `An estimate from ${count} random deals.`;
 
   return {
     method: result.method,
@@ -1850,11 +1853,8 @@ function buildUncertainty(
 
 /** What an exact count runs over: every opponent hand, times every board still to come before the river. */
 function enumeratedOver(input: CoachInput): string {
-  const hands =
-    input.opponents.length === 1
-      ? 'every hand the opponent range allows'
-      : 'every combination of hands the opponent ranges allow';
-  return input.street === 'river' ? hands : `${hands} and every board still to come`;
+  const hands = input.opponents.length === 1 ? 'the opponent range' : 'the opponent ranges';
+  return input.street === 'river' ? hands : `${hands} and every board to come`;
 }
 
 /** "9 cards" / "1 card". Counts read as cards here, not as a bare number. */
@@ -2085,21 +2085,28 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   const suggestion = buildSuggestion(candidates, input, equitySummary, outs, split, behind);
   const uncertainty = buildUncertainty(equityResult, input, outs, behind);
 
-  const assumptions = [...equityResult.assumptions];
+  // The Coach's own list, not the equity calculator's: the method is stated under "How certain is
+  // this?", and a range shared by several seats is stated once.
+  const assumptions = [
+    'Your share assumes no more betting from here to the showdown.',
+    `You hold exactly ${heroRange.notation}.`,
+    ...rangeAssumptions(input),
+  ];
+  const worked: string[] = [];
   if (candidates.some((candidate) => candidate.action === 'bet' || candidate.action === 'raise')) {
     const rate = `${(foldEquity * 100).toFixed(0)}% of the time`;
     assumptions.push(
       candidates.some((candidate) => candidate.continuingShare !== undefined)
         ? continuingAssumption(candidates)
         : (split.allIn.length > 0
-            ? `Bet and raise figures assume everyone who can still fold does so ${rate}. ${allInClause(split)}, so even then the pot they are in goes to showdown.`
-            : `Bet and raise figures assume the line wins uncontested ${rate}.`) +
-            ' That is an assumption, not something measured: the Scenario Lab lets you change it and watch these figures move.',
+            ? `Bet and raise figures assume everyone who can fold does so ${rate}. ${allInClause(split)}, so that pot still goes to a showdown.`
+            : `Bet and raise figures assume everyone else folds to them ${rate}.`) +
+            ` That is a guess, not a measurement. ${SCENARIO_LAB_POINTER}`,
     );
-    assumptions.push(halfPotBreakEven(input, candidates, split));
+    worked.push(halfPotBreakEven(input, candidates, split));
   }
   assumptions.push(
-    'Expected values are measured against folding, which is treated as zero. Chips already in the pot are spent either way.',
+    'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
   );
 
   if (assumptions.length === 0) {
@@ -2120,23 +2127,60 @@ export function buildCoachReport(input: CoachInput): CoachReport {
     stackContext,
     assumptions,
     uncertainty,
-    teachingNotes: buildTeachingNotes(
-      input,
-      potOddsSummary,
-      equitySummary,
-      outs,
-      stackContext,
-      cardsToCome,
-      heroCallIsAllIn,
-    ),
+    teachingNotes: [
+      ...buildTeachingNotes(
+        input,
+        potOddsSummary,
+        equitySummary,
+        outs,
+        stackContext,
+        cardsToCome,
+        heroCallIsAllIn,
+      ),
+      ...worked,
+    ],
   };
+}
+
+/** Read by `apps/bot`, which has no Scenario Lab and swaps this sentence for its own. */
+export const SCENARIO_LAB_POINTER = 'You can change it in the Scenario Lab.';
+
+function capitalisedLabel(label: string): string {
+  return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
+}
+
+function namesList(labels: readonly string[]): string {
+  const named = labels.map(capitalisedLabel);
+  return named.length === 1 ? (named[0] ?? '') : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
+}
+
+/** One line per distinct range, naming every seat that holds it, so six-handed play states it once. */
+function rangeAssumptions(input: CoachInput): string[] {
+  const groups = new Map<string, { labels: string[]; range: ParsedRange; name: string | undefined }>();
+  for (const opponent of input.opponents) {
+    const key = `${opponent.rangeName ?? ''}\u0000${opponent.range.notation}\u0000${opponent.range.combos.length}`;
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, { labels: [opponent.label], range: opponent.range, name: opponent.rangeName });
+    } else group.labels.push(opponent.label);
+  }
+  return [...groups.values()].map(({ labels, range, name }) => {
+    const who = namesList(labels);
+    const several = labels.length > 1;
+    if (range.combos.length === 1)
+      return `${who} ${several ? 'each hold' : 'holds'} exactly ${range.notation}.`;
+    const hold = `${who} ${several ? 'each hold' : 'holds'} one of ${range.combos.length} starting hands`;
+    return name === undefined
+      ? `${hold}, each equally likely: ${range.notation}.`
+      : `${hold} from ${name}, each equally likely.`;
+  });
 }
 
 /** What the rows priced against the hands that continue assume, said so that it holds when none of them folds. */
 function continuingAssumption(candidates: readonly ActionCandidate[]): string {
   return candidates.some((candidate) => restsOnAssumedFoldEquity(candidate))
-    ? 'Bet and raise figures assume a call comes from the strongest hands in the stated range as the board stands and that the rest fold, more of them the larger the size. Those are assumptions, not something measured.'
-    : 'Bet and raise figures assume the whole stated range calls every size here, so none of them rests on a fold. That is an assumption, not something measured.';
+    ? 'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.'
+    : 'Bet and raise figures assume the whole range calls every size here, so none of them rests on a fold. That is a guess, not a measurement.';
 }
 
 /**

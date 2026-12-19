@@ -68,7 +68,7 @@ test('a raise is priced against the hands that continue, and the hands left out 
   close(pot.ev, (12 / 39) * 150 + (27 / 39) * ((8 / 27) * 400 - 150), 'EV');
   // That raise is the ½-pot one. Called it is worth -31.48, so it breaks even at 31.48 / 181.48 = 17%.
   assert.ok(
-    report.assumptions.some((line) =>
+    report.teachingNotes.some((line) =>
       line.includes(
         'need to win uncontested 17% of the time, counting the 29.6% equity you have when called',
       ),
@@ -204,7 +204,7 @@ test('a size past the pot is still set aside, and the report says what its figur
   assert.equal(stated.length, 1);
   assert.match(
     stated[0] ?? '',
-    /a call comes from the strongest hands in the stated range as the board stands and that the rest fold/,
+    /only the hands strongest on this board call, and more of them fold to a bigger size/,
   );
   assert.doesNotMatch(report.assumptions.join(' '), /35% of the time|Scenario Lab|whole range calls/);
   // All in for one and a half pots is kept, as before, and says the same of its own figure. All six
@@ -216,7 +216,7 @@ test('a size past the pot is still set aside, and the report says what its figur
   );
   assert.ok(
     kept.assumptions.includes(
-      'Bet and raise figures assume the whole stated range calls every size here, so none of them rests on a fold. That is an assumption, not something measured.',
+      'Bet and raise figures assume the whole range calls every size here, so none of them rests on a fold. That is a guess, not a measurement.',
     ),
   );
 });

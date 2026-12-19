@@ -131,11 +131,11 @@ test('names each opponent the way the caller names the seat, and says so in the 
   const report = buildCoachReport(coachInputFor({ ...reading.spot, samples: 50 }));
   const named = report.equity.perPlayer.slice(1).map((player) => player.label);
   assert.deepEqual(named, labels);
+  // Seats that share a range are named together on its one line.
+  const ranges = report.assumptions.filter((line) => / holds? one of \d+ starting hands/u.test(line));
+  assert.equal(ranges.length, 1, 'one range for every seat on the live policy');
   for (const label of labels) {
-    assert.ok(
-      report.assumptions.some((line) => line.startsWith(`${label} holds any of`)),
-      `no assumption names ${label}`,
-    );
+    assert.ok(ranges[0]?.includes(label), `no assumption names ${label}`);
   }
 });
 
@@ -198,8 +198,10 @@ test('opponents who share a name are told apart by seat, in the equity rows and 
   assert.deepEqual(rows, [...bySeat.values()]);
   assert.equal(new Set(rows).size, rows.length, `equity rows repeat a label: ${JSON.stringify(rows)}`);
   for (const label of rows) {
-    const lines = report.assumptions.filter((line) => line.startsWith(`${String(label)} holds any of`));
-    assert.equal(lines.length, 1, `${String(label)} opens ${String(lines.length)} assumptions`);
+    const name = String(label).replace(/[()]/gu, '\\$&');
+    const named = new RegExp(`(?:^|, | and )${name}(?:,| and| each| holds)`, 'u');
+    const lines = report.assumptions.filter((line) => named.test(line));
+    assert.equal(lines.length, 1, `${String(label)} is named in ${String(lines.length)} assumptions`);
   }
 });
 

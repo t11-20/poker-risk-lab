@@ -895,7 +895,7 @@ test('P08 / 15: a folding live seat leaves the all-in match and its pot at showd
         ),
         `${context}: ${raise.derivation}`,
       );
-      const note = report.assumptions.find((line) => line.startsWith(`The ½-pot raise to ${risk}`));
+      const note = report.teachingNotes.find((line) => line.startsWith(`The ½-pot raise to ${risk}`));
       assert.ok(note, context);
       assert.equal(/cannot break even at any fold frequency/.test(note), called < 0, `${context}: ${note}`);
       reach.bothLose += Number(called < 0);

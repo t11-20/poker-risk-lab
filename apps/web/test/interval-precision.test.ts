@@ -56,7 +56,7 @@ const HALF_WIDTH_AFTER = /^ points? either side/u;
 /** A half-width read as a width: "a 1.00-point interval" or "1.10 points wide" is a band of 2.00 or 2.20. */
 const WIDTH_AFTER = /^(?:-point interval| points? wide)/u;
 const OTHER_BEFORE = /(?:[+−-]|\bby |\bturns on |\bno change, )$/u;
-const OTHER_AFTER = /^ points? (?:short|under|over|above|below|surplus|deficit)\b/u;
+const OTHER_AFTER = /^ points? (?:short|more|under|over|above|below|surplus|deficit)\b/u;
 
 /**
  * Every half-width in `text`, whatever its phrasing. Each "N point(s)" figure must read as a half-width
