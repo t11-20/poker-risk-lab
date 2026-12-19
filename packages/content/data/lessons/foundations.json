@@ -364,7 +364,7 @@
   {
     "id": "position-basics",
     "title": "Position: the value of acting last",
-    "summary": "Position is a count of how many players act after you — and it changes what a hand is worth without changing what the cards are worth.",
+    "summary": "Position is how many players still act after you. Acting last makes the same cards worth more.",
     "topic": "positions-and-blinds",
     "difficulty": "intro",
     "readingOrder": 4,
@@ -373,7 +373,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Position is usually taught as a set of seat names. It is better understood as a count: how many players still get to act after me on this street? The lower the count, the better your position, and the best possible answer is zero. Everything else about position follows from that one number."
+        "text": "Position is a count: how many players still act after you on this street? The lower the count, the better, and zero is best. Everything about position follows from that number."
       },
       {
         "kind": "heading",
@@ -382,10 +382,10 @@
       {
         "kind": "list",
         "items": [
-          "You decide with more information. Every player before you has already checked, bet, raised or folded, and each of those is evidence about what they hold.",
-          "You control the size of the pot. Acting last means you have the final say on whether a street stays cheap or gets expensive.",
-          "You can end the hand. When everybody checks to you, a bet takes the pot immediately unless somebody calls or raises, and a check ends the street with nothing more to pay.",
-          "You fold more cheaply. Deciding after you have already put units in this street costs more than deciding before you commit them, and out of position you keep being the one who has to commit first."
+          "You know more. Everyone before you has checked, bet, raised or folded, and each action tells you something about their cards.",
+          "You control the size of the pot. Acting last, you decide whether a street stays cheap or gets expensive.",
+          "You can end the street. When everyone checks to you, a bet wins the pot at once unless someone calls or raises, and a check ends the street for free.",
+          "You fold more cheaply. Acting first, you often put units in before you find out you are beaten."
         ]
       },
       {
@@ -394,13 +394,13 @@
       },
       {
         "kind": "prose",
-        "text": "The button is the last seat to act on the flop, the turn and the river. Preflop it is third from last, because both blinds act after it — but from the flop onwards, no seat acts after the button. In a hand where the blinds have folded, the button therefore acts last on every remaining street, which is the concrete reason the same two cards are worth more there than anywhere else at the table."
+        "text": "The button, the dealer's seat, acts last on the flop, the turn and the river. Before the flop it acts third from last, because the two blinds act after it. If the blinds fold, nobody acts after the button for the rest of the hand."
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "The cards do not know where you are sitting",
-        "text": "Position does not change your equity. Two specific hands run out exactly the same way whichever seats hold them. What changes is how much of that equity you get to keep — with information and pot control, you fold more of your losing hands cheaply and get paid on more of your winning ones. The name for that gap is equity realisation, and it is where the value of position actually lives."
+        "text": "Your equity is how often your hand wins if all the cards are dealt, and position does not change it. Position changes how much of that equity you collect, which is called equity realisation. Acting last, you lose less with losing hands and win more with winning ones."
       },
       {
         "kind": "liveCalculation",
@@ -409,21 +409,25 @@
           "heroCards": "AdQc",
           "opponents": ["KsJh"]
         },
-        "caption": "Ask the app for this matchup's equity. Now imagine the same two hands with the seats swapped — one on the button, one under the gun. The number the app gives you does not move at all. Every argument for position is an argument about which fraction of that number you actually collect."
+        "caption": "Ask the app for this matchup's equity. Now swap the seats in your head: one on the button, one under the gun, the first seat to act before the flop. The number does not move; position only changes how much of it you collect."
       },
       {
         "kind": "heading",
-        "text": "Out of position you are guessing more often"
+        "text": "Out of position, you guess more"
       },
       {
         "kind": "prose",
-        "text": "When you must act first, both of your options leak. Check, and you invite a bet you may not want to face, with no idea whether your opponent would have bet anyway. Bet, and you learn nothing before committing. Either way you choose before finding out, which is the actual cost. It bites hardest on the hands that most need a cheap look at the next card — middling pairs, weak draws, anything whose plan is \"see a showdown without paying much\". Those hands lose the most value out of position, and the hands that want a big pot with a clear edge lose the least."
+        "text": "Out of position means you act before your opponent, so you choose before you know anything. Check, and you may face a bet you did not want. Bet, and you pay before you learn."
+      },
+      {
+        "kind": "prose",
+        "text": "This hurts most with hands that want to reach a showdown cheaply: middling pairs, and draws, which are hands still waiting for a card. It hurts least with strong hands that want a big pot."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"Position means I can play any two cards\"",
-        "text": "Acting last improves what a hand is worth; it does not repair a hand that is dominated. Position multiplies an edge rather than manufacturing one. It is a real reason the button plays more hands than the earliest seat — a difference of degree, based on realisation, not a licence to play everything."
+        "text": "Acting last makes a hand worth more, but it cannot rescue a dominated hand: one that shares a card rank with a stronger one. Position adds to an advantage your cards already have; it does not create one. It is why the button plays more hands than the earliest seat, not a licence to play everything."
       },
       {
         "kind": "heading",
@@ -431,7 +435,7 @@
       },
       {
         "kind": "prose",
-        "text": "There is a subtler version worth knowing: two players in nominally the same seat can be in very different spots depending on who is sitting around them. If the most aggressive player at the table is on your right, you get to see what they have done before you choose, on every street. If they are on your left, they act after you all hand, so you commit first and can be raised whenever you look weak. Neither fact shows up in your seat's name. So when you decide whether to enter a pot, look at who acts after you and how they play, not only at the label."
+        "text": "Who sits next to you matters too. If the most aggressive player is on your right, you usually see what they do before you act. If they are on your left, they usually act after you, so you commit first and can be raised."
       },
       {
         "kind": "heading",
@@ -439,20 +443,24 @@
       },
       {
         "kind": "prose",
-        "text": "Preflop and postflop order are not the same, and the difference matters. Preflop, action starts to the left of the big blind, so the blinds act last. From the flop onwards, action starts to the left of the button, so the blinds act first. The two hardest seats at the table are hard precisely because that reversal puts them at the front of every street that matters. Heads-up, the whole arrangement inverts again — which is the next lesson."
+        "text": "Before the flop, action starts left of the big blind, so the blinds act last. From the flop on, action starts left of the button, so the blinds act first. That switch is why the blinds are the two hardest seats."
       },
       {
         "kind": "prose",
-        "text": "A practical way to build the habit: before you act, count how many players are still to act after you on this street. It is one number, it is always available, and it is the honest version of what a seat name is trying to tell you."
+        "text": "With exactly two players, called heads-up, the order changes again, which is the next lesson."
+      },
+      {
+        "kind": "prose",
+        "text": "A habit to build: before you act, count the players still to act after you on this street. That one number is what a seat name is trying to tell you."
       }
     ],
     "keyTakeaways": [
-      "Position is the number of players who still act after you on this street; zero is best, and the button gets zero from the flop onwards.",
-      "Acting last gives you information, control over the size of the pot, and the option to take the pot when everyone shows weakness.",
-      "Position does not change your equity — it changes how much of that equity you realise.",
-      "Play more hands in late position because of realisation, not because acting last turns weak cards into strong ones.",
-      "Preflop order starts left of the big blind; every later street starts left of the button, so the blinds go from acting last to acting first.",
-      "Who is sitting to your left and right can matter as much as your seat's name."
+      "Position is how many players still act after you; after the flop, nobody acts after the button.",
+      "Acting last gives you information, control of the pot size, and the chance to bet when everyone checks to you.",
+      "Position does not change your equity; it changes how much of it you collect.",
+      "Play more hands in late seats because you collect more, not because acting last makes weak cards strong.",
+      "Before the flop the blinds act last; on every later street they act first.",
+      "Who sits to your left and right can matter as much as your seat's name."
     ],
     "quizId": "quiz-position-basics",
     "glossaryTerms": [
@@ -474,7 +482,7 @@
   {
     "id": "blinds-and-the-option",
     "title": "Blinds, the option, and the heads-up reversal",
-    "summary": "What the blinds actually buy, why the big blind still has an action left, and the rule inversion that catches almost everybody heads-up.",
+    "summary": "What the blinds buy, why the big blind still gets a turn, and how the rules change with two players.",
     "topic": "positions-and-blinds",
     "difficulty": "core",
     "readingOrder": 5,
@@ -483,7 +491,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Blinds exist to make the game happen. With no forced bet, folding every hand would cost nothing, and there would be no reason to play anything but the very best starting hands — a game with no action and no decisions. The blinds put units in the middle that belong to nobody yet, and competing for that dead money is what makes entering a pot worth anything."
+        "text": "Blinds make the game happen. With no forced bet, folding every hand would cost nothing, and you could wait for the best cards for ever. The blinds put units in the middle that are worth fighting for."
       },
       {
         "kind": "heading",
@@ -491,13 +499,17 @@
       },
       {
         "kind": "prose",
-        "text": "The small blind and the big blind are live bets: they count towards the current bet level. So if nobody raises, the big blind has already matched the bet, and the small blind needs only to add the difference to call. An ante behaves differently. An ante is dead money — it goes straight to the pot and buys no part of the current bet, so it never reduces what you must call. It only makes the pot bigger relative to the bets, which is why antes make pots more worth fighting for."
+        "text": "The small blind and the big blind are live bets: they count toward the current bet. If nobody raises, the big blind has already matched, and the small blind adds only the difference to call."
+      },
+      {
+        "kind": "prose",
+        "text": "An ante is different. It is dead money, units in the pot that belong to nobody's current bet, so it never lowers what you must call. It only makes the pot bigger compared with the bets, which makes pots more worth fighting for."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"The big blind has already called\"",
-        "text": "The big blind has matched the bet but has not yet acted, and a betting round is not over until everyone has acted. That remaining right is the option: with no raise in front of it, the big blind may check and see the flop, or may raise."
+        "text": "The big blind has matched the bet but has not yet acted, and a round is not over until everyone has acted. That remaining turn is the option: with no raise in front of it, the big blind may check and see the flop, or raise."
       },
       {
         "kind": "heading",
@@ -506,21 +518,21 @@
       {
         "kind": "list",
         "items": [
-          "Nobody raised: the action reaches the big blind, who may check — ending the preflop round — or raise, even though nothing is owed.",
-          "Somebody raised: the option disappears into an ordinary decision. Fold, call the difference, or re-raise.",
-          "Everyone folded to the blinds: the small blind and big blind play a two-handed pot in which the small blind acts first on every street, including preflop.",
-          "A player who cannot cover a blind posts what they have and is all-in, not folded. They still hold cards and can win the layer of the pot they paid into."
+          "Nobody raised: the big blind may check, which ends the betting before the flop, or raise.",
+          "Somebody raised: there is no option, just a normal decision. Fold, call the difference, or raise again.",
+          "Everyone folded to the blinds: the two play alone, and the small blind acts first on every street, including before the flop.",
+          "A player who cannot cover a blind puts in what they have and is all-in, not folded. They still hold cards and can win the part of the pot they matched."
         ]
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "Posting a blind does not buy you a flop",
-        "text": "It buys you a live hand and nothing more. Once the price to continue rises, the units you posted are in the pot whatever you do — so they are not part of the decision. The only live question is whether the next units are worth their price, and that question is the same for the big blind as for anyone else."
+        "text": "It buys a live hand and nothing more. Once someone raises, the units you posted are in the pot whatever you do, so leave them out of the decision. Ask only whether the next units are worth their price."
       },
       {
         "kind": "prose",
-        "text": "There is a second, less obvious effect. Because a blind is a live bet, it counts towards what you owe: facing a raise, the big blind pays only the difference. That does not make the posted units come back — they are still sunk — but it does mean the price the big blind is quoted is better than the price a player entering from a later seat would face. Being in the blinds is positionally awful and priced favourably at the same time, and both halves are real."
+        "text": "There is a second effect. A blind is a live bet, so facing a raise the big blind pays only the difference. That is a better price than a later seat gets against the same raise, even though the big blind will act first after the flop."
       },
       {
         "kind": "liveCalculation",
@@ -529,7 +541,7 @@
           "pot": 80,
           "toCall": 30
         },
-        "caption": "Blinds of 10 and 20. The button raises to 50 and the small blind folds, so the pot stands at 80 and the big blind — who already has 20 in — needs 30 more to continue. Ask the app what share of the final pot that call is buying. The favourable-looking price is not permission to call, because what matters is whether your hand can win that share; it is only the first half of a comparison the pot-odds topic completes."
+        "caption": "Blinds are 10 and 20. The button raises to 50, the small blind folds, and the big blind needs 30 more to call into a pot of 80. A good price is not a reason to call on its own: it is half of a comparison the pot-odds topic completes."
       },
       {
         "kind": "heading",
@@ -537,14 +549,14 @@
       },
       {
         "kind": "prose",
-        "text": "With exactly two players, the blind and position rules invert. This is worth learning as a separate rule set rather than as an exception, because half-remembering it produces confident mistakes:"
+        "text": "With exactly two players, called heads-up, the blind and acting rules change. Learn them as a separate rule set, because half-remembering them leads to confident mistakes:"
       },
       {
         "kind": "list",
         "ordered": true,
         "items": [
           "The button posts the small blind. The other player posts the big blind.",
-          "Preflop, the button — that is, the small blind — acts first.",
+          "Before the flop, the button, which is the small blind, acts first.",
           "On the flop, the turn and the river, the big blind acts first and the button acts last."
         ]
       },
@@ -552,15 +564,19 @@
         "kind": "callout",
         "tone": "warning",
         "title": "The most common rules mistake in Hold'em",
-        "text": "Players who learn six-handed first expect the small blind to act first preflop, so heads-up they expect the non-button player to open the action. It is the other way round: the button posts the small blind and acts first preflop. If you are ever surprised about whose turn it is heads-up, this is almost always the reason."
+        "text": "At a full table the button never posts a blind. Heads-up it does: the button posts the small blind and acts first before the flop. If you are surprised whose turn it is heads-up, this is almost always why."
       },
       {
         "kind": "prose",
-        "text": "One distinction to keep straight: a pot that becomes two-handed because everyone folded is not the heads-up rule set. The small blind does not turn into the button, and the small blind still acts first on every street. The inverted rules apply only when the hand was dealt to two players in the first place, which is what a genuinely heads-up game is."
+        "text": "A pot that becomes two-handed because everyone else folded does not use these rules. The small blind is still not the button, and still acts first on every street. The heads-up rules apply only when the hand was dealt to two players."
       },
       {
         "kind": "prose",
-        "text": "Add up what the heads-up button gets: it pays the smaller forced bet, acts first for one betting round, and acts last for the three rounds after it. That combination — a cheaper price and last action on every street where the board is known — is why the set of hands the button can profitably play heads-up is so much wider than the big blind's. That follows from the structure alone; it is not a statement about courage, and it is not a claim that any particular hand is playable, which would depend on stack depth and on how your opponent actually plays."
+        "text": "Add up what the heads-up button gets. It pays the smaller blind. It acts first in one betting round, then last in the next three."
+      },
+      {
+        "kind": "prose",
+        "text": "So the button can profitably play many more hands than the big blind. That follows from the rules alone. Whether one particular hand is playable still depends on the stack sizes and on how your opponent plays."
       },
       {
         "kind": "heading",
@@ -568,22 +584,22 @@
       },
       {
         "kind": "prose",
-        "text": "The button moves one seat clockwise every hand, so over a full orbit everyone pays each blind exactly once and everyone gets the button once. A losing stretch while you were in the blinds is not a rigged seat; it is a handful of hands played from the two hardest positions at the table, which is what those positions cost."
+        "text": "The button moves one seat to the left every hand. Over an orbit, one full trip of the button round the table, everyone pays each blind once and gets the button once. A losing stretch in the blinds is not a rigged seat; it is the cost of the two hardest seats."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"It's my blind, I have to defend it\"",
-        "text": "There is a real idea underneath this phrase — minimum defence frequency, later in the syllabus — but it describes how often a strategy must continue for a bettor's bluffs to stop being free money. It is not a duty attached to a specific hand, and it assumes the person betting is bluffing sometimes. Against someone who only ever raises with strong hands, defending because it is 'your' blind loses units. Nobody stole anything from you: the blind was posted, and the only live question is the price of the next decision."
+        "text": "The sound idea behind this is minimum defence frequency, later in the syllabus: how often you must continue so a weak bet is not free. It is not a duty for any one hand, and it assumes the bettor sometimes bets with a weak hand. Against a player who raises only with strong hands, defending \"your\" blind loses units."
       }
     ],
     "keyTakeaways": [
-      "Blinds are forced live bets that create the dead money worth competing for; an ante is dead money that never reduces what you must call.",
-      "The big blind's option is a real action — having matched the bet is not the same as having acted.",
-      "Units already posted are sunk, so every decision is about the next units only.",
-      "Heads-up the rules invert: the button posts the small blind, acts first preflop, and acts last on the flop, turn and river.",
-      "The heads-up button's wider playable range follows from paying less and acting last on three of four streets, not from aggression for its own sake.",
-      "The button rotates every hand, so blind costs are shared; a bad run in the blinds is position, not injustice."
+      "Blinds are forced live bets that give everyone something to fight for; an ante never lowers what you must call.",
+      "The big blind's option is a turn of its own: matching the bet is not the same as acting.",
+      "Units already posted are gone, so decide only about the next units.",
+      "Heads-up, the button posts the small blind, acts first before the flop, and acts last after it.",
+      "The heads-up button plays more hands because it pays less and acts last on three of four streets.",
+      "The button moves every hand, so everyone pays the blinds equally over an orbit."
     ],
     "quizId": "quiz-blinds-and-the-option",
     "glossaryTerms": [

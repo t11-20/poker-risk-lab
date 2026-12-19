@@ -166,8 +166,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
   {
     id: 'position-basics',
     title: 'Position: the value of acting last',
-    summary:
-      'Position is a count of how many players act after you — and it changes what a hand is worth without changing what the cards are worth.',
+    summary: 'Position is how many players still act after you. Acting last makes the same cards worth more.',
     topic: 'positions-and-blinds',
     difficulty: 'intro',
     readingOrder: 4,
@@ -180,7 +179,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'blinds-and-the-option',
     title: 'Blinds, the option, and the heads-up reversal',
     summary:
-      'What the blinds actually buy, why the big blind still has an action left, and the rule inversion that catches almost everybody heads-up.',
+      'What the blinds buy, why the big blind still gets a turn, and how the rules change with two players.',
     topic: 'positions-and-blinds',
     difficulty: 'core',
     readingOrder: 5,
