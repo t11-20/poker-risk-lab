@@ -47,7 +47,9 @@ export const TOPIC_LABELS: Readonly<Record<Topic, string>> = {
 export interface GlossaryEntry {
   readonly id: ContentId;
   readonly term: string;
-  /** One or two sentences. Plain language first, jargon second. */
+  /** The 5 to 12 word meaning a reader sees first. */
+  readonly short: string;
+  /** Up to three short sentences. Plain language first. */
   readonly definition: string;
   /** Where the term is formally defined, if it has a formula. */
   readonly formula?: string;

@@ -163,8 +163,9 @@ describe('the counts the product prints about itself', () => {
       const real = byId.get(entry.id);
       assert.ok(real !== undefined, `${entry.id} is in the fixture and not in the content bundle`);
       assert.equal(entry.term, real.term, `${entry.id}: the fixture's term is stale`);
+      assert.equal(entry.short, real.short, `${entry.id}: the fixture's short meaning is stale`);
       assert.equal(entry.definition, real.definition, `${entry.id}: the fixture's definition is stale`);
-      compared += 2;
+      compared += 3;
     }
     assert.ok(compared >= 150, `only ${compared} field(s) compared; a sweep of nothing is not a pass`);
   });

@@ -299,7 +299,10 @@ test('content contains no gambling or dark-pattern language', () => {
     scan(`quiz ${quiz.id} advice`, quiz.reviewAdvice);
     for (const question of quiz.questions) scan(`quiz ${quiz.id} explanation`, question.explanation);
   }
-  for (const entry of content().glossary) scan(`glossary ${entry.id}`, entry.definition);
+  for (const entry of content().glossary) {
+    scan(`glossary ${entry.id}`, entry.definition);
+    scan(`glossary ${entry.id} short`, entry.short);
+  }
 
   assert.ok(scanned > 50, `scanned ${scanned} strings; a sweep of nothing is not a pass`);
   assert.deepEqual(offenders, [], `guardrail violations in content:\n  - ${offenders.join('\n  - ')}`);

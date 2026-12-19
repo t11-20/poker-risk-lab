@@ -281,14 +281,120 @@ function checkRangeDealable(
   }
 }
 
+/** A word is a token that contains a letter or a digit, the same cut the copy audit uses. */
+function proseWords(text: string): string[] {
+  return text.split(/\s+/).filter((token) => /[a-z0-9]/i.test(token));
+}
+
+function proseSentences(text: string): string[] {
+  const trimmed = text.trim();
+  return trimmed === '' ? [] : trimmed.split(/(?<=[.!?])\s+/);
+}
+
+function isWordCharacter(character: string | undefined): boolean {
+  return character !== undefined && /[a-z0-9]/i.test(character);
+}
+
+/** Headword, then a gloss the lessons write out. Same cut as the lesson linker, so "EV" counts. */
+function termNeedles(term: string): string[] {
+  const withoutGloss = term.split(' (')[0] ?? term;
+  const head = withoutGloss
+    .replace(/^the\s+/i, '')
+    .trim()
+    .toLowerCase();
+  const needles = head === '' ? [] : [head];
+  const match = term.match(/\(([^)]+)\)/);
+  const raw = match?.[1]?.trim();
+  if (raw === undefined || raw === '') return needles;
+  const gloss = raw.toLowerCase();
+  // "big blind's" would treat the big blind's stack as the option.
+  if (gloss.endsWith("'s") || gloss === head) return needles;
+  const letters = raw.replace(/[^A-Za-z]/g, '');
+  const writtenOut =
+    gloss.includes(' ') ||
+    gloss.includes('-') ||
+    (letters !== '' && letters === letters.toUpperCase() && gloss.length <= 5);
+  if (writtenOut) needles.push(gloss);
+  return needles;
+}
+
+function mentionsNeedle(text: string, needle: string): boolean {
+  const lower = text.toLowerCase();
+  let from = 0;
+  while (from < lower.length) {
+    const start = lower.indexOf(needle, from);
+    if (start === -1) return false;
+    let end = start + needle.length;
+    if (!needle.endsWith('s') && lower[end] === 's') end += 1;
+    const before = start === 0 ? undefined : lower[start - 1];
+    if (!isWordCharacter(before) && !isWordCharacter(lower[end])) return true;
+    from = start + 1;
+  }
+  return false;
+}
+
+function withoutOwnName(short: string, term: string): string {
+  let text = short;
+  for (const needle of termNeedles(term)) {
+    const plural = needle.endsWith('s') ? '' : 's?';
+    const pattern = new RegExp(`\\b${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${plural}\\b`, 'gi');
+    text = text.replace(pattern, ' ');
+  }
+  return text;
+}
+
+function topicLevel(topics: readonly string[]): number {
+  let level: number = TOPICS.length;
+  for (const topic of topics) {
+    const index = TOPICS.indexOf(topic as (typeof TOPICS)[number]);
+    if (index >= 0 && index < level) level = index;
+  }
+  return level;
+}
+
+/**
+ * A short meaning may name another term only when that term is not filed later. A later topic is
+ * one a reader of this entry has not reached yet.
+ */
+function checkGlossaryShorts(problems: Problems, glossary: readonly GlossaryEntry[]): void {
+  const levels = glossary.map((entry) => topicLevel(entry.topics));
+  const needles = glossary.map((entry) => termNeedles(entry.term));
+  for (const [index, entry] of glossary.entries()) {
+    if (entry.short === '') continue;
+    const level = levels[index] ?? TOPICS.length;
+    for (const [otherIndex, otherNeedles] of needles.entries()) {
+      if (otherIndex === index || (levels[otherIndex] ?? TOPICS.length) <= level) continue;
+      for (const needle of otherNeedles) {
+        if (!mentionsNeedle(entry.short, needle)) continue;
+        problems.add(`glossary[${index}].short`, `uses "${needle}", which is filed under a later topic`);
+        break;
+      }
+    }
+  }
+}
+
+function checkShortShape(problems: Problems, path: string, short: string, term: string): void {
+  const count = proseWords(short).length;
+  if (count < 5 || count > 12) problems.add(path, `needs 5 to 12 words, got ${count}`);
+  if (proseSentences(short).length !== 1) problems.add(path, 'must be one sentence');
+  if (proseWords(withoutOwnName(short, term)).length === 0) {
+    problems.add(path, "must say more than the term's own name");
+  }
+}
+
 function validateGlossaryEntry(problems: Problems, path: string, raw: unknown): GlossaryEntry {
   if (!isRecord(raw)) {
     problems.add(path, `expected an object, got ${describe(raw)}`);
-    return { id: '', term: '', definition: '', topics: [] };
+    return { id: '', term: '', short: '', definition: '', topics: [] };
   }
+  const term = requireString(problems, `${path}.term`, raw['term'], { max: 60 });
+  const shortValue = raw['short'];
+  const short = requireString(problems, `${path}.short`, shortValue, { max: 400 });
+  if (typeof shortValue === 'string') checkShortShape(problems, `${path}.short`, short, term);
   const entry: GlossaryEntry = {
     id: requireContentId(problems, `${path}.id`, raw['id']),
-    term: requireString(problems, `${path}.term`, raw['term'], { max: 60 }),
+    term,
+    short,
     definition: requireString(problems, `${path}.definition`, raw['definition'], { min: 10, max: 1200 }),
     topics: (Array.isArray(raw['topics']) ? raw['topics'] : []).map((topic, index) =>
       requireOneOf(problems, `${path}.topics[${index}]`, topic, TOPICS),
@@ -1616,6 +1722,7 @@ export function validateContent(raw: RawContent): ContentBundle {
   checkLessonReferences(problems, lessons, known);
   checkQuizReferences(problems, quizzes, known);
   checkGlossaryReferences(problems, glossary, scenarios, known);
+  checkGlossaryShorts(problems, glossary);
 
   detectPrerequisiteCycles(problems, lessons);
   checkReadingOrder(problems, lessons);
