@@ -157,6 +157,7 @@ page/apps/web/src/components/CommitmentVerifier.tsx	671	10
 page/apps/web/src/components/CompareChoiceLimit.tsx	2	0
 page/apps/web/src/components/DecisionTimeline.tsx	10	0
 page/apps/web/src/components/DifficultyPicker.tsx	82	1
+page/apps/web/src/components/EntryNotice.tsx	45	0
 page/apps/web/src/components/FoldEquityControl.tsx	128	0
 page/apps/web/src/components/GlossaryBrowser.tsx	61	0
 page/apps/web/src/components/GlossaryTerm.tsx	23	0
