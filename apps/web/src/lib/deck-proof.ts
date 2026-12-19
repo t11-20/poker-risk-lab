@@ -124,7 +124,7 @@ function bindingFailure(reveal: DeckReveal, publishedRoot: string, publishedCont
   const rootDiffers = reveal.commitment.root !== publishedRoot;
   const contextDiffers = reveal.commitment.context !== publishedContext;
   if (rootDiffers && contextDiffers) {
-    return 'the reveal names a different Merkle root AND a different table and hand from the ones shown above';
+    return 'the reveal names a different Merkle root AND a different table and hand';
   }
   if (rootDiffers) return 'the reveal names a different Merkle root from the one published for this hand';
   if (contextDiffers) return 'the reveal is bound to a different table and hand from the ones shown above';

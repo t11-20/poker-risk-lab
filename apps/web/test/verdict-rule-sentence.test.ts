@@ -63,7 +63,7 @@ describe('the verdict says what it judged', () => {
     // The allowance is for falling short, so "ahead" beside "within the allowance" needs the rule said.
     assert.match(
       sentence,
-      /is \w+ worth at least as much as folding\? Folding is worth 0\. \w+ still counts as consistent if it falls up to/u,
+      /is \w+ worth at least as much as folding\? Folding is worth 0\. \w+ counts as consistent if it falls up to/u,
       sentence,
     );
     // The reading is not the bar.
