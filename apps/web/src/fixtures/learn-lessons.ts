@@ -683,8 +683,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
   {
     id: 'fold-equity',
     title: 'Fold equity: a bet that can win twice',
-    summary:
-      'Betting can profit two different ways - they fold now, or you improve later - and a semi-bluff is the hand that collects from both at once.',
+    summary: 'A bet can win two ways: they fold now, or you win when they call. A semi-bluff collects both.',
     topic: 'fold-equity-and-bluffing',
     difficulty: 'core',
     readingOrder: 11,
@@ -693,36 +692,40 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'When you call, there is exactly one way to win: hold the better hand at the end. When you bet, there are two. Your opponent can fold, and you take the pot with no showdown at all; or they can call, and you can still get there. Fold equity is the name for the first of those paths, and adding it to the second is what makes betting a genuinely different action rather than a louder call.',
+        text: 'When you call, you win only by holding the best hand at the end. When you bet, you have two ways to win: your opponent folds, or they call and you still win. Fold equity is what a bet gains because opponents may fold.',
       },
       {
         kind: 'formula',
         expression: 'EV of betting = f x pot + (1 - f) x [e x (pot + bet) - (1 - e) x bet]',
         explanation:
-          'Here f is how often they fold and e is your equity when they do not. The first term is the pot you collect when they give up. The second is the showdown you have bought, weighted by how often you have to play it. The formula assumes the hand ends after this bet, which keeps it readable at the cost of ignoring later streets.',
+          'Here f is how often they fold, and e is your equity when they call. The first part is the pot you take when they fold. The second is the showdown you play when they call, and the formula ignores later streets.',
       },
       {
         kind: 'heading',
-        text: 'Two consequences worth more than the formula',
+        text: 'What follows from it',
       },
       {
         kind: 'list',
         items: [
-          'A hand with no chance of improving can still be a profitable bet, if it folds them out often enough. That is a pure bluff, and its break-even point is a fold frequency rather than an equity.',
-          'A hand with a draw collects from both terms at once. That is a semi-bluff, and it is why the very same hand at the very same price can be a poor call and a good bet.',
+          'A hand with no chance to improve can still be a good bet if they fold often enough. That is a pure bluff: a bet with a weak hand, made so opponents fold.',
+          'A hand with a draw collects both ways. That is a semi-bluff: a bet with a hand that is behind but can improve.',
         ],
       },
       {
         kind: 'callout',
         tone: 'insight',
         title: 'The same hand, two different questions',
-        text: "Calling asks 'is my equity above the price?'. Betting asks 'do the folds I win plus the showdowns I win add up to more than the units I am risking?'. A flush draw facing a large bet can fail the first test and pass the second, because betting collects pots that calling can never collect. Noticing that the two questions are different is most of the skill here.",
+        text: 'Calling asks: is my equity above the price? Betting asks: do the folds plus the showdowns I win add up to more than I risk? A flush draw facing a big bet can fail the first test and pass the second.',
       },
       {
         kind: 'formula',
         expression: 'break-even fold frequency for a pure bluff = bet / (pot + bet)',
         explanation:
-          'The same shape as break-even equity, with your bet in the place of their call. This quantity is usually called alpha. Bet larger and you need folds more often; bet smaller and you need them less often, though a fold still wins the same pot and smaller bets tend to get fewer of them. Its complement, the pot divided by pot plus bet, is how often the player facing the bet has to continue for your bluffs not to be free - the minimum defence frequency, which is a property of a whole strategy and not an instruction about any one hand.',
+          'This is how often a pure bluff must work to break even. Players call it alpha. Bet larger and you need folds more often; bet smaller and you need them less often, though a fold still wins the same pot and smaller bets tend to get fewer of them.',
+      },
+      {
+        kind: 'prose',
+        text: 'One minus alpha, the pot divided by pot plus bet, is the minimum defence frequency. It is how often the player facing your bet must continue so your bluffs are not free. It describes a whole strategy, not what to do with one hand.',
       },
       {
         kind: 'liveCalculation',
@@ -734,7 +737,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           equityWhenCalled: 0.3,
         },
         caption:
-          'A semi-bluff: the pot is 100, you bet 50, we assume they fold half the time, and we assume that when they call you end up with the pot 30 times in 100.',
+          'A semi-bluff: the pot is 100 and you bet 50. Assume they fold 50 times in 100, and that when they call you win 30 times in 100.',
       },
       {
         kind: 'liveCalculation',
@@ -746,57 +749,54 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           equityWhenCalled: 0.3,
         },
         caption:
-          'The identical bet with the identical cards, against a player who folds far less often. Nothing about your hand changed between these two calculators; only a claim about a person did.',
+          'The identical bet with the identical cards, against a player who folds far less often. Between these two calculators, only a claim about a person changed.',
       },
       {
         kind: 'heading',
-        text: 'The honest part: you are guessing about a human being',
+        text: 'The fold rate is a guess',
       },
       {
         kind: 'prose',
-        text: 'Look at what goes into that formula. The pot is a fact. Your bet size is your choice. Your equity when called is an estimate against an assumed range, which is uncertain but at least it is arithmetic. The fold frequency is something else entirely: a claim about how a particular person will react to a particular bet. You cannot look it up, and you will not measure it in an evening.',
+        text: 'The pot is a fact, and your bet size is your choice. Your equity when called is an estimate, but it is arithmetic about cards. How often they fold is a guess about how one person reacts, and you cannot look it up.',
       },
       {
         kind: 'prose',
-        text: 'The habit that follows is to compute the decision twice, once with a pessimistic fold estimate and once with an optimistic one, and see whether the conclusion survives both. If it does, you have a bet. If it flips, you have learned something more useful than an answer: your play is a read rather than a calculation, and it is worth saying so out loud, to yourself, in those words.',
+        text: 'So work the decision out twice: once with a low fold guess and once with a high one. If both say bet, you have a bet. If they disagree, your play rests on a read, a guess about this player, so say so.',
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: "'Bluffing is about nerve'",
-        text: 'The chips have no way of knowing whether you were brave. A bet either has enough fold equity plus enough real equity to justify itself against the range that continues, or it does not. Choosing bluffs by mood produces the two classic errors in a matched pair: bluffing at the player who never folds, and never bluffing at the player who folds to everything.',
+        text: 'Chips cannot tell whether you were brave. Bluffing by mood leads to two errors: bluffing the player who never folds, and never bluffing the one who folds to everything.',
       },
       {
         kind: 'heading',
-        text: 'Ask which hands fold, not how often',
+        text: 'Ask which hands fold',
       },
       {
         kind: 'prose',
-        text: 'A fold percentage is a summary of something far more concrete: which of their holdings can pass, and which cannot. Working upwards from their holdings to a frequency is much more reliable than picking a percentage out of the air, and it keeps you honest about the board. A bet that only folds hands you were already beating has bought you very little. A bet that folds hands with real equity against you has bought you a great deal, even when it gets called some of the time.',
+        text: 'A fold rate sums up which of their hands can fold and which cannot, so start from their hands. A bet that folds only hands you already beat gains little. One that folds hands with real equity against you gains a lot, even when it is sometimes called.',
       },
       {
         kind: 'list',
         items: [
-          'Board texture: the same size gets far more folds on a board that misses their range than on one that hits it, because folding is easy when nothing connects.',
-          'Position: a bet from the seat that acts last is harder to continue against, since they must act first again on the next street with no new information.',
-          'Number of opponents: every one of them has to fold, so fold equity shrinks quickly in a multiway pot even when each individual is fold-prone.',
-          "Blockers: holding a card that would have made their strongest continuing hand removes some of those combinations, which nudges the same bet's fold frequency upwards.",
-          'Your own story: sizes and lines that are consistent with a strong hand fold more often, but only against opponents who are actually watching. Against those who are not, story is decoration.',
+          'Board texture, how the shared cards connect: the same bet gets more folds on a board that misses their range.',
+          'Position: a bet from the seat that acts last is harder to call, because they must act first again next street.',
+          'More opponents: every one of them must fold, so fold equity shrinks fast when several players are in.',
+          'Blockers: holding a card their strongest hands need makes those hands less likely, so they fold a little more.',
         ],
       },
       {
         kind: 'callout',
         tone: 'warning',
         title: 'Fold equity is not a licence either',
-        text: 'The formula is happy to tell you that a bet is profitable given the fold frequency you fed it, and it has no way of knowing you were optimistic. If you find that every bet you consider is profitable, the estimate is doing the work rather than the situation, and the assumption is the thing to examine.',
+        text: 'The formula trusts whatever fold rate you give it. If every bet you consider looks profitable, your fold guess is doing the work, so check it.',
       },
     ],
     keyTakeaways: [
-      'A bet can profit two ways: folds now, and equity later. Calling only ever collects the second.',
-      'A pure bluff breaks even at a fold frequency of bet divided by pot plus bet, so larger bluffs must work more often.',
-      'A semi-bluff collects from both terms at once, which is why the same hand and price can favour betting while disfavouring calling.',
-      'The fold frequency is a claim about a person, not a measurable constant, so test whether your conclusion survives both an optimistic and a pessimistic estimate.',
-      'Board texture, position, the number of opponents and your blockers all move the real fold frequency, so reason from which hands can fold rather than from a percentage.',
+      'A bet wins through folds now and showdowns later; a call wins only at showdown.',
+      'A pure bluff breaks even at a fold rate of bet divided by pot plus bet.',
+      'The fold rate is a guess about a person, so test a low and a high guess.',
     ],
     quizId: 'quiz-fold-equity',
     glossaryTerms: ['fold-equity', 'semi-bluff', 'bluff', 'alpha', 'minimum-defence-frequency'],

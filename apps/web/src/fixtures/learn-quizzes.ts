@@ -510,17 +510,17 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         explanation:
           'Calling has one way to win: the better hand at the end. Betting has two, and they add together. That is why the same hand at the same price can be a poor call and a good bet.',
         optionNotes: [
-          'A bigger pot is a real consequence and it cuts both ways, since you have put more in to build it.',
-          'Betting does not improve the odds on your draw; the deck is unaffected by what you wager.',
-          'Information from a bet is expensive and often false, so it is a weak justification on its own.',
-          'Correct: folds now plus equity later, which is a sum that calling can never collect.',
+          'A bigger pot is real, but it cuts both ways: you put more in to build it.',
+          'Betting does not change the odds on your draw. The deck does not care what you bet.',
+          'Information from a bet is costly and often false, so it is a weak reason on its own.',
+          'Correct: folds now plus equity later, which calling can never collect.',
         ],
       },
       {
         kind: 'numeric',
         id: 'fold-equity-q2',
         prompt:
-          'The pot is 100 and you bet 50. Assume your opponent folds 50 times in 100, and that when they call, you end up with the pot 30 times in 100. Counting only chips won or lost from this point on, what is the expected value of the bet in chips?',
+          'The pot is 100 and you bet 50. Assume your opponent folds 50 times in 100, and that when they call, you win the pot 30 times in 100. Counting only chips won or lost from now on, what is the expected value of the bet in chips?',
         calculation: {
           kind: 'foldEquity',
           pot: 100,
@@ -532,13 +532,13 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'chips',
         tolerance: 6,
         explanation:
-          'Split it into the two branches and weight them. When they fold, you collect the pot as it stands. When they call, you are playing a showdown for the pot plus their call, and losing your bet when you miss. Add the two branches in proportion to how often each happens. Treat the assumption that the hand ends here as part of the model: in a real hand there is another street, and it can cut either way.',
+          'When they fold, you take the pot. When they call, you win the pot plus their call, or you lose your bet. Weight each branch by how often it happens, and remember that the model ignores later streets.',
       },
       {
         kind: 'numeric',
         id: 'fold-equity-q3',
         prompt:
-          'Identical spot and identical cards, but your opponent is far more stubborn: assume they now fold only 20 times in 100, with your equity when called unchanged. What is the expected value of the same bet in chips?',
+          'Identical spot and identical cards, but your opponent is far more stubborn. Assume they now fold only 20 times in 100, with your equity when called unchanged. What is the expected value of the same bet in chips?',
         calculation: {
           kind: 'foldEquity',
           pot: 100,
@@ -550,7 +550,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'chips',
         tolerance: 6,
         explanation:
-          'The only input that changed is a claim about a person. Compute it and compare with your previous answer, then ask which of the two fold frequencies you could actually defend at a table - because that, and not the arithmetic, is where the uncertainty in this decision lives. Running the numbers twice like this is the honest way to handle an input you are guessing at.',
+          'Only a guess about a person changed. Compare this answer with the last one, then ask which fold rate you could defend at the table. That guess, not the arithmetic, is where the doubt lies.',
       },
       {
         kind: 'multipleChoice',
@@ -565,12 +565,12 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 1,
         explanation:
-          'The break-even fold frequency is your bet divided by the pot plus your bet. Increasing the bet increases the numerator faster than it increases the pot you stand to win, so the required success rate rises. A bigger bluff may well get more folds in practice, but it also has to.',
+          'The break-even fold rate is your bet divided by the pot plus your bet. A bigger bet raises that fraction, so the bluff must work more often. It may also get more folds, but it needs them.',
         optionNotes: [
-          'Larger bets may get more folds, but the question is how many folds are needed, and that requirement goes up.',
-          'Correct: risking more for the same prize raises the frequency at which the bluff breaks even.',
-          'The pot is unchanged, which is precisely why risking more changes the requirement.',
-          'Your opponent determines how often they actually fold; the arithmetic determines how often they need to.',
+          'Bigger bets may get more folds, but they also need more folds.',
+          'Correct: risking more for the same pot raises how often the bluff must work.',
+          'The pot is the same, which is exactly why risking more changes what you need.',
+          'Your opponent decides how often they fold; the arithmetic decides how often they need to.',
         ],
       },
       {
@@ -585,7 +585,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 2,
         explanation:
-          'The pot is a fact and your bet is your own choice. Your equity when called is an estimate, but at least it is an estimate about cards. The fold frequency is a claim about how a particular person will respond to a particular bet, and there is no way to look it up. That is why the useful habit is to compute the decision twice, with a pessimistic and an optimistic figure, and see whether your conclusion survives both.',
+          'The pot is a fact, and your bet is your choice. Your equity when called is an estimate about cards. The fold rate is a guess about a person, so work the decision out with a low and a high guess.',
         optionNotes: [
           'The pot is countable and not in dispute.',
           'Your bet is whatever you decide to make it.',
@@ -595,7 +595,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
       },
     ],
     reviewAdvice:
-      'The pair of numeric questions is the point of this quiz: same cards, same size, different assumption about a person, and possibly a different conclusion. If that lands, you have the habit worth having - state the fold frequency you are assuming, out loud, and check whether your play still makes sense if you are wrong about it. Betting because a bet feels strong is the alternative, and it is much more expensive.',
+      'The two number questions are the point: same cards, same size, a different guess about a person. State the fold rate you assume, and check whether your play survives if you are wrong.',
   },
   {
     id: 'quiz-stack-to-pot-ratio',

@@ -35,8 +35,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
   {
     id: 'fold-equity',
     title: 'Fold equity: a bet that can win twice',
-    summary:
-      'Betting can profit two different ways - they fold now, or you improve later - and a semi-bluff is the hand that collects from both at once.',
+    summary: 'A bet can win two ways: they fold now, or you win when they call. A semi-bluff collects both.',
     topic: 'fold-equity-and-bluffing',
     difficulty: 'core',
     readingOrder: 11,
