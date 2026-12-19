@@ -205,7 +205,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'counting-outs',
     title: 'Outs: clean, dirty and imaginary',
     summary:
-      'Counting the cards that improve you, and the difference between an out that wins the pot and one that merely improves your hand.',
+      'Count the cards that win you the hand, and see why a card that only improves your hand may not be one.',
     topic: 'hand-reading-and-outs',
     difficulty: 'core',
     readingOrder: 6,
@@ -217,8 +217,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
   {
     id: 'rule-of-2-and-4',
     title: 'The rule of 2 and 4',
-    summary:
-      'The table-friendly shortcut from outs to a percentage: what it approximates, why it works, and where it drifts.',
+    summary: 'A quick way to turn outs into a rough chance of hitting, and which way it is wrong.',
     topic: 'probability-and-equity',
     difficulty: 'core',
     readingOrder: 7,

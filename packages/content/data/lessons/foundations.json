@@ -773,7 +773,7 @@
   {
     "id": "counting-outs",
     "title": "Outs: clean, dirty and imaginary",
-    "summary": "Counting the cards that improve you, and the difference between an out that wins the pot and one that merely improves your hand.",
+    "summary": "Count the cards that win you the hand, and see why a card that only improves your hand may not be one.",
     "topic": "hand-reading-and-outs",
     "difficulty": "core",
     "readingOrder": 6,
@@ -782,7 +782,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "An out is an unseen card that gives you the winning hand. Counting outs is the first real piece of arithmetic in poker, and it is also where many players quietly learn something false: they count the cards that improve their hand, and then treat that count as their chance of winning the pot. Those are different quantities, and the gap between them is where units disappear."
+        "text": "An out is an unseen card that would give you the winning hand. Many players count every card that improves their hand instead. Those are different counts, and the gap between them is where units are lost."
       },
       {
         "kind": "heading",
@@ -790,13 +790,17 @@
       },
       {
         "kind": "prose",
-        "text": "Start from what you cannot see. After the flop you know your own two cards and the three on the board; every other card is unseen from your seat — including the cards in your opponents' hands. That is why the arithmetic talks about unseen cards rather than cards in the deck: a card in someone's hand is just as invisible to you, and treating it as available is the right assumption when you do not know what they hold. Now list the cards that would change the hand you show down, and be strict about it."
+        "text": "Start from what you cannot see. After the flop you know five cards: your two and the three on the board. Every other card is unseen, including the ones in your opponents' hands."
+      },
+      {
+        "kind": "prose",
+        "text": "Count those as possible too, because you do not know what they hold. Then list the unseen cards that would make you the winner, and be strict about it."
       },
       {
         "kind": "callout",
         "tone": "misconception",
-        "title": "\"Four to a flush, so every remaining card of my suit is an out\"",
-        "text": "Sometimes. An out only counts if the card makes you the winner. Cards that improve you into a hand that is still second best are not outs at all — they are the most expensive cards in the deck, because they are the ones you will pay off with."
+        "title": "\"Four to a flush, so every card of my suit is an out\"",
+        "text": "Only if that card makes you the winner. A card that improves you to a hand that still loses is not an out. It is the costliest card in the deck, because you keep paying with the losing hand it gives you."
       },
       {
         "kind": "heading",
@@ -805,9 +809,9 @@
       {
         "kind": "list",
         "items": [
-          "A clean out makes you the winner. When it lands you are ahead of what your opponent actually holds, and a price comparison built on clean outs is honest.",
-          "A dirty out improves your hand but can still lose: it improves your opponent more, or the hand it makes is second best, or there is still another card to come for them to draw out on you.",
-          "An imaginary out improves nothing that matters. It makes you a pair that still loses, or a straight beaten by the flush the very same card completed."
+          "A clean out makes you the winner and keeps you there. A price comparison built on clean outs is honest.",
+          "A dirty out puts you in front, but you can still lose: your opponent may catch up on a later card.",
+          "An imaginary out improves your hand and still leaves you behind. It is not an out at all."
         ]
       },
       {
@@ -816,7 +820,19 @@
       },
       {
         "kind": "prose",
-        "text": "You hold the ten of hearts and the nine of clubs. The flop comes the queen, the seven and the deuce of hearts — all one suit. You have four hearts, so one more makes a flush, and that looks like a draw worth paying for. Now suppose your opponent holds the ace of hearts and the king of clubs. They have four hearts as well. Every heart that completes your flush completes a higher one for them, so those cards are not outs in any sense: when one arrives you have made a hand and lost with it. The cards that can actually win are the ones you were not counting — the tens and nines that pair you — and not even all of those, because the nine of hearts brings the flush disaster along with the pair. Even the outs that do work leave your opponent drawing at the same flush behind you."
+        "text": "You hold the ten of hearts and the nine of clubs. The flop is the queen, the seven and the deuce of hearts. You have four hearts, so one more heart makes you a flush."
+      },
+      {
+        "kind": "prose",
+        "text": "Now suppose your opponent holds the ace of hearts and the king of clubs. They have four hearts too. Any heart that makes your flush makes them a higher one."
+      },
+      {
+        "kind": "list",
+        "items": [
+          "No heart is an out. You make your flush and lose with it.",
+          "A ten or a nine pairs you and puts you in front. The nine of hearts is the exception, because it also makes their flush.",
+          "Even those cards are dirty outs: with a card still to come, your opponent can catch up."
+        ]
       },
       {
         "kind": "liveCalculation",
@@ -826,7 +842,7 @@
           "board": "Qh7h2h",
           "opponentCards": "AhKc"
         },
-        "caption": "Ask the app to split that draw into clean and dirty outs against that exact holding. The cards you would have counted first are the ones that cannot win, and the ones that can win are not part of the draw at all."
+        "caption": "Ask the app to sort this draw into clean and dirty outs against that exact hand. The cards you would count first cannot win. The cards that can win are not part of the flush draw at all."
       },
       {
         "kind": "heading",
@@ -834,7 +850,23 @@
       },
       {
         "kind": "prose",
-        "text": "Most spots are less brutal than that, and much easier to get wrong. You hold the ten and nine of hearts. The flop is the king of spades, the queen of hearts and the four of hearts: four to a flush, and a jack would give you a straight. Counted naively that is a lot of cards, and it feels like a big draw. Now suppose your opponent holds the ace of hearts and a jack. Three things change at once and none of them is visible in the count. Their ace of hearts is one of the hearts you counted, so there is one fewer. Their jack is one of the jacks you counted, so there is one fewer of those too. And your flush can no longer be the best one available: once a third heart is on the board, a fourth on the river gives them the ace-high flush over yours, so even hitting is not the end of the story. Then there is a card that is worse than a blank — a ten pairs you, which is a genuine improvement, and hands them the highest straight there is."
+        "text": "Most spots are milder, and easier to get wrong. You hold the ten and nine of hearts. The flop is the king of spades, the queen of hearts and the four of hearts."
+      },
+      {
+        "kind": "prose",
+        "text": "Any heart makes you a flush and any jack makes you a straight. Now suppose your opponent holds the ace of hearts and the jack of clubs. Three things change:"
+      },
+      {
+        "kind": "list",
+        "items": [
+          "They hold one of your hearts, so one fewer can come.",
+          "They hold one of your jacks, so one fewer of those too.",
+          "Your flush is no longer safe. If a third heart lands on the board on the turn, a fourth on the river gives them the ace-high flush."
+        ]
+      },
+      {
+        "kind": "prose",
+        "text": "One card is worse than a miss: a ten pairs you and gives them the highest straight there is."
       },
       {
         "kind": "liveCalculation",
@@ -844,11 +876,11 @@
           "board": "KsQh4h",
           "opponentCards": "AhJc"
         },
-        "caption": "Ask the app to sort this draw into clean and dirty outs against that exact holding. What matters is not either figure on its own but the gap between them — and how much of that gap comes from one single card sitting in their hand."
+        "caption": "Ask the app to sort this draw into clean and dirty outs against that exact hand. Look at the gap between the two counts, and how much of it comes from one card in their hand."
       },
       {
         "kind": "prose",
-        "text": "Now change only who holds the top card of the suit, and keep the shape of the draw the same."
+        "text": "Now change only who holds the top card of the suit."
       },
       {
         "kind": "liveCalculation",
@@ -858,13 +890,13 @@
           "board": "Qh7h2c",
           "opponentCards": "QsJd"
         },
-        "caption": "Four to a flush again, plus two cards higher than anything on the board — but this time you hold the highest card of the suit, so no opponent can make a better flush and nobody can be drawing to one. Ask the app for the clean and dirty split here and compare it with the two above."
+        "caption": "Four to a flush again, plus two cards higher than any on the board. This time you hold the ace of hearts, so no opponent can make a better flush. You already win more than half the time, so the app lists no outs at all."
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "Holding the top card of your draw is worth more than an extra out",
-        "text": "It removes a whole category of disaster: hitting your hand and losing anyway. It also removes those hands from what your opponent can hold, since they cannot have the card you have. That is the plainest example of a blocker, and it is why two draws with the same number of cards can be worth very different amounts."
+        "text": "It removes the worst outcome: hitting your hand and losing anyway. It also means your opponent cannot hold that card. That is the plainest example of a blocker: a card you hold that your opponent therefore cannot."
       },
       {
         "kind": "heading",
@@ -872,13 +904,21 @@
       },
       {
         "kind": "prose",
-        "text": "Some cards help your opponent and not you, and they matter just as much when you decide whether to invest. A card that completes a flush for them while your pair remains a pair is not a neutral card. Once you stop assuming one specific holding and start assuming a range of hands, every card becomes partly an out and partly a disaster, weighted by how often they hold each hand. That weighted sum is exactly what an equity calculation does, and it is why equity is the better tool once a situation gets complicated. Out counting is the fast approximation you can do in your head; equity is what it is approximating."
+        "text": "Some cards help your opponent and not you. A card that completes their flush while you still have one pair is not neutral: it costs you."
+      },
+      {
+        "kind": "prose",
+        "text": "At the table you rarely know their exact cards, so you think about their range: all the hands a player could hold here. Then every card is partly an out and partly a disaster, weighted by how often they hold each hand. Equity, how often your hand wins if all the cards are dealt, does that weighing for you."
+      },
+      {
+        "kind": "prose",
+        "text": "Counting outs is the quick version you can do in your head; equity is what it approximates."
       },
       {
         "kind": "callout",
         "tone": "warning",
-        "title": "Every out count hides an assumption — say it out loud",
-        "text": "\"I have this many outs\" is short for \"against the hand I am assuming, these cards would win\". Change the assumed hand and the count changes, sometimes to nothing. An out count without a stated assumption is not a fact; it is a guess wearing a number."
+        "title": "Every out count hides an assumption",
+        "text": "\"I have this many outs\" means \"against the hand I am assuming, these cards win\". Change the assumed hand and the count changes, sometimes to nothing. Without a stated assumption, an out count is a guess wearing a number."
       },
       {
         "kind": "heading",
@@ -886,16 +926,16 @@
       },
       {
         "kind": "prose",
-        "text": "On the flop there are two cards still to come, and it is tempting to combine both chances into one comfortable figure and stop thinking. Two things make that dangerous: you may have to pay again on the turn before you ever see the river, and your opponent's hand can improve on exactly the same cards. The next lesson is about the shortcut that turns outs into a percentage, and about both of those caveats."
+        "text": "On the flop two cards are still to come, and it is tempting to merge both chances into one figure. But you may have to pay again on the turn before you see the river, and your opponent can improve on the same cards. The next lesson is about the shortcut that turns outs into a percentage, and about both of those problems."
       }
     ],
     "keyTakeaways": [
-      "An out is an unseen card that makes you the winner, not merely one that improves your hand.",
-      "Clean outs win the pot; dirty outs improve you and can still lose; imaginary outs were never outs at all.",
-      "Count from unseen cards, which includes the cards in your opponents' hands, because those are invisible to you too.",
-      "Every out count is relative to an assumed holding or range — state the assumption or the count means nothing.",
-      "Holding the top card of your draw removes the hit-and-lose outcomes and removes combinations from your opponent's range: that is a blocker.",
-      "Count the cards that help your opponent as well, and switch from counting outs to computing equity once the situation stops being simple."
+      "An out is an unseen card that makes you the winner, not just one that improves your hand.",
+      "Clean outs keep you ahead; dirty outs put you ahead but can still lose; imaginary outs leave you behind.",
+      "Count from the unseen cards, including the ones in your opponents' hands.",
+      "Every out count assumes a hand for your opponent: say which, or the count means nothing.",
+      "Holding the top card of your suit removes the hit-and-lose outcome; that card is a blocker.",
+      "Count the cards that help your opponent too, and use equity once a spot stops being simple."
     ],
     "quizId": "quiz-counting-outs",
     "glossaryTerms": [
@@ -920,7 +960,7 @@
   {
     "id": "rule-of-2-and-4",
     "title": "The rule of 2 and 4",
-    "summary": "The table-friendly shortcut from outs to a percentage: what it approximates, why it works, and where it drifts.",
+    "summary": "A quick way to turn outs into a rough chance of hitting, and which way it is wrong.",
     "topic": "probability-and-equity",
     "difficulty": "core",
     "readingOrder": 7,
@@ -929,7 +969,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "The rule of 2 and 4 turns an out count into a rough chance of hitting, fast enough to use while it is your turn. It is the most useful approximation in poker and also the one most often used past the point where it is honest. So learn it in two halves: what it estimates, and which way it is wrong."
+        "text": "The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough to use on your turn. It is very useful, and often used past the point where it is honest. So learn what it estimates, and which way it is wrong."
       },
       {
         "kind": "heading",
@@ -938,7 +978,7 @@
       {
         "kind": "formula",
         "expression": "chance of hitting (as a percentage) ~= 2 x outs, with one card to come;  ~= 4 x outs, with two cards to come",
-        "explanation": "Two versions of a single idea. Each unseen card is roughly one in fifty, so each out is worth roughly two percentage points per card to come, and two cards give roughly twice the chance of one. The word 'roughly' is doing real work in all three places."
+        "explanation": "Each unseen card is roughly one in fifty, so each out is worth about two percentage points per card to come. Two cards give roughly twice the chance of one."
       },
       {
         "kind": "heading",
@@ -946,7 +986,11 @@
       },
       {
         "kind": "prose",
-        "text": "After the flop you have seen five cards — your two and the three on the board — so forty-seven are unseen from your seat. One out is therefore one chance in forty-seven, which is a little more than two percent. The shortcut rounds the unseen deck to fifty, because dividing by fifty is something a human can do at a table while three people wait. Then, because two cards to come give you two shots at the same thing instead of one, the multiplier doubles — which overstates it a little, because the two shots overlap: you can hit on both cards, and that outcome gets counted twice. Both approximations are deliberate, and both have a known direction."
+        "text": "After the flop you have seen five cards — your two and the three on the board — so forty-seven are unseen from your seat. One out is therefore one chance in forty-seven, which is a little more than two percent. The shortcut rounds forty-seven up to fifty, because dividing by fifty is easy at the table."
+      },
+      {
+        "kind": "prose",
+        "text": "With two cards to come you get two tries, so the shortcut doubles the figure. But you can hit on both cards, and doubling counts that case twice. That pushes the estimate up, while rounding to fifty pushes it down."
       },
       {
         "kind": "liveCalculation",
@@ -955,7 +999,7 @@
           "outs": 9,
           "cardsToCome": 1
         },
-        "caption": "A flush draw with one card left to come. Ask the app for the shortcut's estimate and the exact figure side by side, and note which way the error points."
+        "caption": "A flush draw with one card left to come. Ask the app for the shortcut's estimate and the exact figure side by side, and see which way the error points."
       },
       {
         "kind": "liveCalculation",
@@ -964,7 +1008,7 @@
           "outs": 9,
           "cardsToCome": 2
         },
-        "caption": "The same draw with two cards to come. Compare this gap with the one above and note that the two errors point in opposite directions: with one card the shortcut sits a little below the exact figure, and with two it sits a little above. Rounding the deck to fifty pulls one way; counting the times you hit on both cards pulls the other."
+        "caption": "The same draw with two cards to come. This time the shortcut sits a little above the exact figure, where with one card it sat a little below. Rounding to fifty pulls one way, and counting hits on both cards twice pulls the other."
       },
       {
         "kind": "heading",
@@ -973,11 +1017,11 @@
       {
         "kind": "list",
         "items": [
-          "With many outs. Doubling the one-card chance counts the times you hit on both cards twice over, so with a big combined draw the four-times estimate runs well ahead of the truth. The more outs, the worse it gets.",
-          "With one card to come it errs the other way, slightly low, because there are fewer than fifty unseen cards and each out is therefore worth a bit more than two points.",
-          "When the two cards are not free. The four-times figure is the chance of hitting by the river — which you only collect if you actually get to see the river. Facing a bet on the flop with more betting to come, the one-card figure is the honest one to compare against the price.",
-          "When your outs are dirty. The shortcut converts outs into a chance of a card arriving. Arriving is not winning.",
-          "When your opponent can improve too. Hitting your draw on the turn does not settle the hand if they still have a card to draw out on you."
+          "With many outs. Counting hits on both cards twice makes the four-times estimate run well ahead of the truth, and more outs make it worse.",
+          "With one card to come it is slightly low. Fewer than fifty cards are unseen, so each out is worth a bit more than two points.",
+          "When the second card is not free. The four-times figure is your chance of hitting by the river, which you collect only if you see the river. Facing a flop bet with more betting to come, compare the price with the one-card figure.",
+          "When your outs are dirty. The shortcut gives the chance of a card arriving, and arriving is not winning.",
+          "When your opponent can improve too. Hitting on the turn does not settle the hand if they can still catch up on the river."
         ]
       },
       {
@@ -987,17 +1031,17 @@
           "outs": 15,
           "cardsToCome": 2
         },
-        "caption": "A large combined draw — the case where the shortcut is at its worst. Compare the estimate with the exact figure and note the size of the error, because this is the situation in which the rule of 4 will most flatter a bad call."
+        "caption": "A large combined draw, one drawing to two better hands at once, is where the shortcut is at its worst. Compare the estimate with the exact figure. This is where the rule of 4 most flatters a bad call."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"Four times my outs is my equity\"",
-        "text": "Three separate errors are packed into that sentence: that all the outs are clean, that both cards are free, and that hitting means winning. The shortcut estimates the chance of a card arriving. Equity is the chance of winning the pot, which also depends on what your opponent holds and on what happens after your card lands."
+        "text": "That sentence hides three errors: that every out is clean, that both cards are free, and that hitting means winning. The shortcut estimates the chance of a card arriving. Equity, how often your hand wins if all the cards are dealt, also depends on what your opponent holds."
       },
       {
         "kind": "heading",
-        "text": "Holding it next to the real thing"
+        "text": "Checking it against equity"
       },
       {
         "kind": "liveCalculation",
@@ -1007,11 +1051,11 @@
           "board": "Kh4h2c",
           "opponents": ["KsQd"]
         },
-        "caption": "A flush draw against top pair, on a board where pairing just one of your own cards would not be enough. Ask the app for the exact equity and hold it next to what the rule of 4 would have told you from a flush draw's out count. Then work out why the two differ in the direction they do — part of the answer is that the hand has small chances the out count never mentioned, such as two running cards making it two pair or trips."
+        "caption": "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and hold it next to the rule of 4 for a flush draw. The exact figure is a little higher, partly from chances the out count never lists, such as the turn and river pairing both your cards."
       },
       {
         "kind": "prose",
-        "text": "That comparison is the honest way to learn an approximation: use it, then check it, and build an instinct for the size and direction of its error. Do that a dozen times and the shortcut becomes genuinely reliable — not because it got more accurate, but because you now know when not to trust it."
+        "text": "That is the honest way to learn a shortcut: use it, check it, and learn the size and direction of its error. Do that a dozen times and you will know when not to trust it."
       },
       {
         "kind": "heading",
@@ -1019,22 +1063,25 @@
       },
       {
         "kind": "prose",
-        "text": "A rough number is enough when the decision is not close, and most decisions are not close. The shortcut's real job is to tell you quickly which of three regions you are in: the price is comfortable, the price is clearly wrong, or the answer depends on details. Only the third region needs care, and knowing which one you are in is most of the skill. The next topic supplies the other half of the comparison, by turning the price of a call into the equity you would need for it to break even."
+        "text": "A rough number is enough when the decision is not close, and most are not. The shortcut tells you quickly whether the price is clearly fine, clearly wrong, or close enough to need care."
+      },
+      {
+        "kind": "prose",
+        "text": "The next topic supplies the other half of the comparison: how often you must win for a call to break even."
       },
       {
         "kind": "callout",
         "tone": "insight",
-        "title": "An approximation is a decision, not a failure",
-        "text": "Every number in this lab is a model of something. The honest way to use one is to know which way it is wrong: the rule of 4 runs high with many outs and when more betting is coming, and the rule of 2 runs slightly low. Knowing that is worth more than a decimal place you could never compute at the table anyway."
+        "title": "Know which way it is wrong",
+        "text": "Every number in this lab is a model, so know which way it is wrong. The rule of 4 runs high with many outs or when more betting is coming. The rule of 2 runs slightly low."
       }
     ],
     "keyTakeaways": [
-      "Multiply your outs by two for one card to come and by four for two, as a fast estimate of the chance of hitting.",
-      "It works because each unseen card is roughly one in fifty, and two cards to come are roughly twice the chance of one.",
-      "With one card to come the estimate is slightly low; with many outs and two cards it runs high, because it double-counts hitting on both cards.",
-      "The four-times figure assumes you see both cards for free, so compare a flop bet against the one-card figure when more betting is coming.",
-      "Hitting is not winning: the shortcut says nothing about dirty outs or about your opponent's chance to draw out on you.",
-      "Use the shortcut to tell whether a decision is close, and compute properly only when it is."
+      "Multiply your outs by two with one card to come and by four with two, for a fast chance of hitting.",
+      "It works because each unseen card is roughly one in fifty.",
+      "With one card the estimate is slightly low; with many outs and two cards it runs high.",
+      "The four-times figure assumes you see both cards for free, so with more betting to come use the one-card figure.",
+      "Hitting is not winning: the shortcut ignores dirty outs and your opponent's chance to catch up."
     ],
     "quizId": "quiz-rule-of-2-and-4",
     "glossaryTerms": [
