@@ -166,8 +166,9 @@ The container scan has to pass. There is no switch that skips it.
 ## 4. Write the private settings
 
 Connect to the VPS with the `ssh` line from step 1. On the VPS, the script pulls the
-[pinned cloudflared release][cloudflared-release] before it asks for anything, then prompts. The token is not echoed. The origin is `https://host` with
-no path and no trailing slash. Operator, contact and hosting region are one line each.
+[pinned cloudflared release][cloudflared-release] before it asks for anything, then prompts.
+The token is not echoed. The origin is `https://host` with no path and no trailing slash.
+Operator, contact and hosting region are one line each.
 
 ```bash
 bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" setup
