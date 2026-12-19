@@ -1388,3 +1388,31 @@ test('demo-release.sh refuses a failing provenance gate and extra arguments', ()
     rmSync(bin, { recursive: true, force: true });
   }
 });
+
+test('a second install keeps the proxy config file the proxy has mounted', () => {
+  const made = makeHome();
+  const extra = { PRL_DEMO_HOME: made.home, PATH_BIN: made.bin, DOCKER_RECORD: made.record };
+  try {
+    writePrivateEnv(made.home);
+    const dir = seedRelease(made.home, 'rel-a');
+    const conf = path.join(dir, 'demo-nginx.conf');
+    assert.equal(runDemo(['install', 'rel-a'], extra).status, 0);
+    assert.match(readFileSync(made.record, 'utf8'), /--force-recreate proxy/);
+    const inode = statSync(conf).ino;
+    resetCounters(made.record);
+    const again = runDemo(['install', 'rel-a'], extra);
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(statSync(conf).ino, inode);
+    assert.doesNotMatch(readFileSync(made.record, 'utf8'), /--force-recreate/);
+    const env = readFileSync(path.join(made.home, 'demo.env'), 'utf8');
+    writeFileSync(path.join(made.home, 'demo.env'), env.replace('172.30.245.2', '172.30.245.4'), {
+      mode: 0o600,
+    });
+    resetCounters(made.record);
+    const changed = runDemo(['install', 'rel-a'], extra);
+    assert.equal(changed.status, 0, changed.stderr);
+    assert.match(readFileSync(made.record, 'utf8'), /--force-recreate proxy/);
+  } finally {
+    cleanup(made);
+  }
+});

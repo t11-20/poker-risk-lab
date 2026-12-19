@@ -35,6 +35,7 @@ migrate_dir=''
 allow_schema=0
 log_service=''
 backup_path=''
+nginx_changed=0
 replace_env=0
 demo_home=''
 project=''
@@ -306,7 +307,13 @@ render_nginx() {
     -i "$api" /tools/make-demo-nginx.mjs /demo.env \
     < "$dir/deploy/staging/nginx.conf" > "$dir/demo-nginx.conf.new"
   [ -s "$dir/demo-nginx.conf.new" ]
-  mv "$dir/demo-nginx.conf.new" "$dir/demo-nginx.conf"
+  # The proxy bind-mounts this one file. Renaming over it leaves a running proxy without it.
+  if [ -f "$dir/demo-nginx.conf" ] && cmp -s "$dir/demo-nginx.conf.new" "$dir/demo-nginx.conf"; then
+    rm -f "$dir/demo-nginx.conf.new"
+  else
+    mv "$dir/demo-nginx.conf.new" "$dir/demo-nginx.conf"
+    nginx_changed=1
+  fi
   chmod 644 "$dir/demo-nginx.conf"
   if [ ! -f "$dir/demo.yaml" ]; then
     cp "$dir/deploy/demo/demo.yaml" "$dir/demo.yaml"
@@ -403,6 +410,10 @@ assert_private_ready() {
   STEP=${STEP:-private-start}
   NEXT=${NEXT:-'read the lines above, then run the same command again'}
   compose_in "$dir" up -d --wait api web proxy </dev/null
+  if [ "$nginx_changed" -eq 1 ]; then
+    compose_in "$dir" up -d --wait --force-recreate proxy </dev/null
+    nginx_changed=0
+  fi
   compose_in "$dir" exec -T proxy nginx -t </dev/null
   ready=$(compose_in "$dir" exec -T proxy curl -fsS http://127.0.0.1:8080/api/v1/ready </dev/null)
   case "$ready" in
