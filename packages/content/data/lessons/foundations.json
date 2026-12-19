@@ -322,7 +322,7 @@
       },
       {
         "kind": "prose",
-        "text": "Say one of three players is all-in and the other two still have units. All three compete for the main pot, but only those two compete for the side pot."
+        "text": "Say one of three players is all-in. All three compete for the main pot, but only the other two compete for the side pot."
       },
       {
         "kind": "prose",
@@ -483,7 +483,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Blinds make the game happen. With no forced bet, folding every hand would cost nothing, and nobody would need to play."
+        "text": "Blinds make the game happen. With no forced bet, folding every hand would cost nothing."
       },
       {
         "kind": "heading",
@@ -641,7 +641,7 @@
       },
       {
         "kind": "prose",
-        "text": "Within a category the higher ranks win, and spare cards called kickers settle ties. Exactly equal hands split the pot, which happens more often than you might expect, because players share five cards."
+        "text": "Within a category the higher ranks win, and spare cards called kickers settle ties. Exactly equal hands split the pot, which is not rare, because players share five cards."
       },
       {
         "kind": "heading",
@@ -649,7 +649,7 @@
       },
       {
         "kind": "prose",
-        "text": "Read every board in this order, not starting from your own cards."
+        "text": "Read every board in this order, leaving your own cards for last."
       },
       {
         "kind": "list",
@@ -764,7 +764,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "An out is an unseen card that would give you the winning hand. Many players count every card that improves them instead, and that gap is where units are lost."
+        "text": "An out is an unseen card that would give you the winning hand. Many count every card that improves them instead, and that gap costs units."
       },
       {
         "kind": "heading",

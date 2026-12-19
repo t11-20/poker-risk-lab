@@ -139,7 +139,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'An out is an unseen card that would give you the winning hand. Many players count every card that improves them instead, and that gap is where units are lost.',
+        text: 'An out is an unseen card that would give you the winning hand. Many count every card that improves them instead, and that gap costs units.',
       },
       {
         kind: 'heading',

@@ -261,7 +261,7 @@
           "Your seat has no effect on the cards you get. Position changes what you know when you decide.",
           "Correct: you decide with more information than anyone else in the hand.",
           "The big blind does pay less before the flop, but that comes from its posted blind, not from position.",
-          "Acting last gives you no right to see cards. Who shows first at a showdown follows the betting."
+          "Acting last gives no right to see cards; who shows first follows the betting."
         ]
       },
       {
@@ -311,7 +311,7 @@
         "explanation": "The order of acting decides what you know when you act. Out of position, you choose first and they respond. Your equity is unchanged; what changes is how easily you collect it.",
         "optionNotes": [
           "Equity comes from the cards. Position changes how much of it you keep.",
-          "Bluffing, betting a weak hand so that others fold, is harder when you act first, but still possible.",
+          "Bluffing, betting a weak hand so others fold, is harder when you act first, not impossible.",
           "Future deals have nothing to do with this hand.",
           "Correct: you act without seeing their action, and they act knowing yours."
         ]
