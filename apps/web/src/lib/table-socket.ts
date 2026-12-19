@@ -67,19 +67,16 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
       return {
         code,
         title: 'This page is out of date',
-        detail:
-          `The server does not speak protocol version ${WS_PROTOCOL_VERSION}, which is the version ` +
-          'this page was built against. Reloading will fetch a build that matches it.',
+        detail: 'This page is out of date. Reload it to get the current version.',
         retryable: false,
         action: 'reload',
       };
     case WS_CLOSE.unauthenticated:
       return {
         code,
-        title: 'You are not signed in',
+        title: 'Your session has ended',
         detail:
-          'The table needs a session, and the browser sent none — it has expired, or it was never ' +
-          'created. Start a guest session and the table will open. No email and no password are involved.',
+          'Your session has ended. Start a guest session to open the table. No email or password needed.',
         retryable: false,
         action: 'signIn',
       };
@@ -88,8 +85,8 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
         code,
         title: 'Not your table',
         detail:
-          'The server refused this room: either it does not exist or this session is not a member of ' +
-          'it. Rooms here are invite-only, so there is no list to browse — start your own table instead.',
+          'You cannot open this table. It may not exist, or you may not be a member. Start your own ' +
+          'table instead.',
         retryable: false,
       };
     case WS_CLOSE.badOrigin:
@@ -97,9 +94,8 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
         code,
         title: 'This origin is not allowed to open a table',
         detail:
-          'The server rejected the page’s origin. A WebSocket handshake is not covered by CORS, so the ' +
-          'Origin header is the only check there is, and it failed. This is a deployment configuration ' +
-          'problem (PUBLIC_WEB_ORIGIN on the API), not something retrying will fix.',
+          'This address is not set up to open tables. Trying again will not help. Please tell whoever ' +
+          'runs the site.',
         retryable: false,
       };
     case WS_CLOSE.rateLimited:
@@ -107,9 +103,8 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
         code,
         title: 'Too many messages',
         detail:
-          'The server closed the socket for exceeding its rate limit, or because this session already ' +
-          `holds ${WS_LIMITS.maxSocketsPerSession} sockets. Close the table in your other tabs; this one ` +
-          'will wait before trying again.',
+          'Too many messages, or the table is already open in ' +
+          `${WS_LIMITS.maxSocketsPerSession} tabs. Close the other tabs; this one will try again shortly.`,
         retryable: true,
       };
     case WS_CLOSE.handshakeTimeout:
@@ -117,17 +112,15 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
         code,
         title: 'The handshake did not finish in time',
         detail:
-          'The server closes a socket that has not introduced itself within ' +
-          `${WS_LIMITS.handshakeTimeoutMs / 1000} seconds. That usually means a very slow link.`,
+          'The table did not answer within ' +
+          `${WS_LIMITS.handshakeTimeoutMs / 1000} seconds, usually because of a slow connection.`,
         retryable: true,
       };
     case WS_CLOSE.serverShuttingDown:
       return {
         code,
-        title: 'The server is restarting',
-        detail:
-          'The table server is shutting down — a deploy, or a restart. Any hand in progress is held ' +
-          'server-side; this page will reconnect on its own with a widening delay.',
+        title: 'The table is restarting',
+        detail: 'The table is restarting. Your hand is kept, and this page will reconnect by itself.',
         retryable: true,
       };
     case 1001:
@@ -142,8 +135,8 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
         code,
         title: 'The connection dropped',
         detail:
-          'The socket closed without a close frame, which is what a lost network, a suspended laptop or ' +
-          'a proxy timeout looks like. The table state is on the server, so reconnecting restores it whole.',
+          'The connection was lost, as happens when a network drops, a laptop sleeps or a proxy times ' +
+          'out. Reconnecting brings the table back as it was.',
         retryable: true,
       };
     case 1011:
@@ -158,8 +151,8 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
         code,
         title: 'Disconnected',
         detail:
-          `The socket closed with code ${code}${wasClean ? '' : ' and without a close handshake'}. ` +
-          'That is not a code this client knows; reconnecting is safe because the server holds the table.',
+          `The connection closed unexpectedly (code ${code})` +
+          `${wasClean ? '' : ', before it could finish closing'}. Reconnecting is safe: the table is kept.`,
         retryable: true,
       };
   }
@@ -821,6 +814,16 @@ export function openTableSocket(options: TableSocketOptions): TableSocketHandle 
     if (disposed) return;
     const meaning = describeClose(code, wasClean);
     options.onClose(meaning);
+    if (code === WS_CLOSE.badOrigin) {
+      // The reader is told retrying will not help. The operator needs the setting that failed.
+      problem(
+        'rejected origin; set PUBLIC_WEB_ORIGIN on the API to this page’s origin. A WebSocket ' +
+          'handshake is not covered by CORS, so Origin is the only check.',
+      );
+    }
+    if (code === WS_CLOSE.protocolMismatch) {
+      problem(`protocol mismatch: this page speaks version ${WS_PROTOCOL_VERSION}`);
+    }
     problem(`socket closed ${code} ${reason}`);
     scheduleReconnect(meaning);
   }

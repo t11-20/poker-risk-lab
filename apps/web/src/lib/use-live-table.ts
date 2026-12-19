@@ -299,12 +299,8 @@ export function dataRefusalSentence(seats: readonly number[]): string {
 
 /** Refused by this page, not the server. Nothing retries it, so the sentence says what to do. */
 const COACH_NOT_SENT: Readonly<Record<'rate-limited' | 'undeliverable', string>> = {
-  'rate-limited':
-    'This page refused to exceed the rate limit the protocol sets for one socket, so the request ' +
-    'never left your browser. Nothing is holding it — ask again in a moment.',
-  undeliverable:
-    'This page could not put the request on the wire, so it never reached the table. Nothing is ' +
-    'holding it — ask again, and if it happens twice the connection itself is the thing to reload.',
+  'rate-limited': 'Not sent: you asked too quickly. Ask again in a moment.',
+  undeliverable: 'Not sent: the connection failed. Ask again, and reload the page if it happens twice.',
 };
 
 export const DEAL_ANNOUNCEMENT = 'A new hand was dealt.';
@@ -439,8 +435,8 @@ function onEventFrame(state: TableState, frame: Extract<WsServerMessage, { type:
  * verb, and parsing prose breaks when it is reworded.
  */
 export const AUTO_ACTED_NOTICE =
-  'Your clock ran out, so the server acted for you. A seat whose time runs out checks when checking ' +
-  'is free and folds otherwise — it never puts more units in.';
+  'Your time ran out, so the table acted for you. It checks when checking is free and folds otherwise. ' +
+  'It never puts more units in.';
 
 function onStateFrame(state: TableState, frame: Extract<WsServerMessage, { type: 'state' }>): TableState {
   // An out-of-order frame would draw the past over the present.
@@ -505,9 +501,9 @@ function onAckFrame(state: TableState, frame: Extract<WsServerMessage, { type: '
   // No sequence number in the sentence; it means nothing to a person.
   const detail =
     frame.deduplicated === true
-      ? 'This decision had already been applied, so the server counted the retry as the same one. ' +
+      ? 'This decision had already been applied, so the retry counted as the same one. ' +
         'Nothing was staked twice.'
-      : 'The table has it. The controls come back when the next decision is yours.';
+      : 'Done. The buttons return on your next turn.';
   return {
     ...state,
     pending: null,
@@ -625,34 +621,26 @@ const SUBMISSION_FOR: Readonly<Record<SendOutcome, (action: TableAction) => Tabl
   sent: (action) => ({
     action,
     status: 'pending',
-    message:
-      'Sent. The server is the only authority on a hand, so the controls stay disabled until it ' +
-      'answers.',
+    message: 'Sent. Waiting for the table.',
   }),
   disconnected: (action) => ({
     action,
     status: 'held',
     message:
-      'Not sent yet: this page has no connection to the table. Your decision is held here, ' +
-      'unchanged, and goes out as soon as the connection is back — with the same decision id, so ' +
-      'the server applies it once and only once. Nothing has been staked twice and nothing has ' +
-      'been lost. The controls stay disabled until the server answers.',
+      'Not sent yet: there is no connection. Your decision is saved and goes out when you reconnect. ' +
+      'It counts once only.',
   }),
   'rate-limited': (action) => ({
     action,
     status: 'not-sent',
-    message:
-      'Not sent, and not by the server: this page refused to exceed the rate limit the protocol ' +
-      'sets for one socket, so the decision never left your browser and nothing was staked. ' +
-      'Nothing is holding it either — decide again in a moment.',
+    message: 'Not sent: you acted too quickly. Nothing was staked. Choose again in a moment.',
   }),
   undeliverable: (action) => ({
     action,
     status: 'not-sent',
     message:
-      'This page could not put the decision on the wire, so it never reached the table and nothing ' +
-      'was staked. Nothing is holding it — decide again, and if it happens twice the connection ' +
-      'itself is the thing to reload.',
+      'Not sent: the connection failed. Nothing was staked. Choose again, and reload the page if it ' +
+      'happens twice.',
   }),
 };
 

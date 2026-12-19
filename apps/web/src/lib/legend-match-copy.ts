@@ -40,7 +40,7 @@ export function legendMatchCopy(input: LegendMatchCopyInput): LegendMatchCopy {
     eyebrow: `Play — AI Legends · ${settingLabel} setting`,
     heading: named === null ? 'Heads-up against a modelled style' : `Heads-up against ${named}`,
     lede:
-      `Just you and one modelled style, at the ${settingLabel} setting, dealt and settled by the server.` +
+      `Just you and one modelled style, at the ${settingLabel} setting.` +
       `${coach}${seat === named ? '' : ` Its seat is labelled ${seat}, a shorter form of the same name.`}`,
     framing:
       'An educational strategy simulation of a style, defined by sixteen trait values — not a real person, ' +

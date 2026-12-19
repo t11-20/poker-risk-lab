@@ -95,10 +95,7 @@ describe('the band’s reset callout, rendered', () => {
       }),
     );
     assert.doesNotMatch(html, /prl-callout/u);
-    assert.match(
-      html,
-      /Done\. You are back to 1,000 units\. Nothing else changed: the hands you have played/u,
-    );
+    assert.match(html, /Done\. You are back to 1,000 units\. Your hand history and counts are unchanged\./u);
     assert.match(html, />Back to your table<\/a>/u);
   });
 });

@@ -44,7 +44,7 @@ export const NAV_DESTINATIONS: readonly NavDestination[] = [
     href: '/review',
     area: 'review',
     label: 'Review',
-    summary: 'Hand history, with every decision priced afterwards.',
+    summary: 'Your past hands, with each decision checked.',
   },
 ];
 
@@ -54,7 +54,7 @@ export const DOCUMENT_DESTINATIONS: readonly NavDestination[] = [
   {
     href: LEGAL_PATHS.privacy,
     label: 'What is stored about you',
-    summary: 'Every table in the database, and what is in it.',
+    summary: 'Everything this site stores about you.',
   },
   {
     href: LEGAL_PATHS.responsibleUse,

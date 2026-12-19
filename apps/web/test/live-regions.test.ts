@@ -795,7 +795,7 @@ describe('the Coach panel says the reason that applies, not the one that reads b
     // A refusal must not mention a difficulty this page never saw.
     assert.doesNotMatch(
       withoutComments(panel).replace(/const EXPERT_COACH_REASON =[\s\S]*?';/u, ''),
-      /Expert keeps the analysis off the table/u,
+      /The Coach is off at Expert/u,
       'the Expert wording appears somewhere other than the one constant it belongs to',
     );
 
