@@ -53,10 +53,8 @@ function parseNetwork(text) {
   const slash = text.indexOf('/');
   const addr = slash === -1 ? '' : text.slice(0, slash);
   const prefixText = slash === -1 ? '' : text.slice(slash + 1);
-  const prefixOk = /^(0|[1-9]\d*)$/.test(prefixText);
-  if (slash === -1 || prefixText.includes('/') || !prefixOk) {
-    throw new Error(`'${text}' is not an IPv4 network`);
-  }
+  // A missing slash leaves the prefix empty, and a second slash is not all digits.
+  if (!/^(0|[1-9]\d*)$/.test(prefixText)) throw new Error(`'${text}' is not an IPv4 network`);
   const prefix = Number(prefixText);
   let ip;
   try {

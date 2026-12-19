@@ -1,0 +1,337 @@
+#!/usr/bin/env bash
+# Runs on the Mac, including bash 3.2. The release id is printed for the VPS command;
+# nothing the next command needs is left in this shell.
+
+set -Eeuo pipefail
+
+STEP=release
+NEXT='fix the named gate and run demo-release.sh again; nothing was transferred'
+vps_alias=
+remote_spec=
+id=
+inc_q=
+incoming_made=0
+record_path=deploy/staging/release-signatures.json
+
+on_err() {
+  local code=$?
+  trap - ERR
+  set +e
+  if [ "$code" -eq 0 ]; then
+    code=1
+  fi
+  cleanup_incoming
+  printf 'stop: %s failed\n' "$STEP" >&2
+  printf 'next: %s\n' "$NEXT" >&2
+  exit "$code"
+}
+
+trap on_err ERR
+
+stop() {
+  printf 'stop: %s\n' "$1" >&2
+  printf 'next: %s\n' "$2" >&2
+  exit 1
+}
+
+cleanup_incoming() {
+  if [ "$incoming_made" -eq 1 ] && [ -n "$vps_alias" ] && [ -n "$inc_q" ]; then
+    ssh "$vps_alias" "rm -rf $inc_q" || true
+    incoming_made=0
+  fi
+}
+
+incoming_word() {
+  if [ -n "${PRL_DEMO_HOME:-}" ]; then
+    printf '%q' "$PRL_DEMO_HOME/releases/.incoming-$id"
+  else
+    # $HOME stays literal here. The VPS shell is what expands it.
+    printf '$HOME/prl-demo/releases/.incoming-%s' "$id"
+  fi
+}
+
+remote_bash() {
+  # Quoted heredoc: this Mac must not expand the VPS script.
+  ssh "$vps_alias" bash -s -- "$remote_spec" "$@" <<'EOF'
+set -Eeuo pipefail
+umask 077
+case "$1" in
+  '$HOME/prl-demo') demo=$HOME/prl-demo ;;
+  /*) demo=$1 ;;
+  *)
+    printf 'remote demo path is not an absolute path\n' >&2
+    exit 1
+    ;;
+esac
+shift
+cmd=$1
+shift
+check_forward() {
+  found=0
+  bad=0
+  text=
+  if command -v ss >/dev/null 2>&1; then
+    text=$(ss -lntH 'sport = :15001' 2>/dev/null || true)
+  else
+    text=$(lsof -nP -iTCP:15001 -sTCP:LISTEN -F n 2>/dev/null || true)
+  fi
+  old=$IFS
+  IFS=$' \t\n'
+  for tok in $text; do
+    case "$tok" in
+      127.0.0.1:15001 | '[::1]:15001' | n127.0.0.1:15001 | 'n[::1]:15001')
+        found=1
+        ;;
+      0.0.0.0:15001 | '[::]:15001' | '*:15001' | n0.0.0.0:15001 | 'n[::]:15001' | 'n*:15001')
+        bad=1
+        found=1
+        ;;
+    esac
+  done
+  IFS=$old
+  if [ "$bad" -eq 1 ]; then
+    printf 'the registry forward listens beyond 127.0.0.1\n' >&2
+    exit 1
+  fi
+  if [ "$found" -eq 0 ]; then
+    printf 'the registry forward is not listening on 127.0.0.1:15001\n' >&2
+    exit 1
+  fi
+}
+accept_id() {
+  case "$1" in
+    '' | -* | *[!A-Za-z0-9._-]*)
+      printf 'refusing release id\n' >&2
+      exit 1
+      ;;
+  esac
+}
+case "$cmd" in
+  prepare)
+    accept_id "$1"
+    check_forward
+    if [ -e "$demo/releases/$1" ]; then
+      printf 'release directory %s already exists\n' "$1" >&2
+      exit 1
+    fi
+    rm -rf "$demo/releases/.incoming-$1"
+    mkdir -p "$demo/releases/.incoming-$1" "$demo/backups"
+    ;;
+  finalize)
+    accept_id "$1"
+    api=$2
+    web=$3
+    inc=$demo/releases/.incoming-$1
+    chmod 644 "$inc/apps/api/scripts/migrate.mjs" "$inc/apps/api/src/migration-files.ts"
+    docker pull "$api" >&2
+    docker pull "$web" >&2
+    arch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$api") || exit 1
+    arch=${arch%$'\r'}
+    if [ "$arch" != 'linux/arm64' ]; then
+      printf 'api image is %s, not linux/arm64\n' "$arch" >&2
+      exit 1
+    fi
+    arch=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$web") || exit 1
+    arch=${arch%$'\r'}
+    if [ "$arch" != 'linux/arm64' ]; then
+      printf 'web image is %s, not linux/arm64\n' "$arch" >&2
+      exit 1
+    fi
+    printf 'PRL_API_IMAGE=%s\nPRL_WEB_IMAGE=%s\n' "$api" "$web" > "$inc/images.env"
+    cp "$inc/scripts/demo/prl-demo.sh" "$demo/prl-demo.sh"
+    chmod 755 "$demo/prl-demo.sh"
+    mv "$inc" "$demo/releases/$1"
+    if [ -e "$demo/current" ]; then
+      printf 'update\n'
+    else
+      printf 'install\n'
+    fi
+    ;;
+  *)
+    printf 'unknown remote command\n' >&2
+    exit 1
+    ;;
+esac
+EOF
+}
+
+if [ "$#" -ne 1 ]; then
+  stop 'usage: demo-release.sh <ssh-alias>' 'pass the SSH alias and nothing else'
+fi
+case "$1" in
+  '' | -* | *[[:space:]]* | *[!A-Za-z0-9._@:-]*)
+    stop "refusing ssh alias $(printf '%q' "$1")" 'pass the alias from your SSH config, with no spaces'
+    ;;
+esac
+vps_alias=$1
+
+if [ -n "${PRL_DEMO_HOME:-}" ]; then
+  case "$PRL_DEMO_HOME" in
+    /*) remote_spec=$PRL_DEMO_HOME ;;
+    *)
+      stop 'PRL_DEMO_HOME must be an absolute path' 'unset it or set an absolute directory'
+      ;;
+  esac
+else
+  remote_spec='$HOME/prl-demo'
+fi
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+failed=
+if ! pnpm run security:image-provenance; then
+  failed=security:image-provenance
+fi
+if ! pnpm run security:containers; then
+  failed="${failed:+$failed }security:containers"
+fi
+if ! curl -fsS -o /dev/null http://127.0.0.1:5001/v2/; then
+  failed="${failed:+$failed }local-registry"
+fi
+
+sha=
+registry=
+api_repo=
+api_digest=
+web_repo=
+web_digest=
+record_text=
+if record_text=$(node - "$record_path" <<'NODE'
+const fs = require("fs");
+const record = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+function out(key, value) {
+  if (typeof value !== "string" || /[\n\r]/.test(value)) process.exit(2);
+  process.stdout.write(key + "=" + value + "\n");
+}
+if (!record || !record.commit || !record.images || !record.images.api || !record.images.web) {
+  process.exit(2);
+}
+out("sha", record.commit.sha);
+out("registry", record.registry);
+out("apiRepo", record.images.api.repository);
+out("apiDigest", record.images.api.registryDigest);
+out("webRepo", record.images.web.repository);
+out("webDigest", record.images.web.registryDigest);
+NODE
+); then
+  record_ok=1
+else
+  record_ok=0
+  failed="${failed:+$failed }release-record"
+  record_text=
+fi
+if [ "$record_ok" -eq 1 ]; then
+  while IFS= read -r line; do
+    case "$line" in
+      sha=*) sha=${line#sha=} ;;
+      registry=*) registry=${line#registry=} ;;
+      apiRepo=*) api_repo=${line#apiRepo=} ;;
+      apiDigest=*) api_digest=${line#apiDigest=} ;;
+      webRepo=*) web_repo=${line#webRepo=} ;;
+      webDigest=*) web_digest=${line#webDigest=} ;;
+      '') ;;
+      *) failed="${failed:+$failed }release-record" ;;
+    esac
+  done <<EOF
+$record_text
+EOF
+  api_hex=${api_digest#sha256:}
+  web_hex=${web_digest#sha256:}
+  if [ "${#sha}" -ne 40 ] || [ -n "${sha##[0-9a-f]*}" ]; then
+    failed="${failed:+$failed }release-record"
+  fi
+  case "$sha" in
+    *[!0-9a-f]*) failed="${failed:+$failed }release-record" ;;
+  esac
+  if [ "$registry" != '127.0.0.1:5001' ]; then
+    failed="${failed:+$failed }release-record"
+  fi
+  if [ "$api_repo" != 'prl-api' ] || [ "$web_repo" != 'prl-web' ]; then
+    failed="${failed:+$failed }release-record"
+  fi
+  if [ "${#api_hex}" -ne 64 ] || [ "${#web_hex}" -ne 64 ]; then
+    failed="${failed:+$failed }release-record"
+  fi
+  case "$api_hex$web_hex" in
+    *[!0-9a-f]*) failed="${failed:+$failed }release-record" ;;
+  esac
+fi
+
+if [ "${#sha}" -eq 40 ]; then
+  id=$(date -u +%Y%m%dT%H%M%SZ)-${sha:0:12}
+else
+  id=unknown
+fi
+
+if [ "${#sha}" -eq 40 ] && git cat-file -e "$sha^{commit}" 2>/dev/null; then
+  if git grep -q 'Read this first' "$sha" -- apps/web/src; then
+    printf 'this release shows the Read this first notice\n'
+  else
+    printf 'this release does not show the Read this first notice\n'
+  fi
+  if git grep -q 'It is written for adults.' "$sha" -- apps/web/src; then
+    printf 'this release shows the adult sentence\n'
+  else
+    printf 'this release does not show the adult sentence\n'
+  fi
+else
+  failed="${failed:+$failed }release-commit"
+fi
+
+# git archive reads the commit. A local edit of these paths would not be what the VPS runs.
+if [ -n "$(git status --porcelain -- deploy/demo scripts/demo)" ]; then
+  failed="${failed:+$failed }deploy-tools-dirty"
+fi
+
+if [ -n "$failed" ]; then
+  stop "a release gate failed ($failed); do not transfer release $id" \
+    'fix the named gate and run demo-release.sh again; nothing was transferred'
+fi
+
+api_ref="127.0.0.1:15001/${api_repo}@${api_digest}"
+web_ref="127.0.0.1:15001/${web_repo}@${web_digest}"
+printf 'release: %s\n' "$id"
+
+STEP=transfer
+NEXT="read the lines above and run demo-release.sh again; release $id was not installed"
+inc_q=$(incoming_word)
+incoming_made=1
+remote_bash prepare "$id"
+git archive "$sha" \
+  docker-compose.staging.yml \
+  deploy/staging/nginx.conf \
+  apps/api/scripts/migrate.mjs \
+  apps/api/src/migration-files.ts \
+  db/roles \
+  db/migrations | ssh "$vps_alias" "tar -xf - -C $inc_q"
+tools=$(git rev-parse HEAD)
+git archive "$tools" \
+  deploy/demo/demo.yaml \
+  scripts/demo/make-demo-nginx.mjs \
+  scripts/demo/scram-roles.mjs \
+  scripts/demo/prl-demo.sh | ssh "$vps_alias" "tar -xf - -C $inc_q"
+if [ -n "${PRL_DEMO_HOME:-}" ]; then
+  scp "$record_path" "$vps_alias:$PRL_DEMO_HOME/releases/.incoming-$id/release-signatures.json"
+else
+  scp "$record_path" "$vps_alias:prl-demo/releases/.incoming-$id/release-signatures.json"
+fi
+
+set +e
+verb=$(remote_bash finalize "$id" "$api_ref" "$web_ref")
+status=$?
+set -e
+if [ "$status" -ne 0 ]; then
+  cleanup_incoming
+  stop 'transfer failed' "$NEXT"
+fi
+incoming_made=0
+case "$verb" in
+  install | update) ;;
+  *)
+    stop "the VPS did not say whether to install or update ($(printf '%q' "$verb"))" \
+      'read the lines above and run demo-release.sh again'
+    ;;
+esac
+printf 'next: bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" %s %s\n' "$verb" "$id"
+printf 'done: transferred %s\n' "$id"

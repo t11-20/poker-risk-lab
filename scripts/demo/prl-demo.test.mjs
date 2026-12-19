@@ -1,0 +1,850 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, '../..');
+const prlDemo = path.join(here, 'prl-demo.sh');
+const demoRelease = path.join(here, 'demo-release.sh');
+const tokenMarker = 'not-a-real-token-value';
+const pinDigest = '1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4';
+
+// CI's Ubuntu image provides bash 4.4 or newer at /bin/bash. This Mac does not.
+const bashCandidates = [
+  '/usr/local/opt/bash/bin/bash',
+  '/opt/homebrew/bin/bash',
+  '/usr/local/bin/bash',
+  'bash',
+];
+
+function bashVersion(bin) {
+  const script = `printf "%s %s\\n" "\${BASH_VERSINFO[0]}" "\${BASH_VERSINFO[1]}"`;
+  const result = spawnSync(bin, ['-c', script], { encoding: 'utf8' });
+  if (result.status !== 0) return null;
+  const [major, minor] = result.stdout
+    .trim()
+    .split(' ')
+    .map((part) => Number(part));
+  if (!Number.isInteger(major) || !Number.isInteger(minor)) return null;
+  return { bin, major, minor };
+}
+
+function bashAtLeast44(info) {
+  return info !== null && (info.major > 4 || (info.major === 4 && info.minor >= 4));
+}
+
+const vpsBashInfo = bashCandidates
+  .map((candidate) => bashVersion(candidate))
+  .find((info) => bashAtLeast44(info));
+if (vpsBashInfo === undefined) {
+  throw new Error(
+    `prl-demo.sh needs bash 4.4 or newer. Looked at ${bashCandidates.join(', ')}. ` +
+      'CI Ubuntu uses /bin/bash, which is 4.4 or newer. No quiet skip.',
+  );
+}
+const vpsBash = vpsBashInfo.bin;
+
+const dockerStub = `#!/bin/bash
+set -u
+rec=\${DOCKER_RECORD:?}
+{
+  printf '%q' "$0"
+  for arg in "$@"; do
+    printf ' %q' "$arg"
+  done
+  printf '\\n'
+} >> "$rec"
+joined=" $* "
+do_fail=0
+if [ -n "\${DOCKER_FAIL_SUBSTR:-}" ]; then
+  case "$joined" in
+    *"$DOCKER_FAIL_SUBSTR"*) do_fail=1 ;;
+  esac
+fi
+if [ "$do_fail" -eq 1 ] && [ "\${DOCKER_FAIL_ONCE:-}" = 1 ]; then
+  mark="$rec.once"
+  if [ -e "$mark" ]; then
+    do_fail=0
+  else
+    : > "$mark"
+  fi
+fi
+if [ -n "\${DOCKER_SLEEP:-}" ] && [ -n "\${DOCKER_SLEEP_ON:-}" ]; then
+  case "$joined" in
+    *"$DOCKER_SLEEP_ON"*) sleep "$DOCKER_SLEEP" ;;
+  esac
+fi
+if [ "$do_fail" -eq 1 ]; then
+  cat >/dev/null || true
+  exit 1
+fi
+
+host_of() {
+  target=$1
+  result=$1
+  while IFS= read -r spec; do
+    [ -n "$spec" ] || continue
+    host=\${spec%%:*}
+    rest=\${spec#*:}
+    cpath=\${rest%%:*}
+    if [ "$target" = "$cpath" ]; then
+      result=$host
+      break
+    fi
+    case "$target" in
+      "$cpath"/*)
+        result="$host/\${target#"$cpath"/}"
+        break
+        ;;
+    esac
+  done <<EOF
+$mounts
+EOF
+  printf '%s\\n' "$result"
+}
+
+handle_inspect() {
+  fmt=
+  cid=
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --format)
+        fmt=$2
+        shift 2
+        ;;
+      *)
+        cid=$1
+        shift
+        ;;
+    esac
+  done
+  home=\${PRL_DEMO_HOME:?}
+  case "$fmt" in
+    *Config.Image*)
+      key=PRL_API_IMAGE
+      case "$cid" in
+        *web*) key=PRL_WEB_IMAGE ;;
+      esac
+      sed -n "s/^\${key}=//p" "$home/current/images.env"
+      ;;
+    *IPAddress*)
+      sed -n 's/^PRL_DEMO_CONNECTOR_IP=//p' "$home/demo.env"
+      ;;
+    *)
+      printf 'stub\\n'
+      ;;
+  esac
+}
+
+ledger_of() {
+  dir=$1
+  names=$(
+    for file in "$dir"/db/migrations/*.sql; do
+      [ -f "$file" ] || continue
+      base=$(basename "$file")
+      if printf '%s\\n' "$base" | grep -Eq '^[0-9]{4}_[a-z0-9]+(_[a-z0-9]+)*\\.sql$'; then
+        printf '%s\\n' "$base"
+      fi
+    done | sort
+  )
+  count=$(printf '%s\\n' "$names" | grep -c . || true)
+  last=$(printf '%s\\n' "$names" | tail -n 1)
+  printf '%s|%s\\n' "$count" "$last"
+}
+
+handle_compose() {
+  dir=
+  sub=
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --project-directory)
+        dir=$2
+        shift 2
+        ;;
+      -p|--env-file|-f|--profile)
+        shift 2
+        ;;
+      exec|run|up|stop|logs|ps|config)
+        sub=$1
+        shift
+        break
+        ;;
+      *)
+        shift
+        ;;
+    esac
+  done
+  rest=" $* "
+  case "$sub" in
+    ps)
+      case "$rest" in
+        *' -q '*)
+          svc=
+          for svc in "$@"; do :; done
+          printf 'cid-%s\\n' "$svc"
+          ;;
+        *Ports*)
+          if [ -n "\${DOCKER_PORTS:-}" ]; then
+            printf '%s\\n' "$DOCKER_PORTS"
+          else
+            printf '3000/tcp\\n'
+          fi
+          ;;
+        *)
+          printf 'NAME STATUS\\nstub up\\n'
+          ;;
+      esac
+      ;;
+    exec|run)
+      case "$rest" in
+        *has_database_privilege*) printf 'f\\n' ;;
+        *has_schema_privilege*) printf 't|f\\n' ;;
+        *current_database*) printf 'prl\\n' ;;
+        *schema_migrations*) ledger_of "$dir" ;;
+        *pg_dump*) printf 'TABLE DATA stub\\n' ;;
+        *pg_restore*) printf 'TABLE DATA one\\nTABLE DATA two\\n' ;;
+        *http_code*) printf '200\\n' ;;
+        *'/api/v1/ready'*) printf '{"status":"ready"}\\n' ;;
+        *) ;;
+      esac
+      cat >/dev/null || true
+      ;;
+    *)
+      cat >/dev/null || true
+      ;;
+  esac
+}
+
+handle_run() {
+  entry=
+  mounts=
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --entrypoint)
+        entry=$2
+        shift 2
+        ;;
+      -v)
+        mounts="\${mounts}
+$2"
+        shift 2
+        ;;
+      --network|--user|--name|--workdir)
+        shift 2
+        ;;
+      --rm|--read-only|-i|-t|-d)
+        shift
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+  script=$2
+  shift 2 || true
+  if [ "$entry" != node ]; then
+    cat >/dev/null || true
+    exit 0
+  fi
+  host_script=$(host_of "$script")
+  a1=
+  if [ $# -ge 1 ]; then
+    a1=$(host_of "$1")
+  fi
+  if [ -n "$a1" ]; then
+    exec "\${DOCKER_NODE:?}" "$host_script" "$a1"
+  fi
+  exec "\${DOCKER_NODE:?}" "$host_script"
+}
+
+cmd=\${1:-}
+shift || true
+case "$cmd" in
+  inspect) handle_inspect "$@" ;;
+  run) handle_run "$@" ;;
+  compose) handle_compose "$@" ;;
+  *) exit 0 ;;
+esac
+`;
+
+function writeExecutable(file, body) {
+  writeFileSync(file, body, { mode: 0o755 });
+  chmodSync(file, 0o755);
+}
+
+function makeBin() {
+  const bin = mkdtempSync(path.join(tmpdir(), 'prl-bin-'));
+  writeExecutable(path.join(bin, 'docker'), dockerStub);
+  return bin;
+}
+
+function demoEnv(extra = {}) {
+  const home = extra.PRL_DEMO_HOME;
+  const bin = extra.PATH_BIN;
+  const env = {
+    ...process.env,
+    PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+    PRL_DEMO_HOME: home,
+    PRL_DEMO_PROJECT: 'prl-unit',
+    DOCKER_RECORD: extra.DOCKER_RECORD,
+    DOCKER_NODE: process.execPath,
+  };
+  const dockerKeys = [
+    'DOCKER_FAIL_SUBSTR',
+    'DOCKER_FAIL_ONCE',
+    'DOCKER_SLEEP',
+    'DOCKER_SLEEP_ON',
+    'DOCKER_PORTS',
+  ];
+  for (const key of dockerKeys) {
+    if (extra[key] !== undefined) env[key] = extra[key];
+  }
+  return env;
+}
+
+function runDemo(args, extra) {
+  return spawnSync(vpsBash, [prlDemo, ...args], {
+    encoding: 'utf8',
+    env: demoEnv(extra),
+    input: extra.input,
+    cwd: repo,
+  });
+}
+
+function seedRelease(home, id) {
+  const dir = path.join(home, 'releases', id);
+  mkdirSync(path.join(dir, 'deploy/staging'), { recursive: true });
+  mkdirSync(path.join(dir, 'deploy/demo'), { recursive: true });
+  mkdirSync(path.join(dir, 'scripts/demo'), { recursive: true });
+  mkdirSync(path.join(dir, 'db/roles'), { recursive: true });
+  mkdirSync(path.join(dir, 'db/migrations'), { recursive: true });
+  mkdirSync(path.join(dir, 'apps/api/scripts'), { recursive: true });
+  mkdirSync(path.join(dir, 'apps/api/src'), { recursive: true });
+  cpSync(path.join(repo, 'deploy/staging/nginx.conf'), path.join(dir, 'deploy/staging/nginx.conf'));
+  cpSync(path.join(repo, 'deploy/demo/demo.yaml'), path.join(dir, 'deploy/demo/demo.yaml'));
+  cpSync(path.join(here, 'make-demo-nginx.mjs'), path.join(dir, 'scripts/demo/make-demo-nginx.mjs'));
+  cpSync(path.join(here, 'scram-roles.mjs'), path.join(dir, 'scripts/demo/scram-roles.mjs'));
+  cpSync(
+    path.join(repo, 'db/roles/0001_privilege_roles.sql'),
+    path.join(dir, 'db/roles/0001_privilege_roles.sql'),
+  );
+  writeFileSync(path.join(dir, 'db/migrations/0001_initial.sql'), '-- fixture\n');
+  writeFileSync(path.join(dir, 'apps/api/scripts/migrate.mjs'), 'process.exit(0);\n');
+  writeFileSync(path.join(dir, 'apps/api/src/migration-files.ts'), 'export {};\n');
+  writeFileSync(path.join(dir, 'docker-compose.staging.yml'), 'services: {}\n');
+  writeFileSync(
+    path.join(dir, 'images.env'),
+    'PRL_API_IMAGE=example-api:test\nPRL_WEB_IMAGE=example-web:test\n',
+  );
+  return dir;
+}
+
+function writePrivateEnv(home) {
+  const apiPassword = 'a'.repeat(64);
+  const deployerPassword = 'b'.repeat(64);
+  const pin = `cloudflare/cloudflared:2026.12.2@sha256:${pinDigest}`;
+  const lines = [
+    `CLOUDFLARED_IMAGE=${pin}`,
+    `PRL_STAGING_DB_SUPERUSER_PASSWORD=${apiPassword}`,
+    `PRL_STAGING_API_DB_PASSWORD=${apiPassword}`,
+    `PRL_STAGING_SESSION_COOKIE_SECRET=${apiPassword}`,
+    `PRL_STAGING_METRICS_TOKEN=${deployerPassword}`,
+    `DEPLOYER_PASSWORD=${deployerPassword}`,
+    'PRL_STAGING_DB_SUPERUSER=prl_admin',
+    'PRL_STAGING_DB_NAME=prl',
+    'PRL_STAGING_API_DB_USER=prl_api',
+    'PRL_STAGING_PUBLIC_ORIGIN=https://poker-risk-lab.example.com',
+    'PRL_STAGING_LOG_LEVEL=info',
+    'PRL_STAGING_DB_PORT=15432',
+    'PRL_STAGING_HTTPS_PORT=18443',
+    'PRL_LEGAL_OPERATOR=Op',
+    'PRL_LEGAL_CONTACT=owner@example.com',
+    'PRL_LEGAL_HOSTING_REGION=ap-sydney',
+    'PRL_DEMO_EDGE_SUBNET=172.30.245.0/29',
+    'PRL_DEMO_PROXY_IP=172.30.245.3',
+    'PRL_DEMO_CONNECTOR_IP=172.30.245.2',
+  ];
+  writeFileSync(path.join(home, 'demo.env'), `${lines.join('\n')}\n`, { mode: 0o600 });
+  writeFileSync(path.join(home, 'tunnel.env'), `TUNNEL_TOKEN=${tokenMarker}\n`, { mode: 0o600 });
+  return { apiPassword, deployerPassword, token: tokenMarker };
+}
+
+function makeHome() {
+  const home = mkdtempSync(path.join(tmpdir(), 'prl-demo-'));
+  const record = path.join(home, 'docker-record');
+  writeFileSync(record, '');
+  const bin = makeBin();
+  return { home, record, bin };
+}
+
+function linkCurrent(home, id) {
+  symlinkSync(path.join(home, 'releases', id), path.join(home, 'current'));
+}
+
+function readCurrent(home) {
+  const link = path.join(home, 'current');
+  if (!existsSync(link)) return '';
+  return path.basename(realpathSync(link));
+}
+
+function assertNoSecrets(text, secrets) {
+  for (const secret of secrets) {
+    assert.equal(text.includes(secret), false);
+  }
+}
+
+test('bash -n accepts both scripts', () => {
+  for (const bin of ['/bin/bash', vpsBash]) {
+    for (const file of [prlDemo, demoRelease]) {
+      const result = spawnSync(bin, ['-n', file], { encoding: 'utf8' });
+      assert.equal(result.status, 0, `${bin} ${file}\n${result.stderr}`);
+    }
+  }
+});
+
+test('old bash is refused by name', () => {
+  const source = readFileSync(prlDemo, 'utf8');
+  assert.match(source, /needs bash 4\.4 or newer/);
+  const system = bashVersion('/bin/bash');
+  assert.ok(system, '/bin/bash did not report a version');
+  if (!bashAtLeast44(system)) {
+    const result = spawnSync('/bin/bash', [prlDemo, 'status'], { encoding: 'utf8' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /stop: prl-demo.sh needs bash 4\.4 or newer/);
+    assert.match(result.stderr, /this is bash /);
+    return;
+  }
+  const { home, bin, record } = makeHome();
+  try {
+    const result = runDemo(['status'], { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record });
+    assert.doesNotMatch(result.stderr, /needs bash 4\.4/);
+    assert.match(result.stderr, /stop:/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('B1 failing compose inside a helper prints stop', () => {
+  const { home, record, bin } = makeHome();
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    linkCurrent(home, 'rel-a');
+    const result = runDemo(['status'], {
+      PRL_DEMO_HOME: home,
+      PATH_BIN: bin,
+      DOCKER_RECORD: record,
+      DOCKER_FAIL_SUBSTR: ' compose ',
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /stop: status failed/);
+    assert.match(readFileSync(record, 'utf8'), /compose/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('migrate job failure still revokes', () => {
+  const { home, record, bin } = makeHome();
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    const result = runDemo(['install', 'rel-a'], {
+      PRL_DEMO_HOME: home,
+      PATH_BIN: bin,
+      DOCKER_RECORD: record,
+      DOCKER_FAIL_SUBSTR: '--no-deps migrate',
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /stop:/);
+    const trace = readFileSync(record, 'utf8');
+    assert.match(trace, /REVOKE/);
+    assert.match(trace, /prl_migrator/);
+    assert.equal(trace.includes('has_schema_privilege'), false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('switching twice keeps previous-release', () => {
+  const { home, record, bin } = makeHome();
+  const extra = { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record };
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    seedRelease(home, 'rel-b');
+    const installed = runDemo(['install', 'rel-a'], extra);
+    assert.equal(installed.status, 0, installed.stderr);
+    const updated = runDemo(['update', 'rel-b'], extra);
+    assert.equal(updated.status, 0, updated.stderr);
+    assert.equal(readFileSync(path.join(home, 'previous-release'), 'utf8').trim(), 'rel-a');
+    writeFileSync(
+      path.join(home, 'update-state'),
+      'id=rel-b\nfrom=rel-a\ndone=config,backup,migrate,ledger\n',
+    );
+    const again = runDemo(['update', 'rel-b'], extra);
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(readFileSync(path.join(home, 'previous-release'), 'utf8').trim(), 'rel-a');
+    const third = runDemo(['update', 'rel-b'], extra);
+    assert.equal(third.status, 0, third.stderr);
+    assert.match(third.stdout, /already current/);
+    assert.equal(readFileSync(path.join(home, 'previous-release'), 'utf8').trim(), 'rel-a');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('a mistyped id changes nothing', () => {
+  const { home, record, bin } = makeHome();
+  const extra = { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record };
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    const installed = runDemo(['install', 'rel-a'], extra);
+    assert.equal(installed.status, 0, installed.stderr);
+    const before = readCurrent(home);
+    for (const id of ['no-such', '../rel-a', 'rel/a']) {
+      const result = runDemo(['update', id], extra);
+      assert.notEqual(result.status, 0, id);
+      assert.match(result.stderr, /stop:/);
+      assert.equal(readCurrent(home), before);
+      assert.equal(existsSync(path.join(home, 'update-state')), false);
+      assert.equal(existsSync(path.join(home, 'previous-release')), false);
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('rollback refuses when there is no previous release', () => {
+  const { home, record, bin } = makeHome();
+  const extra = { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record };
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    assert.equal(runDemo(['install', 'rel-a'], extra).status, 0);
+    const result = runDemo(['rollback'], extra);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /no previous release/);
+    assert.equal(readCurrent(home), 'rel-a');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('rollback refuses when previous is current', () => {
+  const { home, record, bin } = makeHome();
+  const extra = { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record };
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    assert.equal(runDemo(['install', 'rel-a'], extra).status, 0);
+    writeFileSync(path.join(home, 'previous-release'), 'rel-a\n');
+    const result = runDemo(['rollback'], extra);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /already running/);
+    assert.equal(readCurrent(home), 'rel-a');
+    assert.equal(existsSync(path.join(home, 'rollback-state')), false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('rollback retry finishes the switch', () => {
+  const { home, record, bin } = makeHome();
+  const extra = { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record };
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    seedRelease(home, 'rel-b');
+    assert.equal(runDemo(['install', 'rel-a'], extra).status, 0);
+    assert.equal(runDemo(['update', 'rel-b'], extra).status, 0);
+    const stopped = runDemo(['rollback'], {
+      ...extra,
+      DOCKER_FAIL_SUBSTR: 'up -d --wait api web proxy',
+      DOCKER_FAIL_ONCE: '1',
+    });
+    assert.notEqual(stopped.status, 0);
+    assert.match(stopped.stderr, /stop:/);
+    assert.equal(readCurrent(home), 'rel-a');
+    assert.equal(existsSync(path.join(home, 'rollback-state')), true);
+    const retried = runDemo(['rollback'], extra);
+    assert.equal(retried.status, 0, retried.stderr);
+    assert.match(retried.stdout, /done: rolled back to rel-a/);
+    assert.equal(existsSync(path.join(home, 'rollback-state')), false);
+    assert.equal(readCurrent(home), 'rel-a');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('a second command is refused by the lock', async () => {
+  const { home, record, bin } = makeHome();
+  writePrivateEnv(home);
+  seedRelease(home, 'rel-a');
+  linkCurrent(home, 'rel-a');
+  const child = spawn(vpsBash, [prlDemo, 'status'], {
+    cwd: repo,
+    detached: true,
+    stdio: 'ignore',
+    env: demoEnv({
+      PRL_DEMO_HOME: home,
+      PATH_BIN: bin,
+      DOCKER_RECORD: record,
+      DOCKER_SLEEP: '20',
+      DOCKER_SLEEP_ON: ' ps',
+    }),
+  });
+  try {
+    const lock = path.join(home, '.lock');
+    const deadline = Date.now() + 5000;
+    while (!existsSync(lock)) {
+      if (Date.now() > deadline) throw new Error('lock did not appear');
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    const second = runDemo(['status'], { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record });
+    assert.notEqual(second.status, 0);
+    assert.match(second.stderr, /stop: lock failed/);
+  } finally {
+    if (child.pid !== undefined) {
+      try {
+        process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        // The sleeper already exited.
+      }
+    }
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('secrets stay out of docker argv and output', () => {
+  const { home, record, bin } = makeHome();
+  const extra = { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record };
+  try {
+    const secrets = writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    const result = runDemo(['install', 'rel-a'], extra);
+    assert.equal(result.status, 0, result.stderr);
+    const trace = readFileSync(record, 'utf8');
+    assertNoSecrets(`${trace}\n${result.stdout}\n${result.stderr}`, [
+      secrets.apiPassword,
+      secrets.deployerPassword,
+      secrets.token,
+    ]);
+    assert.match(trace, /make-demo-nginx/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('setup writes mode 0600 and will not overwrite', () => {
+  const { home, record, bin } = makeHome();
+  const extra = { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record };
+  const answers = [
+    tokenMarker,
+    'https://poker-risk-lab.example.com',
+    'Op Name',
+    'owner@example.com',
+    'ap-sydney',
+    '',
+  ].join('\n');
+  try {
+    const result = runDemo(['setup'], { ...extra, input: answers });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /done: wrote demo.env and tunnel.env/);
+    assert.equal(statSync(path.join(home, 'demo.env')).mode & 0o777, 0o600);
+    assert.equal(statSync(path.join(home, 'tunnel.env')).mode & 0o777, 0o600);
+    const demo = readFileSync(path.join(home, 'demo.env'), 'utf8');
+    const tunnel = readFileSync(path.join(home, 'tunnel.env'), 'utf8');
+    assert.match(demo, /PRL_STAGING_PUBLIC_ORIGIN=https:\/\/poker-risk-lab.example.com/);
+    assert.equal(demo.includes(tokenMarker), false);
+    assert.equal(tunnel, `TUNNEL_TOKEN=${tokenMarker}\n`);
+    assertNoSecrets(readFileSync(record, 'utf8'), [tokenMarker]);
+    assert.match(readFileSync(record, 'utf8'), /cloudflare\/cloudflared:2026.12.2/);
+    const again = runDemo(['setup'], { ...extra, input: answers });
+    assert.notEqual(again.status, 0);
+    assert.match(again.stderr, /already exists/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('a failed cloudflared pull writes no env file', () => {
+  const { home, record, bin } = makeHome();
+  try {
+    const result = runDemo(['setup'], {
+      PRL_DEMO_HOME: home,
+      PATH_BIN: bin,
+      DOCKER_RECORD: record,
+      DOCKER_FAIL_SUBSTR: ' pull ',
+      input: `${tokenMarker}\nhttps://poker-risk-lab.example.com\nOp\nowner@example.com\nap-sydney\n`,
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /stop:/);
+    assert.equal(existsSync(path.join(home, 'demo.env')), false);
+    assert.equal(existsSync(path.join(home, 'tunnel.env')), false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('backup files are mode 0600', () => {
+  const { home, record, bin } = makeHome();
+  const extra = { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record };
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    assert.equal(runDemo(['install', 'rel-a'], extra).status, 0);
+    const result = runDemo(['backup'], extra);
+    assert.equal(result.status, 0, result.stderr);
+    const match = result.stdout.match(/done: wrote (\S+)/);
+    assert.ok(match, result.stdout);
+    assert.equal(statSync(match[1]).mode & 0o777, 0o600);
+    assert.ok(statSync(match[1]).size > 0);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('SELinux enforcing stops before the first bind mount', () => {
+  const { home, record, bin } = makeHome();
+  writeExecutable(path.join(bin, 'getenforce'), '#!/bin/bash\nprintf "Enforcing\\n"\n');
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    const result = runDemo(['install', 'rel-a'], {
+      PRL_DEMO_HOME: home,
+      PATH_BIN: bin,
+      DOCKER_RECORD: record,
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /chcon -R -t container_file_t/);
+    assert.equal(readFileSync(record, 'utf8'), '');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('status says no host port is published', () => {
+  const { home, record, bin } = makeHome();
+  const extra = { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record };
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    linkCurrent(home, 'rel-a');
+    const quiet = runDemo(['status'], extra);
+    assert.equal(quiet.status, 0, quiet.stderr);
+    assert.match(quiet.stdout, /no host port is published/);
+    assert.match(quiet.stdout, /3000\/tcp is inside a container/);
+    const published = runDemo(['status'], { ...extra, DOCKER_PORTS: '0.0.0.0:8080->8080/tcp' });
+    assert.notEqual(published.status, 0);
+    assert.match(published.stderr, /stop:/);
+    assert.equal(published.stdout.includes('no host port is published'), false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('an update continues after a failed migrate', () => {
+  const { home, record, bin } = makeHome();
+  const extra = { PRL_DEMO_HOME: home, PATH_BIN: bin, DOCKER_RECORD: record };
+  try {
+    writePrivateEnv(home);
+    seedRelease(home, 'rel-a');
+    seedRelease(home, 'rel-b');
+    assert.equal(runDemo(['install', 'rel-a'], extra).status, 0);
+    const stopped = runDemo(['update', 'rel-b'], { ...extra, DOCKER_FAIL_SUBSTR: '--no-deps migrate' });
+    assert.notEqual(stopped.status, 0);
+    assert.match(stopped.stderr, /stop:/);
+    const state = readFileSync(path.join(home, 'update-state'), 'utf8');
+    assert.match(state, /done=config,backup/);
+    assert.equal(state.includes('switch'), false);
+    assert.equal(existsSync(path.join(home, 'previous-release')), false);
+    const continued = runDemo(['update', 'rel-b'], extra);
+    assert.equal(continued.status, 0, continued.stderr);
+    assert.equal(readFileSync(path.join(home, 'previous-release'), 'utf8').trim(), 'rel-a');
+    assert.equal(readCurrent(home), 'rel-b');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
+test('demo-release.sh transfers nothing when a gate fails', () => {
+  const bin = mkdtempSync(path.join(tmpdir(), 'prl-rel-'));
+  const sshLog = path.join(bin, 'ssh-log');
+  writeFileSync(sshLog, '');
+  writeExecutable(
+    path.join(bin, 'pnpm'),
+    `#!/bin/bash
+if [ "\${1:-}" = run ] && [ "\${2:-}" = security:image-provenance ]; then
+  exit 0
+fi
+if [ "\${1:-}" = run ] && [ "\${2:-}" = security:containers ]; then
+  printf 'stub: security:containers refused\\n' >&2
+  exit 1
+fi
+printf 'stub pnpm unexpected: %s\\n' "$*" >&2
+exit 1
+`,
+  );
+  writeExecutable(
+    path.join(bin, 'ssh'),
+    `#!/bin/bash
+printf '%s\\n' "$*" >> ${JSON.stringify(sshLog)}
+exit 0
+`,
+  );
+  writeExecutable(
+    path.join(bin, 'scp'),
+    `#!/bin/bash
+printf '%s\\n' "$*" >> ${JSON.stringify(sshLog)}
+exit 0
+`,
+  );
+  const result = spawnSync('/bin/bash', [demoRelease, 'prl-rehearse-r5'], {
+    encoding: 'utf8',
+    cwd: repo,
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  });
+  try {
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /stop:/);
+    assert.match(result.stderr, /security:containers/);
+    assert.match(result.stderr, /nothing was transferred/);
+    assert.equal(readFileSync(sshLog, 'utf8'), '');
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+});

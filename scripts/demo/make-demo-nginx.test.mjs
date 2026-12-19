@@ -159,7 +159,7 @@ test('the connector address in demo.env drives both peer checks', () => {
 
 test('the overlay ties each address to its service and the port to the proxy healthcheck', () => {
   const overlay = readFileSync(new URL('../../deploy/demo/demo.yaml', import.meta.url), 'utf8');
-  const guide = readFileSync(new URL('../../docs/production/oracle-demo.md', import.meta.url), 'utf8');
+  const installer = readFileSync(new URL('./prl-demo.sh', import.meta.url), 'utf8');
   const compose = readFileSync(new URL('../../docker-compose.staging.yml', import.meta.url), 'utf8');
   const proxy = serviceBody(overlay, 'proxy');
   const connector = serviceBody(overlay, 'connector');
@@ -176,8 +176,8 @@ test('the overlay ties each address to its service and the port to the proxy hea
   const mount = proxy.match(/^\s+- \.\/([^:\s]+):([^:\s]+):ro\s*$/m);
   assert.ok(mount, proxy);
   const [, file, target] = mount;
-  assert.match(guide, new RegExp(`> ${file}\\.new`));
-  assert.match(guide, new RegExp(`mv ${file}\\.new ${file}`));
+  assert.match(installer, new RegExp(`> "\\$dir/${file}\\.new"`));
+  assert.match(installer, new RegExp(`mv "\\$dir/${file}\\.new" "\\$dir/${file}"`));
   assert.ok(serviceBody(compose, 'proxy').includes(`'-c', '${target}'`));
   const result = render(staging);
   assert.equal(result.status, 0, result.stderr);
