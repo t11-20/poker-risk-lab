@@ -11,7 +11,80 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { NOTICE_CLOSED_KEY } from '../apps/web/src/lib/entry-notice.ts';
 import { refuseOccupiedPort } from './gate-servers.mjs';
+
+export const ENTRY_NOTICE_SELECTOR = '.prl-entry-notice[role="dialog"]';
+/** Seeded by each gate's own negative control, which must then see the notice open. */
+export const WRONG_NOTICE_KEY = `${NOTICE_CLOSED_KEY}.wrong`;
+
+/** Every later document in the tab, so a sweep measures the page and not the entry notice over it. */
+export async function seedEntryNotice(page, key = NOTICE_CLOSED_KEY) {
+  const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `try { sessionStorage.setItem(${JSON.stringify(key)}, '1'); } catch {}`,
+  });
+  return identifier;
+}
+
+/**
+ * Read after hydration plus two tasks, because the notice opens in an effect and an unhydrated page
+ * shows no notice whatever is stored.
+ */
+const NOTICE_STATE = `(async () => {
+  const hydrated = () => Object.keys(document.getElementById('prl-main') ?? {}).some((key) =>
+    key.startsWith('__reactFiber$'));
+  for (let i = 0; i < 200 && !hydrated(); i += 1) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 2; i += 1) await new Promise((r) => setTimeout(r, 50));
+  let closed = null;
+  try { closed = sessionStorage.getItem(${JSON.stringify(NOTICE_CLOSED_KEY)}); } catch {}
+  return {
+    hydrated: hydrated(),
+    open: document.querySelector(${JSON.stringify(ENTRY_NOTICE_SELECTOR)}) !== null,
+    closed,
+  };
+})()`;
+
+export function readEntryNotice(page) {
+  return page.evaluate(NOTICE_STATE);
+}
+
+const ABSENCE_REFUSED = 'the entry notice must be seeded closed';
+
+export async function assertEntryNoticeAbsent(page, url) {
+  const state = await readEntryNotice(page);
+  if (!state.hydrated || state.open || state.closed !== '1') {
+    throw new Error(
+      `${url}: ${ABSENCE_REFUSED} on every audited page ` +
+        `(hydrated ${state.hydrated}, open ${state.open}, ${NOTICE_CLOSED_KEY}=${state.closed})`,
+    );
+  }
+}
+
+export async function waitForEntryNotice(page) {
+  const state = await readEntryNotice(page);
+  if (!state.hydrated || !state.open) {
+    throw new Error(`the unseeded page did not open the entry notice (hydrated ${state.hydrated})`);
+  }
+}
+
+/**
+ * Seeds the wrong key on a fresh tab and returns the error the absence check raised. Run before the
+ * real seed, because a stored right key would keep the notice closed whatever is seeded after it.
+ */
+export async function wrongSeedControl(page, url) {
+  const identifier = await seedEntryNotice(page, WRONG_NOTICE_KEY);
+  try {
+    await page.goto(url);
+    await assertEntryNoticeAbsent(page, url);
+    return null;
+  } catch (error) {
+    // Any other failure, a refused navigation say, proves nothing about the seed.
+    if (error instanceof Error && error.message.includes(ABSENCE_REFUSED)) return error.message;
+    throw error;
+  } finally {
+    await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  }
+}
 
 export const DEVTOOLS_STARTUP_TIMEOUT_MS = 30_000;
 /**

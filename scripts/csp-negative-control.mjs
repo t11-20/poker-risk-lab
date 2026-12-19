@@ -19,7 +19,14 @@ import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
+import {
+  assertEntryNoticeAbsent,
+  DevtoolsReplies,
+  seedEntryNotice,
+  waitForEntryNotice,
+  withChrome,
+  wrongSeedControl,
+} from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -326,6 +333,18 @@ class Page {
     return reply;
   }
 
+  async goto(url) {
+    await this.send('Page.navigate', { url });
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      await delay(100);
+      const state = await this.evaluate('({ ready: document.readyState, url: location.href })').catch(
+        () => null,
+      );
+      if (state !== null && state.ready === 'complete' && state.url.startsWith(url.split('?')[0])) return;
+    }
+    throw new Error(`${url} did not finish loading`);
+  }
+
   /** Install and inspect only. A DevTools evaluation is exempt from the page's policy. */
   async evaluate(expression) {
     const result = await this.send('Runtime.evaluate', {
@@ -384,7 +403,7 @@ function withPage(headful, run) {
     await page.send('Runtime.enable');
     // Console violations are recorded for the report but never asserted on.
     await page.send('Log.enable');
-    // For `Network.setCookie`, so a gated deployment serves the page.
+    // For `Network.responseReceived`, which carries the unseeded page's policy header.
     await page.send('Network.enable');
     try {
       return await run(page, version.Browser);
@@ -504,6 +523,55 @@ async function navigateWithInjection(page, pageUrl, remoteScriptUrl) {
     );
   }
   return outcome;
+}
+
+const NOTICE_VIOLATIONS = `window.__prlNoticeViolations = [];
+document.addEventListener('securitypolicyviolation', (event) => {
+  window.__prlNoticeViolations.push(event.effectiveDirective + ' ' + event.blockedURI);
+});`;
+
+/** The nonce differs per response, so policies are compared with it blanked. */
+export const policyShape = (policy) => (policy ?? '').replace(/'nonce-[^']*'/gu, "'nonce-*'");
+
+/** No injection: the page as a first-time reader gets it, with the notice open over it. */
+async function loadUnseeded(page, pageUrl) {
+  let capturing = true;
+  let policy = null;
+  page.on('Network.responseReceived', ({ type, response }) => {
+    if (!capturing || type !== 'Document' || response.url !== pageUrl) return;
+    const entry = Object.entries(response.headers).find(
+      ([name]) => name.toLowerCase() === 'content-security-policy',
+    );
+    policy = entry?.[1] ?? null;
+  });
+  const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: NOTICE_VIOLATIONS,
+  });
+  try {
+    await page.goto(pageUrl);
+    await delay(SETTLE_MS);
+    let opened = null;
+    try {
+      await waitForEntryNotice(page);
+    } catch (error) {
+      opened = error instanceof Error ? error.message : String(error);
+    }
+    const violations = await page.evaluate('window.__prlNoticeViolations ?? null');
+    return { policy, violations, opened };
+  } finally {
+    capturing = false;
+    await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  }
+}
+
+function judgeUnseeded(unseeded) {
+  if (unseeded.opened === null) ok('notice', 'the unseeded page opened the entry notice');
+  else bad('notice', 'the unseeded page opened the entry notice', unseeded.opened);
+  if (Array.isArray(unseeded.violations) && unseeded.violations.length === 0) {
+    ok('notice', 'the unseeded page raised no policy violation', 'the notice needs no new inline script');
+  } else {
+    bad('notice', 'the unseeded page raised no policy violation', JSON.stringify(unseeded.violations));
+  }
 }
 
 function judgeNegativeControls(state, executed, disallowedRequests, cases) {
@@ -763,8 +831,27 @@ async function main() {
         testCase.id === 'remote-script' ? { ...testCase, blockedUri: disallowed.scriptUrl } : testCase,
       );
 
+      section('Entry notice — unseeded, then seeded closed for the injections');
+      const wrongSeed = await wrongSeedControl(page, pageUrl);
+      if (wrongSeed === null) bad('notice', 'a wrong seed key fails the absence check', 'it passed');
+      else ok('notice', 'a wrong seed key fails the absence check', wrongSeed.slice(0, 90));
+      const unseeded = await loadUnseeded(page, pageUrl);
+      judgeUnseeded(unseeded);
+      await seedEntryNotice(page);
+
       const injection = await navigateWithInjection(page, pageUrl, disallowed.scriptUrl);
       policy = injection.policy;
+      try {
+        await assertEntryNoticeAbsent(page, pageUrl);
+        ok('notice', 'the attacked page is the page, with the notice seeded closed');
+      } catch (error) {
+        bad('notice', 'the attacked page is the page, with the notice seeded closed', String(error));
+      }
+      if (unseeded.policy !== null && policyShape(unseeded.policy) === policyShape(policy)) {
+        ok('notice', 'the policy is the same with the notice open', `${unseeded.policy.length} chars`);
+      } else {
+        bad('notice', 'the policy is the same with the notice open', `${unseeded.policy} vs ${policy}`);
+      }
       if (policy === null) {
         bad(
           'negative',

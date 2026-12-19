@@ -12,8 +12,24 @@ import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { ANNOUNCER_PROBE, ASSERTION_ROUTES, CARD_VALUE_WORDS, SPEECH_PROBE } from './ax-assertions.mjs';
-import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
+import { ADULT_NOTICE } from '../apps/web/src/lib/legal-config.ts';
+import {
+  ANNOUNCER_PROBE,
+  ASSERTION_ROUTES,
+  CARD_VALUE_WORDS,
+  decideModalBackground,
+  gatherModalBackground,
+  SPEECH_PROBE,
+} from './ax-assertions.mjs';
+import {
+  assertEntryNoticeAbsent,
+  DevtoolsReplies,
+  ENTRY_NOTICE_SELECTOR,
+  seedEntryNotice,
+  waitForEntryNotice,
+  withChrome,
+  wrongSeedControl,
+} from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { startReviewProxy } from './review-proxy.mjs';
 import { REVIEW_EMPTY, REVIEW_SAMPLE_ROWS } from './review-states.mjs';
@@ -527,6 +543,7 @@ class Page {
   #socket;
   #nextId = 1;
   #replies = new DevtoolsReplies();
+  #noticeSeeded = false;
 
   constructor(socket) {
     this.#socket = socket;
@@ -671,6 +688,11 @@ class Page {
     await delay(ms);
   }
 
+  async seedNotice() {
+    await seedEntryNotice(this);
+    this.#noticeSeeded = true;
+  }
+
   async goto(url) {
     await this.send('Page.navigate', { url });
     for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -681,6 +703,7 @@ class Page {
       if (state !== null && state.ready === 'complete' && state.url.startsWith(url.split('?')[0])) {
         // Let React hydrate. Unhydrated markup is `a11y-audit.mjs`'s job.
         await delay(400);
+        if (this.#noticeSeeded) await assertEntryNoticeAbsent(this, url);
         return;
       }
     }
@@ -784,6 +807,54 @@ const note = (label, detail) => {
   console.log(`  ${yellow('!')} ${label} ${dim(detail)}`);
 };
 const section = (title) => console.log(`\n${bold(title)}`);
+
+async function auditNoticeSeed(page, origin) {
+  section('Entry notice  /');
+  const problem = await wrongSeedControl(page, `${origin}/`);
+  if (problem === null) bad('Entry notice seed control', 'a wrong key passed the absence check');
+  else ok('Entry notice seed control: a wrong key fails the absence check', problem);
+}
+
+async function auditEntryNotice(page, origin) {
+  await page.send('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await page.goto(`${origin}/`);
+  await waitForEntryNotice(page);
+  const check = (condition, label, detail) => (condition ? ok(label, detail) : bad(label, detail));
+  const [{ node: dialog } = { node: null }] = await page.axFor(ENTRY_NOTICE_SELECTOR);
+  check(
+    dialog !== null && !dialog.ignored && roleOf(dialog) === 'dialog' && nameOf(dialog) === 'Read this first',
+    'Entry notice is a dialog named by its title',
+    dialog === null ? 'no node' : `${roleOf(dialog)} "${nameOf(dialog)}"`,
+  );
+  check(dialog !== null && axProperty(dialog, 'modal') === true, 'Entry notice is modal', 'aria-modal');
+  const description = String(dialog?.description?.value ?? '');
+  check(
+    description.includes(ADULT_NOTICE) && description.includes('Leave opens a blank page.'),
+    'Entry notice is described by its body',
+    description.slice(0, 80),
+  );
+  const verdict = decideModalBackground(
+    await gatherModalBackground(page, ENTRY_NOTICE_SELECTOR),
+    'the entry notice',
+  );
+  check(verdict.ok, 'Nothing behind the entry notice is in the tree but the route announcer', verdict.detail);
+  // aria-modal alone, so the verdict above is shown to rest on `inert`.
+  await page.evaluate(`document.querySelectorAll('[inert]').forEach((el) => { el.inert = false; })`);
+  const control = decideModalBackground(
+    await gatherModalBackground(page, ENTRY_NOTICE_SELECTOR),
+    'the entry notice',
+  );
+  check(
+    !control.ok,
+    'Entry notice control: with aria-modal and no inert, the background check fails',
+    control.detail.slice(0, 160),
+  );
+}
 
 /**
  * Next 16 ships an assertive route announcer in a shadow root, and this app stands it down for a
@@ -1298,6 +1369,11 @@ async function main() {
     }
 
     await withPage(options.headful, async (page) => {
+      await auditNoticeSeed(page, options.baseUrl);
+      if (options.journeys.length === 0 && options.assertions.length === 0) {
+        await auditEntryNotice(page, options.baseUrl);
+      }
+      await page.seedNotice();
       if (!options.skipJourneys) {
         for (const journey of wanted) {
           section(`${journey.title}  ${dim(journey.key)}`);

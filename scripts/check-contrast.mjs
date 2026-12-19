@@ -14,7 +14,15 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
+import {
+  assertEntryNoticeAbsent,
+  DevtoolsReplies,
+  ENTRY_NOTICE_SELECTOR,
+  seedEntryNotice,
+  waitForEntryNotice,
+  withChrome,
+  wrongSeedControl,
+} from './chrome-devtools.mjs';
 import { hidesItsText } from './contrast-hidden-text.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { settledPaintSource } from './page-settle.mjs';
@@ -641,6 +649,7 @@ const PAINT_WALKER = String.raw`
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE']);
   const MEASURE_ALL = MEASURE_ALL_ARGUMENT;
   const PROBE_BUDGET = PROBE_BUDGET_ARGUMENT;
+  const SCOPE = SCOPE_ARGUMENT;
 
   const parse = (value) => {
     if (typeof value !== 'string') return null;
@@ -911,7 +920,9 @@ const PAINT_WALKER = String.raw`
   const rows = [];
   const probes = [];
 
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  // A scope that is missing walks an empty box, so the row floor fails rather than the page passing.
+  const walkRoot = SCOPE === null ? document.body : document.querySelector(SCOPE) || document.createElement('div');
+  const walker = document.createTreeWalker(walkRoot, NodeFilter.SHOW_TEXT);
   for (let textNode = walker.nextNode(); textNode !== null; textNode = walker.nextNode()) {
     if (textNode.textContent.trim() === '') continue;
     const el = textNode.parentElement;
@@ -1335,6 +1346,7 @@ class Page {
   #socket;
   #nextId = 1;
   #replies = new DevtoolsReplies();
+  noticeSeeded = false;
 
   constructor(socket) {
     this.#socket = socket;
@@ -1387,7 +1399,10 @@ class Page {
       const state = await this.evaluate(
         '(() => ({ ready: document.readyState, url: location.href }))()',
       ).catch(() => null);
-      if (state !== null && state.ready === 'complete' && state.url.startsWith(path)) return;
+      if (state !== null && state.ready === 'complete' && state.url.startsWith(path)) {
+        if (this.noticeSeeded) await assertEntryNoticeAbsent(this, url);
+        return;
+      }
     }
     throw new Error(`${url} did not finish loading`);
   }
@@ -1436,14 +1451,37 @@ export async function withPage(headful, run) {
   });
 }
 
-const walkerSource = (measureAll, probeBudget) =>
+const walkerSource = (measureAll, probeBudget, scope = null) =>
   PAINT_WALKER.replace('MEASURE_ALL_ARGUMENT', String(measureAll))
     .replace('PROBE_BUDGET_ARGUMENT', String(probeBudget))
+    .replace('SCOPE_ARGUMENT', JSON.stringify(scope))
     .replace('HIDES_TEXT_ARGUMENT', () => String(hidesItsText));
 
 /** Returns failures. Never throws for content. */
 export async function measurePage(page, url, label, theme, failures, tally) {
   await page.goto(url);
+  await scorePage(page, label, theme, failures, tally);
+}
+
+/** The title, three paragraphs and two controls. */
+const NOTICE_ROWS = 6;
+
+/** Only the notice is scored, because the page under it is covered and measured on its own. */
+async function measureEntryNotice(page, baseUrl, theme, failures, tally) {
+  await page.goto(`${baseUrl}/`);
+  await waitForEntryNotice(page);
+  const options = { scope: ENTRY_NOTICE_SELECTOR, minRows: NOTICE_ROWS };
+  await scorePage(page, `notice/${theme}  /`, theme, failures, tally, options);
+}
+
+async function scorePage(
+  page,
+  label,
+  theme,
+  failures,
+  tally,
+  { scope = null, minRows = MIN_ROWS_PER_PAGE } = {},
+) {
   const fail = (line) => failures.push({ group: 'painted', line: `${label}  ${line}` });
   let result;
   try {
@@ -1457,7 +1495,7 @@ export async function measurePage(page, url, label, theme, failures, tally) {
           if (root.dataset.theme !== theme) root.dataset.theme = theme;
           for (const details of document.querySelectorAll('details:not([open])')) details.open = true;
         `,
-        score: walkerSource(true, PROBE_CANDIDATES),
+        score: walkerSource(true, PROBE_CANDIDATES, scope),
       }),
     );
   } catch (error) {
@@ -1470,7 +1508,7 @@ export async function measurePage(page, url, label, theme, failures, tally) {
     fail(`rendered an error boundary ("${result.heading}") - nothing here was measured`);
     return;
   }
-  if (result.counts.measured < MIN_ROWS_PER_PAGE) {
+  if (result.counts.measured < minRows) {
     fail(`only ${result.counts.measured} text element(s) measured - a sweep of nothing is not a pass`);
   }
   tally.rows += result.counts.measured;
@@ -1630,6 +1668,21 @@ async function runPaintedPass(options) {
     }
 
     await withPage(options.headful, async (page) => {
+      // Before the seed, because a stored closed marker would keep the notice shut for the tab.
+      if ((await wrongSeedControl(page, `${options.baseUrl}/`)) === null) {
+        failures.push({ group: 'painted', line: 'entry notice: a wrong seed key passed the absence check' });
+      }
+      if (options.routes === null || options.routes.includes('/')) {
+        await page.send('Emulation.setEmulatedMedia', {
+          features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+        });
+        for (const theme of ['dark', 'light']) {
+          tally.pages += 1;
+          await measureEntryNotice(page, options.baseUrl, theme, failures, tally);
+        }
+      }
+      await seedEntryNotice(page);
+      page.noticeSeeded = true;
       for (const condition of PAINTED_CONDITIONS) {
         // Motion off for every condition. With it on, `/` reported the home guardrail 10/255 light
         // because the panel had not landed.

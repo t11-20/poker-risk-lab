@@ -3667,6 +3667,71 @@ const SHEET_TAB_STOPS = 14;
 // A floor under 7.4's negative sweep. Measured on `/` at 390x844, 188 elements match.
 const BACKGROUND_CONTENT_FLOOR = 20;
 
+/** J7.4 for any modal: `noun` names it in the verdict. */
+export function decideModalBackground(background, noun) {
+  if (background === null || background === undefined) {
+    return fail(`${noun} was never found, so nothing was measured behind it`);
+  }
+  if (background.misaligned !== undefined) {
+    return fail(
+      `the DOM sweep found ${background.misaligned.dom} elements and the accessibility query ` +
+        `answered for ${background.misaligned.ax}. The two lists do not line up, so every ` +
+        'verdict below would be about the wrong element',
+    );
+  }
+  if (background.length < BACKGROUND_CONTENT_FLOOR) {
+    return fail(
+      `only ${background.length} content-bearing element(s) found outside ${noun}. This ` +
+        'assertion is a negative over the whole background, and a negative over an empty set ' +
+        'is not a pass',
+    );
+  }
+  const spared = background.filter((element) => element.announcer);
+  const reachable = background.filter(
+    (element) => !element.ignored && !element.ancestor && !element.announcer,
+  );
+  if (reachable.length > 0) {
+    return fail(
+      `${reachable.length} of ${background.length} elements behind ${noun} are still ` +
+        `non-ignored nodes in the computed tree, among them ${reachable
+          .slice(0, 4)
+          .map((element) => `<${element.tag}> "${element.name === '' ? element.text : element.name}"`)
+          .join(', ')}. A reader whose virtual cursor does not stop at \`aria-modal\` walks out ` +
+        `of ${noun} into a page that is not on the screen`,
+    );
+  }
+  const speaking = background.filter((element) => element.ancestor && !element.ignored && element.own);
+  if (speaking.length > 0) {
+    return fail(
+      `${speaking.length} of ${noun}'s own ancestors are in the tree AND carry text of their ` +
+        `own (${speaking.map((element) => `<${element.tag}> "${element.text}"`).join(', ')}). An ` +
+        `ancestor cannot be made inert without inerting ${noun} inside it, so it has to be a ` +
+        'container and nothing more',
+    );
+  }
+  if (spared.length !== 1) {
+    return fail(
+      `${spared.length} element(s) behind ${noun} are exempt from the sweep. Exactly one is ` +
+        'expected — the route announcer, which must keep speaking because a back-button ' +
+        `navigation announces the new route while ${noun} is still open. A second exemption ` +
+        'is a hole in this assertion',
+    );
+  }
+  if (spared[0].text !== '') {
+    return fail(
+      `the route announcer is spared from the sweep and is holding "${spared[0].text}" while ` +
+        `${noun} is open, so there IS content behind it that a cursor can reach`,
+    );
+  }
+  const ancestors = background.filter((element) => element.ancestor && !element.ignored);
+  return pass(
+    `${background.length} behind ${noun}, ${reachable.length} reachable; ` +
+      `${ancestors.length} container(s) left in the tree (${ancestors
+        .map((element) => `${element.role || element.tag}`)
+        .join(', ')})`,
+  );
+}
+
 async function gatherSheet(page) {
   const evidence = {};
   const opened = await page.evaluate(
@@ -3688,7 +3753,7 @@ async function gatherSheet(page) {
   evidence.forwardStops = await tabAround(page, 'Tab');
   evidence.backwardStops = await tabAround(page, 'Tab', { shift: true });
 
-  evidence.background = await gatherSheetBackground(page);
+  evidence.background = await gatherModalBackground(page, '.prl-sheet');
 
   // Put the caret back, so 7.5 tests the sheet and not this fixture.
   await page.evaluate(`document.querySelector('.prl-sheet__close')?.focus(); true`);
@@ -3707,8 +3772,8 @@ async function gatherSheet(page) {
 }
 
 // An element counts if it has its own text node, or is a control, image, landmark or explicit role.
-const BACKGROUND_CONTENT_JS = `(() => {
-  const sheet = document.querySelector('.prl-sheet');
+const backgroundContentSource = (selector) => `(() => {
+  const sheet = document.querySelector(${JSON.stringify(selector)});
   if (sheet === null) return null;
   const CONTROLS = 'a[href],button,input,select,textarea,img,svg,[role],main,nav,header,footer,aside,form,h1,h2,h3';
   const ownText = (el) =>
@@ -3732,8 +3797,8 @@ const BACKGROUND_CONTENT_JS = `(() => {
 })()`;
 
 // `axFlagsFor`, because `axFor` would fetch outer HTML for every ancestor.
-async function gatherSheetBackground(page) {
-  const elements = await page.evaluate(BACKGROUND_CONTENT_JS);
+export async function gatherModalBackground(page, selector) {
+  const elements = await page.evaluate(backgroundContentSource(selector));
   if (elements === null) return null;
   const flags = await page.axFlagsFor('[data-prl-bg]');
   await page.evaluate(
@@ -3839,70 +3904,7 @@ const SHEET_CHECKS = [
         - fewer than `BACKGROUND_CONTENT_FLOOR` elements fails.
     */
     what: 'nothing behind the open sheet is left in the accessibility tree for a cursor to walk to',
-    decide: (e) => {
-      const background = e.background;
-      if (background === null || background === undefined) {
-        return fail('the sheet was never found, so nothing was measured behind it');
-      }
-      if (background.misaligned !== undefined) {
-        return fail(
-          `the DOM sweep found ${background.misaligned.dom} elements and the accessibility query ` +
-            `answered for ${background.misaligned.ax}. The two lists do not line up, so every ` +
-            'verdict below would be about the wrong element',
-        );
-      }
-      if (background.length < BACKGROUND_CONTENT_FLOOR) {
-        return fail(
-          `only ${background.length} content-bearing element(s) found outside the sheet. This ` +
-            'assertion is a negative over the whole background, and a negative over an empty set ' +
-            'is not a pass',
-        );
-      }
-      const spared = background.filter((element) => element.announcer);
-      const reachable = background.filter(
-        (element) => !element.ignored && !element.ancestor && !element.announcer,
-      );
-      if (reachable.length > 0) {
-        return fail(
-          `${reachable.length} of ${background.length} elements behind the sheet are still ` +
-            `non-ignored nodes in the computed tree, among them ${reachable
-              .slice(0, 4)
-              .map((element) => `<${element.tag}> "${element.name === '' ? element.text : element.name}"`)
-              .join(', ')}. A reader whose virtual cursor does not stop at \`aria-modal\` walks out ` +
-            'of the menu into a page that is not on the screen',
-        );
-      }
-      const speaking = background.filter((element) => element.ancestor && !element.ignored && element.own);
-      if (speaking.length > 0) {
-        return fail(
-          `${speaking.length} of the sheet's own ancestors are in the tree AND carry text of their ` +
-            `own (${speaking.map((element) => `<${element.tag}> "${element.text}"`).join(', ')}). An ` +
-            'ancestor cannot be made inert without inerting the sheet inside it, so it has to be a ' +
-            'container and nothing more',
-        );
-      }
-      if (spared.length !== 1) {
-        return fail(
-          `${spared.length} element(s) behind the sheet are exempt from the sweep. Exactly one is ` +
-            'expected — the route announcer, which must keep speaking because a back-button ' +
-            'navigation announces the new route while the sheet is still open. A second exemption ' +
-            'is a hole in this assertion',
-        );
-      }
-      if (spared[0].text !== '') {
-        return fail(
-          `the route announcer is spared from the sweep and is holding "${spared[0].text}" while ` +
-            'the sheet is open, so there IS content behind the sheet that a cursor can reach',
-        );
-      }
-      const ancestors = background.filter((element) => element.ancestor && !element.ignored);
-      return pass(
-        `${background.length} behind the sheet, ${reachable.length} reachable; ` +
-          `${ancestors.length} container(s) left in the tree (${ancestors
-            .map((element) => `${element.role || element.tag}`)
-            .join(', ')})`,
-      );
-    },
+    decide: (e) => decideModalBackground(e.background, 'the sheet'),
   },
   {
     id: 'J7.5',

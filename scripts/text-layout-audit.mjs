@@ -28,7 +28,15 @@ import { LEGEND_PROFILE_FIXTURES } from '../apps/web/src/fixtures/legends.ts';
 import { LAB_SCENARIOS } from '../apps/web/src/fixtures/scenarios.ts';
 import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
 import { PROTOCOL_VERSION } from '../packages/contracts/src/api-types.ts';
-import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
+import {
+  assertEntryNoticeAbsent,
+  DevtoolsReplies,
+  ENTRY_NOTICE_SELECTOR,
+  seedEntryNotice,
+  waitForEntryNotice,
+  withChrome,
+  wrongSeedControl,
+} from './chrome-devtools.mjs';
 import { auditCompareFraming, COMPARE_ROUTE, compareFramingControl } from './compare-framing-audit.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { nextPaintFrame, PAINT_SAMPLE, waitForSettledPaint } from './page-settle.mjs';
@@ -1835,6 +1843,7 @@ export class Page {
   textSizeMethod = "Chrome's default, nothing sent";
   /** Null until `setWidth`. A navigation keeps the override, so later loads are checked against it. */
   viewportWidth = null;
+  noticeSeeded = false;
   #socket;
   #nextId = 1;
   #replies = new DevtoolsReplies();
@@ -1946,6 +1955,8 @@ export class Page {
       if (state !== null && state.ready === 'complete' && state.url.startsWith(url.split('?')[0])) {
         if (settled) await this.waitUntilPainted(this.viewportWidth);
         else await this.evaluate('document.fonts.ready.then(() => true)');
+        // Unsettled loads are the scripts-off header cells, where nothing hydrates to open it.
+        if (this.noticeSeeded && settled) await assertEntryNoticeAbsent(this, url);
         return;
       }
     }
@@ -2359,6 +2370,122 @@ async function checkLabCardRows(page, options, failures, controlResults) {
       recordStateControl(controlResults, failures, control);
     }
   }
+}
+
+/** Six text elements: the title, three paragraphs and two controls. */
+const NOTICE_TEXT_BOXES = 6;
+
+const NOTICE_CELLS = [
+  ...THEMES.flatMap((theme) => [360, 768, 1440].map((width) => ({ theme, width, scale: 1 }))),
+  ...[320, 360, 390].map((width) => ({ theme: 'light', width, scale: 3 })),
+];
+
+/** A control a reader cannot see at scroll 0 must be one the notice lets them scroll to. */
+const NOTICE_GEOMETRY = `(() => {
+  const notice = document.querySelector(${JSON.stringify(ENTRY_NOTICE_SELECTOR)});
+  if (notice === null) return null;
+  notice.scrollTop = 0;
+  const root = document.documentElement;
+  const style = getComputedStyle(notice);
+  const scrolls = ['auto', 'scroll'].includes(style.overflowY) && notice.scrollHeight > notice.clientHeight;
+  const controls = Array.from(notice.querySelectorAll('.prl-entry-notice__action'), (control) => {
+    const r = control.getBoundingClientRect();
+    const seen = r.left >= -0.5 && r.right <= innerWidth + 0.5 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5;
+    const across = r.left >= -0.5 && r.right <= innerWidth + 0.5;
+    return { name: control.textContent.trim(), reachable: seen || (scrolls && across), w: r.width, h: r.height };
+  });
+  return {
+    root: { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth },
+    notice: { scrollWidth: notice.scrollWidth, clientWidth: notice.clientWidth },
+    controls,
+  };
+})()`;
+
+export function noticeGeometryProblems(geometry) {
+  if (geometry === null) return ['the notice is not open'];
+  const problems = [];
+  for (const [name, box] of Object.entries({ page: geometry.root, notice: geometry.notice })) {
+    if (box.scrollWidth > box.clientWidth + 1) {
+      problems.push(`the ${name} scrolls sideways (${box.scrollWidth} > ${box.clientWidth})`);
+    }
+  }
+  if (geometry.controls.length !== 2) problems.push(`${geometry.controls.length} controls, expected 2`);
+  for (const control of geometry.controls) {
+    if (!control.reachable) problems.push(`${control.name} cannot be reached`);
+  }
+  const [one, two] = geometry.controls;
+  if (one && two && (Math.abs(one.w - two.w) > 1 || Math.abs(one.h - two.h) > 1)) {
+    problems.push(`the controls differ in size (${one.w}x${one.h} and ${two.w}x${two.h})`);
+  }
+  return problems;
+}
+
+async function openNotice(page, baseUrl, cell) {
+  await page.setTextScale(cell.scale);
+  await page.setWidth(cell.width);
+  await page.evaluate('(() => { try { sessionStorage.clear(); } catch {} })()');
+  await openPage(page, `${baseUrl}/`, cell.scale > 1);
+  await waitForEntryNotice(page);
+}
+
+async function noticeControl(page, baseUrl, cell, id, css, failures, controlResults) {
+  await openNotice(page, baseUrl, cell);
+  await injectSheet(page, css);
+  const problems = noticeGeometryProblems(await page.evaluate(NOTICE_GEOMETRY));
+  const control = { id, route: '/', ...cell, caught: problems.length > 0, detail: problems.join('; ') };
+  recordStateControl(controlResults, failures, control);
+}
+
+async function auditEntryNoticeLayout(page, options, findings, failures, controlResults) {
+  let measurements = 0;
+  for (const cell of NOTICE_CELLS) {
+    await openNotice(page, options.baseUrl, cell);
+    const { measurement, context } = await measure(page, '/', cell.theme, cell.width, cell.scale > 1);
+    const where = `entry notice (${cell.theme}, ${cell.width}px, ${textSizeLabel(cell.scale)})`;
+    const { textBoxes } = measurement.counts;
+    if (textBoxes !== NOTICE_TEXT_BOXES || measurement.skipped.inert === 0) {
+      failures.push(
+        `${where}: measured ${textBoxes} text elements, expected ${NOTICE_TEXT_BOXES}, with ` +
+          `${measurement.skipped.inert} inert behind it`,
+      );
+    }
+    const result = findTextDefects(measurement, context);
+    for (const finding of result.findings) findings.push(finding);
+    const problems = noticeGeometryProblems(await page.evaluate(NOTICE_GEOMETRY));
+    for (const problem of problems) failures.push(`${where}: ${problem}`);
+    measurements += 1;
+    const clean = result.findings.length === 0 && problems.length === 0;
+    console.log(`  ${clean ? green('ok  ') : red('FAIL')} ${where}`);
+  }
+  if (options.selfTest) {
+    const narrow = { theme: 'light', width: 320, scale: 3 };
+    const nowrap =
+      '.prl-entry-notice__actions { flex-wrap: nowrap; } ' +
+      '.prl-entry-notice__action { flex-shrink: 0; white-space: nowrap; }';
+    await noticeControl(
+      page,
+      options.baseUrl,
+      narrow,
+      'notice-nowrap-actions',
+      nowrap,
+      failures,
+      controlResults,
+    );
+    const clipped = '.prl-entry-notice { overflow: hidden; }';
+    await noticeControl(page, options.baseUrl, narrow, 'notice-clipped', clipped, failures, controlResults);
+  }
+  return measurements;
+}
+
+async function noticeSeedControl(page, options, failures, controlResults) {
+  const detail = await wrongSeedControl(page, `${options.baseUrl}/`);
+  const control = {
+    id: 'notice-wrong-seed',
+    route: '/',
+    width: page.viewportWidth ?? WIDTHS.at(-1),
+    scale: 1,
+  };
+  recordStateControl(controlResults, failures, { ...control, caught: detail !== null, detail: detail ?? '' });
 }
 
 async function sweepBlock(page, baseUrl, label, block, tally, findings, failures, suppressed) {
@@ -3002,6 +3129,7 @@ async function main() {
   const findings = [];
   const controlResults = [];
   let compareMeasurements = 0;
+  let noticeMeasurements = 0;
   let headerCells = { checked: 0, skipped: 0, sessionRequests: 0 };
   const suppressed = {};
   const servers = [];
@@ -3034,6 +3162,17 @@ async function main() {
     }
 
     await withPage(options.headful, target, passes[0].scale, async (page) => {
+      // Before the seed, because a stored closed marker would keep the notice shut for the tab.
+      if (options.selfTest) await noticeSeedControl(page, options, failures, controlResults);
+      if (options.routes === null || options.routes.includes('/')) {
+        console.log(bold('\nEntry notice, open, before the seed'));
+        noticeMeasurements = await auditEntryNoticeLayout(page, options, findings, failures, controlResults);
+        await page.setTextScale(passes[0].scale);
+      } else {
+        console.log(yellow('  skip entry notice: this run does not measure /'));
+      }
+      await seedEntryNotice(page);
+      page.noticeSeeded = true;
       if (options.selfTest) {
         console.log(bold('\nNegative controls — a defect of each shape, put back into a real page'));
         for (const result of await runControls(page, options, passes[0].scale)) {
@@ -3099,6 +3238,7 @@ async function main() {
 
   console.log(bold('\nSummary'));
   if (compareMeasurements > 0) console.log(`  Legends framing     ${compareMeasurements} measurements`);
+  if (noticeMeasurements > 0) console.log(`  entry notice        ${noticeMeasurements} measurements`);
   const skippedSideways = sidewaysSkipLine(options);
   if (skippedSideways !== null) console.log(yellow(`  ${skippedSideways}`));
   if (sideways !== null) {
