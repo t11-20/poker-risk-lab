@@ -228,7 +228,7 @@ export default async function ComparePage({ searchParams }: ComparePageProps): P
           The same cards, the same pot and the same price, handed to each style in turn.
           {shown.comparison === null
             ? null
-            : ' The analysis below is the same for every column, so any difference between them is the style.'}
+            : ' The analysis below is the same for every column, so any difference is the style.'}
         </p>
         <div className="prl-legend-head__meta">
           {shown.comparison === null ? null : (
@@ -398,7 +398,7 @@ function ComparisonBody({
           {`Each column shows how often one style chose each action in ${formatChips(trials)} tries. These are tendencies, not rules: a column showing 46% on a raise is a style that raises here a little less often than not.`}
         </p>
         <p className="prl-prose">
-          {`Each share can be off by chance, usually by less than ±${formatSpread(halfWidth)}. Treat two shares closer than that as the same answer.`}
+          {`Each share can be off by chance, usually by less than ±${formatSpread(halfWidth)}. Treat shares closer than that as the same.`}
         </p>
         <details className="prl-disclose">
           <summary className="prl-disclose__summary">How the margin is worked out</summary>
@@ -449,7 +449,7 @@ function ComparisonBody({
                 />
 
                 <div className="prl-stack prl-stack--tight">
-                  <span className="prl-label">Why this style leans that way</span>
+                  <span className="prl-label">Why this style leans that way, by model weight</span>
                   <p>{entry.reasoning.modelPreference}</p>
                 </div>
 

@@ -93,13 +93,13 @@ const TRAIT_DESCRIPTIONS: Readonly<Record<LegendTraitKey, string>> = {
   stackDepthAdjustment:
     'How much it changes when stacks get short. Short stacks leave little to win later; a style that ignores that is beatable.',
   tournamentOrientation:
-    'How much it values staying in over winning chips. Being knocked out costs more than the chips say, but over-folding wastes edges.',
+    'How much it values survival over chips. In a tournament, being knocked out costs more than the chips say; over-folding wastes edges.',
   riskTolerance:
     'Whether it takes small edges. Taking every one wins chips over time, and the swings are brutal.',
   exploitativeAdaptation:
     'How much it targets what it has seen you do. Adapting punishes a predictable opponent, and can be turned against it.',
   foldToPressure:
-    'How easily it gives up a made hand to repeated bets. Too little pays off bluffs; too much invites them.',
+    'How easily it folds a made hand under pressure. Folding too little pays off strong hands; too much invites bluffs.',
   barrelPersistence:
     'Whether it keeps betting on later cards after taking the lead. Following through wins more pots and costs more when called.',
 };
@@ -540,7 +540,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     ],
     counterStrategy: [
       'Watch the smaller of the two stacks, not just your own. Its choices follow that number.',
-      'Below about 40 big blinds, it commits chips much faster. Shift the same way.',
+      'As stacks shrink below 40 big blinds, it commits faster. Shift the same way.',
       'Watch for bet sizes that only make sense as a setup for a later round.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
@@ -672,7 +672,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     styleNotes: [
       'Tight, aware of position and very consistent, so it is easy to predict.',
       'Uses one bet size for almost everything, set by the pot rather than by its hand.',
-      'Barely adapts to you: 0.30 on that setting, and not at all at the Educational setting.',
+      'Barely adapts to you: 0.30 on that trait, and not at all at the Educational setting.',
     ],
     counterStrategy: [
       'Its consistency is the weakness. Once you know which hands it opens, you know which it continues with.',
@@ -725,7 +725,7 @@ export const LEGEND_DIFFICULTY_FIXTURES: readonly LegendDifficultyDto[] = [
     id: 'educational',
     label: 'Educational',
     description:
-      'A milder version of the style, so its shape is easier to see. It varies bet sizes less, ignores your habits, and the Coach helps while you play.',
+      'A milder version of the style, so its shape is easier to see. It ignores your habits, and the Coach helps while you play.',
     coachAvailable: true,
   },
   {

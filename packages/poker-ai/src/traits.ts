@@ -131,13 +131,13 @@ export const TRAIT_DESCRIPTIONS: Readonly<Record<TraitKey, string>> = {
   stackDepthAdjustment:
     'How much it changes when stacks get short. Short stacks leave little to win later; a style that ignores that is beatable.',
   tournamentOrientation:
-    'How much it values staying in over winning chips. Being knocked out costs more than the chips say, but over-folding wastes edges.',
+    'How much it values survival over chips. In a tournament, being knocked out costs more than the chips say; over-folding wastes edges.',
   riskTolerance:
     'Whether it takes small edges. Taking every one wins chips over time, and the swings are brutal.',
   exploitativeAdaptation:
     'How much it targets what it has seen you do. Adapting punishes a predictable opponent, and can be turned against it.',
   foldToPressure:
-    'How easily it gives up a made hand to repeated bets. Too little pays off bluffs; too much invites them.',
+    'How easily it folds a made hand under pressure. Folding too little pays off strong hands; too much invites bluffs.',
   barrelPersistence:
     'Whether it keeps betting on later cards after taking the lead. Following through wins more pots and costs more when called.',
 };

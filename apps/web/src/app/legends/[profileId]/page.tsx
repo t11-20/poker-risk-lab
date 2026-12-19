@@ -109,13 +109,13 @@ const OBSERVED_ROWS: readonly (Omit<ObservedRow, 'value'> & { readonly key: Obse
   {
     label: 'Hands entered voluntarily',
     key: 'vpip',
-    note: 'Share of hands it chose to play (VPIP).',
+    note: 'How often it chose to play, per preflop decision (VPIP).',
     kind: 'frequency',
   },
   {
     label: 'Hands raised preflop',
     key: 'pfr',
-    note: 'Share of hands it raised before the flop (PFR). Never above the row above.',
+    note: 'How often it raised, per preflop decision (PFR). Never above the row above.',
     kind: 'frequency',
   },
   {
@@ -429,7 +429,7 @@ export default async function ProfilePage({
 
       <Panel
         className="prl-legend-provenance"
-        eyebrow="Source"
+        eyebrow="Provenance"
         title="Where these numbers came from"
         tone="inset"
       >
@@ -456,7 +456,7 @@ export default async function ProfilePage({
             />
             <p className="prl-prose">
               The card above gives each trait as a setting from 0 to 1, so a row here need not match the
-              same-named trait. The check below compares the two, each with its own tolerance.
+              same-named trait. The check below compares the two.
             </p>
             <Callout
               tone={stats.stats.divergences.length === 0 ? 'note' : 'warning'}

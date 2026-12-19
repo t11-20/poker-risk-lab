@@ -135,8 +135,8 @@ page/apps/web/src/app/layout.tsx	43	0
 page/apps/web/src/app/learn/[lessonId]/page.tsx	144	0
 page/apps/web/src/app/learn/glossary/page.tsx	106	2
 page/apps/web/src/app/learn/page.tsx	263	4
-page/apps/web/src/app/legends/[profileId]/page.tsx	661	0
-page/apps/web/src/app/legends/compare/page.tsx	294	0
+page/apps/web/src/app/legends/[profileId]/page.tsx	657	0
+page/apps/web/src/app/legends/compare/page.tsx	293	0
 page/apps/web/src/app/legends/hand-review/demo/page.tsx	71	0
 page/apps/web/src/app/legends/hand-review/page.tsx	268	1
 page/apps/web/src/app/legends/page.tsx	198	2
@@ -345,7 +345,7 @@ scenario/rk-raise-size-sets-up-the-turn	503	8
 scenario/rk-semi-bluff-raise-on-the-turn	539	8
 scenario/rk-the-fold-that-feels-wrong	542	9
 scenario/rk-when-survival-outweighs-chip-ev	596	6
-setting/educational	29	0
+setting/educational	25	0
 setting/expert	36	0
 setting/realistic	24	0
 trait/aggressionFrequency	43	0

@@ -58,7 +58,7 @@ export const DIFFICULTY_SETTINGS: Readonly<Record<Difficulty, DifficultySettings
     id: 'educational',
     label: 'Educational',
     description:
-      'A milder version of the style, so its shape is easier to see. It varies bet sizes less, ignores your habits, and the Coach helps while you play.',
+      'A milder version of the style, so its shape is easier to see. It ignores your habits, and the Coach helps while you play.',
     traitExpression: 0.6,
     noise: 0.18,
     adaptationEnabled: false,
@@ -375,7 +375,7 @@ const PROFILE_LIST: readonly StrategyProfile[] = [
     ],
     counterStrategy: [
       'Watch the smaller of the two stacks, not just your own. Its choices follow that number.',
-      'Below about 40 big blinds, it commits chips much faster. Shift the same way.',
+      'As stacks shrink below 40 big blinds, it commits faster. Shift the same way.',
       'Watch for bet sizes that only make sense as a setup for a later round.',
     ],
     modelBasis: ATTRIBUTED_BASIS,
@@ -600,7 +600,7 @@ const PROFILE_LIST: readonly StrategyProfile[] = [
       // `assertStyleNotesMatchTraits` refuses that wording.
       'Tight, aware of position and very consistent, so it is easy to predict.',
       'Uses one bet size for almost everything, set by the pot rather than by its hand.',
-      'Barely adapts to you: 0.30 on that setting, and not at all at the Educational setting.',
+      'Barely adapts to you: 0.30 on that trait, and not at all at the Educational setting.',
     ],
     counterStrategy: [
       'Its consistency is the weakness. Once you know which hands it opens, you know which it continues with.',
