@@ -38,7 +38,9 @@ function verifier(password) {
   const server = createHmac('sha256', salted).update('Server Key').digest();
   const stored = createHash('sha256').update(client).digest();
   const b64 = (raw) => raw.toString('base64');
-  return `SCRAM-SHA-256$${ROUNDS}:${b64(salt)}${b64(stored)}:${b64(server)}`;
+  // Postgres splits this secret on dollar signs. A template would swallow the
+  // separator that has to sit in front of StoredKey.
+  return ['SCRAM-SHA-256', `${ROUNDS}:${b64(salt)}`, `${b64(stored)}:${b64(server)}`].join('$');
 }
 
 function die(message) {
