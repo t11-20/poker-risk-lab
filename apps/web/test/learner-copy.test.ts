@@ -26,6 +26,11 @@ const FILES: readonly string[] = [
   'app/legends/page.tsx',
   'app/lab/page.tsx',
   'app/lab/[scenarioId]/page.tsx',
+  'app/lab/spots/page.tsx',
+  'app/lab/spots/edit/page.tsx',
+  'components/FoldEquityControl.tsx',
+  'lib/consistency.ts',
+  'lib/verdict-rule.ts',
 ];
 
 /** Developer-facing shapes. Each is something a learner was shown, or its near neighbour. */

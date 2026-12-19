@@ -34,7 +34,7 @@ describe('the Verdict panel names the reading, not a row the reading set aside',
     assert.ok(top > (suggestedCandidate(report)?.ev ?? top), 'the premise: a set-aside row reads higher');
     assert.equal(judgement.reading?.name, 'Raise to 285 units');
     assert.equal(judgement.reading?.ev.toFixed(1), '390.0');
-    assert.match(sentence, /the Coach's reading, Raise to 285 units, is there for comparison/u);
+    assert.match(sentence, /The Coach's reading, Raise to 285 units, is there for comparison/u);
     assert.doesNotMatch(sentence, /950/u);
     assert.equal(judgement.consistent, true, 'the verdict still judges a call against folding');
     assert.equal(judgement.benchmarkEv, 0);
@@ -58,7 +58,10 @@ describe('the Verdict panel names the reading, not a row the reading set aside',
       assert.ok((judgement.chosenEv ?? 0) > (judgement.reading?.ev ?? 0), `${id}: the premise`);
       assert.match(
         sentence,
-        new RegExp(`it shows a higher figure than the Coach's reading, ${reading}, which sets aside`, 'u'),
+        new RegExp(
+          `Raising shows a higher figure than the Coach's reading, ${reading}\\. That reading sets aside`,
+          'u',
+        ),
         `${id}: ${sentence}`,
       );
     }

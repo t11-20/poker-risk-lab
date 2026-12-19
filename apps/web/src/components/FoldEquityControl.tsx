@@ -44,7 +44,7 @@ export function FoldEquityControl({ report }: { readonly report: CoachReport }):
   return (
     <Panel title="Change the fold assumption" eyebrow="Your input" index={5} headingLevel={2}>
       <p className="prl-prose">
-        {`The bet and raise rows assume the opponent folds ${percentText(repriced.analysedFoldEquity)} of the time. Somebody chose that figure; nothing measured it. Move it and those rows are re-priced here with the same formulas the analysis used. Your equity, ${(equity * 100).toFixed(1)}%, does not move: it depends on the cards and the range, not on how often anyone folds.`}
+        {`The bet and raise rows assume the opponent folds ${percentText(repriced.analysedFoldEquity)} of the time. That figure is a guess, not a measurement. Move the slider and those rows update. Your equity, roughly your chance of winning, is ${(equity * 100).toFixed(1)}%. It does not move. It depends on the cards and the opponent’s likely hands, not on folds.`}
       </p>
 
       <div className="prl-fold-input">
@@ -99,7 +99,7 @@ export function FoldEquityControl({ report }: { readonly report: CoachReport }):
       </ul>
 
       <p className="prl-note">
-        {`The verdict above was judged at the analysed ${analysedPercent}%, and it is the one recorded; this control does not change it. The full analysis below is also at ${analysedPercent}%.`}
+        {`The verdict above used the analysed ${analysedPercent}%, and moving the slider does not change it. The full analysis below also uses ${analysedPercent}%.`}
       </p>
     </Panel>
   );

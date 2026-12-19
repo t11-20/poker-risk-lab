@@ -25,9 +25,9 @@ export function verdictRuleSentence(judgement: Consistency, action: ScenarioActi
   if (action === 'fold') {
     const benchmark = formatSignedUnits(judgement.benchmarkEv, { decimals: 1 });
     return (
-      'A fold is judged the other way round: it counts as consistent unless something the analysis ' +
-      `measured — leaving out rows that rely on an assumed fold rate — beats it by more than ${allowance}, ` +
-      `and the best such row here is worth ${benchmark}.`
+      'A fold is judged the other way round. It counts as consistent unless another row beats it by ' +
+      `more than ${allowance}. Rows that rely on an assumed fold rate are left out. ` +
+      `The best of the rest here is worth ${benchmark}.`
     );
   }
 
@@ -35,14 +35,16 @@ export function verdictRuleSentence(judgement: Consistency, action: ScenarioActi
   // reading set aside can read higher than it, so that case points at the Coach's reason.
   const { reading } = judgement;
   const gap = reading === null ? 0 : reading.ev - judgement.chosenEv;
+  const name = ACTION_NAME[action];
+  const capital = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
   const named =
     reading === null || Math.abs(gap) < LEVEL
       ? ''
       : gap > 0
-        ? `; the Coach's reading, ${reading.name}, is there for comparison and does not have to be matched`
-        : `; it shows a higher figure than the Coach's reading, ${reading.name}, which sets aside the rows that read higher and says why`;
+        ? ` The Coach's reading, ${reading.name}, is there for comparison and does not have to be matched.`
+        : ` ${capital} shows a higher figure than the Coach's reading, ${reading.name}. That reading sets aside the rows that read higher, and says why.`;
   return (
-    `The verdict asks one thing: whether ${ACTION_NAME[action]} does at least as well as folding, ` +
-    `which is worth 0, allowing it to fall up to ${allowance} short${named}.`
+    `The verdict asks one thing: is ${name} worth at least as much as folding? Folding is worth 0. ` +
+    `${capital} still counts if it falls up to ${allowance} short.${named}`
   );
 }
