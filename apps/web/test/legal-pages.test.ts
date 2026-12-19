@@ -18,6 +18,7 @@ import {
   COUNSEL_MARKER_EXPLANATION,
   type CounselClauseId,
   counselClausesFor,
+  LEGAL_DRAFTED_ON,
   LEGAL_PATHS,
   type LegalPageKey,
   NOT_SUPPLIED,
@@ -30,14 +31,15 @@ import { serialiseLibrary } from '../src/lib/spot-storage.ts';
 import {
   AGE_EXEMPTIONS,
   type AgeExemption,
+  allProse,
   hidingClassesIn,
   hidingClassSet,
   judgeAges,
+  namedAges,
   numericAgePatterns,
   REQUIRED_HIDING_CLASSES,
   thresholdNumbers,
   visibleDisclosure,
-  visibleProse,
 } from './legal-disclosure.ts';
 import { importPage, markup } from './page-render.ts';
 
@@ -626,6 +628,13 @@ describe('the retention periods on /privacy are the ones the code implements', (
   });
 });
 
+/** The draft date is a calendar day, so it is masked by value and never by a pattern a real age could fit. */
+const DRAFT_DATE_MASK = '[draft date]';
+
+/** Concealed text too: a screen reader announces it, and a class hidden in one state shows in another. */
+const ageText = (html: string): string =>
+  allProse(markupTree(html)).replaceAll(LEGAL_DRAFTED_ON, DRAFT_DATE_MASK);
+
 interface RenderedSurface {
   readonly name: string;
   readonly html: string;
@@ -636,25 +645,28 @@ async function loadAgeSurfaces(): Promise<readonly RenderedSurface[]> {
   const { SiteFooter } = await importPage<{ SiteFooter: () => ReactElement }>(
     '../src/components/SiteFooter.tsx',
   );
-  const { default: Terms } = await importPage<{ default: () => ReactElement }>('../src/app/terms/page.tsx');
-  const { default: Privacy } = await importPage<{ default: () => ReactElement }>(
-    '../src/app/privacy/page.tsx',
-  );
-  const { default: Responsible } = await importPage<{ default: () => ReactElement }>(
-    '../src/app/responsible-use/page.tsx',
-  );
+  type Page = { default: () => ReactElement; metadata: { title: string; description: string } };
+  const terms = await importPage<Page>('../src/app/terms/page.tsx');
+  const privacy = await importPage<Page>('../src/app/privacy/page.tsx');
+  const responsible = await importPage<Page>('../src/app/responsible-use/page.tsx');
   const { EntryNoticeDialog } = await importPage<{
     EntryNoticeDialog: (props: { titleId: string; bodyId: string; onClose: () => void }) => ReactElement;
   }>('../src/components/EntryNotice.tsx');
-  const render = (name: string, element: ReactElement): RenderedSurface => {
+  const render = (name: string, element: ReactElement, extra = ''): RenderedSurface => {
     const html = markup(element);
-    return { name, html, text: visibleProse(markupTree(html)) };
+    return { name, html, text: `${ageText(html)} ${extra}`.trim() };
+  };
+  // A search result shows the title and description, so they are part of what the page says.
+  const page = (name: string, module: Page): RenderedSurface => {
+    const { title, description } = module.metadata;
+    assert.ok(title.length > 0 && description.length > 0, `${name} has no metadata to sweep`);
+    return render(name, module.default(), `${title} ${description}`);
   };
   return [
     render('footer', SiteFooter()),
-    render('terms', Terms()),
-    render('privacy', Privacy()),
-    render('responsible-use', Responsible()),
+    page('terms', terms),
+    page('privacy', privacy),
+    page('responsible-use', responsible),
     render(
       'entry-notice',
       EntryNoticeDialog({
@@ -692,6 +704,10 @@ describe('a rendered page names no age in years', () => {
     ['not for 16- or 17-year-olds', ['16', '17']],
     ['under 25', []],
     ['2026-12-19', ['12', '19']],
+    ['If you are not yet 18, this is not for you.', ['18']],
+    ['If you are 18, 19, 20, or 21, check your local law.', ['18', '19', '20', '21']],
+    ['12,000', []],
+    ['Eighteen and over', ['Eighteen']],
   ] as const;
 
   for (const [sample, expected] of NUMBER_CASES) {
@@ -710,6 +726,43 @@ describe('a rendered page names no age in years', () => {
     ];
     const judgement = judgeAges('Play money only.', 'terms', exemptions);
     assert.deepEqual(judgement.unused, ['not on the page', 'Play money']);
+  });
+
+  it('masks the draft date by its value, on the pages that print it', async () => {
+    const rendered = await loadAgeSurfaces();
+    for (const name of ['terms', 'privacy']) {
+      const surface = rendered.find((item) => item.name === name);
+      assert.ok(surface?.html.includes(LEGAL_DRAFTED_ON), `${name} no longer prints the draft date`);
+      assert.equal(
+        surface.text.includes(LEGAL_DRAFTED_ON),
+        false,
+        `${name} still shows the date to the sweep`,
+      );
+    }
+    assert.ok(thresholdNumbers('drafted 2026-12-19').length > 0, 'an unmasked date reads as two numbers');
+  });
+
+  it('keeps the phrase patterns for an age outside 12 to 21', () => {
+    assert.deepEqual(thresholdNumbers('Nobody under 25 may play.'), []);
+    assert.ok(judgeAges('Nobody under 25 may play.', 'terms', []).violations.length > 0);
+  });
+
+  it('the source of each surface names no age in a phrase', () => {
+    // The render takes one branch of each page, so wording behind a deployment setting is read here.
+    const sources = [
+      ['components', 'SiteFooter.tsx'],
+      ['components', 'EntryNotice.tsx'],
+      ['lib', 'legal-config.ts'],
+      ...PAGE_KEYS.map((key) => PAGES[key]),
+    ];
+    assert.ok(sources.length >= 6, 'the source list is empty');
+    for (const parts of sources) {
+      const source = flat(read(...parts));
+      assert.ok(source.length > 200, `${parts.join('/')} is empty`);
+      assert.deepEqual(namedAges(source), [], `${parts.join('/')} names an age`);
+    }
+    assert.ok(namedAges('help for adults aged 18 or over:').length > 0);
+    assert.ok(namedAges('What this 18+ educational play-money poker lab is').length > 0);
   });
 
   it('the real surfaces pass, and each exemption is used', async () => {
@@ -791,6 +844,17 @@ describe('a rendered page names no age in years', () => {
       apply: (html) => html.replace('<div', '<div aria-label="Players must be 18 or over"'),
     },
     {
+      name: 'a visually hidden heading',
+      surface: 'terms',
+      apply: (html) =>
+        html.replace('</h1>', '</h1><h2 class="prl-visually-hidden">For players aged 18 and over</h2>'),
+    },
+    {
+      name: 'an aria-hidden mark',
+      surface: 'terms',
+      apply: (html) => html.replace('</h1>', '</h1><span aria-hidden="true">18+</span>'),
+    },
+    {
       name: 'an age on /privacy',
       surface: 'privacy',
       apply: (html) => html.replace('</h1>', '</h1><p>You must be 18 or over to have an account.</p>'),
@@ -802,7 +866,7 @@ describe('a rendered page names no age in years', () => {
       const rendered = await loadAgeSurfaces();
       const surface = rendered.find((item) => item.name === injection.surface);
       assert.ok(surface, injection.surface);
-      const text = visibleProse(markupTree(injection.apply(surface.html)));
+      const text = ageText(injection.apply(surface.html));
       const judgement = judgeAges(text, surface.name);
       const numbers = judgement.violations.filter((hit) => !hit.includes(':'));
       console.log(`age injection ${injection.name}: ${judgement.violations.join(', ')}`);

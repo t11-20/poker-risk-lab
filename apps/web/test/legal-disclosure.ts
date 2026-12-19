@@ -90,7 +90,7 @@ function directDeclarations(source: string, start: number, end: number): string 
   return out;
 }
 
-/** Classes whose own unconditional rule clips or removes the element. An empty sheet is a broken sweep. */
+/** Classes whose own unconditional rule clips or removes the element. */
 export function hidingClassesIn(css: string): readonly string[] {
   const source = css.replace(/\/\*[\s\S]*?\*\//gu, ' ');
   const found: string[] = [];
@@ -211,14 +211,10 @@ export function visibleDisclosure(root: MarkupElement, text: string, name: strin
   return element;
 }
 
-/**
- * Prose a reader can see, plus `aria-label`, `title` and `alt`, which assistive technology reads.
- * A concealed subtree is not part of it, so a hidden age is not a naming.
- */
-export function visibleProse(root: MarkupElement): string {
+function prose(root: MarkupElement, concealedToo: boolean): string {
   const parts: string[] = [];
   const walk = (element: MarkupElement): void => {
-    if (element.tag !== '#root' && isConcealed(element)) return;
+    if (!concealedToo && element.tag !== '#root' && isConcealed(element)) return;
     for (const name of ANNOUNCED) {
       const value = element.attributes.get(name);
       if (value !== undefined && value.trim() !== '') parts.push(value);
@@ -241,11 +237,24 @@ export function visibleProse(root: MarkupElement): string {
   return flat(parts.join(' ')).trim();
 }
 
+/** Prose a reader can see, plus `aria-label`, `title` and `alt`, which assistive technology reads. */
+export function visibleProse(root: MarkupElement): string {
+  return prose(root, false);
+}
+
+/**
+ * Every word in the markup, concealed or not. An age must not be named anywhere: a screen reader
+ * announces visually hidden text, and a class that hides in one state shows in another.
+ */
+export function allProse(root: MarkupElement): string {
+  return prose(root, true);
+}
+
 const ageWords =
   'twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|' +
   String.raw`twenty(?:[- ]one|(?![- ]one\b))`;
 const ageNumber = String.raw`(?:\d{1,3}|${ageWords})`;
-// A following quantity is not an age. Widen the unit list above rather than dropping a phrasing.
+// A following quantity is not an age. Widen the unit list below rather than dropping a phrasing.
 const quantityUnits =
   '(?:seconds?|minutes?|hours?|days?|weeks?|months?|hands?|units?|players?|seats?|cards?|outs?|chips?|' +
   'big blinds?|bb|percent|times|rounds?|sessions?|streets?)';
@@ -342,8 +351,8 @@ const THRESHOLD_WORDS = [
     String.raw`second|third|fourth|fifth|sixth|seventh|eighth|ninth)\b)(?:[\s-]one)?`,
 ].join('|');
 const THRESHOLD_WORD = new RegExp(String.raw`\b(?:${THRESHOLD_WORDS})\b`, 'giu');
-/** A period ends a sentence or a section heading. `12.5` is a decimal, so the digit after the period stays out. */
-const THRESHOLD_DIGIT = /(?<![\d.,])(?:1[2-9]|2[01])(?![\d,]|\.\d)/gu;
+/** `12.5` and `12,000` are other numbers, but a period or comma that ends a clause leaves an age standing. */
+const THRESHOLD_DIGIT = /(?<!\d|\d[.,])(?:1[2-9]|2[01])(?!\d|[.,]\d)/gu;
 
 export interface AgeSpan {
   readonly start: number;
@@ -358,20 +367,10 @@ export interface AgeExemption {
 }
 
 /**
- * Each phrase is long enough that it cannot also be an age. A date contributes its month and day;
- * the others are a section ordinal or a duration.
+ * Each phrase is long enough that it cannot also be an age: a section ordinal, an example name or a
+ * duration.
  */
 export const AGE_EXEMPTIONS: readonly AgeExemption[] = [
-  {
-    surface: 'terms',
-    phrase: '2026-12-19',
-    reason: 'The draft date of the terms, a calendar day.',
-  },
-  {
-    surface: 'privacy',
-    phrase: '2026-12-19',
-    reason: 'The draft date of the privacy page, a calendar day.',
-  },
   {
     surface: 'terms',
     phrase: '12. Changes',
@@ -453,7 +452,7 @@ export interface AgeJudgement {
   readonly unused: readonly string[];
 }
 
-/** Numbers from 12 to 21, plus phrase matches outside that range. Exemptions that cover nothing are unused. */
+/** Numbers from 12 to 21, plus phrase matches outside it. An exemption that covers nothing is unused. */
 export function judgeAges(
   prose: string,
   surface: string,
