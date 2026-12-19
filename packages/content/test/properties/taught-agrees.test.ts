@@ -1198,14 +1198,20 @@ function handReadingProblems(bundle: Bundle): { problems: string[]; tally: Readi
           if (feature === 'a bigger pair' && heroPair !== undefined) {
             return (combo) => isPocketPair(combo) && rankOf(combo[0]) > heroPair;
           }
+          if (feature === 'a set') {
+            return (combo) => isPocketPair(combo) && spot.board.some((b) => rankOf(b) === rankOf(combo[0]));
+          }
+          const sideCard = /^an? (\w+) with a better side card$/.exec(feature);
+          if (sideCard !== null && heroPair !== undefined && RANK_WORDS[sideCard[1] ?? ''] === heroPair) {
+            const heroSide = Math.max(...hero.map(rankOf).filter((rank) => rank !== heroPair));
+            return (combo) =>
+              !isPocketPair(combo) &&
+              combo.some((card) => rankOf(card) === heroPair) &&
+              combo.some((card) => rankOf(card) !== heroPair && rankOf(card) > heroSide);
+          }
           const bigger = /^a pair bigger than (\w+?)s$/.exec(feature);
           if (bigger !== null && RANK_WORDS[bigger[1] ?? ''] !== undefined) {
             return (combo) => isPocketPair(combo) && rankOf(combo[0]) > (RANK_WORDS[bigger[1] ?? ''] ?? 0);
-          }
-          if (feature === 'a card that pairs the board harder than you do') {
-            return (combo) =>
-              combo.some((card) => spot.board.some((b) => rankOf(b) === rankOf(card))) &&
-              scoreWith(combo, spot.board) > mine;
           }
           return null;
         });
@@ -1322,6 +1328,16 @@ test('every hand-reading sentence of a read shape is true of the board and range
       'the share question turned round',
       rewriteOnce('does not contain an ace', 'does contain an ace'),
       /read 0 share claims/,
+    ],
+    [
+      'a share question that leaves out the set',
+      rewriteOnce('a bigger pair, a set, or a nine', 'a bigger pair, or a nine'),
+      /33 is counted as beaten/,
+    ],
+    [
+      'a share question that leaves out the better side card',
+      rewriteOnce('a set, or a nine with a better side card?', 'or a set?'),
+      /T9s is counted as beaten/,
     ],
     ['a set denied', rewriteOnce('33 here is a set', '33 here is not a set'), /read 7 sets claims/],
   ];
@@ -2324,8 +2340,8 @@ const GLOSSARY = {
   cleanBar: /at or above (\d+)% against/,
   dirtyBars: /above (\d+)% and below the (\d+)%/,
   ruleOfTwo: /multiply your outs by two/,
-  stub: /one card off a 46-card stub is worth about ([\d.]+)%/,
-  overstates: /OVERSTATES from (\w+) outs up/,
+  stub: /each out is worth about ([\d.]+)%/,
+  overstates: /reads too high from (\w+) outs up/,
   understates: /two-times form understates/,
   cutoffLast: /(On the flop, turn and river )?\b[Ii]t acts (last|second-to-last) whenever the button folds/g,
   worked: /at (\d+) outs (?:it says )?(\d+)% against (?:a true )?([\d.]+)%/g,

@@ -45,13 +45,13 @@
     },
     "actionsSetAside": ["raise"],
     "assumptions": [
-      "A range is all the hands a player could hold here. The big blind bets this river with the big pairs listed. A wider betting range changes the answer completely.",
-      "Stacks show what each player has left to bet. Neither player can put more chips in after this decision.",
+      "The big blind bets this river with the big pairs listed: its range, the hands it could hold here. A wider betting range changes the answer completely.",
+      "Neither player can put more chips in after this decision.",
       "You choose between calling and folding.",
       "Raising is not being evaluated here.",
       "A chop means tied hands share the pot. Split pots divide the chips evenly."
     ],
-    "reasoning": "Read the board before you read your hand. The cards are eight, nine, ten, jack, queen. Those five cards are already a straight, so every player in the hand holds at least a queen-high straight.\n\nYou do not use either hole card. Your ace and deuce add nothing. You cannot win this pot outright.\n\nNobody can bluff you off a winner either. The listed big pairs all play this same straight and chop. A king makes the bigger king-high straight, and kings are not in this range.\n\nSo you chop, or you lose. You never win outright. When you call and chop, you take back half a pot that now holds their bet.\n\nA chop is a gain of chips against folding. Pot odds are the price of a call compared with the pot. Compare your share with that price, and the call follows.\n\nInclude a king more often, and folding becomes correct. Make the bet large instead of small, and the fold is correct too.",
+    "reasoning": "Read the board before you read your hand. The cards are eight, nine, ten, jack, queen. Those five cards are already a straight, so every player in the hand holds at least a queen-high straight.\n\nYou do not use either hole card. Your ace and deuce add nothing. You cannot win this pot outright.\n\nMost of the listed pairs play this same straight and chop. Kings are the exception: one king makes the bigger king-high straight.\n\nSo you chop, or you lose. You never win outright. When you call and chop, you take back half a pot that now holds their bet.\n\nA chop is a gain of chips against folding. Compare your share with the price of the call, its pot odds, and the call follows.\n\nInclude a king more often, and folding becomes correct. Make the bet large instead of small, and the fold is correct too.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -114,12 +114,12 @@
       "cards": "AsAd"
     },
     "assumptions": [
-      "You can see the opponent's cards here. At a real table you cannot. They are shown so you can check which five cards win.",
+      "You can see the opponent's cards here. At the table you cannot. They are shown so you can check which five cards win.",
       "The board is complete, so no further card can change either hand.",
-      "Stacks show what each player has left to bet. You choose between calling and folding.",
+      "You choose between calling and folding.",
       "Rank the best five cards out of seven. Unused cards are simply discarded."
     ],
-    "reasoning": "Name your hand before you judge it. The board shows an eight, a seven and a six. Your five and four extend that run downwards, so your best five cards are eight-seven-six-five-four, a straight.\n\nIt is easy to miss. An ace and a deuce sit in the middle of the board. Both of your cards are small.\n\nThe opponent's aces pair the board ace, so they have three of a kind. That looks stronger than two low cards. A straight beats three of a kind outright, not just in part.\n\nThe order of those hands does not bend. You win the whole pot. The river is the last card, so nothing can change who wins.\n\nThe bet size does not change the winner. It only changes how much you collect. Calling follows, and folding throws away a pot you already own.\n\nThen carry the order with you. Read the board first. Then read your seven cards together, and only then compare.",
+    "reasoning": "Name your hand before you judge it. The board shows an eight, a seven and a six. Your five and four extend that run downwards, so your best five cards are eight-seven-six-five-four, a straight.\n\nIt is easy to miss. The deuce and the ace came last, and they break up the run. Both of your cards are small.\n\nThe opponent's aces pair the board ace, so they have three of a kind. That looks stronger than two low cards. A straight beats three of a kind outright, not just in part.\n\nThe order of those hands does not bend. You win the whole pot. The river is the last card, so nothing can change who wins.\n\nThe bet size does not change the winner. It only changes how much you collect. Calling follows, and folding throws away a pot you already own.\n\nThen carry the order with you. Read the board first. Then read your seven cards together, and only then compare.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -139,7 +139,7 @@
   },
   {
     "id": "fl-top-pair-weak-kicker-river",
-    "title": "Top pair, fifth card decides",
+    "title": "Top pair, side card decides",
     "topic": "rules-and-flow",
     "difficulty": "core",
     "question": "You both hold an ace. Should you call?",
@@ -182,12 +182,12 @@
       "cards": "AdJs"
     },
     "assumptions": [
-      "You can see the opponent's cards here. At a real table you cannot. They are shown so you can check the five-card comparison.",
+      "You can see the opponent's cards here. At the table you cannot. They are shown so you can check the five-card comparison.",
       "The board is complete, so neither hand can change.",
-      "Stacks show what each player has left to bet. You choose between calling and folding.",
+      "You choose between calling and folding.",
       "Each player uses the best five cards from their two plus the board. Cards you do not use are discarded."
     ],
-    "reasoning": "Both of you hold an ace, so both have a pair of aces. It is tempting to stop there and call. A poker hand is exactly five cards, and no more.\n\nA kicker is the side card that breaks a pair tie. Your five are the aces, the king, your nine, and the board's seven. Their fifth card is a jack, and a jack beats a nine.\n\nYou hold no share of this pot at all. The hand feels strong, which is why a weak kicker costs so many chips. A losing hand cannot improve on a finished board.\n\nNo price makes this call profitable, so you fold. A different range can change that conclusion. Against worse aces, or missed draws, a call can be correct even though you lose to this holding.",
+    "reasoning": "Both of you hold an ace, so both have a pair of aces. It is tempting to stop there and call. A poker hand is exactly five cards, and no more.\n\nYour five are the aces, the king, your nine, and the board's seven. They hold the same aces and king, with a jack where you hold a nine. That side card, the kicker, breaks the tie, and a jack beats a nine.\n\nYou hold no share of this pot at all. The hand feels strong, which is why a weak kicker costs so many chips. A losing hand cannot improve on a finished board.\n\nNo price makes this call profitable, so you fold. A different range can change that conclusion. Against worse aces, or missed draws, a call can be correct even though you lose to this holding.",
     "expectedInsight": [
       {
         "kind": "breakEvenExceedsEquity"
@@ -198,7 +198,7 @@
       }
     ],
     "commonMistakes": [
-      "You stop at top pair, a pair of the highest board card. You never ask which fifth card each player brings.",
+      "You stop at top pair, a pair of the highest board card. You never ask which side card each player brings.",
       "You believe both hole cards must be used. Your weak second card is the one doing the deciding.",
       "You think a cheap price can rescue a call you cannot win. On a finished board, a hand that is behind cannot improve.",
       "You conclude that top pair is always a fold. This kicker loses to this holding, and another range can make a call correct."
@@ -260,7 +260,7 @@
       "1": 5,
       "2": 10
     },
-    "facingAction": "Under the gun is the seat that acts first. The blinds are posted, and five players still act behind you.",
+    "facingAction": "Under the gun is the seat that acts first before the flop. The blinds are posted, and five players still act behind you.",
     "toCall": 10,
     "opponentRange": {
       "kind": "notation",
@@ -269,11 +269,11 @@
     },
     "assumptions": [
       "To keep it simple, entering costs one big blind and there is no more betting. A real hand gives you later chances to bet or fold.",
-      "A range is all the hands a player could hold here. Exactly one of the five players behind continues, with the tight range listed. You are measured against that one range.",
-      "Stacks show what each player has left to bet. Everyone is deep, and nobody is committed before the flop.",
+      "Exactly one of the five players behind continues. Its range, the hands it could hold, is the tight list shown. You are measured against that one range.",
+      "Everyone is deep, and nobody is committed before the flop.",
       "The seats behind you keep playing mostly the hands listed. They do not continue with random cards."
     ],
-    "reasoning": "Compare this with the same cards on the button. Keep these cards, and change only the seat. Ace-jack offsuit is a real hand.\n\nIt makes top pair often. Top pair is a pair with the highest board card. It also beats weaker aces that share the ace.\n\nDominated means you share a card with a better hand. You rarely win those pots. The problem here is the queue of five players, not the cards.\n\nThe players who continue are not choosing at random. They hold something they like. Against them you meet bigger aces and pairs more often than the weaker aces you beat.\n\nShowdown is when the remaining cards are shown. Your share of that pot falls short of one big blind. Fold from this seat.\n\nTwo things would change that. They might continue with far weaker hands. Skill on later streets gets no credit here, because betting stops.\n\nAce-jack is not a bad hand. From this seat, against this range, at this price, entering loses chips.",
+    "reasoning": "Compare this with the same cards on the button. Keep these cards, and change only the seat. Ace-jack offsuit is a real hand.\n\nThe problem is the queue of five players behind you. The ones who continue are not choosing at random. They hold bigger aces and big pairs.\n\nA bigger ace has you dominated: you share the ace, and its other card is bigger. Your share of the pot is worth less than the big blind it costs. Fold from this seat.\n\nTwo things would change that. They might continue with far weaker hands. Skill on later streets gets no credit here, because betting stops.\n\nAce-jack is not a bad hand. From this seat, against this range, at this price, entering loses chips.",
     "expectedInsight": [
       {
         "kind": "breakEvenExceedsEquity"
@@ -349,7 +349,7 @@
       "1": 5,
       "2": 10
     },
-    "facingAction": "The button is the seat that acts last. Under the gun, the hijack and the cutoff all fold. Only the small blind and the big blind can still act.",
+    "facingAction": "The button is the dealer's seat, which acts last after the flop. Under the gun, the hijack and the cutoff all fold. Only the small blind and the big blind can still act.",
     "toCall": 10,
     "opponentRange": {
       "kind": "notation",
@@ -358,11 +358,11 @@
     },
     "assumptions": [
       "To keep it simple, entering costs one big blind and there is no more betting. A real hand gives you later chances to bet or fold. The first-seat version uses this same picture, so the two can be compared.",
-      "A range is all the hands a player could hold here. One blind defends with the wide range listed. You are measured against that one range.",
-      "Stacks show what each player has left to bet. Nobody is committed before the flop.",
+      "One blind defends. Its range, the hands it could hold, is the wide list shown. You are measured against that one range.",
+      "Nobody is committed before the flop.",
       "The three players in front have folded for real. Their cards stay unknown, and this picture does not take them out of the deck."
     ],
-    "reasoning": "Nothing about your cards has changed. You hold the same ace, the same jack, and the same two suits. Two things outside your hand have changed.\n\nOnly two players can still act. Fewer seats behind you can wake up with a better hand. The players left are the blinds.\n\nA blind that continues is defending chips it already posted. Its range reaches small pairs, connected suited cards, and weak aces. It is not choosing from a short list of strong hands.\n\nDominated means you share a card with a better hand. Here that runs the other way, and ace-jack is the favourite. Your share clears the entry price with room, so you enter.\n\nShowdown is when the remaining cards are shown. The hand did not get better. The range you are measured against got worse.\n\nPosition means acting later, which is an edge. That is what people mean when they say position is worth chips. The same two cards can fold early and enter easily on the button.",
+    "reasoning": "Nothing about your cards has changed. You hold the same ace, the same jack, and the same two suits. Two things outside your hand have changed.\n\nOnly two players can still act. Fewer seats behind you can wake up with a better hand. The players left are the blinds.\n\nA blind that continues is defending chips it already posted. Its range reaches small pairs, connected suited cards, and weak aces. It is not choosing from a short list of strong hands.\n\nHere domination runs the other way: the weaker aces share your ace with a smaller second card. Ace-jack is the favourite, and your share clears the entry price with room.\n\nSo you enter. The hand did not get better. The range you are measured against got worse.\n\nPosition means acting later, which is an edge. That is what people mean when they say position is worth chips. The same two cards can fold early and enter easily on the button.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -440,7 +440,7 @@
       "2": 10,
       "5": 10
     },
-    "facingAction": "Under the gun and the hijack fold. The cutoff limps for 10, then the button and the small blind fold. A limp means entering by only calling the big blind.",
+    "facingAction": "You are the big blind. The cutoff limps for 10, entering by only calling the big blind. Everyone else folds, so the action is on you.",
     "toCall": 0,
     "opponentRange": {
       "kind": "notation",
@@ -449,12 +449,12 @@
     },
     "wholeRangeContinues": true,
     "assumptions": [
-      "A range is all the hands a player could hold here. The cutoff limps with the loose-passive range listed. That player will not fold before the flop if you raise.",
-      "Showdown is when the remaining cards are shown. If you check, the hand goes there with no more betting. Read the figure for a check as a floor, not a forecast.",
+      "The cutoff limps with the loose-passive range listed: the hands it could hold here. That player will not fold before the flop if you raise.",
+      "If you check, the board is dealt with no more betting, and the hands are compared at showdown. Read the figure for a check as a floor, not a forecast.",
       "The small blind has folded. The five chips it posted stay in the pot, and they belong to nobody.",
-      "Stacks show what each player has left to bet. You may check or raise, and nothing is left to call."
+      "You may check or raise, and nothing is left to call."
     ],
-    "reasoning": "The option means you may check or raise, because nothing is owed. You already posted a full big blind, and the limper matched it. It is a rule, not a judgement about the hand.\n\nThis is the one moment before the flop when the big blind acts last. The price of continuing is nothing. Pot odds, the price of a call compared with the pot, stay silent here.\n\nAny share of the pot, however small, justifies a free look at three cards. Folding is never the answer. Someone who folds has misread the rules, not the hand.\n\nThe real choice is between checking and raising. King-nine suited flops well enough to play. You act first on the flop, the turn, and the river.\n\nPosition means acting later, which is an edge. Acting first is the penalty that comes with this seat. Raising can win the pot at once against a passive limper.\n\nChecking keeps the pot small in a hand where you act first. Both are reasonable. The rule makes folding wrong.\n\nChoosing between the other two depends on the limper. This scenario does not say which one. Do not raise only because the hand looks pretty.",
+    "reasoning": "The option means you may check or raise, because nothing is owed. You already posted a full big blind, and the limper matched it. It is a rule, not a judgement about the hand.\n\nThis is the one moment before the flop when the big blind acts last. The price of continuing is nothing. Pot odds, the price of a call compared with the pot, stay silent here.\n\nAny share of the pot, however small, justifies a free look at three cards. Folding is never the answer. Someone who folds has misread the rules, not the hand.\n\nThe real choice is between checking and raising. King-nine suited flops well enough to play. You act first on the flop, the turn, and the river.\n\nPosition means acting later, which is an edge. Acting first is the penalty that comes with this seat. A raise cannot win the pot at once, because this limper never folds before the flop.\n\nRaising builds a bigger pot against a player who calls too often. Checking keeps the pot small in a hand where you act first. Both are reasonable, and the rule makes folding wrong.\n\nThe choice depends on how this limper plays after the flop, which this picture leaves out. Do not raise only because the hand looks pretty.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -508,11 +508,11 @@
     },
     "assumptions": [
       "The big blind is treated as any two cards. In a two-player hand, a big blind can defend with almost anything.",
-      "Showdown is when the remaining cards are shown. If you add the chips, the hand goes there with no more betting. A real big blind can raise, and this picture leaves that out.",
-      "Stacks show what each player has left to bet. Both players are deep.",
+      "If you add the chips, the board is dealt with no more betting, and the hands are compared at showdown. A real big blind can raise, and this picture leaves that out.",
+      "Both players are deep.",
       "The button posts the small blind in a two-player hand. It acts first before the flop and last on every later street."
     ],
-    "reasoning": "Notice the seats before the cards. In a two-player hand the blinds reverse.\n\nThe button posts the small blind, not the player beside it. It acts first before the flop, and last on later streets.\n\nThat reversal trips up people who learned at a full table. There the button never posts a blind, and it always acts last. The button skips a blind only when three or more players are dealt in.\n\nYou already posted half of the big blind. Continuing costs only the difference, the cheapest entry in the game.\n\nOffsuit means two cards of different suits. Queen-high offsuit need not be strong.\n\nIt only has to be worth more than that small difference. Pot odds are the price of a call compared with the pot. Your share clears that price, so the extra chips go in.\n\nYou also act last on every later street. This picture assumes no more betting. A big blind who raises often can make a cheap entry expensive.\n\nThat is why heads-up players raise instead of only adding this difference. They do it more often than the price alone suggests.",
+    "reasoning": "Notice the seats before the cards. In a two-player hand the blinds reverse.\n\nThe button posts the small blind, not the player beside it. It acts first before the flop, and last on later streets.\n\nThat reversal trips up people who learned at a full table. There the button never posts a blind, and it acts last after the flop. The button skips a blind only when three or more players are dealt in.\n\nYou already posted half of the big blind. Continuing costs only the difference, the cheapest entry in the game.\n\nOffsuit means two cards of different suits. Queen-high offsuit need not be strong.\n\nIt only has to be worth more than that small difference. Your share of the pot clears the price of the call, its pot odds, so the extra chips go in.\n\nYou also act last on every later street. This picture assumes no more betting. A big blind who raises often can make a cheap entry expensive.\n\nThat is why heads-up players raise instead of only adding this difference. They do it more often than the price alone suggests.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -525,7 +525,7 @@
     "commonMistakes": [
       "You use full-table seat rules in a two-player hand. You expect the button to act last before the flop.",
       "You believe the button never posts a blind. That is true only when three or more players are dealt in.",
-      "A range is all the hands a player could hold here. You compare queen-high with strong hands, not with the wide range a heads-up big blind holds.",
+      "You compare queen-high with strong hands, not with the wide range of hands a heads-up big blind holds.",
       "You read a cheap price as any hand plays. A big blind who raises often makes the entry cost far more than the difference shown here."
     ],
     "glossaryTerms": ["heads-up", "button", "small-blind", "big-blind", "position", "pot-odds"]
@@ -576,12 +576,12 @@
     },
     "wholeRangeContinues": true,
     "assumptions": [
-      "You can see the opponent's cards here. At a real table you cannot. They are shown so you can check the out count.",
+      "You can see the opponent's cards here. At the table you cannot. They are shown so you can check the out count.",
       "Both the turn and the river are dealt with no more betting. That picture is kind to a draw, because a real opponent can bet the turn.",
       "The opponent does not fold, so you cannot win this pot without improving.",
-      "Stacks show what each player has left to bet. Neither player is close to all in."
+      "Neither player is close to all in."
     ],
-    "reasoning": "Read the board first: king, five, deuce, with two hearts and no pair. You hold two more hearts, and nothing else. You have four cards toward a flush, and no pair or straight draw.\n\nOuts are cards still to come that win you the hand. Each suit has thirteen cards. Subtract the hearts you can already see, and what remains completes the flush.\n\nThen ask whether each of those cards actually wins. Against this top pair, every remaining heart beats kings. None of them makes the opponent a better hand, so nothing comes off the count.\n\nPairing your nine or your eight is not an out. That pair still loses to kings.\n\nPot odds are the price of a call compared with the pot. This bet is a little under half the pot.\n\nThe call follows from that price. If both remaining cards are not free, the case gets weaker. You would then pay again to see the second card.",
+    "reasoning": "Read the board first: king, five, deuce, with two hearts and no pair. You hold two more hearts, and nothing else. You have four cards toward a flush, and no pair or straight draw.\n\nEach suit has thirteen cards. Subtract the hearts you can already see, and what remains completes the flush.\n\nThen ask whether each one is an out: a card still to come that wins you the hand. Against this top pair, every remaining heart beats kings. None of them makes the opponent a better hand, so nothing comes off the count.\n\nPairing your nine or your eight is not an out. That pair still loses to kings.\n\nThis bet is a little under half the pot. Your chance of winning beats that price, the pot odds, so you call.\n\nIf the turn brings another bet, the case gets weaker. You would then pay again to see the river.",
     "expectedInsight": [
       {
         "kind": "cleanOutsEquals",
@@ -645,12 +645,12 @@
     },
     "wholeRangeContinues": true,
     "assumptions": [
-      "You can see the opponent's cards here. At a real table you cannot. They are shown so you can check the out count.",
+      "You can see the opponent's cards here. At the table you cannot. They are shown so you can check the out count.",
       "Both the turn and the river are dealt with no more betting. That is generous to the draw.",
       "The opponent does not fold, so you have to improve to win.",
-      "Stacks show what each player has left to bet. Every board card is a different suit, so neither player can make a flush."
+      "Every board card is a different suit, so neither player can make a flush."
     ],
-    "reasoning": "Read the board: king, seven, six, three different suits, and no pair. Nobody has a flush draw. Your nine and eight sit directly above the seven and six.\n\nOpen-ended means four in a row, and either end completes it. Name the two ranks that fill it. Then count the unseen cards of each rank.\n\nOuts are cards still to come that win you the hand. The opponent has kings with a queen. Either completing rank beats that pair and gives them nothing, so every one of those cards is clean.\n\nPairing your nine or your eight is not an out. That pair loses to top pair.\n\nPot odds are the price of a call compared with the pot. This price is well under half the pot.\n\nCalling follows. The result tightens if they bet the turn. The free river in this picture is the card the draw needs most.",
+    "reasoning": "Read the board: king, seven, six, three different suits, and no pair. Nobody has a flush draw. Your nine and eight sit directly above the seven and six.\n\nOpen-ended means four in a row, and either end completes it. Name the two ranks that fill it. Then count the unseen cards of each rank.\n\nThe opponent has kings with a queen. Either completing rank beats that pair and gives them nothing. Each of those cards is a clean out: it wins you the hand, and no later card takes that away.\n\nPairing your nine or your eight is not an out. That pair loses to top pair.\n\nThis bet is well under half the pot. Your chance of winning beats that price, the pot odds, so you call.\n\nThe result tightens if they bet the turn. The free river in this picture is the card the draw needs most.",
     "expectedInsight": [
       {
         "kind": "cleanOutsEquals",
@@ -714,12 +714,12 @@
     },
     "wholeRangeContinues": true,
     "assumptions": [
-      "You can see the opponent's cards here. At a real table you cannot. They are shown so you can check the out count.",
+      "You can see the opponent's cards here. At the table you cannot. They are shown so you can check the out count.",
       "Only the river is still to come. There is no more betting after your call, so you fill the straight on one card or you lose.",
       "The opponent does not fold, so you cannot win without improving.",
-      "Stacks show what each player has left to bet. No more chips can go in after the river, so there is no implied-odds case."
+      "No more chips can go in after the river, so there are no implied odds: chips you win later that help pay for this call."
     ],
-    "reasoning": "Read the board: king, eight, deuce, seven. The cards are unpaired, and every suit is different. No flush is coming.\n\nYour jack and ten reach toward the eight and seven and leave a gap. A gutshot is a straight draw that needs one exact rank. Only the four cards of that rank help you.\n\nThat is much weaker than a two-ended draw, which completes from either end. Outs are cards still to come that win you the hand. The filling card beats kings and gives them nothing, so the outs are clean.\n\nThe problem is how many outs you have against the price. One card is left, and the bet is a large share of the pot. The share you need is far above what one rank can deliver, so you fold, and not by a little.\n\nA smaller bet could change it. So could extra chips you might win on the river when the card arrives. This picture rules that second hope out, because betting stops.\n\nPairing your jack or your ten is not an out. A pair below top pair still loses. Do not use two-card flop odds when only the river is left.",
+    "reasoning": "Read the board: king, eight, deuce, seven. The cards are unpaired, and every suit is different. No flush is coming.\n\nYour jack and ten reach toward the eight and seven and leave a gap. A gutshot is a straight draw that needs one exact rank. Only the four cards of that rank help you.\n\nThat is much weaker than a two-ended draw, which completes from either end. Each nine beats kings and gives them nothing, so all four are clean outs: cards that win you the hand.\n\nThe problem is how many outs you have against the price. One card is left, and the bet is a large share of the pot. The share you need is far above what one rank can deliver, so you fold, and not by a little.\n\nA smaller bet could change it. So could extra chips you might win on the river when the card arrives. This picture rules that second hope out, because betting stops.\n\nPairing your jack or your ten is not an out. A pair below top pair still loses. Do not use two-card flop odds when only the river is left.",
     "expectedInsight": [
       {
         "kind": "cleanOutsEquals",
@@ -787,12 +787,12 @@
     },
     "wholeRangeContinues": true,
     "assumptions": [
-      "You can see the opponent's cards here. At a real table you cannot. Seeing them is how you separate clean outs from dirty ones for certain.",
+      "You can see the opponent's cards here. At the table you cannot. Seeing them is how you tell real outs from cards that only look like outs.",
       "Both the turn and the river are dealt with no more betting. That is generous to you.",
       "The opponent does not fold, so you have to make the best hand to win.",
-      "Stacks show what each player has left to bet. No flush is available to either player."
+      "No flush is available to either player."
     ],
-    "reasoning": "Read the board: queen, eight, three, unpaired, three suits. You hold an ace and a king, both higher than every board card. Overcards are hole cards higher than the board.\n\nThe instinct is to count every remaining ace and king as an out. Outs are cards still to come that win you the hand. Their holding changes what each card does.\n\nThey have queens, with an ace beside them. A kicker is the side card that breaks a tie. A king beats queens, so the kings are real outs.\n\nAn ace pairs you and feels best. It also gives them two pair, aces and queens, which beats your pair of aces. The ace is not an out.\n\nA dirty out improves you, and you still lose. Their own cards are already out of the deck, so fewer of each rank remain. After you remove the dirty cards, your chance is much smaller than the raw count.\n\nThe bet is close to three quarters of the pot. You cannot supply the share it asks for, so you fold. Against a queen with a weak kicker, or a pair below the top card, the ace is clean again and continuing can be right.\n\nAn out count describes this matchup. It is not a property of your two cards.",
+    "reasoning": "Read the board: queen, eight, three, unpaired, three suits. You hold an ace and a king, both overcards: higher than every board card.\n\nThe instinct is to count every remaining ace and king as an out, a card that wins you the hand. Their holding changes what each card does.\n\nThey have a pair of queens, with an ace as the kicker, the side card that breaks a tie. A king beats queens, so the kings are real outs.\n\nAn ace pairs you and feels best. It also gives them two pair, aces and queens, which beats your pair of aces. The ace is not an out.\n\nIt is not even a dirty out, a card that puts you ahead but can still lose. Their own cards are already out of the deck, so fewer of each rank remain. After you remove the aces, your chance is much smaller than the raw count.\n\nThe bet is close to three quarters of the pot. You cannot supply the share it asks for, so you fold. Against a queen with a weak kicker, or a pair below the top card, the ace is an out again and continuing can be right.\n\nAn out count describes this matchup. It is not a property of your two cards.",
     "expectedInsight": [
       {
         "kind": "cleanOutsEquals",
@@ -860,12 +860,12 @@
     },
     "wholeRangeContinues": true,
     "assumptions": [
-      "You can see the opponent's cards here. At a real table you cannot. They are shown so you can compare the hands you have now.",
+      "You can see the opponent's cards here. At the table you cannot. They are shown so you can compare the hands you have now.",
       "Both the turn and the river are dealt with no more betting. In a real hand more chips would usually go in, and that would favour you, not them.",
       "The opponent does not fold. You choose between calling and folding.",
-      "Stacks show what each player has left to bet. A call now leaves plenty behind for the turn and the river."
+      "A call now leaves plenty behind for the turn and the river."
     ],
-    "reasoning": "Say what the hand is before you name it. The board is ten, nine, eight, with two hearts and no pair. Your nine makes a pair, which is a made hand.\n\nYour two hearts plus the board's two hearts are four to a flush. Your jack and nine beside ten, nine, eight are four in a row. Open-ended means either end completes the straight.\n\nA combo draw is a flush draw plus a straight draw. Notice the made pair first, because the label you use drives the play. Against the shown ace-king, which has no pair, no heart, and no straight draw, your pair is already best.\n\nThe draws are redraws, not the only way to win. A redraw is another way to improve when you are already ahead. Reading this as just a draw makes folding look possible.\n\nPeople then call the bet a semi-bluff. A semi-bluff is a bet with a draw that is behind. You are far ahead, so folding gives up the best hand and two ways to improve.\n\nCalling follows easily. More chips also follow if you want to build the pot while ahead.\n\nThis rests on seeing their cards. Against a bigger pair, three of a kind, or a made straight, this holding is a draw again. Then the plan flips.",
+    "reasoning": "List everything this hand is before you label it. The board is ten, nine, eight, with two hearts and no pair. Your nine makes a pair, which is a made hand.\n\nYour two hearts plus the board's two hearts are four to a flush. Your jack and nine beside ten, nine, eight are four in a row. Open-ended means either end completes the straight.\n\nTogether the two draws are a combo draw. Notice the made pair first, because the label you use drives the play. Against the shown ace-king, which has no pair, no heart, and no straight draw, your pair is already best.\n\nThe draws are extra ways to improve, not the only way to win. Their redraw, the chance they pass you later, is small. Reading this as just a draw makes folding look possible.\n\nA raise then looks like a semi-bluff, a bet with a draw that is behind. You are far ahead, so folding gives up the best hand and two ways to improve.\n\nCalling follows easily. More chips also follow if you want to build the pot while ahead.\n\nThis rests on seeing their cards. Against a bigger pair, three of a kind, or a made straight, this holding is a draw again. Then the plan flips.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -878,7 +878,7 @@
     "commonMistakes": [
       "You label the hand a draw as soon as it has a draw. You overlook the pair that is already best.",
       "You fold a big combination to one flop bet. The flush and the straight are not made yet, and you are still ahead.",
-      "You add flush outs to straight outs. Outs are cards that win you the hand, and a card that does both gets counted twice.",
+      "You add flush outs to straight outs, and a heart that also completes the straight gets counted twice.",
       "You generalise from this shown hand to every opponent. Against a stronger range the same holding is behind, and the plan changes."
     ],
     "glossaryTerms": [

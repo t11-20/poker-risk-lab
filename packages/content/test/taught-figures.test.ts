@@ -690,10 +690,7 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
   },
   {
     where: 'scenario eq-dominated-flush-draw-turn — the clean outs split between the gap and the pairs',
-    quote:
-      'Treating the extra straight card as a bonus on top of the flush draw, when against this opponent the ' +
-      'flush draw is worth nothing and the three cards that fill the gap, with the six that pair you, are all ' +
-      'that is left.',
+    quote: 'Only the three cards that fill the gap and the six that pair you are left.',
     source: () => scenarioText('eq-dominated-flush-draw-turn'),
     expect: () => {
       const { hero, board, range } = storedSpot('eq-dominated-flush-draw-turn');
@@ -766,8 +763,7 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
   {
     where: 'glossary rule-of-2-and-4 — the four-times form overstates only from seven outs up',
     quote:
-      'The four-times form OVERSTATES from seven outs up, because doubling the one-card chance counts the ' +
-      'runouts that hit on both cards twice',
+      'The four-times form reads too high from seven outs up, because it counts hitting on both cards twice',
     source: () => glossaryText('rule-of-2-and-4'),
     expect: () => {
       const error = (outs: number): number =>
