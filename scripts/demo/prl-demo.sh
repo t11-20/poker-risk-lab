@@ -348,11 +348,12 @@ migrate_release() {
   revoke_bootstrap
   migrate_needs_revoke=0
   NEXT='the bootstrap privilege was revoked; the API login cannot use schema prl'
-  # Two quoted strings would be two arguments, so the SELECT would end at ||.
-  query="SELECT has_schema_privilege('prl_api','prl','USAGE') || '|' ||"
+  # A boolean concatenated with || becomes the words true and false. Two columns stay t and f.
+  query="SELECT has_schema_privilege('prl_api','prl','USAGE'),"
   query="$query has_schema_privilege('prl_api','prl','CREATE');"
   priv=$(psql_at "$migrate_dir" -c "$query")
   priv=${priv%$'\r'}
+  printf 'schema privileges %s\n' "$priv"
   [ "$priv" = 't|f' ]
 }
 

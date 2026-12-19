@@ -514,8 +514,8 @@ test('schema privilege SQL is one argument', () => {
     assert.ok(line);
     const words = shellWords(line).filter((word) => word.includes('has_schema_privilege'));
     assert.equal(words.length, 1);
-    assert.match(words[0], /'USAGE'/);
-    assert.match(words[0], /'CREATE'/);
+    assert.match(words[0], /'USAGE'\),\s*has_schema_privilege\('prl_api','prl','CREATE'\)/);
+    assert.doesNotMatch(words[0], /\|\|/);
   } finally {
     rmSync(home, { recursive: true, force: true });
     rmSync(bin, { recursive: true, force: true });
