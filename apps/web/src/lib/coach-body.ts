@@ -43,10 +43,7 @@ export function reviewHrefFor(view: PlayerView | null): string | undefined {
  * The panel's default sentence denies there is any table state, so it must not show during a
  * request. The round trip measured 1.35s locally and the server allows three seconds.
  */
-export const COACH_IN_FLIGHT_REASON =
-  'The analysis of this decision has been asked for and has not come back yet. It is computed ' +
-  'server-side from your own redacted view, which takes a moment; nothing is estimated here while ' +
-  'you wait.';
+export const COACH_IN_FLIGHT_REASON = 'Working out this decision. It takes a moment.';
 
 /** A reason is shown as its own sentence, so one that already ends in a full stop gets no second. */
 export function asSentence(reason: string): string {
@@ -92,22 +89,18 @@ export function offersCoachRetry(retry: CoachRetry): boolean {
 export function noAnalysisReason(view: Pick<PlayerView, 'seats'>): string {
   const reader = view.seats.find((seat) => seat.isSelf);
   if (reader === undefined || reader.status === 'sittingOut') {
-    return (
-      'You were not dealt into this hand, so there is no decision of yours in it to price. The ' +
-      'analysis comes with the next hand you are dealt.'
-    );
+    return 'You were not dealt into this hand. The Coach returns with your next hand.';
   }
   if (reader.status === 'folded') {
     return (
-      'You are out of this hand, so there is no decision of yours left in it to price. The analysis ' +
-      'comes back with the next hand you are dealt, and once this one is over its review prices every ' +
-      'decision you made in it.'
+      'You are out of this hand, so there is nothing left to decide. Its review will cover each ' +
+      'choice you made.'
     );
   }
   if (reader.status === 'allIn') {
     return (
-      'You are all in, so there is nothing left for you to decide in this hand and nothing to price. ' +
-      'Once it is over, its review prices the decisions that got you here.'
+      'You are all in, so there is nothing left to decide. ' +
+      'The hand’s review will cover how you got here.'
     );
   }
   return 'The Coach prices your next decision when it is your turn.';

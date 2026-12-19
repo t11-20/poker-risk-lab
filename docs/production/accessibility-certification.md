@@ -685,7 +685,7 @@ units left; out of units, the band shows "Reset my units to the starting amount"
 | 3.13 | auto | Tab to the bet sizer | The slider announces a name, its minimum, its maximum and its current value. The number field beside it announces its own label. | |
 | 3.14 | auto | Tab to the action buttons | Each announces the action **and its cost** as a sentence — "fold, costs 0 units and gives up the hand"; "call 35 units"; "raise to 70 units". A button that announces a run-together string of the word and a number is a FAIL. | |
 | 3.15 | auto | Activate **Fold** | **"You chose to fold."** is announced politely, once. | |
-| 3.16 | auto | Immediately after 3.15 | The reading cursor is **not** dumped to the document. It lands on the acknowledgement ("Decision sent — Sent. The server is the only authority on a hand, so the controls stay disabled until it answers.") and that sentence is announced. | |
+| 3.16 | auto | Immediately after 3.15 | The reading cursor is **not** dumped to the document. It lands on the acknowledgement ("Decision sent — Sent. Waiting for the table.") and that sentence is announced. | |
 | 3.17 | auto | After the server answers | The next table event is announced **without** "You chose to fold." repeated in front of it. Hearing the echo stapled to every subsequent announcement is a FAIL. | |
 | 3.18 | auto | Let the hand finish | **"The hand is complete."** followed by the result sentences, announced politely. | |
 | 3.19 | auto | **Provoke a refusal**: act twice quickly, or act after the clock has run out | The refusal **interrupts** — "The server refused it", followed by the server's own wording — and it is the only thing on this screen that interrupts. A refusal that is announced politely, or not at all, is a FAIL. | |
