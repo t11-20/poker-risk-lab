@@ -1,7 +1,7 @@
 /**
  * One measured unit per lesson, quiz, glossary entry, scenario, profile surface and page file.
- * Page text is read from source, not from a render, so the count does not move when a request fails.
- * Legal pages are omitted. Generated Coach views and commentary templates are not page copy.
+ * Page text is read from source so a failed request cannot move the count, and legal pages,
+ * generated Coach views and commentary templates are omitted.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import {
   COURSE_PROFILE_DISCLAIMER,
   UNIVERSAL_DISCLAIMER,
 } from '../../packages/poker-ai/src/labelling.ts';
-import { DIFFICULTY_SETTINGS, PROFILES } from '../../packages/poker-ai/src/profiles.ts';
+import { DIFFICULTY_SETTINGS, PROFILES, profileReaderTexts } from '../../packages/poker-ai/src/profiles.ts';
 import { TRAIT_DESCRIPTIONS, TRAIT_KEYS, TRAIT_LABELS } from '../../packages/poker-ai/src/traits.ts';
 import { extractReaderChunks } from './extract.mjs';
 import { joinReaderChunks, measureText } from './measure.mjs';
@@ -130,7 +130,7 @@ function pageUnits() {
   const units = [];
   for (const root of PAGE_ROOTS) {
     for (const file of pageFiles(root)) {
-      const chunks = extractReaderChunks(readFileSync(file, 'utf8'));
+      const chunks = extractReaderChunks(readFileSync(file, 'utf8'), file);
       const measured = unit(`page/${relative(REPO_ROOT, file).split(sep).join('/')}`, chunks);
       // A file of identifiers is not a unit. The first sentence added there has no ceiling and fails.
       if (measured.words > 0) units.push(measured);
@@ -166,16 +166,7 @@ export function collectUnits() {
     units.push(unit(`scenario-bundled/${scenario.id}`, scenarioChunks(scenario)));
   }
   for (const profile of PROFILES) {
-    const chunks = [
-      profile.naming.archetypeName,
-      profile.naming.archetypeTagline,
-      profile.modelBasis,
-      ...profile.learnFrom,
-      ...profile.styleNotes,
-      ...profile.counterStrategy,
-    ];
-    if (profile.naming.attributedName !== undefined) chunks.push(profile.naming.attributedName);
-    units.push(unit(`profile/${profile.naming.id}`, chunks));
+    units.push(unit(`profile/${profile.naming.id}`, profileReaderTexts(profile)));
   }
   for (const key of TRAIT_KEYS) {
     units.push(unit(`trait/${key}`, [TRAIT_LABELS[key], TRAIT_DESCRIPTIONS[key]]));

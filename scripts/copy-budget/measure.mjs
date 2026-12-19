@@ -23,7 +23,7 @@ export function wordsIn(text) {
 
 /**
  * Joins extracted chunks. A chunk with no ending mark gets one, so two headings cannot become one
- * sentence. A sentence that the source splits across tags is therefore counted as more than one.
+ * sentence. Text already joined inside one element stays one chunk and one sentence.
  */
 export function joinReaderChunks(chunks) {
   const parts = [];

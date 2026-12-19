@@ -41,8 +41,8 @@ export interface LessonSummary {
   readonly difficulty: string;
   readonly estimatedMinutes: number;
   /**
-   * Present on every summary the API and the offline fixture send. Absent only on a synthetic list
-   * a test builds, which then sorts by difficulty instead.
+   * Present on every summary the API and the offline fixture send. Absent when an older API omits
+   * it, and the index then follows the bundled reading order by lesson id.
    */
   readonly readingOrder?: number;
   readonly prerequisites: readonly ContentId[];

@@ -1,7 +1,7 @@
 /**
- * Phrases a learner-facing sentence must not use. The same list guards lessons, quizzes, the
- * glossary, scenarios and strategy profiles, so one surface cannot say what another refuses.
- * "Real money" is refused even inside a denial: the lessons say the units are free and resettable.
+ * Phrases a learner-facing sentence must not use, shared by lessons, quizzes, the glossary, scenarios
+ * and strategy profiles so one surface cannot say what another refuses. "Real money" is refused even
+ * inside a denial, because the lessons say the units are free and resettable.
  */
 
 export interface LearnerLanguageViolation {

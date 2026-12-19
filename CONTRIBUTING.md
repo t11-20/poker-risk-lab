@@ -7,21 +7,30 @@ for a pull request.
 
 `docs/COPY-STYLE.md` is the standard for reader-facing prose. `scripts/copy-budget/budgets.tsv` holds
 one line per unit: the id, the word ceiling, and how many sentences may run past 25 words. Word slack
-is the larger of 20 and 5% of the measured words. Long-sentence slack is the larger of 1 and 5%.
+is the larger of 5 words and 5% of the measured words. Long-sentence slack is one sentence.
 
-After you shorten a unit, set both ceilings to the new counts in the same change. The test fails when
-the text grows past a ceiling, when a ceiling sits further above the text than the slack, when a unit
-has no line, and when a line names a unit that is gone. Do not raise a ceiling.
+`pnpm run copy:budget` prints each unit's current counts. `pnpm run copy:budget --lower` rewrites the
+file, and only where a ceiling falls. It refuses, and names the units, when any unit is over its
+ceiling. The test fails when the text grows past a ceiling, when a ceiling sits further above the
+text than the slack, when a unit has no line, and when a line names a unit that is gone. When
+`origin/main` is available, the test also fails if an existing ceiling rose since the merge base.
+When that ref is missing, the test prints a skip that names why.
 
 A unit is one lesson, one quiz, one glossary entry, one scenario, one strategy profile, one trait,
 one difficulty setting, one profile disclaimer, or one source file of page copy. Scenarios include
-the content files and the six bundled Lab scenarios. Page copy is the quoted prose and the JSX text
-in `apps/web/src/app`, `apps/web/src/components`, `apps/web/src/lib` and `packages/ui/src`. Comments
-are skipped. A `${…}` expression is left out and the words around it are kept. A file with no such
-prose is not a unit, so the first sentence added there needs a new line. The count is source text:
-a sentence split across tags is counted as separate sentences. Legal pages are not measured
-(`app/terms`, `app/privacy`, `app/responsible-use`, and `lib/legal-config.ts`). Generated Coach
-views and `packages/poker-ai/src/commentary.ts` are not measured either.
+the content files and the six bundled Lab scenarios. Page copy is the TypeScript of
+`apps/web/src/app`, `apps/web/src/components`, `apps/web/src/lib` and `packages/ui/src`. The count is
+every JSX text node, with entities decoded, plus a string a reader can see: a JSX expression, an
+`aria-label`, `title`, `alt` or `placeholder`, and other prose in the file. Adjacent text in one
+element is joined before sentences are split, including across inline tags and `'...' + '...'`.
+
+The count skips comments, `className`, `class`, `id`, `href`, `src`, `data-*`, `key`, `role`, `type`
+and other attributes assistive technology does not read, import and export specifiers, directives
+such as `'use client'`, arguments of `throw`, `console.*` and `assert*`, type-position string
+literals, SVG path data, object keys, and strings that are identifiers or paths. A file with no
+reader-visible words is not a unit, so the first sentence added there needs a new line. Legal pages
+are not measured (`app/terms`, `app/privacy`, `app/responsible-use`, and `lib/legal-config.ts`).
+Generated Coach views and `packages/poker-ai/src/commentary.ts` are not measured either.
 
 ## Before you push
 

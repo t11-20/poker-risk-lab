@@ -21,7 +21,8 @@ They are curious, not in a hurry, and they stop reading when a paragraph looks l
    The reader cares what a number means, not how carefully we made it.
 9. Headings and buttons are 2 to 5 words and say the action or the topic.
 10. Keep every statement true. Do not change a number, a claim a test checks, or a legal sentence.
-    Shorter must never mean less honest: keep "play money, no real money" visible, but say it once per screen.
+    Shorter must never mean less honest. "Play money, no real money" belongs on the play-money
+    statements on pages. Lesson, quiz, scenario and profile text refuses "real money", even in a denial.
 
 ## What must not change in meaning
 

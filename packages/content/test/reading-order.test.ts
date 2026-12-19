@@ -12,9 +12,9 @@ import { collectContentProblems, content, lessonsInReadingOrder, readRawContent 
 const NOVICE_ORDER = [
   'hand-flow',
   'betting-actions',
+  'reading-the-board',
   'position-basics',
   'blinds-and-the-option',
-  'reading-the-board',
   'counting-outs',
   'rule-of-2-and-4',
   'pot-odds',
@@ -29,11 +29,22 @@ const NOVICE_ORDER = [
   'tournament-chips-and-icm',
 ] as const;
 
-const POINTER =
-  /\bthe next lesson\b|\bthe previous lesson\b|\bthe next topic\b|\blater in the syllabus\b|\bthe pot-odds topic\b/i;
+const POINTER = new RegExp(
+  [
+    String.raw`\bthe next lesson\b`,
+    String.raw`\bthe previous lesson\b`,
+    String.raw`\bthe next topic\b`,
+    String.raw`\blater in the syllabus\b`,
+    String.raw`\bthe pot-odds topic\b`,
+    String.raw`\bthe blinds lesson\b`,
+    String.raw`\bthe variance lesson\b`,
+    String.raw`\bthe stack-to-pot ratio lesson\b`,
+  ].join('|'),
+  'i',
+);
 
 interface PointerClaim {
-  readonly relation: 'next' | 'previous' | 'later';
+  readonly relation: 'next' | 'previous' | 'later' | 'earlier';
   readonly targetId: string;
 }
 
@@ -98,6 +109,27 @@ const CLASSIFIERS: readonly Classifier[] = [
     claim: (lessonId, sentence) =>
       lessonId === 'betting-actions' && /later in the syllabus/i.test(sentence)
         ? { relation: 'later', targetId: 'stack-to-pot-ratio' }
+        : null,
+  },
+  {
+    name: 'hand-flow postpones the blinds lesson',
+    claim: (lessonId, sentence) =>
+      lessonId === 'hand-flow' && /the blinds lesson covers that separately/i.test(sentence)
+        ? { relation: 'later', targetId: 'blinds-and-the-option' }
+        : null,
+  },
+  {
+    name: 'expected value postpones the variance lesson',
+    claim: (lessonId, sentence) =>
+      lessonId === 'expected-value' && /the subject of the variance lesson/i.test(sentence)
+        ? { relation: 'later', targetId: 'variance' }
+        : null,
+  },
+  {
+    name: 'tournament chips names the stack-to-pot ratio lesson earlier',
+    claim: (lessonId, sentence) =>
+      lessonId === 'tournament-chips-and-icm' && /the stack-to-pot ratio lesson/i.test(sentence)
+        ? { relation: 'earlier', targetId: 'stack-to-pot-ratio' }
         : null,
   },
 ];
@@ -177,6 +209,9 @@ export function pointerProblems(ids: readonly string[], lessons: readonly Lesson
       if (claim.relation === 'later' && target <= from) {
         problems.push(`${classifier.name}: ${claim.targetId} is not later than ${lesson.id}`);
       }
+      if (claim.relation === 'earlier' && target >= from) {
+        problems.push(`${classifier.name}: ${claim.targetId} is not earlier than ${lesson.id}`);
+      }
     }
   }
   if (pointers < CLASSIFIERS.length) problems.push(`found ${pointers} pointer sentences`);
@@ -201,7 +236,8 @@ describe('the numbered curriculum', () => {
     });
     const ids = lessons.map((lesson) => lesson.id);
     assert.ok(ids.indexOf('rule-of-2-and-4') < ids.indexOf('pot-odds'));
-    assert.ok(ids.indexOf('blinds-and-the-option') < ids.indexOf('reading-the-board'));
+    assert.ok(ids.indexOf('reading-the-board') < ids.indexOf('position-basics'));
+    assert.ok(ids.indexOf('position-basics') < ids.indexOf('blinds-and-the-option'));
   });
 
   it('agrees with every next-lesson, previous-lesson and syllabus pointer', () => {
@@ -212,6 +248,22 @@ describe('the numbered curriculum', () => {
       lessons,
     );
     assert.deepEqual(problems, [], problems.join('\n'));
+  });
+
+  it('NEGATIVE CONTROL — putting stack-to-pot ratio after the tournament lesson breaks the pointer', () => {
+    const ids = [...NOVICE_ORDER];
+    const ratio = ids.indexOf('stack-to-pot-ratio');
+    const tournament = ids.indexOf('tournament-chips-and-icm');
+    const swapped = [...ids];
+    const ratioId = swapped[ratio];
+    const tournamentId = swapped[tournament];
+    assert.ok(ratioId !== undefined && tournamentId !== undefined);
+    swapped[ratio] = tournamentId;
+    swapped[tournament] = ratioId;
+    const problems = pointerProblems(swapped, content().lessons);
+    const line = problems.find((problem) => problem.includes('stack-to-pot ratio lesson'));
+    console.log(`NEGATIVE CONTROL earlier pointer: ${line ?? problems.join(' | ')}`);
+    assert.ok(line, problems.join('\n'));
   });
 
   it('NEGATIVE CONTROL — swapping blinds with the board lesson breaks the heads-up pointer', () => {

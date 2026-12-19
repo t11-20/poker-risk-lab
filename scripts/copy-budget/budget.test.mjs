@@ -1,26 +1,45 @@
 /**
- * The copy ratchet. Ceilings start at the measured text and may only sit a little above it.
- * Each control mutates a copy, so the repository files stay at the real ceilings.
+ * The copy ratchet. A ceiling may sit the slack above the measured text.
+ * Each control mutates a copy or a fixed unit, so the repository files stay at the real ceilings.
  */
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { budgetProblems, formatTotals, longSlack, parseBudgets, wordSlack } from './budget.mjs';
+import {
+  budgetProblems,
+  ceilingsToLower,
+  formatTotals,
+  longSlack,
+  parseBudgets,
+  raisedCeilings,
+  wordSlack,
+} from './budget.mjs';
 import { collectUnits, EXCLUDED_FILE_NAMES } from './collect.mjs';
 import { extractReaderChunks } from './extract.mjs';
 import { joinReaderChunks, measureText } from './measure.mjs';
 
-const BUDGETS = join(dirname(fileURLToPath(import.meta.url)), 'budgets.tsv');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = join(HERE, '..', '..');
+const BUDGETS = join(HERE, 'budgets.tsv');
 
 function words(count) {
   return Array.from({ length: count }, () => 'alpha').join(' ');
 }
 
-function replaceUnit(units, id, text) {
-  return units.map((unit) => (unit.id === id ? { ...unit, text, ...measureText(text) } : unit));
+function prose(source) {
+  return extractReaderChunks(source, 'probe.tsx');
+}
+
+function proseWords(source) {
+  return measureText(joinReaderChunks(prose(source))).words;
+}
+
+function view(body) {
+  return `export function View(){ return ${body}; }`;
 }
 
 describe('measureText', () => {
@@ -49,14 +68,66 @@ describe('measureText', () => {
     assert.equal(measured.words, 7);
     assert.doesNotMatch(joinReaderChunks(chunks), /real money/);
     assert.match(joinReaderChunks(chunks), /Fold now/);
-    const prose = extractReaderChunks(
+    const kept = extractReaderChunks(
       "export function View() { return <p>The lesson's body is here. The next sentence stays.</p>; }",
     );
-    assert.deepEqual(prose, ["The lesson's body is here. The next sentence stays."]);
+    assert.deepEqual(kept, ["The lesson's body is here. The next sentence stays."]);
     const afterRegex = extractReaderChunks(
-      "if (/[\"']/.test(text)) problems.push('has a second sentence');\nconst tip = 'Equity is how often you win.';",
+      "if (/[\"']/.test(text)) problems.push('has a second sentence');\n" +
+        "const tip = 'Equity is how often you win.';",
     );
     assert.deepEqual(afterRegex, ['has a second sentence', 'Equity is how often you win.']);
+  });
+});
+
+describe('reader-visible page prose', () => {
+  it('counts a semicolon, brackets, an equals sign and an entity', () => {
+    assert.equal(proseWords(view('<p>Call now; the price is wrong.</p>')), 6);
+    assert.equal(proseWords(view('<p>Fold (now) if the price is wrong.</p>')), 7);
+    assert.equal(proseWords(view('<p>The price is 2 = 2, so fold.</p>')), 7);
+    assert.deepEqual(prose(view('<p>Call &amp; raise.</p>')), ['Call & raise.']);
+  });
+
+  it('counts text after an expression, a self-closing tag and an arrow function', () => {
+    const afterExpr = view('(() => { const count = 2; return <p>{count} chips remain.</p>; })()');
+    // The expression is not prose. The words after it are.
+    assert.match(joinReaderChunks(prose(afterExpr)), /chips remain/);
+    assert.equal(proseWords(afterExpr), 2);
+    assert.deepEqual(prose(view('<p><Icon size={16} /> Fold now.</p>')), ['Fold now.']);
+    const arrow = view('<button onClick={() => { doThing(); }}>Fold now.</button>');
+    assert.deepEqual(prose(arrow), ['Fold now.']);
+  });
+
+  it('joins a sentence split by an inline tag or by + before it counts sentences', () => {
+    const strong = view('<p>Fold <strong>now</strong> if the price is wrong.</p>');
+    assert.equal(prose(strong).length, 1);
+    assert.equal(measureText(joinReaderChunks(prose(strong))).sentences, 1);
+    const plus = view("<p>{'Fold now' + ' if the price is wrong.'}</p>");
+    assert.equal(prose(plus).length, 1);
+    assert.equal(measureText(joinReaderChunks(prose(plus))).sentences, 1);
+    assert.match(prose(plus)[0] ?? '', /Fold now if the price is wrong/);
+  });
+
+  it('counts an aria-label', () => {
+    const chunks = prose(view('<button aria-label="Fold this hand">Fold</button>'));
+    assert.ok(chunks.includes('Fold this hand'), chunks.join(' | '));
+    assert.equal(measureText(joinReaderChunks(chunks)).words, 4);
+  });
+
+  it('does not count a className, a directive, an Error or a type union', () => {
+    const source = [
+      "'use client';",
+      "type Mode = 'play money table' | 'watch the table';",
+      'export function View(){',
+      '  if (missing) throw new Error("The deal failed for real money.");',
+      '  return <p className="one two three four five six">Fold.</p>;',
+      '}',
+    ].join('\n');
+    const chunks = prose(source);
+    const text = joinReaderChunks(chunks);
+    assert.deepEqual(chunks, ['Fold.']);
+    assert.doesNotMatch(text, /use client|play money|real money|one two three/);
+    console.log(`NEGATIVE CONTROL uncounted page text: ${JSON.stringify(chunks)}`);
   });
 });
 
@@ -68,11 +139,14 @@ describe('copy budgets', () => {
     const count = (prefix) => units.filter((unit) => unit.id.startsWith(prefix)).length;
     assert.ok(count('lesson/') >= 17, `lessons ${count('lesson/')}`);
     assert.ok(count('quiz/') >= 17, `quizzes ${count('quiz/')}`);
-    assert.ok(count('glossary/') >= 80, `glossary ${count('glossary/')}`);
+    assert.ok(count('glossary/') >= 102, `glossary ${count('glossary/')}`);
     assert.ok(count('scenario/') >= 36, `scenarios ${count('scenario/')}`);
     assert.ok(count('scenario-bundled/') >= 6, `bundled ${count('scenario-bundled/')}`);
     assert.ok(count('profile/') >= 12, `profiles ${count('profile/')}`);
-    assert.ok(count('page/') >= 10, `pages ${count('page/')}`);
+    assert.ok(count('trait/') >= 16, `traits ${count('trait/')}`);
+    assert.ok(count('setting/') >= 3, `settings ${count('setting/')}`);
+    assert.ok(count('disclaimer/') >= 3, `disclaimers ${count('disclaimer/')}`);
+    assert.ok(count('page/') >= 150, `pages ${count('page/')}`);
     assert.ok(EXCLUDED_FILE_NAMES.size >= 3);
     for (const name of ['commentary.ts', 'coach-views.json', 'legal-config.ts', '/terms/', '/privacy/']) {
       assert.equal(
@@ -86,56 +160,83 @@ describe('copy budgets', () => {
     console.log(formatTotals(units));
   });
 
-  it('NEGATIVE CONTROL — thirty extra words exceed the word ceiling', () => {
-    const target = units.find((unit) => unit.id === 'lesson/hand-flow');
-    assert.ok(target);
-    const next = replaceUnit(units, target.id, `${target.text}\n${words(30)}.`);
-    const problems = budgetProblems(next, entries);
-    const line = problems.find(
-      (problem) => problem.startsWith('lesson/hand-flow: ') && problem.includes('words exceeds'),
-    );
-    console.log(`NEGATIVE CONTROL extra words: ${line ?? problems.join(' | ')}`);
-    assert.ok(line);
+  it('NEGATIVE CONTROL — a scenario seat label is part of the measured text', () => {
+    const unit = units.find((item) => item.id === 'scenario/fl-same-cards-under-the-gun');
+    assert.ok(unit, 'scenario/fl-same-cards-under-the-gun');
+    assert.match(unit.text, /\bHJ\b/);
+    console.log('NEGATIVE CONTROL seat label: scenario/fl-same-cards-under-the-gun contains HJ');
   });
 
-  it('NEGATIVE CONTROL — a 40-word sentence exceeds the long-sentence ceiling', () => {
-    const target = units.find((unit) => unit.id === 'lesson/hand-flow');
-    assert.ok(target);
-    const next = replaceUnit(units, target.id, `${target.text}\n${words(40)}.`);
-    const problems = budgetProblems(next, entries);
-    const line = problems.find((problem) => problem.includes('sentences over 25 words exceeds'));
-    console.log(`NEGATIVE CONTROL long sentence: ${line ?? problems.join(' | ')}`);
-    assert.ok(line);
+  it('NEGATIVE CONTROL — 200 words on the lab page exceed the ceiling', () => {
+    const id = 'page/apps/web/src/app/lab/[scenarioId]/page.tsx';
+    assertPageGrowth(units, entries, id, 200);
+  });
+
+  it('NEGATIVE CONTROL — 300 words on the learn page exceed the ceiling', () => {
+    const id = 'page/apps/web/src/app/learn/page.tsx';
+    assertPageGrowth(units, entries, id, 300);
+  });
+
+  it('word slack is the larger of 5 and 5%, and long-sentence slack is 1', () => {
+    assert.equal(wordSlack(0), 5);
+    assert.equal(wordSlack(100), 5);
+    assert.equal(wordSlack(101), 6);
+    assert.equal(wordSlack(1000), 50);
+    assert.equal(longSlack(0), 1);
+    assert.equal(longSlack(40), 1);
+    assert.equal(longSlack(100), 1);
+  });
+
+  it('NEGATIVE CONTROL — a word ceiling 6 above 10 is past the slack of 5', () => {
+    const problems = budgetProblems(probe(10, 0), budget(16, 0));
+    const line = problems.find((problem) => problem.includes('word ceiling'));
+    console.log(`NEGATIVE CONTROL loose ceiling: ${line ?? problems.join(' | ')}`);
+    assert.equal(line, 'page/probe: word ceiling 16 is 6 above 10, past the slack of 5');
+  });
+
+  it('NEGATIVE CONTROL — a word ceiling 11 above 200 is past the slack of 10', () => {
+    const problems = budgetProblems(probe(200, 0), budget(211, 0));
+    const line = problems.find((problem) => problem.includes('word ceiling'));
+    console.log(`NEGATIVE CONTROL percentage ceiling: ${line ?? problems.join(' | ')}`);
+    assert.equal(line, 'page/probe: word ceiling 211 is 11 above 200, past the slack of 10');
+  });
+
+  it('NEGATIVE CONTROL — a long-sentence ceiling 2 above 40 is past the slack of 1', () => {
+    const problems = budgetProblems(probe(40, 40), budget(40, 42));
+    const line = problems.find((problem) => problem.includes('long-sentence ceiling'));
+    console.log(`NEGATIVE CONTROL stale long ceiling: ${line ?? problems.join(' | ')}`);
+    assert.equal(line, 'page/probe: long-sentence ceiling 42 is 2 above 40, past the slack of 1');
+  });
+
+  it('NEGATIVE CONTROL — a duplicate budget entry is refused', () => {
+    const problems = budgetProblems(probe(10, 0), [...budget(10, 0), ...budget(10, 0)]);
+    const line = problems.find((problem) => problem.includes('duplicate'));
+    console.log(`NEGATIVE CONTROL duplicate entry: ${line ?? problems.join(' | ')}`);
+    assert.equal(line, 'page/probe: duplicate budget entry');
+  });
+
+  it('NEGATIVE CONTROL — one word over the ceiling is refused', () => {
+    const problems = budgetProblems(probe(40, 0), budget(39, 0));
+    const line = problems.find((problem) => problem.includes('words exceeds'));
+    console.log(`NEGATIVE CONTROL one word over: ${line ?? problems.join(' | ')}`);
+    assert.equal(line, 'page/probe: 40 words exceeds ceiling 39');
   });
 
   it('NEGATIVE CONTROL — a missing budget entry is refused', () => {
-    const next = entries.filter((entry) => entry.id !== 'lesson/hand-flow');
-    const problems = budgetProblems(units, next);
-    const line = problems.find((problem) => problem === 'lesson/hand-flow: no budget entry');
+    const problems = budgetProblems(probe(10, 0), []);
+    const line = problems.find((problem) => problem === 'page/probe: no budget entry');
     console.log(`NEGATIVE CONTROL missing entry: ${line ?? problems.join(' | ')}`);
-    assert.ok(line);
+    assert.equal(line, 'page/probe: no budget entry');
   });
 
   it('NEGATIVE CONTROL — an entry for a unit that is gone is refused', () => {
-    const orphan = { id: 'lesson/not-a-real-lesson', words: 10, longSentences: 0 };
-    const problems = budgetProblems(units, [...entries, orphan]);
+    const problems = budgetProblems(probe(10, 0), [
+      ...budget(10, 0),
+      { id: 'page/gone', words: 1, longSentences: 0 },
+    ]);
     const line = problems.find((problem) => problem.includes('does not exist'));
     console.log(`NEGATIVE CONTROL orphan entry: ${line ?? problems.join(' | ')}`);
     assert.ok(line);
-  });
-
-  it('NEGATIVE CONTROL — a ceiling looser than the slack is refused', () => {
-    const target = units.find((unit) => unit.id === 'lesson/hand-flow');
-    assert.ok(target);
-    const slack = wordSlack(target.words);
-    const next = entries.map((entry) =>
-      entry.id === target.id ? { ...entry, words: target.words + slack + 1 } : entry,
-    );
-    const problems = budgetProblems(units, next);
-    const line = problems.find((problem) => problem.includes('word ceiling'));
-    console.log(`NEGATIVE CONTROL loose ceiling: ${line ?? problems.join(' | ')}`);
-    assert.ok(line);
-    assert.equal(longSlack(0), 1);
   });
 
   it('refuses a budgets file that names nothing', () => {
@@ -149,4 +250,113 @@ describe('copy budgets', () => {
     console.log(`NEGATIVE CONTROL empty budgets: ${message}`);
     assert.match(message, /no entries/);
   });
+
+  it('lowers a ceiling, adds a unit and drops a deleted one', () => {
+    const measured = [
+      { id: 'page/a', words: 10, longSentences: 0 },
+      { id: 'page/b', words: 4, longSentences: 1 },
+    ];
+    const stored = [
+      { id: 'page/a', words: 12, longSentences: 1 },
+      { id: 'page/gone', words: 3, longSentences: 0 },
+    ];
+    const result = ceilingsToLower(measured, stored);
+    assert.deepEqual(result.over, []);
+    assert.deepEqual(result.entries, [
+      { id: 'page/a', words: 10, longSentences: 0 },
+      { id: 'page/b', words: 4, longSentences: 1 },
+    ]);
+  });
+
+  it('NEGATIVE CONTROL — --lower refuses a unit above its ceiling', () => {
+    const result = ceilingsToLower(probe(11, 2), budget(10, 1));
+    assert.equal(result.entries, null);
+    assert.match(
+      result.over[0] ?? '',
+      /page\/probe: 11 words \(ceiling 10\), 2 long sentences \(ceiling 1\)/,
+    );
+    console.log(`NEGATIVE CONTROL lower refuses: ${result.over.join(' | ')}`);
+  });
+
+  it('names a ceiling that rose and ignores a new unit', () => {
+    const previous = [{ id: 'page/a', words: 10, longSentences: 1 }];
+    const current = [
+      { id: 'page/a', words: 11, longSentences: 1 },
+      { id: 'page/new', words: 5, longSentences: 0 },
+    ];
+    assert.deepEqual(raisedCeilings(previous, current), ['page/a: ceiling rose from 10/1 to 11/1']);
+    assert.deepEqual(raisedCeilings(previous, [{ id: 'page/a', words: 10, longSentences: 1 }]), []);
+    assert.deepEqual(raisedCeilings(previous, [{ id: 'page/a', words: 9, longSentences: 2 }]), [
+      'page/a: ceiling rose from 10/1 to 9/2',
+    ]);
+  });
+
+  it('fails when an existing ceiling rose against the merge base', () => {
+    const previous = mergeBaseBudgets();
+    if (previous === null) return;
+    const raised = raisedCeilings(previous, entries);
+    assert.deepEqual(raised, [], raised.join('\n'));
+  });
 });
+
+function probe(words, longSentences) {
+  return [{ id: 'page/probe', words, longSentences }];
+}
+
+function budget(words, longSentences) {
+  return [{ id: 'page/probe', words, longSentences }];
+}
+
+function assertPageGrowth(units, entries, id, extra) {
+  const file = join(REPO, id.slice('page/'.length));
+  const source = readFileSync(file, 'utf8');
+  const before = measureText(joinReaderChunks(extractReaderChunks(source, 'page.tsx'))).words;
+  const unit = units.find((item) => item.id === id);
+  assert.ok(unit, id);
+  assert.equal(before, unit.words, `${id} collected words`);
+  const afterSource = `${source}\nexport function BudgetProbe(){ return <p>${words(extra)}.</p>; }\n`;
+  const after = measureText(joinReaderChunks(extractReaderChunks(afterSource, 'page.tsx'))).words;
+  assert.equal(after - before, extra, `${id} growth`);
+  const problems = budgetProblems(
+    units.map((item) => (item.id === id ? { ...item, words: after } : item)),
+    entries,
+  );
+  const line = problems.find((problem) => problem.startsWith(`${id}:`) && problem.includes('words exceeds'));
+  console.log(`NEGATIVE CONTROL ${id} +${extra}: ${line ?? problems.join(' | ')}`);
+  assert.ok(line);
+}
+
+/** Previous ceilings, or null after a loud skip when the merge base cannot supply the file. */
+function mergeBaseBudgets() {
+  let base = '';
+  try {
+    base = execFileSync('git', ['merge-base', 'HEAD', 'origin/main'], {
+      cwd: REPO,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  } catch (error) {
+    const detail = error instanceof Error ? error.message.split('\n')[0] : String(error);
+    console.log(`SKIP copy-budget ceiling history: git merge-base HEAD origin/main failed (${detail})`);
+    return null;
+  }
+  if (base === '') {
+    console.log('SKIP copy-budget ceiling history: git merge-base HEAD origin/main returned nothing');
+    return null;
+  }
+  try {
+    return parseBudgets(
+      execFileSync('git', ['show', `${base}:scripts/copy-budget/budgets.tsv`], {
+        cwd: REPO,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message.split('\n')[0] : String(error);
+    console.log(
+      `SKIP copy-budget ceiling history: ${base} has no scripts/copy-budget/budgets.tsv (${detail})`,
+    );
+    return null;
+  }
+}

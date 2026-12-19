@@ -1,16 +1,25 @@
 /**
- * Ceilings only fall. One TSV line per unit, so two branches that shorten different units do not
- * edit the same line. A ceiling may sit a little above the text; further than that is a stale ceiling.
+ * One TSV line per unit, so two branches that shorten different units do not edit the same line.
+ * A ceiling may sit the slack above the text, `copy:budget --lower` only lowers one, and the test
+ * fails when an existing ceiling rose against the merge base with origin/main.
  */
 
 export const AREAS = ['lessons', 'quizzes', 'glossary', 'scenarios', 'profiles', 'pages'];
 
+/** The larger of 5 words and 5% of the measured words. */
 export function wordSlack(measured) {
-  return Math.max(20, Math.ceil(measured * 0.05));
+  if (!Number.isFinite(measured) || measured < 0) {
+    throw new Error(`word slack needs a count, got ${measured}`);
+  }
+  return Math.max(5, Math.ceil(measured * 0.05));
 }
 
+/** One long sentence, whatever the measured count. A percentage here hid a stale ceiling. */
 export function longSlack(measured) {
-  return Math.max(1, Math.ceil(measured * 0.05));
+  if (!Number.isFinite(measured) || measured < 0) {
+    throw new Error(`long-sentence slack needs a count, got ${measured}`);
+  }
+  return 1;
 }
 
 export function areaOf(id) {
@@ -59,9 +68,9 @@ export function parseBudgets(text) {
 export function formatBudgets(units) {
   const lines = [
     '# Copy budgets. One unit per line: id, word ceiling, sentences over 25 words.',
-    '# Lower both ceilings in the same change that shortens the unit. Do not raise a ceiling.',
-    '# Word slack is the larger of 20 and 5% of the measured words.',
-    '# Long-sentence slack is the larger of 1 and 5% of the measured count.',
+    '# Lower a ceiling with `pnpm run copy:budget --lower`. Do not raise one.',
+    '# Word slack is the larger of 5 words and 5% of the measured words.',
+    '# Long-sentence slack is one.',
   ];
   const sorted = [...units].sort((left, right) => left.id.localeCompare(right.id));
   for (const unit of sorted) lines.push(`${unit.id}\t${unit.words}\t${unit.longSentences}`);
@@ -123,6 +132,56 @@ export function budgetProblems(units, entries) {
     if (!seen.has(entry.id)) problems.push(`${entry.id}: budget entry names a unit that does not exist`);
   }
   return problems;
+}
+
+/**
+ * Ceilings to write. A unit over its ceiling is named and `entries` is omitted, so a rewrite cannot
+ * store a number the text has already passed. A missing unit is added; a deleted one is dropped.
+ */
+export function ceilingsToLower(units, entries) {
+  const byId = new Map();
+  for (const entry of entries) {
+    if (!byId.has(entry.id)) byId.set(entry.id, entry);
+  }
+  const over = [];
+  const next = [];
+  for (const unit of units) {
+    const entry = byId.get(unit.id);
+    if (entry !== undefined && (unit.words > entry.words || unit.longSentences > entry.longSentences)) {
+      over.push(
+        `${unit.id}: ${unit.words} words (ceiling ${entry.words}), ` +
+          `${unit.longSentences} long sentences (ceiling ${entry.longSentences})`,
+      );
+      continue;
+    }
+    next.push({
+      id: unit.id,
+      words: entry === undefined ? unit.words : Math.min(entry.words, unit.words),
+      longSentences:
+        entry === undefined ? unit.longSentences : Math.min(entry.longSentences, unit.longSentences),
+    });
+  }
+  return over.length > 0 ? { over, entries: null } : { over, entries: next };
+}
+
+/** Existing ids whose word or long-sentence ceiling is higher than it was. New ids are not rises. */
+export function raisedCeilings(previous, current) {
+  const byId = new Map();
+  for (const entry of current) {
+    if (!byId.has(entry.id)) byId.set(entry.id, entry);
+  }
+  const raised = [];
+  for (const prior of previous) {
+    const next = byId.get(prior.id);
+    if (next === undefined) continue;
+    if (next.words > prior.words || next.longSentences > prior.longSentences) {
+      raised.push(
+        `${prior.id}: ceiling rose from ${prior.words}/${prior.longSentences} ` +
+          `to ${next.words}/${next.longSentences}`,
+      );
+    }
+  }
+  return raised;
 }
 
 export function totalsByArea(units) {

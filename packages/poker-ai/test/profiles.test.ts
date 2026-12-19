@@ -6,6 +6,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   DIFFICULTIES,
@@ -154,4 +155,44 @@ test('reader-facing profile copy refuses the money language the lessons refuse',
   console.log(`NEGATIVE CONTROL profile language: ${message}`);
   assert.ok(thrown instanceof ProfileError);
   assert.match(message, /real money/);
+});
+
+test('shared profile copy is checked when the profile module loads', () => {
+  const source = readFileSync(new URL('../src/profiles.ts', import.meta.url), 'utf8');
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.match(
+    code,
+    /export const PROFILES\b[\s\S]*?=\s*validateProfiles\(PROFILE_LIST\);\s*assertSharedProfileCopy\(\);/,
+  );
+  console.log('NEGATIVE CONTROL shared profile copy: assertSharedProfileCopy() follows PROFILES');
+});
+
+test('money language in every reader-facing field is refused', () => {
+  const base = requireProfile('reading-pressure-specialist');
+  const cases: readonly StrategyProfile[] = [
+    { ...base, learnFrom: [...base.learnFrom, OLD_REAL_MONEY_SENTENCE] },
+    { ...base, counterStrategy: [...base.counterStrategy, OLD_REAL_MONEY_SENTENCE] },
+    { ...base, modelBasis: `${base.modelBasis} ${OLD_REAL_MONEY_SENTENCE}` },
+    {
+      ...base,
+      naming: {
+        ...base.naming,
+        archetypeTagline: `${base.naming.archetypeTagline} ${OLD_REAL_MONEY_SENTENCE}`,
+      },
+    },
+  ];
+  assert.ok(cases.length >= 4);
+  for (const bad of cases) {
+    let thrown = null;
+    try {
+      validateProfiles([bad]);
+    } catch (error) {
+      thrown = error;
+    }
+    const message = thrown instanceof Error ? thrown.message : String(thrown);
+    console.log(`NEGATIVE CONTROL profile field: ${message}`);
+    assert.ok(thrown instanceof ProfileError, message);
+    // The quoted text is capped at 160 characters, so a long field may not contain the phrase.
+    assert.match(message, /implies real-money play/);
+  }
 });

@@ -310,7 +310,7 @@
     "summary": "Position is a count of how many players act after you — and it changes what a hand is worth without changing what the cards are worth.",
     "topic": "positions-and-blinds",
     "difficulty": "intro",
-    "readingOrder": 3,
+    "readingOrder": 4,
     "estimatedMinutes": 9,
     "prerequisites": ["hand-flow"],
     "blocks": [
@@ -401,7 +401,7 @@
     "summary": "What the blinds actually buy, why the big blind still has an action left, and the rule inversion that catches almost everybody heads-up.",
     "topic": "positions-and-blinds",
     "difficulty": "core",
-    "readingOrder": 4,
+    "readingOrder": 5,
     "estimatedMinutes": 9,
     "prerequisites": ["hand-flow", "position-basics"],
     "blocks": [
@@ -519,7 +519,7 @@
     "summary": "How to find your actual best five cards, what beats what, and the traps that make a strong-looking hand worth nothing.",
     "topic": "hand-reading-and-outs",
     "difficulty": "intro",
-    "readingOrder": 5,
+    "readingOrder": 3,
     "estimatedMinutes": 11,
     "prerequisites": ["hand-flow"],
     "blocks": [

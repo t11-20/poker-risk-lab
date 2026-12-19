@@ -97,6 +97,27 @@ describe('the index is numbered in reading order', () => {
         }
       });
 
+      it('uses each difficulty heading once, and difficulty never goes backwards', () => {
+        assert.deepEqual(
+          curriculum.groups.map((group) => [group.label, group.entries.length]),
+          [
+            ['Intro lessons', 4],
+            ['Core lessons', 10],
+            ['Advanced lessons', 3],
+          ],
+        );
+        const labels = curriculum.groups.map((group) => group.label);
+        assert.equal(new Set(labels).size, labels.length);
+        const rank: Readonly<Record<string, number>> = { intro: 0, core: 1, advanced: 2 };
+        let seen = -1;
+        for (const group of curriculum.groups) {
+          const next = rank[group.difficulty];
+          assert.equal(typeof next, 'number', group.difficulty);
+          assert.ok(next !== undefined && next >= seen, group.label);
+          seen = next ?? seen;
+        }
+      });
+
       it('lays the groups end to end, so the headings never reorder the cards', () => {
         assert.deepEqual(
           curriculum.groups.flatMap((group) => group.entries.map((entry) => entry.position)),
@@ -111,6 +132,30 @@ describe('the index is numbered in reading order', () => {
       });
     });
   }
+});
+
+describe('an older API that omits readingOrder', () => {
+  it('numbers the cards in the bundled reading order', () => {
+    const stripped = [...FROM_FILES].reverse().map((summary) => {
+      const { readingOrder: _readingOrder, ...rest } = summary;
+      return rest;
+    });
+    const curriculum = buildCurriculum(stripped, {
+      completionKnown: false,
+      bundledOrder: READING.map((lesson) => lesson.id),
+    });
+    assert.deepEqual(
+      curriculum.entries.map((entry) => entry.summary.id),
+      READING.map((lesson) => lesson.id),
+    );
+  });
+
+  it('is what the learn page passes when it builds the index', () => {
+    assert.match(
+      read('app', 'learn', 'page.tsx'),
+      /bundledOrder: lessonsInReadingOrder\(\)\.map\(\(lesson\) => lesson\.id\)/,
+    );
+  });
 });
 
 describe('"Start here" over a lesson with no prerequisites', () => {
