@@ -595,6 +595,7 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
         <Metric
           className="prl-suggestion__ev"
           label="What this choice is worth"
+          tip={UI_TIPS.expectedValue}
           value={candidate.ev}
           format="units"
           decimals={1}
@@ -864,8 +865,8 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
       </div>
 
       {/* Neither can be collapsed. See the top of this file. */}
-      <AssumptionList items={report.assumptions} headingLevel={3} />
-      <UncertaintyNote note={report.uncertainty} headingLevel={3} />
+      <AssumptionList items={report.assumptions} headingLevel={3} tip={UI_TIPS.assumedHands} />
+      <UncertaintyNote note={report.uncertainty} headingLevel={3} tip={UI_TIPS.marginOfError} />
     </div>
   );
 }

@@ -91,4 +91,16 @@ export const UI_TIPS = {
     term: 'stack-to-pot ratio',
     text: 'Your chips left to bet divided by the pot, so a small number means you are close to all in.',
   },
+  expectedValue: {
+    term: 'expected value',
+    text: 'What a choice wins or loses on average, if you made it in this same spot many times.',
+  },
+  assumedHands: {
+    term: 'the assumed hands',
+    text: 'The hands the Coach assumes each opponent could hold, with every one of them counted as equally likely.',
+  },
+  marginOfError: {
+    term: 'margin of error',
+    text: 'How far the true figure could sit from this estimate, in percentage points of your share.',
+  },
 } as const satisfies Readonly<Record<string, TipCopy>>;

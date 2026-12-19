@@ -1059,3 +1059,28 @@ test('a report from before the summary shows the working in its place, once', as
   assert.ok(price?.inner.includes(NINE_OUT_DRAW.potOdds.explanation), 'the working stands in for it');
   assert.equal(html.split(NINE_OUT_DRAW.potOdds.explanation).length - 1, 1, 'and is not repeated');
 });
+
+test('the Coach explains expected value, the assumed hands and the margin of error in tips', async () => {
+  const html = await render(CHECKED_TO);
+  for (const term of ['expected value', 'the assumed hands', 'margin of error']) {
+    assert.ok(html.includes(`About ${term}<`), `no tip about ${term}`);
+  }
+  // The lists are shared with the Lab and Review, which ask for no tip and so gain no tab stop.
+  const AssumptionList = await loadComponent<{ items: readonly string[] }>(
+    'components/AssumptionList',
+    'AssumptionList',
+  );
+  const UncertaintyNote = await loadComponent<{ note: CoachReport['uncertainty'] }>(
+    'components/UncertaintyNote',
+    'UncertaintyNote',
+  );
+  const bare = renderToStaticMarkup(
+    createElement(
+      Fragment,
+      null,
+      createElement(AssumptionList, { items: CHECKED_TO.assumptions }),
+      createElement(UncertaintyNote, { note: CHECKED_TO.uncertainty }),
+    ),
+  );
+  assert.doesNotMatch(bare, /<button/u);
+});
