@@ -127,7 +127,7 @@ describe('the glance as rendered', () => {
     it(`shows the panel's own equity and break-even while ${kind}`, () => {
       assert.deepEqual(glance(state).figures, [
         ['Equity', panelFigure(PRICED, 'Your share of the pot')],
-        ['Break-even', panelFigure(PRICED, 'Break-even equity')],
+        ['Break-even', panelFigure(PRICED, 'Share a call needs')],
       ]);
     });
   }

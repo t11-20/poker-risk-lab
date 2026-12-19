@@ -68,8 +68,8 @@ export const UI_TIPS = {
     text: 'Equity is how often your hand would win if every card still to come were dealt out.',
   },
   method: {
-    term: 'exact and monte carlo',
-    text: 'Exact means every possible deal was counted, and monte carlo means a large random sample was used.',
+    term: 'exact count and estimate',
+    text: 'An exact count checks every possible deal, and an estimate uses a large random sample of deals.',
   },
   heroShare: {
     term: 'your share of the pot',
@@ -77,7 +77,7 @@ export const UI_TIPS = {
   },
   breakEven: {
     term: 'break-even equity',
-    text: 'If your share of the pot is higher than this, calling wins chips over time.',
+    text: 'The share of the pot a call needs to pay for itself, so a bigger share wins chips over time.',
   },
   potOdds: {
     term: 'pot odds',

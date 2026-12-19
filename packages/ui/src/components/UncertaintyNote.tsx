@@ -29,8 +29,8 @@ export const METHOD_CHIP: Readonly<
     { readonly label: string; readonly tone: ChipTone; readonly glyph: string }
   >
 > = {
-  'exact-enumeration': { label: 'exact enumeration', tone: 'accent', glyph: '=' },
-  'monte-carlo': { label: 'Monte Carlo sampling', tone: 'info', glyph: '≈' },
+  'exact-enumeration': { label: 'exact count', tone: 'accent', glyph: '=' },
+  'monte-carlo': { label: 'estimate', tone: 'info', glyph: '≈' },
 };
 
 /**
@@ -45,7 +45,7 @@ function intervalSentence(note: UncertaintyNoteData): string {
     const spreadIsReal = isProbabilityPoints(interval.halfWidthPoints);
     if (levelIsReal && spreadIsReal) {
       const level = Math.round(interval.level * 100);
-      return `${level}% confidence interval: ${formatHalfWidth(interval.halfWidthPoints)}.`;
+      return `Margin of error: ${formatHalfWidth(interval.halfWidthPoints)} (${level}% confidence).`;
     }
     return (
       'An interval was reported with this figure, but its confidence level or its width is not a ' +
@@ -54,7 +54,7 @@ function intervalSentence(note: UncertaintyNoteData): string {
   }
   if (note.method === 'exact-enumeration') {
     // Labelled like the sampled line, because the summary above it already says "no sampling error".
-    return 'Confidence interval: none, because nothing in this figure was sampled.';
+    return 'Margin of error: none. Every possible deal was counted.';
   }
   return 'This figure was sampled but no interval was reported with it, so treat it as approximate rather than precise.';
 }
@@ -82,7 +82,7 @@ export function UncertaintyNote(props: UncertaintyNoteProps): ReactElement {
         </p>
       ) : (
         <>
-          <p className="prl-uncertainty__summary">What this analysis does not account for:</p>
+          <p className="prl-uncertainty__summary">Not counted:</p>
           <ul className="prl-uncertainty__limitations">
             {limitations.map((entry) => (
               <li key={entry.key}>{entry.value}</li>
