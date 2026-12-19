@@ -128,7 +128,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'hand-flow',
     title: "How a hand of Hold'em runs",
     summary:
-      'Follow one hand from the posted blinds to the showdown: what gets dealt, who acts when, and the four chances to bet.',
+      'Follow one hand from start to finish: what is dealt, who acts when, and the four rounds of betting.',
     topic: 'rules-and-flow',
     difficulty: 'intro',
     readingOrder: 1,
@@ -141,7 +141,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'betting-actions',
     title: 'Actions, and what each one commits you to',
     summary:
-      'Check, call, bet, raise, fold and all-in — what each one costs, the minimum-raise rule, and why every raise should be stated as a total.',
+      'The five actions and what each one costs, the minimum raise, and why you state a raise as a total.',
     topic: 'rules-and-flow',
     difficulty: 'intro',
     readingOrder: 2,

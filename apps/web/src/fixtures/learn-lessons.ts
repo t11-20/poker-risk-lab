@@ -15,7 +15,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     id: 'hand-flow',
     title: "How a hand of Hold'em runs",
     summary:
-      'Follow one hand from the posted blinds to the showdown: what gets dealt, who acts when, and the four chances to bet.',
+      'Follow one hand from start to finish: what is dealt, who acts when, and the four rounds of betting.',
     topic: 'rules-and-flow',
     difficulty: 'intro',
     readingOrder: 1,
@@ -24,34 +24,34 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: "A hand of No-Limit Hold'em is a fixed sequence. The cards change every time; the sequence never does. Every decision you will spend the rest of this lab studying happens inside this one skeleton, so it is worth being able to recite it before worrying about whether to call.",
+        text: "Every hand of No-Limit Hold'em runs in the same order. Learn that order first, because every decision in this lab happens inside it.",
+      },
+      {
+        kind: 'prose',
+        text: "One seat holds a marker called the button: the dealer's seat. After every hand it moves one seat to the left. Bets are made in units, also called chips: free play counters with no value, used to size bets.",
       },
       {
         kind: 'heading',
-        text: 'The skeleton',
+        text: 'The order of a hand',
       },
       {
         kind: 'list',
         ordered: true,
         items: [
-          'Post. Before anyone sees a card, the two players left of the button put in the small blind and the big blind. Some games also collect an ante from every player. With only two players at the table this works differently, and the blinds lesson covers that separately.',
-          'Deal. Every player receives two private cards, dealt one at a time round the table, starting left of the button. Only you ever see yours.',
-          'Preflop betting. The player left of the big blind acts first. The round continues until everyone still in has matched the largest bet or folded.',
-          'Flop. Three community cards are dealt face up. A second betting round begins, this time with the first player left of the button.',
-          'Turn. A fourth community card. Third betting round, same order as the flop.',
-          'River. A fifth community card. Fourth and final betting round.',
-          'Showdown. If two or more players are still in, hands are compared and the best five-card hand takes the pot.',
+          'Post. Before any cards are dealt, the two players left of the button put in forced bets called blinds. The first posts the small blind, the next the larger big blind. With only two players this works differently, and the blinds lesson covers that separately.',
+          'Deal. Each player gets two private cards, face down. Only you see yours.',
+          'Preflop betting. This first round comes before any shared card. The player left of the big blind acts first, and the turn to act passes to the left.',
+          'Flop. Three shared cards are dealt face up in the middle. The second betting round starts with the first player still in to the left of the button.',
+          'Turn. A fourth shared card, then the third betting round, in the same order.',
+          'River. A fifth and last shared card, then the fourth and last betting round.',
+          'Showdown. If two or more players are still in, they compare hands. The best five-card hand wins the pot: all the units bet so far.',
         ],
       },
       {
         kind: 'callout',
         tone: 'insight',
-        title: 'Four betting rounds, five shared cards',
-        text: 'Two private cards, five community cards, four opportunities to put units in. Everything else in poker is choices made inside that frame.',
-      },
-      {
-        kind: 'prose',
-        text: 'One detail from live rooms that sometimes confuses newcomers: a human dealer usually burns a card face down before dealing each street. It is an anti-cheating ritual. It changes no probability, because a card you have not seen is a card you have not seen, whether it is in the deck or face down beside it.',
+        title: 'Two private cards, five shared cards',
+        text: 'Your hand is the best five cards from your two and the five shared ones. Each stage of the hand with its betting round is a street: preflop, flop, turn and river. Some games also take an ante, an amount every player must put in before the deal.',
       },
       {
         kind: 'heading',
@@ -60,9 +60,9 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'Everyone still able to act has matched the largest bet — including the case where nobody bet at all and everyone simply checked. A player who is already all-in for less has nothing left to match, and is not waited on.',
-          'Everyone folded to one player, who wins immediately and never has to show.',
-          'Nobody who is still in has units left to bet, because they are all-in. Remaining streets are then dealt with no betting.',
+          'Everyone still able to act has had a turn and matched the largest bet, or everyone checked. A player who is all-in, with no units left to bet, is not waited on.',
+          'Everyone else folded. The last player wins the pot at once and never has to show their cards.',
+          'At most one player still in has units left, so nobody can bet against anyone. The remaining cards are dealt with no more betting.',
         ],
       },
       {
@@ -71,13 +71,13 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'It is easy to assume the point of the game is to make the best hand. Most hands are not decided that way. The pot goes to whoever is last standing, and usually that happens because everybody else folded. Winning the pot and holding the best hand are two different achievements, and the gap between them is where a large part of poker strategy lives — it is the whole source of what later lessons call fold equity.',
+        text: 'Most pots end before a showdown: everyone else folds and the last player left wins. So winning a pot and holding the best hand are different things. That gap is where fold equity comes from: what a bet gains because opponents may fold.',
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: '"You need the best hand to win"',
-        text: 'You need the best hand to win a showdown. You win a pot by being the last player who has not folded. Those are different, and the second happens far more often than the first.',
+        text: 'You need the best hand to win a showdown. To win a pot, you only need to be the last player who has not folded.',
       },
       {
         kind: 'heading',
@@ -85,7 +85,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Because five community cards are still to come preflop, even a large edge is only an edge. Two hands that look worlds apart in strength often run out closer than people expect, and the reverse is true too. This is the reason this lab judges decisions rather than results, and it is why a losing hand is not evidence of a mistake.',
+        text: 'Before the flop, five shared cards are still to come, so even a hand that is well ahead can lose. That is why this lab judges your decisions, not your results. Losing a hand does not mean you played it badly.',
       },
       {
         kind: 'liveCalculation',
@@ -95,7 +95,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           opponents: ['7c7d'],
         },
         caption:
-          'Ace-king against a pair of sevens, all five community cards still to come. Ask the app how often each hand wins. Whatever it says, notice that neither side is anywhere near certain — and that a single hand therefore cannot tell you who played better.',
+          'Ace-king against a pair of sevens, with all five shared cards to come. Ask the app how often each hand wins. Neither is close to certain, so one hand cannot show who played better.',
       },
       {
         kind: 'heading',
@@ -103,20 +103,19 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'After every hand the button moves one seat clockwise, so the blinds move with it. Nobody pays the blinds for ever, and nobody gets to act last for ever. Over a full rotation everyone has paid the same forced bets and played from every position — which is why the cost of the blinds is a shared cost rather than a private misfortune.',
+        text: 'The blinds move with the button, so nobody pays them for ever. Over a full turn of the table, everyone pays the same blinds and plays from every seat.',
       },
       {
         kind: 'prose',
-        text: 'When it is your turn, this app shows exactly which actions are legal and the exact bounds on each one. Treat that list as a rules teacher rather than a menu: if an action you expected is missing, there is a rule behind its absence, and the next lesson covers most of them.',
+        text: 'On your turn the app shows which actions are legal and the limits on each. If an action you expected is missing, a rule explains why, and the next lesson covers most of them.',
       },
     ],
     keyTakeaways: [
-      'Every hand runs the same way: blinds, hole cards, then four betting rounds separated by the flop, the turn and the river.',
-      'You get two private cards and share five, and your hand is the best five out of those seven.',
-      'A betting round ends when everyone still in has matched the largest bet, when only one player is left, or when nobody has units left to bet.',
-      'Most pots are won because everyone else folded, not at a showdown — winning the pot and holding the best hand are different things.',
-      'The button rotates every hand, so blind costs and positional advantages are shared over time.',
-      "Because so many cards are still to come, one hand's result says almost nothing about the quality of the decisions in it.",
+      'Every hand runs the same way: blinds, two private cards, then four betting rounds around the flop, turn and river.',
+      'Your hand is the best five cards from your two and the five shared cards.',
+      'A betting round ends when the bets are matched, when one player is left, or when nobody can bet.',
+      'Most pots are won because everyone else folded, not at a showdown.',
+      'One result says little about a decision, because so many cards are still to come when you make it.',
     ],
     quizId: 'quiz-hand-flow',
     glossaryTerms: [
