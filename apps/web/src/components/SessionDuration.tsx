@@ -140,10 +140,7 @@ export function SessionDuration(): ReactElement | null {
         </Button>
       </p>
 
-      <p className="prl-note">
-        Counted in this tab only, from when you opened it, and never sent anywhere. Hiding it lasts until you
-        open a new tab.
-      </p>
+      <p className="prl-note">Counted in this tab only, never sent. A new tab shows it again.</p>
     </div>
   );
 }

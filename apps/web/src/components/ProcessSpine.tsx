@@ -21,7 +21,7 @@ export const PROCESS_STEPS: readonly ProcessStep[] = [
   {
     label: 'Calculate',
     area: 'lab',
-    detail: 'Work out your odds and the price of a call.',
+    detail: 'Work out your odds and the call’s price.',
   },
   {
     label: 'Decide',
