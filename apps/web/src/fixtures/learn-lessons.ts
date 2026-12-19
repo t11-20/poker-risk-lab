@@ -24,11 +24,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: "Every hand of No-Limit Hold'em runs in the same order. Learn that order first, because every decision in this lab happens inside it.",
+        text: "Every hand of No-Limit Hold'em runs in the same order, and every decision in this lab happens inside it.",
       },
       {
         kind: 'prose',
-        text: "One seat holds a marker called the button: the dealer's seat. After every hand it moves one seat to the left. Bets are made in units, also called chips: free play counters with no value, used to size bets.",
+        text: "The button marks the dealer's seat and moves one seat to the left after every hand. Bets are made in units, also called chips: free play counters with no value.",
       },
       {
         kind: 'heading',
@@ -38,20 +38,20 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'list',
         ordered: true,
         items: [
-          'Post. Before any cards are dealt, the two players left of the button put in forced bets called blinds. The first posts the small blind, the next the larger big blind. With only two players this works differently, and the blinds lesson covers that separately.',
+          'Post. Before the deal, the two players left of the button put in forced bets called blinds: the small blind, then the larger big blind. With only two players this works differently, and the blinds lesson covers that separately.',
           'Deal. Each player gets two private cards, face down. Only you see yours.',
-          'Preflop betting. This first round comes before any shared card. The player left of the big blind acts first, and the turn to act passes to the left.',
-          'Flop. Three shared cards, also called community cards, are dealt face up in the middle. The second betting round starts with the first player still in to the left of the button.',
-          'Turn. A fourth shared card, then the third betting round, in the same order.',
-          'River. A fifth and last shared card, then the fourth and last betting round.',
-          'Showdown. If two or more players are still in, they compare hands. The best five-card hand wins the pot: all the units bet so far.',
+          'Preflop betting. This is the first round, before any shared card. The player left of the big blind acts first, and play goes to the left.',
+          'Flop. Three shared cards, called community cards, are dealt face up. The next round starts with the first player still in left of the button.',
+          'Turn. A fourth shared card, and a third betting round in the same order.',
+          'River. A fifth and last shared card, and the last betting round.',
+          'Showdown. If two or more players are left, the best five-card hand wins the pot: all the units bet so far.',
         ],
       },
       {
         kind: 'callout',
         tone: 'insight',
         title: 'Two private cards, five shared cards',
-        text: 'Your hand is the best five cards from your two and the five shared ones. Each stage of the hand with its betting round is a street: preflop, flop, turn and river. Some games also take an ante, an amount every player must put in before the deal.',
+        text: 'Your hand is the best five of your two cards and the five shared ones. Each stage with its betting round is a street. Some games also take an ante: an amount every player must put in before the deal.',
       },
       {
         kind: 'heading',
@@ -60,9 +60,9 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'Everyone still able to act has had a turn and matched the largest bet, or everyone checked. A player who is all-in, with no units left to bet, is not waited on.',
-          'Everyone else folded. The last player wins the pot at once and never has to show their cards.',
-          'At most one player still in has units left, so nobody can bet against anyone. The remaining cards are dealt with no more betting.',
+          'Everyone able to act has had a turn and matched the largest bet, or everyone checked. Nobody waits for a player who is all-in, with no units left.',
+          'Everyone else folded. The last player wins at once and need not show their cards.',
+          'At most one player still in has units left. The rest of the cards are dealt with no more betting.',
         ],
       },
       {
@@ -71,13 +71,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Most pots end before a showdown: everyone else folds and the last player left wins. So winning a pot and holding the best hand are different things. That gap is where fold equity comes from: what a bet gains because opponents may fold.',
-      },
-      {
-        kind: 'callout',
-        tone: 'misconception',
-        title: '"You need the best hand to win"',
-        text: 'You need the best hand to win a showdown. To win a pot, you only need to be the last player who has not folded.',
+        text: 'Most pots end before a showdown, because everyone else folds. So winning a pot and holding the best hand are different things. That gap is where fold equity comes from: what a bet gains because opponents may fold.',
       },
       {
         kind: 'heading',
@@ -85,7 +79,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Before the flop, five shared cards are still to come, so even a hand that is well ahead can lose. That is why this lab judges your decisions, not your results. Losing a hand does not mean you played it badly.',
+        text: 'Before the flop, five shared cards are still to come, so a hand that is well ahead can still lose. That is why this lab judges your decisions, not your results.',
       },
       {
         kind: 'liveCalculation',
@@ -95,7 +89,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           opponents: ['7c7d'],
         },
         caption:
-          'Ace-king against a pair of sevens, with all five shared cards to come. Ask the app how often each hand wins. Neither is close to certain, so one hand cannot show who played better.',
+          'Ace-king against a pair of sevens, with all five shared cards to come. Ask the app how often each hand wins: neither is close to certain.',
       },
       {
         kind: 'heading',
@@ -103,19 +97,17 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'The blinds move with the button, so nobody pays them for ever. Over a full turn of the table, everyone pays the same blinds and plays from every seat.',
+        text: 'The blinds move with the button, so over a full turn of the table everyone pays the same.',
       },
       {
         kind: 'prose',
-        text: 'On your turn the app shows which actions are legal and the limits on each. If an action you expected is missing, a rule explains why, and the next lesson covers most of them.',
+        text: 'On your turn the app shows which actions are legal. If one you expected is missing, a rule explains why, and the next lesson covers most of them.',
       },
     ],
     keyTakeaways: [
-      'Every hand runs the same way: blinds, two private cards, then four betting rounds around the flop, turn and river.',
-      'Your hand is the best five cards from your two and the five shared cards.',
-      'A betting round ends when the bets are matched, when one player is left, or when nobody can bet.',
-      'Most pots are won because everyone else folded, not at a showdown.',
-      'One result says little about a decision, because so many cards are still to come when you make it.',
+      'Every hand runs the same way: blinds, two private cards, then four betting rounds.',
+      'Your hand is the best five of your two cards and the five shared cards.',
+      'Most pots are won because everyone else folded, and one result says little about a decision.',
     ],
     quizId: 'quiz-hand-flow',
     glossaryTerms: [
@@ -147,7 +139,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'An out is an unseen card that would give you the winning hand. Many players count every card that improves their hand instead. Those are different counts, and the gap between them is where units are lost.',
+        text: 'An out is an unseen card that would give you the winning hand. Many players count every card that improves them instead, and that gap is where units are lost.',
       },
       {
         kind: 'heading',
@@ -155,17 +147,13 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: "Start from what you cannot see. After the flop you know five cards: your two and the three on the board. Every other card is unseen, including the ones in your opponents' hands.",
-      },
-      {
-        kind: 'prose',
-        text: 'Count those as possible too, because you do not know what they hold. Then list the unseen cards that would make you the winner, and be strict about it.',
+        text: "After the flop you know five cards: your two and the three on the board. Every other card is unseen, including your opponents' cards, so count those as possible too. Then list the unseen cards that would make you the winner.",
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: '"Four to a flush, so every card of my suit is an out"',
-        text: 'Only if that card makes you the winner. A card that improves you to a hand that still loses is not an out. It is the costliest card in the deck, because you keep paying with the losing hand it gives you.',
+        text: 'Only if that card makes you the winner. A card that improves you to a hand that still loses is the costliest in the deck, because you keep paying with it.',
       },
       {
         kind: 'heading',
@@ -185,11 +173,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'You hold the ten of hearts and the nine of clubs. The flop is the queen, the seven and the deuce of hearts. You have four hearts, so one more heart makes you a flush.',
-      },
-      {
-        kind: 'prose',
-        text: 'Now suppose your opponent holds the ace of hearts and the king of clubs. They have four hearts too. Any heart that makes your flush makes them a higher one.',
+        text: 'You hold the ten of hearts and the nine of clubs on a flop of the queen, seven and deuce of hearts: four hearts. Your opponent holds the ace of hearts and the king of clubs, so any heart that makes your flush makes theirs higher.',
       },
       {
         kind: 'list',
@@ -208,7 +192,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           opponentCards: 'AhKc',
         },
         caption:
-          'Ask the app to sort this draw into clean and dirty outs against that exact hand. The cards you would count first cannot win. The cards that can win are not part of the flush draw at all.',
+          'Ask the app to sort these outs into clean and dirty against that exact hand. The cards you would count first cannot win.',
       },
       {
         kind: 'heading',
@@ -216,11 +200,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Most spots are milder, and easier to get wrong. You hold the ten and nine of hearts. The flop is the king of spades, the queen of hearts and the four of hearts.',
+        text: 'Most spots are milder, and easier to get wrong. You hold the ten and nine of hearts on a flop of the king of spades and the queen and four of hearts.',
       },
       {
         kind: 'prose',
-        text: 'Any heart makes you a flush and any jack makes you a straight. Now suppose your opponent holds the ace of hearts and the jack of clubs. Three things change:',
+        text: 'Any heart makes you a flush and any jack makes you a straight. Now suppose your opponent holds the ace of hearts and the jack of clubs:',
       },
       {
         kind: 'list',
@@ -243,11 +227,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           opponentCards: 'AhJc',
         },
         caption:
-          'Ask the app to sort this draw into clean and dirty outs against that exact hand. Look at the gap between the two counts, and how much of it comes from one card in their hand.',
+          'Ask the app for the clean and dirty counts, and see how much of the gap comes from one card in their hand.',
       },
       {
         kind: 'prose',
-        text: 'Now change only who holds the top card of the suit.',
+        text: 'Now give yourself the top card of the suit.',
       },
       {
         kind: 'liveCalculation',
@@ -272,21 +256,17 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Some cards help your opponent and not you. A card that completes their flush while you still have one pair is not neutral: it costs you.',
+        text: 'Some cards help your opponent and not you, such as one that completes their flush while you keep one pair.',
       },
       {
         kind: 'prose',
-        text: 'At the table you rarely know their exact cards, so you think about their range: all the hands a player could hold here. Then every card is partly an out and partly a disaster, weighted by how often they hold each hand. Equity, how often your hand wins if all the cards are dealt, does that weighing for you.',
-      },
-      {
-        kind: 'prose',
-        text: 'Counting outs is the quick version you can do in your head; equity is what it approximates.',
+        text: 'At the table you rarely know their cards, so you think about their range: all the hands a player could hold here. Equity, how often your hand wins if all the cards are dealt, weighs every card against every hand in it. Counting outs is the quick version you can do in your head.',
       },
       {
         kind: 'callout',
         tone: 'warning',
         title: 'Every out count hides an assumption',
-        text: '"I have this many outs" means "against the hand I am assuming, these cards win". Change the assumed hand and the count changes, sometimes to nothing. Without a stated assumption, an out count is a guess wearing a number.',
+        text: '"I have this many outs" means "against the hand I am assuming, these cards win". Change the assumed hand and the count changes, sometimes to nothing.',
       },
       {
         kind: 'heading',
@@ -294,7 +274,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'On the flop two cards are still to come, and it is tempting to merge both chances into one figure. But you may have to pay again on the turn before you see the river, and your opponent can improve on the same cards. The next lesson is about the shortcut that turns outs into a percentage, and about both of those problems.',
+        text: 'On the flop two cards are still to come. You may have to pay again on the turn, and your opponent can improve on the same cards. The next lesson is about the shortcut that turns outs into a percentage, and about both of those problems.',
       },
       {
         kind: 'scenarioLink',
@@ -303,12 +283,9 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
     ],
     keyTakeaways: [
-      'An out is an unseen card that makes you the winner, not just one that improves your hand.',
-      'Clean outs keep you ahead; dirty outs put you ahead but can still lose; imaginary outs leave you behind.',
-      "Count from the unseen cards, including the ones in your opponents' hands.",
-      'Every out count assumes a hand for your opponent: say which, or the count means nothing.',
-      'Holding the top card of your suit removes the hit-and-lose outcome; that card is a blocker.',
-      'Count the cards that help your opponent too, and use equity once a spot stops being simple.',
+      'An out is an unseen card that makes you the winner, not just one that improves you.',
+      'Clean outs keep you ahead, dirty outs can still lose, and imaginary outs leave you behind.',
+      'Every out count assumes a hand for your opponent: say which.',
     ],
     quizId: 'quiz-counting-outs',
     glossaryTerms: [
@@ -342,7 +319,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough to use on your turn. It is very useful, and often used past the point where it is honest. So learn what it estimates, and which way it is wrong.',
+        text: 'The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough for the table. Learn what it estimates, and which way it is wrong.',
       },
       {
         kind: 'heading',
@@ -353,7 +330,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         expression:
           'chance of hitting (as a percentage) ~= 2 x outs, with one card to come;  ~= 4 x outs, with two cards to come',
         explanation:
-          'Each unseen card is roughly one in fifty, so each out is worth about two percentage points per card to come. Two cards give roughly twice the chance of one.',
+          'Each unseen card is roughly one in fifty, so each out is worth about two percentage points per card to come.',
       },
       {
         kind: 'heading',
@@ -385,7 +362,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           cardsToCome: 2,
         },
         caption:
-          'The same draw with two cards to come. This time the shortcut sits a little above the exact figure, where with one card it sat a little below. Rounding to fifty pulls one way, and counting hits on both cards twice pulls the other.',
+          'The same draw with two cards to come. Now the shortcut sits a little above the exact figure, where with one card it sat a little below.',
       },
       {
         kind: 'heading',
@@ -394,11 +371,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'With many outs. Counting hits on both cards twice makes the four-times estimate run well ahead of the truth, and more outs make it worse.',
-          'With one card to come it is slightly low. Fewer than fifty cards are unseen, so each out is worth a bit more than two points.',
-          'When the second card is not free. The four-times figure is your chance of hitting by the river, which you collect only if you see the river. Facing a flop bet with more betting to come, compare the price with the one-card figure.',
-          'When your outs are dirty. The shortcut gives the chance of a card arriving, and arriving is not winning.',
-          'When your opponent can improve too. Hitting on the turn does not settle the hand if they can still catch up on the river.',
+          'With many outs. The four-times estimate runs well ahead of the truth, and more outs make it worse.',
+          'With one card to come it is slightly low, because fewer than fifty cards are unseen.',
+          'When the second card is not free. Facing a flop bet with more betting to come, compare the price with the one-card figure.',
+          'When your outs are dirty. Arriving is not winning.',
+          'When your opponent can still catch up on the river.',
         ],
       },
       {
@@ -409,7 +386,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           cardsToCome: 2,
         },
         caption:
-          'A large combined draw, one drawing to two better hands at once, is where the shortcut is at its worst. Compare the estimate with the exact figure. This is where the rule of 4 most flatters a bad call.',
+          'A large combined draw, one drawing to two better hands at once, is where the shortcut is at its worst. Compare the estimate with the exact figure: this is where the rule of 4 most flatters a bad call.',
       },
       {
         kind: 'callout',
@@ -430,11 +407,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           opponents: ['KsQd'],
         },
         caption:
-          "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and hold it next to the rule of 4 for a flush draw. The exact figure is a little higher, partly from chances the out count never lists, such as the turn and river pairing both your cards.",
+          "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and set it beside the rule of 4. The exact figure is a little higher, partly because the turn and river can pair both your cards.",
       },
       {
         kind: 'prose',
-        text: 'That is the honest way to learn a shortcut: use it, check it, and learn the size and direction of its error. Do that a dozen times and you will know when not to trust it.',
+        text: 'That is how to learn a shortcut: use it, check it, and learn which way it errs.',
       },
       {
         kind: 'heading',
@@ -448,19 +425,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'prose',
         text: 'The next topic supplies the other half of the comparison: how often you must win for a call to break even.',
       },
-      {
-        kind: 'callout',
-        tone: 'insight',
-        title: 'Know which way it is wrong',
-        text: 'Every number in this lab is a model, so know which way it is wrong. The rule of 4 runs high with many outs or when more betting is coming. The rule of 2 runs slightly low.',
-      },
     ],
     keyTakeaways: [
-      'Multiply your outs by two with one card to come and by four with two, for a fast chance of hitting.',
-      'It works because each unseen card is roughly one in fifty.',
-      'With one card the estimate is slightly low; with many outs and two cards it runs high.',
-      'The four-times figure assumes you see both cards for free, so with more betting to come use the one-card figure.',
-      "Hitting is not winning: the shortcut ignores dirty outs and your opponent's chance to catch up.",
+      'Multiply your outs by two with one card to come and by four with two.',
+      'With one card it reads slightly low; with many outs and two cards it reads high.',
+      'The four-times figure assumes both cards are free, and hitting is not winning.',
     ],
     quizId: 'quiz-rule-of-2-and-4',
     glossaryTerms: [

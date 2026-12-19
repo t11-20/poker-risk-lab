@@ -11,11 +11,11 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Every hand of No-Limit Hold'em runs in the same order. Learn that order first, because every decision in this lab happens inside it."
+        "text": "Every hand of No-Limit Hold'em runs in the same order, and every decision in this lab happens inside it."
       },
       {
         "kind": "prose",
-        "text": "One seat holds a marker called the button: the dealer's seat. After every hand it moves one seat to the left. Bets are made in units, also called chips: free play counters with no value, used to size bets."
+        "text": "The button marks the dealer's seat and moves one seat to the left after every hand. Bets are made in units, also called chips: free play counters with no value."
       },
       {
         "kind": "heading",
@@ -25,20 +25,20 @@
         "kind": "list",
         "ordered": true,
         "items": [
-          "Post. Before any cards are dealt, the two players left of the button put in forced bets called blinds. The first posts the small blind, the next the larger big blind. With only two players this works differently, and the blinds lesson covers that separately.",
+          "Post. Before the deal, the two players left of the button put in forced bets called blinds: the small blind, then the larger big blind. With only two players this works differently, and the blinds lesson covers that separately.",
           "Deal. Each player gets two private cards, face down. Only you see yours.",
-          "Preflop betting. This first round comes before any shared card. The player left of the big blind acts first, and the turn to act passes to the left.",
-          "Flop. Three shared cards, also called community cards, are dealt face up in the middle. The second betting round starts with the first player still in to the left of the button.",
-          "Turn. A fourth shared card, then the third betting round, in the same order.",
-          "River. A fifth and last shared card, then the fourth and last betting round.",
-          "Showdown. If two or more players are still in, they compare hands. The best five-card hand wins the pot: all the units bet so far."
+          "Preflop betting. This is the first round, before any shared card. The player left of the big blind acts first, and play goes to the left.",
+          "Flop. Three shared cards, called community cards, are dealt face up. The next round starts with the first player still in left of the button.",
+          "Turn. A fourth shared card, and a third betting round in the same order.",
+          "River. A fifth and last shared card, and the last betting round.",
+          "Showdown. If two or more players are left, the best five-card hand wins the pot: all the units bet so far."
         ]
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "Two private cards, five shared cards",
-        "text": "Your hand is the best five cards from your two and the five shared ones. Each stage of the hand with its betting round is a street: preflop, flop, turn and river. Some games also take an ante, an amount every player must put in before the deal."
+        "text": "Your hand is the best five of your two cards and the five shared ones. Each stage with its betting round is a street. Some games also take an ante: an amount every player must put in before the deal."
       },
       {
         "kind": "heading",
@@ -47,9 +47,9 @@
       {
         "kind": "list",
         "items": [
-          "Everyone still able to act has had a turn and matched the largest bet, or everyone checked. A player who is all-in, with no units left to bet, is not waited on.",
-          "Everyone else folded. The last player wins the pot at once and never has to show their cards.",
-          "At most one player still in has units left, so nobody can bet against anyone. The remaining cards are dealt with no more betting."
+          "Everyone able to act has had a turn and matched the largest bet, or everyone checked. Nobody waits for a player who is all-in, with no units left.",
+          "Everyone else folded. The last player wins at once and need not show their cards.",
+          "At most one player still in has units left. The rest of the cards are dealt with no more betting."
         ]
       },
       {
@@ -58,13 +58,7 @@
       },
       {
         "kind": "prose",
-        "text": "Most pots end before a showdown: everyone else folds and the last player left wins. So winning a pot and holding the best hand are different things. That gap is where fold equity comes from: what a bet gains because opponents may fold."
-      },
-      {
-        "kind": "callout",
-        "tone": "misconception",
-        "title": "\"You need the best hand to win\"",
-        "text": "You need the best hand to win a showdown. To win a pot, you only need to be the last player who has not folded."
+        "text": "Most pots end before a showdown, because everyone else folds. So winning a pot and holding the best hand are different things. That gap is where fold equity comes from: what a bet gains because opponents may fold."
       },
       {
         "kind": "heading",
@@ -72,7 +66,7 @@
       },
       {
         "kind": "prose",
-        "text": "Before the flop, five shared cards are still to come, so even a hand that is well ahead can lose. That is why this lab judges your decisions, not your results. Losing a hand does not mean you played it badly."
+        "text": "Before the flop, five shared cards are still to come, so a hand that is well ahead can still lose. That is why this lab judges your decisions, not your results."
       },
       {
         "kind": "liveCalculation",
@@ -81,7 +75,7 @@
           "heroCards": "AhKs",
           "opponents": ["7c7d"]
         },
-        "caption": "Ace-king against a pair of sevens, with all five shared cards to come. Ask the app how often each hand wins. Neither is close to certain, so one hand cannot show who played better."
+        "caption": "Ace-king against a pair of sevens, with all five shared cards to come. Ask the app how often each hand wins: neither is close to certain."
       },
       {
         "kind": "heading",
@@ -89,19 +83,17 @@
       },
       {
         "kind": "prose",
-        "text": "The blinds move with the button, so nobody pays them for ever. Over a full turn of the table, everyone pays the same blinds and plays from every seat."
+        "text": "The blinds move with the button, so over a full turn of the table everyone pays the same."
       },
       {
         "kind": "prose",
-        "text": "On your turn the app shows which actions are legal and the limits on each. If an action you expected is missing, a rule explains why, and the next lesson covers most of them."
+        "text": "On your turn the app shows which actions are legal. If one you expected is missing, a rule explains why, and the next lesson covers most of them."
       }
     ],
     "keyTakeaways": [
-      "Every hand runs the same way: blinds, two private cards, then four betting rounds around the flop, turn and river.",
-      "Your hand is the best five cards from your two and the five shared cards.",
-      "A betting round ends when the bets are matched, when one player is left, or when nobody can bet.",
-      "Most pots are won because everyone else folded, not at a showdown.",
-      "One result says little about a decision, because so many cards are still to come when you make it."
+      "Every hand runs the same way: blinds, two private cards, then four betting rounds.",
+      "Your hand is the best five of your two cards and the five shared cards.",
+      "Most pots are won because everyone else folded, and one result says little about a decision."
     ],
     "quizId": "quiz-hand-flow",
     "glossaryTerms": [
@@ -132,7 +124,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "On your turn you can do five things: fold, check, bet, call or raise. All-in is not a sixth action: it means you bet, raise or call with your last units. Know what each one costs and many beginner mistakes go away."
+        "text": "On your turn you can fold, check, bet, call or raise. All-in is not a sixth action: it is a bet, raise or call with your last units."
       },
       {
         "kind": "heading",
@@ -141,19 +133,19 @@
       {
         "kind": "list",
         "items": [
-          "Fold. You give up the hand. What you already put in stays in the pot, and folding is the only action that risks nothing more.",
-          "Check. Pass without betting, which you can do only when nothing is owed. You keep your hand for free.",
+          "Fold. Give up the hand; what you put in stays in the pot. It is the only action that risks nothing more.",
+          "Check. Pass without betting, allowed only when nothing is owed.",
           "Bet. Put in the first units on a street. Everyone after you must call, raise or fold.",
-          "Call. Match the bet level: the most anyone has put in on this street. You pay only the difference between that and what you have already put in this street.",
-          "Raise. Increase the bet level. Anyone who wants to stay in must now match the new total.",
-          "All-in. A bet, raise or call with your last units. It caps what you can win from each opponent at what you risked."
+          "Call. Match the bet level: the most anyone has put in on this street. You pay only the difference from what you already put in.",
+          "Raise. Increase the bet level, so everyone who stays in must match the new total.",
+          "All-in. Bet, raise or call with your last units. You can then win from each opponent only as much as you risked."
         ]
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "Never fold when checking is free",
-        "text": "Folding when you could check is legal, but it never helps. Checking costs nothing and keeps every way your hand could still win."
+        "text": "Folding when you could check is legal, but checking costs nothing and keeps every way your hand could win."
       },
       {
         "kind": "heading",
@@ -161,13 +153,13 @@
       },
       {
         "kind": "prose",
-        "text": "Suppose the bet is 20 and someone says \"raise 60\". Do they mean a total of 60, or 60 more for a total of 80? This lab always states a raise as a total: \"raise to 100\" means you end with 100 in on this street."
+        "text": "Suppose the bet is 20 and someone says \"raise 60\". Is that a total of 60, or 60 more for 80? This lab always states the total: \"raise to 100\" means you end with 100 in on this street."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"Raise by\" is a habit worth losing",
-        "text": "In a live game, an unclear spoken raise may be ruled as a smaller raise than you meant. State the total every time. In this app, the amount you type is the total."
+        "text": "In a live game, an unclear spoken raise may be ruled smaller than you meant. Say the total every time. In this app, the amount you type is the total."
       },
       {
         "kind": "heading",
@@ -175,7 +167,7 @@
       },
       {
         "kind": "prose",
-        "text": "A raise has a minimum size. It must add at least as much to the bet level as the largest complete bet or raise so far on this street. It must never add less than one big blind."
+        "text": "A raise must add at least as much to the bet level as the largest complete bet or raise on this street. It must never add less than one big blind."
       },
       {
         "kind": "prose",
@@ -184,7 +176,7 @@
       {
         "kind": "formula",
         "expression": "minimum raise-to = current bet level + max(largest complete bet or raise so far this street, one big blind)",
-        "explanation": "On a street where nobody has bet, the largest raise so far is zero, and the one big blind still sets a minimum. It is also why the first raise before the flop must reach two big blinds."
+        "explanation": "With no bet yet on a street, the largest raise is zero, so the one big blind sets the minimum."
       },
       {
         "kind": "prose",
@@ -194,7 +186,7 @@
         "kind": "callout",
         "tone": "warning",
         "title": "\"No-limit\" is about the ceiling",
-        "text": "The most you can put in is your whole stack: the units you have on the table to bet. That is what no-limit means. The minimum raise is the lower limit, and the app shows both before you act."
+        "text": "The most you can put in is your stack: the units you have on the table to bet. The minimum raise is the lower limit, and the app shows both before you act."
       },
       {
         "kind": "heading",
@@ -202,7 +194,7 @@
       },
       {
         "kind": "prose",
-        "text": "A call pays for one street only: calling on the flop does not commit you to call on the turn. But every call makes the next pot bigger, and you play it with the stack you have left. The stack-to-pot ratio, later in the syllabus, compares the two."
+        "text": "A call pays for one street only; it does not commit you to call on the turn. But it makes the next pot bigger against the stack you have left. The stack-to-pot ratio, later in the syllabus, compares the two."
       },
       {
         "kind": "liveCalculation",
@@ -211,19 +203,17 @@
           "pot": 100,
           "toCall": 50
         },
-        "caption": "A price: the pot holds 100, including your opponent's bet, and calling costs 50. Ask the app what share of the final pot your call buys. That share, not the size of the bet, is what the price means."
+        "caption": "The pot holds 100, including your opponent's bet, and calling costs 50. Ask the app what share of the final pot your call buys: that share is the price."
       },
       {
         "kind": "prose",
-        "text": "One last habit. Units already in the pot are not a reason to put more in: they are gone whatever you do, even if you fold. Ask only whether the next units are worth their price."
+        "text": "Units already in the pot are gone whatever you do, even if you fold. Ask only whether the next units are worth their price."
       }
     ],
     "keyTakeaways": [
-      "Fold, check, bet, call and raise are the whole list; all-in is one of them, made with your last units.",
-      "Units already in the pot are gone, so leave them out of the decision.",
-      "State a raise as a total, such as 'raise to 100'.",
-      "A raise must add at least the largest bet or raise so far on the street, and at least one big blind.",
-      "A call pays for one street, but it also makes the next pot bigger."
+      "Fold, check, bet, call and raise are the whole list; all-in is one of them.",
+      "State a raise as a total, and add at least the largest bet or raise so far.",
+      "Units already in the pot are gone; a call pays for one street but grows the next pot."
     ],
     "quizId": "quiz-betting-actions",
     "glossaryTerms": [
@@ -277,12 +267,12 @@
       {
         "kind": "formula",
         "expression": "layer amount = sum over all contributors of ( min(their total commitment, this cap) - min(their total commitment, previous cap) )",
-        "explanation": "Everybody pays into a layer up to its cap and no further. The lowest layer is the main pot, the part every remaining player can win; each layer above it is a side pot. The layers add up to exactly what went in."
+        "explanation": "Everybody pays into a layer up to its cap and no further. The lowest layer is the main pot, the part every remaining player can win; each layer above it is a side pot."
       },
       {
         "kind": "formula",
         "expression": "eligible for a layer  <=>  still holding cards  AND  total commitment >= that layer's cap",
-        "explanation": "Both conditions are needed. Folded players add units to layers but can win none of them. A player all-in for less than a cap cannot win that layer, however good their hand."
+        "explanation": "Folded players add units to layers but can win none of them. A player all-in for less than a cap cannot win that layer, however good their hand."
       },
       {
         "kind": "heading",
@@ -297,20 +287,16 @@
         "text": "Whatever Deep put in above Middle's total was matched by nobody still in the hand, so it goes straight back to Deep. That is returning the uncalled bet: the part of a bet nobody matched."
       },
       {
-        "kind": "prose",
-        "text": "You did not need the pot totals, only who put in how much. The same rule works when four or five players are all-in for different amounts."
-      },
-      {
         "kind": "callout",
         "tone": "insight",
         "title": "The best hand does not win \"the pot\" — it wins each pot it is eligible for",
-        "text": "If Short has the best hand, Short takes the main pot and nothing else. The side pot goes to the better hand of Middle and Deep. One showdown can have two winners: each pot goes to the best hand among the players who can win it."
+        "text": "If Short has the best hand, Short takes the main pot and nothing else. The better hand of Middle and Deep takes the side pot."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"I was all-in and I had the best hand, so I should get everything\"",
-        "text": "You put in your last units, two bigger stacks keep betting, you show the best hand, and some units still go elsewhere. Nothing went wrong. The rule that stops a short stack being bet out of a hand also caps what it can win."
+        "text": "You put in your last units, two bigger stacks keep betting, you show the best hand, and units still go elsewhere. Nothing went wrong: you cannot win what you could not lose."
       },
       {
         "kind": "heading",
@@ -328,7 +314,7 @@
         "kind": "callout",
         "tone": "warning",
         "title": "If \"raise\" is missing from your options, this is usually why",
-        "text": "The app works out your legal actions again on every turn. When an action you expected is missing, read the note next to your options; the incomplete-raise rule explains most cases."
+        "text": "When an action you expected is missing, read the note next to your options. The incomplete-raise rule explains most cases."
       },
       {
         "kind": "heading",
@@ -357,12 +343,9 @@
       }
     ],
     "keyTakeaways": [
-      "Table stakes means you can win from each opponent only what you had in front of you.",
-      "Sort every player's total: each different total is a cap, and the units between caps form a layer.",
-      "You can win a layer only if you still hold cards and your total reached its cap.",
-      "Units nobody still in the hand matched go back to whoever bet them.",
-      "One showdown can pay two different winners; that is the rule working.",
-      "An all-in that raises by less than a full minimum raise does not reopen the betting for players who already acted."
+      "You can win from each opponent only what you had in front of you.",
+      "Each different total is a cap; you can win a layer only if you hold cards and reached its cap.",
+      "An all-in short of a full raise does not reopen the betting for players who already acted."
     ],
     "quizId": "quiz-all-ins-and-side-pots",
     "glossaryTerms": [
@@ -389,7 +372,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Position is a count: how many players still act after you on this street? The lower the count, the better, and zero is best. Everything about position follows from that number."
+        "text": "Position is a count: how many players still act after you on this street? The lower the count, the better, and zero is best."
       },
       {
         "kind": "heading",
@@ -398,10 +381,10 @@
       {
         "kind": "list",
         "items": [
-          "You know more. Everyone before you has checked, bet, raised or folded, and each action tells you something about their cards.",
-          "You control the size of the pot. Acting last, you decide whether a street stays cheap or gets expensive.",
-          "You can end the street. When everyone checks to you, a bet wins the pot at once unless someone calls or raises, and a check ends the street for free.",
-          "You fold more cheaply. Acting first, you often put units in before you find out you are beaten."
+          "You know more. Everyone before you has acted, and each action tells you something about their cards.",
+          "You control the pot. You decide whether a street stays cheap or gets expensive.",
+          "You can end the street. When everyone checks to you, a bet can win the pot at once, and a check is free.",
+          "You fold more cheaply. Acting first, you often pay before you learn you are beaten."
         ]
       },
       {
@@ -410,13 +393,13 @@
       },
       {
         "kind": "prose",
-        "text": "The button, the dealer's seat, acts last on the flop, the turn and the river. Before the flop it acts third from last, because the two blinds act after it. If the blinds fold, nobody acts after the button for the rest of the hand."
+        "text": "The button, the dealer's seat, acts last on the flop, the turn and the river. Before the flop the two blinds act after it. If they fold, nobody acts after the button for the rest of the hand."
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "The cards do not know where you are sitting",
-        "text": "Your equity is how often your hand wins if all the cards are dealt, and position does not change it. Position changes how much of that equity you collect, which is called equity realisation. Acting last, you lose less with losing hands and win more with winning ones."
+        "text": "Your equity is how often your hand wins if all the cards are dealt, and position does not change it. Position changes how much of that equity you collect, which is called equity realisation."
       },
       {
         "kind": "liveCalculation",
@@ -425,7 +408,7 @@
           "heroCards": "AdQc",
           "opponents": ["KsJh"]
         },
-        "caption": "Ask the app for this matchup's equity. Now swap the seats in your head: one on the button, one under the gun, the first seat to act before the flop. The number does not move; position only changes how much of it you collect."
+        "caption": "Ask the app for this matchup's equity. Then swap the seats in your head, one on the button and one under the gun, the first seat to act before the flop. The number does not move."
       },
       {
         "kind": "heading",
@@ -437,13 +420,13 @@
       },
       {
         "kind": "prose",
-        "text": "This hurts most with hands that want to reach a showdown cheaply: middling pairs, and draws, which are hands still waiting for a card. It hurts least with strong hands that want a big pot."
+        "text": "This hurts most with hands that want a cheap showdown: middling pairs, and draws, which are hands still waiting for a card. It hurts least with strong hands that want a big pot."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"Position means I can play any two cards\"",
-        "text": "Acting last makes a hand worth more, but it cannot rescue a dominated hand: one that shares a card rank with a stronger one. Position adds to an advantage your cards already have; it does not create one. It is why the button plays more hands than the earliest seat, not a licence to play everything."
+        "text": "Acting last cannot rescue a dominated hand: one that shares a card rank with a stronger one. Position adds to an advantage your cards already have; it does not create one."
       },
       {
         "kind": "heading",
@@ -451,7 +434,7 @@
       },
       {
         "kind": "prose",
-        "text": "Who sits next to you matters too. If the most aggressive player is on your right, you usually see what they do before you act. If they are on your left, they usually act after you, so you commit first and can be raised."
+        "text": "Who sits next to you matters too. If the most aggressive player is on your right, you usually see what they do before you act. If they are on your left, you usually commit first and can be raised."
       },
       {
         "kind": "heading",
@@ -459,24 +442,17 @@
       },
       {
         "kind": "prose",
-        "text": "Before the flop, action starts left of the big blind, so the blinds act last. From the flop on, action starts left of the button, so the blinds act first. That switch is why the blinds are the two hardest seats."
+        "text": "Before the flop, action starts left of the big blind, so the blinds act last. From the flop on, it starts left of the button, so the blinds act first. That switch makes the blinds the two hardest seats."
       },
       {
         "kind": "prose",
         "text": "With exactly two players, called heads-up, the order changes again, which is the next lesson."
-      },
-      {
-        "kind": "prose",
-        "text": "A habit to build: before you act, count the players still to act after you on this street. That one number is what a seat name is trying to tell you."
       }
     ],
     "keyTakeaways": [
       "Position is how many players still act after you; after the flop, nobody acts after the button.",
-      "Acting last gives you information, control of the pot size, and the chance to bet when everyone checks to you.",
       "Position does not change your equity; it changes how much of it you collect.",
-      "Play more hands in late seats because you collect more, not because acting last makes weak cards strong.",
-      "Before the flop the blinds act last; on every later street they act first.",
-      "Who sits to your left and right can matter as much as your seat's name."
+      "Before the flop the blinds act last; on every later street they act first."
     ],
     "quizId": "quiz-position-basics",
     "glossaryTerms": [
@@ -507,7 +483,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Blinds make the game happen. With no forced bet, folding every hand would cost nothing, and you could wait for the best cards for ever. The blinds put units in the middle that are worth fighting for."
+        "text": "Blinds make the game happen. With no forced bet, folding every hand would cost nothing, and nobody would need to play."
       },
       {
         "kind": "heading",
@@ -519,13 +495,13 @@
       },
       {
         "kind": "prose",
-        "text": "An ante is different. It is dead money, units in the pot that belong to nobody's current bet, so it never lowers what you must call. It only makes the pot bigger compared with the bets, which makes pots more worth fighting for."
+        "text": "An ante is dead money: units in the pot that belong to nobody's current bet. It never lowers what you must call. It only makes the pot bigger compared with the bets."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"The big blind has already called\"",
-        "text": "The big blind has matched the bet but has not yet acted, and a round is not over until everyone has acted. That remaining turn is the option: with no raise in front of it, the big blind may check and see the flop, or raise."
+        "text": "The big blind has matched the bet but has not yet acted, and a round ends only when everyone has acted. That remaining turn is the option: with no raise in front of it, the big blind may check or raise."
       },
       {
         "kind": "heading",
@@ -535,20 +511,20 @@
         "kind": "list",
         "items": [
           "Nobody raised: the big blind may check, which ends the betting before the flop, or raise.",
-          "Somebody raised: there is no option, just a normal decision. Fold, call the difference, or raise again.",
-          "Everyone folded to the blinds: the two play alone, and the small blind acts first on every street, including before the flop.",
-          "A player who cannot cover a blind puts in what they have and is all-in, not folded. They still hold cards and can win the part of the pot they matched."
+          "Somebody raised: there is no option, just a normal choice to fold, call the difference or raise again.",
+          "Everyone folded to the blinds: the two play alone, and the small blind acts first on every street.",
+          "A player who cannot cover a blind puts in what they have and is all-in, not folded. They can still win the part of the pot they matched."
         ]
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "Posting a blind does not buy you a flop",
-        "text": "It buys a live hand and nothing more. Once someone raises, the units you posted are in the pot whatever you do, so leave them out of the decision. Ask only whether the next units are worth their price."
+        "text": "It buys a live hand, nothing more. Once someone raises, the units you posted are gone whatever you do, so decide only about the next units."
       },
       {
         "kind": "prose",
-        "text": "There is a second effect. A blind is a live bet, so facing a raise the big blind pays only the difference. That is a better price than a later seat gets against the same raise, even though the big blind will act first after the flop."
+        "text": "Because a blind is a live bet, the big blind pays only the difference to call a raise. That is a better price than a later seat gets, even though the big blind acts first after the flop."
       },
       {
         "kind": "liveCalculation",
@@ -565,7 +541,7 @@
       },
       {
         "kind": "prose",
-        "text": "With exactly two players, called heads-up, the blind and acting rules change. Learn them as a separate rule set, because half-remembering them leads to confident mistakes:"
+        "text": "With exactly two players, called heads-up, the rules change. Learn them as a separate set:"
       },
       {
         "kind": "list",
@@ -580,19 +556,15 @@
         "kind": "callout",
         "tone": "warning",
         "title": "The most common rules mistake in Hold'em",
-        "text": "At a full table the button never posts a blind. Heads-up it does: the button posts the small blind and acts first before the flop. If you are surprised whose turn it is heads-up, this is almost always why."
+        "text": "At a full table the button never posts a blind. Heads-up it posts the small blind and acts first before the flop. If you are surprised whose turn it is heads-up, this is almost always why."
       },
       {
         "kind": "prose",
-        "text": "A pot that becomes two-handed because everyone else folded does not use these rules. The small blind is still not the button, and still acts first on every street. The heads-up rules apply only when the hand was dealt to two players."
+        "text": "A pot that becomes two-handed because everyone else folded keeps the normal rules: the small blind still acts first on every street. The heads-up rules apply only when the hand was dealt to two players."
       },
       {
         "kind": "prose",
-        "text": "Add up what the heads-up button gets. It pays the smaller blind. It acts first in one betting round, then last in the next three."
-      },
-      {
-        "kind": "prose",
-        "text": "So the button can profitably play many more hands than the big blind. That follows from the rules alone. Whether one particular hand is playable still depends on the stack sizes and on how your opponent plays."
+        "text": "The heads-up button pays the smaller blind and acts last in three of the four betting rounds. So it can profitably play many more hands than the big blind. Whether one hand is playable still depends on the stacks and the opponent."
       },
       {
         "kind": "heading",
@@ -600,22 +572,19 @@
       },
       {
         "kind": "prose",
-        "text": "The button moves one seat to the left every hand. Over an orbit, one full trip of the button round the table, everyone pays each blind once and gets the button once. A losing stretch in the blinds is not a rigged seat; it is the cost of the two hardest seats."
+        "text": "The button moves one seat to the left every hand. Over an orbit, one full trip round the table, everyone pays each blind once. A losing stretch in the blinds is the cost of the two hardest seats, not a rigged seat."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"It's my blind, I have to defend it\"",
-        "text": "The sound idea behind this is minimum defence frequency, later in the syllabus: how often you must continue so a weak bet is not free. It is not a duty for any one hand, and it assumes the bettor sometimes bets with a weak hand. Against a player who raises only with strong hands, defending \"your\" blind loses units."
+        "text": "The sound idea behind this is minimum defence frequency, later in the syllabus: how often you must continue so a weak bet is not free. It assumes the bettor sometimes bets with a weak hand. Against a player who raises only with strong hands, defending \"your\" blind loses units."
       }
     ],
     "keyTakeaways": [
-      "Blinds are forced live bets that give everyone something to fight for; an ante never lowers what you must call.",
-      "The big blind's option is a turn of its own: matching the bet is not the same as acting.",
-      "Units already posted are gone, so decide only about the next units.",
-      "Heads-up, the button posts the small blind, acts first before the flop, and acts last after it.",
-      "The heads-up button plays more hands because it pays less and acts last on three of four streets.",
-      "The button moves every hand, so everyone pays the blinds equally over an orbit."
+      "Blinds are live bets that count toward the call; an ante is dead money and never lowers it.",
+      "The big blind's option is a turn of its own: matching the bet is not acting.",
+      "Heads-up, the button posts the small blind, acts first before the flop and last after it."
     ],
     "quizId": "quiz-blinds-and-the-option",
     "glossaryTerms": [
@@ -649,7 +618,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Your hand is the best five cards from your two plus the board: the five shared cards dealt face up. You may use both your cards, one of them or neither. A big card you did not use earns nothing."
+        "text": "Your hand is the best five cards from your two plus the board: the five shared cards dealt face up. You may use both of yours, one or neither."
       },
       {
         "kind": "heading",
@@ -672,7 +641,7 @@
       },
       {
         "kind": "prose",
-        "text": "Within a category the ranks decide: higher three of a kind beats lower, and with two pair the higher pair counts first. Spare cards, called kickers, settle the rest. Two exactly equal hands split the pot, which happens often because players share so many cards."
+        "text": "Within a category the higher ranks win, and spare cards called kickers settle ties. Exactly equal hands split the pot, which is common because players share five cards."
       },
       {
         "kind": "heading",
@@ -680,22 +649,22 @@
       },
       {
         "kind": "prose",
-        "text": "Read every board in this order. Starting from your own cards is how people miss what the board holds."
+        "text": "Read every board in this order, not starting from your own cards."
       },
       {
         "kind": "list",
         "ordered": true,
         "items": [
-          "The board alone. What is the best hand the five shared cards make by themselves?",
-          "The board plus any two cards. Is a straight, a flush or a full house possible? What is the best hand anyone could hold?",
-          "Your two cards. Do they beat the board on its own, and how close are you to the best possible hand?"
+          "The board alone. What do the five shared cards make by themselves?",
+          "The board plus any two cards. Is a straight, a flush or a full house possible, and what is the best hand anyone could hold?",
+          "Your cards. Do they beat the board on its own, and how close are you to the best possible hand?"
         ]
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "If your cards change nothing, you are playing the board",
-        "text": "Playing the board means your best hand is the five shared cards alone. Every opponent still in has at least that hand. The best you can do is split the pot, and anyone whose own cards improve on the board beats you."
+        "text": "Playing the board means your best hand is the five shared cards alone. Every opponent still in has at least that hand. At best you split the pot, and anyone whose own cards improve on the board beats you."
       },
       {
         "kind": "liveCalculation",
@@ -705,7 +674,7 @@
           "board": "Th9d8c7s6h",
           "opponents": ["5c4d"]
         },
-        "caption": "This board makes a ten-high straight by itself. Ask the app how ace-king does against five-four here. The best starting hand and one of the weakest both add nothing."
+        "caption": "This board is a ten-high straight by itself. Ask the app how ace-king does against five-four: neither hand adds anything."
       },
       {
         "kind": "heading",
@@ -714,12 +683,12 @@
       {
         "kind": "list",
         "items": [
-          "The board made the straight. Five in a row on the board give everyone still in at least that straight. With four in a row, anyone holding one card that fits has a straight.",
-          "The board made the flush. With four of one suit on the board, anyone holding one more of that suit has a flush, and your pair hardly matters.",
-          "A paired board means a full house is possible. Then a straight or flush is no longer the nuts, the best possible hand on the board, though it may well still be ahead.",
-          "Your flush may not be the best flush. Two cards of the suit give you a flush; only the highest card of the suit makes yours the best one.",
-          "Your kicker may lose. When you and your opponent share the board's hand, the kicker decides, and a weak kicker is how a strong-looking hand loses a big pot.",
-          "A later card can make one of your cards useless. That is called counterfeiting, shown below."
+          "Five in a row on the board give everyone still in at least that straight. With four in a row, anyone with one card that fits has a straight.",
+          "With four of one suit on the board, anyone holding one more of that suit has a flush, and your pair hardly matters.",
+          "A paired board makes a full house possible, so a straight or flush is no longer the nuts: the best possible hand.",
+          "Two cards of a suit give you a flush, but only the top card of the suit makes it the best one.",
+          "When you and your opponent share the board's hand, the kicker decides, and a weak kicker can lose a big pot.",
+          "A later card can make one of your cards useless. That is counterfeiting."
         ]
       },
       {
@@ -732,11 +701,11 @@
       },
       {
         "kind": "prose",
-        "text": "Then a second seven comes on the turn. Your best five cards are now two aces, two sevens and one more card. So are theirs, and their fifth card is their kicker."
+        "text": "Then a second seven comes on the turn. Now your best five cards are two aces, two sevens and a fifth card, and so are theirs."
       },
       {
         "kind": "prose",
-        "text": "The board's pair of sevens has replaced your pair of deuces, so your deuce is now the lowest kicker there is. Any opponent with an ace and a higher kicker beats you. Your deuces were counterfeited: a later board card made them useless."
+        "text": "The board's sevens have replaced your deuces, so your deuce is now the lowest kicker there is. Any opponent with an ace and a higher kicker beats you. Your deuces were counterfeited."
       },
       {
         "kind": "liveCalculation",
@@ -746,13 +715,13 @@
           "board": "As7h2s7cKs",
           "opponents": ["AdJh"]
         },
-        "caption": "The same hand, with a king on the river. Ask the app how the showdown ends. Both players now play two aces, two sevens and the king, so the opponent's jack no longer counts."
+        "caption": "The same hand with a king on the river. Ask the app how it ends: both players now play two aces, two sevens and the king."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"I have two pair\" is not a hand",
-        "text": "Two pair is a category. A hand is which two pair, with which fifth card, against what this board allows. Always ask which one you have, and what beats it."
+        "text": "Two pair is a category. Ask which two pair, with which fifth card, and what beats it on this board."
       },
       {
         "kind": "heading",
@@ -760,16 +729,13 @@
       },
       {
         "kind": "prose",
-        "text": "On every street, name three things: the board's own best hand, the best hand anyone could hold, and your hand. It is slow for a week, then automatic. It prevents the costliest mistake in poker: being sure you are ahead when you are not."
+        "text": "On every street, name the board's own best hand, the best hand anyone could hold, and yours. It prevents the costliest mistake in poker: being sure you are ahead when you are not."
       }
     ],
     "keyTakeaways": [
-      "Your hand is the best five cards from your two and the board; using neither of yours is playing the board.",
-      "Within a category, ranks and then kickers decide, and exact ties split the pot.",
-      "Read in three passes: the board's hand, the best hand anyone could hold, then yours.",
-      "A paired board allows a full house, and four in a row or four of a suit can make your hand worth little.",
-      "A later card can counterfeit your two pair, turning a lead into a split pot or a loss.",
-      "Read the board before you think about odds: odds built on a misread board are confidently wrong."
+      "Your hand is the best five cards from your two and the board.",
+      "Read in three passes: the board's hand, the best possible hand, then yours.",
+      "Watch for a paired board, four in a row, four of a suit and counterfeiting."
     ],
     "quizId": "quiz-reading-the-board",
     "glossaryTerms": [
@@ -798,7 +764,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "An out is an unseen card that would give you the winning hand. Many players count every card that improves their hand instead. Those are different counts, and the gap between them is where units are lost."
+        "text": "An out is an unseen card that would give you the winning hand. Many players count every card that improves them instead, and that gap is where units are lost."
       },
       {
         "kind": "heading",
@@ -806,17 +772,13 @@
       },
       {
         "kind": "prose",
-        "text": "Start from what you cannot see. After the flop you know five cards: your two and the three on the board. Every other card is unseen, including the ones in your opponents' hands."
-      },
-      {
-        "kind": "prose",
-        "text": "Count those as possible too, because you do not know what they hold. Then list the unseen cards that would make you the winner, and be strict about it."
+        "text": "After the flop you know five cards: your two and the three on the board. Every other card is unseen, including your opponents' cards, so count those as possible too. Then list the unseen cards that would make you the winner."
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "\"Four to a flush, so every card of my suit is an out\"",
-        "text": "Only if that card makes you the winner. A card that improves you to a hand that still loses is not an out. It is the costliest card in the deck, because you keep paying with the losing hand it gives you."
+        "text": "Only if that card makes you the winner. A card that improves you to a hand that still loses is the costliest in the deck, because you keep paying with it."
       },
       {
         "kind": "heading",
@@ -836,11 +798,7 @@
       },
       {
         "kind": "prose",
-        "text": "You hold the ten of hearts and the nine of clubs. The flop is the queen, the seven and the deuce of hearts. You have four hearts, so one more heart makes you a flush."
-      },
-      {
-        "kind": "prose",
-        "text": "Now suppose your opponent holds the ace of hearts and the king of clubs. They have four hearts too. Any heart that makes your flush makes them a higher one."
+        "text": "You hold the ten of hearts and the nine of clubs on a flop of the queen, seven and deuce of hearts: four hearts. Your opponent holds the ace of hearts and the king of clubs, so any heart that makes your flush makes theirs higher."
       },
       {
         "kind": "list",
@@ -858,7 +816,7 @@
           "board": "Qh7h2h",
           "opponentCards": "AhKc"
         },
-        "caption": "Ask the app to sort this draw into clean and dirty outs against that exact hand. The cards you would count first cannot win. The cards that can win are not part of the flush draw at all."
+        "caption": "Ask the app to sort these outs into clean and dirty against that exact hand. The cards you would count first cannot win."
       },
       {
         "kind": "heading",
@@ -866,11 +824,11 @@
       },
       {
         "kind": "prose",
-        "text": "Most spots are milder, and easier to get wrong. You hold the ten and nine of hearts. The flop is the king of spades, the queen of hearts and the four of hearts."
+        "text": "Most spots are milder, and easier to get wrong. You hold the ten and nine of hearts on a flop of the king of spades and the queen and four of hearts."
       },
       {
         "kind": "prose",
-        "text": "Any heart makes you a flush and any jack makes you a straight. Now suppose your opponent holds the ace of hearts and the jack of clubs. Three things change:"
+        "text": "Any heart makes you a flush and any jack makes you a straight. Now suppose your opponent holds the ace of hearts and the jack of clubs:"
       },
       {
         "kind": "list",
@@ -892,11 +850,11 @@
           "board": "KsQh4h",
           "opponentCards": "AhJc"
         },
-        "caption": "Ask the app to sort this draw into clean and dirty outs against that exact hand. Look at the gap between the two counts, and how much of it comes from one card in their hand."
+        "caption": "Ask the app for the clean and dirty counts, and see how much of the gap comes from one card in their hand."
       },
       {
         "kind": "prose",
-        "text": "Now change only who holds the top card of the suit."
+        "text": "Now give yourself the top card of the suit."
       },
       {
         "kind": "liveCalculation",
@@ -920,21 +878,17 @@
       },
       {
         "kind": "prose",
-        "text": "Some cards help your opponent and not you. A card that completes their flush while you still have one pair is not neutral: it costs you."
+        "text": "Some cards help your opponent and not you, such as one that completes their flush while you keep one pair."
       },
       {
         "kind": "prose",
-        "text": "At the table you rarely know their exact cards, so you think about their range: all the hands a player could hold here. Then every card is partly an out and partly a disaster, weighted by how often they hold each hand. Equity, how often your hand wins if all the cards are dealt, does that weighing for you."
-      },
-      {
-        "kind": "prose",
-        "text": "Counting outs is the quick version you can do in your head; equity is what it approximates."
+        "text": "At the table you rarely know their cards, so you think about their range: all the hands a player could hold here. Equity, how often your hand wins if all the cards are dealt, weighs every card against every hand in it. Counting outs is the quick version you can do in your head."
       },
       {
         "kind": "callout",
         "tone": "warning",
         "title": "Every out count hides an assumption",
-        "text": "\"I have this many outs\" means \"against the hand I am assuming, these cards win\". Change the assumed hand and the count changes, sometimes to nothing. Without a stated assumption, an out count is a guess wearing a number."
+        "text": "\"I have this many outs\" means \"against the hand I am assuming, these cards win\". Change the assumed hand and the count changes, sometimes to nothing."
       },
       {
         "kind": "heading",
@@ -942,16 +896,13 @@
       },
       {
         "kind": "prose",
-        "text": "On the flop two cards are still to come, and it is tempting to merge both chances into one figure. But you may have to pay again on the turn before you see the river, and your opponent can improve on the same cards. The next lesson is about the shortcut that turns outs into a percentage, and about both of those problems."
+        "text": "On the flop two cards are still to come. You may have to pay again on the turn, and your opponent can improve on the same cards. The next lesson is about the shortcut that turns outs into a percentage, and about both of those problems."
       }
     ],
     "keyTakeaways": [
-      "An out is an unseen card that makes you the winner, not just one that improves your hand.",
-      "Clean outs keep you ahead; dirty outs put you ahead but can still lose; imaginary outs leave you behind.",
-      "Count from the unseen cards, including the ones in your opponents' hands.",
-      "Every out count assumes a hand for your opponent: say which, or the count means nothing.",
-      "Holding the top card of your suit removes the hit-and-lose outcome; that card is a blocker.",
-      "Count the cards that help your opponent too, and use equity once a spot stops being simple."
+      "An out is an unseen card that makes you the winner, not just one that improves you.",
+      "Clean outs keep you ahead, dirty outs can still lose, and imaginary outs leave you behind.",
+      "Every out count assumes a hand for your opponent: say which."
     ],
     "quizId": "quiz-counting-outs",
     "glossaryTerms": [
@@ -985,7 +936,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough to use on your turn. It is very useful, and often used past the point where it is honest. So learn what it estimates, and which way it is wrong."
+        "text": "The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough for the table. Learn what it estimates, and which way it is wrong."
       },
       {
         "kind": "heading",
@@ -994,7 +945,7 @@
       {
         "kind": "formula",
         "expression": "chance of hitting (as a percentage) ~= 2 x outs, with one card to come;  ~= 4 x outs, with two cards to come",
-        "explanation": "Each unseen card is roughly one in fifty, so each out is worth about two percentage points per card to come. Two cards give roughly twice the chance of one."
+        "explanation": "Each unseen card is roughly one in fifty, so each out is worth about two percentage points per card to come."
       },
       {
         "kind": "heading",
@@ -1024,7 +975,7 @@
           "outs": 9,
           "cardsToCome": 2
         },
-        "caption": "The same draw with two cards to come. This time the shortcut sits a little above the exact figure, where with one card it sat a little below. Rounding to fifty pulls one way, and counting hits on both cards twice pulls the other."
+        "caption": "The same draw with two cards to come. Now the shortcut sits a little above the exact figure, where with one card it sat a little below."
       },
       {
         "kind": "heading",
@@ -1033,11 +984,11 @@
       {
         "kind": "list",
         "items": [
-          "With many outs. Counting hits on both cards twice makes the four-times estimate run well ahead of the truth, and more outs make it worse.",
-          "With one card to come it is slightly low. Fewer than fifty cards are unseen, so each out is worth a bit more than two points.",
-          "When the second card is not free. The four-times figure is your chance of hitting by the river, which you collect only if you see the river. Facing a flop bet with more betting to come, compare the price with the one-card figure.",
-          "When your outs are dirty. The shortcut gives the chance of a card arriving, and arriving is not winning.",
-          "When your opponent can improve too. Hitting on the turn does not settle the hand if they can still catch up on the river."
+          "With many outs. The four-times estimate runs well ahead of the truth, and more outs make it worse.",
+          "With one card to come it is slightly low, because fewer than fifty cards are unseen.",
+          "When the second card is not free. Facing a flop bet with more betting to come, compare the price with the one-card figure.",
+          "When your outs are dirty. Arriving is not winning.",
+          "When your opponent can still catch up on the river."
         ]
       },
       {
@@ -1047,7 +998,7 @@
           "outs": 15,
           "cardsToCome": 2
         },
-        "caption": "A large combined draw, one drawing to two better hands at once, is where the shortcut is at its worst. Compare the estimate with the exact figure. This is where the rule of 4 most flatters a bad call."
+        "caption": "A large combined draw, one drawing to two better hands at once, is where the shortcut is at its worst. Compare the estimate with the exact figure: this is where the rule of 4 most flatters a bad call."
       },
       {
         "kind": "callout",
@@ -1067,11 +1018,11 @@
           "board": "Kh4h2c",
           "opponents": ["KsQd"]
         },
-        "caption": "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and hold it next to the rule of 4 for a flush draw. The exact figure is a little higher, partly from chances the out count never lists, such as the turn and river pairing both your cards."
+        "caption": "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and set it beside the rule of 4. The exact figure is a little higher, partly because the turn and river can pair both your cards."
       },
       {
         "kind": "prose",
-        "text": "That is the honest way to learn a shortcut: use it, check it, and learn the size and direction of its error. Do that a dozen times and you will know when not to trust it."
+        "text": "That is how to learn a shortcut: use it, check it, and learn which way it errs."
       },
       {
         "kind": "heading",
@@ -1084,20 +1035,12 @@
       {
         "kind": "prose",
         "text": "The next topic supplies the other half of the comparison: how often you must win for a call to break even."
-      },
-      {
-        "kind": "callout",
-        "tone": "insight",
-        "title": "Know which way it is wrong",
-        "text": "Every number in this lab is a model, so know which way it is wrong. The rule of 4 runs high with many outs or when more betting is coming. The rule of 2 runs slightly low."
       }
     ],
     "keyTakeaways": [
-      "Multiply your outs by two with one card to come and by four with two, for a fast chance of hitting.",
-      "It works because each unseen card is roughly one in fifty.",
-      "With one card the estimate is slightly low; with many outs and two cards it runs high.",
-      "The four-times figure assumes you see both cards for free, so with more betting to come use the one-card figure.",
-      "Hitting is not winning: the shortcut ignores dirty outs and your opponent's chance to catch up."
+      "Multiply your outs by two with one card to come and by four with two.",
+      "With one card it reads slightly low; with many outs and two cards it reads high.",
+      "The four-times figure assumes both cards are free, and hitting is not winning."
     ],
     "quizId": "quiz-rule-of-2-and-4",
     "glossaryTerms": [
