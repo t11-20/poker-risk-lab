@@ -1356,28 +1356,28 @@
           "Because tournament chips cannot be won back once lost"
         ],
         "correctIndex": 0,
-        "explanation": "Doubling a very short stack helps a great deal, because being nearly out is very bad. Doubling an already large stack helps much less, because you cannot finish better than first and first place does not pay more when you have more chips. That downward-bending curve is the origin of every other tournament adjustment.",
+        "explanation": "Doubling a tiny stack helps a lot, because being nearly out is very bad. Doubling a big stack helps much less, because first place pays the same however many chips you hold. That bending curve is behind every other tournament adjustment.",
         "optionNotes": [
-          "Correct: a fixed prize pool means the value of extra chips flattens as the stack grows.",
-          "The number of players left changes the shape of the curve but is not why the curve is curved.",
-          "Rising blinds make stacks shallower, which is a separate effect and would happen even in a winner-take-all format.",
-          "Chips can be won back; what cannot be recovered is elimination, which is a consequence of the curve rather than the cause."
+          "Correct: a fixed prize pool means extra chips add less and less as the stack grows.",
+          "Fewer players changes the shape of the curve, but it is not why the curve bends.",
+          "Rising blinds make stacks shallower, a separate effect that would happen even in a winner-take-all event.",
+          "Chips can be won back. What cannot be undone is elimination, which follows from the curve rather than causing it."
         ]
       },
       {
         "kind": "numeric",
         "id": "icm-q2",
-        "prompt": "Blinds are 1 and 2. A player with exactly 5 big blinds moves all in, everyone folds, and you are in the big blind with 2 already posted, so calling costs 8 more. The pot contains 13: their 10, your 2 and the small blind's 1. In pure chip terms, what share of the time do you need to win for calling to break even?",
+        "prompt": "Blinds are 1 and 2. A player with exactly 5 big blinds moves all-in, and everyone folds to you in the big blind. Your 2 is posted, so calling costs 8 more. The pot holds 13: their 10, your 2 and the small blind's 1. In pure chip terms, how often must you win for calling to break even?",
         "calculation": { "kind": "potOdds", "pot": 13, "toCall": 8 },
         "field": "breakEvenEquity",
         "unit": "percent",
         "tolerance": 2,
-        "explanation": "This is ordinary pot-odds arithmetic: what you must add, over what the pot holds once you have added it. Compute it, then hold on to it for the next question - because in a tournament this figure is a floor rather than the requirement. Chips and prize equity are different currencies, and this calculation is done entirely in the first one."
+        "explanation": "This is ordinary pot-odds arithmetic: what you must add, over the pot after you add it. Keep the answer for the next question, because in a tournament it is a floor rather than the requirement."
       },
       {
         "kind": "multipleChoice",
         "id": "icm-q3",
-        "prompt": "Suppose three or more players are left, that call would be for your last chips, and the prizes still to be won pay second place more than last place. How does the equity you actually need compare with the chip break-even figure you just computed?",
+        "prompt": "Suppose three or more players are left, the call is for your last chips, and the prizes left pay second place more than last place. How does the equity you need compare with the chip break-even figure you just worked out?",
         "options": [
           "It is the same, because chips are chips",
           "It cannot be compared at all",
@@ -1385,11 +1385,11 @@
           "You need more, because losing eliminates you and elimination costs more in prize terms than the chips you stand to win are worth"
         ],
         "correctIndex": 3,
-        "explanation": "When the payout ladder pays second place more than last place, the chips you can win are worth less each than the chips you can lose, so a call that is exactly break-even in chips loses prize equity when your tournament life is at stake. How much more you need depends on the payout schedule and on the other stacks, which is why it is a shape rather than a fixed markup you can memorise. In the special case of a winner-take-all structure, the two figures coincide, because then chips really are linear.",
+        "explanation": "When the payout ladder pays second place more than last place, the chips you can win are worth less each than the chips you can lose, so a call that is exactly break-even in chips loses prize equity when your tournament life is at stake. How much more you need depends on the payout schedule and on the other stacks. In the special case of a winner-take-all structure, the two figures coincide, because then every chip is worth the same.",
         "optionNotes": [
-          "Chips are chips in a cash game. A payout schedule is exactly what breaks that.",
-          "They compare perfectly well; the chip figure is the floor and the prize requirement sits above it.",
-          "Winning is worth less per chip than losing costs, not more, which is the whole asymmetry.",
+          "Chips are chips outside a tournament. A payout schedule is exactly what breaks that.",
+          "They compare well: the chip figure is the floor, and the prize requirement sits above it.",
+          "Each chip won is worth less than each chip lost, not more; that is the whole asymmetry.",
           "Correct: you need more than the chip figure, by an amount the schedule and stacks decide."
         ]
       },
@@ -1399,17 +1399,17 @@
         "prompt": "Why does a very short stack's preflop strategy collapse into all-in or fold?",
         "options": [
           "Because aggression is rewarded in tournaments",
-          "Because a stack that small cannot support later decisions: a small raise leaves nothing to play with and folding to a re-raise wastes chips it cannot spare",
+          "Because a stack that small cannot support later decisions, so a small raise or a fold to a re-raise wastes chips it cannot spare",
           "Because the rules restrict short stacks",
           "Because all-in is always the highest-equity play"
         ],
         "correctIndex": 1,
-        "explanation": "It is a consequence of stack depth rather than a style. Raising a quarter of your stack and folding to a re-raise throws away chips you need; raising a quarter and calling the rest is moving all in with extra steps and less fold equity. The decision tree loses its branches, which incidentally makes short-stack play the most analysable part of tournaments.",
+        "explanation": "It comes from stack depth, not style. Raise a quarter of your stack and fold to a re-raise, and you waste chips you need. Raise and then call the rest, and you are all-in anyway, with less fold equity.",
         "optionNotes": [
-          "Aggression is a description of the resulting strategy, not the reason for it.",
-          "Correct: the stack is too small to hold branches, so two options remain.",
+          "Aggression describes the resulting strategy; it is not the reason for it.",
+          "Correct: the stack is too small for later choices, so two options remain.",
           "No rule treats short stacks differently; only the arithmetic does.",
-          "All-in is not always best - folding is frequently better, and which is which depends on assumptions about how often opponents call."
+          "All-in is not always best. Folding is often better, depending on how often opponents call."
         ]
       },
       {
@@ -1433,7 +1433,7 @@
           "The stack sizes"
         ],
         "correctIndex": 2,
-        "explanation": "ICM estimates finishing chances from stack sizes and the prize schedule alone. Everything about how the chips will actually be contested is absent: who has position on whom, how large the blinds are relative to the stacks, and the fact that some players are better than others. That makes it a useful first approximation whose direction you can trust further than its decimals.",
+        "explanation": "ICM uses only the stacks and the prize schedule. It knows nothing about how the chips will be fought over: position, the size of the blinds, or skill. So trust its direction further than its decimals.",
         "optionNotes": [
           "The prize pool is a direct input; the model cannot function without it.",
           "The number of players left is part of the calculation.",
@@ -1442,6 +1442,6 @@
         ]
       }
     ],
-    "reviewAdvice": "The pair to hold together is the second and third questions: the chip arithmetic is exact and it is only the floor. If you can explain why a coin flip for your tournament life loses prize equity only when the payout ladder pays second place more than last place, and also say what ICM does not know, you have the honest version of this topic. Keep the framing in mind too - this lab awards nothing of value, so the payout schedule here is arithmetic to reason about rather than anything at stake."
+    "reviewAdvice": "Hold the second and third questions together: the chip arithmetic is exact, and it is only the floor. A coin flip for your tournament life loses prize equity only when the payout ladder pays second place more than last place. Be able to say that, and what ICM does not know. This lab awards nothing of value, so the payout schedule here is arithmetic to reason about, not anything at stake."
   }
 ]
