@@ -62,13 +62,13 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       cards: 'As Kd',
     },
     assumptions: [
-      'Ledger holds exactly the ace of spades and the king of diamonds. Knowing the hand makes the figure below exact, not an estimate. A real opponent has a range, as the last scenario here shows.',
-      'Both cards still to come are dealt with no more betting. That makes one break-even number meaningful. In a real hand Ledger bets the turn, and the river is rarely free.',
+      'Ledger holds exactly the ace of spades and the king of diamonds. Knowing the hand makes the figure below exact, not an estimate. At the table an opponent has a range; the last scenario here works one.',
+      'Both cards still to come are dealt with no more betting. That makes one break-even number meaningful. At the table Ledger bets the turn, and the river is rarely free.',
       'Nobody is all in, so there is one simple pot.',
       'Every bet and raise below assumes that hand calls it, at any size. That is an input, not a measurement. The fold and call rows do not depend on it.',
     ],
     reasoning:
-      'Fix the price first; it does not depend on your cards. Calling 65 into a pot of 195 risks 65 to win 260. So the call breaks even at 65 / 260, a quarter of the time.\n\nThat price is the same whether you hold a flush draw or nothing.\n\nOnly then count outs, the cards still to come that win the hand. Nine hearts are left, and each one wins on its own. So the breakdown below lists them all as clean.\n\nA six and a seven together also make a straight, but neither is an out on its own. That is part of why your exact share of the pot comes out a little above four times the out count.\n\nThe count is still not the whole hand. The two of hearts makes your flush but pairs the board, so an ace after it gives Ledger a full house. The king of hearts does the same.\n\nThose turn and river cards are inside the exact figure and outside the out count. That gap is what a bare out count hides.',
+      'Fix the price first; it does not depend on your cards. Calling 65 into a pot of 195 risks 65 to win 260. So the call breaks even at 65 / 260, a quarter of the time.\n\nThat price is the same whether you hold a flush draw or nothing.\n\nOnly then count outs, the cards still to come that win the hand. Nine hearts are left, and each one wins on its own. So the breakdown below lists them all as clean.\n\nA six and a seven together also make a straight, but neither is an out on its own. That is part of why your exact share of the pot comes out a little above four times the out count.\n\nThe count is still not the whole hand. The two of hearts makes your flush but pairs the board, so an ace after it gives Ledger a full house. An ace after the king of hearts does the same.\n\nThose turn and river cards are inside the exact figure and outside the out count. That gap is what a bare out count hides.',
     expectedInsight: [
       {
         kind: 'breakEvenEquityBetween',
@@ -84,7 +84,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       },
     ],
     commonMistakes: [
-      'You count nine outs and stop. Nine cards make the flush, and one of them can still lose.',
+      'You count nine outs and stop. Nine cards make the flush, and some of them can still lose.',
       'You multiply nine outs by four and call that the answer. The rule of 2 and 4 assumes both cards come free, and a turn bet takes that away.',
       'You read "3 to 1" as "win one in three". The ratio counts chips, not outcomes: 3 to 1 needs a quarter, not a third.',
       'You call because the draw feels strong. A strong draw changes what happens when you hit, not the price.',
@@ -135,7 +135,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       'Every bet and raise below assumes that hand calls it, at any size. That is an input, not a measurement. The fold and call rows do not depend on it.',
     ],
     reasoning:
-      'The price is the same as in the last scenario: 100 into 200 is 3 to 1, which breaks even at a quarter. That is why the two sit next to each other. The hand changed, not the price.\n\nThis is a gutshot, a straight draw that needs one exact rank. Four nines make your straight, and nothing else helps. With one card to come, you get there 4 times in 44.\n\nThat is a shade over nine per cent, against a demand of twenty-five. The gap is wide, and no read on Quartile closes it.\n\nKeep the order. Price first, because it is arithmetic on numbers you can see. Outs second; if they cannot reach the price, nothing else needs thinking about.',
+      'The price is the same as in the last scenario: 100 into 200 is 3 to 1, which breaks even at a quarter. That is why the two sit next to each other. The hand changed, not the price.\n\nThis is a gutshot, a straight draw missing one middle rank. Four nines make your straight, and nothing else helps. With one card to come, you get there 4 times in 44.\n\nThat is a shade over nine per cent, against a demand of twenty-five. The gap is wide, and no read on Quartile closes it.\n\nKeep the order. Price first, because it is arithmetic on numbers you can see. Outs second; if they cannot reach the price, nothing else needs thinking about.',
     expectedInsight: [
       {
         kind: 'breakEvenEquityBetween',
@@ -163,7 +163,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     topic: 'probability-and-equity',
     difficulty: 'intro',
     question:
-      'A small pair flops a set, three of a kind, about one time in eight. The call costs 80. When is that worth it?',
+      'A small pair flops a set, three of a kind with your pair, about one time in eight. The call costs 80. When is that worth it?',
     smallBlind: 10,
     bigBlind: 20,
     buttonSeat: 0,
@@ -266,13 +266,13 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     },
     assumedFoldEquity: 0.15,
     assumptions: [
-      'Maniac continues with the stated range, the hands listed, and folds everything else. A real maniac does things no range describes. That is why the range is written down.',
+      'Maniac continues with the stated range, the hands listed, and folds everything else. In practice a maniac does things no range describes. That is why the range is written down.',
       'The stack-to-pot ratio uses the smaller of the two stacks, which is what "effective" means.',
       'There is nothing to call, so no pot-odds figure applies to you yet. The break-even number below is what a pot-sized bet would ask of a caller.',
       'Every bet and raise below is priced at an assumed 15% chance that the remaining opponents fold to it. That figure is an input chosen from the opponent profile, not a measurement. Move it and the bet and raise rows move; the fold and call rows do not.',
     ],
     reasoning:
-      'With 520 behind and 280 in the middle, the stack-to-pot ratio, or SPR, is 1.9. That is the chips left to bet, divided by the pot. It decides the shape of the hand before the cards do.\n\nOne bet and one raise put all the chips in. So no small mistake is left in this pot.\n\nAn overpair, a pair above every board card, wants the chips in at this depth. That is not because it cannot lose: the board has a jack, and the range holds sets.\n\nIt is because at SPR under 2, no way of playing the hand reaches the river cheaply. Checking does not save chips. It moves the same all-in decision to a street where you know less.\n\nThe rule to keep: SPR belongs to the pot, not your hand. It is fixed before the flop by how much went in. If you want a low-SPR hand, build it before the flop.',
+      'With 520 behind and 280 in the middle, the stack-to-pot ratio (SPR), the effective stack divided by the pot, is 1.9. It decides the shape of the hand before the cards do.\n\nOne bet and one raise put all the chips in. So no small mistake is left in this pot.\n\nAn overpair, a pair above every board card, wants the chips in at this depth. That is not because it cannot lose: the board has a jack, and the range holds sets.\n\nIt is because at SPR under 2, no way of playing the hand reaches the river cheaply. Checking does not save chips. It moves the same all-in decision to a street where you know less.\n\nThe rule to keep: SPR belongs to the pot, not your hand. It is fixed before the flop by how much went in. If you want a low-SPR hand, build it before the flop.',
     expectedInsight: [
       {
         kind: 'sprBetween',
@@ -318,8 +318,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       '1': 540,
     },
     street: 'river',
-    facingAction:
-      'This is the river, the last card, and it changed nothing. Ledger overbets 540 into 360, a bet bigger than the pot.',
+    facingAction: 'This is the river, the last card, and it changed nothing. Ledger overbets 540 into 360.',
     toCall: 540,
     opponentRange: {
       kind: 'notation',
@@ -329,11 +328,11 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     assumptions: [
       'Ledger reaches the river with the stated range, the hands listed, and bets all of it. This assumption does most of the work. Shift the share of missed draws in it and the answer flips.',
       'No cards are left to come, so there is no draw to improve. Your hand either beats theirs or it does not.',
-      'The bet is 1.5 times the pot, a deliberately awkward price. It is the size that makes the count below matter.',
+      'The bet is 1.5 times the pot, an overbet, which is a deliberately awkward price. It is the size that makes the count below matter.',
       'Every bet and raise below assumes the weakest hands in that range fold to it, and the rest call. That is an input, not a measurement. The fold and call rows do not depend on it.',
     ],
     reasoning:
-      'On the river the arithmetic gets simpler and the reading gets harder. Calling 540 into a pot that holds 900 risks 540 to win 1,440. So the call breaks even at 540 / 1,440: three times in eight, a shade under 38%.\n\nThere is no draw and no card to come. The one question is how much of that range you beat.\n\nYour nines are below the jack on the board. They beat the missed draws and the smaller pairs. They lose to every jack, to the three sets and to the one straight.\n\nOnce the range is written down, the count is mechanical. Add up the two-card combinations you beat, divide by the total, and compare with break-even. On a complete board, the equity figure below is exactly that count.\n\nWhat makes this advanced is not the maths. The answer depends on the range you assigned, and you assigned it.\n\nRead the two numbers together. You beat about a quarter of the range, and the price asks for three eighths. So this is a fold, by a clear thirteen points.\n\nClosing that gap would take a much looser bettor: several more missed draws in the range, not one. Writing the assumption down is what lets you argue with it.',
+      'On the river the arithmetic gets simpler and the reading gets harder. Calling 540 into a pot that holds 900 risks 540 to win 1,440. So the call breaks even at 540 / 1,440: three times in eight, a shade under 38%.\n\nThere is no draw and no card to come. The one question is how much of that range you beat.\n\nYour nines are below the jack on the board. They beat the missed draws and the smaller pairs. They lose to every jack, to the other three sets and to the one straight.\n\nOnce the range is written down, the count is mechanical. Add up the two-card combinations you beat, divide by the total, and compare with break-even. On a complete board, the equity figure below is exactly that count.\n\nWhat makes this advanced is not the maths. The answer depends on the range you assigned, and you assigned it.\n\nRead the two numbers together. You beat about a quarter of the range, and the price asks for three eighths. So this is a fold, by a clear thirteen points.\n\nClosing that gap would take a much looser bettor: several more missed draws in the range, not one. Writing the assumption down is what lets you argue with it.',
     expectedInsight: [
       {
         kind: 'breakEvenEquityBetween',
@@ -397,7 +396,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     },
     street: 'preflop',
     facingAction:
-      'Before the flop, Ledger opens to 60, Station calls on the button and Quartile folds the small blind. You are in the big blind with the ace and five of spades. A squeeze is a re-raise after a raise and a call.',
+      'Before the flop, Ledger opens to 60, Station calls on the button and Quartile folds the small blind. You are in the big blind with the ace and five of spades.',
     toCall: 40,
     opponentRange: {
       kind: 'topPercent',
@@ -408,10 +407,10 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
     assumptions: [
       'Both opponents get the same range: the top 22% of hands. They are different players and would not share a range in practice. That simplification is the one most likely to be wrong here.',
       'The equity figure is for a three-way pot. The same hand is worth less with two hands to beat instead of one.',
-      'Every bet and raise below is priced at an assumed 40% chance that the remaining opponents fold to it. That figure is an ASSUMPTION chosen from the opponent profiles: nothing here can measure how often a real opponent folds. Move it and the bet and raise rows move; the fold and call rows do not.',
+      'Every bet and raise below is priced at an assumed 40% chance that the remaining opponents fold to it. That figure is an ASSUMPTION chosen from the opponent profiles: nothing here can measure how often a given opponent folds. Move it and the bet and raise rows move; the fold and call rows do not.',
     ],
     reasoning:
-      "A squeeze makes money in two separate ways. Keep them apart.\n\nThe first is the pot already there: 150, with 40 more owed by you. You win it whenever both opponents fold. That part is fold equity, and it is an assumption.\n\nThe second is your hand's share of the pot when somebody does not fold. That part is computed, and it is below.\n\nThe suited ace is chosen on purpose. It holds the ace of its suit, though its three-way equity is unremarkable.\n\nWhen called, it is rarely dominated the way a suited king would be. Dominated means sharing a card with a better hand. It also makes the best flush, not the second best.\n\nThose pay off in the hands that go on: the half of the argument fold equity does not cover.\n\nSo read the raise and call rows below as two different bets. The raise row assumes a fold rate; the call row does not. If you disagree with the rate, and you should have a view, the raise row moves and the call row stays.",
+      "A squeeze, a re-raise after a raise and a call, makes money in two separate ways. Keep them apart.\n\nThe first is the pot already there: 150, with 40 more owed by you. You win it whenever both opponents fold. That part is fold equity, and it is an assumption.\n\nThe second is your hand's share of the pot when somebody does not fold. That part is computed, and it is below.\n\nThe suited ace is chosen on purpose. It holds the ace of its suit, though its three-way equity is unremarkable.\n\nWhen it is called and makes a flush, that flush is the best one, not the second best. That pays off in the hands that go on: the half of the argument fold equity does not cover.\n\nSo read the raise and call rows below as two different bets. The raise row assumes a fold rate; the call row does not. If you disagree with the rate, and you should have a view, the raise row moves and the call row stays.",
     expectedInsight: [
       {
         kind: 'breakEvenEquityBetween',
