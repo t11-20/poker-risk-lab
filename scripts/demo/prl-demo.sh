@@ -35,7 +35,6 @@ migrate_dir=''
 allow_schema=0
 log_service=''
 backup_path=''
-nginx_changed=0
 replace_env=0
 demo_home=''
 project=''
@@ -312,7 +311,8 @@ render_nginx() {
     rm -f "$dir/demo-nginx.conf.new"
   else
     mv "$dir/demo-nginx.conf.new" "$dir/demo-nginx.conf"
-    nginx_changed=1
+    # A file, so a run that stops before the proxy is recreated leaves the next run the job.
+    : > "$dir/.proxy-config-changed"
   fi
   chmod 644 "$dir/demo-nginx.conf"
   if [ ! -f "$dir/demo.yaml" ]; then
@@ -410,9 +410,9 @@ assert_private_ready() {
   STEP=${STEP:-private-start}
   NEXT=${NEXT:-'read the lines above, then run the same command again'}
   compose_in "$dir" up -d --wait api web proxy </dev/null
-  if [ "$nginx_changed" -eq 1 ]; then
+  if [ -e "$dir/.proxy-config-changed" ]; then
     compose_in "$dir" up -d --wait --force-recreate proxy </dev/null
-    nginx_changed=0
+    rm -f "$dir/.proxy-config-changed"
   fi
   compose_in "$dir" exec -T proxy nginx -t </dev/null
   ready=$(compose_in "$dir" exec -T proxy curl -fsS http://127.0.0.1:8080/api/v1/ready </dev/null)

@@ -1412,7 +1412,90 @@ test('a second install keeps the proxy config file the proxy has mounted', () =>
     const changed = runDemo(['install', 'rel-a'], extra);
     assert.equal(changed.status, 0, changed.stderr);
     assert.match(readFileSync(made.record, 'utf8'), /--force-recreate proxy/);
+    const next = readFileSync(path.join(made.home, 'demo.env'), 'utf8');
+    writeFileSync(path.join(made.home, 'demo.env'), next.replace('172.30.245.4', '172.30.245.5'), {
+      mode: 0o600,
+    });
+    const stopped = runDemo(['install', 'rel-a'], { ...extra, DOCKER_FAIL_SUBSTR: '--no-deps migrate' });
+    assert.notEqual(stopped.status, 0);
+    resetCounters(made.record);
+    const retried = runDemo(['install', 'rel-a'], extra);
+    assert.equal(retried.status, 0, retried.stderr);
+    assert.match(readFileSync(made.record, 'utf8'), /--force-recreate proxy/);
+    assert.equal(existsSync(path.join(dir, '.proxy-config-changed')), false);
   } finally {
     cleanup(made);
+  }
+});
+
+function git(cwd, ...args) {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim();
+}
+
+function releaseRepo(withNotice) {
+  const work = mkdtempSync(path.join(tmpdir(), 'prl-relrepo-'));
+  mkdirSync(path.join(work, 'scripts/demo'), { recursive: true });
+  mkdirSync(path.join(work, 'deploy/demo'), { recursive: true });
+  mkdirSync(path.join(work, 'deploy/staging'), { recursive: true });
+  mkdirSync(path.join(work, 'apps/web/src'), { recursive: true });
+  cpSync(demoRelease, path.join(work, 'scripts/demo/demo-release.sh'));
+  writeFileSync(path.join(work, 'deploy/demo/demo.yaml'), 'services: {}\n');
+  const copy = withNotice
+    ? 'Read this first\nIt is written for adults. It does not ask your age.\n'
+    : 'Hello\n';
+  writeFileSync(path.join(work, 'apps/web/src/notice.txt'), copy);
+  git(work, 'init', '-q');
+  git(work, '-c', 'user.email=t@example.com', '-c', 'user.name=t', 'add', '.');
+  git(work, '-c', 'user.email=t@example.com', '-c', 'user.name=t', 'commit', '-qm', 'fixture');
+  const sha = git(work, 'rev-parse', 'HEAD');
+  const record = {
+    commit: { sha },
+    registry: '127.0.0.1:5001',
+    images: {
+      api: { repository: 'prl-api', registryDigest: `sha256:${'a'.repeat(64)}` },
+      web: { repository: 'prl-web', registryDigest: `sha256:${'b'.repeat(64)}` },
+    },
+  };
+  writeFileSync(path.join(work, 'deploy/staging/release-signatures.json'), JSON.stringify(record));
+  return { work, record };
+}
+
+function runRelease(work, bin) {
+  return spawnSync('/bin/bash', [path.join(work, 'scripts/demo/demo-release.sh'), 'prl-vps'], {
+    encoding: 'utf8',
+    cwd: work,
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+  });
+}
+
+test('demo-release.sh reads the notice off the release commit and refuses a bad record or dirty tools', () => {
+  const { bin, sshLog } = releaseStubs(0);
+  writeExecutable(path.join(bin, 'curl'), '#!/bin/bash\nexit 0\n');
+  const shows = releaseRepo(true);
+  const hides = releaseRepo(false);
+  try {
+    // ssh is a stub that answers nothing, so the transfer stops; the notice lines come first.
+    const withNotice = runRelease(shows.work, bin);
+    assert.match(withNotice.stdout, /^this release shows the Read this first notice$/m);
+    assert.match(withNotice.stdout, /^this release shows the adult sentence$/m);
+    const without = runRelease(hides.work, bin);
+    assert.match(without.stdout, /^this release does not show the Read this first notice$/m);
+    assert.match(without.stdout, /^this release does not show the adult sentence$/m);
+    writeFileSync(path.join(shows.work, 'deploy/demo/demo.yaml'), 'services: {edited: {}}\n');
+    writeFileSync(sshLog, '');
+    const dirty = runRelease(shows.work, bin);
+    assert.notEqual(dirty.status, 0);
+    assert.match(dirty.stderr, /stop: a release gate failed \(deploy-tools-dirty\)/);
+    assert.equal(readFileSync(sshLog, 'utf8'), '');
+    const bad = { ...hides.record, registry: 'registry.example.com' };
+    writeFileSync(path.join(hides.work, 'deploy/staging/release-signatures.json'), JSON.stringify(bad));
+    const badRecord = runRelease(hides.work, bin);
+    assert.notEqual(badRecord.status, 0);
+    assert.match(badRecord.stderr, /stop: a release gate failed \(release-record\)/);
+    assert.equal(readFileSync(sshLog, 'utf8'), '');
+  } finally {
+    for (const dir of [bin, shows.work, hides.work]) rmSync(dir, { recursive: true, force: true });
   }
 });
