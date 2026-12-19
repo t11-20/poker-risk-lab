@@ -55,6 +55,10 @@ export function SiteFooter(): ReactElement {
             buy, nothing to win and no way to cash anything out.
           </p>
           <p className="prl-footer__prose">
+            It is written for adults. It does not ask your age and cannot check it; if you are not an adult
+            where you live, it is not meant for you.
+          </p>
+          <p className="prl-footer__prose">
             Chips are <strong>units</strong> — free practice counters with no monetary value, which you can{' '}
             {/* The claim needs this link. Plain, because `prl-footer__link` is an inline-flex box. */}
             <Link href={RECORD_PATH}>reset to the starting amount whenever you like</Link>. Nothing here is a

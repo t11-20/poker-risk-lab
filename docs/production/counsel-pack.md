@@ -2,11 +2,11 @@
 
 **Status:** Launch blocker, OPEN · **This document closes nothing and answers nothing** ·
 **Assembled:** 2026-08-27 · **Branch:** `production-hardening-2` ·
-**Page text under review:** `0.3-draft` (`apps/web/src/lib/legal-config.ts:23`)
+**Page text under review:** `0.4-draft` (`apps/web/src/lib/legal-config.ts:23`)
 
 **This is a derived working document.** The register is
 [`legal-review-requirements.md`](legal-review-requirements.md) — that file is mechanically coupled to
-the product (`apps/web/test/legal-pages.test.ts:101-149` fails the build if a clause is marked on a
+the product (`apps/web/test/legal-pages.test.ts:113-163` fails the build if a clause is marked on a
 page and missing from it, or listed there and missing from the page it claims) and it is the
 authoritative list. Nothing here may be read as replacing, narrowing or reordering it. The facts
 under each decision come from [`legal-register.md`](legal-register.md); every one of them was re-read
@@ -54,7 +54,7 @@ and the reset is unconditional and never penalised (`apps/api/src/routes/auth.ts
 
 **What `/terms` says about it now.** §7 ("What access to this costs, and what the software records
 about it") and §8 ("Availability") are the two clauses that carry the commercial question
-(`apps/web/src/app/terms/page.tsx:201`, `:234`). §7 used to read *"This service is provided free of
+(`apps/web/src/app/terms/page.tsx:203`, `:236`). §7 used to read *"This service is provided free of
 charge…"*, and every promise §8 withheld was withheld on that footing. That sentence was removed on
 2026-08-25 — not replaced with its opposite, which would have asserted a fee this software cannot
 establish. §7 now states what an enrolment record holds and says outright that **an enrolment record
@@ -106,7 +106,7 @@ corrections in §4.**
 paragraph with counsel's wording is a **three-part change that cannot be done in parts**: the prose
 in the page, the clause's removal from `COUNSEL_CLAUSES` (`apps/web/src/lib/legal-config.ts:68-205`),
 and the entry in [`legal-review-requirements.md`](legal-review-requirements.md).
-`apps/web/test/legal-pages.test.ts:86-149` fails on any one of the three done alone — deleting the
+`apps/web/test/legal-pages.test.ts:113-163` fails on any one of the three done alone — deleting the
 register entry without replacing the prose leaves a page with a gap, and deleting the prose without
 the entry leaves a lawyer's list with a phantom on it. `LEGAL_REVISION`
 (`apps/web/src/lib/legal-config.ts:23`) moves in the same change, because `/terms` §12 promises a
@@ -183,7 +183,7 @@ Cost labels used throughout:
 ### A1 · `enrolment-and-fees` — what an enrolment is, and what the operator has sold
 
 **Blocks:** taking money · **Review entry 10 · register L10** ·
-**Flagged on** `/terms` §7 (`apps/web/src/app/terms/page.tsx:230`, under the heading at `:201`).
+**Flagged on** `/terms` §7 (`apps/web/src/app/terms/page.tsx:232`, under the heading at `:203`).
 
 #### The decision
 
@@ -232,7 +232,7 @@ Cost labels used throughout:
 ### A2 · `refunds-and-cancellation` — refunds, cancellation, and what an interruption costs the reader
 
 **Blocks:** taking money · **Review entry 11 · register L11** ·
-**Flagged on** `/terms` §8 (`apps/web/src/app/terms/page.tsx:255`, under the heading at `:234`).
+**Flagged on** `/terms` §8 (`apps/web/src/app/terms/page.tsx:257`, under the heading at `:236`).
 
 #### The decision
 
@@ -247,17 +247,38 @@ Cost labels used throughout:
 
 #### Facts counsel can rely on
 
-| Fact | Where to check it |
-|---|---|
-| There is no refund concept at any layer — no amount, no order, no receipt, nothing that could record money going back. Revoking an enrolment ends access and returns nothing | `db/migrations/0006_cohort_enrolments.sql:25-30`. **Checked rather than asserted:** the word "refund" occurs in application source only as this clause's own id and question text (`apps/web/src/lib/legal-config.ts:53,135-144,201`, `apps/web/src/app/terms/page.tsx:255`). No implementation, no column, no route. The register's "appears nowhere in the application" is looser than the code supports |
-| Revocation is a **record, not an erasure**: `revoked_at`, `revoked_by` and `revoked_reason` are written into the row and the row stays. A `CHECK` refuses a partial revocation, so a withdrawal with no stated reason cannot be recorded at all | `db/migrations/0006_cohort_enrolments.sql:294-321,339-342` |
-| A re-grant after a revocation works: the uniqueness index is partial on `revoked_at IS NULL` | `db/migrations/0006_cohort_enrolments.sql:354-356` |
-| **Deleting an account destroys the enrolment.** `user_id` is `ON DELETE CASCADE`, so `POST /me/delete` removes every place the reader held, live or revoked | `db/migrations/0006_cohort_enrolments.sql:269-270`, argued at `:168-193`; `apps/api/src/routes/auth.ts:582-589` |
-| **It is now recorded when that happens.** A cascade is a referential action and writes no audit row, so until 2026-08-26 a live place ended with nothing saying so and the operator's trail over-counted for ever — precisely for the readers who exercised erasure. `deleteAccount` now writes one `enrolment.ended_by_erasure` row per enrolment, in the same transaction and **before** the rows go, detached from the start, carrying the cohort, the authority, the external `reference` and **whether the place was still live** | `apps/api/src/repositories/users.ts:290-319` |
-| That row is a **distinct event** from `enrolment.revoked`, because it is a different act: a revocation names an operator who withdrew a place; this is an entitlement ending on nobody's authority | `apps/api/src/repositories/users.ts:287-289` |
-| Those audit rows survive the erasure detached (`audit_log.user_id` is `SET NULL`) and **nothing ever removes them** — so the external `reference` an operator typed outlives the person it was typed about | `db/migrations/0001_initial.sql:855-856`; `docs/production/legal-register.md` §2.12 |
-| Nothing in this software can be told that a refund happened, so any refund policy is enforced by an operator running a revocation by hand | `apps/api/scripts/enrolments.mjs:19` — `revoke` is a CLI verb and nothing else |
-| `/terms` §8 no longer disclaims availability on the basis of being free, and says outright that the technical facts do not settle what the operator owes | `apps/web/src/app/terms/page.tsx:234-255` |
+* There is no refund concept at any layer — no amount, no order, no receipt, nothing that could record money
+  going back. Revoking an enrolment ends access and returns nothing
+  (`db/migrations/0006_cohort_enrolments.sql:25-30`). The word "refund" occurs in application source only
+  as this clause's own id and question text
+  (`apps/web/src/lib/legal-config.ts:53,135-144,201`, `apps/web/src/app/terms/page.tsx:257`).
+  There is no implementation, column or route. The register's "appears nowhere in the application" is looser
+  than the code supports.
+* Revocation is a **record, not an erasure**: `revoked_at`, `revoked_by` and `revoked_reason` are written
+  into the row and the row stays. A `CHECK` refuses a partial revocation, so a withdrawal with no stated
+  reason cannot be recorded at all (`db/migrations/0006_cohort_enrolments.sql:294-321,339-342`).
+* A re-grant after a revocation works: the uniqueness index is partial on `revoked_at IS NULL`
+  (`db/migrations/0006_cohort_enrolments.sql:354-356`).
+* **Deleting an account destroys the enrolment.** `user_id` is `ON DELETE CASCADE`, so `POST /me/delete`
+  removes every place the reader held, live or revoked (`db/migrations/0006_cohort_enrolments.sql:269-270`,
+  argued at `:168-193`, and `apps/api/src/routes/auth.ts:582-589`).
+* **It is now recorded when that happens.** A cascade is a referential action and writes no audit row, so
+  until 2026-08-26 a live place ended with nothing saying so and the operator's trail over-counted for ever
+  — precisely for the readers who exercised erasure. `deleteAccount` now writes one
+  `enrolment.ended_by_erasure` row per enrolment, in the same transaction and **before** the rows go,
+  detached from the start, carrying the cohort, the authority, the external `reference` and **whether the
+  place was still live** (`apps/api/src/repositories/users.ts:290-319`).
+* That row is a **distinct event** from `enrolment.revoked`, because it is a different act: a revocation
+  names an operator who withdrew a place; this is an entitlement ending on nobody's authority
+  (`apps/api/src/repositories/users.ts:287-289`).
+* Those audit rows survive the erasure detached (`audit_log.user_id` is `SET NULL`) and **nothing ever
+  removes them** — so the external `reference` an operator typed outlives the person it was typed about
+  (`db/migrations/0001_initial.sql:855-856`; `docs/production/legal-register.md` §2.12).
+* Nothing in this software can be told that a refund happened, so any refund policy is enforced by an
+  operator running a revocation by hand (`apps/api/scripts/enrolments.mjs:19` — `revoke` is a CLI verb and
+  nothing else).
+* `/terms` §8 no longer disclaims availability on the basis of being free, and says outright that the
+  technical facts do not settle what the operator owes (`apps/web/src/app/terms/page.tsx:236-257`).
 
 **The question narrowed on 2026-08-26 and counsel should be given the narrower one.** It is no longer
 "can a destroyed entitlement be evidenced at all" — it can, on both sides. It is: **what does the
@@ -280,7 +301,7 @@ exists and names nobody.
 
 **Blocks:** taking money · **Review entry 1 · register L1** ·
 **Flagged on** `/terms` §2 (`apps/web/src/app/terms/page.tsx:115`) **and** `/privacy` §7
-(`apps/web/src/app/privacy/page.tsx:476`).
+(`apps/web/src/app/privacy/page.tsx:478`).
 
 #### The decision
 
@@ -315,7 +336,7 @@ exists and names nobody.
 ### B1 · `liability-and-warranty` — warranty disclaimer and limitation of liability
 
 **Blocks:** launch, once money is involved · **Review entry 5 · register L8** ·
-**Flagged on** `/terms` §9, Liability (`apps/web/src/app/terms/page.tsx:264`, heading at `:259`).
+**Flagged on** `/terms` §9, Liability (`apps/web/src/app/terms/page.tsx:266`, heading at `:261`).
 
 **Read this first.** The premise this entry carried — *"and that the software is offered free of
 charge"* — was **withdrawn rather than answered** on 2026-08-25. It was true when written and stopped
@@ -335,13 +356,18 @@ a deployment that charges and one that does not, because the code cannot disting
 
 #### Facts counsel can rely on
 
-| Fact | Where to check it |
-|---|---|
-| The shipped text says only that the software is provided as it is and the authors make no warranty. **No cap, no exclusion list, no indemnity** | `apps/web/src/app/terms/page.tsx:259-264` |
-| The clause a lawyer replaces is **one paragraph and one marker**, both in §9 | `apps/web/src/app/terms/page.tsx:259-264` |
-| §8 (Availability) is a different clause carrying a different marker — `refunds-and-cancellation`, A2 above. The register recorded this as "§8" until 2026-08-26 | `apps/web/src/app/terms/page.tsx:234-255` |
-| `LICENSE` covers the software; it does not cover the service a deployer offers | `LICENSE`; `apps/web/src/app/terms/page.tsx:260-263` |
-| The availability facts §8 states are descriptions of how the thing is built, not terms somebody chose: one process is authoritative for a table at a time (`replicas: 1` is correctness, not sizing — ADR 0001, ADR 0013), there is no undo, and the only copies of a reader's rows are the operator's backups | `apps/web/src/app/terms/page.tsx:235-243`; `db/migrations/0005_room_ownership.sql` |
+* The shipped text says only that the software is provided as it is and the authors make no warranty. **No
+  cap, no exclusion list, no indemnity** (`apps/web/src/app/terms/page.tsx:261-266`).
+* The clause a lawyer replaces is **one paragraph and one marker**, both in §9
+  (`apps/web/src/app/terms/page.tsx:261-266`).
+* §8 (Availability) is a different clause carrying a different marker — `refunds-and-cancellation`, A2
+  above. The register recorded this as "§8" until 2026-08-26 (`apps/web/src/app/terms/page.tsx:236-257`).
+* `LICENSE` covers the software; it does not cover the service a deployer offers (`LICENSE`;
+  `apps/web/src/app/terms/page.tsx:262-265`).
+* The availability facts §8 states are descriptions of how the thing is built, not terms somebody chose: one
+  process is authoritative for a table at a time (`replicas: 1` is correctness, not sizing — ADR 0001, ADR
+  0013), there is no undo, and the only copies of a reader's rows are the operator's backups
+  (`apps/web/src/app/terms/page.tsx:237-245`; `db/migrations/0005_room_ownership.sql`).
 
 #### What changes per answer
 
@@ -355,7 +381,7 @@ a deployment that charges and one that does not, because the code cannot disting
 ### B2 · `governing-law` — governing law and where a dispute is heard
 
 **Blocks:** launch, once money is involved · **Review entry 4 · register L7** ·
-**Flagged on** `/terms` §11 (`apps/web/src/app/terms/page.tsx:278`, heading at `:277`).
+**Flagged on** `/terms` §11 (`apps/web/src/app/terms/page.tsx:280`, heading at `:279`).
 
 #### The decision
 
@@ -366,12 +392,14 @@ a deployment that charges and one that does not, because the code cannot disting
 
 #### Facts counsel can rely on
 
-| Fact | Where to check it |
-|---|---|
-| The governing law shown in the page header comes from `PRL_LEGAL_GOVERNING_LAW` and nothing else | `apps/web/src/lib/legal-config.ts:261`; rendered by `readLegalDeployment` at `:254-256` |
-| **There is no arbitration clause, no class-action waiver and no forum selection anywhere in the shipped text** — writing one would be the conclusion this process exists to refuse. §11 is a heading and the marker, with no prose at all between them | `apps/web/src/app/terms/page.tsx:277-278` |
-| The variable is unset; the page shows the gap marker | `.env.example:533` |
-| A student who was charged is a consumer with a contract, so this stops being theoretical the moment A1 is answered in the "something was sold" direction | — |
+* The governing law shown in the page header comes from `PRL_LEGAL_GOVERNING_LAW` and nothing else
+  (`apps/web/src/lib/legal-config.ts:261`; rendered by `readLegalDeployment` at `:254-256`).
+* **There is no arbitration clause, no class-action waiver and no forum selection anywhere in the shipped
+  text** — writing one would be the conclusion this process exists to refuse. §11 is a heading and the
+  marker, with no prose at all between them (`apps/web/src/app/terms/page.tsx:279-280`).
+* The variable is unset; the page shows the gap marker (`.env.example:533`).
+* A student who was charged is a consumer with a contract, so this stops being theoretical the moment A1 is
+  answered in the "something was sold" direction.
 
 #### What changes per answer
 
@@ -479,8 +507,8 @@ a deployment that charges and one that does not, because the code cannot disting
 ### C1 · `play-money-classification` — is this a regulated product anywhere it will be offered
 
 **Blocks:** launch, whether or not anybody is charged · **Review entry 3 · register L3** ·
-**Flagged on** `/terms` §10, Regulatory status (`apps/web/src/app/terms/page.tsx:273`) **and**
-`/responsible-use` §6 (`apps/web/src/app/responsible-use/page.tsx:179`).
+**Flagged on** `/terms` §10, Regulatory status (`apps/web/src/app/terms/page.tsx:275`) **and**
+`/responsible-use` §6 (`apps/web/src/app/responsible-use/page.tsx:181`).
 
 **Highest blast radius in this pack.** `docs/THREAT-MODEL.md:17-22` records that the absence of a
 financial motive is what lets collusion and bot-farming be rated low severity, so an answer here
@@ -525,8 +553,8 @@ Question 3 did not exist when this entry was written and is the one thing in it 
 ### C2 · `age-threshold` — the minimum age, and whether one is required at all
 
 **Blocks:** launch, whether or not anybody is charged · **Review entry 2 · register L2** ·
-**Flagged on** `/terms` §3 (`apps/web/src/app/terms/page.tsx:131`) **and** `/responsible-use` §4
-(`apps/web/src/app/responsible-use/page.tsx:143`).
+**Flagged on** `/terms` §3 (`apps/web/src/app/terms/page.tsx:133`) **and** `/responsible-use` §4
+(`apps/web/src/app/responsible-use/page.tsx:145`).
 
 #### The decision
 
@@ -540,12 +568,16 @@ Question 3 did not exist when this entry was written and is the one thing in it 
 
 #### Facts counsel can rely on
 
-| Fact | Where to check it |
-|---|---|
-| **The software has no age check and states no minimum age.** It does not ask how old a reader is, and nothing about age is stored | `apps/web/src/app/terms/page.tsx:120-124`; `apps/web/src/app/responsible-use/page.tsx:137-142` |
-| **There is no column in the schema that could hold a date of birth or a declared age**, and no cookie records one | `db/migrations`; `apps/web/src/app/privacy/page.tsx` §3 lists every browser key |
-| A test fails the build if an `/age-check` route, a `PRL_AGE_*` setting or the old declaration cookie name returns to the product code | `apps/web/test/legal-pages.test.ts:233` |
-| **Why it was removed**: the owner runs this deployment for personal study, and the gate was off by default and verified nothing. Removing it changed no schema, migration or API | `docs/production/legal-review-requirements.md` entry 2 |
+* **The software has no age check.** It says it is written for adults and names no age in years
+  (`apps/web/src/app/terms/page.tsx:121-124`, `apps/web/src/app/responsible-use/page.tsx:138-141`).
+* There is no column in the schema that could hold a date of birth or a declared age, and no
+  cookie records one (`db/migrations` and `apps/web/src/app/privacy/page.tsx` §3).
+* A test fails the build if an `/age-check` route, a `PRL_AGE_*` setting or the old declaration
+  cookie name returns to the product code (`apps/web/test/legal-pages.test.ts:264`).
+* **Why the check was removed.** On 2026-12-12 the owner was running this deployment for personal
+  study and decided to run a public interview demo. The check was off by default and verified
+  nothing. Removing it changed no schema, migration or API
+  (`docs/production/legal-review-requirements.md` entry 2).
 
 #### What changes per answer
 
@@ -560,7 +592,7 @@ Question 3 did not exist when this entry was written and is the one thing in it 
 ### C3 · `international-transfer` — where the data sits, and who may reach it
 
 **Blocks:** launch, whether or not anybody is charged · **Review entry 8 · register L6** ·
-**Flagged on** `/privacy` §7 (`apps/web/src/app/privacy/page.tsx:475`, heading at `:459`).
+**Flagged on** `/privacy` §7 (`apps/web/src/app/privacy/page.tsx:477`, heading at `:459`).
 
 #### The decision
 
@@ -586,7 +618,14 @@ in front of them.
 | Backups are encrypted, taken nightly, verified and pruned weekly, and can hold a row for up to roughly six months | `deploy/backup/prl-backup.timer:18`; `scripts/backup.mjs:66-68` |
 | The identity provider learns that a given subject signed in here, and when. It receives no learner content | `apps/api/src/auth/oidc.ts:61` |
 | Metrics carry **no label that is or could be** a user id, session id, room id, hand id, IP or display name; the only request-derived label is the route pattern or the fixed string `unmatched`, and cardinality is hard-capped | `apps/api/src/observability/metrics.ts:5,61-64`; `apps/api/src/observability/registry.ts:16,97-116` |
-| An enrolment's `reference` is meaningful in some system outside this one; **this application never contacts that system**, and only the operator can say what it is. The join runs the other way — somebody holding both databases can link a person to a record there | `db/migrations/0006_cohort_enrolments.sql:32-37`; `apps/web/src/app/privacy/page.tsx:467-473` |
+
+An instance may use a network provider that handles incoming requests first, terminates the
+browser’s encrypted connection and sees the visitor’s IP address
+(`apps/web/src/app/privacy/page.tsx:465-467`).
+
+An enrolment's `reference` is meaningful in some system outside this one. The application never
+contacts it. Only the operator can name it, and someone with both databases can link the records
+(`db/migrations/0006_cohort_enrolments.sql:32-37`, `apps/web/src/app/privacy/page.tsx:469-475`).
 
 #### What changes per answer
 
@@ -602,8 +641,8 @@ in front of them.
 ### C4 · `ai-legend-naming` — name, image and likeness for attributed opponent profiles
 
 **Blocks:** a feature, not the launch · **Review entry 9 · register L9** ·
-**Flagged on** `/terms` §5 (`apps/web/src/app/terms/page.tsx:175`) **and** `/responsible-use` §5
-(`apps/web/src/app/responsible-use/page.tsx:155`).
+**Flagged on** `/terms` §5 (`apps/web/src/app/terms/page.tsx:177`) **and** `/responsible-use` §5
+(`apps/web/src/app/responsible-use/page.tsx:157`).
 
 **This entry is already fenced, which is why it is last.** `PRL_LEGEND_NAMING` is unset and resolves
 to `archetype` — generic style names only. ADR 0011 makes the safe mode the default precisely so that
@@ -699,7 +738,7 @@ these changes an answer; several change what an answer costs.
    three are same-origin and the conclusion holds unchanged.
 6. **`legal-register.md` L11(b) and entry 11: "the word 'refund' appears nowhere in the
    application."** Looser than the code supports. It occurs as this clause's own id and question
-   text (`apps/web/src/lib/legal-config.ts:53,135-144,201`; `apps/web/src/app/terms/page.tsx:255`).
+   text (`apps/web/src/lib/legal-config.ts:53,135-144,201`; `apps/web/src/app/terms/page.tsx:257`).
    On 2026-08-27 it also occurred in a rate-limiter comment in `apps/api/src/routes/auth.ts`, since
    removed. **The substantive claim — no refund mechanism, no column, no route — is unaffected**,
    and is stated in the checkable form under **A2**.

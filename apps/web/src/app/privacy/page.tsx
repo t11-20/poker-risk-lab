@@ -462,7 +462,9 @@ export default function PrivacyPage(): ReactElement {
             provider, no advertising network, no error-reporting service, no content delivery network, no
             fonts loaded from anywhere. The only outbound connection it can make is to an identity provider,
             and only if this deployment has configured one and you choose to sign in through it — in which
-            case that provider learns that you signed in here.
+            case that provider learns that you signed in here. An instance may sit behind a network provider
+            that handles each request first, ending the encrypted connection from your browser and seeing your
+            IP address.
           </p>
           <p>
             One thing points outwards without any connection being made. If you have been enrolled in a class,

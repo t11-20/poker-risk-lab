@@ -47,6 +47,18 @@ const PAGES: Readonly<Record<LegalPageKey, readonly string[]>> = {
 
 const PAGE_KEYS = Object.keys(PAGES) as readonly LegalPageKey[];
 
+const FOOTER = ['components', 'SiteFooter.tsx'] as const;
+const ADULT_NOTICE =
+  'It is written for adults. It does not ask your age and cannot check it; ' +
+  'if you are not an adult where you live, it is not meant for you.';
+
+const numericAgePatterns = [
+  /\b\d{1,3}\+/u,
+  /\b\d{1,3}\s+(?:or (?:older|younger|over|under)|years? old)\b/iu,
+  /\b(?:aged?|under|over)\s+\d{1,3}\b/iu,
+  /\b\d{1,3}-years?-old\b/iu,
+];
+
 const REVIEW_DOC = readFileSync(join(REPO, 'docs', 'production', 'legal-review-requirements.md'), 'utf8');
 
 it('renders the migration sentence with the exact path and punctuation', async () => {
@@ -189,51 +201,67 @@ describe('the required disclosures are on the pages', () => {
     );
   });
 
-  /**
-   * The import alone satisfies the presence check above, so `hidden` on the warning's paragraph would
-   * leave every other test passing. These are Next components the `packages/ui` loader cannot compile,
-   * so this checks the enclosing element for `hidden`, `aria-hidden`, `display: none` and a falsy guard.
-   */
-  it('renders the warning in an element a reader can actually see', () => {
-    const surfaces: readonly (readonly [string, readonly string[]])[] = [
-      ['the responsible-use page', [...PAGES['responsible-use']]],
-      ['the terms page', [...PAGES.terms]],
-    ];
-    assert.equal(surfaces.length, 2);
-
-    for (const [name, parts] of surfaces) {
-      const source = read(...parts);
+  // Presence alone would pass if JSX kept the disclosure in a branch that never renders.
+  const disclosures = [
+    { parts: PAGES['responsible-use'], text: '{PLAY_MONEY_WARNING}', name: 'play-money warning' },
+    { parts: PAGES.terms, text: '{PLAY_MONEY_WARNING}', name: 'play-money warning' },
+    { parts: FOOTER, text: ADULT_NOTICE, name: 'adult notice' },
+  ];
+  for (const { parts, text, name } of disclosures) {
+    const path = parts.join('/');
+    it(`${path} renders the ${name} visibly`, () => {
       // Collapsed first, because the formatter reflows a long tag across lines.
-      const flattened = flat(source);
-      const at = flattened.indexOf('{PLAY_MONEY_WARNING}');
-      assert.notEqual(at, -1, `${name} imports the warning and never renders it`);
+      const flattened = flat(read(...parts));
+      const at = flattened.indexOf(text);
+      assert.notEqual(at, -1, `${path}: the ${name} is missing`);
       // 400 characters covers the enclosing tag and the one above it.
       const enclosing = flattened.slice(Math.max(0, at - 400), at);
       const lastTag = enclosing.lastIndexOf('<');
-      assert.notEqual(lastTag, -1, `${name}: the warning is not inside an element at all`);
+      assert.notEqual(lastTag, -1, `${path}: the ${name} is not inside an element`);
       const window = enclosing.slice(lastTag);
 
-      assert.doesNotMatch(window, /\bhidden\b/u, `${name}: the warning is rendered hidden`);
-      assert.doesNotMatch(window, /aria-hidden/u, `${name}: the warning is hidden from the a11y tree`);
-      assert.doesNotMatch(window, /display:\s*['"]?none/u, `${name}: the warning is displayed none`);
+      assert.doesNotMatch(window, /aria-hidden/u, `${path}: the ${name} is hidden from the a11y tree`);
+      assert.doesNotMatch(window, /\bhidden\b/u, `${path}: the ${name} is rendered hidden`);
+      assert.doesNotMatch(window, /display:\s*['"]?none/u, `${path}: the ${name} is displayed none`);
       // `{false && …}` and `{null && …}` keep the identifier and render nothing.
       assert.doesNotMatch(
         enclosing,
         /\{\s*(?:false|null|undefined|0)\s*&&/u,
-        `${name}: the warning is behind a guard that is never true`,
+        `${path}: the ${name} is behind a guard that is never true`,
       );
-      assert.doesNotMatch(window, /\{\/\*/u, `${name}: the warning is inside a JSX comment`);
-    }
-  });
+      assert.ok(
+        enclosing.lastIndexOf('{/*') <= enclosing.lastIndexOf('*/}'),
+        `${path}: the ${name} is inside a JSX comment`,
+      );
+    });
+  }
+
+  for (const page of ['terms', 'responsible-use'] as const) {
+    it(`${page} states that the software is written for adults and has no age check`, () => {
+      const source = flat(read(...PAGES[page]));
+      const bold = Array.from(source.matchAll(/<strong>([^<]+)<\/strong>/gu), ([, text]) => text?.trim());
+      assert.ok(
+        bold.includes('This software is written for adults, has no age check and names no age in years.'),
+        `${page}: the bold adult notice is missing`,
+      );
+      assert.doesNotMatch(source, /states no minimum age/u, `${page}: the old age wording remains`);
+    });
+  }
+
+  for (const parts of [FOOTER, PAGES.terms, PAGES['responsible-use']]) {
+    const path = parts.join('/');
+    it(`${path} names no age in years`, () => {
+      const source = flat(read(...parts));
+      const ages = numericAgePatterns.flatMap((pattern) => source.match(pattern)?.[0] ?? []);
+      assert.deepEqual(ages, [], `${path} names an age in years`);
+    });
+  }
 
   /**
    * The pages say the software has no age check, so a route, a setting or a cookie that brought one
    * back would make them false. Product code and `.env.example` are read; scripts and docs may name it.
    */
   it('has no age check: no age-check route or component, no age setting, no old age cookie name', () => {
-    for (const page of ['terms', 'responsible-use'] as const) {
-      assert.match(flat(read(...PAGES[page])), /This software has no age check and states no minimum age\./u);
-    }
     assert.equal(existsSync(join(SRC, 'app', 'age-check')), false, 'an /age-check route exists');
     const roots = ['apps', 'packages'].flatMap((parent) =>
       readdirSync(join(REPO, parent)).map((name) => join(parent, name, 'src')),
@@ -602,6 +630,27 @@ const isAgeSetting = (name: string): boolean =>
   /(?:^|_)(?:AGE_GATE|AGE_CHECK|MIN(?:IMUM)?_AGE)(?:_|$)/u.test(name);
 
 describe('the detectors catch a real violation', () => {
+  const samples = [
+    ['18+', true],
+    ['21 or older', true],
+    ['under 18', true],
+    ['aged 16', true],
+    ['18 years old', true],
+    ['18-year-old', true],
+    ['60 days', false],
+    ['§4', false],
+    ['3 hands', false],
+    ['2026', false],
+  ] as const;
+  for (const [sample, expected] of samples) {
+    it(`numeric age detector ${expected ? 'matches' : 'ignores'} "${sample}"`, () => {
+      assert.equal(
+        numericAgePatterns.some((pattern) => pattern.test(sample)),
+        expected,
+      );
+    });
+  }
+
   it('refuses an age setting however it is named', () => {
     for (const name of [
       'PRL_AGE_GATE',

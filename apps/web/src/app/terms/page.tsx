@@ -118,9 +118,11 @@ export default function TermsPage(): ReactElement {
         <section className="prl-legal__section">
           <h2>3. Who may use it</h2>
           <p>
-            <strong>This software has no age check and states no minimum age.</strong> It does not ask how old
-            you are, and nothing about your age is stored. Whether a play-money simulator needs a minimum age
-            depends on where an instance is offered and to whom, and this page does not answer that.
+            <strong>This software is written for adults, has no age check and names no age in years.</strong>
+            {' It does not ask how old you are, and nothing about your age is stored, so nothing here '}
+            confirms that a reader is an adult. If you are not an adult where you live, it is not meant for
+            you. Whether a play-money simulator needs a minimum age depends on where an instance is offered
+            and to whom, and this page does not answer that.
           </p>
           <p>
             One person, one account. You may not use this service to build a dataset for another product, to
