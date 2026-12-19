@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { ReactElement } from 'react';
+import { findAll, type MarkupElement, markupTree } from '../../../packages/ui/test/support/markup-tree.ts';
 import {
   COUNSEL_CLAUSE_IDS,
   COUNSEL_CLAUSES,
@@ -51,13 +52,6 @@ const FOOTER = ['components', 'SiteFooter.tsx'] as const;
 const ADULT_NOTICE =
   'It is written for adults. It does not ask your age and cannot check it; ' +
   'if you are not an adult where you live, it is not meant for you.';
-
-const numericAgePatterns = [
-  /\b\d{1,3}\+/u,
-  /\b\d{1,3}\s+(?:or (?:older|younger|over|under)|years? old)\b/iu,
-  /\b(?:aged?|under|over)\s+\d{1,3}\b/iu,
-  /\b\d{1,3}-years?-old\b/iu,
-];
 
 const REVIEW_DOC = readFileSync(join(REPO, 'docs', 'production', 'legal-review-requirements.md'), 'utf8');
 
@@ -186,6 +180,68 @@ describe('the review document and the pages cannot drift apart', () => {
   });
 });
 
+const BOLD_ADULT_NOTICE = 'This software is written for adults, has no age check and names no age in years.';
+const ADULT_FOLLOW_ON =
+  'It does not ask how old you are, and nothing about your age is stored, so nothing here ' +
+  'confirms that a reader is an adult. If you are not an adult where you live, it is not meant for you.';
+// A provider that ends TLS sees what the app's own log reduction never reaches, so the page must say so.
+const NETWORK_PROVIDER_NOTICE =
+  'An instance may sit behind a network provider that ends the encrypted connection from your browser. ' +
+  'Such a provider sees your IP address and every request and response in full, decrypted — cookies, ' +
+  'your display name, hand data and the pages you receive — before the reduction and redaction ' +
+  'described in section 4 apply to anything. What it logs and how long it keeps that are set by the ' +
+  'operator’s account with that provider, not by this software.';
+
+// Checked on the render, because source text cannot show a hidden ancestor, a JSX comment or a dead guard.
+function visibleDisclosure(root: MarkupElement, text: string, name: string): MarkupElement {
+  const containsText = (element: MarkupElement): boolean => flat(element.inner).includes(text);
+  const [element] = findAll(
+    root,
+    (candidate) =>
+      candidate.tag !== '#root' && containsText(candidate) && !candidate.children.some(containsText),
+  );
+  assert.ok(element, `${name} is missing from the render`);
+  for (let ancestor: MarkupElement | null = element; ancestor; ancestor = ancestor.parentElement) {
+    const location = `${name} inside <${ancestor.tag}>`;
+    assert.ok(!ancestor.hasAttribute('hidden'), `${location} is hidden`);
+    assert.notEqual(
+      ancestor.attributes.get('aria-hidden'),
+      'true',
+      `${location} is hidden from the a11y tree`,
+    );
+    assert.doesNotMatch(
+      ancestor.attributes.get('style') ?? '',
+      /(?:^|;)\s*display\s*:\s*none\s*(?:!important\s*)?(?:;|$)/iu,
+      `${location} has display: none`,
+    );
+  }
+  return element;
+}
+
+const ageWords =
+  'twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|' +
+  String.raw`twenty(?:[- ]one|(?![- ]one\b))`;
+const ageNumber = String.raw`(?:\d{1,3}|${ageWords})`;
+// A bare comparison is ambiguous outside a likely threshold range or when it counts a named unit.
+const bareThreshold = `(?:1[2-9]|2[01]|${ageWords})`;
+const quantityUnits =
+  '(?:seconds?|minutes?|hours?|days?|weeks?|months?|hands?|units?|players?|seats?|cards?|outs?|chips?|' +
+  'big blinds?|bb|percent|times)';
+const numericAgePatterns = [
+  new RegExp(String.raw`(?<![\d,.])\b${ageNumber}\+(?!\s*${quantityUnits}\b)`, 'iu'),
+  new RegExp(
+    String.raw`\b${ageNumber}\s+(?:or (?:older|younger|over|under)|and (?:over|older|up)|years? old)\b`,
+    'iu',
+  ),
+  new RegExp(String.raw`\bage[ds]?(?:\s+of)?(?:\s*:\s*|\s+)${ageNumber}\b`, 'iu'),
+  new RegExp(String.raw`\b${ageNumber}-years?-old\b`, 'iu'),
+  new RegExp(String.raw`\b(?:under|over)-${ageNumber}s\b`, 'iu'),
+  new RegExp(
+    String.raw`\b(?:under|over|at least)\s+${bareThreshold}\b(?![.,]\d|%|[ -]${quantityUnits}\b)`,
+    'iu',
+  ),
+];
+
 describe('the required disclosures are on the pages', () => {
   it('the responsible-use page states the play-money warning', () => {
     // The sentence most likely to be softened by a copy edit. It is a constant so this can assert on it.
@@ -201,61 +257,55 @@ describe('the required disclosures are on the pages', () => {
     );
   });
 
-  // Presence alone would pass if JSX kept the disclosure in a branch that never renders.
-  const disclosures = [
-    { parts: PAGES['responsible-use'], text: '{PLAY_MONEY_WARNING}', name: 'play-money warning' },
-    { parts: PAGES.terms, text: '{PLAY_MONEY_WARNING}', name: 'play-money warning' },
-    { parts: FOOTER, text: ADULT_NOTICE, name: 'adult notice' },
-  ];
-  for (const { parts, text, name } of disclosures) {
-    const path = parts.join('/');
-    it(`${path} renders the ${name} visibly`, () => {
-      // Collapsed first, because the formatter reflows a long tag across lines.
-      const flattened = flat(read(...parts));
-      const at = flattened.indexOf(text);
-      assert.notEqual(at, -1, `${path}: the ${name} is missing`);
-      // 400 characters covers the enclosing tag and the one above it.
-      const enclosing = flattened.slice(Math.max(0, at - 400), at);
-      const lastTag = enclosing.lastIndexOf('<');
-      assert.notEqual(lastTag, -1, `${path}: the ${name} is not inside an element`);
-      const window = enclosing.slice(lastTag);
-
-      assert.doesNotMatch(window, /aria-hidden/u, `${path}: the ${name} is hidden from the a11y tree`);
-      assert.doesNotMatch(window, /\bhidden\b/u, `${path}: the ${name} is rendered hidden`);
-      assert.doesNotMatch(window, /display:\s*['"]?none/u, `${path}: the ${name} is displayed none`);
-      // `{false && …}` and `{null && …}` keep the identifier and render nothing.
-      assert.doesNotMatch(
-        enclosing,
-        /\{\s*(?:false|null|undefined|0)\s*&&/u,
-        `${path}: the ${name} is behind a guard that is never true`,
-      );
-      assert.ok(
-        enclosing.lastIndexOf('{/*') <= enclosing.lastIndexOf('*/}'),
-        `${path}: the ${name} is inside a JSX comment`,
-      );
-    });
-  }
+  it('the footer renders the adult notice visibly', async () => {
+    const { SiteFooter } = await importPage<{ SiteFooter: () => ReactElement }>(
+      '../src/components/SiteFooter.tsx',
+    );
+    visibleDisclosure(markupTree(markup(SiteFooter())), ADULT_NOTICE, 'the footer adult notice');
+  });
 
   for (const page of ['terms', 'responsible-use'] as const) {
-    it(`${page} states that the software is written for adults and has no age check`, () => {
-      const source = flat(read(...PAGES[page]));
-      const bold = Array.from(source.matchAll(/<strong>([^<]+)<\/strong>/gu), ([, text]) => text?.trim());
-      assert.ok(
-        bold.includes('This software is written for adults, has no age check and names no age in years.'),
-        `${page}: the bold adult notice is missing`,
+    it(`${page} renders the play-money warning and adult notice visibly`, async () => {
+      const { default: Page } = await importPage<{ default: () => ReactElement }>(
+        `../src/${PAGES[page].join('/')}`,
       );
-      assert.doesNotMatch(source, /states no minimum age/u, `${page}: the old age wording remains`);
+      const root = markupTree(markup(Page()));
+      visibleDisclosure(root, PLAY_MONEY_WARNING, `${page} play-money warning`);
+      const notice = visibleDisclosure(root, BOLD_ADULT_NOTICE, `${page} adult notice`);
+      assert.equal(notice.tag, 'strong', `${page} adult notice must be bold`);
+      visibleDisclosure(root, ADULT_FOLLOW_ON, `${page} adult notice follow-on`);
+      assert.doesNotMatch(root.inner, /states no minimum age/u, `${page} still renders the old age wording`);
     });
   }
 
-  for (const parts of [FOOTER, PAGES.terms, PAGES['responsible-use']]) {
-    const path = parts.join('/');
-    it(`${path} names no age in years`, () => {
-      const source = flat(read(...parts));
-      const ages = numericAgePatterns.flatMap((pattern) => source.match(pattern)?.[0] ?? []);
-      assert.deepEqual(ages, [], `${path} names an age in years`);
+  const ageSurfaces = [
+    ...[FOOTER, PAGES.terms, PAGES['responsible-use']].map((parts) => ({
+      name: parts.join('/'),
+      copy: () => read(...parts),
+    })),
+    { name: 'the age-threshold counsel question', copy: () => COUNSEL_CLAUSES['age-threshold'].question },
+  ];
+  for (const { name, copy } of ageSurfaces) {
+    it(`${name} names no age in years`, () => {
+      const prose = flat(copy());
+      const matches = numericAgePatterns.flatMap((pattern) => prose.match(pattern)?.[0] ?? []);
+      assert.deepEqual(matches, [], `${name} names an age in years`);
     });
   }
+
+  it('privacy section 7 discloses what a network provider can see and keep', async () => {
+    const { default: PrivacyPage } = await importPage<{ default: () => ReactElement }>(
+      '../src/app/privacy/page.tsx',
+    );
+    const root = markupTree(markup(PrivacyPage()));
+    const [section] = findAll(
+      root,
+      (element) =>
+        element.tag === 'section' && element.inner.includes('<h2>7. Who else sees any of this</h2>'),
+    );
+    assert.ok(section, 'privacy section 7 is missing');
+    visibleDisclosure(section, NETWORK_PROVIDER_NOTICE, 'the network-provider disclosure');
+  });
 
   /**
    * The pages say the software has no age check, so a route, a setting or a cookie that brought one
@@ -633,14 +683,45 @@ describe('the detectors catch a real violation', () => {
   const samples = [
     ['18+', true],
     ['21 or older', true],
+    ['18 or over', true],
+    ['18 and over', true],
+    ['18 and older', true],
+    ['18 and up', true],
+    ['at least 18', true],
     ['under 18', true],
     ['aged 16', true],
+    ['age 18', true],
+    ['ages 13', true],
+    ['age: 18', true],
+    ['minimum age of 18', true],
+    ['under-18s', true],
+    ['over-18s', true],
     ['18 years old', true],
     ['18-year-old', true],
+    ['eighteen or older', true],
+    ['over eighteen', true],
+    ['at least sixteen', true],
+    ['aged twelve', true],
+    ['twenty-one or older', true],
+    ['under 90 minutes', false],
+    ['over 100 hands', false],
+    ['under 60 days', false],
     ['60 days', false],
     ['§4', false],
     ['3 hands', false],
     ['2026', false],
+    ['over 20 units', false],
+    ['at least 2 players', false],
+    ['1,000 units', false],
+    ['at least 18 players', false],
+    ['over twenty-one hands', false],
+    ['under 18-minute rounds', false],
+    ['13+', true],
+    ['1,000+ hands', false],
+    ['5+ players', false],
+    ['over 18%', false],
+    ['under 15 outs', false],
+    ['at least 20 big blinds', false],
   ] as const;
   for (const [sample, expected] of samples) {
     it(`numeric age detector ${expected ? 'matches' : 'ignores'} "${sample}"`, () => {
