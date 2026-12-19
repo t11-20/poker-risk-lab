@@ -23,9 +23,7 @@ export default function ChecksPage(): ReactElement {
       <header className="prl-page-head">
         <h1 className="prl-display-2 prl-page-head__title">How the numbers are checked</h1>
         <p className="prl-page-head__standfirst">
-          An educational tool that teaches a wrong number is worse than no tool at all, so this is the part of
-          the product with the most work in it. Each claim below names the test or document that backs it, and
-          every test runs before a release.
+          Each claim below names the test or document that backs it. Every test runs before a release.
         </p>
       </header>
 

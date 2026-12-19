@@ -259,7 +259,7 @@ export default async function ReviewIndexPage({
         {/* Carries the nav's word, "Review", so the place has one name. */}
         <h1 className="prl-display-2 prl-page-head__title">Review your hand history</h1>
         <p className="prl-page-head__standfirst">
-          Your finished hands. Open any hand to replay decisions and verify the deck proof.
+          Your finished hands. Open any hand to replay your decisions and check the deal.
         </p>
       </header>
 
@@ -272,8 +272,7 @@ export default async function ReviewIndexPage({
 
       {cursorRejected ? (
         <p className="prl-note">
-          That page link is not one this history issued — it may be out of date, or have been edited — so this
-          is the first page instead.
+          That page link is out of date or was edited, so this is the first page instead.
         </p>
       ) : null}
 
@@ -282,21 +281,17 @@ export default async function ReviewIndexPage({
           <h2>{source === 'signedOut' ? 'This browser has no hand history yet' : 'No finished hands yet'}</h2>
           {source === 'signedOut' ? (
             <p>
-              This browser is not signed in, so it has no hand history to show. Sitting at a table starts a
-              guest session straight away, and every hand you complete there arrives here with its own replay,
-              the analysis for each of your decisions, and the deck proof for the deal.
+              This browser has no guest session yet, so it has no hand history to show. Sit at a table to
+              start one. Each hand you finish appears here with a replay, an analysis of your decisions and a
+              check of the deal.
             </p>
           ) : (
             <p>
-              You have not finished a hand yet, so there is nothing to review. Hand history fills up as you
-              play — every hand you complete arrives here with its own replay, the analysis for each of your
-              decisions, and the deck proof for the deal.
+              You have not finished a hand yet, so there is nothing to review. Each hand you finish appears
+              here with a replay, an analysis of your decisions and a check of the deal.
             </p>
           )}
-          <p>
-            Nothing is at stake in getting here: units are free, resettable and worth nothing, and this page
-            exists to be read afterwards rather than to be filled.
-          </p>
+          <p>Nothing is at stake: units are free, resettable and worth nothing.</p>
           <div className="prl-btn-row">
             <a className="prl-btn prl-btn--primary" href="/play">
               Sit at a table

@@ -4,7 +4,8 @@
  * The hand replay's error boundary. An unreachable API never lands here, because the page renders a
  * fixture or an explanation instead. Next replaces a server error's message with a `digest`, so this
  * shows the digest and does not guess the cause. `retry()` re-fetches; `reset()` would re-render the
- * same failed server payload.
+ * same failed server payload. The reason stays in the log because an error message can carry parts of
+ * the request.
  */
 
 import { Button } from '@prl/ui';
@@ -25,10 +26,8 @@ export default function HandReviewError({
           Error — this hand could not be loaded
         </p>
         <p>
-          The request reached the server and the server refused it. That is different from the server being
-          absent: it means there is a reason, and the reason is recorded in the server log rather than shown
-          here, because an error message can carry parts of a request that should not be repeated back into a
-          page.
+          The request reached the server and the server refused it. The reason is kept in the server log, not
+          shown here. You can try again.
         </p>
         {error.digest === undefined ? null : (
           <p>

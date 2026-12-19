@@ -267,7 +267,7 @@ describe('the rendered terminal frame', () => {
 
   it('shows no equity tile, because nobody decided anything on it', () => {
     for (const review of [REVIEW_HAND_SHOWDOWN, INTERRUPTED]) {
-      assert.doesNotMatch(renderAt(review, lastStep), /Your equity/u);
+      assert.doesNotMatch(renderAt(review, lastStep), /Your share of the pot/u);
     }
   });
 
@@ -279,7 +279,7 @@ describe('the rendered terminal frame', () => {
       assert.ok(step !== undefined, 'the fixture has no opponent decision');
       return step.index;
     });
-    assert.match(html, /Your equity/u);
+    assert.match(html, /Your share of the pot/u);
     assert.match(html, /Computed for your own decisions only/u);
   });
 });

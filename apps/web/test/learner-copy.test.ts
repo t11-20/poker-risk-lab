@@ -28,6 +28,21 @@ const FILES: readonly string[] = [
   'app/legends/page.tsx',
   'app/lab/page.tsx',
   'app/lab/[scenarioId]/page.tsx',
+  'app/lab/spots/page.tsx',
+  'app/lab/spots/edit/page.tsx',
+  'components/FoldEquityControl.tsx',
+  'lib/consistency.ts',
+  'lib/verdict-rule.ts',
+  'app/review/page.tsx',
+  'app/review/[handId]/page.tsx',
+  'app/review/[handId]/error.tsx',
+  'app/review/[handId]/ReviewNotFoundBody.tsx',
+  'lib/deck-proof.ts',
+  'lib/hand-ending.ts',
+  'components/SpotEditor.tsx',
+  'components/SpotList.tsx',
+  'lib/checks.ts',
+  'app/checks/page.tsx',
 ];
 
 /** Developer-facing shapes. Each is something a learner was shown, or its near neighbour. */

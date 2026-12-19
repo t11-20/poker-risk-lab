@@ -78,12 +78,17 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         </Chip>
       </header>
 
+      <p className="prl-prose prl-verifier__lead">
+        This checks that the cards were set before anyone acted. Your browser runs the check itself. The
+        Merkle root below is a fingerprint of the whole shuffled deck.
+      </p>
+
       <dl className="prl-verifier__facts">
         <dt className="prl-label">Merkle root</dt>
         <dd className="prl-mono prl-verifier__hash" id={rootId}>
           {commitmentRoot === '' ? 'not published' : commitmentRoot}
         </dd>
-        <dt className="prl-label">Bound to</dt>
+        <dt className="prl-label">Table and hand</dt>
         <dd className="prl-mono prl-verifier__hash">{commitmentContext}</dd>
         <dt className="prl-label">Proved in your browser</dt>
         <dd className="prl-verifier__count">
@@ -113,11 +118,7 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
 
       {outcome === 'proved' ? (
         <Callout tone="note" title={`${pluralise(proved, 'position')} proved against the published root`}>
-          {/* The binding check is stated first, because it is what makes the rest true. */}
-          {`Your browser first checked that the reveal names the same Merkle root and the same hand context as the ones published above, and refused to go any further unless they matched. Then it recomputed each leaf hash from the card, its salt and its deck position, walked the six sibling hashes up the tree, and arrived at that same root — ${pluralise(
-            proved,
-            'time',
-          )}. That proves each of these cards sat at that exact position in the deck and was fixed before anybody acted. The other ${DECK_POSITIONS - proved} positions stay sealed, which is the point: they are the cards nobody was entitled to see.`}
+          {`Your browser checked ${pluralise(proved, 'revealed card')} against the Merkle root above. Each one sat in the deck position claimed for it, so these cards were set before anybody acted. The other ${DECK_POSITIONS - proved} cards stay sealed, because nobody was entitled to see them.`}
         </Callout>
       ) : null}
 
@@ -136,16 +137,12 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
           </p>
           <p>{check.state === 'not-this-hand' ? `${check.why}.` : ''}</p>
           <p>
-            Your browser stopped there and hashed nothing. A set of proofs carries its own root, so checking
-            it against itself would have succeeded and told you nothing about this hand — which is exactly the
-            mistake this page is here not to make.
+            Your browser stopped there and checked nothing. Checking these proofs against their own root would
+            always pass, and would tell you nothing about this hand.
           </p>
           <p>
-            This is not a failed proof: the cards for whatever hand these proofs do belong to may sit exactly
-            where they claim. It is not an empty reveal either. What it means is that nothing on this screen
-            has been verified about the hand you are reading, in either direction. The root and the context
-            above are what an operator needs to find out how a reveal for another hand came to be served with
-            this one.
+            This is not a failed proof, and it is not an empty one. Nothing here has been checked about this
+            hand, either way. An operator can use the root and the table and hand above to find out why.
           </p>
         </div>
       ) : null}
@@ -162,9 +159,9 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
               : 'The recomputed hashes did not match the published root.'}
           </p>
           <p>
-            This is the one result on this screen that should not happen. It means the cards the server
-            published cannot be shown to have occupied the deck positions it claims for them. Nothing in this
-            app can tell you why; the root and the context above are what an operator needs to investigate.
+            This is the one result on this screen that should not happen. The cards shown cannot be proved to
+            sit where the server says they sat in the deck. This page cannot tell you why. An operator can use
+            the root and the table and hand above to look into it.
           </p>
         </div>
       ) : null}
@@ -173,9 +170,8 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         <Callout tone="warning" title="There was no reveal for your browser to check">
           {check.state === 'unreadable' ? check.why : ''}
           {'. '}
-          That is not the same as a failed proof, and it is not the same as an empty one: a failed proof means
-          the published cards do not match the root, and an empty proof means nothing was ever opened. Here
-          there is nothing in the payload to work on at all, so the browser made no claim either way.
+          This is not a failed proof, and it is not an empty one. There was nothing to check, so your browser
+          makes no claim either way.
         </Callout>
       ) : null}
 
@@ -194,8 +190,8 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
             ))}
           </ol>
           <p className="prl-note">
-            The number above each card is its position in the deck, counted in the order the cards came off
-            it: hole cards first, one at a time round the table, then the board.
+            The number above each card is its place in the deck. Players&rsquo; cards come first, one at a
+            time round the table, then the board.
           </p>
         </div>
       ) : null}
@@ -204,23 +200,24 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         <summary className="prl-disclose__summary">What this proves, and what it does not</summary>
         <div className="prl-disclose__body">
           <p className="prl-note">
-            <strong>It proves</strong> that each revealed card occupied the deck position claimed for it, and
-            that the whole 52-card order was fixed before the first action. A server that reordered undealt
-            cards mid-hand — to hit a draw, break a cooler, or protect a bot — could not produce a proof that
-            reaches this root.
+            <strong>It proves</strong> that each revealed card sat in the deck position claimed for it. It
+            also proves the whole 52-card order was set before the first action. Moving an undealt card
+            mid-hand would break the proof.
           </p>
           <p className="prl-note">
-            <strong>It does not prove</strong> that the deck was <em>chosen</em> fairly. The server generates
-            both the order and the salts, so a dishonest one could try many candidate decks and commit to a
-            favourable one before dealing. Ruling that out needs randomness the server cannot predict — each
-            player contributing a committed value of their own — which this build does not do. It is recorded
-            as an accepted limitation rather than left for you to assume away.
+            <strong>It does not prove</strong> that the deck was <em>chosen</em> fairly. The server picks the
+            order, so a dishonest one could try many decks and keep a favourable one. Ruling that out needs
+            each player to add randomness of their own, which this app does not do.
           </p>
           <p className="prl-note">
-            The check ran on this page, in your browser, using the same verification function the server used
-            — and against the root and context printed above, which is what makes it a check of <em>this</em>
-            hand rather than of the payload against itself. You do not have to take its word for the result,
-            and you do not have to take ours.
+            <strong>How the check works.</strong> Your browser first checks that the reveal names the same
+            Merkle root and the same table and hand shown above. It stops if they differ. Then, for each card,
+            it hashes the card, its salt and its deck position. It combines that with six sibling hashes up
+            the tree and must arrive at the same root.
+          </p>
+          <p className="prl-note">
+            It uses the same check the server used, against the root printed above. So you need not take the
+            server&rsquo;s word for the result, or ours.
           </p>
         </div>
       </details>
@@ -234,21 +231,18 @@ function EmptyReveal({ outcome }: { readonly outcome: DeckProofOutcome }): React
     // The CORRECT result for a hand everybody folded. See the header.
     return (
       <Callout tone="note" title="Nothing became public in this hand, so there is nothing to prove">
-        Every player folded, so no community card was dealt and no hand was shown. The reveal is empty because
-        no card legitimately became public — and an empty reveal that checks out is the right answer here, not
-        a missing proof. Publishing more would mean publishing the cards of players who folded, and whether
-        somebody folded a bluff or a monster is exactly what the commitment exists to keep sealed. The root
-        above was still fixed before the first action, so the deal for this hand is on the record even though
-        none of it was opened.
+        Everybody folded before any card became public. An empty check is the correct result here, not a
+        missing one. Folded cards stay sealed, so nobody learns what was folded. The Merkle root above was
+        still set before the first action.
       </Callout>
     );
   }
   if (outcome === 'interrupted') {
     return (
       <Callout tone="note" title="Interrupted before its deck was revealed, so its cards cannot be proved">
-        It was closed before it finished, so it never reached the point where the cards that became public are
-        revealed with their proofs. None of the cards dealt in it can be proved here, including any board
-        cards shown above. The root above was still fixed before the first action.
+        This hand closed before it finished, so its cards were never revealed with their proofs. None of them
+        can be proved here, including any board cards shown above. The Merkle root above was still set before
+        the first action.
       </Callout>
     );
   }

@@ -50,7 +50,7 @@ function readCommitment(
   if (typeof root !== 'string' || !HEX_32_BYTES.test(root)) {
     return { why: 'the published root is not a 32-byte hex hash' };
   }
-  if (typeof context !== 'string' || context === '') return { why: 'the reveal has no hand context' };
+  if (typeof context !== 'string' || context === '') return { why: 'the reveal names no table and hand' };
   // `verifyDeckReveal` refuses an unknown `version`. Deciding the scheme is not this module's job.
   return {
     commitment: {
@@ -124,10 +124,10 @@ function bindingFailure(reveal: DeckReveal, publishedRoot: string, publishedCont
   const rootDiffers = reveal.commitment.root !== publishedRoot;
   const contextDiffers = reveal.commitment.context !== publishedContext;
   if (rootDiffers && contextDiffers) {
-    return 'the reveal names a different Merkle root AND a different hand context from the ones published above';
+    return 'the reveal names a different Merkle root AND a different table and hand';
   }
   if (rootDiffers) return 'the reveal names a different Merkle root from the one published for this hand';
-  if (contextDiffers) return 'the reveal is bound to a different hand context from the one published above';
+  if (contextDiffers) return 'the reveal is bound to a different table and hand from the ones shown above';
   return null;
 }
 

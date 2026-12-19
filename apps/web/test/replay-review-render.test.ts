@@ -31,11 +31,11 @@ it('places the replay disclosures after the timeline and explains what the figur
   assert.match(notes, /does not list the blinds as separate actions/u);
   assert.match(notes, /cannot tell exactly which winner paid which blind/u);
   assert.match(notes, /accurate to within how the pot was split/u);
-  assert.match(notes, /pot is the exact amount the server recorded/u);
+  assert.match(notes, /The pot is exact\./u);
   assert.match(notes, /showed their cards at the end of this hand/u);
-  assert.match(notes, /visible from the first step/u);
+  assert.match(notes, /you can see them from the first step/u);
   assert.match(notes, /analysis does not use them/u);
-  assert.match(notes, /same stated range for each opponent/u);
+  assert.match(notes, /same range of likely hands for each opponent/u);
 });
 
 it('labels the exceptional viewer step without unexplained symbols on ordinary markers', () => {
