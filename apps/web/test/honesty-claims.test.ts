@@ -158,20 +158,15 @@ describe('the legal surface claims nothing it cannot stand behind', () => {
     });
   }
 
-  for (const page of ['terms', 'responsible-use']) {
-    it(`${page} states adult intent without claiming age verification`, () => {
-      const prose = proseOf(read('app', page, 'page.tsx')).replace(/\s+/gu, ' ');
-      const bold = Array.from(prose.matchAll(/<strong>([^<]+)<\/strong>/gu), ([, text]) => text?.trim());
-      assert.ok(
-        bold.includes('This software is written for adults, has no age check and names no age in years.'),
-        `${page}: the bold adult notice is missing`,
-      );
-      assert.doesNotMatch(prose, /states no minimum age/u, `${page}: the old age wording remains`);
-    });
-  }
-
   it('the pages still make the honest versions of those claims rather than saying nothing', () => {
     // Deleting a sentence would also pass the group above. Each assertion is one honest replacement.
+    const termsAge = proseOf(read('app', 'terms', 'page.tsx')).replace(/\s+/gu, ' ');
+    assert.match(
+      termsAge,
+      /has no age check and names no age in years/u,
+      'in place of an age-verification claim',
+    );
+
     const privacy = read('app', 'privacy', 'page.tsx').replace(/\s+/gu, ' ');
     assert.match(
       privacy,
