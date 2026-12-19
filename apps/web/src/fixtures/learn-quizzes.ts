@@ -611,12 +611,12 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         options: ['500', '620', '120', 'The average of the two'],
         correctIndex: 2,
         explanation:
-          'The effective stack is the smaller of the two, because neither player can win or lose more than the shorter stack holds. Your extra chips are not in play in this hand, however comforting they look.',
+          'The effective stack is the smaller of the two, because no one can win or lose more than the shorter stack holds. Your extra chips are not in play in this hand.',
         optionNotes: [
-          'Your own stack only matters up to what your opponent can match.',
-          'The total of both stacks is never at risk; each of you can only lose what you have.',
-          'Correct: the smaller stack is the effective one and the only one that can change hands.',
-          'Averaging has no basis. The binding constraint is the smaller number.',
+          'Your own stack counts only up to what your opponent can match.',
+          'The total of both stacks is never at risk; each of you can lose only what you have.',
+          'Correct: the smaller stack is the effective one, the most that can change hands.',
+          'Averaging has no basis. The smaller number is the limit.',
         ],
       },
       {
@@ -633,7 +633,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'ratio',
         tolerance: 0.2,
         explanation:
-          'Divide what is left behind by what is already in the middle. Then translate the answer into bets: roughly how many pot-sized bets fit into what remains? That translation is what makes the number useful, because it tells you how many real decisions are still ahead.',
+          'Divide what is left behind by what is in the pot. Then turn it into pot-sized bets: how many fit in what is left? That tells you how many real decisions remain.',
       },
       {
         kind: 'numeric',
@@ -649,7 +649,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'ratio',
         tolerance: 0.5,
         explanation:
-          'Compare with the previous answer, then ask what changes about a hand like top pair between the two. Nothing about the cards or the board differs; what differs is how many streets of pressure the hand has to survive and how large the eventual mistake can be. That is why stack depth belongs in any sentence about how strong a hand is.',
+          'Compare with the last answer, then ask what changes for a hand like top pair. The cards and the board are the same; what differs is how many streets of betting it must survive. That is why stack depth belongs in any claim about hand strength.',
       },
       {
         kind: 'multipleChoice',
@@ -664,11 +664,11 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 3,
         explanation:
-          'Deeper stacks mean a larger payoff when a hand does arrive, which is exactly what a hand with big implied odds needs: it must lose small most of the time and win large occasionally, and only a deep stack makes the large win possible. The stated assumption matters, though - if the money will never actually go in, the implied odds are imaginary.',
+          'Deep stacks make a big payoff possible. A hand with big implied odds loses small often and wins large now and then, so it needs that payoff. If the stacks will never go in, those implied odds are imaginary.',
         optionNotes: [
-          'Top pair with a weak kicker gets worse as depth rises, since it must survive more streets against a range that includes better versions of itself.',
-          'Being best on the flop is worth most when the hand is nearly over, which is a low ratio, not a high one.',
-          'High cards without connectivity often make second-best hands, which is what deep stacks punish.',
+          'It gets worse as depth rises: it must survive more streets against better versions of itself.',
+          'Being best on the flop is worth most when the hand is nearly over, which is a low ratio.',
+          'High cards that do not connect often make second-best hands, which deep stacks punish.',
           'Correct: a big payoff needs chips behind to be paid from.',
         ],
       },
@@ -684,17 +684,17 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 0,
         explanation:
-          'The ratio is arithmetic on the preflop pot and the remaining stacks, so it is decided by preflop raise sizing and by how many players came along. That makes it a choice rather than an accident: raise more and you are choosing a simpler, more committed postflop game, and keep the pot small and you are choosing one with more decisions left in it.',
+          'The ratio is arithmetic on the preflop pot and the stacks left, so preflop raise sizes and the number of callers decide it. Raise more and you choose a simpler, more committed game after the flop. Keep the pot small and you keep more decisions for later.',
         optionNotes: [
-          'Correct: preflop pot size against stack size, which you influence directly.',
-          'Texture changes how much your hand is worth on the flop, not how much money is behind.',
-          'Position changes how you use the ratio, not what the ratio is.',
-          'Made hands are unrelated to the arithmetic of chips behind versus chips in the middle.',
+          'Correct: the preflop pot against the stacks, which you influence directly.',
+          'Texture changes what your hand is worth on the flop, not how many chips are behind.',
+          'Position changes how you use the ratio, not what it is.',
+          'Made hands have nothing to do with chips behind versus chips in the pot.',
         ],
       },
     ],
     reviewAdvice:
-      'The habit worth building is translating the ratio into bets: about one pot-sized bet left, or about four, or about twelve. That translation tells you what the hand is going to feel like before it happens. If the fourth question required a guess, revisit the deep-stack section of the lesson and pay attention to how the stated assumption - that the money can actually go in - carries the whole argument.',
+      'Turn the ratio into pot-sized bets: a ratio of 1 is one bet, 4 is two, and 13 is three, one per street. That tells you how the hand will feel before it happens.',
   },
   {
     id: 'quiz-sample-size-and-risk-of-ruin',

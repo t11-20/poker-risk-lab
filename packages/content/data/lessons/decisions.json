@@ -460,7 +460,7 @@
   {
     "id": "stack-to-pot-ratio",
     "title": "Stack-to-pot ratio: why depth changes the hand",
-    "summary": "The same cards on the same board play completely differently depending on how much is behind relative to the pot, and preflop sizing is what chooses that ratio.",
+    "summary": "The same cards play differently depending on how much is behind compared with the pot. Your bets before the flop choose that.",
     "topic": "bet-sizing-and-spr",
     "difficulty": "core",
     "readingOrder": 13,
@@ -469,21 +469,17 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "Two players, the same two cards, the same flop, and the hand plays out in two entirely different ways. Most of the time the reason is not psychological. It is the ratio between the units left behind and the units already in the middle, because that ratio decides how many decisions are still to come and how large they can be."
+        "text": "Two players, the same cards and the same flop, and the hand can still play out two ways. The reason is usually the stack-to-pot ratio, or SPR: the smaller stack divided by the pot. It decides how many decisions are left, and how big they can be."
       },
       {
         "kind": "formula",
         "expression": "SPR = effective stack / pot",
-        "explanation": "Measured at the start of a street, usually the flop. The effective stack is the smaller of the two stacks in play, because neither player can win or lose more than the shorter one holds. In a multiway pot there is one SPR per opponent, and the shortest of them usually drives what happens."
+        "explanation": "Measure it at the start of a street, usually the flop. The effective stack is the smaller of the two stacks: the most that can change hands. With several opponents there is one ratio for each, and the shortest stack usually drives what happens."
       },
       {
         "kind": "liveCalculation",
-        "calculation": {
-          "kind": "spr",
-          "effectiveStack": 20,
-          "pot": 20
-        },
-        "caption": "A raised and re-raised pot left 20 in the middle with only 20 behind. Count how many bets fit in what remains."
+        "calculation": { "kind": "spr", "effectiveStack": 20, "pot": 20 },
+        "caption": "A raised and re-raised pot left 20 in the middle and only 20 behind. Count how many bets fit in what is left."
       },
       {
         "kind": "liveCalculation",
@@ -494,17 +490,18 @@
         },
         "caption": "A quietly played pot: the same 20 in the middle, but the shorter stack still has 260 behind."
       },
+      { "kind": "heading", "text": "Low ratio: one decision left" },
       {
-        "kind": "heading",
-        "text": "Low ratio: commitment is nearly decided already"
+        "kind": "prose",
+        "text": "When only about one pot-sized bet is left, the hand comes down to one question: do you continue or not? Your opponent has no room to keep betting over three streets. A draw has no room to get paid when it hits."
       },
       {
         "kind": "prose",
-        "text": "When only about a pot-sized bet remains, the hand has collapsed into a single question: are you continuing or not? There is no room for your opponent to apply pressure over three streets, no room for them to represent much, and no room for a draw to be paid off if it arrives. Top pair is enough hand for that single decision far more often than it would be with deep stacks, not because it beats more hands than usual, but because there is not enough left behind for it to matter that it beats fewer."
+        "text": "So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. It beats no more hands than usual. There is just too little left behind for that to matter."
       },
       {
         "kind": "prose",
-        "text": "Draws suffer at a low ratio for the mirror-image reason. A draw pays a price now for a payoff later, and the payoff is capped by what is behind. When almost nothing is behind, the implied odds that justify chasing have nowhere to come from, and the draw is left relying on the immediate price alone."
+        "text": "Draws suffer at a low ratio for the mirror reason. A draw pays now for a payoff later, and the payoff is capped by what is behind. With almost nothing behind, implied odds have nowhere to come from, so the draw has only its pot odds now."
       },
       {
         "kind": "heading",
@@ -512,49 +509,44 @@
       },
       {
         "kind": "prose",
-        "text": "When many pot-sized bets remain, that same top pair has to survive three streets of betting from a range that includes plenty of hands beating it, and the units behind are exactly what makes that expensive. The chips behind are simultaneously the payoff a draw is chasing and the pressure a made hand must withstand. Hands whose value comes from occasionally making something enormous gain as the ratio rises. So does position, because more streets means more decisions made with information."
+        "text": "At a ratio of 13, three pot-sized bets still fit, one for each street, and top pair must survive them all. Hands that sometimes make something huge gain as the ratio rises. So does position, which raises your equity realisation: how much of your winning chance you actually collect."
       },
       {
         "kind": "callout",
         "tone": "insight",
         "title": "The same hand, two different jobs",
-        "text": "At a low ratio, top pair is a hand you are happy to commit with. At a high ratio, it is a hand you would like to win a medium pot with and avoid a huge one. Neither statement is about the cards. Both are about how much is behind, which is why naming a hand's strength without naming the stack depth is answering half the question."
+        "text": "At a low ratio, top pair is a hand you are happy to put all your chips in with. At a high ratio, you would like to win a medium pot with it and avoid a huge one. Both statements are about how much is behind, not about the cards."
       },
+      { "kind": "heading", "text": "You choose the ratio preflop" },
       {
-        "kind": "heading",
-        "text": "You choose the ratio before the flop"
+        "kind": "prose",
+        "text": "The ratio comes from how big the pot got preflop, compared with the stacks. Bigger raises and more callers make the pot bigger and the ratio lower, which keeps later decisions simple. A small pot keeps the ratio high and leaves more decisions to make."
       },
       {
         "kind": "prose",
-        "text": "SPR is not handed to you. It is the result of how large the preflop pot became relative to the stacks, and that is decided by raise sizes and by how many players came along. Raising more before the flop lowers the ratio and makes postflop decisions simpler and more mechanical. Keeping the pot small raises the ratio and leaves more decisions to be made, which is an advantage if you would rather be the one making them."
-      },
-      {
-        "kind": "prose",
-        "text": "Neither choice is universally better, and anyone who tells you otherwise has skipped over the assumptions. Under the assumption that you would rather commit with a strong pair than navigate three streets, a lower ratio serves you. Under the assumption that you can out-decide your opponent on later streets, a higher one does. The point is that you get to pick which game you play, and you pick it before the flop."
+        "text": "Neither is always better. If you would rather put your chips in with a strong pair than play three streets, a low ratio suits you. If you expect to out-play your opponent later in the hand, a high one does."
       },
       {
         "kind": "list",
         "items": [
-          "The effective stack is the smaller stack, so against a short stack you are in a low-ratio pot no matter how deep you are.",
+          "The effective stack is the smaller stack, so against a short stack the ratio is low however deep you are.",
           "A low ratio rewards hands that make a strong pair and punishes hands that need a lot behind to get paid.",
-          "A high ratio rewards implied odds, position, and the willingness to fold a made hand when the story stops making sense.",
-          "Every extra preflop caller shrinks the ratio, because the pot grows while the stacks do not.",
-          "Antes and forced bets do the same thing more slowly, which is why the same chip count is deep in one blind level and short in another."
+          "A high ratio rewards implied odds, position, and being willing to fold a strong-looking hand when the story stops making sense.",
+          "Every extra caller before the flop lowers the ratio, because the pot grows while the stacks do not.",
+          "Antes and bigger blinds grow the pot before the flop too, so the same chip count gives a lower ratio when the blinds are higher."
         ]
       },
       {
         "kind": "callout",
         "tone": "misconception",
         "title": "'Top pair is a strong hand'",
-        "text": "It is a strong hand at some depths and a marginal one at others, and it is the same two cards in both cases. If you catch yourself ranking hands without reference to what is behind, you are ranking them for a game that does not exist."
+        "text": "It is strong at some depths and only fair at others, with the same two cards. Ranking hands without asking what is behind ranks them for a game that does not exist."
       }
     ],
     "keyTakeaways": [
-      "SPR is the effective stack divided by the pot, and the effective stack is always the smaller of the two.",
-      "At a low ratio the hand becomes one commitment decision, which makes strong pairs comfortable and draws poorly paid.",
-      "At a high ratio one pair must survive several streets of pressure, which favours implied odds, position and the ability to fold.",
-      "Preflop raise sizing and the number of callers choose the ratio, so you are selecting which postflop game to play before you see the flop.",
-      "A hand's strength cannot be stated without stating the stack depth it is being judged at."
+      "SPR is the effective stack divided by the pot, and the effective stack is the smaller one.",
+      "At a low ratio strong pairs are comfortable and draws are poorly paid. At a high ratio one pair is fragile.",
+      "Preflop raise sizes and the number of callers choose the ratio before you see the flop."
     ],
     "quizId": "quiz-stack-to-pot-ratio",
     "glossaryTerms": [

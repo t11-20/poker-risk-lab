@@ -60,7 +60,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'stack-to-pot-ratio',
     title: 'Stack-to-pot ratio: why depth changes the hand',
     summary:
-      'The same cards on the same board play completely differently depending on how much is behind relative to the pot, and preflop sizing is what chooses that ratio.',
+      'The same cards play differently depending on how much is behind compared with the pot. Your bets before the flop choose that.',
     topic: 'bet-sizing-and-spr',
     difficulty: 'core',
     readingOrder: 13,
