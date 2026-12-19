@@ -689,7 +689,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
           'Correct: the preflop pot against the stacks, which you influence directly.',
           'Texture changes what your hand is worth on the flop, not how many chips are behind.',
           'Position changes how you use the ratio, not what it is.',
-          'Made hands have nothing to do with chips behind versus chips in the pot.',
+          'Whether anyone has a pair or better has nothing to do with chips behind versus chips in the pot.',
         ],
       },
     ],

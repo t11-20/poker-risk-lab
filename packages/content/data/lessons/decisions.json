@@ -719,11 +719,11 @@
           "standardDeviationBbPer100": 100,
           "hands": 10000
         },
-        "caption": "Assume an edge of 5 big blinds per 100 hands and a standard deviation of 100 big blinds per 100 hands. Both are assumptions, not measurements. Over 10,000 hands, this is how wide ordinary results run."
+        "caption": "Assume a win rate, your average result, of 5 big blinds per 100 hands, and a standard deviation of 100 big blinds per 100 hands. Both are assumptions, not measurements. Over 10,000 hands, this is how wide ordinary results run."
       },
       {
         "kind": "prose",
-        "text": "The standard deviation, a measure of how far results swing from average, makes that range wide. At a sample size of 10,000 hands, a real edge can show a loss, and no edge can show a big win. Neither result proves much, which is the trouble with learning from results."
+        "text": "The standard deviation, a measure of how far results swing from average, makes that range wide. At a sample size of 10,000 hands, a real edge can still show a loss, and no edge can show a big win. Neither result proves much, which is the trouble with learning from results."
       },
       {
         "kind": "liveCalculation",
@@ -972,7 +972,7 @@
         "kind": "callout",
         "tone": "misconception",
         "title": "'ICM says fold'",
-        "text": "ICM is a model, not an oracle: it ignores position, blind levels, skill and how the next hands are played. Trust the shape of its answer, that risking elimination costs more than the chips suggest, more than its exact size."
+        "text": "ICM is a model, not an oracle: it ignores position, the size of the blinds, skill and how the next hands are played. Trust the shape of its answer, that risking elimination costs more than the chips suggest, more than its exact size."
       },
       {
         "kind": "liveCalculation",

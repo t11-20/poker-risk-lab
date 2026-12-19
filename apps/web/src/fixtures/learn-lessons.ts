@@ -1114,7 +1114,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'misconception',
         title: "'ICM says fold'",
-        text: 'ICM is a model, not an oracle: it ignores position, blind levels, skill and how the next hands are played. Trust the shape of its answer, that risking elimination costs more than the chips suggest, more than its exact size.',
+        text: 'ICM is a model, not an oracle: it ignores position, the size of the blinds, skill and how the next hands are played. Trust the shape of its answer, that risking elimination costs more than the chips suggest, more than its exact size.',
       },
       {
         kind: 'liveCalculation',
