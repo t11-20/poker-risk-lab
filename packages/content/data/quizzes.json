@@ -1084,12 +1084,12 @@
         "prompt": "How many two-card combinations of ace-king exist in a full deck, counting both suited and offsuit?",
         "options": ["Sixteen", "Twelve", "Eight", "Four"],
         "correctIndex": 0,
-        "explanation": "There are four ways to hold it suited, one for each suit. Offsuit, there are four suits for the ace and three remaining suits for the king. Add those together for the total. The same method gives six for any specific pair and twelve for any specific offsuit class.",
+        "explanation": "Suited, there are four ways, one for each suit. Offsuit, there are four suits for the ace and three for the king, so twelve. The same method gives six for a pair.",
         "optionNotes": [
           "Correct: four suited plus twelve offsuit.",
-          "Twelve is the offsuit count on its own, which forgets the suited combinations.",
-          "Eight has no natural derivation here; it is the sort of number that appears when the suits are counted once instead of in pairs.",
-          "Four is the suited count on its own."
+          "Twelve is the offsuit count alone; it forgets the suited ones.",
+          "Eight does not come from any correct count.",
+          "Four is the suited count alone."
         ]
       },
       {
@@ -1098,12 +1098,12 @@
         "prompt": "You hold the ace of clubs. Your opponent's range includes ace-king. How many combinations of ace-king can they now have?",
         "options": ["Sixteen", "Fifteen", "Twelve", "Four"],
         "correctIndex": 2,
-        "explanation": "They cannot hold a card you are holding. Removing the four combinations that used the ace of clubs - one with each king - leaves the rest. This is what a blocker does: it removes combinations from their range without changing anything about how they play.",
+        "explanation": "They cannot hold a card you are holding. Remove the four combinations that used the ace of clubs, one with each king, and twelve are left. That is a blocker at work.",
         "optionNotes": [
           "Sixteen is the count before your own cards are taken into account.",
-          "Fifteen removes only one combination, which is the natural slip: your single ace blocks four holdings, not one.",
+          "Fifteen removes only one combination. Your one ace blocks four, one with each king.",
           "Correct: four of the sixteen used your exact card.",
-          "Four is what would remain if you somehow blocked three-quarters of them, which one card cannot do."
+          "Four would mean you blocked three quarters of them, which one card cannot do."
         ]
       },
       {
@@ -1112,12 +1112,12 @@
         "prompt": "The board is Qh 7h 2c and you hold Qs. If your opponent's range includes a pair of queens, how many combinations of it are left?",
         "options": ["Six", "Three", "One", "Zero"],
         "correctIndex": 2,
-        "explanation": "Six combinations exist in the abstract. The queen on the board removes every combination containing it, leaving three. Your own queen removes the combinations containing that one too, and only a single pairing of the two unseen queens survives. The hand you were most worried about has become close to impossible, and only counting could tell you so.",
+        "explanation": "Six combinations exist in the abstract. The queen on the board removes every combination containing it, leaving three. Your own queen removes the ones with that card too, leaving one.",
         "optionNotes": [
-          "Six is the count before removing any visible cards, and two queens are visible here.",
-          "Three is the count after removing the board queen but before removing your own - a very common place to stop.",
-          "Correct: two queens are visible, so one combination of the remaining two is left.",
-          "Zero would require three queens to be accounted for; only two are."
+          "Six is the count before removing visible cards, and two queens are visible here.",
+          "Three is the count after the board queen but before your own, a common place to stop.",
+          "Correct: two queens are visible, so one pairing of the other two is left.",
+          "Zero would need three queens accounted for; only two are."
         ]
       },
       {
@@ -1131,18 +1131,18 @@
           "Because it removes the need to estimate anything"
         ],
         "correctIndex": 1,
-        "explanation": "You only get one decision, and it has to face their whole range. Planning against a single holding makes you occasionally right and confidently wrong the rest of the time, whereas a decision made against the set is approximately right against all of it. Range thinking does not remove uncertainty; it puts the uncertainty in the right place, where you can reason about it.",
+        "explanation": "You get one decision, and it has to face their whole range. Planning against one hand makes you sometimes right and often confidently wrong. Range thinking keeps the uncertainty, but puts it where you can reason about it.",
         "optionNotes": [
-          "Certainty is not available and range thinking does not claim to provide it.",
-          "Correct: one decision, made against the whole set of holdings their action is consistent with.",
-          "Ranges are often wide, and pretending otherwise is the error the technique is designed to prevent.",
-          "Estimation is still required: which holdings belong in the set, and how often each is played."
+          "Certainty is not available, and range thinking does not claim it.",
+          "Correct: one decision, made against every hand their action fits.",
+          "Ranges are often wide; pretending otherwise is the error this method prevents.",
+          "You still estimate: which hands belong, and how often each is played."
         ]
       },
       {
         "kind": "numeric",
         "id": "ranges-q5",
-        "prompt": "You hold 8h 8d, the flop is Kc 7h 2s, and your opponent turns over As Qd. With two cards to come, what share of the pot is your hand worth against that exact holding?",
+        "prompt": "You hold 8h 8d, the flop is Kc 7h 2s, and your opponent shows As Qd. With two cards to come, what share of the pot is your hand worth against that exact hand?",
         "calculation": {
           "kind": "equity",
           "heroCards": "8h8d",
@@ -1152,10 +1152,10 @@
         "field": "heroEquity",
         "unit": "percent",
         "tolerance": 5,
-        "explanation": "Count what could beat you and how many cards deliver it, remembering that two cards are still coming and that some runouts help them in ways a quick count misses. Then note what this question quietly assumes: one exact holding. Against a range containing that hand alongside stronger and weaker ones, the answer would be different, and in a real hand you would be estimating rather than computing. Treat a single-hand equity as a reference point, not as the answer to the decision."
+        "explanation": "Count what could beat you and how many cards give it to them, with two cards still to come. This assumes one exact hand; against a range the answer would differ. Treat a one-hand equity as a reference point, not the answer to the decision."
       }
     ],
-    "reviewAdvice": "The counting questions are the ones to redo until they are automatic, because the arithmetic is small and the intuition is unreliable - six, four, twelve and sixteen do most of the work. The last question is a reminder of the limitation: everything here is exact against one holding and only an estimate against a range, which is the honest state of the art rather than a shortcoming of this app."
+    "reviewAdvice": "Redo the counting questions until six, four, twelve and sixteen are automatic. Every answer here is exact against one hand and only an estimate against a range."
   },
   {
     "id": "quiz-variance",

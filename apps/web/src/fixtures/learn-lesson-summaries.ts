@@ -73,7 +73,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'ranges-and-combos',
     title: 'Ranges: what they can have, not what they have',
     summary:
-      'Replace guessing at one holding with counting all the holdings consistent with the action, and see how your own cards change those counts.',
+      'Stop guessing one hand. Count all the hands that fit the action, and see how your own cards change the count.',
     topic: 'ranges',
     difficulty: 'advanced',
     readingOrder: 15,

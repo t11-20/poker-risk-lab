@@ -563,7 +563,7 @@
   {
     "id": "ranges-and-combos",
     "title": "Ranges: what they can have, not what they have",
-    "summary": "Replace guessing at one holding with counting all the holdings consistent with the action, and see how your own cards change those counts.",
+    "summary": "Stop guessing one hand. Count all the hands that fit the action, and see how your own cards change the count.",
     "topic": "ranges",
     "difficulty": "advanced",
     "readingOrder": 15,
@@ -572,7 +572,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "You will never know what your opponent has. You can know what they can have, and roughly how often each of those holdings turns up. That set of holdings, with its frequencies, is a range. Making decisions against a range instead of against a guess is the largest single change in how a poker hand feels, and it is mostly arithmetic rather than intuition."
+        "text": "You will never know your opponent's exact hand. You can know what they could have, and roughly how often each hand turns up. That set is their range: all the hands a player could hold here."
       },
       {
         "kind": "heading",
@@ -580,7 +580,7 @@
       },
       {
         "kind": "prose",
-        "text": "'He has ace-king' is a satisfying thought and an unreliable one. Even when it is the most likely single holding they could have, it is rarely more than a small share of everything consistent with the action so far. Plan against it and you will be right occasionally and confidently wrong the rest of the time. A decision made against a range is made once, and it is approximately right against everything in the set - which is what you need, because you only get to make one decision."
+        "text": "'He has ace-king' is a satisfying thought and an unreliable one. Even the most likely single hand is usually a small share of the range. One decision made against the whole range is roughly right against all of it, and you only get one decision."
       },
       {
         "kind": "heading",
@@ -588,51 +588,51 @@
       },
       {
         "kind": "prose",
-        "text": "Ranges are built out of concrete two-card holdings, and the counting is worth doing by hand once so that you trust it afterwards. A specific pair can be assembled from any two of the four suits, and there are six ways to choose two things from four. A specific suited class has one holding per suit, so four. A specific offsuit class has four suits for the higher card and three remaining suits for the lower, so twelve."
+        "text": "A range is built from exact two-card holdings, called combinations or combos. A type of hand, such as ace-king suited, is called a class. A pair can use any two of the four suits, which gives six combinations."
       },
       {
         "kind": "list",
         "items": [
           "Any one pair, such as queens: 6 combinations.",
-          "Any one suited class, such as ace-king suited: 4 combinations.",
-          "Any one offsuit class, such as ace-king offsuit: 12 combinations.",
+          "Any one suited class, such as ace-king suited: 4 combinations, one for each suit.",
+          "Any one offsuit class, such as ace-king offsuit: 12 combinations, four suits for the ace times three for the king.",
           "A pair of ranks with no suit specified, such as ace-king in general: 4 suited plus 12 offsuit, so 16 combinations."
         ]
       },
       {
         "kind": "prose",
-        "text": "The whole deck follows from those three numbers. There are 13 pairs at six each, which is 78; there are 78 suited classes at four each, which is 312; and 78 offsuit classes at twelve each, which is 936. Add them and you get 1326, which is exactly 52 times 51 divided by 2 - every way of choosing two cards from the deck. The 169 classes are just those 1326 holdings grouped by which ones behave alike before a board exists."
+        "text": "The whole deck follows from those three numbers. There are 13 pairs at six each, which is 78; there are 78 suited classes at four each, which is 312; and 78 offsuit classes at twelve each, which is 936. Add them and you get 1326, which is exactly 52 times 51 divided by 2: every way of choosing two cards from the deck."
       },
       {
         "kind": "callout",
         "tone": "insight",
-        "title": "Frequencies come from counting, not from feeling",
-        "text": "When someone says a player is 'more likely to have a flush than a set here', that is a claim you can settle. Count the combinations of each that survive once your cards and the board are removed. Two hand types that feel about equally likely often differ by a factor of two or three once counted, and the direction of the difference is frequently the opposite of the intuition."
+        "title": "Count, do not guess",
+        "text": "Whether they are more likely to hold a flush or a set (three of a kind with a pocket pair) is a claim you can settle. Count the combinations of each that survive once your cards and the board are removed. Hands that feel equally likely often differ by a factor of two or three, and the bigger count is often the one that felt rarer."
       },
       {
         "kind": "heading",
-        "text": "Blockers: your own cards change the count"
+        "text": "Blockers change the count"
       },
       {
         "kind": "prose",
-        "text": "Your opponent cannot hold a card you can see. Every card in your hand and every card on the board removes combinations from their range, and it removes them unevenly - which is the interesting part. Suppose their range contains ace-king, all sixteen combinations of it. If you hold the ace of clubs, the four holdings that used that exact card are gone and twelve remain. If a king is already on the board, the count falls further. Nothing about your opponent changed. Your information did."
+        "text": "Your opponent cannot hold a card you can see; a card of yours that they therefore cannot hold is a blocker. Suppose their range contains ace-king, all sixteen combinations of it. If you hold the ace of clubs, the four holdings that used that exact card are gone and twelve remain."
       },
       {
         "kind": "prose",
-        "text": "Blockers matter most where the count was small to begin with. Take a board with one queen showing, and an opponent whose range includes a pair of queens. Six combinations exist in the abstract, but the board queen removes three of them, leaving three. If you also hold a queen yourself, only one combination survives. The hand you were most afraid of has become close to impossible, and nothing but counting could have told you that."
+        "text": "Blockers matter most where the count was small, such as a pair of queens on a board with one queen. Six combinations exist in the abstract, but the board queen removes three of them, leaving three. If you also hold a queen yourself, only one combination survives."
       },
       {
         "kind": "heading",
-        "text": "Narrowing a range with the action"
+        "text": "Narrow the range"
       },
       {
         "kind": "list",
         "ordered": true,
         "items": [
-          "Start from what their position and their first action suggest they entered with, and be generous. Ranges that are too narrow are by far the more common error, because narrow ranges are easier to imagine.",
-          "Remove holdings that would have played differently. A hand that would have raised earlier does not belong in a calling range now, and saying which hands those are forces you to be specific about your read.",
-          "Keep the holdings that do not fit your story, marked as uncertain, instead of deleting them because they are inconvenient. This is the discipline that stops range reasoning becoming a way to justify what you already wanted to do.",
-          "Remove the combinations blocked by your cards and by the board, last, once the set is otherwise settled."
+          "Start from what their seat and first action suggest, and be generous. Ranges that are too narrow are the more common error.",
+          "Remove hands that would have played differently. A hand that would have raised earlier does not belong among the hands they call with now.",
+          "Keep the hands that do not fit your story, marked as unsure, rather than deleting them. This stops range reasoning from justifying what you already wanted to do.",
+          "Last, remove the combinations your cards and the board block."
         ]
       },
       {
@@ -643,34 +643,33 @@
           "board": "Kc7h2s",
           "opponents": ["AsQd"]
         },
-        "caption": "Equity against one exact holding with two cards to come. A single hand is the easiest thing to compute and the least like the real problem - treat it as a reference point rather than an answer."
+        "caption": "Equity against one exact hand, with two cards to come. One hand is easy to compute and unlike the real problem, so treat it as a reference point."
       },
       {
         "kind": "callout",
         "tone": "warning",
-        "title": "Every equity number in this app carries its range with it",
-        "text": "Change the assumed range and the equity changes, sometimes dramatically. That is not a flaw in the maths; it is the honest content of the answer. It is also why the assumption is shown next to the result here rather than tucked away behind it. A number without its assumptions is a guess wearing a suit."
+        "title": "Equity carries its range",
+        "text": "Change the assumed range and the equity changes, sometimes a lot. That is not a flaw in the maths; it is the honest content of the answer. A number without its assumptions is a guess in disguise."
       },
       {
         "kind": "heading",
-        "text": "Where combinatorics stops helping"
+        "text": "Where counting stops helping"
       },
       {
         "kind": "list",
         "items": [
-          "Real ranges are not uniform. Counting treats every combination in the set as equally likely, and actual opponents play some holdings far more often than others.",
-          "The count answers 'how many ways', not 'how likely'. A player who never enters a pot with suited connectors has none of them, however many combinations the deck allows.",
-          "Your own range matters too. What you can hold determines what they should do, which is where the subject starts folding back on itself and where honest analysis gets genuinely hard.",
-          "Nobody does this precisely in real time. The point of doing it slowly away from the table is that the rough version you can do in the moment becomes much less wrong."
+          "Real ranges are not even. Counting treats every combination as equally likely, and real opponents play some hands far more often.",
+          "The count says how many ways, not how likely. A player who never plays suited connectors, two cards of one suit next in rank, has none of them.",
+          "Your own range matters too. What you could hold shapes what they should do, and that is where the subject gets hard.",
+          "Nobody does this exactly in real time. Practising it slowly makes your quick estimate at the table less wrong."
         ]
       }
     ],
     "keyTakeaways": [
-      "A range is the set of holdings consistent with the action, and one decision made against the whole set beats a plan aimed at a single guessed hand.",
-      "Combinations are countable: six for a pair, four for a suited class, twelve for an offsuit class, sixteen for a rank pair with no suit specified.",
-      "Cards you can see remove combinations from their range unevenly, and the effect is largest on hand types that were rare to begin with.",
-      "Narrow a range by asking which holdings would have played differently, and keep the inconvenient ones instead of deleting them.",
-      "Counting gives you how many ways, not how likely, so a counted range is still an assumption and should be stated as one."
+      "A range is every hand that fits the action, so decide against the whole set.",
+      "Count combinations: six for a pair, four suited, twelve offsuit, sixteen with no suit given.",
+      "Cards you can see remove combinations unevenly, most of all from hands that were rare.",
+      "A counted range is still an assumption: it says how many ways, not how likely."
     ],
     "quizId": "quiz-ranges-and-combos",
     "glossaryTerms": [
