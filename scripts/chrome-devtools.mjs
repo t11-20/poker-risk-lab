@@ -68,19 +68,21 @@ export async function waitForEntryNotice(page) {
 }
 
 /**
- * Seeds the wrong key on a fresh tab and returns the error the absence check raised. Run before the
- * real seed, because a stored right key would keep the notice closed whatever is seeded after it.
+ * Seeds the wrong key and returns the absence error only when the notice is open. A missing marker
+ * is true of a page that never rendered one, and a stored right key would keep it closed afterwards.
  */
 export async function wrongSeedControl(page, url) {
   const identifier = await seedEntryNotice(page, WRONG_NOTICE_KEY);
   try {
     await page.goto(url);
-    await assertEntryNoticeAbsent(page, url);
-    return null;
-  } catch (error) {
-    // Any other failure, a refused navigation say, proves nothing about the seed.
-    if (error instanceof Error && error.message.includes(ABSENCE_REFUSED)) return error.message;
-    throw error;
+    const state = await readEntryNotice(page);
+    // `closed !== '1'` is true for any wrong key. Only `open`, the ENTRY_NOTICE_SELECTOR query,
+    // shows this gate can see a notice.
+    if (!state.hydrated || !state.open) return null;
+    return (
+      `${url}: ${ABSENCE_REFUSED} on every audited page ` +
+      `(hydrated ${state.hydrated}, open ${state.open}, ${NOTICE_CLOSED_KEY}=${state.closed})`
+    );
   } finally {
     await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   }

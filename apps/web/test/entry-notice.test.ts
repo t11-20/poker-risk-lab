@@ -8,8 +8,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import type { ReactElement } from 'react';
+import { markupTree } from '../../../packages/ui/test/support/markup-tree.ts';
 import { NOTICE_CLOSED_KEY } from '../src/lib/entry-notice.ts';
 import { ADULT_NOTICE } from '../src/lib/legal-config.ts';
+import { namedAges, visibleDisclosure, visibleProse } from './legal-disclosure.ts';
+import { importPage, markup } from './page-render.ts';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...parts: readonly string[]): string => readFileSync(join(SRC, ...parts), 'utf8');
@@ -18,15 +22,6 @@ const withoutComments = (source: string): string =>
 
 const COMPONENT = withoutComments(read('components', 'EntryNotice.tsx'));
 
-/** What a reader can be shown: JSX text, string literals and the constant the notice renders. */
-function readerText(source: string): readonly string[] {
-  const jsx = [...source.matchAll(/>([^<>{}]+)</gu)].map((match) => match[1] ?? '');
-  const literals = [...source.matchAll(/'([^'\n]*)'|"([^"\n]*)"/gu)].map(
-    (match) => match[1] ?? match[2] ?? '',
-  );
-  return [...jsx, ...literals].map((text) => text.replace(/\s+/gu, ' ').trim()).filter((text) => text !== '');
-}
-
 function askingWords(source: string): readonly string[] {
   return [...source.matchAll(/\bconfirm\w*|\bdeclar\w*|\bI am\b|\bI'm\b|<form\b|<input\b|<select\b/giu)].map(
     (match) => match[0],
@@ -34,33 +29,46 @@ function askingWords(source: string): readonly string[] {
 }
 
 describe('the entry notice asks nothing', () => {
-  const text = [...readerText(COMPONENT), ADULT_NOTICE];
-
-  it('renders the decided copy and the shared adult sentence', () => {
-    const shown = text.join(' ');
-    assert.ok(shown.includes('Read this first'), 'a sweep of nothing is not a pass');
-    assert.match(COMPONENT, /<p>\{ADULT_NOTICE\}<\/p>/u);
-    assert.ok(shown.includes('Carry on closes this notice and says nothing about you.'));
-    assert.match(COMPONENT, /<a className="prl-entry-notice__action" href="about:blank" rel="noreferrer">/u);
-  });
-
-  it('has no question mark in anything a reader can see', () => {
-    assert.deepEqual(
-      text.filter((piece) => piece.includes('?')),
-      [],
+  it('renders the decided copy and the shared adult sentence', async () => {
+    const { EntryNoticeDialog } = await importPage<{
+      EntryNoticeDialog: (props: { titleId: string; bodyId: string; onClose: () => void }) => ReactElement;
+    }>('../src/components/EntryNotice.tsx');
+    const html = markup(
+      EntryNoticeDialog({
+        titleId: 'notice-title',
+        bodyId: 'notice-body',
+        // The sweep reads the markup. Nothing in it is clicked.
+        onClose: () => undefined,
+      }),
     );
+    const root = markupTree(html);
+    const prose = visibleProse(root);
+    assert.ok(prose.includes('Read this first'), 'a sweep of nothing is not a pass');
+    visibleDisclosure(root, ADULT_NOTICE, 'the entry notice');
+    assert.ok(prose.includes('Carry on closes this notice and says nothing about you.'));
+    assert.ok(html.includes('href="about:blank"'));
+    assert.equal(prose.includes('?'), false);
+    assert.deepEqual(namedAges(prose), []);
+    assert.deepEqual(askingWords(prose), []);
+    assert.deepEqual(askingWords(html), []);
   });
 
-  it('has no confirmation, declaration, form or input', () => {
-    assert.deepEqual(askingWords(COMPONENT), []);
-    assert.deepEqual(askingWords(ADULT_NOTICE), []);
+  it('an age a reader cannot see is not a naming, and one they can see is', () => {
+    const hidden = markupTree(
+      `<div><p class="prl-visually-hidden">you must be 18</p><p>Play money.</p></div>`,
+    );
+    assert.ok(namedAges(hidden.inner).length > 0, 'the hidden age is in the markup, or this proves nothing');
+    assert.deepEqual(namedAges(visibleProse(hidden)), []);
+    const closed = markupTree('<details><summary>More</summary><p>you must be 18</p></details>');
+    assert.ok(visibleProse(closed).includes('More'), 'the summary of a closed details is still on the page');
+    assert.deepEqual(namedAges(visibleProse(closed)), []);
+    const summary = markupTree('<details><summary>you must be 18</summary><p>More</p></details>');
+    assert.deepEqual(namedAges(visibleProse(summary)), ['must be 18']);
+    assert.deepEqual(namedAges(visibleProse(markupTree('<p>you must be 18</p>'))), ['must be 18']);
   });
 
   it('catches a question, a declaration and a form', () => {
-    assert.deepEqual(
-      readerText('<p>Are you an adult?</p>').filter((piece) => piece.includes('?')),
-      ['Are you an adult?'],
-    );
+    assert.ok(visibleProse(markupTree('<p>Are you an adult?</p>')).includes('?'));
     assert.deepEqual(askingWords("<button>I am 18</button><form><input type='checkbox' />"), [
       'I am',
       '<form',

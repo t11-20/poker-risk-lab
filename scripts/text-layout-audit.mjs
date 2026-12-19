@@ -2380,11 +2380,10 @@ const NOTICE_CELLS = [
   ...[320, 360, 390].map((width) => ({ theme: 'light', width, scale: 3 })),
 ];
 
-/** A control a reader cannot see at scroll 0 must be one the notice lets them scroll to. */
+/** Where the notice opened. Resetting the scroll would hide a title the reader cannot see. */
 const NOTICE_GEOMETRY = `(() => {
   const notice = document.querySelector(${JSON.stringify(ENTRY_NOTICE_SELECTOR)});
   if (notice === null) return null;
-  notice.scrollTop = 0;
   const root = document.documentElement;
   const style = getComputedStyle(notice);
   const scrolls = ['auto', 'scroll'].includes(style.overflowY) && notice.scrollHeight > notice.clientHeight;
@@ -2394,10 +2393,14 @@ const NOTICE_GEOMETRY = `(() => {
     const across = r.left >= -0.5 && r.right <= innerWidth + 0.5;
     return { name: control.textContent.trim(), reachable: seen || (scrolls && across), w: r.width, h: r.height };
   });
+  const title = notice.querySelector('.prl-entry-notice__title');
+  const box = title === null ? null : title.getBoundingClientRect();
   return {
     root: { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth },
     notice: { scrollWidth: notice.scrollWidth, clientWidth: notice.clientWidth },
     controls,
+    title: box === null ? null : { top: box.top, bottom: box.bottom, height: box.height },
+    viewportHeight: innerHeight,
   };
 })()`;
 
@@ -2416,6 +2419,16 @@ export function noticeGeometryProblems(geometry) {
   const [one, two] = geometry.controls;
   if (one && two && (Math.abs(one.w - two.w) > 1 || Math.abs(one.h - two.h) > 1)) {
     problems.push(`the controls differ in size (${one.w}x${one.h} and ${two.w}x${two.h})`);
+  }
+  const titleMissing = geometry.title === undefined || geometry.title === null;
+  const viewportMissing = geometry.viewportHeight === undefined || geometry.viewportHeight === null;
+  if (titleMissing || viewportMissing) problems.push('the title is missing');
+  else if (
+    geometry.title.top < -0.5 ||
+    geometry.title.bottom > geometry.viewportHeight + 0.5 ||
+    geometry.title.height < 1
+  ) {
+    problems.push('the title is out of view');
   }
   return problems;
 }
@@ -2473,8 +2486,38 @@ async function auditEntryNoticeLayout(page, options, findings, failures, control
     );
     const clipped = '.prl-entry-notice { overflow: hidden; }';
     await noticeControl(page, options.baseUrl, narrow, 'notice-clipped', clipped, failures, controlResults);
+    await openNotice(page, options.baseUrl, narrow);
+    // A notice that already fits cannot be scrolled, and the control would then pass over nothing.
+    await injectSheet(page, '.prl-entry-notice__inner { min-block-size: 200vh; }');
+    await page.evaluate(`(() => {
+      const notice = document.querySelector(${JSON.stringify(ENTRY_NOTICE_SELECTOR)});
+      if (notice !== null) notice.scrollTop = notice.scrollHeight;
+    })()`);
+    const scrolled = noticeGeometryProblems(await page.evaluate(NOTICE_GEOMETRY));
+    recordStateControl(controlResults, failures, {
+      id: 'notice-scrolled-open',
+      route: '/',
+      ...narrow,
+      caught: scrolled.includes('the title is out of view'),
+      detail: scrolled.join('; '),
+    });
   }
   return measurements;
+}
+
+/** The unnarrowed self-test run is the matrix CLAUDE.md counts. A narrower run records fewer on purpose. */
+export const FULL_RUN_NEGATIVE_CONTROLS = 34;
+
+export function fullRunControlCountFailure(options, count) {
+  const whole =
+    options.routes === null &&
+    options.widths === null &&
+    options.themes === null &&
+    options.textScaleGiven !== true &&
+    options.selfTest === true &&
+    options.controlsOnly !== true;
+  if (!whole || count === FULL_RUN_NEGATIVE_CONTROLS) return null;
+  return `${count} negative controls were recorded, and the full run is held to ${FULL_RUN_NEGATIVE_CONTROLS}`;
 }
 
 async function noticeSeedControl(page, options, failures, controlResults) {
@@ -3230,6 +3273,8 @@ async function main() {
     for (const problem of exemptionFailures(exemptions)) failures.push(problem);
   }
   for (const problem of sidewaysFailures(sideways, sidewaysTally.measurements)) failures.push(problem);
+  const countProblem = fullRunControlCountFailure(options, controlResults.length);
+  if (countProblem !== null) failures.push(countProblem);
 
   const byCheck = new Map();
   for (const finding of findings) {

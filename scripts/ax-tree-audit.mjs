@@ -808,6 +808,16 @@ const note = (label, detail) => {
 };
 const section = (title) => console.log(`\n${bold(title)}`);
 
+/** Null when this run opens the notice. The line names the flag that left it unmeasured. */
+export function entryNoticeSkipLine(options) {
+  const flags = [
+    options.journeys.length > 0 ? `--journeys ${options.journeys.join(',')}` : null,
+    options.assertions.length > 0 ? `--assertions ${options.assertions.join(',')}` : null,
+  ].filter(Boolean);
+  if (flags.length === 0) return null;
+  return `skip entry notice: ${flags.join(' and ')} does not open it`;
+}
+
 async function auditNoticeSeed(page, origin) {
   section('Entry notice  /');
   const problem = await wrongSeedControl(page, `${origin}/`);
@@ -1370,9 +1380,9 @@ async function main() {
 
     await withPage(options.headful, async (page) => {
       await auditNoticeSeed(page, options.baseUrl);
-      if (options.journeys.length === 0 && options.assertions.length === 0) {
-        await auditEntryNotice(page, options.baseUrl);
-      }
+      const noticeSkip = entryNoticeSkipLine(options);
+      if (noticeSkip === null) await auditEntryNotice(page, options.baseUrl);
+      else console.log(yellow(`  ${noticeSkip}`));
       await page.seedNotice();
       if (!options.skipJourneys) {
         for (const journey of wanted) {

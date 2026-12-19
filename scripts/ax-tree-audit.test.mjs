@@ -17,6 +17,7 @@ import {
   checkCardRowNames,
   checkHiddenCards,
   checkLiveRegions,
+  entryNoticeSkipLine,
   expectedLiveRegionsFor,
   JOURNEYS,
 } from './ax-tree-audit.mjs';
@@ -377,5 +378,27 @@ describe('the script itself', () => {
       .flatMap((name) => JSON.parse(readFileSync(join(dataDir, name), 'utf8')))
       .map((row) => row.id);
     assert.ok(ids.includes(id), `/lab/${id} is not a scenario in packages/content/data/scenarios`);
+  });
+});
+
+describe('a narrowed ax run says it did not open the notice', () => {
+  it('is quiet when neither flag names a subset', () => {
+    assert.equal(entryNoticeSkipLine({ journeys: [], assertions: [] }), null);
+    assert.equal(entryNoticeSkipLine({ journeys: [], assertions: [], skipJourneys: true }), null);
+  });
+
+  it('names --journeys, --assertions, or both', () => {
+    assert.equal(
+      entryNoticeSkipLine({ journeys: ['learn'], assertions: [] }),
+      'skip entry notice: --journeys learn does not open it',
+    );
+    assert.equal(
+      entryNoticeSkipLine({ journeys: [], assertions: ['G1', 'G2'] }),
+      'skip entry notice: --assertions G1,G2 does not open it',
+    );
+    assert.equal(
+      entryNoticeSkipLine({ journeys: ['learn'], assertions: ['G1'] }),
+      'skip entry notice: --journeys learn and --assertions G1 does not open it',
+    );
   });
 });

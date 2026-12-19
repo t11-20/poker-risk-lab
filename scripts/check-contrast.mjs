@@ -38,6 +38,12 @@ const paint = (code, s) => (NO_COLOR ? s : `\u001b[${code}m${s}\u001b[0m`);
 const red = (s) => paint('31', s);
 const green = (s) => paint('32', s);
 const yellow = (s) => paint('33', s);
+
+/** Null when this run opens the notice on `/`. Otherwise the same skip line test:layout prints. */
+export function entryNoticeSkipLine(routes) {
+  if (routes === null || routes.includes('/')) return null;
+  return 'skip entry notice: this run does not measure /';
+}
 const dim = (s) => paint('2', s);
 const bold = (s) => paint('1', s);
 
@@ -1668,11 +1674,16 @@ async function runPaintedPass(options) {
     }
 
     await withPage(options.headful, async (page) => {
-      // Before the seed, because a stored closed marker would keep the notice shut for the tab.
-      if ((await wrongSeedControl(page, `${options.baseUrl}/`)) === null) {
-        failures.push({ group: 'painted', line: 'entry notice: a wrong seed key passed the absence check' });
-      }
-      if (options.routes === null || options.routes.includes('/')) {
+      // A run that never loads `/` has no notice to observe. The fixture server is one of those.
+      const noticeSkip = entryNoticeSkipLine(options.routes);
+      if (noticeSkip === null) {
+        // Before the seed, because a stored closed marker would keep the notice shut for the tab.
+        if ((await wrongSeedControl(page, `${options.baseUrl}/`)) === null) {
+          failures.push({
+            group: 'painted',
+            line: 'entry notice: a wrong seed key passed the absence check',
+          });
+        }
         await page.send('Emulation.setEmulatedMedia', {
           features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
         });
@@ -1680,6 +1691,8 @@ async function runPaintedPass(options) {
           tally.pages += 1;
           await measureEntryNotice(page, options.baseUrl, theme, failures, tally);
         }
+      } else {
+        console.log(yellow(`  ${noticeSkip}`));
       }
       await seedEntryNotice(page);
       page.noticeSeeded = true;

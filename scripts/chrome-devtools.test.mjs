@@ -345,4 +345,13 @@ describe('the entry notice seed', () => {
     const refused = { ...fakePage(closed), goto: () => Promise.reject(new Error('invalid URL')) };
     await assert.rejects(wrongSeedControl(refused, '/'), /invalid URL/u);
   });
+
+  it('counts a wrong key only when the notice is open', async () => {
+    // A missing marker with the dialog absent used to count, so the open leg was never exercised.
+    assert.equal(await wrongSeedControl(fakePage({ hydrated: true, open: false, closed: null }), '/'), null);
+    assert.equal(await wrongSeedControl(fakePage({ hydrated: false, open: true, closed: null }), '/'), null);
+    const caught = await wrongSeedControl(fakePage({ hydrated: true, open: true, closed: null }), '/');
+    assert.match(caught, /open true/u);
+    assert.match(caught, /must be seeded closed/u);
+  });
 });

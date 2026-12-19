@@ -14,6 +14,7 @@ import {
   injectAttackMarkup,
   matchesViolation,
   parseArgs,
+  policyShape,
   WRONG_NONCE,
 } from './csp-negative-control.mjs';
 
@@ -309,4 +310,43 @@ test('parseArgs throws the REASON, not "invalid"', () => {
   assert.throws(() => parseArgs(['--ready-timeout', '0']), /positive whole number of seconds/);
   assert.throws(() => parseArgs(['--ready-timeout', 'soon']), /positive whole number of seconds/);
   assert.throws(() => parseArgs(['--with-api']), /only means anything with --start/);
+});
+
+test('policyShape blanks every nonce and nothing else', () => {
+  const policy = (nonce, rest) => `default-src 'self'; script-src 'nonce-${nonce}' ${rest}`;
+  const one = policy('aaa+bb==', "'self'");
+  const two = policy('ccc/dd==', "'self'");
+  assert.equal(policyShape(one), policyShape(two));
+  assert.equal(policyShape(one), "default-src 'self'; script-src 'nonce-*' 'self'");
+  assert.equal(policyShape("script-src 'nonce-aaa' 'nonce-bbb'"), "script-src 'nonce-*' 'nonce-*'");
+  assert.notEqual(policyShape(one), policyShape(policy('aaa+bb==', "'unsafe-eval'")));
+  const plain = "default-src 'self'";
+  assert.equal(policyShape(plain), plain);
+  assert.equal(policyShape(null), '');
+  assert.equal(policyShape(undefined), '');
+  assert.equal(policyShape(''), '');
+});
+
+test('a constant or an identity stand-in fails the nonce comparison', () => {
+  const samples = [
+    "script-src 'nonce-aaa' 'self'",
+    "script-src 'nonce-bbb' 'self'",
+    "script-src 'nonce-aaa' 'unsafe-eval'",
+    "default-src 'self'",
+    null,
+    '',
+  ];
+  const shaped = samples.map((sample) => policyShape(sample));
+  const agrees = (standIn) => samples.every((sample, index) => standIn(sample) === shaped[index]);
+  assert.equal(agrees(policyShape), true, 'the real function is the oracle');
+  assert.equal(
+    agrees(() => shaped[0]),
+    false,
+    'a constant return matches policies that differ',
+  );
+  assert.equal(
+    agrees((sample) => sample ?? ''),
+    false,
+    'leaving the nonce in place keeps two responses of one policy apart',
+  );
 });
