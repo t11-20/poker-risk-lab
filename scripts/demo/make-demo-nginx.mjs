@@ -2,8 +2,10 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // deploy/demo/demo.yaml repeats these. The test fails when the two copies drift.
+// prl-allow-secret: edge setting name, not a credential
 export const SUBNET_KEY = 'PRL_DEMO_EDGE_SUBNET';
 export const PROXY_IP_KEY = 'PRL_DEMO_PROXY_IP';
+// prl-allow-secret: edge setting name, not a credential
 export const CONNECTOR_IP_KEY = 'PRL_DEMO_CONNECTOR_IP';
 export const PROXY_PORT = 8080;
 export const NGINX_CONF_TARGET = '/etc/nginx/nginx.conf';

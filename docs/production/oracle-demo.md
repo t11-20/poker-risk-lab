@@ -82,19 +82,44 @@ In a second **Mac** terminal, from the repository root, set the same SSH alias.
 Verify the signatures and scan the images using the matching build manifest. The application
 files come from the commit named in the verified signature record. The demo overlay and nginx
 generator come from this checkout's commit, so a fix to the deploy tooling does not need a
-re-signed release. Those two paths must have no local changes.
+re-signed release. Those two paths must have no local changes. The record is read with Node,
+which these gates already require. The registry check discards its body: that body is `{}`
+with no trailing newline, so it would otherwise prefix the id. A failed check prints `stop:`
+and leaves the terminal open, because `exit` would end the session. `RELEASE`, `TOOLS` and
+`ID` stay set. Transfer only when the block prints the id and nothing else.
 
 ```bash
 VPS=your-oracle-ssh-alias
 RECORD=deploy/staging/release-signatures.json
-pnpm run security:image-provenance
-pnpm run security:containers
-curl -fsS http://127.0.0.1:5001/v2/
-RELEASE=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["commit"]["sha"])' "$RECORD")
-git cat-file -e "$RELEASE^{commit}"
-git diff --quiet HEAD -- deploy/demo scripts/demo && TOOLS=$(git rev-parse HEAD)
+failed=
+if ! pnpm run security:image-provenance; then
+  failed="security:image-provenance"
+fi
+if ! pnpm run security:containers; then
+  failed="${failed:+$failed }security:containers"
+fi
+if ! curl -fsS -o /dev/null http://127.0.0.1:5001/v2/; then
+  failed="${failed:+$failed }local-registry"
+fi
+RELEASE=$(node -e '
+const fs = require("fs");
+const record = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+process.stdout.write(record.commit.sha);
+' "$RECORD")
+if ! git cat-file -e "$RELEASE^{commit}"; then
+  failed="${failed:+$failed }release-commit"
+fi
+if git diff --quiet HEAD -- deploy/demo scripts/demo; then
+  TOOLS=$(git rev-parse HEAD)
+else
+  failed="${failed:+$failed }deploy-tools-dirty"
+fi
 ID=$(date -u +%Y%m%dT%H%M%SZ)-${RELEASE:0:12}
-echo "$ID"
+if [ -n "$failed" ]; then
+  printf 'stop: a release gate failed (%s); do not transfer release %s\n' "$failed" "$ID" >&2
+else
+  printf '%s\n' "$ID"
+fi
 ```
 
 Create a **new**, private release directory. On a first install `~/prl-demo` must not exist:
@@ -248,9 +273,11 @@ serving image omits the migration runner and its TypeScript helper, so the job m
 read-only from the release archive. Read it before continuing.
 
 On a first install only, point `current` at this release. `-n` makes it refuse an existing link.
+The path is absolute, so the link is the release even when the previous block left the shell
+inside that directory.
 
 ```bash
-ln -sn "releases/$ID" "$HOME/prl-demo/current"
+ln -sn "$HOME/prl-demo/releases/$ID" "$HOME/prl-demo/current"
 ```
 
 Write the helpers once. `prl_demo_compose` always uses the same project name.
@@ -525,7 +552,8 @@ one stays intact for a rollback. `demo.env` and `tunnel.env` are not regenerated
    ```
 
 2. Repeat step 2 with the new signed record: the Mac checks, transfer, forward and pull. It
-   prints a new `ID` and creates a new release directory with its own `images.env`.
+   prints a new id only when every check passed, and creates a new release directory with its
+   own `images.env`. A `stop:` line means do not transfer.
 3. Repeat step 4's first block in the new directory. It generates `demo-nginx.conf` from the
    **new** `nginx.conf` and copies the new `demo.yaml`. Review what changed against the
    running release before going further. Then check the new configuration without switching.
@@ -577,7 +605,7 @@ one stays intact for a rollback. `demo.env` and `tunnel.env` are not regenerated
    ```bash
    set -euo pipefail
    source "$HOME/prl-demo/demo-shell.sh"
-   ln -sfn "releases/$ID" "$HOME/prl-demo/current"
+   ln -sfn "$HOME/prl-demo/releases/$ID" "$HOME/prl-demo/current"
    unset PRL_DEMO_RELEASE
    prl_demo_compose up -d --wait api web proxy
    ```
@@ -593,7 +621,8 @@ against the newer schema ([rollback verification](rollback-verification.md)). Ne
 previous release's migration job against a newer ledger. Keep the database volume and schema
 intact. Otherwise keep the new release and fix forward, or plan a restore of the step 4 backup
 with the [backup design](backup-restore.md). A new session reads the id from `previous-release`
-and refuses to move `current` unless that release still has `images.env`.
+and refuses to move `current` unless that release still has `images.env`. The link target is
+absolute, so that session can be standing in the home directory.
 
 ```bash
 set -euo pipefail
@@ -603,7 +632,7 @@ if [ -z "$OLD" ] || [ ! -f "$HOME/prl-demo/releases/$OLD/images.env" ]; then
   printf 'refusing rollback: no images.env for release %s\n' "${OLD:-<empty>}" >&2
   exit 1
 fi
-ln -sfn "releases/$OLD" "$HOME/prl-demo/current"
+ln -sfn "$HOME/prl-demo/releases/$OLD" "$HOME/prl-demo/current"
 prl_demo_compose up -d --wait api web proxy
 ```
 
