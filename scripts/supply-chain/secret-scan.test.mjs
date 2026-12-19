@@ -436,7 +436,8 @@ describe('the gate as a whole', () => {
         return false;
       }
     };
-    // Written out rather than read from MUST_BE_IGNORED, so dropping a path from both lists still fails.
+    // Hand-listed, not read from MUST_BE_IGNORED. Dropping a path from MUST_BE_IGNORED or from
+    // the .gitignore rules still fails.
     const documented = [
       '.env',
       'deploy/backup/backup.env',
@@ -446,10 +447,8 @@ describe('the gate as a whole', () => {
       'deploy/demo/tunnel.env',
     ];
     const scanned = new Set(MUST_BE_IGNORED.map(({ path }) => path));
-    assert.ok(scanned.size >= documented.length, `MUST_BE_IGNORED has only ${scanned.size} paths`);
     for (const path of documented) {
       assert.ok(scanned.has(path), `MUST_BE_IGNORED omits ${path}`);
-      assert.equal(ignored(path), true, `no ignore rule matches ${path}`);
     }
     for (const path of scanned) {
       assert.equal(ignored(path), true, `no ignore rule matches ${path}`);

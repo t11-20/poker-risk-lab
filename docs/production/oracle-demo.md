@@ -11,7 +11,7 @@ and other requests to Next.js. PostgreSQL uses a separate project volume. No ser
 a host port. The tunnel connector needs outbound access to Cloudflare on port 7844.
 There is no Workers build, public image registry or second public hostname.
 Each new browser tab first shows a short **Read this first** notice, which asks the visitor for
-nothing. A separate change adds it, so a release built before that change does not show it.
+nothing.
 
 The repository's [legal review register](legal-review-requirements.md) remains open. The pages
 carry draft language and guest activity is stored. The app says it is written for adults, names
@@ -81,8 +81,8 @@ addresses, and a proxy address equal to the connector's.
 In a second **Mac** terminal, from the repository root, set the same SSH alias.
 Verify the signatures and scan the images using the matching build manifest. The application
 files come from the commit named in the verified signature record. The demo overlay and nginx
-generator come from this checkout's commit, because the current signed release predates them.
-Those two paths must have no local changes.
+generator come from this checkout's commit, so a fix to the deploy tooling does not need a
+re-signed release. Those two paths must have no local changes.
 
 ```bash
 VPS=your-oracle-ssh-alias
@@ -108,7 +108,7 @@ ssh "$VPS" "umask 077 && mkdir -p prl-demo/releases prl-demo/backups && mkdir pr
 git archive "$RELEASE" docker-compose.staging.yml deploy/staging/nginx.conf \
   apps/api/scripts/migrate.mjs apps/api/src/migration-files.ts db/roles db/migrations |
   ssh "$VPS" "cd prl-demo/releases/$ID && tar -xf -" &&
-git archive "$TOOLS" deploy/demo/demo.yaml scripts/demo/make-demo-nginx.py |
+git archive "$TOOLS" deploy/demo/demo.yaml scripts/demo/make-demo-nginx.mjs |
   ssh "$VPS" "cd prl-demo/releases/$ID && tar -xf -" &&
 scp "$RECORD" "$VPS:prl-demo/releases/$ID/"
 ```
@@ -221,12 +221,24 @@ Use the same VPS shell, with `ID` still set. Generate an nginx config from this 
 `nginx.conf` that retains its WebSocket handling, privacy logging and HSTS. Cloudflare
 terminates HTTPS and the connector reaches nginx over a dedicated Docker bridge. Never publish
 nginx's HTTP port on the host. The generator stops if the release's nginx config has changed
-shape, or if the `PRL_DEMO_` addresses in `demo.env` cannot work. It prints no other value.
+shape: an anchor missing, repeated, reordered or not on its own line, or any other directive in
+a region the edge block replaces. It also stops if the `PRL_DEMO_` addresses in `demo.env` cannot
+work. It prints no other value. Run it with the release's API image, which already has Node.
+The image runs as uid 1000 and `demo.env` is mode 0600, so the process runs as the file owner.
 
 ```bash
+set -euo pipefail
 cd "$HOME/prl-demo/releases/$ID"
-python3 scripts/demo/make-demo-nginx.py ../../demo.env < deploy/staging/nginx.conf > demo-nginx.conf.new &&
-mv demo-nginx.conf.new demo-nginx.conf && chmod 644 demo-nginx.conf
+api=$(sed -n 's/^PRL_API_IMAGE=//p' images.env)
+test -n "$api"
+docker run --rm --network none --read-only --user "$(id -u):$(id -g)" \
+  --entrypoint node \
+  -v "$PWD/scripts/demo:/tools:ro" \
+  -v "$HOME/prl-demo/demo.env:/demo.env:ro" \
+  -i "$api" /tools/make-demo-nginx.mjs /demo.env \
+  < deploy/staging/nginx.conf > demo-nginx.conf.new
+mv demo-nginx.conf.new demo-nginx.conf
+chmod 644 demo-nginx.conf
 test -e demo.yaml || cp deploy/demo/demo.yaml demo.yaml
 ```
 
@@ -241,13 +253,18 @@ On a first install only, point `current` at this release. `-n` makes it refuse a
 ln -sn "releases/$ID" "$HOME/prl-demo/current"
 ```
 
-Define this Bash function again after reconnecting. Always use the same project name.
-`PRL_DEMO_RELEASE` selects another release directory for §9. The quiet check validates the
-configuration without printing credentials.
+Write the helpers once. `prl_demo_compose` always uses the same project name.
+`PRL_DEMO_RELEASE` selects another release directory for §9. `prl_demo_admin` runs psql in the
+database container and does not read stdin unless its first argument is `--sql`. Source the file
+again after reconnecting. The quiet check validates the configuration without printing credentials.
 On an SELinux-enforcing host, if a bind mount gets a permission denial, assign an appropriate
 container file label to these specific new files. Keep SELinux enabled.
 
 ```bash
+set -euo pipefail
+cat > "$HOME/prl-demo/demo-shell.sh" <<'EOF'
+# exec -T reads the shell's stdin. Close it unless --sql asks for a heredoc, a file or a pipe,
+# so a later line of a pasted block is not swallowed.
 prl_demo_compose() {
   local dir
   dir=$(cd -P "${PRL_DEMO_RELEASE:-$HOME/prl-demo/current}" && pwd) || return
@@ -255,6 +272,19 @@ prl_demo_compose() {
     --env-file "$dir/images.env" --env-file "$HOME/prl-demo/demo.env" \
     -f "$dir/docker-compose.staging.yml" -f "$dir/demo.yaml" "$@"
 }
+prl_demo_admin() {
+  if [ "${1:-}" != --sql ]; then
+    prl_demo_admin --sql "$@" </dev/null
+    return
+  fi
+  shift
+  prl_demo_compose exec -T postgres sh -ec '
+    export PGPASSWORD="$POSTGRES_PASSWORD"
+    exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"
+  ' sh "$@"
+}
+EOF
+source "$HOME/prl-demo/demo-shell.sh"
 prl_demo_compose --profile '*' config --quiet
 prl_demo_compose --profile '*' config --services
 prl_demo_compose --profile '*' config --images
@@ -270,16 +300,12 @@ Start only this project's PostgreSQL instance. The base volume name contains the
 Check that the volume is new and the database has no existing application schema or logins.
 
 ```bash
+set -euo pipefail
+source "$HOME/prl-demo/demo-shell.sh"
 cd "$HOME/prl-demo/current"
 prl_demo_compose up -d --wait postgres
 prl_demo_compose ps
-prl_demo_admin() {
-  prl_demo_compose exec -T postgres sh -ec '
-    export PGPASSWORD="$POSTGRES_PASSWORD"
-    exec psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"
-  ' sh "$@"
-}
-prl_demo_admin <<'SQL'
+prl_demo_admin --sql <<'SQL'
 SELECT current_database(), current_user, to_regnamespace('prl');
 SELECT rolname FROM pg_roles WHERE rolname IN ('prl_api','prl_deployer','prl_app','prl_migrator');
 SQL
@@ -292,8 +318,10 @@ PostgreSQL only a SCRAM verifier for each, never the password. Nothing is put in
 history. Keep tracing off.
 
 ```bash
-prl_demo_admin < db/roles/0001_privilege_roles.sql
-python3 - <<'PY' | prl_demo_admin
+set -euo pipefail
+source "$HOME/prl-demo/demo-shell.sh"
+prl_demo_admin --sql < db/roles/0001_privilege_roles.sql
+python3 - <<'PY' | prl_demo_admin --sql
 import base64, hashlib, hmac, os, re
 from pathlib import Path
 env = Path.home() / 'prl-demo' / 'demo.env'
@@ -333,20 +361,32 @@ its ledger. The API login must have schema usage and no schema creation permissi
 load development seeds.
 
 ```bash
+set -euo pipefail
+source "$HOME/prl-demo/demo-shell.sh"
 prl_demo_admin -c 'GRANT CREATE ON DATABASE prl TO prl_migrator;'
-prl_demo_compose run --rm -T --no-deps migrate; migrated=$?
-prl_demo_admin <<'SQL'
+# The REVOKE has to run even when the job fails, so the job's status is saved first.
+set +e
+prl_demo_compose run --rm -T --no-deps migrate </dev/null
+migrated=$?
+set -e
+prl_demo_admin --sql <<'SQL'
 REVOKE CREATE ON DATABASE prl FROM prl_migrator;
 SELECT has_schema_privilege('prl_api','prl','USAGE') AS can_use,
        has_schema_privilege('prl_api','prl','CREATE') AS can_create;
 SQL
-test "$migrated" = 0 && echo 'migration job succeeded'
+if [ "$migrated" -ne 0 ]; then
+  printf 'migration job failed\n' >&2
+  exit "$migrated"
+fi
+echo 'migration job succeeded'
 ```
 
 Compare the ledger's count and last filename with the release's migration files. Run this
 from the release directory whose job you just ran.
 
 ```bash
+set -euo pipefail
+source "$HOME/prl-demo/demo-shell.sh"
 expected=$(python3 -c '
 import re
 from pathlib import Path
@@ -362,11 +402,13 @@ test "$actual" = "$expected"
 ## 6. Start privately and verify the application
 
 ```bash
+set -euo pipefail
+source "$HOME/prl-demo/demo-shell.sh"
 prl_demo_compose up -d --wait api web proxy
 prl_demo_compose ps
-prl_demo_compose exec -T proxy nginx -t
-prl_demo_compose exec -T proxy curl -fsS -w '\n' http://127.0.0.1:8080/api/v1/ready
-prl_demo_compose exec -T proxy curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
+prl_demo_compose exec -T proxy nginx -t </dev/null
+prl_demo_compose exec -T proxy curl -fsS -w '\n' http://127.0.0.1:8080/api/v1/ready </dev/null
+prl_demo_compose exec -T proxy curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/ </dev/null
 for service in api web; do
   docker inspect --format '{{.Config.Image}} {{.Image}}' "$(prl_demo_compose ps -q "$service")"
 done
@@ -471,10 +513,14 @@ To stop public access without disturbing the database or other projects, run
 Schedule downtime outside interviews. Each release keeps its own directory, so the previous
 one stays intact for a rollback. `demo.env` and `tunnel.env` are not regenerated.
 
-1. On the VPS, record the running release.
+1. On the VPS, record the running release. The id is written to `previous-release` so a new
+   session can roll back without the shell variable.
 
    ```bash
+   set -euo pipefail
+   source "$HOME/prl-demo/demo-shell.sh"
    OLD=$(basename "$(cd -P "$HOME/prl-demo/current" && pwd)")
+   printf '%s\n' "$OLD" > "$HOME/prl-demo/previous-release"
    echo "$OLD"
    ```
 
@@ -485,10 +531,13 @@ one stays intact for a rollback. `demo.env` and `tunnel.env` are not regenerated
    running release before going further. Then check the new configuration without switching.
 
    ```bash
+   set -euo pipefail
+   source "$HOME/prl-demo/demo-shell.sh"
+   OLD=$(< "$HOME/prl-demo/previous-release")
    cd "$HOME/prl-demo/releases/$ID"
-   diff -u "../$OLD/docker-compose.staging.yml" docker-compose.staging.yml
-   diff -u "../$OLD/demo.yaml" demo.yaml
-   diff -u "../$OLD/demo-nginx.conf" demo-nginx.conf
+   diff -u "../$OLD/docker-compose.staging.yml" docker-compose.staging.yml || test $? -eq 1
+   diff -u "../$OLD/demo.yaml" demo.yaml || test $? -eq 1
+   diff -u "../$OLD/demo-nginx.conf" demo-nginx.conf || test $? -eq 1
    export PRL_DEMO_RELEASE="$HOME/prl-demo/releases/$ID"
    prl_demo_compose --profile '*' config --quiet
    prl_demo_compose --profile '*' config --images
@@ -500,11 +549,14 @@ one stays intact for a rollback. `demo.env` and `tunnel.env` are not regenerated
    private and delete it once the update is confirmed and the off-host backup has run.
 
    ```bash
+   set -euo pipefail
+   source "$HOME/prl-demo/demo-shell.sh"
    backup="$HOME/prl-demo/backups/prl-$(date -u +%Y%m%dT%H%M%SZ).dump"
    (set -C; prl_demo_compose exec -T postgres sh -ec '
      export PGPASSWORD="$POSTGRES_PASSWORD"
      exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"
-   ' > "$backup") && test -s "$backup"
+   ' </dev/null > "$backup")
+   test -s "$backup"
    prl_demo_compose exec -T postgres pg_restore -l < "$backup" | grep -c 'TABLE DATA'
    ```
 
@@ -513,7 +565,9 @@ one stays intact for a rollback. `demo.env` and `tunnel.env` are not regenerated
    so the bootstrap privilege is not granted again.
 
    ```bash
-   prl_demo_compose run --rm -T --no-deps migrate
+   set -euo pipefail
+   source "$HOME/prl-demo/demo-shell.sh"
+   prl_demo_compose run --rm -T --no-deps migrate </dev/null
    ```
 
 6. Switch `current` to the new release and start the new pair. Restarting the API interrupts
@@ -521,6 +575,8 @@ one stays intact for a rollback. `demo.env` and `tunnel.env` are not regenerated
    connector takes this release's settings. Leave it stopped if the demo is paused.
 
    ```bash
+   set -euo pipefail
+   source "$HOME/prl-demo/demo-shell.sh"
    ln -sfn "releases/$ID" "$HOME/prl-demo/current"
    unset PRL_DEMO_RELEASE
    prl_demo_compose up -d --wait api web proxy
@@ -536,9 +592,17 @@ rollback is safe by construction. If it does not, the previous pair must be show
 against the newer schema ([rollback verification](rollback-verification.md)). Never run the
 previous release's migration job against a newer ledger. Keep the database volume and schema
 intact. Otherwise keep the new release and fix forward, or plan a restore of the step 4 backup
-with the [backup design](backup-restore.md).
+with the [backup design](backup-restore.md). A new session reads the id from `previous-release`
+and refuses to move `current` unless that release still has `images.env`.
 
 ```bash
+set -euo pipefail
+source "$HOME/prl-demo/demo-shell.sh"
+OLD=$(< "$HOME/prl-demo/previous-release")
+if [ -z "$OLD" ] || [ ! -f "$HOME/prl-demo/releases/$OLD/images.env" ]; then
+  printf 'refusing rollback: no images.env for release %s\n' "${OLD:-<empty>}" >&2
+  exit 1
+fi
 ln -sfn "releases/$OLD" "$HOME/prl-demo/current"
 prl_demo_compose up -d --wait api web proxy
 ```
