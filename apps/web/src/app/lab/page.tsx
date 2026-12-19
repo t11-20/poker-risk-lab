@@ -202,7 +202,7 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
       {fromFixture ? (
         <p className="prl-source-note prl-note">
           <span className="prl-label prl-label--accent">Bundled copy</span> The full list could not be loaded,
-          so these are the few scenarios that ship with the app. This copy uses the same maths, but it does
+          so these are the few scenarios that ship with the app. This copy uses the same maths. But it does
           not know which of them you have attempted.
           {cause === 'busy'
             ? ' The service asked for a moment. Reload the full list in about a minute.'

@@ -112,7 +112,7 @@ function ScenarioUnavailable({
         </div>
       </dl>
       <p className="prl-note">
-        Nothing is shown in its place, because a figure from a different spot would mislead you.
+        Nothing is shown in place of the analysis, because a figure from a different spot would mislead you.
       </p>
 
       <nav className="prl-page-nav" aria-label="Scenario Lab">

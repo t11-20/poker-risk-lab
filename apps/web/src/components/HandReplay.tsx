@@ -160,10 +160,9 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
   const method =
     analysis === null
       ? undefined
-      : `${analysis.equity.method === 'monte-carlo' ? 'Monte Carlo sampling' : 'Exact enumeration'}, ${pluralise(
-          analysis.equity.trials,
-          analysis.equity.method === 'monte-carlo' ? 'trial' : 'board',
-        )}.`;
+      : analysis.equity.method === 'monte-carlo'
+        ? `${pluralise(analysis.equity.trials, 'run')} sampled.`
+        : `${pluralise(analysis.equity.trials, 'board')}, every one counted.`;
 
   return (
     <div className="prl-replay__metrics">
@@ -173,7 +172,7 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
       )}
       {analysis !== null ? (
         <Metric
-          label="Your equity"
+          label="Your share of the pot"
           value={analysis.equity.heroEquity}
           format="percent"
           countUp
@@ -183,7 +182,7 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
         />
       ) : step.decision !== null ? (
         <Metric
-          label="Your equity"
+          label="Your share of the pot"
           value={Number.NaN}
           format="percent"
           size="md"
@@ -332,9 +331,9 @@ function ReplayDisclosures({
       {caption === null ? null : <p className="prl-replay__caption">{caption}</p>}
       {shownSeats.length === 0 ? null : (
         <p className="prl-replay__caption">
-          {`${shownSeats.join(' and ')} showed their cards at the end of this hand, so you can see them from the first step.`}{' '}
-          The analysis does not use them. It uses the same range of likely hands for each opponent, because
-          that is all you knew when you decided.
+          {`${shownSeats.join(' and ')} showed their cards at the end of this hand,`} so you can see them from
+          the first step. The analysis does not use them. It uses the same range of likely hands for each
+          opponent, because that is all you knew when you decided.
         </p>
       )}
       {approximateStacks ? (

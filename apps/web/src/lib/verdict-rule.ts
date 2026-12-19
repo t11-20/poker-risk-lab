@@ -45,6 +45,6 @@ export function verdictRuleSentence(judgement: Consistency, action: ScenarioActi
         : ` ${capital} shows a higher figure than the Coach's reading, ${reading.name}. That reading sets aside the rows that read higher, and says why.`;
   return (
     `The verdict asks one thing: is ${name} worth at least as much as folding? Folding is worth 0. ` +
-    `${capital} still counts if it falls up to ${allowance} short.${named}`
+    `${capital} still counts as consistent if it falls up to ${allowance} short.${named}`
   );
 }

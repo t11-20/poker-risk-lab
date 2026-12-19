@@ -400,8 +400,8 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
             <>
               <p className="prl-prose">
                 {scenario.question} Choose first, then read the analysis. Nothing is scored, and there is no
-                total or streak. If this browser has a guest session, your record lists this scenario as
-                attempted.
+                total or streak. Once you decide, and if this browser has a guest session, your record lists
+                this scenario as attempted.
               </p>
               <ActionBar
                 legalActions={legalActions}
@@ -472,7 +472,7 @@ export function ScenarioStage(props: ScenarioStageProps): ReactElement {
                   {' '}
                   There is no score. Your record lists this scenario as attempted, with the action you chose.
                   Where the analysis supports one action, it also keeps whether yours matched. Where it
-                  supports several, which is common, it keeps nothing about which you picked.
+                  supports several, which is common, it records neither a match nor a miss.
                 </>
               ) : null}
             </Callout>

@@ -97,7 +97,7 @@ it('offers playable links and no sample rows when the live history API returns s
   assert.doesNotMatch(html, /You have not finished a hand yet/u);
   assert.match(html, /href="\/play">Sit at a table</u);
   assert.equal(sampleLinkHref(html), sampleReplayHref);
-  assert.doesNotMatch(html, /<table|prl-label--accent">Sample hand</u);
+  assert.doesNotMatch(html, /<table|prl-label--accent">Sample hand/u);
 });
 
 it('offers no sample replay to a signed-in reader with no hands, whose session would 404 it', async () => {
