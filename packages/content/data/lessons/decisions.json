@@ -910,7 +910,7 @@
       },
       {
         "kind": "prose",
-        "text": "Sample size says how long to wait before results become evidence. Risk of ruin says how big a bankroll that wait needs. The noisier the game, the longer the wait and the bigger the bankroll."
+        "text": "Sample size says how long to wait before results become evidence. Risk of ruin says how big a bankroll that wait needs. The more variance in the game, the longer the wait and the bigger the bankroll."
       },
       {
         "kind": "prose",
@@ -989,7 +989,7 @@
       },
       {
         "kind": "prose",
-        "text": "The blinds climb, so the same chips make a deep stack at one level and a short one two levels later. So measure a stack in big blinds: how many bets it holds. A hundred big blinds has room for real decisions on every street; ten has room for one."
+        "text": "The blinds climb, so the same chips make a deep stack at one level and a short one two levels later. So measure a stack in big blinds: how many bets it holds. A hundred big blinds has room for real decisions on every street to the river; ten has room for one."
       },
       {
         "kind": "liveCalculation",
@@ -1011,7 +1011,7 @@
       },
       {
         "kind": "prose",
-        "text": "That is the same arithmetic as the stack-to-pot ratio lesson. What tournaments add is that the ratio drifts down by itself as the blinds rise, even if you fold every hand."
+        "text": "That is the same arithmetic as the stack-to-pot ratio lesson. What tournaments add is that the ratio drifts down by itself as the blinds and antes rise, even if you fold every hand."
       },
       {
         "kind": "heading",
