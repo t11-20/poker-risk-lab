@@ -112,7 +112,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'tournament-chips-and-icm',
     title: 'Tournaments: chips stop being units of value',
     summary:
-      'Once prizes are paid by finishing place, chips stop being worth a fixed amount each. That changes how you play short and deep stacks.',
+      'Once prizes are paid by finishing place, chips can stop being worth a fixed amount each. That changes how you play short and deep stacks.',
     topic: 'tournaments',
     difficulty: 'advanced',
     readingOrder: 17,

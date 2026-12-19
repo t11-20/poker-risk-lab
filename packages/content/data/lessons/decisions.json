@@ -497,7 +497,7 @@
       },
       {
         "kind": "prose",
-        "text": "So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. It beats no more hands than usual. There is just too little left behind for that to matter."
+        "text": "So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. It beats no more hands than usual. With so little left behind, losing to a better hand costs you only about one more bet."
       },
       {
         "kind": "prose",
@@ -928,7 +928,7 @@
   {
     "id": "tournament-chips-and-icm",
     "title": "Tournaments: chips stop being units of value",
-    "summary": "Once prizes are paid by finishing place, chips stop being worth a fixed amount each. That changes how you play short and deep stacks.",
+    "summary": "Once prizes are paid by finishing place, chips can stop being worth a fixed amount each. That changes how you play short and deep stacks.",
     "topic": "tournaments",
     "difficulty": "advanced",
     "readingOrder": 17,
@@ -989,7 +989,7 @@
       },
       {
         "kind": "prose",
-        "text": "The blinds climb, so the same chips make a deep stack at one level and a short one two levels later. So measure a stack in big blinds: how many bets it holds. A hundred big blinds has room for real decisions on every street to the river; ten has room for one."
+        "text": "The blinds climb, so the same chips make a deep stack at one level and a short one two levels later. So measure a stack in big blinds: how many bets it holds. A hundred big blinds has room for real decisions on every street to the river; ten has room for one decision."
       },
       {
         "kind": "liveCalculation",
@@ -1049,7 +1049,7 @@
       }
     ],
     "keyTakeaways": [
-      "A prize ladder turns chips into prize value along a curve that bends down, so chips won are worth less each than chips risked.",
+      "A prize ladder turns chips into prize value along a curve that bends down, so chips won are usually worth less each than chips risked.",
       "ICM estimates finishing chances from the stacks alone: trust its direction, not its decimals.",
       "The chip break-even figure is a floor: when calling risks elimination, you need at least that, and usually more."
     ],
