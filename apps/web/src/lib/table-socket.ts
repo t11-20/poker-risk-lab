@@ -74,9 +74,8 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
     case WS_CLOSE.unauthenticated:
       return {
         code,
-        title: 'Your session has ended',
-        detail:
-          'Your session has ended. Start a guest session to open the table. No email or password needed.',
+        title: 'No active session',
+        detail: 'Start a guest session to open the table. No email or password needed.',
         retryable: false,
         action: 'signIn',
       };
