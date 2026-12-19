@@ -153,7 +153,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'misconception',
         title: '"Four to a flush, so every card of my suit is an out"',
-        text: 'Only if that card makes you the winner. A card that improves you to a hand that still loses is the costliest in the deck, because you keep paying with it.',
+        text: 'Only if that card makes you the winner. A card that improves you to a hand that still loses is among the costliest in the deck, because you keep paying with it.',
       },
       {
         kind: 'heading',
