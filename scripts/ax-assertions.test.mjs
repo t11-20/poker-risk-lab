@@ -1031,12 +1031,8 @@ const HEALTHY_HAND = () => ({
   mutations: [],
   regionsBeforeDeal: [CONNECTION, NARRATION, TURN],
   log: [
-    wrote(CONNECTION, 'Preparing: reading your session, then finding or creating your private room.', 502),
-    wrote(
-      CONNECTION,
-      'Live. Everything on this screen is the server’s own view of the table, redacted for you.',
-      687,
-    ),
+    wrote(CONNECTION, 'Setting up your table…', 502),
+    wrote(CONNECTION, 'Live. Connected to the table.', 687),
     wrote(NARRATION, 'A new hand was dealt. smallBlind 5 from seat 3, bigBlind 10 from seat 4', 2368),
     wrote(NARRATION, 'folds', 3049),
     wrote(
@@ -1449,7 +1445,7 @@ describe('NEGATIVE CONTROL — 3.20, an outage the status line talks over', () =
   const OUTAGE = () => ({
     opened: 'Deal me in',
     log: [
-      wrote(CONNECTION, 'Preparing: reading your session, then finding or creating your private room.', 500),
+      wrote(CONNECTION, 'Setting up your table…', 500),
       wrote(CONNECTION, 'The table could not be prepared. The reason is below.', 620),
       {
         text: '▲ Error — table unavailablecould not reach the API',
@@ -1473,9 +1469,7 @@ describe('NEGATIVE CONTROL — 3.20, an outage the status line talks over', () =
 
   it('fires when the polite status line still says the table is live', () => {
     const evidence = OUTAGE();
-    evidence.log.push(
-      wrote(CONNECTION, 'Live. Everything on this screen is the server’s own view of the table.', 900),
-    );
+    evidence.log.push(wrote(CONNECTION, 'Live. Connected to the table.', 900));
     assert.ok(refuses(check, evidence));
   });
 });

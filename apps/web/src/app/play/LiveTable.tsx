@@ -55,15 +55,11 @@ import { EnrolmentRefusal } from './EnrolmentRefusal.tsx';
  * difficulty, and plain `/play` can reuse an Expert room, so it gets the server's words instead.
  * `useLiveTable` decides which (see `CoachOff`).
  */
-const EXPERT_COACH_REASON =
-  'The Coach is available afterwards in review, not during this hand. Expert keeps the analysis off the table so the style is the thing you are reading.';
+const EXPERT_COACH_REASON = 'The Coach is off at Expert. Its analysis is in the hand’s review afterwards.';
 
-/** The server's words plus a sentence true whatever produced the refusal. It names no difficulty. */
+/** The server's words plus where the analysis is. It names no difficulty. */
 function refusedCoachReason(serverReason: string): string {
-  return (
-    `${serverReason} That is a setting of the table you are at rather than anything about this ` +
-    'hand, and the full analysis is on the hand’s review page afterwards.'
-  );
+  return `${serverReason} The full analysis is in the hand’s review afterwards.`;
 }
 
 function coachOffReason(off: NonNullable<LiveTableModel['coachOff']>): string {
@@ -81,8 +77,8 @@ const IDLE_TABLE_MESSAGE = 'Nothing has been dealt yet.';
 const STATUS_LEDE: Readonly<Record<TableSocketStatus, string>> = {
   connecting: 'Connecting to the table…',
   handshaking: 'Connected. Loading the table…',
-  live: 'Live. Everything on this screen is the server’s own view of the table, redacted for you.',
-  reconnecting: 'The connection dropped. Reconnecting with a widening delay — the table is held server-side.',
+  live: 'Live. Connected to the table.',
+  reconnecting: 'The connection dropped. Reconnecting. The table is kept.',
   closed: 'Not connected.',
 };
 
@@ -134,22 +130,16 @@ function statusSentence(live: LiveTableModel, inLegendMatch: boolean): string {
   }
   if (live.phase === 'idle' && live.resuming) return 'Reconnecting you to the table you were at.';
   if (live.phase === 'idle' && inLegendMatch) {
-    return (
-      'Press “Deal me in” to play this style: the match still running, or a new one with 1,000 units. ' +
-      'No sign-up needed. ' +
-      'Each table keeps its own units, and if this would close another table, you are asked first.'
-    );
+    return 'Press “Deal me in” to play this style. No sign-up needed. A new match starts with 1,000 units.';
   }
   if (live.phase === 'idle') {
-    // `chooseRoom` may reuse a held table or create one, and the page cannot know which yet.
+    // A held table is reused when one exists. Only a new table starts at 1,000 units.
     return (
-      'Press “Deal me in” to sit at your bot table: the one you already have, or a new one with 1,000 units. ' +
-      'No sign-up needed. ' +
-      'Each table keeps its own units, and if this would close a Legends match, you are asked first.'
+      'Press “Deal me in” to sit at your bot table. No sign-up needed. A new table starts with 1,000 units.'
     );
   }
   if (live.phase === 'preparing') {
-    return 'Preparing: reading your session, then finding or creating your private room.';
+    return 'Setting up your table…';
   }
   if (live.phase === 'failed') return 'The table could not be prepared. The reason is below.';
   return live.status === null ? 'Ready to connect.' : STATUS_LEDE[live.status];
@@ -440,15 +430,14 @@ function PlayWithSomebody({ live }: ConnectionPanelProps): ReactElement {
       <summary className="prl-disclose__summary">Play with somebody you know</summary>
       <div className="prl-disclose__body">
         <p className="prl-note">
-          A private table has seats left free for people rather than bots, and an invite code to share.
-          Nothing is dealt for you there: who sits where, and when a hand starts, is up to the people at the
-          table.
+          A private table has free seats and an invite code to share. The players choose their seats and deal
+          each hand themselves.
         </p>
         {/* A separate room, because the bot table fills five of six seats. See `FRIENDS_TABLE_REQUEST`. */}
         {phase === 'idle' || phase === 'ready' || phase === 'failed' ? (
           <p className="prl-btn-row">
             <Button variant="secondary" onClick={live.startPrivateTable}>
-              Start a private table to invite somebody to
+              Start a private table
             </Button>
           </p>
         ) : null}
@@ -560,8 +549,8 @@ function JoinByInviteCode({ live }: ConnectionPanelProps): ReactElement {
           </p>
         ) : null}
         <p className="prl-field__hint" id={hintId}>
-          The code the table’s owner shared with you. Spaces and lower case are tidied up for you; keep the
-          hyphens, because they are part of the code.
+          Type the code you were given. Spaces and lower case are fine. Keep the hyphens, because they are
+          part of the code.
         </p>
       </div>
       <p className="prl-btn-row">

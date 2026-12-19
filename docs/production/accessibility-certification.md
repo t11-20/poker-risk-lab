@@ -670,7 +670,7 @@ units left; out of units, the band shows "Reset my units to the starting amount"
 
 | # | Checked by | Step (keys) | Assertion | Result |
 |---|---|---|---|---|
-| 3.1 | auto | Activate "Deal me in" | The connection status is announced politely as it changes — "Preparing: reading your session…", then "Live. Everything on this screen is the server's own view of the table, redacted for you." | |
+| 3.1 | auto | Activate "Deal me in" | The connection status is announced politely as it changes — "Setting up your table…", then "Live. Connected to the table." | |
 | 3.2 | auto | After "Deal me in", and after the seat and the deal it sends | The control that was activated has disappeared. The reading cursor is **not** dumped at the top of the document: the reader is placed on the status line and hears it. Silence plus a cursor at `<body>` is a FAIL. | |
 | 3.3 | auto | Wait for the first hand "Deal me in" deals | **"A new hand was dealt."** is announced politely, once, at the front of the forced bets that arrive with it — "A new hand was dealt. Nit bot posts the small blind, 5. Ada posts the big blind, 10." Hearing the deal on its own and then again in front of the blinds is a FAIL; so is hearing only the blinds. | |
 | 3.4 | auto | Wait for the blinds and the bots | Each table event is announced politely and **in order**: the forced bets, then each seat's action in the server's own words ("The balanced bot bet 35 units on the flop"). Nothing interrupts. | |
@@ -1001,7 +1001,7 @@ which are now pinned by a gate. Change one and `pnpm run verify` fails with the 
 | `Poker Risk Lab — a decision laboratory for poker` and `Learn — Poker Risk Lab` | G1, 1.1 |
 | `Scenario Lab — Poker Risk Lab` | 4.1 |
 | `The analysis for <scenario> is now shown below your decision.` | 4.4 |
-| `Preparing: reading your session…` and `Live. Everything on this screen is…` | 3.1 |
+| `Setting up your table…` and `Live. Connected to the table.` | 3.1 |
 | `Your turn <street>. <price>. Pot N units, your stack N units. You can …` — its shape, not its words | 3.5 |
 | `The analysis of this decision is ready in the Coach panel…` | 3.11 |
 | `A new hand was dealt.` — and that the forced bets are in the same write | 3.3 |

@@ -77,8 +77,7 @@ const STATE_LEDE: Readonly<Record<TableStateName, string>> = {
  * friend's table. `describeTable` says who is actually seated.
  */
 const LIVE_LEDE =
-  'A play-money table dealt and settled by the server: practise against five bots, or open a private ' +
-  'table with seats kept for people you invite.';
+  'A play-money table. Practise against five bots, or open a private table for people you invite.';
 
 const FIXTURE_ROSTERS: Partial<Record<TableStateName, TableRoster>> = {
   undealt: UNDEALT_ROSTER,
