@@ -16,7 +16,7 @@
     "street": "flop",
     "potBeforeStreet": 350,
     "committedThisStreet": { "5": 175 },
-    "facingAction": "You opened on the button. The big blind three-bet to 170, a re-raise before the flop, and you called. This is the flop, the first three shared cards. The big blind bets 175 into a pot of 350.",
+    "facingAction": "You opened on the button, and the big blind three-bet to 170, a re-raise before the flop. You called. On the flop, the first three shared cards, the big blind bets 175 into a pot of 350.",
     "toCall": 175,
     "opponentRange": {
       "kind": "notation",
@@ -24,12 +24,12 @@
       "label": "a tight three-betting range of big pairs and ace-king"
     },
     "assumptions": [
-      "The big blind re-raises before the flop only with big pairs and ace-king. It bets this flop with all of them.",
+      "The big blind re-raises before the flop only with big pairs and ace-king. It bets this flop with all of them. Those hands are its range: all it could hold.",
       "Stacks show what each player has left after this street's bets.",
       "The board has three suits and no cards close in rank. No flush draw is possible.",
       "The figures are your share of the pot if nobody bets again. At this depth that is close to real play, because about one pot is left to bet."
     ],
-    "reasoning": "Start with the stack-to-pot ratio, not your hand. That is the chips left to bet, divided by the pot. Here each player has a little more than one pot left.\n\nOne more bet from either player puts all the money in. No later street is left where a fold could save you chips.\n\nAt this depth, top pair with the best kicker is near the top of your possible hands. Playing your whole stack with it is the plan, not an accident.\n\nAgainst this range you are behind aces. Kings are close to impossible: one king is on the board and you hold another. Ace-king splits the pot with you, and you are well ahead of queens and jacks.\n\nSo your share of the pot is comfortably larger than this price asks for. Calling is clearly better than folding.\n\nCalling or raising all in depends on the opponent, not the cards. Say they never fold queens or jacks, and put more in only with a better hand. Then a raise gains nothing from hands you beat, and loses more to hands that beat you.\n\nNotice what does the work here: the short stack, not the strength of ace-king. The next scenario keeps the hand and the board, while the money behind them changes.\n\nTwo other things change with it. That spot has one raise before the flop, not two, so the range you face is wider. It holds 88 and 33, which are sets on this board.\n\nIt also holds semi-bluffs, bets with hands that are behind but can improve. This range has none of those.",
+    "reasoning": "Start with the stack-to-pot ratio, not your hand. That is the chips left to bet, divided by the pot. Here each player has a little more than one pot left.\n\nOne more bet from either player puts all the money in. No later street is left where a fold could save you chips.\n\nAt this depth, top pair with the best kicker, the side card that breaks ties, is near the top of your possible hands. Playing your whole stack with it is the plan, not an accident.\n\nAgainst this range you are behind aces. Kings are close to impossible: one king is on the board and you hold another. Ace-king splits the pot with you, and you are well ahead of queens and jacks.\n\nSo your share of the pot is comfortably larger than this price asks for. Calling is clearly better than folding.\n\nCalling or raising all in depends on the opponent, not the cards. Say they never fold queens or jacks, and put more in only with a better hand. Then a raise gains nothing from hands you beat, and loses more to hands that beat you.\n\nNotice what does the work here: the short stack, not the strength of ace-king. The next scenario keeps the hand and the board, while the money behind them changes.\n\nTwo other things change with it. That spot has one raise before the flop, not two, so the range you face is wider. It holds 88 and 33, which are sets on this board: three of a kind using a pocket pair.\n\nIt also holds semi-bluffs, bets with hands that are behind but can improve. This range has none of those.",
     "expectedInsight": [{ "kind": "equityExceedsBreakEven" }, { "kind": "callEvSign", "expect": "positive" }],
     "commonMistakes": [
       "You treat top pair as a hand to protect, not one to commit with. At this depth you decide now, because no later street can save chips.",
@@ -63,9 +63,9 @@
       "label": "a flop check-raising range of sets, top pair and a few semi-bluffs"
     },
     "assumptions": [
-      "The big blind called your open with a wide range. It check-raises this flop with sets, top pair and a few backdoor draws, which need both cards still to come.",
+      "The big blind called your open with a wide range, many possible hands. It check-raises this flop with sets, top pair and a few backdoor draws. A set is three of a kind using a pocket pair; a backdoor draw needs both cards still to come.",
       "Stacks show what each player has left after this street's bets.",
-      "The board, Kc 8d 3s, is the same flop as the shallow version of this spot. Your cards are the same too. The opponent's range is wider, because there was one raise before the flop, not two. It contains 88 and 33 — sets here — where the shallow version did not.",
+      "The board, Kc 8d 3s, and your cards are the same as in the shallow version of this spot. The opponent's range is wider, because there was one raise before the flop, not two. It contains 88 and 33 — sets here — where the shallow version did not.",
       "The figures assume no more betting to the river. At this depth that is a much rougher guess than in a shallow pot."
     ],
     "reasoning": "Your hand and the board match the shallow version of this spot. What differs is the depth: many pots are left behind this one. That changes which hands want to build a big pot.\n\nAgainst this check-raising range, your share of the pot is still larger than the price of continuing. So folding is worse than calling.\n\nThe board has no flush draw and no straight draw, so a raise leans toward made hands. But the range still holds enough top pair and semi-bluffs that your pair is not in trouble. A semi-bluff is a bet with a hand that is behind but can improve.\n\nDo not treat the raise as a reason to play for your whole stack. Depth works against one pair: hands that beat you can win a huge pot, and hands you beat fold cheaply. That is what reverse implied odds describes.\n\nCalling keeps the pot at a size your hand can defend. It leaves you a decision on the turn, not a commitment made on the flop.\n\nThis would change if this opponent check-raises here mostly with draws and air, meaning hands with nothing. Then raising becomes attractive. But that is a read about a person, not something the cards say.\n\nIt would also change if the stacks were short. The same two cards on the same flop need a different plan at a different depth.",
@@ -102,7 +102,7 @@
       "label": "a small-bet leading range of top pair, sets, draws and give-ups"
     },
     "assumptions": [
-      "The big blind bets small here with a mix: top pair, sets, straight and flush draws, and hands that have given up.",
+      "The big blind bets small here with a mix: top pair, sets, straight and flush draws, and hands that have given up. That mix is its range: the hands it could hold. A set is three of a kind using a pocket pair.",
       "Stacks show what each player has left after this street's bets.",
       "Two spades and two connected high cards mean flush and straight draws are both live. The board alone makes no pair, straight or flush.",
       "Pot and stack figures for a later street are plain arithmetic from the sizes shown. They are not predictions."
@@ -133,7 +133,7 @@
     "street": "turn",
     "potBeforeStreet": 220,
     "committedThisStreet": { "3": 150 },
-    "facingAction": "The button opened, and you called from the big blind. The button bet the flop, and you called. This is the turn, the fourth shared card. The button bets 150 into a pot of 220.",
+    "facingAction": "The button opened, and you called from the big blind. The button bet the flop, and you called. On the turn, the fourth shared card, the button bets 150 into a pot of 220.",
     "toCall": 150,
     "opponentRange": {
       "kind": "notation",
@@ -141,7 +141,7 @@
       "label": "a value-heavy turn betting range of sets, two pair, top pair and big pocket pairs"
     },
     "assumptions": [
-      "The button bets again on this turn only with pocket aces or queens, top pair, two pair and the three sets. It never bets a hand that has given up.",
+      "The button bets again on this turn only with pocket aces or queens, top pair, two pair and the three sets. It never bets a hand that has given up. This list is its range, the hands it could hold.",
       "Stacks show what each player has left after this street's bets.",
       "Two hearts on the board make a flush draw possible. The board makes no pair and no straight, and you have no pair.",
       "The equity figure, your share of the pot, assumes the hand simply runs out. So it measures a call, not a raise."
@@ -172,7 +172,7 @@
     "street": "river",
     "potBeforeStreet": 480,
     "committedThisStreet": { "3": 120 },
-    "facingAction": "You called a flop bet with a flush draw. You called a turn bet with a flush draw and an open-ended straight draw. This is the river, the last card, and it changes nothing. The button bets 120 into a pot of 480.",
+    "facingAction": "You called a flop bet with a flush draw, then a turn bet with a flush draw and an open-ended straight draw. The river, the last card, changes nothing. The button bets 120 into a pot of 480.",
     "toCall": 120,
     "opponentRange": {
       "kind": "notation",
@@ -185,7 +185,7 @@
       "The board has two spades and no five cards in sequence. So nobody can have a flush or a straight. Any pair wins.",
       "Fold equity, what you gain when they fold, is not computed for you. How often a raise works is a judgement about this opponent. The maths cannot supply it."
     ],
-    "reasoning": "You have no pair, and no flush or straight is possible. So a range made of pairs beats you every time. Calling throws chips at a hand that cannot win at showdown, however small the bet.\n\nThat leaves folding and raising. A bluff has to work often enough that the pots it wins outweigh the chips it loses when called. The size you choose sets that threshold.\n\nA small raise needs to work less often, but wins less. A large raise needs to work more often. The panel shows how often each size must work, so read it before you choose.\n\nThen ask what the number cannot answer. Does someone who just bet small with a made pair ever fold it to a raise? If not, no size works, however good the threshold looks.\n\nFolding is the default here. It costs nothing but the chips already in the middle, which are no longer yours. The raise is still worth working through: this arithmetic makes a bluff pay where the range holds hands that can fold.",
+    "reasoning": "You have no pair, and no flush or straight is possible. So their range, the hands they could hold, is all pairs, and every pair beats you. Calling throws chips at a hand that cannot win at showdown, however small the bet.\n\nThat leaves folding and raising. A bluff has to work often enough that the pots it wins outweigh the chips it loses when called. The size you choose sets that threshold.\n\nA small raise needs to work less often, but wins less. A large raise needs to work more often. The panel shows how often each size must work, so read it before you choose.\n\nThen ask what the number cannot answer. Does someone who just bet small with a made pair ever fold it to a raise? If not, no size works, however good the threshold looks.\n\nFolding is the default here. It costs nothing but the chips already in the middle, which are no longer yours. The raise is still worth working through: this arithmetic makes a bluff pay where the range holds hands that can fold.",
     "expectedInsight": [{ "kind": "breakEvenExceedsEquity" }, { "kind": "callEvSign", "expect": "negative" }],
     "commonMistakes": [
       "You call a small bet because it is cheap. A hand that cannot win at showdown does not become playable at a lower price.",
@@ -211,7 +211,7 @@
     "street": "river",
     "potBeforeStreet": 370,
     "committedThisStreet": { "3": 220 },
-    "facingAction": "The button bet 40 on the flop and 90 when the turn brought a king. You called both. This is the river, the last card. The button bets 220 into a pot of 370.",
+    "facingAction": "The button bet 40 on the flop and 90 when the turn brought a king, and you called both. On the river, the last card, the button bets 220 into a pot of 370.",
     "toCall": 220,
     "opponentRange": {
       "kind": "notation",
@@ -219,12 +219,12 @@
       "label": "the hands consistent with a small flop bet, a turn bet on the king, and a river bet"
     },
     "assumptions": [
-      "The button opens many hands from the button. It bets small on this dry flop with most of them. It bets the turn king with hands it improved and hands that missed.",
+      "The button's range, the hands it could hold, starts wide: it opens many hands. It bets small on this dry flop with most of them. It bets the turn king with hands it improved and hands that missed.",
       "The button turns missed hands into river bluffs at least some of the time. If it never does, the range collapses, and so does the conclusion.",
       "The board has at most two cards of a suit and no five ranks in sequence, so no flush or straight is possible. You hold a pair of tens with an ace kicker, the side card that breaks ties.",
       "Stacks show what each player has left after this street's bets."
     ],
-    "reasoning": "The hand to read here is theirs, not yours. A range is all the hands a player could hold here. Read it by asking what survived each street.\n\nA small bet on Th 7c 2d keeps almost every hand in, so the flop tells you little. The turn king matters more. It improved every king in a button range, the draws still have nothing, and betting again fits both groups.\n\nBy the river the range has split in two. One part got there: every king, plus the three pocket pairs that made a set. The other part cannot beat a pair of tens with an ace kicker.\n\nCount the combinations in each part, the separate two-card ways to hold a hand. Your ten and your ace remove combinations from both parts. Against this range the second part is large enough that your share of the pot beats the price.\n\nSo calling is better than folding. A narrower view of the betting changes this. Suppose they bet three streets with a king or better and never bluff: then calling is a mistake.\n\nMost river decisions look like this. The arithmetic is easy once the range is chosen. Choosing the range is the whole difficulty.",
+    "reasoning": "The hand to read here is theirs, not yours. Read it by asking what survived each street.\n\nA small bet on Th 7c 2d keeps almost every hand in, so the flop tells you little. The turn king matters more. It improved every king in a button range, hands that missed still have nothing, and betting again fits both groups.\n\nBy the river the range has split in two. One part got there: every king, plus the three pocket pairs that made a set. The other part cannot beat a pair of tens with an ace kicker.\n\nCount the combinations in each part, the separate two-card ways to hold a hand. Your ten and your ace remove combinations from both parts. Against this range the second part is large enough that your share of the pot beats the price.\n\nSo calling is better than folding. A narrower view of the betting changes this. Suppose they bet three streets with a king or better and never bluff: then calling is a mistake.\n\nMost river decisions look like this. The arithmetic is easy once the range is chosen. Choosing the range is the whole difficulty.",
     "expectedInsight": [{ "kind": "equityExceedsBreakEven" }, { "kind": "callEvSign", "expect": "positive" }],
     "commonMistakes": [
       "You judge the river bet on its own. Ask which hands could have taken all three earlier actions.",
@@ -259,11 +259,11 @@
     },
     "assumptions": [
       "The big blind bets this river with missed draws as well as finished hands. If they only ever bet a finished flush, the count collapses, and so does the call.",
-      "The range is written as hand types, so only the heart combination of each suited type is a flush. That arithmetic is what this scenario is about.",
+      "The range, the hands they could hold, is written as hand types, so only the heart combination of each suited type is a flush. That arithmetic is what this scenario is about.",
       "Three hearts are on the board, so any two hearts make a flush. A jack with a nine makes a straight. The board itself has no pair.",
       "Stacks show what each player has left after this street's bets."
     ],
-    "reasoning": "Three hearts on the board and a pot-sized bet make this feel like a flush every time. That feeling is doing most of the work.\n\nStart with combinations, the separate two-card ways to hold a hand. Queen-jack suited is four combinations, and one of them is hearts. So a list of suited hands holds far fewer flushes than it seems to.\n\nThen remove the flushes that cannot exist. You hold the ace of hearts, so the best flush is not in their range at all. The queen and five of hearts are on the board, which takes out more.\n\nCheck the board for the other danger too. A jack with a nine makes a straight here. That hand goes in the count with the flushes and the three sets.\n\nCount what really remains, not what the board suggests. Your pair of queens with an ace kicker is ahead of a clear majority of this range. So calling a pot-sized bet is better than folding.\n\nThe assumption carrying all of this is that this opponent bets missed draws as well as made hands. If they only ever bet a flush, there is nothing to count, and folding is right.\n\nCounting like this is not optimism. It refuses to let a scary board stand in for arithmetic you can do.",
+    "reasoning": "Three hearts on the board and a pot-sized bet make this feel like a flush every time. That feeling is doing most of the work.\n\nStart with combinations, the separate two-card ways to hold a hand. Queen-jack suited is four combinations, and one of them is hearts. So a list of suited hands holds far fewer flushes than it seems to.\n\nThen remove the flushes that cannot exist. You hold the ace of hearts, so the best flush is not in their range at all. The queen and five of hearts are on the board, which takes out more.\n\nCheck the board for the other danger too. A jack with a nine makes a straight here. That hand goes in the count with the flushes and the three sets, three of a kind using a pocket pair.\n\nCount what really remains, not what the board suggests. Your pair of queens with an ace kicker, your side card, is ahead of a clear majority of this range. So calling a pot-sized bet is better than folding.\n\nThe assumption carrying all of this is that this opponent bets missed draws as well as made hands. If they only ever bet a flush, there is nothing to count, and folding is right.\n\nCounting like this is not optimism. It refuses to let a scary board stand in for arithmetic you can do.",
     "expectedInsight": [{ "kind": "equityExceedsBreakEven" }, { "kind": "callEvSign", "expect": "positive" }],
     "commonMistakes": [
       "You see three hearts and treat a flush as likely. You never count how many heart combinations the range can hold.",
@@ -297,12 +297,12 @@
       "label": "a continuation-betting range of big pairs, big cards and made hands"
     },
     "assumptions": [
-      "The button bets this flop with the big pairs, big unpaired cards and made hands listed. It gives up with the rest of its opening range.",
+      "The button bets this flop with the big pairs, big unpaired cards and made hands listed. It gives up with the rest of its opening range, the hands it raised with.",
       "The board has three suits, so no flush draw exists, and it makes no pair or straight. You have an open-ended straight draw, four in a row, and no pair.",
       "The figures assume no more betting to the river. So they miss the chips you win when you hit, and the chips you lose when you chase.",
       "Stacks show what each player has left after this street's bets."
     ],
-    "reasoning": "You have an open-ended straight draw and no pair, and the bet is small for the pot. Against this range your share of the pot is larger than this price asks. So calling makes money on average, and folding gives up something real.\n\nNow look at what \"on average\" hides. Most of the time you call, miss, and then fold later or lose at showdown. You will end this hand with less far more often than with more.\n\nThat is not a flaw in the decision. It is the shape of a profitable draw. The money comes in the smaller share of hands where you make the straight and win a pot much bigger than your 35.\n\nIt also comes in a lumpy, unpredictable order. Judge the call by the next handful, and it will look wrong: a handful is nowhere near enough to see an average. So track the decision and the result apart, and review the reasoning.\n\nTwo assumptions carry this. The range has to be roughly this wide, and you have to get paid when you hit. Against someone who stops betting once a straight card lands, the profit shrinks and the call gets thinner.",
+    "reasoning": "You have an open-ended straight draw and no pair, and the bet is small for the pot. Against this range your share of the pot is larger than this price asks. So calling makes money on average, and folding gives up something real.\n\nNow look at what \"on average\" hides. Most of the time you call, miss, and then fold later or lose at showdown, when the hands are shown. You will end this hand with less far more often than with more.\n\nThat is not a flaw in the decision. It is the shape of a profitable draw. The money comes in the smaller share of hands where you make the straight and win a pot much bigger than your 35.\n\nIt also comes in a lumpy, unpredictable order. Judge the call by the next handful, and it will look wrong: a handful is nowhere near enough to see an average. So track the decision and the result apart, and review the reasoning.\n\nTwo assumptions carry this. The range has to be roughly this wide, and you have to get paid when you hit. Against someone who stops betting once a straight card lands, the profit shrinks and the call gets thinner.",
     "expectedInsight": [{ "kind": "equityExceedsBreakEven" }, { "kind": "callEvSign", "expect": "positive" }],
     "commonMistakes": [
       "You decide a call was wrong because it lost. One hand's result says almost nothing about the quality of the decision.",
@@ -336,8 +336,8 @@
       "label": "a short-stacked shoving range of overpairs, top pair and sets"
     },
     "assumptions": [
-      "The cutoff goes all in on this flop with the overpairs, top pairs and sets listed. It folds or checks everything else.",
-      "You hold a flush draw, two overcards and a gutshot to king-queen-jack-ten-nine. A gutshot is a straight draw that needs one exact rank.",
+      "The cutoff goes all in on this flop with the overpairs, top pairs and sets listed. That list is its range; it folds or checks everything else. An overpair is a pocket pair above every board card.",
+      "You hold a flush draw, two overcards and a gutshot to king-queen-jack-ten-nine. Overcards are higher than every board card. A gutshot is a straight draw that needs one exact rank.",
       "This is all in, so there are no more decisions. The figures are the whole story, not an estimate of it.",
       "Chips here are valueless practice units. Nothing in this scenario transfers, cashes out or has worth of any kind."
     ],
@@ -376,9 +376,9 @@
       "label": "a wide small-blind shoving range at nine big blinds"
     },
     "assumptions": [
-      "The small blind goes all in with roughly half of all hands from this seat at this depth. Narrow that to big cards and pairs, and the conclusion reverses.",
+      "The small blind goes all in with roughly half of all hands from this seat at this depth. Narrow that to big cards and pairs, and the conclusion reverses. Those hands are its range.",
       "Stacks show what each player has left after the blind you posted and the small blind's all-in.",
-      "The figures are chip expected value: the average result, counted in chips. Early in a tournament every chip counts the same. Near the end that is not always true.",
+      "The figures are chip expected value: the average result, counted in chips. This is early in a tournament, so every chip is treated as worth the same. Near the end that is not always true.",
       "At this depth the all-in leaves two choices: call or fold. There is no play after the flop to consider."
     ],
     "reasoning": "At nine big blinds there is no play left after the flop. The small blind's sensible choices are all in or fold. Yours are call or fold.\n\nThat leaves one comparison: your two cards against their range, at the price the pot offers.\n\nTwo things make that price better than instinct suggests. Your big blind is already in the middle and no longer yours. So the pot you buy a share of includes chips a fold cannot get back.\n\nAnd a player going all in for nine big blinds from the small blind does it with a very wide range. At that depth, folding hand after hand is its own slow loss.\n\nAgainst a range that wide, king-ten offsuit (two different suits) is ahead of what this price asks. So calling is better than folding, though most players fold it on reflex.\n\nNarrow their range toward pairs and big cards, and the same call becomes a mistake. So ask what they go all in with here, before you look at your own cards.\n\nThis scenario treats every chip as worth the same. That is fair early in a tournament, and poor when finishing places are close.",
@@ -409,7 +409,7 @@
     "street": "preflop",
     "potBeforeStreet": 0,
     "committedThisStreet": { "4": 24000, "5": 2000 },
-    "facingAction": "This is before the flop, with four players left. The cutoff and the button fold. The small blind moves all in for 24,000, exactly what you have. Calling puts you all in.",
+    "facingAction": "With four players left, the cutoff and the button fold before the flop. The small blind moves all in for 24,000, exactly what you have. Calling puts you all in.",
     "toCall": 22000,
     "opponentRange": {
       "kind": "notation",
@@ -417,11 +417,11 @@
       "label": "a wide small-blind shoving range at twelve big blinds"
     },
     "assumptions": [
-      "The small blind goes all in this wide at twelve big blinds, four players left. A tighter range removes the chip edge entirely.",
+      "The small blind goes all in with the wide range shown, all the hands it could hold. That is at twelve big blinds, four players left. A tighter range removes the chip edge entirely.",
       "Every figure here is chip expected value: the average result, counted in chips. It ignores what a finishing place is worth, so it answers half the question.",
       "Assume finishing higher is worth more than the chips it costs. That is a fact about the tournament, not the cards. The fold rests on it.",
       "The two other players have under four big blinds each. They will be all in within an orbit or two, one trip round the table, whatever you do.",
-      "Stacks show what each player has left. You have 22,000 on top of the 2,000 posted, so a call is for all 24,000.",
+      "Stacks show what each player has left. You have 22,000 on top of the 2,000 posted, so a call puts all 24,000 at stake.",
       "Chips are valueless practice units. There is nothing to win or lose here beyond the exercise."
     ],
     "reasoning": "In chips this call makes money. King-queen suited is ahead of what the price asks against a range this wide, and the figures say so plainly.\n\nTournaments are where \"profitable in chips\" and \"the better decision\" can split. This spot shows why.\n\nTwo players here are very short and will be all in soon, whatever you do. If you call and lose, you are out before either of them. If you fold, your stack still covers both of them several times, and you let them go first.\n\nWhether that trade beats the chip edge depends on how much the tournament rewards outlasting others. The app counts chips, not finishing places. So read its number as one input, not the answer.\n\nThe maths is not wrong, and the fold is not free. You give up a measured edge to avoid a risk nobody has measured. How big that risk is depends on how the tournament rewards places.\n\nOutside a tournament, where a chip is always a chip and you can sit back down, the same call is clearly correct.\n\nWhen anyone says survival matters more than chips, ask for the two conditions. Finishing higher must be worth more than its chips. Shorter stacks must be likely to go out before you.",
@@ -458,12 +458,12 @@
       "label": "full houses, aces up, and a few ace-high hands turned into a bluff"
     },
     "assumptions": [
-      "This quiet opponent called two bets, then bet big on the river. They do that only with a full house, a better two pair, or the few ace-high hands listed.",
+      "This quiet opponent called two bets, then bet big on the river. They do that only with a full house, a better two pair, or the few ace-high hands listed. That list is their range.",
       "That bluffing rate is the assumption everything rests on. If you really think they bluff far more, widen the range out loud and let the arithmetic answer again.",
       "The board has a pair of eights. With two diamonds and no five ranks in sequence, no flush or straight is possible. You hold two pair, kings and eights.",
       "Stacks show what each player has left after this street's bets."
     ],
-    "reasoning": "Read the board before you read your hand. It has a pair of eights, and no flush or straight is possible.\n\nYour top pair with the best kicker is now two pair, with the board's eights. You were right to bet it twice. That is what makes this decision hard.\n\nThe question is not how strong your hand is. It is which hands bet 400 into 500 on this river after calling two bets.\n\nA paired board makes this dangerous. Any pocket pair matching a board rank makes at least a full house, and so does king-eight. Even aces make a two pair better than yours.\n\nSo a quiet player who calls along and then bets big is describing that group, not a bluff.\n\nCount the combinations that beat you against the missed hands that do not. Against this range, the price asks for more than your share of the pot. So folding is better than calling.\n\nTwo feelings will pull the other way. First, you built this pot, so it feels like yours. But chips in the middle have no owner; what matters is the next 400 and what it buys.\n\nSecond, folding the best kicker feels like being pushed off a hand. Notice that feeling, because it is not information.\n\nIf you truly think they bluff more than this range allows, widen the range out loud and redo the arithmetic. Do not widen it silently because folding feels bad.",
+    "reasoning": "Read the board before you read your hand. It has a pair of eights, and no flush or straight is possible.\n\nYour top pair with the best kicker, the side card, is now two pair, with the board's eights. You were right to bet it twice. That is what makes this decision hard.\n\nThe question is not how strong your hand is. It is which hands bet 400 into 500 on this river after calling two bets.\n\nA paired board makes this dangerous. Any pocket pair matching a board rank makes at least a full house, and so does king-eight. Even aces make a two pair better than yours.\n\nSo a quiet player who calls along and then bets big is describing that group, not a bluff.\n\nCount the combinations that beat you against the missed hands that do not. Against this range, the price asks for more than your share of the pot. So folding is better than calling.\n\nTwo feelings will pull the other way. First, you built this pot, so it feels like yours. But chips in the middle have no owner; what matters is the next 400 and what it buys.\n\nSecond, folding the best kicker feels like being pushed off a hand. Notice that feeling, because it is not information.\n\nIf you truly think they bluff more than this range allows, widen the range out loud and redo the arithmetic. Do not widen it silently because folding feels bad.",
     "expectedInsight": [{ "kind": "breakEvenExceedsEquity" }, { "kind": "callEvSign", "expect": "negative" }],
     "commonMistakes": [
       "You call because of the chips already in. Chips in the pot have no owner and cannot improve the price of the next 400.",
