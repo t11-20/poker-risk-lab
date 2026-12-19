@@ -50,3 +50,7 @@ deploy/backup/backup.env
 # `scripts/supply-chain/secret-scan.mjs` asserts both of these rules exist.
 deploy/signing/cosign.key
 deploy/signing/signing.env
+
+# Demo database credentials and the Cloudflare tunnel token may be saved in a checkout.
+demo.env
+tunnel.env

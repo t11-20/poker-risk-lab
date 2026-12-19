@@ -260,6 +260,7 @@ transpiler in the test path.
 | [`docs/AI-LEGENDS.md`](docs/AI-LEGENDS.md) | The AI Poker Legends mode: strategy profiles of *styles*, not people — the trait model, the impersonation ban, the information boundary, **and its limitations** |
 | [`docs/VERIFICATION.md`](docs/VERIFICATION.md) | Every correctness claim and the evidence for it |
 | [`docs/RUNBOOK.md`](docs/RUNBOOK.md) | Commands, configuration, troubleshooting |
+| [Oracle ARM demo guide](docs/production/oracle-demo.md) | Deploy the public play-money demo on an existing VPS |
 | [`docs/adr/`](docs/adr/) | Decision records, indexed in its `README.md` |
 | [`docs/production/counsel-pack.md`](docs/production/counsel-pack.md) | **For a lawyer, in one sitting**: the eleven open legal decisions ordered so the three that block taking money come first, each with the verified facts it turns on and what changes in the product per answer. Derived from, and does not replace, [`legal-review-requirements.md`](docs/production/legal-review-requirements.md) |
 | [`docs/REPORT.md`](docs/REPORT.md) | Final delivery report: what was built, tested, and left undone |

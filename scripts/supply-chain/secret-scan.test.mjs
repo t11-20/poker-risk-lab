@@ -21,6 +21,7 @@ import {
   isStructuredConfig,
   isTypedName,
   isUnroutableHost,
+  MUST_BE_IGNORED,
   redact,
   scanNpmrc,
   scanText,
@@ -435,12 +436,7 @@ describe('the gate as a whole', () => {
         return false;
       }
     };
-    for (const path of [
-      '.env',
-      'deploy/backup/backup.env',
-      'deploy/staging/tls/staging-ca-key.pem',
-      'deploy/staging/observability/metrics-token',
-    ]) {
+    for (const { path } of MUST_BE_IGNORED) {
       assert.equal(ignored(path), true, `no ignore rule matches ${path}`);
     }
   });

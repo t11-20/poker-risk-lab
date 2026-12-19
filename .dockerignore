@@ -77,6 +77,12 @@
 **/.env
 **/.env.*
 
+# Demo credentials may also be copied into a checkout outside the deploy directory.
+demo.env
+**/demo.env
+tunnel.env
+**/tunnel.env
+
 # Deployment inputs. `scripts/staging.mjs` writes a local CA, a leaf certificate,
 # its private key and an environment file holding the session secret under
 # deploy/staging/. None of that is build input and all of it is credential
