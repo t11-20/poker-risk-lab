@@ -251,6 +251,8 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           breakEvenEquity: 0.4,
           oddsRatio: 1.5,
           equitySurplus: -0.12311666666666654,
+          summary:
+            'Calling costs 20 to win the 30 in the pot, so you need a 40.0% share to break even. Yours is 27.7%, 12.3 points short. 1 player after you still has to match the bet. If they call too, the pot is 60 and you need 33.3%.',
           explanation:
             'You risk 20 to win the 30 already in the middle, a price of 1.50 to 1. Calling breaks even at 20 / (30 + 20) = 40.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 30 is what is in the middle before your own 20 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 27.7% equity is 12.3 points short of it. There is 1 player after you yet to match the bet: the equity above assumes they all reach showdown, but this price leaves out what they would put in. If they call too, the pot you play for is 60 and a call needs 33.3%. A raise behind you is not modelled, and it can cost the whole call.',
         },
@@ -466,6 +468,8 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           breakEvenEquity: 0.25,
           oddsRatio: 3,
           equitySurplus: 0.18323988786543854,
+          summary:
+            'Calling costs 65 to win the 195 in the pot, so you need a 25.0% share to break even. Yours is 43.3%, 18.3 points more.',
           explanation:
             'You risk 65 to win the 195 already in the middle, a price of 3 to 1. Calling breaks even at 65 / (195 + 65) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 195 is what is in the middle before your own 65 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 43.3% equity, a 18.3 point surplus.',
         },
@@ -673,6 +677,8 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           breakEvenEquity: 0.25,
           oddsRatio: 3,
           equitySurplus: 0.07139217284957194,
+          summary:
+            'Calling costs 130 to win the 390 in the pot, so you need a 25.0% share to break even. Yours is 32.1%, 7.1 points more.',
           explanation:
             'You risk 130 to win the 390 already in the middle, a price of 3 to 1. Calling breaks even at 130 / (390 + 130) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 390 is what is in the middle before your own 130 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 32.1% equity, a 7.1 point surplus.',
         },
@@ -866,6 +872,8 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           breakEvenEquity: 0.21739130434782608,
           oddsRatio: 3.6,
           equitySurplus: 0.7679745493107105,
+          summary:
+            'Calling costs 200 to win the 720 in the pot, so you need a 21.7% share to break even. Yours is 98.5%, 76.8 points more.',
           explanation:
             'You risk 200 to win the 720 already in the middle, a price of 3.60 to 1. Calling breaks even at 200 / (720 + 200) = 21.7% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 720 is what is in the middle before your own 200 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 98.5% equity, a 76.8 point surplus.',
         },
@@ -1106,6 +1114,8 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           breakEvenEquity: 0.4,
           oddsRatio: 1.5,
           equitySurplus: -0.12216666666666665,
+          summary:
+            'Calling costs 20 to win the 30 in the pot, so you need a 40.0% share to break even. Yours is 27.8%, 12.2 points short. 1 player after you still has to match the bet. If they call too, the pot is 60 and you need 33.3%.',
           explanation:
             'You risk 20 to win the 30 already in the middle, a price of 1.50 to 1. Calling breaks even at 20 / (30 + 20) = 40.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 30 is what is in the middle before your own 20 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 27.8% equity is 12.2 points short of it. There is 1 player after you yet to match the bet: the equity above assumes they all reach showdown, but this price leaves out what they would put in. If they call too, the pot you play for is 60 and a call needs 33.3%. A raise behind you is not modelled, and it can cost the whole call.',
         },

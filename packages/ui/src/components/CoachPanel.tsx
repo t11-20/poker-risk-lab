@@ -32,7 +32,7 @@ import type {
   StackContext,
 } from '@prl/contracts';
 import { callIsAllIn, suggestedCandidate } from '@prl/poker-math';
-import { type ReactElement, useId } from 'react';
+import { type ReactElement, type ReactNode, useId } from 'react';
 import { parseCardText } from '../cards.ts';
 import { cx } from '../cx.ts';
 /**
@@ -362,7 +362,7 @@ function PriceSection({
         {/*
           No `countUp`. The pot, the equity and the suggested EV already announce a change, and break-even
           moves with the price, so counting it would announce the same event a fourth time. No note: its
-          tip and the explanation under this section already say what break-even means.
+          tip and the summary under this section already say what break-even means.
         */}
         {isProbabilityFraction(potOdds.breakEvenEquity) ? (
           <Metric
@@ -412,9 +412,14 @@ function PriceSection({
           : {})}
       />
 
-      <p className="prl-coach__prose">{potOdds.explanation}</p>
+      <p className="prl-coach__prose">{priceSummaryOf(potOdds) ?? potOdds.explanation}</p>
     </section>
   );
+}
+
+/** `null` from an API older than the field, and the panel then shows the full working in its place. */
+function priceSummaryOf(potOdds: PotOddsSummary): string | null {
+  return typeof potOdds.summary === 'string' && potOdds.summary !== '' ? potOdds.summary : null;
 }
 
 /** A depth band is untrue once no bet can follow: every opponent is all in, or hero's own call is. */
@@ -628,7 +633,7 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
 
 interface DiscloseProps {
   readonly summary: string;
-  readonly children: ReactElement | readonly ReactElement[];
+  readonly children: ReactNode;
 }
 
 function Disclose({ summary, children }: DiscloseProps): ReactElement {
@@ -822,6 +827,9 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
         )}
 
         <Disclose summary="How these figures are derived">
+          {priceSummaryOf(report.potOdds) === null ? null : (
+            <p className="prl-coach__prose">{report.potOdds.explanation}</p>
+          )}
           <Formula
             expression="break-even equity = call / (pot + call)"
             explanation="Calling costs the call and wins the pot plus the call. Break even is where those balance, which is why a bigger bet demands more equity."

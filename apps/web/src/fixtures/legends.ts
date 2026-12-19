@@ -988,6 +988,8 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           breakEvenEquity: 0.25,
           oddsRatio: 3,
           equitySurplus: 0.4164375,
+          summary:
+            'Calling costs 10 to win the 30 in the pot, so you need a 25.0% share to break even. Yours is 66.6%, 41.6 points more.',
           explanation:
             'You risk 10 to win the 30 already in the middle, a price of 3 to 1. Calling breaks even at 10 / (30 + 10) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 30 is what is in the middle before your own 10 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 66.6% equity, a 41.6 point surplus.',
         },
@@ -1344,6 +1346,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           breakEvenEquity: 0,
           oddsRatio: null,
           equitySurplus: 0.8777321603128054,
+          summary: 'Nothing to call, so checking is free.',
           explanation: 'Nothing to call, so there is no price to beat — checking keeps you in for free.',
         },
         candidates: [
@@ -1700,6 +1703,8 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           breakEvenEquity: 0.3125,
           oddsRatio: 2.2,
           equitySurplus: 0.11232517482517484,
+          summary:
+            'Calling costs 250 to win the 550 in the pot, so you need a 31.3% share to break even. Yours is 42.5%, 11.2 points more.',
           explanation:
             'You risk 250 to win the 550 already in the middle, a price of 2.20 to 1. Calling breaks even at 250 / (550 + 250) = 31.3% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 550 is what is in the middle before your own 250 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 42.5% equity, a 11.2 point surplus.',
         },

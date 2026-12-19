@@ -219,6 +219,9 @@ export interface PotOddsSummary {
   readonly oddsRatio: number | null;
   /** Positive when hero's equity clears the break-even point. */
   readonly equitySurplus: number;
+  /** The price in two or three short sentences, from the same figures as the fields above. */
+  readonly summary?: string;
+  /** The full working behind the price. Clients show `summary` first and this on request. */
   readonly explanation: string;
 }
 

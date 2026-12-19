@@ -590,6 +590,48 @@ function theyCallSentence(behind: CallIfTheyCall): string {
   );
 }
 
+/** One decimal place, as the panel's tiles print a share, so the summary and the tiles agree. */
+function tilePercent(fraction: number): string {
+  return `${(fraction * 100).toFixed(1)}%`;
+}
+
+/**
+ * The short form of the price. Its figures are the summary's own fields, and the side-pot and raise
+ * caveats are left to the pot tile and the limitations, which already state them.
+ */
+function priceSummary(
+  contestablePot: number,
+  toCall: number,
+  heroEquity: number,
+  breakEvenEquity: number,
+  pricedPotByPot: boolean,
+  behind: CallIfTheyCall | null,
+): string {
+  if (toCall === 0) return 'Nothing to call, so checking is free.';
+  const price =
+    `Calling costs ${chips(toCall)} to win the ${chips(contestablePot)} in the pot, so you need ` +
+    `a ${tilePercent(breakEvenEquity)} share to break even.`;
+  // Equity against the whole table does not price a call into pots with different players in them.
+  if (pricedPotByPot) {
+    return `${price} An opponent all in for less splits the pot, so the call row prices it pot by pot.`;
+  }
+  const gap = (Math.abs(heroEquity - breakEvenEquity) * 100).toFixed(1);
+  const verdict =
+    gap === '0.0'
+      ? 'right at break-even'
+      : heroEquity > breakEvenEquity
+        ? `${gap} points more`
+        : `${gap} points short`;
+  const yours = ` Yours is ${tilePercent(heroEquity)}, ${verdict}.`;
+  if (behind === null) return `${price}${yours}`;
+  const who =
+    behind.seats === 1 ? '1 player after you still has' : `${behind.seats} players after you still have`;
+  return (
+    `${price}${yours} ${who} to match the bet. If they call too, the pot is ${chips(behind.pot)} and ` +
+    `you need ${tilePercent(behind.breakEvenEquity)}.`
+  );
+}
+
 /**
  * `PotOddsSummary.pot` is the contestable pot, so the price and the pot it is into are the same pot.
  * `CoachReport.potTotal` carries the whole middle beside it.
@@ -616,6 +658,7 @@ function buildPotOddsSummary(
     breakEvenEquity: odds.breakEvenEquity,
     oddsRatio: odds.oddsRatio,
     equitySurplus: heroEquity - odds.breakEvenEquity,
+    summary: priceSummary(contestablePot, toCall, heroEquity, odds.breakEvenEquity, pricedPotByPot, behind),
     explanation:
       toCall === 0
         ? 'Nothing to call, so there is no price to beat — checking keeps you in for free.'

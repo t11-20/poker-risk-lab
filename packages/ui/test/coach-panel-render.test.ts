@@ -1036,3 +1036,26 @@ test('the interval sentence keeps the two decimals the figure beside the equity 
   assert.ok(figures.length > 0, 'the equity figure carries an interval');
   for (const figure of figures) assert.equal(plain(figure), '± 0.35 points');
 });
+
+test('the price shows its summary, and the working behind it is one click away (REGRESSION)', async () => {
+  const summary = 'Calling costs 50 to win the 100 in the pot, so you need a 33.3% share to break even.';
+  const html = await render({ ...NINE_OUT_DRAW, potOdds: { ...NINE_OUT_DRAW.potOdds, summary } });
+  const tree = markupTree(html);
+  const [price] = findAll(tree, (element) => hasClass(element, 'prl-coach__section--price'));
+  assert.ok(price !== undefined, 'the price section renders');
+  assert.ok(price.inner.includes(summary), 'the summary sits under the tiles');
+  assert.ok(!price.inner.includes(NINE_OUT_DRAW.potOdds.explanation), 'the working is not in the open');
+  const derived = findAll(tree, (element) => element.tag === 'details').find((details) =>
+    details.inner.includes('How these figures are derived'),
+  );
+  assert.ok(derived?.inner.includes(NINE_OUT_DRAW.potOdds.explanation), 'the working is in the disclosure');
+  assert.equal(html.split(NINE_OUT_DRAW.potOdds.explanation).length - 1, 1, 'and is said once');
+});
+
+test('a report from before the summary shows the working in its place, once', async () => {
+  assert.equal(NINE_OUT_DRAW.potOdds.summary, undefined, 'the fixture is an older report');
+  const html = await render(NINE_OUT_DRAW);
+  const [price] = findAll(markupTree(html), (element) => hasClass(element, 'prl-coach__section--price'));
+  assert.ok(price?.inner.includes(NINE_OUT_DRAW.potOdds.explanation), 'the working stands in for it');
+  assert.equal(html.split(NINE_OUT_DRAW.potOdds.explanation).length - 1, 1, 'and is not repeated');
+});

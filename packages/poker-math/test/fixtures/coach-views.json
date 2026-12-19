@@ -273,6 +273,7 @@
         "breakEvenEquity": 0,
         "oddsRatio": null,
         "equitySurplus": 0.16676666666666667,
+        "summary": "Nothing to call, so checking is free.",
         "explanation": "Nothing to call, so there is no price to beat — checking keeps you in for free."
       },
       "candidates": [
@@ -677,6 +678,7 @@
         "breakEvenEquity": 0.3,
         "oddsRatio": 2.3333333333333335,
         "equitySurplus": 0.2763490763490764,
+        "summary": "Calling costs 15 to win the 35 in the pot, so you need a 30.0% share to break even. Yours is 57.6%, 27.6 points more.",
         "explanation": "You risk 15 to win the 35 already in the middle, a price of 2.33 to 1. Calling breaks even at 15 / (35 + 15) = 30.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 35 is what is in the middle before your own 15 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 57.6% equity, a 27.6 point surplus."
       },
       "candidates": [
@@ -1042,6 +1044,7 @@
         "breakEvenEquity": 0.2702702702702703,
         "oddsRatio": 2.7,
         "equitySurplus": -0.03685360360360365,
+        "summary": "Calling costs 50 to win the 135 in the pot, so you need a 27.0% share to break even. Yours is 23.3%, 3.7 points short.",
         "explanation": "You risk 50 to win the 135 already in the middle, a price of 2.70 to 1. Calling breaks even at 50 / (135 + 50) = 27.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 135 is what is in the middle before your own 50 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 23.3% equity is 3.7 points short of it. There are 615 in the middle, but you are all-in for less than the bet in front of you: 480 of it is a side pot you are not in, because your 50 does not reach that far. The price above is against the 135 you can actually win. Calling cannot win the rest of the middle no matter which hand is best."
       },
       "candidates": [
@@ -1399,6 +1402,7 @@
         "breakEvenEquity": 0.4,
         "oddsRatio": 1.5,
         "equitySurplus": -0.3442970822281167,
+        "summary": "Calling costs 40 to win the 60 in the pot, so you need a 40.0% share to break even. Yours is 5.6%, 34.4 points short.",
         "explanation": "You risk 40 to win the 60 already in the middle, a price of 1.50 to 1. Calling breaks even at 40 / (60 + 40) = 40.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 60 is what is in the middle before your own 40 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 5.6% equity is 34.4 points short of it."
       },
       "candidates": [
@@ -1794,6 +1798,7 @@
         "breakEvenEquity": 0,
         "oddsRatio": null,
         "equitySurplus": 0.3509388337565541,
+        "summary": "Nothing to call, so checking is free.",
         "explanation": "Nothing to call, so there is no price to beat — checking keeps you in for free."
       },
       "candidates": [

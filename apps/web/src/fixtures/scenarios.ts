@@ -480,6 +480,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0.25,
       oddsRatio: 3,
       equitySurplus: 0.13434343434343432,
+      summary:
+        'Calling costs 65 to win the 195 in the pot, so you need a 25.0% share to break even. Yours is 38.4%, 13.4 points more.',
       explanation:
         'You risk 65 to win the 195 already in the middle, a price of 3 to 1. Calling breaks even at 65 / (195 + 65) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 195 is what is in the middle before your own 65 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 38.4% equity, a 13.4 point surplus.',
     },
@@ -660,6 +662,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0.25,
       oddsRatio: 3,
       equitySurplus: -0.1590909090909091,
+      summary:
+        'Calling costs 100 to win the 300 in the pot, so you need a 25.0% share to break even. Yours is 9.1%, 15.9 points short.',
       explanation:
         'You risk 100 to win the 300 already in the middle, a price of 3 to 1. Calling breaks even at 100 / (300 + 100) = 25.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 300 is what is in the middle before your own 100 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 9.1% equity is 15.9 points short of it.',
     },
@@ -822,6 +826,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0.4,
       oddsRatio: 1.5,
       equitySurplus: -0.014912499999999995,
+      summary:
+        'Calling costs 80 to win the 120 in the pot, so you need a 40.0% share to break even. Yours is 38.5%, 1.5 points short.',
       explanation:
         'You risk 80 to win the 120 already in the middle, a price of 1.50 to 1. Calling breaks even at 80 / (120 + 80) = 40.0% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 120 is what is in the middle before your own 80 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 38.5% equity is 1.5 points short of it.',
     },
@@ -1021,6 +1027,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0,
       oddsRatio: null,
       equitySurplus: 0.6450812472551603,
+      summary: 'Nothing to call, so checking is free.',
       explanation: 'Nothing to call, so there is no price to beat — checking keeps you in for free.',
     },
     candidates: [
@@ -1182,6 +1189,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0.375,
       oddsRatio: 1.6666666666666667,
       equitySurplus: -0.13175675675675674,
+      summary:
+        'Calling costs 540 to win the 900 in the pot, so you need a 37.5% share to break even. Yours is 24.3%, 13.2 points short.',
       explanation:
         'You risk 540 to win the 900 already in the middle, a price of 1.67 to 1. Calling breaks even at 540 / (900 + 540) = 37.5% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 900 is what is in the middle before your own 540 goes in — counting the call inside the pot understates the equity a call needs. You do not clear that: 24.3% equity is 13.2 points short of it.',
     },
@@ -1288,6 +1297,8 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       breakEvenEquity: 0.21052631578947367,
       oddsRatio: 3.75,
       equitySurplus: 0.2352736842105263,
+      summary:
+        'Calling costs 40 to win the 150 in the pot, so you need a 21.1% share to break even. Yours is 44.6%, 23.5 points more.',
       explanation:
         'You risk 40 to win the 150 already in the middle, a price of 3.75 to 1. Calling breaks even at 40 / (150 + 40) = 21.1% equity: with less than that, calling loses units over many repetitions of this spot; with more, it gains them. The 150 is what is in the middle before your own 40 goes in — counting the call inside the pot understates the equity a call needs. You clear that with 44.6% equity, a 23.5 point surplus.',
     },
