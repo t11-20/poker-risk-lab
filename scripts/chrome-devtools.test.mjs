@@ -347,11 +347,26 @@ describe('the entry notice seed', () => {
   });
 
   it('counts a wrong key only when the notice is open', async () => {
-    // A missing marker with the dialog absent used to count, so the open leg was never exercised.
+    // A missing marker is true of a page that never rendered the notice, so only an open one counts.
     assert.equal(await wrongSeedControl(fakePage({ hydrated: true, open: false, closed: null }), '/'), null);
     assert.equal(await wrongSeedControl(fakePage({ hydrated: false, open: true, closed: null }), '/'), null);
     const caught = await wrongSeedControl(fakePage({ hydrated: true, open: true, closed: null }), '/');
-    assert.match(caught, /open true/u);
-    assert.match(caught, /must be seeded closed/u);
+    assert.match(caught, /the notice is open/u);
+    assert.doesNotMatch(caught, /the marker is missing/u);
+  });
+
+  it('says which absence leg failed', async () => {
+    await assert.rejects(
+      assertEntryNoticeAbsent(fakePage({ hydrated: true, open: true, closed: '1' }), '/'),
+      /the notice is open/u,
+    );
+    await assert.rejects(
+      assertEntryNoticeAbsent(fakePage({ hydrated: true, open: false, closed: null }), '/'),
+      /the marker is missing/u,
+    );
+    await assert.rejects(
+      assertEntryNoticeAbsent(fakePage({ hydrated: false, open: true, closed: null }), '/'),
+      /the page is not hydrated/u,
+    );
   });
 });

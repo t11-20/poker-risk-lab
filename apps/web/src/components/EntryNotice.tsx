@@ -14,12 +14,10 @@ import { readStorage, writeStorage } from '@/lib/session-sitting.ts';
 /** The attribute `entry-notice.css` uses to lock scrolling while the notice is open. */
 const NOTICE_OPEN_ATTRIBUTE = 'data-notice-open';
 
-/** A scripted focus does not match `:focus-visible` unless asked, and base.css then clears the outline. */
+/** Programmatic focus does not match `:focus-visible`, so the ring is on `:focus` in entry-notice.css. */
 function focusTitle(title: HTMLElement): void {
-  title.focus({ focusVisible: true } as FocusOptions);
+  title.focus();
 }
-
-const ACTIVATES = 'a, button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 export function EntryNoticeDialog({
   titleId,
@@ -96,20 +94,8 @@ export function EntryNotice(): ReactElement | null {
     focusTitle(title);
     const background = inertBackgroundOf(notice).filter((element) => !element.inert);
     for (const element of background) element.inert = true;
-    // A click on the notice's own text leaves focus on the body. That is not leaving the dialog.
-    let clickedText = false;
-    const onPointerDown = (event: Event): void => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      clickedText = target.closest(ACTIVATES) === null;
-    };
     const onFocusIn = (event: FocusEvent): void => {
       if (event.target instanceof Node && notice.contains(event.target)) return;
-      if (clickedText && event.target === document.body) {
-        clickedText = false;
-        return;
-      }
-      clickedText = false;
       focusTitle(title);
     };
     // On the document, so Escape still closes it when a click has left focus on the body.
@@ -135,13 +121,9 @@ export function EntryNotice(): ReactElement | null {
         first.focus();
       }
     };
-    notice.addEventListener('pointerdown', onPointerDown);
-    notice.addEventListener('mousedown', onPointerDown);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      notice.removeEventListener('pointerdown', onPointerDown);
-      notice.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('keydown', onKeyDown);
       for (const element of background) element.inert = false;

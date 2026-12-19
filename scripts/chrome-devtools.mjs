@@ -49,14 +49,21 @@ export function readEntryNotice(page) {
 }
 
 const ABSENCE_REFUSED = 'the entry notice must be seeded closed';
+const NOTICE_OPEN_REFUSAL = 'the notice is open';
+const MARKER_REFUSAL = 'the marker is missing';
+const HYDRATION_REFUSAL = 'the page is not hydrated';
 
 export async function assertEntryNoticeAbsent(page, url) {
   const state = await readEntryNotice(page);
-  if (!state.hydrated || state.open || state.closed !== '1') {
-    throw new Error(
-      `${url}: ${ABSENCE_REFUSED} on every audited page ` +
-        `(hydrated ${state.hydrated}, open ${state.open}, ${NOTICE_CLOSED_KEY}=${state.closed})`,
-    );
+  const detail = `(hydrated ${state.hydrated}, open ${state.open}, ${NOTICE_CLOSED_KEY}=${state.closed})`;
+  if (!state.hydrated) {
+    throw new Error(`${url}: ${ABSENCE_REFUSED} because ${HYDRATION_REFUSAL} ${detail}`);
+  }
+  if (state.open) {
+    throw new Error(`${url}: ${ABSENCE_REFUSED} because ${NOTICE_OPEN_REFUSAL} ${detail}`);
+  }
+  if (state.closed !== '1') {
+    throw new Error(`${url}: ${ABSENCE_REFUSED} because ${MARKER_REFUSAL} ${detail}`);
   }
 }
 
@@ -68,21 +75,21 @@ export async function waitForEntryNotice(page) {
 }
 
 /**
- * Seeds the wrong key and returns the absence error only when the notice is open. A missing marker
- * is true of a page that never rendered one, and a stored right key would keep it closed afterwards.
+ * Seeds the wrong key and returns the absence error only when the guard refuses because the notice
+ * is open. A missing marker is also true of a page that never rendered one.
  */
 export async function wrongSeedControl(page, url) {
   const identifier = await seedEntryNotice(page, WRONG_NOTICE_KEY);
   try {
     await page.goto(url);
-    const state = await readEntryNotice(page);
-    // `closed !== '1'` is true for any wrong key. Only `open`, the ENTRY_NOTICE_SELECTOR query,
-    // shows this gate can see a notice.
-    if (!state.hydrated || !state.open) return null;
-    return (
-      `${url}: ${ABSENCE_REFUSED} on every audited page ` +
-      `(hydrated ${state.hydrated}, open ${state.open}, ${NOTICE_CLOSED_KEY}=${state.closed})`
-    );
+    try {
+      await assertEntryNoticeAbsent(page, url);
+      return null;
+    } catch (error) {
+      if (error instanceof Error && error.message.includes(NOTICE_OPEN_REFUSAL)) return error.message;
+      if (error instanceof Error && error.message.includes(ABSENCE_REFUSED)) return null;
+      throw error;
+    }
   } finally {
     await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   }

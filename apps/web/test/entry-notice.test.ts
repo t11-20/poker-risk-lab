@@ -46,6 +46,7 @@ describe('the entry notice asks nothing', () => {
     assert.ok(prose.includes('Read this first'), 'a sweep of nothing is not a pass');
     visibleDisclosure(root, ADULT_NOTICE, 'the entry notice');
     assert.ok(prose.includes('Carry on closes this notice and says nothing about you.'));
+    assert.equal(prose.includes('Carry on Leave Carry on'), false);
     assert.ok(html.includes('href="about:blank"'));
     assert.equal(prose.includes('?'), false);
     assert.deepEqual(namedAges(prose), []);
@@ -65,6 +66,39 @@ describe('the entry notice asks nothing', () => {
     const summary = markupTree('<details><summary>you must be 18</summary><p>More</p></details>');
     assert.deepEqual(namedAges(visibleProse(summary)), ['must be 18']);
     assert.deepEqual(namedAges(visibleProse(markupTree('<p>you must be 18</p>'))), ['must be 18']);
+  });
+
+  it('keeps text after a void element and does not repeat or leak nested text', () => {
+    const afterBreak = visibleProse(markupTree('<div><p>Play money.<br/>You must be 18 or over.</p></div>'));
+    assert.ok(afterBreak.includes('Play money.'));
+    assert.ok(afterBreak.includes('You must be 18 or over.'));
+    const afterWordBreak = visibleProse(
+      markupTree('<div><p>Play<wbr/>money. You must be 18 or over.</p></div>'),
+    );
+    assert.ok(afterWordBreak.includes('Play'));
+    assert.ok(afterWordBreak.includes('money. You must be 18 or over.'));
+    const afterImage = visibleProse(
+      markupTree('<div><p>Before<img alt="eighteen"/>after the picture.</p></div>'),
+    );
+    assert.ok(afterImage.includes('Before'));
+    assert.ok(afterImage.includes('after the picture.'));
+    assert.ok(afterImage.includes('eighteen'));
+    const nested = visibleProse(
+      markupTree('<div><div class="prl-visually-hidden"><div>a</div>you must be 18</div><p>x</p></div>'),
+    );
+    assert.equal(nested.includes('you must be 18'), false);
+    assert.equal(nested, 'x');
+    const sameTag = visibleProse(markupTree('<div><div>Carry on Leave</div></div>'));
+    assert.equal(sameTag, 'Carry on Leave');
+  });
+
+  it('reads an age or a question from an attribute assistive technology announces', () => {
+    const labelled = visibleProse(
+      markupTree('<div aria-label="Are you 18 or over?"><p>Play money.</p></div>'),
+    );
+    assert.ok(labelled.includes('Are you 18 or over?'));
+    assert.ok(labelled.includes('?'));
+    assert.ok(namedAges(labelled).length > 0);
   });
 
   it('catches a question, a declaration and a form', () => {

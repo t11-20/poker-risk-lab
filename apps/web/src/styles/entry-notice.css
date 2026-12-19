@@ -49,8 +49,8 @@
 }
 
 /*
- * Programmatic focus on the title does not match `:focus-visible`, and base.css then clears the
- * outline. The title is where the notice opens, so the ring has to be on `:focus`.
+ * Programmatic focus on the title does not match `:focus-visible`, and base.css clears that outline.
+ * The ring is on `:focus` because the notice opens there.
  */
 .prl-entry-notice__title:focus {
   outline: var(--prl-focus-width) solid var(--prl-focus-color);

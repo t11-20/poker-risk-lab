@@ -31,12 +31,14 @@ import {
   journeysSkippedFor,
   keyboardVerdict,
   NOTICE_BACKGROUND_INERT,
+  NOTICE_RELEASE_PROBE,
   needsOfflineWeb,
   noticeClosedVerdict,
   noticeReleasedVerdict,
   playManualStepsByKeyboard,
   ROUTE_VIEWPORT,
   ROUTES,
+  readNoticeRelease,
   STAMP_FOCUSABLE,
   selectedRoutes,
   timelineMarkerVerdict,
@@ -859,6 +861,35 @@ describe('closing the entry notice', () => {
       'the page is not taller than the viewport, so scrolling was not exercised',
     );
     assert.equal(noticeReleasedVerdict({ ...released, moved: false }), 'the document did not scroll');
+  });
+
+  it('measures movement with a wheel, which overflow:hidden can refuse', async () => {
+    assert.equal(NOTICE_RELEASE_PROBE.includes('scrollTo('), false);
+    const sent = [];
+    const pageFor = (tops) => {
+      let read = 0;
+      return {
+        sent,
+        evaluate: (expression) => {
+          if (expression === NOTICE_RELEASE_PROBE) {
+            return { locked: false, inert: [], tall: true, scrollTop: 0 };
+          }
+          if (String(expression).includes('scrollTop')) return tops[Math.min(read++, tops.length - 1)];
+          return null;
+        },
+        send: (method, params) => {
+          sent.push([method, params.type]);
+        },
+      };
+    };
+    sent.length = 0;
+    const moved = await readNoticeRelease(pageFor([240]), 1440);
+    assert.deepEqual(sent, [['Input.dispatchMouseEvent', 'mouseWheel']]);
+    assert.equal(moved.moved, true);
+    sent.length = 0;
+    const held = await readNoticeRelease(pageFor([0, 0, 0, 0, 0, 0, 0, 0]), 390);
+    assert.equal(held.moved, false);
+    assert.deepEqual(sent, [['Input.dispatchMouseEvent', 'mouseWheel']]);
   });
 });
 

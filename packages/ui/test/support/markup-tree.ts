@@ -12,6 +12,12 @@ export interface MarkupElement {
   readonly children: MarkupElement[];
   /** The markup between the open and close tags. */
   inner: string;
+  /**
+   * Offsets into the parent's `inner`. A search for the tag name binds the wrong close when the same
+   * tag nests, and a void tag has no close tag to find.
+   */
+  openAt: number;
+  endAt: number;
   hasAttribute(name: string): boolean;
 }
 
@@ -26,27 +32,39 @@ export function markupTree(markup: string): MarkupElement {
     parentElement: parent,
     children: [],
     inner: '',
+    openAt: 0,
+    endAt: 0,
     hasAttribute: (name) => attributes.has(name),
   });
   const root = make('#root', new Map(), null);
-  const open: { element: MarkupElement; start: number }[] = [{ element: root, start: 0 }];
+  root.endAt = markup.length;
+  const open: { element: MarkupElement; contentStart: number }[] = [{ element: root, contentStart: 0 }];
   for (const match of markup.matchAll(/<(\/?)([a-zA-Z][\w-]*)([^>]*)>/gu)) {
     const [whole, closing, tag = '', rest = ''] = match;
     const at = match.index ?? 0;
+    const parentFrame = open.at(-1);
+    if (parentFrame === undefined) throw new Error(`markup above the root at ${at}`);
     if (closing === '/') {
       const top = open.pop();
       if (top === undefined || top.element.tag !== tag) throw new Error(`unbalanced </${tag}> at ${at}`);
-      top.element.inner = markup.slice(top.start, at);
+      top.element.inner = markup.slice(top.contentStart, at);
+      const frame = open.at(-1);
+      if (frame === undefined) throw new Error(`unbalanced </${tag}> at ${at}`);
+      top.element.endAt = at + whole.length - frame.contentStart;
       continue;
     }
     const attributes = new Map<string, string>();
     for (const attribute of rest.matchAll(/([\w:-]+)(?:="([^"]*)")?/gu)) {
       attributes.set(attribute[1] ?? '', attribute[2] ?? '');
     }
-    const parent = open.at(-1)?.element ?? root;
-    const element = make(tag, attributes, parent);
-    parent.children.push(element);
-    if (!VOID.has(tag) && !rest.endsWith('/')) open.push({ element, start: at + whole.length });
+    const element = make(tag, attributes, parentFrame.element);
+    element.openAt = at - parentFrame.contentStart;
+    parentFrame.element.children.push(element);
+    if (VOID.has(tag) || rest.endsWith('/')) {
+      element.endAt = at + whole.length - parentFrame.contentStart;
+    } else {
+      open.push({ element, contentStart: at + whole.length });
+    }
   }
   root.inner = markup;
   return root;

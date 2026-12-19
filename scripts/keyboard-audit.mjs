@@ -2945,9 +2945,11 @@ export function noticeClosedVerdict(state, nextStop) {
   return null;
 }
 
-/** After close: the scroll lock and the background inert are gone, and the page can scroll. */
-export const NOTICE_RELEASE_STATE = `(async () => {
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+/**
+ * Whether the notice has released the page. Movement is not measured here: `overflow: hidden` does
+ * not stop a scripted `scrollTo`, so a scroll written from this page would pass while the page is locked.
+ */
+export const NOTICE_RELEASE_PROBE = `(() => {
   const root = document.documentElement;
   const inert = ['.prl-skip-link', '.prl-app'].filter((selector) => {
     const node = document.querySelector(selector);
@@ -2955,13 +2957,42 @@ export const NOTICE_RELEASE_STATE = `(async () => {
   });
   const scroller = document.scrollingElement;
   const tall = scroller !== null && scroller.scrollHeight > scroller.clientHeight + 1;
-  const before = scroller === null ? 0 : scroller.scrollTop;
-  // reset.css smooth-scrolls a scrollTop write, so the value read back is still the old one.
-  if (scroller !== null) scroller.scrollTo({ top: before + 200, behavior: 'instant' });
-  const moved = scroller !== null && scroller.scrollTop > before + 1;
-  if (scroller !== null) scroller.scrollTo({ top: before, behavior: 'instant' });
-  return { locked: root.hasAttribute('data-notice-open'), inert, tall, moved };
+  const scrollTop = scroller === null ? 0 : scroller.scrollTop;
+  return { locked: root.hasAttribute('data-notice-open'), inert, tall, scrollTop };
 })()`;
+
+const NOTICE_SCROLL_TOP = 'document.scrollingElement === null ? 0 : document.scrollingElement.scrollTop';
+
+/**
+ * A wheel is real input. `overflow: hidden` ignores `scrollTo`, so only a wheel can show the lock.
+ */
+export async function readNoticeRelease(page, width) {
+  const before = await page.evaluate(NOTICE_RELEASE_PROBE);
+  const x = Math.min(120, Math.max(8, width / 2));
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mouseWheel',
+    x,
+    y: 80,
+    deltaX: 0,
+    deltaY: 480,
+  });
+  let scrollTop = before.scrollTop;
+  for (let attempt = 0; attempt < 8 && scrollTop <= before.scrollTop + 1; attempt += 1) {
+    await page.evaluate(
+      'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+    );
+    scrollTop = await page.evaluate(NOTICE_SCROLL_TOP);
+    if (scrollTop <= before.scrollTop + 1) await delay(30);
+  }
+  const moved = scrollTop > before.scrollTop + 1;
+  if (moved) {
+    await page.evaluate(`(() => {
+      const scroller = document.scrollingElement;
+      if (scroller !== null) scroller.scrollTo({ top: ${before.scrollTop}, behavior: 'instant' });
+    })()`);
+  }
+  return { locked: before.locked, inert: before.inert, tall: before.tall, moved };
+}
 
 export function noticeReleasedVerdict(state) {
   if (state.locked) return 'data-notice-open is still set';
@@ -2992,9 +3023,29 @@ async function auditEntryNotice(page) {
     // Short enough that the home page is taller than the window, which is the scroll the lock removes.
     await atViewport(width, 480);
     try {
-      return await page.evaluate(NOTICE_RELEASE_STATE);
+      return await readNoticeRelease(page, width);
     } finally {
       await atViewport(width, 844);
+    }
+  };
+  // Headless Chrome leaves the document unfocused, so `:focus` does not match the title and the ring
+  // is invisible. The trap also refocuses the title on focusin, which would make the blurred read match.
+  const titleFocus = async () => {
+    await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await page.evaluate(`document.querySelector('.prl-entry-notice__title')?.focus()`);
+    await page.evaluate(`document.addEventListener('focusin', window.__prlHoldTitleFocus = (event) => {
+      const notice = document.querySelector('.prl-entry-notice');
+      if (notice === null || !(event.target instanceof Node) || !notice.contains(event.target)) {
+        event.stopImmediatePropagation();
+      }
+    }, true)`);
+    try {
+      return await page.evaluate(FOCUS_STYLE);
+    } finally {
+      await page.evaluate(`(() => {
+        document.removeEventListener('focusin', window.__prlHoldTitleFocus, true);
+        document.querySelector('.prl-entry-notice__title')?.focus();
+      })()`);
     }
   };
   const closeWith = async (exit, width) => {
@@ -3024,6 +3075,63 @@ async function auditEntryNotice(page) {
       else ok('Entry notice control: with inert stripped, the inert check fails');
       await openFresh();
     }
+    const ring = await titleFocus();
+    check(
+      ring?.visible ? null : 'no visible change against the blurred title',
+      'Entry notice: the title shows a focus indicator',
+    );
+    await page.press('Tab', { shift: true });
+    const backward = await active();
+    const stayed = await page.evaluate(`document.activeElement?.closest('.prl-entry-notice') !== null`);
+    check(
+      backward === 'Leave' && stayed ? null : `Shift+Tab from the title landed on "${backward}"`,
+      'Entry notice: Shift+Tab from the title wraps to Leave',
+    );
+    if (width === 1440) {
+      await openFresh();
+      // Capture runs before the notice's bubble listener, so Shift+Tab gets the browser default.
+      await page.evaluate(`(() => {
+        const outside = document.createElement('button');
+        outside.type = 'button';
+        outside.textContent = 'Outside';
+        document.body.prepend(outside);
+        document.addEventListener('keydown', (event) => {
+          const title = document.querySelector('.prl-entry-notice__title');
+          if (event.key === 'Tab' && event.shiftKey && document.activeElement === title) {
+            event.stopImmediatePropagation();
+          }
+        }, true);
+      })()`);
+      await page.press('Tab', { shift: true });
+      const slipped = await active();
+      if (slipped === 'Leave') {
+        bad(
+          'Entry notice control',
+          'Shift+Tab from the title still wrapped after the atTitle branch was bypassed',
+        );
+      } else {
+        ok('Entry notice control: with the atTitle branch bypassed, Shift+Tab leaves the title', slipped);
+      }
+      await openFresh();
+      // A constructed sheet: the CSP has no 'unsafe-inline' for style-src, so an injected style element
+      // never applies and this control would pass while the ring stayed.
+      const removed = await page.evaluate(`(() => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(
+          '.prl-entry-notice__title:focus,.prl-entry-notice__title:focus-visible{outline:none !important;box-shadow:none !important}',
+        );
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+        return sheet.cssRules.length;
+      })()`);
+      const bare = await titleFocus();
+      if (removed === 0) bad('Entry notice control', 'the ring override parsed to no rules');
+      else if (bare?.visible) {
+        bad('Entry notice control', 'the title focus check passed with the ring removed');
+      } else {
+        ok('Entry notice control: with the ring removed, the title focus check fails');
+      }
+    }
+    await openFresh();
     const stops = [];
     for (const shift of [false, false, true, true]) {
       await page.press('Tab', { shift });
@@ -3044,6 +3152,20 @@ async function auditEntryNotice(page) {
         ok('Entry notice control: with the scroll lock put back, the release check fails', relocked);
       }
       await page.evaluate(`document.documentElement.removeAttribute('data-notice-open')`);
+      await page.evaluate(`document.documentElement.style.overflow = 'hidden'`);
+      const held = noticeReleasedVerdict(await releaseState(width));
+      if (held !== 'the document did not scroll') {
+        bad(
+          'Entry notice control',
+          `the scroll check reported ${JSON.stringify(held)} with only overflow hidden`,
+        );
+      } else {
+        ok(
+          'Entry notice control: with overflow hidden and the attribute cleared, the scroll check fails',
+          held,
+        );
+      }
+      await page.evaluate(`document.documentElement.style.overflow = ''`);
     }
     if (width === 1440) {
       await openFresh();
@@ -3092,18 +3214,14 @@ async function auditEntryNotice(page) {
       );
     }
   }
-  section(`Entry notice, focus on the body  ${DIM}/${RESET}`);
-  await atViewport(1440, 844);
-  await openFresh();
-  const point = await page.evaluate(`(() => {
-    const paragraph = document.querySelector('.prl-entry-notice__body p');
-    const box = paragraph === null ? null : paragraph.getBoundingClientRect();
-    if (box === null || box.width < 1 || box.height < 1) return null;
-    return { x: box.x + box.width / 2, y: box.y + Math.min(12, box.height / 2) };
-  })()`);
-  if (point === null) {
-    bad('Entry notice: Escape from the body', 'the notice text has no box to click');
-  } else {
+  const clickNoticeText = async () => {
+    const point = await page.evaluate(`(() => {
+      const paragraph = document.querySelector('.prl-entry-notice__body p');
+      const box = paragraph === null ? null : paragraph.getBoundingClientRect();
+      if (box === null || box.width < 1 || box.height < 1) return null;
+      return { x: box.x + box.width / 2, y: box.y + Math.min(12, box.height / 2) };
+    })()`);
+    if (point === null) return null;
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
     await page.send('Input.dispatchMouseEvent', {
       type: 'mousePressed',
@@ -3119,21 +3237,53 @@ async function auditEntryNotice(page) {
       button: 'left',
       clickCount: 1,
     });
-    const onBody = await page.evaluate('document.activeElement === document.body');
-    if (!onBody) {
-      bad(
-        'Entry notice: Escape from the body',
-        `focus is on "${await active()}", not the body, so Escape was not exercised there`,
-      );
-    } else {
-      ok('Entry notice: a click on the text leaves focus on the body');
-      await page.press('Escape');
-      const state = await readEntryNotice(page);
-      const problem = state.open
-        ? 'the notice is still open'
-        : noticeReleasedVerdict(await releaseState(1440));
-      if (problem === null) ok('Entry notice: Escape closes it when focus is on the body');
-      else bad('Entry notice: Escape closes it when focus is on the body', problem);
+    return page.evaluate('document.activeElement === document.body');
+  };
+  section(`Entry notice, focus on the body  ${DIM}/${RESET}`);
+  await atViewport(1440, 844);
+  await openFresh();
+  const onBody = await clickNoticeText();
+  if (onBody === null) {
+    bad('Entry notice: Escape from the body', 'the notice text has no box to click');
+  } else if (!onBody) {
+    bad(
+      'Entry notice: Escape from the body',
+      `focus is on "${await active()}", not the body, so Escape was not exercised there`,
+    );
+  } else {
+    ok('Entry notice: a click on the text leaves focus on the body');
+    await page.press('Escape');
+    const state = await readEntryNotice(page);
+    const problem = state.open ? 'the notice is still open' : noticeReleasedVerdict(await releaseState(1440));
+    if (problem === null) ok('Entry notice: Escape closes it when focus is on the body');
+    else bad('Entry notice: Escape closes it when focus is on the body', problem);
+    if (problem === null) {
+      await openFresh();
+      const again = await clickNoticeText();
+      if (!again) {
+        bad('Entry notice control', 'the body click did not leave focus on the body');
+      } else {
+        // A listener on the dialog never hears Escape while focus is on the body, which is outside it.
+        await page.evaluate(`document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && document.activeElement === document.body) {
+              event.stopImmediatePropagation();
+            }
+          }, true)`);
+        await page.press('Escape');
+        const held = await readEntryNotice(page);
+        if (!held.open) {
+          bad(
+            'Entry notice control',
+            'Escape from the body still closed the notice with the document listener bypassed',
+          );
+        } else {
+          ok(
+            'Entry notice control: with the document listener bypassed, Escape from the body leaves it open',
+          );
+        }
+        await page.evaluate(`document.querySelector('.prl-entry-notice__title')?.focus()`);
+        await page.press('Escape');
+      }
     }
   }
 }

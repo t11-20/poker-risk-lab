@@ -28,10 +28,16 @@ import {
 import { blankDraft, blankOpponent } from '../src/lib/spot.ts';
 import { serialiseLibrary } from '../src/lib/spot-storage.ts';
 import {
-  namedAges,
+  AGE_EXEMPTIONS,
+  type AgeExemption,
+  hidingClassesIn,
+  hidingClassSet,
+  judgeAges,
   numericAgePatterns,
-  VISUALLY_HIDDEN_CLASS,
+  REQUIRED_HIDING_CLASSES,
+  thresholdNumbers,
   visibleDisclosure,
+  visibleProse,
 } from './legal-disclosure.ts';
 import { importPage, markup } from './page-render.ts';
 
@@ -55,8 +61,6 @@ const PAGES: Readonly<Record<LegalPageKey, readonly string[]>> = {
 
 const PAGE_KEYS = Object.keys(PAGES) as readonly LegalPageKey[];
 
-const FOOTER = ['components', 'SiteFooter.tsx'] as const;
-const ENTRY_NOTICE = ['components', 'EntryNotice.tsx'] as const;
 const ADULT_NOTICE =
   'It is written for adults. It does not ask your age and cannot check it; ' +
   'if you are not an adult where you live, it is not meant for you.';
@@ -237,22 +241,6 @@ describe('the required disclosures are on the pages', () => {
       assert.equal(notice.tag, 'strong', `${page} adult notice must be bold`);
       visibleDisclosure(root, ADULT_FOLLOW_ON, `${page} adult notice follow-on`);
       assert.doesNotMatch(root.inner, /states no minimum age/u, `${page} still renders the old age wording`);
-    });
-  }
-
-  const ageSurfaces = [
-    ...[FOOTER, PAGES.terms, PAGES['responsible-use']].map((parts) => ({
-      name: parts.join('/'),
-      copy: () => read(...parts),
-    })),
-    { name: ENTRY_NOTICE.join('/'), copy: () => read(...ENTRY_NOTICE) },
-    { name: 'ADULT_NOTICE, which the entry notice renders', copy: () => SHARED_ADULT_NOTICE },
-    { name: 'the age-threshold counsel question', copy: () => COUNSEL_CLAUSES['age-threshold'].question },
-  ];
-  for (const { name, copy } of ageSurfaces) {
-    it(`${name} names no age in years`, () => {
-      const matches = namedAges(flat(copy()));
-      assert.deepEqual(matches, [], `${name} names an age in years`);
     });
   }
 
@@ -638,6 +626,191 @@ describe('the retention periods on /privacy are the ones the code implements', (
   });
 });
 
+interface RenderedSurface {
+  readonly name: string;
+  readonly html: string;
+  readonly text: string;
+}
+
+async function loadAgeSurfaces(): Promise<readonly RenderedSurface[]> {
+  const { SiteFooter } = await importPage<{ SiteFooter: () => ReactElement }>(
+    '../src/components/SiteFooter.tsx',
+  );
+  const { default: Terms } = await importPage<{ default: () => ReactElement }>('../src/app/terms/page.tsx');
+  const { default: Privacy } = await importPage<{ default: () => ReactElement }>(
+    '../src/app/privacy/page.tsx',
+  );
+  const { default: Responsible } = await importPage<{ default: () => ReactElement }>(
+    '../src/app/responsible-use/page.tsx',
+  );
+  const { EntryNoticeDialog } = await importPage<{
+    EntryNoticeDialog: (props: { titleId: string; bodyId: string; onClose: () => void }) => ReactElement;
+  }>('../src/components/EntryNotice.tsx');
+  const render = (name: string, element: ReactElement): RenderedSurface => {
+    const html = markup(element);
+    return { name, html, text: visibleProse(markupTree(html)) };
+  };
+  return [
+    render('footer', SiteFooter()),
+    render('terms', Terms()),
+    render('privacy', Privacy()),
+    render('responsible-use', Responsible()),
+    render(
+      'entry-notice',
+      EntryNoticeDialog({
+        titleId: 'notice-title',
+        bodyId: 'notice-body',
+        onClose: () => undefined,
+      }),
+    ),
+  ];
+}
+
+describe('a rendered page names no age in years', () => {
+  const NUMBER_CASES = [
+    ['18', ['18']],
+    ['18+', ['18']],
+    ['18s', ['18']],
+    ['18-year-olds', ['18']],
+    ['over-18', ['18']],
+    ['118', []],
+    ['180', []],
+    ['2018', []],
+    ['1,000', []],
+    ['12.5', []],
+    ['18.', ['18']],
+    ['12. Changes', ['12']],
+    ['1.18', []],
+    ['eighteen', ['eighteen']],
+    ['eighteen year olds', ['eighteen']],
+    ['eighteenth', ['eighteenth']],
+    ['twenty one', ['twenty one']],
+    ['twenty-one', ['twenty-one']],
+    ['twenty-two', []],
+    ['twenty', ['twenty']],
+    ['before your 18th birthday', ['18']],
+    ['not for 16- or 17-year-olds', ['16', '17']],
+    ['under 25', []],
+    ['2026-12-19', ['12', '19']],
+  ] as const;
+
+  for (const [sample, expected] of NUMBER_CASES) {
+    it(`reads the number in "${sample}"`, () => {
+      assert.deepEqual(
+        thresholdNumbers(sample).map((span) => span.text),
+        [...expected],
+      );
+    });
+  }
+
+  it('rejects an exemption that covers no number on its surface', () => {
+    const exemptions: readonly AgeExemption[] = [
+      { surface: 'terms', phrase: 'not on the page', reason: 'absent' },
+      { surface: 'terms', phrase: 'Play money', reason: 'present, but not a number' },
+    ];
+    const judgement = judgeAges('Play money only.', 'terms', exemptions);
+    assert.deepEqual(judgement.unused, ['not on the page', 'Play money']);
+  });
+
+  it('the real surfaces pass, and each exemption is used', async () => {
+    const rendered = await loadAgeSurfaces();
+    assert.ok(rendered.length >= 5, 'the surface list is empty');
+    const names = new Set(rendered.map((surface) => surface.name));
+    for (const exemption of AGE_EXEMPTIONS) {
+      assert.ok(names.has(exemption.surface), `${exemption.surface} was not rendered`);
+    }
+    for (const surface of rendered) {
+      assert.ok(
+        surface.text.length > 200,
+        `${surface.name} rendered ${String(surface.text.length)} characters`,
+      );
+      const judgement = judgeAges(surface.text, surface.name);
+      console.log(`${surface.name}: examined ${String(judgement.examined)} numbers`);
+      assert.deepEqual(
+        judgement.violations,
+        [],
+        `${surface.name} names an age: ${judgement.violations.join(', ')}`,
+      );
+      assert.deepEqual(
+        judgement.unused,
+        [],
+        `${surface.name} has an unused exemption: ${judgement.unused.join(', ')}`,
+      );
+    }
+  });
+
+  const injections: readonly {
+    readonly name: string;
+    readonly surface: string;
+    readonly apply: (html: string) => string;
+  }[] = [
+    {
+      name: 'Only people 18 years or over may use it.',
+      surface: 'terms',
+      apply: (html) => html.replace('</h1>', '</h1><p>Only people 18 years or over may use it.</p>'),
+    },
+    {
+      name: 'under <strong>18</strong>',
+      surface: 'terms',
+      apply: (html) => html.replace('</h1>', '</h1><p>under <strong>18</strong></p>'),
+    },
+    {
+      name: '18+ players only',
+      surface: 'terms',
+      apply: (html) => html.replace('</h1>', '</h1><p>18+ players only</p>'),
+    },
+    {
+      name: 'not for 16- or 17-year-olds',
+      surface: 'terms',
+      apply: (html) => html.replace('</h1>', '</h1><p>not for 16- or 17-year-olds</p>'),
+    },
+    {
+      name: 'the age of majority is 18',
+      surface: 'terms',
+      apply: (html) => html.replace('</h1>', '</h1><p>the age of majority is 18</p>'),
+    },
+    {
+      name: 'before your 18th birthday',
+      surface: 'terms',
+      apply: (html) => html.replace('</h1>', '</h1><p>before your 18th birthday</p>'),
+    },
+    {
+      name: 'eighteen year olds',
+      surface: 'terms',
+      apply: (html) => html.replace('</h1>', '</h1><p>eighteen year olds</p>'),
+    },
+    {
+      name: 'a CounselFlag subject',
+      surface: 'terms',
+      apply: (html) =>
+        html.replace('The minimum age, and whether one is required at all', 'Whether the minimum age is 18'),
+    },
+    {
+      name: 'an aria-label',
+      surface: 'terms',
+      apply: (html) => html.replace('<div', '<div aria-label="Players must be 18 or over"'),
+    },
+    {
+      name: 'an age on /privacy',
+      surface: 'privacy',
+      apply: (html) => html.replace('</h1>', '</h1><p>You must be 18 or over to have an account.</p>'),
+    },
+  ];
+
+  for (const injection of injections) {
+    it(`rejects a rendered ${injection.surface} page that says "${injection.name}"`, async () => {
+      const rendered = await loadAgeSurfaces();
+      const surface = rendered.find((item) => item.name === injection.surface);
+      assert.ok(surface, injection.surface);
+      const text = visibleProse(markupTree(injection.apply(surface.html)));
+      const judgement = judgeAges(text, surface.name);
+      const numbers = judgement.violations.filter((hit) => !hit.includes(':'));
+      console.log(`age injection ${injection.name}: ${judgement.violations.join(', ')}`);
+      assert.ok(numbers.length > 0, `${injection.name} was not caught on ${injection.surface}`);
+    });
+  }
+});
+
 /** A setting that would configure an age check, whatever it is called. */
 const isAgeSetting = (name: string): boolean =>
   /(?:^|_)(?:AGE_GATE|AGE_CHECK|MIN(?:IMUM)?_AGE)(?:_|$)/u.test(name);
@@ -721,6 +894,14 @@ describe('the detectors catch a real violation', () => {
     ['older than 18 hands', false],
     ['you must be 18 players', false],
     ['over eighteen minutes', false],
+    ['under 25', true],
+    ['1,000 or more', false],
+    ['a loss of 1,000 or more', false],
+    ['2.5 or more', false],
+    ['under 18s hands', false],
+    ['age 18 rounds', false],
+    ['over 13  rounds', false],
+    ['must be 1,000', false],
   ] as const;
   for (const [sample, expected] of samples) {
     it(`numeric age detector ${expected ? 'matches' : 'ignores'} "${sample}"`, () => {
@@ -732,7 +913,6 @@ describe('the detectors catch a real violation', () => {
   }
 
   it('every age pattern matches at least one phrase that names an age', () => {
-    // A pattern absent from this list never fails a page, so an empty match set is a broken guard.
     const positives = samples.filter(([, namesAge]) => namesAge).map(([sample]) => sample);
     assert.ok(numericAgePatterns.length >= 8, `only ${String(numericAgePatterns.length)} age patterns`);
     assert.ok(positives.length > 20, `only ${String(positives.length)} phrases name an age`);
@@ -754,20 +934,48 @@ describe('the detectors catch a real violation', () => {
   };
 
   it('treats the visually-hidden class as hidden, on the element and on an ancestor', () => {
-    conceals(`<p class="${VISUALLY_HIDDEN_CLASS}">${SHOWN}</p>`, /visually hidden/u);
-    conceals(`<div class="${VISUALLY_HIDDEN_CLASS}"><p>${SHOWN}</p></div>`, /visually hidden/u);
+    conceals(`<p class="prl-visually-hidden">${SHOWN}</p>`, /hidden by \.prl-visually-hidden/u);
+    conceals(`<div class="prl-visually-hidden"><p>${SHOWN}</p></div>`, /hidden by \.prl-visually-hidden/u);
     shows(`<p class="prl-prose">${SHOWN}</p>`);
   });
 
-  it('names the visually-hidden class base.css actually defines', () => {
-    const css = readFileSync(join(REPO, 'packages/ui/src/styles/base.css'), 'utf8');
-    assert.match(css, new RegExp(String.raw`\.${VISUALLY_HIDDEN_CLASS}\s*\{`, 'u'));
+  it('derives hiding classes from the stylesheets, including the clipped utilities', () => {
+    const set = hidingClassSet();
+    assert.ok(set.size > 0, 'a sweep of no hiding class is not a pass');
+    for (const name of REQUIRED_HIDING_CLASSES) {
+      assert.ok(set.has(name), `${name} is missing from the derived set`);
+    }
+    const fromSheet = hidingClassesIn(`
+      .prl-example { display: none; }
+      @media (max-width: 20em) { .prl-query { display: none; } }
+      .prl-parent .prl-child { visibility: hidden; }
+      .prl-pseudo:focus-visible { clip-path: inset(50%); }
+    `);
+    assert.deepEqual(fromSheet, ['prl-example']);
+    conceals(`<p class="prl-live-region">${SHOWN}</p>`, /hidden by \.prl-live-region/u);
+    conceals(`<p class="prl-skip-link">${SHOWN}</p>`, /hidden by \.prl-skip-link/u);
+  });
+
+  it('treats hidden, aria-hidden and display:none as hidden', () => {
+    conceals(`<p hidden>${SHOWN}</p>`, /is hidden/u);
+    conceals(`<div hidden><p>${SHOWN}</p></div>`, /is hidden/u);
+    conceals(`<p aria-hidden="true">${SHOWN}</p>`, /a11y tree/u);
+    conceals(`<p style="display: none">${SHOWN}</p>`, /display: none/u);
+    conceals(`<p style="display: none !important">${SHOWN}</p>`, /display: none/u);
+    conceals(`<div style="color: red; display: none !important"><p>${SHOWN}</p></div>`, /display: none/u);
+    shows(`<p style="display: block">${SHOWN}</p>`);
+    shows(`<p aria-hidden="false">${SHOWN}</p>`);
   });
 
   it('treats a closed details as hidden, and its summary as shown', () => {
     conceals(`<details><summary>More</summary><p>${SHOWN}</p></details>`, /closed <details>/u);
     shows(`<details><summary><span>${SHOWN}</span></summary><p>More</p></details>`);
     shows(`<details open><p>${SHOWN}</p></details>`);
+    conceals(
+      `<details><summary>Outer</summary><div><details open><summary>${SHOWN}</summary>` +
+        '<p>Inner</p></details></div></details>',
+      /closed <details>/u,
+    );
   });
 
   it('treats inline visibility: hidden as hidden', () => {
