@@ -99,7 +99,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     id: 'sample-size-and-risk-of-ruin',
     title: 'Sample size and risk of ruin',
     summary:
-      'How many hands it takes before results mean anything, and how bankroll, edge and variance combine to decide whether a bad stretch ends the experiment.',
+      'How many hands it takes before results mean anything, and how big a bankroll you need to survive the wait.',
     topic: 'variance-and-bankroll',
     difficulty: 'advanced',
     readingOrder: 16,

@@ -1245,7 +1245,7 @@
         "explanation": "An upswing is as uninformative as a downswing of the same length. Reviewing after good results is rarer and worth more, because nothing prompts you to do it. It is when a real leak, a weakness in your play, is most easily mistaken for a strength.",
         "optionNotes": [
           "A week is far too short to credit to an adjustment, however good the story.",
-          "Treating a short run as proof of an edge is the same error as reading a bad run as a leak, and here it costs more.",
+          "Reading a short run as proof of an edge is the same error as reading a bad run as a leak, and it costs more.",
           "Correct: review with the same scepticism both ways.",
           "Good results need explaining as much as bad ones, and get it far less often."
         ]
@@ -1265,18 +1265,18 @@
         "prompt": "You want to halve the uncertainty around your measured win rate. Roughly how many more hands does that take?",
         "options": ["Twice as many", "Ten times as many", "Four times as many", "It cannot be reduced"],
         "correctIndex": 2,
-        "explanation": "Uncertainty shrinks with the square root of the sample, so cutting it in half requires four times the hands, and dividing it by ten requires a hundred times as many. This is the arithmetic behind every honest statement about sample size, and it is why the answer to 'am I a winning player' is so often 'not enough hands yet'.",
+        "explanation": "Uncertainty shrinks with the square root of the sample. Halving it takes four times the hands, and dividing it by ten takes a hundred times as many. That is why 'am I a winning player?' so often gets the answer 'not enough hands yet'.",
         "optionNotes": [
           "Twice the hands reduces uncertainty by a factor of about 1.4, not 2.",
-          "Ten times the hands divides uncertainty by a bit over three, which is much better than halving and much more expensive.",
-          "Correct: the square root means halving the uncertainty costs a fourfold sample.",
-          "It does reduce, just slowly, which is a different and more frustrating problem than being impossible."
+          "Ten times the hands divides uncertainty by a bit over three: more than halving, and far more costly.",
+          "Correct: the square root means halving the uncertainty costs four times the sample.",
+          "It does shrink, just slowly, which is a different problem from impossible."
         ]
       },
       {
         "kind": "numeric",
         "id": "ror-q2",
-        "prompt": "Using the standard risk-of-ruin model with a fixed win rate of 3 big blinds per 100 hands, a standard deviation of 90 big blinds per 100 hands, and a bankroll of 1000 big blinds played without ever changing stakes: what is the probability of losing the entire bankroll? Use the lesson's calculator if the exponential is awkward by hand.",
+        "prompt": "Use the lesson's risk-of-ruin model, and its calculator if the maths is awkward. The win rate is 3 big blinds per 100 hands and the standard deviation is 90 big blinds per 100 hands. The bankroll is 1000 big blinds, and you never change stakes. What is the chance of losing it all?",
         "calculation": {
           "kind": "riskOfRuin",
           "bankrollBb": 1000,
@@ -1286,12 +1286,12 @@
         "field": "probability",
         "unit": "percent",
         "tolerance": 5,
-        "explanation": "The model puts twice the win rate times the bankroll over the squared standard deviation into a negative exponential, so the whole answer turns on how the edge compares with the square of the swings. Before reading the result, guess whether a bankroll of that size sounds safe to you, then see what the model says. The gap between the two is the lesson. Fat tails and tilt make the real risk higher than the figure, while moving down in stakes and playing a finite stretch make it lower."
+        "explanation": "The model puts twice the win rate times the bankroll, over the squared standard deviation, into a negative exponent. Guess first whether this bankroll sounds safe, then see what the model says. Fat tails and tilt make the real risk higher than the figure, while moving down in stakes and playing a finite stretch make it lower."
       },
       {
         "kind": "numeric",
         "id": "ror-q3",
-        "prompt": "Same edge and same standard deviation, but with three times the bankroll: 3000 big blinds. What is the probability of ruin now?",
+        "prompt": "Same edge and same standard deviation, but three times the bankroll: 3000 big blinds. What is the chance of ruin now?",
         "calculation": {
           "kind": "riskOfRuin",
           "bankrollBb": 3000,
@@ -1301,7 +1301,7 @@
         "field": "probability",
         "unit": "percent",
         "tolerance": 3,
-        "explanation": "Bankroll sits in the exponent, so tripling it does not divide the risk by three - it does something considerably more dramatic. Compare with your previous answer, and note that tripling the win rate instead would have produced exactly the same figure, because bankroll and win rate enter the exponent in precisely the same way. One of those two is usually much easier to arrange than the other."
+        "explanation": "Bankroll sits in the exponent, so tripling it does not divide the risk by three - it does something considerably more dramatic. Compare with your previous answer. Tripling the win rate instead would have produced exactly the same figure, because bankroll and win rate enter the exponent in precisely the same way."
       },
       {
         "kind": "multipleChoice",
@@ -1309,12 +1309,12 @@
         "prompt": "In the risk-of-ruin formula, doubling which quantity has the largest effect on the answer, with the other two held fixed?",
         "options": ["The bankroll", "The win rate", "The standard deviation", "All three have equal effect"],
         "correctIndex": 2,
-        "explanation": "Bankroll and win rate both appear linearly in the exponent, so doubling either has the same effect and both reduce risk. The standard deviation appears squared, so doubling it changes the exponent by a factor of four - and in the harmful direction. That is why choosing a lower-variance game can do more for survival than improving your edge, which is an unglamorous conclusion that most players would rather not reach.",
+        "explanation": "Bankroll and win rate both appear linearly in the exponent, so doubling either has the same effect and both reduce risk. The standard deviation appears squared, so doubling it changes the exponent by a factor of four - and in the harmful direction. So a game with smaller swings can do more for survival than a better edge.",
         "optionNotes": [
           "Doubling the bankroll doubles the exponent's magnitude in the helpful direction, which is powerful but not the largest effect here.",
           "Doubling the win rate does exactly what doubling the bankroll does, no more.",
           "Correct: the standard deviation is squared, so it moves the exponent by a factor of four.",
-          "They are not equal, and the inequality is the most useful fact in the formula."
+          "They are not equal, and that is the most useful fact in the formula."
         ]
       },
       {
@@ -1325,19 +1325,19 @@
           "It gives the probability that you will go broke",
           "It applies only to tournaments",
           "It proves that bankroll management is unnecessary with a big enough edge",
-          "It gives a probability under strong assumptions - fixed edge, normally distributed results, no change of stakes, no tilt, and playing for ever - which do not all push the real risk the same way"
+          "It gives a probability under strong assumptions, which do not all push the real risk the same way"
         ],
         "correctIndex": 3,
-        "explanation": "The model's value is in its shape rather than its decimals: risk falls exponentially with bankroll and edge, and rises with the standard deviation, which enters the exponent squared. Its assumptions pull both ways: fat tails and tilt make the real risk higher, while moving down when the bankroll shrinks and playing a finite stretch make it lower. So treat the output as a way of comparing scenarios, not as a forecast about you.",
+        "explanation": "The model's value is in its shape rather than its decimals. Risk falls exponentially with bankroll and edge, and rises with the standard deviation, which enters the exponent squared. Its assumptions pull both ways: fat tails and tilt make the real risk higher. Moving down when the bankroll shrinks and playing a finite stretch make it lower. So use the output to compare scenarios, not as a forecast about you.",
         "optionNotes": [
-          "It gives a probability inside a model, which is a narrower and more useful claim.",
-          "The same arithmetic applies to any repeated wager with an edge and a spread, cards or otherwise.",
-          "The formula says the opposite - the buffer is one of only two levers, and the more available one.",
+          "It gives a probability inside a model, a narrower and more useful claim.",
+          "The same arithmetic fits any repeated bet with an edge and a spread, with cards or without.",
+          "The formula says the opposite: the bankroll is a lever, and often the easiest one to pull.",
           "Correct: strong assumptions, and they do not all err in the same direction."
         ]
       }
     ],
-    "reviewAdvice": "The two numeric questions are meant to be run as a pair, because the interesting thing is not either figure but how much the second differs from the first. If the square-root rule for sample size and the squared standard deviation in the exponent both feel solid, you have the two facts that matter. And keep the framing in view: nothing here involves money, so this is a model of how edges and swings interact, which happens to describe a great many decisions that have nothing to do with cards."
+    "reviewAdvice": "Run the two number questions as a pair, and look at how much the answers differ. Two facts carry this lesson: uncertainty shrinks with the square root of the hands, and the standard deviation is squared in the exponent. Nothing here involves money. It is a model of how edges and swings interact, and it fits many decisions that have nothing to do with cards."
   },
   {
     "id": "quiz-tournament-chips-and-icm",

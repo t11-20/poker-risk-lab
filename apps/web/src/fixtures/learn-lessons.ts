@@ -922,7 +922,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     id: 'sample-size-and-risk-of-ruin',
     title: 'Sample size and risk of ruin',
     summary:
-      'How many hands it takes before results mean anything, and how bankroll, edge and variance combine to decide whether a bad stretch ends the experiment.',
+      'How many hands it takes before results mean anything, and how big a bankroll you need to survive the wait.',
     topic: 'variance-and-bankroll',
     difficulty: 'advanced',
     readingOrder: 16,
@@ -931,18 +931,18 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'Two questions look separate and turn out to be one. How many hands before my results mean anything? And how large a buffer do I need so that a bad stretch does not end the experiment before the answer arrives? Both are settled by comparing the size of an edge with the size of the noise around it, and both answers are less comfortable than people expect.',
+        text: 'How many hands before your results mean anything? How big a bankroll, the total chips kept for playing, do you need so a bad stretch does not end things first? Both answers come from comparing your edge with the noise around it.',
       },
       {
         kind: 'heading',
-        text: "Why the honest answer is 'more hands than you think'",
+        text: 'More hands than you think',
       },
       {
         kind: 'formula',
         expression:
           'width of the uncertainty around a win rate is proportional to standard deviation / square root of (hands / 100)',
         explanation:
-          'The square root is the entire story. To halve your uncertainty you need four times the hands; to divide it by ten you need a hundred times as many. Your edge, meanwhile, does not grow at all, so the ratio of signal to noise improves painfully slowly.',
+          'The square root is the whole story. To halve your uncertainty you need four times the hands; to divide it by ten you need a hundred times as many. Your win rate, the average you win per 100 hands, stays the same, so the signal improves painfully slowly against the noise.',
       },
       {
         kind: 'liveCalculation',
@@ -953,7 +953,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           hands: 20000,
         },
         caption:
-          "A modest assumed edge against a typical assumed standard deviation, over a sample many players would call meaningful. Read the bounds as 'what an ordinary result could look like'.",
+          'A win rate of 3 big blinds per 100 hands and a standard deviation of 90, over 20,000 hands. Many players would call that a meaningful sample. Read the bounds as what an ordinary result could look like.',
       },
       {
         kind: 'liveCalculation',
@@ -964,13 +964,13 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           hands: 500000,
         },
         caption:
-          'The same assumptions over a sample most players never reach. It is worth looking at these bounds before trusting any win-rate claim, including your own.',
+          'The same win rate of 3 and standard deviation of 90, over 500,000 hands: a sample most players never reach. Check bounds like these before trusting any win-rate claim, including your own.',
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: "'I have twenty thousand hands, so I know my win rate'",
-        text: "You know an interval, and at that length the interval is usually wide enough to hold both a decent winner and a loser. Quoting the midpoint as a fact throws away the part of the measurement that was doing the honest work. The correct sentence is longer and much less quotable: 'my results are consistent with anything between these two numbers'.",
+        text: "You know an interval, and at that length the interval is usually wide enough to hold both a decent winner and a loser. Quoting the midpoint as fact throws away the honest part. The true sentence is longer: 'my results fit anything between these two numbers'.",
       },
       {
         kind: 'heading',
@@ -978,14 +978,14 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Now the second question. Suppose you play a game with a genuinely positive edge, staking a fixed amount, and you keep going until either the bankroll is gone or it grows without bound. There is a standard model for how often the first ending happens, and its shape teaches more than its output does.',
+        text: 'Now the second question. Say your edge is real, you never change stakes, and you play until the bankroll is gone or grows without limit. A standard model says how often it is gone first: that is the risk of ruin, the chance of losing your whole bankroll.',
       },
       {
         kind: 'formula',
         expression:
           'risk of ruin is approximately e^(-2 x win rate x bankroll / standard deviation^2), with the bankroll in big blinds and both rates per 100 hands',
         explanation:
-          'Three features matter more than the formula: risk falls exponentially as the bankroll grows, it falls exponentially as the edge grows, and it rises with the standard deviation, which enters the exponent squared. That squaring is why the standard deviation has more leverage than the other two, though the risk itself does not scale as its square — it cannot, being a probability. Double the standard deviation in the calculator below and watch what the risk actually does.',
+          'Risk falls exponentially as the bankroll grows, and it falls exponentially as the edge grows. It rises with the standard deviation, which enters the exponent squared. So the standard deviation has the most leverage, though the risk does not grow as its square: it is a probability.',
       },
       {
         kind: 'liveCalculation',
@@ -996,7 +996,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           standardDeviationBbPer100: 90,
         },
         caption:
-          "A real edge and a bankroll that sounds substantial when you say it out loud. The model's answer tends to surprise people the first time they see it.",
+          'A bankroll of 1000 big blinds, a win rate of 3 big blinds per 100 hands and a standard deviation of 90. The answer surprises most people the first time.',
       },
       {
         kind: 'liveCalculation',
@@ -1021,20 +1021,20 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'That last pair of calculators is the most useful thing on this page. Tripling your edge and tripling your buffer buy you the same reduction in risk, so a player who cannot easily do the first can always do the second. And because the standard deviation is squared, choosing a lower-variance game does more for your survival than either, which is an unglamorous conclusion that most people would rather not reach.',
+        text: 'That last pair is the most useful thing on this page. Tripling your edge and tripling your bankroll cut the risk by the same amount, and the second is open to everyone. Because the standard deviation is squared, halving your swings does more than doubling your bankroll or your edge.',
       },
       {
         kind: 'heading',
-        text: 'What the model assumes, and why that matters more than its answer',
+        text: 'What the model assumes',
       },
       {
         kind: 'list',
         items: [
-          'A fixed win rate. Yours is not fixed: it moves with the games you sit in, your concentration, and what you have recently learned.',
-          'Independent results with a normal shape. Poker results have fatter tails than a normal curve, because the biggest pots are much bigger than average, and fat tails make this model optimistic.',
-          'No change of stakes, ever. Moving up when ahead and down when behind changes the problem completely, and mechanically doing so is one of the few genuinely free improvements available.',
-          'A player who does not tilt. There is no term in the formula for the decisions you make after a bad hour, and those are usually the expensive ones.',
-          "Playing for ever. 'Ruin before unbounded growth' is mathematically convenient and nobody's actual objective, which is worth remembering before quoting the output as a plan.",
+          'A fixed win rate. Yours moves with the games you choose, your focus, and what you have learned.',
+          'Independent results with a normal, bell-shaped spread. Poker has fat tails, rare huge swings, because the biggest pots are far bigger than average. Fat tails make this model optimistic.',
+          'No change of stakes, ever. Moving down when behind and up when ahead changes the problem, and doing it by rule is a free improvement.',
+          'A player who never tilts. The formula has no term for the decisions you make after a bad hour, and those are usually the costly ones.',
+          "Playing for ever. Nobody's actual goal is 'ruin or endless growth', so do not quote the output as a plan.",
         ],
       },
       {
@@ -1049,15 +1049,17 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Sample size tells you how long you must wait before results become evidence. Risk of ruin tells you how large a buffer that wait requires. The uncomfortable part is that they point the same way: the noisier the game, the longer the wait and the bigger the buffer, both at once. The practical response is not to play faster. It is to make the edge larger and the swings smaller where you can, and to judge yourself on decisions in the meantime, because decisions are the only signal that arrives quickly enough to learn from.',
+        text: 'Sample size says how long to wait before results become evidence. Risk of ruin says how big a bankroll that wait needs. The noisier the game, the longer the wait and the bigger the bankroll.',
+      },
+      {
+        kind: 'prose',
+        text: 'So raise your edge and cut your swings where you can. Meanwhile, judge yourself on decisions: they are the only signal that arrives quickly enough to learn from.',
       },
     ],
     keyTakeaways: [
-      'Uncertainty about a win rate shrinks with the square root of the number of hands, so cutting it in half takes four times as many hands.',
-      'Samples in the tens of thousands of hands usually leave an interval wide enough to contain both a winner and a loser, so the midpoint alone is not a result.',
-      'Risk of ruin falls exponentially with bankroll and with edge, and rises with the standard deviation, which enters the exponent squared and makes variance the dominant term.',
-      'Tripling the edge and tripling the bankroll reduce risk of ruin identically, so the buffer is the lever available to everyone.',
-      'The model assumes a fixed edge, normal results, unchanged stakes, no tilt and infinite play, and those assumptions do not all point the same way. Fat tails and tilt make the real risk higher than the number shown; moving down when the bankroll shrinks, and playing a finite stretch rather than for ever, both make it lower.',
+      'Uncertainty about a win rate shrinks with the square root of the hands, so halving it takes four times as many.',
+      'Risk of ruin falls exponentially with bankroll and with edge, and rises with the standard deviation, which enters the exponent squared and makes it dominant.',
+      'The model assumes a fixed edge, normal results, unchanged stakes, no tilt and infinite play, and those assumptions do not all point the same way. Fat tails and tilt make the real risk higher than the number shown. Moving down when the bankroll shrinks, and playing a finite stretch rather than for ever, both make it lower.',
     ],
     quizId: 'quiz-sample-size-and-risk-of-ruin',
     glossaryTerms: ['sample-size', 'risk-of-ruin', 'bankroll', 'standard-deviation', 'variance'],
