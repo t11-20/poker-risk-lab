@@ -71,52 +71,37 @@ const TRAIT_LABELS: Readonly<Record<LegendTraitKey, string>> = {
 };
 
 const TRAIT_DESCRIPTIONS: Readonly<Record<LegendTraitKey, string>> = {
-  vpip: 'How many hands it plays. Playing more hands wins more small pots and loses more big ones.',
+  vpip: 'How many hands it plays. More hands win more small pots and lose more big ones.',
   pfrShareOfVpip:
-    'When it plays a hand, how often it raises rather than calls. Raising takes the initiative but ' +
-    'commits more chips.',
+    'When it plays a hand, how often it raises rather than calls. Raising takes the lead but costs more chips.',
   aggressionFrequency:
-    'How often it bets and raises on a hand it reads as neither strong nor hopeless. With nothing it ' +
-    'bets less often than this, and with a real hand more, so its overall bet-and-raise rate sits ' +
-    'below this number. Aggression wins pots nobody contests, and loses more when it runs into a ' +
-    'real hand.',
+    'How often it bets or raises with a middling hand. It bets less with nothing and more with a strong hand, so its overall rate is lower than this. Aggression wins pots nobody fights for, and loses more against a strong hand.',
   bluffFrequency:
-    'How often it bets with a hand that cannot win at showdown. Bluffing too little is readable; too ' +
-    'much is expensive.',
+    'How often it bets a hand that rarely wins at showdown. Too few bluffs is readable; too many is expensive.',
   positionSensitivity:
-    'How much it cares about acting last. Acting last is a genuine edge, and ignoring it is one of the ' +
-    'most common leaks.',
+    'How much it cares about acting last. Acting last is a real edge, and ignoring it is a common, costly habit.',
   threeBetTendency:
-    'How much of the range it would have called an opening raise with it re-raises instead. It only ' +
-    'applies to the hands it plays at all, so a tight profile still re-raises rarely however high ' +
-    'this reads. Re-raising isolates and takes control, at the cost of a bigger pot with less ' +
-    'information.',
+    'How readily it re-raises a raise, instead of calling, with a hand it plays. A tight style still re-raises rarely, however high this reads. Re-raising takes control but builds a bigger pot with less information.',
   betSizingPreference:
-    'How big it likes to bet. Bigger bets charge draws more but risk more to win the same pot.',
+    'How big it bets, from a quarter pot to 1.5 pots. Big bets charge draws but risk more.',
   sizingVariance:
-    'Whether it uses one size for everything or changes it. One size is simple and readable; varying it ' +
-    'hides information.',
+    'Whether it uses one bet size or many. One size is simple but easy to read; changing it hides information.',
   valueBluffBalance:
-    'Whether its bets are mostly strong hands or mostly bluffs. Knowing which tells you whether to call ' +
-    'or fold more.',
+    'Whether it bets strong hands or bluffs. Higher means more strong hands, so fold more to its bets.',
   pressureTendency:
-    'How willing it is to make you decide for a lot of chips. Pressure creates mistakes, including its own.',
+    'How willing it is to make you decide for a lot of chips. Pressure causes mistakes, including its own.',
   stackDepthAdjustment:
-    'How much it changes when stacks get short. Short stacks make implied odds vanish, and a profile that ' +
-    'ignores that is beatable.',
+    'How much it changes when stacks get short. Short stacks leave little to win later; a style that ignores that is beatable.',
   tournamentOrientation:
-    'How much it values survival over chips. In a tournament, busting costs more than the chips say — but ' +
-    'over-folding gives the edge away.',
+    'How much it values staying in over winning chips. Being knocked out costs more than the chips say, but over-folding wastes edges.',
   riskTolerance:
-    'Whether it takes thin edges. Taking every small edge is correct for chips and brutal for the swings.',
+    'Whether it takes small edges. Taking every one wins chips over time, and the swings are brutal.',
   exploitativeAdaptation:
-    'How much it targets what it has seen you do. Adapting wins more against a predictable opponent and ' +
-    'can be turned against it.',
+    'How much it targets what it has seen you do. Adapting punishes a predictable opponent, and can be turned against it.',
   foldToPressure:
-    'How easily it gives up a made hand. Folding too little pays off every bluff; folding too much invites them.',
+    'How easily it gives up a made hand to repeated bets. Too little pays off bluffs; too much invites them.',
   barrelPersistence:
-    'Whether it keeps betting on later streets after taking the lead. Following through wins more pots and ' +
-    'costs more when called.',
+    'Whether it keeps betting on later cards after taking the lead. Following through wins more pots and costs more when called.',
 };
 
 /**
@@ -409,19 +394,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: VOCAL_AGGRESSOR_TRAITS,
     axes: axesFor(VOCAL_AGGRESSOR_TRAITS),
     learnFrom: [
-      'How much value there is in reading an opponent and playing against *them* rather than playing a fixed strategy.',
-      'What it costs to be reluctant to fold a made hand: this model pays off value bets that a more disciplined style would escape.',
-      'Why a tournament style can rationally decline thin edges that a cash-game style would take — survival has value once a prize structure exists.',
+      'How much there is to gain from playing the opponent in front of you, not a fixed plan.',
+      'What it costs to hate folding a made hand. This style pays off strong hands that a careful player would escape.',
+      'Why a tournament style can pass up small edges that a cash-game style takes. Staying in has value when prizes depend on it.',
     ],
     styleNotes: [
-      'Enters a lot of pots and takes the betting lead in most of them.',
-      'Rarely folds a hand it has already invested in, so bluffing it is expensive.',
-      'Sizes bets modestly and fairly consistently, which makes it more readable than its aggression suggests.',
+      'Plays plenty of hands and takes the lead in the betting in most of them.',
+      'Rarely folds once it has put chips in, so bluffing it is expensive.',
+      'Bets modest, steady sizes, so it is easier to read than its aggression suggests.',
     ],
     counterStrategy: [
-      'Value-bet thinly and often. A style that will not fold pays for it.',
-      'Bluff less than you would against a disciplined opponent — this model calls.',
-      'Do not try to out-aggress it early in a hand; let it commit chips and then charge it.',
+      'Bet your good hands often, even fairly good ones. A style that rarely folds pays you off.',
+      'Bluff less than you would against a careful opponent. This style calls.',
+      'Do not try to out-bet it early in a hand. Let it put chips in, then make it pay.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['aggressionFrequency', 'foldToPressure', 'tournamentOrientation'],
@@ -436,19 +421,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: ADAPTIVE_EXPLOITER_TRAITS,
     axes: axesFor(ADAPTIVE_EXPLOITER_TRAITS),
     learnFrom: [
-      'What adaptation actually looks like: the same hand played three different ways depending on what you did in the previous ten.',
-      'How varying bet sizes removes information. Against a single-size opponent you can read strength from the size; against this one you cannot.',
-      'How much position is worth to someone who uses it fully — compare its decisions from the button and from the blinds with identical cards.',
+      'What adapting looks like: the same hand played three ways, depending on what you have done.',
+      'How changing bet sizes hides information. Against this style, the size of a bet tells you little.',
+      'How much acting last is worth to a style that uses it fully. Compare its play on the button and in the blinds with the same cards.',
     ],
     styleNotes: [
-      'Sizing changes with board texture and with what you have shown, so bet size tells you little.',
-      'Applies pressure on later streets, not just the flop.',
-      'Adjusts noticeably once it has seen you fold too often or call too often.',
+      'Its bet size changes with the board and with what you have shown, so size tells you little.',
+      'Keeps up the pressure on the later cards, not just the flop.',
+      'Changes its play once it sees you fold too often or call too often.',
     ],
     counterStrategy: [
-      'Vary your own play. Any consistent habit is what this model is built to punish.',
-      'Do not read strength from bet size; read it from the whole line and the board.',
-      'Reduce the number of hands you play out of position against it — that is where it makes its money.',
+      'Mix up your own play. Any habit you repeat is what this style is built to punish.',
+      'Judge its strength from all its bets in the hand and the board, not from one bet size.',
+      'Play fewer hands against it when you must act first. That is where it wins most.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['exploitativeAdaptation', 'sizingVariance', 'positionSensitivity'],
@@ -463,19 +448,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: PATIENT_TECHNICIAN_TRAITS,
     axes: axesFor(PATIENT_TECHNICIAN_TRAITS),
     learnFrom: [
-      'That patience is an active strategy, not passivity. This model folds a great deal and then commits decisively.',
-      'How position and stack depth together decide whether a marginal hand is playable at all.',
-      'Why folding a made hand can be correct: this model gives up hands that a stubborn style would lose a stack with.',
+      'Patience is a plan, not passivity. This style folds a lot, then bets firmly when it plays.',
+      'How your seat and your stack size together decide whether a borderline hand is worth playing.',
+      'Why folding a made hand can be right: it gives up hands a stubborn player loses a stack with.',
     ],
     styleNotes: [
-      'Plays few hands, and almost always raises rather than calls when it does.',
-      'Very reluctant to enter pots out of position.',
-      'Will fold to sustained aggression when the situation says its hand is beaten.',
+      'Plays few hands, and nearly always raises rather than calls when it does.',
+      'Very reluctant to join a pot from an early seat.',
+      'Folds to repeated bets when the board says its hand is beaten.',
     ],
     counterStrategy: [
-      'Attack its blinds — it is folding a lot, and that is exploitable.',
-      'When it commits chips voluntarily, believe it. Its range is narrow.',
-      'Apply pressure on later streets; this model folds more than a stubborn one.',
+      'Raise its blinds often; it folds a lot.',
+      'When it puts chips in by choice, believe it. It plays a narrow set of hands.',
+      'Keep betting on the later cards. It folds more than a stubborn style does.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['positionSensitivity', 'vpip', 'foldToPressure'],
@@ -490,19 +475,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: PRESSURE_EXPERT_TRAITS,
     axes: axesFor(PRESSURE_EXPERT_TRAITS),
     learnFrom: [
-      'Why heads-up and short-handed play requires a far wider range than a full table — folding too much is the losing strategy.',
-      'What sustained pressure across three streets does to your decisions, and how to keep making them on the merits.',
-      'How a roughly balanced value-to-bluff mix stops you being able to simply call more or fold more against it.',
+      'Why games with few players need far more hands played than a full table. Folding too much loses.',
+      'What steady pressure over three betting rounds does to your choices, and how to judge each one on its own merits.',
+      'How a near-even mix of strong hands and bluffs stops you simply calling more or folding more.',
     ],
     styleNotes: [
-      'Plays a wide range and re-raises frequently.',
-      'Keeps betting on the turn and river after taking the lead on the flop.',
+      'Plays many hands and re-raises often.',
+      'Keeps betting on the turn and river after leading on the flop.',
       'Uses large bets to force a hard decision.',
     ],
     counterStrategy: [
-      'Widen your continuing range. Folding to a wide aggressor is how you lose slowly.',
-      'Pick a street to make your stand and hold it, rather than folding a street late every time.',
-      'Use its persistence: check-raising a barrel is far more effective against a model that keeps firing.',
+      'Continue with more of your hands. Folding too often to a wide, aggressive player loses slowly.',
+      'Pick one betting round to make your stand and stick to it, rather than folding one round later each time.',
+      'It keeps betting, so check, then raise when it bets.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['pressureTendency', 'barrelPersistence', 'vpip'],
@@ -517,19 +502,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: OLD_SCHOOL_PRESSURE_TRAITS,
     axes: axesFor(OLD_SCHOOL_PRESSURE_TRAITS),
     learnFrom: [
-      'That a simple strategy played forcefully beats a complicated one played timidly.',
-      'How hands that can make straights and flushes gain value when stacks are deep and the betting is heavy.',
-      'What a single consistent large bet size gives away — and how you can use that against it.',
+      'That a simple plan played with force can beat a complicated one played timidly.',
+      'Why hands that can make straights and flushes gain value when stacks are deep and bets are big.',
+      'What one big bet size, used every time, gives away, and how to use that against it.',
     ],
     styleNotes: [
-      'Wide range, mostly raised rather than called.',
-      'Large bets, and almost always the same fraction of the pot.',
-      'Does not adjust much to what you are doing.',
+      'Plays many hands and mostly raises.',
+      'Bets big, and nearly always the same share of the pot.',
+      'Adjusts to you less than most styles here.',
     ],
     counterStrategy: [
-      'Its uniform sizing is the leak. The same size with strong and weak hands means the size tells you nothing — but its *frequency* does.',
-      'Play hands that flop well against a wide range rather than high-card hands that make one pair.',
-      'It folds rarely, so value-bet more and bluff less.',
+      'Its one bet size is the weakness. The size tells you nothing, but how often it bets does.',
+      'Against its many hands, play cards that hit the flop well, not high cards that make one pair.',
+      'It folds less than most, so bet your good hands more and bluff less.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['betSizingPreference', 'sizingVariance', 'aggressionFrequency'],
@@ -544,19 +529,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: MIXED_GAME_GENERALIST_TRAITS,
     axes: axesFor(MIXED_GAME_GENERALIST_TRAITS),
     learnFrom: [
-      'How completely stack depth changes a hand. Watch this model play the same holding differently at 12, 40 and 120 big blinds.',
-      'Why stack-to-pot ratio decides *when* the commitment decision happens, which is more useful than knowing whether a hand is "good".',
-      'How a player who thinks structurally rather than in memorised ranges handles unfamiliar situations.',
+      'How much stack size changes a hand. Watch it play the same cards at 12 and at 40 big blinds.',
+      'Why the size of the stacks against the pot decides when you must commit, which matters more than whether a hand is “good”.',
+      'How a player who thinks about stack sizes, not memorised lists of hands, handles new situations.',
     ],
     styleNotes: [
-      'Its behaviour changes sharply as stacks shorten — more so than any other profile here.',
-      'Varies bet size a lot, often to set up the next street rather than for this one.',
-      'Comfortable in awkward, unfamiliar spots.',
+      'Its play changes sharply as stacks get shorter, more than any other style here.',
+      'Varies its bet size a lot, often to set up the next betting round.',
+      'Comfortable in awkward, unfamiliar situations.',
     ],
     counterStrategy: [
-      'Track the effective stack, not your own. Its decisions are driven by that number.',
-      'At deep stacks it plays more carefully; at short stacks it commits fast. Adjust in the same direction it does.',
-      'Watch for sizes that only make sense as preparation for a later street.',
+      'Watch the smaller of the two stacks, not just your own. Its choices follow that number.',
+      'Below about 40 big blinds, it commits chips much faster. Shift the same way.',
+      'Watch for bet sizes that only make sense as a setup for a later round.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['stackDepthAdjustment', 'sizingVariance', 'positionSensitivity'],
@@ -571,21 +556,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: VOLUME_GRINDER_TRAITS,
     axes: axesFor(VOLUME_GRINDER_TRAITS),
     learnFrom: [
-      'What a high risk tolerance actually means: this model takes edges of a fraction of a big blind, and the swings are large.',
-      'Why variance is the price of an edge rather than evidence against one. Compare its results over 200 hands with its results over 5,000.',
-      'How often re-raising preflop is available, and how much pressure that puts on someone who only raises with strong hands.',
+      'What a big appetite for risk means: it takes edges worth a fraction of a big blind, and its results swing hard.',
+      'Why swings are the price of an edge, not proof against one. Compare its results over 200 hands and over 5,000.',
+      'How often a re-raise before the flop is possible, and how hard it presses a player who raises only with strong hands.',
     ],
     styleNotes: [
-      'Re-raises a larger share of the openings it plays back at than any other profile here — ' +
-        'which is not the same as making the most 3-bets, since looser profiles get more openings ' +
-        'to answer.',
-      'Takes marginal all-in spots that other profiles decline.',
-      'Its short-run results swing hard in both directions.',
+      'Re-raises a larger share of the openings it plays back at than any other profile here. Looser profiles can still make more re-raises in total, because they play more hands.',
+      'Takes close all-in spots that other styles turn down.',
+      'Its short-run results swing hard both ways.',
     ],
     counterStrategy: [
-      'Do not interpret its willingness to gamble as weakness — the thin edges it takes are usually real.',
-      'Tighten your opening range slightly, since it will re-raise you often.',
-      'When it takes a marginal spot against you, work out the price rather than reacting to the aggression.',
+      'Do not read its gambling as weakness. The small edges it takes are usually real.',
+      'Open with slightly fewer hands, since it will re-raise you often.',
+      'When it takes a close spot against you, work out the price instead of reacting to the aggression.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['riskTolerance', 'threeBetTendency', 'stackDepthAdjustment'],
@@ -600,19 +583,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: DISCIPLINED_SPECIALIST_TRAITS,
     axes: axesFor(DISCIPLINED_SPECIALIST_TRAITS),
     learnFrom: [
-      'What genuine selectivity costs and buys. This model folds far more than feels comfortable and is very hard to trap.',
-      'Why a value-heavy betting range means you should fold more against it — and how to tell that from watching, not from being told.',
-      'How a low risk tolerance shows up: it passes up edges that the grinder profile takes, and its results swing much less.',
+      'What being very selective costs and buys. This style folds far more than feels comfortable and is hard to trap.',
+      'Why you should fold more against bets that are mostly strong hands, and how to spot that by watching.',
+      'How a small appetite for risk shows: it passes up edges the grinder style takes, and its results swing much less.',
     ],
     styleNotes: [
-      'Plays the fewest hands of any profile here, and raises almost all of them.',
-      'Bets are mostly for value, so a big bet usually means a big hand.',
-      'Folds correctly to pressure rather than defending out of stubbornness.',
+      'Plays the fewest hands of any style here, and raises almost all of them.',
+      'Bets mostly with strong hands, so a big bet usually means a big hand.',
+      'Gives up when pressed, rather than calling out of stubbornness.',
     ],
     counterStrategy: [
-      'Steal from it relentlessly. A profile this tight is folding a lot of blinds.',
-      'Believe its value bets — the balance is deliberately value-heavy.',
-      'Bluff it more than you would bluff a calling station, but pick spots where its range is genuinely weak.',
+      'Raise its blinds often. A style this tight folds a lot of blinds.',
+      'Believe its big bets. It is built to bet mostly with strong hands.',
+      'Bluff it more than you would a calling station, but choose spots where its hand is likely weak.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['vpip', 'valueBluffBalance', 'riskTolerance'],
@@ -627,19 +610,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: FOUNDATIONAL_READER_TRAITS,
     axes: axesFor(FOUNDATIONAL_READER_TRAITS),
     learnFrom: [
-      'How far you can get on reads alone — and where that stops being enough against someone who varies their play.',
-      'What low position-sensitivity costs. This model plays similar hands from every seat, and you can exploit that directly.',
-      'Why a strategy built before modern range theory still wins pots: pressure and observation are timeless, precision is the addition.',
+      'How far reading the opponent alone can take you, and where it stops working against someone who mixes up their play.',
+      'What ignoring position costs. This style plays similar hands from every seat, and you can use that.',
+      'Why a style built on pressure and watching still wins pots without modern precision.',
     ],
     styleNotes: [
-      'Adapts strongly to what it has seen you do, but pays little attention to its own position.',
+      'Adapts strongly to what it sees you do, but pays little attention to its own seat.',
       'Uses one bet size for almost everything.',
       'Slow to fold a hand it likes.',
     ],
     counterStrategy: [
-      'Attack it from position. It does not adjust for being out of position, and that is a persistent edge.',
-      'Change your patterns — it is reading you, so give it the wrong read and then use it.',
-      'Value-bet more than usual; it does not fold easily.',
+      'Play more hands against it when you act after it. It adjusts little for position, and that edge lasts.',
+      'Change your patterns. It is reading you, so give it a wrong read and then use it.',
+      'Bet your good hands more than usual. It does not fold easily.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['exploitativeAdaptation', 'positionSensitivity', 'sizingVariance'],
@@ -654,19 +637,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: RANGE_NARRATOR_TRAITS,
     axes: axesFor(RANGE_NARRATOR_TRAITS),
     learnFrom: [
-      'How to narrow an opponent’s range across streets. This is the profile whose replay commentary is most worth reading line by line.',
-      'Why playing many hands can work when combined with genuine positional discipline and a willingness to fold later.',
-      'How small bet sizes keep a pot controlled while still gathering information.',
+      'How to narrow down what an opponent holds as the betting goes on. Read its replay commentary line by line.',
+      'Why playing many hands can work alongside strict use of position and a willingness to fold later.',
+      'How small bets keep the pot under control while still learning about the other hand.',
     ],
     styleNotes: [
-      'Enters many pots, but folds them readily when later streets go badly.',
-      'Prefers smaller bets that keep the pot manageable.',
-      'Its decisions visibly reflect what your earlier actions ruled out.',
+      'Plays many hands, but folds them readily when the later cards go badly.',
+      'Prefers smaller bets that keep the pot small.',
+      'Its choices clearly reflect what your earlier actions ruled out.',
     ],
     counterStrategy: [
-      'Be aware that your line, not just your last action, is what it is reading. Consistency across streets is what it uses.',
-      'Its small sizing means calling is cheap — take the price when your hand can improve.',
-      'It folds later streets more than most, so a well-timed second or third barrel works.',
+      'It reads all your actions in the hand, not just the last one. Your pattern across rounds is what it uses.',
+      'Its small bets make calling cheap. Take that price when your hand can improve.',
+      'It folds on later rounds more than most, so a well-timed second or third bet works.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['exploitativeAdaptation', 'vpip', 'betSizingPreference'],
@@ -682,19 +665,19 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: FUNDAMENTALS_COACH_TRAITS,
     axes: axesFor(FUNDAMENTALS_COACH_TRAITS),
     learnFrom: [
-      'What a disciplined, fundamentals-first strategy looks like when played without deviation — the baseline every other style is a departure from.',
-      'How position, pot odds and stack depth alone, applied consistently, produce a solid strategy that leans on reads barely at all.',
-      'Why a consistent, readable strategy is a reasonable place to start: it is exploitable, but it is also correct often enough to learn from.',
+      'A disciplined, fundamentals-first style with no deviation. Every other style here departs from it.',
+      'How seat, price and stack size, used consistently, make a solid strategy with few reads.',
+      'Why a steady, readable style is a fair place to start. It can be exploited, but it is sound often enough to learn from.',
     ],
     styleNotes: [
-      'Tight, position-aware, and highly consistent — the easiest profile here to predict.',
-      'One bet size for almost everything, chosen by pot fraction rather than by hand.',
-      'Barely adapts to you: 0.30 on that axis, and nothing at all at the Educational setting.',
+      'Tight, aware of position and very consistent, so it is easy to predict.',
+      'Uses one bet size for almost everything, set by the pot rather than by its hand.',
+      'Barely adapts to you: 0.30 on that setting, and not at all at the Educational setting.',
     ],
     counterStrategy: [
-      'Its consistency is the weakness. Once you know its opening range you know its continuing range.',
-      'Steal position and blinds; it will fold correctly and often.',
-      'Do not expect it to bluff much — when it bets big on the river, fold your marginal hands.',
+      'Its consistency is the weakness. Once you know which hands it opens, you know which it continues with.',
+      'Raise its blinds, and play more hands when you act after it. It folds often.',
+      'Do not expect many bluffs. When it bets big on the river, fold your middling hands.',
     ],
     modelBasis:
       'Design parameters representing general, widely taught fundamentals — position, pot odds, stack ' +
@@ -712,19 +695,20 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     traits: CALLING_STATION_TRAITS,
     axes: axesFor(CALLING_STATION_TRAITS),
     learnFrom: [
-      'That the adjustment against a wide, passive caller is to value-bet thinner than usual, because far more of what calls you is worse.',
-      'How to recognise a passive opponent from their actions within a handful of hands.',
-      'Why fold equity is worth naming as a separate concept: it is the half of a bluff that has nothing to do with your cards, and it is worth measuring rather than assuming. This profile calls more than any other here, and it still folds its weakest hands to a bet about as often as the rest of the field does.',
+      'Against a wide, passive caller, bet more of your good hands, because far more of what calls you is worse.',
+      'How to spot a passive opponent from its actions within a few hands.',
+      'Fold equity is the part of a bluff’s value that has nothing to do with your cards. It is worth measuring, not assuming.',
+      'This style calls more than any other here. It still folds its weakest hands to a bet about as often as the rest do.',
     ],
     styleNotes: [
       'Calls with almost anything and rarely raises.',
-      'Plays the same way from every position.',
-      'When it does bet big, its range is genuinely strong — it is not bluffing.',
+      'Barely changes its play from seat to seat.',
+      'When it does bet big, it nearly always has a strong hand.',
     ],
     counterStrategy: [
-      'Bet your good hands, every street, and size up. It will pay.',
-      'Bluff less, and stop bluffing into the hands it will not fold. Its calling range is wide enough that a bluff runs into a caller far more often than the board suggests.',
-      'Believe its rare aggression.',
+      'Bet your good hands on every round, and bet bigger. It will pay.',
+      'Bluff less. It calls with so many hands that a bluff meets a call far more often than the board suggests.',
+      'Believe its rare bets and raises.',
     ],
     modelBasis: ARCHETYPE_BASIS,
     signatureTraits: ['aggressionFrequency', 'foldToPressure', 'pfrShareOfVpip'],
@@ -741,24 +725,21 @@ export const LEGEND_DIFFICULTY_FIXTURES: readonly LegendDifficultyDto[] = [
     id: 'educational',
     label: 'Educational',
     description:
-      'The style is muted and consistent, so you can see its shape. Bet sizes are uniform, it does not ' +
-      'adapt to you, and the Coach stays available while you play.',
+      'A milder version of the style, so its shape is easier to see. It varies bet sizes less, ignores your habits, and the Coach helps while you play.',
     coachAvailable: true,
   },
   {
     id: 'realistic',
     label: 'Realistic',
     description:
-      'The style is expressed as designed, with the sizing variation and inconsistency a real opponent ' +
-      'shows. It adapts a little to what you have been doing.',
+      'The full style, with a real opponent’s mix of bet sizes and surprises. It adapts to you as much as its style does.',
     coachAvailable: true,
   },
   {
     id: 'expert',
     label: 'Expert',
     description:
-      'The style is fully expressed, adapts hard to what it has seen you do, and varies its sizing enough ' +
-      'to be genuinely difficult to read. The Coach is available afterwards in review, not during the hand.',
+      'The full style, with fewer random moves and a sharper read of its own hand. It adapts to you as much as its style does. The Coach helps afterwards in review, not during the hand.',
     coachAvailable: false,
   },
 ];

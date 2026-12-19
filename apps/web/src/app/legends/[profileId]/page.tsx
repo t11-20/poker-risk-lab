@@ -147,7 +147,7 @@ const OBSERVED_ROWS: readonly (Omit<ObservedRow, 'value'> & { readonly key: Obse
     key: 'foldToBetFrequency',
     // Not the card's fold-under-pressure trait, which counts only made hands. Pairing them makes
     // calling-station look fifteen intervals off its own card (`stats.ts`).
-    note: 'How often it folded facing a bet, on any street. Not the "Folds under pressure" trait, which counts only made hands.',
+    note: 'How often it folded facing a bet, on any street. Not the "Folds under pressure" trait, which is about giving up a made hand.',
     kind: 'frequency',
   },
   {
@@ -422,7 +422,7 @@ export default async function ProfilePage({
                 <li key={entry.key}>{entry.value}</li>
               ))}
             </ul>
-            <p className="prl-prose">Pick one idea and try it for a few hands.</p>
+            <p className="prl-prose">Try one idea for a few hands.</p>
           </div>
         </section>
       </div>
