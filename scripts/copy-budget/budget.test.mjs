@@ -22,7 +22,7 @@ import {
   wordSlack,
 } from './budget.mjs';
 import { collectUnits, EXCLUDED_FILE_NAMES } from './collect.mjs';
-import { extractReaderChunks, NON_READER_ATTRIBUTES } from './extract.mjs';
+import { extractReaderChunks, NON_READER_ATTRIBUTES, READER_ATTRIBUTES } from './extract.mjs';
 import { mergeBaseBudgets } from './history.mjs';
 import { joinReaderChunks, measureText } from './measure.mjs';
 
@@ -190,6 +190,20 @@ describe('prose outside JSX text', () => {
     const chunks = prose(view('<p><input placeholder="search" /><img alt="logo" src="/a.png" /></p>'));
     console.log(`NEGATIVE CONTROL one-word attributes: ${JSON.stringify(chunks)}`);
     assert.deepEqual(chunks, ['search', 'logo']);
+  });
+
+  it('NEGATIVE CONTROL — counts a one-word value of every attribute in READER_ATTRIBUTES', () => {
+    // Named here, not read from the set, so an attribute dropped from it fails.
+    const names = ['alt', 'aria-description', 'aria-label', 'aria-placeholder'];
+    names.push('aria-roledescription', 'aria-valuetext', 'placeholder', 'title');
+    assert.deepEqual(
+      [...READER_ATTRIBUTES].sort(),
+      names,
+      'the attribute list these controls were written for',
+    );
+    for (const name of names) {
+      assert.deepEqual(prose(view(`<p ${name}="search">x</p>`)).sort(), ['search', 'x'], name);
+    }
   });
 
   it('NEGATIVE CONTROL — counts a constant referenced by a prop, and once', () => {
