@@ -16,6 +16,7 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 import {
+  addTimeoutStub,
   cleanup,
   cloneHome,
   demoEnv,
@@ -163,7 +164,7 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
       writePrivateEnv(made.home);
       seedRelease(made.home, 'rel-a');
       writeFileSync(path.join(made.home, 'demo.env'), '', { mode: 0o600 });
-      const result = await runDemoAsync(['install', 'rel-a'], made.extra);
+      const result = await runDemoAsync(['install', 'rel-a'], { ...made.extra, DOCKER_NO_CONNECTOR: '1' });
       assert.deepEqual(stopLines(result.stderr), ['stop: demo.env is unusable: it is empty']);
       assert.match(nextLine(result.stderr), /prl-demo\.sh setup --replace, which writes new files/);
       assert.doesNotMatch(result.stderr, /step 7/);
@@ -593,7 +594,7 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
       assert.match(nextLine(otherUser.stderr), /^next: log in as the user whose home is /);
       assert.equal(record(made), '');
       // Control: the same copy with its own directory gets past the check.
-      const own = run(made.home);
+      const own = run(made.home, { DOCKER_NO_CONNECTOR: '1' });
       assert.doesNotMatch(own.stderr, /PRL_DEMO_HOME/);
       assert.match(own.stderr, /stop: no install has finished yet/);
     } finally {
@@ -631,10 +632,74 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
       const paused = await runDemoAsync(['pause'], extra);
       assert.equal(paused.status, 0, paused.stderr);
       assert.match(paused.stdout, /^stopped connector container cid-connector$/m);
-      assert.match(paused.stdout, /^note: demo\.env is missing; before resume: on the Mac, copy the demo\.env/m);
+      assert.match(
+        paused.stdout,
+        /^note: demo\.env is missing; before resume: on the Mac, copy the demo\.env/m,
+      );
       assert.doesNotMatch(paused.stdout, /no install has finished/);
+      // status and install name the saved note too, not an install or new files.
+      for (const args of [['status'], ['install', 'rel-b']]) {
+        resetCounters(made.record);
+        const result = await runDemoAsync(args, extra);
+        assert.deepEqual(stopLines(result.stderr), ['stop: demo.env is missing'], args.join(' '));
+        assert.equal(nextLine(result.stderr), RESTORE, args.join(' '));
+      }
+      resetCounters(made.record);
+      const restored = await runDemoAsync(['restore-env'], { ...extra, input: UNRELATED });
+      assert.notEqual(restored.status, 0);
+      assert.equal(nextLine(restored.stderr), RESTORE);
+      writePrivateEnv(made.home);
+      resetCounters(made.record);
+      const linked = await runDemoAsync(['status'], extra);
+      assert.deepEqual(stopLines(linked.stderr), [
+        'stop: no release is linked as current, but project prl-unit has a connector container',
+      ]);
+      assert.equal(nextLine(linked.stderr), `next: ${RUN} install rel-b`);
     } finally {
       cleanup(made);
+    }
+  });
+
+  test('a name set twice is fixed by deleting one line, which keeps the edit, not by a restore', async () => {
+    const installed = await prepared([['install', 'rel-a']]);
+    const fresh = makeHome();
+    try {
+      writePrivateEnv(fresh.home);
+      seedRelease(fresh.home, 'rel-b');
+      for (const [made, args] of [
+        [installed, ['status']],
+        [fresh, ['install', 'rel-b']],
+        [fresh, ['setup']],
+      ]) {
+        for (const [name, key, extraLine] of [
+          ['demo.env', 'PRL_DEMO_EDGE_SUBNET', 'PRL_DEMO_EDGE_SUBNET=172.30.9.0/29'],
+          ['tunnel.env', 'TUNNEL_TOKEN', 'TUNNEL_TOKEN=x'],
+        ]) {
+          const file = path.join(made.home, name);
+          const saved = readFileSync(file, 'utf8');
+          const first = saved.split('\n').findIndex((line) => line.startsWith(`${key}=`)) + 1;
+          const last = saved.trimEnd().split('\n').length + 1;
+          writeFileSync(file, `${saved}${extraLine}\n`, { mode: 0o600 });
+          resetCounters(made.record);
+          const result = await runDemoAsync(args, { ...made.extra, DOCKER_NO_CONNECTOR: '1' });
+          const what = `${args.join(' ')} ${name}\n${result.stderr}`;
+          assert.deepEqual(
+            stopLines(result.stderr),
+            [`stop: ${name} is unusable: line ${last}, ${key}, repeats a name set on line ${first}`],
+            what,
+          );
+          assert.equal(
+            nextLine(result.stderr),
+            `next: edit ${file}, keep the one you want of lines ${first} and ${last} and delete the other, ` +
+              'then run the same command again',
+            what,
+          );
+          writeFileSync(file, saved, { mode: 0o600 });
+        }
+      }
+    } finally {
+      cleanup(installed);
+      cleanup(fresh);
     }
   });
 
@@ -731,16 +796,76 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
         readdirSync(made.home).filter((name) => name.startsWith('.restore')),
         [],
       );
-      // A Docker that does not answer does not refuse a good note; it says Compose did not read it.
+      assert.doesNotMatch(record(made), / version/);
+    } finally {
+      cleanup(made);
+    }
+  });
+
+  test('restore-env asks Compose without asking the daemon, bounded, and names only demo names', async () => {
+    const made = await prepared([['install', 'rel-a']]);
+    try {
+      const saved = demoEnvText(made);
+      const other = saved.replace(/^PRL_LEGAL_OPERATOR=.*$/m, 'PRL_LEGAL_OPERATOR=Someone Else');
+      const refusedAs = (where) =>
+        `stop: refused: Compose cannot read the input as demo.env${where}; demo.env was not changed`;
+      const restore = (extra) => runDemoAsync(['restore-env'], { ...made.extra, input: other, ...extra });
+      const rejects = { DOCKER_FAIL_SUBSTR: 'config --quiet' };
+      // Compose reads the file without the daemon, so a daemon that is down still gets a refusal.
       resetCounters(made.record);
-      const down = await runDemoAsync(['restore-env'], {
-        ...made.extra,
-        input: other,
+      const down = await restore({
+        ...rejects,
         DOCKER_VERSION_ERR: 'Cannot connect to the Docker daemon',
+        DOCKER_FAIL_STDERR: 'line 4: unexpected character',
       });
-      assert.equal(down.status, 0, down.stderr);
-      assert.match(down.stdout, /^note: Docker did not answer, so Compose did not read it$/m);
-      assert.equal(demoEnvText(made), other);
+      assert.deepEqual(stopLines(down.stderr), [refusedAs(' (at line 4)')], down.stderr);
+      assert.equal(demoEnvText(made), saved);
+      assert.doesNotMatch(record(made), / version/);
+      for (const [stderr, where] of [
+        // A ${NAME:?} inside a pasted value names part of that value.
+        ['required variable Rf9xSecretTail is missing a value', ''],
+        ['WARN The "is" variable is not set.\nline 7: bad', ' (at line 7)'],
+        ['required variable PRL_LEGAL_OPERATOR is missing a value', ' (at variable PRL_LEGAL_OPERATOR)'],
+      ]) {
+        resetCounters(made.record);
+        const result = await restore({ ...rejects, DOCKER_FAIL_STDERR: stderr });
+        assert.deepEqual(stopLines(result.stderr), [refusedAs(where)], stderr);
+        assert.doesNotMatch(result.stdout + result.stderr, /Rf9x|variable is/, stderr);
+        assert.equal(demoEnvText(made), saved);
+      }
+      resetCounters(made.record);
+      const plugin = await restore({
+        ...rejects,
+        DOCKER_FAIL_STDERR: "docker: 'compose' is not a docker command.",
+      });
+      assert.deepEqual(stopLines(plugin.stderr), [
+        'stop: refused: the Docker Compose plugin is not installed, so Compose did not read the input; ' +
+          'demo.env was not changed',
+      ]);
+      assert.equal(demoEnvText(made), saved);
+      // A Compose that hangs holds the lock pause needs, so it is cut off and the file stays.
+      addTimeoutStub(made);
+      resetCounters(made.record);
+      const started = Date.now();
+      const hung = await restore({ DOCKER_SLEEP: '8', DOCKER_SLEEP_ON: 'config --quiet' });
+      assert.ok(Date.now() - started < 6000, `restore-env took ${Date.now() - started} ms`);
+      assert.deepEqual(stopLines(hung.stderr), [
+        'stop: refused: Compose did not answer within 60 s, so Compose did not read the input; ' +
+          'demo.env was not changed',
+      ]);
+      assert.match(
+        readFileSync(`${made.record}.timeout`, 'utf8'),
+        /^--foreground 60 docker compose .* config --quiet$/m,
+      );
+      assert.equal(demoEnvText(made), saved);
+      rmSync(path.join(made.bin, 'timeout'));
+      // A docker that is not on the PATH: the shell's 127, not the stub's answer.
+      writeFileSync(path.join(made.bin, 'docker'), '#!/bin/bash\nexit 127\n', { mode: 0o755 });
+      const missing = await restore({});
+      assert.deepEqual(stopLines(missing.stderr), [
+        'stop: refused: docker is not installed, so Compose did not read the input; demo.env was not changed',
+      ]);
+      assert.equal(demoEnvText(made), saved);
     } finally {
       cleanup(made);
     }
@@ -758,7 +883,10 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
       const first = await runDemoAsync(['restore-env'], { ...made.extra, input: older });
       assert.equal(first.status, 0, first.stderr);
       const kept = `${file}.before-restore`;
-      assert.match(first.stdout, new RegExp(`^kept the old demo\\.env as ${kept.replace(/[.]/g, '\\.')}$`, 'm'));
+      assert.match(
+        first.stdout,
+        new RegExp(`^kept the old demo\\.env as ${kept.replace(/[.]/g, '\\.')}$`, 'm'),
+      );
       assert.equal(readFileSync(kept, 'utf8'), oldest);
       assert.equal(statSync(kept).mode & 0o777, 0o600);
       assert.equal(demoEnvText(made), older);
@@ -787,7 +915,11 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
     const made = makeHome();
     try {
       seedRelease(made.home, 'rel-a');
-      const result = await runDemoAsync(['restore-env'], { ...made.extra, input: UNRELATED });
+      const result = await runDemoAsync(['restore-env'], {
+        ...made.extra,
+        DOCKER_NO_CONNECTOR: '1',
+        input: UNRELATED,
+      });
       assert.notEqual(result.status, 0);
       assert.match(stopLines(result.stderr)[0] ?? '', /^stop: refused: the input is not a usable demo\.env/);
       assert.match(nextLine(result.stderr), /prl-demo\.sh setup --replace, which writes new files/);

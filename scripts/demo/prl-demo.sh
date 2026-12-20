@@ -67,6 +67,8 @@ demo_home=''
 project=''
 connector_seen=0
 compose_env=''
+compose_runner=docker
+NEXT_HUNG=''
 
 on_err() {
   local code=$?
@@ -77,6 +79,10 @@ on_err() {
   # A substitution has its own trap. Leaving it quiet means the parent prints one stop line.
   if [ "${BASH_SUBSHELL:-0}" -gt 0 ]; then
     exit "$code"
+  fi
+  # timeout exits 124, and a daemon that is running but hung is not fixed by starting it.
+  if [ "$code" -eq 124 ] && [ -n "$NEXT_HUNG" ]; then
+    NEXT=$NEXT_HUNG
   fi
   printf 'stop: %s failed\n' "$STEP" >&2
   printf 'next: %s\n' "$NEXT" >&2
@@ -160,6 +166,14 @@ ever_installed() {
     [ -f "$demo_home/previous-release" ] || compgen -G "$demo_home/backups/prl-*.dump" >/dev/null
 }
 
+# Only to choose a line to print, so a Docker that does not answer leaves the home's files to decide.
+glance_for_connector() {
+  local ids
+  if ! ever_installed && ids=$(connector_ids -a 2>/dev/null) && [ -n "$ids" ]; then
+    connector_seen=1
+  fi
+}
+
 # Sets connector_seen from Docker. A Docker that does not answer stops the command, because the
 # commands that ask would otherwise go on to discard or replace the database.
 look_for_connector() {
@@ -181,6 +195,7 @@ restore_line() {
 # The one way back from a demo.env that is lost, damaged or not the one the database was made with.
 restore_env_next() {
   local name=${1:-demo.env}
+  glance_for_connector
   if ever_installed; then
     printf 'on the Mac, copy the %s note you saved at step 7 of the guide, then run: %s\n' "$name" \
       "$(restore_line "$name")"
@@ -370,7 +385,7 @@ require_docker() {
 compose_in() {
   local dir=$1
   shift
-  docker compose -p "$project" --project-directory "$dir" \
+  "$compose_runner" compose -p "$project" --project-directory "$dir" \
     --env-file "$dir/images.env" --env-file "${compose_env:-$demo_home/demo.env}" \
     -f "$dir/docker-compose.staging.yml" -f "$dir/demo.yaml" "$@"
 }
@@ -543,7 +558,11 @@ check_env_file() {
       env_problem="$name is unusable: $env_problem"
     fi
   fi
-  if [ -n "$env_problem" ]; then
+  # An appended line is the owner's own edit, so the fix keeps it rather than restoring a copy.
+  if [[ $env_problem =~ line\ ([0-9]+).*repeats\ a\ name\ set\ on\ line\ ([0-9]+)$ ]]; then
+    env_fix="edit $(quoted "$file"), keep the one you want of lines ${BASH_REMATCH[2]} and"
+    env_fix="$env_fix ${BASH_REMATCH[1]} and delete the other, then run the same command again"
+  elif [ -n "$env_problem" ]; then
     env_fix=$(restore_env_next "$name")
   fi
 }
@@ -1046,11 +1065,8 @@ cmd_discard_database() {
 
 # setup run again: either there is nothing to do, or the line that fixes the file that is wrong.
 setup_again() {
-  local name newest ids
-  # Only to choose the next line, so a Docker that does not answer leaves the home's files to decide.
-  if ! ever_installed && ids=$(connector_ids -a 2>/dev/null) && [ -n "$ids" ]; then
-    connector_seen=1
-  fi
+  local name newest
+  glance_for_connector
   for name in demo.env tunnel.env; do
     check_env_file "$name"
     if [ -n "$env_problem" ]; then
@@ -1258,6 +1274,8 @@ cmd_pause() {
   STEP=pause
   NEXT='Docker did not answer, so the connector may still run; disable the route in Cloudflare now,'
   NEXT="$NEXT then run: sudo systemctl start docker, and run pause again"
+  NEXT_HUNG='Docker did not answer in time, so the connector may still run; disable the route in'
+  NEXT_HUNG="$NEXT_HUNG Cloudflare now, then run pause again"
   need_demo
   ids=$(connector_ids -a)
   if [ -z "$ids" ]; then
@@ -1367,13 +1385,28 @@ status_without_env() {
 }
 
 cmd_status() {
-  local dir id previous newest states svc name down=''
+  local dir id previous newest states svc name problem down=''
   STEP=status
   NEXT='Docker did not answer; read the line above, then run status again'
   need_demo
   require_docker
   newest=$(list_releases)
   if [ ! -e "$demo_home/current" ]; then
+    look_for_connector
+    if [ "$connector_seen" -eq 1 ]; then
+      # The home lost its files, so a missing private file can only come back from the saved note.
+      for name in demo.env tunnel.env; do
+        check_env_file "$name"
+        if [ -n "$env_problem" ]; then
+          stop "$env_problem" "$env_fix"
+        fi
+      done
+      problem="no release is linked as current, but project $project has a connector container"
+      if [ -n "$newest" ]; then
+        stop "$problem" "$RUN install $newest"
+      fi
+      stop "$problem" 'on the Mac, run demo-release.sh, then the line it prints'
+    fi
     if [ -n "$newest" ]; then
       stop 'no install has finished yet' "$RUN install $newest"
     fi
@@ -1715,24 +1748,35 @@ cmd_prune() {
   fi
 }
 
-# Hands the pasted demo.env to Compose with the running release's files. Compose's message can
-# quote a value, so only the line number and the variable name are taken from it.
+# Hands the pasted demo.env to Compose with the running release's files. config needs no daemon,
+# and it is bounded because it runs under the lock that pause needs.
 compose_accepts() {
-  local file=$1 dir err status=0 where
+  local file=$1 dir err status=0 match where=''
+  local kept='so Compose did not read the input; demo.env was not changed'
+  local install='as step 1 of the guide says, then run the same line again'
   if [ ! -e "$demo_home/current" ]; then
-    printf 'note: no install has finished, so Compose did not read it\n'
+    printf 'note: no release is linked as current, so Compose did not read it\n'
     return 0
   fi
   dir=$(physical_dir "$demo_home/current")
-  if ! docker version --format '{{.Server.Version}}' </dev/null >/dev/null 2>&1; then
-    printf 'note: Docker did not answer, so Compose did not read it\n'
-    return 0
-  fi
-  err=$(compose_env=$file compose_in "$dir" config --quiet </dev/null 2>&1 >/dev/null) || status=$?
-  if [ "$status" -eq 0 ]; then
-    return 0
-  fi
-  where=$(printf '%s\n' "$err" | grep -oE 'line [0-9]+|variable [A-Za-z_][A-Za-z0-9_]*' | head -n 1 || true)
+  err=$(compose_env=$file compose_runner=bounded_docker compose_in "$dir" config --quiet \
+    </dev/null 2>&1 >/dev/null) || status=$?
+  case "$status:$err" in
+    0:*) return 0 ;;
+    124:* | 143:*) stop "refused: Compose did not answer within 60 s, $kept" 'run the same line again' ;;
+    127:*) stop "refused: docker is not installed, $kept" "install Docker Engine and Compose $install" ;;
+    *"is not a docker command"* | *"unknown command"*)
+      stop "refused: the Docker Compose plugin is not installed, $kept" "install the Compose plugin $install"
+      ;;
+  esac
+  # Compose's message can quote a value, and a variable inside a value, so only a line number or
+  # a name the demo needs is printed.
+  while IFS= read -r match; do
+    if [[ $match == line\ * || " ${DEMO_ENV_KEYS[*]} " == *" ${match#variable } "* ]]; then
+      where=$match
+      break
+    fi
+  done < <(printf '%s\n' "$err" | grep -oE 'line [0-9]+|variable [A-Za-z_][A-Za-z0-9_]*' || true)
   stop "refused: Compose cannot read the input as demo.env${where:+ (at $where)}; demo.env was not changed" \
     "$(restore_env_next demo.env)"
 }

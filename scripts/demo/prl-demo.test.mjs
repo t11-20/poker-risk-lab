@@ -347,13 +347,18 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
     try {
       const paused = await runDemoAsync(['pause'], extra);
       assert.equal(paused.status, 0, paused.stderr);
-      assert.match(paused.stderr, /^note: \S+\/\.lock could not be created, so pause goes on without the lock$/m);
+      assert.match(
+        paused.stderr,
+        /^note: \S+\/\.lock could not be created, so pause goes on without the lock$/m,
+      );
       assert.match(paused.stdout, /^stopped connector container cid-connector$/m);
       assert.match(paused.stdout, /^done: connector stopped$/m);
       // Control: status in the same home is refused, so the lock really could not be made.
       const status = await runDemoAsync(['status'], extra);
       assert.notEqual(status.status, 0);
-      assert.deepEqual(stopLines(status.stderr), [`stop: lock failed: ${made.home}/.lock could not be created`]);
+      assert.deepEqual(stopLines(status.stderr), [
+        `stop: lock failed: ${made.home}/.lock could not be created`,
+      ]);
       assert.match(nextLine(status.stderr), /belongs to \S+ and df -h ~ shows free space; run it again$/);
       // A dead holder's lock that cannot be removed is the same: pause goes on, status stops.
       chmodSync(made.home, 0o755);
@@ -362,7 +367,10 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       chmodSync(made.home, 0o555);
       const stale = await runDemoAsync(['pause'], extra);
       assert.equal(stale.status, 0, stale.stderr);
-      assert.match(stale.stderr, /^note: \S+\/\.lock is left by a command that has ended, and could not be removed/m);
+      assert.match(
+        stale.stderr,
+        /^note: \S+\/\.lock is left by a command that has ended, and could not be removed/m,
+      );
       assert.match(stale.stdout, /^done: connector stopped$/m);
       const staleStatus = await runDemoAsync(['status'], extra);
       assert.match(stopLines(staleStatus.stderr)[0] ?? '', /^stop: lock failed: \S+ is left by a command/);
@@ -415,21 +423,27 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       assert.equal(quick.status, 0, quick.stderr);
       assert.ok(existsSync(`${made.record}.timeout`), 'pause never called timeout');
       const used = readFileSync(`${made.record}.timeout`, 'utf8').split('\n').filter(Boolean);
-      assert.ok(
-        used.filter((line) => line.startsWith('docker ')).length >= 3,
-        used.join('\n'),
-      );
-      for (const line of used.filter((entry) => entry.startsWith('docker '))) {
-        assert.match(line, /^docker (ps|stop) /);
-      }
+      const bounded = used.filter((line) => / docker /.test(line));
+      assert.ok(bounded.length >= 3, used.join('\n'));
+      // --foreground keeps Ctrl-C reaching docker, so the bound must not drop it.
+      for (const line of bounded) assert.match(line, /^--foreground 60 docker (ps|stop) /);
       resetCounters(made.record);
       // A Docker that hangs: the stub sleeps 8 s, and the stand-in timeout gives up after one.
       const started = Date.now();
-      const hung = await runDemoAsync(['pause'], { ...made.extra, DOCKER_SLEEP: '8', DOCKER_SLEEP_ON: ' ps ' });
+      const hung = await runDemoAsync(['pause'], {
+        ...made.extra,
+        DOCKER_SLEEP: '8',
+        DOCKER_SLEEP_ON: ' ps ',
+      });
       assert.ok(Date.now() - started < 6000, `pause took ${Date.now() - started} ms`);
       assert.notEqual(hung.status, 0);
       assert.deepEqual(stopLines(hung.stderr), ['stop: pause failed']);
-      assert.match(nextLine(hung.stderr), /disable the route in Cloudflare now/);
+      // Starting a daemon that is running but hung does nothing, so the line does not suggest it.
+      assert.equal(
+        nextLine(hung.stderr),
+        'next: Docker did not answer in time, so the connector may still run; disable the route in ' +
+          'Cloudflare now, then run pause again',
+      );
     } finally {
       cleanup(made);
     }
@@ -504,7 +518,10 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       writeFileSync(path.join(made.home, 'tunnel.env'), '', { mode: 0o600 });
       const broken = await runDemoAsync(['setup'], noConnector);
       assert.deepEqual(stopLines(broken.stderr), ['stop: tunnel.env is unusable: it is empty']);
-      assert.match(nextLine(broken.stderr), /setup --replace, which writes new files; no install has finished/);
+      assert.match(
+        nextLine(broken.stderr),
+        /setup --replace, which writes new files; no install has finished/,
+      );
       writeFileSync(path.join(made.home, 'tunnel.env'), tunnel, { mode: 0o600 });
       // A wrong mode is fixed by chmod; setup --replace would throw away hand-edited lines.
       chmodSync(path.join(made.home, 'demo.env'), 0o644);
@@ -563,7 +580,10 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       assert.equal(readFileSync(path.join(made.home, 'demo.env'), 'utf8'), before);
       rmSync(path.join(made.home, 'previous-release'));
       // A connector container is a finished install too, when the home has lost its files.
-      const connector = await runDemoAsync(['setup', '--replace'], { ...volume, DOCKER_NO_CONNECTOR: undefined });
+      const connector = await runDemoAsync(['setup', '--replace'], {
+        ...volume,
+        DOCKER_NO_CONNECTOR: undefined,
+      });
       assert.notEqual(connector.status, 0);
       assert.deepEqual(stopLines(connector.stderr), [
         'stop: setup refused: volume prl-unit_staging-postgres-data ' +
@@ -716,7 +736,8 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
         assert.deepEqual(stopLines(result.stderr), [stop], result.stderr);
         assert.doesNotMatch(result.stdout, /^done:/m);
         assert.equal(existsSync(path.join(made.home, 'current')), false);
-        const status = await runDemoAsync(['status'], made.extra);
+        // Only publish makes a connector, and a first install that stopped never reached it.
+        const status = await runDemoAsync(['status'], { ...made.extra, DOCKER_NO_CONNECTOR: '1' });
         assert.match(status.stderr, /stop: no install has finished yet/);
         assert.equal(nextLine(status.stderr), `next: ${RUN} install rel-a`);
       } finally {

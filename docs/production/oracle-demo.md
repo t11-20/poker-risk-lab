@@ -232,6 +232,9 @@ different hosts inside the subnet you choose:
 - `PRL_DEMO_PROXY_IP`
 - `PRL_DEMO_CONNECTOR_IP`
 
+Edit each line in place. If a name ends up on two lines, every command stops and names both
+lines. Delete the one you do not want and run the command again.
+
 The other names satisfy interpolation of the base compose file. Both host port mappings are
 removed by the demo overlay. Never copy the development or staging secrets. If you keep a
 local copy in a checkout, use the ignored paths `deploy/demo/demo.env` and
@@ -286,8 +289,9 @@ ssh your-oracle-ssh-alias 'cat ~/prl-demo/demo.env' | pbcopy
   replaces `demo.env` on the VPS, mode `0600`, only if what arrives is a whole file. Every name
   the demo needs must have a value, each name must appear once, and every quote must close on
   its own line. Once an install has finished, Compose must read it too. Otherwise it prints
-  `refused:` with the line number and the name, never a value, and the old `demo.env` stays as
-  it was. When it does replace the file, it keeps the old one as `demo.env.before-restore`,
+  `refused:` with the line number or the demo name, never a value, and the old `demo.env` stays
+  as it was. It also refuses if Compose is missing or does not answer within 60 seconds, and
+  says which. When it does replace the file, it keeps the old one as `demo.env.before-restore`,
   mode `0600`, and prints that name. For `tunnel.env`, run the second line.
 
 ```bash

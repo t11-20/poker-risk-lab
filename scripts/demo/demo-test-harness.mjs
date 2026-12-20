@@ -449,14 +449,15 @@ function makeBin() {
   return bin;
 }
 
-// GNU timeout's shape, but it gives up after one second whatever it is asked, and logs each use.
+// GNU timeout's shape, but it gives up after one second whatever it is asked, and logs each use
+// with the flags it was given.
 export function addTimeoutStub(made) {
   writeExecutable(
     path.join(made.bin, 'timeout'),
     `#!/bin/bash
+printf '%s\\n' "$*" >> "\${DOCKER_RECORD:?}.timeout"
 [ "$1" = --foreground ] && shift
 shift
-printf '%s\\n' "$*" >> "\${DOCKER_RECORD:?}.timeout"
 "$@" &
 child=$!
 ( /bin/sleep 1; kill -TERM "$child" 2>/dev/null ) </dev/null >/dev/null 2>&1 &
