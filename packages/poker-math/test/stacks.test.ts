@@ -95,6 +95,25 @@ test('the effective stack explanation names the stack doing the limiting', () =>
   assert.ok(multiway.explanation.includes('its own effective stack'), 'the per-opponent caveat');
 });
 
+test('multiway, the cap on what can change hands is per opponent, since hero can win it from each', () => {
+  // Hero 1000 against three of 300 can win 900, so "at most 300 can change hands" needs its qualifier.
+  for (const [hero, opponents] of [
+    [1000, [300, 300, 300]],
+    [1000, [1000, 1000]],
+  ] as const) {
+    const { explanation } = effectiveStack(hero, opponents);
+    assert.match(explanation, /can change hands with any one opponent/, explanation);
+    assert.match(explanation, /is the largest of them, and the most you can lose\./, explanation);
+  }
+  for (const [hero, opponent] of [
+    [1000, 300],
+    [300, 1000],
+  ] as const) {
+    const { explanation } = effectiveStack(hero, [opponent]);
+    assert.doesNotMatch(explanation, /any one opponent/, 'heads-up there is only one');
+  }
+});
+
 test('the effective stack never exceeds either side, over a wide sweep', () => {
   // The figure never claims more can change hands than either player can pay.
   for (const hero of [0, 1, 17, 100, 999]) {
