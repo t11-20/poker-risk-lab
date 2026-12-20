@@ -21,6 +21,7 @@ import {
   isStructuredConfig,
   isTypedName,
   isUnroutableHost,
+  MUST_BE_IGNORED,
   redact,
   scanNpmrc,
   scanText,
@@ -435,12 +436,21 @@ describe('the gate as a whole', () => {
         return false;
       }
     };
-    for (const path of [
+    // Hand-listed, not read from MUST_BE_IGNORED. Dropping a path from MUST_BE_IGNORED or from
+    // the .gitignore rules still fails.
+    const documented = [
       '.env',
       'deploy/backup/backup.env',
       'deploy/staging/tls/staging-ca-key.pem',
       'deploy/staging/observability/metrics-token',
-    ]) {
+      'deploy/demo/demo.env',
+      'deploy/demo/tunnel.env',
+    ];
+    const scanned = new Set(MUST_BE_IGNORED.map(({ path }) => path));
+    for (const path of documented) {
+      assert.ok(scanned.has(path), `MUST_BE_IGNORED omits ${path}`);
+    }
+    for (const path of scanned) {
       assert.equal(ignored(path), true, `no ignore rule matches ${path}`);
     }
   });

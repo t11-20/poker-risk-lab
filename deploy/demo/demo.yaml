@@ -1,0 +1,65 @@
+# Overlay on docker-compose.staging.yml for docs/production/oracle-demo.md. It holds no secrets: every value
+# comes from images.env and demo.env, and the project directory is the release directory.
+services:
+  postgres:
+    ports: !reset []
+  api:
+    pull_policy: never
+    environment:
+      PRL_ENROLMENT_REQUIRED: "off"
+  web:
+    pull_policy: never
+    environment:
+      PUBLIC_WEB_ORIGIN: ${PRL_STAGING_PUBLIC_ORIGIN:?}
+      PRL_LEGAL_OPERATOR: ${PRL_LEGAL_OPERATOR:?}
+      PRL_LEGAL_CONTACT: ${PRL_LEGAL_CONTACT:?}
+      PRL_LEGAL_HOSTING_REGION: ${PRL_LEGAL_HOSTING_REGION:?}
+  proxy:
+    ports: !reset []
+    networks:
+      default: {}
+      # Fixed, so a proxy that starts first can never take the connector's address.
+      edge:
+        ipv4_address: ${PRL_DEMO_PROXY_IP:?}
+    volumes: !override
+      - ./demo-nginx.conf:/etc/nginx/nginx.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/ready"]
+  connector:
+    profiles: [tunnel]
+    image: ${CLOUDFLARED_IMAGE:?}
+    pull_policy: never
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    # Shared by every release: the project directory is ~/prl-demo/releases/<id>.
+    env_file: ../../tunnel.env
+    depends_on:
+      proxy:
+        condition: service_healthy
+    networks:
+      edge:
+        ipv4_address: ${PRL_DEMO_CONNECTOR_IP:?}
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  migrate:
+    profiles: [tools]
+    image: ${PRL_API_IMAGE:?}
+    pull_policy: never
+    environment:
+      NODE_ENV: production
+      DATABASE_MIGRATION_URL: postgres://prl_deployer:${DEPLOYER_PASSWORD:?}@postgres:5432/prl
+    command: ["node", "apps/api/scripts/migrate.mjs", "up"]
+    # The serving image omits the migration runner and its helper, so the release archive supplies both.
+    volumes:
+      - ./apps/api/scripts/migrate.mjs:/app/apps/api/scripts/migrate.mjs:ro
+      - ./apps/api/src/migration-files.ts:/app/apps/api/src/migration-files.ts:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${PRL_DEMO_EDGE_SUBNET:?}
