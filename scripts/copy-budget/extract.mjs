@@ -231,11 +231,10 @@ function ensureSession() {
   });
   api.updateSnapshot({ openProject: CONFIG });
   session = { api, files };
-  // Closing before the exit handler kills the child keeps "context canceled" off stderr.
-  process.once('beforeExit', closeParser);
   return session;
 }
 
+/** Call before exit: when the library's exit handler kills the child instead, it prints "context canceled". */
 export function closeParser() {
   if (session === undefined) return;
   const { api } = session;
