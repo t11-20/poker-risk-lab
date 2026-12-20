@@ -429,6 +429,23 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
     },
   },
   {
+    where: 'lesson variance — what twenty-five times the hands does to the chance of a loss',
+    quote:
+      'The expected win grew twenty-five times, so the chance of a loss fell from about 31% to under 1%.',
+    source: () => lessonText('variance'),
+    expect: () => {
+      const run = (hands: number) =>
+        projectResults({ hands, winRateBbPer100: 5, standardDeviationBbPer100: 100 });
+      const short = run(10_000);
+      const long = run(250_000);
+      assert.ok(long.probabilityOfLoss < 0.01, `the long sample loses ${long.probabilityOfLoss}`);
+      return [
+        `grew ${long.expectedBb / short.expectedBb === 25 ? 'twenty-five' : long.expectedBb / short.expectedBb} times`,
+        `${Math.round(short.probabilityOfLoss * 100)}%`,
+      ];
+    },
+  },
+  {
     where: 'lesson sample-size-and-risk-of-ruin — the square-root law',
     quote:
       'To halve your uncertainty you need four times the hands; to divide it by ten you need a hundred times as many.',
@@ -968,7 +985,7 @@ const PROSE_OMISSIONS: readonly ProseOmission[] = [
   },
   {
     where: 'lesson variance',
-    phrase: 'Compare the width of this interval with the previous one',
+    phrase: 'Compare the width of this range with the previous one',
     omits: ['winRateBbPer100', 'standardDeviationBbPer100', 'hands'],
     why: 'the second of a pair; the sentence is about how the interval narrows, not about the inputs',
   },

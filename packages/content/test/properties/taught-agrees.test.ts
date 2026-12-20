@@ -1997,8 +1997,8 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
     [
       'the quiz review advice claims a loss with flat lower payouts',
       rewriteOnce(
-        'for your tournament life loses prize equity only when the payout ladder pays second place more than last place',
-        'for your tournament life loses prize equity with three or more players left',
+        'for all your chips loses prize equity only when the payout ladder pays second place more than last place',
+        'for all your chips loses prize equity with three or more players left',
       ),
       /quiz-tournament-chips-and-icm.*100,100,100 at 40,30,30 lose nothing/,
     ],

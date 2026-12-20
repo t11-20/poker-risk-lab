@@ -268,12 +268,12 @@
         "kind": "multipleChoice",
         "id": "position-q2",
         "prompt": "In a hand that reaches the flop, which seat has the worst position for the rest of the hand?",
-        "options": ["The button", "The cutoff", "The small blind", "Under the gun"],
+        "options": ["The button", "The cutoff, just right of the button", "The small blind", "Under the gun"],
         "correctIndex": 2,
         "explanation": "After the flop, action starts left of the button, so the small blind acts first on every later street. Under the gun is the worst seat before the flop, but from the flop on the blinds act first.",
         "optionNotes": [
           "The button acts last on every street after the flop, so it is the best seat.",
-          "The cutoff, the seat just to the right of the button, acts last if the button has folded.",
+          "The cutoff acts last only if the button has folded.",
           "Correct: the small blind acts first on the flop, the turn and the river.",
           "Under the gun is the worst seat before the flop, but after it the blinds act first."
         ]
@@ -408,20 +408,15 @@
       {
         "kind": "multipleChoice",
         "id": "reading-board-q1",
-        "prompt": "You hold Ah Kh and the flop is Qh 7h 2c. What do you have right now?",
-        "options": [
-          "A pair of aces",
-          "A flush",
-          "Ace high, with a flush draw",
-          "An open-ended straight draw"
-        ],
+        "prompt": "You hold Ah Kh and the flop is Qh 7h 2c. What do you have right now? A draw is four cards toward a flush or straight, needing one more.",
+        "options": ["A pair of aces", "A flush", "Ace high, with a flush draw", "A straight draw"],
         "correctIndex": 2,
         "explanation": "None of your cards pairs the board, so you have ace high. Two hearts in your hand and two on the board make four hearts: a flush draw, which needs one more, not a flush.",
         "optionNotes": [
           "A single ace is not a pair until another ace comes.",
           "A flush needs five cards of one suit. You have four, which is a draw.",
           "Correct: ace high, four hearts toward a flush, and two cards higher than the queen.",
-          "A straight draw needs four cards in a row. Ace, king and queen are only three."
+          "A straight draw needs four of the five cards of a straight. Ace, king and queen are only three."
         ]
       },
       {
@@ -451,7 +446,7 @@
           "Nothing yet: a pair of aces is the best possible hand here",
           "Only a flush is a threat, because two clubs are showing",
           "Straights are already possible, and both straight and flush draws can arrive",
-          "Only a set is a threat, because the board is low"
+          "Only three of a kind is a threat, because the board is low"
         ],
         "correctIndex": 2,
         "explanation": "With three cards in a row, several two-card hands already make a straight, and many more are one card away. Two clubs mean a flush draw is possible too. Your aces are strong on their own, and this board is one of the worst for them.",
@@ -465,7 +460,7 @@
       {
         "kind": "numeric",
         "id": "reading-board-q4",
-        "prompt": "Same board as the first question: you hold Ah Kh, the flop is Qh 7h 2c, and this time your opponent holds exactly Qs Jc. With two cards still to come, what share of the pot is your hand worth?",
+        "prompt": "Same board as the first question: you hold Ah Kh, the flop is Qh 7h 2c, and this time your opponent holds exactly Qs Jc. With two cards still to come, what share of the pot is your hand worth? Later lessons teach the method, so guess now, then read the answer.",
         "calculation": {
           "kind": "equity",
           "heroCards": "AhKh",
@@ -475,14 +470,14 @@
         "field": "heroEquity",
         "unit": "percent",
         "tolerance": 5,
-        "explanation": "Estimate first: count the cards that win for you, and remember that two cards are coming and that your opponent can improve too. Their pair of queens is ahead right now, yet your hand wins a little more than half the time. The figure is exact only because you know their cards."
+        "explanation": "That share is your equity; the outs lessons teach how to count the cards that win for you. Their pair of queens is ahead right now, yet your hand wins a little more than half the time. The figure is exact only because you know their cards."
       },
       {
         "kind": "decision",
         "id": "reading-board-q5",
-        "prompt": "Read this river board first: which hands does it allow, and which of them need two specific cards? Then count how many of the hands your opponent could be betting got there, and decide whether to call or fold.",
+        "prompt": "Read this river board first: which hands does it allow, and which of them need two specific cards? Then count how many hands your opponent could be betting got there, and call or fold. Later lessons teach the method, so guess now, then read the answer.",
         "scenarioId": "rk-counting-the-combos-that-beat-you",
-        "explanation": "First read what the board allows, then count the hands in their range, all the hands they could be betting, that beat you. A suited hand makes a flush only when its suit is the suit on the board. The answer also rests on the stated assumption that they bet some hands that missed."
+        "explanation": "First read what the board allows, then count the hands in their range, all the hands they could be betting, that beat you. A suited hand, two cards of one suit, makes a flush only when its suit is the suit on the board. The answer also rests on the stated assumption that they bet some hands that missed."
       }
     ],
     "reviewAdvice": "Ask two questions in order: what do I have, and what is the best hand this board allows? Most board-reading mistakes come from asking only the first."
@@ -563,7 +558,7 @@
       {
         "kind": "decision",
         "id": "counting-outs-q5",
-        "prompt": "You hold two cards of one suit, and two more of that suit are on the board: it looks like an ordinary flush draw. But your opponent's cards are face up, and they hold two higher cards of the same suit. Decide whether to call or fold, then ask where your winning chances really come from.",
+        "prompt": "You hold two cards of one suit, and two more of that suit are on the board: it looks like an ordinary flush draw. But your opponent's cards are face up, and they hold two higher cards of the same suit. Guess whether to call or fold, since a later lesson teaches the price, then ask where your winning chances come from.",
         "scenarioId": "eq-dominated-flush-draw-turn",
         "explanation": "The cards that complete your flush give your opponent a better one, so they are not outs. Your winning chances come from elsewhere, and the app counts them for you. At the table you would have to guess how often they hold two of your suit."
       }
@@ -1325,7 +1320,7 @@
         "prompt": "In the risk-of-ruin formula, doubling which quantity changes the exponent by the largest factor, with the other two held fixed?",
         "options": ["The bankroll", "The win rate", "The standard deviation", "All three have equal effect"],
         "correctIndex": 2,
-        "explanation": "Bankroll and win rate both appear linearly in the exponent, so doubling either has the same effect and both reduce risk. The standard deviation appears squared, so doubling it changes the exponent by a factor of four - and in the harmful direction. So a game with smaller swings can do more for survival than a better edge.",
+        "explanation": "Bankroll and win rate both multiply the exponent directly, so doubling either has the same effect and both reduce risk. The standard deviation appears squared, so doubling it changes the exponent by a factor of four - and in the harmful direction. So a game with smaller swings can do more for survival than a better edge.",
         "optionNotes": [
           "Doubling the bankroll doubles the exponent's magnitude in the helpful direction, which is powerful but not the largest factor here.",
           "Doubling the win rate does exactly what doubling the bankroll does, no more.",
@@ -1401,7 +1396,7 @@
           "You need more, because losing eliminates you and elimination costs more in prize terms than the chips you stand to win are worth"
         ],
         "correctIndex": 3,
-        "explanation": "When the payout ladder pays second place more than last place, the chips you can win are worth less each than the chips you can lose, so a call that is exactly break-even in chips loses prize equity when your tournament life is at stake. How much more you need depends on the payout schedule and on the other stacks. In the special case of a winner-take-all structure, the two figures coincide, because then every chip is worth the same.",
+        "explanation": "When the payout ladder pays second place more than last place, the chips you can win are worth less each than the chips you can lose, so a call that is exactly break-even in chips loses prize equity when the call can knock you out. How much more you need depends on the payout schedule and on the other stacks. In the special case of a winner-take-all structure, the two figures coincide, because then every chip is worth the same.",
         "optionNotes": [
           "Chips are chips outside a tournament. A payout schedule is exactly what breaks that.",
           "They compare well: the chip figure is the floor, and the prize requirement sits above it.",
@@ -1458,6 +1453,6 @@
         ]
       }
     ],
-    "reviewAdvice": "Hold the second and third questions together: the chip arithmetic is exact, and it is only the floor. A coin flip for your tournament life loses prize equity only when the payout ladder pays second place more than last place. Be able to say that, and what ICM does not know. This lab awards nothing of value, so the payout schedule here is arithmetic to reason about, not anything at stake."
+    "reviewAdvice": "Hold the second and third questions together: the chip arithmetic is exact, and it is only the floor. A coin flip for all your chips loses prize equity only when the payout ladder pays second place more than last place. Be able to say that, and what ICM does not know. This lab awards nothing of value, so the payout schedule here is arithmetic to reason about, not anything at stake."
   }
 ]

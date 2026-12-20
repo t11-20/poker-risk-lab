@@ -51,7 +51,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'insight',
         title: 'Two private cards, five shared cards',
-        text: 'Your hand is the best five of your two cards and the five shared ones. Each stage with its betting round is a street. Some games also take an ante: an amount every player must put in before the deal.',
+        text: 'Your hand is the best five of your two cards and the five shared ones. Each stage with its betting round is a street.',
       },
       {
         kind: 'heading',
@@ -60,7 +60,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'Everyone able to act has had a turn and matched the largest bet, or nobody bet. Nobody waits for a player who is all-in, with no units left.',
+          'Everyone able to act has had a turn and matched the largest bet, or nobody bet. Nobody waits for a player who has no units left.',
           'Everyone else folded, giving up the hand. The last player wins at once and need not show their cards.',
           'At most one player still in has units left. The rest of the cards are dealt with no more betting.',
         ],
@@ -71,7 +71,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Most pots end before a showdown, because everyone else folds. So winning a pot and holding the best hand are different things. That gap is where fold equity comes from: what a bet gains because opponents may fold.',
+        text: 'Most pots end before a showdown, because everyone else folds. So winning a pot and holding the best hand are different things. A bet can win the pot without the best hand, if everyone else folds.',
       },
       {
         kind: 'heading',
@@ -729,7 +729,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'insight',
         title: 'The same hand, two different questions',
-        text: 'Calling asks: is my equity above the price? Betting asks: do the folds plus the showdowns I win add up to more than I risk? A flush draw facing a big bet can fail the first test and pass the second.',
+        text: 'Calling asks: is my equity above the price? Betting asks: do the folds plus the showdowns I win add up to more than I risk? The same flush draw can be a bad call against a big bet and a good bet or raise of its own.',
       },
       {
         kind: 'formula',
@@ -903,7 +903,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         items: [
           'The effective stack is the smaller stack, so against a short stack the ratio is low however deep you are.',
           'A low ratio rewards hands that make a strong pair and punishes hands that need a lot behind to get paid.',
-          'A high ratio rewards implied odds, position, and being willing to fold a strong-looking hand when the story stops making sense.',
+          'A high ratio rewards implied odds, position, and being willing to fold a strong-looking hand when their bets stop fitting a hand you beat.',
           'Every extra caller before the flop lowers the ratio, because the pot grows while the stacks do not.',
           'Antes and bigger blinds grow the pot before the flop too, so the same chip count gives a lower ratio when the blinds are higher.',
         ],
@@ -984,7 +984,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'misconception',
         title: "'I have twenty thousand hands, so I know my win rate'",
-        text: "You know an interval, and at that length the interval is usually wide enough to hold both a decent winner and a loser. Quoting the midpoint as fact throws away the honest part. The true sentence is longer: 'my results fit anything between these two numbers'.",
+        text: "You know an interval, the range your true win rate probably lies in, and it usually holds both a decent winner and a loser. Quoting the midpoint as fact throws away the honest part. The true sentence is longer: 'my results fit anything between these two numbers'.",
       },
       {
         kind: 'heading',
@@ -999,7 +999,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         expression:
           'risk of ruin is approximately e^(-2 x win rate x bankroll / standard deviation^2), with the bankroll in big blinds and both rates per 100 hands',
         explanation:
-          'Risk falls exponentially as the bankroll grows, and it falls exponentially as the edge grows. It rises with the standard deviation, which enters the exponent squared. So the standard deviation has the most leverage, though the risk does not grow as its square: it is a probability.',
+          'The exponent is the part in brackets, the power e is raised to. Risk falls exponentially as the bankroll grows, and with the edge: each extra slice cuts it by the same fraction. It rises with the standard deviation, which enters the exponent squared, so swings move the exponent most.',
       },
       {
         kind: 'liveCalculation',
@@ -1117,10 +1117,10 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'Read the payout ladder as the prizes still to be won, one for each player left. When the payout ladder pays second place more than last place, a coin flip for all your chips is a loss in prize terms. On such a ladder each chip you can win is worth less than each chip you can lose.',
+          'The payout ladder is the list of prizes still to be won, one for each player left. When the payout ladder pays second place more than last place, a coin flip for all your chips is a loss in prize terms. On such a ladder each chip you can win is worth less than each chip you can lose.',
           'Heads-up it is different: with two players the model is exactly linear in stack size, so a chip-neutral flip is prize-neutral too. Linear means every chip is worth the same. A winner-take-all prize is the other linear case, and so is any ladder that pays every place below first the same.',
           'Survival has value of its own, which it never has outside a tournament. So folding is sometimes right where the chip count alone says call.',
-          'A big stack can pressure a medium one, because busting costs the medium stack far more than the big stack risks.',
+          'A big stack can pressure a medium one, because being knocked out costs the medium stack far more than the big stack risks.',
           'The break-even equity from the chip arithmetic understates what you need when calling risks elimination. How much it understates depends on the payout schedule and on the other stacks, so it is not a fixed markup you can memorise. And heads-up, where the model is linear, it understates by nothing at all.',
         ],
       },
@@ -1198,7 +1198,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'It matters most where the payouts jump: just before the first paid place, called the bubble, and at each step near the end. There, being knocked out costs the most compared with the chips you could win. So most players rightly avoid risking elimination, and anyone with chips to spare can pressure them.',
+        text: 'The gap between chips and prize value matters most where the payouts jump: just before the first paid place, the bubble, and near the end. There, being knocked out costs the most compared with the chips you could win. So most players rightly avoid risking elimination, and anyone with chips to spare can pressure them.',
       },
       {
         kind: 'callout',

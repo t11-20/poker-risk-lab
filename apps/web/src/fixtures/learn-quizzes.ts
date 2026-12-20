@@ -178,7 +178,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'decision',
         id: 'counting-outs-q5',
         prompt:
-          "You hold two cards of one suit, and two more of that suit are on the board: it looks like an ordinary flush draw. But your opponent's cards are face up, and they hold two higher cards of the same suit. Decide whether to call or fold, then ask where your winning chances really come from.",
+          "You hold two cards of one suit, and two more of that suit are on the board: it looks like an ordinary flush draw. But your opponent's cards are face up, and they hold two higher cards of the same suit. Guess whether to call or fold, since a later lesson teaches the price, then ask where your winning chances come from.",
         scenarioId: 'eq-dominated-flush-draw-turn',
         explanation:
           'The cards that complete your flush give your opponent a better one, so they are not outs. Your winning chances come from elsewhere, and the app counts them for you. At the table you would have to guess how often they hold two of your suit.',
@@ -760,7 +760,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         options: ['The bankroll', 'The win rate', 'The standard deviation', 'All three have equal effect'],
         correctIndex: 2,
         explanation:
-          'Bankroll and win rate both appear linearly in the exponent, so doubling either has the same effect and both reduce risk. The standard deviation appears squared, so doubling it changes the exponent by a factor of four - and in the harmful direction. So a game with smaller swings can do more for survival than a better edge.',
+          'Bankroll and win rate both multiply the exponent directly, so doubling either has the same effect and both reduce risk. The standard deviation appears squared, so doubling it changes the exponent by a factor of four - and in the harmful direction. So a game with smaller swings can do more for survival than a better edge.',
         optionNotes: [
           "Doubling the bankroll doubles the exponent's magnitude in the helpful direction, which is powerful but not the largest factor here.",
           'Doubling the win rate does exactly what doubling the bankroll does, no more.',
