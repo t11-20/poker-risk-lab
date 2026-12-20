@@ -15,8 +15,8 @@ const { TableOverNotice } = await importPage<{
 }>('../src/components/TableOverNotice.tsx');
 
 const noop = (): undefined => undefined;
-const render = (props: Omit<TableOverNoticeProps, 'onStartFresh'>): string =>
-  markup(createElement(TableOverNotice, { ...props, onStartFresh: noop }));
+const render = (props: Omit<TableOverNoticeProps, 'onStartFresh' | 'ready'>, ready = true): string =>
+  markup(createElement(TableOverNotice, { ...props, ready, onStartFresh: noop }));
 const text = (html: string): string =>
   html
     .replace(/<[^>]+>/gu, ' ')
@@ -37,7 +37,16 @@ describe('the table says who won and what to do next', () => {
     const html = render({ over: { kind: 'won', opponents: ['A', 'B'] }, inLegendMatch: false });
     assert.match(text(html), /You won the table/u);
     assert.match(text(html), /Every bot is out of units, so no more hands can be dealt here\./u);
+    assert.match(text(html), /A fresh table starts everyone at 1,000 units\./u);
     assert.match(html, /<button[^>]*>Start a fresh table<\/button>/u);
+  });
+
+  it('offers no second press while the new table is being set up', () => {
+    for (const inLegendMatch of [true, false]) {
+      const html = render({ over: { kind: 'won', opponents: ['The Rock'] }, inLegendMatch }, false);
+      assert.match(text(html), /out of units/u);
+      assert.doesNotMatch(html, /<button/u);
+    }
   });
 
   it('says nothing while somebody can still play, or when the reader only waits for a person', () => {
@@ -61,7 +70,7 @@ describe('the live table puts it in the band and wires the way on', () => {
   it('renders the notice with the press that builds a new table or match', () => {
     assert.match(
       live,
-      /<TableOverNotice\s+over=\{live\.tableOver\}\s+inLegendMatch=\{legendMatch !== undefined\}\s+onStartFresh=\{live\.startFreshTable\}/u,
+      /<TableOverNotice\s+over=\{live\.tableOver\}\s+inLegendMatch=\{legendMatch !== undefined\}\s+ready=\{live\.phase === 'ready'\}\s+onStartFresh=\{startFresh\}/u,
     );
     assert.match(live, /tableOver: live\.tableOver,\s*\}\);/u, 'the deal offer ignores who is left to play');
   });

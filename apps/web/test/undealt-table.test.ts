@@ -17,17 +17,18 @@ const { EMPTY_TABLE_STATE, tableReducer } = await import('../src/lib/use-live-ta
 const { reviewHrefFor } = await import('../src/lib/coach-body.ts');
 type Table = typeof EMPTY_TABLE_STATE;
 type View = Table['view'];
-type UndealtInput = Pick<LiveTableModel, 'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status'> &
-  Partial<Pick<LiveTableModel, 'tableOver'>> & {
-    readonly table: Pick<TableState, 'seat'>;
-  };
+type UndealtInput = Pick<
+  LiveTableModel,
+  'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status' | 'tableOver'
+> & {
+  readonly table: Pick<TableState, 'seat'>;
+};
 type HintInput = Pick<
   LiveTableModel,
-  'dealingIn' | 'isMyTurn' | 'outOfUnits' | 'phase' | 'readerSeat' | 'status'
-> &
-  Partial<Pick<LiveTableModel, 'tableOver'>> & {
-    readonly table: Pick<TableState, 'betweenHands' | 'revision' | 'seat' | 'view'>;
-  };
+  'dealingIn' | 'isMyTurn' | 'outOfUnits' | 'phase' | 'readerSeat' | 'status' | 'tableOver'
+> & {
+  readonly table: Pick<TableState, 'betweenHands' | 'revision' | 'seat' | 'view'>;
+};
 
 const userId = 'usr_reader';
 const room: RoomSummary = {
@@ -149,6 +150,7 @@ function undealtInput(
     dealingIn: false,
     outOfUnits: false,
     readerSeat,
+    tableOver: null,
     table: { seat },
     ...rest,
   };
@@ -169,6 +171,7 @@ function hintInput(
     outOfUnits: false,
     readerSeat: null,
     isMyTurn: false,
+    tableOver: null,
     table: { seat, revision, view, betweenHands: true },
     ...rest,
   };

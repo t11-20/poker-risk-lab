@@ -115,3 +115,22 @@ describe('"Remind me again" leaves the caret on the reminder control (REGRESSION
     );
   });
 });
+
+describe('"Start a fresh table" and "Start a new match" keep the caret on the page', () => {
+  const live = code(read('apps', 'web', 'src', 'app', 'play', 'LiveTable.tsx'));
+
+  it('moves focus to the status line before the press unmounts its button', () => {
+    assert.match(
+      live,
+      /const startFresh = \(\): void => \{\s*statusRef\.current\?\.focus\(\{ preventScroll: true \}\);\s*live\.startFreshTable\(\);/u,
+    );
+    assert.match(live, /ref=\{statusRef\}\s*tabIndex=\{-1\}/u);
+    assert.match(live, /<ConnectionPanel[^>]*statusRef=\{statusRef\}[^>]*onStartFresh=\{startFresh\}/u);
+  });
+
+  it('sends both presses through it', () => {
+    assert.match(buttonBefore(live, 'Start a fresh table'), /onClick=\{onStartFresh\}/u);
+    assert.match(live, /<TableOverNotice[^>]*onStartFresh=\{startFresh\}/u);
+    assert.doesNotMatch(live, /onClick=\{live\.startFreshTable\}\s*>\s*Start a fresh table/u);
+  });
+});

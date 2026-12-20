@@ -2,7 +2,7 @@
  * The connection card and the decision band use the same eligibility for the first and later deals.
  */
 
-import type { RoomMember } from '@prl/contracts';
+import type { RoomMember, RoomSummary } from '@prl/contracts';
 
 /**
  * Nobody else seated has units, so the server refuses a deal (`LiveTable.startHand`). `won` when every
@@ -13,7 +13,7 @@ export type TableOver =
   | { readonly kind: 'alone' };
 
 export interface TableOverInput {
-  readonly room: { readonly members: readonly RoomMember[] } | null;
+  readonly room: { readonly members: readonly RoomMember[]; readonly status: RoomSummary['status'] } | null;
   readonly userId: string | null;
   readonly seat: number | null;
   /** Mid-hand an all-in seat shows no units behind, and that hand still has to be played out. */
@@ -23,6 +23,8 @@ export interface TableOverInput {
 export function tableOverOf(input: TableOverInput): TableOver | null {
   const { room, userId, seat, betweenHands } = input;
   if (room === null || userId === null || seat === null || !betweenHands) return null;
+  // `betweenHands` is true from a welcome until the first state frame, while a hand may be in play.
+  if (room.status === 'playing') return null;
   const others = room.members.filter((member) => member.userId !== userId);
   if (others.some((member) => member.seat !== null && member.stack > 0)) return null;
   if (others.length > 0 && others.every((member) => member.isBot)) {

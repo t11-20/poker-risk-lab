@@ -77,6 +77,7 @@ describe('who is left to play, read off the roster', () => {
   it('reads nothing mid-hand, where an all-in seat shows 0 behind, or for a reader not seated', () => {
     assert.equal(tableOverOf({ ...between(WON_MATCH), betweenHands: false }), null);
     assert.equal(tableOverOf(between(WON_MATCH, null)), null);
+    assert.equal(tableOverOf(between({ ...WON_MATCH, status: 'playing' })), null);
   });
 });
 

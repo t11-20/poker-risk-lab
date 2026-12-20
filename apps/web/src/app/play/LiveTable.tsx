@@ -183,8 +183,7 @@ export function hintSentence(live: HintInput): string {
       ? 'Every seat is taken.'
       : `Seat ${String(live.readerSeat + 1)} is open — take it to join.`;
   }
-  // Undefined from a caller that predates the field.
-  if (live.tableOver != null) return tableOverSentence(live.tableOver);
+  if (live.tableOver !== null) return tableOverSentence(live.tableOver);
   if (live.table.view === null) return 'No hand is in progress.';
   if (live.table.betweenHands) {
     return 'Between hands. Deal when ready.';
@@ -579,11 +578,18 @@ function JoinByInviteCode({ live }: ConnectionPanelProps): ReactElement {
   );
 }
 
-function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps): ReactElement {
+function ConnectionPanel({
+  live,
+  inLegendMatch = false,
+  statusRef,
+  onStartFresh,
+}: ConnectionPanelProps & {
+  /** Focus target for the rescue. `tabIndex={-1}` adds no tab stop. */
+  readonly statusRef: RefObject<HTMLParagraphElement | null>;
+  readonly onStartFresh: () => void;
+}): ReactElement {
   const room = live.table.room;
   const isLive = live.status === 'live';
-  /** Focus target for the rescue. `tabIndex={-1}` adds no tab stop. */
-  const statusRef = useRef<HTMLParagraphElement | null>(null);
   const hint = hintSentence(live);
   const reserved = reservedHint(live);
 
@@ -594,7 +600,7 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
       tone="inset"
       actions={
         live.phase === 'ready' ? (
-          <Button variant="ghost" size="sm" onClick={live.startFreshTable}>
+          <Button variant="ghost" size="sm" onClick={onStartFresh}>
             Start a fresh table
           </Button>
         ) : null
@@ -957,13 +963,20 @@ export function LiveTable({
     decisionPending: table.pending !== null,
   });
 
+  const statusRef = useRef<HTMLParagraphElement | null>(null);
+  // Either press unmounts its button, so the caret goes to the line that announces the new table.
+  const startFresh = (): void => {
+    statusRef.current?.focus({ preventScroll: true });
+    live.startFreshTable();
+  };
   const bandNotice = (
     <>
       <UnitsReset key={episode.serial} table={{ outOfUnits: showBust }} />
       <TableOverNotice
         over={live.tableOver}
         inLegendMatch={legendMatch !== undefined}
-        onStartFresh={live.startFreshTable}
+        ready={live.phase === 'ready'}
+        onStartFresh={startFresh}
       />
     </>
   );
@@ -977,7 +990,12 @@ export function LiveTable({
 
   return (
     <>
-      <ConnectionPanel live={live} inLegendMatch={legendMatch !== undefined} />
+      <ConnectionPanel
+        live={live}
+        inLegendMatch={legendMatch !== undefined}
+        statusRef={statusRef}
+        onStartFresh={startFresh}
+      />
 
       <TableStage
         {...liveStageShape(status, table)}
@@ -1042,7 +1060,7 @@ export function undealtMessage(live: UndealtInput): string {
     return live.table.seat === null ? 'Taking your seat and dealing a hand.' : 'Dealing a hand.';
   }
   if (live.outOfUnits) return 'Reset your units to be dealt in.';
-  if (live.table.seat !== null && live.tableOver != null) return tableOverSentence(live.tableOver);
+  if (live.table.seat !== null && live.tableOver !== null) return tableOverSentence(live.tableOver);
   if (live.table.seat !== null) return 'Deal a hand when ready.';
   if (live.readerSeat !== null) return 'Take a seat to be dealt in.';
   return 'All seats are taken. You can watch once a hand is dealt.';
