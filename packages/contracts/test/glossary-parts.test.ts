@@ -31,9 +31,8 @@ it('shows no rest when the short meaning is the whole definition', () => {
 
 it('has no lead when the short meaning is missing or blank', () => {
   for (const short of [undefined, '', '   ']) {
-    assert.deepEqual(glossaryParts({ short, definition: ` ${definition} ` }), {
-      lead: null,
-      rest: definition,
-    });
+    const padded = ` ${definition} `;
+    const entry = short === undefined ? { definition: padded } : { short, definition: padded };
+    assert.deepEqual(glossaryParts(entry), { lead: null, rest: definition });
   }
 });
