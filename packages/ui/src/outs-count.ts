@@ -1,6 +1,6 @@
 /**
- * Whether a count may be called "outs". A hand ahead on the board has none. The producer decides the
- * standing by comparing hands, which equity cannot do, so the panel reads `standing` and never re-derives it.
+ * Whether a count may be called "outs": a hand ahead on the board has none. The producer decides that by
+ * comparing hands, which equity cannot do, so the panel reads `standing` and never re-derives it.
  */
 
 import type { EquitySummary } from '@prl/contracts';

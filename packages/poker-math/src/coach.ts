@@ -1438,10 +1438,8 @@ interface Rival {
 }
 
 /**
- * The other action closest to the reading. A row set aside still competes at its always-called value, so
- * the margin is not measured to a line that only the fold rate put behind. The next-best action, not the
- * next row: two sizes of one action can price within a chip, which made 12 of 36 Lab scenarios read as
- * indifferent.
+ * The next-best other action, a row set aside competing at its always-called value, so the margin is not
+ * to a line only the fold rate put behind. Not the next row: two sizes of one action priced within a chip.
  */
 function rivalOf(
   ranked: readonly ActionCandidate[],

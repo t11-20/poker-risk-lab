@@ -350,7 +350,6 @@ function holdsClause(label: string): string {
   return `${label.charAt(0).toUpperCase()}${label.slice(1)} holds`;
 }
 
-/** A sampled result's method note. `combineMonteCarlo` finds each shard's own by value, not by wording. */
 /** Every sampling note opens with this, a shard's and a pooled result's alike, so pooling drops each. */
 const SAMPLING_NOTE = 'Estimated by sampling ';
 
