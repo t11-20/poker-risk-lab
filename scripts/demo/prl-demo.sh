@@ -67,6 +67,9 @@ demo_home=''
 project=''
 connector_seen=0
 glanced=0
+api_count=0
+api_image=''
+running_release=''
 compose_env=''
 compose_runner=docker
 NEXT_HUNG=''
@@ -1184,6 +1187,7 @@ cmd_install() {
   refuse_other_current "$dir" "$id"
   selinux_check
   require_docker
+  refuse_lost_home "$dir"
   render_nginx "$dir"
   STEP=config
   NEXT='the compose files did not resolve; fix demo.env or demo.yaml and run install again'
@@ -1381,23 +1385,51 @@ list_releases() {
   printf '%s\n' "$newest"
 }
 
-# The transferred release whose API image the project's api container runs, or nothing.
-release_of_api_container() {
-  local ids image file
+# Sets api_count (2 means more than one), the only api container's image, and the transferred
+# release with that image. Globals, because a $(...) would lose all but one of them.
+read_api_container() {
+  local ids file
+  api_count=0
+  api_image=''
+  running_release=''
   ids=$(docker ps -aq --filter "label=com.docker.compose.project=$project" \
     --filter 'label=com.docker.compose.service=api' </dev/null)
-  if [ -z "$ids" ] || [ "$ids" != "${ids%%$'\n'*}" ]; then
+  if [ -z "$ids" ]; then
     return 0
   fi
-  image=$(docker inspect --format '{{.Config.Image}}' "$ids" </dev/null)
-  image=${image%$'\r'}
+  if [ "$ids" != "${ids%%$'\n'*}" ]; then
+    api_count=2
+    return 0
+  fi
+  api_count=1
+  api_image=$(docker inspect --format '{{.Config.Image}}' "$ids" </dev/null)
+  api_image=${api_image%$'\r'}
   for file in "$demo_home"/releases/*/images.env; do
     [ -f "$file" ] || continue
-    if grep -qxF "PRL_API_IMAGE=$image" "$file"; then
-      basename "$(dirname "$file")"
+    if grep -qxF "PRL_API_IMAGE=$api_image" "$file"; then
+      running_release=$(basename "$(dirname "$file")")
       return 0
     fi
   done
+}
+
+# A connector with no current means the home lost its link, not a first install. Only the release
+# the api container runs migrates nothing; any other would migrate the live database with no backup.
+refuse_lost_home() {
+  local dir=$1
+  if [ -e "$demo_home/current" ] || [ -L "$demo_home/current" ]; then
+    return 0
+  fi
+  look_for_connector
+  if [ "$connector_seen" -eq 0 ]; then
+    return 0
+  fi
+  read_api_container
+  if [ "$api_count" -eq 1 ] && grep -qxF "PRL_API_IMAGE=$api_image" "$dir/images.env"; then
+    return 0
+  fi
+  stop "install refuses: no release is linked as current, but project $project has a connector container" \
+    "$RUN status, which names the one release install may start here, if any"
 }
 
 # What status can still say when Compose cannot read the private files: the labels Docker keeps.
@@ -1435,15 +1467,20 @@ boot_note() {
   fi
   state=$(systemctl is-enabled docker 2>/dev/null </dev/null) || true
   case "$state" in
-    disabled | masked)
-      printf 'note: Docker is %s at boot, so the demo stays down after a reboot; %s\n' "$state" \
+    disabled)
+      printf 'note: Docker is disabled at boot, so the demo stays down after a reboot; %s\n' \
         'run: sudo systemctl enable docker'
+      ;;
+    masked)
+      # systemd refuses to enable a masked unit.
+      printf 'note: Docker is masked at boot, so the demo stays down after a reboot; %s\n' \
+        'run: sudo systemctl unmask docker, then run: sudo systemctl enable docker'
       ;;
   esac
 }
 
 cmd_status() {
-  local dir id previous newest states svc name problem running down=''
+  local dir id previous newest states svc name problem down=''
   STEP=status
   NEXT='Docker did not answer; read the line above, then run status again'
   need_demo
@@ -1462,12 +1499,17 @@ cmd_status() {
       done
       problem="no release is linked as current, but project $project has a connector container"
       # Installing the release that already runs migrates nothing, and the update after it backs up.
-      running=$(release_of_api_container)
-      if [ -n "$running" ]; then
-        stop "$problem" "$RUN install $running"
+      read_api_container
+      if [ -n "$running_release" ]; then
+        stop "$problem" "$RUN install $running_release"
       fi
       if [ -n "$newest" ]; then
-        stop "$problem, and its api container runs none of the transferred releases" \
+        case "$api_count" in
+          0) problem="$problem, and no api container" ;;
+          1) problem="$problem, and its api container runs none of the transferred releases" ;;
+          *) problem="$problem, and more than one api container" ;;
+        esac
+        stop "$problem" \
           'install nothing, since an install could migrate the database with no backup; ask for help'
       fi
       stop "$problem" 'on the Mac, run demo-release.sh, then the line it prints'

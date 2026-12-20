@@ -15,6 +15,7 @@ import {
 import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
+import { RELEASE_RECORD_PATHS } from '../staging.mjs';
 import { demoRelease, here, nextLine, repo, stopLines, writeExecutable } from './demo-test-harness.mjs';
 
 const FIXED_TIME = '20261220T000000Z';
@@ -293,6 +294,61 @@ describe('demo-release.sh', { concurrency: availableParallelism() }, () => {
     } finally {
       for (const dir of [fixture.work, standIn.root]) rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  test('a git diff that fails, or lists nothing, refuses the release', async () => {
+    const fixture = releaseRepo();
+    const standIn = stand();
+    const failing = path.join(standIn.root, 'failing-git');
+    mkdirSync(failing);
+    const realGit = spawnSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+    writeExecutable(
+      path.join(failing, 'git'),
+      `#!/bin/bash\nif [ "$1" = diff ]; then\n  printf 'fatal: stub diff failed\\n' >&2\n  exit 128\nfi\n` +
+        `exec ${realGit} "$@"\n`,
+    );
+    try {
+      const built = fixture.record.commit.sha;
+      // Nothing changed since the release, yet HEAD is past it: staging.mjs refuses this too.
+      git(fixture.work, 'commit', '-q', '--allow-empty', '-m', 'an empty commit');
+      const empty = await runRelease(fixture.work, standIn);
+      assert.notEqual(empty.status, 0);
+      assert.match(
+        stopLines(empty.stderr)[0],
+        new RegExp(`^stop: the signed release was built from ${built},`),
+      );
+      git(fixture.work, 'add', 'deploy/staging/release-signatures.json');
+      git(fixture.work, 'commit', '-qm', 'record the signatures');
+      writeFileSync(path.join(fixture.work, 'apps/web/src/notice.txt'), 'Read this first, now shorter\n');
+      git(fixture.work, 'commit', '-qam', 'a later app change');
+      const broken = await runRelease(fixture.work, standIn, {
+        PATH: `${failing}${path.delimiter}${standIn.mac}${path.delimiter}${process.env.PATH}`,
+      });
+      assert.notEqual(broken.status, 0);
+      assert.deepEqual(stopLines(broken.stderr), [
+        `stop: git could not list the files changed since the release commit ${built}`,
+      ]);
+      assert.equal(
+        nextLine(broken.stderr),
+        `next: run: git diff --name-only ${built} HEAD to see why, repair this checkout, then run ` +
+          'demo-release.sh again',
+      );
+      assert.equal(readFileSync(standIn.sshLog, 'utf8'), '');
+      assert.deepEqual(releases(standIn), []);
+    } finally {
+      for (const dir of [fixture.work, standIn.root]) rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('the release record paths are the list staging.mjs uses', () => {
+    const source = readFileSync(demoRelease, 'utf8');
+    const lines = source.split('\n').filter((line) => line.startsWith('RELEASE_RECORD_PATHS='));
+    assert.equal(lines.length, 1);
+    const match = /^RELEASE_RECORD_PATHS='([^']*)'$/.exec(lines[0]);
+    assert.ok(match, lines[0]);
+    const listed = match[1].split(' ');
+    assert.ok(listed.length > 0 && listed.every((entry) => entry !== ''), lines[0]);
+    assert.deepEqual(listed, [...RELEASE_RECORD_PATHS]);
   });
 
   test('a first transfer prints install, and the VPS script is replaced by a rename', async () => {

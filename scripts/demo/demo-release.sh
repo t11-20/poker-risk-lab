@@ -12,7 +12,8 @@ incoming_made=0
 cleanup_next=
 record_path=deploy/staging/release-signatures.json
 older_release=0
-# Commits that touch only these leave the release's images current. staging.mjs keeps the same list.
+# Commits that touch only these leave the release's images current. The list, and refusing an empty
+# diff or a git failure, match staging.mjs (a test holds the lists equal); commit.dirty is not read here.
 RELEASE_RECORD_PATHS='deploy/staging/release-signatures.json docs/production/final-readiness-report.md'
 # The VPS shell expands this. PRL_DEMO_HOME is not used: an ssh command does not read the
 # startup file that would set it, so the demo always lives in ~/prl-demo.
@@ -199,15 +200,19 @@ NODE
 }
 
 # Signing a release is followed by a commit of its record, so HEAD may be past the release by those.
+# A diff that fails must refuse: read through <(...) it looked like no change, and passed.
 only_records_since() {
-  local path
+  local path names
   git merge-base --is-ancestor "$1" HEAD || return 1
+  names=$(git diff --name-only --no-renames "$1" HEAD) ||
+    stop "git could not list the files changed since the release commit $1" \
+      "run: git diff --name-only $1 HEAD to see why, repair this checkout, then run demo-release.sh again"
   while IFS= read -r path; do
     case " $RELEASE_RECORD_PATHS " in
       *" $path "*) ;;
       *) return 1 ;;
     esac
-  done < <(git diff --name-only --no-renames "$1" HEAD)
+  done < <(printf '%s\n' "$names")
 }
 
 if [ "$#" -eq 2 ] && [ "$1" = --older-release ]; then

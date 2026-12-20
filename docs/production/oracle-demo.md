@@ -129,7 +129,8 @@ Expect `aarch64`, `enabled`, a working Docker Engine and Compose **2.24.4+**
 the [installation guide for the detected Linux distribution](https://docs.docker.com/engine/install/)
 and [Compose plugin instructions](https://docs.docker.com/compose/install/linux/). Avoid replacing
 an existing engine on a shared machine. If Docker is not `enabled`, the demo stays down after a
-reboot: run `sudo systemctl enable docker`. Confirm space on the Docker data filesystem too.
+reboot: run `sudo systemctl enable docker`. If it says `masked`, run `sudo systemctl unmask docker`
+first, because a masked service cannot be enabled. Confirm space on the Docker data filesystem too.
 Leave a few GB of RAM and disk headroom for the demo, database growth and image updates.
 The demo uses project name `prl-demo`, TCP port 15001 on loopback and subnet
 `172.30.245.0/29`. If that subnet overlaps a Docker network or a host route, edit the three
@@ -405,13 +406,15 @@ beacon, and that HTML and API responses are uncached. A socket close `4406` usua
 origin differs from `PRL_STAGING_PUBLIC_ORIGIN`. An enrolment error means the demo overlay is
 not the file in use. There is one API replica. Restarting the API interrupts hands in progress.
 
-Set up an uptime alert, so an outage during an interview reaches you first. Use a free external
+Set up two uptime alerts, so an outage during an interview reaches you first. Use a free external
 monitor service (UptimeRobot and Better Stack are two examples, not recommendations). Have it
-request `https://<your hostname>/api/v1/ready` every 5 minutes and alert you by email or its
-phone app when the answer is not HTTP 200. A healthy demo answers 200 with `"status":"ready"`. A
-database or worker problem answers 503 with `"status":"degraded"`, and a host, Docker or tunnel
-outage gets a Cloudflare error page. Test it once: run pause, wait for the alert, then run
-resume. Share the link only after these checks.
+request `https://<your hostname>/api/v1/ready` every 5 minutes, and `https://<your hostname>/`
+every 5 minutes too, and alert you by email or its phone app when either answer is not HTTP 200.
+The pages and the API run in separate containers, so each alert catches an outage the other
+misses. A healthy demo answers 200 with `"status":"ready"`. A database or worker problem answers
+503 with `"status":"degraded"`, a stopped container gets an error page from the proxy, and a host,
+Docker or tunnel outage gets a Cloudflare error page. Test it once: run pause, wait for both
+alerts, then run resume. Share the link only after these checks.
 The local staging smoke result covers a different ingress and enrolment policy.
 
 [cf-route]: https://developers.cloudflare.com/tunnel/get-started/

@@ -600,6 +600,7 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       const connector = await runDemoAsync(['setup', '--replace'], {
         ...volume,
         DOCKER_NO_CONNECTOR: undefined,
+        DOCKER_LOST_CONNECTOR: '1',
       });
       assert.notEqual(connector.status, 0);
       assert.deepEqual(stopLines(connector.stderr), [
@@ -927,17 +928,17 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       assert.match(paused.stdout, /public: paused, the connector is not running/);
       assert.doesNotMatch(paused.stdout, /at boot/);
       // A Docker that does not start at boot leaves the demo down after a reboot, so status says so.
-      for (const state of ['disabled', 'masked']) {
+      // systemd refuses to enable a masked unit, so masked needs unmask first.
+      for (const [state, fix] of [
+        ['disabled', 'run: sudo systemctl enable docker'],
+        ['masked', 'run: sudo systemctl unmask docker, then run: sudo systemctl enable docker'],
+      ]) {
         const boot = await runDemoAsync(['status'], { ...made.extra, DOCKER_BOOT_STATE: state });
         assert.equal(boot.status, 0, boot.stderr);
-        assert.match(
-          boot.stdout,
-          new RegExp(
-            `^note: Docker is ${state} at boot, so the demo stays down after a reboot; ` +
-              'run: sudo systemctl enable docker$',
-            'm',
-          ),
-        );
+        const notes = boot.stdout.split('\n').filter((line) => line.startsWith('note: Docker is'));
+        assert.deepEqual(notes, [
+          `note: Docker is ${state} at boot, so the demo stays down after a reboot; ${fix}`,
+        ]);
       }
       writeFileSync(path.join(made.home, 'update-state'), 'id=rel-b\nfrom=rel-a\ndone=config\n');
       const updating = await runDemoAsync(['status'], { ...made.extra, DOCKER_DOWN: 'web' });

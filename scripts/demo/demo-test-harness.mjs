@@ -390,17 +390,24 @@ case "$cmd" in
     fi
     ;;
   ps)
-    # The connector is running until a docker stop that DOCKER_STOP_IGNORED does not swallow.
+    # Only publish and resume make a connector, and they need current, so a home without current has
+    # one only when DOCKER_LOST_CONNECTOR says the home lost its link. It runs until a docker stop
+    # that DOCKER_STOP_IGNORED does not swallow.
+    no_connector=\${DOCKER_NO_CONNECTOR:-}
+    if [ -z "\${DOCKER_LOST_CONNECTOR:-}" ] && [ ! -e "\${PRL_DEMO_HOME:-$HOME/prl-demo}/current" ]; then
+      no_connector=1
+    fi
     connector=running
-    if [ -e "$rec.stopped" ] || [ -n "\${DOCKER_NO_CONNECTOR:-}" ]; then
+    if [ -e "$rec.stopped" ] || [ -n "$no_connector" ]; then
       connector=exited
     fi
     case "$joined" in
       *com.docker.compose.service=api*)
         [ -n "\${DOCKER_NO_API:-}" ] || printf 'cid-api\\n'
+        [ -z "\${DOCKER_TWO_API:-}" ] || printf 'cid-api-2\\n'
         ;;
       *com.docker.compose.service=connector*)
-        if [ -n "\${DOCKER_NO_CONNECTOR:-}" ]; then
+        if [ -n "$no_connector" ]; then
           :
         elif [ "$connector" = running ]; then
           printf 'cid-connector\\n'
@@ -418,7 +425,7 @@ case "$cmd" in
           esac
           printf '%s %s\\n' "$svc" "$state"
         done
-        [ -n "\${DOCKER_NO_CONNECTOR:-}" ] || printf 'connector %s\\n' "$connector"
+        [ -n "$no_connector" ] || printf 'connector %s\\n' "$connector"
         ;;
       *)
         k=0

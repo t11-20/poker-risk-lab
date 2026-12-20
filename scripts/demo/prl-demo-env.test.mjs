@@ -608,13 +608,18 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
 
   test('a connector container counts as a finished install when the home has lost its files', async () => {
     const volume = 'prl-unit_staging-postgres-data';
-    // The stub's default: five project containers, a running connector, and here the volume.
+    // Five project containers, a running connector with no current, and here the volume.
     const made = makeHome();
     try {
       writePrivateEnv(made.home);
       seedRelease(made.home, 'rel-b');
       rmSync(path.join(made.home, 'demo.env'));
-      const extra = { ...made.extra, DOCKER_VOLUMES: volume, input: `${volume}\n` };
+      const extra = {
+        ...made.extra,
+        DOCKER_LOST_CONNECTOR: '1',
+        DOCKER_VOLUMES: volume,
+        input: `${volume}\n`,
+      };
       const discard = await runDemoAsync(['discard-database'], extra);
       assert.notEqual(discard.status, 0);
       assert.deepEqual(stopLines(discard.stderr), [
@@ -676,15 +681,43 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
         assert.deepEqual(stopLines(linked.stderr), [lost], image);
         assert.equal(nextLine(linked.stderr), line, image);
       }
-      for (const options of [{ DOCKER_IMAGE: 'example-api:gone' }, { DOCKER_NO_API: '1' }]) {
+      for (const [options, why] of [
+        [{ DOCKER_IMAGE: 'example-api:gone' }, 'its api container runs none of the transferred releases'],
+        [{ DOCKER_NO_API: '1' }, 'no api container'],
+        [{ DOCKER_TWO_API: '1' }, 'more than one api container'],
+      ]) {
         resetCounters(made.record);
         const unknown = await runDemoAsync(['status'], { ...extra, ...options });
-        assert.deepEqual(stopLines(unknown.stderr), [
-          `${lost}, and its api container runs none of the transferred releases`,
-        ]);
+        assert.deepEqual(stopLines(unknown.stderr), [`${lost}, and ${why}`]);
         assert.doesNotMatch(unknown.stderr, /prl-demo\.sh install/);
         assert.match(nextLine(unknown.stderr), /^next: install nothing, since an install could migrate/);
       }
+      // install itself refuses there, before it touches the database, unless it starts the running release.
+      const refusal = `stop: install refuses: ${lost.slice('stop: '.length)}`;
+      for (const options of [
+        { DOCKER_IMAGE: 'example-api:rel-b' },
+        { DOCKER_IMAGE: 'example-api:gone' },
+        { DOCKER_NO_API: '1' },
+        { DOCKER_TWO_API: '1', DOCKER_IMAGE: 'example-api:rel-c' },
+      ]) {
+        resetCounters(made.record);
+        const install = await runDemoAsync(['install', 'rel-c'], { ...extra, ...options });
+        const label = JSON.stringify(options);
+        assert.notEqual(install.status, 0, label);
+        assert.deepEqual(stopLines(install.stderr), [refusal], label);
+        assert.equal(
+          nextLine(install.stderr),
+          `next: ${RUN} status, which names the one release install may start here, if any`,
+          label,
+        );
+        assert.doesNotMatch(record(made), / compose /, label);
+        assert.equal(existsSync(path.join(made.home, 'current')), false, label);
+      }
+      // The stub's DOCKER_IMAGE answers for web too, so this install stops later; it got past the refusal.
+      resetCounters(made.record);
+      const same = await runDemoAsync(['install', 'rel-c'], { ...extra, DOCKER_IMAGE: 'example-api:rel-c' });
+      assert.doesNotMatch(same.stderr, /install refuses/);
+      assert.match(record(made), / compose .* config --quiet/);
     } finally {
       cleanup(made);
     }
