@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { Card } from '@prl/poker-engine';
 import { COMMITMENT_VERSION, commitToDeckOrder, revealPositions, SALT_BYTES } from '@prl/poker-engine';
-import { checkDeckProof, OUTCOME_CHIP, outcomeOf } from '../src/lib/deck-proof.ts';
+import { checkDeckProof, OUTCOME_CHIP, outcomeOf, type PublicDeal } from '../src/lib/deck-proof.ts';
 
 const CONTEXT = 'room-lab-01:43:hand-0043';
 const ORDER: readonly Card[] = Array.from({ length: 52 }, (_unused, index) => index as Card);
@@ -27,9 +27,12 @@ const ABANDONED_REVEAL: unknown = {
 
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown;
 
+/** Heads-up, closed on the flop: the page shows the flop dealt from positions 4-6. */
+const FLOP: PublicDeal = { dealtSeats: [0, 1], board: [4, 5, 6] as Card[], shown: [], interrupted: true };
+
 describe('the deal verifier on an interrupted hand', () => {
   it('reads the stored empty reveal as interrupted, and as nothing to prove only for a fold-out', () => {
-    const check = checkDeckProof(ABANDONED_REVEAL, ROOT, CONTEXT);
+    const check = checkDeckProof(ABANDONED_REVEAL, ROOT, CONTEXT, FLOP);
     assert.equal(check.state, 'checked', 'the abandon reveal must parse and bind, or this tests nothing');
     assert.equal(outcomeOf(check, true), 'interrupted');
     assert.equal(outcomeOf(check, false), 'nothing-to-prove');
@@ -52,20 +55,20 @@ describe('the deal verifier on an interrupted hand', () => {
   });
 
   it('never hides a proof, a failure or a foreign reveal behind the interrupted outcome', () => {
-    const proved = revealPositions(DEAL.commitment, DEAL.secret, [0, 1]);
-    assert.equal(outcomeOf(checkDeckProof(wire(proved), ROOT, CONTEXT), true), 'proved');
+    const proved = revealPositions(DEAL.commitment, DEAL.secret, [4, 5, 6]);
+    assert.equal(outcomeOf(checkDeckProof(wire(proved), ROOT, CONTEXT, FLOP), true), 'proved');
 
     const broken = wire(proved) as { cards: { card: number }[] };
     const first = broken.cards[0];
     if (first === undefined) throw new Error('the proved reveal has no cards');
     first.card = (first.card + 1) % 52;
-    assert.equal(outcomeOf(checkDeckProof(broken, ROOT, CONTEXT), true), 'mismatch');
+    assert.equal(outcomeOf(checkDeckProof(broken, ROOT, CONTEXT, FLOP), true), 'mismatch');
 
     assert.equal(
-      outcomeOf(checkDeckProof(ABANDONED_REVEAL, ROOT, 'room-lab-01:44:hand-0044'), true),
+      outcomeOf(checkDeckProof(ABANDONED_REVEAL, ROOT, 'room-lab-01:44:hand-0044', FLOP), true),
       'other-hand',
     );
-    assert.equal(outcomeOf(checkDeckProof(null, ROOT, CONTEXT), true), 'unreadable');
+    assert.equal(outcomeOf(checkDeckProof(null, ROOT, CONTEXT, FLOP), true), 'unreadable');
     assert.equal(outcomeOf({ state: 'pending' }, true), 'pending');
   });
 });

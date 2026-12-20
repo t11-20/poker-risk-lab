@@ -11,9 +11,55 @@
  * the engine's hashing in the browser, a pure function over data already published.
  */
 
-import type { DeckReveal, RevealVerification } from '@prl/poker-engine';
-import { verifyDeckReveal } from '@prl/poker-engine';
+import type { HandReviewResponse } from '@prl/contracts';
+import type { Card, DeckReveal, RevealVerification } from '@prl/poker-engine';
+import { cardToString, parseCards, verifyDeckReveal } from '@prl/poker-engine';
 import type { ChipTone } from '@prl/ui';
+
+/** The review fields the binding reads. */
+export interface PublicDealSource {
+  readonly hand: Pick<HandReviewResponse['hand'], 'board' | 'interrupted'>;
+  readonly seats: readonly Pick<
+    HandReviewResponse['seats'][number],
+    'seat' | 'startingStack' | 'holeCards' | 'showedDown'
+  >[];
+}
+
+/** What the page shows of a hand, as cards: every proved position must be one of these. */
+export interface PublicDeal {
+  /** Seats dealt in, ascending. The API records only the seats `startHand` dealt. */
+  readonly dealtSeats: readonly number[];
+  readonly board: readonly Card[];
+  readonly shown: readonly { readonly seat: number; readonly cards: readonly Card[] }[];
+  readonly interrupted: boolean;
+}
+
+function cardsOf(notation: readonly string[]): readonly Card[] | null {
+  try {
+    return parseCards(notation.join(' '));
+  } catch {
+    return null;
+  }
+}
+
+/** A string when the page's own cards cannot be read, so the reveal is never bound to a guess. */
+export function publicDealOf(source: PublicDealSource): PublicDeal | string {
+  const board = cardsOf(source.hand.board);
+  if (board === null) return 'the board on this page could not be read';
+  const shown: { seat: number; cards: readonly Card[] }[] = [];
+  for (const seat of source.seats) {
+    if (!seat.showedDown) continue;
+    const cards = seat.holeCards === null ? null : cardsOf(seat.holeCards);
+    if (cards === null || cards.length !== 2)
+      return `seat ${seat.seat + 1} showed down with no readable cards`;
+    shown.push({ seat: seat.seat, cards });
+  }
+  const dealtSeats = source.seats
+    .filter((seat) => seat.startingStack > 0)
+    .map((seat) => seat.seat)
+    .sort((a, b) => a - b);
+  return { dealtSeats, board, shown, interrupted: source.hand.interrupted === true };
+}
 
 /** What the browser has to say about a reveal. `pending` until the check has actually run. */
 export type DeckProofCheck =
@@ -131,17 +177,85 @@ function bindingFailure(reveal: DeckReveal, publishedRoot: string, publishedCont
   return null;
 }
 
-/** Parse, bind, verify, in that order. The published root and context are the page's own. */
+/**
+ * Deck positions for the shown hands: seat k of the deal order holds k and k + n. The button is not in
+ * the review, so any rotation of the dealt seats is accepted; the cards must still be the dealt pairs.
+ */
+function shownPositions(deal: PublicDeal, proved: ReadonlyMap<number, Card>): readonly number[] | null {
+  const n = deal.dealtSeats.length;
+  for (let rotation = 0; rotation < n; rotation += 1) {
+    const positions: number[] = [];
+    const fits = deal.shown.every(({ seat, cards }) => {
+      const rank = deal.dealtSeats.indexOf(seat);
+      if (rank < 0) return false;
+      const first = (rank - rotation + n) % n;
+      const pair = [proved.get(first), proved.get(first + n)];
+      positions.push(first, first + n);
+      return cards.every((card) => pair.includes(card)) && pair[0] !== pair[1];
+    });
+    if (fits) return positions;
+  }
+  return null;
+}
+
+/** Why the proved cards are not the ones this hand shows, or null when they are, card for card. */
+function dealFailure(reveal: DeckReveal, deal: PublicDeal): string | null {
+  // Its deck was never revealed, which `outcomeOf` reports as `interrupted`.
+  if (deal.interrupted && reveal.cards.length === 0) return null;
+  const proved = new Map<number, Card>();
+  for (const entry of reveal.cards) {
+    if (proved.has(entry.index)) return `the reveal proves position ${entry.index} twice`;
+    proved.set(entry.index, entry.card);
+  }
+  // Two hole cards a seat, then the board with no burn card (`advanceStreets`).
+  const boardStart = 2 * deal.dealtSeats.length;
+  const expected = new Set<number>();
+  for (const [offset, card] of deal.board.entries()) {
+    const position = boardStart + offset;
+    expected.add(position);
+    const got = proved.get(position);
+    if (got === undefined) {
+      return `the board card ${cardToString(card)} was dealt from position ${position}, which the reveal does not prove`;
+    }
+    if (got !== card) {
+      return `position ${position} proves ${cardToString(got)}, but the board shows ${cardToString(card)}`;
+    }
+  }
+  if (deal.shown.length > 0) {
+    const positions = shownPositions(deal, proved);
+    if (positions === null) return 'the shown hands are not proved at the positions the deal gave them';
+    for (const position of positions) expected.add(position);
+  }
+  for (const position of proved.keys()) {
+    if (!expected.has(position))
+      return `the reveal proves position ${position}, which no card shown here came from`;
+  }
+  return null;
+}
+
+/**
+ * Parse, bind, verify, then match the proved cards to the hand, in that order. The published root and
+ * context are the page's own. A hash failure is reported first, so it keeps the engine's own reason.
+ */
 export function checkDeckProof(
   reveal: unknown,
   publishedRoot: string,
   publishedContext: string,
+  deal: PublicDeal | string,
 ): DeckProofCheck {
   const parsed = readReveal(reveal);
   if ('why' in parsed) return { state: 'unreadable', why: parsed.why };
   const unbound = bindingFailure(parsed.reveal, publishedRoot, publishedContext);
   if (unbound !== null) return { state: 'not-this-hand', why: unbound, reveal: parsed.reveal };
-  return { state: 'checked', result: verifyDeckReveal(parsed.reveal), reveal: parsed.reveal };
+  const result = verifyDeckReveal(parsed.reveal);
+  if (!result.ok) return { state: 'checked', result, reveal: parsed.reveal };
+  const misdealt = typeof deal === 'string' ? deal : dealFailure(parsed.reveal, deal);
+  if (misdealt === null) return { state: 'checked', result, reveal: parsed.reveal };
+  return {
+    state: 'checked',
+    result: { ok: false, reason: misdealt, verifiedIndices: [] },
+    reveal: parsed.reveal,
+  };
 }
 
 /**
