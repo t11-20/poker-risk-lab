@@ -170,6 +170,11 @@ export interface CoachReport {
 }
 
 export interface OutsBreakdown {
+  /**
+   * Hero's made hand against the opponent's combinations now: ahead when it beats more than it loses to.
+   * Ahead, the counts below are not outs. Absent from an older report, which then says neither.
+   */
+  readonly standing?: 'ahead' | 'level' | 'behind';
   /** Cards that make hero the winner against the assumed range. */
   readonly clean: number;
   /** Cards that improve hero but can still lose, such as a flush card that also completes a straight. */
@@ -219,6 +224,16 @@ export interface PotOddsSummary {
   readonly oddsRatio: number | null;
   /** Positive when hero's equity clears the break-even point. */
   readonly equitySurplus: number;
+  /**
+   * Present, as `true`, when an opponent all in for less splits the middle into pots with different
+   * players in them. No single share then prices the call, so a client shows neither
+   * `breakEvenEquity` nor `equitySurplus` as one, and the call row prices each pot. Optional, so
+   * either side can be older than the other.
+   */
+  readonly splitAcrossPots?: true;
+  /** The price in two or three short sentences, from the same figures as the fields above. */
+  readonly summary?: string;
+  /** The full working behind the price. Clients show `summary` first and this on request. */
   readonly explanation: string;
 }
 

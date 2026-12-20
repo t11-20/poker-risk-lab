@@ -177,9 +177,8 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
         </p>
         <h1 className="prl-display-2 prl-page-head__title">Scenario Lab</h1>
         <p className="prl-page-head__standfirst">
-          Situations with the arithmetic already done. Each one states its assumptions before it asks you
-          anything, and the analysis afterwards shows what every action on the table is worth rather than
-          telling you which one was right.
+          Practice hands with the maths done. Read the assumptions, choose an action, then see what each
+          action is worth.
         </p>
         {/*
           A link rather than a re-sort, because the first Intro card is #14 (4,574px down at 360x640) and
@@ -203,12 +202,10 @@ export default async function LabIndexPage({ searchParams }: LabIndexProps): Pro
       {fromFixture ? (
         <p className="prl-source-note prl-note">
           <span className="prl-label prl-label--accent">Bundled copy</span> The full list could not be loaded,
-          so this is the copy that ships with the app. The scenarios and their questions are real, and the
-          analysis behind each one was worked out by the same maths — but it is a partial copy rather than the
-          full set, and it does not know which of them you have attempted.
+          so these are the few scenarios that ship with the app. This copy uses the same maths. But it does
+          not know which of them you have attempted.
           {cause === 'busy'
-            ? ' The service asked for a moment before the next request, so the full list can be ' +
-              'reloaded in about a minute.'
+            ? ' The service asked for a moment. Reload the full list in about a minute.'
             : null}
         </p>
       ) : null}

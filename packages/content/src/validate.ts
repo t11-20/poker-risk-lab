@@ -1831,7 +1831,8 @@ function assertUniqueIds(problems: Problems, where: string, records: readonly { 
 
 /**
  * `readingOrder` is the curriculum. A gap, a duplicate, or a prerequisite numbered later would
- * let a file-name sort decide what a novice reads next.
+ * let a file-name sort decide what a novice reads next. Difficulty never falls along it, so the
+ * index shows each difficulty heading once.
  */
 function checkReadingOrder(problems: Problems, lessons: readonly Lesson[]): void {
   const byOrder = new Map<number, string>();
@@ -1849,6 +1850,20 @@ function checkReadingOrder(problems: Problems, lessons: readonly Lesson[]): void
   for (let position = 1; position <= lessons.length; position += 1) {
     if (!byOrder.has(position)) {
       problems.add('lessons.readingOrder', `no lesson is numbered ${position}`);
+    }
+  }
+  const rank = (difficulty: string): number => ['intro', 'core', 'advanced'].indexOf(difficulty);
+  const ordered = [...lessons].filter((lesson) => lesson.readingOrder >= 1);
+  ordered.sort((a, b) => a.readingOrder - b.readingOrder);
+  for (let index = 1; index < ordered.length; index += 1) {
+    const before = ordered[index - 1];
+    const lesson = ordered[index];
+    if (before === undefined || lesson === undefined) continue;
+    if (rank(lesson.difficulty) < rank(before.difficulty)) {
+      problems.add(
+        `lesson "${lesson.id}".difficulty`,
+        `is ${lesson.difficulty} at ${lesson.readingOrder}, after ${before.difficulty} "${before.id}"`,
+      );
     }
   }
   const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));

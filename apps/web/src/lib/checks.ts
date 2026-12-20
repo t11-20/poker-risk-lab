@@ -13,25 +13,25 @@ export const PROOF: readonly ProofEntry[] = [
   {
     claim: 'Every seven-card hand, enumerated',
     detail:
-      'All 133,784,560 seven-card hands are classified and their nine category counts matched against the independently published frequencies — figures derived mathematically long before this code existed, so agreeing with them cannot be circular. A single misclassified hand moves at least two counters.',
+      'All 133,784,560 seven-card hands are sorted into their nine categories. The counts match figures published independently, long before this code existed, so the check is not circular. A single misclassified hand would move at least two counts.',
     check: 'pnpm run test:exhaustive',
   },
   {
     claim: 'Ordering checked, not just classification',
     detail:
-      'Agreeing on the category does not prove the kickers are ranked correctly, so 200,000 random pairs of hands are compared for relative order against an independent reference evaluator, and 20,000 seven-card hands against brute force over all 21 five-card subsets. Zero disagreements.',
+      'The right category does not prove the side cards are ranked correctly. So 200,000 random pairs of hands are ranked against an independent reference evaluator. Another 20,000 seven-card hands are checked by trying all 21 five-card hands in each. Zero disagreements.',
     check: 'pnpm run test:unit',
   },
   {
     claim: 'Teaching claims checked against the maths',
     detail:
-      'All 36 scenarios carry qualitative claims — 74 of them — asserted by a human and then confirmed by the computation. A scenario whose teaching point stops being true fails the build rather than quietly misleading somebody.',
+      'All 36 scenarios carry qualitative claims — 74 of them — such as “calling beats folding here”. A person writes each one, and the maths must confirm it. A scenario whose claim stops being true fails the build.',
     check: 'pnpm --filter @prl/content test',
   },
   {
     claim: 'Nothing is looked up in an odds table',
     detail:
-      'A hard-coded odds table is a lie waiting to happen: if it was wrong when it was written, or right for a situation slightly different from yours, nothing in the product will ever say so. No figure here is produced by reading one — every equity, out, price and expected value is computed from the actual deck at the moment you ask, and arrives with its method (exact enumeration, or Monte Carlo with an interval) and the assumptions it was computed under. The single exception is a bundled copy of the same worked example, shown when the calculator cannot be reached. It ships with the app rather than being computed for you, so it can be stale, and the page you are on says so at the top when that happens.',
+      'No figure here is read from a stored odds table. Every chance of winning, out, price and expected value is computed from the actual deck when you ask. Each one shows the assumptions it was computed under. It also shows its method: every deal counted exactly, or random deals with a margin of error. The single exception is a bundled copy of the same worked example, shown when the calculator cannot be reached. It can be stale, and the page you are on says so at the top when that happens.',
     check: 'docs/THREAT-MODEL.md',
   },
 ];

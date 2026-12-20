@@ -121,8 +121,9 @@ function cards(text: string): number[] {
 function report(ratio: Ratio): CoachReport {
   return buildCoachReport({
     heroCards: cards('Qh Jc'),
-    board: cards('6s 8s 7d 8d 5h'),
-    street: 'river',
+    // The turn, because on the river no card is left for the deep-stack note's "keep improving".
+    board: cards('6s 8s 7d 8d'),
+    street: 'turn',
     opponents: [{ label: 'the caller', range: exactRange(cards('9c 9d')) }],
     pot: ratio.den,
     contestablePot: ratio.den,

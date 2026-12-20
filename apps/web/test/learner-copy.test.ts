@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { WS_CLOSE } from '@prl/contracts';
+import { extractReaderChunks } from '../../../scripts/copy-budget/extract.mjs';
 import { describeClose } from '../src/lib/table-socket.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
@@ -38,6 +39,21 @@ const FILES: readonly string[] = [
   'lib/legends-data.ts',
   'app/lab/page.tsx',
   'app/lab/[scenarioId]/page.tsx',
+  'app/lab/spots/page.tsx',
+  'app/lab/spots/edit/page.tsx',
+  'components/FoldEquityControl.tsx',
+  'lib/consistency.ts',
+  'lib/verdict-rule.ts',
+  'app/review/page.tsx',
+  'app/review/[handId]/page.tsx',
+  'app/review/[handId]/error.tsx',
+  'app/review/[handId]/ReviewNotFoundBody.tsx',
+  'lib/deck-proof.ts',
+  'lib/hand-ending.ts',
+  'components/SpotEditor.tsx',
+  'components/SpotList.tsx',
+  'lib/checks.ts',
+  'app/checks/page.tsx',
 ];
 
 /** Developer-facing shapes. Each is something a learner was shown, or its near neighbour. */
@@ -148,20 +164,14 @@ function quotedProse(source: string): string[] {
   return pieces;
 }
 
-function jsxProse(source: string): string[] {
-  const withoutLiterals = source.replace(/'(?:\\.|[^'\n])*'|"(?:\\.|[^"\n])*"|`(?:[^`\\]|\\.)*`/gu, '""');
-  const pieces: string[] = [];
-  for (const match of withoutLiterals.matchAll(/>([^<]+)</gu)) {
-    const text = (match[1] ?? '').replace(/\s+/gu, ' ').trim();
-    if (!/\s/u.test(text) || !/[A-Za-z]{3}/u.test(text) || /[{}();=]/u.test(text)) continue;
-    pieces.push(text);
-  }
-  return pieces;
+/** The copy budget's extractor reads every JSX text node, whatever punctuation it holds. */
+function readerCopyOf(raw: string, file: string): string {
+  const source = stripConsoleCalls(withoutComments(raw));
+  return [...quotedProse(source), ...extractReaderChunks(raw, file)].join('\n');
 }
 
 function readerCopy(file: string): string {
-  const source = stripConsoleCalls(withoutComments(readFileSync(join(SRC, file), 'utf8')));
-  return [...quotedProse(source), ...jsxProse(source)].join('\n');
+  return readerCopyOf(readFileSync(join(SRC, file), 'utf8'), file);
 }
 
 /** What a reader is told when the socket closes, including the codes the browser generates. */
@@ -219,6 +229,13 @@ describe('table copy a learner reads names no transport', () => {
       const hit = TABLE_SHAPES.some((shape) => shape.test(sentence));
       assert.equal(hit, true, `no longer catches: ${sentence}`);
     }
+  });
+
+  it('NEGATIVE CONTROL — reads JSX text that holds brackets, a semicolon or an equals sign', () => {
+    const view = 'export function View() { return <p>The socket (it reconnects; delay = 2s) closed.</p>; }';
+    const copy = readerCopyOf(view, 'probe.tsx');
+    console.log(`NEGATIVE CONTROL bracketed JSX text: ${JSON.stringify(copy)}`);
+    assert.match(offender(copy, /\bsocket\b/iu) ?? '', /The socket \(it reconnects; delay = 2s\) closed/u);
   });
 
   for (const file of TABLE_FILES) {

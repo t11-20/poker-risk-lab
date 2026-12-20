@@ -29,6 +29,8 @@ import {
   Metric,
   NOT_A_PROBABILITY,
   Panel,
+  SPLIT_POTS,
+  StatTile,
   UncertaintyNote,
   withKeys,
 } from '@prl/ui';
@@ -95,6 +97,8 @@ function intervalFor(report: CoachReport): string | null {
   return formatHalfWidth(half);
 }
 
+const BREAK_EVEN = 'Share a call needs';
+
 function DecisionMaths({
   report,
   sequence,
@@ -104,44 +108,56 @@ function DecisionMaths({
 }): ReactElement {
   const interval = intervalFor(report);
   const priced = report.toCall > 0;
+  // An opponent all in for less: no single share prices the call, so neither it nor a margin is shown.
+  const split = priced && report.potOdds.splitAcrossPots === true;
   const surplus = report.potOdds.equitySurplus;
   const direction = surplus > 0 ? 'up' : surplus < 0 ? 'down' : 'flat';
-
+  const equity = {
+    format: 'percent',
+    label: 'Your share of the pot',
+    note: equityMethodNote(report),
+    tip: WEB_TIPS.shareOfPot,
+    ...(interval === null ? {} : { interval }),
+    value: report.equity.heroEquity,
+  } as const;
   return (
     <div className="prl-stack">
       <div className="prl-legend-maths">
-        <Metric
-          delta={
-            priced
-              ? {
-                  value: surplus,
-                  label: `against the ${formatProbability(report.potOdds.breakEvenEquity) ?? NOT_A_PROBABILITY} this price needs`,
-                  direction,
-                }
-              : {
-                  value: 0,
-                  label: 'there is no price to clear on this street',
-                  direction: 'flat',
-                }
-          }
-          format="percent"
-          label="Your share of the pot"
-          note={equityMethodNote(report)}
-          tip={WEB_TIPS.shareOfPot}
-          {...(interval === null ? {} : { interval })}
-          value={report.equity.heroEquity}
-        />
-        <Metric
-          format="percent"
-          label="Share a call needs"
-          note={
-            priced
-              ? 'The share of the pot a call must win to pay for itself.'
-              : 'Nothing to call on this street.'
-          }
-          tip={WEB_TIPS.callNeeds}
-          value={report.potOdds.breakEvenEquity}
-        />
+        {split ? (
+          <Metric {...equity} note={`${equity.note} ${SPLIT_POTS.equity}`} />
+        ) : (
+          <Metric
+            {...equity}
+            delta={
+              priced
+                ? {
+                    value: surplus,
+                    label: `against the ${formatProbability(report.potOdds.breakEvenEquity) ?? NOT_A_PROBABILITY} this price needs`,
+                    direction,
+                  }
+                : {
+                    value: 0,
+                    label: 'there is no price to clear on this street',
+                    direction: 'flat',
+                  }
+            }
+          />
+        )}
+        {split ? (
+          <StatTile label={BREAK_EVEN} tip={WEB_TIPS.callNeeds} value={SPLIT_POTS.breakEven} />
+        ) : (
+          <Metric
+            format="percent"
+            label={BREAK_EVEN}
+            note={
+              priced
+                ? 'The share of the pot a call must win to pay for itself.'
+                : 'Nothing to call on this street.'
+            }
+            tip={WEB_TIPS.callNeeds}
+            value={report.potOdds.breakEvenEquity}
+          />
+        )}
         <Metric
           format="units"
           label="Pot the decision was for"
@@ -149,7 +165,9 @@ function DecisionMaths({
           value={report.potOdds.pot}
         />
       </div>
-      {priced ? (
+      {split ? (
+        <p>{report.potOdds.explanation}</p>
+      ) : priced ? (
         <Formula
           eyebrow="Price of the call"
           // The share a call needs is a probability, so it goes through the domain formatter.

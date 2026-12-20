@@ -61,7 +61,7 @@ it('falls back to the definition when an older payload omits the short meaning',
   const hooks = new ClientHooks();
   hooks.render(() => hooks.slot(() => ({ value: true })));
   const html = hooks.render(() => markup(createElement(GlossaryTerm, { entry: legacy })));
-  assert.match(html, /<span class="prl-term__definition"><strong>The price of a call\.<\/strong><\/span>/u);
+  assert.match(html, /<span class="prl-term__definition">The price of a call\.<\/span>/u);
   assert.equal(html.split('The price of a call.').length - 1, 1);
 });
 

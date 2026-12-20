@@ -37,12 +37,12 @@
       "label": "a wide turn betting range: sets, top pair, the underpairs that missed this board, and a couple of hands with nothing"
     },
     "assumptions": [
-      "A range is all the hands a player could hold here. The button bets this turn with the range stated. If this opponent only makes a small bet with hands that already beat queens, your equity falls and calling gets weaker.",
+      "The button bets this turn with the range stated: the hands they could hold here. If they make a small bet only with hands that already beat a pair of queens, your equity falls and calling gets weaker.",
       "This assumes no more betting after the river card. A later bet is a new decision, at a new price.",
-      "Stacks show what each player has left to bet. Nobody is close to all in.",
+      "Nobody is close to all in.",
       "Only one card is left to come. The two-card form of the rule of 2 and 4 does not apply."
     ],
-    "reasoning": "Read the board first: king high, no pair, two hearts, and two low cards. A straight needs low cards of your own, and the right river. You hold two more hearts, so a fifth heart makes you a flush.\n\nThe king of hearts is on the board. An ace of hearts would make a better flush.\n\nThe nuts are the best hand possible on this board. This draw is not that hand. That matters more in other spots than at this price.\n\nEquity is your share of the pot on average. The bet is small beside the pot, so you need to be best only a small share of the time.\n\nA one-card draw of this shape arrives well under half the time. It still arrives more often than this cheap price demands.\n\nA set is three of a kind made with a pocket pair.\n\nYou did not pay for a further share. Here a queen on the river beats JJ, TT and 99, a jack beats TT and 99, and either one beats the hands with nothing.\n\nIt does not beat 77, 33 or 22, which are sets on this board rather than small pairs. Both of those push toward calling. The call follows from the price, not from a strong hand.\n\nRaising is a different plan. It needs them to fold hands that beat you, and this range does not support that. Change the price and the answer changes, which is what the other version of this hand does.\n\nChange the range to nothing you can beat by pairing. Your equity drops to the bare draw. That is still enough here, but only just.",
+    "reasoning": "Read the board first: king high, no pair, two hearts, and two low cards. A straight needs low cards of your own, and the right river. You hold two more hearts, so a fifth heart makes you a flush.\n\nThe king of hearts is on the board. An opponent holding the ace of hearts would make a better flush than yours. So this draw is not to the nuts, the best hand possible here.\n\nThat matters more in other spots than at this price. The bet is small beside the pot, so your equity, your share of the pot on average, can be small too. A one-card draw of this shape arrives well under half the time, and still more often than this cheap price demands.\n\nYou also win some pots without a heart. Here a queen on the river beats JJ, TT and 99, a jack beats TT and 99, and either one beats the hands with nothing.\n\nIt does not beat 77, 33 or 22, which are sets on this board: three of a kind made with a pocket pair. The cheap price and those extra wins point to a call, even without a strong hand.\n\nRaising is a different plan. It needs them to fold hands that beat you, and this range does not support that. The other version of this hand changes the price.\n\nChange the range to nothing you can beat by pairing. Your equity drops to the bare draw. That is still enough here, a few points clear of what this price asks.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -55,7 +55,7 @@
     "commonMistakes": [
       "You fold a draw because it probably will not get there. How often it gets there is half the comparison, and the price is the other half.",
       "You count the hearts and stop. Against this range a queen or a jack also wins some pots where no heart arrives.",
-      "You treat this as the nut flush draw. With the king of hearts on the board, the ace of hearts makes a better flush.",
+      "You treat this as the nut flush draw. With the king of hearts on the board, an opponent holding the ace of hearts makes a better flush.",
       "You call here, then call a large river bet as well. The cheap price does not carry over to the next street."
     ],
     "glossaryTerms": ["pot-odds", "break-even-equity", "equity", "outs", "flush-draw", "range"]
@@ -98,12 +98,12 @@
       "label": "the same range as the small-bet version, held fixed on purpose so that only the price changes"
     },
     "assumptions": [
-      "The range is deliberately identical to the small-bet scenario so that the only thing that changes is the size of the bet. In real play a much larger bet usually means a narrower, stronger range. That would lower your equity further and make folding clearer.",
+      "The range is deliberately identical to the small-bet scenario so that the only thing that changes is the size of the bet. At the table, a much larger bet usually means a narrower, stronger range. That would lower your equity further and make folding clearer.",
       "This assumes no more betting after the river card.",
-      "Stacks show what each player has left to bet. Both players can cover this bet.",
+      "Both players can cover this bet.",
       "Only one card is left to come."
     ],
-    "reasoning": "Nothing about your hand has changed. You have the same two hearts, the same king-high board, and one card to come. What changed is the price, and the price is the decision.\n\nAn overbet is a bet bigger than the pot. Equity is your share of the pot on average.\n\nWhen the bet is larger than the pot, the share you must win climbs a long way. A one-card draw cannot match it.\n\nWatch how that share behaves as bets grow. It rises quickly through the small sizes, then more slowly. It approaches an even chance and never passes one, however large the bet gets.\n\nA draw that needed only a modest share against the small bet is now well short. Folding follows. Holding this range steady flatters the call, because a bet this large is usually a stronger set of hands.\n\nThe fold is safe both ways. The price alone is enough. A likely stronger range would point the same way.",
+    "reasoning": "Nothing about your hand has changed. You have the same two hearts, the same king-high board, and one card to come. What changed is the price, and the price is the decision.\n\nThis is an overbet, a bet bigger than the pot. Your equity, your share of the pot on average, must now be far higher. A one-card draw cannot reach it.\n\nWatch how that share behaves as bets grow. It rises quickly through the small sizes, then more slowly. It approaches an even chance and never reaches it, however large the bet gets.\n\nA draw that needed only a modest share against the small bet is now well short. Folding follows. Holding this range steady flatters the call, because a bet this large is usually a stronger set of hands.\n\nThe fold is safe both ways. The price alone is enough. A likely stronger range would point the same way.",
     "expectedInsight": [
       {
         "kind": "breakEvenExceedsEquity"
@@ -116,7 +116,7 @@
     "commonMistakes": [
       "You say a draw is a draw and call any size. The hand is the same in both scenarios, and only the price moved. The answer is the opposite.",
       "You decide the bet is too big to be strong, and you call to find out. That is a story about the opponent, and this range gives it no support.",
-      "You fold and feel pushed off the hand. Folding a short draw to a large bet is the arithmetic, not a loss of nerve."
+      "You call because folding feels like being pushed off the hand. Folding a draw that falls short of the price is arithmetic, not a loss of nerve."
     ],
     "glossaryTerms": ["pot-odds", "break-even-equity", "equity", "flush-draw", "polarised-range"]
   },
@@ -158,12 +158,11 @@
       "cards": "AdAc"
     },
     "assumptions": [
-      "You can see the opponent's cards here. At a real table you cannot. The only uncertainty left is the two cards still to come, and knowing a hand for certain is the exception.",
-      "Calling puts the opponent all in, so both remaining cards are dealt and no more chips can go in. That is why a two-card estimate is the right kind here.",
-      "Neither of their cards is a heart. None of your flush cards makes them a better hand.",
-      "Stacks show what each player has left to bet. All-in means betting every chip you have left."
+      "You can see the opponent's cards here. At the table you cannot. The only uncertainty left is the two cards still to come, and knowing a hand for certain is the exception.",
+      "The opponent is already all in, betting every chip they had left. So both remaining cards are dealt and no more chips can go in. That is why a two-card estimate is the right kind here.",
+      "Neither of their cards is a heart, so none of your flush cards gives them a flush."
     ],
-    "reasoning": "The board is nine high, no pair, two hearts, and two connected cards. Your jack-ten of hearts is a flush draw and an open-ended straight draw together. A combo draw is a flush draw plus a straight draw.\n\nOuts are cards still to come that win you the hand. This large count is where the rule of 2 and 4 drifts most. The four-times form doubles the one-card estimate, so runouts that hit both cards get counted twice.\n\nThe drift grows as the outs grow. The biggest draws are where the shortcut flatters you most. It also assumes you see both cards without paying again.\n\nThat second part is true here only because the bet puts every chip in now. With chips left behind, you might pay again or be priced out. The four-times figure would then be the wrong number.\n\nUse the figured result, not the shortcut. The shortcut estimates how often you improve.\n\nThat stops being the question once improving is not what you need. You are already ahead. Against aces with no hearts, the price asks for clearly less than half, so you call.\n\nTwo changes would flip it. If they held a heart, part of the flush draw would make a losing hand. If the bet left chips behind, you would price the turn on its own instead of buying both cards at once.",
+    "reasoning": "The board is nine high, no pair, two hearts, and two connected cards. Your jack-ten of hearts is a combo draw: a flush draw and an open-ended straight draw together.\n\nThe rule of 2 and 4 is a shortcut. With two cards to come, it multiplies your outs, the cards that win you the hand, by four. With this many outs it reads too high, because it counts hitting on both cards twice.\n\nThe bigger the draw, the more the shortcut flatters you. It also assumes you see both cards without paying again.\n\nThat second part is true here only because the opponent has no chips left to bet. With chips left behind, you might pay again or be priced out. The four-times figure would then be the wrong number.\n\nUse the figured result, not the shortcut. You are behind now, with jack high against a pair of aces. But you are the favourite: you win more than half the time.\n\nAgainst aces with no hearts, the price asks for less than half, so you call.\n\nTwo changes would make it closer. If they held a heart, part of the flush draw would make a losing hand. If the bet left chips behind, you would price the turn on its own instead of buying both cards at once.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -175,9 +174,9 @@
     ],
     "commonMistakes": [
       "You add flush outs to straight outs and leave the overlap in. Then you multiply that inflated count by four.",
-      "You use the four-times estimate when the bet does not put you all in. With chips behind, you buy one card at a time and pay separately for the second.",
-      "You assume any big draw is a favourite. If they share your suit, or block the straight card, the same shape can be a clear underdog.",
-      "Treating the shortcut's answer as the answer. It is a table aid with a known direction of error. Here you are already ahead, so the app declines to print that estimate."
+      "You use the four-times estimate when more betting can follow. With chips behind on both sides, you buy one card at a time and pay separately for the second.",
+      "You assume any big draw is a favourite. If they hold one heart or a queen, it drops to about even. Against a bigger flush draw or a set, you are a clear underdog.",
+      "You treat the shortcut's answer as the answer. It is a table aid with a known direction of error. Here the app will show you both figures: the estimate and its error."
     ],
     "glossaryTerms": [
       "rule-of-2-and-4",
@@ -226,12 +225,11 @@
       "label": "a turn betting range of top pair and better, a couple of small pairs, and some hands with nothing"
     },
     "assumptions": [
-      "A range is all the hands a player could hold here. The button bets this turn with the range stated. A range with fewer hands that have nothing would make your equity lower still.",
+      "The button bets this turn with the range stated: the hands they could hold here. A range with fewer hands that have nothing would make your equity lower still.",
       "This assumes no more betting after the river card.",
-      "Every suit appears once on this board, so nobody can make a flush. Your two clubs are decoration, not a draw.",
-      "Stacks show what each player has left to bet."
+      "Every suit appears once on this board, so nobody can make a flush. Your two clubs are decoration, not a draw."
     ],
-    "reasoning": "Start with the board: queen high, no pair, and all four suits. Nobody can make a flush on the river. Your jack-ten needs a nine to make a straight, and that is the thinnest of the usual draws.\n\nA gutshot is a straight draw that needs one exact rank. A pot-sized bet is a useful landmark, because the price stops being generous there. You risk the size of the pot in order to win it.\n\nEquity is your share of the pot on average. As the bet grows, the share you must win grows fast, then more gently. It approaches an even chance and never reaches one.\n\nBreak-even is how often you must win for a call to pay. A one-rank draw with one card left is nowhere near this landmark. That stays true after you credit a jack or a ten that pairs and beats the hands in this range with nothing.\n\nSo you fold, and it is not close. The same hand against the same range becomes a reasonable call if the bet is a quarter of this size. The cards did not change, and the share you need did.\n\nPrice the bet before you judge the hand. The bet is what sets the bar. Pot odds are the price of a call compared with the pot.",
+    "reasoning": "Start with the board: queen high, no pair, and all four suits. Nobody can make a flush on the river. Your jack-ten needs a nine to make a straight, and that is the thinnest of the usual draws.\n\nA gutshot is a straight draw that needs one exact rank. A pot-sized bet is a useful landmark, because the price stops being generous there. You risk one pot's worth to win two: the pot and their bet.\n\nAs the bet grows, the equity you need, your share of the pot on average, grows fast, then more gently. It approaches an even chance and never reaches it.\n\nBreak-even is how often you must win for a call to pay. A one-rank draw with one card left is nowhere near this landmark. That stays true after you credit a jack or a ten that pairs and beats the hands in this range with nothing.\n\nSo you fold, and it is not close. The same hand against the same range becomes a reasonable call if the bet is a quarter of this size. The cards did not change, and the share you need did.\n\nPrice the bet before you judge the hand. The bet is what sets the bar.",
     "expectedInsight": [
       {
         "kind": "breakEvenExceedsEquity"
@@ -244,7 +242,7 @@
     "commonMistakes": [
       "You call because you have a draw. You never ask what share of the time that draw must arrive at this price.",
       "You assume two suited cards always add something. On a board that shows all four suits, nobody can make a flush.",
-      "You believe a pot-sized bet needs about half your equity. The requirement is well below an even chance, and it stays below one however large the bet gets.",
+      "You believe a pot-sized bet means you must win half the time. It asks for much less, and no bet of any size asks for half.",
       "You count a pair of jacks or tens on the river as a win against every hand. Most of this range already beats you."
     ],
     "glossaryTerms": ["gutshot", "pot-odds", "break-even-equity", "outs", "equity", "board-texture"]
@@ -287,12 +285,11 @@
       "label": "a wide, aggressive turn betting range: every ace worth betting, high cards like king-queen, and small pairs"
     },
     "assumptions": [
-      "A range is all the hands a player could hold here. This opponent bets the turn with the wide range stated. That is a read about a player, and the whole answer depends on it.",
+      "This opponent bets the turn with the wide range stated: the hands they could hold here. That is a read about a player, and the whole answer depends on it.",
       "This assumes no more betting after the river card.",
-      "All four suits are on the board, so no flush is possible. No hand in this range completes a straight with one card. Hands compare as pairs and high cards.",
-      "Stacks show what each player has left to bet."
+      "All four suits are on the board, so no flush is possible. No hand in this range completes a straight with one card. Hands compare as pairs and high cards."
     ],
-    "reasoning": "Read the board: ace high, no pair, and all four suits. No flush can be made. Nothing in this range completes a straight with one card, so pairs and high cards decide.\n\nYou hold second pair, which loses to any ace and beats most unpaired hands without one. Not every one of them loses. A hand like T9s pairs the same nine and outkicks you.\n\nRead that against their betting range. What share of this range does not contain an ace, a bigger pair, or a card that pairs the board harder than you do?\n\nA set is three of a kind made with a pocket pair. A small pair counts against you when its rank is on the board. 33 here is a set, not an underpair.\n\nThis range still bets king-queen, small pairs, and hands with nothing.\n\nEquity is your share of the pot on average. That share clears the price, so you call.\n\nMost of it comes from hands you already beat, not from improving. A river nine or eight does promote you.\n\nThe call is a consequence of the range, not of the hand. The same second pair at the same price is a fold against a narrow range, which is the other version of this spot. If you think this opponent only bets an ace or better, argue with that read, not with the arithmetic.",
+    "reasoning": "Read the board: ace high, no pair, and all four suits. No flush can be made. Nothing in this range completes a straight with one card, so pairs and high cards decide.\n\nYou hold second pair, which loses to any ace and beats most unpaired hands without one. Not every one of them loses. A hand like T9s pairs the same nine and outkicks you.\n\nRead that against their betting range. What share of this range does not contain an ace, a bigger pair, a set, or a nine with a better side card?\n\nA small pair whose rank is on the board makes a set, three of a kind with a pocket pair. 33 here is a set, not an underpair.\n\nThis range still bets king-queen, small pairs, and hands with nothing.\n\nYour equity, your share of the pot on average, clears the price, so you call.\n\nMost of it comes from hands you already beat, not from improving. A river nine or eight does promote you.\n\nThe call is a consequence of the range, not of the hand. The same second pair at the same price is a fold against a narrow range, which is the other version of this spot. If you think this opponent only bets an ace or better, argue with that read, not with the arithmetic.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -304,7 +301,7 @@
     ],
     "commonMistakes": [
       "You judge second pair by how it feels. The same hand can be a clear call or a clear fold at an identical price.",
-      "You assume a turn bet means a strong hand. Against someone who bets often, most of the range has missed.",
+      "You assume a turn bet means a strong hand. Against someone who bets often, much of the range is hands you beat.",
       "You look for a draw to justify the call. No flush is available, and nothing in this range makes a straight, so the question is how often you are ahead."
     ],
     "glossaryTerms": ["equity", "range", "combos", "pot-odds", "break-even-equity", "showdown-value"]
@@ -347,12 +344,12 @@
       "label": "a narrow, value-heavy turn range: big pairs and big aces, with one suited hand that can be betting without a pair"
     },
     "assumptions": [
-      "A range is all the hands a player could hold here. This opponent bets the turn only with the narrow range stated, and almost never without a pair or an ace. That is a read about a person, not a fact about poker.",
+      "This opponent bets the turn only with the narrow range stated: the hands they could hold here. They almost never bet without a pair or an ace. That is a read about a person, not a fact about poker.",
       "This assumes no more betting after the river card.",
       "All four suits are on the board, so no flush is possible. No hand in this narrow range completes a straight with one card. Hands compare as pairs and high cards.",
-      "Stacks show what each player has left to bet. The cards, the pot, and the bet are identical to the wide-range scenario."
+      "The cards, the pot, and the bet are identical to the wide-range scenario."
     ],
-    "reasoning": "Every visible fact matches the wide-range version. You have the same second pair, the same ace-high board, the same pot, and the same bet. No flush is possible, and no hand in this range makes a straight.\n\nThe only thing that changed is who you decided is betting. Against big pairs and big aces, second pair is behind nearly all of it. River cards that make trips or two pair arrive too seldom to bridge the price, so you fold.\n\nEquity is your share of the pot on average. It is not a property of your cards. It is your cards against an assumed range, and moving that assumption can reverse the decision with no card changing.\n\nPot odds are the price of a call compared with the pot. Asking whether you have the right price cannot be answered alone.\n\nThe price comes from the bet and the pot. It is not open to argument. The equity inherits every weakness of the read.\n\nWhen the two are close, think about the read. Do not spend that effort recomputing the price.",
+    "reasoning": "Every visible fact matches the wide-range version. You have the same second pair, the same ace-high board, the same pot, and the same bet. No flush is possible, and no hand in this range makes a straight.\n\nThe only thing that changed is who you decided is betting. Against big pairs and big aces, second pair is behind nearly all of it. River cards that make three of a kind or two pair arrive too seldom to bridge the price, so you fold.\n\nYour equity, your share of the pot on average, is not a property of your cards. It is your cards against an assumed range, and moving that assumption can reverse the decision with no card changing.\n\nThe pot odds, the price of a call against the pot, come from the chips on the table. They are not open to argument. The equity inherits every weakness of the read.\n\nWhen the two are close, think about the read. Do not spend that effort recomputing the price.",
     "expectedInsight": [
       {
         "kind": "breakEvenExceedsEquity"
@@ -408,12 +405,11 @@
       "cards": "KdQd"
     },
     "assumptions": [
-      "You can see the opponent's cards here. At a real table you cannot. Their two diamonds are known, and away from a lesson you would estimate how often a range holds two of your suit.",
-      "This assumes no more betting after the river card. In practice the cards that complete your flush are also the cards you pay off. That makes calling worse than the immediate figure.",
-      "Stacks show what each player has left to bet.",
+      "You can see the opponent's cards here. At the table you cannot. Their two diamonds are known, and away from a lesson you would estimate how often a range holds two of your suit.",
+      "This assumes no more betting after the river card. In practice the cards that complete your flush are also the cards that lose you more chips. That makes calling worse than the immediate figure.",
       "Only one card is left to come, so every out is a single-card out."
     ],
-    "reasoning": "Read the board before your hand: ace high, no pair, two diamonds. Your six-five also has a gap to fill, so it looks like two ways to win. Their cards are face up, and they rewrite that picture.\n\nThey hold two higher diamonds. Every diamond that completes your flush completes a bigger one for them.\n\nThose cards are not outs. Outs are cards still to come that win you the hand.\n\nThey are the expensive cards, the ones that make you want to put chips in. What is left is the cards that pair you and the cards that fill the gap.\n\nThe count of genuine rescues matches the flush draw you thought you had. Most of them are not the cards you were counting.\n\nAt this price you need a larger share than that count provides, so you fold. An out is an out only against the hand you face. The outs that are easiest to count are the ones most likely to be shared.",
+    "reasoning": "Read the board before your hand: ace high, no pair, two diamonds. With the four and deuce on the board, a three gives your six-five a straight. With the flush draw, that looks like two ways to win.\n\nTheir cards are face up, and they rewrite that picture. They hold two higher diamonds. Every diamond that completes your flush completes a bigger one for them.\n\nThose cards are not outs, because an out must win you the hand. They are the expensive cards, the ones that make you want to put chips in.\n\nWhat is left is the cards that pair you and the cards that fill the gap. The count of genuine rescues matches the flush draw you thought you had. Most of them are not the cards you were counting.\n\nAt this price you need a larger share than that count provides, so you fold. An out is an out only against the hand you face. The outs that are easiest to count are the ones most likely to be shared.",
     "expectedInsight": [
       {
         "kind": "cleanOutsEquals",
@@ -429,9 +425,9 @@
     ],
     "commonMistakes": [
       "You count a flush draw at full value. You never ask whether a bigger flush is possible for the hand you face.",
-      "Treating the extra straight card as a bonus on top of the flush draw, when against this opponent the flush draw is worth nothing and the three cards that fill the gap, with the six that pair you, are all that is left.",
+      "You treat the straight card as a bonus on top of the flush draw. Against this hand the flush draw is worth nothing. Only the three cards that fill the gap and the six that pair you are left.",
       "You call because the hand has two ways to improve. Two ways to improve is not two ways to win if one of them makes a second-best hand.",
-      "You think of dominated draws as an unlucky accident. Dominated means you share a suit with a better hand. It shows up when you draw with low cards of a suit bigger hands also want."
+      "You think of dominated draws as an unlucky accident. Domination is about who wins when you both connect, and here their flush is bigger. It shows up when you draw with low cards of a suit bigger hands also want."
     ],
     "glossaryTerms": [
       "clean-out",
@@ -481,12 +477,12 @@
       "label": "a short-stacked jamming range: some made straights, smaller sets, overpairs, and a lot of draws"
     },
     "assumptions": [
-      "A range is all the hands a player could hold here. The button jams the range stated, which holds made straights as well as draws. If it were mostly straights, the same call would be far closer.",
-      "Calling puts the opponent all in, so both remaining cards are dealt and no more chips can go in. All-in means betting every chip you have left.",
-      "Stacks show what each player has left to bet. The button has a short stack, which is why a jam is a normal choice.",
+      "The button moves all in, a jam, with the range stated: the hands they could hold here. It holds made straights as well as draws. If it were only made straights, the call would become a fold.",
+      "The opponent is already all in, betting every chip they had left. So both remaining cards are dealt and no more chips can go in.",
+      "The button had a short stack, which is why a jam is a normal choice.",
       "The units in play are free practice units with no value. The only thing at stake in a lost pot is what it teaches you."
     ],
-    "reasoning": "Read the board out loud. It is eight high, with no pair, three cards in sequence, and two hearts. That is one of the most connected flops there is.\n\nYour pair of eights has made three of a kind. A set is three of a kind made with a pocket pair. Against this jamming range you are a clear favourite, so the price is met with room and you call.\n\nFavourite does not mean you always win. Equity is your share of the pot on average.\n\nThis texture already allows a made straight. Several hands still finish with a straight or a flush. You lose often enough to notice.\n\nThat swing is variance, how far results move around the average. A run of lost pots does not mean you played them wrong. A lost pot does not make the next one more likely to be yours, because each hand comes from a fresh deck.\n\nName in advance the cards that beat you. If the chips were not all in, you would think about how much you will put in later. Being a big favourite is a reason to get chips in, not a reason to stop reading the board.",
+    "reasoning": "Read the board out loud. It is eight high, with no pair, three cards in sequence, and two hearts. That is one of the most connected flops there is.\n\nYour pair of eights has made a set: three of a kind made with a pocket pair. Against this jamming range you are a clear favourite, so the price is met with room and you call.\n\nYour equity, your share of the pot on average, is high. Favourite still does not mean you always win.\n\nThis texture, how the board connects, already allows a made straight. Several hands still finish with a straight or a flush. You lose often enough to notice.\n\nThat swing is variance, how far results move around the average. A run of lost pots does not mean you played them wrong. A lost pot does not make the next one more likely to be yours, because each hand comes from a fresh deck.\n\nName in advance the cards that beat you. If the chips were not all in, you would think about how much you will put in later. Being a big favourite is a reason to get chips in, not a reason to stop reading the board.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -498,7 +494,7 @@
     ],
     "commonMistakes": [
       "You read three of a kind as a hand that cannot lose. On three connected cards with two of one suit, plenty of runouts still beat you.",
-      "You fold a big favourite because the board looks frightening. The texture explains losing sometimes, not passing up a good price.",
+      "You fold a big favourite because the board looks frightening. The board explains why you sometimes lose. It is no reason to pass up a good price.",
       "You treat a run of lost pots as proof the call was wrong, or as a sign the next one is yours. Each hand is a fresh deck, and the price was either good or it was not.",
       "You assume the jam is always a draw. This range contains hands already better than three of a kind, which is what keeps the decision from being free."
     ],
@@ -542,12 +538,11 @@
       "cards": "QhTs"
     },
     "assumptions": [
-      "You can see the opponent's cards here. At a real table you cannot. Knowing the hand exactly is the least realistic assumption in this batch, and it is why the number looks comfortable.",
+      "You can see the opponent's cards here. At the table you cannot. Knowing the hand exactly is the least realistic assumption in this batch, and it is why the number looks comfortable.",
       "This assumes no more betting after the river card.",
-      "All four suits are on the board, so no flush is possible. Neither of these two hands can make a straight. The river matters only if it pairs a card in play.",
-      "Stacks show what each player has left to bet."
+      "All four suits are on the board, so no flush is possible. Neither of these two hands can make a straight. The river matters only if it pairs a card in play."
     ],
-    "reasoning": "The board is queen high and unpaired, and it shows all four suits. No flush is possible for anybody. Neither hand can make a straight, so the river matters only if it pairs a card already in play.\n\nBoth of you hold a queen, so both have top pair. Top pair is a pair with the highest board card. The whole matchup is the second card, and yours is bigger.\n\nA kicker is the side card that breaks a pair tie. Against this one hand you are a large favourite, because they need their kicker rank on one card. Equity is your share of the pot on average, and calling is straightforward at this price.\n\nThe number is not the lesson. Where it came from is the lesson. It answers how you do against exactly this hand, which you can rarely see at the table.\n\nThe other version puts the identical hand at the identical price against the whole range. The answer there is much less comfortable. When you see a large equity figure, check which question it answered.",
+    "reasoning": "The board is queen high and unpaired, and it shows all four suits. No flush is possible for anybody. Neither hand can make a straight, so the river matters only if it pairs a card already in play.\n\nBoth of you hold a queen, so both have top pair, a pair with the highest board card. The whole matchup is the second card, and yours is bigger.\n\nThat second card is the kicker, the side card that breaks a pair tie. Against this one hand you are a large favourite, because they need a ten on the river. Your equity, your share of the pot on average, makes calling straightforward at this price.\n\nThe number is not the lesson. Where it came from is the lesson. It answers how you do against exactly this hand, which you can rarely see at the table.\n\nThe other version puts the identical hand at the identical price against the whole range. The answer there is much less comfortable. When you see a large equity figure, check which question it answered.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -602,12 +597,12 @@
       "label": "a turn betting range: better kickers, two pair and sets, and a share of hands with nothing"
     },
     "assumptions": [
-      "A range is all the hands a player could hold here. The button bets the turn with the range stated. Widen it toward hands with nothing and your equity rises. Trim it toward the better queens and your equity falls.",
+      "The button bets the turn with the range stated: the hands they could hold here. Widen it toward hands with nothing and your equity rises. Trim it toward the better queens and your equity falls.",
       "This assumes no more betting after the river card.",
       "All four suits are on the board, so no flush is possible. A couple of hands in this range can still complete a straight on the right river. That is part of why this figure is lower than the face-up version.",
       "The cards, the pot and the bet are identical to the face-up scenario, and only the knowledge of the opponent's hand has been removed."
     ],
-    "reasoning": "The cards are identical, and the price is identical. One change: you no longer see their hand. Your top pair now answers better queens, two pair, sets, and hands with nothing.\n\nA set is three of a kind made with a pocket pair. Equity is your share of the pot on average, taken across the range you assumed. Averaged, you are still ahead often enough to beat the price, so calling still follows.\n\nThe roomy margin from the face-up version is gone. The figure moves when the assumption moves.\n\nThe hands that beat you are the ones most likely to keep betting the river. The hands you beat are the ones most likely to give up.\n\nAn average in your favour is not the same as being comfortable for the rest of the hand. Use the range figure for the decision. Keep the hand-versus-hand figure for understanding one matchup, and never the other way round.",
+    "reasoning": "The cards are identical, and the price is identical. One change: you no longer see their hand. Your top pair now faces better queens, two pair, sets made with a pocket pair, and hands with nothing.\n\nYour equity, your share of the pot on average, is now taken across the range you assumed. Averaged, you are still ahead often enough to beat the price, so calling still follows.\n\nThe roomy margin from the face-up version is gone. The figure moves when the assumption moves.\n\nThe hands that beat you are the ones most likely to keep betting the river. The hands you beat are the ones most likely to give up.\n\nAn average in your favour is not the same as being comfortable for the rest of the hand. Use the range figure for the decision. Keep the hand-versus-hand figure for understanding one matchup, and never the other way round.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"
@@ -620,8 +615,8 @@
     "commonMistakes": [
       "You assume they hold the one hand you can beat. You then call on a number that answered the wrong question.",
       "You swing the other way and assume the strongest hand in the range. Both errors replace a range with a single hand.",
-      "You read an average in your favour as an easy hand. The average includes many hands you beat and a few that have you dominated.",
-      "A combo is one two-card way to hold a hand type. You forget that your two cards remove combos from their range, which is part of why the figures move."
+      "You read an average in your favour as an easy hand. More than half of this range beats you now, and the better queens have you dominated.",
+      "You forget that your two cards remove combos, the two-card ways to hold a hand, from their range. That is part of why the figures move."
     ],
     "glossaryTerms": ["range", "combos", "equity", "blocker", "kicker", "break-even-equity"]
   },
@@ -663,13 +658,13 @@
       "label": "a value-heavy turn betting range built around the king and the jack"
     },
     "assumptions": [
-      "A range is all the hands a player could hold here. The button bets the turn with the value-heavy range stated, and has enough behind to pay a river bet.",
+      "The button bets the turn with the value-heavy range stated: the hands they could hold here. They have enough behind to pay a river bet.",
       "The price you are shown assumes no more betting. Implied odds relax that assumption, so the two figures answer different questions.",
-      "Stacks show what each player has left to bet. Far more is behind than is in the middle, which is why later chips are worth counting.",
-      "Implied odds only count if the extra chips arrive. They must stay in the hand, still have chips, and be willing to pay.",
+      "Far more is behind than is in the middle, which is why later chips are worth counting.",
+      "Implied odds only count if the extra chips arrive. The opponent must stay in the hand, still have chips, and be willing to pay.",
       "Your draw makes the best possible flush on this board. The chips you win when it arrives are not lost to a bigger flush."
     ],
-    "reasoning": "Board first: king high, no pair, and two diamonds. Nothing in this range can make a straight. Your ace-five of diamonds draws to the best flush this board can make.\n\nThe nuts are the best hand possible on this board. The chips you win when the draw arrives do not go to a bigger flush. Now the price: the bet is close to the pot, with one card to come.\n\nA one-card flush draw supplies less than that price demands. On the immediate price alone, this is a fold. What changes the conversation is how deep the stacks are.\n\nFar more is behind than is in the middle. The pot you play for is larger than the one you can see.\n\nImplied odds are chips you expect to win later. That estimate has to cover the shortfall. It is a read about a person, not a sum about the cards.\n\nIf they pay a river bet when a diamond lands, the call is defensible. If they shut down when the flush card lands, it is a straightforward fold.\n\nTwo checks come first. The hand you make must actually be best. Another large bet must not price you out before you get there.",
+    "reasoning": "Board first: king high, no pair, and two diamonds. Nothing in this range can make a straight. Your ace-five of diamonds draws to the best flush this board can make.\n\nThe chips you win when the draw arrives do not go to a bigger flush. Now the price: the bet is close to the pot, with one card to come.\n\nA one-card flush draw supplies less than that price demands. On the immediate price alone, this is a fold. What changes the conversation is how deep the stacks are.\n\nFar more is behind than is in the middle. The pot you play for is larger than the one you can see.\n\nImplied odds are chips you expect to win later. That estimate has to cover the shortfall. It is a read about a person, not a sum about the cards.\n\nIf they pay a river bet when a diamond lands, the call is defensible. If they shut down when the flush card lands, it is a straightforward fold.\n\nOne check comes first: the hand you make must actually be best.",
     "expectedInsight": [
       {
         "kind": "breakEvenExceedsEquity"
@@ -733,13 +728,13 @@
       "label": "a turn betting range of better aces, sets, and some hands with nothing"
     },
     "assumptions": [
-      "A range is all the hands a player could hold here. The button bets the turn with the range stated, and will bet the river with the aces that have you outkicked.",
+      "The button bets the turn with the range stated: the hands they could hold here. They will bet the river with the aces that have you outkicked.",
       "The immediate price assumes no more betting. This scenario is about what happens when that is false. Read the figure as the answer to one street only.",
       "All four suits are on the board, so no flush is possible. One suited hand in this range can complete a straight on the right river. Otherwise pairs and kickers decide the pot.",
-      "Stacks show what each player has left to bet. Enough is behind for a river bet that dwarfs this one.",
+      "Enough is behind for a river bet that dwarfs this one.",
       "Your kicker is below the nine on the board, so almost every other ace in this range outkicks it. Only the weakest ace listed does not."
     ],
-    "reasoning": "Read the board: ace high, no pair, and all four suits. No flush is coming. Apart from one suited hand that can fill a straight, pairs and kickers decide the pot.\n\nA kicker is the side card that breaks a pair tie. You have top pair, and the bet is tiny.\n\nTop pair is a pair with the highest board card. As one street, the price clears easily. The call is the one-street answer.\n\nEquity is your share of the pot on average. That figure assumed no more chips go in after the river. In this spot that is exactly what will not happen.\n\nYour kicker is the seven, below the nine on the board. Hands that keep betting the river either outkick you or have made three of a kind. Hands you beat give up and pay nothing.\n\nReverse implied odds are chips you expect to lose later. Ahead you win a small pot, and behind you lose a large one. The later loss is part of the price of calling now.\n\nCall this small bet, and attach a plan. Do not call a large river bet. Do not raise for value.\n\nIf their betting range is mostly better aces, folding now is better than calling twice.\n\nIf this ace had a kicker that could win a big pot, none of this would apply.",
+    "reasoning": "Read the board: ace high, no pair, and all four suits. No flush is coming. Apart from one suited hand that can fill a straight, pairs and kickers decide the pot.\n\nYou have top pair, a pair with the highest board card. The bet is tiny. On this street alone, your chance of winning beats the price, so you call.\n\nThat chance assumes no more chips go in after this call. In this spot that is exactly what will not happen.\n\nYour kicker, the side card that breaks a pair tie, is the seven, below the nine on the board. Hands that keep betting the river either outkick you or have made three of a kind. Hands you beat give up and pay nothing.\n\nReverse implied odds are chips you expect to lose later. Ahead you win a small pot, and behind you lose a large one. The later loss is part of the price of calling now.\n\nCall this small bet, and attach a plan. Do not call a large river bet. Do not raise for value.\n\nIf their betting range is mostly better aces, folding now is better than calling twice.\n\nIf this ace had a kicker that could win a big pot, none of this would apply.",
     "expectedInsight": [
       {
         "kind": "equityExceedsBreakEven"

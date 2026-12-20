@@ -206,8 +206,7 @@ export function describeSpr(spr: number): SprDescription {
       band: 'committed',
       value: spr,
       label: `${shown} — committed`,
-      meaning:
-        'Below 1 the pot is already larger than the stack behind it, so any bet is effectively a decision about the whole stack.',
+      meaning: 'Below 1 the pot is bigger than the stack, so any bet risks all the chips.',
     };
   }
   if (band === 'low') {
@@ -215,8 +214,7 @@ export function describeSpr(spr: number): SprDescription {
       band: 'low',
       value: spr,
       label: `${shown} — low`,
-      meaning:
-        'Between 1 and 3 a bet and a raise puts the stacks in, so the commitment decision usually arrives on this street.',
+      meaning: 'Between 1 and 3 one bet and one raise put all the chips in this round.',
     };
   }
   if (band === 'medium') {
@@ -224,7 +222,7 @@ export function describeSpr(spr: number): SprDescription {
       band: 'medium',
       value: spr,
       label: `${shown} — medium`,
-      meaning: 'Between 3 and 6 there is room for roughly two streets of betting before the stacks are in.',
+      meaning: 'Between 3 and 6 there is room for about two more rounds of betting.',
     };
   }
   if (band === 'high') {
@@ -232,16 +230,14 @@ export function describeSpr(spr: number): SprDescription {
       band: 'high',
       value: spr,
       label: `${shown} — high`,
-      meaning:
-        'Between 6 and 13 several streets of choices remain, so position and implied odds carry more of the decision.',
+      meaning: 'Between 6 and 13 several rounds of betting remain before the chips are all in.',
     };
   }
   return {
     band: 'deep',
     value: spr,
     label: `${shown} — deep`,
-    meaning:
-      'Above 13 the stacks are deep relative to the pot, so most of the money is still decided on later streets.',
+    meaning: 'Above 13 the stacks dwarf the pot, so most chips are still to be bet.',
   };
 }
 

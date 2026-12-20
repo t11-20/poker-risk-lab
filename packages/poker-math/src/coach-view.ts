@@ -170,6 +170,9 @@ export function coachInputFor(spot: CoachSpot): CoachInput {
     opponents: spot.opponents.map((opponent) => ({
       label: opponent.label,
       range: expandAssumedRange(opponent.range, dead),
+      ...(opponent.range.kind === 'topPercent'
+        ? { rangeName: `the strongest ${opponent.range.percent}%` }
+        : {}),
     })),
   };
 }

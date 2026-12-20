@@ -1,0 +1,2 @@
+# Deliberate raises: id, word ceiling, long-sentence ceiling, reason (20 characters or more).
+# A line must equal its unit's ceiling in budgets.tsv. `--lower` removes it once that ceiling falls.

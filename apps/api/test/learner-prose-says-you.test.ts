@@ -127,7 +127,13 @@ describe('generated prose calls the reader "you", never "hero"', () => {
           heroCards: [...situation.heroCards],
           board: [...situation.board],
           street: scenario.street,
-          opponents: [{ label, range: situation.opponentRange }],
+          opponents: [
+            {
+              label,
+              range: situation.opponentRange,
+              ...(scenario.opponentRange.kind === 'exact' ? {} : { rangeName: label }),
+            },
+          ],
           contestablePot: deriveContestablePot(spot),
           bigBlind: scenario.bigBlind,
           samples: SCENARIO_ANALYSIS_SAMPLES,

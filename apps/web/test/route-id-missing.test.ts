@@ -275,7 +275,6 @@ describe('which screen a hand id gets', () => {
     assert.match(page, /cause === 'busy'\s*\?\s*'Too many hand replays were opened[^']*so this one was/u);
     const copy = page.replace(/'\s*\+\s*'/gu, '');
     assert.match(copy, /cause === 'busy'\s*\?\s*'Too many hand replays[^']*bundled sample/u);
-    assert.doesNotMatch(page, /cause === 'busy'\s*\?\s*'The hands service did not answer/u);
   });
 });
 

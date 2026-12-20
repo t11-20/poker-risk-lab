@@ -35,6 +35,7 @@ export {
   type RuleOfThumbRefusal,
   ruleOfThumbFor,
   ruleOfThumbRefusalFor,
+  SCENARIO_LAB_POINTER,
   type SizedSpot,
   type Street,
   summariseCoachReport,
@@ -85,6 +86,7 @@ export {
   MIN_MONTE_CARLO_SAMPLES,
   monteCarloEquity,
   type PlayerEquity,
+  samplingAssumption,
 } from './equity.ts';
 export {
   breakEvenBluffFrequency,
@@ -142,8 +144,11 @@ export {
   OutsError,
   type OutsInput,
   type OutsResult,
+  type OutsStanding,
   outsCountRefusalFor,
+  outsStandingFor,
   outsSummaryFor,
+  standingPhraseOf,
 } from './outs.ts';
 export {
   allHandClasses,

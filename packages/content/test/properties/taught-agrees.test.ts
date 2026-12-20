@@ -1198,14 +1198,20 @@ function handReadingProblems(bundle: Bundle): { problems: string[]; tally: Readi
           if (feature === 'a bigger pair' && heroPair !== undefined) {
             return (combo) => isPocketPair(combo) && rankOf(combo[0]) > heroPair;
           }
+          if (feature === 'a set') {
+            return (combo) => isPocketPair(combo) && spot.board.some((b) => rankOf(b) === rankOf(combo[0]));
+          }
+          const sideCard = /^an? (\w+) with a better side card$/.exec(feature);
+          if (sideCard !== null && heroPair !== undefined && RANK_WORDS[sideCard[1] ?? ''] === heroPair) {
+            const heroSide = Math.max(...hero.map(rankOf).filter((rank) => rank !== heroPair));
+            return (combo) =>
+              !isPocketPair(combo) &&
+              combo.some((card) => rankOf(card) === heroPair) &&
+              combo.some((card) => rankOf(card) !== heroPair && rankOf(card) > heroSide);
+          }
           const bigger = /^a pair bigger than (\w+?)s$/.exec(feature);
           if (bigger !== null && RANK_WORDS[bigger[1] ?? ''] !== undefined) {
             return (combo) => isPocketPair(combo) && rankOf(combo[0]) > (RANK_WORDS[bigger[1] ?? ''] ?? 0);
-          }
-          if (feature === 'a card that pairs the board harder than you do') {
-            return (combo) =>
-              combo.some((card) => spot.board.some((b) => rankOf(b) === rankOf(card))) &&
-              scoreWith(combo, spot.board) > mine;
           }
           return null;
         });
@@ -1323,6 +1329,16 @@ test('every hand-reading sentence of a read shape is true of the board and range
       rewriteOnce('does not contain an ace', 'does contain an ace'),
       /read 0 share claims/,
     ],
+    [
+      'a share question that leaves out the set',
+      rewriteOnce('a bigger pair, a set, or a nine', 'a bigger pair, or a nine'),
+      /33 is counted as beaten/,
+    ],
+    [
+      'a share question that leaves out the better side card',
+      rewriteOnce('a set, or a nine with a better side card?', 'or a set?'),
+      /T9s is counted as beaten/,
+    ],
     ['a set denied', rewriteOnce('33 here is a set', '33 here is not a set'), /read 7 sets claims/],
   ];
   for (const [name, mutate, expected] of mutants) {
@@ -1338,6 +1354,14 @@ test('every hand-reading sentence of a read shape is true of the board and range
     `      proved (exhaustive over the bundled sentences of the five read shapes: ${JSON.stringify(tally)})`,
   );
 });
+
+/** Hero's hand on the board as it stands beats more of the range than beat it: the Coach's "ahead". */
+function aheadNow(spot: Spot): boolean {
+  const range = spot.range ?? [];
+  const mine = evaluate([...spot.hero, ...spot.board]);
+  const theirs = range.map((combo) => evaluate([combo[0], combo[1], ...spot.board]));
+  return theirs.filter((score) => score < mine).length > theirs.filter((score) => score > mine).length;
+}
 
 function ruleOfThumbProblems(bundle: Bundle): { problems: string[]; promises: number; refusals: number } {
   const problems: string[] = [];
@@ -1355,18 +1379,18 @@ function ruleOfThumbProblems(bundle: Bundle): { problems: string[]; promises: nu
         spot.range !== null && spot.board.length >= 3 && spot.board.length <= 4,
         `${scenario.id} cannot be priced`,
       );
-      const now = exactEquity(spot.hero, spot.board, spot.range).equity;
+      // By the hands on the board, not equity: jack high against aces is behind at 56% and gets a figure.
+      const ahead = aheadNow(spot);
       const where = `${scenario.id}: "${sentence.slice(0, 80)}"`;
       if (refuses) {
         refusals += 1;
-        if (now < 0.5)
-          problems.push(`${where}: hero holds ${now}, not a favourite, so a figure would be printed`);
+        if (!ahead) problems.push(`${where}: hero is not ahead on this board, so a figure would be printed`);
       } else {
         promises += 1;
         const clean = spot.range.length === 1 ? cleanOuts(spot) : 0;
         const multiplier = spot.board.length === 3 ? 4 : 2;
-        if (now >= 0.5)
-          problems.push(`${where}: hero already holds ${now}, so no rule-of-thumb figure is printed`);
+        if (ahead)
+          problems.push(`${where}: hero is ahead on this board, so no rule-of-thumb figure is printed`);
         else if (clean === 0 || clean * multiplier > 100) {
           problems.push(`${where}: ${clean} clean outs give no printable estimate`);
         }
@@ -1397,15 +1421,15 @@ test('a rule-of-2-and-4 figure is promised only where hero is drawing, and refus
   assert.deepEqual(problems, []);
   const mutants: [string, (b: Mutable<Bundle>) => void, RegExp][] = [
     [
-      '4afe9ea1cdcc shape: a favourite promised both figures',
+      '4afe9ea1cdcc shape: a hand already ahead promised both figures',
       (b) => {
-        const scenario = scenarioIn(b, 'eq-rule-of-four-big-draw-flop');
+        const scenario = scenarioIn(b, 'fl-combo-draw-already-ahead');
         scenario.commonMistakes = [
           ...scenario.commonMistakes,
           'The app will show you both figures side by side.',
         ];
       },
-      /already holds/,
+      /is ahead on this board/,
     ],
     [
       'an underdog said to be refused',
@@ -1413,7 +1437,15 @@ test('a rule-of-2-and-4 figure is promised only where hero is drawing, and refus
         const scenario = scenarioIn(b, 'fl-flush-draw-counting-outs');
         scenario.reasoning = `${scenario.reasoning} The app declines to print one here.`;
       },
-      /not a favourite/,
+      /is not ahead on this board/,
+    ],
+    [
+      'a favourite that is behind now said to be refused, the equity test this replaced',
+      (b) => {
+        const scenario = scenarioIn(b, 'eq-rule-of-four-big-draw-flop');
+        scenario.reasoning = `${scenario.reasoning} The app declines to print one here.`;
+      },
+      /eq-rule-of-four-big-draw-flop: .*is not ahead on this board/,
     ],
     [
       'a lesson promise on a count over the ceiling',
@@ -2324,8 +2356,8 @@ const GLOSSARY = {
   cleanBar: /at or above (\d+)% against/,
   dirtyBars: /above (\d+)% and below the (\d+)%/,
   ruleOfTwo: /multiply your outs by two/,
-  stub: /one card off a 46-card stub is worth about ([\d.]+)%/,
-  overstates: /OVERSTATES from (\w+) outs up/,
+  stub: /each out is worth about ([\d.]+)%/,
+  overstates: /reads too high from (\w+) outs up/,
   understates: /two-times form understates/,
   cutoffLast: /(On the flop, turn and river )?\b[Ii]t acts (last|second-to-last) whenever the button folds/g,
   worked: /at (\d+) outs (?:it says )?(\d+)% against (?:a true )?([\d.]+)%/g,
@@ -2546,7 +2578,7 @@ test('what the glossary says about seats, blinds, checking and the outs bars is 
     ],
     [
       'the clean bar negated',
-      rewriteOnce('you are at or above 90%', 'you are not at or above 90%'),
+      rewriteOnce('winning is at or above 90%', 'winning is not at or above 90%'),
       /says "not" outside its claim/,
     ],
     [

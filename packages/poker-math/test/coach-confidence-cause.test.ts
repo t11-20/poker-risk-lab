@@ -36,10 +36,7 @@ test('a call of a shove 28 big blinds ahead is not called marginal because its e
   assert.ok((report.equity.confidenceHalfWidthPoints ?? 0) > 2, 'the interval is over 2 points');
   assert.equal(report.suggestion.action, 'call');
   assert.equal(report.suggestion.confidence, 'reasonable');
-  assert.match(
-    report.suggestion.reason,
-    /^Call has the highest expected value against the stated range, by 284\.5 units over folding\./u,
-  );
+  assert.match(report.suggestion.reason, /^Calling is ahead by 284\.5 units over folding\./u);
   assert.doesNotMatch(report.suggestion.reason, /marginally|only just/u);
 });
 
@@ -71,9 +68,9 @@ test('an interval that could close the gap says so, naming the line ahead at its
   assert.equal(report.suggestion.confidence, 'low');
   assert.equal(
     report.suggestion.reason,
-    `Fold has the highest expected value against the stated range, by ${gap} units over calling, but the ` +
-      `equity is sampled to ±${points.toFixed(2)} points, and at the high end calling comes out ahead by ${ahead} units — ` +
-      'treat this as close rather than as a recommendation.',
+    `Folding is ahead by ${gap} units over calling. Your share ` +
+      `is sampled to ±${points.toFixed(2)} points, and at the high end calling is ahead by ${ahead} units, ` +
+      'so treat this as close.',
   );
 });
 
@@ -100,8 +97,8 @@ test('a margin under a quarter of a big blind says it is small, not that it is s
   assert.equal(report.suggestion.confidence, 'low');
   assert.equal(
     report.suggestion.reason,
-    'Bet comes out ahead of checking by only 17.5 units, under a quarter of a big blind — treat this ' +
-      'as close to indifferent rather than as a recommendation.',
+    'Betting is ahead of checking by only 17.5 units, under a quarter of a big blind. Treat this as a ' +
+      'near tie.',
   );
 });
 
@@ -146,7 +143,7 @@ test('a line other than the runner-up that overtakes at the end of the interval 
   assert.equal(report.suggestion.confidence, 'low');
   assert.match(
     report.suggestion.reason,
-    /^Call has the highest expected value of the lines that do not rely on an assumed fold rate, by 12\.0 units over raising to 80 \(counted as always called\), but the equity is sampled to ±9\.08 points, and at the low end folding comes out ahead by 0\.1 units — treat this as close rather than as a recommendation\. /u,
+    /^Calling is ahead by 12\.0 units over raising to 80 \(if always called\)\. Your share is sampled to ±9\.08 points, and at the low end folding is ahead by 0\.1 units, so treat this as close\. /u,
   );
 });
 
@@ -159,9 +156,8 @@ test('a call capped at hero stack is repriced on the pot it plays for, so its in
   assert.equal(report.suggestion.confidence, 'low');
   assert.equal(
     report.suggestion.reason,
-    'Call has the highest expected value against the stated range, by 3.1 units over folding, but the ' +
-      'equity is sampled to ±2.82 points, and at the low end folding comes out ahead by 5.4 units — ' +
-      'treat this as close rather than as a recommendation.',
+    'Calling is ahead by 3.1 units over folding. Your share ' +
+      'is sampled to ±2.82 points, and at the low end folding is ahead by 5.4 units, so treat this as close.',
   );
 });
 
@@ -185,7 +181,7 @@ test('a free check is never overtaken by folding, even where the interval runs b
   assert.equal(report.equity.heroEquity, 0.1);
   assert.equal(report.suggestion.action, 'check');
   assert.equal(report.suggestion.confidence, 'moderate');
-  assert.doesNotMatch(report.suggestion.reason, /folding comes out ahead/u);
+  assert.doesNotMatch(report.suggestion.reason, /folding is ahead/u);
 });
 
 test('every row type is repriced at the measured equity exactly as it was priced, or the report refuses', () => {

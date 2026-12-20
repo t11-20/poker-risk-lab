@@ -124,7 +124,7 @@ describe('a hand of your own links to its Legends review', () => {
 
   it('is not offered for the bundled sample, which is not the reader’s hand', async () => {
     const html = await renderReview(REVIEW_HAND_SHOWDOWN.hand.id, outage);
-    assert.match(html, /Fixture data/u, 'the outage did not fall back to the sample');
+    assert.match(html, /prl-label--accent">Sample hand</u, 'the outage did not fall back to the sample');
     assert.deepEqual(toLegends(html), []);
   });
 });

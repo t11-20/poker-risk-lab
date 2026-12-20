@@ -20,6 +20,7 @@ import {
   coachInputFor,
   coachSpotForView,
   LIVE_COACH_POLICY,
+  SCENARIO_LAB_POINTER,
   type SeatNamer,
   suggestedCandidate,
 } from '@prl/poker-math';
@@ -92,7 +93,10 @@ function equityText(report: CoachReport): string {
 function priceText(report: CoachReport): string {
   if (report.toCall === 0) return 'checking is free, so there is no price to beat';
   const { potOdds } = report;
-  const price = `${probabilityText(potOdds.breakEvenEquity)} needed to call ${units(potOdds.toCall)} into ${units(potOdds.pot)}`;
+  const price =
+    potOdds.splitAcrossPots === true
+      ? `${units(potOdds.toCall)} to call into ${units(potOdds.pot)}, split into separate pots by an all-in for less, so no single share prices it`
+      : `${probabilityText(potOdds.breakEvenEquity)} needed to call ${units(potOdds.toCall)} into ${units(potOdds.pot)}`;
   // The price is against the pot the reader can win. Name the rest so the two totals reconcile.
   const outOfReach = report.potTotal - potOdds.pot;
   if (outOfReach <= 0) return price;
@@ -141,48 +145,19 @@ const STREET_WORDS: Readonly<Record<string, string>> = {
   river: 'River',
 };
 
-/**
- * Sentences `@prl/poker-math` writes for every client, in this client's words: play money is "units",
- * and the bot has no Scenario Lab. `test/coach-text.test.ts` fails if the shared wording moves.
- */
-const CHAT_WORDING: readonly (readonly [string, string])[] = [
-  [
-    ': the Scenario Lab lets you change it and watch these figures move.',
-    '. /learn has a lesson on fold equity, which works through what this does to a bet.',
-  ],
-  ['Chips already in the pot', 'Units already in the pot'],
-];
+/** The bot has no Scenario Lab, so the engine's pointer to it becomes one to the lesson. */
+const FOLD_RATE_LESSON = '/learn has a lesson on fold equity, which works through what this does to a bet.';
 
 function chatText(text: string): string {
-  let out = cardNotationText(text);
-  for (const [shared, ours] of CHAT_WORDING) out = out.replaceAll(shared, ours);
-  return out;
+  return cardNotationText(text).replaceAll(SCENARIO_LAB_POINTER, FOLD_RATE_LESSON);
 }
 
-/** What `assumptionsFor` in `equity.ts` says about each opponent's range. */
-const RANGE_ASSUMPTION = /^(.+) holds (any of \d+ combinations from ".*", each equally likely\.)$/;
-
 /**
- * The assumptions as Why? lists them. Opponents on one policy share one range, and five copies of it
- * pushed a preflop Why? over Telegram's limit, so an identical range is stated once with every name.
+ * The assumptions as Why? lists them. The engine states a range several seats share once, with every
+ * name, which keeps a six-handed preflop Why? inside one Telegram message.
  */
 export function coachAssumptions(report: CoachReport): string[] {
-  const ranges = report.assumptions.flatMap((line) => {
-    const match = RANGE_ASSUMPTION.exec(line);
-    return match === null ? [] : [{ line, label: match[1] ?? '', range: match[2] ?? '' }];
-  });
-  const [first] = ranges;
-  const shared =
-    first !== undefined && ranges.length > 1 && ranges.every((entry) => entry.range === first.range);
-  const lines = shared
-    ? report.assumptions.flatMap((line) => {
-        if (line === first.line) {
-          return [`Each opponent (${ranges.map((entry) => entry.label).join(', ')}) holds ${first.range}`];
-        }
-        return ranges.some((entry) => entry.line === line) ? [] : [line];
-      })
-    : report.assumptions;
-  return lines.map(chatText);
+  return report.assumptions.map(chatText);
 }
 
 /** Only a bet or raise has a size. A call costs what its button says, and the size is the call's total. */
@@ -210,7 +185,7 @@ function sizeSpanText(report: CoachReport): string[] {
     return [];
   }
   return [
-    `Of the ${action} sizes the Coach priced from ${sizeRange.min.toLocaleString('en-US')} to ${units(sizeRange.max)}, ${action === 'bet' ? 'betting' : 'raising to'} ${named.toLocaleString('en-US')} has the highest expected value, and each of the others is within one big blind of it.`,
+    `${action === 'bet' ? 'Betting' : 'Raising to'} ${named.toLocaleString('en-US')} is worth the most of the sizes from ${sizeRange.min.toLocaleString('en-US')} to ${units(sizeRange.max)}, and each other size is within one big blind of it.`,
   ];
 }
 

@@ -28,7 +28,7 @@ describe('/checks', () => {
     assert.ok(odds !== undefined, 'the odds-table row is gone; point this test at it');
     for (const fact of [
       'computed from the actual deck',
-      'exact enumeration, or Monte Carlo with an interval',
+      'every deal counted exactly, or random deals with a margin of error',
       'the assumptions it was computed under',
       'bundled copy',
       'can be stale',

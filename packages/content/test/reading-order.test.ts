@@ -314,4 +314,40 @@ describe('readingOrder validation', () => {
     console.log(`NEGATIVE CONTROL readingOrder gap: ${line ?? problems.join(' | ')}`);
     assert.match(line ?? '', /no lesson is numbered 1/);
   });
+
+  it('NEGATIVE CONTROL — difficulty that falls along the reading order is refused', () => {
+    const raw = structuredClone(readRawContent());
+    const lessons = raw.lessons as { id: string; readingOrder: number; difficulty: string }[];
+    const first = lessons.find((lesson) => lesson.readingOrder === 1);
+    assert.ok(first !== undefined && first.difficulty === 'intro');
+    first.difficulty = 'advanced';
+    const problems = collectContentProblems(raw);
+    const line = problems.find((problem) => problem.includes('.difficulty'));
+    console.log(`NEGATIVE CONTROL difficulty falls: ${line ?? problems.join(' | ')}`);
+    assert.match(line ?? '', /is intro at 2, after advanced/);
+  });
+
+  it('NEGATIVE CONTROL — difficulty that falls at the last lesson is refused too', () => {
+    const raw = structuredClone(readRawContent());
+    const lessons = raw.lessons as { id: string; readingOrder: number; difficulty: string }[];
+    const lastOrder = Math.max(...lessons.map((lesson) => lesson.readingOrder));
+    const last = lessons.find((lesson) => lesson.readingOrder === lastOrder);
+    assert.ok(last !== undefined && last.difficulty !== 'intro' && lastOrder > 2);
+    last.difficulty = 'intro';
+    const problems = collectContentProblems(raw);
+    const line = problems.find((problem) => problem.includes(`"${last.id}".difficulty`));
+    console.log(`NEGATIVE CONTROL difficulty falls last: ${line ?? problems.join(' | ')}`);
+    assert.match(line ?? '', new RegExp(`is intro at ${lastOrder}, after`, 'u'));
+  });
+
+  it('NEGATIVE CONTROL — a lesson without readingOrder is refused', () => {
+    const raw = structuredClone(readRawContent());
+    const lessons = raw.lessons as { id: string; readingOrder?: number }[];
+    const index = lessons.findIndex((lesson) => lesson.id === 'hand-flow');
+    const { readingOrder: _readingOrder, ...without } = lessons[index] ?? { id: '' };
+    lessons[index] = without;
+    const problems = collectContentProblems(raw);
+    const line = `lessons[${index}].readingOrder: expected an integer, got undefined`;
+    assert.ok(problems.includes(line), problems.join('\n'));
+  });
 });

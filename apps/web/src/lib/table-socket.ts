@@ -111,15 +111,19 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
         code,
         title: 'The handshake did not finish in time',
         detail:
-          'The table did not answer within ' +
+          'The table closed the connection because this page did not finish joining within ' +
           `${WS_LIMITS.handshakeTimeoutMs / 1000} seconds, usually because of a slow connection.`,
         retryable: true,
       };
     case WS_CLOSE.serverShuttingDown:
       return {
         code,
-        title: 'The table is restarting',
-        detail: 'The table is restarting. Your hand is kept, and this page will reconnect by itself.',
+        title: 'The table is not available',
+        // Also sent when joining hits a server fault, where nothing restarted and the hand goes on. A
+        // restart or a move abandons the hand at net zero (`abandonInterruptedHands`); seats are durable.
+        detail:
+          'This page will reconnect by itself. If the table restarted or moved, the hand in progress was ' +
+          'cancelled and nobody lost units. Seats and units are kept.',
         retryable: true,
       };
     case 1001:

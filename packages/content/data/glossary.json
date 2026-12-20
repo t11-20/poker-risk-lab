@@ -10,8 +10,8 @@
   {
     "id": "alpha",
     "term": "Alpha (break-even bluff frequency)",
-    "short": "how often a bet with a weak hand must succeed",
-    "definition": "How often a bet with a weak hand must succeed to break even. Divide what you risk by the pot you win if it works. A larger bet must succeed more often.",
+    "short": "how often a bet with nothing must work to break even",
+    "definition": "How often a bet with a weak hand must succeed to break even. Divide your bet by the pot plus your bet. A larger bet must succeed more often.",
     "formula": "alpha = bet / (pot + bet)",
     "topics": ["fold-equity-and-bluffing", "pot-odds-and-ev"],
     "seeAlso": ["minimum-defence-frequency", "bluff", "fold-equity", "break-even-equity"]
@@ -28,7 +28,7 @@
     "id": "backdoor-draw",
     "term": "Backdoor draw (runner-runner)",
     "short": "a draw that needs both remaining cards to hit",
-    "definition": "A draw that needs both remaining cards to hit. One of them does nothing on its own. You need the turn and the river together.",
+    "definition": "A draw needing the turn and river, like three cards of one suit after the flop. Alone, it is never a reason to continue.",
     "topics": ["hand-reading-and-outs", "probability-and-equity"],
     "seeAlso": ["flush-draw", "outs", "implied-odds"]
   },
@@ -109,7 +109,7 @@
     "id": "board-texture",
     "term": "Board texture",
     "short": "how the shared cards connect: suits, pairs, runs, high or low",
-    "definition": "How the shared cards connect: suits, pairs, runs, high or low. A board of one suit with no pair connects less. A board with many connections changes more hands.",
+    "definition": "How the shared cards connect: suits, pairs, runs, high or low. Three different suits with no pair and no run connect least. Connected boards help more hands.",
     "topics": ["ranges", "hand-reading-and-outs", "bet-sizing-and-spr"],
     "seeAlso": ["range", "nuts", "polarised-range", "continuation-bet"]
   },
@@ -125,8 +125,8 @@
   {
     "id": "button",
     "term": "The button",
-    "short": "the seat that acts last after the flop",
-    "definition": "The seat that acts last after the flop. It moves one seat left after each hand. Acting last lets you see what others do first.",
+    "short": "the dealer's seat, which acts last after the flop",
+    "definition": "The dealer's seat, which acts last after the flop. It moves one seat left after each hand. Acting last, you see others act first.",
     "topics": ["positions-and-blinds"],
     "seeAlso": ["position", "blinds", "heads-up", "cutoff"]
   },
@@ -134,7 +134,7 @@
     "id": "call",
     "term": "Call",
     "short": "matching the current bet to stay in the hand",
-    "definition": "Matching the current bet to stay in the hand. You put in the difference you still owe. Folding is the other way to answer a bet.",
+    "definition": "Matching the current bet to stay in the hand. You put in the difference you still owe. You can also fold or raise.",
     "topics": ["rules-and-flow", "pot-odds-and-ev"],
     "seeAlso": ["pot-odds", "break-even-equity", "bet"]
   },
@@ -166,7 +166,7 @@
     "id": "clean-out",
     "term": "Clean out",
     "short": "a card that wins you the hand and keeps you ahead",
-    "definition": "A card that makes you the winner and keeps you there. That means you are at or above 90% against the hand you assume. Only these cards make a price comparison safe.",
+    "definition": "A card after which your chance of winning is at or above 90% against the assumed hand. The 90% line is this lab's. Only these make a price comparison safe.",
     "topics": ["hand-reading-and-outs"],
     "seeAlso": ["outs", "dirty-out", "blocker", "nuts"]
   },
@@ -174,7 +174,7 @@
     "id": "combo-draw",
     "term": "Combo draw",
     "short": "a hand drawing to two better hands at once",
-    "definition": "A hand drawing to two better hands at once. A flush draw plus a straight draw is the usual case. More ways to improve means you hit more often.",
+    "definition": "A hand drawing to two better hands at once. A flush draw plus a straight draw is the usual case. Some cards complete both draws, so count them once.",
     "topics": ["hand-reading-and-outs", "probability-and-equity"],
     "seeAlso": ["outs", "open-ended-straight-draw", "semi-bluff"]
   },
@@ -215,7 +215,7 @@
     "id": "dead-money",
     "term": "Dead money",
     "short": "units in the pot that belong to nobody's current bet",
-    "definition": "Units already in the pot that nobody's current bet owns. Folded players left them there. They raise the reward for winning the hand.",
+    "definition": "Units in the pot that no current bet owns: antes, folded blinds and earlier bets. They raise the reward for winning the hand.",
     "topics": ["pot-odds-and-ev", "fold-equity-and-bluffing"],
     "seeAlso": ["fold-equity", "pot", "ante", "alpha"]
   },
@@ -223,7 +223,7 @@
     "id": "dirty-out",
     "term": "Dirty out",
     "short": "a card that puts you ahead but can still lose",
-    "definition": "A card that puts you in front but can still lose. That means above 50% and below the 90% a clean out needs. A card that leaves you below 50% is not an out.",
+    "definition": "A card that puts you ahead but beatable: above 50% and below the 90% a clean out needs. The 90% line is this lab's, not poker's. Below 50% it is not an out.",
     "formula": "total outs = clean outs + dirty outs",
     "topics": ["hand-reading-and-outs", "probability-and-equity"],
     "seeAlso": ["outs", "clean-out", "dominated-hand", "reverse-implied-odds", "redraw", "combo-draw"],
@@ -242,7 +242,7 @@
     "id": "downswing",
     "term": "Downswing",
     "short": "a long stretch of losing results",
-    "definition": "A long stretch of losing results. It can happen even when your decisions are sound. A short run does not show that the decisions were wrong.",
+    "definition": "A long stretch of losing results. It happens even when your decisions are sound. A short run proves nothing, and nothing is ever due.",
     "topics": ["variance-and-bankroll", "risk-psychology"],
     "seeAlso": ["variance", "risk-of-ruin", "tilt", "sample-size"]
   },
@@ -258,7 +258,7 @@
     "id": "effective-stack",
     "term": "Effective stack",
     "short": "the smaller of two stacks: the most that can change hands",
-    "definition": "The smaller of two stacks: the most that can change hands. Extra units behind a shorter opponent never enter the pot. Compare bets with that smaller stack.",
+    "definition": "The smaller of two stacks: the most that can change hands. The bigger stack's extra units never enter the pot. Compare bets with that smaller stack.",
     "formula": "effective stack (against one opponent) = min(your stack, their stack)",
     "topics": ["bet-sizing-and-spr", "rules-and-flow"],
     "seeAlso": ["spr", "table-stakes", "all-in", "units"]
@@ -292,7 +292,7 @@
     "id": "flop",
     "term": "Flop",
     "short": "the first three shared cards, dealt together",
-    "definition": "The first three shared cards, dealt together. They come after the first betting round. You then know five of the seven cards in your best hand.",
+    "definition": "The first three shared cards, dealt together. They come after the first betting round. You then know five of the seven cards you will choose from.",
     "topics": ["rules-and-flow"],
     "seeAlso": ["preflop", "turn", "board", "street"]
   },
@@ -300,7 +300,7 @@
     "id": "flush-draw",
     "term": "Flush draw",
     "short": "four cards of one suit, needing one more",
-    "definition": "Four cards of one suit, needing one more. Nine cards of that suit are usually still unseen. Any one of them makes the flush.",
+    "definition": "Four cards of one suit, needing one more. Any of the nine others in that suit makes it. A bigger flush can beat yours.",
     "topics": ["hand-reading-and-outs"],
     "seeAlso": ["outs", "backdoor-draw", "blocker", "nuts"]
   },
@@ -350,7 +350,7 @@
     "id": "hole-cards",
     "term": "Hole cards",
     "short": "your two private cards, dealt face down",
-    "definition": "Your two private cards, dealt face down. Only you can see them. Your best hand uses these two plus the shared cards.",
+    "definition": "Your two private cards, dealt face down. Only you see them. Your best five cards use both, one or neither of them.",
     "topics": ["rules-and-flow"],
     "seeAlso": ["board", "playing-the-board", "hand-ranking"]
   },
@@ -358,7 +358,7 @@
     "id": "icm",
     "term": "ICM (independent chip model)",
     "short": "a model that turns tournament chips into a prize share",
-    "definition": "A model that turns tournament chips into a prize share. In this lab the prizes are notional unit counts with no value of any kind. It ignores skill, position and blind level, so it is a first estimate.",
+    "definition": "A model that turns tournament chips into a prize share; doubling your stack does not double it. In this lab the prizes are notional unit counts with no value of any kind. It ignores skill, position and blinds.",
     "formula": "chip-chance model: P(finish first) = your chips / all chips in play, with later places obtained by conditioning on each earlier finisher in turn",
     "topics": ["tournaments"],
     "seeAlso": ["m-ratio", "push-fold", "expected-value", "all-in"]
@@ -417,8 +417,8 @@
   {
     "id": "minimum-defence-frequency",
     "term": "Minimum defence frequency (MDF)",
-    "short": "how often you must continue so a weak bet is not free",
-    "definition": "How often a player facing a bet must continue. Any less, and the bettor's bluffs profit on their own. It describes a whole approach, not one hand.",
+    "short": "how often you must continue so weak hands cannot profit by betting",
+    "definition": "How often you must continue against a bet, or bluffs profit automatically. It describes a strategy, not one hand. Against a player who never bluffs, fold more.",
     "formula": "MDF = pot / (pot + bet) = 1 - alpha",
     "topics": ["fold-equity-and-bluffing", "pot-odds-and-ev"],
     "seeAlso": ["alpha", "fold-equity", "capped-range", "fold"]
@@ -443,7 +443,7 @@
     "id": "open",
     "term": "Open (open-raise)",
     "short": "the first raise before the flop",
-    "definition": "The first raise before the flop. Nobody has raised yet, so this one starts the betting. A later raise over it is another raise.",
+    "definition": "The first raise before the flop. Nobody has raised yet. Which hands are worth it depends on how many players act after you.",
     "topics": ["positions-and-blinds", "ranges"],
     "seeAlso": ["limp", "three-bet", "raise", "position"]
   },
@@ -491,7 +491,7 @@
     "id": "playing-the-board",
     "term": "Playing the board",
     "short": "your best hand is the five shared cards alone",
-    "definition": "Your best hand is the five shared cards alone. Your two cards do not improve it. Everyone still in the hand shares the pot.",
+    "definition": "Your two cards add nothing to the board. At best you share the pot. Anyone whose cards beat the board wins it all.",
     "topics": ["hand-reading-and-outs"],
     "seeAlso": ["hand-ranking", "split-pot", "counterfeit", "board-texture"]
   },
@@ -506,8 +506,8 @@
   {
     "id": "polarised-range",
     "term": "Polarised range",
-    "short": "strong hands and weak bets, with little between them",
-    "definition": "Strong hands mixed with weak bets, and little between them. You bet the hands that want a call and the hands that want a fold. The middle hands often check.",
+    "short": "strong hands and weak hands, with little between them",
+    "definition": "Strong hands mixed with weak hands, and little between them. You bet the hands that want a call and the hands that want a fold. The middle hands often check.",
     "topics": ["ranges", "bet-sizing-and-spr", "fold-equity-and-bluffing"],
     "seeAlso": ["capped-range", "range", "bluff", "value-bet"]
   },
@@ -548,7 +548,7 @@
     "id": "push-fold",
     "term": "Push/fold",
     "short": "a short-stack plan with two choices: all-in or fold",
-    "definition": "A short-stack plan with two choices: all-in or fold. Calling leaves too few units for later streets. You either risk the stack or give up the hand.",
+    "definition": "A plan with two choices before the flop: all-in or fold. It fits a stack small against the blinds, where a smaller raise leaves no room later.",
     "topics": ["tournaments", "bet-sizing-and-spr"],
     "seeAlso": ["m-ratio", "icm", "all-in", "spr"]
   },
@@ -580,7 +580,7 @@
     "id": "reverse-implied-odds",
     "term": "Reverse implied odds",
     "short": "units you expect to lose later with a second-best hand",
-    "definition": "Units you expect to lose later with a second-best hand. You hit, then pay off a better hand. That extra loss can make a cheap call unwise.",
+    "definition": "Units you expect to lose on later bets when second best. You hit and pay off better hands. It can make a cheap call wrong.",
     "topics": ["pot-odds-and-ev", "hand-reading-and-outs"],
     "seeAlso": ["implied-odds", "dirty-out", "dominated-hand", "counterfeit"]
   },
@@ -588,7 +588,7 @@
     "id": "risk-of-ruin",
     "term": "Risk of ruin",
     "short": "the chance of losing your whole bankroll",
-    "definition": "The chance of losing your whole bankroll. A bigger stack or a bigger edge makes it smaller. The usual formula assumes a steady edge and no changes along the way.",
+    "definition": "The chance of losing your whole bankroll. A bigger bankroll or edge makes it smaller, and bigger swings make it larger. The formula assumes a steady edge and no adjustment.",
     "formula": "risk of ruin ~= exp(-2 x win rate x bankroll / standard deviation^2), with win rate, bankroll and standard deviation in consistent units (e.g. bb/100, bb, bb/100)",
     "topics": ["variance-and-bankroll", "risk-psychology"],
     "seeAlso": ["bankroll", "standard-deviation", "downswing", "variance"]
@@ -605,7 +605,7 @@
     "id": "rule-of-2-and-4",
     "term": "Rule of 2 and 4",
     "short": "multiply your outs by 2 or 4 to estimate hitting",
-    "definition": "A quick way to estimate hitting: multiply your outs by two with one card to come, or by four with two. The two-times form understates a little, charging 2% per out where one card off a 46-card stub is worth about 2.17%. The four-times form OVERSTATES from seven outs up, because doubling the one-card chance counts the runouts that hit on both cards twice. The error grows with the out count: at 9 outs it says 36% against a true 35.0%, at 15 outs 60% against 54.1%. It also assumes you see both cards without paying again.",
+    "definition": "A quick way to estimate hitting: multiply your outs by two with one card to come, or by four with two. The two-times form understates a little: each out is worth about 2.17%, more than 2%. The four-times form reads too high from seven outs up, because it counts hitting on both cards twice. The error grows with the out count: at 9 outs it says 36% against a true 35.0%, at 15 outs 60% against 54.1%. It also assumes you see both cards without paying again.",
     "formula": "chance of hitting (percent) ~= 2 x outs with one card to come; ~= 4 x outs with two cards to come",
     "topics": ["probability-and-equity", "hand-reading-and-outs"],
     "seeAlso": ["outs", "clean-out", "equity", "pot-odds"]
@@ -614,7 +614,7 @@
     "id": "run-out",
     "term": "Run-out",
     "short": "the board cards still to come",
-    "definition": "The board cards still to come, or the ones that then came. After an all-in on the flop, the turn and river are the run-out. Your equity is your share of them, and a split pot counts as part.",
+    "definition": "The board cards to come, or those that then came. After a flop all-in, the turn and river are the run-out. Your equity is the share of possible run-outs you win, with a split pot counted as your share.",
     "topics": ["probability-and-equity", "rules-and-flow"],
     "seeAlso": ["equity", "all-in", "board"]
   },
@@ -646,7 +646,7 @@
     "id": "shove",
     "term": "Shove",
     "short": "going all-in, usually as a raise",
-    "definition": "Going all-in, usually as a raise. You put in every unit you have left. Opponents must match it, raise or fold.",
+    "definition": "Going all-in, usually as a raise; also called a push or a jam. You put in every unit you have left.",
     "topics": ["fold-equity-and-bluffing", "tournaments"],
     "seeAlso": ["all-in", "push-fold", "fold-equity"]
   },
@@ -712,7 +712,7 @@
     "id": "standard-deviation",
     "term": "Standard deviation",
     "short": "a measure of how far results swing from average",
-    "definition": "A measure of how far results swing from the average. It uses the same units as the results, so you can compare it with your edge. Over more hands it grows with the square root, while the edge grows steadily.",
+    "definition": "A measure of how far results swing from the average. It is in the results' units, so you can compare it with your edge. Over n hands it grows with the square root of n; the edge grows with n.",
     "formula": "standard deviation over n hands = (standard deviation per 100 hands) x sqrt(n / 100)",
     "topics": ["variance-and-bankroll"],
     "seeAlso": ["variance", "sample-size", "risk-of-ruin", "expected-value"]
@@ -729,7 +729,7 @@
     "id": "street",
     "term": "Street",
     "short": "one stage of a hand with its betting round",
-    "definition": "One stage of a hand with its betting round. The four stages are before the flop, the flop, the turn and the river. Each stage starts a new bet.",
+    "definition": "One stage of a hand with its betting round. The four stages are before the flop, the flop, the turn and the river. Each builds on the pot.",
     "topics": ["rules-and-flow"],
     "seeAlso": ["showdown", "board-texture", "position"]
   },
@@ -793,7 +793,7 @@
     "id": "turn",
     "term": "Turn",
     "short": "the fourth shared card, dealt on its own",
-    "definition": "The fourth shared card, dealt on its own. One card remains after it. A draw then has one chance to hit, which is why the shortcut uses two here and four on the flop.",
+    "definition": "The fourth shared card, dealt on its own. One card remains, so a draw has one chance to hit. That is why the rule of 2 and 4 uses two here.",
     "topics": ["rules-and-flow", "probability-and-equity"],
     "seeAlso": ["flop", "river", "rule-of-2-and-4", "street"]
   },
@@ -809,7 +809,7 @@
     "id": "under-the-gun",
     "term": "Under the gun (UTG)",
     "short": "the first seat to act before the flop",
-    "definition": "The first seat to act before the flop. It is the hardest seat then, because every later player still reacts. After the flop the blinds act before it, and the small blind is first of all.",
+    "definition": "The seat just left of the big blind. It acts first before the flop, the hardest seat, since everyone else reacts. After the flop the blinds act before it; the small blind is first of all.",
     "topics": ["positions-and-blinds"],
     "seeAlso": ["position", "cutoff", "button", "open"]
   },

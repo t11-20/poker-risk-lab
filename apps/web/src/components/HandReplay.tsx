@@ -27,6 +27,8 @@ import {
   PokerTable,
   type PokerTableProps,
   pluralise,
+  SPLIT_POTS,
+  UI_LABELS,
 } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { type EndingFrame, replayTableOutcome } from '../lib/hand-ending.ts';
@@ -160,10 +162,14 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
   const method =
     analysis === null
       ? undefined
-      : `${analysis.equity.method === 'monte-carlo' ? 'Monte Carlo sampling' : 'Exact enumeration'}, ${pluralise(
-          analysis.equity.trials,
-          analysis.equity.method === 'monte-carlo' ? 'trial' : 'board',
-        )}.`;
+      : analysis.equity.method === 'monte-carlo'
+        ? `${pluralise(analysis.equity.trials, 'run')} sampled.`
+        : `${pluralise(analysis.equity.trials, 'board')}, every one counted.`;
+  // Equity over every opponent at once is no one pot's share once an all-in for less splits them.
+  const note =
+    method !== undefined && analysis?.potOdds.splitAcrossPots === true
+      ? `${method} ${SPLIT_POTS.equity}`
+      : method;
 
   return (
     <div className="prl-replay__metrics">
@@ -173,17 +179,17 @@ function StepMetrics({ step }: { readonly step: ReplayStep }): ReactElement {
       )}
       {analysis !== null ? (
         <Metric
-          label="Your equity"
+          label={UI_LABELS.heroShare}
           value={analysis.equity.heroEquity}
           format="percent"
           countUp
           size="md"
           {...(interval === undefined ? {} : { interval })}
-          {...(method === undefined ? {} : { note: method })}
+          {...(note === undefined ? {} : { note })}
         />
       ) : step.decision !== null ? (
         <Metric
-          label="Your equity"
+          label={UI_LABELS.heroShare}
           value={Number.NaN}
           format="percent"
           size="md"
@@ -332,18 +338,17 @@ function ReplayDisclosures({
       {caption === null ? null : <p className="prl-replay__caption">{caption}</p>}
       {shownSeats.length === 0 ? null : (
         <p className="prl-replay__caption">
-          {`${shownSeats.join(' and ')} showed their cards at the end of this hand.`} The server has already
-          revealed those cards, so they are visible from the first step instead of appearing at showdown. The
-          analysis does not use them. It uses the same stated range for each opponent, because a range is what
-          you had to decide against at the time.
+          {`${shownSeats.join(' and ')} showed their cards at the end of this hand,`} so you can see them from
+          the first step. The analysis does not use them. It uses the same range of likely hands for each
+          opponent, because that is all you knew when you decided.
         </p>
       )}
       {approximateStacks ? (
         <p className="prl-source-note prl-note">
-          <span className="prl-label">Estimated stacks</span> This hand had more than one winner, and the hand
-          history does not list the blinds as separate actions, so the replay cannot tell exactly which winner
+          <span className="prl-label">Estimated stacks</span> This hand had more than one winner, and the
+          history does not list the blinds as separate actions. So the replay cannot tell exactly which winner
           paid which blind. The stacks shown are estimates, accurate to within how the pot was split. The pot
-          is the exact amount the server recorded.
+          is exact.
         </p>
       ) : null}
       {sampleNote}
@@ -513,11 +518,11 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
       {/* With no decision of the reader's, Previous and Next stop on every action. */}
       <p className="prl-note prl-replay__instructions" id={instructionsId}>
         {ownDecisionCount(replay) > 0
-          ? 'Previous and Next move between your own decisions; every other action is on the timeline. '
+          ? 'Previous and Next move between your own decisions. The timeline shows every action. '
           : null}
         <span className="prl-timeline__keys">
-          On the timeline, use the left and right arrow keys to step one action at a time, Page Up and Page
-          Down to jump a street, and Home or End for the first and last step.{' '}
+          On the timeline, use the left and right arrow keys to step one action. Page Up and Page Down jump a
+          betting round. Home and End go to the first and last step.{' '}
         </span>
         {ownDecisionCount(replay) > 0 ? (
           <>
@@ -527,7 +532,7 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
         ) : (
           'The replay opens on the first action.'
         )}{' '}
-        The table, the pot and the analysis all follow the marker you are on.
+        The table, the pot and the analysis follow the marker you are on.
       </p>
 
       <DecisionTimeline
@@ -552,11 +557,9 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
       ) : step.isViewerDecision ? (
         <Panel title="No analysis for this decision" eyebrow="Coach" headingLevel={2}>
           <p className="prl-prose">
-            This is one of your own decisions, so the server was willing to analyse it, but it did not return
-            a report. A review analyses a bounded number of decisions per hand and refuses any spot it cannot
-            reconstruct exactly — a replayed pot that disagrees with the recorded one, a street with a board
-            that does not match it, or more opponents than the Coach models. It reports nothing rather than a
-            figure it does not stand behind.
+            This decision is yours, but it has no analysis. A review covers a limited number of decisions per
+            hand. It also skips any spot it cannot rebuild exactly. It shows nothing rather than a figure it
+            cannot stand behind.
           </p>
         </Panel>
       ) : (

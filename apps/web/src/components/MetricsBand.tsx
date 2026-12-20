@@ -27,7 +27,7 @@ const FIGURES: readonly ProjectFigure[] = [
   {
     label: 'Teaching scenarios',
     value: 36,
-    note: 'Each one is re-checked when the app is built.',
+    note: 'Each one is re-checked by the tests that run before a release.',
   },
   {
     label: 'Opponent profiles',

@@ -117,7 +117,7 @@ export function SessionDuration(): ReactElement | null {
       <p className="prl-footer__prose" role="status">
         {reminderDue
           ? 'Your reminder for ' +
-            `${pluralise(reminderMinutes, 'minute')} is up. Nothing is lost if you stop here.`
+            `${pluralise(reminderMinutes, 'minute')} is up. You can stop here at any time.`
           : ''}
       </p>
 

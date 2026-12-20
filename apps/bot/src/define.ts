@@ -6,7 +6,7 @@
  */
 
 import { glossary } from '@prl/content';
-import type { GlossaryEntry } from '@prl/contracts';
+import { type GlossaryEntry, glossaryParts } from '@prl/contracts';
 
 export type Lookup =
   | { readonly kind: 'found'; readonly entry: GlossaryEntry }
@@ -91,12 +91,11 @@ function editDistance(left: string, right: string): number {
 }
 
 export function entryText(entry: GlossaryEntry): string {
-  // A reader meets the plain meaning first. The full definition stays, because that is what a
-  // button is tested to include, and an empty short must not drop it.
-  const short = typeof entry.short === 'string' ? entry.short.trim() : '';
+  const { lead, rest } = glossaryParts(entry);
   const lines = [entry.term, ''];
-  if (short !== '' && short !== entry.definition.trim()) lines.push(short, '');
-  lines.push(entry.definition);
+  if (lead !== null) lines.push(lead);
+  if (lead !== null && rest !== null) lines.push('');
+  if (rest !== null) lines.push(rest);
   if (entry.formula !== undefined) lines.push('', `Formula: ${entry.formula}`);
   if (seeAlsoOf(entry).length > 0) lines.push('', 'See also:');
   return lines.join('\n');
