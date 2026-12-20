@@ -11,7 +11,7 @@ import type { GlossaryEntry } from '@prl/contracts';
 import { TOPICS } from '@prl/contracts';
 import { Button, Chip, FormulaExpression, pluralise, SelectWithValue } from '@prl/ui';
 import { type ReactElement, useMemo, useRef, useState } from 'react';
-import { glossaryLead, glossaryRest } from '@/lib/glossary-lead.ts';
+import { GlossaryMeaning } from '@/components/GlossaryMeaning.tsx';
 import { topicLabel } from '@/lib/learn-curriculum.ts';
 
 export interface GlossaryBrowserProps {
@@ -245,8 +245,7 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
                       {entry.term}
                     </h3>
                     <p className="prl-learn-glossary__definition">
-                      <strong>{glossaryLead(entry)}</strong>
-                      {glossaryRest(entry) === null ? null : ` ${glossaryRest(entry)}`}
+                      <GlossaryMeaning entry={entry} />
                     </p>
                     {entry.formula === undefined ? null : (
                       <FormulaExpression className="prl-learn-glossary__formula" expression={entry.formula} />

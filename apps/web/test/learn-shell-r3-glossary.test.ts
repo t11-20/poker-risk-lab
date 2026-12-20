@@ -99,6 +99,16 @@ describe('glossary search', () => {
     );
   });
 
+  it('finds a word only the short meaning holds, and no "undefined" in an entry without one', () => {
+    const legacy = { id: 'old', term: 'Old term', definition: 'The old text.', topics: [] };
+    const all = [entry('equity', 'Equity', 'Your share of the pot.'), legacy as unknown as GlossaryEntry];
+    assert.deepEqual(
+      searchGlossary(all, 'plain').mentioned.map((item) => item.id),
+      ['equity'],
+    );
+    assert.deepEqual(searchGlossary(all, 'undefined').mentioned, []);
+  });
+
   it('takes search punctuation literally', () => {
     const entries = [entry('literal', 'Literal', '(a.b)'), entry('similar', 'Similar', 'axb')];
     for (const query of ['(', 'a.b']) {
@@ -148,6 +158,35 @@ describe('the rendered glossary', () => {
     );
   });
 
+  it('shows the short meaning once and keeps the rest, for every shipped entry', () => {
+    const all = glossary();
+    const html = markup(createElement(GlossaryBrowser, { entries: all }));
+    const decode = (text: string): string =>
+      text
+        .replace(/<[^>]+>/gu, '')
+        .replace(/&#x27;|&#39;/gu, "'")
+        .replace(/&quot;/gu, '"')
+        .replace(/&amp;/gu, '&');
+    const shown = new Map(
+      [...html.matchAll(/<h3[^>]*>(.*?)<\/h3>\s*<p class="prl-learn-glossary__definition">(.*?)<\/p>/gu)].map(
+        ([, term = '', body = '']) => [decode(term), decode(body).toLowerCase()],
+      ),
+    );
+    assert.equal(shown.size, all.length, 'one definition per entry; a sweep of nothing is not a pass');
+    let repeats = 0;
+    for (const item of all) {
+      const text = shown.get(item.term) ?? '';
+      const first = /^.+?[.!?](?:\s|$)/u.exec(item.definition.trim())?.[0].trim() ?? '';
+      const rest = item.definition.trim().slice(first.length).trim().toLowerCase();
+      if (rest !== '') assert.ok(text.includes(rest), `${item.id} keeps the rest of its definition`);
+      const short = item.short.trim().replace(/\.$/u, '').toLowerCase();
+      if (first.replace(/[.!?]$/u, '').toLowerCase() !== short) continue;
+      repeats += 1;
+      assert.equal(text.split(short).length - 1, 1, `${item.id} prints its first sentence once`);
+    }
+    assert.ok(repeats > 0, 'no shipped entry opens with its short meaning');
+  });
+
   it('falls back to the definition when an older payload omits the short meaning', () => {
     const legacy = {
       id: 'old',
@@ -156,10 +195,7 @@ describe('the rendered glossary', () => {
       topics: [],
     } as unknown as GlossaryEntry;
     const html = markup(createElement(GlossaryBrowser, { entries: [legacy] }));
-    assert.match(
-      html,
-      /<p class="prl-learn-glossary__definition"><strong>The full old definition here\.<\/strong><\/p>/u,
-    );
+    assert.match(html, /<p class="prl-learn-glossary__definition">The full old definition here\.<\/p>/u);
     assert.equal(html.split('The full old definition here.').length - 1, 1);
   });
 
