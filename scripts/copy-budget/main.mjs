@@ -1,19 +1,30 @@
 /**
- * Prints each unit's measured words, long sentences and ceiling. `--lower` rewrites budgets.tsv
- * only where a ceiling falls, and refuses when any unit is already above its ceiling.
+ * Prints each unit's measured words, long sentences and ceiling. `--lower` rewrites budgets.tsv and
+ * raises.tsv, prints every line it adds, lowers or removes, and never raises a ceiling.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ceilingsToLower, formatBudgets, formatTotals, parseBudgets } from './budget.mjs';
+import {
+  ceilingsToLower,
+  formatBudgets,
+  formatRaises,
+  formatTotals,
+  parseBudgets,
+  parseRaises,
+} from './budget.mjs';
 import { collectUnits } from './collect.mjs';
 import { closeParser } from './extract.mjs';
+import { mergeBaseBudgets } from './history.mjs';
 
-const file = join(dirname(fileURLToPath(import.meta.url)), 'budgets.tsv');
+const here = dirname(fileURLToPath(import.meta.url));
+const file = join(here, 'budgets.tsv');
+const raisesFile = join(here, 'raises.tsv');
 const units = collectUnits();
 closeParser();
 const entries = parseBudgets(readFileSync(file, 'utf8'));
+const raises = parseRaises(readFileSync(raisesFile, 'utf8'));
 const lower = process.argv.includes('--lower');
 
 function printReport(ceilingEntries) {
@@ -31,15 +42,24 @@ function printReport(ceilingEntries) {
 }
 
 if (lower) {
-  const result = ceilingsToLower(units, entries);
+  const history = mergeBaseBudgets();
+  if (history.skip !== undefined) {
+    console.error(`copy budget: new lines are not checked against the merge base: ${history.skip}`);
+  }
+  const result = ceilingsToLower(units, entries, raises, history.entries ?? null);
   if (result.entries === null) {
     console.error('copy budget: refusing to rewrite; these units are above their ceiling');
-    for (const line of result.over) console.error(line);
+    for (const problem of result.over) console.error(problem);
     printReport(entries);
     process.exitCode = 1;
   } else {
     writeFileSync(file, formatBudgets(result.entries));
+    writeFileSync(raisesFile, formatRaises(result.raises));
     printReport(result.entries);
+    for (const entry of result.added) console.log(`added\t${entry}`);
+    for (const entry of result.lowered) console.log(`lowered\t${entry}`);
+    for (const entry of result.removed) console.log(`removed\t${entry}`);
+    for (const raise of result.droppedRaises) console.log(`removed raise\t${raise}`);
   }
 } else {
   printReport(entries);

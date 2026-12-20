@@ -9,12 +9,24 @@ for a pull request.
 one line per unit: the id, the word ceiling, and how many sentences may run past 25 words. Word slack
 is the larger of 5 words and 5% of the measured words. Long-sentence slack is one sentence.
 
-`pnpm run copy:budget` prints each unit's current counts. `pnpm run copy:budget --lower` rewrites the
-file, and only where a ceiling falls. It refuses, and names the units, when any unit is over its
-ceiling. The test fails when the text grows past a ceiling, when a ceiling sits further above the
-text than the slack, when a unit has no line, and when a line names a unit that is gone. When
-`origin/main` is available, the test also fails if an existing ceiling rose since the merge base.
-When that ref is missing, the test prints a skip that names why.
+`pnpm run copy:budget` prints each unit's current counts. `pnpm run copy:budget --lower` lowers each
+ceiling to the measured count, adds a line for a new unit, removes the line of a unit that is gone,
+and prints every line it adds, lowers or removes. It never raises a ceiling. It refuses, and names the
+units, when a unit is over its ceiling, or when it would add a line for a unit whose ceiling at the
+merge base with `origin/main` was lower than its count.
+
+The test fails when the text grows past a ceiling, when a ceiling sits further above the text than
+the slack, when a unit has no line, and when a line names a unit that is gone. It also fails when a
+ceiling is higher than at the merge base with `origin/main` and `raises.tsv` has no line for it. The
+test is reported as skipped, with the reason, when there is no `origin/main`, when HEAD is the merge
+base (a push to `main`), or when the merge base has no readable `budgets.tsv`. CI checks out one
+commit, so CI skips this comparison; it runs on a clone that has fetched `origin/main`.
+
+To add a sentence to an existing page, write it and run `pnpm run copy:budget` to read the new count.
+Set that unit's line in `budgets.tsv` to the count, and add a line to `scripts/copy-budget/raises.tsv`:
+the unit id, the same word ceiling, the same long-sentence ceiling, and a reason of at least 20
+characters. The test fails when a raise line does not equal its unit's ceiling, and `--lower` removes a
+raise line once the ceiling falls below it.
 
 A unit is one lesson, one quiz, one glossary entry, one scenario, one strategy profile, one trait,
 one difficulty setting, one profile disclaimer, or one source file of page copy. Scenarios include

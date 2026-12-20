@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -16,16 +16,20 @@ import {
   formatTotals,
   longSlack,
   parseBudgets,
+  parseRaises,
   raisedCeilings,
+  raiseProblems,
   wordSlack,
 } from './budget.mjs';
 import { collectUnits, EXCLUDED_FILE_NAMES } from './collect.mjs';
 import { closeParser, extractReaderChunks } from './extract.mjs';
+import { mergeBaseBudgets } from './history.mjs';
 import { joinReaderChunks, measureText } from './measure.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const BUDGETS = join(HERE, 'budgets.tsv');
+const RAISES = join(HERE, 'raises.tsv');
 const HOLE = '$' + '{';
 
 after(closeParser);
@@ -258,6 +262,7 @@ describe('prose outside JSX text', () => {
 describe('copy budgets', () => {
   const units = collectUnits();
   const entries = parseBudgets(readFileSync(BUDGETS, 'utf8'));
+  const raises = parseRaises(readFileSync(RAISES, 'utf8'));
 
   it('measures a non-empty set and every unit meets its ceiling', () => {
     const count = (prefix) => units.filter((unit) => unit.id.startsWith(prefix)).length;
@@ -279,7 +284,7 @@ describe('copy budgets', () => {
         name,
       );
     }
-    const problems = budgetProblems(units, entries);
+    const problems = [...budgetProblems(units, entries), ...raiseProblems(entries, raises)];
     assert.deepEqual(problems, [], problems.join('\n'));
     console.log(formatTotals(units));
   });
@@ -376,6 +381,13 @@ describe('copy budgets', () => {
     assert.equal(line, 'page/probe: duplicate budget entry');
   });
 
+  it('NEGATIVE CONTROL — one long sentence over the ceiling is refused', () => {
+    const problems = budgetProblems(probe(40, 3), budget(40, 2));
+    const line = problems.find((problem) => problem.includes('sentences over 25 words exceeds'));
+    console.log(`NEGATIVE CONTROL long sentence over: ${line ?? problems.join(' | ')}`);
+    assert.equal(line, 'page/probe: 3 sentences over 25 words exceeds ceiling 2');
+  });
+
   it('NEGATIVE CONTROL — one word over the ceiling is refused', () => {
     const problems = budgetProblems(probe(40, 0), budget(39, 0));
     const line = problems.find((problem) => problem.includes('words exceeds'));
@@ -412,7 +424,7 @@ describe('copy budgets', () => {
     assert.match(message, /no entries/);
   });
 
-  it('lowers a ceiling, adds a unit and drops a deleted one', () => {
+  it('lowers a ceiling, adds a unit and drops a deleted one, and names each', () => {
     const measured = [
       { id: 'page/a', words: 10, longSentences: 0 },
       { id: 'page/b', words: 4, longSentences: 1 },
@@ -427,6 +439,9 @@ describe('copy budgets', () => {
       { id: 'page/a', words: 10, longSentences: 0 },
       { id: 'page/b', words: 4, longSentences: 1 },
     ]);
+    assert.deepEqual(result.added, ['page/b\t4\t1']);
+    assert.deepEqual(result.lowered, ['page/a\t12\t1 -> 10\t0']);
+    assert.deepEqual(result.removed, ['page/gone\t3\t0']);
   });
 
   it('NEGATIVE CONTROL — --lower refuses a unit above its ceiling', () => {
@@ -439,24 +454,151 @@ describe('copy budgets', () => {
     console.log(`NEGATIVE CONTROL lower refuses: ${result.over.join(' | ')}`);
   });
 
+  it('NEGATIVE CONTROL — --lower refuses to re-add a deleted line above its merge-base ceiling', () => {
+    const result = ceilingsToLower(probe(150, 0), [], [], budget(139, 0));
+    console.log(`NEGATIVE CONTROL deleted line: ${result.over.join(' | ')}`);
+    assert.equal(result.entries, null);
+    assert.equal(
+      result.over[0],
+      'page/probe: no line, and the merge base held it to 139/0; it measures 150/0',
+    );
+    assert.deepEqual(ceilingsToLower(probe(130, 0), [], [], budget(139, 0)).added, ['page/probe\t130\t0']);
+  });
+
+  it('--lower keeps a raise line that equals the ceiling and removes one once the ceiling falls', () => {
+    const raise = {
+      id: 'page/probe',
+      words: 40,
+      longSentences: 0,
+      reason: 'three new term tips for the Coach',
+    };
+    const kept = ceilingsToLower(probe(40, 0), budget(40, 0), [raise]);
+    assert.deepEqual(kept.raises, [raise]);
+    assert.deepEqual(kept.droppedRaises, []);
+    const fallen = ceilingsToLower(probe(38, 0), budget(40, 0), [raise]);
+    assert.deepEqual(fallen.raises, []);
+    assert.deepEqual(fallen.droppedRaises, ['page/probe\t40\t0']);
+  });
+
+  it('reads raise lines and refuses a short reason or a missing field', () => {
+    assert.deepEqual(parseRaises('# c\npage/a\t12\t0\tthree new term tips for the Coach\n'), [
+      { id: 'page/a', words: 12, longSentences: 0, reason: 'three new term tips for the Coach' },
+    ]);
+    assert.throws(() => parseRaises('page/a\t12\t0\ttoo short\n'), /at least 20 characters/);
+    assert.throws(() => parseRaises('page/a\t12\t0\n'), /4 tab-separated fields/);
+    assert.throws(() => parseRaises('page/a\ttwelve\t0\tthree new term tips for the Coach\n'), /integers/);
+  });
+
+  it('NEGATIVE CONTROL — a stale, orphan or duplicate raise line is refused', () => {
+    const reason = 'three new term tips for the Coach';
+    const stale = raiseProblems(budget(38, 0), [{ id: 'page/probe', words: 40, longSentences: 0, reason }]);
+    console.log(`NEGATIVE CONTROL stale raise: ${stale.join(' | ')}`);
+    assert.deepEqual(stale, ['page/probe: raise line says 40/0 but the ceiling is 38/0']);
+    const orphan = raiseProblems([], [{ id: 'page/gone', words: 1, longSentences: 0, reason }]);
+    assert.deepEqual(orphan, ['page/gone: raise line names a unit with no budget line']);
+    const line = { id: 'page/probe', words: 38, longSentences: 0, reason };
+    assert.deepEqual(raiseProblems(budget(38, 0), [line, line]), ['page/probe: duplicate raise line']);
+  });
+
   it('names a ceiling that rose and ignores a new unit', () => {
     const previous = [{ id: 'page/a', words: 10, longSentences: 1 }];
     const current = [
       { id: 'page/a', words: 11, longSentences: 1 },
       { id: 'page/new', words: 5, longSentences: 0 },
     ];
-    assert.deepEqual(raisedCeilings(previous, current), ['page/a: ceiling rose from 10/1 to 11/1']);
+    assert.deepEqual(raisedCeilings(previous, current), [
+      'page/a: ceiling rose from 10/1 to 11/1 with no matching line in raises.tsv',
+    ]);
     assert.deepEqual(raisedCeilings(previous, [{ id: 'page/a', words: 10, longSentences: 1 }]), []);
     assert.deepEqual(raisedCeilings(previous, [{ id: 'page/a', words: 9, longSentences: 2 }]), [
-      'page/a: ceiling rose from 10/1 to 9/2',
+      'page/a: ceiling rose from 10/1 to 9/2 with no matching line in raises.tsv',
     ]);
   });
 
-  it('fails when an existing ceiling rose against the merge base', () => {
-    const previous = mergeBaseBudgets();
-    if (previous === null) return;
-    const raised = raisedCeilings(previous, entries);
+  it('accepts a rise only with a raise line that equals the new ceiling', () => {
+    const previous = [{ id: 'page/a', words: 10, longSentences: 1 }];
+    const current = [{ id: 'page/a', words: 14, longSentences: 1 }];
+    const reason = 'three new term tips for the Coach';
+    assert.deepEqual(
+      raisedCeilings(previous, current, [{ id: 'page/a', words: 14, longSentences: 1, reason }]),
+      [],
+    );
+    const wrong = raisedCeilings(previous, current, [{ id: 'page/a', words: 13, longSentences: 1, reason }]);
+    console.log(`NEGATIVE CONTROL unmatched raise: ${wrong.join(' | ')}`);
+    assert.equal(wrong.length, 1);
+  });
+
+  it('fails when an existing ceiling rose against the merge base', (t) => {
+    const history = mergeBaseBudgets();
+    if (history.skip !== undefined) {
+      t.skip(`copy-budget ceiling history: ${history.skip}`);
+      return;
+    }
+    const raised = raisedCeilings(history.entries, entries, raises);
     assert.deepEqual(raised, [], raised.join('\n'));
+  });
+});
+
+describe('merge-base history', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'prl-copy-history-'));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=probe',
+        '-c',
+        'user.email=probe@example.invalid',
+        '-c',
+        'commit.gpgsign=false',
+        ...args,
+      ],
+      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    ).trim();
+  const commit = (path, text) => {
+    writeFileSync(join(dir, 'file'), String(Math.random()));
+    if (path !== null) {
+      mkdirSync(join(dir, 'scripts/copy-budget'), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+    git('add', '-A');
+    git('commit', '-q', '-m', 'probe', '--no-verify');
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q', '-b', 'main');
+  const empty = commit(null, '');
+  const broken = commit('scripts/copy-budget/budgets.tsv', 'page/a\tnot a number\n');
+  const good = commit('scripts/copy-budget/budgets.tsv', 'page/a\t10\t0\n');
+  commit('scripts/copy-budget/budgets.tsv', 'page/a\t11\t0\n');
+
+  const at = (sha) => {
+    git('update-ref', 'refs/remotes/origin/main', sha);
+    return mergeBaseBudgets(dir);
+  };
+
+  it('NEGATIVE CONTROL — HEAD as the merge base is a skip that says so', () => {
+    const result = at(git('rev-parse', 'HEAD'));
+    console.log(`NEGATIVE CONTROL push to main: ${result.skip}`);
+    assert.match(result.skip ?? '', /is the merge base with origin\/main/);
+  });
+
+  it('names a merge base without the file, and one whose file does not parse', () => {
+    assert.match(at(empty).skip ?? '', /^merge base [0-9a-f]{12} has no scripts\/copy-budget\/budgets.tsv/);
+    assert.match(at(broken).skip ?? '', /does not parse \(budgets.tsv:1: expected 3 tab-separated fields\)/);
+  });
+
+  it('NEGATIVE CONTROL — a rise since a readable merge base is named', () => {
+    const result = at(good);
+    assert.deepEqual(result.entries, [{ id: 'page/a', words: 10, longSentences: 0 }]);
+    const raised = raisedCeilings(result.entries ?? [], [{ id: 'page/a', words: 11, longSentences: 0 }]);
+    console.log(`NEGATIVE CONTROL history rise: ${raised.join(' | ')}`);
+    assert.equal(raised.length, 1);
+  });
+
+  it('names a missing origin/main', () => {
+    git('update-ref', '-d', 'refs/remotes/origin/main');
+    assert.match(mergeBaseBudgets(dir).skip ?? '', /^git merge-base HEAD origin\/main failed/);
   });
 });
 
@@ -491,39 +633,4 @@ function assertPageGrowth(
   const line = problems.find((problem) => problem.startsWith(`${id}:`) && problem.includes('words exceeds'));
   console.log(`NEGATIVE CONTROL ${id} +${extra}: ${line ?? problems.join(' | ')}`);
   assert.ok(line);
-}
-
-/** Previous ceilings, or null after a loud skip when the merge base cannot supply the file. */
-function mergeBaseBudgets() {
-  let base = '';
-  try {
-    base = execFileSync('git', ['merge-base', 'HEAD', 'origin/main'], {
-      cwd: REPO,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    }).trim();
-  } catch (error) {
-    const detail = error instanceof Error ? error.message.split('\n')[0] : String(error);
-    console.log(`SKIP copy-budget ceiling history: git merge-base HEAD origin/main failed (${detail})`);
-    return null;
-  }
-  if (base === '') {
-    console.log('SKIP copy-budget ceiling history: git merge-base HEAD origin/main returned nothing');
-    return null;
-  }
-  try {
-    return parseBudgets(
-      execFileSync('git', ['show', `${base}:scripts/copy-budget/budgets.tsv`], {
-        cwd: REPO,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }),
-    );
-  } catch (error) {
-    const detail = error instanceof Error ? error.message.split('\n')[0] : String(error);
-    console.log(
-      `SKIP copy-budget ceiling history: ${base} has no scripts/copy-budget/budgets.tsv (${detail})`,
-    );
-    return null;
-  }
 }
