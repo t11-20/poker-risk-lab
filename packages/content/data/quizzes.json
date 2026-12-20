@@ -1185,7 +1185,7 @@
           "Nothing about the call; a call that needs a quarter and wins a third loses most of the time anyway"
         ],
         "correctIndex": 3,
-        "explanation": "Most profitable calls lose more often than they win; they only have to win more often than the price asks. Ten tries is far too few to tell the difference. Review whether the price and the range were right: nine losses say nothing about either.",
+        "explanation": "Many profitable calls lose more often than they win; they only have to win more often than the price asks. Ten tries is far too few to tell the difference. Review whether the price and the range were right: nine losses say nothing about either.",
         "optionNotes": [
           "This grades a decision by its results, the habit variance teaches you to break.",
           "Stopping would drop a good decision because of noise, turning a small sample into a lasting mistake.",
@@ -1410,7 +1410,7 @@
         "prompt": "Why does a very short stack's preflop strategy collapse into all-in or fold?",
         "options": [
           "Because aggression is rewarded in tournaments",
-          "Because a stack that small cannot support later decisions, so a small raise or a fold to a re-raise wastes chips it cannot spare",
+          "Because a stack that small cannot support later decisions, so a small raise followed by a fold to a re-raise wastes chips it cannot spare",
           "Because the rules restrict short stacks",
           "Because all-in is always the highest-equity play"
         ],

@@ -242,7 +242,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           opponentCards: 'QsJd',
         },
         caption:
-          'Four to a flush again, plus two cards higher than any on the board. This time you hold the ace of hearts, so no opponent can make a better flush. Ask the app for the split: every out here is clean, and you already win more than half the time.',
+          'Four to a flush again, plus two cards higher than any on the board. This time you hold the ace of hearts, so no opponent can make a better flush. Ask the app for the split: every card that helps you here is clean, and you already win more than half the time.',
       },
       {
         kind: 'callout',
