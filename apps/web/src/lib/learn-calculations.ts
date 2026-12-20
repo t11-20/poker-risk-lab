@@ -29,6 +29,7 @@ import {
 import type { MetricFormat } from '@prl/ui';
 import { formatChips, formatHalfWidth, formatUnits } from '@prl/ui/format';
 import { formatProbability, NOT_A_PROBABILITY } from '@prl/ui/probability';
+import { UI_LABELS } from '@prl/ui/tips';
 import type { QuizUnit as LeafQuizUnit } from './quiz-tolerance.ts';
 import {
   toleranceDecimals,
@@ -578,7 +579,7 @@ function resolveEquity(calculation: Extract<LiveCalculation, { kind: 'equity' }>
 
   return {
     kind: 'equity',
-    title: 'Your share of this pot',
+    title: UI_LABELS.heroShare,
     inputs,
     figures: [
       {
@@ -588,7 +589,7 @@ function resolveEquity(calculation: Extract<LiveCalculation, { kind: 'equity' }>
         scale: 'fraction',
         emphasis: 'lead',
         ...(interval === undefined ? {} : { interval }),
-        note: 'Your share of the pot if the hand ran to the end from here every time, ties split.',
+        note: `${UI_LABELS.heroShare} if the hand ran to the end from here every time, ties split.`,
       },
       {
         key: 'win',

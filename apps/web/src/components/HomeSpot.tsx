@@ -3,7 +3,7 @@
  * from `homeSpot()`, computed from the deck at render.
  */
 
-import { formatPercent, formatUnits, PlayingCard } from '@prl/ui';
+import { formatPercent, formatUnits, PlayingCard, UI_LABELS } from '@prl/ui';
 import Link from 'next/link';
 import type { CSSProperties, ReactElement } from 'react';
 import type { HomeSpot as Spot } from '@/lib/home-spot.ts';
@@ -62,11 +62,11 @@ export function HomeSpot({ spot }: { readonly spot: Spot }): ReactElement {
         </p>
         <dl className="prl-spot__figures">
           <div className="prl-spot__figure">
-            <dt>Your share must be at least</dt>
+            <dt>{`${UI_LABELS.heroShare} must be at least`}</dt>
             <dd>{need}</dd>
           </div>
           <div className="prl-spot__figure prl-spot__figure--have">
-            <dt>Your share is</dt>
+            <dt>{`${UI_LABELS.heroShare} is`}</dt>
             <dd>{have}</dd>
           </div>
         </dl>
