@@ -796,7 +796,7 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
         readdirSync(made.home).filter((name) => name.startsWith('.restore')),
         [],
       );
-      assert.doesNotMatch(record(made), / version/);
+      assert.doesNotMatch(record(made), /docker version/);
     } finally {
       cleanup(made);
     }
@@ -820,7 +820,7 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
       });
       assert.deepEqual(stopLines(down.stderr), [refusedAs(' (at line 4)')], down.stderr);
       assert.equal(demoEnvText(made), saved);
-      assert.doesNotMatch(record(made), / version/);
+      assert.doesNotMatch(record(made), /docker version/);
       for (const [stderr, where] of [
         // A ${NAME:?} inside a pasted value names part of that value.
         ['required variable Rf9xSecretTail is missing a value', ''],
@@ -834,9 +834,10 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
         assert.equal(demoEnvText(made), saved);
       }
       resetCounters(made.record);
+      // Docker CLI 29.6.1 with no plugin: it fails on compose's flags, exit 125, and never says why.
       const plugin = await restore({
-        ...rejects,
-        DOCKER_FAIL_STDERR: "docker: 'compose' is not a docker command.",
+        DOCKER_FAIL_SUBSTR: ' compose ',
+        DOCKER_FAIL_STDERR: "unknown shorthand flag: 'p' in -p",
       });
       assert.deepEqual(stopLines(plugin.stderr), [
         'stop: refused: the Docker Compose plugin is not installed, so Compose did not read the input; ' +

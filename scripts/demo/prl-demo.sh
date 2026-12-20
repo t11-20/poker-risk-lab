@@ -1751,7 +1751,7 @@ cmd_prune() {
 # Hands the pasted demo.env to Compose with the running release's files. config needs no daemon,
 # and it is bounded because it runs under the lock that pause needs.
 compose_accepts() {
-  local file=$1 dir err status=0 match where=''
+  local file=$1 dir err status=0 version=0 match where=''
   local kept='so Compose did not read the input; demo.env was not changed'
   local install='as step 1 of the guide says, then run the same line again'
   if [ ! -e "$demo_home/current" ]; then
@@ -1761,13 +1761,25 @@ compose_accepts() {
   dir=$(physical_dir "$demo_home/current")
   err=$(compose_env=$file compose_runner=bounded_docker compose_in "$dir" config --quiet \
     </dev/null 2>&1 >/dev/null) || status=$?
-  case "$status:$err" in
-    0:*) return 0 ;;
-    124:* | 143:*) stop "refused: Compose did not answer within 60 s, $kept" 'run the same line again' ;;
-    127:*) stop "refused: docker is not installed, $kept" "install Docker Engine and Compose $install" ;;
-    *"is not a docker command"* | *"unknown command"*)
-      stop "refused: the Docker Compose plugin is not installed, $kept" "install the Compose plugin $install"
+  # Without the plugin, docker fails on compose's -p flag with a message that does not say why.
+  case "$status" in
+    0 | 124 | 143 | 127) ;;
+    *)
+      bounded_docker compose version </dev/null >/dev/null 2>&1 || version=$?
+      case "$version" in
+        0) ;;
+        124 | 143) status=$version ;;
+        *)
+          stop "refused: the Docker Compose plugin is not installed, $kept" \
+            "install the Compose plugin $install"
+          ;;
+      esac
       ;;
+  esac
+  case "$status" in
+    0) return 0 ;;
+    124 | 143) stop "refused: Compose did not answer within 60 s, $kept" 'run the same line again' ;;
+    127) stop "refused: docker is not installed, $kept" "install Docker Engine and Compose $install" ;;
   esac
   # Compose's message can quote a value, and a variable inside a value, so only a line number or
   # a name the demo needs is printed.
