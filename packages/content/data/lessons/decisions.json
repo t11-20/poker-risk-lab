@@ -306,7 +306,7 @@
       },
       {
         "kind": "prose",
-        "text": "So work the decision out twice: once with a low fold guess and once with a high one. If both beat checking, you have a bet. If they disagree, your play rests on a read, a guess about this player, so say so."
+        "text": "So work the decision out twice: once with a low fold guess and once with a high one. If nobody bets again, checking is worth about your equity times the pot: 30 here. If both guesses beat that, you have a bet. If they disagree, your play rests on a read, a guess about this player, so say so."
       },
       {
         "kind": "callout",

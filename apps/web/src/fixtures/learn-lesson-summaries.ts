@@ -218,7 +218,7 @@ export const LEARN_LESSON_SUMMARIES: readonly LessonSummary[] = [
     topic: 'probability-and-equity',
     difficulty: 'core',
     readingOrder: 7,
-    estimatedMinutes: 8,
+    estimatedMinutes: 7,
     prerequisites: ['counting-outs'],
     quizId: 'quiz-rule-of-2-and-4',
     completed: false,

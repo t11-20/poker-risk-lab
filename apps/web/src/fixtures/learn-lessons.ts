@@ -62,7 +62,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         items: [
           'Everyone able to act has had a turn and matched the largest bet, or nobody bet. Nobody waits for a player who has no units left.',
           'Everyone else folded, giving up the hand. The last player wins at once and need not show their cards.',
-          'At most one player still in has units left. The rest of the cards are dealt with no more betting.',
+          'At most one player still in has units left, and nobody still owes a call. The rest of the cards are dealt with no more betting.',
         ],
       },
       {
@@ -113,13 +113,10 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     glossaryTerms: [
       'street',
       'blinds',
-      'ante',
       'button',
       'showdown',
-      'all-in',
       'pot',
       'units',
-      'fold-equity',
       'preflop',
       'flop',
       'turn',
@@ -162,7 +159,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'A clean out makes you the winner and keeps you there.',
+          'A clean out puts you well in front: after it, you win at least 9 times in 10.',
           'A dirty out puts you in front, but you can still lose: your opponent may catch up on a later card.',
           'An imaginary out improves your hand and still leaves you behind. It is not an out at all.',
         ],
@@ -180,7 +177,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         items: [
           'No heart is an out. You make your flush and lose with it.',
           'A ten or a nine pairs you and puts you in front. The nine of hearts is the exception, because it also makes their flush.',
-          'Even those cards are dirty outs: with a card still to come, your opponent can catch up.',
+          'Even those cards are dirty outs: after them your opponent still wins 3 or 4 times in 10.',
         ],
       },
       {
@@ -283,7 +280,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     ],
     keyTakeaways: [
       'An out is an unseen card that makes you the winner, not just one that improves you.',
-      'Clean outs keep you ahead, dirty outs can still lose, and imaginary outs leave you behind.',
+      'After a clean out you win at least 9 times in 10, a dirty out can still lose, and an imaginary out leaves you behind.',
       'Every out count assumes a hand for your opponent: say which.',
     ],
     quizId: 'quiz-counting-outs',
@@ -313,7 +310,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     topic: 'probability-and-equity',
     difficulty: 'core',
     readingOrder: 7,
-    estimatedMinutes: 8,
+    estimatedMinutes: 7,
     prerequisites: ['counting-outs'],
     blocks: [
       {
@@ -774,7 +771,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'So work the decision out twice: once with a low fold guess and once with a high one. If both beat checking, you have a bet. If they disagree, your play rests on a read, a guess about this player, so say so.',
+        text: 'So work the decision out twice: once with a low fold guess and once with a high one. If nobody bets again, checking is worth about your equity times the pot: 30 here. If both guesses beat that, you have a bet. If they disagree, your play rests on a read, a guess about this player, so say so.',
       },
       {
         kind: 'callout',

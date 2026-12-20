@@ -222,13 +222,13 @@
         "id": "all-ins-q4",
         "prompt": "You bet 200 all-in, and your opponent, who has only 120 left, calls with all of it. What happens to the difference?",
         "options": [
-          "The extra 80 is returned to you before the showdown",
+          "The extra 80 forms a pot only you can win, so it comes back to you",
           "The extra 80 stays in the pot and the winner takes it",
           "The hand is void because the bets do not match",
           "Your opponent must find the rest from outside their stack"
         ],
         "correctIndex": 0,
-        "explanation": "Only matched units can be won. The unmatched part of a bet goes straight back to the bettor before the cards are shown. Under table stakes, nobody can be asked for more than they had in front of them.",
+        "explanation": "Your opponent can win only the units they matched. The unmatched 80 forms a pot only you can win, so it comes back to you whatever the cards. Under table stakes, nobody can be asked for more than they had in front of them.",
         "optionNotes": [
           "Correct: nobody matched it, so it comes back to you.",
           "Then you could lose units your opponent never risked against you.",

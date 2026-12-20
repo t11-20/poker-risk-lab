@@ -146,9 +146,15 @@ describe('the counts the product prints about itself', () => {
       assert.ok(real !== undefined, `${summary.id} is in the fixture and not in the content bundle`);
       assert.equal(summary.title, real.title, `${summary.id}: the fixture's title is stale`);
       assert.equal(summary.summary, real.summary, `${summary.id}: the fixture's summary is stale`);
-      compared += 2;
+      // The offline Learn index prints these minutes and their total.
+      assert.equal(
+        summary.estimatedMinutes,
+        real.estimatedMinutes,
+        `${summary.id}: the fixture's minutes are stale`,
+      );
+      compared += 3;
     }
-    assert.ok(compared >= 30, `only ${compared} field(s) compared; a sweep of nothing is not a pass`);
+    assert.ok(compared >= 45, `only ${compared} field(s) compared; a sweep of nothing is not a pass`);
   });
 
   /**
@@ -182,6 +188,11 @@ describe('the counts the product prints about itself', () => {
       assert.ok(real !== undefined, `${lesson.id} is in the fixture and not in the content bundle`);
       assert.equal(lesson.title, real.title, `${lesson.id}: the fixture's title is stale`);
       assert.equal(lesson.summary, real.summary, `${lesson.id}: the fixture's summary is stale`);
+      assert.equal(
+        lesson.estimatedMinutes,
+        real.estimatedMinutes,
+        `${lesson.id}: the fixture's minutes are stale`,
+      );
       assert.deepEqual(
         lesson.keyTakeaways,
         real.keyTakeaways,
@@ -193,7 +204,7 @@ describe('the counts the product prints about itself', () => {
         real.glossaryTerms,
         `${lesson.id}: the fixture's glossary terms are stale`,
       );
-      compared += 4;
+      compared += 5;
       // `counting-outs` ends with an authored `scenarioLink` block, because no content lesson uses
       // that variant yet. Its other blocks are still joined.
       if (lesson.id === 'counting-outs') {
@@ -212,7 +223,7 @@ describe('the counts the product prints about itself', () => {
       }
       compared += 1;
     }
-    assert.ok(compared >= 38, `only ${compared} field(s) compared; a sweep of nothing is not a pass`);
+    assert.ok(compared >= 47, `only ${compared} field(s) compared; a sweep of nothing is not a pass`);
   });
 
   it('bundles the lesson whose title holds the longest unbreakable word (REGRESSION)', () => {

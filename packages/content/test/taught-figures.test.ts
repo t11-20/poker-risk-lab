@@ -339,15 +339,15 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
   },
   {
     where: 'quiz quiz-all-ins-and-side-pots — the uncalled part of a 200 bet against 120',
-    quote: 'The extra 80 is returned to you before the showdown',
+    quote: 'The extra 80 forms a pot only you can win, so it comes back to you',
     source: () => quizText('quiz-all-ins-and-side-pots'),
     expect: () => {
       const layers = buildPotLayers([
         { seat: 0, committedTotal: 200, status: 'allIn' },
         { seat: 1, committedTotal: 120, status: 'allIn' },
       ]);
-      // `pots.ts` returns an uncalled bet as a layer only its contributor is eligible for, not via
-      // `returns`. So "the extra 80 is returned" is this layer.
+      // `pots.ts` forms an uncalled bet as a layer only its contributor is eligible for, not via
+      // `returns`. So "a pot only you can win" is this layer.
       const uncalled = layers.pots.find((pot) => pot.eligibleSeats.length === 1);
       assert.ok(
         uncalled !== undefined,
