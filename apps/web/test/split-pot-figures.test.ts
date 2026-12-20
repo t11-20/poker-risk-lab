@@ -65,13 +65,14 @@ describe('the Legends post-hand maths', () => {
 
   it('reads a share and a margin on every priced decision of the fixture', () => {
     assert.ok(count(plain, 'this price needs') >= 2, 'the sweep reads at least two margins');
+    assert.ok(count(plain, 'share a call needs = ') >= 2, 'the sweep reads at least two formulas');
     assert.equal(count(plain, SPLIT_POTS.breakEven), 0);
     assert.equal(count(plain, SPLIT_POTS.equity), 0);
   });
 
   it('drops the share, the margin and the formula on the split decision only', () => {
     assert.equal(count(html, 'this price needs'), count(plain, 'this price needs') - 1);
-    assert.equal(count(html, 'break-even equity = '), count(plain, 'break-even equity = ') - 1);
+    assert.equal(count(html, 'share a call needs = '), count(plain, 'share a call needs = ') - 1);
     assert.equal(count(html, SPLIT_POTS.breakEven), 1);
     assert.equal(count(html, SPLIT_POTS.equity), 1);
   });
