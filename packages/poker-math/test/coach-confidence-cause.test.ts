@@ -69,7 +69,7 @@ test('an interval that could close the gap says so, naming the line ahead at its
   assert.equal(
     report.suggestion.reason,
     `Folding is ahead by ${gap} units over calling. Your share ` +
-      `is sampled to ±${points.toFixed(2)} points, and at the high end calling is ahead by ${ahead} units, ` +
+      `is an estimate, ±${points.toFixed(2)} points. At the high end, calling is ahead by ${ahead} units, ` +
       'so treat this as close.',
   );
 });
@@ -97,8 +97,8 @@ test('a margin under a quarter of a big blind says it is small, not that it is s
   assert.equal(report.suggestion.confidence, 'low');
   assert.equal(
     report.suggestion.reason,
-    'Betting is ahead of checking by only 17.5 units, under a quarter of a big blind. Treat this as a ' +
-      'near tie.',
+    'Betting is ahead of checking by only 17.5 units. That is a near tie, under a quarter of a big ' +
+      'blind.',
   );
 });
 
@@ -143,7 +143,7 @@ test('a line other than the runner-up that overtakes at the end of the interval 
   assert.equal(report.suggestion.confidence, 'low');
   assert.match(
     report.suggestion.reason,
-    /^Calling is ahead by 12\.0 units over raising to 80 \(if always called\)\. Your share is sampled to ±9\.08 points, and at the low end folding is ahead by 0\.1 units, so treat this as close\. /u,
+    /^Calling is ahead by 12\.0 units over raising to 80 \(if always called\)\. Your share is an estimate, ±9\.08 points\. At the low end, folding is ahead by 0\.1 units, so treat this as close\. /u,
   );
 });
 
@@ -157,7 +157,7 @@ test('a call capped at hero stack is repriced on the pot it plays for, so its in
   assert.equal(
     report.suggestion.reason,
     'Calling is ahead by 3.1 units over folding. Your share ' +
-      'is sampled to ±2.82 points, and at the low end folding is ahead by 5.4 units, so treat this as close.',
+      'is an estimate, ±2.82 points. At the low end, folding is ahead by 5.4 units, so treat this as close.',
   );
 });
 

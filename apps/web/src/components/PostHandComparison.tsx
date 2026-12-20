@@ -178,7 +178,7 @@ function DecisionMaths({
       ) : null}
       {report.equity.ruleOfThumb === null ? null : (
         <Callout tone="misconception" title="What the rule of 2 and 4 says here">
-          <p>{report.equity.ruleOfThumb.note}</p>
+          <p>{ruleOfThumbText(report.equity.ruleOfThumb)}</p>
         </Callout>
       )}
       <details className="prl-disclose">
@@ -389,6 +389,11 @@ function bandScaleNote(bigBlind: number | undefined): string {
     return `${measured} This hand did not come with its blind level, so the bands' scale is not stated.`;
   }
   return `Bands are scaled by the ${formatUnits(bigBlind)} big blind. ${measured}`;
+}
+
+/** The note explains the estimate without stating it, so the estimate comes first, as CoachPanel prints it. */
+function ruleOfThumbText(rule: NonNullable<CoachReport['equity']['ruleOfThumb']>): string {
+  return `The rule of 2 and 4 gives ${formatProbability(rule.estimate) ?? NOT_A_PROBABILITY}. ${rule.note}`;
 }
 
 export function PostHandComparison(props: PostHandComparisonProps): ReactElement {

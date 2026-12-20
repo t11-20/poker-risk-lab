@@ -431,23 +431,40 @@ function buildRuleOfThumb(outs: OutsResult, cardsToCome: 1 | 2): NonNullable<Equ
   const estimateAsFraction = accuracy.estimate.estimatePercent / 100;
   assertProbabilityFraction(estimateAsFraction, 'the rule-of-2-and-4 estimate');
 
+  const clean = outs.cleanCount;
+  const counted = clean === 1 ? '1 clean out' : `${clean} clean outs`;
+  const misses = unseen - clean;
+  // The complement form, so the working shown is the one that does not double count two hits.
+  const working =
+    cardsToCome === 1
+      ? `${clean}/${unseen}`
+      : misses < 2
+        ? null
+        : `1 - (${misses}/${unseen}) x (${misses - 1}/${unseen - 1})`;
+  const chance = `The exact chance of ${clean === 1 ? 'it' : 'one of them'} arriving is ${working === null ? '' : `${working} = `}${tilePercent(exact.probability)}.`;
+  const skipped =
+    outs.dirtyCount === 0
+      ? ''
+      : `, not the ${outs.dirtyCount === 1 ? 'one dirty out' : `${outs.dirtyCount} dirty outs`}`;
   return {
     estimate: estimateAsFraction,
     errorPoints: accuracy.errorPoints,
     note:
-      `${accuracy.estimate.explanation} ${accuracy.verdict} ` +
-      `The comparison is against the exact chance of ${outs.cleanCount === 1 ? 'that one clean card' : `one of those ${outs.cleanCount} clean cards`} ` +
-      `arriving (${exact.derivation}), not against your equity: hitting and winning are different ` +
-      `questions, and ${gapNote(outs.dirtyCount)}. ` +
-      'The shortcut is an approximation and this is its error, stated rather than hidden.',
+      `That is ${counted} with ${cardsToCome === 2 ? 'two cards' : 'one card'} to come, times ` +
+      `${accuracy.estimate.multiplier}. ${chance} ${shortcutVerdict(accuracy.errorPoints)} ` +
+      `The shortcut counts clean outs only${skipped}. Hitting an out is not the same as winning, so ` +
+      'neither figure is your equity.',
   };
 }
 
-function gapNote(dirty: number): string {
-  if (dirty === 0) return 'the dirty-out count is zero here only because every out is clean';
-  return dirty === 1
-    ? 'the one dirty out is exactly the gap between them'
-    : `the ${dirty} dirty outs are exactly the gap between them`;
+/** The shortcut's error in words, by size, so a close call is never settled on it. */
+function shortcutVerdict(errorPoints: number): string {
+  const direction = errorPoints > 0 ? 'overstates' : 'understates';
+  const size = Math.abs(errorPoints);
+  if (size === 0) return 'Here the shortcut matches the exact figure, by coincidence.';
+  if (size < 0.5) return `The shortcut ${direction} by under half a point, close enough to use at the table.`;
+  if (size < 2) return `The shortcut ${direction} a little: fine as a rough read, but not for a close call.`;
+  return `The shortcut ${direction} by enough to flip a close call, so use the exact figure.`;
 }
 
 /**
@@ -534,25 +551,44 @@ function outOfReachNote(
   if (beyondReach <= 0) return '';
   const what =
     outOfReach === 'uncalled'
-      ? 'the part of the bet you cannot match, which goes back to the bettor uncalled'
-      : 'a side pot you are not in';
+      ? 'That part of the bet goes back to the bettor.'
+      : 'That is a side pot you are not in.';
   return (
-    ` There are ${chips(pot)} in the middle, but you are all-in for less than the bet in front of ` +
-    `you: ${chips(beyondReach)} of it is ${what}, because your ` +
-    `${chips(toCall)} does not reach that far. The price above is against the ${chips(contestablePot)} ` +
-    'you can actually win. Calling cannot win the rest of the middle no matter which hand is best.'
+    ` There are ${chips(pot)} in the middle, but you are all in for less than the bet. Your ` +
+    `${chips(toCall)} does not reach ${chips(beyondReach)} of it. ${what} The price is against ` +
+    `the ${chips(contestablePot)} you can win.`
   );
 }
 
 /**
- * Chooses the whole sentence by direction, so a shortfall never reads "You clear that with 0.0% equity".
+ * Chooses the whole sentence by direction, so a shortfall never reads "clears it by" anything.
  */
 function describePriceGap(heroEquity: number, breakEvenEquity: number): string {
-  const points = (Math.abs(heroEquity - breakEvenEquity) * 100).toFixed(1);
+  // The difference of the two figures as printed, as `priceSummary` does, so the two always agree.
+  const shown = (fraction: number) => Number((fraction * 100).toFixed(1));
+  const points = Math.abs(shown(heroEquity) - shown(breakEvenEquity)).toFixed(1);
   const equity = (heroEquity * 100).toFixed(1);
-  return heroEquity >= breakEvenEquity
-    ? `You clear that with ${equity}% equity, a ${points} point surplus.`
-    : `You do not clear that: ${equity}% equity is ${points} points short of it.`;
+  if (points === '0.0') return `Your ${equity}% is right at break-even.`;
+  return heroEquity > breakEvenEquity
+    ? `Your ${equity}% clears it by ${points} points.`
+    : `Your ${equity}% is ${points} points short of it.`;
+}
+
+/** The price in the Coach's own words. `potOdds` also feeds the lessons, where its longer working stays. */
+function priceExplanation(
+  pot: number,
+  contestablePot: number,
+  toCall: number,
+  breakEvenEquity: number,
+): string {
+  const winnable =
+    pot > contestablePot ? `${chips(contestablePot)} of the ${chips(pot)}` : `the ${chips(contestablePot)}`;
+  return (
+    `Calling costs ${chips(toCall)} to win ${winnable} in the middle, which does not ` +
+    `count your own call. You break even at ${chips(toCall)} / (${chips(contestablePot)} + ` +
+    `${chips(toCall)}) = ${tilePercent(breakEvenEquity)} equity. Below that, calling loses over many ` +
+    'hands like this one, and above it a call gains.'
+  );
 }
 
 /**
@@ -590,10 +626,10 @@ function yetToMatch(behind: CallIfTheyCall): string {
 }
 
 function theyCallSentence(behind: CallIfTheyCall): string {
-  const who = behind.seats === 1 ? 'is 1 player' : `are ${behind.seats} players`;
+  const who = behind.seats === 1 ? '1 player after you has' : `${behind.seats} players after you have`;
   return (
-    ` There ${who} after you yet to match the bet: the equity above assumes they all reach showdown, but this price ` +
-    `leaves out what they would put in. If they call too, the pot you play for is ${chips(behind.pot)} and a call needs ` +
+    ` ${who} yet to match the bet. Your equity assumes they stay to the showdown, but this price leaves ` +
+    `out their chips. If they call too, you play for ${chips(behind.pot)} and need ` +
     `${percent(behind.breakEvenEquity)}. A raise behind you is not modelled, and it can cost the whole call.`
   );
 }
@@ -667,9 +703,9 @@ function buildPotOddsSummary(
   const odds = potOdds(contestablePot, toCall);
   // Equity against the whole table is not the share of a pot an all-in seat is not in.
   const gap = pricedPotByPot
-    ? `Your ${percent(heroEquity)} is against the whole table, but an opponent all in for less splits ` +
-      'the middle into pots with different players in them, so it does not price this call. The call ' +
-      'row prices each pot against the players in it.'
+    ? `Your ${percent(heroEquity)} is against the whole table. An opponent all in for less splits the ` +
+      'middle into pots with different players, so no single share prices this call. The call row ' +
+      'prices each pot.'
     : describePriceGap(heroEquity, odds.breakEvenEquity);
   return {
     pot: contestablePot,
@@ -689,8 +725,8 @@ function buildPotOddsSummary(
     ),
     explanation:
       toCall === 0
-        ? 'Nothing to call, so there is no price to beat — checking keeps you in for free.'
-        : `${pricedPotByPot ? `Calling costs ${chips(toCall)} into the ${chips(contestablePot)} in the middle.` : odds.explanation} ${gap}${behind === null ? '' : theyCallSentence(behind)}${outOfReachNote(pot, contestablePot, toCall, outOfReach)}`,
+        ? 'Nothing to call, so there is no price to beat. Checking keeps you in for free.'
+        : `${pricedPotByPot ? `Calling costs ${chips(toCall)} into the ${chips(contestablePot)} in the middle.` : priceExplanation(pot, contestablePot, toCall, odds.breakEvenEquity)} ${gap}${behind === null ? '' : theyCallSentence(behind)}${outOfReachNote(pot, contestablePot, toCall, outOfReach)}`,
   };
 }
 
@@ -719,9 +755,9 @@ export function effectiveStackOf(spot: DescribedSpot): {
   const behind = chips(deepest?.behind ?? 0);
   const why =
     ahead > 0
-      ? `Chips already bet this street are still in play: the deepest opponent has ${behind} behind and ${chips(ahead)} more than you in front of them, so ${chips(reach)} can still come against you. `
+      ? `Chips already bet this street are still in play. The deepest opponent has ${behind} behind and ${chips(ahead)} more than you in front of them, so ${chips(reach)} can still come against you. `
       : ahead < 0
-        ? `The deepest opponent has ${behind} behind but must put ${chips(-ahead)} of it in just to match you, so ${chips(reach)} can still come against you. `
+        ? `The deepest opponent has ${behind} behind but must put ${chips(-ahead)} of it in to match you, so ${chips(reach)} can still come against you. `
         : '';
   return { effective: counted.effective, explanation: `${why}${counted.explanation}` };
 }
@@ -783,18 +819,34 @@ function raiseSizingNote(
   // alpha = (c + r) / (pot + c + r).
   const risked = toCall + option.amount;
   const minimumDefence = potBeforeCall / (potBeforeCall + risked);
-  const share = `${percent(raiseBy / potAfterCall)} of the ${chips(potAfterCall)} that would be in the middle once you call`;
+  const share = `${percent(raiseBy / potAfterCall)} of the ${chips(potAfterCall)} in the middle once you call`;
   const shape =
     sizeId === 'allIn'
       ? `Raising by ${chips(raiseBy)} puts your whole remaining stack in.`
       : sizeId === 'minimum'
-        ? `Raising by ${chips(raiseBy)} is the smallest raise the rules allow here: ${share}.`
+        ? `Raising by ${chips(raiseBy)} is the smallest raise allowed: ${share}.`
         : `Raising by ${chips(raiseBy)} is the ${SIZE_WORDS[sizeId]} size: ${share}.`;
-  const allIn = isAllIn && sizeId !== 'allIn' ? ' That size is also your whole remaining stack.' : '';
+  const allIn = isAllIn && sizeId !== 'allIn' ? ' That is also your whole stack.' : '';
   return (
     `${shape} A caller needs ${percent(option.priceLaidToCaller)} equity to break even on the extra ` +
-    `${chips(option.amount)}, and has to continue with ${percent(minimumDefence)} of ` +
-    `their range for a raise of this size not to print automatically.${allIn}`
+    `${chips(option.amount)}. ${stopsABluff('raise', minimumDefence)}${allIn}`
+  );
+}
+
+/** The minimum defence a size demands, said without the term. */
+function stopsABluff(kind: 'bet' | 'raise', minimumDefence: number): string {
+  return (
+    `To stop a ${kind} this size profiting as a bluff, they have to keep playing at least ` +
+    `${percent(minimumDefence)} of their range.`
+  );
+}
+
+/** A bet's sizing note. The ladder's own note also feeds the lessons, where its longer form stays. */
+function betSizingNote(option: SizingOption, pot: number, isAllIn: boolean): string {
+  const allIn = isAllIn ? ' This is also your whole stack.' : '';
+  return (
+    `Risks ${chips(option.amount)} to win ${chips(pot)}. A caller needs ${percent(option.priceLaidToCaller)} ` +
+    `equity to break even. ${stopsABluff('bet', option.minimumDefenceFrequency)}${allIn}`
   );
 }
 
@@ -838,8 +890,8 @@ function uncalledSentence(
     ? `No opponent can put more than ${chips(calledBy)} on top of the ${chips(betLevelOf(input))} bet`
     : `No opponent has more than ${chips(calledBy)} behind`;
   return (
-    `${limit}, so only ${chips(calledBy)} of the ` +
-    `${chips(raiseBy)} ${kind} can be called and the other ${chips(raiseBy - calledBy)} comes back to you. `
+    `${limit}. Only ${chips(calledBy)} of the ${chips(raiseBy)} ${kind} can be called, and the other ` +
+    `${chips(raiseBy - calledBy)} comes back to you. `
   );
 }
 
@@ -1085,8 +1137,8 @@ function layeredAggression(
     ev,
     derivation:
       `EV(${kind}) = f x [everyone who can fold does] + (1 - f) x [called] = ${frac(f)} x ${signedChips(folded.value)} + ` +
-      `${frac(1 - f)} x ${signedChips(called.value)} = ${chips(ev)} chips. ${allInClause(split)}, so a fold ` +
-      `still leaves ${describePots(folded.pots)}${matched}: worth ${chips(folded.value)}. Called, you play for ` +
+      `${frac(1 - f)} x ${signedChips(called.value)} = ${chips(ev)} chips. ${allInClause(split)}. If the ` +
+      `others fold, you still play for ${describePots(folded.pots)}${matched}: worth ${chips(folded.value)}. Called, you play for ` +
       `${describePots(called.pots)}, less your ${chips(heroAdds)}: ${chips(called.value)}.`,
   };
 }
@@ -1144,7 +1196,7 @@ function buildCandidates(
       action: 'fold',
       cost: 0,
       ev: fold.ev,
-      derivation: `${fold.derivation} Everything already in the pot is spent either way, so folding is the zero point every other action is measured against.`,
+      derivation: `EV(fold) = ${chips(fold.ev)} chips. Folding is the zero point: chips already in the pot are gone either way.`,
     });
   }
 
@@ -1219,7 +1271,7 @@ function buildCandidates(
           to: raiseBy,
           cost: calledBy,
           ev: bet.ev,
-          derivation: `${bet.derivation} ${betSizeSentence(size.id)}${uncalledSentence('bet', raiseBy, calledBy, input)}${option.note}`,
+          derivation: `${bet.derivation} ${betSizeSentence(size.id)}${uncalledSentence('bet', raiseBy, calledBy, input)}${betSizingNote(option, potAfterCall, calledBy === maxRaiseBy)}`,
           ...assumed,
         });
         continue;
@@ -1337,18 +1389,15 @@ function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: Coa
   }
   const narrowed = row.continuingShare !== undefined && row.continuingShare < 1;
   if (narrowed) {
-    const folds = `the weakest ${shareOf(1 - (row.continuingShare ?? 1))} of the range folds to it`;
+    const folds = `the weakest ${shareOf(1 - (row.continuingShare ?? 1))} of the range folds`;
     // "Only because" is true only where every hand calling would leave it behind too.
-    if (byAll < reading.ev)
-      return ` ${line} looks better only because it assumes ${folds}, which is a guess.`;
+    if (byAll < reading.ev) return ` ${line} looks better only because it assumes ${folds}. That is a guess.`;
     const [shown, bar] = [row.ev.toFixed(1), reading.ev.toFixed(1)];
     const more =
-      shown === bar
-        ? 'a fraction of a unit more in the table,'
-        : `more in the table, ${shown} against ${bar},`;
-    return ` ${line} shows ${more} but that figure assumes ${folds}.`;
+      shown === bar ? 'a fraction of a unit more in the table' : `more in the table, ${shown} against ${bar}`;
+    return ` ${line} shows ${more}. That figure assumes ${folds}.`;
   }
-  const shown = ` ${line} looks better only because it assumes they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time, which is a guess.`;
+  const shown = ` ${line} looks better only on a guess that they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time.`;
   const needed = foldRateReaching(reading.ev, whenFolded, whenCalled);
   return `${shown} It beats ${reading.action}ing only if they fold more than ${percent(needed)} of the time.`;
 }
@@ -1398,6 +1447,8 @@ function setAsideFor(
   return abovePot(row, input) ? 'above-pot' : null;
 }
 
+const FOLD_MORE_AS_SIZE_GROWS = 'Real opponents fold more of the hands you beat as bets grow.';
+
 /** Empty unless a row above pot reads higher on the table than the reading does, or is the reading. */
 function abovePotNote(
   ranked: readonly ActionCandidate[],
@@ -1407,22 +1458,21 @@ function abovePotNote(
 ): string {
   if (abovePot(best, input, 1)) {
     const kind = best.action === 'bet' ? 'bet' : 'raise';
-    const kept = ` ${capitalised(lineName(best))} is more than the pot. It is kept because a pot-sized ${kind} would leave under a third of the pot behind. Its figure `;
+    const kept = ` ${capitalised(lineName(best))} is more than the pot. It stays because a pot-sized ${kind} would leave under a third of the pot behind. `;
     return best.continuingShare === undefined
-      ? `${kept}assumes the same hands call at any size, but real opponents fold more of the hands you beat as the size grows.`
-      : `${kept}rests on how often a ${kind} that large is assumed to be called.`;
+      ? `${kept}Its figure assumes the same hands call any size. ${FOLD_MORE_AS_SIZE_GROWS}`
+      : `${kept}Its figure rests on a guess about how often a ${kind} that large is called.`;
   }
   const shown = ranked.find((row) => setAside.get(row) === 'above-pot');
   if (shown === undefined || shown.ev <= best.ev) return '';
   const kind = shown.action === 'bet' ? 'bet' : 'raise';
-  const limit = `So the reading goes no higher than a pot-sized ${kind}, or all in when that is at most twice the pot.`;
+  const limit = `So the reading stops at a pot-sized ${kind}, or all in if that is at most twice the pot.`;
   if (shown.continuingShare !== undefined) {
-    return ` ${capitalised(lineName(shown))} shows a higher figure, but it rests on how often a ${kind} that large is assumed to be called. ${limit}`;
+    return ` ${capitalised(lineName(shown))} shows a higher figure, but only on a guess about how often a ${kind} that large is called. ${limit}`;
   }
   return (
-    ` ${capitalised(lineName(shown))} shows a higher figure only because every figure here assumes the ` +
-    `same hands call at any size. Past a pot-sized ${kind}, each extra unit then reads as profit, but real ` +
-    `opponents fold more of the hands you beat as the size grows. ${limit}`
+    ` ${capitalised(lineName(shown))} shows a higher figure only because it assumes the same hands call ` +
+    `any size. ${FOLD_MORE_AS_SIZE_GROWS} ${limit}`
   );
 }
 
@@ -1504,7 +1554,7 @@ function readsCloserNote(
   // Priced against the hands that continue, the fold rate is who does not call, not a separate guess.
   const folds =
     shown.continuingShare !== undefined && shown.continuingShare < 1
-      ? `the weakest ${shareOf(1 - shown.continuingShare)} of the range folds to it`
+      ? `the weakest ${shareOf(1 - shown.continuingShare)} of the range folds`
       : `they fold ${((shown.foldEquityAssumed ?? 0) * 100).toFixed(0)}% of the time`;
   const byAll =
     shown.action === 'bet' || shown.action === 'raise' ? branchesOf(shown, input, split).byAll : shown.ev;
@@ -1567,14 +1617,14 @@ function sameHandsBehind(best: ActionCandidate, rival: Rival, by: number, measur
   const units = by < 0.05 ? 'under 0.05 units' : `${by.toFixed(1)} units`;
   const behind = `Against ${callers}, ${lineName(rival.row)} is ahead by ${units} over ${lineName(best)}.`;
   if (best.ev < measuredBest) return behind;
-  return `${behind} ${ACTION_GERUND[best.action]} is the best of the lines that need no assumed fold rate.`;
+  return `${behind} ${ACTION_GERUND[best.action]} is worth the most of the choices that need no guess about folds.`;
 }
 
 /** Empty at a big blind or more, and where the reading already says the other line is ahead. */
 function closeGapNotes(margin: number, bigBlind: number, rivalName: string, cappedAhead: string | null) {
   if (margin >= bigBlind || margin < 0 || cappedAhead !== null) return [];
   return [
-    `The gap to ${rivalName} is ${onlyUnits(margin)}, under a big blind — this is close to indifferent.`,
+    `The gap to ${rivalName} is ${onlyUnits(margin)}. That is under a big blind, so this is close to a tie.`,
   ];
 }
 
@@ -1683,8 +1733,8 @@ function foldRateCaveat(best: ActionCandidate, input: CoachInput, split: PotSpli
     const size = `${best.action === 'bet' ? 'a bet of' : 'a raise to'} ${chips(best.to ?? best.cost)}`;
     const [all, priced] = [byAll.toFixed(1), best.ev.toFixed(1)];
     return (
-      `This assumes ${size} is called by the strongest ${shareOf(best.continuingShare)} of the stated ` +
-      'range as the board stands and the rest fold. If the whole range called, it would be worth ' +
+      `This assumes ${size} is called by the strongest ${shareOf(best.continuingShare)} of the range ` +
+      'on this board, and the rest fold. If every hand called, it would be worth ' +
       `${all === priced ? 'the same' : `${all} units instead of ${priced}`}.`
     );
   }
@@ -1725,8 +1775,9 @@ function seatsBehindNotes(
   }
   if (action !== 'fold' || behind.ev <= 0) return [];
   return [
-    `If ${yetToMatch(behind)} call too, a call needs only ${percent(behind.breakEvenEquity)}, which your ` +
-      `${percent(heroEquity)} clears. A raise behind you would cut the other way.`,
+    `If ${yetToMatch(behind)} ${behind.seats === 1 ? 'calls' : 'call'} too, a call needs only ` +
+      `${percent(behind.breakEvenEquity)}, which your ${percent(heroEquity)} clears. A raise behind you ` +
+      'would cut the other way.',
   ];
 }
 
@@ -1739,13 +1790,12 @@ function dirtyOutsCaveat(outs: OutsResult, street: Street): string {
   const one = dirty === 1;
   if (outs.refusal === null) {
     if (outs.cleanCount === 0) {
-      if (one) {
-        return 'Your one out is dirty — it improves you without making you safe, so counting it would overstate your chances.';
-      }
+      if (one) return 'Your one out is dirty. It improves you but does not make you safe.';
       const all = dirty === 2 ? 'Both your outs are' : `All ${dirty} of your outs are`;
-      return `${all} dirty — they improve you without making you safe, so counting ${dirty === 2 ? 'them' : 'all of them'} would overstate your chances.`;
+      return `${all} dirty. They improve you but do not make you safe.`;
     }
-    return `${dirty} of your ${outs.totalOuts} outs ${one ? 'is' : 'are'} dirty — ${one ? 'it improves' : 'they improve'} you without making you safe, so counting ${outs.totalOuts === 2 ? 'both' : 'all of them'} would overstate your chances.`;
+    const counting = outs.totalOuts === 2 ? 'both' : `all ${outs.totalOuts}`;
+    return `${dirty} of your ${outs.totalOuts} outs ${one ? 'is' : 'are'} dirty, so counting ${counting} overstates your chances.`;
   }
   const cards =
     outs.cleanCount > 0
@@ -1753,12 +1803,11 @@ function dirtyOutsCaveat(outs: OutsResult, street: Street): string {
       : one
         ? 'The one card after which you are the favourite leaves'
         : `${dirty === 2 ? 'Both' : `All ${dirty}`} cards after which you are the favourite leave`;
-  const notOuts = one ? 'it is not an out' : 'they are not outs';
   const why =
     street === 'turn'
-      ? `${one ? 'on it' : 'on each of them'} a hand the opponent can hold beats or ties you`
-      : `${one ? 'it is a card' : 'they are the cards'} a river can still take the pot back with`;
-  return `${cards} a way to lose or split — ${notOuts}, because you are not drawing, but ${why}.`;
+      ? `On ${one ? 'it' : 'each of them'}, a hand they can hold beats or ties you.`
+      : `After ${one ? 'it' : 'each of them'}, a hand they can hold can still beat or tie you by the river.`;
+  return `${cards} a way to lose or split. ${why}`;
 }
 
 /**
@@ -1829,7 +1878,7 @@ function buildSuggestion(
   }
   if (best.action === 'check') {
     whatWouldChangeIt.push(
-      'Nothing about the opponent range can make folding better than this: checking costs nothing and keeps the hand, so it is never behind a fold. What the range changes is whether betting would beat checking.',
+      'No opponent range can make folding better than checking, which is free and keeps the hand. The range only changes whether betting beats checking.',
     );
   }
   if (best.action === 'bet' || best.action === 'raise') {
@@ -1857,11 +1906,11 @@ function buildSuggestion(
     margin < 0 && rival?.byCallers === true
       ? sameHandsBehind(best, rival, -margin, measuredBest)
       : openBehind !== null
-        ? `${ahead} The price leaves out what ${yetToMatch(openBehind)} would put in, so treat this as close.`
+        ? `${ahead} The price leaves out what ${yetToMatch(openBehind)} would add, so treat this as close.`
         : confidence === 'low' && smallMargin
-          ? `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}, under a quarter of a big blind. ${nearTie(rival)}`
+          ? `${actionWord} is ahead of ${rivalName} by ${onlyUnits(margin)}. ${nearTie(rival)}`
           : confidence === 'low' && overtaker !== undefined
-            ? `${ahead} Your share is sampled to ±${intervalPoints.toFixed(2)} points, and at the ${overtaker.end} end ${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units, so treat this as close.`
+            ? `${ahead} Your share is an estimate, ±${intervalPoints.toFixed(2)} points. At the ${overtaker.end} end, ${nameOfRival(overtaker)} is ahead by ${overtaker.ahead.toFixed(1)} units, so treat this as close.`
             : ahead;
   const bar = { name: barRow === undefined ? 'folding' : lineName(barRow), ev: measuredBest };
   const reason =
@@ -1883,7 +1932,8 @@ function buildSuggestion(
 
 /** A tie measured against the hands that call holds only against them, so it says so. */
 function nearTie(rival: { readonly byCallers?: boolean } | undefined): string {
-  return rival?.byCallers === true ? 'Against those hands it is a near tie.' : 'Treat this as a near tie.';
+  const against = rival?.byCallers === true ? ' against those hands' : '';
+  return `That is a near tie${against}, under a quarter of a big blind.`;
 }
 
 /** Each limitation is a thing not counted, read after "Not counted:", so none is a sentence of its own. */
@@ -1902,12 +1952,12 @@ function buildUncertainty(
   limitations.push(
     input.opponents.every((opponent) => opponent.range.combos.length === 1)
       ? `Any hand other than the one ${input.opponents.length === 1 ? 'the opponent is' : 'each opponent is'} assumed to hold.`
-      : 'How opponents really play: here every hand they could hold counts the same.',
+      : 'How opponents really play: every hand they could hold counts the same.',
   );
   if (input.opponents.length > 1) {
     if (behind !== null)
       limitations.push(`A raise from ${yetToMatch(behind)}, which could cost the whole call.`);
-    limitations.push('Folds before the showdown, since your share assumes every opponent stays to the end.');
+    limitations.push('Folds before the showdown: your share assumes every opponent stays.');
   }
   if (outs !== null) {
     if (outs.refusal !== null) {
@@ -1939,10 +1989,8 @@ function enumeratedOver(input: CoachInput): string {
   return input.street === 'river' ? hands : `${hands} and every board to come`;
 }
 
-/** "9 cards" / "1 card". Counts read as cards here, not as a bare number. */
-function pluralCards(count: number): string {
-  return `${count} ${count === 1 ? 'card' : 'cards'}`;
-}
+/** `computeOuts` at its default bars, where an out is a card above an even chance that raises equity. */
+const OUT_MEANS = 'An out is a card that makes a hand not yet ahead the favourite, or more of one.';
 
 /** Why the rule of 2 and 4 is missing, naming which part of "a draw with clean outs to come" failed. */
 function refusalNote(refusal: RuleOfThumbRefusal | null, cardsToCome: 1 | 2 | null): string | null {
@@ -1952,25 +2000,23 @@ function refusalNote(refusal: RuleOfThumbRefusal | null, cardsToCome: 1 | 2 | nu
       return null; // No draw and no outs section, so nothing to explain.
     case 'already-ahead':
       return (
-        'No rule-of-2-and-4 figure here, deliberately: your hand is already ahead on this board, so there ' +
-        'are no outs to count. The shortcut counts the cards that rescue a hand that is behind; applied ' +
-        'to a hand already ahead it returns a number that is not a probability of anything.'
+        'No rule-of-2-and-4 figure here: your hand is already ahead on this board, so it has no outs to ' +
+        `count. ${OUT_MEANS}`
       );
     case 'no-clean-outs':
       if (refusal.dirty === 0) {
-        return 'No rule-of-2-and-4 figure here: no card that can come puts you in front, so there are no outs to count.';
+        return 'No rule-of-2-and-4 figure here: no card that can come is an out, so there are no outs to count.';
       }
       return (
-        `No rule-of-2-and-4 figure here: ${refusal.dirty === 1 ? 'your one out is not clean' : refusal.dirty === 2 ? 'neither of your 2 cards of outs is clean' : `none of your ${pluralCards(refusal.dirty)} of outs are clean`}. ` +
-        'The shortcut is only ever applied to clean outs, because a card that improves you and improves ' +
-        'them at the same time is not a card you can count on winning with — multiplying it by ' +
-        `${cardsToCome === 1 ? 2 : 4} prices a win you may not get.`
+        `No rule-of-2-and-4 figure here: ${refusal.dirty === 1 ? 'your one out is not clean' : refusal.dirty === 2 ? 'neither of your 2 outs is clean' : `none of your ${refusal.dirty} outs is clean`}. ` +
+        'The shortcut counts clean outs only. A dirty out can improve you and still lose or split, so ' +
+        `multiplying it by ${cardsToCome === 1 ? 2 : 4} prices a win you may not get.`
       );
     case 'not-a-probability':
       return (
-        `No rule-of-2-and-4 figure here: ${pluralCards(refusal.cleanOuts)} of clean outs is past the ` +
-        `${refusal.ceiling} the shortcut can handle. Multiplying takes it above 100%, and a probability ` +
-        'above 100% is not a rounding error, it is the shortcut being used where it has no meaning.'
+        `No rule-of-2-and-4 figure here: ${refusal.cleanOuts} clean outs is more than the ` +
+        `${refusal.ceiling} the shortcut can handle. Multiplying would give more than 100%, which is not a ` +
+        'probability.'
       );
     default:
       return null;
@@ -1982,53 +2028,45 @@ function refusalNote(refusal: RuleOfThumbRefusal | null, cardsToCome: 1 | 2 | nu
 function outsNotes(outs: OutsResult, street: Street): string[] {
   if (outs.dirtyCount === 0) return [];
   const turn = street === 'turn';
+  const one = outs.dirtyCount === 1;
   const improves = turn
-    ? 'A card that improves you is not the same as a card that wins you the hand — the next card is the river, and on a dirty one a hand the opponent can hold still beats or ties you.'
-    : 'A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.';
+    ? 'A card that improves you does not always win the hand. The next card is the river, and on a dirty one a hand they can hold still beats or ties you.'
+    : 'A card that improves you does not always win the hand. After a dirty one, a hand they can hold can still beat or tie you by the river.';
   if (outs.refusal !== null) {
-    const inFront = 'Your hand is already ahead on this board, so no card here rescues anything';
-    const live = turn
-      ? 'which is worth sitting with: whatever the river is, a hand the opponent can hold beats or ties you on it.'
-      : 'which is worth sitting with: every card that can come leaves somebody live to beat you.';
-    const safe =
-      'Being the favourite is not the same as being safe, and the difference is invisible if you only count cards.';
     if (outs.cleanCount > 0) {
-      const one = outs.dirtyCount === 1;
+      const ahead = 'Your hand is already ahead, so these are the cards after which you are the favourite';
       const dirtyOnes = turn
-        ? `${one ? 'on the dirty one' : `on each of the ${outs.dirtyCount} dirty ones`} a hand the opponent can hold beats or ties you`
-        : `the ${one ? 'dirty one leaves' : `${outs.dirtyCount} dirty ones leave`} the river a way to take it back`;
+        ? `On ${one ? 'the dirty one' : `each of the ${outs.dirtyCount} dirty ones`}, a hand they can hold beats or ties you.`
+        : `${one ? 'After the dirty one' : `After each of the ${outs.dirtyCount} dirty ones`}, a hand they can hold can still beat or tie you by the river.`;
       return [
-        `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty — and notice that neither figure is a number of outs. ` +
-          `${inFront}: these are the cards after which you are the favourite, and ${dirtyOnes}.`,
+        `The split is ${outs.cleanCount} clean and ${outs.dirtyCount} dirty, but neither is a number of outs. ${ahead}. ${dirtyOnes}`,
       ];
     }
-    const one = outs.dirtyCount === 1;
-    const all = outs.dirtyCount === 2 ? 'both cards' : `all ${outs.dirtyCount} cards`;
+    const all = outs.dirtyCount === 2 ? 'Both cards' : `All ${outs.dirtyCount} cards`;
     const keeps = turn
-      ? `${one ? 'after it you are the favourite, but on it' : 'after each you are the favourite, but on each'} a hand the opponent can hold beats or ties you`
-      : `${one ? 'after it you are the favourite, but it leaves' : 'after each you are the favourite, but each leaves'} the river a way to take it back`;
+      ? `On ${one ? 'it' : 'each'}, a hand they can hold beats or ties you.`
+      : `${one ? 'After it' : 'After each'}, a hand they can hold can still beat or tie you by the river.`;
+    const live = turn
+      ? 'Whatever the river is, a hand they can hold beats or ties you on it.'
+      : 'Every card that can come leaves them a way to beat or tie you.';
     return [
-      `Notice that ${one ? 'the one card after which you are the favourite is' : `${all} after which you are the favourite are`} dirty — and notice that ${one ? 'it is not an out' : 'the count is not a number of outs'}. ` +
-        `${inFront}: ${keeps}.`,
-      `${one ? 'That card is not clean' : 'Not one of those cards is clean'}, ${live} ${safe}`,
+      `${one ? 'The one card after which you are the favourite is' : `${all} after which you are the favourite are`} dirty. ${one ? 'It is not an out' : 'They are not outs'}, since your hand is already ahead. ${keeps}`,
+      `${one ? 'That card is not clean' : 'Not one of those cards is clean'}. ${live} Being the favourite is not the same as being safe.`,
     ];
   }
   if (outs.cleanCount > 0) {
     return [
-      `Notice the split: ${outs.cleanCount} clean and ${outs.dirtyCount} dirty, out of ${outs.totalOuts} outs in total. ${improves}`,
+      `Your ${outs.totalOuts} outs split into ${outs.cleanCount} clean and ${outs.dirtyCount} dirty. ${improves}`,
     ];
   }
-  const one = outs.dirtyCount === 1;
   const [all, none] =
     outs.dirtyCount === 2
-      ? ['both your outs are', 'Neither']
-      : [`all ${outs.dirtyCount} of your outs are`, 'None'];
-  const costs = turn
-    ? 'you can hit and still lose or split, because a hand the opponent can hold beats or ties you even then. That is invisible if you only count outs.'
-    : 'you can hit and still lose. That is what a redraw costs you, and it is invisible if you only count outs.';
+      ? ['Both your outs are', 'Neither']
+      : [`All ${outs.dirtyCount} of your outs are`, 'None'];
+  const costs = 'you can hit and still lose or split.';
   return [
-    `Notice that ${one ? 'your one out is' : all} dirty. ${improves}`,
-    `${one ? 'That out is not clean' : `${none} of these outs is clean`}, which is worth sitting with: ${costs}`,
+    `${one ? 'Your one out is' : all} dirty. ${improves}`,
+    `${one ? 'That out is not clean' : `${none} of these outs is clean`}, so ${costs}`,
   ];
 }
 
@@ -2052,17 +2090,17 @@ function buildTeachingNotes(
     // Separate pots have no single break-even share, and the price section already says so.
     if (potOddsSummary.splitAcrossPots !== true)
       notes.push(
-        `The pot is laying you ${potOddsSummary.oddsRatio.toFixed(1)} to 1${againstWhat}, so you need ${(potOddsSummary.breakEvenEquity * 100).toFixed(1)}% to break even on a call. That number depends only on the price — not on your cards.`,
+        `The pot is laying you ${potOddsSummary.oddsRatio.toFixed(1)} to 1${againstWhat}, so you need ${(potOddsSummary.breakEvenEquity * 100).toFixed(1)}% to break even on a call. That number depends only on the price, not on your cards.`,
       );
     if (beyondReach > 0) {
       const goesTo =
         outOfReachOf(input) === 'uncalled'
-          ? 'the part of the bet you cannot match. It goes back to the bettor uncalled'
-          : 'a side pot you are not in — it goes to whoever wins it among the players who covered that bet';
+          ? 'the part of the bet you cannot match, which goes back to the bettor'
+          : 'a side pot you are not in';
       notes.push(
-        `Do not price this against the ${chips(input.pot)} you can see. You are all-in for less than ` +
-          `the bet, so ${chips(beyondReach)} of the middle is ${goesTo}, whatever you are holding. ` +
-          'Being short changes the price you are getting, not just the chips you can lose.',
+        `Do not price this against the ${chips(input.pot)} you can see. You are all in for less than ` +
+          `the bet, so ${chips(beyondReach)} of the middle is out of your reach. It is ${goesTo}. ` +
+          'Being short changes your price, not just what you can lose.',
       );
     }
   }
@@ -2072,12 +2110,11 @@ function buildTeachingNotes(
     const sign = ruleOfThumb.errorPoints >= 0 ? 'over' : 'under';
     notes.push(
       // `estimate` is a fraction, multiplied here exactly once.
-      `The rule of 2 and 4 gives ${(ruleOfThumb.estimate * 100).toFixed(0)}% on your ` +
-        `${outs.cleanCount === 1 ? 'one clean out' : `${pluralCards(outs.cleanCount)} of clean outs`}, ` +
-        `${sign}stating the exact chance of hitting ${outs.cleanCount === 1 ? 'it' : 'one of them'} ` +
-        `by ${Math.abs(ruleOfThumb.errorPoints).toFixed(1)} points. Your equity here is ` +
-        `${(equitySummary.heroEquity * 100).toFixed(1)}%, which is a different question again: hitting ` +
-        'is not the same as winning.' +
+      `The rule of 2 and 4 gives ${(ruleOfThumb.estimate * 100).toFixed(0)}% for your ` +
+        `${outs.cleanCount === 1 ? 'one clean out' : `${outs.cleanCount} clean outs`}, ` +
+        `${Math.abs(ruleOfThumb.errorPoints).toFixed(1)} points ${sign} the exact chance of hitting ` +
+        `${outs.cleanCount === 1 ? 'it' : 'one of them'}. Your equity is ` +
+        `${(equitySummary.heroEquity * 100).toFixed(1)}%, a different question: hitting is not winning.` +
         // The exact figure the outs note uses, so a sampled share near 50% cannot contradict it.
         (outs.equityNow > 0.5 ? ` You are ${standingPhraseOf(outs)}, but the favourite.` : ''),
     );
@@ -2091,16 +2128,16 @@ function buildTeachingNotes(
   const sprBand = sprBandFor(stacks.spr);
   if (bettingToCome && sprBand === 'very-low') {
     notes.push(
-      `At an SPR of ${stacks.spr.toFixed(sprPlaces(stacks.spr, 1))} the stacks are shallow enough that one more bet commits them. Decisions like that are effectively made now rather than later.`,
+      `At an SPR of ${stacks.spr.toFixed(sprPlaces(stacks.spr, 1))} the stacks are shallow enough that one more bet commits them. So the decision is effectively made now.`,
     );
   } else if (bettingToCome && sprBand === 'low') {
     notes.push(
-      `At an SPR of ${stacks.spr.toFixed(sprPlaces(stacks.spr, 1))} the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.`,
+      `At an SPR of ${stacks.spr.toFixed(sprPlaces(stacks.spr, 1))} the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot will then hold. So the decision to commit is effectively made now.`,
     );
   } else if (bettingToCome && stacks.spr > 10 && input.street !== 'river') {
     // On the river no card is left to improve a hand.
     notes.push(
-      `At an SPR of ${stacks.spr.toFixed(sprPlaces(stacks.spr, 1))} there is a lot of money left behind, so hands that can keep improving are worth more than their current strength suggests.`,
+      `At an SPR of ${stacks.spr.toFixed(sprPlaces(stacks.spr, 1))} there is a lot of money left behind. Hands that can keep improving are worth more than they look now.`,
     );
   }
   // Keyed to hero's equity under 50%, the only case where a profitable call loses more often than it
@@ -2112,7 +2149,7 @@ function buildTeachingNotes(
     equitySummary.heroEquity < 0.5
   ) {
     notes.push(
-      'A profitable call can still lose more often than it wins: you are under 50% here and the price is lower than that. Losing this hand would not make the call wrong.',
+      'A profitable call can still lose more often than it wins: you are under 50%, but the price asks for less. Losing this hand would not make the call wrong.',
     );
   }
   return notes;
@@ -2151,6 +2188,7 @@ export function buildCoachReport(input: CoachInput): CoachReport {
       heroCards: input.heroCards,
       board: input.board,
       opponent: firstOpponent.range,
+      ...(firstOpponent.rangeName === undefined ? {} : { opponentName: firstOpponent.rangeName }),
     });
   }
 
@@ -2185,7 +2223,7 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   // The Coach's own list, not the equity calculator's: the method is stated under "How certain is
   // this?", and a range shared by several seats is stated once.
   const assumptions = [
-    'Your share assumes no more betting from here to the showdown.',
+    'Your share assumes no more betting before the showdown.',
     `You hold exactly ${heroRange.notation}.`,
     ...rangeAssumptions(input),
   ];
@@ -2202,9 +2240,7 @@ export function buildCoachReport(input: CoachInput): CoachReport {
     );
     worked.push(halfPotBreakEven(input, candidates, split));
   }
-  assumptions.push(
-    'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
-  );
+  assumptions.push('Folding counts as zero: units already in the pot are gone either way.');
 
   if (assumptions.length === 0) {
     // Unreachable, but an empty list would present every figure as unconditional fact.
@@ -2288,8 +2324,8 @@ function rangeAssumptions(input: CoachInput): string[] {
 /** What the rows priced against the hands that continue assume, said so that it holds when none of them folds. */
 function continuingAssumption(candidates: readonly ActionCandidate[]): string {
   return candidates.some((candidate) => restsOnAssumedFoldEquity(candidate))
-    ? 'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.'
-    : 'Bet and raise figures assume the whole range calls every size here, so none of them rests on a fold. That is a guess, not a measurement.';
+    ? 'Bet and raise figures assume only the strongest hands on this board call, and more fold to bigger bets. That is a guess, not a measurement.'
+    : 'Bet and raise figures assume every hand calls every size here, so none rests on a fold. That is a guess, not a measurement.';
 }
 
 /**
@@ -2322,11 +2358,11 @@ function halfPotBreakEven(
   // "Needs 0%" and "needs 100%" both read as mistakes, so each degenerate case says what it means.
   switch (breakEven.kind) {
     case 'always':
-      return `${size} It is already break-even or better purely on the equity you have when called — it does not need ${layered ? 'anyone to fold' : 'to win uncontested'} at all.`;
+      return `${size} It is already break-even or better when called, so it does not need ${layered ? 'anyone to fold' : 'to win uncontested'} at all.`;
     case 'never':
-      return `${size} It cannot break even at any fold frequency with this much equity when called — folding out the whole range still would not be enough.`;
+      return `${size} It cannot break even however often they fold: it loses whether called or not.`;
     case 'at-most':
-      return `${size} It breaks even when called, but a fold is worth less to you than a call, so it stops breaking even once everyone who can fold does fold more than ${percentOfTime(breakEven.rate)}.`;
+      return `${size} It breaks even when called, but a fold is worth less to you than a call. So it stops breaking even once everyone who can fold does so more than ${percentOfTime(breakEven.rate)}.`;
     case 'at-least': {
       if (layered) {
         return `${size} To break even everyone who can fold would need to fold ${percentOfTime(breakEven.rate)}.`;
@@ -2338,8 +2374,8 @@ function halfPotBreakEven(
       if (share === 0) return `${needs}: with no equity when called, that is ${lesson}.`;
       const bluff = row.cost / (input.contestablePot + row.cost);
       return (
-        `${needs}, counting the ${percent(share)} equity you have when called. With no equity when called ` +
-        `it would need ${lesson} = ${(bluff * 100).toFixed(0)}%.`
+        `${needs}, counting your ${percent(share)} equity when called. With no equity when called, it ` +
+        `would need ${lesson} = ${(bluff * 100).toFixed(0)}%.`
       );
     }
   }

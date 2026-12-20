@@ -95,6 +95,29 @@ test('the effective stack explanation names the stack doing the limiting', () =>
   assert.ok(multiway.explanation.includes('its own effective stack'), 'the per-opponent caveat');
 });
 
+test('multiway, the cap on what can change hands is per opponent, since hero can win it from each', () => {
+  // Hero 1000 against three of 300 can win 900, so "at most 300 can change hands" needs its qualifier.
+  for (const [hero, opponents] of [
+    [1000, [300, 300, 300]],
+    [1000, [1000, 1000]],
+  ] as const) {
+    const { explanation } = effectiveStack(hero, opponents);
+    assert.match(explanation, /can change hands with any one opponent/, explanation);
+    assert.match(explanation, /is the largest of them, and the most you can lose\./, explanation);
+  }
+  for (const [hero, opponent] of [
+    [1000, 300],
+    [300, 1000],
+  ] as const) {
+    const { explanation } = effectiveStack(hero, [opponent]);
+    assert.doesNotMatch(explanation, /any one opponent/, 'heads-up there is only one');
+  }
+  // Every opponent all in leaves only the call to lose, so "0 is the largest" would be false.
+  const allIn = effectiveStack(1990, [0, 0]).explanation;
+  assert.match(allIn, /^Every opponent is already all in/u, allIn);
+  assert.doesNotMatch(allIn, /most you can lose|is the largest of them/u, allIn);
+});
+
 test('the effective stack never exceeds either side, over a wide sweep', () => {
   // The figure never claims more can change hands than either player can pay.
   for (const hero of [0, 1, 17, 100, 999]) {
@@ -182,7 +205,7 @@ test('no SPR implication tells the reader what to do', () => {
       assert.ok(!lower.includes(phrase), `band ${band} prescribes: "${phrase}" in "${implication}"`);
     }
     assert.ok(
-      lower.includes('spr describes the shape of the decision'),
+      lower.includes('spr shapes the decision but does not settle it'),
       `band ${band}: the "this is not the answer" caveat must travel with every band`,
     );
   }
@@ -620,8 +643,7 @@ test('an all-in opponent does not make the Coach say nothing can change hands (R
 });
 
 test('the low SPR implication agrees with the number of called bets that put the stacks in', () => {
-  const upToTwo =
-    'One or two called bets put the stacks in when each bet is pot-sized or an all-in for less.';
+  const upToTwo = 'One or two called bets put the stacks in, each pot-sized or an all-in for less.';
   const observed = new Set<number>();
   for (const pot of [100, 20, 257]) {
     const stacks = [2 * pot, 3 * pot - 0.001, ...Array.from({ length: 2 * pot }, (_, i) => pot + i)];

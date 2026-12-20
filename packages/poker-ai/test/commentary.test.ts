@@ -15,6 +15,7 @@ import {
   type Action,
   applyAction,
   cardToString,
+  contestablePotFor,
   createDeterministicRandomForTests,
   type HandState,
   type PlayerView,
@@ -44,6 +45,11 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
 function config(overrides: Partial<TableConfig> = {}): TableConfig {
   return { smallBlind: 1, bigBlind: 2, ante: 0, maxSeats: 6, actionTimeoutSeconds: 30, ...overrides };
+}
+
+function nextSeatOf(view: PlayerView): SeatIndex {
+  if (view.viewerSeat === null) throw new Error('the fuzz views are taken from the seat to act');
+  return view.viewerSeat;
 }
 
 function nextSeat(state: HandState): SeatIndex {
@@ -465,7 +471,16 @@ test('explainModelDecision never impersonates, over every profile and every offe
           namesATraitWithValue(reasoning.modelPreference),
           `${where} modelPreference names no trait with its value: ${reasoning.modelPreference}`,
         );
-        assert.ok(reasoning.modelPreference.startsWith('This model prefers'), `${where}: wrong voice`);
+        // "Prefers" only for the action with the most weight; a sample that landed elsewhere says it was sampled.
+        const same = (other: Action) => JSON.stringify(other) === JSON.stringify(action);
+        const own = decision.distribution.find((entry) => same(entry.action))?.probability ?? 0;
+        const prefers = decision.distribution.every((entry) => same(entry.action) || entry.probability < own);
+        assert.ok(
+          reasoning.modelPreference.startsWith(
+            prefers ? 'This model prefers' : 'This model’s sampled action',
+          ),
+          `${where}: wrong voice: ${reasoning.modelPreference}`,
+        );
 
         assert.ok(reasoning.whatChangedIt.length >= 3, `${where}: too little context`);
         for (const [line, text] of reasoning.whatChangedIt.entries()) {
@@ -636,6 +651,12 @@ test('commentOnDecision never impersonates, and never repeats the label it was h
           const text = commentOnDecision({
             street: view.street,
             potBefore: view.potTotal,
+            contestablePot: contestablePotFor({
+              seats: view.seats,
+              heroSeat: nextSeatOf(view),
+              callAmount: view.amountToCall,
+              potTotal: view.potTotal,
+            }).contestable,
             toCall: view.amountToCall,
             actorLabel: label,
             action,
@@ -670,6 +691,7 @@ test('commentOnDecision says when the analysis did not price the action taken', 
   const text = commentOnDecision({
     street: 'flop',
     potBefore: 60,
+    contestablePot: 60,
     toCall: 20,
     actorLabel: 'you',
     action: { type: 'check' },
@@ -681,10 +703,79 @@ test('commentOnDecision says when the analysis did not price the action taken', 
   assert.match(text, /unscored/);
 });
 
+test('separate pots give the headline no single break-even, as the card beside it says', () => {
+  const report = coachReport({
+    candidates: [candidate('fold', 0), candidate('call', 2.4, 290)],
+    toCall: 290,
+  });
+  const input = {
+    street: 'flop',
+    potBefore: 700,
+    contestablePot: 410,
+    toCall: 290,
+    actorLabel: 'you',
+    action: { type: 'call' },
+    isUser: true,
+    decision: null,
+  } as const;
+  const split = commentOnDecision({
+    ...input,
+    analysis: { ...report, potOdds: { ...report.potOdds, splitAcrossPots: true } },
+  });
+  assert.match(split, /290 to call to win 410 of it, with no single share to break even/, split);
+  assert.doesNotMatch(split, /needed to break even/, split);
+  const single = commentOnDecision({ ...input, analysis: report });
+  assert.match(single, /290 to call to win 410 of it, 41\.4% needed to break even/, single);
+});
+
+test('a call that is all in for less is priced against the pot it can win, not the whole middle', () => {
+  // 300 behind against a raise to 820: the call is 280, and only 320 of the 840 in the middle is winnable.
+  const view = situation({
+    stacks: [300, 2000],
+    maxSeats: 2,
+    bigBlind: 20,
+    script: [{ type: 'call' }, { type: 'raise', to: 820 }],
+    seed: 3,
+  });
+  assert.equal(view.potTotal, 840);
+  assert.equal(view.amountToCall, 280);
+
+  const head = commentOnDecision({
+    street: view.street,
+    potBefore: view.potTotal,
+    contestablePot: 320,
+    toCall: view.amountToCall,
+    actorLabel: 'you',
+    action: { type: 'call' },
+    isUser: true,
+    analysis: null,
+    decision: null,
+  });
+  assert.match(head, /280 to call to win 320 of it, 46\.7% needed to break even/, head);
+
+  const profile = requireProfile('calling-station');
+  const reasoning = explainModelDecision({
+    decision: {
+      action: { type: 'call' },
+      distribution: distributionOver(offeredActions(view), { type: 'call' }, 1),
+      traits: expressTraits(profile, 'realistic'),
+      difficulty: 'realistic',
+    },
+    profile,
+    disclosure: profileDisclosure(profile.naming, 'archetype'),
+    view,
+  });
+  const price = reasoning.whatChangedIt.find((line) => line.startsWith('Price:')) ?? '';
+  assert.match(price, /calling 280 to win 320 of the 840 in the middle needs 46\.7% to break even/, price);
+  assert.doesNotMatch(price, /half that bet/, 'halving the bet does not halve an all-in call');
+  assert.match(reasoning.modelPreference, /46\.7% to break even/, reasoning.modelPreference);
+});
+
 test('commentOnDecision rejects impossible inputs', () => {
   const base = {
     street: 'flop',
     potBefore: 60,
+    contestablePot: 60,
     toCall: 20,
     actorLabel: 'you',
     action: { type: 'call' } as Action,
@@ -694,6 +785,7 @@ test('commentOnDecision rejects impossible inputs', () => {
   };
   assert.throws(() => commentOnDecision({ ...base, potBefore: -1 }), /potBefore/);
   assert.throws(() => commentOnDecision({ ...base, toCall: Number.NaN }), /toCall/);
+  assert.throws(() => commentOnDecision({ ...base, contestablePot: 61 }), /contestablePot 61 is above/);
 });
 
 function observedStats(overrides: Partial<ProfileObservedStats> = {}): ProfileObservedStats {
@@ -851,12 +943,12 @@ test('the outcome-versus-quality note fires in exactly the two combinations that
   assert.equal(wellPlayedWin, null, 'agreement must not produce a note, or the note becomes wallpaper');
   assert.equal(badlyPlayedLoss, null, 'agreement must not produce a note, or the note becomes wallpaper');
 
-  assert.match(wellPlayedLoss, /Both of those are true at the same time/);
-  assert.match(wellPlayedLoss, /that is what variance is/);
-  assert.match(wellPlayedLoss, /not evidence against the decisions/);
-  assert.match(badlyPlayedWin, /The result does not settle that/);
-  assert.match(badlyPlayedWin, /not evidence for the decisions that produced it/);
-  assert.match(badlyPlayedWin, /neither is ever used to explain the other/);
+  assert.match(wellPlayedLoss, /though no scored decision landed more than 0\.0 units behind/);
+  assert.match(wellPlayedLoss, /that swing is called variance/);
+  assert.match(wellPlayedLoss, /the loss is not evidence against them/);
+  assert.match(badlyPlayedWin, /the analysis did not support the line taken/);
+  assert.match(badlyPlayedWin, /One hand cannot show whether a decision was sound/);
+  assert.match(badlyPlayedWin, /the win is not evidence for these decisions/);
 
   assertClean(wellPlayedLoss, 'wellPlayedLoss');
   assertClean(badlyPlayedWin, 'badlyPlayedWin');

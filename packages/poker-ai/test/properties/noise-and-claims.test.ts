@@ -657,10 +657,16 @@ test(`what a decision says is what it did: the named action, its printed share, 
     const top = Math.max(...decision.distribution.map((entry) => entry.probability));
     if (chosen.probability < top) reached.sampledNonModal += 1;
 
-    const said =
-      /^This model prefers to (fold|check|call|bet to (\d+)|raise to (\d+)) here, with (\d+\.\d)% of its weight on that action/u.exec(
-        decision.modelPreference,
-      );
+    // "Prefers" only for the action with the most weight; a sample that landed elsewhere says it was sampled.
+    const others = decision.distribution
+      .filter((entry) => entry !== chosen)
+      .map((entry) => entry.probability);
+    const prefers = chosen.probability > Math.max(0, ...others);
+    const said = (
+      prefers
+        ? /^This model prefers to (fold|check|call|bet to (\d+)|raise to (\d+)) here, with (\d+\.\d)% of its weight on that action\./u
+        : /^This model's sampled action here was to (fold|check|call|bet to (\d+)|raise to (\d+)), with (\d+\.\d)% of its weight on it\. Another action carried (more|as much) weight\./u
+    ).exec(decision.modelPreference);
     assert.ok(said, `${label}: the headline does not name an action: ${decision.modelPreference}`);
     const action = said[1] ?? '';
     const named: Action = action.startsWith('bet')
@@ -673,6 +679,18 @@ test(`what a decision says is what it did: the named action, its printed share, 
       `${label}: says ${action}, did ${JSON.stringify(decision.action)}`,
     );
     assert.equal(said[4], (chosen.probability * 100).toFixed(1), `${label}: printed a share it did not give`);
+    // Preflop the figure is the hand's rank inside its declared playing range, not a share of the opponent's.
+    const standing = `${(decision.strength.relativeStrength * 100).toFixed(1)}% of the hands it`;
+    const standingSentence =
+      decision.strength.method !== 'preflop-table'
+        ? `It beats ${standing} assumes the opponent holds.`
+        : decision.strength.relativeStrength > 0
+          ? `This hand ranks above ${standing} plays before adjusting for seat and price.`
+          : 'This hand is outside the range it plays before adjusting for seat and price.';
+    assert.ok(
+      decision.modelPreference.includes(standingSentence),
+      `${label}: the headline misstates what its strength figure measures: ${decision.modelPreference}`,
+    );
     reached.named += 1;
 
     assert.ok(decision.drivingTraits.length >= 1 && decision.drivingTraits.length <= 3, label);
@@ -704,7 +722,9 @@ test(`what a decision says is what it did: the named action, its printed share, 
       disclosure: profileDisclosure(profile.naming, 'attributed'),
       view: spot.view,
     });
-    const verb = /^This model prefers to (fold|check|call|bet|raise)\b/u.exec(reasoning.modelPreference)?.[1];
+    const verb = /^This model(?: prefers|’s sampled action was) to (fold|check|call|bet|raise)\b/u.exec(
+      reasoning.modelPreference,
+    )?.[1];
     assert.equal(verb, decision.action.type, `${label}: the explanation names another action`);
     const listed = reasoning.actionProbabilities.map((entry) => entry.probability);
     assert.deepEqual(

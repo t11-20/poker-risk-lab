@@ -365,7 +365,7 @@ test('a hand already in front is not given an outs count', async () => {
   );
 
   assert.ok(
-    markup.includes('An out is a card that puts a hand in front. Yours is already ahead'),
+    markup.includes('Your hand is already ahead, so there are no outs to count.'),
     'the refusal has to carry its reason, exactly as the rule-of-thumb refusal does',
   );
 });
@@ -384,7 +384,7 @@ test('a hand behind on the board keeps its outs count even as the favourite', as
     },
   });
   assert.ok(favourite.includes('Outs — 9 cards in total'), 'the count is decided by the board, not 50%');
-  assert.ok(!favourite.includes('Yours is already ahead'), 'and nothing says it is ahead');
+  assert.ok(!favourite.includes('Your hand is already ahead'), 'and nothing says it is ahead');
 });
 
 test('a hand level with the range keeps its outs count', async () => {
@@ -394,7 +394,7 @@ test('a hand level with the range keeps its outs count', async () => {
   });
   assert.ok(level.includes('Outs — 47 cards in total'), 'only a hand ahead has no outs count');
   assert.ok(level.includes('Outs, card by card (47 cards)'));
-  assert.ok(!level.includes('no outs count for this spot') && !level.includes('Yours is already ahead'));
+  assert.ok(!level.includes('no outs count for this spot') && !level.includes('Your hand is already ahead'));
 });
 
 test('a report without the field says only what its own explanation says', async () => {
@@ -413,7 +413,7 @@ test('a report without the field says only what its own explanation says', async
   assert.ok(!markup.includes('Outs — 9 cards in total'), 'and the panel publishes no sum of its own');
   assert.ok(markup.includes(explanation), "the report's own explanation is shown");
   assert.ok(markup.includes('Clean and dirty cards, one by one (9 cards)'));
-  for (const claim of ['Yours is already ahead', 'These win the pot', 'After these you are']) {
+  for (const claim of ['Your hand is already ahead', 'These win the pot', 'After these you are']) {
     assert.ok(!markup.includes(claim), `no standing is asserted: ${claim}`);
   }
 });
@@ -426,7 +426,7 @@ test('on the turn the dirty bucket does not promise a card after the river', asy
 
   const flop = await render(ALREADY_AHEAD);
   assert.ok(
-    flop.includes('the card still to come can take the pot back'),
+    flop.includes('A hand in the range assumed below can still beat or tie you by the river.'),
     'on the flop the river is still to come',
   );
   assert.ok(!flop.includes('beats or ties you'), 'and the turn sentence stays on the turn');
