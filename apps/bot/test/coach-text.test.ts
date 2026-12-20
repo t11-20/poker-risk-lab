@@ -261,12 +261,19 @@ describe('the Coach in chat', () => {
 
   test('no assumption is dropped, and every opponent is named on a range line', () => {
     let multiway = 0;
+    let verbatim = 0;
     for (const reading of readings) {
       if (reading.kind !== 'report') continue;
       const why = coachWhy(reading);
       // Counted against the engine's own list, so a line the Why? drops or merges is one short.
       const printed = why.split('\nAssumptions:\n')[1]?.split('\n\n')[0]?.split('\n');
       assert.equal(printed?.length, reading.report.assumptions.length, 'one line per engine assumption');
+      // A line with no card or Lab pointer to rewrite must reach the reader exactly as the engine wrote it.
+      for (const line of reading.report.assumptions) {
+        if (/(?<![A-Za-z])[2-9TJQKA][shdc]|Scenario Lab/u.test(line)) continue;
+        assert.ok(why.includes(`- ${line}`), line);
+        verbatim += 1;
+      }
       const lines = coachAssumptions(reading.report);
       for (const line of lines) assert.ok(why.includes(`- ${line}`), line);
       const named = lines.flatMap((line) => RANGE_LINE.exec(line)?.[1] ?? []).join(', ');
@@ -277,6 +284,20 @@ describe('the Coach in chat', () => {
       }
     }
     assert.ok(multiway > 0, 'a multiway report');
+    assert.ok(verbatim >= 20, `${verbatim} engine lines compared word for word`);
+  });
+
+  test('opponents with different ranges keep a line each', () => {
+    const report = readings.flatMap((reading) => (reading.kind === 'report' ? [reading.report] : []))[0];
+    assert.ok(report, 'a report');
+    const assumptions = [
+      ...report.assumptions.filter((line) => !RANGE_LINE.test(line)),
+      'Ana holds one of 7 two-card combinations, each equally likely: AA, KK.',
+      'Bo holds one of 9 two-card combinations, each equally likely: QQ, JJ.',
+    ];
+    const lines = coachAssumptions({ ...report, assumptions });
+    assert.equal(lines.filter((line) => RANGE_LINE.test(line)).length, 2);
+    assert.equal(lines.length, assumptions.length);
   });
 });
 
