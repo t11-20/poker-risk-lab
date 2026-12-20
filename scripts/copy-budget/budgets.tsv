@@ -233,7 +233,7 @@ page/apps/web/src/lib/spot-validate.ts	372	0
 page/apps/web/src/lib/spot.ts	77	0
 page/apps/web/src/lib/table-description.ts	9	0
 page/apps/web/src/lib/table-rooms.ts	4	0
-page/apps/web/src/lib/table-socket.ts	469	0
+page/apps/web/src/lib/table-socket.ts	483	0
 page/apps/web/src/lib/table-switch.ts	16	0
 page/apps/web/src/lib/theme.ts	11	0
 page/apps/web/src/lib/tips.ts	87	0
