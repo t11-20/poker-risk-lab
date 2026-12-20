@@ -1064,7 +1064,7 @@ test(`P09: every margin and figure a reason states is like for like, and every "
       reach.shows += 1;
     }
     for (const m of reason.matchAll(
-      /(?:Raising to|Betting) (\d+) looks (?:better|closer in the table) only because (?:it assumes|of a guess)/gu,
+      /(?:Raising to|Betting) (\d+) looks (?:better|closer in the table) only (?:because it assumes|on a guess)/gu,
     )) {
       const row = rowTo(m[1] ?? '');
       assert.ok(row !== undefined, `${label}: ${m[0]}`);

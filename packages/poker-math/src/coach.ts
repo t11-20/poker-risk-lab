@@ -572,9 +572,16 @@ function describePriceGap(heroEquity: number, breakEvenEquity: number): string {
 }
 
 /** The price in the Coach's own words. `potOdds` also feeds the lessons, where its longer working stays. */
-function priceExplanation(contestablePot: number, toCall: number, breakEvenEquity: number): string {
+function priceExplanation(
+  pot: number,
+  contestablePot: number,
+  toCall: number,
+  breakEvenEquity: number,
+): string {
+  const winnable =
+    pot > contestablePot ? `${chips(contestablePot)} of the ${chips(pot)}` : `the ${chips(contestablePot)}`;
   return (
-    `Calling costs ${chips(toCall)} to win the ${chips(contestablePot)} in the middle, which does not ` +
+    `Calling costs ${chips(toCall)} to win ${winnable} in the middle, which does not ` +
     `count your own call. You break even at ${chips(toCall)} / (${chips(contestablePot)} + ` +
     `${chips(toCall)}) = ${tilePercent(breakEvenEquity)} equity. Below that, calling loses over many ` +
     'hands like this one, and above it a call gains.'
@@ -716,7 +723,7 @@ function buildPotOddsSummary(
     explanation:
       toCall === 0
         ? 'Nothing to call, so there is no price to beat. Checking keeps you in for free.'
-        : `${pricedPotByPot ? `Calling costs ${chips(toCall)} into the ${chips(contestablePot)} in the middle.` : priceExplanation(contestablePot, toCall, odds.breakEvenEquity)} ${gap}${behind === null ? '' : theyCallSentence(behind)}${outOfReachNote(pot, contestablePot, toCall, outOfReach)}`,
+        : `${pricedPotByPot ? `Calling costs ${chips(toCall)} into the ${chips(contestablePot)} in the middle.` : priceExplanation(pot, contestablePot, toCall, odds.breakEvenEquity)} ${gap}${behind === null ? '' : theyCallSentence(behind)}${outOfReachNote(pot, contestablePot, toCall, outOfReach)}`,
   };
 }
 
@@ -826,7 +833,7 @@ function raiseSizingNote(
 /** The minimum defence a size demands, said without the term. */
 function stopsABluff(kind: 'bet' | 'raise', minimumDefence: number): string {
   return (
-    `To stop a ${kind} this size profiting by itself, they have to keep playing at least ` +
+    `To stop a ${kind} this size profiting as a bluff, they have to keep playing at least ` +
     `${percent(minimumDefence)} of their range.`
   );
 }
@@ -1387,7 +1394,7 @@ function foldRateNote(row: ActionCandidate, reading: ActionCandidate, input: Coa
       shown === bar ? 'a fraction of a unit more in the table' : `more in the table, ${shown} against ${bar}`;
     return ` ${line} shows ${more}. That figure assumes ${folds}.`;
   }
-  const shown = ` ${line} looks better only because of a guess that they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time.`;
+  const shown = ` ${line} looks better only on a guess that they fold ${shareOf(row.foldEquityAssumed ?? 0)} of the time.`;
   const needed = foldRateReaching(reading.ev, whenFolded, whenCalled);
   return `${shown} It beats ${reading.action}ing only if they fold more than ${percent(needed)} of the time.`;
 }
@@ -1456,14 +1463,13 @@ function abovePotNote(
   const shown = ranked.find((row) => setAside.get(row) === 'above-pot');
   if (shown === undefined || shown.ev <= best.ev) return '';
   const kind = shown.action === 'bet' ? 'bet' : 'raise';
-  const limit = `So the reading stops at a pot-sized ${kind}, or all in when that is at most twice the pot.`;
+  const limit = `So the reading stops at a pot-sized ${kind}, or all in if that is at most twice the pot.`;
   if (shown.continuingShare !== undefined) {
-    return ` ${capitalised(lineName(shown))} shows a higher figure, but it rests on a guess about how often a ${kind} that large is called. ${limit}`;
+    return ` ${capitalised(lineName(shown))} shows a higher figure, but only on a guess about how often a ${kind} that large is called. ${limit}`;
   }
   return (
-    ` ${capitalised(lineName(shown))} shows a higher figure only because every figure here assumes the ` +
-    `same hands call any size. Then each unit past a pot-sized ${kind} reads as profit. ` +
-    `${FOLD_MORE_AS_SIZE_GROWS} ${limit}`
+    ` ${capitalised(lineName(shown))} shows a higher figure only because it assumes the same hands call ` +
+    `any size. ${FOLD_MORE_AS_SIZE_GROWS} ${limit}`
   );
 }
 
@@ -1608,7 +1614,7 @@ function sameHandsBehind(best: ActionCandidate, rival: Rival, by: number, measur
   const units = by < 0.05 ? 'under 0.05 units' : `${by.toFixed(1)} units`;
   const behind = `Against ${callers}, ${lineName(rival.row)} is ahead by ${units} over ${lineName(best)}.`;
   if (best.ev < measuredBest) return behind;
-  return `${behind} ${ACTION_GERUND[best.action]} is the best choice that needs no guess about folds.`;
+  return `${behind} ${ACTION_GERUND[best.action]} is worth the most of the choices that need no guess about folds.`;
 }
 
 /** Empty at a big blind or more, and where the reading already says the other line is ahead. */
@@ -1923,9 +1929,8 @@ function buildSuggestion(
 
 /** A tie measured against the hands that call holds only against them, so it says so. */
 function nearTie(rival: { readonly byCallers?: boolean } | undefined): string {
-  return rival?.byCallers === true
-    ? 'That is under a quarter of a big blind: a near tie against those hands.'
-    : 'That is under a quarter of a big blind: treat it as a near tie.';
+  const against = rival?.byCallers === true ? ' against those hands' : '';
+  return `That is a near tie${against}, under a quarter of a big blind.`;
 }
 
 /** Each limitation is a thing not counted, read after "Not counted:", so none is a sentence of its own. */
@@ -1944,12 +1949,12 @@ function buildUncertainty(
   limitations.push(
     input.opponents.every((opponent) => opponent.range.combos.length === 1)
       ? `Any hand other than the one ${input.opponents.length === 1 ? 'the opponent is' : 'each opponent is'} assumed to hold.`
-      : 'How opponents really play: here every hand they could hold counts the same.',
+      : 'How opponents really play: every hand they could hold counts the same.',
   );
   if (input.opponents.length > 1) {
     if (behind !== null)
       limitations.push(`A raise from ${yetToMatch(behind)}, which could cost the whole call.`);
-    limitations.push('Folds before the showdown, since your share assumes every opponent stays to the end.');
+    limitations.push('Folds before the showdown: your share assumes every opponent stays.');
   }
   if (outs !== null) {
     if (outs.refusal !== null) {
@@ -2180,6 +2185,7 @@ export function buildCoachReport(input: CoachInput): CoachReport {
       heroCards: input.heroCards,
       board: input.board,
       opponent: firstOpponent.range,
+      ...(firstOpponent.rangeName === undefined ? {} : { opponentName: firstOpponent.rangeName }),
     });
   }
 
@@ -2214,7 +2220,7 @@ export function buildCoachReport(input: CoachInput): CoachReport {
   // The Coach's own list, not the equity calculator's: the method is stated under "How certain is
   // this?", and a range shared by several seats is stated once.
   const assumptions = [
-    'Your share assumes no more betting from here to the showdown.',
+    'Your share assumes no more betting before the showdown.',
     `You hold exactly ${heroRange.notation}.`,
     ...rangeAssumptions(input),
   ];
@@ -2231,9 +2237,7 @@ export function buildCoachReport(input: CoachInput): CoachReport {
     );
     worked.push(halfPotBreakEven(input, candidates, split));
   }
-  assumptions.push(
-    'Each choice is compared with folding, which counts as zero. Units already in the pot are gone either way.',
-  );
+  assumptions.push('Folding counts as zero: units already in the pot are gone either way.');
 
   if (assumptions.length === 0) {
     // Unreachable, but an empty list would present every figure as unconditional fact.
@@ -2318,7 +2322,7 @@ function rangeAssumptions(input: CoachInput): string[] {
 function continuingAssumption(candidates: readonly ActionCandidate[]): string {
   return candidates.some((candidate) => restsOnAssumedFoldEquity(candidate))
     ? 'Bet and raise figures assume only the strongest hands on this board call, and more fold to bigger bets. That is a guess, not a measurement.'
-    : 'Bet and raise figures assume the whole range calls every size here, so none of them rests on a fold. That is a guess, not a measurement.';
+    : 'Bet and raise figures assume every hand calls every size here, so none rests on a fold. That is a guess, not a measurement.';
 }
 
 /**

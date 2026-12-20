@@ -450,7 +450,7 @@ describe('a hero short of the bet', () => {
     assert.ok(Math.abs(report.potOdds.breakEvenEquity - 100 / 300) < 1e-12);
     const equity = report.equity.heroEquity;
     assert.ok(Math.abs(call.ev - (equity * 300 - 100)) < 1e-9, 'EV is against the pot break-even uses');
-    assert.match(report.potOdds.explanation, /Calling costs 100 to win the 200 in the middle/u);
+    assert.match(report.potOdds.explanation, /Calling costs 100 to win 200 of the 600 in the middle/u);
     assert.match(
       report.potOdds.explanation,
       /does not reach 400 of it\. That part of the bet goes back to the bettor\./u,

@@ -112,6 +112,8 @@ export interface OutsInput {
   readonly board: readonly Card[];
   /** A single known hand or a whole range. The counts depend on which. */
   readonly opponent: ParsedRange;
+  /** A short name for the range, said in place of its notation where a caller already lists that. */
+  readonly opponentName?: string;
   readonly deadCards?: readonly Card[];
   /** Equity at or above this makes a card clean. Default 0.90. */
   readonly cleanThreshold?: number;
@@ -546,10 +548,10 @@ function byStrengthThenCard(left: CardOutcome, right: CardOutcome): number {
   return left.card - right.card;
 }
 
-function describeOpponent(opponent: ParsedRange, legal: readonly Combo[]): string {
+function describeOpponent(opponent: ParsedRange, legal: readonly Combo[], name?: string): string {
   const sole = legal.length === 1 ? legal[0] : undefined;
   if (sole !== undefined) return `exactly ${comboToString(sole)}`;
-  return `"${opponent.notation}" (${pluralCombos(legal.length)} still possible)`;
+  return `${name ?? `"${opponent.notation}"`} (${pluralCombos(legal.length)} still possible)`;
 }
 
 /** "theirs" against one hand, else "6 of the 12 combinations". */
@@ -791,7 +793,7 @@ export function computeOuts(input: OutsInput): OutsResult {
   const explanation = buildExplanation({
     heroCards,
     board,
-    opponentText: describeOpponent(opponent, legalNow),
+    opponentText: describeOpponent(opponent, legalNow, input.opponentName),
     standingNow,
     note,
     raises,

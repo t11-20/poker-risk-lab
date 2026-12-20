@@ -174,7 +174,7 @@ function check(spot: Spot, outs: OutsResult, said: string, reach: Reach, ruleNot
   }
 
   assert.doesNotMatch(said, AHEAD, `${where}: says ahead while ${count.standing}`);
-  assert.doesNotMatch(said, /not drawing|not behind/u, where);
+  assert.doesNotMatch(said, /not drawing|not behind|, not outs\b/u, where);
   const phrase = phraseOf(count, combos);
   const favourite = outs.equityNow > 0.5;
   if (count.standing === 'level')

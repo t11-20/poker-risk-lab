@@ -213,6 +213,7 @@ test('nothing else in a pot-by-pot report states one share for the call', () => 
     ...POT_BY_POT.teachingNotes,
     summariseCoachReport(POT_BY_POT),
   ];
-  for (const text of said) assert.doesNotMatch(text, /break(?:s)? even|needs \d|price is lower/u, text);
+  for (const text of said)
+    assert.doesNotMatch(text, /break(?:s)? even|needs? \d|price (?:is lower|asks for less)/u, text);
   assert.match(summariseCoachReport(SEAT_BEHIND), /, needs \d+\.\d%/u, 'an ordinary spot keeps its price');
 });

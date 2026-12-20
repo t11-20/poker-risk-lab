@@ -129,7 +129,7 @@ test('a raise ahead only on its folds stays set aside, though it tops the table'
   // The break-even fold rate belongs to a table where folds and callers are unrelated, so it is not said.
   assert.match(
     report.suggestion.reason,
-    /^Against the strongest 82%, the hands that call it, raising to 120 is ahead by 10\.0 units over calling\. Calling is the best choice that needs no guess about folds\. Raising to 120 shows more in the table, 87\.6 against 79\.4. That figure assumes the weakest 18% of the range folds\.$/,
+    /^Against the strongest 82%, the hands that call it, raising to 120 is ahead by 10\.0 units over calling\. Calling is worth the most of the choices that need no guess about folds\. Raising to 120 shows more in the table, 87\.6 against 79\.4. That figure assumes the weakest 18% of the range folds\.$/,
   );
   // Against the 28 that call, calling is (16/28) x 200 - 50 = 64.29 and raising 74.29: like for like.
   assert.doesNotMatch(report.suggestion.reason, /Calling is ahead|looks better only because/);
@@ -163,10 +163,9 @@ test('a table priced at one fold rate for every size keeps its reason and caveat
   assert.equal(
     report.suggestion.reason,
     'Betting is ahead by 18.7 units over checking. Betting ' +
-      '300 shows a higher figure only because every figure here assumes the same hands call any size. ' +
-      'Then each unit past a pot-sized bet reads as profit. Real opponents fold more of the ' +
-      'hands you beat as bets grow. So the reading stops at a pot-sized bet, or all in ' +
-      'when that is at most twice the pot.',
+      '300 shows a higher figure only because it assumes the same hands call any size. Real ' +
+      'opponents fold more of the hands you beat as bets grow. So the reading stops at a ' +
+      'pot-sized bet, or all in if that is at most twice the pot.',
   );
   assert.equal(
     report.suggestion.whatWouldChangeIt[0],
@@ -198,7 +197,7 @@ test('a size past the pot is still set aside, and the report says what its figur
   assert.deepEqual(report.suggestion.sizeRange, { min: 100, max: 100 });
   assert.match(
     report.suggestion.reason,
-    /Betting 1000 shows a higher figure, but it rests on a guess about how often a bet that large is called\. So the reading stops at a pot-sized bet/,
+    /Betting 1000 shows a higher figure, but only on a guess about how often a bet that large is called\. So the reading stops at a pot-sized bet/,
   );
   const stated = report.assumptions.filter((line) => line.startsWith('Bet and raise figures assume'));
   assert.equal(stated.length, 1);
@@ -213,7 +212,7 @@ test('a size past the pot is still set aside, and the report says what its figur
   );
   assert.ok(
     kept.assumptions.includes(
-      'Bet and raise figures assume the whole range calls every size here, so none of them rests on a fold. That is a guess, not a measurement.',
+      'Bet and raise figures assume every hand calls every size here, so none rests on a fold. That is a guess, not a measurement.',
     ),
   );
 });

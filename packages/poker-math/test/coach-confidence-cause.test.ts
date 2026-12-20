@@ -97,8 +97,8 @@ test('a margin under a quarter of a big blind says it is small, not that it is s
   assert.equal(report.suggestion.confidence, 'low');
   assert.equal(
     report.suggestion.reason,
-    'Betting is ahead of checking by only 17.5 units. That is under a quarter of a big blind: treat it ' +
-      'as a near tie.',
+    'Betting is ahead of checking by only 17.5 units. That is a near tie, under a quarter of a big ' +
+      'blind.',
   );
 });
 

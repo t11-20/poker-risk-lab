@@ -278,7 +278,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 40,
             ev: 0.6976750000000091,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2769 x (30 + 20 + 2 x 20) - 40 ] = 10.5 + (-9.8) = 0.7 chips. Risks 40 to win 30. Raising by 20 is the smallest raise allowed: 40% of the 50 in the middle once you call. A caller needs 22.2% equity to break even on the extra 20. To stop a raise this size profiting by itself, they have to keep playing at least 42.9% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2769 x (30 + 20 + 2 x 20) - 40 ] = 10.5 + (-9.8) = 0.7 chips. Risks 40 to win 30. Raising by 20 is the smallest raise allowed: 40% of the 50 in the middle once you call. A caller needs 22.2% equity to break even on the extra 20. To stop a raise this size profiting as a bluff, they have to keep playing at least 42.9% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.2768833333333335,
           },
@@ -288,7 +288,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 45,
             ev: -0.7525833333333249,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2769 x (30 + 20 + 2 x 25) - 45 ] = 10.5 + (-11.25) = -0.75 chips. Risks 45 to win 30. Raising by 25 is the ½-pot size: 50% of the 50 in the middle once you call. A caller needs 25% equity to break even on the extra 25. To stop a raise this size profiting by itself, they have to keep playing at least 40% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2769 x (30 + 20 + 2 x 25) - 45 ] = 10.5 + (-11.25) = -0.75 chips. Risks 45 to win 30. Raising by 25 is the ½-pot size: 50% of the 50 in the middle once you call. A caller needs 25% equity to break even on the extra 25. To stop a raise this size profiting as a bluff, they have to keep playing at least 40% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.2768833333333335,
           },
@@ -298,7 +298,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 53,
             ev: -3.072996666666656,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2769 x (30 + 20 + 2 x 33) - 53 ] = 10.5 + (-13.57) = -3.07 chips. Risks 53 to win 30. Raising by 33 is the ⅔-pot size: 66% of the 50 in the middle once you call. A caller needs 28.4% equity to break even on the extra 33. To stop a raise this size profiting by itself, they have to keep playing at least 36.1% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2769 x (30 + 20 + 2 x 33) - 53 ] = 10.5 + (-13.57) = -3.07 chips. Risks 53 to win 30. Raising by 33 is the ⅔-pot size: 66% of the 50 in the middle once you call. A caller needs 28.4% equity to break even on the extra 33. To stop a raise this size profiting as a bluff, they have to keep playing at least 36.1% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.2768833333333335,
           },
@@ -308,7 +308,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 70,
             ev: -8.003874999999987,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2769 x (30 + 20 + 2 x 50) - 70 ] = 10.5 + (-18.5) = -8 chips. Risks 70 to win 30. Raising by 50 is the pot-sized size: 100% of the 50 in the middle once you call. A caller needs 33.3% equity to break even on the extra 50. To stop a raise this size profiting by itself, they have to keep playing at least 30% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2769 x (30 + 20 + 2 x 50) - 70 ] = 10.5 + (-18.5) = -8 chips. Risks 70 to win 30. Raising by 50 is the pot-sized size: 100% of the 50 in the middle once you call. A caller needs 33.3% equity to break even on the extra 50. To stop a raise this size profiting as a bluff, they have to keep playing at least 30% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.2768833333333335,
           },
@@ -318,7 +318,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 1000,
             ev: -277.7519249999998,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2769 x (30 + 20 + 2 x 980) - 1000 ] = 10.5 + (-288.25) = -277.75 chips. Risks 1000 to win 30. Raising by 980 puts your whole remaining stack in. A caller needs 48.8% equity to break even on the extra 980. To stop a raise this size profiting by itself, they have to keep playing at least 2.9% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2769 x (30 + 20 + 2 x 980) - 1000 ] = 10.5 + (-288.25) = -277.75 chips. Risks 1000 to win 30. Raising by 980 puts your whole remaining stack in. A caller needs 48.8% equity to break even on the extra 980. To stop a raise this size profiting as a bluff, they have to keep playing at least 2.9% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.2768833333333335,
             allIn: true,
@@ -328,7 +328,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           action: 'fold',
           confidence: 'moderate',
           reason:
-            'Folding is ahead by 6.2 units over calling. Raising to 40 looks better only because of a guess that they fold 35% of the time. It beats folding only if they fold more than 33.5% of the time.',
+            'Folding is ahead by 6.2 units over calling. Raising to 40 looks better only on a guess that they fold 35% of the time. It beats folding only if they fold more than 33.5% of the time.',
           whatWouldChangeIt: [
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',
@@ -344,11 +344,11 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1000 can still come against you. Yours is the shorter stack: you have 1000 and the deepest opponent has 1000, so at most 1000 can change hands. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1000 is the largest of them. SPR = effective stack / pot = 1000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
-          'Your share assumes no more betting from here to the showdown.',
+          'Your share assumes no more betting before the showdown.',
           'You hold exactly 9h8h.',
           'Opponent 1 and Opponent 2 each hold one of 262 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume everyone else folds to them 35% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
-          'Each choice is compared with folding, which counts as zero. Units already in the pot are gone either way.',
+          'Folding counts as zero: units already in the pot are gone either way.',
           'Each of the 2 opponents still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
         ],
         uncertainty: {
@@ -360,9 +360,9 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           },
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
-            'How opponents really play: here every hand they could hold counts the same.',
+            'How opponents really play: every hand they could hold counts the same.',
             'A raise from the player yet to match the bet, which could cost the whole call.',
-            'Folds before the showdown, since your share assumes every opponent stays to the end.',
+            'Folds before the showdown: your share assumes every opponent stays.',
           ],
         },
         teachingNotes: [
@@ -490,7 +490,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 130,
             ev: 70.28867974903217,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.2423 x 195 + 0.7577 x [ 0.4113 x (195 + 65 + 2 x 65) - 130 ] = 47.25 + 23.04 = 70.29 chips. Risks 130 to win 195. Raising by 65 is the smallest raise allowed: 25% of the 260 in the middle once you call. A caller needs 16.7% equity to break even on the extra 65. To stop a raise this size profiting by itself, they have to keep playing at least 60% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.2423 x 195 + 0.7577 x [ 0.4113 x (195 + 65 + 2 x 65) - 130 ] = 47.25 + 23.04 = 70.29 chips. Risks 130 to win 195. Raising by 65 is the smallest raise allowed: 25% of the 260 in the middle once you call. A caller needs 16.7% equity to break even on the extra 65. To stop a raise this size profiting as a bluff, they have to keep playing at least 60% of their range.',
             foldEquityAssumed: 0.2422907488986784,
             potShareIfCalled: 0.41130784590086916,
             continuingShare: 0.7577092511013216,
@@ -501,7 +501,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 152,
             ev: 67.3317536599475,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.2423 x 195 + 0.7577 x [ 0.4113 x (195 + 65 + 2 x 87) - 152 ] = 47.25 + 20.09 = 67.33 chips. Risks 152 to win 195. Raising by 87 is the ⅓-pot size: 33.5% of the 260 in the middle once you call. A caller needs 20% equity to break even on the extra 87. To stop a raise this size profiting by itself, they have to keep playing at least 56.2% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.2423 x 195 + 0.7577 x [ 0.4113 x (195 + 65 + 2 x 87) - 152 ] = 47.25 + 20.09 = 67.33 chips. Risks 152 to win 195. Raising by 87 is the ⅓-pot size: 33.5% of the 260 in the middle once you call. A caller needs 20% equity to break even on the extra 87. To stop a raise this size profiting as a bluff, they have to keep playing at least 56.2% of their range.',
             foldEquityAssumed: 0.2422907488986784,
             potShareIfCalled: 0.41130784590086916,
             continuingShare: 0.7577092511013216,
@@ -512,7 +512,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 195,
             ev: 70.5197792907044,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3128 x 195 + 0.6872 x [ 0.4017 x (195 + 65 + 2 x 130) - 195 ] = 60.99 + 9.53 = 70.52 chips. Risks 195 to win 195. Raising by 130 is the ½-pot size: 50% of the 260 in the middle once you call. A caller needs 25% equity to break even on the extra 130. To stop a raise this size profiting by itself, they have to keep playing at least 50% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3128 x 195 + 0.6872 x [ 0.4017 x (195 + 65 + 2 x 130) - 195 ] = 60.99 + 9.53 = 70.52 chips. Risks 195 to win 195. Raising by 130 is the ½-pot size: 50% of the 260 in the middle once you call. A caller needs 25% equity to break even on the extra 130. To stop a raise this size profiting as a bluff, they have to keep playing at least 50% of their range.',
             foldEquityAssumed: 0.31277533039647576,
             potShareIfCalled: 0.40166407666407666,
             continuingShare: 0.6872246696035242,
@@ -523,7 +523,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 238,
             ev: 64.70799626218127,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3128 x 195 + 0.6872 x [ 0.4017 x (195 + 65 + 2 x 173) - 238 ] = 60.99 + 3.72 = 64.71 chips. Risks 238 to win 195. Raising by 173 is the ⅔-pot size: 66.5% of the 260 in the middle once you call. A caller needs 28.5% equity to break even on the extra 173. To stop a raise this size profiting by itself, they have to keep playing at least 45% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3128 x 195 + 0.6872 x [ 0.4017 x (195 + 65 + 2 x 173) - 238 ] = 60.99 + 3.72 = 64.71 chips. Risks 238 to win 195. Raising by 173 is the ⅔-pot size: 66.5% of the 260 in the middle once you call. A caller needs 28.5% equity to break even on the extra 173. To stop a raise this size profiting as a bluff, they have to keep playing at least 45% of their range.',
             foldEquityAssumed: 0.31277533039647576,
             potShareIfCalled: 0.40166407666407666,
             continuingShare: 0.6872246696035242,
@@ -534,7 +534,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 325,
             ev: 67.47296756107326,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.4361 x 195 + 0.5639 x [ 0.3767 x (195 + 65 + 2 x 260) - 325 ] = 85.04 + (-17.57) = 67.47 chips. Risks 325 to win 195. Raising by 260 is the pot-sized size: 100% of the 260 in the middle once you call. A caller needs 33.3% equity to break even on the extra 260. To stop a raise this size profiting by itself, they have to keep playing at least 37.5% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.4361 x 195 + 0.5639 x [ 0.3767 x (195 + 65 + 2 x 260) - 325 ] = 85.04 + (-17.57) = 67.47 chips. Risks 325 to win 195. Raising by 260 is the pot-sized size: 100% of the 260 in the middle once you call. A caller needs 33.3% equity to break even on the extra 260. To stop a raise this size profiting as a bluff, they have to keep playing at least 37.5% of their range.',
             foldEquityAssumed: 0.4361233480176211,
             potShareIfCalled: 0.37671638257575757,
             continuingShare: 0.5638766519823789,
@@ -545,7 +545,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 940,
             ev: 62.33606995060741,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.6872 x 195 + 0.3128 x [ 0.3537 x (195 + 65 + 2 x 875) - 940 ] = 134.01 + (-71.67) = 62.34 chips. Risks 940 to win 195. Raising by 875 puts your whole remaining stack in. A caller needs 43.5% equity to break even on the extra 875. To stop a raise this size profiting by itself, they have to keep playing at least 17.2% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.6872 x 195 + 0.3128 x [ 0.3537 x (195 + 65 + 2 x 875) - 940 ] = 134.01 + (-71.67) = 62.34 chips. Risks 940 to win 195. Raising by 875 puts your whole remaining stack in. A caller needs 43.5% equity to break even on the extra 875. To stop a raise this size profiting as a bluff, they have to keep playing at least 17.2% of their range.',
             foldEquityAssumed: 0.6872246696035242,
             potShareIfCalled: 0.3536562811210699,
             continuingShare: 0.31277533039647576,
@@ -576,11 +576,11 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             'Chips already bet this street are still in play. The deepest opponent has 875 behind and 65 more than you in front of them, so 940 can still come against you. Yours is the shorter stack: you have 940 and the deepest opponent has 940, so at most 940 can change hands. SPR = effective stack / pot = 940 / 195 = 4.82. There are 4.82 pots behind, which is the "medium" band. A bet and a raise, or two streets of betting, gets the stacks in. That leaves room for about one more decision after this one. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
-          'Your share assumes no more betting from here to the showdown.',
+          'Your share assumes no more betting before the showdown.',
           'You hold exactly 9h8h.',
           'Opponent 1 holds one of 227 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume only the strongest hands on this board call, and more fold to bigger bets. That is a guess, not a measurement.',
-          'Each choice is compared with folding, which counts as zero. Units already in the pot are gone either way.',
+          'Folding counts as zero: units already in the pot are gone either way.',
           'The one opponent still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
         ],
         uncertainty: {
@@ -589,7 +589,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           confidenceInterval: null,
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
-            'How opponents really play: here every hand they could hold counts the same.',
+            'How opponents really play: every hand they could hold counts the same.',
             'Other cut-offs for clean and dirty, which the Coach chose.',
           ],
         },
@@ -696,7 +696,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 260,
             ev: 76.95067264573991,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.2466 x 390 + 0.7534 x [ 0.3006 x (390 + 130 + 2 x 130) - 260 ] = 96.19 + (-19.24) = 76.95 chips. Risks 260 to win 390. Raising by 130 is the smallest raise allowed: 25% of the 520 in the middle once you call. A caller needs 16.7% equity to break even on the extra 130. To stop a raise this size profiting by itself, they have to keep playing at least 60% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.2466 x 390 + 0.7534 x [ 0.3006 x (390 + 130 + 2 x 130) - 260 ] = 96.19 + (-19.24) = 76.95 chips. Risks 260 to win 390. Raising by 130 is the smallest raise allowed: 25% of the 520 in the middle once you call. A caller needs 16.7% equity to break even on the extra 130. To stop a raise this size profiting as a bluff, they have to keep playing at least 60% of their range.',
             foldEquityAssumed: 0.24663677130044848,
             potShareIfCalled: 0.3005952380952381,
             continuingShare: 0.7533632286995515,
@@ -707,7 +707,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 303,
             ev: 64.03139013452918,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.2466 x 390 + 0.7534 x [ 0.3006 x (390 + 130 + 2 x 173) - 303 ] = 96.19 + (-32.16) = 64.03 chips. Risks 303 to win 390. Raising by 173 is the ⅓-pot size: 33.3% of the 520 in the middle once you call. A caller needs 20% equity to break even on the extra 173. To stop a raise this size profiting by itself, they have to keep playing at least 56.3% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.2466 x 390 + 0.7534 x [ 0.3006 x (390 + 130 + 2 x 173) - 303 ] = 96.19 + (-32.16) = 64.03 chips. Risks 303 to win 390. Raising by 173 is the ⅓-pot size: 33.3% of the 520 in the middle once you call. A caller needs 20% equity to break even on the extra 173. To stop a raise this size profiting as a bluff, they have to keep playing at least 56.3% of their range.',
             foldEquityAssumed: 0.24663677130044848,
             potShareIfCalled: 0.3005952380952381,
             continuingShare: 0.7533632286995515,
@@ -718,7 +718,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 390,
             ev: 64.92050550346517,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3184 x 390 + 0.6816 x [ 0.2914 x (390 + 130 + 2 x 260) - 390 ] = 124.17 + (-59.25) = 64.92 chips. Risks 390 to win 390. Raising by 260 is the ½-pot size: 50% of the 520 in the middle once you call. A caller needs 25% equity to break even on the extra 260. To stop a raise this size profiting by itself, they have to keep playing at least 50% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3184 x 390 + 0.6816 x [ 0.2914 x (390 + 130 + 2 x 260) - 390 ] = 124.17 + (-59.25) = 64.92 chips. Risks 390 to win 390. Raising by 260 is the ½-pot size: 50% of the 520 in the middle once you call. A caller needs 25% equity to break even on the extra 260. To stop a raise this size profiting as a bluff, they have to keep playing at least 50% of their range.',
             foldEquityAssumed: 0.3183856502242153,
             potShareIfCalled: 0.29141746411483255,
             continuingShare: 0.6816143497757847,
@@ -729,7 +729,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 477,
             ev: 40.18242967794539,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3184 x 390 + 0.6816 x [ 0.2914 x (390 + 130 + 2 x 347) - 477 ] = 124.17 + (-83.99) = 40.18 chips. Risks 477 to win 390. Raising by 347 is the ⅔-pot size: 66.7% of the 520 in the middle once you call. A caller needs 28.6% equity to break even on the extra 347. To stop a raise this size profiting by itself, they have to keep playing at least 45% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3184 x 390 + 0.6816 x [ 0.2914 x (390 + 130 + 2 x 347) - 477 ] = 124.17 + (-83.99) = 40.18 chips. Risks 477 to win 390. Raising by 347 is the ⅔-pot size: 66.7% of the 520 in the middle once you call. A caller needs 28.6% equity to break even on the extra 347. To stop a raise this size profiting as a bluff, they have to keep playing at least 45% of their range.',
             foldEquityAssumed: 0.3183856502242153,
             potShareIfCalled: 0.29141746411483255,
             continuingShare: 0.6816143497757847,
@@ -740,7 +740,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 650,
             ev: 44.78189971463516,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.4439 x 390 + 0.5561 x [ 0.2687 x (390 + 130 + 2 x 520) - 650 ] = 173.14 + (-128.36) = 44.78 chips. Risks 650 to win 390. Raising by 520 is the pot-sized size: 100% of the 520 in the middle once you call. A caller needs 33.3% equity to break even on the extra 520. To stop a raise this size profiting by itself, they have to keep playing at least 37.5% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.4439 x 390 + 0.5561 x [ 0.2687 x (390 + 130 + 2 x 520) - 650 ] = 173.14 + (-128.36) = 44.78 chips. Risks 650 to win 390. Raising by 520 is the pot-sized size: 100% of the 520 in the middle once you call. A caller needs 33.3% equity to break even on the extra 520. To stop a raise this size profiting as a bluff, they have to keep playing at least 37.5% of their range.',
             foldEquityAssumed: 0.4439461883408071,
             potShareIfCalled: 0.26869501466275664,
             continuingShare: 0.5560538116591929,
@@ -751,7 +751,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 875,
             ev: 38.6180187525479,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.5247 x 390 + 0.4753 x [ 0.2616 x (390 + 130 + 2 x 745) - 875 ] = 204.62 + (-166) = 38.62 chips. Risks 875 to win 390. Raising by 745 puts your whole remaining stack in. A caller needs 37.1% equity to break even on the extra 745. To stop a raise this size profiting by itself, they have to keep playing at least 30.8% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.5247 x 390 + 0.4753 x [ 0.2616 x (390 + 130 + 2 x 745) - 875 ] = 204.62 + (-166) = 38.62 chips. Risks 875 to win 390. Raising by 745 puts your whole remaining stack in. A caller needs 37.1% equity to break even on the extra 745. To stop a raise this size profiting as a bluff, they have to keep playing at least 30.8% of their range.',
             foldEquityAssumed: 0.5246636771300448,
             potShareIfCalled: 0.26157804459691253,
             continuingShare: 0.47533632286995514,
@@ -780,11 +780,11 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             'Chips already bet this street are still in play. The deepest opponent has 745 behind and 130 more than you in front of them, so 875 can still come against you. Yours is the shorter stack: you have 875 and the deepest opponent has 875, so at most 875 can change hands. SPR = effective stack / pot = 875 / 390 = 2.24. There are 2.24 pots behind, which is the "low" band. One or two called bets put the stacks in, each pot-sized or an all-in for less. The question on this street is whether you are committing. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
-          'Your share assumes no more betting from here to the showdown.',
+          'Your share assumes no more betting before the showdown.',
           'You hold exactly 9h8h.',
           'Opponent 1 holds one of 223 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume only the strongest hands on this board call, and more fold to bigger bets. That is a guess, not a measurement.',
-          'Each choice is compared with folding, which counts as zero. Units already in the pot are gone either way.',
+          'Folding counts as zero: units already in the pot are gone either way.',
           'The one opponent still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
         ],
         uncertainty: {
@@ -793,7 +793,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           confidenceInterval: null,
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
-            'How opponents really play: here every hand they could hold counts the same.',
+            'How opponents really play: every hand they could hold counts the same.',
             'Other cut-offs for clean and dirty, which the Coach chose.',
           ],
         },
@@ -888,7 +888,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 400,
             ev: 862.6341463414635,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.1902 x 720 + 0.8098 x [ 0.9819 x (720 + 200 + 2 x 200) - 400 ] = 136.98 + 725.66 = 862.63 chips. Risks 400 to win 720. Raising by 200 is the smallest raise allowed: 21.7% of the 920 in the middle once you call. A caller needs 15.2% equity to break even on the extra 200. To stop a raise this size profiting by itself, they have to keep playing at least 64.3% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.1902 x 720 + 0.8098 x [ 0.9819 x (720 + 200 + 2 x 200) - 400 ] = 136.98 + 725.66 = 862.63 chips. Risks 400 to win 720. Raising by 200 is the smallest raise allowed: 21.7% of the 920 in the middle once you call. A caller needs 15.2% equity to break even on the extra 200. To stop a raise this size profiting as a bluff, they have to keep playing at least 64.3% of their range.',
             foldEquityAssumed: 0.19024390243902434,
             potShareIfCalled: 0.9819277108433735,
             continuingShare: 0.8097560975609757,
@@ -899,7 +899,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 507,
             ev: 928.1756097560976,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.2488 x 720 + 0.7512 x [ 0.9805 x (720 + 200 + 2 x 307) - 507 ] = 179.12 + 749.05 = 928.18 chips. Risks 507 to win 720. Raising by 307 is the ⅓-pot size: 33.4% of the 920 in the middle once you call. A caller needs 20% equity to break even on the extra 307. To stop a raise this size profiting by itself, they have to keep playing at least 58.7% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.2488 x 720 + 0.7512 x [ 0.9805 x (720 + 200 + 2 x 307) - 507 ] = 179.12 + 749.05 = 928.18 chips. Risks 507 to win 720. Raising by 307 is the ⅓-pot size: 33.4% of the 920 in the middle once you call. A caller needs 20% equity to break even on the extra 307. To stop a raise this size profiting as a bluff, they have to keep playing at least 58.7% of their range.',
             foldEquityAssumed: 0.24878048780487805,
             potShareIfCalled: 0.9805194805194806,
             continuingShare: 0.751219512195122,
@@ -910,7 +910,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 660,
             ev: 1011.7073170731708,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3073 x 720 + 0.6927 x [ 0.9789 x (720 + 200 + 2 x 460) - 660 ] = 221.27 + 790.44 = 1011.71 chips. Risks 660 to win 720. Raising by 460 is the ½-pot size: 50% of the 920 in the middle once you call. A caller needs 25% equity to break even on the extra 460. To stop a raise this size profiting by itself, they have to keep playing at least 52.2% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3073 x 720 + 0.6927 x [ 0.9789 x (720 + 200 + 2 x 460) - 660 ] = 221.27 + 790.44 = 1011.71 chips. Risks 660 to win 720. Raising by 460 is the ½-pot size: 50% of the 920 in the middle once you call. A caller needs 25% equity to break even on the extra 460. To stop a raise this size profiting as a bluff, they have to keep playing at least 52.2% of their range.',
             foldEquityAssumed: 0.30731707317073176,
             potShareIfCalled: 0.9788732394366197,
             continuingShare: 0.6926829268292682,
@@ -921,7 +921,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             cost: 745,
             ev: 1052.1463414634145,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3366 x 720 + 0.6634 x [ 0.9779 x (720 + 200 + 2 x 545) - 745 ] = 242.34 + 809.8 = 1052.15 chips. Risks 745 to win 720. Raising by 545 puts your whole remaining stack in. A caller needs 27.1% equity to break even on the extra 545. To stop a raise this size profiting by itself, they have to keep playing at least 49.1% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.3366 x 720 + 0.6634 x [ 0.9779 x (720 + 200 + 2 x 545) - 745 ] = 242.34 + 809.8 = 1052.15 chips. Risks 745 to win 720. Raising by 545 puts your whole remaining stack in. A caller needs 27.1% equity to break even on the extra 545. To stop a raise this size profiting as a bluff, they have to keep playing at least 49.1% of their range.',
             foldEquityAssumed: 0.3365853658536585,
             potShareIfCalled: 0.9779411764705882,
             continuingShare: 0.6634146341463415,
@@ -950,18 +950,18 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
             'Chips already bet this street are still in play. The deepest opponent has 545 behind and 200 more than you in front of them, so 745 can still come against you. Yours is the shorter stack: you have 745 and the deepest opponent has 745, so at most 745 can change hands. SPR = effective stack / pot = 745 / 720 = 1.03. There are 1.03 pots behind, which is the "low" band. One or two called bets put the stacks in, each pot-sized or an all-in for less. The question on this street is whether you are committing. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
-          'Your share assumes no more betting from here to the showdown.',
+          'Your share assumes no more betting before the showdown.',
           'You hold exactly 9h8h.',
           'Opponent 1 holds one of 205 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume only the strongest hands on this board call, and more fold to bigger bets. That is a guess, not a measurement.',
-          'Each choice is compared with folding, which counts as zero. Units already in the pot are gone either way.',
+          'Folding counts as zero: units already in the pot are gone either way.',
           'The one opponent still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
         ],
         uncertainty: {
           method: 'exact-enumeration',
           summary: 'An exact count over the opponent range: 205 showdowns.',
           confidenceInterval: null,
-          limitations: ['How opponents really play: here every hand they could hold counts the same.'],
+          limitations: ['How opponents really play: every hand they could hold counts the same.'],
         },
         teachingNotes: [
           'The pot is laying you 3.6 to 1, so you need 21.7% to break even on a call. That number depends only on the price, not on your cards.',
@@ -1122,7 +1122,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             cost: 40,
             ev: 0.7532500000000013,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2778 x (30 + 20 + 2 x 20) - 40 ] = 10.5 + (-9.75) = 0.75 chips. Risks 40 to win 30. Raising by 20 is the smallest raise allowed: 40% of the 50 in the middle once you call. A caller needs 22.2% equity to break even on the extra 20. To stop a raise this size profiting by itself, they have to keep playing at least 42.9% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2778 x (30 + 20 + 2 x 20) - 40 ] = 10.5 + (-9.75) = 0.75 chips. Risks 40 to win 30. Raising by 20 is the smallest raise allowed: 40% of the 50 in the middle once you call. A caller needs 22.2% equity to break even on the extra 20. To stop a raise this size profiting as a bluff, they have to keep playing at least 42.9% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.2778333333333334,
           },
@@ -1132,7 +1132,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             cost: 45,
             ev: -0.6908333333333303,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2778 x (30 + 20 + 2 x 25) - 45 ] = 10.5 + (-11.19) = -0.69 chips. Risks 45 to win 30. Raising by 25 is the ½-pot size: 50% of the 50 in the middle once you call. A caller needs 25% equity to break even on the extra 25. To stop a raise this size profiting by itself, they have to keep playing at least 40% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2778 x (30 + 20 + 2 x 25) - 45 ] = 10.5 + (-11.19) = -0.69 chips. Risks 45 to win 30. Raising by 25 is the ½-pot size: 50% of the 50 in the middle once you call. A caller needs 25% equity to break even on the extra 25. To stop a raise this size profiting as a bluff, they have to keep playing at least 40% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.2778333333333334,
           },
@@ -1142,7 +1142,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             cost: 53,
             ev: -3.001366666666666,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2778 x (30 + 20 + 2 x 33) - 53 ] = 10.5 + (-13.5) = -3 chips. Risks 53 to win 30. Raising by 33 is the ⅔-pot size: 66% of the 50 in the middle once you call. A caller needs 28.4% equity to break even on the extra 33. To stop a raise this size profiting by itself, they have to keep playing at least 36.1% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2778 x (30 + 20 + 2 x 33) - 53 ] = 10.5 + (-13.5) = -3 chips. Risks 53 to win 30. Raising by 33 is the ⅔-pot size: 66% of the 50 in the middle once you call. A caller needs 28.4% equity to break even on the extra 33. To stop a raise this size profiting as a bluff, they have to keep playing at least 36.1% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.2778333333333334,
           },
@@ -1152,7 +1152,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             cost: 70,
             ev: -7.911249999999999,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2778 x (30 + 20 + 2 x 50) - 70 ] = 10.5 + (-18.41) = -7.91 chips. Risks 70 to win 30. Raising by 50 is the pot-sized size: 100% of the 50 in the middle once you call. A caller needs 33.3% equity to break even on the extra 50. To stop a raise this size profiting by itself, they have to keep playing at least 30% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2778 x (30 + 20 + 2 x 50) - 70 ] = 10.5 + (-18.41) = -7.91 chips. Risks 70 to win 30. Raising by 50 is the pot-sized size: 100% of the 50 in the middle once you call. A caller needs 33.3% equity to break even on the extra 50. To stop a raise this size profiting as a bluff, they have to keep playing at least 30% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.2778333333333334,
           },
@@ -1162,7 +1162,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             cost: 1000,
             ev: -276.51075,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2778 x (30 + 20 + 2 x 980) - 1000 ] = 10.5 + (-287.01) = -276.51 chips. Risks 1000 to win 30. Raising by 980 puts your whole remaining stack in. A caller needs 48.8% equity to break even on the extra 980. To stop a raise this size profiting by itself, they have to keep playing at least 2.9% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.2778 x (30 + 20 + 2 x 980) - 1000 ] = 10.5 + (-287.01) = -276.51 chips. Risks 1000 to win 30. Raising by 980 puts your whole remaining stack in. A caller needs 48.8% equity to break even on the extra 980. To stop a raise this size profiting as a bluff, they have to keep playing at least 2.9% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.2778333333333334,
             allIn: true,
@@ -1172,7 +1172,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           action: 'fold',
           confidence: 'moderate',
           reason:
-            'Folding is ahead by 6.1 units over calling. Raising to 40 looks better only because of a guess that they fold 35% of the time. It beats folding only if they fold more than 33.3% of the time.',
+            'Folding is ahead by 6.1 units over calling. Raising to 40 looks better only on a guess that they fold 35% of the time. It beats folding only if they fold more than 33.3% of the time.',
           whatWouldChangeIt: [
             'A wider opponent range would raise your equity and can flip a fold into a call.',
             'A narrower, stronger range does the opposite.',
@@ -1188,11 +1188,11 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
             'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1000 can still come against you. Yours is the shorter stack: you have 1000 and the deepest opponent has 1000, so at most 1000 can change hands. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1000 is the largest of them. SPR = effective stack / pot = 1000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
-          'Your share assumes no more betting from here to the showdown.',
+          'Your share assumes no more betting before the showdown.',
           'You hold exactly 9h8h.',
           'Opponent 1 and Opponent 2 each hold one of 262 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume everyone else folds to them 35% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
-          'Each choice is compared with folding, which counts as zero. Units already in the pot are gone either way.',
+          'Folding counts as zero: units already in the pot are gone either way.',
           'Each of the 2 opponents still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
         ],
         uncertainty: {
@@ -1204,9 +1204,9 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           },
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
-            'How opponents really play: here every hand they could hold counts the same.',
+            'How opponents really play: every hand they could hold counts the same.',
             'A raise from the player yet to match the bet, which could cost the whole call.',
-            'Folds before the showdown, since your share assumes every opponent stays to the end.',
+            'Folds before the showdown: your share assumes every opponent stays.',
           ],
         },
         teachingNotes: [

@@ -1015,7 +1015,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             cost: 30,
             ev: 25.65475,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 20) - 30 ] = 10.5 + 15.15 = 25.65 chips. Risks 30 to win 30. Raising by 20 is the smallest raise allowed: 50% of the 40 in the middle once you call. A caller needs 25% equity to break even on the extra 20. To stop a raise this size profiting by itself, they have to keep playing at least 50% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 20) - 30 ] = 10.5 + 15.15 = 25.65 chips. Risks 30 to win 30. Raising by 20 is the smallest raise allowed: 50% of the 40 in the middle once you call. A caller needs 25% equity to break even on the extra 20. To stop a raise this size profiting as a bluff, they have to keep playing at least 50% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.6664375,
           },
@@ -1025,7 +1025,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             cost: 37,
             ev: 27.16933125,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 27) - 37 ] = 10.5 + 16.67 = 27.17 chips. Risks 37 to win 30. Raising by 27 is the ⅔-pot size: 67.5% of the 40 in the middle once you call. A caller needs 28.7% equity to break even on the extra 27. To stop a raise this size profiting by itself, they have to keep playing at least 44.8% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 27) - 37 ] = 10.5 + 16.67 = 27.17 chips. Risks 37 to win 30. Raising by 27 is the ⅔-pot size: 67.5% of the 40 in the middle once you call. A caller needs 28.7% equity to break even on the extra 27. To stop a raise this size profiting as a bluff, they have to keep playing at least 44.8% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.6664375,
           },
@@ -1035,7 +1035,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             cost: 50,
             ev: 29.982125,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 40) - 50 ] = 10.5 + 19.48 = 29.98 chips. Risks 50 to win 30. Raising by 40 is the pot-sized size: 100% of the 40 in the middle once you call. A caller needs 33.3% equity to break even on the extra 40. To stop a raise this size profiting by itself, they have to keep playing at least 37.5% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 40) - 50 ] = 10.5 + 19.48 = 29.98 chips. Risks 50 to win 30. Raising by 40 is the pot-sized size: 100% of the 40 in the middle once you call. A caller needs 33.3% equity to break even on the extra 40. To stop a raise this size profiting as a bluff, they have to keep playing at least 37.5% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.6664375,
           },
@@ -1045,7 +1045,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             cost: 390,
             ev: 103.54749999999999,
             derivation:
-              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 380) - 390 ] = 10.5 + 93.05 = 103.55 chips. Risks 390 to win 30. Raising by 380 puts your whole remaining stack in. A caller needs 47.5% equity to break even on the extra 380. To stop a raise this size profiting by itself, they have to keep playing at least 7.1% of their range.',
+              'EV(raise) = f x pot + (1 - f) x [ e x (pot + c + 2r) - (c + r) ] = 0.35 x 30 + 0.65 x [ 0.6664 x (30 + 10 + 2 x 380) - 390 ] = 10.5 + 93.05 = 103.55 chips. Risks 390 to win 30. Raising by 380 puts your whole remaining stack in. A caller needs 47.5% equity to break even on the extra 380. To stop a raise this size profiting as a bluff, they have to keep playing at least 7.1% of their range.',
             foldEquityAssumed: 0.35,
             potShareIfCalled: 0.6664375,
             allIn: true,
@@ -1059,7 +1059,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           },
           confidence: 'moderate',
           reason:
-            'Raising is ahead by 13.3 units over calling. Raising to 400 shows a higher figure only because every figure here assumes the same hands call any size. Then each unit past a pot-sized raise reads as profit. Real opponents fold more of the hands you beat as bets grow. So the reading stops at a pot-sized raise, or all in when that is at most twice the pot.',
+            'Raising is ahead by 13.3 units over calling. Raising to 400 shows a higher figure only because it assumes the same hands call any size. Real opponents fold more of the hands you beat as bets grow. So the reading stops at a pot-sized raise, or all in if that is at most twice the pot.',
           whatWouldChangeIt: [
             'This assumes the line wins uncontested 35% of the time. An opponent who folds less often makes it worse.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
@@ -1075,11 +1075,11 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             'Chips already bet this street are still in play. The deepest opponent has 380 behind and 10 more than you in front of them, so 390 can still come against you. Yours is the shorter stack: you have 390 and the deepest opponent has 390, so at most 390 can change hands. SPR = effective stack / pot = 390 / 30 = 13. There are 13 pots behind, which is the "high" band. Several streets of betting fit before the stacks are in. This decision mostly sets up the next one. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
-          'Your share assumes no more betting from here to the showdown.',
+          'Your share assumes no more betting before the showdown.',
           'You hold exactly AhKh.',
           'Opponent 1 holds one of 380 two-card combinations, each equally likely: the top 35% of hands, as ordered by the measured strength table.',
           'Bet and raise figures assume everyone else folds to them 35% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
-          'Each choice is compared with folding, which counts as zero. Units already in the pot are gone either way.',
+          'Folding counts as zero: units already in the pot are gone either way.',
         ],
         uncertainty: {
           method: 'monte-carlo',
@@ -1090,7 +1090,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           },
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
-            'How opponents really play: here every hand they could hold counts the same.',
+            'How opponents really play: every hand they could hold counts the same.',
           ],
         },
         teachingNotes: [
@@ -1365,7 +1365,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             cost: 20,
             ev: 119.74975562072335,
             derivation:
-              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.0452 x 120 + 0.9548 x [ 0.8734 x (120 + 2 x 20) - 20 ] = 5.42 + 114.33 = 119.75 chips. This is the smallest bet the rules allow here. Risks 20 to win 120. A caller needs 12.5% equity to break even. To stop a bet this size profiting by itself, they have to keep playing at least 85.7% of their range.',
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.0452 x 120 + 0.9548 x [ 0.8734 x (120 + 2 x 20) - 20 ] = 5.42 + 114.33 = 119.75 chips. This is the smallest bet the rules allow here. Risks 20 to win 120. A caller needs 12.5% equity to break even. To stop a bet this size profiting as a bluff, they have to keep playing at least 85.7% of their range.',
             foldEquityAssumed: 0.04516129032258065,
             potShareIfCalled: 0.8733619983619983,
             continuingShare: 0.9548387096774194,
@@ -1376,7 +1376,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             cost: 40,
             ev: 131.40957966764418,
             derivation:
-              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.1419 x 120 + 0.8581 x [ 0.8665 x (120 + 2 x 40) - 40 ] = 17.03 + 114.38 = 131.41 chips. This is the ⅓-pot size. Risks 40 to win 120. A caller needs 20% equity to break even. To stop a bet this size profiting by itself, they have to keep playing at least 75% of their range.',
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.1419 x 120 + 0.8581 x [ 0.8665 x (120 + 2 x 40) - 40 ] = 17.03 + 114.38 = 131.41 chips. This is the ⅓-pot size. Risks 40 to win 120. A caller needs 20% equity to break even. To stop a bet this size profiting as a bluff, they have to keep playing at least 75% of their range.',
             foldEquityAssumed: 0.14193548387096777,
             potShareIfCalled: 0.8664843928001822,
             continuingShare: 0.8580645161290322,
@@ -1387,7 +1387,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             cost: 60,
             ev: 142.20527859237535,
             derivation:
-              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.1806 x 120 + 0.8194 x [ 0.8629 x (120 + 2 x 60) - 60 ] = 21.68 + 120.53 = 142.21 chips. This is the ½-pot size. Risks 60 to win 120. A caller needs 25% equity to break even. To stop a bet this size profiting by itself, they have to keep playing at least 66.7% of their range.',
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.1806 x 120 + 0.8194 x [ 0.8629 x (120 + 2 x 60) - 60 ] = 21.68 + 120.53 = 142.21 chips. This is the ½-pot size. Risks 60 to win 120. A caller needs 25% equity to break even. To stop a bet this size profiting as a bluff, they have to keep playing at least 66.7% of their range.',
             foldEquityAssumed: 0.1806451612903226,
             potShareIfCalled: 0.8629205440229062,
             continuingShare: 0.8193548387096774,
@@ -1398,7 +1398,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             cost: 80,
             ev: 151.63245356793743,
             derivation:
-              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.2194 x 120 + 0.7806 x [ 0.859 x (120 + 2 x 80) - 80 ] = 26.32 + 125.31 = 151.63 chips. This is the ⅔-pot size. Risks 80 to win 120. A caller needs 28.6% equity to break even. To stop a bet this size profiting by itself, they have to keep playing at least 60% of their range.',
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.2194 x 120 + 0.7806 x [ 0.859 x (120 + 2 x 80) - 80 ] = 26.32 + 125.31 = 151.63 chips. This is the ⅔-pot size. Risks 80 to win 120. A caller needs 28.6% equity to break even. To stop a bet this size profiting as a bluff, they have to keep playing at least 60% of their range.',
             foldEquityAssumed: 0.21935483870967742,
             potShareIfCalled: 0.8590032556974705,
             continuingShare: 0.7806451612903226,
@@ -1409,7 +1409,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             cost: 120,
             ev: 168.83049853372432,
             derivation:
-              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.2774 x 120 + 0.7226 x [ 0.8544 x (120 + 2 x 120) - 120 ] = 33.29 + 135.54 = 168.83 chips. This is the pot-sized size. Risks 120 to win 120. A caller needs 33.3% equity to break even. To stop a bet this size profiting by itself, they have to keep playing at least 50% of their range.',
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.2774 x 120 + 0.7226 x [ 0.8544 x (120 + 2 x 120) - 120 ] = 33.29 + 135.54 = 168.83 chips. This is the pot-sized size. Risks 120 to win 120. A caller needs 33.3% equity to break even. To stop a bet this size profiting as a bluff, they have to keep playing at least 50% of their range.',
             foldEquityAssumed: 0.2774193548387097,
             potShareIfCalled: 0.8543831168831167,
             continuingShare: 0.7225806451612903,
@@ -1420,7 +1420,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             cost: 340,
             ev: 197.13391984359717,
             derivation:
-              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.5677 x 120 + 0.4323 x [ 0.7981 x (120 + 2 x 340) - 340 ] = 68.13 + 129 = 197.13 chips. Risks 340 to win 120. A caller needs 42.5% equity to break even. To stop a bet this size profiting by itself, they have to keep playing at least 26.1% of their range. This is also your whole stack.',
+              'EV(bet) = f x pot + (1 - f) x [ e x (pot + 2b) - b ] = 0.5677 x 120 + 0.4323 x [ 0.7981 x (120 + 2 x 340) - 340 ] = 68.13 + 129 = 197.13 chips. Risks 340 to win 120. A caller needs 42.5% equity to break even. To stop a bet this size profiting as a bluff, they have to keep playing at least 26.1% of their range. This is also your whole stack.',
             foldEquityAssumed: 0.567741935483871,
             potShareIfCalled: 0.7980551786521933,
             continuingShare: 0.432258064516129,
@@ -1435,7 +1435,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           },
           confidence: 'reasonable',
           reason:
-            'Betting is ahead by 63.5 units over checking. Called only by the strongest 72% of the range, betting 120 is still worth 82.3 units more than checking. Betting 340 shows a higher figure, but it rests on a guess about how often a bet that large is called. So the reading stops at a pot-sized bet, or all in when that is at most twice the pot.',
+            'Betting is ahead by 63.5 units over checking. Called only by the strongest 72% of the range, betting 120 is still worth 82.3 units more than checking. Betting 340 shows a higher figure, but only on a guess about how often a bet that large is called. So the reading stops at a pot-sized bet, or all in if that is at most twice the pot.',
           whatWouldChangeIt: [
             'This assumes a bet of 120 is called by the strongest 72% of the range on this board, and the rest fold. If every hand called, it would be worth 196.0 units instead of 168.8.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
@@ -1450,11 +1450,11 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             'Yours is the shorter stack: you have 340 and the deepest opponent has 340, so at most 340 can change hands. SPR = effective stack / pot = 340 / 120 = 2.83. There are 2.83 pots behind, which is the "low" band. One or two called bets put the stacks in, each pot-sized or an all-in for less. The question on this street is whether you are committing. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
-          'Your share assumes no more betting from here to the showdown.',
+          'Your share assumes no more betting before the showdown.',
           'You hold exactly AhKh.',
           'Opponent 1 holds one of 155 two-card combinations, each equally likely: pairs and heart flush draws from the top 35% of hands.',
           'Bet and raise figures assume only the strongest hands on this board call, and more fold to bigger bets. That is a guess, not a measurement.',
-          'Each choice is compared with folding, which counts as zero. Units already in the pot are gone either way.',
+          'Folding counts as zero: units already in the pot are gone either way.',
         ],
         uncertainty: {
           method: 'exact-enumeration',
@@ -1462,7 +1462,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           confidenceInterval: null,
           limitations: [
             'Betting on later rounds, and what you could win or lose there.',
-            'How opponents really play: here every hand they could hold counts the same.',
+            'How opponents really play: every hand they could hold counts the same.',
             'Outs, because your hand is already ahead.',
             'Other cut-offs for clean and dirty, which the Coach chose.',
           ],
@@ -1741,17 +1741,17 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             'Every opponent is already all in, so there is no more betting. Your 250 is only what you would call from.',
         },
         assumptions: [
-          'Your share assumes no more betting from here to the showdown.',
+          'Your share assumes no more betting before the showdown.',
           'You hold exactly AhKh.',
           'Opponent 1 holds one of 26 two-card combinations, each equally likely: sets, two pair and heart flush draws from the flop-continuing range.',
-          'Each choice is compared with folding, which counts as zero. Units already in the pot are gone either way.',
+          'Folding counts as zero: units already in the pot are gone either way.',
         ],
         uncertainty: {
           method: 'exact-enumeration',
           summary: 'An exact count over the opponent range and every board to come: 1,144 showdowns.',
           confidenceInterval: null,
           limitations: [
-            'How opponents really play: here every hand they could hold counts the same.',
+            'How opponents really play: every hand they could hold counts the same.',
             'Other cut-offs for clean and dirty, which the Coach chose.',
           ],
         },

@@ -126,7 +126,7 @@ test('a side pot already in the middle is priced against the players in it', () 
   const call = facing.candidates.find((entry) => entry.action === 'call');
   assert.equal(call?.potShareIfCalled, undefined, 'no single share describes two pots');
   // 0% against the whole table is 18.2 points short of the price, beside a +300 call.
-  assert.doesNotMatch(facing.potOdds.explanation, /You do not clear that/);
+  assert.doesNotMatch(facing.potOdds.explanation, /points short of it/);
   assert.match(facing.potOdds.explanation, /no single share prices this call/);
 });
 

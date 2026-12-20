@@ -105,7 +105,7 @@ test('control: the same figures with B already in for the bet keep the reading a
   assert.doesNotMatch(report.potOdds.explanation, /yet to match the bet/);
   assert.ok(
     report.uncertainty.limitations.some((line) =>
-      /^Folds before the showdown, since your share assumes every opponent stays to the end\.$/.test(line),
+      /^Folds before the showdown: your share assumes every opponent stays\.$/.test(line),
     ),
   );
 });
