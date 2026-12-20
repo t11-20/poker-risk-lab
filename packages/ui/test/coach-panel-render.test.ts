@@ -365,9 +365,7 @@ test('a hand already in front is not given an outs count', async () => {
   );
 
   assert.ok(
-    markup.includes(
-      'An out is a card that rescues a hand that is behind. Yours is not behind',
-    ),
+    markup.includes('An out is a card that rescues a hand that is behind. Yours is not behind'),
     'the refusal has to carry its reason, exactly as the rule-of-thumb refusal does',
   );
 });
