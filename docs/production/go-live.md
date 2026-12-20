@@ -41,7 +41,8 @@ unrelated lists and equal by coincidence; read each off its own.
 > 3.5.8-r0, pinned exactly. A rebuild invalidates the committed signature record, which then covers
 > superseded digests, so `pnpm run verify` exits non-zero on `security:audit` →
 > `release-image-signatures` between 2.1 and 2.3. That red is expected and clears at 2.3 — it is
-> not a reason to skip it, and not a reason to allowlist anything. The allowlist is empty.
+> not a reason to skip it, and not a reason to allowlist anything. The allowlist holds two arm64
+> busybox entries until 2027-01-10 (row 2.2); otherwise it is empty.
 >
 > Then 2.4, then §3. **Do not deploy before signing**: staging would run digests nothing had
 > signed, and `security:audit` would stay red through the smoke test, the alert verification and
