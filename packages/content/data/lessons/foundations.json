@@ -641,7 +641,7 @@
       },
       {
         "kind": "prose",
-        "text": "Within a category the higher ranks win, and spare cards called kickers settle ties. Exactly equal hands split the pot, which is not rare, because players share five cards."
+        "text": "Within a category the higher ranks win, and spare cards called kickers settle ties. Exactly equal hands split the pot, more often than you might expect, because players share five cards."
       },
       {
         "kind": "heading",
@@ -715,7 +715,7 @@
           "board": "As7h2s7cKs",
           "opponents": ["AdJh"]
         },
-        "caption": "The same hand with a king on the river. Ask the app how it ends: both players now play two aces, two sevens and the king."
+        "caption": "The same hand with a king on the river. Ask the app how it ends: the king is now the fifth card for both, so the pot is split."
       },
       {
         "kind": "callout",
@@ -975,7 +975,7 @@
           "outs": 9,
           "cardsToCome": 2
         },
-        "caption": "The same draw with two cards to come. Now the shortcut sits a little above the exact figure, where with one card it sat a little below."
+        "caption": "The same draw with two cards to come. Now the shortcut sits a little above the exact chance of hitting, where with one card it sat a little below."
       },
       {
         "kind": "heading",
@@ -1018,7 +1018,7 @@
           "board": "Kh4h2c",
           "opponents": ["KsQd"]
         },
-        "caption": "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and set it beside the rule of 4. The exact figure is a little higher, partly because the turn and river can pair both your cards."
+        "caption": "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and set it beside the rule of 4. Your exact chance of winning is a little higher, partly because the turn and river can pair both your cards."
       },
       {
         "kind": "prose",

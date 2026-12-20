@@ -362,7 +362,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           cardsToCome: 2,
         },
         caption:
-          'The same draw with two cards to come. Now the shortcut sits a little above the exact figure, where with one card it sat a little below.',
+          'The same draw with two cards to come. Now the shortcut sits a little above the exact chance of hitting, where with one card it sat a little below.',
       },
       {
         kind: 'heading',
@@ -407,7 +407,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           opponents: ['KsQd'],
         },
         caption:
-          "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and set it beside the rule of 4. The exact figure is a little higher, partly because the turn and river can pair both your cards.",
+          "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and set it beside the rule of 4. Your exact chance of winning is a little higher, partly because the turn and river can pair both your cards.",
       },
       {
         kind: 'prose',
@@ -808,7 +808,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
     ],
     keyTakeaways: [
-      'A bet wins through folds now and showdowns later; a call wins only at showdown.',
+      'A bet wins through folds now and showdowns later; a call cannot make anyone fold.',
       'A pure bluff breaks even at a fold rate of bet divided by pot plus bet.',
       'The fold rate is a guess about a person, so test a low and a high guess.',
     ],
@@ -878,7 +878,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'At a ratio of 13, three pot-sized bets still fit, one for each street, and top pair must survive them all. Hands that sometimes make something huge gain as the ratio rises. So does position, which raises your equity realisation: how much of your winning chance you actually collect.',
+        text: 'Each called pot-sized bet triples the pot, so three of them cost 1, 3 and 9 pots: 1 + 3 + 9 = 13. At a ratio of 13, three pot-sized bets still fit, one for each street, and top pair must survive them all. Hands that sometimes make something huge gain as the ratio rises, and so does position.',
       },
       {
         kind: 'callout',

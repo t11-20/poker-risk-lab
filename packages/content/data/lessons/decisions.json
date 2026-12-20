@@ -336,7 +336,7 @@
       }
     ],
     "keyTakeaways": [
-      "A bet wins through folds now and showdowns later; a call wins only at showdown.",
+      "A bet wins through folds now and showdowns later; a call cannot make anyone fold.",
       "A pure bluff breaks even at a fold rate of bet divided by pot plus bet.",
       "The fold rate is a guess about a person, so test a low and a high guess."
     ],
@@ -367,7 +367,7 @@
           "Get called by worse. A value bet is a bet you want worse hands to call. The best size is the largest one they will still call, which depends on them and the board, not on how strong your hand feels.",
           "Charge a draw. A bigger bet gives a drawing opponent a worse price. If they pay more than their draw is worth, their call gains you chips on average, even though they sometimes hit.",
           "Deny equity. Fold equity counts even when you are ahead: folding out a hand that would sometimes have won gains you chips.",
-          "Make hands that beat you fold. This works only if the size makes calling a losing play for those hands, so it is a claim about their range, not your confidence.",
+          "Make hands that beat you fold. This is a bluff: it works only if they fold often enough to pay for the times they call. That is a claim about their range, not your confidence.",
           "Set up the next street. Today's size sets tomorrow's pot, and with it the stack-to-pot ratio: the smaller stack divided by the pot."
         ]
       },
@@ -509,7 +509,7 @@
       },
       {
         "kind": "prose",
-        "text": "At a ratio of 13, three pot-sized bets still fit, one for each street, and top pair must survive them all. Hands that sometimes make something huge gain as the ratio rises. So does position, which raises your equity realisation: how much of your winning chance you actually collect."
+        "text": "Each called pot-sized bet triples the pot, so three of them cost 1, 3 and 9 pots: 1 + 3 + 9 = 13. At a ratio of 13, three pot-sized bets still fit, one for each street, and top pair must survive them all. Hands that sometimes make something huge gain as the ratio rises, and so does position."
       },
       {
         "kind": "callout",
