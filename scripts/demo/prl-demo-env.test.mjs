@@ -671,6 +671,17 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
           swap('PRL_LEGAL_OPERATOR', `PRL_LEGAL_OPERATOR="${sentinel}" "x"`),
           `line ${operator}, PRL_LEGAL_OPERATOR, has a quote inside its quoted value`,
         ],
+        // A name the demo does not use may be part of some other secret, so only its line is named.
+        [
+          'an unknown name repeated',
+          `SentinelName=1\n${saved}SentinelName=2\n`,
+          `line ${lines.length + 2} repeats a name set on line 1`,
+        ],
+        [
+          'an unknown name with an open quote',
+          `${saved}SentinelName="x\n`,
+          `line ${lines.length + 1} opens a quote that does not close on that line`,
+        ],
         [
           'text after the closing quote',
           swap('PRL_LEGAL_OPERATOR', `PRL_LEGAL_OPERATOR="${sentinel}" # note`),
@@ -679,7 +690,7 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
         [
           'a later empty duplicate',
           `${saved}PRL_STAGING_DB_PORT=\n`,
-          `line ${lines.length + 1} sets PRL_STAGING_DB_PORT again; line ${at('PRL_STAGING_DB_PORT')} already set it`,
+          `line ${lines.length + 1}, PRL_STAGING_DB_PORT, repeats a name set on line ${at('PRL_STAGING_DB_PORT')}`,
         ],
       ]) {
         resetCounters(made.record);

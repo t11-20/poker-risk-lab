@@ -213,12 +213,13 @@ exists, because only a finished install makes one. Then run `setup --replace` ag
 bash ~/prl-demo/prl-demo.sh discard-database
 ```
 
-Every command checks `demo.env` and `tunnel.env` before it uses them: present, mode `0600`, and
-a value for every name the demo needs. A file that fails stops the command with `stop:` naming
-the file. The `next:` line is the `chmod 600` line for a wrong mode. Otherwise it is the
-`restore-env` line from step 7, or `setup --replace` before any install has finished. If a
-command stops because the database refused the password, the `demo.env` on the VPS is not the
-one the database was installed with: put back the copy you saved at step 7.
+Every command checks `demo.env` and `tunnel.env` before it uses them: present, mode `0600`, a
+value for every name the demo needs, each name once, and every quote closed on its own line. A
+file that fails stops the command with `stop:` naming the file. The `next:` line is the
+`chmod 600` line for a wrong mode. Otherwise it is the `restore-env` line from step 7, or
+`setup --replace` before any install has finished. If a command stops because the database
+refused the password, the `demo.env` on the VPS is not the one the database was installed with:
+put back the copy you saved at step 7.
 
 If stdin is not a terminal, `setup` does not prompt. It reads five lines in this order:
 the tunnel token, the public origin, the operator, the contact, and the hosting region.

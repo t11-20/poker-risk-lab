@@ -355,6 +355,17 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       assert.notEqual(status.status, 0);
       assert.deepEqual(stopLines(status.stderr), [`stop: lock failed: ${made.home}/.lock could not be created`]);
       assert.match(nextLine(status.stderr), /belongs to \S+ and df -h ~ shows free space; run it again$/);
+      // A dead holder's lock that cannot be removed is the same: pause goes on, status stops.
+      chmodSync(made.home, 0o755);
+      mkdirSync(path.join(made.home, '.lock'));
+      writeFileSync(path.join(made.home, '.lock', 'pid'), '999999\nMon Jan  1 00:00:00 2001\n');
+      chmodSync(made.home, 0o555);
+      const stale = await runDemoAsync(['pause'], extra);
+      assert.equal(stale.status, 0, stale.stderr);
+      assert.match(stale.stderr, /^note: \S+\/\.lock is left by a command that has ended, and could not be removed/m);
+      assert.match(stale.stdout, /^done: connector stopped$/m);
+      const staleStatus = await runDemoAsync(['status'], extra);
+      assert.match(stopLines(staleStatus.stderr)[0] ?? '', /^stop: lock failed: \S+ is left by a command/);
     } finally {
       chmodSync(made.home, 0o755);
       cleanup(made);
@@ -402,6 +413,7 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       addTimeoutStub(made);
       const quick = await runDemoAsync(['pause'], made.extra);
       assert.equal(quick.status, 0, quick.stderr);
+      assert.ok(existsSync(`${made.record}.timeout`), 'pause never called timeout');
       const used = readFileSync(`${made.record}.timeout`, 'utf8').split('\n').filter(Boolean);
       assert.ok(
         used.filter((line) => line.startsWith('docker ')).length >= 3,
@@ -492,18 +504,23 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       writeFileSync(path.join(made.home, 'tunnel.env'), '', { mode: 0o600 });
       const broken = await runDemoAsync(['setup'], noConnector);
       assert.deepEqual(stopLines(broken.stderr), ['stop: tunnel.env is unusable: it is empty']);
-      assert.equal(
-        nextLine(broken.stderr),
-        `next: ${RUN} setup --replace, which writes both again; no install has finished`,
-      );
+      assert.match(nextLine(broken.stderr), /setup --replace, which writes new files; no install has finished/);
       writeFileSync(path.join(made.home, 'tunnel.env'), tunnel, { mode: 0o600 });
+      // A wrong mode is fixed by chmod; setup --replace would throw away hand-edited lines.
+      chmodSync(path.join(made.home, 'demo.env'), 0o644);
+      const mode = await runDemoAsync(['setup'], noConnector);
+      assert.equal(
+        nextLine(mode.stderr),
+        `next: run: chmod 600 ${path.join(made.home, 'demo.env')}, then run the same command again`,
+      );
+      chmodSync(path.join(made.home, 'demo.env'), 0o600);
       writeFileSync(path.join(made.home, 'previous-release'), 'rel-a\n');
       const installed = await runDemoAsync(['setup'], noConnector);
       assert.deepEqual(stopLines(installed.stderr), [nothing]);
       assert.equal(nextLine(installed.stderr), `next: ${RUN} status`);
       writeFileSync(path.join(made.home, 'tunnel.env'), '', { mode: 0o600 });
       const lost = await runDemoAsync(['setup'], noConnector);
-      assert.match(nextLine(lost.stderr), /^next: keep the other file; on the Mac, copy the tunnel\.env note/);
+      assert.match(nextLine(lost.stderr), /^next: on the Mac, copy the tunnel\.env note/);
       assert.equal(readFileSync(path.join(made.home, 'demo.env'), 'utf8'), demo);
     } finally {
       cleanup(made);

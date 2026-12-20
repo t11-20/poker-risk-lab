@@ -333,7 +333,11 @@ acquire_lock() {
       lock_wait "lock failed: pid $holder is running prl-demo.sh" \
         "wait for it to finish; if ps -fp $holder shows no prl-demo.sh, run: rm -rf $(quoted "$lock_dir")"
     fi
-    rm -rf "$lock_dir"
+    # Checked first: rm -rf would take the pid file and leave a lock that looks newly made.
+    if [ ! -w "$demo_home" ] || ! rm -rf "$lock_dir" 2>/dev/null; then
+      lock_unmade "$lock_dir is left by a command that has ended, and could not be removed"
+      return 0
+    fi
   done
   lock_wait 'lock failed' 'wait, then run the same command again'
 }
@@ -439,9 +443,12 @@ running_id() {
 # is not the note may be some other secret. Stricter than Compose, which reads a quote that does not
 # close on its line into the next lines, and takes the last of two lines that set one name.
 env_file_problem() {
-  local file=$1 n=0 line key value quote
+  local file=$1 n=0 line key value quote label
   shift
-  local -A filled=() first=()
+  local -A filled=() first=() wanted=()
+  for key in "$@"; do
+    wanted[$key]=1
+  done
   if [ ! -s "$file" ]; then
     printf 'it is empty\n'
     return 0
@@ -459,8 +466,13 @@ env_file_problem() {
     fi
     key=${line%%=*}
     value=${line#*=}
+    # Only a name the demo needs is printed: a name in pasted text may be part of some other secret.
+    label="line $n"
+    if [ -n "${wanted[$key]:-}" ]; then
+      label="line $n, $key,"
+    fi
     if [ -n "${first[$key]:-}" ]; then
-      printf 'line %s sets %s again; line %s already set it\n' "$n" "$key" "${first[$key]}"
+      printf '%s repeats a name set on line %s\n' "$label" "${first[$key]}"
       return 0
     fi
     first[$key]=$n
@@ -468,17 +480,18 @@ env_file_problem() {
       \"* | \'*)
         quote=${value:0:1}
         value=${value:1}
+        value=${value%"${value##*[![:blank:]]}"}
         if [ "${value%"$quote"}" = "$value" ]; then
           case "$value" in
-            *"$quote"*) printf 'line %s, %s, has text after its closing quote\n' "$n" "$key" ;;
-            *) printf 'line %s, %s, opens a quote that does not close on that line\n' "$n" "$key" ;;
+            *"$quote"*) printf '%s has text after its closing quote\n' "$label" ;;
+            *) printf '%s opens a quote that does not close on that line\n' "$label" ;;
           esac
           return 0
         fi
         value=${value%"$quote"}
         case "$value" in
           *"$quote"*)
-            printf 'line %s, %s, has a quote inside its quoted value\n' "$n" "$key"
+            printf '%s has a quote inside its quoted value\n' "$label"
             return 0
             ;;
         esac
@@ -1041,10 +1054,7 @@ setup_again() {
   for name in demo.env tunnel.env; do
     check_env_file "$name"
     if [ -n "$env_problem" ]; then
-      if ever_installed; then
-        stop "$env_problem" "keep the other file; $env_fix"
-      fi
-      stop "$env_problem" "$RUN setup --replace, which writes both again; no install has finished"
+      stop "$env_problem" "$env_fix"
     fi
   done
   if ever_installed; then
