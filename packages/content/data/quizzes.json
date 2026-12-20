@@ -124,7 +124,7 @@
         "prompt": "In no-limit hold'em, what is the largest bet you can make?",
         "options": [
           "The size of the current pot",
-          "Whatever chips you have in front of you",
+          "Whatever units you have in front of you",
           "The size of your opponent's stack",
           "Twice the size of the last bet"
         ],
@@ -163,7 +163,7 @@
       {
         "kind": "multipleChoice",
         "id": "all-ins-q1",
-        "prompt": "Three players go all in on the same hand. Their stacks were 20, 100 and 100. How are the chips split before the showdown?",
+        "prompt": "Three players go all-in on the same hand. Their stacks were 20, 100 and 100. How are the units split before the showdown?",
         "options": [
           "One pot of 220 that all three can win",
           "Three separate pots, one for each player's contribution",
@@ -173,29 +173,29 @@
         "correctIndex": 3,
         "explanation": "Each player can win only as much as they risked, from each opponent. The short stack put in 20, so 20 from each of the three forms a main pot of 60 that all three are eligible for. The extra 80 from each of the larger stacks forms a side pot of 160, contested only by them.",
         "optionNotes": [
-          "One pot would let the short stack win chips it never risked, which table stakes forbids.",
-          "Pots form at each level of matched chips, not one per player; two levels make two pots.",
-          "The main pot takes the matched 20 from every player, not only the short stack's own chips.",
+          "One pot would let the short stack win units it never risked, which table stakes forbids.",
+          "Pots form at each level of matched units, not one per player; two levels make two pots.",
+          "The main pot takes the matched 20 from every player, not only the short stack's own units.",
           "Correct: a main pot of the short stack's amount from each player, and a side pot for the two who put in more."
         ]
       },
       {
         "kind": "multipleChoice",
         "id": "all-ins-q2",
-        "prompt": "A player is all in on the flop, and two others keep betting on the turn and river. Can the all-in player win those later bets?",
+        "prompt": "A player is all-in on the flop, and two others keep betting on the turn and river. Can the all-in player win those later bets?",
         "options": [
           "Yes, if they have the best hand at showdown",
-          "No, those chips form a side pot the all-in player is not eligible for",
+          "No, those units form a side pot the all-in player is not eligible for",
           "Yes, but only half of them",
           "Only if they announced they wanted to be included"
         ],
         "correctIndex": 1,
-        "explanation": "You can win only what you were able to match. Chips bet after you went all in were never matched by you, so they form a side pot for the players who bet them. That is how a short stack can win the main pot while the side pot goes elsewhere.",
+        "explanation": "You can win only what you were able to match. Units bet after you went all-in were never matched by you, so they form a side pot for the players who bet them. That is how a short stack can win the main pot while the side pot goes elsewhere.",
         "optionNotes": [
           "The best hand wins every pot it can win, and this player cannot win that one.",
-          "Correct: those chips form a side pot the all-in player cannot win.",
+          "Correct: those units form a side pot the all-in player cannot win.",
           "There is no half share; you can win a pot or you cannot.",
-          "Nothing needs announcing: the chips decide who can win."
+          "Nothing needs announcing: the units decide who can win."
         ]
       },
       {
@@ -211,8 +211,8 @@
         "correctIndex": 3,
         "explanation": "Each pot goes to the best hand among the players who can win it. The short stack can win only the main pot, and takes it. The better of the other two hands takes the side pot, whether or not it beat the short stack.",
         "optionNotes": [
-          "The best hand cannot win chips it never risked.",
-          "Chips come back only for an uncalled bet, not for a side pot that two players contested.",
+          "The best hand cannot win units it never risked.",
+          "Units come back only for an uncalled bet, not for a side pot that two players contested.",
           "A side pot is split only if the two hands tie.",
           "Correct: each pot goes to the best hand among the players who can win it."
         ]
@@ -220,7 +220,7 @@
       {
         "kind": "multipleChoice",
         "id": "all-ins-q4",
-        "prompt": "You bet 200 all in, and your opponent, who has only 120 left, calls with all of it. What happens to the difference?",
+        "prompt": "You bet 200 all-in, and your opponent, who has only 120 left, calls with all of it. What happens to the difference?",
         "options": [
           "The extra 80 is returned to you before the showdown",
           "The extra 80 stays in the pot and the winner takes it",
@@ -228,12 +228,12 @@
           "Your opponent must find the rest from outside their stack"
         ],
         "correctIndex": 0,
-        "explanation": "Only matched chips can be won. The unmatched part of a bet goes straight back to the bettor before the cards are shown. Under table stakes, nobody can be asked for more than they had in front of them.",
+        "explanation": "Only matched units can be won. The unmatched part of a bet goes straight back to the bettor before the cards are shown. Under table stakes, nobody can be asked for more than they had in front of them.",
         "optionNotes": [
           "Correct: nobody matched it, so it comes back to you.",
-          "Then you could lose chips your opponent never risked against you.",
+          "Then you could lose units your opponent never risked against you.",
           "Uneven stacks are normal; returned bets and side pots exist for them.",
-          "Adding chips during a hand is what table stakes forbids."
+          "Adding units during a hand is what table stakes forbids."
         ]
       }
     ],
@@ -640,7 +640,7 @@
       {
         "kind": "numeric",
         "id": "rule24-q5",
-        "prompt": "You hold Th 9h, the flop is Ah 7h 2c, and your opponent shows you As Ks. Estimate your equity with the rule of 4 first, then work it out exactly: what share of the pot is your hand worth?",
+        "prompt": "You hold Th 9h, the flop is Ah 7h 2c, and your opponent shows you As Ks. Estimate your equity, the share of the pot your hand is worth, with the rule of 4 first. Then work it out exactly: what is it?",
         "calculation": {
           "kind": "equity",
           "heroCards": "Th9h",
@@ -1011,7 +1011,7 @@
       {
         "kind": "multipleChoice",
         "id": "spr-q1",
-        "prompt": "You have 500 behind and your opponent has 120 behind. Which figure belongs in the stack-to-pot ratio?",
+        "prompt": "You have 500 left and your opponent has 120 left. Which figure belongs in the stack-to-pot ratio?",
         "options": ["500", "620", "120", "The average of the two"],
         "correctIndex": 2,
         "explanation": "The effective stack is the smaller of the two, because no one can win or lose more than the shorter stack holds. Your extra chips are not in play in this hand.",
@@ -1025,17 +1025,17 @@
       {
         "kind": "numeric",
         "id": "spr-q2",
-        "prompt": "You reach the flop with a pot of 20, and the shorter of the two stacks has 60 behind. What is the stack-to-pot ratio?",
+        "prompt": "You reach the flop with a pot of 20, and the shorter of the two stacks has 60 left. What is the stack-to-pot ratio?",
         "calculation": { "kind": "spr", "effectiveStack": 60, "pot": 20 },
         "field": "spr",
         "unit": "ratio",
         "tolerance": 0.2,
-        "explanation": "Divide what is left behind by what is in the pot. Then turn it into pot-sized bets: how many fit in what is left? That tells you how many real decisions remain."
+        "explanation": "Divide what is left by what is in the pot. Then turn it into pot-sized bets: how many fit in what is left? That tells you how many real decisions remain."
       },
       {
         "kind": "numeric",
         "id": "spr-q3",
-        "prompt": "Same flop and the same pot of 20, but this time the shorter stack has 260 behind. What is the stack-to-pot ratio now?",
+        "prompt": "Same flop and the same pot of 20, but this time the shorter stack has 260 left. What is the stack-to-pot ratio now?",
         "calculation": { "kind": "spr", "effectiveStack": 260, "pot": 20 },
         "field": "spr",
         "unit": "ratio",
@@ -1058,7 +1058,7 @@
           "It gets worse as depth rises: it must survive more streets against better versions of itself.",
           "Being best on the flop is worth most when the hand is nearly over, which is a low ratio.",
           "High cards that do not connect often make second-best hands, which deep stacks punish.",
-          "Correct: a big payoff needs chips behind to be paid from."
+          "Correct: a big payoff needs chips left to be paid from."
         ]
       },
       {
@@ -1075,9 +1075,9 @@
         "explanation": "The ratio is arithmetic on the preflop pot and the stacks left, so preflop raise sizes and the number of callers decide it. Raise more and you choose a simpler, more committed game after the flop. Keep the pot small and you keep more decisions for later.",
         "optionNotes": [
           "Correct: the preflop pot against the stacks, which you influence directly.",
-          "Texture changes what your hand is worth on the flop, not how many chips are behind.",
+          "Texture changes what your hand is worth on the flop, not how many chips are left.",
           "Position changes how you use the ratio, not what it is.",
-          "Whether anyone has a pair or better has nothing to do with chips behind versus chips in the pot."
+          "Whether anyone has a pair or better has nothing to do with chips left versus chips in the pot."
         ]
       }
     ],
@@ -1153,7 +1153,7 @@
       {
         "kind": "numeric",
         "id": "ranges-q5",
-        "prompt": "You hold 8h 8d, the flop is Kc 7h 2s, and your opponent shows As Qd. With two cards to come, what share of the pot is your hand worth against that exact hand?",
+        "prompt": "You hold 8h 8d, the flop is Kc 7h 2s, and your opponent shows As Qd. With two cards to come, what is your equity, the share of the pot your hand is worth, against that exact hand?",
         "calculation": {
           "kind": "equity",
           "heroCards": "8h8d",
@@ -1396,7 +1396,7 @@
           "You need more, because losing eliminates you and elimination costs more in prize terms than the chips you stand to win are worth"
         ],
         "correctIndex": 3,
-        "explanation": "When the payout ladder pays second place more than last place, the chips you can win are worth less each than the chips you can lose, so a call that is exactly break-even in chips loses prize equity when the call can knock you out. How much more you need depends on the payout schedule and on the other stacks. In the special case of a winner-take-all structure, the two figures coincide, because then every chip is worth the same.",
+        "explanation": "When the payout schedule pays second place more than last place, the chips you can win are worth less each than the chips you can lose, so a call that is exactly break-even in chips loses prize equity when the call can knock you out. How much more you need depends on the payout schedule and on the other stacks. In the special case of a winner-take-all structure, the two figures coincide, because then every chip is worth the same.",
         "optionNotes": [
           "Chips are chips outside a tournament. A payout schedule is exactly what breaks that.",
           "They compare well: the chip figure is the floor, and the prize requirement sits above it.",
@@ -1431,7 +1431,7 @@
         "field": "chipLeaderShare",
         "unit": "percent",
         "tolerance": 0.5,
-        "explanation": "Chip share is 75%. Prize equity is 60%. The short stack's chance of finishing first is 100/400 = 25%, so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The leader holds the rest of a 100-unit pool. The 15-point gap between chip share and prize share comes from the 30 that second place is paid whatever happens. With two players the line is straight; the bend needs three or more."
+        "explanation": "Chip share is 75%. Prize equity is 60%. The short stack's chance of finishing first is 100/400 = 25%, so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The leader holds the rest of a pool of 100. The 15-point gap between chip share and prize share comes from the 30 that second place is paid whatever happens. With two players the line is straight; the bend needs three or more."
       },
       {
         "kind": "multipleChoice",
@@ -1444,7 +1444,7 @@
           "The stack sizes"
         ],
         "correctIndex": 2,
-        "explanation": "ICM uses only the stacks and the prize schedule. It knows nothing about how the chips will be fought over: position, the size of the blinds, or skill. So trust its direction further than its decimals.",
+        "explanation": "ICM uses only the stacks and the payout schedule. It knows nothing about how the chips will be fought over: position, the size of the blinds, or skill. So trust its direction further than its decimals.",
         "optionNotes": [
           "The prize pool is a direct input; the model cannot function without it.",
           "The number of players left is part of the calculation.",
@@ -1453,6 +1453,6 @@
         ]
       }
     ],
-    "reviewAdvice": "Hold the second and third questions together: the chip arithmetic is exact, and it is only the floor. A coin flip for all your chips loses prize equity only when the payout ladder pays second place more than last place. Be able to say that, and what ICM does not know. This lab awards nothing of value, so the payout schedule here is arithmetic to reason about, not anything at stake."
+    "reviewAdvice": "Hold the second and third questions together: the chip arithmetic is exact, and it is only the floor. A coin flip for all your chips loses prize equity only when the payout schedule pays second place more than last place. Be able to say that, and what ICM does not know. This lab awards nothing of value, so the payout schedule here is arithmetic to reason about, not anything at stake."
   }
 ]

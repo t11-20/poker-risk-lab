@@ -269,7 +269,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'numeric',
         id: 'rule24-q5',
         prompt:
-          'You hold Th 9h, the flop is Ah 7h 2c, and your opponent shows you As Ks. Estimate your equity with the rule of 4 first, then work it out exactly: what share of the pot is your hand worth?',
+          'You hold Th 9h, the flop is Ah 7h 2c, and your opponent shows you As Ks. Estimate your equity, the share of the pot your hand is worth, with the rule of 4 first. Then work it out exactly: what is it?',
         calculation: {
           kind: 'equity',
           heroCards: 'Th9h',
@@ -607,7 +607,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'multipleChoice',
         id: 'spr-q1',
         prompt:
-          'You have 500 behind and your opponent has 120 behind. Which figure belongs in the stack-to-pot ratio?',
+          'You have 500 left and your opponent has 120 left. Which figure belongs in the stack-to-pot ratio?',
         options: ['500', '620', '120', 'The average of the two'],
         correctIndex: 2,
         explanation:
@@ -623,7 +623,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'numeric',
         id: 'spr-q2',
         prompt:
-          'You reach the flop with a pot of 20, and the shorter of the two stacks has 60 behind. What is the stack-to-pot ratio?',
+          'You reach the flop with a pot of 20, and the shorter of the two stacks has 60 left. What is the stack-to-pot ratio?',
         calculation: {
           kind: 'spr',
           effectiveStack: 60,
@@ -633,13 +633,13 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'ratio',
         tolerance: 0.2,
         explanation:
-          'Divide what is left behind by what is in the pot. Then turn it into pot-sized bets: how many fit in what is left? That tells you how many real decisions remain.',
+          'Divide what is left by what is in the pot. Then turn it into pot-sized bets: how many fit in what is left? That tells you how many real decisions remain.',
       },
       {
         kind: 'numeric',
         id: 'spr-q3',
         prompt:
-          'Same flop and the same pot of 20, but this time the shorter stack has 260 behind. What is the stack-to-pot ratio now?',
+          'Same flop and the same pot of 20, but this time the shorter stack has 260 left. What is the stack-to-pot ratio now?',
         calculation: {
           kind: 'spr',
           effectiveStack: 260,
@@ -669,7 +669,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
           'It gets worse as depth rises: it must survive more streets against better versions of itself.',
           'Being best on the flop is worth most when the hand is nearly over, which is a low ratio.',
           'High cards that do not connect often make second-best hands, which deep stacks punish.',
-          'Correct: a big payoff needs chips behind to be paid from.',
+          'Correct: a big payoff needs chips left to be paid from.',
         ],
       },
       {
@@ -687,9 +687,9 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
           'The ratio is arithmetic on the preflop pot and the stacks left, so preflop raise sizes and the number of callers decide it. Raise more and you choose a simpler, more committed game after the flop. Keep the pot small and you keep more decisions for later.',
         optionNotes: [
           'Correct: the preflop pot against the stacks, which you influence directly.',
-          'Texture changes what your hand is worth on the flop, not how many chips are behind.',
+          'Texture changes what your hand is worth on the flop, not how many chips are left.',
           'Position changes how you use the ratio, not what it is.',
-          'Whether anyone has a pair or better has nothing to do with chips behind versus chips in the pot.',
+          'Whether anyone has a pair or better has nothing to do with chips left versus chips in the pot.',
         ],
       },
     ],

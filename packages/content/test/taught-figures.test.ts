@@ -397,7 +397,7 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
     quote:
       "Chip share is 75%. Prize equity is 60%. The short stack's chance of finishing first is 100/400 = 25%, " +
       'so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The leader holds the rest of a ' +
-      '100-unit pool. The 15-point gap between chip share and prize share comes from the 30 that second place ' +
+      'pool of 100. The 15-point gap between chip share and prize share comes from the 30 that second place ' +
       'is paid whatever happens.',
     source: () => quizText('quiz-tournament-chips-and-icm'),
     expect: () => {

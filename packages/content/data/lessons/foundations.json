@@ -304,7 +304,7 @@
       },
       {
         "kind": "prose",
-        "text": "Suppose a player goes all-in for more than the current bet, but less than a full minimum raise. That is an incomplete raise. Players who already acted at the old bet may call the extra or fold, but may not raise."
+        "text": "Suppose a player goes all-in for more than the bet level, but less than a full minimum raise. That is an incomplete raise. Players who already acted at the old bet level may call the extra or fold, but may not raise."
       },
       {
         "kind": "prose",
@@ -491,11 +491,11 @@
       },
       {
         "kind": "prose",
-        "text": "The small blind and the big blind are live bets: they count toward the current bet. If nobody raises, the big blind has already matched, and the small blind adds only the difference to call."
+        "text": "The small blind and the big blind are live bets: they count toward the bet level. If nobody raises, the big blind has already matched, and the small blind adds only the difference to call."
       },
       {
         "kind": "prose",
-        "text": "An ante is an amount every player must put in before the deal. It is dead money: units in the pot that belong to nobody's current bet. It never lowers what you must call; it only makes the pot bigger compared with the bets."
+        "text": "An ante is an amount every player must put in before the deal. It is dead money: units in the pot that belong to nobody's bet. It never lowers what you must call; it only makes the pot bigger compared with the bets."
       },
       {
         "kind": "callout",

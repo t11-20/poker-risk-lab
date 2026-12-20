@@ -472,7 +472,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'formula',
-        expression: 'pot odds as a ratio = (units in the pot, including their bet) : (units you must call)',
+        expression: 'pot odds as a ratio = (chips in the pot, including their bet) : (chips you must call)',
         explanation:
           "Say it as 'the pot is laying me X to one'. Your cards are not in it: it is about chips only.",
       },
@@ -600,7 +600,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'formula',
-        expression: 'EV = sum over outcomes of (how often that outcome happens x units won or lost in it)',
+        expression: 'EV = sum over outcomes of (how often that outcome happens x chips won or lost in it)',
         explanation:
           'Weight each outcome by how often it happens, then add them up. The sum is easy; knowing how often each outcome happens is the hard part.',
       },
@@ -819,7 +819,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     id: 'stack-to-pot-ratio',
     title: 'Stack-to-pot ratio: why depth changes the hand',
     summary:
-      'The same cards play differently depending on how much is behind compared with the pot. Your bets before the flop choose that.',
+      'The same cards play differently depending on how much is left to bet compared with the pot. Your bets before the flop choose that.',
     topic: 'bet-sizing-and-spr',
     difficulty: 'core',
     readingOrder: 13,
@@ -844,7 +844,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           pot: 20,
         },
         caption:
-          'A raised and re-raised pot left 20 in the middle and only 20 behind. Count how many bets fit in what is left.',
+          'A raised and re-raised pot: 20 in the middle and only 20 left. Count how many bets fit in what is left.',
       },
       {
         kind: 'liveCalculation',
@@ -853,8 +853,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           effectiveStack: 260,
           pot: 20,
         },
-        caption:
-          'A quietly played pot: the same 20 in the middle, but the shorter stack still has 260 behind.',
+        caption: 'A quietly played pot: the same 20 in the middle, but the shorter stack still has 260 left.',
       },
       {
         kind: 'heading',
@@ -866,11 +865,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. It beats no more hands than usual. With so little left behind, losing to a better hand costs you only about one more bet.',
+        text: 'So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. It beats no more hands than usual. With so little left, losing to a better hand costs you only about one more bet.',
       },
       {
         kind: 'prose',
-        text: 'Draws suffer at a low ratio for the mirror reason. A draw pays now for a payoff later, and the payoff is capped by what is behind. With almost nothing behind, implied odds have nowhere to come from, so the draw has only its pot odds now.',
+        text: 'Draws suffer at a low ratio for the mirror reason. A draw pays now for a payoff later, and the payoff is capped by what is left. With almost nothing left, implied odds have nowhere to come from, so the draw has only its pot odds now.',
       },
       {
         kind: 'heading',
@@ -884,7 +883,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'insight',
         title: 'The same hand, two different jobs',
-        text: 'At a low ratio, top pair is a hand you are happy to put all your chips in with. At a high ratio, you would like to win a medium pot with it and avoid a huge one. Both statements are about how much is behind, not about the cards.',
+        text: 'At a low ratio, top pair is a hand you are happy to put all your chips in with. At a high ratio, you would like to win a medium pot with it and avoid a huge one. Both statements are about how much is left, not about the cards.',
       },
       {
         kind: 'heading',
@@ -902,7 +901,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'list',
         items: [
           'The effective stack is the smaller stack, so against a short stack the ratio is low however deep you are.',
-          'A low ratio rewards hands that make a strong pair and punishes hands that need a lot behind to get paid.',
+          'A low ratio rewards hands that make a strong pair and punishes hands that need a lot left to get paid.',
           'A high ratio rewards implied odds, position, and being willing to fold a strong-looking hand when their bets stop fitting a hand you beat.',
           'Every extra caller before the flop lowers the ratio, because the pot grows while the stacks do not.',
           'Antes and bigger blinds grow the pot before the flop too, so the same chip count gives a lower ratio when the blinds are higher.',
@@ -912,7 +911,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'misconception',
         title: "'Top pair is a strong hand'",
-        text: 'It is strong at some depths and only fair at others, with the same two cards. Ranking hands without asking what is behind ranks them for a game that does not exist.',
+        text: 'It is strong at some depths and only fair at others, with the same two cards. Ranking hands without asking what is left ranks them for a game that does not exist.',
       },
     ],
     keyTakeaways: [
@@ -1091,7 +1090,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: "Until now a chip has been a chip: winning one is worth as much as losing one. A tournament's prize ladder breaks that, and several earlier conclusions change.",
+        text: "Until now a chip has been a chip: winning one is worth as much as losing one. A tournament's payout schedule, its prizes by finishing place, breaks that, and several earlier conclusions change.",
       },
       {
         kind: 'callout',
@@ -1117,8 +1116,8 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'The payout ladder is the list of prizes still to be won, one for each player left. When the payout ladder pays second place more than last place, a coin flip for all your chips is a loss in prize terms. On such a ladder each chip you can win is worth less than each chip you can lose.',
-          'Heads-up it is different: with two players the model is exactly linear in stack size, so a chip-neutral flip is prize-neutral too. Linear means every chip is worth the same. A winner-take-all prize is the other linear case, and so is any ladder that pays every place below first the same.',
+          'The payout schedule is the list of prizes still to be won, one for each player left. When the payout schedule pays second place more than last place, a coin flip for all your chips is a loss in prize terms. On such a schedule each chip you can win is worth less than each chip you can lose.',
+          'Heads-up it is different: with two players the model is exactly linear in stack size, so a chip-neutral flip is prize-neutral too. Linear means every chip is worth the same. A winner-take-all prize is the other linear case, and so is any schedule that pays every place below first the same.',
           'Survival has value of its own, which it never has outside a tournament. So folding is sometimes right where the chip count alone says call.',
           'A big stack can pressure a medium one, because being knocked out costs the medium stack far more than the big stack risks.',
           'The break-even equity from the chip arithmetic understates what you need when calling risks elimination. How much it understates depends on the payout schedule and on the other stacks, so it is not a fixed markup you can memorise. And heads-up, where the model is linear, it understates by nothing at all.',
@@ -1156,7 +1155,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           pot: 6,
         },
         caption:
-          'In big blinds: a 100 big blind stack raised to 2 and both blinds called, leaving 98 behind with 6 in the middle. Several streets of decisions are still ahead.',
+          'In big blinds: a 100 big blind stack raised to 2 and both blinds called, leaving 98 left to bet with 6 in the middle. Several streets of decisions are still ahead.',
       },
       {
         kind: 'liveCalculation',
@@ -1166,7 +1165,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           pot: 6,
         },
         caption:
-          'The same preflop action from a 12 big blind stack: 10 behind, 6 in the middle. Barely more than one pot-sized bet is left, so the flop is close to the last decision.',
+          'The same preflop action from a 12 big blind stack: 10 left, 6 in the middle. Barely more than one pot-sized bet is left, so the flop is close to the last decision.',
       },
       {
         kind: 'prose',
@@ -1208,7 +1207,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
     ],
     keyTakeaways: [
-      'A prize ladder turns chips into prize value along a curve that bends down, so chips won are usually worth less each than chips risked.',
+      'A payout schedule turns chips into prize value along a curve that bends down, so chips won are usually worth less each than chips risked.',
       'ICM estimates finishing chances from the stacks alone: trust its direction, not its decimals.',
       'The chip break-even figure is a floor: when calling risks elimination, you need at least that, and usually more.',
     ],

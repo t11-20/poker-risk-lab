@@ -1816,7 +1816,7 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
       )
     ) {
       tally.flipLoses += 1;
-      const needsPayoutGap = /\bwhen the payout ladder pays second place more than last place\b/i.test(
+      const needsPayoutGap = /\bwhen the payout schedule pays second place more than last place\b/i.test(
         sentence,
       );
       for (const [stacks, ladder] of FLIP_SPOTS) {
@@ -1989,7 +1989,7 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
     [
       'the quiz explanation claims a loss heads-up',
       rewriteOnce(
-        'When the payout ladder pays second place more than last place, the chips you can win',
+        'When the payout schedule pays second place more than last place, the chips you can win',
         'The chips you can win',
       ),
       /icm-q3.*200,200 at 70,30 lose nothing/,
@@ -1997,7 +1997,7 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
     [
       'the quiz review advice claims a loss with flat lower payouts',
       rewriteOnce(
-        'for all your chips loses prize equity only when the payout ladder pays second place more than last place',
+        'for all your chips loses prize equity only when the payout schedule pays second place more than last place',
         'for all your chips loses prize equity with three or more players left',
       ),
       /quiz-tournament-chips-and-icm.*100,100,100 at 40,30,30 lose nothing/,
@@ -2009,13 +2009,13 @@ test('what the lessons say about the variance, ruin and ICM models is what the c
     ],
     [
       'the flat-ladder case said not to be linear',
-      rewriteOnce('and so is any ladder that pays', 'and so is not any ladder that pays'),
+      rewriteOnce('and so is any schedule that pays', 'and so is not any schedule that pays'),
       /says "not" outside its claim/,
     ],
     [
       'the lesson restored to a loss with three or more players left whatever the ladder',
       rewriteOnce(
-        'When the payout ladder pays second place more than last place, a coin flip',
+        'When the payout schedule pays second place more than last place, a coin flip',
         'With three or more players left, a coin flip',
       ),
       /tournament-chips-and-icm.*100,100,100 at 40,30,30 lose nothing/,
