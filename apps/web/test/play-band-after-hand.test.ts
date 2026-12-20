@@ -22,6 +22,7 @@ const SEATED: DealNextInput = {
   seated: true,
   betweenHands: true,
   outOfUnits: false,
+  tableOver: null,
 };
 
 describe('canDealNext, shared by the card and the band', () => {

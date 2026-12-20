@@ -28,6 +28,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import type { TableSubmission } from '@/components/TableStage.tsx';
 import { notifySessionChanged } from './api.ts';
 import { unreadableCoachReason } from './coach-body.ts';
+import { type TableOver, tableOverOf } from './deal-next.ts';
 import {
   BOT_TABLE_REQUEST,
   chooseRoom,
@@ -758,9 +759,11 @@ export function dealInStep(
   // Never deal for a reader the roster shows at stack 0: the server deals them out, and an older
   // server would settle the bots-only hand's 0 back over a units reset. Ends at `off`, which brings
   // back the manual buttons and the out-of-units notice.
-  const deal: ReturnType<typeof STAY> = outOfUnits(table)
-    ? STAY('off')
-    : { next: 'dealSent', send: { kind: 'deal' } };
+  // Nor when nobody else has units, which the server refuses.
+  const deal: ReturnType<typeof STAY> =
+    outOfUnits(table) || tableOverOf(table) !== null
+      ? STAY('off')
+      : { next: 'dealSent', send: { kind: 'deal' } };
   if (step === 'wantSeat') {
     if (!seen.live) return STAY('wantSeat');
     // `welcome` carries no view, so `betweenHands` is stale until a `state` frame (revision > 0), and
@@ -837,6 +840,8 @@ export interface LiveTable {
   readonly dealingIn: boolean;
   /** Seated at stack 0, so the server deals every hand without the reader. */
   readonly outOfUnits: boolean;
+  /** Between hands with nobody else holding units, so no hand can be dealt. */
+  readonly tableOver: TableOver | null;
   /** Set when the press would close the reader's other practice table. Nothing was opened or closed. */
   readonly switchWarning: SwitchWarning | null;
   /** Session, room, socket, then the seat and the first deal. Safe to call twice. */
@@ -1426,6 +1431,7 @@ export function useLiveTable(options: UseLiveTableOptions = {}): LiveTable {
     readerSeat,
     dealingIn: dealIn !== 'off',
     outOfUnits: outOfUnits(table),
+    tableOver: tableOverOf(table),
     switchWarning,
     start,
     confirmSwitch,

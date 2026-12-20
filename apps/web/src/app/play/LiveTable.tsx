@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { SteadyText } from '@/components/SteadyText.tsx';
+import { TableOverNotice } from '@/components/TableOverNotice.tsx';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { UnitsReset } from '@/components/UnitsReset.tsx';
 import { coachWaitReason, offersCoachRetry, reviewHrefFor } from '@/lib/coach-body.ts';
@@ -32,6 +33,7 @@ import {
   canDealNext,
   nextBustEpisode,
   showsBustNotice,
+  type TableOver,
 } from '@/lib/deal-next.ts';
 import {
   anchorAfterFollow,
@@ -157,6 +159,13 @@ export function reservedHint(live: HintInput): string | null {
   return restored === '' ? null : restored;
 }
 
+/** Why no deal is offered when nobody else at the table has units. */
+function tableOverSentence(over: TableOver): string {
+  return over.kind === 'won'
+    ? 'Every opponent here is out of units.'
+    : 'A hand needs a second seated player with units.';
+}
+
 /** Empty in the lobby, where the status line above already says how to start. */
 export function hintSentence(live: HintInput): string {
   if (live.phase === 'idle') return '';
@@ -174,6 +183,8 @@ export function hintSentence(live: HintInput): string {
       ? 'Every seat is taken.'
       : `Seat ${String(live.readerSeat + 1)} is open — take it to join.`;
   }
+  // Undefined from a caller that predates the field.
+  if (live.tableOver != null) return tableOverSentence(live.tableOver);
   if (live.table.view === null) return 'No hand is in progress.';
   if (live.table.betweenHands) {
     return 'Between hands. Deal when ready.';
@@ -249,6 +260,7 @@ function dealNextOf(live: LiveTableModel): boolean {
     seated: live.table.seat !== null,
     betweenHands: live.table.betweenHands,
     outOfUnits: live.outOfUnits,
+    tableOver: live.tableOver,
   });
 }
 
@@ -968,7 +980,16 @@ export function LiveTable({
         onAct={act}
         autoActed={table.autoActed}
         decisionRef={decisionRef}
-        decisionNotice={<UnitsReset key={episode.serial} table={{ outOfUnits: showBust }} />}
+        decisionNotice={
+          <>
+            <UnitsReset key={episode.serial} table={{ outOfUnits: showBust }} />
+            <TableOverNotice
+              over={live.tableOver}
+              inLegendMatch={legendMatch !== undefined}
+              onStartFresh={live.startFreshTable}
+            />
+          </>
+        }
         {...(dealNextOf(live) ? { dealNext: { onDeal: live.deal } } : {})}
         idleAction={status === 'complete' ? takeSeatOffer(live) : undefined}
         idleMessage={
@@ -999,13 +1020,16 @@ export function LiveTable({
   );
 }
 
-type UndealtInput = Pick<LiveTableModel, 'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status'> & {
+type UndealtInput = Pick<
+  LiveTableModel,
+  'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status' | 'tableOver'
+> & {
   readonly table: Pick<LiveTableModel['table'], 'seat'>;
 };
 
 type HintInput = Pick<
   LiveTableModel,
-  'dealingIn' | 'isMyTurn' | 'outOfUnits' | 'phase' | 'readerSeat' | 'status'
+  'dealingIn' | 'isMyTurn' | 'outOfUnits' | 'phase' | 'readerSeat' | 'status' | 'tableOver'
 > & {
   readonly table: Pick<LiveTableModel['table'], 'betweenHands' | 'revision' | 'seat' | 'view'>;
 };
@@ -1016,6 +1040,7 @@ export function undealtMessage(live: UndealtInput): string {
     return live.table.seat === null ? 'Taking your seat and dealing a hand.' : 'Dealing a hand.';
   }
   if (live.outOfUnits) return 'Reset your units to be dealt in.';
+  if (live.table.seat !== null && live.tableOver != null) return tableOverSentence(live.tableOver);
   if (live.table.seat !== null) return 'Deal a hand when ready.';
   if (live.readerSeat !== null) return 'Take a seat to be dealt in.';
   return 'All seats are taken. You can watch once a hand is dealt.';

@@ -200,7 +200,10 @@ export function chooseRoom(
   // under the six-handed heading. Width, because room names and profiles drift or overlap.
   const mine = rooms.filter(
     (room) =>
-      room.ownerUserId === userId && room.status !== 'closed' && room.maxSeats === BOT_TABLE_REQUEST.maxSeats,
+      room.ownerUserId === userId &&
+      room.status !== 'closed' &&
+      room.maxSeats === BOT_TABLE_REQUEST.maxSeats &&
+      !botsOutOfUnits(room, userId),
   );
   if (preferredId !== null) {
     const remembered = mine.find((room) => room.id === preferredId);
@@ -208,6 +211,19 @@ export function chooseRoom(
   }
   // A room with no seated bot lost them to a restart, and nobody else could act there.
   return mine.find((room) => room.members.some((member) => member.isBot)) ?? null;
+}
+
+/**
+ * Every other member is a bot and none has units. Bots are never topped up, so the server refuses
+ * every deal there. Not mid-hand, where an all-in bot shows 0 and the hand must still be played out.
+ */
+function botsOutOfUnits(room: RoomSummary, userId: string): boolean {
+  const others = room.members.filter((member) => member.userId !== userId);
+  return (
+    room.status !== 'playing' &&
+    others.length > 0 &&
+    others.every((member) => member.isBot && (member.seat === null || member.stack <= 0))
+  );
 }
 
 /** What identifies a Legends match, and the page it is played on. */

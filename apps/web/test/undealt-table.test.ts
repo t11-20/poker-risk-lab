@@ -17,15 +17,17 @@ const { EMPTY_TABLE_STATE, tableReducer } = await import('../src/lib/use-live-ta
 const { reviewHrefFor } = await import('../src/lib/coach-body.ts');
 type Table = typeof EMPTY_TABLE_STATE;
 type View = Table['view'];
-type UndealtInput = Pick<LiveTableModel, 'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status'> & {
-  readonly table: Pick<TableState, 'seat'>;
-};
+type UndealtInput = Pick<LiveTableModel, 'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status'> &
+  Partial<Pick<LiveTableModel, 'tableOver'>> & {
+    readonly table: Pick<TableState, 'seat'>;
+  };
 type HintInput = Pick<
   LiveTableModel,
   'dealingIn' | 'isMyTurn' | 'outOfUnits' | 'phase' | 'readerSeat' | 'status'
-> & {
-  readonly table: Pick<TableState, 'betweenHands' | 'revision' | 'seat' | 'view'>;
-};
+> &
+  Partial<Pick<LiveTableModel, 'tableOver'>> & {
+    readonly table: Pick<TableState, 'betweenHands' | 'revision' | 'seat' | 'view'>;
+  };
 
 const userId = 'usr_reader';
 const room: RoomSummary = {
@@ -195,6 +197,7 @@ function liveModel(table: Table, overrides: Partial<LiveTableModel> = {}): LiveT
     readerSeat: table.seat === null ? 0 : null,
     dealingIn: false,
     outOfUnits: false,
+    tableOver: null,
     switchWarning: null,
     start: noop,
     confirmSwitch: noop,
@@ -491,6 +494,25 @@ describe('the connection hint and controls wait for the first snapshot', () => {
       'Taking seat 2 and dealing a hand.',
     );
     assert.equal(hintSentence(hintInput({ dealingIn: true, seat: 1 })), 'Dealing a hand.');
+  });
+
+  it('offers no deal once nobody else at the table has units', () => {
+    const { hintSentence, undealtMessage } = liveModule;
+    assert.ok(hintSentence && undealtMessage);
+    const won = { kind: 'won', opponents: ['Ada'] } as const;
+    const alone = { kind: 'alone' } as const;
+    assert.equal(
+      hintSentence(hintInput({ seat: 0, tableOver: won })),
+      'Every opponent here is out of units.',
+    );
+    assert.equal(
+      hintSentence(hintInput({ seat: 0, tableOver: alone })),
+      'A hand needs a second seated player with units.',
+    );
+    assert.equal(
+      undealtMessage(undealtInput({ seat: 0, tableOver: alone })),
+      'A hand needs a second seated player with units.',
+    );
   });
 
   it('leaves out of units between hands to the band’s one notice', () => {
