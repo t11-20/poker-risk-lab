@@ -19,7 +19,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     topic: 'rules-and-flow',
     difficulty: 'intro',
     readingOrder: 1,
-    estimatedMinutes: 8,
+    estimatedMinutes: 4,
     prerequisites: [],
     blocks: [
       {
@@ -134,7 +134,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     topic: 'hand-reading-and-outs',
     difficulty: 'core',
     readingOrder: 6,
-    estimatedMinutes: 12,
+    estimatedMinutes: 8,
     prerequisites: ['reading-the-board'],
     blocks: [
       {
@@ -314,7 +314,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     topic: 'probability-and-equity',
     difficulty: 'core',
     readingOrder: 7,
-    estimatedMinutes: 10,
+    estimatedMinutes: 8,
     prerequisites: ['counting-outs'],
     blocks: [
       {
@@ -455,7 +455,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
     readingOrder: 8,
-    estimatedMinutes: 10,
+    estimatedMinutes: 7,
     prerequisites: ['betting-actions', 'counting-outs'],
     blocks: [
       {
@@ -587,7 +587,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     topic: 'pot-odds-and-ev',
     difficulty: 'core',
     readingOrder: 9,
-    estimatedMinutes: 11,
+    estimatedMinutes: 6,
     prerequisites: ['pot-odds'],
     blocks: [
       {
@@ -701,7 +701,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     topic: 'fold-equity-and-bluffing',
     difficulty: 'core',
     readingOrder: 11,
-    estimatedMinutes: 11,
+    estimatedMinutes: 6,
     prerequisites: ['pot-odds', 'expected-value'],
     blocks: [
       {
@@ -823,7 +823,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     topic: 'bet-sizing-and-spr',
     difficulty: 'core',
     readingOrder: 13,
-    estimatedMinutes: 10,
+    estimatedMinutes: 6,
     prerequisites: ['bet-sizing'],
     blocks: [
       {
@@ -940,7 +940,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     topic: 'variance-and-bankroll',
     difficulty: 'advanced',
     readingOrder: 16,
-    estimatedMinutes: 12,
+    estimatedMinutes: 10,
     prerequisites: ['variance'],
     blocks: [
       {
@@ -1086,7 +1086,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     topic: 'tournaments',
     difficulty: 'advanced',
     readingOrder: 17,
-    estimatedMinutes: 12,
+    estimatedMinutes: 9,
     prerequisites: ['expected-value', 'stack-to-pot-ratio'],
     blocks: [
       {

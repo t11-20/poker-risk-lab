@@ -6,7 +6,7 @@
     "topic": "pot-odds-and-ev",
     "difficulty": "core",
     "readingOrder": 8,
-    "estimatedMinutes": 10,
+    "estimatedMinutes": 7,
     "prerequisites": ["betting-actions", "counting-outs"],
     "blocks": [
       {
@@ -132,7 +132,7 @@
     "topic": "pot-odds-and-ev",
     "difficulty": "core",
     "readingOrder": 9,
-    "estimatedMinutes": 11,
+    "estimatedMinutes": 6,
     "prerequisites": ["pot-odds"],
     "blocks": [
       {
@@ -242,7 +242,7 @@
     "topic": "fold-equity-and-bluffing",
     "difficulty": "core",
     "readingOrder": 11,
-    "estimatedMinutes": 11,
+    "estimatedMinutes": 6,
     "prerequisites": ["pot-odds", "expected-value"],
     "blocks": [
       {
@@ -350,7 +350,7 @@
     "topic": "bet-sizing-and-spr",
     "difficulty": "core",
     "readingOrder": 12,
-    "estimatedMinutes": 11,
+    "estimatedMinutes": 6,
     "prerequisites": ["pot-odds", "fold-equity"],
     "blocks": [
       {
@@ -464,7 +464,7 @@
     "topic": "bet-sizing-and-spr",
     "difficulty": "core",
     "readingOrder": 13,
-    "estimatedMinutes": 10,
+    "estimatedMinutes": 6,
     "prerequisites": ["bet-sizing"],
     "blocks": [
       {
@@ -567,7 +567,7 @@
     "topic": "ranges",
     "difficulty": "advanced",
     "readingOrder": 15,
-    "estimatedMinutes": 12,
+    "estimatedMinutes": 5,
     "prerequisites": ["reading-the-board", "expected-value"],
     "blocks": [
       {
@@ -690,7 +690,7 @@
     "topic": "variance-and-bankroll",
     "difficulty": "core",
     "readingOrder": 14,
-    "estimatedMinutes": 12,
+    "estimatedMinutes": 6,
     "prerequisites": ["expected-value"],
     "blocks": [
       {
@@ -801,7 +801,7 @@
     "topic": "variance-and-bankroll",
     "difficulty": "advanced",
     "readingOrder": 16,
-    "estimatedMinutes": 12,
+    "estimatedMinutes": 10,
     "prerequisites": ["variance"],
     "blocks": [
       {
@@ -932,7 +932,7 @@
     "topic": "tournaments",
     "difficulty": "advanced",
     "readingOrder": 17,
-    "estimatedMinutes": 12,
+    "estimatedMinutes": 9,
     "prerequisites": ["expected-value", "stack-to-pot-ratio"],
     "blocks": [
       {

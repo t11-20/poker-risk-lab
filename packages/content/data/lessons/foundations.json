@@ -6,7 +6,7 @@
     "topic": "rules-and-flow",
     "difficulty": "intro",
     "readingOrder": 1,
-    "estimatedMinutes": 8,
+    "estimatedMinutes": 4,
     "prerequisites": [],
     "blocks": [
       {
@@ -119,7 +119,7 @@
     "topic": "rules-and-flow",
     "difficulty": "intro",
     "readingOrder": 2,
-    "estimatedMinutes": 9,
+    "estimatedMinutes": 5,
     "prerequisites": ["hand-flow"],
     "blocks": [
       {
@@ -241,7 +241,7 @@
     "topic": "rules-and-flow",
     "difficulty": "core",
     "readingOrder": 10,
-    "estimatedMinutes": 10,
+    "estimatedMinutes": 5,
     "prerequisites": ["hand-flow", "betting-actions"],
     "blocks": [
       {
@@ -367,7 +367,7 @@
     "topic": "positions-and-blinds",
     "difficulty": "intro",
     "readingOrder": 4,
-    "estimatedMinutes": 9,
+    "estimatedMinutes": 4,
     "prerequisites": ["hand-flow"],
     "blocks": [
       {
@@ -478,7 +478,7 @@
     "topic": "positions-and-blinds",
     "difficulty": "core",
     "readingOrder": 5,
-    "estimatedMinutes": 9,
+    "estimatedMinutes": 5,
     "prerequisites": ["hand-flow", "position-basics"],
     "blocks": [
       {
@@ -613,7 +613,7 @@
     "topic": "hand-reading-and-outs",
     "difficulty": "intro",
     "readingOrder": 3,
-    "estimatedMinutes": 11,
+    "estimatedMinutes": 6,
     "prerequisites": ["hand-flow"],
     "blocks": [
       {
@@ -759,7 +759,7 @@
     "topic": "hand-reading-and-outs",
     "difficulty": "core",
     "readingOrder": 6,
-    "estimatedMinutes": 12,
+    "estimatedMinutes": 8,
     "prerequisites": ["reading-the-board"],
     "blocks": [
       {
@@ -931,7 +931,7 @@
     "topic": "probability-and-equity",
     "difficulty": "core",
     "readingOrder": 7,
-    "estimatedMinutes": 10,
+    "estimatedMinutes": 8,
     "prerequisites": ["counting-outs"],
     "blocks": [
       {
