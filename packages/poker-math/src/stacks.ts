@@ -56,6 +56,8 @@ export function effectiveStack(
     if (stack > deepest) deepest = stack;
   }
   const effective = Math.min(heroStack, deepest);
+  // Multiway, hero can win that much from each opponent, so the cap is per opponent.
+  const withOne = opponentStacks.length > 1 ? ' with any one opponent' : '';
 
   // With every opponent all in, `deepest` is 0. The general sentence would call hero's chips "not in
   // play" while the Coach prices a call from them, so the betting being over gets its own sentence.
@@ -63,11 +65,11 @@ export function effectiveStack(
     deepest === 0
       ? `Every opponent is already all in, so there is no more betting. Your ${chips(heroStack)} is only what you would call from.`
       : heroStack <= deepest
-        ? `Yours is the shorter stack: you have ${chips(heroStack)} and the deepest opponent has ${chips(deepest)}, so at most ${chips(effective)} can change hands.`
-        : `The deepest opponent has only ${chips(deepest)}, so at most ${chips(deepest)} can change hands even though you have ${chips(heroStack)}. The ${chips(heroStack - deepest)} above that is not in play this hand.`;
+        ? `Yours is the shorter stack: you have ${chips(heroStack)} and the deepest opponent has ${chips(deepest)}, so at most ${chips(effective)} can change hands${withOne}.`
+        : `The deepest opponent has only ${chips(deepest)}, so at most ${chips(deepest)} can change hands${withOne} even though you have ${chips(heroStack)}. The ${chips(heroStack - deepest)} above that is not in play this hand.`;
   const multiway =
     opponentStacks.length > 1
-      ? ` Each of the ${opponentStacks.length} opponents has its own effective stack, the smaller of yours and theirs. ${chips(effective)} is the largest of them.`
+      ? ` Each of the ${opponentStacks.length} opponents has its own effective stack, the smaller of yours and theirs. ${chips(effective)} is the largest of them, and the most you can lose.`
       : '';
 
   return { effective, explanation: `${core}${multiway}` };

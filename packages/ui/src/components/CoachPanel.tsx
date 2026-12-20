@@ -162,7 +162,8 @@ function bucketMeaning(kind: 'clean' | 'dirty', standing: OutsStanding, street: 
   if (kind === 'clean') return 'After these you are far ahead of the range assumed below.';
   return street === 'turn'
     ? 'After these you are the favourite but not safe — on each, a hand in the range assumed below beats or ties you.'
-    : 'After these you are the favourite but not safe — the card still to come can take the pot back.';
+    : 'After these you are the favourite but not safe. A hand in the range assumed below can still beat ' +
+        'or tie you by the river.';
 }
 
 /** Rule 4. The card faces are in the collapsible breakdown. The count is what a decision needs. */

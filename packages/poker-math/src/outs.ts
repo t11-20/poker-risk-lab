@@ -166,30 +166,6 @@ function handPhrase(score: HandScore, shown: readonly HandScore[] = []): string 
   return takesArticle(categoryOf(score)) ? `a ${text}` : text;
 }
 
-/** What can still beat a made hand of this category, for the run-down warning on a flop card. */
-function whatStillBeats(category: HandCategory): string {
-  switch (category) {
-    case HAND_CATEGORY.highCard:
-      return 'any pair and up';
-    case HAND_CATEGORY.pair:
-      return 'a bigger pair, two pair and up';
-    case HAND_CATEGORY.twoPair:
-      return 'a bigger two pair, a set and up';
-    case HAND_CATEGORY.threeOfAKind:
-      return 'a bigger set, a straight and up';
-    case HAND_CATEGORY.straight:
-      return 'a bigger straight, a flush and up';
-    case HAND_CATEGORY.flush:
-      return 'a bigger flush, a full house and up';
-    case HAND_CATEGORY.fullHouse:
-      return 'a bigger full house, four of a kind and up';
-    case HAND_CATEGORY.fourOfAKind:
-      return 'a bigger four of a kind or a straight flush';
-    default:
-      return 'a bigger straight flush';
-  }
-}
-
 function capitalise(text: string): string {
   const first = text.slice(0, 1);
   return `${first.toUpperCase()}${text.slice(1)}`;
@@ -307,7 +283,7 @@ function riskSentence(after: Standing, equityAfter: number, boardComplete: boole
   if (boardComplete) return null;
   if (equityAfter >= 1) return 'No river card can change that';
   if (after.behind > 0) return null;
-  return `With the river to come, ${whatStillBeats(after.heroCategory)} can still beat you`;
+  return 'With the river to come, you can still lose or split';
 }
 
 /** Stated only when the card raised the share of the range that beats hero, the counterfeit case. */
@@ -316,7 +292,7 @@ function rangeHelpSentence(before: Standing, after: Standing): string | null {
   const shareAfter = after.combos === 0 ? 0 : after.behind / after.combos;
   if (shareAfter <= shareBefore + SHARE_EPSILON) return null;
   if (after.combos === 1 && before.combos === 1) {
-    return 'They were behind before this card, so this card flipped it';
+    return 'They were not ahead before this card, so this card flipped it';
   }
   return (
     'This card helps them too: the combinations that beat you go from ' +

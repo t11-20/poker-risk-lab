@@ -188,7 +188,8 @@ test('nine flush cards can be worth zero clean outs and eight dirty ones', () =>
   for (const outcome of result.dirty) closeTo(outcome.equityAfter, 34 / 44, `${outcome.label} after`);
   assert.equal(outcomeFor(result, '2h').classification, 'neutral');
   closeTo(outcomeFor(result, '2h').equityAfter, 0, '2h after');
-  assert.match(outcomeFor(result, '4h').note, /full house/, 'the note must say what still beats the flush');
+  // A river can still lose or split the flush, and the note does not claim it must lose.
+  assert.match(outcomeFor(result, '4h').note, /With the river to come, you can still lose or split/);
 });
 
 test('an open-ended straight draw has 8 outs, all clean against a set it beats', () => {

@@ -359,7 +359,7 @@
         "effectiveStack": 990,
         "spr": 19.8,
         "potOddsOfferedByPotSizedBet": 0.3333333333333333,
-        "explanation": "Yours is the shorter stack: you have 990 and the deepest opponent has 990, so at most 990 can change hands. Each of the 4 opponents has its own effective stack, the smaller of yours and theirs. 990 is the largest of them. SPR = effective stack / pot = 990 / 50 = 19.8. There are 19.8 pots behind, which is the \"very-high\" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter."
+        "explanation": "Yours is the shorter stack: you have 990 and the deepest opponent has 990, so at most 990 can change hands with any one opponent. Each of the 4 opponents has its own effective stack, the smaller of yours and theirs. 990 is the largest of them, and the most you can lose. SPR = effective stack / pot = 990 / 50 = 19.8. There are 19.8 pots behind, which is the \"very-high\" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter."
       },
       "assumptions": [
         "Your share assumes no more betting before the showdown.",
@@ -766,7 +766,7 @@
         "whatWouldChangeIt": [
           "A wider opponent range would raise your equity and can flip a fold into a call.",
           "A narrower, stronger range does the opposite.",
-          "37 of the 39 cards that make you the favourite leave a way to lose or split. After each of them, the river can still take the pot back.",
+          "37 of the 39 cards that make you the favourite leave a way to lose or split. After each of them, a hand they can hold can still beat or tie you by the river.",
           "The gap to raising to 30 (both against the hands that call it) is only 0.2 units. That is under a big blind, so this is close to a tie."
         ]
       },
@@ -796,7 +796,7 @@
       },
       "teachingNotes": [
         "The pot is laying you 2.3 to 1, so you need 30.0% to break even on a call. That number depends only on the price, not on your cards.",
-        "The split is 2 clean and 37 dirty, but neither is a number of outs. Your hand is already ahead, so these are the cards after which you are the favourite. The 37 dirty ones leave the river a way to take it back.",
+        "The split is 2 clean and 37 dirty, but neither is a number of outs. Your hand is already ahead, so these are the cards after which you are the favourite. After each of the 37 dirty ones, a hand they can hold can still beat or tie you by the river.",
         "No rule-of-2-and-4 figure here: your hand is already ahead on this board, so it has no outs to count. An out is a card that makes a hand not yet ahead the favourite, or more of one.",
         "At an SPR of 28.3 there is a lot of money left behind. Hands that can keep improving are worth more than they look now.",
         "The ½-pot raise to 40 risks 40 to win 35. It is already break-even or better when called, so it does not need to win uncontested at all."
@@ -1075,7 +1075,7 @@
         "effectiveStack": 50,
         "spr": 0.08130081300813008,
         "potOddsOfferedByPotSizedBet": 0.3333333333333333,
-        "explanation": "Yours is the shorter stack: you have 50 and the deepest opponent has 700, so at most 50 can change hands. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 50 is the largest of them."
+        "explanation": "Yours is the shorter stack: you have 50 and the deepest opponent has 700, so at most 50 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 50 is the largest of them, and the most you can lose."
       },
       "assumptions": [
         "Your share assumes no more betting before the showdown.",
@@ -1859,7 +1859,7 @@
         "effectiveStack": 990,
         "spr": 33,
         "potOddsOfferedByPotSizedBet": 0.3333333333333333,
-        "explanation": "Yours is the shorter stack: you have 990 and the deepest opponent has 990, so at most 990 can change hands. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 990 is the largest of them. SPR = effective stack / pot = 990 / 30 = 33. There are 33 pots behind, which is the \"very-high\" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter."
+        "explanation": "Yours is the shorter stack: you have 990 and the deepest opponent has 990, so at most 990 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 990 is the largest of them, and the most you can lose. SPR = effective stack / pot = 990 / 30 = 33. There are 33 pots behind, which is the \"very-high\" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter."
       },
       "assumptions": [
         "Your share assumes no more betting before the showdown.",

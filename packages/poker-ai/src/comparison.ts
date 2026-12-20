@@ -17,7 +17,7 @@ import type {
   DecisionQuality,
   HandComparison,
 } from '@prl/contracts';
-import { type Action, type Card, cardToString, type PlayerView } from '@prl/poker-engine';
+import { type Action, type Card, cardToString, contestablePotFor, type PlayerView } from '@prl/poker-engine';
 import { suggestedCandidate } from '@prl/poker-math';
 import {
   candidateForAction,
@@ -209,8 +209,8 @@ export function scoreDecisionQuality(input: {
   const chosenTotal = chosenAction.type === 'bet' || chosenAction.type === 'raise' ? chosenAction.to : null;
   const sizeNote =
     chosenTotal !== null && chosen.to !== undefined && chosen.to !== chosenTotal
-      ? " The analysis priced only the sizing buttons' sizes, and the nearest to the " +
-        `${chosenTotal} taken was ${chosen.to}.`
+      ? " The analysis priced only the sizing buttons' sizes, so the figure for " +
+        `${chosen.to}, the nearest to the ${chosenTotal} taken, stands in for it.`
       : '';
   return {
     bestAvailableEv: benchmark.ev,
@@ -380,6 +380,7 @@ function buildComparedDecision(input: {
     commentary: commentOnDecision({
       street: view.street,
       potBefore: view.potTotal,
+      contestablePot: contestablePotOf(view),
       toCall: view.amountToCall,
       actorLabel: label,
       action: recorded.action,
@@ -388,6 +389,17 @@ function buildComparedDecision(input: {
       decision: recorded.decision,
     }),
   };
+}
+
+/** The part of the middle the seat to act can win by calling, which is what its price is against. */
+function contestablePotOf(view: PlayerView): number {
+  if (view.amountToCall === 0 || view.viewerSeat === null) return view.potTotal;
+  return contestablePotFor({
+    seats: view.seats,
+    heroSeat: view.viewerSeat,
+    callAmount: view.amountToCall,
+    potTotal: view.potTotal,
+  }).contestable;
 }
 
 /** `analyse` is injected so this stays pure and testable without running a Monte Carlo. */

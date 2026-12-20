@@ -359,7 +359,7 @@ test('scoreDecisionQuality matches a size to the nearest one the analysis priced
     bigBlind: BIG_BLIND,
   });
   assert.equal(quality.chosenEv, 4, 'a raise to 70 is nearest the priced 60');
-  assert.match(quality.note, /nearest to the 70 taken was 60/);
+  assert.match(quality.note, /the figure for 60, the nearest to the 70 taken, stands in for it/);
 
   const exact = scoreDecisionQuality({
     analysis,
@@ -480,7 +480,7 @@ test('scoreDecisionQuality does not call an unpriced size matched to the reading
   });
   assert.equal(quality.evGivenUp, 0);
   assert.match(quality.note, /^Raising to 55 was priced level with raising to 60, the Coach’s reading/u);
-  assert.match(quality.note, /nearest to the 55 taken was 60/u);
+  assert.match(quality.note, /the figure for 60, the nearest to the 55 taken, stands in for it/u);
 });
 
 test('scoreDecisionQuality still scores a smaller size behind the reading range', () => {

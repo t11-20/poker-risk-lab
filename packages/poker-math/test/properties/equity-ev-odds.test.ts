@@ -682,11 +682,20 @@ test('P08 / 14: the Coach says a call clears its price exactly when equity reach
       near(call.ev, callValue(pot, toCall, equity), context);
       const root = toCall / (pot + toCall);
       near(report.potOdds.breakEvenEquity, root, context);
-      const gap = report.potOdds.explanation.match(/Your ([\d.]+)% (clears it by|is) ([\d.]+) points/);
+      // The gap is the difference of the two printed figures, so it can never disagree with them.
+      const shown = (fraction: number) => Number((100 * fraction).toFixed(1));
+      const printedGap = Math.abs(shown(equity) - shown(root)).toFixed(1);
+      const gap = report.potOdds.explanation.match(
+        /Your ([\d.]+)% (?:(clears it by|is) ([\d.]+) points|is right at break-even)/,
+      );
       assert.ok(gap, `${context}: ${report.potOdds.explanation}`);
-      assert.equal(gap[2], equity >= root ? 'clears it by' : 'is', context);
       near(Number(gap[1]), 100 * equity, `${context}, equity`, ROUNDED);
-      near(Number(gap[3]), 100 * Math.abs(equity - root), `${context}, gap`, ROUNDED);
+      if (printedGap === '0.0') {
+        assert.equal(gap[2], undefined, `${context}: a 0.0 gap is said as break-even`);
+      } else {
+        assert.equal(gap[2], equity > root ? 'clears it by' : 'is', context);
+        assert.equal(gap[3], printedGap, `${context}, gap`);
+      }
       reach[equity >= root ? 'clear' : 'short'] += 1;
       reach.onThePrice += Number(equity === root);
       reach.spots += 1;

@@ -426,7 +426,7 @@ test('on the turn the dirty bucket does not promise a card after the river', asy
 
   const flop = await render(ALREADY_AHEAD);
   assert.ok(
-    flop.includes('the card still to come can take the pot back'),
+    flop.includes('A hand in the range assumed below can still beat or tie you by the river.'),
     'on the flop the river is still to come',
   );
   assert.ok(!flop.includes('beats or ties you'), 'and the turn sentence stays on the turn');

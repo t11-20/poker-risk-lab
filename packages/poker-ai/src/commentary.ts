@@ -27,7 +27,14 @@ import type {
   ModelReasoning,
   ProfileObservedStats,
 } from '@prl/contracts';
-import { type Action, type Card, cardToString, type PlayerView, type SeatView } from '@prl/poker-engine';
+import {
+  type Action,
+  type Card,
+  cardToString,
+  contestablePotFor,
+  type PlayerView,
+  type SeatView,
+} from '@prl/poker-engine';
 import { effectiveStackOf } from '@prl/poker-math';
 import { assertNoImpersonation, type ProfileDisclosure } from './labelling.ts';
 import {
@@ -239,10 +246,17 @@ function potFractionOf(cost: number, potBefore: number): string {
   return `${(cost / potBefore).toFixed(2)} times the pot`;
 }
 
-/** The equity a call needs purely on price. Independent of either hand. */
-function breakEvenEquity(potBefore: number, toCall: number): number {
-  const denominator = potBefore + toCall;
+/** The equity a call needs purely on price, against the pot it can win. Independent of either hand. */
+function breakEvenEquity(winnable: number, toCall: number): number {
+  const denominator = winnable + toCall;
   return denominator <= 0 ? 0 : toCall / denominator;
+}
+
+/** What a call is into. All in for less, the part of the middle it can win is named beside the whole. */
+function callTarget(potBefore: number, winnable: number): string {
+  return winnable < potBefore
+    ? `to win ${formatChips(winnable)} of the ${formatChips(potBefore)} in the middle`
+    : `into a pot of ${formatChips(potBefore)}`;
 }
 
 /** Present tense, as in "raise to 140". */
@@ -350,13 +364,24 @@ function rankAxes(
   });
 }
 
+/** The policy's own driving axes, deduplicated, in its order. */
+function reportedAxes(decision: PolicyDecisionSummary): readonly TraitKey[] {
+  return [...new Set((decision.drivingTraits ?? []).map((entry) => entry.key))];
+}
+
+/** True when no other action in the distribution has as much weight as `action`. */
+function carriesTheMostWeight(distribution: readonly ActionProbability[], action: Action): boolean {
+  const own = distribution.find((entry) => sameAction(entry.action, action))?.probability ?? 0;
+  return distribution.every((entry) => sameAction(entry.action, action) || entry.probability < own);
+}
+
 /** The policy's reported axes first, topped up from the fallback so a sentence can name two. */
 function chooseAxes(
   decision: PolicyDecisionSummary,
   traits: Traits,
   profile: StrategyProfile,
 ): readonly TraitKey[] {
-  const reported = (decision.drivingTraits ?? []).map((entry) => entry.key);
+  const reported = reportedAxes(decision);
   const fallback = rankAxes(AXES_BY_ACTION[decision.action.type], traits, profile.signatureTraits);
   const ordered = [...reported, ...fallback];
   const seen = new Set<TraitKey>();
@@ -432,44 +457,57 @@ function preferenceSentence(input: {
   readonly action: Action;
   readonly traits: Traits;
   readonly axes: readonly TraitKey[];
+  /** How many of `axes`, from the front, the policy reported. The rest are a fallback ranking. */
+  readonly reported: number;
   readonly potBefore: number;
+  readonly winnable: number;
   readonly toCall: number;
   readonly committedThisStreet: number;
+  readonly prefers: boolean;
 }): string {
   const { action, traits, potBefore, toCall } = input;
   const [first, second] = input.axes;
   if (first === undefined || second === undefined) {
     throw new CommentaryError('a model sentence needs at least two candidate axes to name');
   }
-  const settings = `Settings behind it: ${trait(first, traits)} and ${trait(second, traits)}.`;
+  // Only an axis the policy reported is "behind" the action. A fallback axis only bears on its type.
+  const settings =
+    input.reported >= 2
+      ? `Settings behind it: ${trait(first, traits)} and ${trait(second, traits)}.`
+      : input.reported === 1
+        ? `Setting behind it: ${trait(first, traits)}.`
+        : `Settings that bear on a ${action.type}: ${trait(first, traits)} and ${trait(second, traits)}.`;
   const price =
-    `Calling ${formatChips(toCall)} into a pot of ${formatChips(potBefore)} needs ` +
-    `${formatPercent(breakEvenEquity(potBefore, toCall))} to break even.`;
+    `Calling ${formatChips(toCall)} ${callTarget(potBefore, input.winnable)} needs ` +
+    `${formatPercent(breakEvenEquity(input.winnable, toCall))} to break even.`;
+  // The sample can land on an action that does not carry the most weight.
+  const verb = input.prefers ? 'This model prefers to' : 'This model’s sampled action was to';
+  const another = input.prefers ? '' : ' Another action carried at least as much weight.';
   const preferredSize = preferredPotFraction(traits).toFixed(2);
   const preferred = `Its preferred size is ${preferredSize} of the pot, before adjustments.`;
 
   switch (action.type) {
     case 'fold':
       return toCall > 0
-        ? `This model prefers to fold here. ${settings} ${price}`
-        : `This model prefers to fold here, though checking is free. ${settings}`;
+        ? `${verb} fold here.${another} ${settings} ${price}`
+        : `${verb} fold here, though checking is free.${another} ${settings}`;
     case 'check':
-      return `This model prefers to check here, keeping the pot at ${formatChips(potBefore)}. ${settings}`;
+      return `${verb} check here, keeping the pot at ${formatChips(potBefore)}.${another} ${settings}`;
     case 'call':
-      return `This model prefers to call here. ${settings} ${price}`;
+      return `${verb} call here.${another} ${settings} ${price}`;
     case 'bet': {
       const fraction = potFractionOf(action.to - input.committedThisStreet, potBefore);
       return (
-        `This model prefers to bet ${formatChips(action.to)} here, ${fraction} of ` +
-        `${formatChips(potBefore)}. ${preferred} ${settings}`
+        `${verb} bet ${formatChips(action.to)} here, ${fraction} of ` +
+        `${formatChips(potBefore)}.${another} ${preferred} ${settings}`
       );
     }
     case 'raise': {
       const fraction = potFractionOf(action.to - input.committedThisStreet, potBefore);
       const instead = toCall > 0 ? ` rather than call ${formatChips(toCall)}` : '';
       return (
-        `This model prefers to raise to ${formatChips(action.to)} here${instead}, putting in ${fraction} ` +
-        `of ${formatChips(potBefore)}. ${preferred} ${settings}`
+        `${verb} raise to ${formatChips(action.to)} here${instead}, putting in ${fraction} ` +
+        `of ${formatChips(potBefore)}.${another} ${preferred} ${settings}`
       );
     }
     default:
@@ -520,13 +558,20 @@ function stackDepthLine(traits: Traits, view: PlayerView, self: SeatView): strin
   );
 }
 
-function priceLine(traits: Traits, potBefore: number, toCall: number): string {
-  const needed = breakEvenEquity(potBefore, toCall);
+function priceLine(traits: Traits, potBefore: number, winnable: number, toCall: number): string {
+  const needed = formatPercent(breakEvenEquity(winnable, toCall));
+  const takes = `${trait('riskTolerance', traits)} sets how thin a price this model takes.`;
+  // All in for less, half the bet is still more than the stack, so the call and its price stay the same.
+  if (winnable < potBefore) {
+    return (
+      `Price: calling ${formatChips(toCall)} ${callTarget(potBefore, winnable)} needs ${needed} to break ` +
+      `even. ${takes}`
+    );
+  }
   const halved = breakEvenEquity(potBefore, toCall / 2);
   return (
-    `Price: calling ${formatChips(toCall)} into ${formatChips(potBefore)} needs ${formatPercent(needed)} ` +
-    `to break even, and half that bet would need ${formatPercent(halved)}. ` +
-    `${trait('riskTolerance', traits)} sets how thin a price this model takes.`
+    `Price: calling ${formatChips(toCall)} into ${formatChips(potBefore)} needs ${needed} ` +
+    `to break even, and half that bet would need ${formatPercent(halved)}. ${takes}`
   );
 }
 
@@ -613,22 +658,31 @@ export function explainModelDecision(input: {
   const axes = chooseAxes(decision, traits, input.profile);
   const potBefore = view.potTotal;
   const toCall = view.amountToCall;
+  const winnable = contestablePotFor({
+    seats: view.seats,
+    heroSeat: self.seat,
+    callAmount: toCall,
+    potTotal: potBefore,
+  }).contestable;
 
   const modelPreference = publishCommentary(
     preferenceSentence({
       action: decision.action,
       traits,
       axes,
+      reported: reportedAxes(decision).length,
       potBefore,
+      winnable,
       toCall,
       committedThisStreet: self.committedThisStreet,
+      prefers: carriesTheMostWeight(decision.distribution, decision.action),
     }),
     `${where}.modelPreference`,
     context,
   );
 
   const changed: string[] = [positionLine(traits, self), stackDepthLine(traits, view, self)];
-  if (toCall > 0) changed.push(priceLine(traits, potBefore, toCall));
+  if (toCall > 0) changed.push(priceLine(traits, potBefore, winnable, toCall));
   if (decision.action.type === 'bet' || decision.action.type === 'raise') changed.push(sizingLine(traits));
   if (decision.difficulty !== undefined) changed.push(difficultyLine(traits, decision.difficulty));
   const cardVersusSetting = cardVersusSettingLine(input.profile.traits, traits, axes);
@@ -654,16 +708,19 @@ export function explainModelDecision(input: {
 function headSentence(input: {
   readonly street: string;
   readonly potBefore: number;
+  readonly contestablePot: number;
   readonly toCall: number;
   readonly action: Action;
   readonly isUser: boolean;
 }): string {
   const street = input.street === '' ? 'this street' : input.street;
   const opener = `${street.charAt(0).toUpperCase()}${street.slice(1)}`;
+  const winnable =
+    input.contestablePot < input.potBefore ? ` to win ${formatChips(input.contestablePot)} of it` : '';
   const price =
     input.toCall > 0
-      ? `${formatChips(input.toCall)} to call, ` +
-        `${formatPercent(breakEvenEquity(input.potBefore, input.toCall))} needed to break even`
+      ? `${formatChips(input.toCall)} to call${winnable}, ` +
+        `${formatPercent(breakEvenEquity(input.contestablePot, input.toCall))} needed to break even`
       : 'nothing to call';
   const actor = input.isUser ? 'you' : 'this model';
   return `${opener}, pot ${formatChips(input.potBefore)}, ${price}: ${actor} ${describeActionTaken(input.action)}.`;
@@ -674,7 +731,7 @@ function analysisSentence(analysis: CoachReport, action: Action, isUser: boolean
   const chosen = candidateForAction(analysis, action);
   const subject = isUser ? 'The review analysis' : 'The review analysis of that spot';
   const head =
-    `${subject} rated ${describeAction(bestAsAction(best))} highest, at ${formatSignedUnits(best.ev)} ` +
+    `${subject} priced ${describeAction(bestAsAction(best))} highest, at ${formatSignedUnits(best.ev)} ` +
     'against folding at zero';
   if (chosen === null) {
     return `${head}. It did not price ${describeAction(action)} at all, so this decision is unscored.`;
@@ -705,26 +762,29 @@ function modelSentence(decision: PolicyDecisionSummary, action: Action): string 
   const weighted = decision.distribution.filter((entry) => entry.probability > 0);
   const chosen = weighted.find((entry) => sameAction(entry.action, action));
   const share = chosen === undefined ? 'no recorded share' : formatPercent(chosen.probability);
-  return (
-    `The setting behind it is ${named}, and the action had ${share} of the weight across ` +
-    `${weighted.length} options.`
-  );
+  return `${named}, and the action had ${share} of the weight across ${weighted.length} options.`;
 }
 
+/** Only a reported axis is "behind" the action. The fallback is ranked by distance from typical. */
 function namedAxis(decision: PolicyDecisionSummary, action: Action): string | null {
+  const reported = reportedAxes(decision);
   if (decision.traits !== undefined) {
     const [first] = rankAxes(AXES_BY_ACTION[action.type], decision.traits, []);
     if (first === undefined) return null;
-    return trait(first, decision.traits);
+    return reported.includes(first)
+      ? `The setting behind it is ${trait(first, decision.traits)}`
+      : `The most unusual setting for a ${action.type} is ${trait(first, decision.traits)}`;
   }
-  const [reported] = decision.drivingTraits ?? [];
-  return reported === undefined ? null : traitValue(reported.key, reported.value);
+  const [driving] = decision.drivingTraits ?? [];
+  return driving === undefined ? null : `The setting behind it is ${traitValue(driving.key, driving.value)}`;
 }
 
 /** One replay line. `actorLabel` is never placed in the output, only checked against. */
 export function commentOnDecision(input: {
   readonly street: string;
   readonly potBefore: number;
+  /** The part of `potBefore` a call can win (`contestablePotFor`). Below it only when all in for less. */
+  readonly contestablePot: number;
   readonly toCall: number;
   readonly actorLabel: string;
   readonly action: Action;
@@ -735,11 +795,17 @@ export function commentOnDecision(input: {
   const where = 'commentOnDecision';
   for (const [name, value] of [
     ['potBefore', input.potBefore],
+    ['contestablePot', input.contestablePot],
     ['toCall', input.toCall],
   ] as const) {
     if (!Number.isFinite(value) || value < 0) {
       throw new CommentaryError(`${where}: ${name} must be a non-negative finite number, received ${value}`);
     }
+  }
+  if (input.contestablePot > input.potBefore) {
+    throw new CommentaryError(
+      `${where}: contestablePot ${input.contestablePot} is above the ${input.potBefore} in the middle`,
+    );
   }
   const context: VoiceContext = { labels: [input.actorLabel] };
 
@@ -747,6 +813,7 @@ export function commentOnDecision(input: {
     headSentence({
       street: input.street,
       potBefore: input.potBefore,
+      contestablePot: input.contestablePot,
       toCall: input.toCall,
       action: input.action,
       isUser: input.isUser,
@@ -812,17 +879,17 @@ function observedGapLine(entry: ObservedGap, traits: Traits, observed: ProfileOb
     `${formatTraitValue(observed.confidenceHalfWidth)} (95% confidence).`;
   const allowed = `the ${formatTraitValue(entry.tolerance)} this setting allows`;
   if (entry.gap <= entry.tolerance) {
-    return `${head} That is within ${allowed}, so the card and the play agree so far.`;
+    return `${head} The gap is within ${allowed}, so the card and the play agree so far.`;
   }
   if (entry.gap <= observed.confidenceHalfWidth) {
     return (
-      `${head} That is outside ${allowed} but within the sampling error, so this many hands cannot ` +
+      `${head} The gap is outside ${allowed} but within the sampling error, so this many hands cannot ` +
       'separate the two.'
     );
   }
   return (
-    `${head} That is outside both ${allowed} and the sampling error, so this model is not behaving the way ` +
-    'its card describes. That is a defect worth reporting, not luck of the deal.'
+    `${head} The gap is outside both ${allowed} and the sampling error, so this model is not behaving ` +
+    'the way its card describes. That is a defect worth reporting, not luck of the deal.'
   );
 }
 
@@ -835,8 +902,8 @@ function sampleLine(traits: Traits, observed: ProfileObservedStats, anchor: Trai
   }
   return (
     `Sample: ${observed.handsObserved} hands, so every rate below is give or take about ` +
-    `${formatTraitValue(observed.confidenceHalfWidth)} (95% confidence). A smaller gap says nothing about ` +
-    `${trait(anchor, traits)} or any other setting.`
+    `${formatTraitValue(observed.confidenceHalfWidth)} (95% confidence). A gap smaller than that says ` +
+    `nothing about ${trait(anchor, traits)} or any other setting.`
   );
 }
 

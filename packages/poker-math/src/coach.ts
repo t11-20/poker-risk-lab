@@ -452,8 +452,8 @@ function buildRuleOfThumb(outs: OutsResult, cardsToCome: 1 | 2): NonNullable<Equ
     note:
       `That is ${counted} with ${cardsToCome === 2 ? 'two cards' : 'one card'} to come, times ` +
       `${accuracy.estimate.multiplier}. ${chance} ${shortcutVerdict(accuracy.errorPoints)} ` +
-      `It counts clean outs only${skipped}. Hitting an out is not the same as winning, so neither ` +
-      'figure is your equity.',
+      `The shortcut counts clean outs only${skipped}. Hitting an out is not the same as winning, so ` +
+      'neither figure is your equity.',
   };
 }
 
@@ -461,10 +461,10 @@ function buildRuleOfThumb(outs: OutsResult, cardsToCome: 1 | 2): NonNullable<Equ
 function shortcutVerdict(errorPoints: number): string {
   const direction = errorPoints > 0 ? 'overstates' : 'understates';
   const size = Math.abs(errorPoints);
-  if (size === 0) return 'Here it matches the exact figure, by coincidence.';
-  if (size < 0.5) return `It ${direction} by under half a point, close enough to use at the table.`;
-  if (size < 2) return `It ${direction} a little: fine as a rough read, but not for a close call.`;
-  return `It ${direction} by enough to flip a close call, so use the exact figure.`;
+  if (size === 0) return 'Here the shortcut matches the exact figure, by coincidence.';
+  if (size < 0.5) return `The shortcut ${direction} by under half a point, close enough to use at the table.`;
+  if (size < 2) return `The shortcut ${direction} a little: fine as a rough read, but not for a close call.`;
+  return `The shortcut ${direction} by enough to flip a close call, so use the exact figure.`;
 }
 
 /**
@@ -564,9 +564,12 @@ function outOfReachNote(
  * Chooses the whole sentence by direction, so a shortfall never reads "clears it by" anything.
  */
 function describePriceGap(heroEquity: number, breakEvenEquity: number): string {
-  const points = (Math.abs(heroEquity - breakEvenEquity) * 100).toFixed(1);
+  // The difference of the two figures as printed, as `priceSummary` does, so the two always agree.
+  const shown = (fraction: number) => Number((fraction * 100).toFixed(1));
+  const points = Math.abs(shown(heroEquity) - shown(breakEvenEquity)).toFixed(1);
   const equity = (heroEquity * 100).toFixed(1);
-  return heroEquity >= breakEvenEquity
+  if (points === '0.0') return `Your ${equity}% is right at break-even.`;
+  return heroEquity > breakEvenEquity
     ? `Your ${equity}% clears it by ${points} points.`
     : `Your ${equity}% is ${points} points short of it.`;
 }
@@ -1803,7 +1806,7 @@ function dirtyOutsCaveat(outs: OutsResult, street: Street): string {
   const why =
     street === 'turn'
       ? `On ${one ? 'it' : 'each of them'}, a hand they can hold beats or ties you.`
-      : `After ${one ? 'it' : 'each of them'}, the river can still take the pot back.`;
+      : `After ${one ? 'it' : 'each of them'}, a hand they can hold can still beat or tie you by the river.`;
   return `${cards} a way to lose or split. ${why}`;
 }
 
@@ -2028,13 +2031,13 @@ function outsNotes(outs: OutsResult, street: Street): string[] {
   const one = outs.dirtyCount === 1;
   const improves = turn
     ? 'A card that improves you does not always win the hand. The next card is the river, and on a dirty one a hand they can hold still beats or ties you.'
-    : 'A card that improves you does not always win the hand. An opponent still behind after it can catch up on the river.';
+    : 'A card that improves you does not always win the hand. After a dirty one, a hand they can hold can still beat or tie you by the river.';
   if (outs.refusal !== null) {
     if (outs.cleanCount > 0) {
       const ahead = 'Your hand is already ahead, so these are the cards after which you are the favourite';
       const dirtyOnes = turn
         ? `On ${one ? 'the dirty one' : `each of the ${outs.dirtyCount} dirty ones`}, a hand they can hold beats or ties you.`
-        : `${one ? 'The dirty one leaves' : `The ${outs.dirtyCount} dirty ones leave`} the river a way to take it back.`;
+        : `${one ? 'After the dirty one' : `After each of the ${outs.dirtyCount} dirty ones`}, a hand they can hold can still beat or tie you by the river.`;
       return [
         `The split is ${outs.cleanCount} clean and ${outs.dirtyCount} dirty, but neither is a number of outs. ${ahead}. ${dirtyOnes}`,
       ];
@@ -2042,10 +2045,10 @@ function outsNotes(outs: OutsResult, street: Street): string[] {
     const all = outs.dirtyCount === 2 ? 'Both cards' : `All ${outs.dirtyCount} cards`;
     const keeps = turn
       ? `On ${one ? 'it' : 'each'}, a hand they can hold beats or ties you.`
-      : `${one ? 'It leaves' : 'Each leaves'} the river a way to take it back.`;
+      : `${one ? 'After it' : 'After each'}, a hand they can hold can still beat or tie you by the river.`;
     const live = turn
       ? 'Whatever the river is, a hand they can hold beats or ties you on it.'
-      : 'Every card that can come leaves them a way to beat you.';
+      : 'Every card that can come leaves them a way to beat or tie you.';
     return [
       `${one ? 'The one card after which you are the favourite is' : `${all} after which you are the favourite are`} dirty. ${one ? 'It is not an out' : 'They are not outs'}, since your hand is already ahead. ${keeps}`,
       `${one ? 'That card is not clean' : 'Not one of those cards is clean'}. ${live} Being the favourite is not the same as being safe.`,
@@ -2060,7 +2063,7 @@ function outsNotes(outs: OutsResult, street: Street): string[] {
     outs.dirtyCount === 2
       ? ['Both your outs are', 'Neither']
       : [`All ${outs.dirtyCount} of your outs are`, 'None'];
-  const costs = turn ? 'you can hit and still lose or split.' : 'you can hit and still lose.';
+  const costs = 'you can hit and still lose or split.';
   return [
     `${one ? 'Your one out is' : all} dirty. ${improves}`,
     `${one ? 'That out is not clean' : `${none} of these outs is clean`}, so ${costs}`,

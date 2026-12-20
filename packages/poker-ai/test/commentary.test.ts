@@ -15,6 +15,7 @@ import {
   type Action,
   applyAction,
   cardToString,
+  contestablePotFor,
   createDeterministicRandomForTests,
   type HandState,
   type PlayerView,
@@ -44,6 +45,11 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
 function config(overrides: Partial<TableConfig> = {}): TableConfig {
   return { smallBlind: 1, bigBlind: 2, ante: 0, maxSeats: 6, actionTimeoutSeconds: 30, ...overrides };
+}
+
+function nextSeatOf(view: PlayerView): SeatIndex {
+  if (view.viewerSeat === null) throw new Error('the fuzz views are taken from the seat to act');
+  return view.viewerSeat;
 }
 
 function nextSeat(state: HandState): SeatIndex {
@@ -465,7 +471,16 @@ test('explainModelDecision never impersonates, over every profile and every offe
           namesATraitWithValue(reasoning.modelPreference),
           `${where} modelPreference names no trait with its value: ${reasoning.modelPreference}`,
         );
-        assert.ok(reasoning.modelPreference.startsWith('This model prefers'), `${where}: wrong voice`);
+        // "Prefers" only for the action with the most weight; a sample that landed elsewhere says it was sampled.
+        const same = (other: Action) => JSON.stringify(other) === JSON.stringify(action);
+        const own = decision.distribution.find((entry) => same(entry.action))?.probability ?? 0;
+        const prefers = decision.distribution.every((entry) => same(entry.action) || entry.probability < own);
+        assert.ok(
+          reasoning.modelPreference.startsWith(
+            prefers ? 'This model prefers' : 'This model’s sampled action',
+          ),
+          `${where}: wrong voice: ${reasoning.modelPreference}`,
+        );
 
         assert.ok(reasoning.whatChangedIt.length >= 3, `${where}: too little context`);
         for (const [line, text] of reasoning.whatChangedIt.entries()) {
@@ -636,6 +651,12 @@ test('commentOnDecision never impersonates, and never repeats the label it was h
           const text = commentOnDecision({
             street: view.street,
             potBefore: view.potTotal,
+            contestablePot: contestablePotFor({
+              seats: view.seats,
+              heroSeat: nextSeatOf(view),
+              callAmount: view.amountToCall,
+              potTotal: view.potTotal,
+            }).contestable,
             toCall: view.amountToCall,
             actorLabel: label,
             action,
@@ -670,6 +691,7 @@ test('commentOnDecision says when the analysis did not price the action taken', 
   const text = commentOnDecision({
     street: 'flop',
     potBefore: 60,
+    contestablePot: 60,
     toCall: 20,
     actorLabel: 'you',
     action: { type: 'check' },
@@ -681,10 +703,54 @@ test('commentOnDecision says when the analysis did not price the action taken', 
   assert.match(text, /unscored/);
 });
 
+test('a call that is all in for less is priced against the pot it can win, not the whole middle', () => {
+  // 300 behind against a raise to 820: the call is 280, and only 320 of the 840 in the middle is winnable.
+  const view = situation({
+    stacks: [300, 2000],
+    maxSeats: 2,
+    bigBlind: 20,
+    script: [{ type: 'call' }, { type: 'raise', to: 820 }],
+    seed: 3,
+  });
+  assert.equal(view.potTotal, 840);
+  assert.equal(view.amountToCall, 280);
+
+  const head = commentOnDecision({
+    street: view.street,
+    potBefore: view.potTotal,
+    contestablePot: 320,
+    toCall: view.amountToCall,
+    actorLabel: 'you',
+    action: { type: 'call' },
+    isUser: true,
+    analysis: null,
+    decision: null,
+  });
+  assert.match(head, /280 to call to win 320 of it, 46\.7% needed to break even/, head);
+
+  const profile = requireProfile('calling-station');
+  const reasoning = explainModelDecision({
+    decision: {
+      action: { type: 'call' },
+      distribution: distributionOver(offeredActions(view), { type: 'call' }, 1),
+      traits: expressTraits(profile, 'realistic'),
+      difficulty: 'realistic',
+    },
+    profile,
+    disclosure: profileDisclosure(profile.naming, 'archetype'),
+    view,
+  });
+  const price = reasoning.whatChangedIt.find((line) => line.startsWith('Price:')) ?? '';
+  assert.match(price, /calling 280 to win 320 of the 840 in the middle needs 46\.7% to break even/, price);
+  assert.doesNotMatch(price, /half that bet/, 'half of a bet above the stack is the same all-in call');
+  assert.match(reasoning.modelPreference, /46\.7% to break even/, reasoning.modelPreference);
+});
+
 test('commentOnDecision rejects impossible inputs', () => {
   const base = {
     street: 'flop',
     potBefore: 60,
+    contestablePot: 60,
     toCall: 20,
     actorLabel: 'you',
     action: { type: 'call' } as Action,
@@ -694,6 +760,7 @@ test('commentOnDecision rejects impossible inputs', () => {
   };
   assert.throws(() => commentOnDecision({ ...base, potBefore: -1 }), /potBefore/);
   assert.throws(() => commentOnDecision({ ...base, toCall: Number.NaN }), /toCall/);
+  assert.throws(() => commentOnDecision({ ...base, contestablePot: 61 }), /contestablePot 61 is above/);
 });
 
 function observedStats(overrides: Partial<ProfileObservedStats> = {}): ProfileObservedStats {

@@ -196,7 +196,7 @@ function assertDecisionIsWellFormed(
     `${where}: modelPreference impersonates: ${decision.modelPreference}`,
   );
   assert.ok(
-    decision.modelPreference.startsWith('This model prefers'),
+    /^This model(?: prefers|'s sampled action)/u.test(decision.modelPreference),
     `${where}: the headline must be a statement about the model: ${decision.modelPreference}`,
   );
   assert.ok(
@@ -808,7 +808,7 @@ test('a spot with no read says so, rather than implying one', () => {
   );
   const note = decision.whatChangedIt.find((entry) => entry.startsWith('Opponent read:'));
   assert.ok(note !== undefined);
-  assert.match(note, /no read|nothing this model is willing to act on/i);
+  assert.match(note, /has not seen enough hands to act on/);
 });
 
 test('an observed read moves the reasoning and the multipliers it reports', () => {
@@ -1017,4 +1017,34 @@ test('a policy refuses to act when the view says it is not its turn', () => {
     random: createDeterministicRandomForTests(1),
   };
   assert.throws(() => decide(input), /no legal actions|not its turn|turn/);
+});
+
+test('a call that is all in for less is priced against the pot it can win, not the whole middle', () => {
+  // 300 behind against a raise to 820: the call is 280, and only 320 of the 840 in the middle is winnable.
+  let state = dealHand({
+    stacks: [300, 2000],
+    buttonSeat: 0,
+    seed: 3,
+    config: { smallBlind: 10, bigBlind: 20 },
+  });
+  state = applyAction(state, 0, { type: 'call' }).state;
+  state = applyAction(state, 1, { type: 'raise', to: 820 }).state;
+  const input = inputFor({
+    state,
+    seat: 0,
+    traits: traitsFor('calling-station'),
+    difficulty: fastSettings('realistic'),
+    seed: 5,
+  });
+  assert.equal(input.view.potTotal, 840);
+  assert.equal(input.view.amountToCall, 280);
+
+  const decision = decide(input);
+  const price = decision.whatChangedIt.find((line) => line.startsWith('Price:')) ?? '';
+  assert.match(price, /needs a 46\.7% chance of winning/, price);
+  assert.doesNotMatch(price, /half the price/, 'half of a bet above the stack is the same all-in call');
+  assert.match(decision.modelPreference, /calling needs 46\.7% to break even/, decision.modelPreference);
+  const fold = decision.distribution.find((weighted) => weighted.action.type === 'fold');
+  const rationale = fold?.rationale ?? '';
+  assert.match(rationale, /Calling 280 to win 320 of the 840 in the middle breaks even at 46\.7%/, rationale);
 });

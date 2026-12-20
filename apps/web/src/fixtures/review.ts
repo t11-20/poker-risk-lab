@@ -341,7 +341,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           spr: 33.333333333333336,
           potOddsOfferedByPotSizedBet: 0.3333333333333333,
           explanation:
-            'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1000 can still come against you. Yours is the shorter stack: you have 1000 and the deepest opponent has 1000, so at most 1000 can change hands. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1000 is the largest of them. SPR = effective stack / pot = 1000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
+            'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1000 can still come against you. Yours is the shorter stack: you have 1000 and the deepest opponent has 1000, so at most 1000 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1000 is the largest of them, and the most you can lose. SPR = effective stack / pot = 1000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
           'Your share assumes no more betting before the showdown.',
@@ -440,7 +440,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           ruleOfThumb: {
             estimate: 0.32,
             errorPoints: 0.5476410730804773,
-            note: 'That is 8 clean outs with two cards to come, times 4. The exact chance of one of them arriving is 1 - (39/47) x (38/46) = 31.5%. It overstates a little: fine as a rough read, but not for a close call. It counts clean outs only, not the 7 dirty outs. Hitting an out is not the same as winning, so neither figure is your equity.',
+            note: 'That is 8 clean outs with two cards to come, times 4. The exact chance of one of them arriving is 1 - (39/47) x (38/46) = 31.5%. The shortcut overstates a little: fine as a rough read, but not for a close call. The shortcut counts clean outs only, not the 7 dirty outs. Hitting an out is not the same as winning, so neither figure is your equity.',
           },
           perPlayer: [
             {
@@ -595,7 +595,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         },
         teachingNotes: [
           'The pot is laying you 3.0 to 1, so you need 25.0% to break even on a call. That number depends only on the price, not on your cards.',
-          'Your 15 outs split into 8 clean and 7 dirty. A card that improves you does not always win the hand. An opponent still behind after it can catch up on the river.',
+          'Your 15 outs split into 8 clean and 7 dirty. A card that improves you does not always win the hand. After a dirty one, a hand they can hold can still beat or tie you by the river.',
           'The rule of 2 and 4 gives 32% for your 8 clean outs, 0.5 points over the exact chance of hitting one of them. Your equity is 43.3%, a different question: hitting is not winning.',
           'A profitable call can still lose more often than it wins: you are under 50%, but the price asks for less. Losing this hand would not make the call wrong.',
           'The ½-pot raise to 195 risks 195 to win 195. It is already break-even or better when called, so it does not need to win uncontested at all.',
@@ -646,7 +646,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           ruleOfThumb: {
             estimate: 0.24,
             errorPoints: -2.086956521739129,
-            note: 'That is 12 clean outs with one card to come, times 2. The exact chance of one of them arriving is 12/46 = 26.1%. It understates by enough to flip a close call, so use the exact figure. It counts clean outs only. Hitting an out is not the same as winning, so neither figure is your equity.',
+            note: 'That is 12 clean outs with one card to come, times 2. The exact chance of one of them arriving is 12/46 = 26.1%. The shortcut understates by enough to flip a close call, so use the exact figure. The shortcut counts clean outs only. Hitting an out is not the same as winning, so neither figure is your equity.',
           },
           perPlayer: [
             {
@@ -1185,7 +1185,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           spr: 33.333333333333336,
           potOddsOfferedByPotSizedBet: 0.3333333333333333,
           explanation:
-            'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1000 can still come against you. Yours is the shorter stack: you have 1000 and the deepest opponent has 1000, so at most 1000 can change hands. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1000 is the largest of them. SPR = effective stack / pot = 1000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
+            'Chips already bet this street are still in play. The deepest opponent has 990 behind and 10 more than you in front of them, so 1000 can still come against you. Yours is the shorter stack: you have 1000 and the deepest opponent has 1000, so at most 1000 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 1000 is the largest of them, and the most you can lose. SPR = effective stack / pot = 1000 / 30 = 33.33. There are 33.33 pots behind, which is the "very-high" band. Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
         },
         assumptions: [
           'Your share assumes no more betting before the showdown.',

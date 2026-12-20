@@ -800,9 +800,9 @@ export function compareProfilesOnSpot(request: CompareRequest): CompareProfilesR
     entries,
     trials,
     takeaway:
-      'Each style faced the same spot, heads-up (just you and one opponent) with you on the button. ' +
-      'Chips from earlier streets are split evenly between the two seats. The maths above is the same ' +
-      'for every style, so any disagreement comes from their habits, and that is the lesson.',
+      'Each style faced the same spot, rebuilt as heads-up (just you and one opponent) with you on the ' +
+      'button. Chips from earlier streets are split evenly between the two seats. The maths above is the ' +
+      'same for every style, so a gap too big to be chance comes from their habits. That gap is the lesson.',
   };
 }
 

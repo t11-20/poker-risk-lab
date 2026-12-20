@@ -457,7 +457,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       ruleOfThumb: {
         estimate: 0.36,
         errorPoints: -0.36363636363636687,
-        note: 'That is 9 clean outs with two cards to come, times 4. The exact chance of one of them arriving is 1 - (36/45) x (35/44) = 36.4%. It understates by under half a point, close enough to use at the table. It counts clean outs only. Hitting an out is not the same as winning, so neither figure is your equity.',
+        note: 'That is 9 clean outs with two cards to come, times 4. The exact chance of one of them arriving is 1 - (36/45) x (35/44) = 36.4%. The shortcut understates by under half a point, close enough to use at the table. The shortcut counts clean outs only. Hitting an out is not the same as winning, so neither figure is your equity.',
       },
       perPlayer: [
         {
@@ -636,7 +636,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       ruleOfThumb: {
         estimate: 0.08,
         errorPoints: -1.0909090909090917,
-        note: 'That is 4 clean outs with one card to come, times 2. The exact chance of one of them arriving is 4/44 = 9.1%. It understates a little: fine as a rough read, but not for a close call. It counts clean outs only. Hitting an out is not the same as winning, so neither figure is your equity.',
+        note: 'That is 4 clean outs with one card to come, times 2. The exact chance of one of them arriving is 4/44 = 9.1%. The shortcut understates a little: fine as a rough read, but not for a close call. The shortcut counts clean outs only. Hitting an out is not the same as winning, so neither figure is your equity.',
       },
       perPlayer: [
         {
@@ -910,7 +910,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       spr: 8.25,
       potOddsOfferedByPotSizedBet: 0.3333333333333333,
       explanation:
-        'Chips already bet this street are still in play. The deepest opponent has 910 behind and 80 more than you in front of them, so 990 can still come against you. Yours is the shorter stack: you have 990 and the deepest opponent has 990, so at most 990 can change hands. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 990 is the largest of them. SPR = effective stack / pot = 990 / 120 = 8.25. There are 8.25 pots behind, which is the "high" band. Several streets of betting fit before the stacks are in. This decision mostly sets up the next one. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
+        'Chips already bet this street are still in play. The deepest opponent has 910 behind and 80 more than you in front of them, so 990 can still come against you. Yours is the shorter stack: you have 990 and the deepest opponent has 990, so at most 990 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 990 is the largest of them, and the most you can lose. SPR = effective stack / pot = 990 / 120 = 8.25. There are 8.25 pots behind, which is the "high" band. Several streets of betting fit before the stacks are in. This decision mostly sets up the next one. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
     },
     assumptions: [
       'Your share assumes no more betting before the showdown.',
@@ -1108,7 +1108,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       whatWouldChangeIt: [
         'This assumes the line wins uncontested 15% of the time. Here a fold is worth less to you than a call, so an opponent who folds more often makes it worse.',
         'Being raised is not modelled here, so treat the figure as optimistic.',
-        '38 of the 40 cards that make you the favourite leave a way to lose or split. After each of them, the river can still take the pot back.',
+        '38 of the 40 cards that make you the favourite leave a way to lose or split. After each of them, a hand they can hold can still beat or tie you by the river.',
       ],
     },
     stackContext: {
@@ -1137,7 +1137,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       ],
     },
     teachingNotes: [
-      'The split is 2 clean and 38 dirty, but neither is a number of outs. Your hand is already ahead, so these are the cards after which you are the favourite. The 38 dirty ones leave the river a way to take it back.',
+      'The split is 2 clean and 38 dirty, but neither is a number of outs. Your hand is already ahead, so these are the cards after which you are the favourite. After each of the 38 dirty ones, a hand they can hold can still beat or tie you by the river.',
       'No rule-of-2-and-4 figure here: your hand is already ahead on this board, so it has no outs to count. An out is a card that makes a hand not yet ahead the favourite, or more of one.',
       'At an SPR of 1.9 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot will then hold. So the decision to commit is effectively made now.',
       'The ½-pot bet of 140 risks 140 to win 280. It is already break-even or better when called, so it does not need to win uncontested at all.',
@@ -1380,7 +1380,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
       spr: 6.533333333333333,
       potOddsOfferedByPotSizedBet: 0.3333333333333333,
       explanation:
-        'Chips already bet this street are still in play. The deepest opponent has 940 behind and 40 more than you in front of them, so 980 can still come against you. Yours is the shorter stack: you have 980 and the deepest opponent has 980, so at most 980 can change hands. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 980 is the largest of them. SPR = effective stack / pot = 980 / 150 = 6.53. There are 6.53 pots behind, which is the "high" band. Several streets of betting fit before the stacks are in. This decision mostly sets up the next one. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
+        'Chips already bet this street are still in play. The deepest opponent has 940 behind and 40 more than you in front of them, so 980 can still come against you. Yours is the shorter stack: you have 980 and the deepest opponent has 980, so at most 980 can change hands with any one opponent. Each of the 2 opponents has its own effective stack, the smaller of yours and theirs. 980 is the largest of them, and the most you can lose. SPR = effective stack / pot = 980 / 150 = 6.53. There are 6.53 pots behind, which is the "high" band. Several streets of betting fit before the stacks are in. This decision mostly sets up the next one. SPR shapes the decision but does not settle it: your hand, their range and position still matter.',
     },
     assumptions: [
       'Your share assumes no more betting before the showdown.',

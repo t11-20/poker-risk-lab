@@ -43,16 +43,16 @@ const BUDGETS: readonly Budget[] = [
   {
     field: 'stackContext.explanation',
     text: (report) => [report.stackContext.explanation],
-    total: 113,
+    total: 114,
     perSentence: 25,
   },
   {
     field: 'suggestion.whatWouldChangeIt',
     text: (report) => report.suggestion.whatWouldChangeIt,
-    total: 82,
+    total: 88,
     perSentence: 25,
   },
-  { field: 'teachingNotes', text: (report) => report.teachingNotes, total: 163, perSentence: 25 },
+  { field: 'teachingNotes', text: (report) => report.teachingNotes, total: 171, perSentence: 25 },
 ];
 
 /** Every way `report` breaks a budget, as sentences a failure can print. */

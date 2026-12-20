@@ -1118,7 +1118,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         note: 'Raising to 60 was the Coach’s reading, so it gave up nothing, on that report’s assumptions. That is within the 0.5 big blinds this band allows, too small for the analysis to tell the two apart.',
       },
       commentary:
-        'Preflop, pot 30, 10 to call, 25.0% needed to break even: you raised to 60. The review analysis rated raise to 400 highest, at +103.5 units against folding at zero, and raise to 60 at +30.0 units (moderate confidence).',
+        'Preflop, pot 30, 10 to call, 25.0% needed to break even: you raised to 60. The review analysis priced raise to 400 highest, at +103.5 units against folding at zero, and raise to 60 at +30.0 units (moderate confidence).',
     },
     {
       sequence: 2,
@@ -1418,7 +1418,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           whatWouldChangeIt: [
             'This assumes a bet of 120 is called by the strongest 72% of the range on this board, and the rest fold. If every hand called, it would be worth 196.0 units instead of 168.8.',
             'Being raised is not modelled here, so treat the figure as optimistic.',
-            '35 of the 47 cards that make you the favourite leave a way to lose or split. After each of them, the river can still take the pot back.',
+            '35 of the 47 cards that make you the favourite leave a way to lose or split. After each of them, a hand they can hold can still beat or tie you by the river.',
           ],
         },
         stackContext: {
@@ -1447,7 +1447,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           ],
         },
         teachingNotes: [
-          'The split is 12 clean and 35 dirty, but neither is a number of outs. Your hand is already ahead, so these are the cards after which you are the favourite. The 35 dirty ones leave the river a way to take it back.',
+          'The split is 12 clean and 35 dirty, but neither is a number of outs. Your hand is already ahead, so these are the cards after which you are the favourite. After each of the 35 dirty ones, a hand they can hold can still beat or tie you by the river.',
           'No rule-of-2-and-4 figure here: your hand is already ahead on this board, so it has no outs to count. An out is a card that makes a hand not yet ahead the favourite, or more of one.',
           'At an SPR of 2.8 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot will then hold. So the decision to commit is effectively made now.',
           'The ½-pot bet of 60 risks 60 to win 120. It is already break-even or better when called, so it does not need to win uncontested at all.',
@@ -1502,10 +1502,10 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         chosenEv: 151.63245356793743,
         evGivenUp: -17.19804496578689,
         band: 'slightly-off',
-        note: "Betting 90 was priced 17.2 units (0.86 big blinds) behind betting 120, the Coach’s reading, on that report’s assumptions. That is more than 0.5 big blinds but no more than 2: worth working through, though a different guess about opponents’ hands could explain it. The analysis priced only the sizing buttons' sizes, and the nearest to the 90 taken was 80.",
+        note: "Betting 90 was priced 17.2 units (0.86 big blinds) behind betting 120, the Coach’s reading, on that report’s assumptions. That is more than 0.5 big blinds but no more than 2: worth working through, though a different guess about opponents’ hands could explain it. The analysis priced only the sizing buttons' sizes, so the figure for 80, the nearest to the 90 taken, stands in for it.",
       },
       commentary:
-        'Flop, pot 120, nothing to call: you bet 90. The review analysis rated bet 340 highest, at +197.1 units against folding at zero, and bet 90 at +151.6 units (reasonable confidence). The nearest size the analysis priced was 80.',
+        'Flop, pot 120, nothing to call: you bet 90. The review analysis priced bet 340 highest, at +197.1 units against folding at zero, and bet 90 at +151.6 units (reasonable confidence). The nearest size the analysis priced was 80.',
     },
     {
       sequence: 5,
@@ -1652,7 +1652,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
           ruleOfThumb: {
             estimate: 0.16,
             errorPoints: -1.391304347826086,
-            note: 'That is 8 clean outs with one card to come, times 2. The exact chance of one of them arriving is 8/46 = 17.4%. It understates a little: fine as a rough read, but not for a close call. It counts clean outs only, not the 4 dirty outs. Hitting an out is not the same as winning, so neither figure is your equity.',
+            note: 'That is 8 clean outs with one card to come, times 2. The exact chance of one of them arriving is 8/46 = 17.4%. The shortcut understates a little: fine as a rough read, but not for a close call. The shortcut counts clean outs only, not the 4 dirty outs. Hitting an out is not the same as winning, so neither figure is your equity.',
           },
           perPlayer: [
             {
@@ -1757,7 +1757,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         note: 'Calling was the Coach’s reading, so it gave up nothing, on that report’s assumptions. That is within the 0.5 big blinds this band allows, too small for the analysis to tell the two apart.',
       },
       commentary:
-        'Turn, pot 550, 250 to call, 31.3% needed to break even: you called. The review analysis rated call highest, at +89.9 units against folding at zero, and call at +89.9 units (reasonable confidence).',
+        'Turn, pot 550, 250 to call, 31.3% needed to break even: you called. The review analysis priced call highest, at +89.9 units against folding at zero, and call at +89.9 units (reasonable confidence).',
     },
   ],
   chipResult: -400,
