@@ -11,6 +11,9 @@ id=
 incoming_made=0
 cleanup_next=
 record_path=deploy/staging/release-signatures.json
+older_release=0
+# Commits that touch only these leave the release's images current. staging.mjs keeps the same list.
+RELEASE_RECORD_PATHS='deploy/staging/release-signatures.json docs/production/final-readiness-report.md'
 # The VPS shell expands this. PRL_DEMO_HOME is not used: an ssh command does not read the
 # startup file that would set it, so the demo always lives in ~/prl-demo.
 # shellcheck disable=SC2016
@@ -195,8 +198,24 @@ out("webDigest", record.images.web.registryDigest);
 NODE
 }
 
+# Signing a release is followed by a commit of its record, so HEAD may be past the release by those.
+only_records_since() {
+  local path
+  git merge-base --is-ancestor "$1" HEAD || return 1
+  while IFS= read -r path; do
+    case " $RELEASE_RECORD_PATHS " in
+      *" $path "*) ;;
+      *) return 1 ;;
+    esac
+  done < <(git diff --name-only --no-renames "$1" HEAD)
+}
+
+if [ "$#" -eq 2 ] && [ "$1" = --older-release ]; then
+  older_release=1
+  shift
+fi
 if [ "$#" -ne 1 ]; then
-  stop 'usage: demo-release.sh <ssh-alias>' 'pass the SSH alias and nothing else'
+  stop 'usage: demo-release.sh [--older-release] <ssh-alias>' 'pass the SSH alias and nothing else'
 fi
 case "$1" in
   '' | -* | *[[:space:]]* | *[!A-Za-z0-9._@:-]*)
@@ -294,6 +313,26 @@ if [ "${#sha}" -eq 40 ] && git cat-file -e "$sha^{commit}" 2>/dev/null; then
   fi
 else
   failed="${failed:+$failed }release-commit"
+fi
+
+# The images hold the release commit's app, not this checkout's, so an old record ships an old app.
+head=$(git rev-parse HEAD)
+if [ "${#sha}" -eq 40 ] && git cat-file -e "$sha^{commit}" 2>/dev/null && [ "$sha" != "$head" ] &&
+  ! only_records_since "$sha"; then
+  behind=$(git rev-list --count "$sha..HEAD")
+  ahead=$(git rev-list --count "HEAD..$sha")
+  distance="HEAD is $behind commit(s) past it"
+  if [ "$ahead" -gt 0 ]; then
+    distance="$distance, and it is $ahead commit(s) HEAD does not have"
+  fi
+  if [ "$older_release" -eq 1 ]; then
+    printf 'note: shipping the older release %s on purpose; this checkout is %s (%s)\n' "$sha" "$head" \
+      "$distance"
+  else
+    rebuild='build and sign a release from this checkout (go-live.md 2.1 to 2.4), then run demo-release.sh'
+    stop "the signed release was built from $sha, not this checkout $head ($distance)" \
+      "$rebuild again; to ship the older one on purpose, run demo-release.sh --older-release $vps_alias"
+  fi
 fi
 
 # git archive reads the commit. A local edit of these paths would not be what the VPS runs.

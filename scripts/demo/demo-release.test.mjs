@@ -156,9 +156,10 @@ esac
 const listening = 'LISTEN 0 128 127.0.0.1:15001 0.0.0.0:*';
 
 // spawn, not spawnSync, so the tests in the describe below share the machine.
-function runRelease(work, standIn, extra = {}) {
+function runRelease(work, standIn, extra = {}, flags = []) {
   return new Promise((resolve) => {
-    const child = spawn('/bin/bash', [path.join(work, 'scripts/demo/demo-release.sh'), 'prl-vps'], {
+    const script = path.join(work, 'scripts/demo/demo-release.sh');
+    const child = spawn('/bin/bash', [script, ...flags, 'prl-vps'], {
       cwd: work,
       env: {
         ...process.env,
@@ -216,7 +217,7 @@ describe('demo-release.sh', { concurrency: availableParallelism() }, () => {
         cwd: repo,
         env: { ...process.env, PATH: `${provenance.mac}${path.delimiter}${process.env.PATH}` },
       });
-      assert.match(extraArg.stderr, /stop: usage: demo-release.sh <ssh-alias>/);
+      assert.match(extraArg.stderr, /stop: usage: demo-release.sh \[--older-release\] <ssh-alias>/);
       for (const standIn of [containers, provenance]) assert.equal(readFileSync(standIn.sshLog, 'utf8'), '');
     } finally {
       for (const dir of [fixture.work, containers.root, provenance.root])
@@ -246,6 +247,51 @@ describe('demo-release.sh', { concurrency: availableParallelism() }, () => {
       assert.equal(readFileSync(standIn.sshLog, 'utf8'), '');
     } finally {
       for (const dir of [shows.work, hides.work, standIn.root]) rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a release older than the checkout is refused unless asked for, and a record commit is not older', async () => {
+    const fixture = releaseRepo();
+    const standIn = stand();
+    try {
+      const built = fixture.record.commit.sha;
+      git(fixture.work, 'add', 'deploy/staging/release-signatures.json');
+      git(fixture.work, 'commit', '-qm', 'record the signatures');
+      const recorded = await runRelease(fixture.work, standIn);
+      assert.equal(recorded.status, 0, recorded.stderr);
+      assert.deepEqual(releases(standIn), [fixture.id]);
+      rmSync(demoDir(standIn), { recursive: true });
+      writeFileSync(standIn.sshLog, '');
+      writeFileSync(path.join(fixture.work, 'apps/web/src/notice.txt'), 'Read this first, now shorter\n');
+      git(fixture.work, 'commit', '-qam', 'a later app change');
+      const head = git(fixture.work, 'rev-parse', 'HEAD');
+      const old = await runRelease(fixture.work, standIn);
+      assert.notEqual(old.status, 0);
+      assert.deepEqual(stopLines(old.stderr), [
+        `stop: the signed release was built from ${built}, not this checkout ${head} ` +
+          '(HEAD is 2 commit(s) past it)',
+      ]);
+      assert.equal(
+        nextLine(old.stderr),
+        'next: build and sign a release from this checkout (go-live.md 2.1 to 2.4), then run ' +
+          'demo-release.sh again; to ship the older one on purpose, run demo-release.sh --older-release prl-vps',
+      );
+      assert.equal(readFileSync(standIn.sshLog, 'utf8'), '');
+      const asked = await runRelease(fixture.work, standIn, {}, ['--older-release']);
+      assert.equal(asked.status, 0, asked.stderr);
+      assert.match(asked.stdout, new RegExp(`^note: shipping the older release ${built} on purpose`, 'm'));
+      assert.deepEqual(releases(standIn), [fixture.id]);
+      // The flag skips only this check: a gate that fails still stops the transfer.
+      const scan = stand({ containers: 1 });
+      try {
+        const refused = await runRelease(fixture.work, scan, {}, ['--older-release']);
+        assert.match(refused.stderr, /stop: a release gate failed \(security:containers\)/);
+        assert.equal(readFileSync(scan.sshLog, 'utf8'), '');
+      } finally {
+        rmSync(scan.root, { recursive: true, force: true });
+      }
+    } finally {
+      for (const dir of [fixture.work, standIn.root]) rmSync(dir, { recursive: true, force: true });
     }
   });
 

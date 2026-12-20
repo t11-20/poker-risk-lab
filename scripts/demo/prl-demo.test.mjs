@@ -444,6 +444,17 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
         'next: Docker did not answer in time, so the connector may still run; disable the route in ' +
           'Cloudflare now, then run pause again',
       );
+      // busybox's timeout refuses --foreground and reports docker's own 143, which is still a timeout.
+      addTimeoutStub(made, { busybox: true });
+      resetCounters(made.record);
+      const busybox = await runDemoAsync(['pause'], {
+        ...made.extra,
+        DOCKER_SLEEP: '8',
+        DOCKER_SLEEP_ON: ' ps ',
+      });
+      assert.deepEqual(stopLines(busybox.stderr), ['stop: pause failed']);
+      assert.equal(nextLine(busybox.stderr), nextLine(hung.stderr));
+      assert.match(readFileSync(`${made.record}.timeout`, 'utf8'), /^60 docker ps /m);
     } finally {
       cleanup(made);
     }
@@ -516,8 +527,14 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       assert.doesNotMatch(transferred.stderr, /--replace|restore-env/);
       // A file that is wrong is named, with its own way back.
       writeFileSync(path.join(made.home, 'tunnel.env'), '', { mode: 0o600 });
+      resetCounters(made.record);
       const broken = await runDemoAsync(['setup'], noConnector);
       assert.deepEqual(stopLines(broken.stderr), ['stop: tunnel.env is unusable: it is empty']);
+      // One look for a connector: against a hung daemon each look costs a timeout under the lock.
+      const looks = record(made)
+        .split('\n')
+        .filter((line) => line.includes('com.docker.compose.service=connector'));
+      assert.equal(looks.length, 1, record(made));
       assert.match(
         nextLine(broken.stderr),
         /setup --replace, which writes new files; no install has finished/,
@@ -764,7 +781,9 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       const rollback = await runDemoAsync(['rollback'], made.extra);
       assert.match(rollback.stderr, /stop: no install has finished yet/);
       assert.doesNotMatch(rollback.stderr, /still running|still current/);
-      const status = await runDemoAsync(['status'], made.extra);
+      // No connector: a first install that stopped never made one.
+      const status = await runDemoAsync(['status'], { ...made.extra, DOCKER_NO_CONNECTOR: '1' });
+      assert.deepEqual(stopLines(status.stderr), ['stop: no install has finished yet']);
       assert.equal(nextLine(status.stderr), `next: ${RUN} install 20261202T000000Z-bbbbbbbbbbbb`);
       const install = await runDemoAsync(['install', '20261202T000000Z-bbbbbbbbbbbb'], made.extra);
       assert.equal(install.status, 0, install.stderr);
@@ -906,6 +925,20 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       const paused = await runDemoAsync(['status'], { ...made.extra, DOCKER_DOWN: 'connector' });
       assert.equal(paused.status, 0, paused.stderr);
       assert.match(paused.stdout, /public: paused, the connector is not running/);
+      assert.doesNotMatch(paused.stdout, /at boot/);
+      // A Docker that does not start at boot leaves the demo down after a reboot, so status says so.
+      for (const state of ['disabled', 'masked']) {
+        const boot = await runDemoAsync(['status'], { ...made.extra, DOCKER_BOOT_STATE: state });
+        assert.equal(boot.status, 0, boot.stderr);
+        assert.match(
+          boot.stdout,
+          new RegExp(
+            `^note: Docker is ${state} at boot, so the demo stays down after a reboot; ` +
+              'run: sudo systemctl enable docker$',
+            'm',
+          ),
+        );
+      }
       writeFileSync(path.join(made.home, 'update-state'), 'id=rel-b\nfrom=rel-a\ndone=config\n');
       const updating = await runDemoAsync(['status'], { ...made.extra, DOCKER_DOWN: 'web' });
       assert.equal(nextLine(updating.stderr), `next: ${RUN} update rel-b`);
@@ -1201,8 +1234,9 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       writePrivateEnv(made.home);
       seedRelease(made.home, '20261201T000000Z-aaaaaaaaaaaa');
       seedRelease(made.home, '20261219T000000Z-bbbbbbbbbbbb');
-      const result = await runDemoAsync(['status'], made.extra);
+      const result = await runDemoAsync(['status'], { ...made.extra, DOCKER_NO_CONNECTOR: '1' });
       assert.notEqual(result.status, 0);
+      assert.deepEqual(stopLines(result.stderr), ['stop: no install has finished yet']);
       assert.match(result.stderr, /transferred: 20261201T000000Z-aaaaaaaaaaaa/);
       assert.equal(nextLine(result.stderr), `next: ${RUN} install 20261219T000000Z-bbbbbbbbbbbb`);
     } finally {

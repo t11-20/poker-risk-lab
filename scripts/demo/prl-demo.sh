@@ -66,6 +66,7 @@ replace_env=0
 demo_home=''
 project=''
 connector_seen=0
+glanced=0
 compose_env=''
 compose_runner=docker
 NEXT_HUNG=''
@@ -167,8 +168,13 @@ ever_installed() {
 }
 
 # Only to choose a line to print, so a Docker that does not answer leaves the home's files to decide.
+# Once per run: a second look under the lock would cost a second timeout against a hung daemon.
 glance_for_connector() {
   local ids
+  if [ "$glanced" -eq 1 ]; then
+    return 0
+  fi
+  glanced=1
   if ! ever_installed && ids=$(connector_ids -a 2>/dev/null) && [ -n "$ids" ]; then
     connector_seen=1
   fi
@@ -992,6 +998,16 @@ refuse_live_database() {
   fi
   look_for_connector
   if ever_installed; then
+    # With demo.env in place, the file to put back is the one that is wrong.
+    check_env_file demo.env
+    if [ -z "$env_problem" ]; then
+      check_env_file tunnel.env
+      if [ -n "$env_problem" ]; then
+        # setup --replace again would still refuse, so a fix in place is followed by status.
+        stop "setup refused: volume ${volumes%%$'\n'*} holds the demo's database, and $env_problem" \
+          "${env_fix/run the same command again/$RUN status}"
+      fi
+    fi
     stop "setup refused: volume ${volumes%%$'\n'*} holds a database that only the old demo.env opens" \
       "$(restore_env_next demo.env)"
   fi
@@ -1253,10 +1269,16 @@ cmd_publish() {
 # Bounded where the host has timeout, so a Docker that hangs cannot hang the kill switch with it.
 # GNU's --foreground lets Ctrl-C reach docker; busybox's timeout has no such flag.
 bounded_docker() {
+  local code=0
   if timeout --foreground 5 true </dev/null >/dev/null 2>&1; then
     timeout --foreground 60 docker "$@"
   elif command -v timeout >/dev/null 2>&1; then
-    timeout 60 docker "$@"
+    timeout 60 docker "$@" || code=$?
+    # busybox reports the child's own status, and docker cut off by its TERM exits 143 or 130.
+    case "$code" in
+      130 | 143) return 124 ;;
+    esac
+    return "$code"
   else
     docker "$@"
   fi
@@ -1293,7 +1315,9 @@ cmd_pause() {
   printf 'stopped connector container %s\n' "${ids//$'\n'/ }"
   check_env_file demo.env
   if [ -n "$env_problem" ]; then
-    printf 'note: %s; before resume: %s\n' "$env_problem" "$env_fix"
+    # Here the command to run after the fix is resume, not pause again.
+    printf 'note: %s; before resume: %s\n' "$env_problem" \
+      "${env_fix/run the same command again/$RUN resume}"
   fi
   done_line 'connector stopped'
 }
@@ -1357,6 +1381,25 @@ list_releases() {
   printf '%s\n' "$newest"
 }
 
+# The transferred release whose API image the project's api container runs, or nothing.
+release_of_api_container() {
+  local ids image file
+  ids=$(docker ps -aq --filter "label=com.docker.compose.project=$project" \
+    --filter 'label=com.docker.compose.service=api' </dev/null)
+  if [ -z "$ids" ] || [ "$ids" != "${ids%%$'\n'*}" ]; then
+    return 0
+  fi
+  image=$(docker inspect --format '{{.Config.Image}}' "$ids" </dev/null)
+  image=${image%$'\r'}
+  for file in "$demo_home"/releases/*/images.env; do
+    [ -f "$file" ] || continue
+    if grep -qxF "PRL_API_IMAGE=$image" "$file"; then
+      basename "$(dirname "$file")"
+      return 0
+    fi
+  done
+}
+
 # What status can still say when Compose cannot read the private files: the labels Docker keeps.
 status_without_env() {
   local problem=$1 fix=$2 states svc down=''
@@ -1384,12 +1427,28 @@ status_without_env() {
   stop "$problem" "$fix"
 }
 
+# Every service restarts unless stopped, which brings the demo back after a reboot only if Docker starts.
+boot_note() {
+  local state
+  if ! command -v systemctl >/dev/null 2>&1; then
+    return 0
+  fi
+  state=$(systemctl is-enabled docker 2>/dev/null </dev/null) || true
+  case "$state" in
+    disabled | masked)
+      printf 'note: Docker is %s at boot, so the demo stays down after a reboot; %s\n' "$state" \
+        'run: sudo systemctl enable docker'
+      ;;
+  esac
+}
+
 cmd_status() {
-  local dir id previous newest states svc name problem down=''
+  local dir id previous newest states svc name problem running down=''
   STEP=status
   NEXT='Docker did not answer; read the line above, then run status again'
   need_demo
   require_docker
+  boot_note
   newest=$(list_releases)
   if [ ! -e "$demo_home/current" ]; then
     look_for_connector
@@ -1402,8 +1461,14 @@ cmd_status() {
         fi
       done
       problem="no release is linked as current, but project $project has a connector container"
+      # Installing the release that already runs migrates nothing, and the update after it backs up.
+      running=$(release_of_api_container)
+      if [ -n "$running" ]; then
+        stop "$problem" "$RUN install $running"
+      fi
       if [ -n "$newest" ]; then
-        stop "$problem" "$RUN install $newest"
+        stop "$problem, and its api container runs none of the transferred releases" \
+          'install nothing, since an install could migrate the database with no backup; ask for help'
       fi
       stop "$problem" 'on the Mac, run demo-release.sh, then the line it prints'
     fi
@@ -1751,7 +1816,7 @@ cmd_prune() {
 # Hands the pasted demo.env to Compose with the running release's files. config needs no daemon,
 # and it is bounded because it runs under the lock that pause needs.
 compose_accepts() {
-  local file=$1 dir err status=0 version=0 match where=''
+  local file=$1 dir err status=0 version=0 match line rest where=''
   local kept='so Compose did not read the input; demo.env was not changed'
   local install='as step 1 of the guide says, then run the same line again'
   if [ ! -e "$demo_home/current" ]; then
@@ -1781,14 +1846,23 @@ compose_accepts() {
     124 | 143) stop "refused: Compose did not answer within 60 s, $kept" 'run the same line again' ;;
     127) stop "refused: docker is not installed, $kept" "install Docker Engine and Compose $install" ;;
   esac
-  # Compose's message can quote a value, and a variable inside a value, so only a line number or
-  # a name the demo needs is printed.
-  while IFS= read -r match; do
-    if [[ $match == line\ * || " ${DEMO_ENV_KEYS[*]} " == *" ${match#variable } "* ]]; then
-      where=$match
+  # Compose's message can quote a value, and a variable inside a value, so only a name the demo
+  # needs, or a line number in the prefix Compose itself writes before the file's text, is printed.
+  while IFS= read -r line; do
+    rest=${line#*"failed to read $file: line "}
+    if [ "$rest" != "$line" ] && [[ $rest =~ ^([0-9]+): ]]; then
+      where="line ${BASH_REMATCH[1]}"
       break
     fi
-  done < <(printf '%s\n' "$err" | grep -oE 'line [0-9]+|variable [A-Za-z_][A-Za-z0-9_]*' || true)
+  done <<<"$err"
+  if [ -z "$where" ]; then
+    while IFS= read -r match; do
+      if [[ " ${DEMO_ENV_KEYS[*]} " == *" ${match#variable } "* ]]; then
+        where=$match
+        break
+      fi
+    done < <(printf '%s\n' "$err" | grep -oE 'variable [A-Za-z_][A-Za-z0-9_]*' || true)
+  fi
   stop "refused: Compose cannot read the input as demo.env${where:+ (at $where)}; demo.env was not changed" \
     "$(restore_env_next demo.env)"
 }

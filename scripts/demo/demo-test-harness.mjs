@@ -111,7 +111,16 @@ drain() {
 }
 if [ "$do_fail" -eq 1 ]; then
   drain
-  [ -z "\${DOCKER_FAIL_STDERR:-}" ] || printf '%s\\n' "$DOCKER_FAIL_STDERR" >&2
+  if [ -n "\${DOCKER_FAIL_STDERR:-}" ]; then
+    # @ENV_FILE@ is the last --env-file, so a message can name a temp file the test never sees.
+    env_file=
+    prev=
+    for arg in "$@"; do
+      [ "$prev" != --env-file ] || env_file=$arg
+      prev=$arg
+    done
+    printf '%s\\n' "\${DOCKER_FAIL_STDERR//@ENV_FILE@/$env_file}" >&2
+  fi
   exit 1
 fi
 
@@ -165,6 +174,7 @@ handle_inspect() {
       case "$ids" in
         *web*) key=PRL_WEB_IMAGE ;;
       esac
+      [ -f "$rec.dir" ] || return 0
       read -r dir < "$rec.dir"
       while IFS= read -r line; do
         case "$line" in
@@ -386,6 +396,9 @@ case "$cmd" in
       connector=exited
     fi
     case "$joined" in
+      *com.docker.compose.service=api*)
+        [ -n "\${DOCKER_NO_API:-}" ] || printf 'cid-api\\n'
+        ;;
       *com.docker.compose.service=connector*)
         if [ -n "\${DOCKER_NO_CONNECTOR:-}" ]; then
           :
@@ -446,17 +459,23 @@ function makeBin() {
   writeExecutable(path.join(bin, 'docker'), dockerStub);
   // The connector watch sleeps between looks. The stub answers at once, so the wait is idle.
   writeExecutable(path.join(bin, 'sleep'), '#!/bin/bash\nexit 0\n');
+  // Ahead of the host's own systemctl, so status prints the same lines on every machine.
+  writeExecutable(
+    path.join(bin, 'systemctl'),
+    '#!/bin/bash\nprintf "%s\\n" "${DOCKER_BOOT_STATE:-enabled}"\n',
+  );
   return bin;
 }
 
 // GNU timeout's shape, but it gives up after one second whatever it is asked, and logs each use
-// with the flags it was given.
-export function addTimeoutStub(made) {
+// with the flags it was given. The busybox shape refuses --foreground and exits with the child's status.
+export function addTimeoutStub(made, { busybox = false } = {}) {
+  const flags = busybox ? '[ "$1" != --foreground ] || exit 1' : '[ "$1" = --foreground ] && shift';
   writeExecutable(
     path.join(made.bin, 'timeout'),
     `#!/bin/bash
 printf '%s\\n' "$*" >> "\${DOCKER_RECORD:?}.timeout"
-[ "$1" = --foreground ] && shift
+${flags}
 shift
 "$@" &
 child=$!
@@ -465,7 +484,7 @@ watcher=$!
 wait "$child"
 status=$?
 kill "$watcher" 2>/dev/null
-[ "$status" -ne 143 ] || exit 124
+${busybox ? '' : '[ "$status" -ne 143 ] || exit 124'}
 exit "$status"
 `,
   );
