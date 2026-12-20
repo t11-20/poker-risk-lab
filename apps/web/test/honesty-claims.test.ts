@@ -307,6 +307,28 @@ describe('what the table, the footer and the verifier say matches the code', () 
     assert.doesNotMatch(socket, /The table did not answer within/u);
   });
 
+  it('the 4503 message is true on every path that sends it, including a join that fails', () => {
+    // Every sender: shutdown, a room moved to another server, and a 5xx while joining.
+    const router = fromRepo('apps/api/src/ws/router.ts');
+    const hub = fromRepo('apps/api/src/ws/hub.ts');
+    const senders = [router, hub].flatMap((text) => [
+      ...text.matchAll(/WS_CLOSE\.serverShuttingDown,|wsCloseForError\(code\)/gu),
+    ]);
+    assert.equal(senders.length, 4, 'closeAll, the hub shutdown, an eviction and a failed join');
+    assert.match(router, /A 5xx \(a database blip in `openForMember`\) closes 4503/u);
+    assert.match(
+      fromRepo('packages/contracts/src/ws-protocol.ts'),
+      /if \(status >= 500\) return WS_CLOSE\.serverShuttingDown;/u,
+    );
+    const socket = read('lib', 'table-socket.ts');
+    assert.match(socket, /title: 'The table is not available right now'/u);
+    assert.match(
+      socket,
+      /If the table restarted or moved to another server, the ' \+\s+'hand in progress was/u,
+    );
+    assert.doesNotMatch(socket, /The table is restarting|Any hand in progress is cancelled/u);
+  });
+
   it('scenarios are said to be re-checked by the tests, and the build does not check them', () => {
     assert.match(read('components', 'MetricsBand.tsx'), /re-checked by the tests that run before a release/u);
     const scripts = JSON.parse(fromRepo('packages/content/package.json')).scripts as Record<string, string>;
