@@ -282,3 +282,54 @@ describe('the fixtures the claim has to account for are still there', () => {
     );
   });
 });
+
+describe('what the table, the footer and the verifier say matches the code', () => {
+  const repo = resolve(SRC, '..', '..', '..');
+  const fromRepo = (path: string): string => readFileSync(join(repo, path), 'utf8');
+
+  it('a held decision is said to live on this page only, and nothing stores it', () => {
+    const hook = read('lib', 'use-live-table.ts');
+    assert.match(hook, /This page holds your decision and sends it when you ' \+\s+'reconnect\. Reloading/u);
+    assert.doesNotMatch(hook, /Your decision is saved/u);
+    // The only storage the hook touches is the room id, so a reload cannot bring a held action back.
+    const keys = [...hook.matchAll(/Storage\.(?:setItem|getItem)\(([A-Z_]+)/gu)].map(([, key]) => key);
+    assert.ok(keys.length > 0, 'read no storage call; a sweep of nothing is not a pass');
+    assert.deepEqual([...new Set(keys)], ['ROOM_STORAGE_KEY']);
+  });
+
+  it('a handshake timeout is the server closing on a missing hello, and says so', () => {
+    assert.match(
+      fromRepo('apps/api/src/ws/router.ts'),
+      /this\.closeConnection\(connection, WS_CLOSE\.handshakeTimeout, 'no hello'\)/u,
+    );
+    const socket = read('lib', 'table-socket.ts');
+    assert.match(socket, /The table closed the connection because this page did not finish joining within/u);
+    assert.doesNotMatch(socket, /The table did not answer within/u);
+  });
+
+  it('scenarios are said to be re-checked by the tests, and the build does not check them', () => {
+    assert.match(read('components', 'MetricsBand.tsx'), /re-checked by the tests that run before a release/u);
+    const scripts = JSON.parse(fromRepo('packages/content/package.json')).scripts as Record<string, string>;
+    assert.equal(scripts.build, 'tsc -p tsconfig.json');
+  });
+
+  it('the verifier lead describes the check and where the root came from, true on any outcome', () => {
+    const verifier = read('components', 'CommitmentVerifier.tsx');
+    assert.match(verifier, /Your browser checks each revealed card against the Merkle root below/u);
+    assert.match(
+      verifier,
+      /The server sends that root to the table when a hand begins, before anyone acts\./u,
+    );
+    assert.doesNotMatch(verifier, /This checks that the cards were set before anyone acted/u);
+    assert.match(
+      fromRepo('packages/contracts/src/ws-protocol.ts'),
+      /kind: 'handStarted'; readonly handId: string; readonly commitmentRoot: string/u,
+    );
+  });
+
+  it('the reminder does not promise nothing is lost, which is false mid-hand', () => {
+    const footer = read('components', 'SessionDuration.tsx');
+    assert.match(footer, /is up\. You can stop here at any time\./u);
+    assert.doesNotMatch(footer, /Nothing is lost/u);
+  });
+});

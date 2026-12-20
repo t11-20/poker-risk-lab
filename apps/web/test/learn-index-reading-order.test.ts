@@ -150,6 +150,59 @@ describe('an older API that omits readingOrder', () => {
     );
   });
 
+  const bundledOrder = READING.map((lesson) => lesson.id);
+  const ids = (summaries: readonly LessonSummary[]): ContentId[] =>
+    buildCurriculum(summaries, { completionKnown: false, bundledOrder }).entries.map(
+      (entry) => entry.summary.id,
+    );
+  const scrambled = (summaries: readonly LessonSummary[]): LessonSummary[] =>
+    summaries.map((summary, index) => ({ ...summary, readingOrder: summaries.length - index }));
+
+  it('follows the bundle when one lesson lacks a number', () => {
+    const one = scrambled(FROM_FILES).map((summary, index) => {
+      if (index !== 0) return summary;
+      const { readingOrder: _readingOrder, ...rest } = summary;
+      return rest;
+    });
+    assert.deepEqual(ids(one), bundledOrder);
+  });
+
+  it('follows the bundle when two lessons share a number', () => {
+    const shared = scrambled(FROM_FILES).map((summary) => ({ ...summary, readingOrder: 1 }));
+    assert.deepEqual(ids(shared), bundledOrder);
+  });
+
+  it('follows the bundle when a number names an id the bundle does not know, and puts that id last', () => {
+    const extra: LessonSummary = { ...present(FROM_FILES[0], 'a lesson'), id: 'zz-api-only' as ContentId };
+    const advanced = { ...extra, difficulty: 'advanced' as const, readingOrder: 0 };
+    const got = ids([advanced, ...scrambled(FROM_FILES)]);
+    assert.deepEqual(got, [...bundledOrder, 'zz-api-only']);
+  });
+
+  it('trusts complete, distinct numbers for ids the bundle knows', () => {
+    const order = [...bundledOrder].reverse();
+    const numbered = FROM_FILES.map((summary) => ({
+      ...summary,
+      prerequisites: [],
+      difficulty: 'core' as const,
+      readingOrder: order.indexOf(summary.id) + 1,
+    }));
+    assert.deepEqual(ids(numbered), order);
+  });
+
+  it('shows each difficulty heading once when an unknown lesson arrives out of order', () => {
+    const extra: LessonSummary = {
+      ...present(FROM_FILES[0], 'a lesson'),
+      id: 'zz-api-only' as ContentId,
+      difficulty: 'intro',
+      prerequisites: [],
+    };
+    const curriculum = buildCurriculum([...FROM_FILES, extra], { completionKnown: false, bundledOrder });
+    const labels = curriculum.groups.map((group) => group.label);
+    assert.deepEqual(labels, ['Intro lessons', 'Core lessons', 'Advanced lessons']);
+    assert.equal(curriculum.groups[0]?.entries.at(-1)?.summary.id, 'zz-api-only');
+  });
+
   it('is what the learn page passes when it builds the index', () => {
     assert.match(
       read('app', 'learn', 'page.tsx'),

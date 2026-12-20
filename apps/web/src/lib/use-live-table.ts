@@ -627,8 +627,8 @@ const SUBMISSION_FOR: Readonly<Record<SendOutcome, (action: TableAction) => Tabl
     action,
     status: 'held',
     message:
-      'Not sent yet: there is no connection. Your decision is saved and goes out when you reconnect. ' +
-      'It counts once only.',
+      'Not sent yet: there is no connection. This page holds your decision and sends it when you ' +
+      'reconnect. Reloading the page loses it. It counts once only.',
   }),
   'rate-limited': (action) => ({
     action,
