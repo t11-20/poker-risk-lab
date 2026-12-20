@@ -208,7 +208,7 @@ describe('the rendered glossary', () => {
 
   it('initially shows every term under its letter and announces the full count', () => {
     const html = render();
-    assert.match(html, /aria-live="polite">4 terms, 0 topics\.<\/p>/u);
+    assert.match(html, /aria-live="polite">4 terms\.<\/p>/u);
     const termIds = [...html.matchAll(/<article[^>]* id="([^"]+)"/gu)].map(([, id]) => id);
     assert.deepEqual(termIds, ['bluff', 'equity', 'outs', 'price']);
     assert.match(html, /aria-label="Jump to a letter"/u);

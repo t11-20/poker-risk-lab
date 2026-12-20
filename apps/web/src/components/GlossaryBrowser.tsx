@@ -173,9 +173,10 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
         </div>
       </div>
 
+      {/* No topic count: the glossary has a topic no lesson teaches, so its count contradicted /learn's. */}
       <p className="prl-note" aria-live="polite">
         {resultCount === entries.length
-          ? `${pluralise(entries.length, 'term')}, ${pluralise(topicsPresent.length, 'topic')}.`
+          ? `${pluralise(entries.length, 'term')}.`
           : `${pluralise(resultCount, 'term')} of ${entries.length} shown.`}
       </p>
 
