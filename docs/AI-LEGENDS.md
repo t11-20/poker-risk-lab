@@ -15,7 +15,7 @@ part, in the manner of `docs/THREAT-MODEL.md` §9.
 
 **It is a set of twelve educational strategy simulations.** Each one is a numeric vector of
 sixteen playing tendencies — how many hands it enters, how aggressively it bets, how much it
-cares about position, how readily it folds a made hand — fed through a single shared decision
+cares about position, how readily it folds to a bet — fed through a single shared decision
 engine. The vectors were chosen to *contrast with each other*, because feeling the difference
 between a style that never folds and a style that folds correctly is a lesson no amount of
 prose delivers.
@@ -465,9 +465,10 @@ exists at all:
 * **Adaptation is off entirely.** A profile that changes its strategy in response to you is
   hard to characterise, because the thing you are trying to observe keeps moving. With
   adaptation off, the style holds still long enough to be recognised.
-* **Sizing is more uniform**, so a learner can practise the genuinely useful skill of reading
-  strength from bet size — and then face `expert`, where sizing variance is high and that read
-  stops working. Discovering that is the lesson.
+* **Sizing variance is pulled towards the baseline too**, so a style that varies its size a lot
+  varies it less here, and a one-size style a little more. At every setting a bigger bet tends to
+  mean a stronger hand, so the read a learner practises here still works at `expert`, which plays
+  each style as designed.
 * **The Coach stays available**, so the maths is visible while the shape of the strategy is
   being learned.
 

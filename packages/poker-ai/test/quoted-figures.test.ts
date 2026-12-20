@@ -7,7 +7,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PROFILES, profileReaderTexts, sharedProfileReaderTexts } from '../src/profiles.ts';
+import type { SeatSimulationStats } from '../src/stats.ts';
 import {
+  type MeasuredProfile,
   type MeasuredRun,
   QUOTED_FIGURES,
   type QuotedFigure,
@@ -72,4 +74,71 @@ test('every code figure agrees with the code', () => {
   assert.ok(code.length >= 5, `${code.length} code figures`);
   const noRun: MeasuredRun = { byProfile: new Map(), referenceOpeningBetMean: Number.NaN };
   for (const figure of code) figure.check(noRun);
+});
+
+const RATES = { n: 400, fold: 0.35, call: 0.6, raise: 0.05 };
+const LEVEL: MeasuredProfile = {
+  stats: { vpip: 0.2, pfr: 0.19 } as SeatSimulationStats,
+  facing: RATES,
+  facingPairOrBetter: RATES,
+  facingNoPair: RATES,
+  facingLater: RATES,
+  facingRaiseOfOwnBet: RATES,
+  noPairShareOfAggression: 0.3,
+  betRateWhenFree: 0.3,
+  openingBetMean: 0.7,
+  strongOpeningBetMean: 0.72,
+  weakOpeningBetMean: 0.7,
+  strongShareOfBiggerBets: 0.7,
+  entryActingLast: 0.4,
+  entryActingFirst: 0.2,
+  allInHandsPer100: 5,
+};
+
+/** A run where every style measures `LEVEL`, except the edits given for one of them. */
+function levelRun(edits: Readonly<Record<string, Partial<MeasuredProfile>>> = {}): MeasuredRun {
+  const byProfile = new Map(
+    PROFILES.map((profile) => [profile.naming.id, { ...LEVEL, ...edits[profile.naming.id] }] as const),
+  );
+  return { byProfile, referenceOpeningBetMean: 1 };
+}
+
+function figureQuoting(scope: string, words: string): QuotedFigure {
+  const found = QUOTED_FIGURES.filter(
+    (figure) => figure.scope === scope && figure.pattern.source.includes(words),
+  );
+  assert.equal(found.length, 1, `${found.length} ${scope} figures quote "${words}"`);
+  return found[0] as QuotedFigure;
+}
+
+test('a style tied with another is not "more than any" or "the fewest" (negative control)', () => {
+  const most = figureQuoting('calling-station', 'more than any style here');
+  const fewest = figureQuoting('disciplined-specialist', 'the fewest hands');
+  assert.throws(() => most.check(levelRun()), /not the highest/);
+  assert.throws(() => fewest.check(levelRun()), /not the fewest/);
+  const others = PROFILES.filter((profile) => profile.naming.id !== 'calling-station');
+  const leads = Object.fromEntries(
+    others.map((profile) => [profile.naming.id, { facing: { ...RATES, call: 0.4 } }] as const),
+  );
+  most.check(levelRun(leads));
+  const looser = Object.fromEntries(
+    PROFILES.filter((profile) => profile.naming.id !== 'disciplined-specialist').map(
+      (profile) => [profile.naming.id, { stats: { vpip: 0.3, pfr: 0.2 } as SeatSimulationStats }] as const,
+    ),
+  );
+  fewest.check(levelRun(looser));
+});
+
+test('"a slightly bigger bet usually means a stronger hand" fails when it does not (negative control)', () => {
+  const claims = [
+    figureQuoting('vocal-aggressor', 'a slightly bigger bet usually means'),
+    figureQuoting('old-school-pressure', 'a slightly bigger bet usually means'),
+  ];
+  for (const claim of claims) {
+    claim.check(levelRun());
+    const weak = Object.fromEntries(
+      PROFILES.map((profile) => [profile.naming.id, { strongShareOfBiggerBets: 0.4 }] as const),
+    );
+    assert.throws(() => claim.check(levelRun(weak)), /of its bigger bets were strong/);
+  }
 });

@@ -400,7 +400,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     styleNotes: [
       'Plays plenty of hands and takes the lead in the betting in most of them.',
       'Seldom folds a pair or better: in the lab’s test run, about 1 time in 10 facing a pot-sized bet.',
-      'Bets modest, steady sizes, so it is easier to read than its aggression suggests.',
+      'Bets modest sizes that barely change, but a slightly bigger bet usually means a stronger hand.',
     ],
     counterStrategy: [
       'Bet your good hands often, even fairly good ones. It pays you off.',
@@ -459,7 +459,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     counterStrategy: [
       'Raise its blinds often; it folds a lot.',
       'When it puts chips in by choice, believe it: it plays few hands.',
-      'Keep betting on the later cards. It folds more than stubborn styles.',
+      'Bet later cards only with good hands. In the lab’s test run it folded to about 3 in 10 pot-sized bets there.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['positionSensitivity', 'vpip', 'foldToPressure'],
@@ -511,7 +511,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
       'Adjusts to you less than most styles here.',
     ],
     counterStrategy: [
-      'Its one bet size is the weakness. The size tells you little, but how often it bets does.',
+      'Its bet size barely changes, so look for small differences: a slightly bigger bet usually means a stronger hand.',
       'Against its many hands, play cards that hit the flop well, not high cards that make one pair.',
       'It folds less than most, so bet your good hands more and bluff less.',
     ],
@@ -642,7 +642,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     ],
     styleNotes: [
       'Plays many hands, far more when it acts last after the flop.',
-      'Its bets are among the smallest here, about two thirds of the pot.',
+      'Its bets and raises after the flop are among the smallest here, about 0.8 of the pot.',
       'Its guesses come from your habits, once it has seen enough of your hands.',
     ],
     counterStrategy: [

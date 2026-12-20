@@ -117,9 +117,17 @@ function lessThanMost(run: MeasuredRun, id: string, read: (p: MeasuredProfile) =
   assert.ok(above >= others / 2, `${what}: ${id} at ${value.toFixed(3)} is below only ${above} of ${others}`);
 }
 
+/** "More than any style here": strictly above every other, because a tie is not a lead. */
 function mostOfAll(run: MeasuredRun, id: string, read: (p: MeasuredProfile) => number, what: string) {
+  const { below, value } = standing(run, id, read);
+  const others = run.byProfile.size - 1;
+  assert.equal(below, others, `${what}: ${id} at ${value.toFixed(3)} is not the highest`);
+}
+
+function fewestOfAll(run: MeasuredRun, id: string, read: (p: MeasuredProfile) => number, what: string) {
   const { above, value } = standing(run, id, read);
-  assert.equal(above, 0, `${what}: ${id} at ${value.toFixed(3)} is not the highest`);
+  const others = run.byProfile.size - 1;
+  assert.equal(above, others, `${what}: ${id} at ${value.toFixed(3)} is not the fewest`);
 }
 
 function traitStanding(id: string, key: TraitKey): { readonly above: number; readonly below: number } {
@@ -144,9 +152,15 @@ const sizeGap = (profile: MeasuredProfile) => profile.strongOpeningBetMean / pro
 const MATERIAL_SIZE_GAP = 1.2;
 const ONE_SIZE_GAP = 1.15;
 
-function biggerMeansStronger(run: MeasuredRun, id: string): void {
+/** Its bets above the median size were mostly strong hands, however small the gap in size. */
+function biggerUsuallyStronger(run: MeasuredRun, id: string): void {
   const profile = measuredOf(run, id);
   assert.ok(strong(profile) > 0.5, `${id}: only ${strong(profile)} of its bigger bets were strong`);
+}
+
+function biggerMeansStronger(run: MeasuredRun, id: string): void {
+  biggerUsuallyStronger(run, id);
+  const profile = measuredOf(run, id);
   assert.ok(sizeGap(profile) >= MATERIAL_SIZE_GAP, `${id}: strong hands bet ${sizeGap(profile)} times more`);
 }
 
@@ -254,6 +268,15 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
     },
   },
   {
+    scope: 'patient-technician',
+    pattern: /it folded to about 3 in 10 pot-sized bets there\.$/,
+    kind: 'measured',
+    check: (run) => {
+      about(measuredOf(run, 'patient-technician').facingLater.fold, 0.3, 'patient-technician later fold');
+      potSized(run);
+    },
+  },
+  {
     scope: 'reading-pressure-specialist',
     pattern: /Do not bluff this way\./,
     kind: 'measured',
@@ -348,11 +371,13 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
   },
   {
     scope: 'range-narrator',
-    pattern: /Its bets are among the smallest here, about two thirds of the pot\./,
+    pattern: /Its bets and raises after the flop are among the smallest here, about 0\.8 of the pot\./,
     kind: 'measured',
     check: (run) => {
-      about(measuredOf(run, 'range-narrator').openingBetMean, 2 / 3, 'range-narrator opening bet');
-      const { below } = standing(run, 'range-narrator', (p) => p.openingBetMean);
+      // The figure the profile page prints, so the note and the table cannot quote two sizes.
+      const average = (p: MeasuredProfile) => p.stats.averageBetSizeAsPotFraction;
+      about(average(measuredOf(run, 'range-narrator')), 0.8, 'range-narrator bets and raises');
+      const { below } = standing(run, 'range-narrator', average);
       assert.ok(below <= 3, `${below} styles bet smaller, so it is not among the smallest`);
     },
   },
@@ -361,8 +386,10 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
     pattern: /a call still needs to win about 3 times in 10\./,
     kind: 'measured',
     check: (run) => {
-      const bet = measuredOf(run, 'range-narrator').openingBetMean;
-      about(bet / (1 + 2 * bet), 0.3, 'the share a call of its mean bet needs');
+      const { openingBetMean, stats } = measuredOf(run, 'range-narrator');
+      for (const bet of [openingBetMean, stats.averageBetSizeAsPotFraction]) {
+        about(bet / (1 + 2 * bet), 0.3, 'the share a call of its mean bet needs');
+      }
     },
   },
   {
@@ -414,10 +441,12 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
   },
   {
     scope: 'vocal-aggressor',
-    pattern: /Bets modest, steady sizes, so it is easier to read than its aggression suggests\./,
+    pattern:
+      /Bets modest sizes that barely change, but a slightly bigger bet usually means a stronger hand\./,
     kind: 'measured',
     check: (run) => {
       oneSize(run, 'vocal-aggressor');
+      biggerUsuallyStronger(run, 'vocal-aggressor');
       assert.ok(measuredOf(run, 'vocal-aggressor').openingBetMean < 0.8, 'its bets are not modest');
     },
   },
@@ -432,9 +461,13 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
   },
   {
     scope: 'old-school-pressure',
-    pattern: /The size tells you little, but how often it bets does\./,
+    pattern:
+      /Its bet size barely changes, so look for small differences: a slightly bigger bet usually means/,
     kind: 'measured',
-    check: (run) => oneSize(run, 'old-school-pressure'),
+    check: (run) => {
+      oneSize(run, 'old-school-pressure');
+      biggerUsuallyStronger(run, 'old-school-pressure');
+    },
   },
   {
     scope: 'old-school-pressure',
@@ -455,7 +488,10 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
     scope: 'mixed-game-generalist',
     pattern: /Its play changes sharply as stacks get shorter, more than any other style here\./,
     kind: 'code',
-    check: () => assert.equal(traitStanding('mixed-game-generalist', 'stackDepthAdjustment').above, 0),
+    check: () => {
+      const { below } = traitStanding('mixed-game-generalist', 'stackDepthAdjustment');
+      assert.equal(below, PROFILES.length - 1, 'another style adjusts as much or more');
+    },
   },
   {
     scope: 'disciplined-specialist',
@@ -463,7 +499,7 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
     kind: 'measured',
     check: (run) => {
       const { stats } = measuredOf(run, 'disciplined-specialist');
-      assert.equal(standing(run, 'disciplined-specialist', (p) => p.stats.vpip).below, 0, 'not the fewest');
+      fewestOfAll(run, 'disciplined-specialist', (p) => p.stats.vpip, 'hands played');
       assert.ok(stats.pfr / stats.vpip >= 0.85, `it raised ${stats.pfr / stats.vpip} of the hands it played`);
     },
   },

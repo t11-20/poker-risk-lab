@@ -164,7 +164,14 @@ test('the replay is the run STORED_RUNS holds, number for number', () => {
   assert.match(STORED_RUNS_SOURCE, /hands: 4_000,\s+seed: 20_260_818,/);
   for (const [id, profile] of RUN.byProfile) {
     assert.ok(profile.facing.n > 300, `${id}: only ${profile.facing.n} postflop turns facing a bet`);
-    for (const field of ['vpip', 'pfr', 'aggressionFrequency', 'wentToShowdown'] as const) {
+    const fields = [
+      'vpip',
+      'pfr',
+      'aggressionFrequency',
+      'wentToShowdown',
+      'averageBetSizeAsPotFraction',
+    ] as const;
+    for (const field of fields) {
       assert.equal(profile.stats[field], storedRate(id, field), `${id} ${field}`);
     }
   }
