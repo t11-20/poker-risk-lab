@@ -1,4 +1,9 @@
 # Deliberate raises: id, word ceiling, long-sentence ceiling, reason (20 characters or more).
 # A line must equal its unit's ceiling in budgets.tsv. `--lower` removes it once that ceiling falls.
+glossary/clean-out	44	0	A clean out wins at least 9 times in 10, not every time
 page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
 page/packages/ui/src/components/CoachPanel.tsx	980	5	A clean card wins at least 9 in 10, not every time
+page/packages/ui/src/tips.ts	307	0	The tip names the figure by its label, not as break-even equity
+profile/patient-technician	181	0	Later-card advice now says when a bet works, with the measured fold rate
+profile/range-narrator	183	0	The bet size quoted is the one the profile page prints
+profile/vocal-aggressor	199	0	Says what its narrow sizes reveal instead of claiming steadiness reads easier
