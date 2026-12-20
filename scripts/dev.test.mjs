@@ -34,6 +34,14 @@ function stubServer(marker) {
 
 const quiet = () => undefined;
 
+// Stub source that writes `valueSource` to `path` by a rename, so a reader never sees the empty file a
+// SIGTERM can leave between creating and writing it.
+function publish(path, valueSource) {
+  const tmp = JSON.stringify(`${path}.tmp`);
+  return `require('node:fs').writeFileSync(${tmp}, ${valueSource});
+         require('node:fs').renameSync(${tmp}, ${JSON.stringify(path)});`;
+}
+
 function nodeBuild(source) {
   return { command: process.execPath, args: ['-e', source] };
 }
@@ -112,8 +120,7 @@ describe('dev builds the packages before it starts a server', () => {
       command: process.execPath,
       args: [
         '-e',
-        `const fs = require('node:fs');
-         fs.writeFileSync(${JSON.stringify(seen)}, String(fs.existsSync(${JSON.stringify(built)})));
+        `${publish(seen, `String(require('node:fs').existsSync(${JSON.stringify(built)}))`)}
          setInterval(() => {}, 1000);`,
       ],
     };
@@ -142,14 +149,18 @@ describe('dev builds the packages before it starts a server', () => {
   });
 });
 
-/** An API stub run the way the real one is, under `node --watch`, that exits with `code` once it is up. */
-function watchedApi(code, marker) {
+/**
+ * An API stub run the way the real one is, under `node --watch`, that exits with `code` once it is up,
+ * and once `after` exists when that is given.
+ */
+function watchedApi(code, marker, after = undefined) {
   const script = scratch(`api-${code}.mjs`);
+  const ready = after === undefined ? 'true' : `existsSync(${JSON.stringify(after)})`;
   writeFileSync(
     script,
-    `import { writeFileSync } from 'node:fs';
+    `import { existsSync, writeFileSync } from 'node:fs';
      writeFileSync(${JSON.stringify(marker)}, String(process.pid));
-     setTimeout(() => process.exit(${code}), 100);`,
+     setInterval(() => ${ready} && process.exit(${code}), 100);`,
   );
   return { command: process.execPath, args: ['--watch', script] };
 }
@@ -171,12 +182,13 @@ describe('an API that refuses to start stops dev', () => {
     const run = runDev({
       build: nodeBuild(''),
       targets: stubTargets({
-        api: watchedApi(78, apiUp),
+        // The web's pid is read after the refusal stops it, so the API refuses only once it is written.
+        api: watchedApi(78, apiUp, webPid),
         web: {
           command: process.execPath,
           args: [
             '-e',
-            `require('node:fs').writeFileSync(${JSON.stringify(webPid)}, String(process.pid));
+            `${publish(webPid, 'String(process.pid)')}
              setInterval(() => {}, 1000);`,
           ],
         },
@@ -227,8 +239,7 @@ describe('the root .env reaches next dev', () => {
         args: [
           '-e',
           `const { PRL_LEGEND_NAMING, PRL_API_ORIGIN, PRL_LEGAL_OPERATOR } = process.env;
-           require('node:fs').writeFileSync(${JSON.stringify(seen)},
-             JSON.stringify({ PRL_LEGEND_NAMING, PRL_API_ORIGIN, PRL_LEGAL_OPERATOR }));
+           ${publish(seen, 'JSON.stringify({ PRL_LEGEND_NAMING, PRL_API_ORIGIN, PRL_LEGAL_OPERATOR })')}
            setInterval(() => {}, 1000);`,
         ],
       }));

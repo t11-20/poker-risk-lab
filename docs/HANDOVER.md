@@ -63,7 +63,7 @@ with what it measures.
 pnpm run verify          # 15 gates, ~50 min. Expect: "=== verify: every gate passed ==="
 pnpm run db:verify       # every documented schema security property holds
 node scripts/staging.mjs status   # four services healthy, api and web matching the manifest
-pnpm run security:containers      # 0 blocking, 0 unfixable, 0 allowed
+pnpm run security:containers      # 0 blocking, 0 unfixable; arm64 also lists 2 allowed until 2027-01-10
 ```
 
 `verify` runs **every** gate even after one fails and exits listing them, so a single run tells you
