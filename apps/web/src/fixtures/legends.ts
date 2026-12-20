@@ -643,7 +643,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     styleNotes: [
       'Plays many hands, far more when it acts last after the flop.',
       'Its bets are among the smallest here, about two thirds of the pot.',
-      'Its guesses rest on your habits more than on this hand’s bets.',
+      'Its guesses come from your habits, once it has seen enough of your hands.',
     ],
     counterStrategy: [
       'Change your habits now and then, and its guesses go stale.',
@@ -669,12 +669,12 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
       'Why a steady, readable style is a fair place to start. It can be exploited, but it is sound often enough to learn from.',
     ],
     styleNotes: [
-      'Tight and aware of position, and what you learn about it stays true.',
+      'Tight and aware of position.',
       'Uses one bet size for almost everything, set by the pot rather than by its hand.',
       'Barely adapts to you: 0.30 on that trait, and not at all at the Educational setting.',
     ],
     counterStrategy: [
-      'Its consistency is the weakness. Once you know which hands it opens, you know which it continues with.',
+      'Learn its habits early. It barely adapts, so what you learn keeps working.',
       'Raise its blinds, and play more hands when you act after it. It folds often.',
       'Do not expect many bluffs. When it bets big on the river, fold your middling hands.',
     ],
@@ -705,7 +705,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     ],
     counterStrategy: [
       'Bet your good hands on every round, and bet bigger. It will pay.',
-      'Bluffing it can work: in the lab’s test run it folded to about 3 in 10 pot-sized bets after the flop.',
+      'A pot-sized bluff needs it to fold 5 times in 10. In the lab’s test run it folded to about 3 in 10 pot-sized bets after the flop.',
       'Do not fold a good hand just because it bet.',
     ],
     modelBasis: ARCHETYPE_BASIS,

@@ -139,13 +139,20 @@ function potSized(run: MeasuredRun): void {
 const strong = (profile: MeasuredProfile) => profile.strongShareOfBiggerBets;
 const positionalRatio = (profile: MeasuredProfile) => profile.entryActingLast / profile.entryActingFirst;
 
+/** Strong-hand over weak-hand mean bet. Every profile is above 1, so "bigger" needs a material gap. */
+const sizeGap = (profile: MeasuredProfile) => profile.strongOpeningBetMean / profile.weakOpeningBetMean;
+const MATERIAL_SIZE_GAP = 1.2;
+const ONE_SIZE_GAP = 1.15;
+
 function biggerMeansStronger(run: MeasuredRun, id: string): void {
   const profile = measuredOf(run, id);
   assert.ok(strong(profile) > 0.5, `${id}: only ${strong(profile)} of its bigger bets were strong`);
-  assert.ok(
-    profile.strongOpeningBetMean > profile.weakOpeningBetMean,
-    `${id}: strong hands did not bet more`,
-  );
+  assert.ok(sizeGap(profile) >= MATERIAL_SIZE_GAP, `${id}: strong hands bet ${sizeGap(profile)} times more`);
+}
+
+function oneSize(run: MeasuredRun, id: string): void {
+  const gap = sizeGap(measuredOf(run, id));
+  assert.ok(gap <= ONE_SIZE_GAP, `${id}: strong hands bet ${gap.toFixed(3)} times what weak ones do`);
 }
 
 const noRun = (_run: MeasuredRun): void => undefined;
@@ -398,18 +405,108 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
   },
   {
     scope: 'calling-station',
-    pattern:
-      /Bluffing it can work: in the lab’s test run it folded to about 3 in 10 pot-sized bets after the flop\./,
+    pattern: /In the lab’s test run it folded to about 3 in 10 pot-sized bets after the flop\./,
     kind: 'measured',
     check: (run) => {
       about(measuredOf(run, 'calling-station').facing.fold, 0.3, 'calling-station postflop fold');
       potSized(run);
     },
   },
+  {
+    scope: 'vocal-aggressor',
+    pattern: /Bets modest, steady sizes, so it is easier to read than its aggression suggests\./,
+    kind: 'measured',
+    check: (run) => {
+      oneSize(run, 'vocal-aggressor');
+      assert.ok(measuredOf(run, 'vocal-aggressor').openingBetMean < 0.8, 'its bets are not modest');
+    },
+  },
+  {
+    scope: 'old-school-pressure',
+    pattern: /Bets big, and nearly always the same share of the pot\./,
+    kind: 'measured',
+    check: (run) => {
+      mostOfAll(run, 'old-school-pressure', (p) => p.openingBetMean, 'opening bet size');
+      oneSize(run, 'old-school-pressure');
+    },
+  },
+  {
+    scope: 'old-school-pressure',
+    pattern: /The size tells you little, but how often it bets does\./,
+    kind: 'measured',
+    check: (run) => oneSize(run, 'old-school-pressure'),
+  },
+  {
+    scope: 'old-school-pressure',
+    pattern: /Adjusts to you less than most styles here\./,
+    kind: 'code',
+    check: () => assert.ok(traitStanding('old-school-pressure', 'exploitativeAdaptation').above >= 6),
+  },
+  {
+    scope: 'old-school-pressure',
+    pattern: /It folds less than most, so bet your good hands more and bluff less\./,
+    kind: 'measured',
+    check: (run) => {
+      lessThanMost(run, 'old-school-pressure', (p) => p.facing.fold, 'postflop fold rate');
+      assert.ok(traitStanding('old-school-pressure', 'foldToPressure').above >= 6, 'trait rank');
+    },
+  },
+  {
+    scope: 'mixed-game-generalist',
+    pattern: /Its play changes sharply as stacks get shorter, more than any other style here\./,
+    kind: 'code',
+    check: () => assert.equal(traitStanding('mixed-game-generalist', 'stackDepthAdjustment').above, 0),
+  },
+  {
+    scope: 'disciplined-specialist',
+    pattern: /Plays the fewest hands of any style here, and raises almost all of them\./,
+    kind: 'measured',
+    check: (run) => {
+      const { stats } = measuredOf(run, 'disciplined-specialist');
+      assert.equal(standing(run, 'disciplined-specialist', (p) => p.stats.vpip).below, 0, 'not the fewest');
+      assert.ok(stats.pfr / stats.vpip >= 0.85, `it raised ${stats.pfr / stats.vpip} of the hands it played`);
+    },
+  },
+  {
+    scope: 'disciplined-specialist',
+    pattern: /Bets mostly with strong hands, so a big bet usually means a big hand\./,
+    kind: 'measured',
+    check: (run) => biggerMeansStronger(run, 'disciplined-specialist'),
+  },
+  {
+    scope: 'foundational-reader',
+    pattern: /Uses one bet size for almost everything\./,
+    kind: 'measured',
+    check: (run) => oneSize(run, 'foundational-reader'),
+  },
+  {
+    scope: 'fundamentals-coach',
+    pattern: /Uses one bet size for almost everything, set by the pot rather than by its hand\./,
+    kind: 'measured',
+    check: (run) => oneSize(run, 'fundamentals-coach'),
+  },
+  {
+    scope: 'calling-station',
+    pattern: /A pot-sized bluff needs it to fold 5 times in 10\./,
+    kind: 'code',
+    check: () => {
+      const pot = 1;
+      const bet = 1;
+      assert.equal(bet / (pot + bet), 5 / 10);
+    },
+  },
 ];
 
 /** A digit, or a fraction word, marks a sentence that quotes a figure. */
 export const NUMBER_IN_SENTENCE = /\d|\b(?:half|thirds?|quarters?|twice)\b/i;
+
+/** A comparison with the other styles is a rank, and needs a figure as much as a number does. */
+export const RANK_IN_SENTENCE =
+  /\bthan (?:most|any|all|the rest|others?)\b|\bfewest\b|\bamong the\b|\bthe (?:most|least|smallest|largest|biggest)\b|\bany other\b/i;
+
+export function quotesAFigure(sentence: string): boolean {
+  return NUMBER_IN_SENTENCE.test(sentence) || RANK_IN_SENTENCE.test(sentence);
+}
 
 export function sentencesOf(text: string): readonly string[] {
   return text.split(/(?<=[.!?])\s+/u).filter((sentence) => sentence.length > 0);

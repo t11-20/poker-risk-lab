@@ -9,9 +9,9 @@ import { test } from 'node:test';
 import { PROFILES, profileReaderTexts, sharedProfileReaderTexts } from '../src/profiles.ts';
 import {
   type MeasuredRun,
-  NUMBER_IN_SENTENCE,
   QUOTED_FIGURES,
   type QuotedFigure,
+  quotesAFigure,
   sentencesOf,
 } from './quoted-figures.ts';
 
@@ -32,7 +32,7 @@ function unclaimedSentences(
   const unclaimed: string[] = [];
   for (const scope of SCOPES) {
     for (const sentence of scopeText(scope)) {
-      if (!NUMBER_IN_SENTENCE.test(sentence)) continue;
+      if (!quotesAFigure(sentence)) continue;
       const claimed = figures.some((figure) => figure.scope === scope && figure.pattern.test(sentence));
       if (!claimed) unclaimed.push(`${scope}: ${sentence}`);
     }
@@ -40,19 +40,21 @@ function unclaimedSentences(
   return unclaimed;
 }
 
-test('every sentence in the profile copy that quotes a number is claimed by a checked figure', () => {
+test('every sentence in the profile copy that quotes a number or a rank is claimed by a figure', () => {
   const scanned = SCOPES.flatMap(sentencesInScope);
   assert.ok(scanned.length > 200, `read ${scanned.length} sentences`);
-  assert.ok(scanned.filter((sentence) => NUMBER_IN_SENTENCE.test(sentence)).length >= 15);
+  assert.ok(scanned.filter(quotesAFigure).length >= 25);
   assert.deepEqual(unclaimedSentences(QUOTED_FIGURES, sentencesInScope), []);
 });
 
-test('a number added to a profile sentence without a figure is caught', () => {
+test('a number or a rank added to a profile sentence without a figure is caught', () => {
+  const added = ['Bets about 1.1 pots.', 'Bluffs more than any style here.'];
   const edited = (scope: string): readonly string[] =>
-    scope === 'old-school-pressure'
-      ? [...sentencesInScope(scope), 'Bets about 1.1 pots.']
-      : sentencesInScope(scope);
-  assert.deepEqual(unclaimedSentences(QUOTED_FIGURES, edited), ['old-school-pressure: Bets about 1.1 pots.']);
+    scope === 'old-school-pressure' ? [...sentencesInScope(scope), ...added] : sentencesInScope(scope);
+  assert.deepEqual(
+    unclaimedSentences(QUOTED_FIGURES, edited),
+    added.map((sentence) => `old-school-pressure: ${sentence}`),
+  );
 });
 
 test('every figure still matches the sentence it was written for', () => {
