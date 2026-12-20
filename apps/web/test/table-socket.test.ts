@@ -373,12 +373,16 @@ test('the codes a reader cannot retry past are not retried, and the ones they ca
   assert.equal(describeClose(WS_CLOSE.protocolMismatch, true).action, 'reload');
 });
 
-test('a restart says the hand in progress is cancelled at no cost, and never that it is kept', () => {
+test('4503 says a restart cancels the hand at no cost, and does not claim one happened', () => {
   // The API abandons an interrupted hand with an empty netBySeat (apps/api/src/repositories/hands.ts).
-  const { detail } = describeClose(WS_CLOSE.serverShuttingDown, true);
-  assert.match(detail, /Any hand in progress is cancelled, and nobody loses units on it\./u);
-  assert.match(detail, /The table, seats and units are kept\./u);
-  assert.doesNotMatch(detail, /hand is kept|hand is held/iu);
+  // A failed join closes 4503 too, with the hand still going, so the restart is a condition.
+  const { title, detail } = describeClose(WS_CLOSE.serverShuttingDown, true);
+  assert.match(
+    detail,
+    /If the table restarted or moved, the hand in progress was cancelled and nobody lost units\./u,
+  );
+  assert.match(detail, /Seats and units are kept\./u);
+  assert.doesNotMatch(`${title} ${detail}`, /restarting|hand is kept|hand is held/iu);
 });
 
 test('only a normal close or a hidden page is quiet; a dropped or refused table is not', () => {
