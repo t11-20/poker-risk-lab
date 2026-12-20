@@ -935,8 +935,11 @@ cmd_setup() {
   need_demo
   if [ -e "$demo_home/demo.env" ] || [ -e "$demo_home/tunnel.env" ]; then
     if [ "$replace_env" -ne 1 ]; then
+      if ever_installed; then
+        stop 'demo.env or tunnel.env already exists' "keep them; $(restore_env_next demo.env)"
+      fi
       stop 'demo.env or tunnel.env already exists' \
-        'keep them; run setup --replace only before the first install'
+        "$RUN setup --replace, which writes both again; no install has finished"
     fi
   fi
   require_docker

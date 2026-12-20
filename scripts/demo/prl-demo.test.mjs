@@ -362,6 +362,13 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       const again = await runDemoAsync(['setup'], { ...made.extra, input: answers });
       assert.notEqual(again.status, 0);
       assert.match(again.stderr, /already exists/);
+      assert.equal(
+        nextLine(again.stderr),
+        `next: ${RUN} setup --replace, which writes both again; no install has finished`,
+      );
+      writeFileSync(path.join(made.home, 'previous-release'), 'rel-a\n');
+      const installed = await runDemoAsync(['setup'], { ...made.extra, input: answers });
+      assert.match(nextLine(installed.stderr), /^next: keep them; on the Mac, copy the demo\.env note/);
     } finally {
       cleanup(made);
     }
