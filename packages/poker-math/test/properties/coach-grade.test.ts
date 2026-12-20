@@ -17,7 +17,7 @@ import {
   deriveLegalActions,
 } from '../../src/coach.ts';
 import { judgeConsistency, suggestedCandidate } from '../../src/consistency.ts';
-import { exactRange, type ParsedRange, parseRange } from '../../src/ranges.ts';
+import { exactRange, type ParsedRange } from '../../src/ranges.ts';
 import {
   bundledScenarios,
   DRAW_BOARD,
@@ -49,10 +49,8 @@ import {
   toCallOf,
   winnablePotOf,
 } from './coach-grade-oracle.ts';
+import { scenarioInput } from './scenario-input.ts';
 
-/** `SCENARIO_ANALYSIS_SAMPLES` and `_SEED` in `@prl/content`, which `routes/content.ts` serves. */
-const SCENARIO_SAMPLES = 40_000;
-const SCENARIO_SEED = 20_260_817;
 /** The bundled set when this was written; fewer means the directory read went wrong, not a smaller domain. */
 const SCENARIO_FLOOR = 36;
 
@@ -72,51 +70,6 @@ const NOISE = 1e-6;
 function near(actual: number, expected: number, context: string): void {
   const tolerance = 1e-6 * Math.max(1, Math.abs(expected));
   assert.ok(Math.abs(actual - expected) <= tolerance, `${context}: expected ${expected}, got ${actual}`);
-}
-
-function rangeOf(scenario: ScenarioData, blockers: ReturnType<typeof parseCards>): ParsedRange {
-  const spec = scenario.opponentRange;
-  if (spec.kind === 'exact') return exactRange(parseCards(spec.cards));
-  if (spec.kind === 'notation') return parseRange(spec.notation, blockers);
-  throw new Error(
-    `${scenario.id}: a ${spec.kind} range is not handled here; add it before trusting the sweep`,
-  );
-}
-
-/** The request `coachTaskFor` in `apps/api/src/routes/content.ts` sends for a scenario. */
-function scenarioInput(scenario: ScenarioData): CoachInput {
-  const hero = scenario.seats.find((seat) => seat.isHero === true);
-  if (hero?.holeCards === undefined) throw new Error(`${scenario.id} has no hero cards`);
-  const street = scenario.committedThisStreet ?? {};
-  const heroCards = parseCards(hero.holeCards);
-  const board = parseCards(scenario.board);
-  const range = rangeOf(scenario, [...heroCards, ...board]);
-  const opponentStacks = scenario.seats
-    .filter((seat) => seat.isHero !== true && seat.folded !== true)
-    .map((seat) => ({ behind: seat.stack, committedThisStreet: street[String(seat.seat)] ?? 0 }));
-  const spot = {
-    toCall: scenario.toCall,
-    heroCommittedThisStreet: street[String(hero.seat)] ?? 0,
-    heroStack: hero.stack,
-    opponentStacks,
-  };
-  const pot = scenario.potBeforeStreet + Object.values(street).reduce((sum, chips) => sum + chips, 0);
-  const anyAllIn = opponentStacks.some((opponent) => opponent.behind === 0);
-  return {
-    ...spot,
-    heroCards,
-    board,
-    street: scenario.street,
-    opponents: (anyAllIn ? opponentStacks : [0]).map(() => ({ label: 'opponent', range })),
-    pot,
-    contestablePot: deriveContestablePot({ ...spot, pot }),
-    bigBlind: scenario.bigBlind,
-    legalActions: deriveLegalActions(spot),
-    ...(scenario.wholeRangeContinues === true ? { wholeRangeContinues: true } : {}),
-    ...(scenario.assumedFoldEquity === undefined ? {} : { assumedFoldEquity: scenario.assumedFoldEquity }),
-    samples: SCENARIO_SAMPLES,
-    seed: SCENARIO_SEED,
-  };
 }
 
 /** What an all-in seat can win before hero acts: earlier streets, plus each seat's chips up to its own. */

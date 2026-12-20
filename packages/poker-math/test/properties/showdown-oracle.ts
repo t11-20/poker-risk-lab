@@ -103,6 +103,83 @@ export function aheadOnBoard(
   return standingOnBoard(board, hero, villains) === 'ahead';
 }
 
+/** Hero's share against each villain hand after each next card, and the outs those shares make. */
+export interface NextCardTruth {
+  readonly considered: number;
+  readonly clean: number;
+  readonly dirty: number;
+  readonly ahead: boolean;
+  readonly standing: 'ahead' | 'level' | 'behind';
+  /** Hero's equity now and after each next card, by card id. */
+  readonly now: number;
+  readonly after: ReadonlyMap<Card, number>;
+}
+
+/**
+ * Plays every run-out against every villain hand it leaves possible, with this file's scorer; 0.9 and
+ * 0.5 bars, and a hand not ahead counts a card only if it raises equity. Only a single hand's cards are dead.
+ */
+export function nextCardTruth(
+  board: readonly Card[],
+  hero: readonly Card[],
+  villains: readonly (readonly Card[])[],
+): NextCardTruth {
+  const single = villains.length === 1 ? (villains[0] as readonly Card[]) : [];
+  const unseen = stub([...board, ...hero, ...single]);
+  const played = new Map<number, number>();
+  const share = (v: number, a: Card, b: Card | null): number => {
+    // A turn and river in either order make the same board, so each pair is played once.
+    const key = v * 4096 + (b === null ? a : Math.min(a, b) * 64 + Math.max(a, b));
+    let found = played.get(key);
+    if (found === undefined) {
+      const cards = b === null ? [a] : [a, b];
+      found = shares(showdownScores([...board, ...cards], [hero, villains[v] ?? []]), [0, 1])[0] as number;
+      played.set(key, found);
+    }
+    return found;
+  };
+  const sums = new Map<Card, readonly [number, number]>();
+  let sumNow = 0;
+  let countNow = 0;
+  for (const next of unseen) {
+    let sum = 0;
+    let count = 0;
+    for (const [v, villain] of villains.entries()) {
+      if (villain.includes(next)) continue;
+      const rivers = board.length === 4 ? [null] : unseen.filter((r) => r !== next && !villain.includes(r));
+      for (const river of rivers) {
+        sum += share(v, next, river);
+        count += 1;
+      }
+    }
+    if (count === 0) continue;
+    sums.set(next, [sum, count]);
+    sumNow += sum;
+    countNow += count;
+  }
+  const standing = standingOnBoard(board, hero, villains);
+  let clean = 0;
+  let dirty = 0;
+  const after = new Map<Card, number>();
+  for (const [card, [sum, count]] of sums) {
+    const equity = sum / count;
+    after.set(card, equity);
+    // Cross-multiplied, as every sum is a multiple of a half, so a card that only holds equity is exact.
+    if (standing !== 'ahead' && sum * countNow <= sumNow * count) continue;
+    if (equity >= 0.9) clean += 1;
+    else if (equity > 0.5) dirty += 1;
+  }
+  return {
+    considered: sums.size,
+    clean,
+    dirty,
+    ahead: standing === 'ahead',
+    standing,
+    now: sumNow / countNow,
+    after,
+  };
+}
+
 export function winners(scores: readonly number[]): number[] {
   const best = Math.max(...scores);
   return scores.flatMap((score, seat) => (score === best ? [seat] : []));

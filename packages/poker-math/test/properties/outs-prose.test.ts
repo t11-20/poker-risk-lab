@@ -11,7 +11,7 @@ import { buildCoachReport } from '../../src/coach.ts';
 import { probabilityOfHitting } from '../../src/odds.ts';
 import { computeOuts } from '../../src/outs.ts';
 import { type Combo, exactRange, type ParsedRange } from '../../src/ranges.ts';
-import { aheadOnBoard, shares, showdownScores, shuffledDeck, stub } from './showdown-oracle.ts';
+import { nextCardTruth, shuffledDeck } from './showdown-oracle.ts';
 
 interface Spot {
   readonly board: readonly Card[];
@@ -25,41 +25,8 @@ interface Truth {
   readonly ahead: boolean;
 }
 
-function heroShare(board: readonly Card[], hero: readonly Card[], villain: readonly Card[]): number {
-  return shares(showdownScores(board, [hero, villain]), [0, 1])[0] as number;
-}
-
-/** Hero's share after each next card, averaged over the river still to come and the villain hands left. */
 function truthOf({ board, hero, villains }: Spot): Truth {
-  const single = villains.length === 1 ? (villains[0] as readonly Card[]) : null;
-  const unseen = stub([...board, ...hero, ...(single ?? [])]);
-  const played = new Map<number, number>();
-  const runout = (villain: readonly Card[], a: Card, b: Card): number => {
-    const key = Math.min(a, b) * 64 + Math.max(a, b);
-    let share = played.get(key);
-    if (share === undefined) {
-      share = heroShare([...board, a, b], hero, villain);
-      played.set(key, share);
-    }
-    return share;
-  };
-  let clean = 0;
-  let dirty = 0;
-  for (const next of unseen) {
-    let equity: number;
-    if (board.length === 4) {
-      const possible = villains.filter((villain) => !villain.includes(next));
-      const each = possible.map((villain) => heroShare([...board, next], hero, villain));
-      equity = each.reduce((sum, share) => sum + share, 0) / each.length;
-    } else {
-      assert.ok(single, 'two cards to come are played against one known hand only');
-      const rivers = unseen.filter((card) => card !== next);
-      equity = rivers.reduce((sum, river) => sum + runout(single, next, river), 0) / rivers.length;
-    }
-    if (equity >= 0.9) clean += 1;
-    else if (equity > 0.5) dirty += 1;
-  }
-  return { clean, dirty, ahead: aheadOnBoard(board, hero, villains) };
+  return nextCardTruth(board, hero, villains);
 }
 
 function opponentOf(spot: Spot): ParsedRange {

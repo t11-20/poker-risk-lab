@@ -2080,7 +2080,8 @@ function buildTeachingNotes(
         `by ${Math.abs(ruleOfThumb.errorPoints).toFixed(1)} points. Your equity here is ` +
         `${(equitySummary.heroEquity * 100).toFixed(1)}%, which is a different question again: hitting ` +
         'is not the same as winning.' +
-        (equitySummary.heroEquity > 0.5 ? ` You are ${standingPhraseOf(outs)}, but the favourite.` : ''),
+        // The exact figure the outs note uses, so a sampled share near 50% cannot contradict it.
+        (outs.equityNow > 0.5 ? ` You are ${standingPhraseOf(outs)}, but the favourite.` : ''),
     );
   } else {
     const refusal = ruleOfThumbRefusalFor(outs, cardsToCome);
