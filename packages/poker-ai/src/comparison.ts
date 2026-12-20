@@ -380,7 +380,7 @@ function buildComparedDecision(input: {
     commentary: commentOnDecision({
       street: view.street,
       potBefore: view.potTotal,
-      contestablePot: contestablePotOf(view),
+      contestablePot: contestablePotOf(view, recorded.seat),
       toCall: view.amountToCall,
       actorLabel: label,
       action: recorded.action,
@@ -391,12 +391,12 @@ function buildComparedDecision(input: {
   };
 }
 
-/** The part of the middle the seat to act can win by calling, which is what its price is against. */
-function contestablePotOf(view: PlayerView): number {
-  if (view.amountToCall === 0 || view.viewerSeat === null) return view.potTotal;
+/** The part of the middle the acting seat can win by calling, which is what its price is against. */
+function contestablePotOf(view: PlayerView, seat: number): number {
+  if (view.amountToCall === 0) return view.potTotal;
   return contestablePotFor({
     seats: view.seats,
-    heroSeat: view.viewerSeat,
+    heroSeat: seat,
     callAmount: view.amountToCall,
     potTotal: view.potTotal,
   }).contestable;

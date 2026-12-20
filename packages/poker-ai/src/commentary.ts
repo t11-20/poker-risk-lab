@@ -561,7 +561,7 @@ function stackDepthLine(traits: Traits, view: PlayerView, self: SeatView): strin
 function priceLine(traits: Traits, potBefore: number, winnable: number, toCall: number): string {
   const needed = formatPercent(breakEvenEquity(winnable, toCall));
   const takes = `${trait('riskTolerance', traits)} sets how thin a price this model takes.`;
-  // All in for less, half the bet is still more than the stack, so the call and its price stay the same.
+  // All in for less, halving the bet does not halve the call, so "half the price" has no single figure.
   if (winnable < potBefore) {
     return (
       `Price: calling ${formatChips(toCall)} ${callTarget(potBefore, winnable)} needs ${needed} to break ` +
@@ -765,7 +765,7 @@ function modelSentence(decision: PolicyDecisionSummary, action: Action): string 
   return `${named}, and the action had ${share} of the weight across ${weighted.length} options.`;
 }
 
-/** Only a reported axis is "behind" the action. The fallback is ranked by distance from typical. */
+/** Only a reported axis is "behind" the action. A fallback axis only bears on its type. */
 function namedAxis(decision: PolicyDecisionSummary, action: Action): string | null {
   const reported = reportedAxes(decision);
   if (decision.traits !== undefined) {
@@ -773,7 +773,7 @@ function namedAxis(decision: PolicyDecisionSummary, action: Action): string | nu
     if (first === undefined) return null;
     return reported.includes(first)
       ? `The setting behind it is ${trait(first, decision.traits)}`
-      : `The most unusual setting for a ${action.type} is ${trait(first, decision.traits)}`;
+      : `A setting that bears on a ${action.type} is ${trait(first, decision.traits)}`;
   }
   const [driving] = decision.drivingTraits ?? [];
   return driving === undefined ? null : `The setting behind it is ${traitValue(driving.key, driving.value)}`;

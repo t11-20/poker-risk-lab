@@ -742,7 +742,7 @@ test('a call that is all in for less is priced against the pot it can win, not t
   });
   const price = reasoning.whatChangedIt.find((line) => line.startsWith('Price:')) ?? '';
   assert.match(price, /calling 280 to win 320 of the 840 in the middle needs 46\.7% to break even/, price);
-  assert.doesNotMatch(price, /half that bet/, 'half of a bet above the stack is the same all-in call');
+  assert.doesNotMatch(price, /half that bet/, 'halving the bet does not halve an all-in call');
   assert.match(reasoning.modelPreference, /46\.7% to break even/, reasoning.modelPreference);
 });
 

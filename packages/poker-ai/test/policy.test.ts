@@ -1042,7 +1042,7 @@ test('a call that is all in for less is priced against the pot it can win, not t
   const decision = decide(input);
   const price = decision.whatChangedIt.find((line) => line.startsWith('Price:')) ?? '';
   assert.match(price, /needs a 46\.7% chance of winning/, price);
-  assert.doesNotMatch(price, /half the price/, 'half of a bet above the stack is the same all-in call');
+  assert.doesNotMatch(price, /half the price/, 'halving the bet does not halve an all-in call');
   assert.match(decision.modelPreference, /calling needs 46\.7% to break even/, decision.modelPreference);
   const fold = decision.distribution.find((weighted) => weighted.action.type === 'fold');
   const rationale = fold?.rationale ?? '';

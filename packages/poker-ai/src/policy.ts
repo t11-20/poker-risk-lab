@@ -1178,7 +1178,7 @@ function priceCounterfactual(context: ScoreContext): string {
     const needs =
       `Price: this call needs a ${pct(context.breakEvenEquity)} chance of winning, and it rates its chance ` +
       `at ${pct(strength.equity)}.`;
-    // All in for less, half the bet is still more than the stack, so the call and its price stay the same.
+    // All in for less, halving the bet does not halve the call, so "half the price" has no single figure.
     if (situation.contestablePot < situation.pot) return needs;
     const halved = potOdds(situation.pot, Math.max(1, Math.round(situation.toCall / 2)));
     return (
