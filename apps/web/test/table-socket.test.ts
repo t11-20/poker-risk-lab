@@ -376,7 +376,7 @@ test('the codes a reader cannot retry past are not retried, and the ones they ca
 test('a restart says the hand in progress is cancelled at no cost, and never that it is kept', () => {
   // The API abandons an interrupted hand with an empty netBySeat (apps/api/src/repositories/hands.ts).
   const { detail } = describeClose(WS_CLOSE.serverShuttingDown, true);
-  assert.match(detail, /The hand in progress is cancelled, and nobody loses units on it\./u);
+  assert.match(detail, /Any hand in progress is cancelled, and nobody loses units on it\./u);
   assert.match(detail, /The table, seats and units are kept\./u);
   assert.doesNotMatch(detail, /hand is kept|hand is held/iu);
 });

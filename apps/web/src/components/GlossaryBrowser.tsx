@@ -63,9 +63,8 @@ export function searchGlossary(
     const names = [entry.term, ...(entry.aliases ?? []).map((alias) => alias.replaceAll('-', ' '))].map(
       (name) => name.toLowerCase(),
     );
-    const prose = [entry.short, entry.definition]
-      .filter((part): part is string => typeof part === 'string')
-      .join(' ');
+    // `join` prints a missing short as nothing, so an older payload cannot match "undefined".
+    const prose = [entry.short, entry.definition].join(' ');
     if (names.includes(needle)) named.push({ entry, rank: 0 });
     else if (names.some((name) => name.startsWith(needle))) named.push({ entry, rank: 1 });
     else if (names.some((name) => wordStart.test(name))) named.push({ entry, rank: 2 });

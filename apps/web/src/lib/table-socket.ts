@@ -122,7 +122,7 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
         // A restart abandons the hand in progress at net zero (`abandonInterruptedHands`); seats and stacks
         // are durable, so they come back.
         detail:
-          'The table is restarting. The hand in progress is cancelled, and nobody loses units on it. ' +
+          'The table is restarting. Any hand in progress is cancelled, and nobody loses units on it. ' +
           'The table, seats and units are kept. This page will reconnect by itself.',
         retryable: true,
       };

@@ -316,7 +316,10 @@ describe('what the table, the footer and the verifier say matches the code', () 
   it('the verifier lead describes the check and where the root came from, true on any outcome', () => {
     const verifier = read('components', 'CommitmentVerifier.tsx');
     assert.match(verifier, /Your browser checks each revealed card against the Merkle root below/u);
-    assert.match(verifier, /The server sent that root when the hand began, before anyone acted\./u);
+    assert.match(
+      verifier,
+      /The server sends that root to the table when a hand begins, before anyone acts\./u,
+    );
     assert.doesNotMatch(verifier, /This checks that the cards were set before anyone acted/u);
     assert.match(
       fromRepo('packages/contracts/src/ws-protocol.ts'),
