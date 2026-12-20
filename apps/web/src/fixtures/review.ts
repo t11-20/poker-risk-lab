@@ -349,7 +349,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           'Opponent 1 and Opponent 2 each hold one of 262 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume everyone else folds to them 35% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
-          'Each of the 2 opponents still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
+          'Each of the 2 opponents still in the hand is given the same fixed range of hands, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". This is an assumption, not a read of what they actually held. The range stays the same all hand, and their cards stay hidden unless they showed down.',
         ],
         uncertainty: {
           method: 'monte-carlo',
@@ -581,7 +581,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           'Opponent 1 holds one of 227 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
-          'The one opponent still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
+          'The one opponent still in the hand is given the same fixed range of hands, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". This is an assumption, not a read of what they actually held. The range stays the same all hand, and their cards stay hidden unless they showed down.',
         ],
         uncertainty: {
           method: 'exact-enumeration',
@@ -785,7 +785,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           'Opponent 1 holds one of 223 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
-          'The one opponent still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
+          'The one opponent still in the hand is given the same fixed range of hands, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". This is an assumption, not a read of what they actually held. The range stays the same all hand, and their cards stay hidden unless they showed down.',
         ],
         uncertainty: {
           method: 'exact-enumeration',
@@ -955,7 +955,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
           'Opponent 1 holds one of 205 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume only the hands strongest on this board call, and more of them fold to a bigger size. That is a guess, not a measurement.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
-          'The one opponent still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
+          'The one opponent still in the hand is given the same fixed range of hands, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". This is an assumption, not a read of what they actually held. The range stays the same all hand, and their cards stay hidden unless they showed down.',
         ],
         uncertainty: {
           method: 'exact-enumeration',
@@ -1193,7 +1193,7 @@ export const REVIEW_HAND_FOLDED: HandReviewResponse = {
           'Opponent 1 and Opponent 2 each hold one of 262 two-card combinations, each equally likely: 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo.',
           'Bet and raise figures assume everyone else folds to them 35% of the time. That is a guess, not a measurement. You can change it in the Scenario Lab.',
           'Each choice is compared with folding, which counts as zero because units already in the pot are gone either way.',
-          'Each of the 2 opponents still in the hand is modelled with the same fixed range, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". That is a stated assumption for the review, not a read of what they actually held: their cards are never disclosed unless they showed down, and this range does not narrow as the hand goes on.',
+          'Each of the 2 opponents still in the hand is given the same fixed range of hands, "22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A9o+, KTo+, QJo". This is an assumption, not a read of what they actually held. The range stays the same all hand, and their cards stay hidden unless they showed down.',
         ],
         uncertainty: {
           method: 'monte-carlo',

@@ -763,10 +763,9 @@ function seedFor(handId: string, sequence: number): number {
 function reviewRangeAssumption(opponentCount: number): string {
   const who = opponentCount === 1 ? 'The one opponent' : `Each of the ${opponentCount} opponents`;
   return (
-    `${who} still in the hand is modelled with the same fixed range, "${REVIEW_OPPONENT_RANGE}". ` +
-    'That is a stated assumption for the review, not a read of what they actually held: their ' +
-    'cards are never disclosed unless they showed down, and this range does not narrow as the ' +
-    'hand goes on.'
+    `${who} still in the hand is given the same fixed range of hands, "${REVIEW_OPPONENT_RANGE}". ` +
+    'This is an assumption, not a read of what they actually held. The range stays the same all hand, ' +
+    'and their cards stay hidden unless they showed down.'
   );
 }
 

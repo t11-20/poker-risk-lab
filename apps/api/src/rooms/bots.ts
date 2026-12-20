@@ -800,10 +800,9 @@ export function compareProfilesOnSpot(request: CompareRequest): CompareProfilesR
     entries,
     trials,
     takeaway:
-      'Each profile answered the same spot, reconstructed heads-up with you on the button and any ' +
-      'earlier-street money split evenly between the two seats. Where two of these styles disagree, ' +
-      'that disagreement is the lesson: the maths above is identical for all of them, so the spread ' +
-      'comes from what each style is willing to do with the same price.',
+      'Each style faced the same spot, heads-up (just you and one opponent) with you on the button. ' +
+      'Chips from earlier streets are split evenly between the two seats. The maths above is the same ' +
+      'for every style, so any disagreement comes from their habits, and that is the lesson.',
   };
 }
 

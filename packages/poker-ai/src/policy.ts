@@ -1130,16 +1130,16 @@ function positionCounterfactual(context: ScoreContext): string {
   if (entry !== null) {
     const base = entry.effectiveVpip / context.positionFactor;
     return (
-      'Position: acting first on later streets rather than from this seat would move the entry ' +
-      `threshold from the top ${pct(entry.effectiveVpip)} of hands to the top ` +
-      `${pct(Math.min(0.98, base * worst))}, and acting last would move it to the top ` +
+      `Position: from this seat it plays the top ${pct(entry.effectiveVpip)} of hands. Acting first after ` +
+      `the flop it would play the top ${pct(Math.min(0.98, base * worst))}, and acting last the top ` +
       `${pct(Math.min(0.98, base * best))}. This holding beats ${pct(entry.percentile)} of hands.`
     );
   }
   return (
-    `Position: its positional multiplier on the aggressive line is ${num(context.positionFactor)} from ` +
-    `this seat, against ${num(worst)} first to act and ${num(best)} last to act, on a ` +
-    `position-sensitivity setting of ${num(traits.positionSensitivity)}.`
+    'Position: from this seat its weight on betting and raising is multiplied by ' +
+    `${num(context.positionFactor)}. ` +
+    `Acting first it would be ${num(worst)}, and acting last ${num(best)}. Its position setting is ` +
+    `${num(traits.positionSensitivity)}.`
   );
 }
 
@@ -1149,16 +1149,16 @@ function priceCounterfactual(context: ScoreContext): string {
   if (situation.toCall > 0) {
     const halved = potOdds(situation.pot, Math.max(1, Math.round(situation.toCall / 2)));
     return (
-      `Price: this call needs ${pct(context.breakEvenEquity)} equity and the assessment is ` +
-      `${pct(strength.equity)}. At half the price it would need ${pct(halved.breakEvenEquity)}, which ` +
-      `the same assessment ${strength.equity >= halved.breakEvenEquity ? 'clears' : 'still does not clear'}.`
+      `Price: this call needs a ${pct(context.breakEvenEquity)} chance of winning, and it rates its chance ` +
+      `at ${pct(strength.equity)}. At half the price it would need ${pct(halved.breakEvenEquity)}, which ` +
+      `${strength.equity >= halved.breakEvenEquity ? 'it clears' : 'it still falls short of'}.`
     );
   }
   const facing = Math.max(1, Math.round(situation.pot / 2));
   const price = priceLaidByBet(situation.pot, facing);
   return (
-    `Price: nothing is owed, so continuing is free. Facing a half-pot bet of ${num(facing)} it would ` +
-    `need ${pct(price.breakEvenEquity)} equity against an assessment of ${pct(strength.equity)}.`
+    `Price: nothing is owed, so staying in is free. Against a half-pot bet of ${num(facing)} it would ` +
+    `need ${pct(price.breakEvenEquity)}, and it rates its chance of winning at ${pct(strength.equity)}.`
   );
 }
 
@@ -1169,19 +1169,18 @@ function readCounterfactual(context: ScoreContext): string {
   const adaptation = adaptationWeight(input);
   if (read === null || adaptation === 0) {
     return (
-      'Opponent read: nothing this model is willing to act on yet, so every multiplier from the ' +
-      `observation model stays at 1 and the unread assumption of ${pct(BASE_FOLD_PER_OPPONENT)} per ` +
-      'opponent folding stands. A small sample is treated as no read rather than a weak one.' +
-      (adaptation === 0 ? ' Adaptation is switched off at this difficulty in any case.' : '')
+      'Opponent read: nothing this model will act on yet, so it assumes each opponent folds to a bet ' +
+      `${pct(BASE_FOLD_PER_OPPONENT)} of the time. A small sample counts as no read.` +
+      (adaptation === 0 ? ' Adapting to opponents is off at this difficulty anyway.' : '')
     );
   }
   return (
-    `Opponent read: over ${num(read.handsSeen)} observed hands seat ${num(read.seat)} has folded to ` +
-    `${pct(read.foldToBetFrequency)} of bets and entered ${pct(read.vpip)} of pots, at a ` +
-    `${read.reliability} sample with a half-width of ${pct(read.confidenceHalfWidth)}. Scaled by an ` +
-    `adaptation setting of ${num(input.traits.exploitativeAdaptation)} that becomes a bluff multiplier ` +
-    `of ${num(adjustments.bluffMore)}, a thin-value multiplier of ${num(adjustments.valueBetThinner)} ` +
-    `and a fold multiplier of ${num(adjustments.foldMore)}.`
+    `Opponent read: over ${num(read.handsSeen)} observed hands, seat ${num(read.seat)} folded to ` +
+    `${pct(read.foldToBetFrequency)} of bets and played ${pct(read.vpip)} of pots. The sample is ` +
+    `${read.reliability}, give or take ${pct(read.confidenceHalfWidth)}. An adapting setting of ` +
+    `${num(input.traits.exploitativeAdaptation)} turns that into a bluff multiplier of ` +
+    `${num(adjustments.bluffMore)}, a thin-value multiplier of ${num(adjustments.valueBetThinner)} and a ` +
+    `fold multiplier of ${num(adjustments.foldMore)}.`
   );
 }
 
@@ -1193,9 +1192,9 @@ function whatChangedItFor(context: ScoreContext, chosen: Scored): string[] {
 
   const reference = situation.effectiveStackBb > 40 ? SHORT_STACK_REFERENCE_BB : DEEP_STACK_REFERENCE_BB;
   out.push(
-    `Stack depth: at ${num(situation.effectiveStackBb)} big blinds effective its commitment multiplier ` +
-      `is ${num(context.depthFactor)}; at ${num(reference)} big blinds it would be ` +
-      `${num(stackDepthCommitmentMultiplier(traits, reference))}, on a stack-depth setting of ` +
+    `Stack depth: at ${num(situation.effectiveStackBb)} big blinds effective, its willingness to commit ` +
+      `chips is scaled by ${num(context.depthFactor)}. At ${num(reference)} big blinds it would be ` +
+      `${num(stackDepthCommitmentMultiplier(traits, reference))}. Its stack-depth setting is ` +
       `${num(traits.stackDepthAdjustment)}.`,
   );
   out.push(priceCounterfactual(context));
@@ -1203,18 +1202,17 @@ function whatChangedItFor(context: ScoreContext, chosen: Scored): string[] {
 
   if (context.entry?.clamped === true) {
     out.push(
-      `Difficulty: at a noise setting of ${num(input.difficulty.noise)} the floor inside the entering ` +
-        `actions is wider than the gap between this profile's raising share of ` +
-        `${pct(context.entry.raiseShare)} and an even split, so the realised split here lands closer to ` +
-        'even than the card says. The entry frequency itself is unaffected.',
+      `Difficulty: a noise setting of ${num(input.difficulty.noise)} spreads part of the weight evenly. ` +
+        `Here that pulls its raising share of ${pct(context.entry.raiseShare)} closer to an even split ` +
+        'than the card says. How often it enters is unaffected.',
     );
   }
 
   if (chosen.candidate.isAggressive) {
     out.push(
-      `Sizing: its bet-size preference of ${num(traits.betSizingPreference)} maps to ` +
-        `${num(preferredPotFraction(traits))} of the pot before adjustment, and a sizing-variance ` +
-        `setting of ${num(traits.sizingVariance)} decides how far a given bet moves off that.`,
+      `Sizing: a bet-size setting of ${num(traits.betSizingPreference)} gives a starting size of ` +
+        `${num(preferredPotFraction(traits))} of the pot. A varies-bet-size setting of ` +
+        `${num(traits.sizingVariance)} sets how far a bet moves from that.`,
     );
   }
 
@@ -1226,16 +1224,20 @@ function modelPreferenceFor(context: ScoreContext, chosen: Distributed): string 
   const strength = context.strength;
   const described =
     action.type === 'bet' || action.type === 'raise' ? `${action.type} to ${num(action.to)}` : action.type;
-  const method =
-    strength.method === 'monte-carlo'
-      ? `${num(strength.samples)} sampled run-outs`
-      : `the computed 169-class table at ${num(strength.samples)} samples per class`;
+  // Preflop `relativeStrength` is the hand's place in this model's own playing range, not a showdown share.
+  const standing =
+    strength.method !== 'preflop-table'
+      ? `It beats ${pct(strength.relativeStrength)} of the hands it assumes the opponent holds.`
+      : strength.relativeStrength > 0
+        ? `This hand ranks above ${pct(strength.relativeStrength)} of the hands it usually plays.`
+        : 'This hand is outside the range of hands it usually plays.';
+  const price =
+    context.situation.toCall > 0
+      ? `, and calling needs ${pct(context.breakEvenEquity)} to break even`
+      : ', with nothing to call';
   return (
     `This model prefers to ${described} here, with ${pct(chosen.probability)} of its weight on that ` +
-    `action: it assesses ${pct(strength.equity)} equity from ${method}, the price asks ` +
-    `${pct(context.breakEvenEquity)}, and it beats ${pct(strength.relativeStrength)} of the range it ` +
-    'assumes it is against. The rest of the weight sits on the other actions listed, which is what ' +
-    'makes this a style rather than a script.'
+    `action. It rates its chance of winning at ${pct(strength.equity)}${price}. ${standing}`
   );
 }
 

@@ -851,12 +851,12 @@ test('the outcome-versus-quality note fires in exactly the two combinations that
   assert.equal(wellPlayedWin, null, 'agreement must not produce a note, or the note becomes wallpaper');
   assert.equal(badlyPlayedLoss, null, 'agreement must not produce a note, or the note becomes wallpaper');
 
-  assert.match(wellPlayedLoss, /Both of those are true at the same time/);
-  assert.match(wellPlayedLoss, /that is what variance is/);
-  assert.match(wellPlayedLoss, /not evidence against the decisions/);
-  assert.match(badlyPlayedWin, /The result does not settle that/);
-  assert.match(badlyPlayedWin, /not evidence for the decisions that produced it/);
-  assert.match(badlyPlayedWin, /neither is ever used to explain the other/);
+  assert.match(wellPlayedLoss, /though no scored decision landed more than 0\.0 units behind/);
+  assert.match(wellPlayedLoss, /that swing is called variance/);
+  assert.match(wellPlayedLoss, /the loss is not evidence against them/);
+  assert.match(badlyPlayedWin, /the analysis did not support the line taken/);
+  assert.match(badlyPlayedWin, /One hand cannot show whether a decision was sound/);
+  assert.match(badlyPlayedWin, /the win is not evidence for these decisions/);
 
   assertClean(wellPlayedLoss, 'wellPlayedLoss');
   assertClean(badlyPlayedWin, 'badlyPlayedWin');

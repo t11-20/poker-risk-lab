@@ -235,7 +235,8 @@ function trait(key: TraitKey, traits: Traits): string {
 
 /** A multiple of the pot, so it reads straight against `preferredPotFraction`. */
 function potFractionOf(cost: number, potBefore: number): string {
-  return potBefore > 0 ? `${(cost / potBefore).toFixed(2)} of the pot` : 'an unmeasurable share of the pot';
+  if (potBefore <= 0) return 'an unmeasurable share of the pot';
+  return `${(cost / potBefore).toFixed(2)} times the pot`;
 }
 
 /** The equity a call needs purely on price. Independent of either hand. */
@@ -440,26 +441,36 @@ function preferenceSentence(input: {
   if (first === undefined || second === undefined) {
     throw new CommentaryError('a model sentence needs at least two candidate axes to name');
   }
-  const pair = `${trait(first, traits)} and ${trait(second, traits)}`;
-  const price = `${formatChips(toCall)} into a pot of ${formatChips(potBefore)}`;
-  const needed = formatPercent(breakEvenEquity(potBefore, toCall));
+  const settings = `Settings behind it: ${trait(first, traits)} and ${trait(second, traits)}.`;
+  const price =
+    `Calling ${formatChips(toCall)} into a pot of ${formatChips(potBefore)} needs ` +
+    `${formatPercent(breakEvenEquity(potBefore, toCall))} to break even.`;
+  const preferredSize = preferredPotFraction(traits).toFixed(2);
+  const preferred = `Its preferred size is ${preferredSize} of the pot, before adjustments.`;
 
   switch (action.type) {
     case 'fold':
       return toCall > 0
-        ? `This model prefers to fold here — ${pair} — because ${price} asks for ${needed} to break even on price alone, and settings there decline that more often than they take it.`
-        : `This model prefers to fold here with a free check available — ${pair} — which is far enough from a neutral vector to give up a hand that costs nothing to keep.`;
+        ? `This model prefers to fold here. ${settings} ${price}`
+        : `This model prefers to fold here, though checking is free. ${settings}`;
     case 'check':
-      return `This model prefers to check here — ${pair} — so with nothing to call it takes the free card more often than it opens the betting into a pot of ${formatChips(potBefore)}.`;
+      return `This model prefers to check here, keeping the pot at ${formatChips(potBefore)}. ${settings}`;
     case 'call':
-      return `This model prefers to call rather than escalate here — ${pair} — paying ${price}, a price that needs ${needed} to break even whatever either hand holds.`;
+      return `This model prefers to call here. ${settings} ${price}`;
     case 'bet': {
       const fraction = potFractionOf(action.to - input.committedThisStreet, potBefore);
-      return `This model prefers to bet ${formatChips(action.to)} here — ${pair}, with a preferred ${preferredPotFraction(traits).toFixed(2)} of the pot before other adjustments — which is ${fraction} of the ${formatChips(potBefore)} already in the middle.`;
+      return (
+        `This model prefers to bet ${formatChips(action.to)} here, ${fraction} of ` +
+        `${formatChips(potBefore)}. ${preferred} ${settings}`
+      );
     }
     case 'raise': {
       const fraction = potFractionOf(action.to - input.committedThisStreet, potBefore);
-      return `This model prefers to raise to ${formatChips(action.to)} here rather than call ${formatChips(toCall)} — ${pair}, with a preferred ${preferredPotFraction(traits).toFixed(2)} of the pot before other adjustments — putting in ${fraction} of the ${formatChips(potBefore)} in the middle.`;
+      const instead = toCall > 0 ? ` rather than call ${formatChips(toCall)}` : '';
+      return (
+        `This model prefers to raise to ${formatChips(action.to)} here${instead}, putting in ${fraction} ` +
+        `of ${formatChips(potBefore)}. ${preferred} ${settings}`
+      );
     }
     default:
       throw new CommentaryError(`unknown action type in ${JSON.stringify(action)}`);
@@ -471,9 +482,8 @@ function positionLine(traits: Traits, self: SeatView): string {
   const best = positionalVpipMultiplier(traits, 1);
   const seat = self.position === null ? '' : ` This decision came from the ${self.position}.`;
   return (
-    `Position: with ${trait('positionSensitivity', traits)}, this model's entry frequency spans ` +
-    `${formatMultiplier(worst)} of its base rate in the first seat to ${formatMultiplier(best)} in the last, ` +
-    `so the same holding from another seat is a different decision for it.${seat}`
+    `Position: with ${trait('positionSensitivity', traits)}, it plays ${formatMultiplier(worst)} its usual ` +
+    `share of hands when first to act after the flop, ${formatMultiplier(best)} when last.${seat}`
   );
 }
 
@@ -495,15 +505,18 @@ function stackDepthLine(traits: Traits, view: PlayerView, self: SeatView): strin
           })),
         }).effective;
   if (effective <= 0) {
-    return `Stack depth: with no chips behind on the other side of this pot, ${trait('stackDepthAdjustment', traits)} has nothing left to act on here.`;
+    return (
+      `Stack depth: no chips are left behind to bet, so ${trait('stackDepthAdjustment', traits)} has ` +
+      'nothing to act on here.'
+    );
   }
   const bigBlinds = effective / view.config.bigBlind;
   const here = stackDepthCommitmentMultiplier(traits, bigBlinds);
   const short = stackDepthCommitmentMultiplier(traits, 10);
   return (
     `Stack depth: at ${bigBlinds.toFixed(1)} big blinds effective, ${trait('stackDepthAdjustment', traits)} ` +
-    `multiplies this model's willingness to commit by ${formatMultiplier(here)}; at 10 big blinds the same axis ` +
-    `would make it ${formatMultiplier(short)} and pull the decision towards getting all-in.`
+    `scales its willingness to commit chips by ${formatMultiplier(here)}. At 10 big blinds it would be ` +
+    `${formatMultiplier(short)}.`
   );
 }
 
@@ -511,16 +524,16 @@ function priceLine(traits: Traits, potBefore: number, toCall: number): string {
   const needed = breakEvenEquity(potBefore, toCall);
   const halved = breakEvenEquity(potBefore, toCall / 2);
   return (
-    `Price: ${formatChips(toCall)} into ${formatChips(potBefore)} needs ${formatPercent(needed)} to break even, ` +
-    `and half that bet would need ${formatPercent(halved)}; ${trait('riskTolerance', traits)} is the axis that ` +
-    'decides how thin a price this model takes.'
+    `Price: calling ${formatChips(toCall)} into ${formatChips(potBefore)} needs ${formatPercent(needed)} ` +
+    `to break even, and half that bet would need ${formatPercent(halved)}. ` +
+    `${trait('riskTolerance', traits)} sets how thin a price this model takes.`
   );
 }
 
 function sizingLine(traits: Traits): string {
   return (
-    `Sizing: ${trait('sizingVariance', traits)} sets how much the size here tells you — a model near 0 on that ` +
-    'axis uses one size for everything and hands you a read, a model near 1 does not.'
+    `Sizing: ${trait('sizingVariance', traits)} sets how much this bet size tells you. Near 0, a model ` +
+    'uses one size for everything, which gives you a read. Near 1, it does not.'
   );
 }
 
@@ -533,11 +546,11 @@ function sizingLine(traits: Traits): string {
 function difficultyLine(traits: Traits, difficulty: Difficulty): string {
   const settings = DIFFICULTY_SETTINGS[difficulty];
   const adaptation = settings.adaptationEnabled
-    ? `${trait('exploitativeAdaptation', traits)} is live, so what you have done in earlier hands moves this decision`
-    : `${trait('exploitativeAdaptation', traits)} is switched off at this setting, so nothing you did in earlier hands moves this decision`;
+    ? 'is on, so what you did in earlier hands moves this decision'
+    : 'is off here, so nothing you did in earlier hands moves this decision';
   return (
-    `Difficulty: at the ${settings.label} setting every score carries ${settings.noise.toFixed(2)} of added noise and ` +
-    `${adaptation}.`
+    `Difficulty: the ${settings.label} setting adds ${settings.noise.toFixed(2)} of random noise to every ` +
+    `score. ${trait('exploitativeAdaptation', traits)} ${adaptation}.`
   );
 }
 
@@ -546,9 +559,9 @@ function cardVersusSettingLine(declared: Traits, inForce: Traits, axes: readonly
     const gap = Math.abs(declared[key] - inForce[key]);
     if (gap >= 0.02) {
       return (
-        `Card versus setting: the profile card declares ${trait(key, declared)} and this decision used ` +
-        `${formatTraitValue(inForce[key])}, because the difficulty setting pulls every axis part of the way ` +
-        'towards a plain baseline vector.'
+        `Card versus setting: the profile card says ${trait(key, declared)}, but this decision used ` +
+        `${formatTraitValue(inForce[key])}. The difficulty setting pulls every setting partway towards a ` +
+        'plain baseline style.'
       );
     }
   }
@@ -563,10 +576,16 @@ function mixLine(
   const weighted = distribution.filter((entry) => entry.probability > 0).length;
   const [first] = axes;
   if (first === undefined) throw new CommentaryError('a mix sentence needs an axis to name');
+  if (weighted <= 1) {
+    return (
+      `Mix: this was the only action with any weight, so ${trait(first, traits)} had nothing to share ` +
+      'out here.'
+    );
+  }
   return (
-    `Mix: this action was sampled from ${weighted} weighted options rather than applied as a rule, and ` +
-    `${trait(first, traits)} is the axis that sets how much of that weight sat here — the same spot can come out ` +
-    'differently next time.'
+    `Mix: this action was drawn from ${weighted} weighted options, not applied as a rule. ` +
+    `${trait(first, traits)} sets how much weight it carried. The same spot can play out differently ` +
+    'next time.'
   );
 }
 
@@ -643,7 +662,8 @@ function headSentence(input: {
   const opener = `${street.charAt(0).toUpperCase()}${street.slice(1)}`;
   const price =
     input.toCall > 0
-      ? `${formatChips(input.toCall)} to call, ${formatPercent(breakEvenEquity(input.potBefore, input.toCall))} needed on price alone`
+      ? `${formatChips(input.toCall)} to call, ` +
+        `${formatPercent(breakEvenEquity(input.potBefore, input.toCall))} needed to break even`
       : 'nothing to call';
   const actor = input.isUser ? 'you' : 'this model';
   return `${opener}, pot ${formatChips(input.potBefore)}, ${price}: ${actor} ${describeActionTaken(input.action)}.`;
@@ -653,19 +673,17 @@ function analysisSentence(analysis: CoachReport, action: Action, isUser: boolean
   const best = bestCandidate(analysis);
   const chosen = candidateForAction(analysis, action);
   const subject = isUser ? 'The review analysis' : 'The review analysis of that spot';
-  const bestText = `${describeAction(bestAsAction(best))} at ${formatSignedUnits(best.ev)}`;
+  const head =
+    `${subject} rated ${describeAction(bestAsAction(best))} highest, at ${formatSignedUnits(best.ev)} ` +
+    'against folding at zero';
   if (chosen === null) {
-    return (
-      `${subject} put its highest expected value on ${bestText} against folding at zero, and it did not price ` +
-      `${describeAction(action)} at all, so this decision is left unscored rather than measured against something else.`
-    );
+    return `${head}. It did not price ${describeAction(action)} at all, so this decision is unscored.`;
   }
   const sized = actionTotal(action) !== null && chosen.to !== undefined && chosen.to !== actionTotal(action);
   const sizeNote = sized ? ` The nearest size the analysis priced was ${formatChips(chosen.to ?? 0)}.` : '';
   return (
-    `${subject} put its highest expected value on ${bestText} against folding at zero, with ` +
-    `${describeAction(action)} at ${formatSignedUnits(chosen.ev)} on the same range and fold-equity assumptions, ` +
-    `at ${analysis.suggestion.confidence} confidence.${sizeNote}`
+    `${head}, and ${describeAction(action)} at ${formatSignedUnits(chosen.ev)} ` +
+    `(${analysis.suggestion.confidence} confidence).${sizeNote}`
   );
 }
 
@@ -686,10 +704,10 @@ function modelSentence(decision: PolicyDecisionSummary, action: Action): string 
   if (named === null) return null;
   const weighted = decision.distribution.filter((entry) => entry.probability > 0);
   const chosen = weighted.find((entry) => sameAction(entry.action, action));
-  const share = chosen === undefined ? 'no recorded' : formatPercent(chosen.probability);
+  const share = chosen === undefined ? 'no recorded share' : formatPercent(chosen.probability);
   return (
-    `${named} is the axis behind that, and the action carried ${share} of the ` +
-    `pre-sampling weight across ${weighted.length} options.`
+    `The setting behind it is ${named}, and the action had ${share} of the weight across ` +
+    `${weighted.length} options.`
   );
 }
 
@@ -767,7 +785,6 @@ interface ObservedGap {
   readonly observed: number;
   readonly gap: number;
   readonly tolerance: number;
-  readonly why: string;
 }
 
 function observedGaps(traits: Traits, observed: ProfileObservedStats): readonly ObservedGap[] {
@@ -783,7 +800,6 @@ function observedGaps(traits: Traits, observed: ProfileObservedStats): readonly 
       observed: measured,
       gap: Math.abs(declared - measured),
       tolerance: axis.tolerance,
-      why: axis.why,
     });
   }
   return [...gaps].sort((left, right) => right.gap - left.gap || left.key.localeCompare(right.key));
@@ -791,36 +807,36 @@ function observedGaps(traits: Traits, observed: ProfileObservedStats): readonly 
 
 function observedGapLine(entry: ObservedGap, traits: Traits, observed: ProfileObservedStats): string {
   const head =
-    `Observed: the card declares ${trait(entry.key, traits)} and across ${observed.handsObserved} hands you ` +
-    `have seen ${formatTraitValue(entry.observed)}, give or take ${formatTraitValue(observed.confidenceHalfWidth)} ` +
-    'at 95% confidence';
+    `Observed: the card declares ${trait(entry.key, traits)}, and over ${observed.handsObserved} hands you ` +
+    `have seen ${formatTraitValue(entry.observed)}, give or take ` +
+    `${formatTraitValue(observed.confidenceHalfWidth)} (95% confidence).`;
+  const allowed = `the ${formatTraitValue(entry.tolerance)} this setting allows`;
   if (entry.gap <= entry.tolerance) {
-    return `${head} — inside the ${formatTraitValue(entry.tolerance)} this axis allows, so the card and the play agree so far.`;
+    return `${head} That is within ${allowed}, so the card and the play agree so far.`;
   }
   if (entry.gap <= observed.confidenceHalfWidth) {
     return (
-      `${head} — further apart than the ${formatTraitValue(entry.tolerance)} this axis allows, but inside the ` +
-      'sampling error, so this many hands cannot separate the two.'
+      `${head} That is outside ${allowed} but within the sampling error, so this many hands cannot ` +
+      'separate the two.'
     );
   }
   return (
-    `${head} — further apart than both the ${formatTraitValue(entry.tolerance)} this axis allows and the sampling ` +
-    'error, so this model is not behaving the way its card describes, which is a defect worth reporting rather ' +
-    `than a quirk of the deal (${entry.why}).`
+    `${head} That is outside both ${allowed} and the sampling error, so this model is not behaving the way ` +
+    'its card describes. That is a defect worth reporting, not luck of the deal.'
   );
 }
 
 function sampleLine(traits: Traits, observed: ProfileObservedStats, anchor: TraitKey): string {
   if (observed.handsObserved <= 0) {
     return (
-      'Sample: no hands observed against this profile yet, so nothing here can be checked against its declared ' +
-      `${trait(anchor, traits)}.`
+      `Sample: no hands observed against this profile yet, so its declared ${trait(anchor, traits)} ` +
+      'cannot be checked.'
     );
   }
   return (
-    `Sample: ${observed.handsObserved} hands, with a 95% half-width of about ` +
-    `${formatTraitValue(observed.confidenceHalfWidth)} on every frequency below — wide enough that a gap smaller ` +
-    `than that says nothing about ${trait(anchor, traits)} or any other axis.`
+    `Sample: ${observed.handsObserved} hands, so every rate below is give or take about ` +
+    `${formatTraitValue(observed.confidenceHalfWidth)} (95% confidence). A smaller gap says nothing about ` +
+    `${trait(anchor, traits)} or any other setting.`
   );
 }
 
@@ -897,22 +913,20 @@ export function outcomeVersusQualityNote(input: {
 
   if (chipResult < 0 && quality.band === 'consistent-with-analysis') {
     return publishCommentary(
-      `This hand lost ${size} units, and the analysis supported the line taken: every scored decision landed ` +
-        `no more than ${shortfall} units behind the Coach’s reading, on its stated assumptions. ` +
-        'Both of those are true at the same time. A line the maths supports loses a large share of the time — ' +
-        'that is what variance is, and one hand carries almost no information about the reasoning behind it. ' +
-        'The result here is not evidence against the decisions, and there is nothing in it that needs changing.',
+      `This hand lost ${size} units, though no scored decision landed more than ${shortfall} units behind ` +
+        'the Coach’s reading, on its stated assumptions. ' +
+        'A line the maths supports still loses often, and that swing is called variance. One hand says ' +
+        'almost nothing about the decisions, so the loss is not evidence against them.',
       'outcomeVersusQualityNote.wellPlayedLoss',
     );
   }
 
   if (chipResult > 0 && quality.band === 'materially-off') {
     return publishCommentary(
-      `This hand won ${size} units, and the analysis did not support the line taken: the scored decisions gave ` +
-        `up about ${shortfall} units of expected value against the Coach’s reading, on its stated ` +
-        'assumptions. The result does not settle that. One hand cannot show whether a decision was sound, so a ' +
-        'win is not evidence for the decisions that produced it — which is why the chips and the analysis are ' +
-        'reported side by side here, and why neither is ever used to explain the other.',
+      `This hand won ${size} units, but the analysis did not support the line taken. The scored ` +
+        `decisions gave up about ${shortfall} units against the Coach’s reading, on its stated ` +
+        'assumptions. ' +
+        'One hand cannot show whether a decision was sound, so the win is not evidence for these decisions.',
       'outcomeVersusQualityNote.badlyPlayedWin',
     );
   }
