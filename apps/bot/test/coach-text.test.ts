@@ -134,6 +134,21 @@ describe('the Coach in chat', () => {
     assert.doesNotMatch(coachLine({ kind: 'report', at: 'x', report }), /side pot/);
   });
 
+  test('separate pots get no single share; one pot, or a report without the field, keeps it', () => {
+    const report = reports.find((entry) => entry.toCall > 0 && entry.potOdds.splitAcrossPots !== true);
+    assert.ok(report, 'a single-pot report with a price');
+    const share = `${probabilityText(report.potOdds.breakEvenEquity)} needed to call`;
+    assert.ok(coachLine({ kind: 'report', at: 'x', report }).includes(share));
+    const split: CoachReading = {
+      kind: 'report',
+      at: 'x',
+      report: { ...report, potOdds: { ...report.potOdds, splitAcrossPots: true } },
+    };
+    const line = coachLine(split);
+    assert.ok(!line.includes(share), line);
+    assert.match(line, /separate pots by an all-in for less, so no single share prices it/u);
+  });
+
   test('a probability outside 0..1 is refused, not printed', () => {
     assert.equal(probabilityText(1.6), '(not a probability)');
     assert.equal(probabilityText(Number.NaN), '(not a probability)');

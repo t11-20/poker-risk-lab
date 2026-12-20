@@ -198,7 +198,14 @@ export {
   type TipPlacementInput,
   type TipState,
 } from './tip-state.ts';
-export { TIP_MAX_LENGTH, type TipCopy, tipSentenceProblems, UI_LABELS, UI_TIPS } from './tips.ts';
+export {
+  SPLIT_POTS,
+  TIP_MAX_LENGTH,
+  type TipCopy,
+  tipSentenceProblems,
+  UI_LABELS,
+  UI_TIPS,
+} from './tips.ts';
 export type {
   LegalAction,
   PlayerView,

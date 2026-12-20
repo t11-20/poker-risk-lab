@@ -224,6 +224,13 @@ export interface PotOddsSummary {
   readonly oddsRatio: number | null;
   /** Positive when hero's equity clears the break-even point. */
   readonly equitySurplus: number;
+  /**
+   * Present, as `true`, when an opponent all in for less splits the middle into pots with different
+   * players in them. No single share then prices the call, so a client shows neither
+   * `breakEvenEquity` nor `equitySurplus` as one, and the call row prices each pot. Optional, so
+   * either side can be older than the other.
+   */
+  readonly splitAcrossPots?: true;
   /** The price in two or three short sentences, from the same figures as the fields above. */
   readonly summary?: string;
   /** The full working behind the price. Clients show `summary` first and this on request. */

@@ -93,7 +93,10 @@ function equityText(report: CoachReport): string {
 function priceText(report: CoachReport): string {
   if (report.toCall === 0) return 'checking is free, so there is no price to beat';
   const { potOdds } = report;
-  const price = `${probabilityText(potOdds.breakEvenEquity)} needed to call ${units(potOdds.toCall)} into ${units(potOdds.pot)}`;
+  const price =
+    potOdds.splitAcrossPots === true
+      ? `${units(potOdds.toCall)} to call into ${units(potOdds.pot)}, split into separate pots by an all-in for less, so no single share prices it`
+      : `${probabilityText(potOdds.breakEvenEquity)} needed to call ${units(potOdds.toCall)} into ${units(potOdds.pot)}`;
   // The price is against the pot the reader can win. Name the rest so the two totals reconcile.
   const outOfReach = report.potTotal - potOdds.pot;
   if (outOfReach <= 0) return price;

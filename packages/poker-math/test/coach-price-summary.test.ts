@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { CoachReport } from '@prl/contracts';
 import { parseCards } from '@prl/poker-engine';
-import { buildCoachReport } from '../src/coach.ts';
+import { buildCoachReport, summariseCoachReport } from '../src/coach.ts';
 import { exactRange, parseRange } from '../src/ranges.ts';
 
 const PINNED = JSON.parse(
@@ -197,4 +197,22 @@ test('a summary that misstates a tile is caught (control)', () => {
 test('a pot-by-pot call never compares one share against the price', () => {
   assert.doesNotMatch(POT_BY_POT.potOdds.summary ?? '', /Yours is|%/u);
   assert.match(POT_BY_POT.potOdds.explanation, /does not price this call/u, 'the working agrees');
+});
+
+test('splitAcrossPots is set exactly where the summary prices pot by pot', () => {
+  for (const [name, report] of SPOTS) {
+    const byPot = (report.potOdds.summary ?? '').includes('no single share prices this call');
+    assert.equal(report.potOdds.splitAcrossPots === true, byPot, name);
+    if (!byPot) assert.ok(!('splitAcrossPots' in report.potOdds), `${name} carries the key it does not need`);
+  }
+});
+
+test('nothing else in a pot-by-pot report states one share for the call', () => {
+  const said = [
+    POT_BY_POT.potOdds.explanation,
+    ...POT_BY_POT.teachingNotes,
+    summariseCoachReport(POT_BY_POT),
+  ];
+  for (const text of said) assert.doesNotMatch(text, /break(?:s)? even|needs \d|price is lower/u, text);
+  assert.match(summariseCoachReport(SEAT_BEHIND), /, needs \d+\.\d%/u, 'an ordinary spot keeps its price');
 });

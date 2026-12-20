@@ -135,7 +135,7 @@ export const LAB_SCENARIOS: readonly Scenario[] = [
       'Every bet and raise below assumes that hand calls it, at any size. That is an input, not a measurement. The fold and call rows do not depend on it.',
     ],
     reasoning:
-      'The price is the same as in the last scenario: 100 into 200 is 3 to 1, which breaks even at a quarter. The hand changed, not the price.\n\nThis is a gutshot, a straight draw missing one middle rank. Four nines make your straight, and nothing else helps. With one card to come, you get there 4 times in 44.\n\nThat is a shade over nine per cent, against a demand of twenty-five. The gap is wide, and no read on Quartile closes it.\n\nKeep the order. Price first, because it is arithmetic on numbers you can see. Outs second; if they cannot reach the price, nothing else needs thinking about.',
+      'The price matches the last scenario: calling 100 to win 300 is 3 to 1, which breaks even at a quarter. The hand changed, not the price.\n\nThis is a gutshot, a straight draw missing one middle rank. Four nines make your straight, and nothing else helps. With one card to come, you get there 4 times in 44.\n\nThat is a shade over nine per cent, against a demand of twenty-five. The gap is wide, and no read on Quartile closes it.\n\nKeep the order. Price first, because it is arithmetic on numbers you can see. Outs second; if they cannot reach the price, nothing else needs thinking about.',
     expectedInsight: [
       {
         kind: 'breakEvenEquityBetween',

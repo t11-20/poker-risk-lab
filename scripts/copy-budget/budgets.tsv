@@ -307,7 +307,7 @@ scenario-bundled/flop-spr-commitment	395	0
 scenario-bundled/preflop-set-mining-odds	436	0
 scenario-bundled/preflop-squeeze-fold-equity	428	0
 scenario-bundled/river-bluff-catch-range	481	0
-scenario-bundled/turn-gutshot-price	349	0
+scenario-bundled/turn-gutshot-price	347	0
 scenario/eq-break-even-equity-and-bet-size	405	0
 scenario/eq-dominated-flush-draw-turn	413	0
 scenario/eq-equity-against-one-known-hand	359	0
