@@ -132,9 +132,9 @@ page/apps/web/src/app/lab/page.tsx	188	2
 page/apps/web/src/app/lab/spots/edit/page.tsx	55	0
 page/apps/web/src/app/lab/spots/page.tsx	55	0
 page/apps/web/src/app/layout.tsx	43	0
-page/apps/web/src/app/learn/[lessonId]/page.tsx	144	0
-page/apps/web/src/app/learn/glossary/page.tsx	106	2
-page/apps/web/src/app/learn/page.tsx	263	4
+page/apps/web/src/app/learn/[lessonId]/page.tsx	141	0
+page/apps/web/src/app/learn/glossary/page.tsx	46	0
+page/apps/web/src/app/learn/page.tsx	167	1
 page/apps/web/src/app/legends/[profileId]/page.tsx	657	0
 page/apps/web/src/app/legends/compare/page.tsx	293	0
 page/apps/web/src/app/legends/hand-review/demo/page.tsx	71	0
@@ -166,9 +166,9 @@ page/apps/web/src/components/HomeSpot.tsx	97	0
 page/apps/web/src/components/LegendCard.tsx	19	0
 page/apps/web/src/components/LegendDifficultyScope.tsx	1	0
 page/apps/web/src/components/LegendQuickStart.tsx	18	0
-page/apps/web/src/components/LessonBlockRenderer.tsx	40	0
+page/apps/web/src/components/LessonBlockRenderer.tsx	24	0
 page/apps/web/src/components/LessonContents.tsx	3	0
-page/apps/web/src/components/LessonRead.tsx	54	0
+page/apps/web/src/components/LessonRead.tsx	31	0
 page/apps/web/src/components/LiveCalculation.tsx	86	1
 page/apps/web/src/components/MetricsBand.tsx	59	0
 page/apps/web/src/components/MobileNav.tsx	8	0
