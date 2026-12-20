@@ -245,8 +245,7 @@ export function LessonBlockRenderer(props: LessonBlockRendererProps): ReactEleme
             <span className="prl-label prl-learn-scenario__eyebrow">Try it in the Scenario Lab</span>
             <p className="prl-learn-scenario__prompt">{block.prompt}</p>
             <p className="prl-learn-scenario__note">
-              The Lab computes the same figures from the same maths, against a situation you can change.
-              Nothing there marks an action right or wrong; it shows you what the numbers do.
+              Change the spot in the Lab and watch the numbers move. Nothing there is scored.
             </p>
             <Link className="prl-btn prl-btn--secondary prl-btn--sm" href={`/lab/${block.scenarioId}`}>
               Open the scenario

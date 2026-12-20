@@ -127,20 +127,13 @@ export default async function LearnPage(): Promise<ReactElement> {
         </span>
         <h1 className="prl-display-2">The curriculum</h1>
         <p className="prl-learn-page__lead">
-          Seventeen lessons, numbered in the order the ideas depend on one another, and the Next button at the
-          end of each lesson follows the same numbers. Prerequisites are suggestions. Every lesson is open.
-        </p>
-        <p className="prl-learn-page__lead">
-          Every figure inside a lesson is computed while you read it, from the situation the lesson describes,
-          rather than read out of a table that could have been wrong when it was written. If the calculator
-          cannot be reached, the lesson says so where the figure would have been.
+          Seventeen lessons, in order. Prerequisites are suggestions. Every lesson is open.
         </p>
         {curriculum.completionKnown ? null : (
           // Said once in the lead, rather than hedged on seventeen cards.
           <p className="prl-learn-page__lead">
-            This index is the same for every reader, so it does not know which lessons you have already
-            finished — nothing below is a mark on your record. What you have read is recorded when you press
-            the control at the end of a lesson, and it is counted on <Link href="/record">your record</Link>.
+            This page is the same for everyone, so it does not know which lessons you have already finished.
+            With a guest session, lessons you mark as read count on <Link href="/record">your record</Link>.
           </p>
         )}
         <div className="prl-metric-row prl-learn-page__figures">
@@ -219,7 +212,7 @@ export default async function LearnPage(): Promise<ReactElement> {
       ))}
 
       <Panel className="prl-learn-glossary-cta" eyebrow="Reference" title="The glossary">
-        <p>A hundred and two terms, plain language first — linked inline throughout every lesson.</p>
+        <p>A hundred and two terms in plain words.</p>
         <Link className="prl-btn prl-btn--secondary prl-btn--md" href={GLOSSARY_PATH}>
           Open the glossary
         </Link>

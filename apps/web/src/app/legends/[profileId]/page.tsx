@@ -109,19 +109,19 @@ const OBSERVED_ROWS: readonly (Omit<ObservedRow, 'value'> & { readonly key: Obse
   {
     label: 'Hands entered voluntarily',
     key: 'vpip',
-    note: 'Its VPIP over the run.',
+    note: 'How often it chose to play, per preflop decision (VPIP).',
     kind: 'frequency',
   },
   {
     label: 'Hands raised preflop',
     key: 'pfr',
-    note: 'Its PFR, which cannot exceed the row above.',
+    note: 'How often it raised, per preflop decision (PFR). Never above the row above.',
     kind: 'frequency',
   },
   {
     label: 'Re-raised preflop',
     key: 'threeBetFrequency',
-    note: 'How often it three-bet an opener.',
+    note: 'How often it re-raised when facing a raise before the flop.',
     kind: 'frequency',
   },
   {
@@ -139,21 +139,21 @@ const OBSERVED_ROWS: readonly (Omit<ObservedRow, 'value'> & { readonly key: Obse
   {
     label: 'Reached showdown',
     key: 'wentToShowdown',
-    note: 'How often the hand was decided by cards.',
+    note: 'Of the hands that saw a flop, how often the cards were shown at the end.',
     kind: 'frequency',
   },
   {
     label: 'Folded to a bet',
     key: 'foldToBetFrequency',
-    // Not the card's fold-under-pressure trait, which counts only made hands. Pairing them makes
-    // calling-station look fifteen intervals off its own card (`stats.ts`).
-    note: 'How often it folded facing a bet, on any street. Not the fold-under-pressure trait on its card, which is about giving up a made hand.',
+    // The trait is a weight on folding, not this rate. Pairing them makes calling-station look fifteen
+    // intervals off its own card (`stats.ts`).
+    note: 'How often it folded facing a bet, on any street. Not the "Folds under pressure" trait, which is a weight on folding.',
     kind: 'frequency',
   },
   {
     label: 'Average bet size',
     key: 'averageBetSizeAsPotFraction',
-    note: 'As a fraction of the pot, across every bet it made. A pot-sized bet is 1.00.',
+    note: 'As a fraction of the pot, across its bets and raises after the flop. A pot-sized bet is 1.00.',
     kind: 'potFraction',
   },
 ];
@@ -168,28 +168,40 @@ const FREQUENCY_COUNT_WORD =
   ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][FREQUENCY_COUNT] ??
   String(FREQUENCY_COUNT);
 
+/** Most rows count fewer trials than hands. `quoted-figures.test.ts` in poker-ai recomputes the 4.46. */
+const STORED_RUN_WIDEST_NOTE =
+  'Most rows count fewer, so their real margin is wider: up to ±4.46 points across the twelve styles. ' +
+  'Treat smaller gaps between styles as chance.';
+
+const YOUR_PLAY_WIDEST_NOTE = 'Rows that count rarer events, such as showdowns, are less certain than that.';
+
 function observedFigure(row: ObservedRow): string {
   if (row.kind === 'frequency') return formatProbability(row.value) ?? NOT_A_PROBABILITY;
   // `formatChips` still refuses a non-finite value.
   return `${formatChips(row.value, { decimals: 2 })} × pot`;
 }
 
-/** `caption` and `note` are props, so the provenance comes from the caller that knows it. */
+/**
+ * `caption`, `note` and `widestNote` are props, so the provenance comes from the caller that knows it.
+ * The response carries one half-width, worked out as if every hand counted on every row.
+ */
 function ObservedTable({
   observed,
   caption,
   note,
+  widestNote,
 }: {
   readonly observed: ProfileObservedStats;
   readonly caption: string;
   readonly note: string;
+  readonly widestNote: string;
 }): ReactElement {
   // The same binomial interval /legends/compare prints for its weights, so at the same two decimals.
   const halfWidth = formatSpread(observed.confidenceHalfWidth * 100);
   return (
     <div className="prl-stack">
       <p className="prl-prose">
-        {`${note} Every frequency below carries the same sampling interval of ${halfWidth}, and several of the differences between profiles are narrower than that — which is the whole reason the interval is printed rather than implied. The average bet size is a mean of pot fractions rather than a frequency, so that interval does not describe it and is not printed against it.`}
+        {`${note} The interval shown, ±${halfWidth}, would hold if every hand counted on every row. ${widestNote} The average bet size is not a frequency, so it has no interval.`}
       </p>
       <ScrollRegion className="prl-legend-table-wrap" label={caption}>
         <table className="prl-legend-table prl-legend-table--stack">
@@ -348,7 +360,7 @@ export default async function ProfilePage({
       />
 
       <section className="prl-legend-section">
-        <h2>The style, at a glance</h2>
+        <h2>At a glance</h2>
         <div className="prl-legend-card__metrics">
           {signature.map((axis) => (
             <Metric
@@ -386,12 +398,10 @@ export default async function ProfilePage({
       </section>
 
       <section className="prl-legend-section">
-        <h2>All sixteen axes</h2>
+        <h2>All sixteen traits</h2>
         <p className="prl-prose">
-          Every axis runs from 0 to 1 on the same scale, so two profiles can be compared axis by axis without
-          rescaling anything. There is no ranking here and no total: each description says what the trait buys
-          and what it costs, because a high value on one of these is a different opponent rather than a better
-          one.
+          Every trait runs from 0 to 1. There is no ranking and no total. A high value is a different
+          opponent, not a better one.
         </p>
         <TraitBars axes={profile.axes} signature={profile.signatureTraits} />
       </section>
@@ -424,10 +434,7 @@ export default async function ProfilePage({
                 <li key={entry.key}>{entry.value}</li>
               ))}
             </ul>
-            <p className="prl-prose">
-              Included deliberately, and not as an afterthought: an opponent you cannot form a plan against
-              teaches nothing.
-            </p>
+            <p className="prl-prose">Try one idea for a few hands.</p>
           </div>
         </section>
       </div>
@@ -447,7 +454,7 @@ export default async function ProfilePage({
       </Panel>
 
       <section className="prl-legend-section">
-        <h2>What this profile declares, against what it actually does</h2>
+        <h2>Its card against its play</h2>
         {stats.stats === null ? (
           <p className="prl-prose">
             <FallbackText reason={stats.unavailableReason} />
@@ -457,16 +464,12 @@ export default async function ProfilePage({
             <ObservedTable
               observed={stats.stats.simulated}
               caption={`Frequencies measured over ${pluralise(stats.stats.simulationHands, 'simulated hand')}, with their sampling interval`}
-              note={`Measured by playing this model — not declared by it, and not your own play: ${pluralise(stats.stats.simulationHands, 'hand')} heads-up against the ${stats.stats.referenceName} at the ${stats.stats.simulationDifficulty} setting, from seed ${stats.stats.simulationSeed}. The run is deterministic, so these are the same figures every time and anyone can reproduce them.`}
+              note={`Measured by playing this model, not your own play: ${pluralise(stats.stats.simulationHands, 'hand')} heads-up against the ${stats.stats.referenceName} at the ${stats.stats.simulationDifficulty} setting.`}
+              widestNote={STORED_RUN_WIDEST_NOTE}
             />
-            {/* The check's quantities are not in this response, so it is described rather than paired. */}
             <p className="prl-prose">
-              The card above gives each trait as a setting from 0 to 1, so a row here need not match the trait
-              that shares its name. The check below compares seven of those settings with what the run
-              measured, four of them through a different quantity from the row that shares their name, each
-              within a tolerance of its own. Re-raises preflop is compared as the share of opening raises it
-              answers with a re-raise rather than a call, worked out from two settings rather than read off
-              the card.
+              A trait is a dial from 0 to 1, not a rate, so a row here can differ from the trait of the same
+              name. The check below compares the two.
             </p>
             <Callout
               tone={stats.stats.divergences.length === 0 ? 'note' : 'warning'}
@@ -478,11 +481,9 @@ export default async function ProfilePage({
             >
               {stats.stats.divergences.length === 0 ? (
                 <p>
-                  Every axis this run can measure came out inside the tolerance its own card allows. That is a
-                  measured result and not an absence of one: seven of the sixteen traits are frequencies a
-                  simulation can count, and none of those seven disagreed. The other nine change real
-                  decisions but are not frequencies, so no single observed rate is the same kind of number and
-                  none is claimed here.
+                  A run can check seven of the sixteen traits. All seven came out inside their tolerance,
+                  though the check on “Folds under pressure” is loose. The other nine change decisions, with
+                  no single rate to check.
                 </p>
               ) : (
                 <ul className="prl-prose">
@@ -492,20 +493,35 @@ export default async function ProfilePage({
                 </ul>
               )}
             </Callout>
+            {/* The check's quantities are not in this response, so it is described rather than paired. */}
+            <details className="prl-disclose">
+              <summary className="prl-disclose__summary">How this was measured</summary>
+              <div className="prl-disclose__body prl-prose">
+                <p>
+                  {`The run starts from seed ${stats.stats.simulationSeed}. It is deterministic, so it gives the same figures every time and anyone can repeat it.`}
+                </p>
+                <p>
+                  The check compares seven of those traits with what the run measured. It reads four of them
+                  through a different quantity from the row that shares their name. Each has a tolerance of
+                  its own.
+                </p>
+                <p>
+                  Re-raises preflop is compared as the share of opening raises it re-raises rather than calls,
+                  worked out from two traits.
+                </p>
+              </div>
+            </details>
           </>
         )}
       </section>
 
       <section className="prl-legend-section">
-        <h2>What this profile declares, against what you have seen</h2>
+        <h2>Its card against your play</h2>
         {learn.data.observed === null || learn.data.observedBasis?.kind !== 'your-play' ? (
           <div className="prl-empty prl-legend-seen">
             <p>
               Nothing to compare yet. Your own hands are not recorded per style
-              {stats.stats === null
-                ? '.'
-                : ', so the table above, measured against a fixed reference opponent, is the only ' +
-                  'measurement for now.'}
+              {stats.stats === null ? '.' : ', so the table above is the only measurement for now.'}
             </p>
             <details className="prl-disclose">
               <summary className="prl-disclose__summary">Why this is empty</summary>
@@ -513,17 +529,18 @@ export default async function ProfilePage({
                 <p>
                   This section would measure the style against <em>you</em>
                   {stats.stats === null
-                    ? ', which is a different and more useful number than a measurement against a fixed ' +
-                      'reference opponent.'
-                    : ', which is a different and more useful number than the table above.'}
-                  {' The server cannot produce it today, for three reasons:'}
+                    ? ', a more useful number than a measurement against a fixed reference opponent.'
+                    : ', a more useful number than the table above.'}
+                  {' It cannot be measured yet, for three reasons:'}
                 </p>
                 <ul>
-                  <li>The saved hand rows cannot record which of the twelve styles sat in a seat.</li>
-                  <li>One of the {FREQUENCY_COUNT_WORD} frequencies asks what a bet was made with.</li>
-                  <li>The action log does not record whether raising was legal on a given turn.</li>
+                  <li>No count of your hands is kept per style yet.</li>
+                  <li>
+                    One of the {FREQUENCY_COUNT_WORD} frequencies needs to know what a bet was made with.
+                  </li>
+                  <li>The action log does not record whether raising was legal on each turn.</li>
                 </ul>
-                <p>An early number here would mislead more than none, and an invented one would be worse.</p>
+                <p>A guessed number would mislead, so none is shown.</p>
               </div>
             </details>
           </div>
@@ -532,6 +549,7 @@ export default async function ProfilePage({
             observed={learn.data.observed}
             caption="Observed frequencies from your session, with their sampling interval"
             note={`Measured over ${pluralise(learn.data.observedBasis.handsObserved, 'hand')} of your own play against this style, not declared by the profile.`}
+            widestNote={YOUR_PLAY_WIDEST_NOTE}
           />
         )}
         {learn.fallbackReason === null ? null : (
@@ -542,14 +560,14 @@ export default async function ProfilePage({
       </section>
 
       <section className="prl-legend-section">
-        <h2>Where it differs most from the other profiles</h2>
+        <h2>Most different styles</h2>
         <p className="prl-prose">
-          The axes with the largest gap against each of the three most different profiles. A positive figure
-          means this style sits higher on that axis; it does not mean better. Two styles that disagree by 0.4
-          on how much they fold are the pair worth playing back to back.
+          The three styles least like this one, and the traits with the biggest gaps. A plus sign means this
+          style sits higher, not that it is better. Play two very different styles back to back to feel the
+          gap.
         </p>
         {learn.data.contrasts.length === 0 ? (
-          <p className="prl-prose">No other profile was available to compare this one against.</p>
+          <p className="prl-prose">No other style was available to compare.</p>
         ) : (
           <ContrastSection contrasts={learn.data.contrasts} />
         )}

@@ -270,7 +270,7 @@ describe('the in-image credential probe', () => {
 
   it('finds every path MUST_BE_IGNORED names, at the depth the deployment writes it', () => {
     // Imported, so a new entry in secret-scan.mjs extends the probe on the same commit.
-    assert.ok(MUST_BE_IGNORED.length >= 9, 'a shrunken list would make this assertion vacuous');
+    assert.ok(MUST_BE_IGNORED.length >= 11, 'a shrunken list would make this assertion vacuous');
     const paths = MUST_BE_IGNORED.map((entry) => entry.path);
     const { dir, hits } = runProbe(paths);
     assert.equal(hits.examined, paths.length, 'the walk must have seen all of them');

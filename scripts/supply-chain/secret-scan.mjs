@@ -120,6 +120,14 @@ export const MUST_BE_IGNORED = [
     path: 'deploy/signing/signing.env',
     why: 'COSIGN_PASSWORD, the passphrase that unlocks the signing key above (deploy/signing/README.md)',
   },
+  {
+    path: 'deploy/demo/demo.env',
+    why: 'the public demo database logins, session secret and metrics token (docs/production/oracle-demo.md)',
+  },
+  {
+    path: 'deploy/demo/tunnel.env',
+    why: 'the Cloudflare token that runs the demo tunnel (docs/production/oracle-demo.md)',
+  },
 ];
 
 /**

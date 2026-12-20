@@ -94,7 +94,7 @@ export const UI_TIPS = {
     text: 'The part of the pot your hand wins on average, with ties counted as a split.',
   },
   breakEven: {
-    term: 'break-even equity',
+    term: 'the share a call needs',
     text: 'The average share of the pot a call needs to pay for itself.',
   },
   potOdds: {

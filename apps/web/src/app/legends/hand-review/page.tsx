@@ -48,10 +48,8 @@ export function HandReviewHeader(): ReactElement {
       </p>
       <h1 className="prl-legend-head__title prl-display-2">A finished hand, reviewed</h1>
       <p className="prl-legend-head__standfirst">
-        Every decision in one hand, in order: what was done, what the analysis priced at the time, and what
-        the other actions were worth. Stored hands record the action taken, not the distribution a model
-        sampled from, so live reviews do not invent those weights. The chip result and the decision quality
-        are reported separately, and neither is used to explain the other.
+        Every decision in one hand, in order: what was done, and what each other action was worth. The chips
+        won or lost and the quality of the decisions are shown apart.
       </p>
       <nav aria-label="Legends navigation" className="prl-legend-nav">
         <Link href={LEGENDS_PATH}>All profiles</Link>
@@ -69,15 +67,10 @@ function NoHandChosen(): ReactElement {
       <div className="prl-empty">
         <h2>Choose a hand to review</h2>
         <p>
-          This page reviews one of your own finished hands, so it needs to know which. Open a hand from your
-          hand history and it will arrive here with the hand id in the address. Hands played against an AI
-          Legends profile are the ones this page has most to say about, because it can name the style you were
-          up against at every decision.
+          Open one of your finished hands from your hand history. Hands played against an AI Legends style
+          show the most here, because the page can name the style at every decision.
         </p>
-        <p>
-          If you have not played one yet, there is a worked example — somebody else's hand, clearly labelled
-          as such.
-        </p>
+        <p>No hand yet? See a worked example. It is somebody else's hand, and it is labelled as such.</p>
         <div className="prl-btn-row">
           <Link className="prl-btn prl-btn--primary" href={HAND_REVIEW_DEMO_PATH}>
             See the worked example
@@ -120,23 +113,19 @@ function messageFor(problem: HandComparisonProblem): readonly [string, string] {
     case 'signed-out':
       return [
         'This page could not read your session',
-        'A hand review is private to the person who played it, and this render arrived without a session ' +
-          'to identify you. Open the page again from your hand history; if it keeps happening, your session ' +
-          'has expired and playing or reading anything will start a new one.',
+        'A hand review is private to the player, and this page could not tell who you are. Open it again ' +
+          'from your hand history. If that keeps failing, your session has ended, and playing or reading ' +
+          'anything starts a new one.',
       ];
     case 'not-comparable':
       return ['This hand cannot be compared', problem.reason];
     case 'busy':
-      return [
-        'Too many analyses were asked for in the last minute',
-        'The service answered, and asked for a moment before the next request. The page can be reloaded ' +
-          'in about a minute.',
-      ];
+      return ['Too many analyses were asked for in the last minute', 'Reload the page in about a minute.'];
     case 'unavailable':
       return [
         'The analysis service could not be reached',
-        'Nothing is shown rather than something approximate, because every figure on this page comes from ' +
-          `that analysis. The server said: ${problem.detail}`,
+        'Every figure on this page comes from that analysis, so nothing is shown. ' +
+          `What happened: ${problem.detail}`,
       ];
     // `not-found` never reaches here — the caller renders the 404 body for it.
     case 'not-found':

@@ -173,8 +173,8 @@ export function MultipleChoice(props: {
   const verdict = !answered
     ? ''
     : resolved.matched
-      ? 'That matches the answer this lesson gives. The reasoning is below — worth reading even so, because the reasoning is the part that transfers.'
-      : 'That is not the answer this lesson gives. Nothing is deducted for it, and you can change your mind as often as you like; the note beside each option says why it is a tempting one.';
+      ? 'That matches the answer this lesson gives. The reasoning is below.'
+      : 'That is not the answer this lesson gives. Nothing is deducted, and you can change it. Read the note under each option.';
 
   return (
     <div className="prl-stack">

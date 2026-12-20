@@ -58,8 +58,8 @@ function sampled<T>(data: T, text: string, cause: string): LegendData<T> {
 }
 
 const PROFILES_FALLBACK =
-  'The profile service is not reachable, so this page is rendering the bundled sample profiles. ' +
-  'The trait values and the disclaimers are real; treat nothing here as a live figure.';
+  'The live profiles could not be loaded, so these are the sample copies that ship with the app. ' +
+  'The traits and disclaimers are real, but treat no figure here as live.';
 
 export async function loadLegendProfiles(): Promise<LegendData<LegendProfilesResponse>> {
   const result = await safeFetch<LegendProfilesResponse>(() =>
@@ -79,8 +79,8 @@ export function findProfile(
 }
 
 const LEARN_FALLBACK =
-  'The profile service is not reachable, so the observed statistics and the contrast section below ' +
-  'come from bundled sample data rather than from your own session.';
+  'The profile service could not be reached, so the sections below use sample data that ships with ' +
+  'the app, not your own play.';
 
 /** Null only when the profile is missing from the fixture too, which the page turns into a 404. */
 export async function loadLearnFromProfile(
@@ -102,13 +102,12 @@ export async function loadLearnFromProfile(
 }
 
 const COMPARE_FALLBACK =
-  'The comparison service is not reachable, so this page is rendering a bundled sample spot. The ' +
-  'arithmetic in it is internally consistent, but it was not computed for the profiles you picked.';
+  'The comparison service could not be reached, so this is a sample spot that ships with the app. ' +
+  'Its maths adds up, but it was not worked out for the styles you picked.';
 
 const COMPARE_BUSY =
-  'The comparison service is busy, so this page is rendering a bundled sample spot. The page can be ' +
-  'reloaded in about a minute. The arithmetic in the sample is internally consistent, but it was not ' +
-  'computed for the profiles you picked.';
+  'The comparison service is busy, so this is a sample spot that ships with the app. Reload in about ' +
+  'a minute. The sample’s maths adds up, but it was not worked out for the styles you picked.';
 
 export type CompareSituation = NonNullable<CompareProfilesRequest['situation']>;
 
@@ -186,9 +185,8 @@ export async function loadProfileComparison(input: {
 }
 
 const STATS_FALLBACK =
-  'The measurement service is not reachable, so there is nothing to show here. What this section ' +
-  'carries is a simulation of the model, and there is no offline copy of one: a bundled figure ' +
-  'would be a number nobody measured.';
+  'The measurement service could not be reached. This section shows a measured run of the model, and ' +
+  'without the service there is no figure to show.';
 
 /**
  * Not a `LegendData<T>`, because a measurement has no honest bundled stand-in, unlike the authored
@@ -225,18 +223,17 @@ export type HandComparisonResult =
 
 const NOT_COMPARABLE_REASONS: Readonly<Record<ComparisonRefusal, string>> = {
   'hand-in-progress':
-    'This hand is still being played. A comparison shows what every seat could see at each ' +
-    'decision, so it can only be built once the hand is over.',
+    'This hand is still being played. A review shows what every seat could see, so it waits until ' +
+    'the hand is over.',
   'hand-interrupted':
     'This hand was interrupted before it finished, so it never reached a result and nobody won the ' +
-    'pot. A comparison is only built from a hand that was played to the end.',
+    'pot. A review needs a hand played to the end.',
   'no-legend-in-hand':
-    'No seat in this hand was played by one of the modelled styles, so there is nothing to compare ' +
-    'your decisions against. Start a table from an AI Legends profile and this page will have a ' +
-    'hand to review.',
+    'No seat in this hand was played by one of the modelled styles, so there is nothing to compare against. ' +
+    'Start a table from an AI Legends profile to get a hand to review.',
   'not-reproducible':
-    'The stored record of this hand cannot be replayed into the situations each seat acted on, so ' +
-    'no figure on this page could be trusted. Nothing is shown rather than something approximate.',
+    'The saved record of this hand cannot be replayed step by step, so no figure here could be ' +
+    'trusted. Nothing is shown rather than a guess.',
 };
 
 /** A refusal this build does not know falls back to the server's own message, never to another's sentence. */

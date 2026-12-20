@@ -24,8 +24,8 @@ export default function HandReviewDemoPage(): ReactElement {
       <HandReviewHeader />
       <Callout tone="warning" title="This is a bundled sample hand, not one of yours">
         <p>
-          Nobody at this deployment played it. It is a real worked example, shipped with the app so that the
-          analysis can be read before you have a hand of your own to put through it.
+          Nobody here played it. It ships with the app so you can read a review before you have a hand of your
+          own.
         </p>
         <p>
           To review one of yours, open it from <Link href={REVIEW_PATH}>your hand history</Link>.

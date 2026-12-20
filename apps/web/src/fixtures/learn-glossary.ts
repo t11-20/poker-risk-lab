@@ -197,9 +197,9 @@ export const LEARN_GLOSSARY: readonly GlossaryEntry[] = [
   {
     id: 'clean-out',
     term: 'Clean out',
-    short: 'a card that wins you the hand and keeps you ahead',
+    short: 'a card after which you lose at most 1 time in 10',
     definition:
-      "A card after which your chance of winning is at or above 90% against the assumed hand. The 90% line is this lab's. Only these make a price comparison safe.",
+      "A card after which your share of the pot, a split counting half, is at or above 90% against the assumed hand. The 90% line is this lab's. Only these make a price comparison safe.",
     topics: ['hand-reading-and-outs'],
     seeAlso: ['outs', 'dirty-out', 'blocker', 'nuts'],
   },

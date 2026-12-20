@@ -91,40 +91,26 @@ test('adaptation is zero for every profile at educational and non-zero for all o
 });
 
 /**
- * "Re-raises preflop more than any other profile here" is true under `threeBetShareOfEntries` and
- * false under the unconditional 3-bet rate, where looser profiles face more openings (3,000 hands:
- * `reading-pressure-specialist` 0.446 against `volume-grinder` 0.408).
+ * The re-raise note names its denominator, because the unconditional 3-bet rate ranks looser profiles
+ * first. Its measured figure is pinned in `test/simulation/quoted-figures.test.ts`.
  */
-test('volume-grinder really does lead on the quantity its styleNote names', () => {
+test('volume-grinder states its re-raise figure on the quantity it names, with no superlative', () => {
   const grinder = requireProfile('volume-grinder');
-  const note = grinder.styleNotes.find((text) => text.startsWith('Re-raises'));
+  const note = grinder.styleNotes.find((text) => text.includes('re-raises'));
   assert.ok(note !== undefined, 'the profile still carries a re-raise claim');
   assert.match(
     note,
-    /share of the openings it plays back at/,
-    'the claim must name its denominator; a bare superlative reads as 3-bet frequency and is false',
+    /When it plays on against a raise before the flop/,
+    'the claim must name its denominator; a bare figure reads as 3-bet frequency',
   );
+  assert.doesNotMatch(note, /than any other|more than any/, 'the measured run does not support a lead');
 
-  // Mirrors `threeBetRaiseShare` in `policy.ts`, written out so the card is checked against it.
-  const share = (id: string): number => {
-    const traits = expressTraits(requireProfile(id), 'realistic');
-    return Math.min(1, traits.pfrShareOfVpip * (0.55 + 0.55 * traits.threeBetTendency));
-  };
-  const ranked = [...PROFILES].sort((left, right) => share(right.naming.id) - share(left.naming.id));
-  assert.equal(
-    ranked[0]?.naming.id,
-    'volume-grinder',
-    `the leader on the declared quantity is ${ranked[0]?.naming.id}, so the styleNote is false`,
-  );
-  assert.ok(
-    share('volume-grinder') > share(ranked[1]?.naming.id ?? '') + 0.03,
-    'and it leads by more than the 3,000-hand sampling error, not by a rounding error',
-  );
-
-  // The unconditional reading is false, which is why the sentence names its quantity.
   const grinderTraits = expressTraits(grinder, 'realistic');
   const specialist = expressTraits(requireProfile('reading-pressure-specialist'), 'realistic');
-  assert.ok(specialist.vpip > grinderTraits.vpip, 'the profile that out-3-bets it is the looser one');
+  assert.ok(
+    specialist.vpip > grinderTraits.vpip,
+    'a looser profile exists for "styles that play more hands"',
+  );
 });
 
 const OLD_REAL_MONEY_SENTENCE = 'Uses large sizes when it wants you to make a decision for real money.';

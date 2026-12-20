@@ -76,8 +76,8 @@ export default async function LegendsPage({
         </p>
         <h1 className="prl-legend-head__title prl-display-2">AI Legends: opponent profiles</h1>
         <p className="prl-legend-head__standfirst">
-          Each opponent is sixteen trait values — how many hands it plays, how hard it bets, how much it cares
-          about position — and no two are set alike.
+          Pick an opponent style to play or study. Each one has sixteen traits, such as how many hands it
+          plays and how hard it bets.
         </p>
         <div className="prl-legend-head__meta">
           <Chip>{pluralise(profiles.data.profiles.length, 'profile')}</Chip>
@@ -135,10 +135,8 @@ export default async function LegendsPage({
         <section className="prl-legend-section">
           <h2>The profiles</h2>
           <p className="prl-prose">
-            Three signature axes are called out on each card so it is readable at a glance; the radar behind
-            them is all sixteen, numbered 01 to 16, with the full table of values available to a screen
-            reader. No axis is ranked and no value is a score — a high figure on "folds under pressure" is a
-            different opponent, not a worse one.
+            Each card shows the three traits that define the style. The chart shows all sixteen. A high number
+            is a different opponent, not a better one.
           </p>
           <div className="prl-legend-grid">
             {profiles.data.profiles.map((profile) => (
