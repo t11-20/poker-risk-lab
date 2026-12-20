@@ -1513,7 +1513,7 @@ const MODEL_OWNED = [
   /^Heads-up it is not:/,
   /\btripling it does not divide the risk by three\b/,
   /\bso it is not a fixed markup you can memorise\b/,
-  /\bwhich is powerful but not the largest effect here\b/,
+  /\bwhich is powerful but not the largest factor here\b/,
   /\bwhat ICM does not know\b/,
 ];
 
@@ -1749,7 +1749,7 @@ function modelClaimProblems(bundle: Bundle): { problems: string[]; tally: ModelT
       }
     }
     const magnitude =
-      /\bDoubling the bankroll doubles the exponent's magnitude in the (helpful|harmful) direction(, which is powerful but not the largest effect here)?/.exec(
+      /\bDoubling the bankroll doubles the exponent's magnitude in the (helpful|harmful) direction(, which is powerful but not the largest factor here)?/.exec(
         sentence,
       );
     if (magnitude !== null) {

@@ -181,7 +181,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
           "You hold two cards of one suit, and two more of that suit are on the board: it looks like an ordinary flush draw. But your opponent's cards are face up, and they hold two higher cards of the same suit. Decide whether to call or fold, then ask where your winning chances really come from.",
         scenarioId: 'eq-dominated-flush-draw-turn',
         explanation:
-          'The cards that complete your flush give your opponent a better one, so they are not outs. Your winning chances come from elsewhere, and the app counts them for you. Always count outs against what your opponent can hold.',
+          'The cards that complete your flush give your opponent a better one, so they are not outs. Your winning chances come from elsewhere, and the app counts them for you. At the table you would have to guess how often they hold two of your suit.',
       },
     ],
     reviewAdvice:
@@ -257,7 +257,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 0,
         explanation:
-          'With many outs, times four runs high. It also assumes you see both cards, which holds only if someone is all-in or the betting stops. Facing a bet on the turn, you are paying now for one card.',
+          'With many outs, times four runs high. It also assumes you see both cards, which holds only if someone is all-in or the betting stops. If another bet is coming on the turn, your flop call pays for one card, not two.',
         optionNotes: [
           'Correct: big out counts make it run high, and the second card is not free if more betting comes.',
           'With few outs the estimate is close; that is where the rule works best.',
@@ -756,13 +756,13 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'multipleChoice',
         id: 'ror-q4',
         prompt:
-          'In the risk-of-ruin formula, doubling which quantity has the largest effect on the answer, with the other two held fixed?',
+          'In the risk-of-ruin formula, doubling which quantity changes the exponent by the largest factor, with the other two held fixed?',
         options: ['The bankroll', 'The win rate', 'The standard deviation', 'All three have equal effect'],
         correctIndex: 2,
         explanation:
           'Bankroll and win rate both appear linearly in the exponent, so doubling either has the same effect and both reduce risk. The standard deviation appears squared, so doubling it changes the exponent by a factor of four - and in the harmful direction. So a game with smaller swings can do more for survival than a better edge.',
         optionNotes: [
-          "Doubling the bankroll doubles the exponent's magnitude in the helpful direction, which is powerful but not the largest effect here.",
+          "Doubling the bankroll doubles the exponent's magnitude in the helpful direction, which is powerful but not the largest factor here.",
           'Doubling the win rate does exactly what doubling the bankroll does, no more.',
           'Correct: the standard deviation is squared, so it moves the exponent by a factor of four.',
           'They are not equal, and that is the most useful fact in the formula.',

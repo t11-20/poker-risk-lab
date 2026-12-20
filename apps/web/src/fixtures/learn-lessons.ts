@@ -712,7 +712,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'formula',
         expression: 'EV of betting = f x pot + (1 - f) x [e x (pot + bet) - (1 - e) x bet]',
         explanation:
-          'Here f is how often they fold, and e is your equity when they call. The first part is the pot you take when they fold. The second is the showdown you play when they call, and the formula ignores later streets.',
+          'Here f is how often they fold, and e is your equity when they call. The first part is the pot you take when they fold; the second is the showdown when they call. It ignores later streets, and it measures a bet against giving up the pot, not against checking.',
       },
       {
         kind: 'heading',
@@ -775,7 +775,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'So work the decision out twice: once with a low fold guess and once with a high one. If both say bet, you have a bet. If they disagree, your play rests on a read, a guess about this player, so say so.',
+        text: 'So work the decision out twice: once with a low fold guess and once with a high one. If both beat checking, you have a bet. If they disagree, your play rests on a read, a guess about this player, so say so.',
       },
       {
         kind: 'callout',
@@ -1046,7 +1046,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         items: [
           'A fixed win rate. Yours moves with the games you choose, your focus, and what you have learned.',
           'Independent results with a normal, bell-shaped spread. Poker has fat tails, rare huge swings, because the biggest pots are far bigger than average. Fat tails make this model optimistic.',
-          'No change of stakes, ever. Moving down when behind and up when ahead changes the problem, and doing it by rule is a free improvement.',
+          'No change of stakes, ever. Moving down when the bankroll shrinks lowers the real risk. Moving up when it grows raises it again, so neither is free.',
           'A player who never tilts. The formula has no term for the decisions you make after a bad hour, and those are usually the costly ones.',
           "Playing for ever. Nobody's actual goal is 'ruin or endless growth', so do not quote the output as a plan.",
         ],
@@ -1138,7 +1138,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           payouts: [70, 30],
         },
         caption:
-          'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the short stack is worth more than its chips, because busting the leader is how second place becomes first.',
+          'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the short stack is worth more than its chips, because second place is paid 30 whatever happens. Only the other 40 follows the chips.',
       },
       {
         kind: 'heading',

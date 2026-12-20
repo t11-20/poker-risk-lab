@@ -565,7 +565,7 @@
         "id": "counting-outs-q5",
         "prompt": "You hold two cards of one suit, and two more of that suit are on the board: it looks like an ordinary flush draw. But your opponent's cards are face up, and they hold two higher cards of the same suit. Decide whether to call or fold, then ask where your winning chances really come from.",
         "scenarioId": "eq-dominated-flush-draw-turn",
-        "explanation": "The cards that complete your flush give your opponent a better one, so they are not outs. Your winning chances come from elsewhere, and the app counts them for you. Always count outs against what your opponent can hold."
+        "explanation": "The cards that complete your flush give your opponent a better one, so they are not outs. Your winning chances come from elsewhere, and the app counts them for you. At the table you would have to guess how often they hold two of your suit."
       }
     ],
     "reviewAdvice": "Counting outs is easy subtraction plus an honest judgment of which cards really win. Try the numeric question again as if your opponent held two black aces, and watch the count move."
@@ -634,7 +634,7 @@
           "When the pot is small"
         ],
         "correctIndex": 0,
-        "explanation": "With many outs, times four runs high. It also assumes you see both cards, which holds only if someone is all-in or the betting stops. Facing a bet on the turn, you are paying now for one card.",
+        "explanation": "With many outs, times four runs high. It also assumes you see both cards, which holds only if someone is all-in or the betting stops. If another bet is coming on the turn, your flop call pays for one card, not two.",
         "optionNotes": [
           "Correct: big out counts make it run high, and the second card is not free if more betting comes.",
           "With few outs the estimate is close; that is where the rule works best.",
@@ -1322,12 +1322,12 @@
       {
         "kind": "multipleChoice",
         "id": "ror-q4",
-        "prompt": "In the risk-of-ruin formula, doubling which quantity has the largest effect on the answer, with the other two held fixed?",
+        "prompt": "In the risk-of-ruin formula, doubling which quantity changes the exponent by the largest factor, with the other two held fixed?",
         "options": ["The bankroll", "The win rate", "The standard deviation", "All three have equal effect"],
         "correctIndex": 2,
         "explanation": "Bankroll and win rate both appear linearly in the exponent, so doubling either has the same effect and both reduce risk. The standard deviation appears squared, so doubling it changes the exponent by a factor of four - and in the harmful direction. So a game with smaller swings can do more for survival than a better edge.",
         "optionNotes": [
-          "Doubling the bankroll doubles the exponent's magnitude in the helpful direction, which is powerful but not the largest effect here.",
+          "Doubling the bankroll doubles the exponent's magnitude in the helpful direction, which is powerful but not the largest factor here.",
           "Doubling the win rate does exactly what doubling the bankroll does, no more.",
           "Correct: the standard deviation is squared, so it moves the exponent by a factor of four.",
           "They are not equal, and that is the most useful fact in the formula."
@@ -1436,7 +1436,7 @@
         "field": "chipLeaderShare",
         "unit": "percent",
         "tolerance": 0.5,
-        "explanation": "Chip share is 75%. Prize equity is 60%. The short stack's chance of finishing first is 100/400 = 25%, so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The leader holds the rest of a 100-unit pool. The 15-point gap between chip share and prize share is the curve the lesson is about."
+        "explanation": "Chip share is 75%. Prize equity is 60%. The short stack's chance of finishing first is 100/400 = 25%, so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The leader holds the rest of a 100-unit pool. The 15-point gap between chip share and prize share comes from the 30 that second place is paid whatever happens. With two players the line is straight; the bend needs three or more."
       },
       {
         "kind": "multipleChoice",

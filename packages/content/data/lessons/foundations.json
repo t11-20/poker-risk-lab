@@ -133,7 +133,7 @@
       {
         "kind": "list",
         "items": [
-          "Fold. Give up the hand; what you put in stays in the pot. It is the only action that risks nothing more.",
+          "Fold. Give up the hand; what you put in stays in the pot. It is the only action that guarantees you put in nothing more.",
           "Check. Pass without betting, allowed only when nothing is owed.",
           "Bet. Put in the first units on a street. Everyone after you must call, raise or fold.",
           "Call. Match the bet level: the most anyone has put in on this street. You pay only the difference from what you already put in.",
@@ -420,7 +420,7 @@
       },
       {
         "kind": "prose",
-        "text": "This hurts most with hands that want a cheap showdown: middling pairs, and draws, which are hands still waiting for a card. It hurts least with strong hands that want a big pot."
+        "text": "This hurts most with hands that want to see more cards cheaply: middling pairs, and draws, which are hands still waiting for a card. It hurts least with strong hands that want a big pot."
       },
       {
         "kind": "callout",
