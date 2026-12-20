@@ -12,16 +12,25 @@
  * Under `--start` a second web app with no API behind it serves /review's sample rows on 3469, the only
  * populated hand list a gate can reach. Without `--start` it is measured only when `--offline-web` names one.
  *
- * Use `--journey replay-timeline`, `learn-recording` or `wrapped-select` to run one journey. With
- * `--cdp-port`, the audit opens and closes a tab in a local Chrome already listening on that port.
+ * Use `--journey replay-timeline`, `learn-recording`, `wrapped-select` or `entry-notice` to run one journey.
+ * With `--cdp-port`, the audit opens and closes a tab in a local Chrome already listening on that port.
  */
 
 import { writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
+import { NOTICE_CLOSED_KEY } from '../apps/web/src/lib/entry-notice.ts';
 // Imported so a reworded receipt cannot leave the journey waiting for copy the page no longer renders.
 import { LESSON_READ_CONFIRMATION } from '../apps/web/src/lib/lesson-reads.ts';
 import { API_PATHS } from '../packages/contracts/src/api-paths.ts';
-import { DevtoolsReplies, withChrome } from './chrome-devtools.mjs';
+import {
+  assertEntryNoticeAbsent,
+  DevtoolsReplies,
+  readEntryNotice,
+  seedEntryNotice,
+  waitForEntryNotice,
+  withChrome,
+  wrongSeedControl,
+} from './chrome-devtools.mjs';
 import { ManagedServer, refuseOccupiedPort } from './gate-servers.mjs';
 import { settledPaintSource } from './page-settle.mjs';
 import { REVIEW_EMPTY, REVIEW_SAMPLE_ROWS } from './review-states.mjs';
@@ -106,6 +115,7 @@ class Page {
   #nextId = 1;
   #replies = new DevtoolsReplies();
   #handlers = new Map();
+  #noticeSeeded = false;
 
   constructor(socket) {
     this.#socket = socket;
@@ -228,6 +238,25 @@ class Page {
     await delay(30);
   }
 
+  async seedNotice() {
+    await seedEntryNotice(this);
+    this.#noticeSeeded = true;
+  }
+
+  /** `Page.reload` returns before the old document goes, so its marker must be seen to vanish. */
+  async reload() {
+    await this.evaluate('window.__prlBeforeReload = true');
+    await this.send('Page.reload');
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      await delay(100);
+      const fresh = await this.evaluate(
+        "window.__prlBeforeReload === undefined && document.readyState === 'complete'",
+      ).catch(() => false);
+      if (fresh) return;
+    }
+    throw new Error('the reload did not replace the document');
+  }
+
   async goto(url, { settleDelay = 250 } = {}) {
     await this.send('Page.navigate', { url });
     // `next start` streams, so `load` can fire before the client bundle attaches its handlers.
@@ -239,6 +268,7 @@ class Page {
       if (state === null || state.ready !== 'complete') continue;
       if (state.url.startsWith(url.split('?')[0])) {
         if (settleDelay > 0) await delay(settleDelay);
+        if (this.#noticeSeeded) await assertEntryNoticeAbsent(this, url);
         return;
       }
     }
@@ -2695,6 +2725,16 @@ export function journeysSkippedFor(routeList) {
   return true;
 }
 
+/** Null when this run opens the notice. The line names the flag that left it unmeasured. */
+export function entryNoticeSkipLine(journey, routes) {
+  if (journey === 'entry-notice' || (journey === null && routes === null)) return null;
+  if (journey !== null && routes !== null) {
+    return `skip entry notice: --journey ${journey} and --routes ${routes} do not open it`;
+  }
+  if (journey !== null) return `skip entry notice: --journey ${journey} does not open it`;
+  return `skip entry notice: --routes ${routes} does not open it`;
+}
+
 // `keyboard-audit.test.mjs` asserts every route wired to `checkPokerActions` declares `actionControls`.
 export const ROUTES = [
   { title: 'Onboarding (home)', path: '/' },
@@ -2892,6 +2932,374 @@ async function auditWrappedSelect(page) {
   }
 }
 
+export const NOTICE_BACKGROUND_INERT = `['.prl-skip-link', '.prl-app'].every((selector) => {
+  const node = document.querySelector(selector);
+  return node !== null && node !== undefined && node.closest('[inert]') !== null;
+})`;
+
+/** The skip link comes first on a fresh load, so it must come first once the notice has closed. */
+export function noticeClosedVerdict(state, nextStop) {
+  if (state.open) return 'the notice is still open';
+  if (state.closed !== '1') return `the closed marker is ${String(state.closed)}, not 1`;
+  if (nextStop !== 'Skip to main content') return `the next Tab landed on "${nextStop}"`;
+  return null;
+}
+
+/** A trap that works takes the key. Landing on Leave alone is also what Chrome's own wrap can do. */
+export function shiftTabVerdict({ taken, landed, inside }) {
+  if (taken !== true) return `the notice did not take Shift+Tab (defaultPrevented ${String(taken)})`;
+  if (landed !== 'Leave' || !inside) return `Shift+Tab from the title landed on "${landed}"`;
+  return null;
+}
+
+/**
+ * Whether the notice has released the page. Movement is not measured here: `overflow: hidden` does
+ * not stop a scripted `scrollTo`, so a scroll written from this page would pass while the page is locked.
+ */
+export const NOTICE_RELEASE_PROBE = `(() => {
+  const root = document.documentElement;
+  const inert = ['.prl-skip-link', '.prl-app'].filter((selector) => {
+    const node = document.querySelector(selector);
+    return node !== null && node !== undefined && node.closest('[inert]') !== null;
+  });
+  const scroller = document.scrollingElement;
+  const tall = scroller !== null && scroller.scrollHeight > scroller.clientHeight + 1;
+  const scrollTop = scroller === null ? 0 : scroller.scrollTop;
+  return { locked: root.hasAttribute('data-notice-open'), inert, tall, scrollTop };
+})()`;
+
+const NOTICE_SCROLL_TOP = 'document.scrollingElement === null ? 0 : document.scrollingElement.scrollTop';
+
+/** A wheel is real input, which `overflow: hidden` refuses, so only a wheel can show the lock. */
+export async function readNoticeRelease(page, width) {
+  const before = await page.evaluate(NOTICE_RELEASE_PROBE);
+  const x = Math.min(120, width / 2);
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mouseWheel',
+    x,
+    y: 80,
+    deltaX: 0,
+    deltaY: 480,
+  });
+  let scrollTop = before.scrollTop;
+  for (let attempt = 0; attempt < 8 && scrollTop <= before.scrollTop + 1; attempt += 1) {
+    await page.evaluate(
+      'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+    );
+    scrollTop = await page.evaluate(NOTICE_SCROLL_TOP);
+    if (scrollTop <= before.scrollTop + 1) await delay(30);
+  }
+  const moved = scrollTop > before.scrollTop + 1;
+  if (moved) {
+    await page.evaluate(`(() => {
+      const scroller = document.scrollingElement;
+      if (scroller !== null) scroller.scrollTo({ top: ${before.scrollTop}, behavior: 'instant' });
+    })()`);
+  }
+  return { locked: before.locked, inert: before.inert, tall: before.tall, moved };
+}
+
+export function noticeReleasedVerdict(state) {
+  if (state.locked) return 'data-notice-open is still set';
+  if (state.inert.length > 0) return `still inert: ${state.inert.join(', ')}`;
+  if (!state.tall) return 'the page is not taller than the viewport, so scrolling was not exercised';
+  if (!state.moved) return 'the document did not scroll';
+  return null;
+}
+
+async function auditEntryNotice(page) {
+  const url = `${WEB_ORIGIN}/`;
+  const key = JSON.stringify(NOTICE_CLOSED_KEY);
+  const openFresh = async () => {
+    await page.evaluate(`(() => { try { sessionStorage.removeItem(${key}); } catch {} })()`);
+    await page.goto(url);
+    await waitForEntryNotice(page);
+  };
+  const active = async () => (await page.evaluate(DESCRIBE_ACTIVE)).name;
+  const atViewport = async (width, height) => {
+    await page.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  };
+  const releaseState = async (width) => {
+    // Short enough that the home page is taller than the window, which is the scroll the lock removes.
+    await atViewport(width, 480);
+    try {
+      return await readNoticeRelease(page, width);
+    } finally {
+      await atViewport(width, 844);
+    }
+  };
+  // Headless Chrome leaves the document unfocused, so `:focus` does not match the title. Emulation
+  // also reports a hidden tab as visible, so it is off again before any other check reads the page.
+  const titleFocus = async () => {
+    await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    try {
+      await page.evaluate(`document.querySelector('.prl-entry-notice__title')?.focus()`);
+      const onTitle = await page.evaluate(
+        `document.activeElement === document.querySelector('.prl-entry-notice__title')`,
+      );
+      const style = await page.evaluate(FOCUS_STYLE);
+      await page.evaluate(`document.querySelector('.prl-entry-notice__title')?.focus()`);
+      return onTitle ? style : null;
+    } finally {
+      await page.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+    }
+  };
+  // Where focus lands after the browser's own Shift+Tab is not stable in headless Chrome, so the trap
+  // is judged by whether the key was taken: `defaultPrevented`, read after the notice's listener ran.
+  const shiftTabFromTitle = async () => {
+    await page.evaluate(`(() => {
+      window.__prlShiftTabTaken = null;
+      const read = (event) => {
+        if (event.key !== 'Tab' || !event.shiftKey) return;
+        window.__prlShiftTabTaken = event.defaultPrevented;
+        window.removeEventListener('keydown', read);
+      };
+      window.addEventListener('keydown', read);
+    })()`);
+    await page.press('Tab', { shift: true });
+    const taken = await page.evaluate('window.__prlShiftTabTaken');
+    const landed = await active();
+    const inside = await page.evaluate(`document.activeElement?.closest('.prl-entry-notice') !== null`);
+    return shiftTabVerdict({ taken, landed, inside });
+  };
+  const closeWith = async (exit, width) => {
+    await page.press(exit);
+    const state = await readEntryNotice(page);
+    await page.press('Tab');
+    const closed = noticeClosedVerdict(state, await active());
+    if (closed !== null) return closed;
+    return noticeReleasedVerdict(await releaseState(width));
+  };
+  for (const width of [1440, 390]) {
+    section(`Entry notice at ${String(width)}px  ${DIM}/${RESET}`);
+    const check = (problem, label) => (problem === null ? ok(label) : bad(label, problem));
+    await atViewport(width, 844);
+    await openFresh();
+    const initial = await active();
+    check(
+      initial === 'Read this first' ? null : `focus is on "${initial}"`,
+      'Entry notice: focus starts on the title',
+    );
+    const inert = await page.evaluate(NOTICE_BACKGROUND_INERT);
+    check(inert ? null : 'the skip link or the page is not inert', 'Entry notice: the background is inert');
+    if (width === 1440) {
+      await page.evaluate(`document.querySelectorAll('[inert]').forEach((el) => { el.inert = false; })`);
+      const stripped = await page.evaluate(NOTICE_BACKGROUND_INERT);
+      if (stripped) bad('Entry notice control', 'the inert check passed with inert stripped');
+      else ok('Entry notice control: with inert stripped, the inert check fails');
+      await openFresh();
+    }
+    const ring = await titleFocus();
+    check(
+      ring?.visible ? null : 'no visible change against the blurred title',
+      'Entry notice: the title shows a focus indicator',
+    );
+    check(await shiftTabFromTitle(), 'Entry notice: Shift+Tab from the title wraps to Leave');
+    if (width === 1440) {
+      await openFresh();
+      // Capture on the document runs before the notice's own listener there and stops it.
+      await page.evaluate(`document.addEventListener('keydown', (event) => {
+        const title = document.querySelector('.prl-entry-notice__title');
+        if (event.key === 'Tab' && event.shiftKey && document.activeElement === title) {
+          event.stopImmediatePropagation();
+        }
+      }, true)`);
+      const untrapped = await shiftTabFromTitle();
+      if (untrapped === null) {
+        bad('Entry notice control', 'the Shift+Tab check passed with the notice listener bypassed');
+      } else {
+        ok('Entry notice control: with the notice listener bypassed, the Shift+Tab check fails', untrapped);
+      }
+      await openFresh();
+      // A constructed sheet: the CSP has no 'unsafe-inline' for style-src, so an injected style element
+      // never applies and this control would pass while the ring stayed.
+      const removed = await page.evaluate(`(() => {
+        const sheet = new CSSStyleSheet();
+        const title = '.prl-entry-notice__title';
+        sheet.replaceSync(
+          title + ':focus,' + title + ':focus-visible{outline:none !important;box-shadow:none !important}',
+        );
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+        return sheet.cssRules.length;
+      })()`);
+      const bare = await titleFocus();
+      if (removed === 0) bad('Entry notice control', 'the ring override parsed to no rules');
+      else if (bare === null)
+        bad('Entry notice control', 'focus was not on the title, so nothing was measured');
+      else if (bare.visible) {
+        bad('Entry notice control', 'the title focus check passed with the ring removed');
+      } else {
+        ok('Entry notice control: with the ring removed, the title focus check fails');
+      }
+    }
+    await openFresh();
+    const stops = [];
+    for (const shift of [false, false, true, true]) {
+      await page.press('Tab', { shift });
+      stops.push(await active());
+    }
+    const wrap = stops.join(' / ');
+    check(
+      wrap === 'Carry on / Leave / Carry on / Leave' ? null : wrap,
+      'Entry notice: Tab and Shift+Tab stay inside',
+    );
+    check(await closeWith('Escape', width), 'Entry notice: Escape closes it and Tab reaches the skip link');
+    if (width === 1440) {
+      await page.evaluate(`document.documentElement.setAttribute('data-notice-open', 'true')`);
+      const relocked = noticeReleasedVerdict(await releaseState(width));
+      if (relocked === null) {
+        bad('Entry notice control', 'the release check passed with the scroll lock put back');
+      } else {
+        ok('Entry notice control: with the scroll lock put back, the release check fails', relocked);
+      }
+      await page.evaluate(`document.documentElement.removeAttribute('data-notice-open')`);
+      await page.evaluate(`document.documentElement.style.overflow = 'hidden'`);
+      const held = noticeReleasedVerdict(await releaseState(width));
+      if (held !== 'the document did not scroll') {
+        bad(
+          'Entry notice control',
+          `the scroll check reported ${JSON.stringify(held)} with only overflow hidden`,
+        );
+      } else {
+        ok(
+          'Entry notice control: with overflow hidden and the attribute cleared, the scroll check fails',
+          held,
+        );
+      }
+      await page.evaluate(`document.documentElement.style.overflow = ''`);
+    }
+    if (width === 1440) {
+      await openFresh();
+      await page.evaluate(`window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') event.stopPropagation();
+      }, true)`);
+      const swallowed = await closeWith('Escape', width);
+      if (swallowed === null) bad('Entry notice control', 'the Escape check passed with Escape swallowed');
+      else ok(`Entry notice control: with Escape swallowed, the Escape check fails (${swallowed})`);
+    }
+    await openFresh();
+    await page.press('Tab');
+    check(await closeWith('Enter', width), 'Entry notice: Carry on closes it and Tab reaches the skip link');
+    await page.reload();
+    const reloaded = await readEntryNotice(page);
+    check(
+      reloaded.hydrated && !reloaded.open && reloaded.closed === '1' ? null : JSON.stringify(reloaded),
+      'Entry notice: stays closed after a reload in the same tab',
+    );
+
+    await openFresh();
+    // Focus opens on the title, outside the tab sequence, so Leave is the second stop.
+    await page.press('Tab');
+    await page.press('Tab');
+    const leaving = await active();
+    if (leaving !== 'Leave') {
+      check(
+        `focus is on "${leaving}", not Leave`,
+        'Entry notice: Leave opens a blank page and stores nothing',
+      );
+    } else {
+      await page.dispatchKey('Enter');
+      let destination = null;
+      for (let attempt = 0; attempt < 50 && destination !== 'about:blank'; attempt += 1) {
+        await delay(100);
+        destination = await page.evaluate('location.href').catch(() => null);
+      }
+      // about:blank cannot read this origin's storage, so the marker is read back on the origin.
+      await page.goto(url);
+      const after = await readEntryNotice(page);
+      check(
+        destination === 'about:blank' && after.open && after.closed === null
+          ? null
+          : `reached ${String(destination)}, then ${JSON.stringify(after)}`,
+        'Entry notice: Leave opens a blank page and stores nothing',
+      );
+    }
+  }
+  const clickNoticeText = async () => {
+    const point = await page.evaluate(`(() => {
+      const paragraph = document.querySelector('.prl-entry-notice__body p');
+      const box = paragraph === null ? null : paragraph.getBoundingClientRect();
+      if (box === null || box.width < 1 || box.height < 1) return null;
+      return { x: box.x + box.width / 2, y: box.y + Math.min(12, box.height / 2) };
+    })()`);
+    if (point === null) return null;
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
+    await page.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: point.x,
+      y: point.y,
+      button: 'left',
+      clickCount: 1,
+    });
+    await page.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: point.x,
+      y: point.y,
+      button: 'left',
+      clickCount: 1,
+    });
+    return page.evaluate('document.activeElement === document.body');
+  };
+  section(`Entry notice, focus on the body  ${DIM}/${RESET}`);
+  await atViewport(1440, 844);
+  await openFresh();
+  const onBody = await clickNoticeText();
+  if (onBody === null) {
+    bad('Entry notice: Escape from the body', 'the notice text has no box to click');
+  } else if (!onBody) {
+    bad(
+      'Entry notice: Escape from the body',
+      `focus is on "${await active()}", not the body, so Escape was not exercised there`,
+    );
+  } else {
+    ok('Entry notice: a click on the text leaves focus on the body');
+    await page.press('Escape');
+    const state = await readEntryNotice(page);
+    const problem = state.open ? 'the notice is still open' : noticeReleasedVerdict(await releaseState(1440));
+    if (problem === null) ok('Entry notice: Escape closes it when focus is on the body');
+    else bad('Entry notice: Escape closes it when focus is on the body', problem);
+    if (problem === null) {
+      await openFresh();
+      const again = await clickNoticeText();
+      if (!again) {
+        bad('Entry notice control', 'the body click did not leave focus on the body');
+      } else {
+        // A listener on the dialog never hears Escape while focus is on the body, which is outside it.
+        await page.evaluate(`document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && document.activeElement === document.body) {
+              event.stopImmediatePropagation();
+            }
+          }, true)`);
+        await page.press('Escape');
+        const held = await readEntryNotice(page);
+        if (!held.open) {
+          bad(
+            'Entry notice control',
+            'Escape from the body still closed the notice with the document listener bypassed',
+          );
+        } else {
+          ok(
+            'Entry notice control: with the document listener bypassed, Escape from the body leaves it open',
+          );
+        }
+        await page.evaluate(`document.querySelector('.prl-entry-notice__title')?.focus()`);
+        await page.press('Escape');
+      }
+    }
+  }
+}
+
+async function auditNoticeSeed(page) {
+  const problem = await wrongSeedControl(page, `${WEB_ORIGIN}/`);
+  if (problem === null) bad('Entry notice seed control', 'a wrong key passed the absence check');
+  else ok('Entry notice seed control: a wrong key fails the absence check', problem);
+}
+
 async function withPage(run) {
   const useTab = async (wsUrl) => {
     const page = await Page.open(wsUrl);
@@ -2925,7 +3333,6 @@ async function withPage(run) {
   const chrome = {
     headful: HEADFUL,
     port: 0,
-    // A profile per run, because a shared one would carry the seeded age cookie into the next run.
     freshProfile: 'prl-keyboard-audit-',
     flags: ['--window-size=1440,900'],
     dim,
@@ -2988,10 +3395,11 @@ async function main() {
       ['replay-timeline', auditReplayTimeline],
       ['learn-recording', auditLearnRecording],
       ['wrapped-select', auditWrappedSelect],
+      ['entry-notice', auditEntryNotice],
     ]).get(JOURNEY);
     if (JOURNEY !== null && (requestedJourney === undefined || ROUTE_LIST !== null)) {
       throw new Error(
-        '--journey takes replay-timeline, learn-recording or wrapped-select and runs without --routes',
+        '--journey takes replay-timeline, learn-recording, wrapped-select or entry-notice, without --routes',
       );
     }
     if (CDP_PORT !== null && !/^\d{1,5}$/u.test(CDP_PORT)) {
@@ -3094,6 +3502,21 @@ async function main() {
 
     let journeys = 0;
     await withPage(async (page) => {
+      await auditNoticeSeed(page);
+      if (JOURNEY === 'entry-notice' || (requestedJourney === undefined && ROUTE_LIST === null)) {
+        journeys += 1;
+        await auditEntryNotice(page);
+        await page.send('Emulation.setDeviceMetricsOverride', {
+          ...ROUTE_VIEWPORT,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+      } else {
+        const skipLine = entryNoticeSkipLine(JOURNEY, ROUTE_LIST);
+        if (skipLine !== null) warn('Entry notice', skipLine);
+      }
+      if (JOURNEY === 'entry-notice') return;
+      await page.seedNotice();
       if (requestedJourney !== undefined) {
         journeys += 1;
         await requestedJourney(page);

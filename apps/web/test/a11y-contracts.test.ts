@@ -204,9 +204,10 @@ describe('a card the server hid stays hidden', () => {
   });
 });
 
-/** The one modal surface in the product. */
+/** One of the two modal surfaces in the product, with the entry notice. */
 describe('the navigation sheet is a real modal', () => {
   const nav = withoutComments(read(join(WEB_SRC, 'components', 'MobileNav.tsx')));
+  const focus = withoutComments(read(join(WEB_SRC, 'lib', 'dialog-focus.ts')));
 
   it('is a named, modal dialog', () => {
     assert.match(nav, /role="dialog"/u);
@@ -243,9 +244,10 @@ describe('the navigation sheet is a real modal', () => {
   });
 
   it('counts a radio group as one tab stop, which is what the browser does', () => {
+    assert.match(nav, /import \{ inertBackgroundOf, tabbableWithin \} from '@\/lib\/dialog-focus\.ts'/u);
     assert.match(
-      nav,
-      /function tabbableWithin/u,
+      focus,
+      /function tabbableWithin[\s\S]*element\.type !== 'radio'/u,
       'the raw focusable list makes the last theme radio the "last" element, which is only the tab ' +
         'stop for a reader who has already chosen Dark — and on the default, Tab walked out of the ' +
         'open sheet onto the fold, call and raise controls behind it',

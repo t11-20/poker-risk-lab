@@ -17,12 +17,12 @@ export type LegalPageKey = 'terms' | 'privacy' | 'responsible-use';
 
 /**
  * The revision of the text in the three legal routes. A code constant, because it describes the
- * source, not the deployment. `-draft` means nobody qualified has reviewed it. §11 promises the
+ * source, not the deployment. `-draft` means nobody qualified has reviewed it. §12 promises the
  * revision changes with the text.
  */
-export const LEGAL_REVISION = '0.3-draft';
+export const LEGAL_REVISION = '0.5-draft';
 
-export const LEGAL_DRAFTED_ON = '2026-12-12';
+export const LEGAL_DRAFTED_ON = '2026-12-19';
 
 /** Worded as an outstanding action, and always rendered as text, never colour alone (GUARDRAILS §6). */
 export const COUNSEL_MARKER = 'Requires legal review before launch';
@@ -81,10 +81,10 @@ export const COUNSEL_CLAUSES: Readonly<Record<CounselClauseId, CounselClause>> =
     subject: 'The minimum age, and whether one is required at all',
     question:
       'Is a minimum age required for a free, play-money poker simulator in each place this ' +
-      'deployment is offered, and if so what is it? The software has no age check and states no ' +
-      'threshold, because a number chosen by its authors would be a legal conclusion they have no ' +
-      'basis for. If counsel requires a check, one has to be built: the self-declared gate this ' +
-      'software once carried verified nothing and was removed in December 2026.',
+      'deployment is offered, and if so what is it? The software has no age check, says it is ' +
+      'written for adults and names no age in years. If counsel requires a check, one has to be ' +
+      'built: the self-declared gate this software once carried verified nothing and was removed ' +
+      'in December 2026.',
   },
   'play-money-classification': {
     id: 'play-money-classification',
@@ -294,3 +294,8 @@ export function readLegalDeployment(
 
 /** Never a plausible-looking placeholder. */
 export const NOT_SUPPLIED = 'not supplied by this deployment';
+
+/** One constant, because the footer and the entry notice must say the same thing. */
+export const ADULT_NOTICE =
+  'It is written for adults. It does not ask your age and cannot check it; ' +
+  'if you are not an adult where you live, it is not meant for you.';

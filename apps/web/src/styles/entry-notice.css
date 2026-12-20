@@ -1,0 +1,59 @@
+/* The scroll lock, set by `EntryNotice` as an attribute so the value stays in the stylesheet. */
+:root[data-notice-open="true"] {
+  overflow: hidden;
+}
+
+.prl-entry-notice {
+  position: fixed;
+  inset: 0;
+  z-index: var(--prl-z-toast);
+  display: flex;
+  flex-direction: column;
+  padding: min(var(--prl-space-9), 5vw);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background-color: var(--prl-surface-page);
+  color: var(--prl-text);
+}
+
+.prl-entry-notice__inner {
+  inline-size: min(100%, var(--prl-measure));
+  margin: auto;
+}
+
+.prl-entry-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--prl-space-5);
+  margin-block-start: var(--prl-space-7);
+}
+
+.prl-entry-notice__action {
+  display: grid;
+  flex: 1 1 8em;
+  place-items: center;
+  min-block-size: var(--prl-target-min);
+  padding: var(--prl-space-3) var(--prl-space-5);
+  border: 1px solid var(--prl-line-strong);
+  border-radius: var(--prl-radius-2);
+  background-color: var(--prl-surface-inset);
+  color: var(--prl-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.prl-entry-notice__action:hover {
+  background-color: var(--prl-surface-active);
+  color: var(--prl-text);
+}
+
+/*
+ * Scripted focus matches `:focus-visible` only when the last input was not a pointer, and base.css
+ * clears the outline otherwise. The notice opens on the title, so the ring is on `:focus`.
+ */
+.prl-entry-notice__title:focus {
+  outline: var(--prl-focus-width) solid var(--prl-focus-color);
+  outline-offset: var(--prl-focus-offset);
+  box-shadow: var(--prl-focus-ring);
+}

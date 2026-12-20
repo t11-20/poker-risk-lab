@@ -79,6 +79,12 @@ Six more cells paint 99,999 and 999,999 units at 100%, 200% and 300% text. They 
 and whether the glyphs fit inside a pill no narrower than its contents across the compact header's
 wrap decisions. A seventh paints 9,999 units at 300% text on 300 and 310px, where only the toggle
 rule stacks a short balance.
+Every browser gate seeds the entry notice closed (`seedEntryNotice` in `scripts/chrome-devtools.mjs`)
+and refuses a page where it is open; a wrong seed key is its control, and that control counts only
+when the notice is observed open. Before seeding, `test:layout`
+measures the open notice in both themes at 360/768/1440 and at 300% text on 320 to 390px: glyphs, no
+sideways scroll, the title in view where the reader opens it, both controls reachable and the same
+size, with a nowrap action row, a clipped surface and a notice scrolled to the bottom as controls.
 Two checks measure a state rather than glyphs. On `/lab`, giving a card an attempt status must not
 move its title, question, chips or bottom edge out of line with the other cards in its row, or from
 where they were when it is alone in its row, at 100% and 200% text (390, 834 and 1440px), and
@@ -121,9 +127,10 @@ If you write a layout check, measure the glyphs.
 
 Its negative controls run on every invocation that includes their route: stylesheets injected into real
 pages, one of them the `minmax(0, 1fr) auto` rule put back verbatim, each of which must be caught. The
-full matrix has 12 header cells and 30 negative controls, including a clipped enrolment refusal,
+full matrix has 12 header cells and 34 negative controls, including a clipped enrolment refusal,
 balance glyphs crossing the pill border, clearance shorter than a sticky balance header, a Lab status
-that pushes its card's title down and a compare summary hidden while the columns wrap.
+that pushes its card's title down, a compare summary hidden while the columns wrap, and the four
+entry-notice controls above.
 `--controls-only` runs them all. A detector that stops working fails the gate instead of going quiet.
 
 `pnpm run test:keyboard` is the newest, and it is the only one that was added without writing a

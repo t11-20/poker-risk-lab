@@ -1,13 +1,17 @@
 # Legal review requirements
 
 **Status:** Launch blocker · **Applies to:** every deployment · **Drafted:** 2026-08-22 ·
-**Revised:** 2026-12-12 · **Page text revision under review:** `0.3-draft`
+**Revised:** 2026-12-19 · **Page text revision under review:** `0.5-draft`
 (`apps/web/src/lib/legal-config.ts`)
 
+**What the 2026-12-19 revision changed:** the footer and the pages in entry **2** now say the
+software is written for adults. The pages also say it names no age in years. Entry **8** records
+that a network provider may end the browser's encrypted connection and see every request and response
+decrypted before the application receives them.
+
 **What the 2026-12-12 revision changed:** the age check was removed from the software. Entry **2**
-stays open and keeps its number; `/terms` §3 and `/responsible-use` §4 now say the software has no
-age check and states no minimum age, the `/privacy` §3 bullet about an age declaration is gone, and
-the four `PRL_AGE_GATE*` settings no longer exist.
+stayed open. The `/privacy` §3 bullet about an age declaration and the four `PRL_AGE_GATE*` settings
+were removed.
 
 **What the 2026-08-25 revision changed:** entries **10** and **11** are new, added with
 `db/migrations/0006_cohort_enrolments.sql` and the `/terms` §7/§8 rewrite. Entry **5**'s premise
@@ -66,10 +70,9 @@ display whatever `PRL_LEGAL_OPERATOR` and `PRL_LEGAL_CONTACT` contain, and displ
 **Appears on:** `/terms` §3, `/responsible-use` §4.
 
 Is a minimum age required for a free, play-money poker simulator in each place this deployment is
-offered, and if so what is it? The software has no age check and states no threshold, because a
-number chosen by its authors would be a legal conclusion they have no basis for. If counsel requires
-a check, one has to be built: the self-declared gate this software once carried verified nothing and
-was removed in December 2026.
+offered, and if so what is it? The software has no age check, says it is written for adults and
+names no age in years. If counsel requires a check, one has to be built: the self-declared gate
+this software once carried verified nothing and was removed in December 2026.
 
 *Facts counsel can rely on:*
 
@@ -77,9 +80,11 @@ was removed in December 2026.
   and has no column in the schema that could hold a date of birth or a declared age.
   `apps/web/test/legal-pages.test.ts` fails if an `/age-check` route, a `PRL_AGE_*` setting or the
   old declaration cookie name comes back into the product code.
-* **Why it was removed.** The owner runs this deployment for personal study, and the self-declared
-  gate it replaced was off by default, verified nothing, and cost a release gate and four servers to
-  keep measured. Removing it changes no schema, migration or API.
+* The entry notice restates the adult-audience sentence, asks nothing and is not an age check.
+* **Why it was removed.** On 2026-12-12 the owner was running this deployment for personal study.
+  The self-declared gate was off by default, verified nothing, and cost a release gate and four
+  servers to keep measured. Removing it changed no schema, migration or API.
+* On 2026-12-12 the owner decided to run a public interview demo.
 * The question above is still open, and both pages still carry its marker. A deployment offered to
   anybody else needs counsel's answer before it relies on having no check.
 
@@ -199,7 +204,12 @@ what transfer mechanism or disclosure does that require for the readers it serve
 *Facts counsel can rely on:* the application makes no outbound connection other than to its own
 database and, if configured, to an OIDC identity provider. There is no analytics provider, no
 error-reporting service, no CDN and no remote font — the content-security policy has no host for
-any of them. `PRL_LEGAL_HOSTING_REGION` is what the page displays.
+any of them. An instance may sit behind a network provider that terminates the browser’s
+encrypted connection. Such a provider sees the visitor’s IP address and every request and response
+in full, decrypted — cookies, display name, hand data and pages — before the application’s redaction
+or the web server’s reduction applies, and what it logs and how long it keeps that are set by the
+operator’s account with that provider, not by this software. `PRL_LEGAL_HOSTING_REGION` is what the
+page displays.
 
 ### 9. `ai-legend-naming` — Name, image and likeness for attributed opponent profiles
 

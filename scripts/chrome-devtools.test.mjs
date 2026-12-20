@@ -6,7 +6,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { DevtoolsReplies, waitForDevtools, withChrome } from './chrome-devtools.mjs';
+import { NOTICE_CLOSED_KEY } from '../apps/web/src/lib/entry-notice.ts';
+import {
+  assertEntryNoticeAbsent,
+  DevtoolsReplies,
+  seedEntryNotice,
+  WRONG_NOTICE_KEY,
+  waitForDevtools,
+  withChrome,
+  wrongSeedControl,
+} from './chrome-devtools.mjs';
 
 const VERSION = { Browser: 'Stand-in/1.0' };
 
@@ -284,5 +293,80 @@ describe('DevtoolsReplies', () => {
       );
     });
     assert.deepEqual(unbounded, [], 'these wait for Chrome with no time limit');
+  });
+});
+
+describe('the entry notice seed', () => {
+  const fakePage = (state) => {
+    const sent = [];
+    return {
+      sent,
+      evaluate: () => Promise.resolve(state),
+      send: (method, params) => {
+        sent.push({ method, params });
+        return Promise.resolve({ identifier: 'seed-1' });
+      },
+      goto: () => Promise.resolve(),
+    };
+  };
+  const closed = { hydrated: true, open: false, closed: '1' };
+
+  it('seeds the key the component reads, before any page script', async () => {
+    const page = fakePage(closed);
+    assert.equal(await seedEntryNotice(page), 'seed-1');
+    assert.equal(page.sent[0].method, 'Page.addScriptToEvaluateOnNewDocument');
+    assert.ok(
+      page.sent[0].params.source.includes(
+        `sessionStorage.setItem(${JSON.stringify(NOTICE_CLOSED_KEY)}, '1')`,
+      ),
+    );
+  });
+
+  it('passes only a hydrated page with the notice closed and the marker stored', async () => {
+    await assertEntryNoticeAbsent(fakePage(closed), '/');
+    for (const state of [
+      { ...closed, open: true },
+      { ...closed, closed: null },
+      { ...closed, hydrated: false },
+    ]) {
+      await assert.rejects(assertEntryNoticeAbsent(fakePage(state), '/'), /must be seeded closed/u);
+    }
+  });
+
+  it('the wrong-key control reports the failure and removes its own script', async () => {
+    const page = fakePage({ hydrated: true, open: true, closed: null });
+    assert.match(await wrongSeedControl(page, '/'), /must be seeded closed/u);
+    assert.ok(page.sent[0].params.source.includes(JSON.stringify(WRONG_NOTICE_KEY)));
+    assert.deepEqual(page.sent.at(-1), {
+      method: 'Page.removeScriptToEvaluateOnNewDocument',
+      params: { identifier: 'seed-1' },
+    });
+    assert.equal(await wrongSeedControl(fakePage(closed), '/'), null);
+    const refused = { ...fakePage(closed), goto: () => Promise.reject(new Error('invalid URL')) };
+    await assert.rejects(wrongSeedControl(refused, '/'), /invalid URL/u);
+  });
+
+  it('counts a wrong key only when the notice is open', async () => {
+    // A missing marker is true of a page that never rendered the notice, so only an open one counts.
+    assert.equal(await wrongSeedControl(fakePage({ hydrated: true, open: false, closed: null }), '/'), null);
+    assert.equal(await wrongSeedControl(fakePage({ hydrated: false, open: true, closed: null }), '/'), null);
+    const caught = await wrongSeedControl(fakePage({ hydrated: true, open: true, closed: null }), '/');
+    assert.match(caught, /the notice is open/u);
+    assert.doesNotMatch(caught, /the marker is missing/u);
+  });
+
+  it('says which absence leg failed', async () => {
+    await assert.rejects(
+      assertEntryNoticeAbsent(fakePage({ hydrated: true, open: true, closed: '1' }), '/'),
+      /the notice is open/u,
+    );
+    await assert.rejects(
+      assertEntryNoticeAbsent(fakePage({ hydrated: true, open: false, closed: null }), '/'),
+      /the marker is missing/u,
+    );
+    await assert.rejects(
+      assertEntryNoticeAbsent(fakePage({ hydrated: false, open: true, closed: null }), '/'),
+      /the page is not hydrated/u,
+    );
   });
 });
