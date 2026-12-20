@@ -111,7 +111,16 @@ drain() {
 }
 if [ "$do_fail" -eq 1 ]; then
   drain
-  [ -z "\${DOCKER_FAIL_STDERR:-}" ] || printf '%s\\n' "$DOCKER_FAIL_STDERR" >&2
+  if [ -n "\${DOCKER_FAIL_STDERR:-}" ]; then
+    # @ENV_FILE@ is the last --env-file, so a message can name a temp file the test never sees.
+    env_file=
+    prev=
+    for arg in "$@"; do
+      [ "$prev" != --env-file ] || env_file=$arg
+      prev=$arg
+    done
+    printf '%s\\n' "\${DOCKER_FAIL_STDERR//@ENV_FILE@/$env_file}" >&2
+  fi
   exit 1
 fi
 
@@ -165,6 +174,7 @@ handle_inspect() {
       case "$ids" in
         *web*) key=PRL_WEB_IMAGE ;;
       esac
+      [ -f "$rec.dir" ] || return 0
       read -r dir < "$rec.dir"
       while IFS= read -r line; do
         case "$line" in
@@ -380,14 +390,25 @@ case "$cmd" in
     fi
     ;;
   ps)
-    # The connector is running until a docker stop that DOCKER_STOP_IGNORED does not swallow.
+    # Only publish and resume make a connector, and they need current, so a home without current has
+    # one only when DOCKER_LOST_CONNECTOR says the home lost its link. It runs until a docker stop
+    # that DOCKER_STOP_IGNORED does not swallow.
+    no_connector=\${DOCKER_NO_CONNECTOR:-}
+    if [ -z "\${DOCKER_LOST_CONNECTOR:-}" ] && [ ! -e "\${PRL_DEMO_HOME:-$HOME/prl-demo}/current" ] &&
+      [ ! -L "\${PRL_DEMO_HOME:-$HOME/prl-demo}/current" ]; then
+      no_connector=1
+    fi
     connector=running
-    if [ -e "$rec.stopped" ] || [ -n "\${DOCKER_NO_CONNECTOR:-}" ]; then
+    if [ -e "$rec.stopped" ] || [ -n "$no_connector" ]; then
       connector=exited
     fi
     case "$joined" in
+      *com.docker.compose.service=api*)
+        [ -n "\${DOCKER_NO_API:-}" ] || printf 'cid-api\\n'
+        [ -z "\${DOCKER_TWO_API:-}" ] || printf 'cid-api-2\\n'
+        ;;
       *com.docker.compose.service=connector*)
-        if [ -n "\${DOCKER_NO_CONNECTOR:-}" ]; then
+        if [ -n "$no_connector" ]; then
           :
         elif [ "$connector" = running ]; then
           printf 'cid-connector\\n'
@@ -405,7 +426,7 @@ case "$cmd" in
           esac
           printf '%s %s\\n' "$svc" "$state"
         done
-        [ -n "\${DOCKER_NO_CONNECTOR:-}" ] || printf 'connector %s\\n' "$connector"
+        [ -n "$no_connector" ] || printf 'connector %s\\n' "$connector"
         ;;
       *)
         k=0
@@ -446,17 +467,25 @@ function makeBin() {
   writeExecutable(path.join(bin, 'docker'), dockerStub);
   // The connector watch sleeps between looks. The stub answers at once, so the wait is idle.
   writeExecutable(path.join(bin, 'sleep'), '#!/bin/bash\nexit 0\n');
+  // Ahead of the host's own systemctl, so status prints the same lines on every machine. Like the
+  // real one, is-enabled exits non-zero for a unit that is not enabled.
+  writeExecutable(
+    path.join(bin, 'systemctl'),
+    `#!/bin/bash\nstate=\${DOCKER_BOOT_STATE:-enabled}\nprintf "%s\\n" "$state"\n[ "$state" = enabled ]\n`,
+  );
   return bin;
 }
 
 // GNU timeout's shape, but it gives up after one second whatever it is asked, and logs each use
-// with the flags it was given.
-export function addTimeoutStub(made) {
+// with the flags it was given. The busybox shape refuses --foreground and exits with the child's status.
+// termStatus is the status docker reports once TERMed: Compose measured 130, the CLI alone 143.
+export function addTimeoutStub(made, { busybox = false, termStatus = 143 } = {}) {
+  const flags = busybox ? '[ "$1" != --foreground ] || exit 1' : '[ "$1" = --foreground ] && shift';
   writeExecutable(
     path.join(made.bin, 'timeout'),
     `#!/bin/bash
 printf '%s\\n' "$*" >> "\${DOCKER_RECORD:?}.timeout"
-[ "$1" = --foreground ] && shift
+${flags}
 shift
 "$@" &
 child=$!
@@ -465,7 +494,7 @@ watcher=$!
 wait "$child"
 status=$?
 kill "$watcher" 2>/dev/null
-[ "$status" -ne 143 ] || exit 124
+${busybox ? `[ "$status" -ne 143 ] || exit ${termStatus}` : '[ "$status" -ne 143 ] || exit 124'}
 exit "$status"
 `,
   );

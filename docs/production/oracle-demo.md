@@ -97,6 +97,10 @@ docker compose version
 ```
 
 ```bash
+systemctl is-enabled docker
+```
+
+```bash
 docker compose ls -a
 ```
 
@@ -120,11 +124,13 @@ ip route
 ss -lnt
 ```
 
-Expect `aarch64`, a working Docker Engine and Compose **2.24.4+**
+Expect `aarch64`, `enabled`, a working Docker Engine and Compose **2.24.4+**
 ([override syntax](https://docs.docker.com/reference/compose-file/merge/)). If missing, use
 the [installation guide for the detected Linux distribution](https://docs.docker.com/engine/install/)
 and [Compose plugin instructions](https://docs.docker.com/compose/install/linux/). Avoid replacing
-an existing engine on a shared machine. Confirm space on the Docker data filesystem too.
+an existing engine on a shared machine. If Docker is not `enabled`, the demo stays down after a
+reboot: run `sudo systemctl enable docker`. If it says `masked`, run `sudo systemctl unmask docker`
+first, because a masked service cannot be enabled. Confirm space on the Docker data filesystem too.
 Leave a few GB of RAM and disk headroom for the demo, database growth and image updates.
 The demo uses project name `prl-demo`, TCP port 15001 on loopback and subnet
 `172.30.245.0/29`. If that subnet overlaps a Docker network or a host route, edit the three
@@ -164,19 +170,21 @@ In the repository root, with the forward still running:
 bash scripts/demo/demo-release.sh your-oracle-ssh-alias
 ```
 
-That command reads the signature record, runs `pnpm run security:image-provenance` and
-`pnpm run security:containers`, and checks the local registry. It prints one line for the
-entry notice and one line for the adult sentence, from the release commit those images were
-built from. If either scan fails, or the tooling in this checkout is edited, it prints `stop:`
-and transfers nothing. A passing run copies the release archive, the demo tooling and the
-images to the VPS through the forward, then prints the release id and `next: on the VPS, run
-the line below`. The line under it is the install or update command. Copy that line, not the
-`next:` line. It says `install` until an install has finished on the VPS, and `update`
-after that. End the forward with **Ctrl-C** after `done:`. Ctrl-C during the transfer tries to
-remove the half-copied release from the VPS. It prints the `ssh … rm -rf` line that removes it
-by hand, and says `could not remove` if the attempt failed; then run that line.
-The VPS then uses the local images with pull policy `never`. Keep the Mac's registry and
-signing key private.
+That command reads the signature record, runs `pnpm run security:image-provenance` and `pnpm run
+security:containers`, and checks the local registry. It prints one line for the entry notice and
+one line for the adult sentence, from the release commit those images were built from. If either
+scan fails, or the tooling in this checkout is edited, it prints `stop:` and transfers nothing.
+It also stops if the signed release was built from an older commit than this checkout, and names
+both. Build and sign from this checkout, as above, then run it again. To ship that older release
+on purpose, put `--older-release` before the alias. A passing run copies the release archive,
+the demo tooling and the images to the VPS through the forward, then prints the release id and
+`next: on the VPS, run the line below`. The line under it is the install or update command. Copy
+that line, not the `next:` line. It says `install` until an install has finished on the VPS, and
+`update` after that. End the forward with **Ctrl-C** after `done:`. Ctrl-C during the transfer
+tries to remove the half-copied release from the VPS. It prints the `ssh … rm -rf` line that
+removes it by hand, and says `could not remove` if the attempt failed; then run that line. The
+VPS then uses the local images with pull policy `never`. Keep the Mac's registry and signing key
+private.
 
 The container scan has to pass. There is no switch that skips it.
 
@@ -185,7 +193,9 @@ The container scan has to pass. There is no switch that skips it.
 Connect to the VPS with the `ssh` line from step 1. On the VPS, the script pulls the
 [pinned cloudflared release][cloudflared-release] before it asks for anything, then prompts.
 The token is not echoed. The origin is `https://host` with no path and no trailing slash.
-Operator, contact and hosting region are one line each.
+Operator, contact and hosting region are one line each. The operator and contact are
+published on `/terms` and `/privacy`, so use a name and a project email address you are happy
+to show, not a home address or personal phone.
 
 ```bash
 bash ~/prl-demo/prl-demo.sh setup
@@ -215,11 +225,12 @@ bash ~/prl-demo/prl-demo.sh discard-database
 
 Every command checks `demo.env` and `tunnel.env` before it uses them: present, mode `0600`, a
 value for every name the demo needs, each name once, and every quote closed on its own line. A
-file that fails stops the command with `stop:` naming the file. The `next:` line is the
-`chmod 600` line for a wrong mode. Otherwise it is the `restore-env` line from step 7, or
-`setup --replace` before any install has finished. If a command stops because the database
-refused the password, the `demo.env` on the VPS is not the one the database was installed with:
-put back the copy you saved at step 7.
+file that fails stops the command with `stop:` naming the file, and `next:` says how to fix it:
+a `chmod` or `chown` line, an edit for a name set twice, or otherwise the `restore-env` line
+from step 7 (`setup --replace` before any install has finished). Pause is the one exception: it
+stops the connector anyway and prints the fix as a `note:`. If a command stops because the
+database refused the password, the `demo.env` on the VPS is not the one the database was
+installed with: put back the copy you saved at step 7.
 
 If stdin is not a terminal, `setup` does not prompt. It reads five lines in this order:
 the tunnel token, the public origin, the operator, the contact, and the hosting region.
@@ -232,8 +243,8 @@ different hosts inside the subnet you choose:
 - `PRL_DEMO_PROXY_IP`
 - `PRL_DEMO_CONNECTOR_IP`
 
-Edit each line in place. If a name ends up on two lines, every command that reads the file
-stops and names both lines. Delete the one you do not want and run the command again.
+Edit each line in place. If a name ends up on two lines, every command that reads the file,
+except pause, stops and names both lines. Delete the one you do not want and run the command again.
 
 The other names satisfy interpolation of the base compose file. Both host port mappings are
 removed by the demo overlay. Never copy the development or staging secrets. If you keep a
@@ -271,15 +282,17 @@ inspected. A value such as `3000/tcp` is a port inside a container. If the datab
 or proxy is not running, it stops with `the demo is DOWN` and prints the line that starts them
 again. This is also the command that recovers the release id after you reconnect.
 
-## 7. Prepare recovery and monitoring
+## 7. Prepare recovery
 
 - Keep a protected copy of `demo.env`, `tunnel.env` and the release record in a password
   manager. The database only opens with the passwords in this `demo.env`, so this copy is the
   only way back if the file is lost. Keep the signing private key on the build machine. Store
   backup recovery material separately.
-- To copy `demo.env` without writing it to a file on the Mac, run this on the **Mac**, paste
-  the clipboard into a new secure note, then copy something else to clear the clipboard. If a
-  clipboard history tool is running, delete the entry there too. Do the same for `tunnel.env`.
+- To copy `demo.env` without writing it to a file on the Mac, first turn off Handoff in
+  **System Settings → General → AirDrop & Handoff**, or the clipboard is copied to your other
+  Apple devices. Then run this on the **Mac**, paste the clipboard into a new secure note, and
+  copy something else to clear the clipboard. If a clipboard history tool is running, delete the
+  entry there too. Do the same for `tunnel.env`, then turn Handoff back on.
 
 ```bash
 ssh your-oracle-ssh-alias 'cat ~/prl-demo/demo.env' | pbcopy
@@ -313,8 +326,6 @@ bash ~/prl-demo/prl-demo.sh backup
   [timer examples](../../deploy/backup/README.md) need a backup identity and a scheduler.
   They are **not installed** by this guide. Keep the database private. Validate a restore on
   an isolated host before relying on it.
-- Prepare an external check for the public homepage and `/api/v1/ready`, including a real
-  notification destination. Local containers cannot report an Oracle outage once the host is down.
 - Test the first-visit path to Learn, Lab and Record from two different networks before sharing
   the link.
 - Decide what guest history visitors should expect. The [retention sweep][retention-sweep]
@@ -331,7 +342,7 @@ Read the two lines the Mac printed, one for the entry notice and one for the adu
 They describe this release, not the demo in general. If operator or privacy decisions are
 pending, keep the route unpublished.
 
-When you publish:
+Set these edge rules before you add the route:
 
 - Scope the HTTP-to-HTTPS redirect and edge rules to the demo hostname. Check that the edge
   certificate is active and keep [WebSockets][cf-websockets] enabled.
@@ -347,25 +358,29 @@ When you publish:
 - Use **Bypass cache** for the demo hostname except immutable assets under `/_next/static/`.
   HTML, API responses and WebSocket requests should reach the origin. Place the bypass
   after any conflicting broader rule. [Cache settings][cf-cache], [Rule order][cf-cache-order]
-- In **Networking → Tunnels → prl-demo → Routes → Add route → Published application**,
-  enter the subdomain and choose the domain so the hostname matches `demo.env` exactly, and
-  leave the path blank. The form has one **Service URL** field: enter `http://proxy:8080`
-  literally. Leave the additional application settings at their defaults. Cloudflare's
-  examples use `localhost` or an IP address. Here the connector runs on the `edge` bridge and
-  resolves `proxy` through Docker DNS. Select **Add route**. This is the point at which traffic
-  can arrive. [Tunnel setup][cf-route]
 
 These names and scopes are verified against the linked docs. The live dashboard and edge
 behavior still need checking on your zone.
 
-Start the connector. It must come up on the connector address in `demo.env`, and the command
-watches it for ten seconds. A token Cloudflare rejects makes the container restart, and the
-command stops with `stop: connector failed`. Correct `TUNNEL_TOKEN` in `tunnel.env` and run the
-same command again. Pause, below, is the kill switch.
+Start the connector before you add the route, so a bad token is found while nothing is
+public. It must come up on the connector address in `demo.env`, and the command watches it for
+ten seconds. A token Cloudflare rejects makes the container restart, and the command stops with
+`stop: connector failed`. Correct `TUNNEL_TOKEN` in `tunnel.env` and run the same command again.
+Pause, below, is the kill switch.
 
 ```bash
 bash ~/prl-demo/prl-demo.sh publish
 ```
+
+In Cloudflare, check that the `prl-demo` tunnel shows as healthy, then add the route:
+
+In **Networking → Tunnels → prl-demo → Routes → Add route → Published application**,
+enter the subdomain and choose the domain so the hostname matches `demo.env` exactly, and
+leave the path blank. The form has one **Service URL** field: enter `http://proxy:8080`
+literally. Leave the additional application settings at their defaults. Cloudflare's
+examples use `localhost` or an IP address. Here the connector runs on the `edge` bridge and
+resolves `proxy` through Docker DNS. Select **Add route**. This is the point at which traffic
+can arrive. [Tunnel setup][cf-route]
 
 From the **Mac**, check the real origin. Replace the hostname in each line with the origin you
 entered at setup. These lines do not write that hostname anywhere.
@@ -391,7 +406,15 @@ beacon, and that HTML and API responses are uncached. A socket close `4406` usua
 origin differs from `PRL_STAGING_PUBLIC_ORIGIN`. An enrolment error means the demo overlay is
 not the file in use. There is one API replica. Restarting the API interrupts hands in progress.
 
-Enable and test the external uptime alert. Share the link only after these checks.
+Set up two uptime alerts, so an outage during an interview reaches you first. Use a free external
+monitor service (UptimeRobot and Better Stack are two examples, not recommendations). Have it
+request `https://<your hostname>/api/v1/ready` every 5 minutes, and `https://<your hostname>/`
+every 5 minutes too, and alert you by email or its phone app when either answer is not HTTP 200.
+The pages and the API run in separate containers, so each alert catches an outage the other
+misses. A healthy demo answers 200 with `"status":"ready"`. A database or worker problem answers
+503 with `"status":"degraded"`, a stopped container gets an error page from the proxy, and a host,
+Docker or tunnel outage gets a Cloudflare error page. Test it once: run pause, wait for both
+alerts, then run resume. Share the link only after these checks.
 The local staging smoke result covers a different ingress and enrolment policy.
 
 [cf-route]: https://developers.cloudflare.com/tunnel/get-started/

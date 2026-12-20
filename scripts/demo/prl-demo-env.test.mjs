@@ -348,6 +348,9 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
             result.stdout,
             /^note: \S+demo\.env is mode 0, not 0600; before resume: run: chmod 600 /m,
           );
+          // After the fix the command to run is resume, not pause again.
+          assert.match(result.stdout, /, then run: bash ~\/prl-demo\/prl-demo\.sh resume$/m, what);
+          assert.doesNotMatch(result.stdout, /same command/, what);
         } else {
           assert.deepEqual(stopLines(result.stderr), [`stop: ${file} is mode 0, not 0600`], what);
           assert.equal(nextLine(result.stderr), chmodLine, what);
@@ -605,13 +608,18 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
 
   test('a connector container counts as a finished install when the home has lost its files', async () => {
     const volume = 'prl-unit_staging-postgres-data';
-    // The stub's default: five project containers, a running connector, and here the volume.
+    // Five project containers, a running connector with no current, and here the volume.
     const made = makeHome();
     try {
       writePrivateEnv(made.home);
       seedRelease(made.home, 'rel-b');
       rmSync(path.join(made.home, 'demo.env'));
-      const extra = { ...made.extra, DOCKER_VOLUMES: volume, input: `${volume}\n` };
+      const extra = {
+        ...made.extra,
+        DOCKER_LOST_CONNECTOR: '1',
+        DOCKER_VOLUMES: volume,
+        input: `${volume}\n`,
+      };
       const discard = await runDemoAsync(['discard-database'], extra);
       assert.notEqual(discard.status, 0);
       assert.deepEqual(stopLines(discard.stderr), [
@@ -649,12 +657,67 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
       assert.notEqual(restored.status, 0);
       assert.equal(nextLine(restored.stderr), RESTORE);
       writePrivateEnv(made.home);
+      // With demo.env back, setup --replace names the file that is still missing.
+      rmSync(path.join(made.home, 'tunnel.env'));
       resetCounters(made.record);
-      const linked = await runDemoAsync(['status'], extra);
-      assert.deepEqual(stopLines(linked.stderr), [
-        'stop: no release is linked as current, but project prl-unit has a connector container',
+      const tunnel = await runDemoAsync(['setup', '--replace'], extra);
+      assert.deepEqual(stopLines(tunnel.stderr), [
+        `stop: setup refused: volume ${volume} holds the demo's database, and tunnel.env is missing`,
       ]);
-      assert.equal(nextLine(linked.stderr), `next: ${RUN} install rel-b`);
+      assert.equal(
+        nextLine(tunnel.stderr),
+        `${RESTORE.replace('demo.env note', 'tunnel.env note').slice(0, -1)} tunnel.env'`,
+      );
+      writePrivateEnv(made.home);
+      // The install line names the release the api container runs, so it migrates nothing.
+      seedRelease(made.home, 'rel-c');
+      const lost = 'stop: no release is linked as current, but project prl-unit has a connector container';
+      for (const [image, line] of [
+        ['example-api:rel-b', `next: ${RUN} install rel-b`],
+        ['example-api:rel-c', `next: ${RUN} install rel-c`],
+      ]) {
+        resetCounters(made.record);
+        const linked = await runDemoAsync(['status'], { ...extra, DOCKER_IMAGE: image });
+        assert.deepEqual(stopLines(linked.stderr), [lost], image);
+        assert.equal(nextLine(linked.stderr), line, image);
+      }
+      for (const [options, why] of [
+        [{ DOCKER_IMAGE: 'example-api:gone' }, 'its api container runs none of the transferred releases'],
+        [{ DOCKER_NO_API: '1' }, 'no api container'],
+        [{ DOCKER_TWO_API: '1' }, 'more than one api container'],
+      ]) {
+        resetCounters(made.record);
+        const unknown = await runDemoAsync(['status'], { ...extra, ...options });
+        assert.deepEqual(stopLines(unknown.stderr), [`${lost}, and ${why}`]);
+        assert.doesNotMatch(unknown.stderr, /prl-demo\.sh install/);
+        assert.match(nextLine(unknown.stderr), /^next: install nothing, since an install could migrate/);
+      }
+      // install itself refuses there, before it touches the database, unless it starts the running release.
+      const refusal = `stop: install refuses: ${lost.slice('stop: '.length)}`;
+      for (const options of [
+        { DOCKER_IMAGE: 'example-api:rel-b' },
+        { DOCKER_IMAGE: 'example-api:gone' },
+        { DOCKER_NO_API: '1' },
+        { DOCKER_TWO_API: '1', DOCKER_IMAGE: 'example-api:rel-c' },
+      ]) {
+        resetCounters(made.record);
+        const install = await runDemoAsync(['install', 'rel-c'], { ...extra, ...options });
+        const label = JSON.stringify(options);
+        assert.notEqual(install.status, 0, label);
+        assert.deepEqual(stopLines(install.stderr), [refusal], label);
+        assert.equal(
+          nextLine(install.stderr),
+          `next: ${RUN} status, which names the one release install may start here, if any`,
+          label,
+        );
+        assert.doesNotMatch(record(made), / compose /, label);
+        assert.equal(existsSync(path.join(made.home, 'current')), false, label);
+      }
+      // The stub's DOCKER_IMAGE answers for web too, so this install stops later; it got past the refusal.
+      resetCounters(made.record);
+      const same = await runDemoAsync(['install', 'rel-c'], { ...extra, DOCKER_IMAGE: 'example-api:rel-c' });
+      assert.doesNotMatch(same.stderr, /install refuses/);
+      assert.match(record(made), / compose .* config --quiet/);
     } finally {
       cleanup(made);
     }
@@ -697,6 +760,18 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
           writeFileSync(file, saved, { mode: 0o600 });
         }
       }
+      // pause prints the same fix as a note, ending in resume.
+      const file = path.join(installed.home, 'demo.env');
+      const saved = readFileSync(file, 'utf8');
+      writeFileSync(file, `${saved}PRL_DEMO_EDGE_SUBNET=172.30.9.0/29\n`, { mode: 0o600 });
+      resetCounters(installed.record);
+      const paused = await runDemoAsync(['pause'], installed.extra);
+      assert.equal(paused.status, 0, paused.stderr);
+      assert.match(
+        paused.stdout,
+        /^note: demo\.env is unusable: .* repeats a name .*; before resume: edit .* delete the other, then run: bash ~\/prl-demo\/prl-demo\.sh resume$/m,
+      );
+      writeFileSync(file, saved, { mode: 0o600 });
     } finally {
       cleanup(installed);
       cleanup(fresh);
@@ -783,7 +858,7 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
         ...made.extra,
         input: other,
         DOCKER_FAIL_SUBSTR: 'config --quiet',
-        DOCKER_FAIL_STDERR: `failed to read demo.env: line 20: unterminated quoted value "${sentinel}`,
+        DOCKER_FAIL_STDERR: `failed to read @ENV_FILE@: line 20: unterminated quoted value "${sentinel}`,
       });
       assert.notEqual(composed.status, 0);
       assert.deepEqual(stopLines(composed.stderr), [
@@ -816,7 +891,7 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
       const down = await restore({
         ...rejects,
         DOCKER_VERSION_ERR: 'Cannot connect to the Docker daemon',
-        DOCKER_FAIL_STDERR: 'line 4: unexpected character',
+        DOCKER_FAIL_STDERR: 'failed to read @ENV_FILE@: line 4: unexpected character',
       });
       assert.deepEqual(stopLines(down.stderr), [refusedAs(' (at line 4)')], down.stderr);
       assert.equal(demoEnvText(made), saved);
@@ -824,13 +899,18 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
       for (const [stderr, where] of [
         // A ${NAME:?} inside a pasted value names part of that value.
         ['required variable Rf9xSecretTail is missing a value', ''],
-        ['WARN The "is" variable is not set.\nline 7: bad', ' (at line 7)'],
+        // Only the prefix Compose writes before the file's own text carries a line number.
+        ['WARN The "is" variable is not set.\nline 7: bad', ''],
+        [`failed to read @ENV_FILE@: Invalid template: "abc\${line 5}"`, ''],
+        ['failed to read @ENV_FILE@: required variable B_n is missing a value: line 4', ''],
+        ['failed to read /elsewhere/demo.env: line 6: bad', ''],
+        ['WARN x\nfailed to read @ENV_FILE@: line 9: unterminated quoted value "abc', ' (at line 9)'],
         ['required variable PRL_LEGAL_OPERATOR is missing a value', ' (at variable PRL_LEGAL_OPERATOR)'],
       ]) {
         resetCounters(made.record);
         const result = await restore({ ...rejects, DOCKER_FAIL_STDERR: stderr });
         assert.deepEqual(stopLines(result.stderr), [refusedAs(where)], stderr);
-        assert.doesNotMatch(result.stdout + result.stderr, /Rf9x|variable is/, stderr);
+        assert.doesNotMatch(result.stdout + result.stderr, /Rf9x|variable is|line [4-6]/, stderr);
         assert.equal(demoEnvText(made), saved);
       }
       resetCounters(made.record);
@@ -858,6 +938,16 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
         readFileSync(`${made.record}.timeout`, 'utf8'),
         /^--foreground 60 docker compose .* config --quiet$/m,
       );
+      assert.equal(demoEnvText(made), saved);
+      // busybox's timeout has no --foreground and exits with Compose's own 130 once it TERMs it.
+      addTimeoutStub(made, { busybox: true, termStatus: 130 });
+      resetCounters(made.record);
+      const busybox = await restore({ DOCKER_SLEEP: '8', DOCKER_SLEEP_ON: 'config --quiet' });
+      assert.deepEqual(stopLines(busybox.stderr), [
+        'stop: refused: Compose did not answer within 60 s, so Compose did not read the input; ' +
+          'demo.env was not changed',
+      ]);
+      assert.match(readFileSync(`${made.record}.timeout`, 'utf8'), /^60 docker compose .* config --quiet$/m);
       assert.equal(demoEnvText(made), saved);
       rmSync(path.join(made.bin, 'timeout'));
       // A docker that is not on the PATH: the shell's 127, not the stub's answer.

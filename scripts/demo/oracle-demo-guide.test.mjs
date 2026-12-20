@@ -91,3 +91,30 @@ test('the guide says one thing about which printed line to copy', () => {
   );
   assert.doesNotMatch(guide, /[Cc]opy the new `next:` line/);
 });
+
+test('the guide checks Docker starts at boot, and says what setup publishes', () => {
+  assert.ok(bashBlocks(guide).some((block) => block.trim() === 'systemctl is-enabled docker'));
+  // systemd refuses to enable a masked unit.
+  assert.match(guide, /If it says `masked`, run `sudo systemctl unmask docker`\s+first/);
+  assert.match(guide, /operator and contact are\s+published on `\/terms` and `\/privacy`/);
+  assert.match(guide, /turn off Handoff/);
+});
+
+test('the connector is checked before the route, and uptime alerts watch /ready and the pages', () => {
+  const publish = guide.indexOf('bash ~/prl-demo/prl-demo.sh publish');
+  const route = guide.indexOf('Add route → Published application');
+  assert.ok(publish !== -1 && route !== -1, 'a sweep of nothing is not a pass');
+  assert.ok(publish < route, 'the route is added before the connector has run');
+  assert.match(guide, /request `https:\/\/<your hostname>\/api\/v1\/ready` every 5 minutes/);
+  // nginx sends / to the web container, which /api/v1/ready never touches.
+  assert.match(guide, /and `https:\/\/<your hostname>\/`\s+every 5 minutes too/);
+  assert.match(guide, /run pause, wait for both\s+alerts, then run resume/);
+  // pause does not stop on a damaged demo.env, so the guide must not say every command does.
+  assert.doesNotMatch(guide, /every command that reads the file\s+stops/);
+});
+
+test('the guide names the flag that ships an older release, as the Mac script spells it', () => {
+  const release = readFileSync(new URL('./demo-release.sh', import.meta.url), 'utf8');
+  assert.match(guide, /put `--older-release` before the alias/);
+  assert.match(release, /\[ "\$1" = --older-release \]/);
+});
