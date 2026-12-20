@@ -144,8 +144,11 @@ export {
   OutsError,
   type OutsInput,
   type OutsResult,
+  type OutsStanding,
   outsCountRefusalFor,
+  outsStandingFor,
   outsSummaryFor,
+  standingPhraseOf,
 } from './outs.ts';
 export {
   allHandClasses,

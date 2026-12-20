@@ -1269,7 +1269,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         potTotal: 120,
         toCall: 0,
         outs: {
-          behindNow: false,
+          standing: 'ahead',
           clean: 12,
           dirty: 35,
           total: 47,
@@ -1312,7 +1312,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
             'Qd',
           ],
           explanation:
-            'On Kd 7h 2h you hold Ah Kh — a pair of kings, ace kicker — for 88% equity against "pairs and heart flush draws from the top 35% of hands" (155 combinations still possible). Of the 47 cards that can come next, 12 are clean and 35 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that rescues a hand that is behind, and yours is not behind. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. Your hand beats 136 of the 155 combinations now, so you are already ahead and not drawing: the counts are cards after which you are the favourite, not cards that rescue the hand.',
+            'On Kd 7h 2h you hold Ah Kh — a pair of kings, ace kicker — for 88% equity against "pairs and heart flush draws from the top 35% of hands" (155 combinations still possible). Of the 47 cards that can come next, 12 are clean and 35 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that puts a hand in front, and yours is already ahead. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. Your hand beats 136 of the 155 combinations now and loses to 13, so you are already ahead and not drawing: the counts are cards after which you are the favourite, not cards that rescue the hand.',
         },
         equity: {
           heroEquity: 0.8777321603128054,
@@ -1469,7 +1469,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         },
         teachingNotes: [
           'Notice the split: 12 clean and 35 dirty — and notice that neither figure is a number of outs. Your hand is already ahead on this board, so no card here rescues anything: these are the cards after which you are the favourite, and the 35 dirty ones leave the river a way to take it back.',
-          'No rule-of-2-and-4 figure here, deliberately: your hand is already ahead on this board, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
+          'No rule-of-2-and-4 figure here, deliberately: your hand is already ahead on this board, so there are no outs to count. The shortcut counts the cards that rescue a hand that is behind; applied to a hand already ahead it returns a number that is not a probability of anything.',
           'At an SPR of 2.8 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
           'The ½-pot bet of 60 risks 60 to win 120. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
         ],
@@ -1656,7 +1656,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         potTotal: 550,
         toCall: 250,
         outs: {
-          behindNow: true,
+          standing: 'behind',
           clean: 8,
           dirty: 4,
           total: 12,
@@ -1861,7 +1861,7 @@ const COMPARE_ANALYSIS: CoachReport = {
   potTotal: 210,
   toCall: 180,
   outs: {
-    behindNow: true,
+    standing: 'behind',
     clean: 9,
     dirty: 3,
     total: 12,

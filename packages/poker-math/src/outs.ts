@@ -1,11 +1,12 @@
 /**
  * Classifies every card that can come next as a clean out, a dirty out or neither, against the
  * opponent's range, with hero's equity once it lands and a sentence saying why.
- * clean is equityAfter >= cleanThreshold (0.90), dirty is > aheadThreshold (0.50), neutral is the rest.
+ * clean is equityAfter >= cleanThreshold (0.90), dirty is > aheadThreshold (0.50), neutral is the rest;
+ * for a hand not ahead, a card is neutral too unless it raises equity.
  * The thresholds are a modelling choice, so they are parameters and every result names them.
  * Only the next card counts as an out. Equity is exact, from one enumeration of every run-out.
- * A hand not behind on the board as it stands has no outs count, so the result carries `refusal` and
- * its sentences stop saying "outs". `totalOuts` stays clean + dirty, because zero would read as drawing dead.
+ * A hand ahead on the board as it stands has no outs count, so the result carries `refusal` and its
+ * sentences stop saying "outs". `totalOuts` stays clean + dirty, because zero would read as drawing dead.
  */
 
 import {
@@ -32,12 +33,21 @@ export class OutsError extends Error {
 export type OutClassification = 'clean' | 'dirty' | 'neutral';
 
 /**
- * Why this result carries no outs count. Modelled on `RuleOfThumbRefusal` in `coach.ts`.
- * One member today, written as a union so a second reason is an additive change.
+ * Hero's made hand against the opponent's combinations on the board as it stands: ahead when it beats
+ * more than it loses to, behind when it loses to more, level otherwise. Equity cannot decide it, because
+ * jack high against aces is 56%.
  */
+export type OutsStanding = 'ahead' | 'level' | 'behind';
+
+export function outsStandingFor(beaten: number, lost: number): OutsStanding {
+  if (beaten > lost) return 'ahead';
+  return lost > beaten ? 'behind' : 'level';
+}
+
+/** Why this result carries no outs count: only a hand ahead now has none. */
 export type OutsCountRefusal = {
   readonly kind: 'already-ahead';
-  /** Hero's equity before any card arrives. Not the test: a hand can be behind now and still the favourite. */
+  /** Hero's equity before any card arrives. Not the test: a hand can be ahead now and still the underdog. */
   readonly equityNow: number;
   /** The opponent's combinations hero's made hand beats, and ties, on the board as it stands. */
   readonly beaten: number;
@@ -45,21 +55,14 @@ export type OutsCountRefusal = {
   readonly combos: number;
 };
 
-/**
- * The one definition of "this spot has no outs to count": hero's made hand beats or ties at least half
- * of the opponent's combinations now. Equity cannot decide it, because jack high against aces is 56%.
- * `kind` keeps its name for the contract, though a hand that only ties is not behind rather than ahead.
- */
 export function outsCountRefusalFor(
   beaten: number,
   tied: number,
   combos: number,
   equityNow: number,
 ): OutsCountRefusal | null {
-  if (combos > 0 && 2 * (beaten + tied) >= combos) {
-    return { kind: 'already-ahead', equityNow, beaten, tied, combos };
-  }
-  return null;
+  if (outsStandingFor(beaten, combos - beaten - tied) !== 'ahead') return null;
+  return { kind: 'already-ahead', equityNow, beaten, tied, combos };
 }
 
 export interface CardOutcome {
@@ -85,6 +88,15 @@ export interface OutsResult {
   readonly totalOuts: number;
   /** Why the counts above are not outs, or `null` when they are. */
   readonly refusal: OutsCountRefusal | null;
+  /** `refusal` is set exactly when this is `'ahead'`. */
+  readonly standing: OutsStanding;
+  /** The opponent's combinations hero's made hand beats, ties and loses to now, which decide `standing`. */
+  readonly versusNow: {
+    readonly beaten: number;
+    readonly tied: number;
+    readonly lost: number;
+    readonly combos: number;
+  };
   readonly equityNow: number;
   /** Candidate cards actually evaluated. */
   readonly cardsConsidered: number;
@@ -103,7 +115,10 @@ export interface OutsInput {
   readonly deadCards?: readonly Card[];
   /** Equity at or above this makes a card clean. Default 0.90. */
   readonly cleanThreshold?: number;
-  /** Equity above this makes a card an out at all, so a heads-up split at 0.50 is not one. Default 0.50. */
+  /**
+   * Equity above this makes a card an out at all, so a heads-up split at 0.50 is not one. Default 0.50.
+   * A hand not ahead also needs the card to raise its equity, or a favourite counts the cards that hurt it.
+   */
   readonly aheadThreshold?: number;
 }
 
@@ -421,6 +436,8 @@ interface EquityByNextCard {
   readonly now: number;
   /** Indexed by card id; NaN for a card no legal combination leaves room for. */
   readonly after: Float64Array;
+  /** Indexed by card id: equity after it is above equity now, compared on the exact sums. */
+  readonly raises: Uint8Array;
 }
 
 /**
@@ -493,10 +510,30 @@ function equityByNextCard(
   }
   const after = new Float64Array(DECK_SIZE);
   for (let card = 0; card < DECK_SIZE; card++) after[card] = (share[card] ?? 0) / (trials[card] ?? 0);
-  return { now: shareNow / trialsNow, after };
+  return { now: shareNow / trialsNow, after, raises: raisesOf(share, trials, shareNow, trialsNow) };
 }
 
-function classify(equityAfter: number, cleanThreshold: number, aheadThreshold: number): OutClassification {
+/** Every sum is a multiple of a half, so the cross-multiplied comparison is exact where a quotient is not. */
+function raisesOf(
+  share: Float64Array,
+  trials: Float64Array,
+  shareNow: number,
+  trialsNow: number,
+): Uint8Array {
+  const raises = new Uint8Array(DECK_SIZE);
+  for (let card = 0; card < DECK_SIZE; card++) {
+    raises[card] = (share[card] ?? 0) * trialsNow > shareNow * (trials[card] ?? 0) ? 1 : 0;
+  }
+  return raises;
+}
+
+function classify(
+  equityAfter: number,
+  cleanThreshold: number,
+  aheadThreshold: number,
+  counts: boolean,
+): OutClassification {
+  if (!counts) return 'neutral';
   if (equityAfter >= cleanThreshold) return 'clean';
   // Strict, because a card that only splits the pot leaves hero at exactly 0.5 and not in front.
   if (equityAfter > aheadThreshold) return 'dirty';
@@ -515,27 +552,42 @@ function describeOpponent(opponent: ParsedRange, legal: readonly Combo[]): strin
   return `"${opponent.notation}" (${pluralCombos(legal.length)} still possible)`;
 }
 
-/** Non-null exactly where `refusal` is set, or where hero is behind now and still the favourite. */
-function standingNote(
-  refusal: OutsCountRefusal | null,
-  equityNow: number,
-  aheadThreshold: number,
-): string | null {
-  if (refusal !== null) {
-    // "Ahead" only when it beats, not ties, at least half: a hand that chops now is not ahead.
-    const ahead = 2 * refusal.beaten >= refusal.combos;
-    const verb = ahead ? 'beats' : 'beats or ties';
-    const what =
-      refusal.combos === 1
-        ? 'theirs'
-        : `${ahead ? refusal.beaten : refusal.beaten + refusal.tied} of the ${refusal.combos} combinations`;
-    const standing = ahead ? 'you are already ahead' : 'you are not behind';
+/** "theirs" against one hand, else "6 of the 12 combinations". */
+function ofTheirs(count: number, combos: number): string {
+  return combos === 1 ? 'theirs' : `${count} of the ${combos} combinations`;
+}
+
+/** Hero's standing now in the words every sentence about it uses: "behind now", "tied now". */
+export function standingPhraseOf(result: Pick<OutsResult, 'standing' | 'versusNow'>): string {
+  return standingPhrase(result.standing, result.versusNow.tied, result.versusNow.combos);
+}
+
+function standingPhrase(standing: OutsStanding, tied: number, combos: number): string {
+  if (standing === 'ahead') return 'already ahead';
+  if (standing === 'behind') return 'behind now';
+  return tied === combos ? 'tied now' : 'level with their range now';
+}
+
+/** Set wherever the standing needs saying: ahead, level, or behind but the favourite. */
+function standingNote(args: {
+  readonly standing: Standing;
+  readonly outsStanding: OutsStanding;
+  readonly equityNow: number;
+  readonly aheadThreshold: number;
+}): string | null {
+  const { standing, outsStanding, equityNow, aheadThreshold } = args;
+  const phrase = standingPhrase(outsStanding, standing.tied, standing.combos);
+  const beats = ofTheirs(standing.ahead, standing.combos);
+  if (outsStanding === 'ahead') {
+    const loses = standing.combos === 1 ? '' : ` and loses to ${standing.behind}`;
     const counted = aheadThreshold >= 0.5 ? 'after which you are the favourite' : 'that clear the bars above';
-    return `Your hand ${verb} ${what} now, so ${standing} and not drawing: the counts are cards ${counted}, not cards that rescue the hand`;
+    return `Your hand beats ${beats} now${loses}, so you are ${phrase} and not drawing: the counts are cards ${counted}, not cards that rescue the hand`;
   }
   // Strictly over a half, since "favourite" is false at an even chance.
-  if (equityNow > 0.5) return 'You are behind now, but the favourite with the cards still to come';
-  return null;
+  const favourite = equityNow > 0.5 ? ', but the favourite with the cards still to come' : '';
+  if (outsStanding === 'behind') return favourite === '' ? null : `You are ${phrase}${favourite}`;
+  if (standing.tied === standing.combos) return `You are ${phrase}${favourite}`;
+  return `Your hand beats ${beats} now and loses to as many, so you are ${phrase}${favourite}`;
 }
 
 /** Refused, it still states both counts and says in the same sentence that neither is a number of outs. */
@@ -556,7 +608,7 @@ function countSentence(args: {
   }
   return (
     `${preamble} — but none of them is an out and there is no outs count here, deliberately: an out is ` +
-    'a card that rescues a hand that is behind, and yours is not behind'
+    'a card that puts a hand in front, and yours is already ahead'
   );
 }
 
@@ -565,6 +617,8 @@ function buildExplanation(args: {
   readonly board: readonly Card[];
   readonly opponentText: string;
   readonly standingNow: Standing;
+  readonly note: string | null;
+  readonly raises: string | null;
   readonly equityNow: number;
   readonly cleanCount: number;
   readonly dirtyCount: number;
@@ -586,8 +640,8 @@ function buildExplanation(args: {
       `means above ${formatPercent(args.aheadThreshold)} but below ${formatPercent(args.cleanThreshold)}` +
       (args.aheadThreshold >= 0.5 ? ', so a card that only splits the pot is not an out' : ''),
   ];
-  const ahead = standingNote(args.refusal, args.equityNow, args.aheadThreshold);
-  if (ahead !== null) sentences.push(ahead);
+  if (args.raises !== null) sentences.push(args.raises);
+  if (args.note !== null) sentences.push(args.note);
   return `${sentences.join('. ')}.`;
 }
 
@@ -604,8 +658,8 @@ function buildAssumptions(args: {
   readonly cardsConsidered: number;
   readonly cleanThreshold: number;
   readonly aheadThreshold: number;
-  readonly equityNow: number;
-  readonly refusal: OutsCountRefusal | null;
+  readonly note: string | null;
+  readonly raises: string | null;
   readonly skipped: readonly string[];
 }): string[] {
   const notes: string[] = [];
@@ -617,6 +671,7 @@ function buildAssumptions(args: {
   notes.push(
     `"Clean" means your equity is at least ${formatPercent(args.cleanThreshold)} after the card and "dirty" above ${formatPercent(args.aheadThreshold)} but below that. Both thresholds are a modelling choice, not a rule of poker — move them and the counts move with them.`,
   );
+  if (args.raises !== null) notes.push(`${args.raises}.`);
   notes.push(
     'Equity after each card is computed by enumerating every remaining board exactly, so there is no sampling error in these figures.',
   );
@@ -645,8 +700,7 @@ function buildAssumptions(args: {
       `${args.skipped.length} ${cards} (${args.skipped.join(', ')}) ${args.skipped.length === 1 ? 'is' : 'are'} left out of the count because the opponent's range cannot exist behind ${args.skipped.length === 1 ? 'it' : 'them'}: every combination the range has left uses that card.`,
     );
   }
-  const ahead = standingNote(args.refusal, args.equityNow, args.aheadThreshold);
-  if (ahead !== null) notes.push(`${ahead}.`);
+  if (args.note !== null) notes.push(`${args.note}.`);
   return notes;
 }
 
@@ -670,6 +724,7 @@ export function computeOuts(input: OutsInput): OutsResult {
 
   const equities = equityByNextCard(heroCards, board, deadCards, legalNow);
   const standingNow = standingAt(heroCards, board, legalNow);
+  const standing = outsStandingFor(standingNow.ahead, standingNow.behind);
   const boardCompleteAfter = board.length === 4;
 
   const outcomes: CardOutcome[] = [];
@@ -688,7 +743,12 @@ export function computeOuts(input: OutsInput): OutsResult {
     outcomes.push({
       card,
       label: cardToString(card),
-      classification: classify(equityAfter, cleanThreshold, aheadThreshold),
+      classification: classify(
+        equityAfter,
+        cleanThreshold,
+        aheadThreshold,
+        standing === 'ahead' || equities.raises[card] === 1,
+      ),
       equityAfter,
       equityBefore: equities.now,
       note: buildNote({
@@ -707,12 +767,25 @@ export function computeOuts(input: OutsInput): OutsResult {
 
   // Decided once and carried on the result, so no consumer re-decides "ahead" from the equity.
   const refusal = outsCountRefusalFor(standingNow.ahead, standingNow.tied, standingNow.combos, equities.now);
+  const note = standingNote({
+    standing: standingNow,
+    outsStanding: standing,
+    equityNow: equities.now,
+    aheadThreshold,
+  });
+  // Said only where it bites: below the bar, any card above the bar already raises equity.
+  const raises =
+    standing !== 'ahead' && equities.now > aheadThreshold
+      ? `A card counts only if it also raises your equity above the ${formatPercent(equities.now)} it is now`
+      : null;
 
   const explanation = buildExplanation({
     heroCards,
     board,
     opponentText: describeOpponent(opponent, legalNow),
     standingNow,
+    note,
+    raises,
     equityNow: equities.now,
     cleanCount: clean.length,
     dirtyCount: dirty.length,
@@ -730,6 +803,13 @@ export function computeOuts(input: OutsInput): OutsResult {
     dirtyCount: dirty.length,
     totalOuts: clean.length + dirty.length,
     refusal,
+    standing,
+    versusNow: {
+      beaten: standingNow.ahead,
+      tied: standingNow.tied,
+      lost: standingNow.behind,
+      combos: standingNow.combos,
+    },
     equityNow: equities.now,
     cardsConsidered: outcomes.length,
     explanation,
@@ -740,8 +820,8 @@ export function computeOuts(input: OutsInput): OutsResult {
       cardsConsidered: outcomes.length,
       cleanThreshold,
       aheadThreshold,
-      equityNow: equities.now,
-      refusal,
+      note,
+      raises,
       skipped,
     }),
     method: 'exact-per-card',
@@ -757,6 +837,7 @@ export function outsSummaryFor(result: OutsResult): {
   dirty: number;
   total: number;
   refusal: OutsCountRefusal | null;
+  standing: OutsStanding;
   cleanCards: string[];
   dirtyCards: string[];
   explanation: string;
@@ -766,6 +847,7 @@ export function outsSummaryFor(result: OutsResult): {
     dirty: result.dirtyCount,
     total: result.totalOuts,
     refusal: result.refusal,
+    standing: result.standing,
     cleanCards: result.clean.map((outcome) => outcome.label),
     dirtyCards: result.dirty.map((outcome) => outcome.label),
     explanation: result.explanation,

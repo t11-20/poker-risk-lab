@@ -382,7 +382,7 @@ export const FLOP_DECISION_REPORT: CoachReport = {
   toCall: 35,
 
   outs: {
-    behindNow: true,
+    standing: 'behind',
     clean: 9,
     dirty: 6,
     total: 15,

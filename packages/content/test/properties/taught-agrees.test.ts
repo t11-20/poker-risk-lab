@@ -1355,12 +1355,12 @@ test('every hand-reading sentence of a read shape is true of the board and range
   );
 });
 
-/** Hero's hand on the board as it stands beats or ties at least half the range: the Coach's "not behind". */
-function notBehindNow(spot: Spot): boolean {
+/** Hero's hand on the board as it stands beats more of the range than beat it: the Coach's "ahead". */
+function aheadNow(spot: Spot): boolean {
   const range = spot.range ?? [];
   const mine = evaluate([...spot.hero, ...spot.board]);
-  const beaten = range.filter((combo) => evaluate([combo[0], combo[1], ...spot.board]) <= mine).length;
-  return 2 * beaten >= range.length;
+  const theirs = range.map((combo) => evaluate([combo[0], combo[1], ...spot.board]));
+  return theirs.filter((score) => score < mine).length > theirs.filter((score) => score > mine).length;
 }
 
 function ruleOfThumbProblems(bundle: Bundle): { problems: string[]; promises: number; refusals: number } {
@@ -1380,17 +1380,17 @@ function ruleOfThumbProblems(bundle: Bundle): { problems: string[]; promises: nu
         `${scenario.id} cannot be priced`,
       );
       // By the hands on the board, not equity: jack high against aces is behind at 56% and gets a figure.
-      const ahead = notBehindNow(spot);
+      const ahead = aheadNow(spot);
       const where = `${scenario.id}: "${sentence.slice(0, 80)}"`;
       if (refuses) {
         refusals += 1;
-        if (!ahead) problems.push(`${where}: hero is behind on this board, so a figure would be printed`);
+        if (!ahead) problems.push(`${where}: hero is not ahead on this board, so a figure would be printed`);
       } else {
         promises += 1;
         const clean = spot.range.length === 1 ? cleanOuts(spot) : 0;
         const multiplier = spot.board.length === 3 ? 4 : 2;
         if (ahead)
-          problems.push(`${where}: hero is not behind on this board, so no rule-of-thumb figure is printed`);
+          problems.push(`${where}: hero is ahead on this board, so no rule-of-thumb figure is printed`);
         else if (clean === 0 || clean * multiplier > 100) {
           problems.push(`${where}: ${clean} clean outs give no printable estimate`);
         }
@@ -1429,7 +1429,7 @@ test('a rule-of-2-and-4 figure is promised only where hero is drawing, and refus
           'The app will show you both figures side by side.',
         ];
       },
-      /is not behind on this board/,
+      /is ahead on this board/,
     ],
     [
       'an underdog said to be refused',
@@ -1437,7 +1437,7 @@ test('a rule-of-2-and-4 figure is promised only where hero is drawing, and refus
         const scenario = scenarioIn(b, 'fl-flush-draw-counting-outs');
         scenario.reasoning = `${scenario.reasoning} The app declines to print one here.`;
       },
-      /is behind on this board/,
+      /is not ahead on this board/,
     ],
     [
       'a favourite that is behind now said to be refused, the equity test this replaced',
@@ -1445,7 +1445,7 @@ test('a rule-of-2-and-4 figure is promised only where hero is drawing, and refus
         const scenario = scenarioIn(b, 'eq-rule-of-four-big-draw-flop');
         scenario.reasoning = `${scenario.reasoning} The app declines to print one here.`;
       },
-      /eq-rule-of-four-big-draw-flop: .*is behind on this board/,
+      /eq-rule-of-four-big-draw-flop: .*is not ahead on this board/,
     ],
     [
       'a lesson promise on a count over the ceiling',

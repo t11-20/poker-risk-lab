@@ -423,7 +423,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         potTotal: 195,
         toCall: 65,
         outs: {
-          behindNow: true,
+          standing: 'behind',
           clean: 8,
           dirty: 7,
           total: 15,
@@ -629,7 +629,7 @@ export const REVIEW_HAND_SHOWDOWN: HandReviewResponse = {
         potTotal: 390,
         toCall: 130,
         outs: {
-          behindNow: true,
+          standing: 'behind',
           clean: 12,
           dirty: 0,
           total: 12,

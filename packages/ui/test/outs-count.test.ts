@@ -1,5 +1,5 @@
 /**
- * The render boundary's "may this be called an outs count?" guard. It reads `behindNow`, which the
+ * The render boundary's "may this be called an outs count?" guard. It reads `standing`, which the
  * producer decides by comparing hands on the board, because equity cannot: jack high against aces is 56%.
  */
 
@@ -9,14 +9,15 @@ import { buildCoachReport, exactRange, type Street } from '@prl/poker-math';
 import { parseCardText } from '../src/cards.ts';
 import { countsAsOuts, outsStandingOf, outsWithheldBecause } from '../src/outs-count.ts';
 
-test('a hand behind on the board has outs; a hand not behind does not', () => {
-  assert.equal(countsAsOuts({ behindNow: true }), true);
-  assert.equal(countsAsOuts({ behindNow: false }), false);
-  assert.equal(outsStandingOf({ behindNow: false }), 'not-behind');
+test('a hand behind or level on the board has outs; a hand ahead does not', () => {
+  assert.equal(countsAsOuts({ standing: 'behind' }), true);
+  assert.equal(countsAsOuts({ standing: 'level' }), true);
+  assert.equal(countsAsOuts({ standing: 'ahead' }), false);
+  assert.equal(outsStandingOf({ standing: 'ahead' }), 'ahead');
 });
 
 test('a report without the field is unknown, which counts no outs and claims no standing', () => {
-  for (const stale of [{}, { behindNow: 'yes' }, { behindNow: null }, { behindNow: 0 }]) {
+  for (const stale of [{}, { behindNow: true }, { standing: 'yes' }, { standing: null }, { standing: 0 }]) {
     assert.equal(outsStandingOf(stale), 'unknown', JSON.stringify(stale));
     assert.equal(countsAsOuts(stale), false, JSON.stringify(stale));
   }

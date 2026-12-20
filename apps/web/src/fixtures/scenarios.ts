@@ -440,7 +440,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     potTotal: 195,
     toCall: 65,
     outs: {
-      behindNow: true,
+      standing: 'behind',
       clean: 9,
       dirty: 0,
       total: 9,
@@ -619,7 +619,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     potTotal: 300,
     toCall: 100,
     outs: {
-      behindNow: true,
+      standing: 'behind',
       clean: 4,
       dirty: 0,
       total: 4,
@@ -941,7 +941,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     potTotal: 280,
     toCall: 0,
     outs: {
-      behindNow: false,
+      standing: 'ahead',
       clean: 2,
       dirty: 38,
       total: 40,
@@ -987,7 +987,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
         'Kc',
       ],
       explanation:
-        'On Jh 7c 4d you hold Qs Qd — a pair of queens, jack kicker — for 65% equity against "JJ, 77, 44, AJ, KJs, QJs, JTs, 98s, 65s, A5s, KQo" (46 combinations still possible). Of the 47 cards that can come next, 2 are clean and 38 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that rescues a hand that is behind, and yours is not behind. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. Your hand beats 37 of the 46 combinations now, so you are already ahead and not drawing: the counts are cards after which you are the favourite, not cards that rescue the hand.',
+        'On Jh 7c 4d you hold Qs Qd — a pair of queens, jack kicker — for 65% equity against "JJ, 77, 44, AJ, KJs, QJs, JTs, 98s, 65s, A5s, KQo" (46 combinations still possible). Of the 47 cards that can come next, 2 are clean and 38 are dirty — but none of them is an out and there is no outs count here, deliberately: an out is a card that puts a hand in front, and yours is already ahead. Clean means your equity after that card is at least 90%; dirty means above 50% but below 90%, so a card that only splits the pot is not an out. Your hand beats 37 of the 46 combinations now and loses to 9, so you are already ahead and not drawing: the counts are cards after which you are the favourite, not cards that rescue the hand.',
     },
     equity: {
       heroEquity: 0.6450812472551603,
@@ -1138,7 +1138,7 @@ export const LAB_SCENARIO_ANALYSIS: Readonly<Record<ContentId, CoachReport>> = {
     },
     teachingNotes: [
       'Notice the split: 2 clean and 38 dirty — and notice that neither figure is a number of outs. Your hand is already ahead on this board, so no card here rescues anything: these are the cards after which you are the favourite, and the 38 dirty ones leave the river a way to take it back.',
-      'No rule-of-2-and-4 figure here, deliberately: your hand is already ahead on this board, so you are not drawing to anything. The shortcut counts the cards that rescue a hand that is behind; applied to a hand that is already winning it counts cards that change nothing and returns a number that is not a probability of anything.',
+      'No rule-of-2-and-4 figure here, deliberately: your hand is already ahead on this board, so there are no outs to count. The shortcut counts the cards that rescue a hand that is behind; applied to a hand already ahead it returns a number that is not a probability of anything.',
       'At an SPR of 1.9 the stacks are shallow enough that a called pot-sized bet leaves less behind than the pot then holds, so the decision to commit is effectively made now rather than later.',
       'The ½-pot bet of 140 risks 140 to win 280. It is already break-even or better purely on the equity you have when called — it does not need to win uncontested at all.',
     ],

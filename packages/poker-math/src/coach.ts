@@ -46,7 +46,7 @@ import {
   probabilityOfHitting,
   ruleOf24Accuracy,
 } from './odds.ts';
-import { computeOuts, type OutsResult } from './outs.ts';
+import { computeOuts, type OutsResult, standingPhraseOf } from './outs.ts';
 import { exactRange, type ParsedRange } from './ranges.ts';
 import { sprBandFor, sprPlaces } from './spr-band.ts';
 import { effectiveStack, type SizingOption, sizingOptionAt, stackToPotRatio } from './stacks.ts';
@@ -384,15 +384,10 @@ function validateWinnable(input: CoachInput): void {
   }
 }
 
-/** "Ahead" only where hero beats, not merely ties, half the hands now. A hand that chops is not ahead. */
-function aheadNotTied(outs: OutsResult): boolean {
-  return outs.refusal !== null && 2 * outs.refusal.beaten >= outs.refusal.combos;
-}
-
 /** Why the rule of 2 and 4 does not apply, or `null` when it does. Each kind gets its own sentence. */
 export type RuleOfThumbRefusal =
   | { readonly kind: 'no-cards-to-come' }
-  | { readonly kind: 'already-ahead'; readonly equityNow: number; readonly ahead: boolean }
+  | { readonly kind: 'already-ahead'; readonly equityNow: number }
   | { readonly kind: 'no-clean-outs'; readonly dirty: number }
   | { readonly kind: 'not-a-probability'; readonly cleanOuts: number; readonly ceiling: number };
 
@@ -403,7 +398,7 @@ export function ruleOfThumbRefusalFor(
   if (outs === null || cardsToCome === null) return { kind: 'no-cards-to-come' };
   // Read from `outs.refusal`, so the shortcut and the outs count never disagree on "ahead".
   if (outs.refusal !== null) {
-    return { kind: 'already-ahead', equityNow: outs.refusal.equityNow, ahead: aheadNotTied(outs) };
+    return { kind: 'already-ahead', equityNow: outs.refusal.equityNow };
   }
   if (outs.cleanCount === 0) return { kind: 'no-clean-outs', dirty: outs.dirtyCount };
   const ceiling = maximumOutsForRuleOf24(cardsToCome);
@@ -507,7 +502,7 @@ function buildEquitySummary(
 function buildOutsBreakdown(outs: OutsResult | null): OutsBreakdown | null {
   if (outs === null) return null;
   return {
-    behindNow: outs.refusal === null,
+    standing: outs.standing,
     clean: outs.cleanCount,
     dirty: outs.dirtyCount,
     total: outs.totalOuts,
@@ -1918,7 +1913,7 @@ function buildUncertainty(
   }
   if (outs !== null) {
     if (outs.refusal !== null) {
-      limitations.push(`Outs, because your hand is ${aheadNotTied(outs) ? 'already ahead' : 'not behind'}.`);
+      limitations.push('Outs, because your hand is already ahead.');
     }
     limitations.push('Other cut-offs for clean and dirty, which the Coach chose.');
   }
@@ -1959,10 +1954,9 @@ function refusalNote(refusal: RuleOfThumbRefusal | null, cardsToCome: 1 | 2 | nu
       return null; // No draw and no outs section, so nothing to explain.
     case 'already-ahead':
       return (
-        `No rule-of-2-and-4 figure here, deliberately: your hand is ${refusal.ahead ? 'already ahead' : 'not behind'} ` +
-        'on this board, so you are not drawing to anything. The shortcut counts the cards that rescue a ' +
-        'hand that is behind; applied to a hand that is already winning it counts cards that change ' +
-        'nothing and returns a number that is not a probability of anything.'
+        'No rule-of-2-and-4 figure here, deliberately: your hand is already ahead on this board, so there ' +
+        'are no outs to count. The shortcut counts the cards that rescue a hand that is behind; applied ' +
+        'to a hand already ahead it returns a number that is not a probability of anything.'
       );
     case 'no-clean-outs':
       if (refusal.dirty === 0) {
@@ -1994,7 +1988,7 @@ function outsNotes(outs: OutsResult, street: Street): string[] {
     ? 'A card that improves you is not the same as a card that wins you the hand — the next card is the river, and on a dirty one a hand the opponent can hold still beats or ties you.'
     : 'A card that improves you is not the same as a card that wins you the hand — an opponent who is behind after it lands can still draw out on the last card.';
   if (outs.refusal !== null) {
-    const inFront = `Your hand is ${aheadNotTied(outs) ? 'already ahead' : 'not behind'} on this board, so no card here rescues anything`;
+    const inFront = 'Your hand is already ahead on this board, so no card here rescues anything';
     const live = turn
       ? 'which is worth sitting with: whatever the river is, a hand the opponent can hold beats or ties you on it.'
       : 'which is worth sitting with: every card that can come leaves somebody live to beat you.';
@@ -2013,8 +2007,8 @@ function outsNotes(outs: OutsResult, street: Street): string[] {
     const one = outs.dirtyCount === 1;
     const all = outs.dirtyCount === 2 ? 'both cards' : `all ${outs.dirtyCount} cards`;
     const keeps = turn
-      ? `${one ? 'it leaves you the favourite, but on it' : 'each leaves you the favourite, but on each'} a hand the opponent can hold beats or ties you`
-      : `${one ? 'it leaves you the favourite and leaves' : 'each leaves you the favourite and leaves'} the river a way to take it back`;
+      ? `${one ? 'after it you are the favourite, but on it' : 'after each you are the favourite, but on each'} a hand the opponent can hold beats or ties you`
+      : `${one ? 'after it you are the favourite, but it leaves' : 'after each you are the favourite, but each leaves'} the river a way to take it back`;
     return [
       `Notice that ${one ? 'the one card after which you are the favourite is' : `${all} after which you are the favourite are`} dirty — and notice that ${one ? 'it is not an out' : 'the count is not a number of outs'}. ` +
         `${inFront}: ${keeps}.`,
@@ -2086,7 +2080,7 @@ function buildTeachingNotes(
         `by ${Math.abs(ruleOfThumb.errorPoints).toFixed(1)} points. Your equity here is ` +
         `${(equitySummary.heroEquity * 100).toFixed(1)}%, which is a different question again: hitting ` +
         'is not the same as winning.' +
-        (equitySummary.heroEquity > 0.5 ? ' You are behind now, but the favourite.' : ''),
+        (equitySummary.heroEquity > 0.5 ? ` You are ${standingPhraseOf(outs)}, but the favourite.` : ''),
     );
   } else {
     const refusal = ruleOfThumbRefusalFor(outs, cardsToCome);

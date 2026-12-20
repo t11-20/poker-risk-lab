@@ -70,7 +70,7 @@ const NINE_OUT_DRAW: CoachReport = {
   potTotal: 100,
   toCall: 50,
   outs: {
-    behindNow: true,
+    standing: 'behind',
     clean: 9,
     dirty: 0,
     total: 9,
@@ -209,12 +209,12 @@ const STALE_FIXTURE: CoachReport = {
 /**
  * Hero already in front (two pair, 88.2% on the flop), so all 47 unseen cards clear the outs bar.
  * The `explanation` is deliberately the old prose ("47 outs in total"), because a report can reach
- * the panel from a stale cache or file. The panel must refuse on `behindNow`, not on the prose.
+ * the panel from a stale cache or file. The panel must refuse on `standing`, not on the prose.
  */
 const ALREADY_AHEAD: CoachReport = {
   ...NINE_OUT_DRAW,
   outs: {
-    behindNow: false,
+    standing: 'ahead',
     clean: 10,
     dirty: 37,
     total: 47,
@@ -350,7 +350,7 @@ test('a hand already in front is not given an outs count', async () => {
   assert.ok(markup.includes('10 cards'), 'the clean count survives the refusal');
   assert.ok(markup.includes('37 cards'), 'and so does the dirty count');
   assert.ok(
-    markup.includes('Every card that can come, one by one (47 cards)'),
+    markup.includes('Clean and dirty cards, one by one (47 cards)'),
     'the breakdown is still reachable, under a name that describes what is in it',
   );
 
@@ -360,12 +360,12 @@ test('a hand already in front is not given an outs count', async () => {
     'a card that leaves hero in front has not necessarily improved anything',
   );
   assert.ok(
-    markup.includes('These leave you the favourite but not safe'),
+    markup.includes('After these you are the favourite but not safe'),
     'the bucket still has to say what it means, in words that are true of this spot',
   );
 
   assert.ok(
-    markup.includes('An out is a card that rescues a hand that is behind. Yours is not behind'),
+    markup.includes('An out is a card that puts a hand in front. Yours is already ahead'),
     'the refusal has to carry its reason, exactly as the rule-of-thumb refusal does',
   );
 });
@@ -384,17 +384,38 @@ test('a hand behind on the board keeps its outs count even as the favourite', as
     },
   });
   assert.ok(favourite.includes('Outs — 9 cards in total'), 'the count is decided by the board, not 50%');
-  assert.ok(!favourite.includes('Yours is not behind'), 'and nothing says it is not behind');
+  assert.ok(!favourite.includes('Yours is already ahead'), 'and nothing says it is ahead');
 });
 
-test('a report without the field neither sums outs nor says the hand is not behind', async () => {
-  // A stale report, from before the field: the safe direction is to claim neither.
+test('a hand level with the range keeps its outs count', async () => {
+  const level = await render({
+    ...NINE_OUT_DRAW,
+    outs: { ...ALREADY_AHEAD.outs, standing: 'level' } as never,
+  });
+  assert.ok(level.includes('Outs — 47 cards in total'), 'only a hand ahead has no outs count');
+  assert.ok(level.includes('Outs, card by card (47 cards)'));
+  assert.ok(!level.includes('no outs count for this spot') && !level.includes('Yours is already ahead'));
+});
+
+test('a report without the field says only what its own explanation says', async () => {
+  // A stale report, from before the field: its explanation sums 9 outs, so no heading may deny one.
   const outs = NINE_OUT_DRAW.outs;
   assert.ok(outs !== null);
-  const { behindNow: _unknown, ...stale } = outs;
-  const markup = await render({ ...NINE_OUT_DRAW, outs: stale as unknown as CoachReport['outs'] });
-  assert.ok(markup.includes('Outs — no outs count for this spot'), 'no sum is published as outs');
-  assert.ok(!markup.includes('Yours is not behind'), 'and no standing is asserted');
+  const { standing: _unknown, ...stale } = outs;
+  const explanation =
+    'Of the 47 cards that can come next, 9 are clean and 0 are dirty, which is 9 outs in total.';
+  const markup = await render({
+    ...NINE_OUT_DRAW,
+    outs: { ...stale, explanation } as unknown as CoachReport['outs'],
+  });
+  assert.ok(markup.includes('>Outs</h3>'), 'a plain heading, with no sum and no refusal');
+  assert.ok(!markup.includes('no outs count'), 'nothing denies the count the explanation gives');
+  assert.ok(!markup.includes('Outs — 9 cards in total'), 'and the panel publishes no sum of its own');
+  assert.ok(markup.includes(explanation), "the report's own explanation is shown");
+  assert.ok(markup.includes('Clean and dirty cards, one by one (9 cards)'));
+  for (const claim of ['Yours is already ahead', 'These win the pot', 'After these you are']) {
+    assert.ok(!markup.includes(claim), `no standing is asserted: ${claim}`);
+  }
 });
 
 test('on the turn the dirty bucket does not promise a card after the river', async () => {
@@ -439,7 +460,7 @@ function noOuts(
     ...NINE_OUT_DRAW,
     street,
     outs: {
-      behindNow: true,
+      standing: 'behind',
       clean: 0,
       dirty: 0,
       total: 0,

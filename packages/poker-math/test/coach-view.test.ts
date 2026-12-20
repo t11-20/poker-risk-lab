@@ -262,8 +262,10 @@ test('the fixed claims hold in every golden view: combinations, standing, limita
     // Worked apart from outs.ts: hero's made hand against each combination on the board as it stands.
     const mine = evaluate([...input.heroCards, ...input.board]);
     const combos = input.opponents[0]?.range.combos ?? [];
-    const notBehind = combos.filter(([a, b]) => evaluate([a, b, ...input.board]) <= mine).length;
-    assert.equal(report.outs.behindNow, 2 * notBehind < combos.length, pinned.name);
+    const beaten = combos.filter(([a, b]) => evaluate([a, b, ...input.board]) < mine).length;
+    const lost = combos.filter(([a, b]) => evaluate([a, b, ...input.board]) > mine).length;
+    const standing = beaten > lost ? 'ahead' : lost > beaten ? 'behind' : 'level';
+    assert.equal(report.outs.standing, standing, pinned.name);
     withOuts += 1;
   }
   assert.ok(withOuts >= 1, 'a sweep of nothing is not a pass');

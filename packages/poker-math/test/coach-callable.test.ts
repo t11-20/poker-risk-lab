@@ -160,7 +160,8 @@ test('a hand with no outs at all is not told that none of its 0 outs is clean', 
   );
   const said = JSON.stringify(report);
   assert.doesNotMatch(said, /none of your 0 cards/u);
-  assert.match(said, /No rule-of-2-and-4 figure here, deliberately: your hand is not behind on this board/u);
+  assert.match(said, /No rule-of-2-and-4 figure here: no card that can come puts you in front/u);
+  assert.match(said, /You are tied now\./u);
   assert.doesNotMatch(said, /already ahead/u, 'a hand that only ties is not ahead');
 });
 

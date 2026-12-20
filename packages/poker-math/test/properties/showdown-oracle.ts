@@ -80,15 +80,27 @@ export function showdownScores(board: readonly Card[], hands: readonly (readonly
   return hands.map((hand) => showdownScore([...hand, ...board]));
 }
 
-/** Hero's hand on the board as it stands beats or ties at least half the villain hands. Equity plays no part. */
+/** Hero's hand on the board as it stands against each villain hand, by this file's own scorer. */
+export function standingOnBoard(
+  board: readonly Card[],
+  hero: readonly Card[],
+  villains: readonly (readonly Card[])[],
+): 'ahead' | 'level' | 'behind' {
+  const mine = showdownScore([...hero, ...board]);
+  const theirs = villains.map((villain) => showdownScore([...villain, ...board]));
+  const beaten = theirs.filter((score) => score < mine).length;
+  const lost = theirs.filter((score) => score > mine).length;
+  if (beaten > lost) return 'ahead';
+  return lost > beaten ? 'behind' : 'level';
+}
+
+/** Ahead means beating more of the villain hands than beat hero. Equity plays no part. */
 export function aheadOnBoard(
   board: readonly Card[],
   hero: readonly Card[],
   villains: readonly (readonly Card[])[],
 ): boolean {
-  const mine = showdownScore([...hero, ...board]);
-  const beaten = villains.filter((villain) => showdownScore([...villain, ...board]) <= mine).length;
-  return 2 * beaten >= villains.length;
+  return standingOnBoard(board, hero, villains) === 'ahead';
 }
 
 export function winners(scores: readonly number[]): number[] {

@@ -1138,8 +1138,8 @@ function standingOnBoard(input: CoachInput): { beaten: number; tied: number; com
   return { beaten, tied, combos: combos.length };
 }
 
-test('C1: "ahead", "not behind" and "behind but the favourite" follow the hands on the board, not 50% — proved (exhaustive over the bundled scenarios with an outs count)', () => {
-  const reach = { behindFavourite: 0, behindUnderdog: 0, ahead: 0, notBehind: 0 };
+test('C1: "already ahead", "level", "tied" and "behind but the favourite" follow the hands on the board, not 50% — proved (exhaustive over the bundled scenarios with an outs count)', () => {
+  const reach = { behindFavourite: 0, behindUnderdog: 0, ahead: 0, level: 0 };
   for (const scenario of SCENARIOS) {
     const input = scenarioInput(scenario);
     const report = buildCoachReport(input);
@@ -1151,22 +1151,29 @@ test('C1: "ahead", "not behind" and "behind but the favourite" follow the hands 
       ...report.suggestion.whatWouldChangeIt,
     ].join(' ');
     const { beaten, tied, combos } = standingOnBoard(input);
-    const notBehind = 2 * (beaten + tied) >= combos;
-    const ahead = 2 * beaten >= combos;
-    const where = `${scenario.id} (${beaten} beaten, ${tied} tied of ${combos})`;
-    assert.equal(report.outs.behindNow, !notBehind, where);
-    assert.equal(/outs in total/u.test(report.outs.explanation), !notBehind, `${where}: an outs count`);
-    if (notBehind) {
-      assert.match(said, ahead ? /already ahead/u : /not behind/u, where);
-      if (!ahead) assert.doesNotMatch(said, /already ahead/u, `${where}: a tie is not ahead`);
-      assert.doesNotMatch(said, /behind now, but the favourite/u, where);
-      reach[ahead ? 'ahead' : 'notBehind'] += 1;
-    } else {
-      assert.doesNotMatch(said, /already ahead|not behind|already in front|keep you in front/u, where);
-      const favourite = report.equity.heroEquity > 0.5;
-      assert.equal(/You are behind now, but the favourite/u.test(said), favourite, `${where}: the favourite`);
-      reach[favourite ? 'behindFavourite' : 'behindUnderdog'] += 1;
+    const lost = combos - beaten - tied;
+    const standing = beaten > lost ? 'ahead' : lost > beaten ? 'behind' : 'level';
+    const where = `${scenario.id} (${beaten} beaten, ${tied} tied, ${lost} lost of ${combos})`;
+    assert.equal(report.outs.standing, standing, where);
+    assert.equal(
+      /outs in total/u.test(report.outs.explanation),
+      standing !== 'ahead',
+      `${where}: an outs count`,
+    );
+    if (standing === 'ahead') {
+      assert.match(said, /already ahead/u, where);
+      assert.doesNotMatch(said, /behind now|level with their range|tied now/u, where);
+      reach.ahead += 1;
+      continue;
     }
+    assert.doesNotMatch(said, /already ahead|not behind|already in front|keep you in front/u, where);
+    const phrase =
+      standing === 'behind' ? 'behind now' : tied === combos ? 'tied now' : 'level with their range now';
+    if (standing === 'level') assert.ok(said.includes(`you are ${phrase}`), `${where}: says ${phrase}`);
+    const favourite = report.equity.heroEquity > 0.5;
+    assert.equal(said.includes(`ou are ${phrase}, but the favourite`), favourite, `${where}: the favourite`);
+    if (standing === 'level') reach.level += 1;
+    else reach[favourite ? 'behindFavourite' : 'behindUnderdog'] += 1;
   }
   assert.ok(
     reach.behindFavourite >= 2 && reach.behindUnderdog >= 10 && reach.ahead >= 5,

@@ -54,6 +54,7 @@ import {
   countsAsOuts,
   type NoOuts,
   noOutsBecause,
+  type OutsStanding,
   type OutsWithheld,
   outsStandingOf,
   outsWithheldBecause,
@@ -144,26 +145,29 @@ function OutCard({ text }: { readonly text: string }): ReactElement {
 interface OutsBucketProps {
   readonly kind: 'clean' | 'dirty';
   readonly count: number;
-  /**
-   * False when hero is not behind, or the report does not say. The consequence sentence changes with
-   * it, because a blank does not improve two pair.
-   */
-  readonly areOuts: boolean;
+  /** The consequence sentence changes with it, because a blank does not improve two pair. */
+  readonly standing: OutsStanding;
   /** On the turn the card counted is the river, so nothing comes after it to take the pot back. */
   readonly street: string;
 }
 
-/** Rule 4. The card faces are in the collapsible breakdown. The count is what a decision needs. */
-function OutsBucket({ kind, count, areOuts, street }: OutsBucketProps): ReactElement {
-  const meaning = areOuts
-    ? kind === 'clean'
+/** What a bucket's cards do. None for a report that does not say whether they are outs. */
+function bucketMeaning(kind: 'clean' | 'dirty', standing: OutsStanding, street: string): string | null {
+  if (standing === 'unknown') return null;
+  if (standing !== 'ahead') {
+    return kind === 'clean'
       ? 'These win the pot against the range assumed below if they arrive.'
-      : 'These improve your hand but can still lose — the same card can complete a better hand for an opponent.'
-    : kind === 'clean'
-      ? 'These leave you far ahead of the range assumed below, with almost nothing left to go wrong.'
-      : street === 'turn'
-        ? 'These leave you the favourite but not safe — on each, a hand in the range assumed below beats or ties you.'
-        : 'These leave you the favourite but not safe — the card still to come can take the pot back.';
+      : 'These improve your hand but can still lose — the same card can complete a better hand for an opponent.';
+  }
+  if (kind === 'clean') return 'After these you are far ahead of the range assumed below.';
+  return street === 'turn'
+    ? 'After these you are the favourite but not safe — on each, a hand in the range assumed below beats or ties you.'
+    : 'After these you are the favourite but not safe — the card still to come can take the pot back.';
+}
+
+/** Rule 4. The card faces are in the collapsible breakdown. The count is what a decision needs. */
+function OutsBucket({ kind, count, standing, street }: OutsBucketProps): ReactElement {
+  const meaning = bucketMeaning(kind, standing, street);
   return (
     <div className={cx('prl-outs__bucket', `prl-outs__bucket--${kind}`)}>
       <div className="prl-outs__bucket-head">
@@ -171,14 +175,14 @@ function OutsBucket({ kind, count, areOuts, street }: OutsBucketProps): ReactEle
         <span className="prl-outs__bucket-label">{kind === 'clean' ? 'Clean' : 'Dirty'}</span>
       </div>
       <p className="prl-outs__count">{pluralise(count, 'card')}</p>
-      <p className="prl-outs__meaning">{meaning}</p>
+      {meaning === null ? null : <p className="prl-outs__meaning">{meaning}</p>}
     </div>
   );
 }
 
 interface OutsSectionProps {
   readonly outs: OutsBreakdown | null;
-  /** What a zero means. Whether there is an outs count at all is `outs.behindNow` (`../outs-count.ts`). */
+  /** What a zero means. Whether there is an outs count at all is `outs.standing` (`../outs-count.ts`). */
   readonly equity: EquitySummary;
   readonly street: string;
   readonly opponents: number;
@@ -222,8 +226,7 @@ const NO_OUTS_TEXT: Readonly<Record<NoOuts, { readonly heading: string; readonly
 
 /**
  * Rule 6. `countsAsOuts` picks the heading at the render boundary, whatever the report's own prose
- * claims. The counts and card lists survive a refusal because they are true. Only the word and the sum
- * are withheld.
+ * claims. The counts survive a refusal because they are true. Only the word and the sum are withheld.
  */
 function OutsSection({ outs, equity, street, opponents }: OutsSectionProps): ReactElement {
   if (outs === null) {
@@ -236,33 +239,29 @@ function OutsSection({ outs, equity, street, opponents }: OutsSectionProps): Rea
     );
   }
   const standing = outsStandingOf(outs);
-  const areOuts = standing === 'behind';
+  const areOuts = countsAsOuts(outs);
   const none = areOuts && outs.total === 0 ? NO_OUTS_TEXT[noOutsBecause(equity)] : null;
-  let heading = 'Outs — no outs count for this spot';
+  // Unknown says only what the report's own explanation below it says, so the two cannot disagree.
+  let heading = 'Outs';
   if (none !== null) heading = none.heading;
   else if (areOuts) heading = `Outs — ${pluralise(outs.total, 'card')} in total`;
+  else if (standing === 'ahead') heading = 'Outs — no outs count for this spot';
   return (
     <section className="prl-coach__section">
       <h3 className="prl-coach__section-heading">{heading}</h3>
       {none === null ? null : <p className="prl-coach__prose">{none.lead}</p>}
       <div className="prl-outs__buckets">
-        <OutsBucket kind="clean" count={outs.clean} areOuts={areOuts} street={street} />
-        <OutsBucket kind="dirty" count={outs.dirty} areOuts={areOuts} street={street} />
+        <OutsBucket kind="clean" count={outs.clean} standing={standing} street={street} />
+        <OutsBucket kind="dirty" count={outs.dirty} standing={standing} street={street} />
       </div>
-      <Disclose summary={areOuts ? 'Which cards, and why' : 'Why there is no outs count'}>
-        {areOuts ? (
-          <p className="prl-coach__prose">{outs.explanation}</p>
-        ) : (
-          <>
-            {standing === 'not-behind' ? (
-              <p className="prl-coach__prose">
-                An out is a card that rescues a hand that is behind. Yours is not behind, so there are no outs
-                to count. The two numbers above are the cards that leave you the favourite.
-              </p>
-            ) : null}
-            <p className="prl-coach__prose">{outs.explanation}</p>
-          </>
-        )}
+      <Disclose summary={standing === 'ahead' ? 'Why there is no outs count' : 'Which cards, and why'}>
+        {standing === 'ahead' ? (
+          <p className="prl-coach__prose">
+            An out is a card that puts a hand in front. Yours is already ahead, so there are no outs to count.
+            The two numbers above are the cards after which you are the favourite.
+          </p>
+        ) : null}
+        <p className="prl-coach__prose">{outs.explanation}</p>
       </Disclose>
     </section>
   );
@@ -810,7 +809,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
             summary={
               countsAsOuts(outs)
                 ? `Outs, card by card (${pluralise(outs.total, 'card')})`
-                : `Every card that can come, one by one (${pluralise(outs.total, 'card')})`
+                : `Clean and dirty cards, one by one (${pluralise(outs.total, 'card')})`
             }
           >
             <div className="prl-outs__lists">
