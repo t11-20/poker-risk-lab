@@ -49,7 +49,8 @@ export function publicDealOf(source: PublicDealSource): PublicDeal | string {
   const board = cardsOf(source.hand.board);
   if (board === null) return 'the board here cannot be read';
   const button = source.buttonSeat;
-  if (button !== undefined && !(Number.isInteger(button) && button >= 0)) {
+  // `hands.button_seat` is CHECKed to 0-5, so any other value is a server fault, not an older response.
+  if (button !== undefined && !(Number.isInteger(button) && button >= 0 && button <= 5)) {
     return 'the button here cannot be read';
   }
   const shown: { seat: number; cards: readonly Card[] }[] = [];
@@ -73,9 +74,22 @@ export function publicDealOf(source: PublicDealSource): PublicDeal | string {
   };
 }
 
-/** Whether the shown hands were checked against the deal order from the page's button. */
-export function pinnedToButton(deal: PublicDeal | string): boolean {
-  return typeof deal !== 'string' && deal.buttonSeat !== null;
+/**
+ * What the page may say about which seat holds each shown hand. With no button every rotation of the
+ * deal was accepted, so a hand could have been shown at the wrong seat and the page says that.
+ */
+export function seatClaim(deal: PublicDeal | string): string {
+  if (typeof deal === 'string' || deal.shown.length === 0) return '';
+  return deal.buttonSeat === null
+    ? 'This review names no button, so a hand shown here could belong to another seat.'
+    : 'Each hand sits where dealing from the button listed above put it.';
+}
+
+/** The button the hands were checked from. The replay draws no dealer chip on an empty chair. */
+export function buttonFact(deal: PublicDeal | string): string | null {
+  if (typeof deal === 'string' || deal.buttonSeat === null) return null;
+  const empty = deal.dealtSeats.includes(deal.buttonSeat) ? '' : ' (nobody dealt in there)';
+  return `seat ${deal.buttonSeat + 1}${empty}`;
 }
 
 /** What the browser has to say about a reveal. `pending` until the check has actually run. */

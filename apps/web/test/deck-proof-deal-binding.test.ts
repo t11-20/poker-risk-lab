@@ -24,11 +24,12 @@ import {
 } from '@prl/poker-engine';
 import { handReviewFixture } from '../src/fixtures/review.ts';
 import {
+  buttonFact,
   checkDeckProof,
   outcomeOf,
   type PublicDealSource,
-  pinnedToButton,
   publicDealOf,
+  seatClaim,
 } from '../src/lib/deck-proof.ts';
 
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown;
@@ -229,6 +230,16 @@ describe('a hand shown at another seat is not this deal', () => {
 
   it('refuses a button it cannot read rather than guessing one', () => {
     assert.equal(relabelled(SIX, { 1: sixAt(1, 0), 4: sixAt(4, 0) }, -1), 'mismatch');
+    assert.equal(relabelled(SIX, { 1: sixAt(1, 0), 4: sixAt(4, 0) }, 0.5), 'mismatch');
+  });
+
+  it('refuses a button past the sixth chair, which would read as dealing from the lowest seat', () => {
+    // Button 5 deals seat 0 first, as any button above every seat would if it were read at all.
+    const fromSeatOne = { 1: sixAt(1, 5), 4: sixAt(4, 5) };
+    assert.equal(relabelled(SIX, fromSeatOne, 5), 'proved');
+    for (const button of [6, 99, 1e9]) {
+      assert.equal(relabelled(SIX, fromSeatOne, button), 'mismatch', `button ${button}`);
+    }
   });
 
   it('still proves a response from before the review sent its button, from any rotation', () => {
@@ -237,15 +248,41 @@ describe('a hand shown at another seat is not this deal', () => {
     }
   });
 
-  it('claims positions from the button only when the review sent one', () => {
+  const NO_BUTTON = 'This review names no button, so a hand shown here could belong to another seat.';
+  const FROM_BUTTON = 'Each hand sits where dealing from the button listed above put it.';
+
+  it('places the shown hands from the button only when the review sent one, and says when it did not', () => {
     const { state } = checkedDown();
-    assert.equal(pinnedToButton(publicDealOf(reviewOf(state, STACKS_1000))), true);
-    assert.equal(pinnedToButton(publicDealOf(reviewOf(state, STACKS_1000, false))), false);
+    assert.equal(seatClaim(publicDealOf(reviewOf(state, STACKS_1000))), FROM_BUTTON);
+    assert.equal(seatClaim(publicDealOf(reviewOf(state, STACKS_1000, false))), NO_BUTTON);
+  });
+
+  it('claims nothing about seats when only the board was proved, or the page cannot be read', () => {
+    const { state } = checkedDown();
+    for (const pinned of [true, false]) {
+      const source = reviewOf(state, STACKS_1000, pinned);
+      const folded = source.seats.map((seat) => ({ ...seat, holeCards: null, showedDown: false }));
+      assert.equal(seatClaim(publicDealOf({ ...source, seats: folded })), '');
+    }
+    assert.equal(seatClaim('the board here cannot be read'), '');
+  });
+
+  it('names the button it dealt from, and says when nobody sat there', () => {
+    const { state } = checkedDown();
+    assert.equal(buttonFact(publicDealOf(reviewOf(state, STACKS_1000))), 'seat 1');
+    assert.equal(buttonFact(publicDealOf(reviewOf(state, STACKS_1000, false))), null);
+    const emptyChair: PublicDealSource = {
+      buttonSeat: 3,
+      hand: { board: [] },
+      seats: [0, 2, 4].map((seat) => ({ seat, startingStack: 1000, holeCards: null, showedDown: false })),
+    };
+    assert.equal(buttonFact(publicDealOf(emptyChair)), 'seat 4 (nobody dealt in there)');
+  });
+
+  it('puts both on the verifier', () => {
     const source = readFileSync(new URL('../src/components/CommitmentVerifier.tsx', import.meta.url), 'utf8');
-    assert.match(
-      source,
-      /pinnedToButton\(publicDealOf\(shown\)\)\s*\?\s*'Each sits where the deal from the button shown/u,
-    );
+    assert.match(source, /const where = seatClaim\(deal\)/u);
+    assert.match(source, /<dt className="prl-label">Dealt from the button at<\/dt>\s*<dd[^>]*>\{button\}/u);
   });
 });
 

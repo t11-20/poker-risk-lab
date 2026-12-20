@@ -7,7 +7,7 @@
  * `lib/deck-proof.ts` runs the engine's `verifyDeckReveal` client-side and this shows both answers.
  * `checkDeckProof` first binds the reveal to the published root and context, because a payload's
  * proofs always verify against the root they carry (`test/deck-proof-binding.test.ts`). It then
- * requires the proved cards to be the board and shown hands, where the deal from the button put them.
+ * requires the proved cards to be the board and shown hands, where dealing from the button put them.
  *
  * Through `lib/deck-proof.ts` this is the only browser code that hashes, so /review/[handId] is the one
  * route that ships the bundler's `crypto` and `Buffer` polyfills (`scripts/client-bundle-audit.mjs`).
@@ -25,14 +25,15 @@ import type { HandReviewResponse } from '@prl/contracts';
 import { Callout, Chip, PlayingCard, pluralise } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useState } from 'react';
 import {
+  buttonFact,
   checkDeckProof,
   type DeckProofCheck,
   type DeckProofOutcome,
   OUTCOME_CHIP,
   outcomeOf,
   type PublicDealSource,
-  pinnedToButton,
   publicDealOf,
+  seatClaim,
 } from '../lib/deck-proof.ts';
 
 /** 52 deck positions. Named so the "9 of 52" copy cannot drift from the engine's deck size. */
@@ -69,10 +70,9 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
   const outcome = outcomeOf(check, interrupted);
   const chip = OUTCOME_CHIP[outcome];
   const proved = check.state === 'checked' ? check.result.verifiedIndices.length : 0;
-  // A review with no button had its hands checked against every rotation, so it claims no positions.
-  const where = pinnedToButton(publicDealOf(shown))
-    ? 'Each sits where the deal from the button shown put it.'
-    : '';
+  const deal = publicDealOf(shown);
+  const where = seatClaim(deal);
+  const button = buttonFact(deal);
 
   return (
     <section
@@ -101,6 +101,12 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         </dd>
         <dt className="prl-label">Table and hand</dt>
         <dd className="prl-mono prl-verifier__hash">{commitmentContext}</dd>
+        {button === null ? null : (
+          <>
+            <dt className="prl-label">Dealt from the button at</dt>
+            <dd className="prl-verifier__count">{button}</dd>
+          </>
+        )}
         <dt className="prl-label">Proved in your browser</dt>
         <dd className="prl-verifier__count">
           {/* "0 of 52" would read as a check that ran, so `other-hand` says nothing was checked. */}
