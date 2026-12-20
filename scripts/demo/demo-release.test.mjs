@@ -18,8 +18,8 @@ import { describe, test } from 'node:test';
 import { demoRelease, here, nextLine, repo, stopLines, writeExecutable } from './demo-test-harness.mjs';
 
 const FIXED_TIME = '20261220T000000Z';
-// The line the owner copies. Built, so the literal ${ is not mistaken for a template.
-const PRINTED = ['bash "$', '{PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh"'].join('');
+// The line the owner copies.
+const PRINTED = 'bash ~/prl-demo/prl-demo.sh';
 
 function git(cwd, ...args) {
   const result = spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...args], {
@@ -101,6 +101,9 @@ exit 1
     `#!/bin/bash
 shift
 printf '%s\\n' "$*" >> ${JSON.stringify(sshLog)}
+case "$*" in
+  *'rm -rf'*) [ -z "\${SSH_FAIL_RM:-}" ] || exit 255 ;;
+esac
 vars=(HOME="$VPS_HOME" PATH="$VPS_PATH")
 for key in REMOTE_SS REMOTE_LSOF REMOTE_ARCH_API REMOTE_ARCH_WEB REMOTE_TAR_SLEEP; do
   if [ -n "\${!key+x}" ]; then
@@ -358,64 +361,101 @@ describe('demo-release.sh', { concurrency: availableParallelism() }, () => {
     }
   });
 
-  test('PRL_DEMO_HOME is read on the VPS, and refused on the Mac', async () => {
+  test('PRL_DEMO_HOME is refused on the Mac, and on the VPS unless it is ~/prl-demo', async () => {
     const fixture = releaseRepo();
     const standIn = stand();
     try {
       const elsewhere = path.join(standIn.root, 'elsewhere');
       const mac = await runRelease(fixture.work, standIn, { PRL_DEMO_HOME: elsewhere });
       assert.notEqual(mac.status, 0);
-      assert.match(mac.stderr, /stop: PRL_DEMO_HOME is set on this Mac, but only the VPS reads it/);
+      assert.match(
+        mac.stderr,
+        /stop: PRL_DEMO_HOME is set on this Mac; the demo always lives in ~\/prl-demo/,
+      );
       assert.equal(readFileSync(standIn.sshLog, 'utf8'), '');
-      const relocated = await runRelease(fixture.work, standIn, { VPS_PRL_DEMO_HOME: elsewhere });
-      assert.equal(relocated.status, 0, relocated.stderr);
-      assert.deepEqual(readdirSync(path.join(elsewhere, 'releases')), [fixture.id]);
-      assert.equal(existsSync(path.join(elsewhere, 'prl-demo.sh')), true);
-      assert.equal(existsSync(demoDir(standIn)), false);
-      const relative = await runRelease(fixture.work, standIn, { VPS_PRL_DEMO_HOME: 'prl-demo' });
-      assert.notEqual(relative.status, 0);
-      assert.match(relative.stderr, /PRL_DEMO_HOME on the VPS is not an absolute path/);
-      assert.equal(stopLines(relative.stderr).length, 1);
+      for (const value of [elsewhere, 'prl-demo']) {
+        const split = await runRelease(fixture.work, standIn, { VPS_PRL_DEMO_HOME: value });
+        assert.notEqual(split.status, 0, value);
+        assert.match(split.stderr, /PRL_DEMO_HOME is set on the VPS; remove that setting/, value);
+        assert.equal(stopLines(split.stderr).length, 1, split.stderr);
+        assert.equal(existsSync(elsewhere), false);
+        assert.deepEqual(releases(standIn), []);
+      }
+      // Control: the same value as the home the scripts use is not a split.
+      const same = await runRelease(fixture.work, standIn, { VPS_PRL_DEMO_HOME: demoDir(standIn) });
+      assert.equal(same.status, 0, same.stderr);
+      assert.deepEqual(releases(standIn), [fixture.id]);
     } finally {
       for (const dir of [fixture.work, standIn.root]) rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  test('Ctrl-C during the transfer removes the incoming directory on the VPS', async () => {
-    const fixture = releaseRepo();
-    const standIn = stand();
-    try {
-      const child = spawn('/bin/bash', [path.join(fixture.work, 'scripts/demo/demo-release.sh'), 'prl-vps'], {
-        cwd: fixture.work,
-        detached: true,
-        env: {
-          ...process.env,
-          PATH: `${standIn.mac}${path.delimiter}${process.env.PATH}`,
-          VPS_HOME: standIn.vpsHome,
-          VPS_PATH: standIn.remote,
-          REMOTE_SS: listening,
-          REMOTE_TAR_SLEEP: '5',
-        },
-      });
-      let stderr = '';
-      child.stderr.on('data', (chunk) => {
-        stderr += chunk;
-      });
-      const closed = new Promise((resolve) => child.on('close', (status) => resolve(status)));
-      const incoming = path.join(demoDir(standIn), 'releases', `.incoming-${fixture.id}`);
-      const deadline = Date.now() + 20000;
-      while (!existsSync(incoming)) {
-        if (Date.now() > deadline) throw new Error('the transfer never started');
-        await new Promise((resolve) => setTimeout(resolve, 30));
+  for (const failRm of [false, true]) {
+    test(`Ctrl-C during the transfer ${failRm ? 'says when it could not remove' : 'removes'} the incoming directory`, async () => {
+      const fixture = releaseRepo();
+      const standIn = stand();
+      try {
+        const child = spawn(
+          '/bin/bash',
+          [path.join(fixture.work, 'scripts/demo/demo-release.sh'), 'prl-vps'],
+          {
+            cwd: fixture.work,
+            detached: true,
+            env: {
+              ...process.env,
+              PATH: `${standIn.mac}${path.delimiter}${process.env.PATH}`,
+              VPS_HOME: standIn.vpsHome,
+              VPS_PATH: standIn.remote,
+              REMOTE_SS: listening,
+              REMOTE_TAR_SLEEP: '5',
+              ...(failRm ? { SSH_FAIL_RM: '1' } : {}),
+            },
+          },
+        );
+        let stderr = '';
+        child.stderr.on('data', (chunk) => {
+          stderr += chunk;
+        });
+        const closed = new Promise((resolve) => child.on('close', (status) => resolve(status)));
+        const incoming = path.join(demoDir(standIn), 'releases', `.incoming-${fixture.id}`);
+        const deadline = Date.now() + 20000;
+        while (!existsSync(incoming)) {
+          if (Date.now() > deadline) throw new Error('the transfer never started');
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+        process.kill(-child.pid, 'SIGINT');
+        const status = await closed;
+        assert.notEqual(status, 0);
+        assert.deepEqual(stopLines(stderr), ['stop: transfer was interrupted'], stderr);
+        const byHand = `ssh prl-vps 'rm -rf ~/prl-demo/releases/.incoming-${fixture.id}'`;
+        assert.match(
+          stderr,
+          new RegExp(`if this does not finish, run: ${byHand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+        );
+        if (failRm) {
+          assert.match(stderr, /could not remove releases\/\.incoming-/);
+          assert.doesNotMatch(stderr, /^removed /m);
+          assert.equal(
+            nextLine(stderr),
+            `next: run: ${byHand}, then run demo-release.sh again; release ${fixture.id} was not installed`,
+          );
+          assert.equal(existsSync(incoming), true);
+          // The printed line is the whole fix.
+          const line = nextLine(stderr).match(/^next: run: ssh prl-vps (.*), then run demo-release/);
+          const fixed = spawnSync('/bin/sh', [
+            '-c',
+            `HOME=${JSON.stringify(standIn.vpsHome)} sh -c ${line[1]}`,
+          ]);
+          assert.equal(fixed.status, 0);
+          assert.equal(existsSync(incoming), false);
+        } else {
+          assert.match(stderr, /^removed releases\/\.incoming-/m);
+          assert.equal(existsSync(incoming), false);
+        }
+        assert.deepEqual(releases(standIn), []);
+      } finally {
+        for (const dir of [fixture.work, standIn.root]) rmSync(dir, { recursive: true, force: true });
       }
-      process.kill(-child.pid, 'SIGINT');
-      const status = await closed;
-      assert.notEqual(status, 0);
-      assert.deepEqual(stopLines(stderr), ['stop: transfer was interrupted'], stderr);
-      assert.equal(existsSync(incoming), false);
-      assert.deepEqual(releases(standIn), []);
-    } finally {
-      for (const dir of [fixture.work, standIn.root]) rmSync(dir, { recursive: true, force: true });
-    }
-  });
+    });
+  }
 });

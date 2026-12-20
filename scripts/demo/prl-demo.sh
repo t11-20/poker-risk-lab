@@ -23,9 +23,31 @@ umask 077
 
 CF_DIGEST='sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4'
 CLOUDFLARED_IMAGE="cloudflare/cloudflared:2026.12.2@${CF_DIGEST}"
-# Printed literally, so the line works on the VPS whatever PRL_DEMO_HOME is there.
+RUN='run: bash ~/prl-demo/prl-demo.sh'
 # shellcheck disable=SC2016
-RUN='run: bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh"'
+RESTORE="pbpaste | ssh your-oracle-ssh-alias 'bash ~/prl-demo/prl-demo.sh restore-env'"
+# The ${NAME:?} names of docker-compose.staging.yml and demo.yaml, less the two in images.env.
+DEMO_ENV_KEYS=(
+  CLOUDFLARED_IMAGE
+  DEPLOYER_PASSWORD
+  PRL_DEMO_CONNECTOR_IP
+  PRL_DEMO_EDGE_SUBNET
+  PRL_DEMO_PROXY_IP
+  PRL_LEGAL_CONTACT
+  PRL_LEGAL_HOSTING_REGION
+  PRL_LEGAL_OPERATOR
+  PRL_STAGING_API_DB_PASSWORD
+  PRL_STAGING_API_DB_USER
+  PRL_STAGING_DB_NAME
+  PRL_STAGING_DB_PORT
+  PRL_STAGING_DB_SUPERUSER
+  PRL_STAGING_DB_SUPERUSER_PASSWORD
+  PRL_STAGING_HTTPS_PORT
+  PRL_STAGING_LOG_LEVEL
+  PRL_STAGING_METRICS_TOKEN
+  PRL_STAGING_PUBLIC_ORIGIN
+  PRL_STAGING_SESSION_COOKIE_SECRET
+)
 
 STEP='prl-demo'
 NEXT='read the lines above, fix the cause, and run the same command again'
@@ -38,6 +60,8 @@ apply_prune=0
 log_service=''
 backup_path=''
 partial_backup=''
+restore_tmp=''
+restore_name=''
 replace_env=0
 demo_home=''
 project=''
@@ -73,6 +97,9 @@ finish() {
   fi
   if [ -n "$partial_backup" ]; then
     rm -f "$partial_backup"
+  fi
+  if [ -n "$restore_tmp" ]; then
+    rm -f "$restore_tmp"
   fi
   if [ "$locked" -eq 1 ]; then
     rm -rf "$lock_dir"
@@ -113,14 +140,34 @@ quoted() {
   printf '%q' "$1"
 }
 
-# The one way back from a demo.env that no longer opens the database.
+# Step 7 saves the copies, and it comes after the first install has finished.
+ever_installed() {
+  [ -e "$demo_home/current" ] || [ -L "$demo_home/current" ] || [ -f "$demo_home/previous-release" ] ||
+    compgen -G "$demo_home/backups/prl-*.dump" >/dev/null
+}
+
+restore_line() {
+  if [ "$1" = demo.env ]; then
+    printf '%s\n' "$RESTORE"
+  else
+    printf "%s %s'\n" "${RESTORE%\'}" "$1"
+  fi
+}
+
+# The one way back from a demo.env that is lost, damaged or not the one the database was made with.
 restore_env_next() {
-  printf 'put back the demo.env you saved at step 7 of the guide, run: chmod 600 %s, then %s\n' \
-    "$(quoted "$demo_home/demo.env")" "$1"
+  local name=${1:-demo.env}
+  if ever_installed; then
+    printf 'on the Mac, copy the %s note you saved at step 7 of the guide, then run: %s\n' "$name" \
+      "$(restore_line "$name")"
+  else
+    printf '%s setup --replace, which writes new files; no install has finished, so none was saved\n' "$RUN"
+  fi
 }
 
 usage() {
   local names='setup|install|update|rollback|status|publish|pause|resume|logs|backup|prune|revoke'
+  names="$names|restore-env|discard-database"
   stop "usage: prl-demo.sh <$names>" "$RUN status"
 }
 
@@ -157,19 +204,40 @@ env_value() {
 }
 
 resolve_home() {
+  local self want fix
   if [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ]; then
-    stop 'prl-demo.sh is running under sudo, which changes HOME and the files it reads' \
-      'run the same line again without sudo, as the user that owns ~/prl-demo'
+    fix='if the line starts with sudo, run it without sudo; in a root shell (sudo -i), run exit,'
+    stop "prl-demo.sh is running as root through sudo, for $SUDO_USER; root has another HOME" \
+      "$fix then run the line again as $SUDO_USER"
   fi
   if [ -n "${PRL_DEMO_HOME:-}" ]; then
     case "$PRL_DEMO_HOME" in
       /*) demo_home=$PRL_DEMO_HOME ;;
       *)
-        stop 'PRL_DEMO_HOME must be an absolute path' 'unset it or set an absolute directory'
+        stop 'PRL_DEMO_HOME must be an absolute path' \
+          'run: unset PRL_DEMO_HOME, then run the same command again'
         ;;
     esac
   else
     demo_home=$HOME/prl-demo
+  fi
+  # The tests point PRL_DEMO_HOME at a scratch home. A transferred copy acts only on its own home,
+  # because an ssh command does not read the startup file that sets the variable for a login.
+  self=$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  if [ -d "$self/releases" ]; then
+    want=$demo_home
+    if [ -d "$want" ]; then
+      want=$(cd -P "$want" && pwd)
+    fi
+    if [ "$want" != "$self" ]; then
+      if [ -n "${PRL_DEMO_HOME:-}" ]; then
+        fix='run: unset PRL_DEMO_HOME, remove the line that sets it from ~/.bashrc or ~/.profile,'
+        stop "PRL_DEMO_HOME is $(quoted "$PRL_DEMO_HOME"), but this prl-demo.sh is the one in $self" \
+          "$fix then run the same command again"
+      fi
+      stop "this prl-demo.sh is in $self, not in this user's ~/prl-demo" \
+        "log in as the user whose home is $(dirname "$self"), then run the same command again"
+    fi
   fi
   project=${PRL_DEMO_PROJECT:-prl-demo}
   case "$project" in
@@ -207,7 +275,7 @@ acquire_lock() {
       fi
     elif kill -0 "$holder" 2>/dev/null && [ "$(proc_start "$holder")" = "$started" ]; then
       stop "lock failed: pid $holder is running prl-demo.sh" \
-        "wait for it to finish; if ps -p $holder shows no prl-demo.sh, run: rm -rf $(quoted "$lock_dir")"
+        "wait for it to finish; if ps -fp $holder shows no prl-demo.sh, run: rm -rf $(quoted "$lock_dir")"
     fi
     rm -rf "$lock_dir"
     attempt=$((attempt + 1))
@@ -312,13 +380,90 @@ running_id() {
   basename "$(cd -P "$demo_home/current" && pwd)"
 }
 
-require_private_env() {
-  if [ ! -f "$demo_home/demo.env" ] || [ ! -f "$demo_home/tunnel.env" ]; then
-    stop 'demo.env or tunnel.env is missing' \
-      'put back the copies you saved at step 7 of the guide, or run setup if this host never had a demo'
+# Prints why a file is not a usable env file, or nothing. Never prints a line of it: pasted text
+# that is not the note may be some other secret.
+env_file_problem() {
+  local file=$1 n=0 line key value
+  shift
+  local -A filled=()
+  if [ ! -s "$file" ]; then
+    printf 'it is empty\n'
+    return 0
   fi
-  require_mode_600 "$demo_home/demo.env"
-  require_mode_600 "$demo_home/tunnel.env"
+  # The || clause keeps a last line with no newline, which is how a pasted note usually ends.
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    line=${line%$'\r'}
+    case "$line" in
+      '' | '#'*) continue ;;
+    esac
+    if ! [[ $line =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+      printf 'line %s is not NAME=value\n' "$n"
+      return 0
+    fi
+    key=${line%%=*}
+    value=${line#*=}
+    value=${value#\"}
+    value=${value%\"}
+    value=${value#\'}
+    value=${value%\'}
+    if [ -n "$value" ]; then
+      filled[$key]=1
+    fi
+  done < "$file"
+  for key in "$@"; do
+    if [ -z "${filled[$key]:-}" ]; then
+      printf 'it has no value for %s\n' "$key"
+      return 0
+    fi
+  done
+}
+
+# Sets env_problem and env_fix for one of the two private files; env_problem empty means usable.
+check_env_file() {
+  local name=$1 file=$demo_home/$1 mode
+  env_problem=''
+  env_fix=''
+  if [ ! -e "$file" ]; then
+    env_problem="$name is missing"
+  elif [ ! -r "$file" ] || [ ! -f "$file" ]; then
+    env_problem="$name cannot be read by $(id -un)"
+    env_fix="run: ls -l $(quoted "$file"); it must be a file you own, then run the same command again"
+    return 0
+  else
+    mode=$(file_mode "$file")
+    case "$mode" in
+      600 | 0600) ;;
+      *)
+        env_problem="$file is mode $mode, not 0600"
+        env_fix="run: chmod 600 $(quoted "$file"), then run the same command again"
+        return 0
+        ;;
+    esac
+    if [ "$name" = demo.env ]; then
+      env_problem=$(env_file_problem "$file" "${DEMO_ENV_KEYS[@]}")
+    else
+      env_problem=$(env_file_problem "$file" TUNNEL_TOKEN)
+    fi
+    if [ -n "$env_problem" ]; then
+      env_problem="$name is unusable: $env_problem"
+    fi
+  fi
+  if [ -n "$env_problem" ]; then
+    env_fix=$(restore_env_next "$name")
+  fi
+}
+
+# Every command that hands demo.env or tunnel.env to Compose checks both first, so a damaged
+# file is named here and never reported as a Docker failure.
+require_private_env() {
+  local name
+  for name in demo.env tunnel.env; do
+    check_env_file "$name"
+    if [ -n "$env_problem" ]; then
+      stop "$env_problem" "$env_fix"
+    fi
+  done
 }
 
 selinux_check() {
@@ -460,7 +605,7 @@ require_database() {
     if grep -q 'password authentication failed' "$err"; then
       rm -f "$err"
       stop 'the database refused the password in demo.env; it was installed with another demo.env' \
-        "$(restore_env_next 'run the same command again')"
+        "$(restore_env_next demo.env)"
     fi
     rm -f "$err"
     stop 'the database did not answer' "$RUN logs postgres, fix the cause, then run the same command again"
@@ -728,11 +873,58 @@ refuse_live_database() {
   local volumes
   STEP=setup
   NEXT='Docker did not list the volumes; run setup again once it answers'
-  volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$project" </dev/null)
-  if [ -n "$volumes" ]; then
-    stop "setup refused: volume ${volumes%%$'\n'*} holds a database that only the old demo.env opens" \
-      "$(restore_env_next 'run the line that stopped')"
+  volumes=$(project_volumes)
+  if [ -z "$volumes" ]; then
+    return 0
   fi
+  if ever_installed; then
+    stop "setup refused: volume ${volumes%%$'\n'*} holds a database that only the old demo.env opens" \
+      "$(restore_env_next demo.env)"
+  fi
+  stop "setup refused: volume ${volumes%%$'\n'*} holds a database from an install that never finished" \
+    "$RUN discard-database, which removes it once you type its name, then run setup again"
+}
+
+project_volumes() {
+  docker volume ls -q --filter "label=com.docker.compose.project=$project" </dev/null
+}
+
+# Only before any install has finished: after that the volume holds the demo's guests.
+cmd_discard_database() {
+  local volumes count containers
+  STEP=discard-database
+  NEXT='Docker did not answer; nothing was removed unless a line above says so; run the same line again'
+  need_demo
+  require_docker
+  if ever_installed; then
+    stop 'refusing: an install finished on this host, so the database holds the demo and its guests' \
+      "$(restore_env_next demo.env)"
+  fi
+  volumes=$(project_volumes)
+  count=$(printf '%s\n' "$volumes" | grep -c . || true)
+  if [ "$count" -eq 0 ]; then
+    done_line "project $project has no database volume; nothing was removed"
+    return 0
+  fi
+  if [ "$count" -ne 1 ]; then
+    printf 'volume: %s\n' "${volumes//$'\n'/ }"
+    stop "refusing: project $project has $count volumes, and this removes exactly one" \
+      'remove nothing; read the volume lines above, then ask for help'
+  fi
+  printf 'this removes volume %s and every container of project %s\n' "$volumes" "$project"
+  read_answer "Type $volumes to remove it" 0
+  if [ "$answer" != "$volumes" ]; then
+    stop 'refused: the name typed was not the volume name; nothing was removed' \
+      "$RUN discard-database again and type $volumes"
+  fi
+  containers=$(docker ps -aq --filter "label=com.docker.compose.project=$project" </dev/null)
+  if [ -n "$containers" ]; then
+    # shellcheck disable=SC2086
+    docker rm -f $containers </dev/null >/dev/null
+    printf 'removed the containers of project %s\n' "$project"
+  fi
+  docker volume rm "$volumes" </dev/null >/dev/null
+  done_line "removed volume $volumes; run setup next"
 }
 
 cmd_setup() {
@@ -902,13 +1094,35 @@ cmd_publish() {
   start_connector
 }
 
+connector_ids() {
+  docker ps "$@" -q --filter "label=com.docker.compose.project=$project" \
+    --filter 'label=com.docker.compose.service=connector' </dev/null
+}
+
+# The kill switch reads no file: by label, so a lost or damaged demo.env cannot keep the demo public.
 cmd_pause() {
+  local ids left
   STEP=pause
-  NEXT='run pause again once the daemon answers'
+  NEXT='Docker did not answer, so the connector may still run; disable the route in Cloudflare now,'
+  NEXT="$NEXT then run: sudo systemctl start docker, and run pause again"
   need_demo
-  require_current pause
-  # No Docker probe or database step here: pause is the kill switch and must not wait on them.
-  compose_in "$(physical_dir "$demo_home/current")" --profile tunnel stop connector </dev/null
+  ids=$(connector_ids -a)
+  if [ -z "$ids" ]; then
+    done_line "project $project has no connector container; nothing is public through this host"
+    return 0
+  fi
+  # shellcheck disable=SC2086
+  docker stop $ids </dev/null >/dev/null
+  left=$(connector_ids)
+  if [ -n "$left" ]; then
+    printf 'connector container %s is still running after docker stop\n' "$left" >&2
+    false
+  fi
+  printf 'stopped connector container %s\n' "${ids//$'\n'/ }"
+  check_env_file demo.env
+  if [ -n "$env_problem" ]; then
+    printf 'note: %s; before resume: %s\n' "$env_problem" "$env_fix"
+  fi
   done_line 'connector stopped'
 }
 
@@ -971,8 +1185,35 @@ list_releases() {
   printf '%s\n' "$newest"
 }
 
+# What status can still say when Compose cannot read the private files: the labels Docker keeps.
+status_without_env() {
+  local problem=$1 fix=$2 states svc down=''
+  printf '%s, so status reads the containers by their labels\n' "$problem"
+  states=$(docker ps -a --filter "label=com.docker.compose.project=$project" \
+    --format '{{.Label "com.docker.compose.service"}} {{.State}}' </dev/null)
+  printf '%s\n' "${states:-project $project has no containers}"
+  for svc in postgres api web proxy; do
+    case $'\n'"$states"$'\n' in
+      *$'\n'"$svc running"$'\n'*) ;;
+      *) down="${down:+$down }$svc" ;;
+    esac
+  done
+  case $'\n'"$states"$'\n' in
+    *$'\n''connector running'$'\n'* | *$'\n''connector restarting'$'\n'*)
+      printf 'public: the connector is running\n'
+      ;;
+    *) printf 'public: paused, the connector is not running\n' ;;
+  esac
+  if [ -n "$down" ]; then
+    printf 'not running: %s\n' "$down"
+  else
+    printf 'running: postgres api web proxy\n'
+  fi
+  stop "$problem" "$fix"
+}
+
 cmd_status() {
-  local dir id previous newest states svc down=''
+  local dir id previous newest states svc name down=''
   STEP=status
   NEXT='Docker did not answer; read the line above, then run status again'
   need_demo
@@ -986,6 +1227,13 @@ cmd_status() {
   fi
   dir=$(physical_dir "$demo_home/current")
   id=$(running_id)
+  for name in demo.env tunnel.env; do
+    check_env_file "$name"
+    if [ -n "$env_problem" ]; then
+      printf 'release: %s\n' "$id"
+      status_without_env "$env_problem" "$env_fix"
+    fi
+  done
   if [ -f "$demo_home/previous-release" ]; then
     previous=$(sed -n '1p' "$demo_home/previous-release")
   else
@@ -1027,6 +1275,7 @@ cmd_logs() {
   NEXT="$RUN status, which shows the services, then run logs again"
   need_demo
   require_current 'show logs for'
+  require_private_env
   require_docker
   dir=$(physical_dir "$demo_home/current")
   if [ -n "$log_service" ]; then
@@ -1052,7 +1301,7 @@ cmd_backup() {
 
 cmd_revoke() {
   STEP=revoke
-  NEXT="the database did not answer; $RUN status, then run revoke again"
+  NEXT="$RUN logs postgres, fix the cause, then run revoke again"
   need_demo
   require_private_env
   require_docker
@@ -1064,6 +1313,9 @@ cmd_revoke() {
     stop 'no release has started a database here' "$RUN status"
   fi
   [ -d "$migrate_dir" ]
+  require_database "$migrate_dir"
+  STEP=revoke
+  NEXT="$RUN logs postgres, fix the cause, then run revoke again"
   revoke_bootstrap
   rm -f "$demo_home/migrating"
   migrate_dir=''
@@ -1125,7 +1377,12 @@ cmd_update() {
     compose_in "$new_dir" --profile '*' config --quiet </dev/null
     mark_step config
   fi
-  require_database "$old_dir"
+  # After the switch the old release's files may describe a Postgres this release replaced.
+  if update_moved_current; then
+    require_database "$new_dir"
+  else
+    require_database "$old_dir"
+  fi
   if ! step_done backup; then
     backup_to "$old_dir"
     printf 'backup: %s\n' "$backup_path"
@@ -1235,9 +1492,11 @@ cmd_rollback() {
   done_line "rolled back to $target"
 }
 
-# Keeps the running and previous release and the newest backups; a dry run unless --apply.
+# Keeps the running and previous release, any release transferred after the running one, and the
+# five newest backups. Lists everything before removing anything; a dry run unless --apply.
 cmd_prune() {
-  local keep_current keep_previous path name count=0 backups listed
+  local keep_current keep_previous path name backups listed
+  local -a plan=()
   STEP=prune
   NEXT='read the lines above, then run prune again'
   need_demo
@@ -1260,33 +1519,76 @@ cmd_prune() {
     if [ "$name" = "$keep_current" ] || [ "$name" = "$keep_previous" ]; then
       continue
     fi
-    count=$((count + 1))
+    # Ids start with their UTC transfer time, so in the C locale a later id sorts after.
+    if [[ $name > $keep_current ]]; then
+      printf 'keeping release %s, transferred after %s\n' "$name" "$keep_current"
+      continue
+    fi
+    plan+=("release $name|$path")
+  done
+  # A transfer takes no lock, so only a half-copied release an hour old is taken to be abandoned.
+  if [ -d "$demo_home/releases" ]; then
+    while IFS= read -r path; do
+      plan+=("unfinished transfer $(basename "$path")|$path")
+    done < <(find "$demo_home/releases" -mindepth 1 -maxdepth 1 -type d -name '.incoming-*' -mmin +60 | sort)
+  fi
+  if [ -d "$demo_home/backups" ]; then
+    # Timestamped names sort oldest first, so all but the last five go.
+    listed=$(find "$demo_home/backups" -maxdepth 1 -type f -name 'prl-*.dump' | sort)
+    backups=$(printf '%s\n' "$listed" | grep -c . || true)
+    if [ "$backups" -gt 5 ]; then
+      while IFS= read -r path; do
+        plan+=("backup $(basename "$path")|$path")
+      done < <(printf '%s\n' "$listed" | head -n "$((backups - 5))")
+    fi
+    # The lock is held, so no backup is being written: a dot file left here was cut short.
+    while IFS= read -r path; do
+      plan+=("unfinished backup $(basename "$path")|$path")
+    done < <(find "$demo_home/backups" -maxdepth 1 -type f -name '.prl-*.dump.partial' | sort)
+  fi
+  for name in "${plan[@]}"; do
     if [ "$apply_prune" -eq 1 ]; then
-      rm -rf "$path"
-      printf 'removed release %s\n' "$name"
+      rm -rf "${name#*|}"
+      printf 'removed %s\n' "${name%%|*}"
     else
-      printf 'would remove release %s\n' "$name"
+      printf 'would remove %s\n' "${name%%|*}"
     fi
   done
-  # Timestamped names sort oldest first, so all but the last five go.
-  listed=$(find "$demo_home/backups" -maxdepth 1 -type f -name 'prl-*.dump' 2>/dev/null | sort)
-  backups=$(printf '%s\n' "$listed" | grep -c . || true)
-  if [ "$backups" -gt 5 ]; then
-    while IFS= read -r path; do
-      count=$((count + 1))
-      if [ "$apply_prune" -eq 1 ]; then
-        rm -f "$path"
-        printf 'removed backup %s\n' "$(basename "$path")"
-      else
-        printf 'would remove backup %s\n' "$(basename "$path")"
-      fi
-    done < <(printf '%s\n' "$listed" | head -n "$((backups - 5))")
-  fi
   if [ "$apply_prune" -eq 1 ]; then
-    done_line "pruned $count files and directories"
+    done_line "pruned ${#plan[@]} files and directories"
   else
-    done_line "prune would remove $count; nothing was removed. To remove them, run prune --apply"
+    done_line "prune would remove ${#plan[@]}; nothing was removed. To remove them, run prune --apply"
   fi
+}
+
+# Reads a saved copy from the pipe and puts it in place only if it is a whole env file, so an empty
+# or unrelated clipboard leaves the file that is there untouched.
+cmd_restore_env() {
+  local name=$restore_name dest problem
+  STEP=restore-env
+  NEXT="read the line above; $name was not changed"
+  need_demo
+  if [ -t 0 ]; then
+    stop "restore-env reads $name from a pipe, not from the keyboard" \
+      "on the Mac, copy the $name note you saved at step 7 of the guide, then run: $(restore_line "$name")"
+  fi
+  dest=$demo_home/$name
+  restore_tmp=$(mktemp "$demo_home/.restore.XXXXXX")
+  tr -d '\r' > "$restore_tmp"
+  chmod 600 "$restore_tmp"
+  if [ "$name" = demo.env ]; then
+    problem=$(env_file_problem "$restore_tmp" "${DEMO_ENV_KEYS[@]}")
+  else
+    problem=$(env_file_problem "$restore_tmp" TUNNEL_TOKEN)
+  fi
+  if [ -n "$problem" ]; then
+    stop "refused: the input is not a usable $name ($problem); $name was not changed" \
+      "on the Mac, copy the $name note you saved at step 7 of the guide, then run the same line again"
+  fi
+  mv "$restore_tmp" "$dest"
+  restore_tmp=''
+  require_mode_600 "$dest"
+  done_line "replaced $name; every name the demo needs has a value"
 }
 
 no_more_args() {
@@ -1380,6 +1682,23 @@ case "$cmd" in
   revoke)
     no_more_args "$@"
     cmd_revoke
+    ;;
+  restore-env)
+    if [ "$#" -gt 1 ]; then
+      stop 'restore-env takes at most one file name' 'run: prl-demo.sh restore-env [demo.env|tunnel.env]'
+    fi
+    restore_name=${1:-demo.env}
+    case "$restore_name" in
+      demo.env | tunnel.env) ;;
+      *)
+        stop "restore-env cannot replace $(quoted "$restore_name")" 'name demo.env or tunnel.env, or omit it'
+        ;;
+    esac
+    cmd_restore_env
+    ;;
+  discard-database)
+    no_more_args "$@"
+    cmd_discard_database
     ;;
   *)
     usage

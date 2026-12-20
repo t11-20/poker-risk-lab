@@ -9,6 +9,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -40,8 +41,7 @@ import {
   writePrivateEnv,
 } from './demo-test-harness.mjs';
 
-// Built, so the literal ${ the scripts print is not mistaken for a template.
-const RUN = ['run: bash "$', '{PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh"'].join('');
+const RUN = 'run: bash ~/prl-demo/prl-demo.sh';
 const answers = `${tokenMarker}\nhttps://poker-risk-lab.example.com\nOp\nowner@example.com\nap-sydney\n`;
 
 function record(made) {
@@ -184,7 +184,7 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
         const result = await runDemoAsync(['update', id], made.extra);
         assert.notEqual(result.status, 0, id);
         assert.match(result.stderr, /stop:/);
-        assert.match(nextLine(result.stderr), /prl-demo\.sh" status/);
+        assert.match(nextLine(result.stderr), /prl-demo\.sh status/);
         assert.equal(readCurrent(made.home), 'rel-a');
         assert.equal(existsSync(path.join(made.home, 'update-state')), false);
         assert.equal(existsSync(path.join(made.home, 'previous-release')), false);
@@ -291,7 +291,8 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       const second = await runDemoAsync(['status'], made.extra);
       assert.notEqual(second.status, 0);
       assert.match(second.stderr, /stop: lock failed: pid \d+ is running prl-demo\.sh/);
-      assert.match(nextLine(second.stderr), /run: rm -rf \S+\/\.lock$/);
+      // Plain ps -p shows only bash for a running script; -f shows the script's name.
+      assert.match(nextLine(second.stderr), /if ps -fp \d+ shows no prl-demo\.sh, run: rm -rf \S+\/\.lock$/);
     } finally {
       if (child.pid !== undefined) {
         try {
@@ -370,27 +371,32 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
     const made = makeHome();
     const volume = { ...made.extra, DOCKER_VOLUMES: 'prl-unit_staging-postgres-data', input: answers };
     try {
+      // Before any install has finished there is no saved copy, so the way on is a clean start.
       const fresh = await runDemoAsync(['setup'], volume);
       assert.notEqual(fresh.status, 0);
-      assert.match(
-        fresh.stderr,
-        /stop: setup refused: volume prl-unit_staging-postgres-data holds a database/,
+      assert.deepEqual(stopLines(fresh.stderr), [
+        'stop: setup refused: volume prl-unit_staging-postgres-data ' +
+          'holds a database from an install that never finished',
+      ]);
+      assert.equal(
+        nextLine(fresh.stderr),
+        `next: ${RUN} discard-database, which removes it once you type its name, then run setup again`,
       );
+      assert.doesNotMatch(fresh.stderr, /step 7/);
       assert.equal(existsSync(path.join(made.home, 'demo.env')), false);
       const first = await runDemoAsync(['setup'], { ...made.extra, input: answers });
       assert.equal(first.status, 0, first.stderr);
       const before = readFileSync(path.join(made.home, 'demo.env'), 'utf8');
+      writeFileSync(path.join(made.home, 'previous-release'), 'rel-a\n');
       const replaced = await runDemoAsync(['setup', '--replace'], volume);
       assert.notEqual(replaced.status, 0);
       assert.deepEqual(stopLines(replaced.stderr), [
         'stop: setup refused: volume prl-unit_staging-postgres-data ' +
           'holds a database that only the old demo.env opens',
       ]);
-      assert.match(
-        nextLine(replaced.stderr),
-        /put back the demo\.env you saved at step 7.*run: chmod 600 \//,
-      );
+      assert.match(nextLine(replaced.stderr), /note you saved at step 7 of the guide, then run: pbpaste/);
       assert.equal(readFileSync(path.join(made.home, 'demo.env'), 'utf8'), before);
+      rmSync(path.join(made.home, 'previous-release'));
       const noVolume = await runDemoAsync(['setup', '--replace'], { ...made.extra, input: answers });
       assert.equal(noVolume.status, 0, noVolume.stderr);
       assert.notEqual(readFileSync(path.join(made.home, 'demo.env'), 'utf8'), before);
@@ -482,7 +488,11 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
         assert.deepEqual(stopLines(result.stderr), [
           'stop: the database refused the password in demo.env; it was installed with another demo.env',
         ]);
-        assert.match(nextLine(result.stderr), /put back the demo\.env you saved at step 7.*chmod 600/);
+        assert.equal(
+          nextLine(result.stderr),
+          'next: on the Mac, copy the demo.env note you saved at step 7 of the guide, then run: ' +
+            "pbpaste | ssh your-oracle-ssh-alias 'bash ~/prl-demo/prl-demo.sh restore-env'",
+        );
       }
       const backups = path.join(made.home, 'backups');
       assert.deepEqual(existsSync(backups) ? readdirSync(backups) : [], []);
@@ -658,7 +668,8 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       );
       const sudo = await runDemoAsync(['status'], { ...made.extra, SUDO_USER: 'owner' });
       assert.notEqual(sudo.status, 0);
-      assert.match(sudo.stderr, /stop: prl-demo.sh is running under sudo/);
+      assert.match(sudo.stderr, /stop: prl-demo\.sh is running as root through sudo, for owner;/);
+      assert.match(nextLine(sudo.stderr), /run it without sudo; in a root shell \(sudo -i\), run exit,/);
       assert.equal(record(made).includes(' version'), true);
     } finally {
       cleanup(made);
@@ -1010,7 +1021,7 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       const result = await runDemoAsync(['install', 'no-such'], made.extra);
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, /refusing: release no-such was never transferred to this host/);
-      assert.match(nextLine(result.stderr), /prl-demo\.sh" status, which lists the releases/);
+      assert.match(nextLine(result.stderr), /prl-demo\.sh status, which lists the releases/);
       assert.equal(existsSync(path.join(made.home, 'current')), false);
       assert.equal(record(made), '');
     } finally {
@@ -1078,37 +1089,63 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
     }
   });
 
-  test('prune lists by default and keeps the current and previous release and five backups', async () => {
+  test('prune lists first, keeps current, previous, later transfers and five backups', async () => {
     const made = await prepared(
       [
         ['install', 'rel-a'],
         ['update', 'rel-b'],
         ['update', 'rel-c'],
       ],
-      ['rel-a', 'rel-b', 'rel-c', 'rel-d'],
+      ['rel-0', 'rel-a', 'rel-b', 'rel-c', 'rel-d'],
     );
     try {
       const backups = path.join(made.home, 'backups');
+      const releases = path.join(made.home, 'releases');
       for (const name of readdirSync(backups)) rmSync(path.join(backups, name));
       for (let day = 1; day <= 7; day += 1) {
         writeFileSync(path.join(backups, `prl-2026120${day}T000000Z-1.dump`), 'x', { mode: 0o600 });
       }
+      writeFileSync(path.join(backups, '.prl-20261208T000000Z-9.dump.partial'), 'x', { mode: 0o600 });
+      const stale = path.join(releases, '.incoming-rel-e');
+      const live = path.join(releases, '.incoming-rel-f');
+      mkdirSync(stale);
+      mkdirSync(live);
+      const hoursAgo = new Date(Date.now() - 2 * 3600 * 1000);
+      utimesSync(stale, hoursAgo, hoursAgo);
       const dry = await runDemoAsync(['prune'], made.extra);
       assert.equal(dry.status, 0, dry.stderr);
-      assert.match(dry.stdout, /would remove release rel-a\nwould remove release rel-d\n/);
-      assert.match(
+      assert.equal(
         dry.stdout,
-        /would remove backup prl-20261201T000000Z-1\.dump\nwould remove backup prl-20261202/,
+        [
+          'keeping release rel-c',
+          'keeping release rel-b',
+          'keeping release rel-d, transferred after rel-c',
+          'would remove release rel-0',
+          'would remove release rel-a',
+          'would remove unfinished transfer .incoming-rel-e',
+          'would remove backup prl-20261201T000000Z-1.dump',
+          'would remove backup prl-20261202T000000Z-1.dump',
+          'would remove unfinished backup .prl-20261208T000000Z-9.dump.partial',
+          'done: prune would remove 6; nothing was removed. To remove them, run prune --apply',
+          '',
+        ].join('\n'),
       );
-      assert.match(dry.stdout, /done: prune would remove 4; nothing was removed/);
-      assert.equal(readdirSync(path.join(made.home, 'releases')).length, 4);
-      assert.equal(readdirSync(backups).length, 7);
+      assert.equal(readdirSync(releases).length, 7);
+      assert.equal(readdirSync(backups).length, 8);
       const applied = await runDemoAsync(['prune', '--apply'], made.extra);
       assert.equal(applied.status, 0, applied.stderr);
-      assert.deepEqual(readdirSync(path.join(made.home, 'releases')).sort(), ['rel-b', 'rel-c']);
+      assert.match(applied.stdout, /^done: pruned 6 files and directories$/m);
+      assert.deepEqual(readdirSync(releases).sort(), ['.incoming-rel-f', 'rel-b', 'rel-c', 'rel-d']);
       assert.deepEqual(readdirSync(backups).sort().slice(0, 1), ['prl-20261203T000000Z-1.dump']);
       assert.equal(readdirSync(backups).length, 5);
       assert.equal(readCurrent(made.home), 'rel-c');
+      // A missing backups directory is nothing to prune, not a failure after removing a release.
+      rmSync(backups, { recursive: true });
+      seedRelease(made.home, 'rel-00');
+      const noBackups = await runDemoAsync(['prune', '--apply'], made.extra);
+      assert.equal(noBackups.status, 0, noBackups.stderr);
+      assert.match(noBackups.stdout, /^removed release rel-00\ndone: pruned 1 files and directories$/m);
+      assert.deepEqual(stopLines(noBackups.stderr), []);
       writeFileSync(path.join(made.home, 'update-state'), 'id=rel-b\nfrom=rel-c\ndone=\n');
       const busy = await runDemoAsync(['prune', '--apply'], made.extra);
       assert.notEqual(busy.status, 0);

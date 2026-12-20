@@ -9,10 +9,12 @@ NEXT='fix the named gate and run demo-release.sh again; nothing was transferred'
 vps_alias=
 id=
 incoming_made=0
+cleanup_next=
 record_path=deploy/staging/release-signatures.json
-# The VPS shell expands this, so both scripts resolve the same home from the VPS's own setting.
+# The VPS shell expands this. PRL_DEMO_HOME is not used: an ssh command does not read the
+# startup file that would set it, so the demo always lives in ~/prl-demo.
 # shellcheck disable=SC2016
-REMOTE_HOME='d=${PRL_DEMO_HOME:-$HOME/prl-demo}; case "$d" in /*) ;; *) exit 1 ;; esac;'
+REMOTE_HOME='d="$HOME/prl-demo";'
 
 on_err() {
   local code=$?
@@ -27,7 +29,7 @@ on_err() {
   fi
   cleanup_incoming
   printf 'stop: %s failed\n' "$STEP" >&2
-  printf 'next: %s\n' "$NEXT" >&2
+  printf 'next: %s%s\n' "$cleanup_next" "$NEXT" >&2
   exit "$code"
 }
 
@@ -36,7 +38,7 @@ on_signal() {
   set +e
   cleanup_incoming
   printf 'stop: %s was interrupted\n' "$STEP" >&2
-  printf 'next: %s\n' "run demo-release.sh again; release ${id:-none} was not installed" >&2
+  printf 'next: %s%s\n' "$cleanup_next" "run demo-release.sh again; release ${id:-none} was not installed" >&2
   exit 130
 }
 
@@ -50,10 +52,19 @@ stop() {
 }
 
 cleanup_incoming() {
+  local by_hand
   if [ "$incoming_made" -eq 1 ] && [ -n "$vps_alias" ] && [ -n "$id" ]; then
-    # $id is checked to be one name, so it needs no quoting on the VPS.
-    ssh "$vps_alias" "$REMOTE_HOME rm -rf \"\$d/releases/.incoming-$id\"" </dev/null || true
     incoming_made=0
+    # $id is checked to be one name, so it needs no quoting on the VPS.
+    by_hand="ssh $vps_alias 'rm -rf ~/prl-demo/releases/.incoming-$id'"
+    # Printed first, so a second Ctrl-C at a passphrase prompt still leaves the line on screen.
+    printf 'removing the half-copied release on the VPS; if this does not finish, run: %s\n' "$by_hand" >&2
+    if ssh "$vps_alias" "$REMOTE_HOME rm -rf \"\$d/releases/.incoming-$id\"" </dev/null; then
+      printf 'removed releases/.incoming-%s on the VPS\n' "$id" >&2
+    else
+      printf 'could not remove releases/.incoming-%s on the VPS\n' "$id" >&2
+      cleanup_next="run: $by_hand, then "
+    fi
   fi
 }
 
@@ -62,14 +73,12 @@ remote_bash() {
   ssh "$vps_alias" bash -s -- "$@" <<'EOF'
 set -Eeuo pipefail
 umask 077
-demo=${PRL_DEMO_HOME:-$HOME/prl-demo}
-case "$demo" in
-  /*) ;;
-  *)
-    printf 'PRL_DEMO_HOME on the VPS is not an absolute path\n' >&2
-    exit 1
-    ;;
-esac
+demo=$HOME/prl-demo
+# prl-demo.sh refuses a PRL_DEMO_HOME that is not where it lives, so a split home stops here first.
+if [ -n "${PRL_DEMO_HOME:-}" ] && [ "$PRL_DEMO_HOME" != "$demo" ]; then
+  printf 'PRL_DEMO_HOME is set on the VPS; remove that setting, since the demo lives in ~/prl-demo\n' >&2
+  exit 1
+fi
 cmd=$1
 shift
 check_forward() {
@@ -197,8 +206,8 @@ esac
 vps_alias=$1
 
 if [ -n "${PRL_DEMO_HOME:-}" ]; then
-  stop 'PRL_DEMO_HOME is set on this Mac, but only the VPS reads it' \
-    'unset it here; set it on the VPS if the demo lives somewhere other than ~/prl-demo'
+  stop 'PRL_DEMO_HOME is set on this Mac; the demo always lives in ~/prl-demo on the VPS' \
+    'run: unset PRL_DEMO_HOME, then run demo-release.sh again'
 fi
 
 root=$(git rev-parse --show-toplevel)
@@ -325,7 +334,7 @@ status=0
 verb=$(remote_bash finalize "$id" "$api_ref" "$web_ref") || status=$?
 if [ "$status" -ne 0 ]; then
   cleanup_incoming
-  stop 'transfer failed' "$NEXT"
+  stop 'transfer failed' "$cleanup_next$NEXT"
 fi
 incoming_made=0
 case "$verb" in
@@ -336,5 +345,5 @@ case "$verb" in
     ;;
 esac
 printf 'next: on the VPS, run the line below\n'
-printf 'bash "${PRL_DEMO_HOME:-$HOME/prl-demo}/prl-demo.sh" %s %s\n' "$verb" "$id"
+printf 'bash ~/prl-demo/prl-demo.sh %s %s\n' "$verb" "$id"
 printf 'done: transferred %s\n' "$id"

@@ -380,11 +380,44 @@ case "$cmd" in
     fi
     ;;
   ps)
-    k=0
-    while [ "$k" -lt "\${DOCKER_PS_COUNT:-5}" ]; do
-      printf 'c%s\\n' "$k"
-      k=$((k + 1))
-    done
+    # The connector is running until a docker stop that DOCKER_STOP_IGNORED does not swallow.
+    connector=running
+    if [ -e "$rec.stopped" ] || [ -n "\${DOCKER_NO_CONNECTOR:-}" ]; then
+      connector=exited
+    fi
+    case "$joined" in
+      *com.docker.compose.service=connector*)
+        if [ -n "\${DOCKER_NO_CONNECTOR:-}" ]; then
+          :
+        elif [ "$connector" = running ]; then
+          printf 'cid-connector\\n'
+        else
+          case "$joined" in
+            *' -a '*) printf 'cid-connector\\n' ;;
+          esac
+        fi
+        ;;
+      *'.Label'*)
+        for svc in postgres api web proxy; do
+          state=running
+          case " \${DOCKER_DOWN:-} " in
+            *" $svc "*) state=exited ;;
+          esac
+          printf '%s %s\\n' "$svc" "$state"
+        done
+        [ -n "\${DOCKER_NO_CONNECTOR:-}" ] || printf 'connector %s\\n' "$connector"
+        ;;
+      *)
+        k=0
+        while [ "$k" -lt "\${DOCKER_PS_COUNT:-5}" ]; do
+          printf 'c%s\\n' "$k"
+          k=$((k + 1))
+        done
+        ;;
+    esac
+    ;;
+  stop)
+    [ -n "\${DOCKER_STOP_IGNORED:-}" ] || : > "$rec.stopped"
     ;;
   volume)
     if [ -n "\${DOCKER_VOLUMES:-}" ]; then
@@ -558,7 +591,8 @@ export function assertNoSecrets(text, secrets) {
 }
 
 export function resetCounters(record) {
-  for (const suffix of ['.calls', '.state', '.once', '.dir']) rmSync(`${record}${suffix}`, { force: true });
+  for (const suffix of ['.calls', '.state', '.once', '.dir', '.stopped'])
+    rmSync(`${record}${suffix}`, { force: true });
   writeFileSync(record, '');
 }
 

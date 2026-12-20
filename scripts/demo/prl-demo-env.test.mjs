@@ -1,0 +1,495 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { availableParallelism } from 'node:os';
+import path from 'node:path';
+import { describe, test } from 'node:test';
+import {
+  cleanup,
+  cloneHome,
+  makeHome,
+  nextLine,
+  prepared,
+  prlDemo,
+  readCurrent,
+  repo,
+  resetCounters,
+  runDemoAsync,
+  seedRelease,
+  shellWords,
+  stopLines,
+  vpsBash,
+  writePrivateEnv,
+} from './demo-test-harness.mjs';
+
+const RUN = 'run: bash ~/prl-demo/prl-demo.sh';
+const RESTORE =
+  'next: on the Mac, copy the demo.env note you saved at step 7 of the guide, then run: ' +
+  "pbpaste | ssh your-oracle-ssh-alias 'bash ~/prl-demo/prl-demo.sh restore-env'";
+const UNRELATED = 'Dear Sam, the flight lands at 9.\nsecret-looking-value-123\n';
+
+function record(made) {
+  return readFileSync(made.record, 'utf8');
+}
+
+function demoEnvText(made) {
+  return readFileSync(path.join(made.home, 'demo.env'), 'utf8');
+}
+
+// Each damaged demo.env, and the reason the stop line must give for it.
+const damaged = [
+  ['empty', (file) => writeFileSync(file, '', { mode: 0o600 }), 'demo.env is unusable: it is empty'],
+  [
+    'unrelated text',
+    (file) => writeFileSync(file, UNRELATED, { mode: 0o600 }),
+    'demo.env is unusable: line 1 is not NAME=value',
+  ],
+  ['missing', (file) => rmSync(file), 'demo.env is missing'],
+  [
+    'one blank value',
+    (file) =>
+      writeFileSync(
+        file,
+        readFileSync(file, 'utf8').replace(/^PRL_STAGING_DB_PORT=.*$/m, 'PRL_STAGING_DB_PORT='),
+        { mode: 0o600 },
+      ),
+    'demo.env is unusable: it has no value for PRL_STAGING_DB_PORT',
+  ],
+];
+
+describe('demo.env checks, restore-env and the kill switch', { concurrency: availableParallelism() }, () => {
+  test('the required names are the compose files’ required names, less the two in images.env', () => {
+    const script = readFileSync(prlDemo, 'utf8');
+    const block = script.match(/^DEMO_ENV_KEYS=\(\n([\s\S]*?)^\)$/m);
+    assert.ok(block, 'DEMO_ENV_KEYS');
+    const listed = block[1]
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const required = new Set();
+    for (const file of ['docker-compose.staging.yml', 'deploy/demo/demo.yaml']) {
+      const text = readFileSync(path.join(repo, file), 'utf8');
+      for (const match of text.matchAll(/\$\{([A-Z_]+):\?/g)) required.add(match[1]);
+    }
+    required.delete('PRL_API_IMAGE');
+    required.delete('PRL_WEB_IMAGE');
+    assert.ok(required.size >= 15, 'a sweep of nothing is not a pass');
+    assert.deepEqual([...listed].sort(), [...required].sort());
+  });
+
+  test('every command that uses demo.env names a damaged one and calls no docker', async () => {
+    const template = await prepared([
+      ['install', 'rel-a'],
+      ['update', 'rel-b'],
+    ]);
+    const commands = [
+      ['install', 'rel-b'],
+      ['update', 'rel-b'],
+      ['rollback'],
+      ['backup'],
+      ['publish'],
+      ['resume'],
+      ['logs'],
+      ['revoke'],
+    ];
+    try {
+      const runs = [];
+      for (const [label, damage, reason] of damaged) {
+        for (const args of commands) {
+          runs.push(
+            (async () => {
+              const made = cloneHome(template);
+              try {
+                damage(path.join(made.home, 'demo.env'));
+                const result = await runDemoAsync(args, made.extra);
+                const what = `${label}: ${args.join(' ')}\n${result.stderr}`;
+                assert.notEqual(result.status, 0, what);
+                assert.deepEqual(stopLines(result.stderr), [`stop: ${reason}`], what);
+                assert.equal(nextLine(result.stderr), RESTORE, what);
+                assert.doesNotMatch(result.stderr, /docker|daemon/i, what);
+                assert.equal(record(made), '', what);
+                assert.doesNotMatch(result.stderr, /secret-looking-value/, what);
+              } finally {
+                cleanup(made);
+              }
+            })(),
+          );
+        }
+      }
+      assert.equal(runs.length, damaged.length * commands.length);
+      await Promise.all(runs);
+      // Control: the same commands on the template's intact demo.env do reach docker.
+      const intact = cloneHome(template);
+      try {
+        const result = await runDemoAsync(['backup'], intact.extra);
+        assert.equal(result.status, 0, result.stderr);
+        assert.notEqual(record(intact), '');
+      } finally {
+        cleanup(intact);
+      }
+    } finally {
+      cleanup(template);
+    }
+  });
+
+  test('a damaged tunnel.env is named too, with the tunnel.env restore line', async () => {
+    const made = await prepared([['install', 'rel-a']]);
+    try {
+      writeFileSync(path.join(made.home, 'tunnel.env'), '', { mode: 0o600 });
+      const result = await runDemoAsync(['publish'], made.extra);
+      assert.deepEqual(stopLines(result.stderr), ['stop: tunnel.env is unusable: it is empty']);
+      assert.match(nextLine(result.stderr), /prl-demo\.sh restore-env tunnel\.env'$/);
+      assert.equal(record(made), '');
+    } finally {
+      cleanup(made);
+    }
+  });
+
+  test('before any install, a damaged demo.env points at setup --replace, not a saved copy', async () => {
+    const made = makeHome();
+    try {
+      writePrivateEnv(made.home);
+      seedRelease(made.home, 'rel-a');
+      writeFileSync(path.join(made.home, 'demo.env'), '', { mode: 0o600 });
+      const result = await runDemoAsync(['install', 'rel-a'], made.extra);
+      assert.deepEqual(stopLines(result.stderr), ['stop: demo.env is unusable: it is empty']);
+      assert.match(nextLine(result.stderr), /prl-demo\.sh setup --replace, which writes new files/);
+      assert.doesNotMatch(result.stderr, /step 7/);
+    } finally {
+      cleanup(made);
+    }
+  });
+
+  test('pause stops the connector by its labels, with any demo.env or none', async () => {
+    const template = await prepared([['install', 'rel-a']]);
+    try {
+      for (const [label, damage] of [['intact', () => undefined], ...damaged]) {
+        const made = cloneHome(template);
+        try {
+          damage(path.join(made.home, 'demo.env'));
+          const result = await runDemoAsync(['pause'], made.extra);
+          const what = `${label}\n${result.stderr}`;
+          assert.equal(result.status, 0, what);
+          assert.match(result.stdout, /^stopped connector container cid-connector$/m, what);
+          assert.match(result.stdout, /^done: connector stopped$/m, what);
+          const calls = record(made).split('\n').filter(Boolean);
+          assert.equal(
+            calls.some((line) => / compose /.test(line)),
+            false,
+            what,
+          );
+          const stop = calls.find((line) => / stop /.test(line));
+          assert.ok(stop, what);
+          assert.deepEqual(shellWords(stop).slice(1), ['stop', 'cid-connector']);
+          for (const line of calls.filter((entry) => / ps /.test(entry))) {
+            assert.match(line, /label=com\.docker\.compose\.project=prl-unit/, what);
+            assert.match(line, /label=com\.docker\.compose\.service=connector/, what);
+          }
+          if (label === 'intact') {
+            assert.doesNotMatch(result.stdout, /note:/);
+          } else {
+            assert.match(result.stdout, /^note: demo\.env is /m, what);
+            assert.match(result.stdout, /before resume: on the Mac, copy the demo\.env note/, what);
+          }
+        } finally {
+          cleanup(made);
+        }
+      }
+      const none = cloneHome(template);
+      try {
+        const result = await runDemoAsync(['pause'], { ...none.extra, DOCKER_NO_CONNECTOR: '1' });
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stdout, /^done: project prl-unit has no connector container;/m);
+        assert.doesNotMatch(record(none), / stop /);
+      } finally {
+        cleanup(none);
+      }
+      // Control: a stop that leaves the connector running is a failure, not a done line.
+      const stuck = cloneHome(template);
+      try {
+        const result = await runDemoAsync(['pause'], { ...stuck.extra, DOCKER_STOP_IGNORED: '1' });
+        assert.notEqual(result.status, 0);
+        assert.deepEqual(stopLines(result.stderr), ['stop: pause failed']);
+        assert.match(result.stderr, /connector container cid-connector is still running/);
+        assert.match(nextLine(result.stderr), /disable the route in Cloudflare now/);
+        assert.doesNotMatch(result.stdout, /^done:/m);
+      } finally {
+        cleanup(stuck);
+      }
+    } finally {
+      cleanup(template);
+    }
+  });
+
+  test('status with a damaged demo.env says so and still reports the containers', async () => {
+    const template = await prepared([['install', 'rel-a']]);
+    try {
+      for (const [label, damage, reason] of damaged) {
+        const made = cloneHome(template);
+        try {
+          damage(path.join(made.home, 'demo.env'));
+          const result = await runDemoAsync(['status'], { ...made.extra, DOCKER_DOWN: 'web' });
+          const what = `${label}\n${result.stderr}`;
+          assert.notEqual(result.status, 0, what);
+          assert.deepEqual(stopLines(result.stderr), [`stop: ${reason}`], what);
+          assert.equal(nextLine(result.stderr), RESTORE, what);
+          assert.doesNotMatch(result.stderr, /docker did not|daemon/i, what);
+          assert.match(result.stdout, /^release: rel-a$/m, what);
+          assert.match(result.stdout, new RegExp(`^${reason}, so status reads the containers`, 'm'));
+          assert.match(result.stdout, /^public: the connector is running$/m, what);
+          assert.match(result.stdout, /^not running: web$/m, what);
+          assert.equal(/ compose /.test(record(made)), false, what);
+        } finally {
+          cleanup(made);
+        }
+      }
+      // Control: the intact file takes the Compose path and ends in done.
+      const intact = cloneHome(template);
+      try {
+        const result = await runDemoAsync(['status'], intact.extra);
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stdout, /^done: status rel-a: the demo is up$/m);
+        assert.match(record(intact), / compose /);
+      } finally {
+        cleanup(intact);
+      }
+    } finally {
+      cleanup(template);
+    }
+  });
+
+  test('restore-env replaces demo.env only with a whole env file', async () => {
+    const made = await prepared([['install', 'rel-a']]);
+    try {
+      const file = path.join(made.home, 'demo.env');
+      const saved = demoEnvText(made);
+      writeFileSync(file, 'PRL_LEGAL_OPERATOR=not the saved one\n');
+      chmodSync(file, 0o644);
+      const damagedText = demoEnvText(made);
+      for (const [label, input, reason] of [
+        ['empty', '', 'it is empty'],
+        ['unrelated text', UNRELATED, 'line 1 is not NAME=value'],
+        ['half a note', saved.split('\n').slice(0, 5).join('\n'), 'it has no value for DEPLOYER_PASSWORD'],
+      ]) {
+        const result = await runDemoAsync(['restore-env'], { ...made.extra, input });
+        const what = `${label}\n${result.stderr}`;
+        assert.notEqual(result.status, 0, what);
+        assert.deepEqual(
+          stopLines(result.stderr),
+          [`stop: refused: the input is not a usable demo.env (${reason}); demo.env was not changed`],
+          what,
+        );
+        assert.match(nextLine(result.stderr), /copy the demo\.env note you saved at step 7/, what);
+        assert.equal(demoEnvText(made), damagedText, what);
+        assert.equal(statSync(file).mode & 0o777, 0o644, what);
+        assert.doesNotMatch(result.stderr + result.stdout, /secret-looking-value|a{64}/, what);
+        assert.deepEqual(
+          readdirSync(made.home).filter((name) => name.startsWith('.restore')),
+          [],
+          what,
+        );
+      }
+      // A note pasted without its last newline is still whole.
+      const restored = await runDemoAsync(['restore-env'], { ...made.extra, input: saved.trimEnd() });
+      assert.equal(restored.status, 0, restored.stderr);
+      assert.match(restored.stdout, /^done: replaced demo\.env; every name the demo needs has a value$/m);
+      assert.equal(demoEnvText(made), saved.trimEnd());
+      assert.equal(statSync(file).mode & 0o777, 0o600);
+      assert.equal(record(made), '');
+      assert.equal((await runDemoAsync(['backup'], made.extra)).status, 0);
+      // The tunnel.env form checks its one name.
+      const tunnel = await runDemoAsync(['restore-env', 'tunnel.env'], { ...made.extra, input: UNRELATED });
+      assert.match(tunnel.stderr, /stop: refused: the input is not a usable tunnel\.env/);
+      const token = await runDemoAsync(['restore-env', 'tunnel.env'], {
+        ...made.extra,
+        input: 'TUNNEL_TOKEN=abc\n',
+      });
+      assert.equal(token.status, 0, token.stderr);
+      assert.equal(readFileSync(path.join(made.home, 'tunnel.env'), 'utf8'), 'TUNNEL_TOKEN=abc\n');
+      const other = await runDemoAsync(['restore-env', 'images.env'], { ...made.extra, input: '' });
+      assert.match(other.stderr, /stop: restore-env cannot replace images\.env/);
+    } finally {
+      cleanup(made);
+    }
+  });
+
+  test('restore-env on a missing demo.env puts it back, and pause and status then agree', async () => {
+    const made = await prepared([['install', 'rel-a']]);
+    try {
+      const file = path.join(made.home, 'demo.env');
+      const saved = demoEnvText(made);
+      rmSync(file);
+      const before = await runDemoAsync(['status'], made.extra);
+      assert.deepEqual(stopLines(before.stderr), ['stop: demo.env is missing']);
+      const restored = await runDemoAsync(['restore-env'], { ...made.extra, input: saved });
+      assert.equal(restored.status, 0, restored.stderr);
+      resetCounters(made.record);
+      const after = await runDemoAsync(['status'], made.extra);
+      assert.equal(after.status, 0, after.stderr);
+    } finally {
+      cleanup(made);
+    }
+  });
+
+  test('discard-database removes an unfinished install’s volume only after the name is typed', async () => {
+    const volume = 'prl-unit_staging-postgres-data';
+    const made = makeHome();
+    try {
+      seedRelease(made.home, 'rel-a');
+      const extra = { ...made.extra, DOCKER_VOLUMES: volume };
+      const wrong = await runDemoAsync(['discard-database'], { ...extra, input: 'yes\n' });
+      assert.notEqual(wrong.status, 0);
+      assert.deepEqual(stopLines(wrong.stderr), [
+        'stop: refused: the name typed was not the volume name; nothing was removed',
+      ]);
+      assert.doesNotMatch(record(made), / rm | volume rm /);
+      resetCounters(made.record);
+      const right = await runDemoAsync(['discard-database'], { ...extra, input: `${volume}\n` });
+      assert.equal(right.status, 0, right.stderr);
+      const calls = record(made).split('\n').filter(Boolean).map(shellWords);
+      const removed = calls.findIndex((words) => words[1] === 'rm');
+      const dropped = calls.findIndex((words) => words[1] === 'volume' && words[2] === 'rm');
+      assert.deepEqual(calls[removed].slice(1, 3), ['rm', '-f']);
+      assert.ok(removed !== -1 && removed < dropped, record(made));
+      assert.deepEqual(calls[dropped].slice(1), ['volume', 'rm', volume]);
+      const listed = calls.find((words) => words[1] === 'ps');
+      assert.ok(listed.includes('label=com.docker.compose.project=prl-unit'));
+      // Any sign of a finished install refuses before a name is asked for.
+      for (const [label, mark] of [
+        [
+          'current',
+          () => symlinkSync(path.join(made.home, 'releases', 'rel-a'), path.join(made.home, 'current')),
+        ],
+        ['a dangling current', () => symlinkSync('/nonexistent', path.join(made.home, 'current'))],
+        ['previous-release', () => writeFileSync(path.join(made.home, 'previous-release'), 'rel-a\n')],
+        [
+          'a backup',
+          () => {
+            mkdirSync(path.join(made.home, 'backups'), { recursive: true });
+            writeFileSync(path.join(made.home, 'backups', 'prl-20261201T000000Z-1.dump'), 'x');
+          },
+        ],
+      ]) {
+        mark();
+        resetCounters(made.record);
+        const refused = await runDemoAsync(['discard-database'], { ...extra, input: `${volume}\n` });
+        assert.notEqual(refused.status, 0, label);
+        assert.deepEqual(
+          stopLines(refused.stderr),
+          ['stop: refusing: an install finished on this host, so the database holds the demo and its guests'],
+          label,
+        );
+        assert.doesNotMatch(record(made), / rm /, label);
+        for (const name of ['current', 'previous-release', 'backups']) {
+          rmSync(path.join(made.home, name), { recursive: true, force: true });
+        }
+      }
+    } finally {
+      cleanup(made);
+    }
+  });
+
+  test('publish with no finished install says so before Docker is asked', async () => {
+    const made = makeHome();
+    try {
+      writePrivateEnv(made.home);
+      seedRelease(made.home, 'rel-a');
+      const result = await runDemoAsync(['publish'], made.extra);
+      assert.notEqual(result.status, 0);
+      assert.deepEqual(stopLines(result.stderr), [
+        'stop: no install has finished yet, so there is nothing to publish',
+      ]);
+      assert.equal(nextLine(result.stderr), `next: ${RUN} status`);
+      assert.equal(record(made), '');
+    } finally {
+      cleanup(made);
+    }
+  });
+
+  test('an update resumed after the switch checks Postgres with the new release’s files', async () => {
+    const made = await prepared([['install', 'rel-a']], ['rel-a', 'rel-b']);
+    try {
+      const failed = await runDemoAsync(['update', 'rel-b'], {
+        ...made.extra,
+        DOCKER_FAIL_SUBSTR: 'up -d --wait api web proxy',
+      });
+      assert.notEqual(failed.status, 0);
+      assert.equal(readCurrent(made.home), 'rel-b');
+      resetCounters(made.record);
+      const again = await runDemoAsync(['update', 'rel-b'], made.extra);
+      assert.equal(again.status, 0, again.stderr);
+      const up = record(made)
+        .split('\n')
+        .find((line) => line.includes('up -d --wait postgres'));
+      assert.ok(up);
+      const words = shellWords(up);
+      const dir = words[words.indexOf('--project-directory') + 1];
+      assert.equal(path.basename(dir), 'rel-b');
+    } finally {
+      cleanup(made);
+    }
+  });
+
+  test('revoke with a demo.env the database refuses names the password, not status', async () => {
+    const made = await prepared([['install', 'rel-a']]);
+    try {
+      const result = await runDemoAsync(['revoke'], { ...made.extra, DOCKER_DB_LOGIN_FAIL: '1' });
+      assert.notEqual(result.status, 0);
+      assert.deepEqual(stopLines(result.stderr), [
+        'stop: the database refused the password in demo.env; it was installed with another demo.env',
+      ]);
+      assert.equal(nextLine(result.stderr), RESTORE);
+      assert.doesNotMatch(record(made), /REVOKE/);
+    } finally {
+      cleanup(made);
+    }
+  });
+
+  test('a transferred copy refuses a PRL_DEMO_HOME that is not its own directory', () => {
+    const made = makeHome();
+    const elsewhere = makeHome();
+    try {
+      writePrivateEnv(made.home);
+      seedRelease(made.home, 'rel-a');
+      const installed = path.join(made.home, 'prl-demo.sh');
+      cpSync(prlDemo, installed);
+      chmodSync(installed, 0o755);
+      const run = (home) =>
+        spawnSync(vpsBash, [installed, 'status'], {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            PATH: `${made.bin}${path.delimiter}${process.env.PATH}`,
+            PRL_DEMO_HOME: home,
+            PRL_DEMO_PROJECT: 'prl-unit',
+            DOCKER_RECORD: made.record,
+            DOCKER_NODE: process.execPath,
+          },
+        });
+      const split = run(elsewhere.home);
+      assert.notEqual(split.status, 0);
+      assert.match(split.stderr, /^stop: PRL_DEMO_HOME is \S+, but this prl-demo\.sh is the one in /m);
+      assert.match(nextLine(split.stderr), /run: unset PRL_DEMO_HOME, remove the line that sets it/);
+      assert.equal(record(made), '');
+      assert.equal(existsSync(path.join(elsewhere.home, '.lock')), false);
+      // Control: the same copy with its own directory gets past the check.
+      const own = run(made.home);
+      assert.doesNotMatch(own.stderr, /PRL_DEMO_HOME/);
+      assert.match(own.stderr, /stop: no install has finished yet/);
+    } finally {
+      cleanup(made);
+      cleanup(elsewhere);
+    }
+  });
+});
