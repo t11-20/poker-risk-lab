@@ -39,13 +39,13 @@ export interface Traits {
   /** Preferred bet size. 0 is a quarter pot, 1 is one and a half pots. */
   readonly betSizingPreference: number;
 
-  /** 0 uses one size for everything; 1 varies size with texture and hand strength. */
+  /** 0 uses one size for everything; 1 scales size with its own hand strength, plus a random jitter. */
   readonly sizingVariance: number;
 
   /** Value-to-bluff mix. 0.5 is roughly balanced; below bluffs more, above value-bets more. */
   readonly valueBluffBalance: number;
 
-  /** How large its bets are, where `aggressionFrequency` is how often. */
+  /** Mostly scales how often it bets or raises, and its size a little. `aggressionFrequency` is the base. */
   readonly pressureTendency: number;
 
   /** 0 plays 15bb like 150bb; 1 shifts sharply towards push-or-fold as stacks shorten. */
@@ -54,13 +54,13 @@ export interface Traits {
   /** 0 is pure chip-EV cash thinking; 1 weights survival and ladder position heavily. */
   readonly tournamentOrientation: number;
 
-  /** Appetite for high-variance lines with thin edges. Independent of aggression. */
+  /** Divides the fold weight, so a high value folds less when the price is close. Not aggression. */
   readonly riskTolerance: number;
 
   /** 0 ignores opponents; 1 adapts hard to what it has seen, from public information only. */
   readonly exploitativeAdaptation: number;
 
-  /** How readily it folds a made hand to sustained aggression. */
+  /** A weight on folding facing any bet after the entry decision, whatever the hand. Not a frequency. */
   readonly foldToPressure: number;
 
   /** How often it keeps betting on later streets after taking the lead. */
@@ -123,7 +123,7 @@ export const TRAIT_DESCRIPTIONS: Readonly<Record<TraitKey, string>> = {
   betSizingPreference:
     'How big it bets, from a quarter pot to 1.5 pots. Big bets charge draws but risk more.',
   sizingVariance:
-    'Whether it uses one bet size or many. One size is simple but easy to read; changing it hides information.',
+    'One bet size or many. High values bet bigger with stronger hands, winning more but making the size a clue.',
   valueBluffBalance:
     'Whether it bets strong hands or bluffs. Higher means more strong hands, so fold more to its bets.',
   pressureTendency:
@@ -131,13 +131,12 @@ export const TRAIT_DESCRIPTIONS: Readonly<Record<TraitKey, string>> = {
   stackDepthAdjustment:
     'How much it changes when stacks get short. Short stacks leave little to win later; a style that ignores that is beatable.',
   tournamentOrientation:
-    'How much it values survival over chips. In a tournament, being knocked out costs more than the chips say; over-folding wastes edges.',
-  riskTolerance:
-    'Whether it takes small edges. Taking every one wins chips over time, and the swings are brutal.',
+    'How much it avoids risking its whole stack. In a tournament, going broke ends your game. Folding too much gives chips away.',
+  riskTolerance: 'How readily it calls a close price. High values fold less, including some losing calls.',
   exploitativeAdaptation:
     'How much it targets what it has seen you do. Adapting punishes a predictable opponent, and can be turned against it.',
   foldToPressure:
-    'How easily it folds a made hand under pressure. Folding too little pays off strong hands; too much invites bluffs.',
+    'How easily it folds when facing a bet. Folding too little pays off strong hands; too much invites bluffs.',
   barrelPersistence:
     'Whether it keeps betting on later cards after taking the lead. Following through wins more pots and costs more when called.',
 };
