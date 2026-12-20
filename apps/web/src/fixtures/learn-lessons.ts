@@ -159,7 +159,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'A clean out puts you well in front: after it, you win at least 9 times in 10.',
+          'A clean out puts you well in front: after it, you lose at most 1 time in 10.',
           'A dirty out puts you in front, but you can still lose: your opponent may catch up on a later card.',
           'An imaginary out improves your hand and still leaves you behind. It is not an out at all.',
         ],
@@ -280,7 +280,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     ],
     keyTakeaways: [
       'An out is an unseen card that makes you the winner, not just one that improves you.',
-      'After a clean out you win at least 9 times in 10, a dirty out can still lose, and an imaginary out leaves you behind.',
+      'After a clean out you lose at most 1 time in 10, a dirty out can still lose, and an imaginary out leaves you behind.',
       'Every out count assumes a hand for your opponent: say which.',
     ],
     quizId: 'quiz-counting-outs',

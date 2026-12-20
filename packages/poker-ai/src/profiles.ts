@@ -241,7 +241,7 @@ const PROFILE_LIST: readonly StrategyProfile[] = [
     counterStrategy: [
       'Raise its blinds often; it folds a lot.',
       'When it puts chips in by choice, believe it: it plays few hands.',
-      'Bet later cards only with good hands. In the lab’s test run it folded to about 3 in 10 pot-sized bets there.',
+      'Bet later cards only with good hands. In the lab’s test run it folded to about 1 in 3 pot-sized bets there.',
     ],
     modelBasis: ATTRIBUTED_BASIS,
     signatureTraits: ['positionSensitivity', 'vpip', 'foldToPressure'],
@@ -506,7 +506,7 @@ const PROFILE_LIST: readonly StrategyProfile[] = [
     ],
     styleNotes: [
       'Adapts strongly to you, but adjusts for its seat less than most styles.',
-      'Uses one bet size for almost everything.',
+      'Uses one bet size for almost everything, though a slightly bigger bet usually means a stronger hand.',
       'Slow to fold a hand it likes.',
     ],
     counterStrategy: [

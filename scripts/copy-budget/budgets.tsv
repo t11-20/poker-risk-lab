@@ -25,7 +25,7 @@ glossary/call	33	0
 glossary/capped-range	45	0
 glossary/check	44	0
 glossary/check-raise	31	0
-glossary/clean-out	44	0
+glossary/clean-out	49	0
 glossary/combo-draw	40	0
 glossary/combos	73	0
 glossary/continuation-bet	44	0
@@ -135,7 +135,7 @@ page/apps/web/src/app/layout.tsx	43	0
 page/apps/web/src/app/learn/[lessonId]/page.tsx	148	0
 page/apps/web/src/app/learn/glossary/page.tsx	46	0
 page/apps/web/src/app/learn/page.tsx	190	1
-page/apps/web/src/app/legends/[profileId]/page.tsx	735	0
+page/apps/web/src/app/legends/[profileId]/page.tsx	738	0
 page/apps/web/src/app/legends/compare/page.tsx	348	0
 page/apps/web/src/app/legends/hand-review/demo/page.tsx	71	0
 page/apps/web/src/app/legends/hand-review/page.tsx	268	1
@@ -276,7 +276,7 @@ page/packages/ui/src/tips.ts	307	0
 profile/adaptive-exploiter	201	0
 profile/calling-station	172	0
 profile/disciplined-specialist	187	0
-profile/foundational-reader	175	0
+profile/foundational-reader	185	0
 profile/fundamentals-coach	171	0
 profile/mixed-game-generalist	181	0
 profile/old-school-pressure	174	0

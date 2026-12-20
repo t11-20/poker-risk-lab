@@ -9,6 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { LiveCalculation } from '@prl/contracts';
 import {
   applyAction,
   buildPotLayers,
@@ -27,6 +28,7 @@ import {
   classOfCombo,
   combosOfClass,
   computeOuts,
+  DEFAULT_CLEAN_THRESHOLD,
   defenceFrequency,
   evOfBet,
   exactRange,
@@ -94,6 +96,22 @@ function scenarioText(id: string): string {
     ...scenario.commonMistakes,
   ].join('\n');
 }
+
+/** The live calculations of one kind in a lesson, as the app runs them. */
+function lessonCalculations<K extends string>(id: string, kind: K): Extract<LiveCalculation, { kind: K }>[] {
+  const lesson = content().lessons.find((one) => one.id === id);
+  assert.ok(lesson !== undefined, `no lesson "${id}"`);
+  const found = lesson.blocks.flatMap((block) =>
+    block.kind === 'liveCalculation' && block.calculation.kind === kind
+      ? [block.calculation as Extract<LiveCalculation, { kind: K }>]
+      : [],
+  );
+  assert.ok(found.length > 0, `lesson "${id}" has no ${kind} calculator`);
+  return found;
+}
+
+/** Equity of at least the clean bar, a split counting half, leaves at most this many losses in ten. */
+const cleanLossesInTen = (): number => Math.round(10 * (1 - DEFAULT_CLEAN_THRESHOLD));
 
 const HAND_CLASSES = allHandClasses();
 const combosOf = (label: string): number => {
@@ -812,6 +830,54 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
         evOfBet({ pot: 100, betSize, foldProbability: 1, equityWhenCalled: 0 }).ev;
       return [wonOnAFold(25) === wonOnAFold(100) ? 'a fold still wins the same pot' : 'collect less'];
     },
+  },
+  {
+    where: 'lesson fold-equity — checking is worth the equity when called times the pot',
+    quote: 'checking is worth about your equity times the pot: 30 here',
+    source: () => lessonText('fold-equity'),
+    expect: () => {
+      const worth = new Set(
+        lessonCalculations('fold-equity', 'foldEquity').map((one) => one.equityWhenCalled * one.pot),
+      );
+      assert.equal(worth.size, 1, 'both fold-equity calculators share the pot and the equity');
+      return [`${[...worth][0]} here`];
+    },
+  },
+  {
+    where: 'lesson counting-outs — how often the opponent still wins after the dirty outs',
+    quote: 'after them your opponent still wins 3 or 4 times in 10',
+    source: () => lessonText('counting-outs'),
+    expect: () => {
+      const [spot] = lessonCalculations('counting-outs', 'outs').filter((one) => one.heroCards === 'Th9c');
+      assert.ok(spot !== undefined, 'the lesson has no Th9c calculator');
+      const outs = computeOuts({
+        heroCards: parseCards(spot.heroCards),
+        board: parseCards(spot.board),
+        opponent: exactRange(parseCards(spot.opponentCards)),
+      });
+      assert.equal(outs.cleanCount, 0, 'no card is clean against ace-king');
+      const timesInTen = [...new Set(outs.dirty.map((out) => Math.round(10 * (1 - out.equityAfter))))];
+      assert.equal(timesInTen.length, 2, 'the opponent wins one of two rounded rates');
+      const [fewest, most] = timesInTen.sort((a, b) => a - b);
+      return [`wins ${fewest} or ${most} times in 10`];
+    },
+  },
+  ...[
+    'A clean out puts you well in front: after it, you lose at most',
+    'After a clean out you lose at most',
+  ].map(
+    (opening): TaughtFigure => ({
+      where: 'lesson counting-outs — what the clean bar guarantees',
+      quote: `${opening} 1 time in 10`,
+      source: () => lessonText('counting-outs'),
+      expect: () => [`lose at most ${cleanLossesInTen()} time in 10`],
+    }),
+  ),
+  {
+    where: 'glossary clean-out — the short definition states the clean bar as losses',
+    quote: 'a card after which you lose at most 1 time in 10',
+    source: () => content().glossary.find((one) => one.id === 'clean-out')?.short ?? '',
+    expect: () => [`lose at most ${cleanLossesInTen()} time in 10`],
   },
 ];
 

@@ -459,7 +459,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     counterStrategy: [
       'Raise its blinds often; it folds a lot.',
       'When it puts chips in by choice, believe it: it plays few hands.',
-      'Bet later cards only with good hands. In the lab’s test run it folded to about 3 in 10 pot-sized bets there.',
+      'Bet later cards only with good hands. In the lab’s test run it folded to about 1 in 3 pot-sized bets there.',
     ],
     modelBasis: LOOSELY_INFORMED_BASIS,
     signatureTraits: ['positionSensitivity', 'vpip', 'foldToPressure'],
@@ -615,7 +615,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     ],
     styleNotes: [
       'Adapts strongly to you, but adjusts for its seat less than most styles.',
-      'Uses one bet size for almost everything.',
+      'Uses one bet size for almost everything, though a slightly bigger bet usually means a stronger hand.',
       'Slow to fold a hand it likes.',
     ],
     counterStrategy: [
@@ -1209,7 +1209,7 @@ export const HAND_COMPARISON_FIXTURE: HandComparison = {
         whatChangedIt: [
           'Position: acting first with 0.92 on position awareness is the single largest reason the betting weight is low here.',
           'Stack depth: a stack-to-pot ratio near 2.8 means a bet now is the first half of a commitment decision, and 0.78 on adjusts-to-stack-depth registers that.',
-          'Sizing: bet size sits at 0.50 and varies-bet-size at 0.62, so when this model does lead it is usually around two thirds of the pot.',
+          'Sizing: bet size sits at 0.50 and varies-bet-size at 0.62, so when this model does lead it is usually about 0.8 of the pot.',
           'Mix: this action was sampled from 3 weighted options rather than applied as a rule, and keeps betting is the axis that sets how much of that weight sat here — the same spot can come out differently next time.',
         ],
         actionProbabilities: [

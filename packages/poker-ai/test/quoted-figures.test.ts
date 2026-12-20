@@ -133,6 +133,8 @@ test('"a slightly bigger bet usually means a stronger hand" fails when it does n
   const claims = [
     figureQuoting('vocal-aggressor', 'a slightly bigger bet usually means'),
     figureQuoting('old-school-pressure', 'a slightly bigger bet usually means'),
+    figureQuoting('fundamentals-coach', 'a slightly bigger bet usually means'),
+    figureQuoting('foundational-reader', 'a slightly bigger bet usually means'),
   ];
   for (const claim of claims) {
     claim.check(levelRun());

@@ -153,7 +153,7 @@ const OBSERVED_ROWS: readonly (Omit<ObservedRow, 'value'> & { readonly key: Obse
   {
     label: 'Average bet size',
     key: 'averageBetSizeAsPotFraction',
-    note: 'As a fraction of the pot, across every bet it made. A pot-sized bet is 1.00.',
+    note: 'As a fraction of the pot, across its bets and raises after the flop. A pot-sized bet is 1.00.',
     kind: 'potFraction',
   },
 ];

@@ -269,10 +269,10 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
   },
   {
     scope: 'patient-technician',
-    pattern: /it folded to about 3 in 10 pot-sized bets there\.$/,
+    pattern: /it folded to about 1 in 3 pot-sized bets there\.$/,
     kind: 'measured',
     check: (run) => {
-      about(measuredOf(run, 'patient-technician').facingLater.fold, 0.3, 'patient-technician later fold');
+      about(measuredOf(run, 'patient-technician').facingLater.fold, 1 / 3, 'patient-technician later fold');
       potSized(run);
     },
   },
@@ -511,9 +511,13 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
   },
   {
     scope: 'foundational-reader',
-    pattern: /Uses one bet size for almost everything\./,
+    pattern:
+      /Uses one bet size for almost everything, though a slightly bigger bet usually means a stronger hand\./,
     kind: 'measured',
-    check: (run) => oneSize(run, 'foundational-reader'),
+    check: (run) => {
+      oneSize(run, 'foundational-reader');
+      biggerUsuallyStronger(run, 'foundational-reader');
+    },
   },
   {
     scope: 'fundamentals-coach',
