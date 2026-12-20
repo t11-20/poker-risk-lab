@@ -72,19 +72,19 @@ describe('the lede is true of every table the page can seat a reader at', () => 
     assert.ok(lede !== undefined, 'LIVE_LEDE was not found in app/play/page.tsx');
     const words = lede.replace(/'\s*\+\s*'/gu, '');
     assert.doesNotMatch(words, /A private table against five bots/u);
-    assert.match(words, /a private table with seats kept for people you invite/u);
+    assert.match(words, /a private table for people you invite/u);
   });
 
   it('keeps the lede to what a learner needs before dealing in', () => {
-    // It ran 8 lines at 390 and ended in transport jargon; the live status line says the screen is the
-    // server's own view once there is one.
+    // The lede is the choice of table. The status line says whether the connection is up.
     assert.ok(lede !== undefined);
     const words = lede.replace(/'\s*\+\s*'/gu, '');
-    assert.match(words, /play-money table dealt and settled by the server/u);
+    assert.match(words, /play-money table/u);
     assert.match(words, /five bots/u);
-    assert.doesNotMatch(words, /socket|browser/u);
+    assert.doesNotMatch(words, /socket|browser|server/u);
     const live = readFileSync(new URL('../src/app/play/LiveTable.tsx', import.meta.url), 'utf8');
-    assert.match(live, /Everything on this screen is the server’s own view of the table/u);
+    assert.match(live, /Live\. Connected to the table\./u);
+    assert.doesNotMatch(live, /server’s own view|redacted for you/u);
   });
 
   it('puts the room line where the room is known', () => {

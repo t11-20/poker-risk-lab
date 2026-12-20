@@ -107,7 +107,7 @@ describe('which presses start the message', () => {
 
 describe('what it says and when', () => {
   it('says why the two slow routes are slow, and something plain everywhere else', () => {
-    assert.match(pendingMessage('/review/hand_kape52'), /rebuilt from the action log/u);
+    assert.match(pendingMessage('/review/hand_kape52'), /^Opening the hand\. This takes a second or two\.$/u);
     assert.match(pendingMessage('/legends/compare'), /^Comparing the styles\./u);
     assert.equal(pendingMessage('/review'), 'Loading the page…');
     assert.equal(pendingMessage('/learn'), 'Loading the page…');

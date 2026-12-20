@@ -45,7 +45,7 @@ describe('a call in the Lab is named by what it costs', () => {
       ],
     };
     const sentence = verdictRuleSentence(judgeConsistency(withRaise, 'raise', 9_000, 800), 'raise') ?? '';
-    assert.match(sentence, /the Coach's reading, Call all in, 6,400 units, is there for comparison/u);
+    assert.match(sentence, /The Coach's reading, Call all in, 6,400 units, is there for comparison/u);
     assert.doesNotMatch(sentence, /7,200/u, 'the street total is not what the call costs');
   });
 

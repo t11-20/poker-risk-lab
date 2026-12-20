@@ -90,7 +90,7 @@ export function UnitsResetView({
         {reset.state === 'done'
           ? // `formatUnits`, so this reads "1,000 units" like the footer and the header badge.
             table === undefined
-            ? `Done. You are back to ${formatUnits(reset.units)}. Nothing else changed: the hands you have played, and every figure on this page derived from them, are exactly as they were.`
+            ? `Done. You are back to ${formatUnits(reset.units)}. Your hand history and counts are unchanged.`
             : `Done. You are back to ${formatUnits(reset.units)}.`
           : reset.state === 'failed'
             ? reset.message

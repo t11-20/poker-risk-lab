@@ -47,7 +47,7 @@ describe('the Scenario Lab index', () => {
     const source = read('app', 'lab', 'page.tsx');
     assert.match(
       source,
-      /it does not know which of them you have attempted/u,
+      /it\s+does\s+not\s+know\s+which\s+of\s+them\s+you\s+have\s+attempted/u,
       'the "Bundled copy" note has to name the per-reader claim it cannot make, the way ' +
         'LESSONS_FALLBACK does for the read/unread marks',
     );

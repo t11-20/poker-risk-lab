@@ -170,7 +170,10 @@ export function quizForLesson(lessonId: ContentId): Quiz | null {
   return quizById(lesson.quizId);
 }
 
-/** Prerequisites first. Validation rejects cycles, so this terminates. */
+/**
+ * The numbered curriculum. Prerequisites are still emitted first, so a number cannot hide a lesson
+ * it depends on. Validation rejects a number that would try.
+ */
 export function lessonsInReadingOrder(): readonly Lesson[] {
   const all = content().lessons;
   const byId = indexById(all);
@@ -187,9 +190,7 @@ export function lessonsInReadingOrder(): readonly Lesson[] {
     out.push(lesson);
   };
 
-  // By difficulty, then file order (the sort is stable).
-  const difficultyRank = { intro: 0, core: 1, advanced: 2 } as const;
-  const sorted = [...all].sort((a, b) => difficultyRank[a.difficulty] - difficultyRank[b.difficulty]);
+  const sorted = [...all].sort((a, b) => a.readingOrder - b.readingOrder);
   for (const lesson of sorted) emit(lesson);
   return out;
 }

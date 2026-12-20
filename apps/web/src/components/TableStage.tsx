@@ -399,8 +399,7 @@ function HandSummary({ summary }: { readonly summary: readonly string[] }): Reac
         ))}
       </ul>
       <p className="prl-play__summary-note">
-        The result of one hand says almost nothing about the decision that produced it. The hand’s review,
-        which prices each decision in it, is where the useful feedback is.
+        One result says little about how well you chose. The hand’s review checks each decision.
       </p>
     </Callout>
   );
@@ -920,10 +919,7 @@ function CoachSheet({
         </button>
       </div>
       {body === 'report' ? (
-        <p className="prl-play__handle-note">
-          Every figure in the panel rests on stated assumptions. They are at the bottom of it, and they are
-          never hidden.
-        </p>
+        <p className="prl-play__handle-note">These numbers rest on assumptions, listed at the bottom.</p>
       ) : null}
 
       <div className="prl-play__coach-body" ref={bodyRef} tabIndex={-1} onBlurCapture={focus.onBlurCapture}>

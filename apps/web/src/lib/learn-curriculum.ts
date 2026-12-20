@@ -1,8 +1,8 @@
 /**
  * Turns a list of lessons into a curriculum, and a lesson's headings into an outline. Pure functions.
  *
- * A number is a position down reading order (prerequisites, then difficulty, then the given order),
- * derived every time so it cannot go stale. The cards, the numbers and "Next" all follow that one order.
+ * A number is `readingOrder` when every summary carries one, and a list with none follows the bundled
+ * reading order by lesson id so the cards and Next stay agreed, with prerequisites emitted first.
  * Reading order splits topics, so groups are runs of one difficulty and the topic is on each card.
  * `unlocked` is information only. Nothing may use it to disable a link.
  * `completed` on the wire cannot say "unknown", so `completionKnown` is required and `completed` and
@@ -26,8 +26,6 @@ export const DIFFICULTY_GLYPHS: Readonly<Record<Difficulty, string>> = {
   core: '▪▪',
   advanced: '▪▪▪',
 };
-
-const DIFFICULTY_RANK: Readonly<Record<Difficulty, number>> = { intro: 0, core: 1, advanced: 2 };
 
 /** The wire types topic and difficulty as `string`. These narrow them, `null` for an unknown value. */
 export function asTopic(value: string): Topic | null {
@@ -89,11 +87,22 @@ export interface Curriculum {
   readonly topicCount: number;
 }
 
+/** Known difficulties in their order, then any other value, so each difficulty is one run. */
+function difficultyRank(difficulty: string): number {
+  const known = asDifficulty(difficulty);
+  return known === null ? DIFFICULTY_RANK.length : DIFFICULTY_RANK.indexOf(known);
+}
+
+const DIFFICULTY_RANK: readonly Difficulty[] = ['intro', 'core', 'advanced'];
+
 /**
- * Prerequisites first, then difficulty, then the order given. Content validation rejects cycles, but a
- * fixture or API response could carry one, so `visiting` emits the lesson rather than overflow the stack.
+ * Prerequisites first, then `bundledOrder` for every id it names, because that is the order Next walks;
+ * `readingOrder` only places ids it does not name. `visiting` stops a cycle from overflowing the stack.
  */
-function readingOrder(summaries: readonly LessonSummary[]): readonly LessonSummary[] {
+function readingOrder(
+  summaries: readonly LessonSummary[],
+  bundledOrder: readonly string[],
+): readonly LessonSummary[] {
   const byId = new Map(summaries.map((summary) => [summary.id, summary]));
   const emitted = new Set<ContentId>();
   const visiting = new Set<ContentId>();
@@ -111,16 +120,26 @@ function readingOrder(summaries: readonly LessonSummary[]): readonly LessonSumma
     out.push(summary);
   };
 
+  // Unknown ids go after every id the bundle names, by their numbers where each has one.
+  const bundledIndex = new Map(bundledOrder.map((id, index) => [id, index]));
   const sorted = [...summaries].sort((a, b) => {
-    const left = asDifficulty(a.difficulty);
-    const right = asDifficulty(b.difficulty);
-    // An unknown difficulty sorts last. It is more likely new advanced material than a new intro.
-    const leftRank = left === null ? DIFFICULTY_RANK.advanced + 1 : DIFFICULTY_RANK[left];
-    const rightRank = right === null ? DIFFICULTY_RANK.advanced + 1 : DIFFICULTY_RANK[right];
-    return leftRank - rightRank;
+    const left = bundledIndex.get(a.id);
+    const right = bundledIndex.get(b.id);
+    if (left !== undefined && right !== undefined) return left - right;
+    if (left !== undefined) return -1;
+    if (right !== undefined) return 1;
+    return (a.readingOrder ?? 0) - (b.readingOrder ?? 0);
   });
   for (const summary of sorted) emit(summary);
-  return out;
+  // Content keeps difficulty non-decreasing in reading order, so this moves nothing there. Under API
+  // skew it keeps one heading per difficulty; a stable sort keeps the order within each.
+  return out
+    .map((summary, index) => ({ summary, index }))
+    .sort(
+      (a, b) =>
+        difficultyRank(a.summary.difficulty) - difficultyRank(b.summary.difficulty) || a.index - b.index,
+    )
+    .map(({ summary }) => summary);
 }
 
 function groupLabel(difficulty: string): string {
@@ -134,6 +153,11 @@ export interface CurriculumOptions {
    * or the index warns readers off lessons the API serves (see `app/learn/page.tsx`).
    */
   readonly readableIds?: readonly ContentId[];
+  /**
+   * Bundled lesson ids in reading order. The index uses this when a summary has no `readingOrder`
+   * (an older API), so the cards and Next stay on the same lesson.
+   */
+  readonly bundledOrder?: readonly ContentId[];
   /** Whether `completed` on these summaries is this reader's answer. Only the caller knows. */
   readonly completionKnown: boolean;
 }
@@ -218,7 +242,7 @@ export function buildCurriculum(summaries: readonly LessonSummary[], options: Cu
   const { completionKnown } = options;
 
   // Numbered down reading order, so a card's number is the step "Next" takes it to.
-  const entries = readingOrder(summaries).map((summary, index) =>
+  const entries = readingOrder(summaries, options.bundledOrder ?? []).map((summary, index) =>
     buildEntry(summary, index + 1, { byId, readable, completionKnown }),
   );
 

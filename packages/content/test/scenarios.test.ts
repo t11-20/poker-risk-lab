@@ -6,6 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { learnerLanguageViolations } from '@prl/contracts';
 import { parseCards } from '@prl/poker-engine';
 import {
   computeOuts,
@@ -266,24 +267,19 @@ test('a quiz prompt that names the blinds and a stack depth agrees with the chip
 });
 
 test('content contains no gambling or dark-pattern language', () => {
-  // PRODUCT-GUARDRAILS §1 and §2, as a phrase list.
-  const banned: readonly { readonly pattern: RegExp; readonly why: string }[] = [
-    { pattern: /\breal money\b/i, why: 'implies real-money play' },
-    { pattern: /\bcash ?out\b|\bwithdraw(?:al)?\b|\bdeposit\b/i, why: 'implies a money transfer' },
-    { pattern: /\$\d|\b(?:usd|eur|gbp)\b/i, why: 'uses a currency' },
-    { pattern: /\bwin ?streak\b|\bdaily (?:bonus|reward)\b/i, why: 'streak or login-reward mechanic' },
-    {
-      pattern: /\bguaranteed (?:win|profit)\b|\bcan'?t lose\b|\bsure thing\b/i,
-      why: 'guarantees an outcome',
-    },
-    { pattern: /\byou'?re due\b|\bdue for a win\b|\bwin it back\b/i, why: 'loss-chasing framing' },
-    { pattern: /\b(?:the )?(?:correct|optimal|right) play\b/i, why: 'claims a uniquely correct play' },
-    { pattern: /\bGTO[- ]approved\b|\bsolved\b/i, why: 'overstates certainty' },
-  ];
+  // The phrase list lives in @prl/contracts so a profile cannot say what a lesson refuses.
+  const probe = learnerLanguageViolations(
+    'Uses large sizes when it wants you to make a decision for real money.',
+  );
+  assert.ok(probe.length > 0, 'the shared phrase list is empty');
+  console.log(`NEGATIVE CONTROL lesson language: ${probe.map((item) => item.why).join(', ')}`);
+
   const offenders: string[] = [];
+  let scanned = 0;
   const scan = (where: string, text: string): void => {
-    for (const { pattern, why } of banned) {
-      if (pattern.test(text)) offenders.push(`${where}: ${why} — ${JSON.stringify(text.slice(0, 100))}`);
+    scanned += 1;
+    for (const violation of learnerLanguageViolations(text)) {
+      offenders.push(`${where}: ${violation.why} — ${JSON.stringify(text.slice(0, 100))}`);
     }
   };
 
@@ -303,8 +299,12 @@ test('content contains no gambling or dark-pattern language', () => {
     scan(`quiz ${quiz.id} advice`, quiz.reviewAdvice);
     for (const question of quiz.questions) scan(`quiz ${quiz.id} explanation`, question.explanation);
   }
-  for (const entry of content().glossary) scan(`glossary ${entry.id}`, entry.definition);
+  for (const entry of content().glossary) {
+    scan(`glossary ${entry.id}`, entry.definition);
+    scan(`glossary ${entry.id} short`, entry.short);
+  }
 
+  assert.ok(scanned > 50, `scanned ${scanned} strings; a sweep of nothing is not a pass`);
   assert.deepEqual(offenders, [], `guardrail violations in content:\n  - ${offenders.join('\n  - ')}`);
 });
 

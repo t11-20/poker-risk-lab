@@ -33,6 +33,7 @@ const FROM_FILES: readonly LessonSummary[] = lessons().map((lesson) => ({
   topic: lesson.topic,
   difficulty: lesson.difficulty,
   estimatedMinutes: lesson.estimatedMinutes,
+  readingOrder: lesson.readingOrder,
   prerequisites: lesson.prerequisites,
   completed: false,
 }));
@@ -96,6 +97,27 @@ describe('the index is numbered in reading order', () => {
         }
       });
 
+      it('uses each difficulty heading once, and difficulty never goes backwards', () => {
+        assert.deepEqual(
+          curriculum.groups.map((group) => [group.label, group.entries.length]),
+          [
+            ['Intro lessons', 4],
+            ['Core lessons', 10],
+            ['Advanced lessons', 3],
+          ],
+        );
+        const labels = curriculum.groups.map((group) => group.label);
+        assert.equal(new Set(labels).size, labels.length);
+        const rank: Readonly<Record<string, number>> = { intro: 0, core: 1, advanced: 2 };
+        let seen = -1;
+        for (const group of curriculum.groups) {
+          const next = rank[group.difficulty];
+          assert.equal(typeof next, 'number', group.difficulty);
+          assert.ok(next !== undefined && next >= seen, group.label);
+          seen = next ?? seen;
+        }
+      });
+
       it('lays the groups end to end, so the headings never reorder the cards', () => {
         assert.deepEqual(
           curriculum.groups.flatMap((group) => group.entries.map((entry) => entry.position)),
@@ -110,6 +132,102 @@ describe('the index is numbered in reading order', () => {
       });
     });
   }
+});
+
+describe('an older API that omits readingOrder', () => {
+  it('numbers the cards in the bundled reading order', () => {
+    const stripped = [...FROM_FILES].reverse().map((summary) => {
+      const { readingOrder: _readingOrder, ...rest } = summary;
+      return rest;
+    });
+    const curriculum = buildCurriculum(stripped, {
+      completionKnown: false,
+      bundledOrder: READING.map((lesson) => lesson.id),
+    });
+    assert.deepEqual(
+      curriculum.entries.map((entry) => entry.summary.id),
+      READING.map((lesson) => lesson.id),
+    );
+  });
+
+  const bundledOrder = READING.map((lesson) => lesson.id);
+  const ids = (summaries: readonly LessonSummary[]): ContentId[] =>
+    buildCurriculum(summaries, { completionKnown: false, bundledOrder }).entries.map(
+      (entry) => entry.summary.id,
+    );
+  const scrambled = (summaries: readonly LessonSummary[]): LessonSummary[] =>
+    summaries.map((summary, index) => ({ ...summary, readingOrder: summaries.length - index }));
+
+  it('follows the bundle when one lesson lacks a number', () => {
+    const one = scrambled(FROM_FILES).map((summary, index) => {
+      if (index !== 0) return summary;
+      const { readingOrder: _readingOrder, ...rest } = summary;
+      return rest;
+    });
+    assert.deepEqual(ids(one), bundledOrder);
+  });
+
+  it('follows the bundle when two lessons share a number', () => {
+    const shared = scrambled(FROM_FILES).map((summary) => ({ ...summary, readingOrder: 1 }));
+    assert.deepEqual(ids(shared), bundledOrder);
+  });
+
+  it('follows the bundle when a number names an id the bundle does not know, and puts that id last', () => {
+    const extra: LessonSummary = { ...present(FROM_FILES[0], 'a lesson'), id: 'zz-api-only' as ContentId };
+    const advanced = { ...extra, difficulty: 'advanced' as const, readingOrder: 0 };
+    const got = ids([advanced, ...scrambled(FROM_FILES)]);
+    assert.deepEqual(got, [...bundledOrder, 'zz-api-only']);
+  });
+
+  it('follows the bundle, which Next walks, when complete distinct numbers reorder ids it knows', () => {
+    const order = [...bundledOrder].reverse();
+    const numbered = FROM_FILES.map((summary) => ({
+      ...summary,
+      prerequisites: [],
+      difficulty: 'core' as const,
+      readingOrder: order.indexOf(summary.id) + 1,
+    }));
+    const got = ids(numbered);
+    assert.deepEqual(got, bundledOrder);
+    for (const [index, id] of got.entries()) {
+      assert.equal(nextLesson(READING, id)?.id, got[index + 1], `Next from ${id} is the next card`);
+    }
+  });
+
+  it('places ids the bundle does not know by their numbers, after the ones it does', () => {
+    const extra = (id: string, readingOrder: number): LessonSummary => ({
+      ...present(FROM_FILES[0], 'a lesson'),
+      id: id as ContentId,
+      difficulty: 'advanced',
+      prerequisites: [],
+      readingOrder,
+    });
+    assert.deepEqual(ids([extra('zz-b', 30), ...FROM_FILES, extra('zz-a', 20)]), [
+      ...bundledOrder,
+      'zz-a',
+      'zz-b',
+    ]);
+  });
+
+  it('shows each difficulty heading once when an unknown lesson arrives out of order', () => {
+    const extra: LessonSummary = {
+      ...present(FROM_FILES[0], 'a lesson'),
+      id: 'zz-api-only' as ContentId,
+      difficulty: 'intro',
+      prerequisites: [],
+    };
+    const curriculum = buildCurriculum([...FROM_FILES, extra], { completionKnown: false, bundledOrder });
+    const labels = curriculum.groups.map((group) => group.label);
+    assert.deepEqual(labels, ['Intro lessons', 'Core lessons', 'Advanced lessons']);
+    assert.equal(curriculum.groups[0]?.entries.at(-1)?.summary.id, 'zz-api-only');
+  });
+
+  it('is what the learn page passes when it builds the index', () => {
+    assert.match(
+      read('app', 'learn', 'page.tsx'),
+      /bundledOrder: lessonsInReadingOrder\(\)\.map\(\(lesson\) => lesson\.id\)/,
+    );
+  });
 });
 
 describe('"Start here" over a lesson with no prerequisites', () => {

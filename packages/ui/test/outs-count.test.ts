@@ -1,46 +1,44 @@
 /**
- * The render boundary's "may this be called an outs count?" guard.
- * `src/outs-count.ts` re-declares `DEFAULT_AHEAD_THRESHOLD` because importing `@prl/poker-math` would
- * link `@prl/poker-engine` into the client bundle. A test ships nowhere, so the first case imports it.
+ * The render boundary's "may this be called an outs count?" guard. It reads `standing`, which the
+ * producer decides by comparing hands on the board, because equity cannot: jack high against aces is 56%.
  */
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildCoachReport, DEFAULT_AHEAD_THRESHOLD, exactRange, type Street } from '@prl/poker-math';
+import { buildCoachReport, exactRange, type Street } from '@prl/poker-math';
 import { parseCardText } from '../src/cards.ts';
-import { ALREADY_AHEAD_EQUITY, countsAsOuts, outsWithheldBecause } from '../src/outs-count.ts';
+import { countsAsOuts, outsStandingOf, outsWithheldBecause } from '../src/outs-count.ts';
 
-test('the re-declared threshold is the producer’s threshold', () => {
-  assert.equal(
-    ALREADY_AHEAD_EQUITY,
-    DEFAULT_AHEAD_THRESHOLD,
-    'the panel and @prl/poker-math must agree on the equity at which a hand stops drawing; ' +
-      'update src/outs-count.ts, do not change this assertion',
-  );
+test('a hand behind or level on the board has outs; a hand ahead does not', () => {
+  assert.equal(countsAsOuts({ standing: 'behind' }), true);
+  assert.equal(countsAsOuts({ standing: 'level' }), true);
+  assert.equal(countsAsOuts({ standing: 'ahead' }), false);
+  assert.equal(outsStandingOf({ standing: 'ahead' }), 'ahead');
 });
 
-test('a hand that is behind has outs; a hand that is in front does not', () => {
-  assert.equal(countsAsOuts(0), true);
-  assert.equal(countsAsOuts(0.35), true, 'a nine-out flush draw is about 35%');
-  assert.equal(countsAsOuts(0.4999999), true);
-
-  // The bar is inclusive, matching `outsCountRefusalFor`: a hero at an exact chop is not behind.
-  assert.equal(countsAsOuts(0.5), false, 'the bar is inclusive on both sides of the question');
-  assert.equal(countsAsOuts(0.645), false, 'the overpair spot in the audit fixture');
-  assert.equal(countsAsOuts(0.88), false, 'the flopped two pair that headlined 47 outs');
-  assert.equal(countsAsOuts(1), false);
-});
-
-test('an equity that is not a probability suppresses nothing', () => {
-  // A figure outside 0..1 cannot show hero is ahead, and the panel refuses it separately where the
-  // reader sees it. Suppressing here would let one stale field silently blank a second section.
-  for (const notAProbability of [1.6, -0.2, Number.NaN, Number.POSITIVE_INFINITY]) {
-    assert.equal(
-      countsAsOuts(notAProbability),
-      true,
-      `${String(notAProbability)} says nothing about whether hero is ahead`,
-    );
+test('a report without the field is unknown, which counts no outs and claims no standing', () => {
+  for (const stale of [{}, { behindNow: true }, { standing: 'yes' }, { standing: null }, { standing: 0 }]) {
+    assert.equal(outsStandingOf(stale), 'unknown', JSON.stringify(stale));
+    assert.equal(countsAsOuts(stale), false, JSON.stringify(stale));
   }
+});
+
+test('the producer decides behind by the board: jack high against aces is a favourite and still behind', () => {
+  const report = buildCoachReport({
+    heroCards: cards('Jh Th'),
+    board: cards('9h 8c 3h'),
+    street: 'flop',
+    opponents: [{ label: 'seat 2', range: exactRange(cards('Ad Ac')) }],
+    pot: 120,
+    contestablePot: 120,
+    toCall: 40,
+    heroCommittedThisStreet: 0,
+    heroStack: 900,
+    opponentStacks: [{ behind: 860, committedThisStreet: 40 }],
+    bigBlind: 10,
+  });
+  assert.ok(report.equity.heroEquity > 0.5, `the favourite at ${report.equity.heroEquity}`);
+  assert.ok(report.outs !== null && countsAsOuts(report.outs), 'and its count is outs');
 });
 
 function cards(text: string): number[] {

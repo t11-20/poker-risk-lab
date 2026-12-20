@@ -68,7 +68,7 @@ test('a raise is priced against the hands that continue, and the hands left out 
   close(pot.ev, (12 / 39) * 150 + (27 / 39) * ((8 / 27) * 400 - 150), 'EV');
   // That raise is the ½-pot one. Called it is worth -31.48, so it breaks even at 31.48 / 181.48 = 17%.
   assert.ok(
-    report.assumptions.some((line) =>
+    report.teachingNotes.some((line) =>
       line.includes(
         'need to win uncontested 17% of the time, counting the 29.6% equity you have when called',
       ),
@@ -131,8 +131,10 @@ test('a raise ahead only on its folds stays set aside, though it tops the table'
   // The break-even fold rate belongs to a table where folds and callers are unrelated, so it is not said.
   assert.match(
     report.suggestion.reason,
-    /by 5\.1 units over raising to 120 \(counted against the hands that call it\)\. Raising to 120 shows a higher figure only because it assumes the weakest 18% of the range folds to it, which nothing here measures\. Called only by the strongest 82% of the range, it is worth 74\.3 units, behind calling's 79\.4\.$/,
+    /^Against the strongest 82%, the hands that call it, raising to 120 is ahead by 10\.0 units over calling\. Calling is the best of the lines that need no assumed fold rate\. Raising to 120 shows more in the table, 87\.6 against 79\.4, but that figure assumes the weakest 18% of the range folds to it\.$/,
   );
+  // Against the 28 that call, calling is (16/28) x 200 - 50 = 64.29 and raising 74.29: like for like.
+  assert.doesNotMatch(report.suggestion.reason, /Calling is ahead|looks better only because/);
 });
 
 test('a bet ahead of what calls it is the reading, and states the fold rate it was priced at', () => {
@@ -153,7 +155,7 @@ test('a bet ahead of what calls it is the reading, and states the fold rate it w
   );
   assert.equal(
     report.suggestion.reason,
-    'Bet has the highest expected value against the stated range, by 11.8 units over checking. Called ' +
+    'Betting is ahead by 11.8 units over checking. Called ' +
       'only by the strongest 82% of the range, betting 100 is still worth 6.7 units more than checking.',
   );
 });
@@ -162,11 +164,11 @@ test('a table priced at one fold rate for every size keeps its reason and caveat
   const report = buildCoachReport(river(0, { wholeRangeContinues: true }));
   assert.equal(
     report.suggestion.reason,
-    'Bet has the highest expected value against the stated range, by 18.7 units over checking. Betting ' +
-      '300 shows a higher figure only because every figure here assumes the whole range calls any size, ' +
-      'so past a pot-sized bet each extra unit reads as profit. A real opponent folds more of the hands ' +
-      'you beat as the size grows, so the reading goes no higher than a pot-sized bet, or all in when ' +
-      'that is at most twice the pot.',
+    'Betting is ahead by 18.7 units over checking. Betting ' +
+      '300 shows a higher figure only because every figure here assumes the same hands call at any size. ' +
+      'Past a pot-sized bet, each extra unit then reads as profit, but real opponents fold more of the ' +
+      'hands you beat as the size grows. So the reading goes no higher than a pot-sized bet, or all in ' +
+      'when that is at most twice the pot.',
   );
   assert.equal(
     report.suggestion.whatWouldChangeIt[0],
@@ -198,13 +200,13 @@ test('a size past the pot is still set aside, and the report says what its figur
   assert.deepEqual(report.suggestion.sizeRange, { min: 100, max: 100 });
   assert.match(
     report.suggestion.reason,
-    /Betting 1000 shows a higher figure, but it rests on how often a bet that large is assumed to be called, so the reading goes no higher than a pot-sized bet/,
+    /Betting 1000 shows a higher figure, but it rests on how often a bet that large is assumed to be called\. So the reading goes no higher than a pot-sized bet/,
   );
   const stated = report.assumptions.filter((line) => line.startsWith('Bet and raise figures assume'));
   assert.equal(stated.length, 1);
   assert.match(
     stated[0] ?? '',
-    /a call comes from the strongest hands in the stated range as the board stands and that the rest fold/,
+    /only the hands strongest on this board call, and more of them fold to a bigger size/,
   );
   assert.doesNotMatch(report.assumptions.join(' '), /35% of the time|Scenario Lab|whole range calls/);
   // All in for one and a half pots is kept, as before, and says the same of its own figure. All six
@@ -212,11 +214,11 @@ test('a size past the pot is still set aside, and the report says what its figur
   const kept = nuts(150);
   assert.match(
     kept.suggestion.reason,
-    /Betting 150 is more than the pot\. It is kept .*, but its figure rests on how often a bet that large is assumed to be called\.$/,
+    /Betting 150 is more than the pot\. It is kept .*\. Its figure rests on how often a bet that large is assumed to be called\.$/,
   );
   assert.ok(
     kept.assumptions.includes(
-      'Bet and raise figures assume the whole stated range calls every size here, so none of them rests on a fold. That is an assumption, not something measured.',
+      'Bet and raise figures assume the whole range calls every size here, so none of them rests on a fold. That is a guess, not a measurement.',
     ),
   );
 });
@@ -265,7 +267,7 @@ test('ahead of what calls but behind the whole range is still not a bet', () => 
   assert.equal(report.suggestion.action, 'check');
   assert.match(
     report.suggestion.reason,
-    /Betting 300 shows a higher figure only if the weaker hands fold as assumed\. Called by the whole range it is behind checking\.$/,
+    /Betting 300 looks better only if the weaker hands fold as assumed\. Called by every hand, it is behind checking\.$/,
   );
 });
 
@@ -273,7 +275,8 @@ test('a reading behind a raise it set aside for its size says so, never a margin
   // The sixteen jack-tens tie, the board's eights with queen, jack and ten, and are what calls every
   // size. Hero's fours are 51.6% against them and 55.5% against the range, so no raise up to the pot
   // beats calling when called.
-  // All in for 1,000 does, 0.5162 x 2,100 - 1,000 = 84.0 against 58.8, and it is more than the pot.
+  // All in for 1,000 does, 0.5162 x 2,100 - 1,000 = 84.0 against calling those same hands, 0.5162 x 160 - 30
+  // = 52.6, and it is more than the pot.
   const hero = parseCards('4d 4c');
   const board = parseCards('8h 8s Qc');
   const report = buildCoachReport({
@@ -293,7 +296,7 @@ test('a reading behind a raise it set aside for its size says so, never a margin
   assert.equal(report.suggestion.confidence, 'low');
   assert.match(
     report.suggestion.reason,
-    /^Call is the reading only because raising to 1000 is more than the pot\. Raising to 1000 \(counted against the hands that call it\) comes out ahead by 25\.2 units/,
+    /^Calling is the reading only because raising to 1000 is more than the pot\. Raising to 1000 \(both against the hands that call it\) is ahead by 31\.5 units, so treat this as close\./,
   );
   const said = [report.suggestion.reason, ...report.suggestion.whatWouldChangeIt].join(' ');
   assert.doesNotMatch(said, /only -\d|The gap to/);
@@ -407,13 +410,15 @@ test('a size range stops at a size the reading sets aside, so it never spans one
   assert.deepEqual(report.suggestion.sizeRange, { min: 100, max: 117 });
 });
 
-test('a raise that reads closer on its folds names them as the weakest part of the range', () => {
+test('a raise priced against the hands that continue is measured against those same hands', () => {
   // Facing 80 into 100, raising to 160 asks 180 / 260 of 39 for 27, so the weakest 12 fold: 31%.
+  // Hero beats the 8 KT of the 27 that call: calling them is (8/27) x 260 - 80, raising (8/27) x 420 - 160.
   const report = buildCoachReport(river(80));
   close(rowAt(report, 160).foldEquityAssumed, 12 / 39, 'fold rate');
-  assert.match(
+  const gap = ((8 / 27) * 260 - 80 - ((8 / 27) * 420 - 160)).toFixed(1);
+  assert.equal(
     report.suggestion.reason,
-    / Raising to 160 reads closer on the table only because it assumes the weakest 31% of the range folds to it\.$/,
+    `Calling is ahead by ${gap} units over raising to 160 (both against the hands that call it).`,
   );
 });
 
@@ -455,39 +460,39 @@ test('within 0.05 of the bar or of the whole range, and at 99.7% of it, the note
   );
 });
 
-test('a bet set aside under 0.05 behind the reading is a fraction of a unit behind it', () => {
-  // Betting 1 called by the 317 is 168/317 x 62 - 1 = 31.858, short of checking's 31.887 by 0.029.
+test('a bet a fraction of a unit ahead on the table says so, not 31.9 against 31.9', () => {
+  // On the table betting 1 is 31.92 and checking 31.89. Against the 317 that call, checking is
+  // 168/317 x 60 = 31.80 and betting 168/317 x 62 - 1 = 31.86.
   const report = buildCoachReport(overJackHigh('9h Ts', 60, 1));
   assert.equal(report.suggestion.action, 'check');
   assert.match(
     report.suggestion.reason,
-    / Called only by the strongest 99\.7% of the range, it is worth 31\.9 units, a fraction of a unit behind checking's 31\.9\.$/,
+    / Betting 1 shows a fraction of a unit more in the table, but that figure assumes the weakest 0\.3% of the range folds to it\.$/,
   );
+  assert.doesNotMatch(report.suggestion.reason, /31\.9 against 31\.9/u);
 });
 
 test('a fold rate whole percents would round to none is given to a tenth', () => {
-  // 3♠T♠ beats 4 of 333, so betting 1 into 100 reads above folding only on J♣4♦ folding: 1/333.
-  const report = buildCoachReport(overJackHigh('3s Ts', 100, 1));
-  close(rowAt(report, 1).foldEquityAssumed, 1 / 333, 'fold rate');
+  // 9♥T♠ beats 169 of 318, so betting 1 into 80 reads above checking only on J♣4♦ folding: 1/318.
+  const report = buildCoachReport(overJackHigh('9h Ts', 80, 1));
+  close(rowAt(report, 1).foldEquityAssumed, 1 / 318, 'fold rate');
   assert.match(
     report.suggestion.reason,
-    / Betting 1 reads closer on the table only because it assumes the weakest 0\.3% of the range folds to it\.$/,
+    / Betting 1 shows more in the table, 42\.6 against 42\.5, but that figure assumes the weakest 0\.3% of the range folds to it\.$/,
   );
 });
 
 test('a gap under 0.05 and a fold rate under half a percent are said, not printed as 0.0 and 0%', () => {
-  // Betting 1 is 0.029 behind checking, and it assumes only J♣4♦ folds: 1 of 318.
-  const report = buildCoachReport(overJackHigh('9h Ts', 60, 1));
-  const text = [report.suggestion.reason, ...report.suggestion.whatWouldChangeIt].join('\n');
-  assert.doesNotMatch(text, /0\.0 units|fold 0% /u);
-  assert.match(report.suggestion.reason, /^Check comes out ahead of betting 1 .* by under 0\.05 units/u);
+  // Betting 4 into 20 is ahead of checking by under 0.05 against the hands that call it.
+  const close4 = buildCoachReport(overJackHigh('9h Ts', 20, 4));
+  const tiny = buildCoachReport(overJackHigh('9h Ts', 60, 1));
+  for (const report of [close4, tiny]) {
+    const text = [report.suggestion.reason, ...report.suggestion.whatWouldChangeIt].join('\n');
+    assert.doesNotMatch(text, /0\.0 units|fold 0% |weakest 0% /u);
+  }
   assert.match(
-    report.suggestion.reason,
-    / Betting 1 shows a higher figure only because it assumes the weakest 0\.3% of the range folds to it, /u,
+    close4.suggestion.reason,
+    /^Against the strongest 94%, the hands that call it, betting 4 is ahead by under 0\.05 units over checking\./u,
   );
-  assert.ok(
-    report.suggestion.whatWouldChangeIt.some((note) =>
-      /gap to betting 1 .* is under 0\.05 units/u.test(note),
-    ),
-  );
+  assert.match(tiny.suggestion.reason, / assumes the weakest 0\.3% of the range folds to it\./u);
 });

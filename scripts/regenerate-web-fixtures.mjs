@@ -284,7 +284,13 @@ function reportForScenario(scenario) {
     heroCards: [...situation.heroCards],
     board: [...situation.board],
     street: scenario.street,
-    opponents: [{ label: opponentLabelFor(scenario), range: situation.opponentRange }],
+    opponents: [
+      {
+        label: opponentLabelFor(scenario),
+        range: situation.opponentRange,
+        ...(scenario.opponentRange.kind === 'exact' ? {} : { rangeName: scenario.opponentRange.label }),
+      },
+    ],
     pot: situation.pot,
     // The pot hero can win, which is below `situation.pot` only when hero is all-in for less than the
     // bet. Mirrors `routes/content.ts`.

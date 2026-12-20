@@ -32,7 +32,7 @@ import type {
   StackContext,
 } from '@prl/contracts';
 import { callIsAllIn, suggestedCandidate } from '@prl/poker-math';
-import { type ReactElement, useId } from 'react';
+import { type ReactElement, type ReactNode, useId } from 'react';
 import { parseCardText } from '../cards.ts';
 import { cx } from '../cx.ts';
 /**
@@ -54,7 +54,9 @@ import {
   countsAsOuts,
   type NoOuts,
   noOutsBecause,
+  type OutsStanding,
   type OutsWithheld,
+  outsStandingOf,
   outsWithheldBecause,
 } from '../outs-count.ts';
 import {
@@ -64,7 +66,7 @@ import {
   isProbabilityPoints,
   NOT_A_PROBABILITY,
 } from '../probability.ts';
-import { UI_TIPS } from '../tips.ts';
+import { SPLIT_POTS, UI_LABELS, UI_TIPS } from '../tips.ts';
 import { AssumptionList } from './AssumptionList.tsx';
 import { Callout } from './Callout.tsx';
 import { Chip } from './Chip.tsx';
@@ -99,16 +101,6 @@ const CONFIDENCE_WORD: Readonly<Record<CoachSuggestion['confidence'], string>> =
   moderate: 'moderate confidence',
   reasonable: 'reasonable confidence',
 };
-
-/**
- * Spelled out, because `pluralise` would produce "80,000 run sampleds". An exact count is opponent
- * hands times boards to come, so a complete river has a count and no boards.
- */
-const TRIAL_NOUN: Readonly<Record<EquitySummary['method'], { readonly one: string; readonly many: string }>> =
-  {
-    'exact-enumeration': { one: 'showdown enumerated', many: 'showdowns enumerated' },
-    'monte-carlo': { one: 'run sampled', many: 'runs sampled' },
-  };
 
 interface RefusedFigureProps {
   readonly label: string;
@@ -153,26 +145,29 @@ function OutCard({ text }: { readonly text: string }): ReactElement {
 interface OutsBucketProps {
   readonly kind: 'clean' | 'dirty';
   readonly count: number;
-  /**
-   * False when hero is already in front. The consequence sentence changes with it, because a blank
-   * does not improve two pair.
-   */
-  readonly areOuts: boolean;
+  /** The consequence sentence changes with it, because a blank does not improve two pair. */
+  readonly standing: OutsStanding;
   /** On the turn the card counted is the river, so nothing comes after it to take the pot back. */
   readonly street: string;
 }
 
+/** What a bucket's cards do. None for a report that does not say whether they are outs. */
+function bucketMeaning(kind: 'clean' | 'dirty', standing: OutsStanding, street: string): string | null {
+  if (standing === 'unknown') return null;
+  if (standing !== 'ahead') {
+    return kind === 'clean'
+      ? 'After these you are at least a 9-in-10 favourite against the range assumed below.'
+      : 'These improve your hand but can still lose — the same card can complete a better hand for an opponent.';
+  }
+  if (kind === 'clean') return 'After these you are far ahead of the range assumed below.';
+  return street === 'turn'
+    ? 'After these you are the favourite but not safe — on each, a hand in the range assumed below beats or ties you.'
+    : 'After these you are the favourite but not safe — the card still to come can take the pot back.';
+}
+
 /** Rule 4. The card faces are in the collapsible breakdown. The count is what a decision needs. */
-function OutsBucket({ kind, count, areOuts, street }: OutsBucketProps): ReactElement {
-  const meaning = areOuts
-    ? kind === 'clean'
-      ? 'These win the pot against the range assumed below if they arrive.'
-      : 'These improve your hand but can still lose — the same card can complete a better hand for an opponent.'
-    : kind === 'clean'
-      ? 'These keep you in front of the range assumed below, with almost nothing left to go wrong.'
-      : street === 'turn'
-        ? 'These leave you in front but not safe — on each, a hand in the range assumed below beats or ties you.'
-        : 'These leave you in front but not safe — the card still to come can take the pot back.';
+function OutsBucket({ kind, count, standing, street }: OutsBucketProps): ReactElement {
+  const meaning = bucketMeaning(kind, standing, street);
   return (
     <div className={cx('prl-outs__bucket', `prl-outs__bucket--${kind}`)}>
       <div className="prl-outs__bucket-head">
@@ -180,14 +175,14 @@ function OutsBucket({ kind, count, areOuts, street }: OutsBucketProps): ReactEle
         <span className="prl-outs__bucket-label">{kind === 'clean' ? 'Clean' : 'Dirty'}</span>
       </div>
       <p className="prl-outs__count">{pluralise(count, 'card')}</p>
-      <p className="prl-outs__meaning">{meaning}</p>
+      {meaning === null ? null : <p className="prl-outs__meaning">{meaning}</p>}
     </div>
   );
 }
 
 interface OutsSectionProps {
   readonly outs: OutsBreakdown | null;
-  /** Decides whether this section has an outs count at all (`../outs-count.ts`), and what a zero means. */
+  /** What a zero means. Whether there is an outs count at all is `outs.standing` (`../outs-count.ts`). */
   readonly equity: EquitySummary;
   readonly street: string;
   readonly opponents: number;
@@ -213,7 +208,7 @@ function outsWithheldProse(reason: OutsWithheld | null, opponents: number): stri
 const NO_OUTS_TEXT: Readonly<Record<NoOuts, { readonly heading: string; readonly lead: string }>> = {
   'drawing-dead': {
     heading: 'Outs — none, you are drawing dead',
-    lead: 'No card that can still come wins or splits this pot for you against the range assumed below.',
+    lead: 'No card that can come wins or splits this pot for you against the range assumed below.',
   },
   'split-at-best': {
     heading: 'Outs — none, a split is the best you can make',
@@ -231,8 +226,7 @@ const NO_OUTS_TEXT: Readonly<Record<NoOuts, { readonly heading: string; readonly
 
 /**
  * Rule 6. `countsAsOuts` picks the heading at the render boundary, whatever the report's own prose
- * claims. The counts and card lists survive a refusal because they are true. Only the word and the sum
- * are withheld.
+ * claims. The counts survive a refusal because they are true. Only the word and the sum are withheld.
  */
 function OutsSection({ outs, equity, street, opponents }: OutsSectionProps): ReactElement {
   if (outs === null) {
@@ -244,33 +238,30 @@ function OutsSection({ outs, equity, street, opponents }: OutsSectionProps): Rea
       </section>
     );
   }
-  const areOuts = countsAsOuts(equity.heroEquity);
+  const standing = outsStandingOf(outs);
+  const areOuts = countsAsOuts(outs);
   const none = areOuts && outs.total === 0 ? NO_OUTS_TEXT[noOutsBecause(equity)] : null;
-  let heading = 'Outs — no outs count for this spot';
+  // Unknown says only what the report's own explanation below it says, so the two cannot disagree.
+  let heading = 'Outs';
   if (none !== null) heading = none.heading;
   else if (areOuts) heading = `Outs — ${pluralise(outs.total, 'card')} in total`;
+  else if (standing === 'ahead') heading = 'Outs — no outs count for this spot';
   return (
     <section className="prl-coach__section">
       <h3 className="prl-coach__section-heading">{heading}</h3>
       {none === null ? null : <p className="prl-coach__prose">{none.lead}</p>}
       <div className="prl-outs__buckets">
-        <OutsBucket kind="clean" count={outs.clean} areOuts={areOuts} street={street} />
-        <OutsBucket kind="dirty" count={outs.dirty} areOuts={areOuts} street={street} />
+        <OutsBucket kind="clean" count={outs.clean} standing={standing} street={street} />
+        <OutsBucket kind="dirty" count={outs.dirty} standing={standing} street={street} />
       </div>
-      <Disclose summary={areOuts ? 'Which cards, and why' : 'Why there is no outs count'}>
-        {areOuts ? (
-          <p className="prl-coach__prose">{outs.explanation}</p>
-        ) : (
-          <>
-            <p className="prl-coach__prose">
-              An out is a card that rescues a hand that is behind, and you are not behind — your equity is
-              already past the share a card would have to reach to count as one. So there is no outs count
-              here. The two figures above are real, and they are cards that keep you in front rather than the
-              size of a draw.
-            </p>
-            <p className="prl-coach__prose">{outs.explanation}</p>
-          </>
-        )}
+      <Disclose summary={standing === 'ahead' ? 'Why there is no outs count' : 'Which cards, and why'}>
+        {standing === 'ahead' ? (
+          <p className="prl-coach__prose">
+            An out is a card that puts a hand in front. Yours is already ahead, so there are no outs to count.
+            The two numbers above are the cards after which you are the favourite.
+          </p>
+        ) : null}
+        <p className="prl-coach__prose">{outs.explanation}</p>
       </Disclose>
     </section>
   );
@@ -283,6 +274,8 @@ interface EquitySectionProps {
   readonly interval: string | null;
   /** Equity minus break-even, as a fraction (§6.5). */
   readonly surplus: number;
+  /** No single break-even, so no margin over it either. */
+  readonly splitAcrossPots: boolean;
 }
 
 /**
@@ -294,7 +287,7 @@ function surplusPreposition(surplus: number): 'over' | 'under' | 'at' {
   return surplus > 0 ? 'over' : 'under';
 }
 
-function EquitySection({ id, equity, interval, surplus }: EquitySectionProps): ReactElement {
+function EquitySection({ id, equity, interval, surplus, splitAcrossPots }: EquitySectionProps): ReactElement {
   const method = METHOD_CHIP[equity.method];
   const intervalProps = interval === null ? {} : { interval };
 
@@ -302,9 +295,11 @@ function EquitySection({ id, equity, interval, surplus }: EquitySectionProps): R
    * Rule 5 for the delta. A difference of probabilities is legitimately negative, so it uses
    * `isProbabilityDifference`. Checked apart from the equity, so one bad delta keeps the headline.
    */
-  const deltaProps = isProbabilityDifference(surplus)
-    ? { delta: { value: surplus, label: `${surplusPreposition(surplus)} break-even` } }
-    : {};
+  const deltaProps = splitAcrossPots
+    ? { note: SPLIT_POTS.equity }
+    : isProbabilityDifference(surplus)
+      ? { delta: { value: surplus, label: `${surplusPreposition(surplus)} break-even` } }
+      : {};
 
   return (
     // Both tips in the head explain the share below it, so the whole section is their subject.
@@ -331,7 +326,7 @@ function EquitySection({ id, equity, interval, surplus }: EquitySectionProps): R
       {/* Rule 5. `Metric` formats internally, so the check happens before it gets the value. */}
       {isProbabilityFraction(equity.heroEquity) ? (
         <Metric
-          label="Your share of the pot"
+          label={UI_LABELS.heroShare}
           tip={UI_TIPS.heroShare}
           value={equity.heroEquity}
           format="percent"
@@ -339,10 +334,9 @@ function EquitySection({ id, equity, interval, surplus }: EquitySectionProps): R
           countUp
           {...intervalProps}
           {...deltaProps}
-          note={`${pluralise(equity.trials, TRIAL_NOUN[equity.method].one, TRIAL_NOUN[equity.method].many)}.`}
         />
       ) : (
-        <RefusedFigure label="Your share of the pot" what="your share of the pot" />
+        <RefusedFigure label={UI_LABELS.heroShare} what={UI_LABELS.heroShare.toLowerCase()} />
       )}
 
       <EquityBar players={equity.perPlayer} label="Equity by player" />
@@ -375,18 +369,20 @@ function PriceSection({
         {/*
           No `countUp`. The pot, the equity and the suggested EV already announce a change, and break-even
           moves with the price, so counting it would announce the same event a fourth time. No note: its
-          tip and the explanation under this section already say what break-even means.
+          tip and the summary under this section already say what break-even means.
         */}
-        {isProbabilityFraction(potOdds.breakEvenEquity) ? (
+        {potOdds.splitAcrossPots === true ? (
+          <StatTile label={UI_LABELS.breakEven} tip={UI_TIPS.breakEven} value={SPLIT_POTS.breakEven} />
+        ) : isProbabilityFraction(potOdds.breakEvenEquity) ? (
           <Metric
-            label="Break-even equity"
+            label={UI_LABELS.breakEven}
             tip={UI_TIPS.breakEven}
             value={potOdds.breakEvenEquity}
             format="percent"
             size="md"
           />
         ) : (
-          <RefusedFigure label="Break-even equity" what="the break-even equity" />
+          <RefusedFigure label={UI_LABELS.breakEven} what={`the ${UI_LABELS.breakEven.toLowerCase()}`} />
         )}
 
         {/*
@@ -395,13 +391,19 @@ function PriceSection({
         */}
         {potOdds.oddsRatio === null ? (
           <StatTile
-            label="Pot odds"
+            label="Price of the call"
             tip={UI_TIPS.potOdds}
             value={formatOdds(potOdds.oddsRatio)}
             note="Nothing to call, so any chance of winning is enough to see the next card."
           />
         ) : (
-          <Metric label="Pot odds" tip={UI_TIPS.potOdds} value={potOdds.oddsRatio} format="odds" size="sm" />
+          <Metric
+            label="Price of the call"
+            tip={UI_TIPS.potOdds}
+            value={potOdds.oddsRatio}
+            format="odds"
+            size="sm"
+          />
         )}
       </div>
 
@@ -419,16 +421,20 @@ function PriceSection({
           : {})}
       />
 
-      <p className="prl-coach__prose">{potOdds.explanation}</p>
+      <p className="prl-coach__prose">{priceSummaryOf(potOdds) ?? potOdds.explanation}</p>
     </section>
   );
 }
 
+/** `null` from an API older than the field, and the panel then shows the full working in its place. */
+function priceSummaryOf(potOdds: PotOddsSummary): string | null {
+  return typeof potOdds.summary === 'string' && potOdds.summary !== '' ? potOdds.summary : null;
+}
+
 /** A depth band is untrue once no bet can follow: every opponent is all in, or hero's own call is. */
 const NO_MORE_BETTING: Readonly<Record<'opponents' | 'hero', string>> = {
-  opponents:
-    'Every opponent is all in, so no bet can follow this one: there is no depth to measure and no pot-sized bet to price.',
-  hero: 'Calling puts in the rest of your stack, so you can bet no more after it: there is no depth to measure and no pot-sized bet to price.',
+  opponents: 'Every opponent is all in, so no bet can follow this one.',
+  hero: 'Calling puts in the rest of your stack, so you cannot bet after it.',
 };
 
 function StackSection({
@@ -440,8 +446,6 @@ function StackSection({
 }): ReactElement {
   const spr = describeSpr(stack.spr);
   const noMoreBetting = stack.effectiveStack === 0 ? 'opponents' : callIsAllIn ? 'hero' : null;
-  // Rule 5. `formatProbability` returns `null`, so the refusal branch cannot be forgotten.
-  const potSizedBetPrice = formatProbability(stack.potOddsOfferedByPotSizedBet);
   return (
     <section className="prl-coach__section">
       <h3 className="prl-coach__section-heading">Stack context</h3>
@@ -460,26 +464,8 @@ function StackSection({
           note={NO_MORE_BETTING[noMoreBetting]}
         />
       ) : (
-        <>
-          <StatTile
-            label="Stack-to-pot ratio"
-            tip={UI_TIPS.stackToPot}
-            value={spr.label}
-            note={spr.meaning}
-          />
-          {potSizedBetPrice === null ? (
-            <RefusedFigure
-              label="Price a pot-sized bet would offer"
-              what="the equity a pot-sized bet would demand"
-            />
-          ) : (
-            <StatTile
-              label="Price a pot-sized bet would offer"
-              value={potSizedBetPrice}
-              note="The equity a caller would need if the next bet were the size of the pot."
-            />
-          )}
-        </>
+        // No pot-sized-bet tile: a pot-sized bet asks a caller for a third on every hand.
+        <StatTile label="Stack-to-pot ratio" tip={UI_TIPS.stackToPot} value={spr.label} note={spr.meaning} />
       )}
       <Disclose summary="What this depth means for the decision">
         <p className="prl-coach__prose">{stack.explanation}</p>
@@ -509,16 +495,13 @@ function CandidateTable({ candidates }: { readonly candidates: readonly ActionCa
     // biome-ignore lint/a11y/noNoninteractiveTabindex: axe scrollable-region-focusable (WCAG 2.1.1) requires it; see this function's comment
     <section className="prl-candidates" tabIndex={0} aria-label={EV_TABLE_LABEL}>
       <table className="prl-candidates__table">
-        <caption>
-          Expected value in units, measured against folding. Every figure depends on the assumptions listed at
-          the bottom of this panel.
-        </caption>
+        <caption>What each choice wins or loses on average, with folding as zero.</caption>
         <thead>
           <tr>
             <th scope="col">Action</th>
             <th scope="col">Costs</th>
-            <th scope="col">EV</th>
-            <th scope="col">How that number was reached</th>
+            <th scope="col">Worth (EV)</th>
+            <th scope="col">Working</th>
           </tr>
         </thead>
         <tbody>
@@ -613,14 +596,15 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
 
       {sized && range.min !== range.max && candidate?.to !== undefined ? (
         <p className="prl-suggestion__reason">
-          {`Of the ${suggestion.action} sizes the Coach priced from ${formatChips(range.min)} to ${formatUnits(range.max)}, ${suggestion.action === 'bet' ? 'betting' : 'raising to'} ${formatChips(candidate.to)} has the highest expected value, and each of the others is within one big blind of it.`}
+          {`${suggestion.action === 'bet' ? 'Betting' : 'Raising to'} ${formatChips(candidate.to)} is worth the most of the sizes from ${formatChips(range.min)} to ${formatUnits(range.max)}, and each other size is within one big blind of it.`}
         </p>
       ) : null}
 
       {candidate === null ? null : (
         <Metric
           className="prl-suggestion__ev"
-          label="Expected value of that line"
+          label="What this choice is worth"
+          tip={UI_TIPS.expectedValue}
           value={candidate.ev}
           format="units"
           decimals={1}
@@ -650,9 +634,8 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
       )}
 
       <p className="prl-suggestion__disclaimer">
-        A suggestion that follows from the assumptions listed below — not a claim about the best play. Poker
-        has no single correct action in a spot like this, and different assumptions about the opponent give
-        different answers.
+        A suggestion based on the assumptions below, not a claim about the best play. Different assumptions
+        about your opponent give different answers.
       </p>
     </div>
   );
@@ -660,7 +643,7 @@ function SuggestionBlock({ id, suggestion, candidate }: SuggestionBlockProps): R
 
 interface DiscloseProps {
   readonly summary: string;
-  readonly children: ReactElement | readonly ReactElement[];
+  readonly children: ReactNode;
 }
 
 function Disclose({ summary, children }: DiscloseProps): ReactElement {
@@ -793,6 +776,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
           equity={equity}
           interval={intervalText}
           surplus={report.potOdds.equitySurplus}
+          splitAcrossPots={report.potOdds.splitAcrossPots === true}
         />
         <PriceSection
           id={ids.price}
@@ -815,7 +799,7 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
       </div>
 
       <div id={ids.details} tabIndex={-1} className="prl-coach__disclosures">
-        <Disclose summary={`What each action is worth (${pluralise(report.candidates.length, 'line')})`}>
+        <Disclose summary={`What each choice is worth (${pluralise(report.candidates.length, 'choice')})`}>
           <CandidateTable candidates={report.candidates} />
         </Disclose>
 
@@ -823,9 +807,9 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
         {outs === null ? null : (
           <Disclose
             summary={
-              countsAsOuts(equity.heroEquity)
+              countsAsOuts(outs)
                 ? `Outs, card by card (${pluralise(outs.total, 'card')})`
-                : `Every card that can come, one by one (${pluralise(outs.total, 'card')})`
+                : `Clean and dirty cards, one by one (${pluralise(outs.total, 'card')})`
             }
           >
             <div className="prl-outs__lists">
@@ -854,13 +838,16 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
         )}
 
         <Disclose summary="How these figures are derived">
+          {priceSummaryOf(report.potOdds) === null ? null : (
+            <p className="prl-coach__prose">{report.potOdds.explanation}</p>
+          )}
           <Formula
             expression="break-even equity = call / (pot + call)"
             explanation="Calling costs the call and wins the pot plus the call. Break even is where those balance, which is why a bigger bet demands more equity."
           />
           <Formula
             expression="stack-to-pot ratio = effective stack / pot"
-            explanation="How much room is left relative to what is already in the middle. It is the number that decides whether a commitment decision arrives on this street or a later one."
+            explanation="How many pots' worth of chips are left to bet. A small number means you may be all in this round."
           />
           <RuleOfThumbLine rule={rule} />
           <p className="prl-coach__prose">
@@ -888,8 +875,8 @@ export function CoachPanel(props: CoachPanelProps): ReactElement {
       </div>
 
       {/* Neither can be collapsed. See the top of this file. */}
-      <AssumptionList items={report.assumptions} headingLevel={3} />
-      <UncertaintyNote note={report.uncertainty} headingLevel={3} />
+      <AssumptionList items={report.assumptions} headingLevel={3} tip={UI_TIPS.assumedHands} />
+      <UncertaintyNote note={report.uncertainty} headingLevel={3} tip={UI_TIPS.marginOfError} />
     </div>
   );
 }

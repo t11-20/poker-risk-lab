@@ -92,7 +92,8 @@ test('a sampled figure always carries its interval; an exact one reports null ra
     'exact enumeration must report null, never a fabricated 0',
   );
   assert.equal(exact.uncertainty.confidenceInterval, null);
-  assert.match(exact.uncertainty.summary, /no sampling error/i);
+  assert.match(exact.uncertainty.summary, /^An exact count over /u);
+  assert.doesNotMatch(exact.uncertainty.summary, /estimate|sampl/iu);
 
   // A wide range against a preflop board forces the Monte Carlo path.
   const sampled = buildCoachReport({
@@ -119,7 +120,8 @@ test('a sampled figure always carries its interval; an exact one reports null ra
   );
   assert.notEqual(sampled.uncertainty.confidenceInterval, null);
   assert.equal(sampled.uncertainty.confidenceInterval?.level, 0.95);
-  assert.match(sampled.uncertainty.summary, /±/);
+  // The interval is printed once, from `confidenceInterval`, so the summary names the method only.
+  assert.equal(sampled.uncertainty.summary, 'An estimate from 8,000 random deals.');
 });
 
 test('nothing in a report is ever labelled correct or optimal', () => {

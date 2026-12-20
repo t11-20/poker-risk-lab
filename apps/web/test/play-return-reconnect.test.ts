@@ -253,8 +253,16 @@ describe('the page that does the reconnecting', () => {
     const end = panel.indexOf('\n}\n', start);
     assert.ok(start >= 0 && end > start, 'statusSentence has moved; this assertion needs updating');
     const sentence = panel.slice(start, end);
-    assert.doesNotMatch(sentence, /creates a guest session/u);
-    assert.match(sentence, /the one you already have, or a new one/u);
+    assert.doesNotMatch(panel, /creates a guest session/u);
+    assert.match(sentence, /return BOT_TABLE_IDLE;/u);
+    assert.match(
+      panel,
+      new RegExp(
+        'Press “Deal me in” to sit at your bot table\\. No sign-up needed\\. ' +
+          'A new table starts with 1,000 units\\.',
+        'u',
+      ),
+    );
     assert.match(sentence, /live\.resuming/u, 'and it says so while it reconnects');
   });
 });

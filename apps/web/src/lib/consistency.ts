@@ -196,14 +196,14 @@ export function foldAssumingActions(report: CoachReport): readonly ScenarioActio
  */
 export function foldAssumptionSentence(report: CoachReport): string {
   const opening =
-    'Both figures come from the candidate table further down, and both rest on the assumptions you read at the top';
+    'Both figures come from the table of actions further down. They rest on the assumptions at the top';
   const actions = foldAssumingActions(report);
   if (actions.length === 0) {
-    return `${opening}. No row in this table assumes the opponent folds, so its figures move with the range and the price: if you think either is wrong, disagreeing with them on those grounds is exactly the reasoning this scenario is for.`;
+    return `${opening}. No row in this table assumes the opponent folds. Its figures move with the opponent’s range and the price. If you think either is wrong, that is the reasoning this scenario is for.`;
   }
   const rows = actions.map((action) => ROW_WORD[action].toLowerCase()).join(' and ');
   if (report.candidates.some((candidate) => candidate.continuingShare !== undefined)) {
-    return `${opening} — including how often the opponent folds to each size, which is assumed and not measured. If you think those fold rates are too generous, the rows they move are the ${rows} rows. Disagreeing with them on those grounds is exactly the reasoning this scenario is for.`;
+    return `${opening}, including how often the opponent folds to each size. Those rates are a guess, not a measurement. If you think they are wrong, the rows they move are the ${rows} rows.`;
   }
-  return `${opening} — including the assumed fold frequency, which somebody chose. If you think that fold assumption is too generous, the rows it moves are the ${rows} rows: change it in the next panel and watch them move. Disagreeing with it on those grounds is exactly the reasoning this scenario is for.`;
+  return `${opening}, including a guess at how often the opponent folds. If you think that guess is wrong, change it in the next panel. The ${rows} rows move with it.`;
 }

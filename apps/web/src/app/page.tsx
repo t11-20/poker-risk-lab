@@ -25,8 +25,8 @@ export const metadata: Metadata = {
   // `absolute`, so the layout's `%s — Poker Risk Lab` template does not produce the name twice.
   title: { absolute: 'Poker Risk Lab — a decision laboratory for poker' },
   description:
-    'Play no-limit hold’em with the probability, expected value and variance behind every ' +
-    'decision computed in front of you. Free practice units, no real money, nothing looked up.',
+    'Play no-limit hold’em with free practice units. Each choice shows its odds and what it is worth. ' +
+    'No real money, and nothing is looked up.',
 };
 
 interface CapabilityModule {
@@ -47,23 +47,19 @@ const MODULES: readonly CapabilityModule[] = [
   {
     area: 'learn',
     title: 'Read the reasoning',
-    summary: 'Lessons ordered one concept at a time, ending with worked reasoning quizzes.',
-    points: [
-      '17 lessons across 10 topics',
-      'A glossary of 102 terms linked inline',
-      'Every worked figure recomputed live, so no example can drift out of date',
-    ],
+    summary: 'Lessons that take one idea at a time, each with a quiz.',
+    points: ['17 lessons across 10 topics', 'A glossary of 102 terms'],
     href: FOUNDATIONS_HREF,
     action: 'Start with the foundations',
   },
   {
     area: 'play',
     title: 'Take the decisions',
-    summary: 'Six-max no-limit hold’em with the price of every call and raise shown beside you.',
+    summary: 'A six-seat table. You see the price of each call and raise as you play.',
     points: [
-      'Equity, outs, pot odds, and break-even by street',
-      'A Coach panel whose assumptions are never collapsible',
-      'Twelve opponent styles with inspectable traits',
+      'Your odds and the price of a call, each round',
+      'A Coach that explains each number',
+      'Twelve opponent styles to play against',
     ],
     href: '/play',
     action: 'Sit at a table',
@@ -71,12 +67,8 @@ const MODULES: readonly CapabilityModule[] = [
   {
     area: 'lab',
     title: 'Change one input',
-    summary: 'Isolate one card, bet size, or range in the Scenario Lab and watch the maths move.',
-    points: [
-      '36 scenarios, each carrying a claim tested on every build',
-      'Hand review that prices decisions apart from runouts',
-      'Confidence intervals shown on every sampled figure',
-    ],
+    summary: 'Change one card or bet size in the Scenario Lab and watch the numbers move.',
+    points: ['36 scenarios to try', 'A review of each hand you play'],
     href: '/lab',
     action: 'Open the Scenario Lab',
   },
@@ -93,9 +85,8 @@ export default function HomePage(): ReactElement {
           </h1>
 
           <p className="prl-home__lede">
-            Play no-limit hold’em with practice units while the odds, the price of each call and what it is
-            worth over time are worked out from the cards in front of you — every figure with how it was
-            computed and what it assumes.
+            Play no-limit hold’em with free practice units. On your turn you see your odds, what a call costs,
+            and what each choice is worth.
           </p>
 
           <div className="prl-home__actions">
@@ -123,9 +114,9 @@ export default function HomePage(): ReactElement {
       <Reveal>
         <section className="prl-home__section prl-container">
           <div className="prl-home__section-head">
-            <h2 className="prl-home__section-title">The loop this is built around</h2>
+            <h2 className="prl-home__section-title">How you learn here</h2>
             <p className="prl-home__section-lede">
-              Judge each choice on the information and price you faced, separately from how the board ran out.
+              Judge a choice by what you knew, not by how the cards fell.
             </p>
           </div>
           <ProcessSpine />
@@ -135,10 +126,7 @@ export default function HomePage(): ReactElement {
       <section className="prl-home__section prl-container">
         <div className="prl-home__section-head">
           <h2 className="prl-home__section-title">Three ways in</h2>
-          <p className="prl-home__section-lede">
-            Same live maths underneath — built for reading, playing under a clock, or testing one variable at
-            a time.
-          </p>
+          <p className="prl-home__section-lede">Read, play, or test one change at a time.</p>
         </div>
         <ul className="prl-home__ways">
           {MODULES.map((module) => (
@@ -165,8 +153,7 @@ export default function HomePage(): ReactElement {
         <div className="prl-home__section-head">
           <h2 className="prl-home__section-title">What has been checked</h2>
           <p className="prl-home__section-lede">
-            Four verifiable facts — <Link href={CHECKS_PATH}>how the numbers are checked</Link> names the test
-            behind each one.
+            Four facts you can check. See <Link href={CHECKS_PATH}>how the numbers are checked</Link>.
           </p>
         </div>
         <MetricsBand />

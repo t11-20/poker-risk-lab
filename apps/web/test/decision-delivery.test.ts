@@ -137,7 +137,9 @@ describe('the table tells the reader what actually happened to their decision', 
       delivery: 'rate-limited',
     });
     assert.equal(refused.submission?.status, 'not-sent');
-    assert.match(refused.submission?.message ?? '', /rate limit/u);
+    assert.match(refused.submission?.message ?? '', /Not sent: you acted too quickly\./u);
+    assert.match(refused.submission?.message ?? '', /Nothing was staked/u);
+    assert.doesNotMatch(refused.submission?.message ?? '', /the server/iu);
     assert.equal(
       refused.pending,
       null,

@@ -11,6 +11,7 @@ import type { GlossaryEntry } from '@prl/contracts';
 import { TOPICS } from '@prl/contracts';
 import { Button, Chip, FormulaExpression, pluralise, SelectWithValue } from '@prl/ui';
 import { type ReactElement, useMemo, useRef, useState } from 'react';
+import { GlossaryMeaning } from '@/components/GlossaryMeaning.tsx';
 import { topicLabel } from '@/lib/learn-curriculum.ts';
 
 export interface GlossaryBrowserProps {
@@ -62,10 +63,12 @@ export function searchGlossary(
     const names = [entry.term, ...(entry.aliases ?? []).map((alias) => alias.replaceAll('-', ' '))].map(
       (name) => name.toLowerCase(),
     );
+    // `join` prints a missing short as nothing, so an older payload cannot match "undefined".
+    const prose = [entry.short, entry.definition].join(' ');
     if (names.includes(needle)) named.push({ entry, rank: 0 });
     else if (names.some((name) => name.startsWith(needle))) named.push({ entry, rank: 1 });
     else if (names.some((name) => wordStart.test(name))) named.push({ entry, rank: 2 });
-    else if (wordStart.test(entry.definition)) mentioned.push(entry);
+    else if (wordStart.test(prose)) mentioned.push(entry);
   }
   named.sort((a, b) => a.rank - b.rank || a.entry.term.localeCompare(b.entry.term));
   return { named: named.map(({ entry }) => entry), mentioned };
@@ -240,7 +243,9 @@ export function GlossaryBrowser(props: GlossaryBrowserProps): ReactElement {
                     >
                       {entry.term}
                     </h3>
-                    <p className="prl-learn-glossary__definition">{entry.definition}</p>
+                    <p className="prl-learn-glossary__definition">
+                      <GlossaryMeaning entry={entry} />
+                    </p>
                     {entry.formula === undefined ? null : (
                       <FormulaExpression className="prl-learn-glossary__formula" expression={entry.formula} />
                     )}

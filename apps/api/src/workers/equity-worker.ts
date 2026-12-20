@@ -30,8 +30,18 @@ import { type CompareRequest, compareProfilesOnSpot } from '../rooms/bots.ts';
 /** Descriptors, not expanded combos, because every kind expands deterministically on the thread. */
 export type WireRange =
   | { readonly kind: 'exact'; readonly label: string; readonly cards: readonly Card[] }
-  | { readonly kind: 'notation'; readonly label: string; readonly notation: string }
-  | { readonly kind: 'topPercent'; readonly label: string; readonly percent: number };
+  | {
+      readonly kind: 'notation';
+      readonly label: string;
+      readonly notation: string;
+      readonly rangeName?: string;
+    }
+  | {
+      readonly kind: 'topPercent';
+      readonly label: string;
+      readonly percent: number;
+      readonly rangeName?: string;
+    };
 
 export interface WireSpec {
   readonly heroLabel: string;
@@ -177,7 +187,11 @@ function runEquity(task: EquityTask): EquityResult {
 
 function runCoach(task: CoachTask): CoachReport {
   const spec = buildSpec(task.spec);
-  const opponents = spec.players.slice(1).map((player) => ({ label: player.label, range: player.range }));
+  const opponents = spec.players.slice(1).map((player, index) => {
+    const wire = task.spec.opponents[index];
+    const named = wire !== undefined && wire.kind !== 'exact' ? wire.rangeName : undefined;
+    return { label: player.label, range: player.range, ...(named === undefined ? {} : { rangeName: named }) };
+  });
   return buildCoachReport({
     heroCards: task.spec.heroCards,
     board: task.spec.board,

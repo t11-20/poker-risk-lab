@@ -1,6 +1,7 @@
 import type { CoachReport } from '@prl/contracts';
 import { formatHalfWidth } from '@prl/ui/format';
 import { isProbabilityPoints, NOT_A_PROBABILITY, percentFigure } from '@prl/ui/probability';
+import { SPLIT_POTS } from '@prl/ui/tips';
 import type { FieldKey } from './spot-validate.ts';
 import type { ReportState } from './use-spot-report.ts';
 
@@ -57,6 +58,8 @@ function figuresOf(report: CoachReport): SpotGlance['figures'] {
   };
   // `oddsRatio` is null only when the call is free, which the panel also words instead of pricing.
   if (report.potOdds.oddsRatio === null) return [equity, { label: 'Nothing to call', value: '' }];
+  // An all-in for less splits the middle, and no single share prices a call into separate pots.
+  if (report.potOdds.splitAcrossPots === true) return [equity, { label: SPLIT_POTS.breakEven, value: '' }];
   return [equity, { label: 'Break-even', value: percent(report.potOdds.breakEvenEquity) }];
 }
 

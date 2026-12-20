@@ -37,11 +37,9 @@ export const RECORD_LABELS: Readonly<Record<RecordFigureName, string>> = {
 /** What was actually counted. Each sentence is the definition, not a description of the label. */
 export const RECORD_EXPLANATIONS: Readonly<Record<RecordFigureName, string>> = {
   lessonsCompleted:
-    'Lessons you reached the end of. Opening one is not finishing it, and finishing one is permanent — re-reading it does not un-finish it.',
-  scenariosAttempted:
-    'Scenarios you committed an action in, counted once each however many times you went back to them.',
-  quizQuestionsAnswered:
-    'Different questions you have answered, right or wrong. Answering one question five times is one question answered, and whether it matched does not appear in this figure at all.',
+    'Lessons you read to the end. Opening one does not count. Re-reading one does not undo it.',
+  scenariosAttempted: 'Scenarios where you chose an action. Each counts once.',
+  quizQuestionsAnswered: 'Different questions you answered, right or wrong. Repeats count once.',
   handsPlayed:
     'Seats you held in hands that finished. A hand still in progress has not been played yet, which is also why it contributes nothing to the net figure on this page.',
   unitsNetLifetime:
