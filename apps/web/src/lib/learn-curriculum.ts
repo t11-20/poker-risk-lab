@@ -88,8 +88,28 @@ export interface Curriculum {
 }
 
 /**
- * Prerequisites first, then `readingOrder`. A list with no number follows `bundledOrder` by lesson
- * id, so the index and Next agree, and `visiting` stops a cycle from overflowing the stack.
+ * The wire numbers are used only when every lesson has one, none repeats, and the bundle knows every
+ * id. Otherwise the index follows `bundledOrder`, which is what Next walks.
+ */
+function wireOrderTrusted(summaries: readonly LessonSummary[], bundledOrder: readonly string[]): boolean {
+  const numbers = summaries.map((summary) => summary.readingOrder);
+  if (!numbers.every((value) => typeof value === 'number')) return false;
+  if (new Set(numbers).size !== numbers.length) return false;
+  const known = new Set(bundledOrder);
+  return bundledOrder.length === 0 || summaries.every((summary) => known.has(summary.id));
+}
+
+/** Known difficulties in their order, then any other value, so each difficulty is one run. */
+function difficultyRank(difficulty: string): number {
+  const known = asDifficulty(difficulty);
+  return known === null ? DIFFICULTY_RANK.length : DIFFICULTY_RANK.indexOf(known);
+}
+
+const DIFFICULTY_RANK: readonly Difficulty[] = ['intro', 'core', 'advanced'];
+
+/**
+ * Prerequisites first, then `readingOrder` or `bundledOrder` (see `wireOrderTrusted`), so the index
+ * and Next agree, and `visiting` stops a cycle from overflowing the stack.
  */
 function readingOrder(
   summaries: readonly LessonSummary[],
@@ -112,7 +132,7 @@ function readingOrder(
     out.push(summary);
   };
 
-  const numbered = summaries.every((summary) => typeof summary.readingOrder === 'number');
+  const numbered = wireOrderTrusted(summaries, bundledOrder);
   // Unknown ids stay in the order given, after every id the bundle names.
   const bundledIndex = new Map(bundledOrder.map((id, index) => [id, index]));
   const sorted = [...summaries].sort((a, b) => {
@@ -125,7 +145,15 @@ function readingOrder(
     return left - right;
   });
   for (const summary of sorted) emit(summary);
-  return out;
+  // Content keeps difficulty non-decreasing in reading order, so this moves nothing there. Under API
+  // skew it keeps one heading per difficulty; a stable sort keeps the order within each.
+  return out
+    .map((summary, index) => ({ summary, index }))
+    .sort(
+      (a, b) =>
+        difficultyRank(a.summary.difficulty) - difficultyRank(b.summary.difficulty) || a.index - b.index,
+    )
+    .map(({ summary }) => summary);
 }
 
 function groupLabel(difficulty: string): string {
