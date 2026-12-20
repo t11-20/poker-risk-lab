@@ -430,6 +430,11 @@ export interface HandReviewResponse {
   readonly hand: HandSummary;
   readonly commitmentRoot: string;
   readonly commitmentContext: string;
+  /**
+   * The stored button, which fixes the deal order and so each shown hand's deck positions. It is not in
+   * the commitment. Optional because responses from before it was sent carry none.
+   */
+  readonly buttonSeat?: number;
   /** Merkle proofs for the cards that legitimately became public. */
   readonly reveal: unknown;
   readonly verification: {

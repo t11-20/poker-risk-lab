@@ -17,7 +17,7 @@ import { cardToString, parseCards, verifyDeckReveal } from '@prl/poker-engine';
 import type { ChipTone } from '@prl/ui';
 
 /** The review fields the binding reads. */
-export interface PublicDealSource {
+export interface PublicDealSource extends Pick<HandReviewResponse, 'buttonSeat'> {
   readonly hand: Pick<HandReviewResponse['hand'], 'board' | 'interrupted'>;
   readonly seats: readonly Pick<
     HandReviewResponse['seats'][number],
@@ -32,6 +32,8 @@ export interface PublicDeal {
   readonly board: readonly Card[];
   readonly shown: readonly { readonly seat: number; readonly cards: readonly Card[] }[];
   readonly interrupted: boolean;
+  /** Null for a review from before it sent the button: then any rotation of the deal is accepted. */
+  readonly buttonSeat: number | null;
 }
 
 function cardsOf(notation: readonly string[]): readonly Card[] | null {
@@ -46,6 +48,10 @@ function cardsOf(notation: readonly string[]): readonly Card[] | null {
 export function publicDealOf(source: PublicDealSource): PublicDeal | string {
   const board = cardsOf(source.hand.board);
   if (board === null) return 'the board on this page could not be read';
+  const button = source.buttonSeat;
+  if (button !== undefined && !(Number.isInteger(button) && button >= 0)) {
+    return 'the button on this page could not be read';
+  }
   const shown: { seat: number; cards: readonly Card[] }[] = [];
   for (const seat of source.seats) {
     if (!seat.showedDown) continue;
@@ -58,7 +64,18 @@ export function publicDealOf(source: PublicDealSource): PublicDeal | string {
     .filter((seat) => seat.startingStack > 0)
     .map((seat) => seat.seat)
     .sort((a, b) => a - b);
-  return { dealtSeats, board, shown, interrupted: source.hand.interrupted === true };
+  return {
+    dealtSeats,
+    board,
+    shown,
+    interrupted: source.hand.interrupted === true,
+    buttonSeat: button ?? null,
+  };
+}
+
+/** Whether the shown hands were checked against the deal order from the page's button. */
+export function pinnedToButton(deal: PublicDeal | string): boolean {
+  return typeof deal !== 'string' && deal.buttonSeat !== null;
 }
 
 /** What the browser has to say about a reveal. `pending` until the check has actually run. */
@@ -178,12 +195,16 @@ function bindingFailure(reveal: DeckReveal, publishedRoot: string, publishedCont
 }
 
 /**
- * Deck positions for the shown hands: seat k of the deal order holds k and k + n. The button is not in
- * the review, so any rotation of the dealt seats is accepted; the cards must still be the dealt pairs.
+ * Deck positions for the shown hands: seat k of the deal order holds k and k + n. `orderFrom(button)`
+ * starts at the first dealt seat past the button. With no button every rotation is tried, which a server
+ * could use to move hands between seats.
  */
 function shownPositions(deal: PublicDeal, proved: ReadonlyMap<number, Card>): readonly number[] | null {
   const n = deal.dealtSeats.length;
-  for (let rotation = 0; rotation < n; rotation += 1) {
+  const button = deal.buttonSeat;
+  const past = button === null ? -1 : deal.dealtSeats.findIndex((seat) => seat > button);
+  const rotations = button === null ? deal.dealtSeats.map((_seat, index) => index) : [Math.max(past, 0)];
+  for (const rotation of rotations) {
     const positions: number[] = [];
     const fits = deal.shown.every(({ seat, cards }) => {
       const rank = deal.dealtSeats.indexOf(seat);
@@ -191,7 +212,7 @@ function shownPositions(deal: PublicDeal, proved: ReadonlyMap<number, Card>): re
       const first = (rank - rotation + n) % n;
       const pair = [proved.get(first), proved.get(first + n)];
       positions.push(first, first + n);
-      return cards.every((card) => pair.includes(card)) && pair[0] !== pair[1];
+      return new Set(cards).size === 2 && cards.every((card) => pair.includes(card));
     });
     if (fits) return positions;
   }
@@ -215,7 +236,7 @@ function dealFailure(reveal: DeckReveal, deal: PublicDeal): string | null {
     expected.add(position);
     const got = proved.get(position);
     if (got === undefined) {
-      return `the board card ${cardToString(card)} was dealt from position ${position}, which the reveal does not prove`;
+      return `the reveal does not prove board card ${cardToString(card)} at position ${position}`;
     }
     if (got !== card) {
       return `position ${position} proves ${cardToString(got)}, but the board shows ${cardToString(card)}`;
@@ -223,12 +244,11 @@ function dealFailure(reveal: DeckReveal, deal: PublicDeal): string | null {
   }
   if (deal.shown.length > 0) {
     const positions = shownPositions(deal, proved);
-    if (positions === null) return 'the shown hands are not proved at the positions the deal gave them';
+    if (positions === null) return 'a hand shown here is not proved where the deal put it';
     for (const position of positions) expected.add(position);
   }
   for (const position of proved.keys()) {
-    if (!expected.has(position))
-      return `the reveal proves position ${position}, which no card shown here came from`;
+    if (!expected.has(position)) return `position ${position} proves a card not shown here`;
   }
   return null;
 }

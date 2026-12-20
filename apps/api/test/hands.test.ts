@@ -982,6 +982,8 @@ describe('GET /hands/:handId', { skip: DB_SKIP_REASON }, () => {
       [-300, 300],
     );
     assert.deepEqual(body.showdownWinners, [1]);
+    // `persistHand` defaults the button to seat 0; the review must carry it for the deck check.
+    assert.equal(body.buttonSeat, 0);
   });
 
   it('answers hand_not_found for somebody else’s hand', async () => {

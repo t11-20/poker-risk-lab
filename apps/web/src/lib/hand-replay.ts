@@ -1,8 +1,8 @@
 /**
  * Reconstructs a recorded hand, decision by decision, as a sequence of `PlayerView`s.
  * Runs on the server and ships plain data, so the engine never enters the client bundle.
- * The review payload lacks the viewer seat, the blinds, the button and the forced bets, so each is
- * recovered below. The pot readout always uses the server's `potBefore`, and
+ * The review payload lacks the viewer seat, the blinds and the forced bets, and older ones lack the button,
+ * so each is recovered below. The pot readout always uses the server's `potBefore`, and
  * `potDerivationDisagrees` flags any step where the reconstruction disagrees with it.
  */
 
@@ -448,7 +448,9 @@ export function buildHandReplay(review: HandReviewResponse): HandReplay {
     .sort((a, b) => a - b);
   const blindSeats = recoverBlindSeats(forced.bySeat, occupied, maxSeats, decisions[0]);
   const blinds = recoverBlindAmounts(forced.bySeat, blindSeats);
-  const buttonSeat = recoverButtonSeat(review, forced.bySeat, occupied, maxSeats, blindSeats);
+  // The stored button when sent, so the badge is the one the deck check pins hole positions to.
+  const buttonSeat =
+    review.buttonSeat ?? recoverButtonSeat(review, forced.bySeat, occupied, maxSeats, blindSeats);
 
   // Blinds are passed in because deriving them from the button is wrong under the dead-button rule
   // and throws on a button in an empty chair.

@@ -9,25 +9,42 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   applyAction,
+  type Card,
   cardToString,
+  commitToDeckOrder,
   createDeterministicRandomForTests,
   type DeckReveal,
   type HandState,
   legalActions,
   orderFrom,
   revealPositions,
+  SALT_BYTES,
   type StartedHand,
   startHand,
 } from '@prl/poker-engine';
 import { handReviewFixture } from '../src/fixtures/review.ts';
-import { checkDeckProof, outcomeOf, type PublicDealSource, publicDealOf } from '../src/lib/deck-proof.ts';
+import {
+  checkDeckProof,
+  outcomeOf,
+  type PublicDealSource,
+  pinnedToButton,
+  publicDealOf,
+} from '../src/lib/deck-proof.ts';
 
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown;
 
-/** The review fields the binding reads, shaped as the API shapes them from a settled hand. */
-function reviewOf(state: HandState, startingStacks: ReadonlyMap<number, number>): PublicDealSource {
+/**
+ * The review fields the binding reads, shaped as the API shapes them from a settled hand. `pinned: false`
+ * is a response from before the review sent its button.
+ */
+function reviewOf(
+  state: HandState,
+  startingStacks: ReadonlyMap<number, number>,
+  pinned = true,
+): PublicDealSource {
   const shown = new Set((state.result?.showdowns ?? []).map((showdown) => showdown.seat));
   return {
+    ...(pinned ? { buttonSeat: state.buttonSeat } : {}),
     hand: { board: state.board.map(cardToString) },
     seats: state.seats.map((seat) => ({
       seat: seat.seat,
@@ -97,22 +114,6 @@ describe('a proof of other deck positions is not a proof of this hand', () => {
     assert.equal(outcomeOf(result, false), 'mismatch');
   });
 
-  it('refuses shown hole cards proved from another seat’s positions', () => {
-    // Seats 1 and 2 show; prove them from seats 0 and 1's positions, the board where it was dealt.
-    const { started, state } = checkedDown();
-    const order = orderFrom(state.buttonSeat, 3, [0, 1, 2]);
-    const at = (seat: number): number[] => [order.indexOf(seat), order.indexOf(seat) + 3];
-    const shifted = revealPositions(state.commitment, started.secret, [6, 7, 8, 9, 10, ...at(0), ...at(1)]);
-    const source = reviewOf(state, STACKS_1000);
-    const twoShow: PublicDealSource = {
-      ...source,
-      seats: source.seats.map((seat) =>
-        seat.seat === 0 ? { ...seat, holeCards: null, showedDown: false } : seat,
-      ),
-    };
-    assert.equal(outcomeOf(check(shifted, state, twoShow), false), 'mismatch');
-  });
-
   it('refuses a reveal that adds a position nobody made public', () => {
     const { started, state } = checkedDown();
     const positions = [...(state.result?.reveal.cards.map((card) => card.index) ?? []), 30];
@@ -152,6 +153,98 @@ describe('a proof of other deck positions is not a proof of this hand', () => {
     assert.match(
       result.state === 'checked' ? (result.result.reason ?? '') : '',
       /position \d+ does not prove against the published root/u,
+    );
+  });
+});
+
+/** Card i at deck position i, so a test names positions and reads cards off them. */
+const IN_ORDER = commitToDeckOrder(
+  'room_p:1:hand_p',
+  Array.from({ length: 52 }, (_unused, index) => index as Card),
+  new Uint8Array(52 * SALT_BYTES).map((_value, index) => (index * 31 + 7) & 0xff),
+);
+
+/** The page shows `displayed` (default: what was proved) and a five-card board dealt after the seats. */
+function relabelled(
+  seats: readonly number[],
+  proved: Readonly<Record<number, readonly [number, number]>>,
+  buttonSeat: number | undefined,
+  displayed: Readonly<Record<number, readonly [number, number]>> = proved,
+) {
+  const board = Array.from({ length: 5 }, (_unused, offset) => 2 * seats.length + offset);
+  const reveal = revealPositions(IN_ORDER.commitment, IN_ORDER.secret, [
+    ...board,
+    ...Object.values(proved).flat(),
+  ]);
+  const name = (position: number): string => cardToString(position as Card);
+  const source: PublicDealSource = {
+    ...(buttonSeat === undefined ? {} : { buttonSeat }),
+    hand: { board: board.map(name) },
+    seats: seats.map((seat) => {
+      const cards = displayed[seat];
+      return {
+        seat,
+        startingStack: 1000,
+        holeCards: cards === undefined ? null : cards.map(name),
+        showedDown: cards !== undefined,
+      };
+    }),
+  };
+  const result = checkDeckProof(
+    wire(reveal),
+    IN_ORDER.commitment.root,
+    IN_ORDER.commitment.context,
+    publicDealOf(source),
+  );
+  return outcomeOf(result, false);
+}
+
+const SIX = [0, 1, 2, 3, 4, 5];
+/** Button 0 deals 1, 2, 3, 4, 5, 0, so seat s holds positions s - 1 and s + 5. `moved` relabels every seat. */
+const sixAt = (seat: number, moved: number): readonly [number, number] => {
+  const first = (seat - 1 - moved + 12) % 6;
+  return [first, first + 6];
+};
+
+describe('a hand shown at another seat is not this deal', () => {
+  it('proves the honest six-seat hand from the button, and no other rotation of it', () => {
+    for (let moved = 0; moved < 6; moved += 1) {
+      const proved = { 1: sixAt(1, moved), 4: sixAt(4, moved) };
+      assert.equal(relabelled(SIX, proved, 0), moved === 0 ? 'proved' : 'mismatch', `moved ${moved}`);
+    }
+  });
+
+  it('refuses a heads-up hand with the two shown hands swapped, which flips who won', () => {
+    // Chairs 0 and 3, button 0: seat 3 is dealt first (0, 2), seat 0 second (1, 3).
+    assert.equal(relabelled([0, 3], { 0: [1, 3], 3: [0, 2] }, 0), 'proved');
+    assert.equal(relabelled([0, 3], { 0: [0, 2], 3: [1, 3] }, 0), 'mismatch');
+  });
+
+  it('refuses a hand shown as one card twice, button or none', () => {
+    const proved = { 1: sixAt(1, 0), 4: sixAt(4, 0) };
+    const twice = { ...proved, 1: [sixAt(1, 0)[0], sixAt(1, 0)[0]] as const };
+    assert.equal(relabelled(SIX, proved, 0, twice), 'mismatch');
+    assert.equal(relabelled(SIX, proved, undefined, twice), 'mismatch');
+  });
+
+  it('refuses a button it cannot read rather than guessing one', () => {
+    assert.equal(relabelled(SIX, { 1: sixAt(1, 0), 4: sixAt(4, 0) }, -1), 'mismatch');
+  });
+
+  it('still proves a response from before the review sent its button, from any rotation', () => {
+    for (let moved = 0; moved < 6; moved += 1) {
+      assert.equal(relabelled(SIX, { 1: sixAt(1, moved), 4: sixAt(4, moved) }, undefined), 'proved');
+    }
+  });
+
+  it('claims positions from the button only when the review sent one', () => {
+    const { state } = checkedDown();
+    assert.equal(pinnedToButton(publicDealOf(reviewOf(state, STACKS_1000))), true);
+    assert.equal(pinnedToButton(publicDealOf(reviewOf(state, STACKS_1000, false))), false);
+    const source = readFileSync(new URL('../src/components/CommitmentVerifier.tsx', import.meta.url), 'utf8');
+    assert.match(
+      source,
+      /pinnedToButton\(publicDealOf\(shown\)\)\s*\?\s*', each where the deal put it from/u,
     );
   });
 });
@@ -226,22 +319,27 @@ function playRandom(seed: number): { readonly state: HandState; readonly shape: 
 
 describe('every honest hand still proves', () => {
   it('holds on 1,500 engine hands of every shape the table deals', () => {
-    const seen = { proved: 0, nothing: 0, headsUp: 0, deadButton: 0, noDecision: 0 };
+    const seen = { proved: 0, nothing: 0, headsUp: 0, deadButton: 0, deadSmall: 0, ante: 0, noDecision: 0 };
     for (let seed = 1; seed <= 1500; seed += 1) {
       const { state, shape } = playRandom(seed);
       const reveal = state.result?.reveal;
       assert.ok(reveal !== undefined, `seed ${seed} did not settle`);
-      const result = check(reveal, state, reviewOf(state, shape.stacks));
-      const outcome = outcomeOf(result, false);
-      const why = result.state === 'checked' ? result.result.reason : result.state;
-      assert.ok(
-        outcome === 'proved' || outcome === 'nothing-to-prove',
-        `seed ${seed}: an honest hand read "${outcome}" (${String(why)})`,
-      );
+      let outcome = outcomeOf({ state: 'pending' }, false);
+      for (const pinned of [true, false]) {
+        const result = check(reveal, state, reviewOf(state, shape.stacks, pinned));
+        outcome = outcomeOf(result, false);
+        const why = result.state === 'checked' ? result.result.reason : result.state;
+        assert.ok(
+          outcome === 'proved' || outcome === 'nothing-to-prove',
+          `seed ${seed}${pinned ? '' : ' with no button'}: an honest hand read "${outcome}" (${String(why)})`,
+        );
+      }
       if (outcome === 'proved') seen.proved += 1;
       else seen.nothing += 1;
       if (shape.occupied.length === 2) seen.headsUp += 1;
       if (!shape.occupied.includes(shape.buttonSeat)) seen.deadButton += 1;
+      if (shape.blinds?.smallBlindSeat === null) seen.deadSmall += 1;
+      if (shape.ante > 0) seen.ante += 1;
       if (state.actions.length === 0) seen.noDecision += 1;
     }
     // A sweep of nothing is not a pass: every shape it claims to cover must have come up.
