@@ -396,22 +396,26 @@
           {
             "kind": "topPercent",
             "label": "seat 1",
-            "percent": 40
+            "percent": 40,
+            "rangeName": "the strongest 40%"
           },
           {
             "kind": "topPercent",
             "label": "seat 2",
-            "percent": 40
+            "percent": 40,
+            "rangeName": "the strongest 40%"
           },
           {
             "kind": "topPercent",
             "label": "seat 4",
-            "percent": 40
+            "percent": 40,
+            "rangeName": "the strongest 40%"
           },
           {
             "kind": "topPercent",
             "label": "seat 5",
-            "percent": 40
+            "percent": 40,
+            "rangeName": "the strongest 40%"
           }
         ]
       },
@@ -808,7 +812,8 @@
           {
             "kind": "topPercent",
             "label": "seat 2",
-            "percent": 40
+            "percent": 40,
+            "rangeName": "the strongest 40%"
           }
         ]
       },
@@ -1105,12 +1110,14 @@
           {
             "kind": "topPercent",
             "label": "seat 1",
-            "percent": 40
+            "percent": 40,
+            "rangeName": "the strongest 40%"
           },
           {
             "kind": "topPercent",
             "label": "seat 4",
-            "percent": 40
+            "percent": 40,
+            "rangeName": "the strongest 40%"
           }
         ]
       },
@@ -1499,7 +1506,8 @@
           {
             "kind": "topPercent",
             "label": "seat 1",
-            "percent": 40
+            "percent": 40,
+            "rangeName": "the strongest 40%"
           }
         ]
       },
