@@ -242,8 +242,8 @@ different hosts inside the subnet you choose:
 - `PRL_DEMO_PROXY_IP`
 - `PRL_DEMO_CONNECTOR_IP`
 
-Edit each line in place. If a name ends up on two lines, every command except pause stops and
-names both lines. Delete the one you do not want and run the command again.
+Edit each line in place. If a name ends up on two lines, every command that reads the file,
+except pause, stops and names both lines. Delete the one you do not want and run the command again.
 
 The other names satisfy interpolation of the base compose file. Both host port mappings are
 removed by the demo overlay. Never copy the development or staging secrets. If you keep a

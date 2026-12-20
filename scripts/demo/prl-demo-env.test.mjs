@@ -868,7 +868,7 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
         ['required variable Rf9xSecretTail is missing a value', ''],
         // Only the prefix Compose writes before the file's own text carries a line number.
         ['WARN The "is" variable is not set.\nline 7: bad', ''],
-        ['failed to read @ENV_FILE@: Invalid template: "abc${line 5}"', ''],
+        [`failed to read @ENV_FILE@: Invalid template: "abc\${line 5}"`, ''],
         ['failed to read @ENV_FILE@: required variable B_n is missing a value: line 4', ''],
         ['failed to read /elsewhere/demo.env: line 6: bad', ''],
         ['WARN x\nfailed to read @ENV_FILE@: line 9: unterminated quoted value "abc', ' (at line 9)'],
@@ -906,8 +906,8 @@ describe('demo.env checks, restore-env and the kill switch', { concurrency: avai
         /^--foreground 60 docker compose .* config --quiet$/m,
       );
       assert.equal(demoEnvText(made), saved);
-      // busybox's timeout has no --foreground and exits with docker's own status once it TERMs it.
-      addTimeoutStub(made, { busybox: true });
+      // busybox's timeout has no --foreground and exits with Compose's own 130 once it TERMs it.
+      addTimeoutStub(made, { busybox: true, termStatus: 130 });
       resetCounters(made.record);
       const busybox = await restore({ DOCKER_SLEEP: '8', DOCKER_SLEEP_ON: 'config --quiet' });
       assert.deepEqual(stopLines(busybox.stderr), [

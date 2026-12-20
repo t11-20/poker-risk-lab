@@ -459,17 +459,19 @@ function makeBin() {
   writeExecutable(path.join(bin, 'docker'), dockerStub);
   // The connector watch sleeps between looks. The stub answers at once, so the wait is idle.
   writeExecutable(path.join(bin, 'sleep'), '#!/bin/bash\nexit 0\n');
-  // Ahead of the host's own systemctl, so status prints the same lines on every machine.
+  // Ahead of the host's own systemctl, so status prints the same lines on every machine. Like the
+  // real one, is-enabled exits non-zero for a unit that is not enabled.
   writeExecutable(
     path.join(bin, 'systemctl'),
-    '#!/bin/bash\nprintf "%s\\n" "${DOCKER_BOOT_STATE:-enabled}"\n',
+    `#!/bin/bash\nstate=\${DOCKER_BOOT_STATE:-enabled}\nprintf "%s\\n" "$state"\n[ "$state" = enabled ]\n`,
   );
   return bin;
 }
 
 // GNU timeout's shape, but it gives up after one second whatever it is asked, and logs each use
 // with the flags it was given. The busybox shape refuses --foreground and exits with the child's status.
-export function addTimeoutStub(made, { busybox = false } = {}) {
+// termStatus is the status docker reports once TERMed: Compose measured 130, the CLI alone 143.
+export function addTimeoutStub(made, { busybox = false, termStatus = 143 } = {}) {
   const flags = busybox ? '[ "$1" != --foreground ] || exit 1' : '[ "$1" = --foreground ] && shift';
   writeExecutable(
     path.join(made.bin, 'timeout'),
@@ -484,7 +486,7 @@ watcher=$!
 wait "$child"
 status=$?
 kill "$watcher" 2>/dev/null
-${busybox ? '' : '[ "$status" -ne 143 ] || exit 124'}
+${busybox ? `[ "$status" -ne 143 ] || exit ${termStatus}` : '[ "$status" -ne 143 ] || exit 124'}
 exit "$status"
 `,
   );
