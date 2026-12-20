@@ -118,12 +118,12 @@ export function describeClose(code: number, wasClean: boolean): CloseMeaning {
     case WS_CLOSE.serverShuttingDown:
       return {
         code,
-        title: 'The table is not available right now',
+        title: 'The table is not available',
         // Also sent when joining hits a server fault, where nothing restarted and the hand goes on. A
         // restart or a move abandons the hand at net zero (`abandonInterruptedHands`); seats are durable.
         detail:
-          'This page will reconnect by itself. If the table restarted or moved to another server, the ' +
-          'hand in progress was cancelled and nobody lost units on it. The table, seats and units are kept.',
+          'This page will reconnect by itself. If the table restarted or moved, the hand in progress was ' +
+          'cancelled and nobody lost units. Seats and units are kept.',
         retryable: true,
       };
     case 1001:

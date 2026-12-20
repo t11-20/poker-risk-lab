@@ -876,7 +876,7 @@
       }
     ],
     "commonMistakes": [
-      "You label the hand a draw as soon as it has a draw and overlook the pair that is already best. Because that pair is ahead, the app declines to print a rule of 2 and 4 estimate.",
+      "You see only the draw and miss the pair that is already best. Because that pair is ahead, the app declines to print a rule of 2 and 4 estimate.",
       "You fold a big combination to one flop bet. The flush and the straight are not made yet, and you are still ahead.",
       "You add flush outs to straight outs, and a heart that also completes the straight gets counted twice.",
       "You generalise from this shown hand to every opponent. Against a stronger range the same holding is behind, and the plan changes."

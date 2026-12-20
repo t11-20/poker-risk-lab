@@ -321,10 +321,10 @@ describe('what the table, the footer and the verifier say matches the code', () 
       /if \(status >= 500\) return WS_CLOSE\.serverShuttingDown;/u,
     );
     const socket = read('lib', 'table-socket.ts');
-    assert.match(socket, /title: 'The table is not available right now'/u);
+    assert.match(socket, /title: 'The table is not available'/u);
     assert.match(
       socket,
-      /If the table restarted or moved to another server, the ' \+\s+'hand in progress was/u,
+      /If the table restarted or moved, the hand in progress was ' \+\s+'cancelled/u,
     );
     assert.doesNotMatch(socket, /The table is restarting|Any hand in progress is cancelled/u);
   });

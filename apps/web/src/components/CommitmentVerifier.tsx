@@ -79,9 +79,8 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
       </header>
 
       <p className="prl-prose prl-verifier__lead">
-        Your browser can check each revealed card against the Merkle root below, a fingerprint of the whole
-        shuffled deck, and says below whether it did. The server sends that root to the table when a hand
-        begins, before anyone acts.
+        Your browser can check each revealed card against the Merkle root below, a fingerprint of the
+        shuffled deck. The server sends that root to the table when a hand begins, before anyone acts.
       </p>
 
       <dl className="prl-verifier__facts">
