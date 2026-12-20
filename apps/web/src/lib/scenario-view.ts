@@ -87,7 +87,9 @@ export function scenarioToPlayerView(scenario: Scenario): ScenarioTable | null {
 
   const seats: SeatView[] = scenario.seats.map((seat) => {
     const isHero = seat.isHero === true;
-    const cards = isHero ? heroCards : null;
+    // An opponent's cards are authored only for an exact known hand, which the scenario tells the reader
+    // they can see. A range or an unknown seat has none, so it keeps its card backs.
+    const cards = isHero ? heroCards : holeCardsOf(seat);
     const status: SeatStatus = seat.folded === true ? 'folded' : 'active';
     return {
       seat: seat.seat,
