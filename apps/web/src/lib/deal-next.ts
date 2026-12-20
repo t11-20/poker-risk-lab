@@ -2,6 +2,37 @@
  * The connection card and the decision band use the same eligibility for the first and later deals.
  */
 
+import type { RoomMember, RoomSummary } from '@prl/contracts';
+
+/**
+ * Nobody else seated has units, so the server refuses a deal (`LiveTable.startHand`). `won` when every
+ * other member is a bot, which is never topped up; a person at 0 can reset and sit back in.
+ */
+export type TableOver =
+  | { readonly kind: 'won'; readonly opponents: readonly string[] }
+  | { readonly kind: 'alone' };
+
+export interface TableOverInput {
+  readonly room: { readonly members: readonly RoomMember[]; readonly status: RoomSummary['status'] } | null;
+  readonly userId: string | null;
+  readonly seat: number | null;
+  /** Mid-hand an all-in seat shows no units behind, and that hand still has to be played out. */
+  readonly betweenHands: boolean;
+}
+
+export function tableOverOf(input: TableOverInput): TableOver | null {
+  const { room, userId, seat, betweenHands } = input;
+  if (room === null || userId === null || seat === null || !betweenHands) return null;
+  // `betweenHands` is true from a welcome until the first state frame, while a hand may be in play.
+  if (room.status === 'playing') return null;
+  const others = room.members.filter((member) => member.userId !== userId);
+  if (others.some((member) => member.seat !== null && member.stack > 0)) return null;
+  if (others.length > 0 && others.every((member) => member.isBot)) {
+    return { kind: 'won', opponents: others.map((member) => member.displayName) };
+  }
+  return { kind: 'alone' };
+}
+
 export interface DealNextInput {
   readonly live: boolean;
   /** "Deal me in" is seating and dealing, and a second deal must not be sent beside it. */
@@ -9,13 +40,23 @@ export interface DealNextInput {
   readonly seated: boolean;
   readonly betweenHands: boolean;
   readonly outOfUnits: boolean;
+  /** Not null when nobody else has units, so the server would refuse the deal. */
+  readonly tableOver: TableOver | null;
 }
 
 /**
- * Without units, the reset notice gives the reader their next step.
+ * Without units, the reset notice gives the reader their next step, and without an opponent with
+ * units, `TableOverNotice` does.
  */
 export function canDealNext(input: DealNextInput): boolean {
-  return input.live && !input.dealingIn && input.seated && input.betweenHands && !input.outOfUnits;
+  return (
+    input.live &&
+    !input.dealingIn &&
+    input.seated &&
+    input.betweenHands &&
+    !input.outOfUnits &&
+    input.tableOver === null
+  );
 }
 
 /**

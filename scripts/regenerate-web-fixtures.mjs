@@ -536,6 +536,12 @@ for (const name of ['REVIEW_HAND_SHOWDOWN', 'REVIEW_HAND_FOLDED']) {
   const a = JSON.stringify(stored.decisions.map((d) => d.analysis));
   const b = JSON.stringify(rebuilt.decisions.map((d) => d.analysis));
   if (a !== b) drift.push(`review.ts     ${name}`);
+  // Authored by hand, so only checked: the deck proof's hole positions follow from it.
+  if (stored.buttonSeat !== rebuilt.buttonSeat) {
+    throw new Error(
+      `review.ts ${name}: buttonSeat ${stored.buttonSeat} is not the rebuilt ${rebuilt.buttonSeat}`,
+    );
+  }
   reviews[name] = merged;
 }
 

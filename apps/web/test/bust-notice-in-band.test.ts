@@ -167,8 +167,9 @@ describe('one bust episode is one mounted reset', () => {
     const live = read('app', 'play', 'LiveTable.tsx');
     assert.match(
       live,
-      /decisionNotice=\{<UnitsReset key=\{episode\.serial\} table=\{\{ outOfUnits: showBust \}\} \/>\}/u,
+      /const bandNotice = \(\s*<>\s*<UnitsReset key=\{episode\.serial\} table=\{\{ outOfUnits: showBust \}\} \/>/u,
     );
+    assert.match(live, /decisionNotice=\{bandNotice\}/u);
     assert.match(
       live,
       /const episode = useBustEpisode\(\{\s*roomId: table\.room\?\.id \?\? null,\s*handId: table\.view\?\.handId \?\? null,\s*busted: showBust,\s*\}\);/u,

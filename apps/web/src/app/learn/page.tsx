@@ -95,8 +95,7 @@ function EntryCard({
         )}
         {entry.readable ? null : (
           <p className="prl-learn-entry__pending">
-            The content service is not reachable, and the bundled copy of the curriculum does not carry this
-            lesson's text — so this link will tell you that rather than showing you an empty lesson.
+            This lesson's text is not in the bundled copy, so it opens only once the content service answers.
           </p>
         )}
       </div>

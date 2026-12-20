@@ -1396,6 +1396,7 @@ function planHandReview(input: BuildHandReviewInput, options: BuildHandReviewOpt
       }),
       commitmentRoot: hand.commitment_root,
       commitmentContext: hand.commitment_context,
+      buttonSeat: hand.button_seat,
       reveal: revealCheck.reveal,
       verification: revealCheck.verification,
       seats: seats.map((seat) => toResponseSeat(seat)),

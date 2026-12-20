@@ -1659,20 +1659,18 @@ describe('NEGATIVE CONTROL — 8.2, a fallback notice a reader cannot hear', () 
   const BUNDLED_COPY = () => ({
     notice: {
       text:
-        '▲Watch outThis index is not liveThe content service is not reachable, so this index is ' +
-        'listing the bundled copy of the curriculum. The lessons and their prerequisites are real; ' +
-        'the read/unread marks are not yours. (fetch failed)',
+        '▲Watch outThis index is not liveThe content service is not reachable, so this is the bundled ' +
+        'copy. The read marks are not yours. (fetch failed)',
       spoken:
-        'Watch outThis index is not liveThe content service is not reachable, so this index is ' +
-        'listing the bundled copy of the curriculum. The lessons and their prerequisites are real; ' +
-        'the read/unread marks are not yours. (fetch failed)',
+        'Watch outThis index is not liveThe content service is not reachable, so this is the bundled ' +
+        'copy. The read marks are not yours. (fetch failed)',
       inMain: true,
       insideDetails: false,
       ariaHidden: false,
       rendered: true,
     },
     noticeAx: { role: 'note', name: '', ignored: false },
-    spokenInTree: ['The content service is not reachable, so this index is listing the bundled copy'],
+    spokenInTree: ['The content service is not reachable, so this is the bundled copy'],
     headings: [
       { level: 1, name: 'The curriculum' },
       { level: 2, name: 'Foundations' },
@@ -1773,8 +1771,9 @@ describe('NEGATIVE CONTROL — 6.7, a failing deck proof nobody is interrupted f
       note: {
         title: '9 positions proved against the published root',
         spoken:
-          'Your browser checked 9 revealed cards against the Merkle root above. Each one sat in the ' +
-          'deck position claimed for it, so these cards were set before anybody acted.',
+          'Your browser checked 9 revealed cards against the Merkle root above. They are the board and ' +
+          'every hand turned face up here. Each hand sits where dealing from the button listed above put ' +
+          'it. The other 43 cards stay sealed.',
       },
       noteAx: { role: 'note', ignored: false },
       facts: [
@@ -1789,7 +1788,7 @@ describe('NEGATIVE CONTROL — 6.7, a failing deck proof nobody is interrupted f
       alert: {
         spoken:
           'Error — the proof did not check outposition 1 does not prove against the published ' +
-          'rootThis is the one result on this screen that should not happen.',
+          'rootThis should never happen.',
         markup: null,
       },
       alertAx: { role: 'alert', live: 'assertive', ignored: false },

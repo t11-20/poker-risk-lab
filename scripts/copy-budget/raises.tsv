@@ -9,8 +9,12 @@ lesson/hand-flow	528	0	Betting ends only when nobody still owes a call, not just
 lesson/position-basics	507	0	Restores that position is why the button can play more hands
 lesson/reading-the-board	666	0	The best flush needs the highest card of the suit not on the board
 page/apps/web/src/app/legends/[profileId]/page.tsx	738	0	The bet-size note says it covers bets and raises after the flop, as measured
+page/apps/web/src/app/play/LiveTable.tsx	550	0	Says why no hand is dealt once nobody else at the table has units
 page/apps/web/src/components/PostHandComparison.tsx	388	0	The rule-of-2-and-4 callout states the estimate its note explains
+page/apps/web/src/lib/deck-proof.ts	211	0	Names the button the shown hands are placed from, or says the review sent none
 page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
+page/apps/web/src/lib/learn-data.ts	100	0	A 429 serves the bundled copy, so each notice has a busy twin that says to reload
+page/apps/web/src/lib/legends-data.ts	280	0	A 429 serves the bundled samples, so each notice has a busy twin that says to reload
 page/packages/ui/src/components/CoachPanel.tsx	976	5	A dirty card after which you lead says a hand can beat or tie you, not that the river takes the pot
 page/packages/ui/src/tips.ts	307	0	The tip names the figure by its label, not as break-even equity
 profile/foundational-reader	185	0	Says a slightly bigger bet still means a stronger hand, as it measures

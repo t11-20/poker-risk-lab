@@ -161,6 +161,27 @@ describe('the hand replay badges the seats that actually posted the blinds', () 
     );
   });
 
+  it('puts the button where the review says, even on an empty chair the payload cannot reveal', () => {
+    // Button 2 stood up: small blind 3, big blind 0, seat 1 opens. Only the stored button says so.
+    const deadButton = reviewOf(
+      [
+        { seat: 0, startingStack: 200, net: 5 },
+        { seat: 1, startingStack: 200, net: 0 },
+        { seat: 3, startingStack: 200, net: -5 },
+      ],
+      [decision(1, 1, 'fold', 0, 15), decision(2, 3, 'fold', 0, 15)],
+      15,
+    );
+    const guessed = buildHandReplay(deadButton).steps[0]?.view;
+    assert.notEqual(guessed?.buttonSeat, 2, 'without the field the replay can only guess a live seat');
+    const stored = buildHandReplay({ ...deadButton, buttonSeat: 2 }).steps[0]?.view;
+    assert.equal(stored?.buttonSeat, 2);
+    assert.deepEqual(
+      stored?.seats.filter((seat) => seat.isButton).map((seat) => seat.seat),
+      [],
+    );
+  });
+
   it('keeps agreeing with the server about the pot at every step', () => {
     for (const review of [deadSmallBlindReview(), ordinaryReview()]) {
       assert.equal(

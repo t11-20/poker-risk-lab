@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import { type FormEvent, type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { SteadyText } from '@/components/SteadyText.tsx';
+import { TableOverNotice } from '@/components/TableOverNotice.tsx';
 import { TableStage, type TableStageStatus, type TableStageStatusShape } from '@/components/TableStage.tsx';
 import { UnitsReset } from '@/components/UnitsReset.tsx';
 import { coachWaitReason, offersCoachRetry, reviewHrefFor } from '@/lib/coach-body.ts';
@@ -32,6 +33,7 @@ import {
   canDealNext,
   nextBustEpisode,
   showsBustNotice,
+  type TableOver,
 } from '@/lib/deal-next.ts';
 import {
   anchorAfterFollow,
@@ -157,6 +159,13 @@ export function reservedHint(live: HintInput): string | null {
   return restored === '' ? null : restored;
 }
 
+/** Why no deal is offered when nobody else at the table has units. */
+function tableOverSentence(over: TableOver): string {
+  return over.kind === 'won'
+    ? 'Every opponent is out of units.'
+    : 'A hand needs another seated player with units.';
+}
+
 /** Empty in the lobby, where the status line above already says how to start. */
 export function hintSentence(live: HintInput): string {
   if (live.phase === 'idle') return '';
@@ -174,6 +183,7 @@ export function hintSentence(live: HintInput): string {
       ? 'Every seat is taken.'
       : `Seat ${String(live.readerSeat + 1)} is open — take it to join.`;
   }
+  if (live.tableOver !== null) return tableOverSentence(live.tableOver);
   if (live.table.view === null) return 'No hand is in progress.';
   if (live.table.betweenHands) {
     return 'Between hands. Deal when ready.';
@@ -249,6 +259,7 @@ function dealNextOf(live: LiveTableModel): boolean {
     seated: live.table.seat !== null,
     betweenHands: live.table.betweenHands,
     outOfUnits: live.outOfUnits,
+    tableOver: live.tableOver,
   });
 }
 
@@ -500,9 +511,9 @@ function InviteCode({ code }: { readonly code: string }): ReactElement {
         </span>
       </p>
       <p className="prl-note">
-        Anybody with this code can join this table. Only a hash of it is kept, so it cannot be shown again and
-        it is not written down anywhere in this browser — if you lose it, start a fresh table and share the
-        new one. Nothing is at stake either way: the units are free and worth nothing.
+        Anybody with this code can join this table. Only a hash of it is kept, and this browser does not store
+        it, so it cannot be shown again. If you lose it, start a fresh table and share the new one. Nothing is
+        at stake either way: the units are free and worth nothing.
       </p>
     </div>
   );
@@ -567,11 +578,18 @@ function JoinByInviteCode({ live }: ConnectionPanelProps): ReactElement {
   );
 }
 
-function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps): ReactElement {
+function ConnectionPanel({
+  live,
+  inLegendMatch = false,
+  statusRef,
+  onStartFresh,
+}: ConnectionPanelProps & {
+  /** Focus target for the rescue. `tabIndex={-1}` adds no tab stop. */
+  readonly statusRef: RefObject<HTMLParagraphElement | null>;
+  readonly onStartFresh: () => void;
+}): ReactElement {
   const room = live.table.room;
   const isLive = live.status === 'live';
-  /** Focus target for the rescue. `tabIndex={-1}` adds no tab stop. */
-  const statusRef = useRef<HTMLParagraphElement | null>(null);
   const hint = hintSentence(live);
   const reserved = reservedHint(live);
 
@@ -582,7 +600,7 @@ function ConnectionPanel({ live, inLegendMatch = false }: ConnectionPanelProps):
       tone="inset"
       actions={
         live.phase === 'ready' ? (
-          <Button variant="ghost" size="sm" onClick={live.startFreshTable}>
+          <Button variant="ghost" size="sm" onClick={onStartFresh}>
             Start a fresh table
           </Button>
         ) : null
@@ -945,6 +963,24 @@ export function LiveTable({
     decisionPending: table.pending !== null,
   });
 
+  const statusRef = useRef<HTMLParagraphElement | null>(null);
+  // Either press unmounts its button, so the caret goes to the line that announces the new table.
+  const startFresh = (): void => {
+    statusRef.current?.focus({ preventScroll: true });
+    live.startFreshTable();
+  };
+  const bandNotice = (
+    <>
+      <UnitsReset key={episode.serial} table={{ outOfUnits: showBust }} />
+      <TableOverNotice
+        over={live.tableOver}
+        inLegendMatch={legendMatch !== undefined}
+        ready={live.phase === 'ready'}
+        onStartFresh={startFresh}
+      />
+    </>
+  );
+
   const decisionRef = useRef<HTMLDivElement | null>(null);
   const follow = useFollowTheTable(live, decisionRef);
   const act = (action: TableAction): void => {
@@ -954,7 +990,12 @@ export function LiveTable({
 
   return (
     <>
-      <ConnectionPanel live={live} inLegendMatch={legendMatch !== undefined} />
+      <ConnectionPanel
+        live={live}
+        inLegendMatch={legendMatch !== undefined}
+        statusRef={statusRef}
+        onStartFresh={startFresh}
+      />
 
       <TableStage
         {...liveStageShape(status, table)}
@@ -968,7 +1009,7 @@ export function LiveTable({
         onAct={act}
         autoActed={table.autoActed}
         decisionRef={decisionRef}
-        decisionNotice={<UnitsReset key={episode.serial} table={{ outOfUnits: showBust }} />}
+        decisionNotice={bandNotice}
         {...(dealNextOf(live) ? { dealNext: { onDeal: live.deal } } : {})}
         idleAction={status === 'complete' ? takeSeatOffer(live) : undefined}
         idleMessage={
@@ -999,13 +1040,16 @@ export function LiveTable({
   );
 }
 
-type UndealtInput = Pick<LiveTableModel, 'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status'> & {
+type UndealtInput = Pick<
+  LiveTableModel,
+  'dealingIn' | 'outOfUnits' | 'readerSeat' | 'status' | 'tableOver'
+> & {
   readonly table: Pick<LiveTableModel['table'], 'seat'>;
 };
 
 type HintInput = Pick<
   LiveTableModel,
-  'dealingIn' | 'isMyTurn' | 'outOfUnits' | 'phase' | 'readerSeat' | 'status'
+  'dealingIn' | 'isMyTurn' | 'outOfUnits' | 'phase' | 'readerSeat' | 'status' | 'tableOver'
 > & {
   readonly table: Pick<LiveTableModel['table'], 'betweenHands' | 'revision' | 'seat' | 'view'>;
 };
@@ -1016,6 +1060,7 @@ export function undealtMessage(live: UndealtInput): string {
     return live.table.seat === null ? 'Taking your seat and dealing a hand.' : 'Dealing a hand.';
   }
   if (live.outOfUnits) return 'Reset your units to be dealt in.';
+  if (live.table.seat !== null && live.tableOver !== null) return tableOverSentence(live.tableOver);
   if (live.table.seat !== null) return 'Deal a hand when ready.';
   if (live.readerSeat !== null) return 'Take a seat to be dealt in.';
   return 'All seats are taken. You can watch once a hand is dealt.';

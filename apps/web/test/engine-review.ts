@@ -108,6 +108,7 @@ export function playHand(hand: PlayedHand): Played {
     },
     commitmentRoot: state.commitment.root,
     commitmentContext: state.commitment.context,
+    buttonSeat: state.buttonSeat,
     reveal: null,
     verification: { ok: true, verifiedPositions: 0 },
     seats: state.seats.map((seat) => ({
@@ -156,6 +157,7 @@ export function unsettledReview(hand: PlayedHand, ending: 'in-play' | 'interrupt
     },
     commitmentRoot: state.commitment.root,
     commitmentContext: state.commitment.context,
+    buttonSeat: state.buttonSeat,
     reveal: null,
     verification: { ok: true, verifiedPositions: 0 },
     seats: state.seats.map((seat) => ({

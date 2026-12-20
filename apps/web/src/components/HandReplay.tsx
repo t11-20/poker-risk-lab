@@ -577,6 +577,7 @@ export function HandReplay({ review, replay, sampleNote, initialStepIndex }: Han
         commitmentRoot={review.commitmentRoot}
         commitmentContext={review.commitmentContext}
         reveal={review.reveal}
+        shown={review}
         serverVerification={review.verification}
         interrupted={replay.ending === 'interrupted'}
       />

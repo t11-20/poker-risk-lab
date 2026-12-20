@@ -6,7 +6,8 @@
  * The server's verdict alone is worthless, because a dishonest server would vouch for itself. So
  * `lib/deck-proof.ts` runs the engine's `verifyDeckReveal` client-side and this shows both answers.
  * `checkDeckProof` first binds the reveal to the published root and context, because a payload's
- * proofs always verify against the root they carry (`test/deck-proof-binding.test.ts`).
+ * proofs always verify against the root they carry (`test/deck-proof-binding.test.ts`). It then
+ * requires the proved cards to be the board and shown hands, where dealing from the button put them.
  *
  * Through `lib/deck-proof.ts` this is the only browser code that hashes, so /review/[handId] is the one
  * route that ships the bundler's `crypto` and `Buffer` polyfills (`scripts/client-bundle-audit.mjs`).
@@ -24,11 +25,15 @@ import type { HandReviewResponse } from '@prl/contracts';
 import { Callout, Chip, PlayingCard, pluralise } from '@prl/ui';
 import { type ReactElement, useEffect, useId, useState } from 'react';
 import {
+  buttonFact,
   checkDeckProof,
   type DeckProofCheck,
   type DeckProofOutcome,
   OUTCOME_CHIP,
   outcomeOf,
+  type PublicDealSource,
+  publicDealOf,
+  seatClaim,
 } from '../lib/deck-proof.ts';
 
 /** 52 deck positions. Named so the "9 of 52" copy cannot drift from the engine's deck size. */
@@ -39,6 +44,8 @@ export interface CommitmentVerifierProps {
   readonly commitmentContext: string;
   /** `HandReviewResponse.reveal`, which the contract types as `unknown`. */
   readonly reveal: unknown;
+  /** The board and shown hands on the page, which every proved card must be. */
+  readonly shown: PublicDealSource;
   /** The server's own verdict, shown beside the browser's so a disagreement is visible. */
   readonly serverVerification: HandReviewResponse['verification'];
   /** Required, so a new caller cannot fall back to telling an interrupted hand everybody folded. */
@@ -49,6 +56,7 @@ export interface CommitmentVerifierProps {
 /** The root and context props are what `checkDeckProof` binds the reveal to. */
 export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement {
   const { commitmentRoot, commitmentContext, reveal, serverVerification, interrupted, className } = props;
+  const { shown } = props;
   const [check, setCheck] = useState<DeckProofCheck>({ state: 'pending' });
   const headingId = useId();
   const rootId = useId();
@@ -56,12 +64,15 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
   useEffect(() => {
     // In an effect, not a `useState` initialiser, which also runs on the server and would make
     // "checked in your browser" untrue.
-    setCheck(checkDeckProof(reveal, commitmentRoot, commitmentContext));
-  }, [reveal, commitmentRoot, commitmentContext]);
+    setCheck(checkDeckProof(reveal, commitmentRoot, commitmentContext, publicDealOf(shown)));
+  }, [reveal, commitmentRoot, commitmentContext, shown]);
 
   const outcome = outcomeOf(check, interrupted);
   const chip = OUTCOME_CHIP[outcome];
   const proved = check.state === 'checked' ? check.result.verifiedIndices.length : 0;
+  const deal = publicDealOf(shown);
+  const where = seatClaim(deal);
+  const button = buttonFact(deal);
 
   return (
     <section
@@ -90,6 +101,12 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         </dd>
         <dt className="prl-label">Table and hand</dt>
         <dd className="prl-mono prl-verifier__hash">{commitmentContext}</dd>
+        {button === null ? null : (
+          <>
+            <dt className="prl-label">Dealt from the button at</dt>
+            <dd className="prl-verifier__count">{button}</dd>
+          </>
+        )}
         <dt className="prl-label">Proved in your browser</dt>
         <dd className="prl-verifier__count">
           {/* "0 of 52" would read as a check that ran, so `other-hand` says nothing was checked. */}
@@ -118,7 +135,7 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
 
       {outcome === 'proved' ? (
         <Callout tone="note" title={`${pluralise(proved, 'position')} proved against the published root`}>
-          {`Your browser checked ${pluralise(proved, 'revealed card')} against the Merkle root above. Each one sat in the deck position claimed for it, so these cards were set before anybody acted. The other ${DECK_POSITIONS - proved} cards stay sealed, because nobody was entitled to see them.`}
+          {`Your browser checked ${pluralise(proved, 'revealed card')} against the Merkle root above. They are the board and every hand turned face up here. ${where} The other ${DECK_POSITIONS - proved} cards stay sealed.`}
         </Callout>
       ) : null}
 
@@ -137,12 +154,12 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
           </p>
           <p>{check.state === 'not-this-hand' ? `${check.why}.` : ''}</p>
           <p>
-            Your browser stopped there and checked nothing. Checking these proofs against their own root would
-            always pass, and would tell you nothing about this hand.
+            Your browser stopped there and checked nothing. These proofs would always pass against their own
+            root, so they tell you nothing about this hand.
           </p>
           <p>
-            This is not a failed proof, and it is not an empty one. Nothing here has been checked about this
-            hand, either way. An operator can use the root and the table and hand above to find out why.
+            This is not a failed proof. An operator can use the root and the table and hand above to find out
+            why.
           </p>
         </div>
       ) : null}
@@ -159,9 +176,8 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
               : 'The recomputed hashes did not match the published root.'}
           </p>
           <p>
-            This is the one result on this screen that should not happen. The cards shown cannot be proved to
-            sit where the server says they sat in the deck. This page cannot tell you why. An operator can use
-            the root and the table and hand above to look into it.
+            This should never happen. The cards shown cannot be proved to be the ones dealt from the committed
+            deck. An operator can use the root and the table and hand above to look into it.
           </p>
         </div>
       ) : null}
@@ -170,8 +186,7 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         <Callout tone="warning" title="There was no reveal for your browser to check">
           {check.state === 'unreadable' ? check.why : ''}
           {'. '}
-          This is not a failed proof, and it is not an empty one. There was nothing to check, so your browser
-          makes no claim either way.
+          This is not a failed proof. There was nothing to check.
         </Callout>
       ) : null}
 
@@ -200,20 +215,22 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         <summary className="prl-disclose__summary">What this proves, and what it does not</summary>
         <div className="prl-disclose__body">
           <p className="prl-note">
-            <strong>It proves</strong> that each revealed card sat in the deck position claimed for it. It
-            also proves the whole 52-card order was set before the first action. Moving an undealt card
-            mid-hand would break the proof.
+            <strong>It proves</strong> that the board and every hand turned face up here came from the
+            committed deck. {where} Your own cards are in the proof only if you showed them. The deck order
+            was fixed when the root was made, so moving a card later would break the proof.
           </p>
           <p className="prl-note">
             <strong>It does not prove</strong> that the deck was <em>chosen</em> fairly. The server picks the
             order, so a dishonest one could try many decks and keep a favourable one. Ruling that out needs
-            each player to add randomness of their own, which this app does not do.
+            each player to add randomness of their own, which this app does not do. Nor does it prove where
+            the button was, because the button is not in the root.
           </p>
           <p className="prl-note">
-            <strong>How the check works.</strong> Your browser first checks that the reveal names the same
-            Merkle root and the same table and hand shown above. It stops if they differ. Then, for each card,
-            it hashes the card, its salt and its deck position. It combines that with six sibling hashes up
-            the tree and must arrive at the same root.
+            <strong>How the check works.</strong> Your browser first checks that the reveal names the root and
+            the table and hand shown above, and stops if not. Then, for each card, it hashes the card, its
+            salt and its deck position. It combines that with six sibling hashes up the tree and must arrive
+            at the same root. Last, it checks that the proved cards are the board and the hands turned face
+            up.
           </p>
           <p className="prl-note">
             It uses the same check the server used, against the root printed above. So you need not take the

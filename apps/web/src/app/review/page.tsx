@@ -27,10 +27,11 @@ import {
   REVIEW_HAND_SHOWDOWN,
   REVIEW_HAND_SUMMARIES,
 } from '../../fixtures/review.ts';
-import { API_PATHS, apiGet, isApiUnavailable, isRejectedCursor, isSignedOut } from '../../lib/api.ts';
+import { API_PATHS, apiGet, isRejectedCursor, isSignedOut } from '../../lib/api.ts';
 import { endingChipFor } from '../../lib/hand-ending.ts';
 import { historyCaption } from '../../lib/hand-history-caption.ts';
 import { formatTimestamp } from '../../lib/lab-labels.ts';
+import { historyFallbackOf, historySampleNote } from '../../lib/review-fetch.ts';
 import { readerCallOptions } from '../../lib/server-session.ts';
 import { WEB_TIPS } from '../../lib/tips.ts';
 import '../../styles/page.css';
@@ -117,7 +118,7 @@ function nullsLast(
 
 interface HistoryData {
   readonly response: HandListResponse;
-  readonly source: 'live' | 'signedOut' | 'unavailable';
+  readonly source: 'live' | 'signedOut' | 'unavailable' | 'busy';
   /** True when the API refused the cursor in the URL and this is page one in its place. */
   readonly cursorRejected: boolean;
 }
@@ -145,14 +146,9 @@ async function loadHistory(sort: Sort, cursor: string | null, forceEmpty: boolea
       const response = { hands: [], nextCursor: null };
       return { response, source: 'signedOut', cursorRejected: false };
     }
-    if (!isApiUnavailable(error)) throw error;
-    if (forceEmpty) {
-      return {
-        response: emptyHandListFixture(),
-        source: 'unavailable',
-        cursorRejected: false,
-      };
-    }
+    const source = historyFallbackOf(error);
+    if (source === null) throw error;
+    if (forceEmpty) return { response: emptyHandListFixture(), source, cursorRejected: false };
     // Sort the whole list, then cut the page, as the endpoint does.
     const ordered = sortHands(REVIEW_HAND_SUMMARIES, sort);
     const start = cursor === null ? 0 : ordered.findIndex((row) => row.id === cursor);
@@ -161,7 +157,7 @@ async function loadHistory(sort: Sort, cursor: string | null, forceEmpty: boolea
     const next = ordered[from + HAND_PAGE_SIZE];
     return {
       response: { hands: page, nextCursor: next === undefined ? null : next.id },
-      source: 'unavailable',
+      source,
       cursorRejected: false,
     };
   }
@@ -263,10 +259,10 @@ export default async function ReviewIndexPage({
         </p>
       </header>
 
-      {source === 'unavailable' ? (
+      {source === 'unavailable' || source === 'busy' ? (
         <p className="prl-source-note prl-note">
-          <span className="prl-label prl-label--accent">Sample hands</span> The hand history service is
-          unavailable, so these are sample hands. Two have full replays.
+          <span className="prl-label prl-label--accent">Sample hands</span> {historySampleNote(source)} Two
+          have full replays.
         </p>
       ) : null}
 
