@@ -16,6 +16,7 @@ import {
 import { DIFFICULTY_SETTINGS, PROFILES, profileReaderTexts } from '../../packages/poker-ai/src/profiles.ts';
 import { TRAIT_DESCRIPTIONS, TRAIT_KEYS, TRAIT_LABELS } from '../../packages/poker-ai/src/traits.ts';
 import { extractReaderChunks } from './extract.mjs';
+import { lessonChunks } from './lesson-text.mjs';
 import { joinReaderChunks, measureText } from './measure.mjs';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -51,34 +52,6 @@ function readJsonDir(dir) {
     for (const record of readJsonArray(join(dir, name))) records.push(record);
   }
   return records;
-}
-
-function blockChunks(block) {
-  switch (block.kind) {
-    case 'prose':
-    case 'heading':
-      return [block.text];
-    case 'list':
-      return block.items;
-    case 'callout':
-      return [block.title, block.text];
-    case 'formula':
-      return [block.expression, block.explanation];
-    case 'liveCalculation':
-      return block.title === undefined ? [block.caption] : [block.caption, block.title];
-    case 'scenarioLink':
-      return [block.prompt];
-    default:
-      throw new Error(`unknown lesson block ${block.kind}`);
-  }
-}
-
-function lessonChunks(lesson) {
-  const chunks = [lesson.title, lesson.summary, ...lesson.keyTakeaways];
-  for (const block of lesson.blocks) {
-    for (const chunk of blockChunks(block)) chunks.push(chunk);
-  }
-  return chunks;
 }
 
 function quizChunks(quiz) {

@@ -15,7 +15,7 @@ part, in the manner of `docs/THREAT-MODEL.md` §9.
 
 **It is a set of twelve educational strategy simulations.** Each one is a numeric vector of
 sixteen playing tendencies — how many hands it enters, how aggressively it bets, how much it
-cares about position, how readily it folds a made hand — fed through a single shared decision
+cares about position, how readily it folds to a bet — fed through a single shared decision
 engine. The vectors were chosen to *contrast with each other*, because feeling the difference
 between a style that never folds and a style that folds correctly is a lesson no amount of
 prose delivers.
@@ -234,14 +234,14 @@ own card claims — and the card is the teaching material.
 | 5 | `positionSensitivity` | Position awareness | How much acting last changes its decisions. The axis most worth making a learner notice, because position is the cheapest edge in poker and the easiest to ignore. |
 | 6 | `threeBetTendency` | Re-raises preflop | Willingness to re-raise an opener rather than flat-call. Re-raising isolates and takes control, in a bigger pot with less information. |
 | 7 | `betSizingPreference` | Bet size | Preferred pot fraction before other adjustments; 0 maps to a quarter pot, 1 to one and a half pots. Bigger bets charge draws more and risk more to win the same pot. |
-| 8 | `sizingVariance` | Varies bet size | 0 uses one size for everything — simple, readable, exploitable. 1 changes size with texture and strength. A learner facing 0 can start reading sizes; facing 1 they cannot, and noticing that is the lesson. |
+| 8 | `sizingVariance` | Varies bet size | 0 uses one size for everything. 1 bets bigger with stronger hands, which wins more from good hands but makes the size a clue. A learner facing 1 can read strength from size, and noticing that is the lesson. |
 | 9 | `valueBluffBalance` | Value-heavy vs bluff-heavy | 0.5 is roughly balanced. Below it, more bluffs than value (call more). Above it, the reverse (fold more). |
-| 10 | `pressureTendency` | Applies pressure | Willingness to put opponents to a decision for a large part of their stack. About *how much*, where aggression is about *how often*. |
+| 10 | `pressureTendency` | Applies pressure | Willingness to put opponents to a decision. In the policy it mostly raises how often it bets or raises, and its size a little. |
 | 11 | `stackDepthAdjustment` | Adjusts to stack depth | 0 plays 15 big blinds like 150, which is a real and instructive mistake. 1 shifts sharply towards push-or-fold as stacks shorten. |
 | 12 | `tournamentOrientation` | Tournament instincts | 0 is pure chip-EV cash thinking; 1 folds more readily as the call consumes a larger share of the remaining stack. It is a survival *knob*, not a Malmuth–Harville ICM calculation. |
-| 13 | `riskTolerance` | Risk appetite | Appetite for thin edges and the swings they carry. Deliberately distinct from aggression: a profile can be relentless in small pots and risk-averse in big ones. |
+| 13 | `riskTolerance` | Risk appetite | How readily it calls when the price is close: a divisor on the fold weight, so a high value folds less, including some calls that do not pay. Deliberately distinct from aggression. |
 | 14 | `exploitativeAdaptation` | Adapts to opponents | How far it moves from a fixed strategy towards attacking observed tendencies — from **public** behaviour only, never from hidden cards. |
-| 15 | `foldToPressure` | Folds under pressure | How readily it gives up a made hand. Folding too little pays off every bluff; folding too much invites them. |
+| 15 | `foldToPressure` | Folds under pressure | How easily it folds when facing a bet, whatever the hand: a weight on folding, not a frequency. Folding too little pays off strong hands; folding too much invites bluffs. |
 | 16 | `barrelPersistence` | Keeps betting | Whether it follows through on later streets after taking the lead. Following through wins more pots and costs more when called. |
 
 No high value reads as "better". Every axis is a trade-off and every description says what it
@@ -465,9 +465,10 @@ exists at all:
 * **Adaptation is off entirely.** A profile that changes its strategy in response to you is
   hard to characterise, because the thing you are trying to observe keeps moving. With
   adaptation off, the style holds still long enough to be recognised.
-* **Sizing is more uniform**, so a learner can practise the genuinely useful skill of reading
-  strength from bet size — and then face `expert`, where sizing variance is high and that read
-  stops working. Discovering that is the lesson.
+* **Sizing variance is pulled towards the baseline too**, so a style that varies its size a lot
+  varies it less here, and a one-size style a little more. At every setting a bigger bet tends to
+  mean a stronger hand, so the read a learner practises here still works at `expert`, which plays
+  each style as designed.
 * **The Coach stays available**, so the maths is visible while the shape of the strategy is
   being learned.
 

@@ -122,8 +122,8 @@ describe('a rate-limited comparison renders the bundled sample', () => {
         assert.deepEqual(loaded.data, COMPARE_FIXTURE);
         const text = loaded.fallbackReason?.text ?? '';
         assert.match(text, /comparison service is busy/u);
-        assert.match(text, /reloaded in about a minute/u);
-        assert.doesNotMatch(text, /not reachable/u);
+        assert.match(text, /Reload in about a minute/u);
+        assert.doesNotMatch(text, /could not be reached/u);
         assert.equal(loaded.fallbackReason?.cause, BUSY_MESSAGE);
       },
     );
@@ -143,8 +143,8 @@ describe('a rate-limited comparison renders the bundled sample', () => {
       assert.deepEqual(loaded.data, COMPARE_FIXTURE);
       const text = loaded.fallbackReason?.text ?? '';
       assert.match(text, /comparison service is busy/u);
-      assert.match(text, /reloaded in about a minute/u);
-      assert.doesNotMatch(text, /not reachable/u);
+      assert.match(text, /Reload in about a minute/u);
+      assert.doesNotMatch(text, /could not be reached/u);
       assert.equal(loaded.fallbackReason?.cause, BUSY_MESSAGE);
     });
   });
@@ -156,7 +156,7 @@ describe('a rate-limited comparison renders the bundled sample', () => {
       assert.equal(calls.filter((call) => call.method === 'POST').length, 0);
       assert.equal(loaded.source, 'fixture');
       const text = loaded.fallbackReason?.text ?? '';
-      assert.match(text, /not reachable/u);
+      assert.match(text, /could not be reached/u);
       assert.doesNotMatch(text, /busy/u);
       assert.equal(
         loaded.fallbackReason?.cause,
@@ -173,7 +173,7 @@ describe('a rate-limited comparison renders the bundled sample', () => {
       assert.deepEqual(loaded.data, COMPARE_FIXTURE);
       const text = loaded.fallbackReason?.text ?? '';
       assert.match(text, /busy/u);
-      assert.doesNotMatch(text, /not reachable/u);
+      assert.doesNotMatch(text, /could not be reached/u);
       assert.equal(loaded.fallbackReason?.cause, 'capped');
     });
   });
@@ -183,7 +183,7 @@ describe('a rate-limited comparison renders the bundled sample', () => {
       const loaded = await loadProfileComparison(INPUT);
       assert.equal(loaded.source, 'fixture');
       const text = loaded.fallbackReason?.text ?? '';
-      assert.match(text, /not reachable/u);
+      assert.match(text, /could not be reached/u);
       assert.doesNotMatch(text, /busy/u);
     });
   });

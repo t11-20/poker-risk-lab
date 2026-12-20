@@ -190,8 +190,8 @@ export default async function LessonPage({ params }: LessonPageProps): Promise<R
           {glossary.length === 0 ? null : (
             <Panel className="prl-learn-terms" eyebrow="Vocabulary" title="Related terms" headingLevel={2}>
               <p className="prl-note">
-                Where one of these appears in the lesson's paragraphs, lists and callouts, its first use is a
-                button. The full definitions, with cross-references, are in the glossary.
+                Some of these terms are buttons in the lesson. Press one to see what it means. Each name below
+                opens it in the glossary.
               </p>
               <ul className="prl-learn-terms__list">
                 {glossary.map((entry) => (

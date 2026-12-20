@@ -1,5 +1,5 @@
 /**
- * The profile page's "declares, against what it actually does" table. On a phone its four columns were
+ * The profile page's "card against its play" table. On a phone its four columns were
  * 416px in a 358px scroller, and it showed no declared figure while the card above printed values on a
  * different scale under the same names.
  */
@@ -87,12 +87,12 @@ const plain = (html: string): string =>
 describe('the simulated table on a profile page', () => {
   it('says a row need not match its like-named trait, between the table and the check', async () => {
     const html = await renderProfile();
-    const section = /against what it actually does<\/h2>([\s\S]*?)<\/section>\s*<section/u.exec(html)?.[1];
+    const section = /Its card against its play<\/h2>([\s\S]*?)<\/section>\s*<section/u.exec(html)?.[1];
     assert.ok(section !== undefined, 'the simulated section was not found');
     const text = plain(section);
     const table = text.indexOf('What it counts');
     const said = text.indexOf(
-      'The card above gives each trait as a setting from 0 to 1, so a row here need not match',
+      'A trait is a dial from 0 to 1, not a rate, so a row here can differ from the trait',
     );
     const check = text.indexOf('The card and the play agree');
     assert.ok(table !== -1 && check !== -1, 'the table or the check is missing');
@@ -123,7 +123,7 @@ describe('the simulated table on a profile page', () => {
       const field = fields.get(axis.observedFrom(stats as never));
       return field === undefined || !tableKeys.has(field);
     });
-    assert.equal(word(/compares (\w+) of those settings/u), OBSERVABLE_AXES.length);
+    assert.equal(word(/compares (\w+) of those traits/u), OBSERVABLE_AXES.length);
     assert.equal(word(/(\w+) of them through a different quantity/u), different.length);
 
     const profile = LEGEND_PROFILES_FIXTURE.profiles[0];
@@ -148,13 +148,13 @@ describe('the simulated table on a profile page', () => {
     const [only] = derived;
     const label = card.axes.find((trait) => trait.key === only?.axis.key)?.label;
     assert.ok(label !== undefined, 'the derived axis has no card label');
-    const said = new RegExp(`${label} is compared as [^.]*, worked out from (\\w+) settings`, 'u');
+    const said = new RegExp(`${label} is compared as [^.]*, worked out from (\\w+) traits`, 'u');
     assert.equal(word(said), only?.read);
   });
 
   it('writes "frequency" in normal case mid-sentence', async () => {
     const text = plain(await renderProfile());
-    assert.match(text, /Every frequency below carries the same sampling interval/u);
+    assert.match(text, /The average bet size is not a frequency/u);
     assert.doesNotMatch(text, /\bFREQUENCY\b/u);
   });
 

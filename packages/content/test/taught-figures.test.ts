@@ -9,6 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { LiveCalculation } from '@prl/contracts';
 import {
   applyAction,
   buildPotLayers,
@@ -27,6 +28,7 @@ import {
   classOfCombo,
   combosOfClass,
   computeOuts,
+  DEFAULT_CLEAN_THRESHOLD,
   defenceFrequency,
   evOfBet,
   exactRange,
@@ -94,6 +96,22 @@ function scenarioText(id: string): string {
     ...scenario.commonMistakes,
   ].join('\n');
 }
+
+/** The live calculations of one kind in a lesson, as the app runs them. */
+function lessonCalculations<K extends string>(id: string, kind: K): Extract<LiveCalculation, { kind: K }>[] {
+  const lesson = content().lessons.find((one) => one.id === id);
+  assert.ok(lesson !== undefined, `no lesson "${id}"`);
+  const found = lesson.blocks.flatMap((block) =>
+    block.kind === 'liveCalculation' && block.calculation.kind === kind
+      ? [block.calculation as Extract<LiveCalculation, { kind: K }>]
+      : [],
+  );
+  assert.ok(found.length > 0, `lesson "${id}" has no ${kind} calculator`);
+  return found;
+}
+
+/** Equity of at least the clean bar, a split counting half, leaves at most this many losses in ten. */
+const cleanLossesInTen = (): number => Math.round(10 * (1 - DEFAULT_CLEAN_THRESHOLD));
 
 const HAND_CLASSES = allHandClasses();
 const combosOf = (label: string): number => {
@@ -339,15 +357,15 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
   },
   {
     where: 'quiz quiz-all-ins-and-side-pots — the uncalled part of a 200 bet against 120',
-    quote: 'The extra 80 is returned to you before the showdown',
+    quote: 'The extra 80 forms a pot only you can win, so it comes back to you',
     source: () => quizText('quiz-all-ins-and-side-pots'),
     expect: () => {
       const layers = buildPotLayers([
         { seat: 0, committedTotal: 200, status: 'allIn' },
         { seat: 1, committedTotal: 120, status: 'allIn' },
       ]);
-      // `pots.ts` returns an uncalled bet as a layer only its contributor is eligible for, not via
-      // `returns`. So "the extra 80 is returned" is this layer.
+      // `pots.ts` forms an uncalled bet as a layer only its contributor is eligible for, not via
+      // `returns`. So "a pot only you can win" is this layer.
       const uncalled = layers.pots.find((pot) => pot.eligibleSeats.length === 1);
       assert.ok(
         uncalled !== undefined,
@@ -360,7 +378,8 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
   {
     where: 'lesson tournament-chips-and-icm — 300/100 chips against a 70/30 ladder',
     quote:
-      'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40',
+      'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the ' +
+      'short stack is worth more than its chips, as second place gets 30 regardless; only 40 follows the chips.',
     source: () => lessonText('tournament-chips-and-icm'),
     expect: () => {
       const stacks = [300, 100] as const;
@@ -370,7 +389,15 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
       const [leader, short] = result.equities;
       assert.ok(leader !== undefined && short !== undefined);
       assert.equal(leader + short, result.totalPrizePool, 'the ladder is fully distributed');
+      const floor = payouts[1];
+      const rest = result.totalPrizePool - 2 * floor;
+      assert.ok(
+        Math.abs(leader - (floor + (rest * stacks[0]) / chips)) < 1e-9,
+        'only the rest follows chips',
+      );
       return [
+        `gets ${floor} regardless`,
+        `only ${rest} follows the chips`,
         String(stacks[0]),
         String(stacks[1]),
         String(payouts[0]),
@@ -386,8 +413,9 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
     where: 'quiz quiz-tournament-chips-and-icm — the working behind the 15-point gap',
     quote:
       "Chip share is 75%. Prize equity is 60%. The short stack's chance of finishing first is 100/400 = 25%, " +
-      'so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The leader holds the rest of a ' +
-      '100-unit pool. The 15-point gap between chip share and prize share is the curve the lesson is about.',
+      'so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The 15-point ' +
+      'gap between chip share and prize share comes from the 30 that second place ' +
+      'is paid whatever happens.',
     source: () => quizText('quiz-tournament-chips-and-icm'),
     expect: () => {
       const stacks = [300, 100];
@@ -413,6 +441,24 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
         String(byHand),
         String(result.totalPrizePool),
         String(chipShare - leaderShare),
+        `${Math.min(...payouts)} that second place is paid whatever happens`,
+      ];
+    },
+  },
+  {
+    where: 'lesson variance — what twenty-five times the hands does to the chance of a loss',
+    quote:
+      'The expected win grew twenty-five times, so the chance of a loss fell from about 31% to under 1%.',
+    source: () => lessonText('variance'),
+    expect: () => {
+      const run = (hands: number) =>
+        projectResults({ hands, winRateBbPer100: 5, standardDeviationBbPer100: 100 });
+      const short = run(10_000);
+      const long = run(250_000);
+      assert.ok(long.probabilityOfLoss < 0.01, `the long sample loses ${long.probabilityOfLoss}`);
+      return [
+        `grew ${long.expectedBb / short.expectedBb === 25 ? 'twenty-five' : long.expectedBb / short.expectedBb} times`,
+        `${Math.round(short.probabilityOfLoss * 100)}%`,
       ];
     },
   },
@@ -671,9 +717,7 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
   {
     where: 'lesson reading-the-board — a counterfeited deuce is the lowest kicker, not a split',
     quote:
-      'So are theirs, and their best remaining card is their kicker. Your deuce, which was doing all the work ' +
-      "a moment ago, is now the lowest kicker there is: the board's pair of sevens replaced your pair of " +
-      'deuces, and every opponent with an ace and any other kicker now beats you.',
+      'so your deuce is now the lowest kicker there is. Any opponent with an ace and a higher kicker beats you.',
     source: () => lessonText('reading-the-board'),
     expect: () => {
       const board = 'As 7c 2h 7d';
@@ -786,6 +830,54 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
         evOfBet({ pot: 100, betSize, foldProbability: 1, equityWhenCalled: 0 }).ev;
       return [wonOnAFold(25) === wonOnAFold(100) ? 'a fold still wins the same pot' : 'collect less'];
     },
+  },
+  {
+    where: 'lesson fold-equity — checking is worth the equity when called times the pot',
+    quote: 'checking is worth about your equity times the pot: 30 here',
+    source: () => lessonText('fold-equity'),
+    expect: () => {
+      const worth = new Set(
+        lessonCalculations('fold-equity', 'foldEquity').map((one) => one.equityWhenCalled * one.pot),
+      );
+      assert.equal(worth.size, 1, 'both fold-equity calculators share the pot and the equity');
+      return [`${[...worth][0]} here`];
+    },
+  },
+  {
+    where: 'lesson counting-outs — how often the opponent still wins after the dirty outs',
+    quote: 'after them your opponent still wins 3 or 4 times in 10',
+    source: () => lessonText('counting-outs'),
+    expect: () => {
+      const [spot] = lessonCalculations('counting-outs', 'outs').filter((one) => one.heroCards === 'Th9c');
+      assert.ok(spot !== undefined, 'the lesson has no Th9c calculator');
+      const outs = computeOuts({
+        heroCards: parseCards(spot.heroCards),
+        board: parseCards(spot.board),
+        opponent: exactRange(parseCards(spot.opponentCards)),
+      });
+      assert.equal(outs.cleanCount, 0, 'no card is clean against ace-king');
+      const timesInTen = [...new Set(outs.dirty.map((out) => Math.round(10 * (1 - out.equityAfter))))];
+      assert.equal(timesInTen.length, 2, 'the opponent wins one of two rounded rates');
+      const [fewest, most] = timesInTen.sort((a, b) => a - b);
+      return [`wins ${fewest} or ${most} times in 10`];
+    },
+  },
+  ...[
+    'A clean out puts you well in front: after it, you lose at most',
+    'After a clean out you lose at most',
+  ].map(
+    (opening): TaughtFigure => ({
+      where: 'lesson counting-outs — what the clean bar guarantees',
+      quote: `${opening} 1 time in 10`,
+      source: () => lessonText('counting-outs'),
+      expect: () => [`lose at most ${cleanLossesInTen()} time in 10`],
+    }),
+  ),
+  {
+    where: 'glossary clean-out — the short definition states the clean bar as losses',
+    quote: 'a card after which you lose at most 1 time in 10',
+    source: () => content().glossary.find((one) => one.id === 'clean-out')?.short ?? '',
+    expect: () => [`lose at most ${cleanLossesInTen()} time in 10`],
   },
 ];
 
@@ -954,7 +1046,7 @@ const PROSE_OMISSIONS: readonly ProseOmission[] = [
   },
   {
     where: 'lesson variance',
-    phrase: 'Compare the width of this interval with the previous one',
+    phrase: 'Compare the width of this range with the previous one',
     omits: ['winRateBbPer100', 'standardDeviationBbPer100', 'hands'],
     why: 'the second of a pair; the sentence is about how the interval narrows, not about the inputs',
   },

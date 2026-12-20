@@ -1,4 +1,20 @@
 # Deliberate raises: id, word ceiling, long-sentence ceiling, reason (20 characters or more).
 # A line must equal its unit's ceiling in budgets.tsv. `--lower` removes it once that ceiling falls.
+glossary/clean-out	49	0	A clean out loses at most 1 time in 10, and its bar counts a split as half
+lesson/all-ins-and-side-pots	725	0	Says layers the same players can win are one pot, as the engine pays them
+lesson/betting-actions	626	0	All-in leaves the action list; its rule moves into the opening prose
+lesson/counting-outs	820	0	Clean and dirty outs now say how often you win after them
+lesson/fold-equity	745	1	Says what checking is worth, so the two fold guesses have a baseline
+lesson/hand-flow	528	0	Betting ends only when nobody still owes a call, not just when one has units
+lesson/position-basics	507	0	Restores that position is why the button can play more hands
+lesson/reading-the-board	666	0	The best flush needs the highest card of the suit not on the board
+page/apps/web/src/app/legends/[profileId]/page.tsx	738	0	The bet-size note says it covers bets and raises after the flop, as measured
 page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
 page/packages/ui/src/components/CoachPanel.tsx	980	5	A clean card wins at least 9 in 10, not every time
+page/packages/ui/src/tips.ts	307	0	The tip names the figure by its label, not as break-even equity
+profile/foundational-reader	185	0	Says a slightly bigger bet still means a stronger hand, as it measures
+profile/old-school-pressure	174	0	Says a slightly bigger bet still means a stronger hand, as it measures
+profile/patient-technician	181	0	Later-card advice now says when a bet works, with the measured fold rate
+profile/range-narrator	183	0	The bet size quoted is the one the profile page prints
+profile/vocal-aggressor	199	0	Says what its narrow sizes reveal instead of claiming steadiness reads easier
+quiz/quiz-all-ins-and-side-pots	737	0	The unmatched 80 is a pot only the bettor can win, as pots.ts forms it

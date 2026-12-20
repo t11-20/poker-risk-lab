@@ -82,9 +82,7 @@ export function LessonRead(props: LessonReadProps): ReactElement {
       headingLevel={2}
     >
       <p className="prl-prose">
-        Nothing on this page decides that for you. Opening a lesson is not the same as reading it, so your
-        record only counts the lessons you say you have finished. It is counted, never scored: there is no
-        percentage complete.
+        Your record counts only the lessons you mark as read. It is a count, never a score.
       </p>
       <div className="prl-stack prl-learn-read__actions">
         <p className="prl-btn-row">

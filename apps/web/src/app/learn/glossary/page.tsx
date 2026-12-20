@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   title: 'Glossary',
   description:
     'Every term the lessons use, in plain language first and jargon second, with the formula where ' +
-    'there is one and cross-references to the related ideas.',
+    'there is one and links to related terms.',
 };
 
 export default async function GlossaryPage(): Promise<ReactElement> {
@@ -34,13 +34,7 @@ export default async function GlossaryPage(): Promise<ReactElement> {
         </p>
         <h1 className="prl-display-2">Glossary</h1>
         <p className="prl-learn-page__lead">
-          The plain-language version first, the jargon second. Where a term has a formula it is printed with
-          the definition, because a definition that describes an equation without showing it is asking you to
-          take it on trust.
-        </p>
-        <p className="prl-learn-page__lead">
-          No figure here is a computed one. A formula is the definition of a quantity; the quantity itself is
-          worked out inside a lesson or at a table, from the situation in front of you.
+          Each term in plain words first, with its formula where there is one.
         </p>
       </header>
 

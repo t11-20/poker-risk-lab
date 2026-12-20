@@ -474,11 +474,12 @@ describe('what the compare page draws', () => {
     const { html } = await renderCompare({}, () => live(COMPARE_SITUATION));
     const bars = html.match(/Share of 40 sampled actions/gu) ?? [];
     assert.ok(bars.length >= 2, `${String(bars.length)} column(s) labelled; a sweep of nothing passes`);
-    assert.equal((html.match(/Why this model prefers that, by model weight/gu) ?? []).length, bars.length);
+    assert.equal((html.match(/Why this style leans that way</gu) ?? []).length, bars.length);
     assert.ok(!html.includes('Action mix over'), 'a bar still reads as a weight');
-    // 46% is under half, so a style at 46% raises a little less often than not.
+    // At 40 tries the margin is about 15 points, so 46% cannot be told from half.
     assert.ok(html.includes('a column showing 46% on a raise'), 'the worked example was dropped');
-    assert.ok(html.includes('raises here a little less often than not'), 'the 46% example is still wrong');
+    assert.ok(html.includes('raises here about half the time'), 'the 46% example is still wrong');
+    assert.ok(!html.includes('a little less often than not'), 'the example claims more than 40 tries show');
     assert.ok(!html.includes('slightly more often than not'));
   });
 

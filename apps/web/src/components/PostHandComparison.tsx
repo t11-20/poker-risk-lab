@@ -31,12 +31,14 @@ import {
   Panel,
   SPLIT_POTS,
   StatTile,
+  UI_LABELS,
   UncertaintyNote,
   withKeys,
 } from '@prl/ui';
 import type { ReactElement } from 'react';
 import { decisionPotNote } from '../lib/decision-pot-note.ts';
 import { equityMethodNote, pricedRowName } from '../lib/post-hand-labels.ts';
+import { WEB_TIPS } from '../lib/tips.ts';
 import { ActionDistribution, mostLikelyAction } from './ActionDistribution.tsx';
 import { LegendSigil } from './LegendSigil.tsx';
 import { ProfileDisclaimers } from './ProfileDisclaimers.tsx';
@@ -96,7 +98,7 @@ function intervalFor(report: CoachReport): string | null {
   return formatHalfWidth(half);
 }
 
-const BREAK_EVEN = 'Break-even equity';
+const BREAK_EVEN = UI_LABELS.breakEven;
 
 function DecisionMaths({
   report,
@@ -113,8 +115,9 @@ function DecisionMaths({
   const direction = surplus > 0 ? 'up' : surplus < 0 ? 'down' : 'flat';
   const equity = {
     format: 'percent',
-    label: 'Equity',
+    label: UI_LABELS.heroShare,
     note: equityMethodNote(report),
+    tip: WEB_TIPS.shareOfPot,
     ...(interval === null ? {} : { interval }),
     value: report.equity.heroEquity,
   } as const;
@@ -142,16 +145,17 @@ function DecisionMaths({
           />
         )}
         {split ? (
-          <StatTile label={BREAK_EVEN} value={SPLIT_POTS.breakEven} />
+          <StatTile label={BREAK_EVEN} tip={WEB_TIPS.callNeeds} value={SPLIT_POTS.breakEven} />
         ) : (
           <Metric
             format="percent"
             label={BREAK_EVEN}
             note={
               priced
-                ? 'The share of the pot a call has to win to pay for itself, from the price alone.'
-                : 'Nothing to call, so there is no break-even point on this street.'
+                ? 'The share of the pot a call must win to pay for itself.'
+                : 'Nothing to call on this street.'
             }
+            tip={WEB_TIPS.callNeeds}
             value={report.potOdds.breakEvenEquity}
           />
         )}
@@ -166,9 +170,9 @@ function DecisionMaths({
         <p>{report.potOdds.explanation}</p>
       ) : priced ? (
         <Formula
-          eyebrow="Pot odds"
-          // Break-even equity is a probability, so it goes through the domain formatter.
-          expression={`break-even equity = ${formatChips(report.toCall)} / (${formatChips(report.potOdds.pot)} + ${formatChips(report.toCall)}) = ${formatProbability(report.potOdds.breakEvenEquity) ?? NOT_A_PROBABILITY}`}
+          eyebrow="Price of the call"
+          // The share a call needs is a probability, so it goes through the domain formatter.
+          expression={`share a call needs = ${formatChips(report.toCall)} / (${formatChips(report.potOdds.pot)} + ${formatChips(report.toCall)}) = ${formatProbability(report.potOdds.breakEvenEquity) ?? NOT_A_PROBABILITY}`}
           explanation={report.potOdds.explanation}
         />
       ) : null}
@@ -256,12 +260,11 @@ function ModelReasoningBlock({
       </div>
       <ActionDistribution
         entries={reasoning.actionProbabilities}
-        label="The weights this action was sampled from"
+        label="The chances it picked its action from"
         {...(modalAction === undefined ? {} : { modalAction })}
       />
       <p className="prl-note">
-        These weights are the policy's own, before it sampled. The same spot can come out differently next
-        time, which is what makes this a style rather than a script.
+        It picked its action at random from these chances. The same spot can go differently next time.
       </p>
     </section>
   );
@@ -315,8 +318,7 @@ function DecisionBlock({ decision }: { readonly decision: ComparedDecision }): R
 
       {decision.analysis === null ? (
         <p className="prl-note">
-          No analysis is computed for a model's decision. Building one would need that seat's hole cards, and
-          a review that printed them would hand over the information the hand was played over.
+          The model's decisions get no analysis, because that would mean showing its hidden cards.
         </p>
       ) : (
         <DecisionMaths report={decision.analysis} sequence={decision.sequence} />
@@ -382,9 +384,9 @@ export interface PostHandComparisonProps {
 }
 
 function bandScaleNote(bigBlind: number | undefined): string {
-  const measured = 'Computed from the analysis at each decision, with no reference to the result.';
+  const measured = 'Worked out at each decision, without using the result.';
   if (bigBlind === undefined || !Number.isFinite(bigBlind) || bigBlind <= 0) {
-    return `${measured} The blind level these bands are scaled by was not supplied with this hand, so it is not stated here.`;
+    return `${measured} This hand did not come with its blind level, so the bands' scale is not stated.`;
   }
   return `Bands are scaled by the ${formatUnits(bigBlind)} big blind. ${measured}`;
 }
@@ -441,14 +443,14 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
           {/* Neutral whatever the sign. A colour on a won pot would reward the outcome. */}
           <Metric format="units" label="Net for this hand" size="lg" tone="neutral" value={result} />
           <p>
-            {`${resultWord} ${formatUnits(Math.abs(result))} in free practice units. Units are resettable and have no value, and this figure is the run-out only — it says nothing about the decisions that produced it.`}
+            {`${resultWord} ${formatUnits(Math.abs(result))} in free practice units. Units are resettable and have no value.`}
           </p>
         </Panel>
 
         <div className="prl-legend-outcome__wall">
           <p>
-            These two figures are not connected. One is what the cards did; the other is what the analysis
-            priced before the cards were known. Neither is used here to explain the other.
+            These two figures are not connected. One is what the cards did. The other is what the analysis
+            said before the cards were known.
           </p>
         </div>
 
@@ -486,9 +488,8 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
       <section className="prl-legend-section">
         <h2>Decision by decision</h2>
         <p className="prl-prose">
-          Every decision in the hand, in order: what was done and what the analysis priced. Your decisions
-          carry an accent edge and the word "you"; the model's do not. Sampled action weights appear only when
-          the record actually has them — the demo hand does, a stored hand from play does not.
+          Every decision in the hand, in order. Yours are marked "you" and have a coloured edge. The sample
+          hand also shows how likely each of the model's actions was. Your own hands do not record that.
         </p>
         <ol className="prl-legend-decisions">
           {comparison.decisions.map((decision) => (
