@@ -107,7 +107,8 @@ WORKDIR /app
 # release-artifacts.mjs protects) and a version Alpine drops fails the build by name instead of
 # floating. In `base`, so every stage carries it; the read-only uid-1000 runtime cannot undo it.
 # Alpine v3.24 has not published busybox 1.37.0-r35 for aarch64, so arm64 keeps r32 under two entries in
-# container-allowlist.json; once it does, collapse the case to r35 and remove those entries.
+# container-allowlist.json; once it does, collapse the case to r35 and remove those entries and
+# scripts/supply-chain/busybox-pins.test.mjs.
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) busybox=1.37.0-r35 ;; \

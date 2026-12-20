@@ -15,7 +15,7 @@ import { REPO_ROOT } from './lib.mjs';
 const DOCKERFILES = ['Dockerfile.api', 'Dockerfile.web'];
 const BUSYBOX_PACKAGES = ['busybox', 'busybox-binsh', 'ssl_client'];
 const EXPECTED = { amd64: '1.37.0-r35', arm64: '1.37.0-r32' };
-// The two findings r35 fixes and r32 does not, from a trivy 0.72.0 scan of the arm64 base on 2026-12-20.
+// The HIGH findings r35 fixes and r32 does not, from a trivy 0.72.0 scan of the arm64 images on 2026-12-20.
 const FALLBACK_IDS = ['CVE-2026-124747', 'CVE-2026-38754'];
 
 /** The `RUN` after `ARG TARGETARCH` in the `base` stage, joined the way Docker joins continuations. */
