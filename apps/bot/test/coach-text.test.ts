@@ -264,7 +264,9 @@ describe('the Coach in chat', () => {
     for (const reading of readings) {
       if (reading.kind !== 'report') continue;
       const why = coachWhy(reading);
-      // Read from the engine's own list, so a line the Why? drops or merges is missing here.
+      // Counted against the engine's own list, so a line the Why? drops or merges is one short.
+      const printed = why.split('\nAssumptions:\n')[1]?.split('\n\n')[0]?.split('\n');
+      assert.equal(printed?.length, reading.report.assumptions.length, 'one line per engine assumption');
       const lines = coachAssumptions(reading.report);
       for (const line of lines) assert.ok(why.includes(`- ${line}`), line);
       const named = lines.flatMap((line) => RANGE_LINE.exec(line)?.[1] ?? []).join(', ');
