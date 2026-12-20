@@ -281,8 +281,8 @@ describe('generated prose calls the reader "you", never "hero"', () => {
         namingMode: 'attributed',
       }),
     );
-    // 165 strings when this was written.
-    sweep.assertClean(140);
+    // 135 strings since a card counts as an out only where it raises equity (165 before).
+    sweep.assertClean(120);
   });
 
   it('the calculator’s field errors, which the Lab prints under the field', () => {

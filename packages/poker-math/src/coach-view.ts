@@ -170,11 +170,14 @@ export function coachInputFor(spot: CoachSpot): CoachInput {
     opponents: spot.opponents.map((opponent) => ({
       label: opponent.label,
       range: expandAssumedRange(opponent.range, dead),
-      ...(opponent.range.kind === 'topPercent'
-        ? { rangeName: `the strongest ${opponent.range.percent}%` }
-        : {}),
+      ...rangeNameOf(opponent.range),
     })),
   };
+}
+
+/** Shared with the API's calculator task, so a live Coach and an in-process one word the range alike. */
+export function rangeNameOf(range: AssumedRange): { readonly rangeName?: string } {
+  return range.kind === 'topPercent' ? { rangeName: `the strongest ${range.percent}%` } : {};
 }
 
 /**

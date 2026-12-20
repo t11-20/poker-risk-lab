@@ -22,7 +22,7 @@ import type {
 } from '@prl/contracts';
 import { ERROR_MESSAGES, WS_CLOSE, WS_LIMITS, WS_PROTOCOL_VERSION, wsCloseForError } from '@prl/contracts';
 import type { PlayerView } from '@prl/poker-engine';
-import { type CoachRefusal, coachSpotForView, LIVE_COACH_POLICY } from '@prl/poker-math';
+import { type CoachRefusal, coachSpotForView, LIVE_COACH_POLICY, rangeNameOf } from '@prl/poker-math';
 import { STRENGTH_TABLE_ALLOWANCE_MS } from '../calc/parse.ts';
 import type { AppConfig } from '../config.ts';
 import { AppError, isAppError } from '../errors.ts';
@@ -796,7 +796,7 @@ export function coachTaskForView(view: PlayerView, options: CoachForViewOptions)
       board: spot.board,
       opponents: spot.opponents.map(({ label, range: assumed }) =>
         assumed.kind === 'topPercent'
-          ? { kind: 'topPercent', label, percent: assumed.percent }
+          ? { kind: 'topPercent', label, percent: assumed.percent, ...rangeNameOf(assumed) }
           : { kind: 'notation', label, notation: assumed.notation },
       ),
     },
