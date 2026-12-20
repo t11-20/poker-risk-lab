@@ -131,7 +131,7 @@ describe('the fixture-coverage note only appears when the index IS the fixture',
       'That sentence was printed on nine cards while the content service was serving all seventeen ' +
         'lessons. Say which of the two is actually missing.',
     );
-    assert.match(page, /the bundled copy of the curriculum does not carry this\s*\n?\s*lesson's text/u);
+    assert.match(page, /This lesson's text is not in the bundled copy/u);
   });
 });
 

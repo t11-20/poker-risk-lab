@@ -59,3 +59,15 @@ function fallback<R>(
   if (fixture !== null) return { state: 'sampled', review: fixture, cause, detail: error.message };
   return { state: 'unavailable', cause, detail: error.message };
 }
+
+/** Why the hand list shows its sample hands, or null when the failure is not one they stand in for. */
+export function historyFallbackOf(error: unknown): 'busy' | 'unavailable' | null {
+  if (isRateLimited(error)) return 'busy';
+  return isApiUnavailable(error) ? 'unavailable' : null;
+}
+
+export function historySampleNote(cause: 'busy' | 'unavailable'): string {
+  return cause === 'busy'
+    ? 'The hand history service is busy, so these are sample hands. Reload in about a minute.'
+    : 'The hand history service is unavailable, so these are sample hands.';
+}
