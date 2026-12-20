@@ -31,6 +31,7 @@ import {
   Panel,
   SPLIT_POTS,
   StatTile,
+  UI_LABELS,
   UncertaintyNote,
   withKeys,
 } from '@prl/ui';
@@ -97,7 +98,7 @@ function intervalFor(report: CoachReport): string | null {
   return formatHalfWidth(half);
 }
 
-const BREAK_EVEN = 'Share a call needs';
+const BREAK_EVEN = UI_LABELS.breakEven;
 
 function DecisionMaths({
   report,
@@ -114,7 +115,7 @@ function DecisionMaths({
   const direction = surplus > 0 ? 'up' : surplus < 0 ? 'down' : 'flat';
   const equity = {
     format: 'percent',
-    label: 'Your share of the pot',
+    label: UI_LABELS.heroShare,
     note: equityMethodNote(report),
     tip: WEB_TIPS.shareOfPot,
     ...(interval === null ? {} : { interval }),

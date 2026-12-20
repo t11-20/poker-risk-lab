@@ -20,7 +20,7 @@ import {
   type TipPlacementInput,
   type TipState,
 } from '../src/tip-state.ts';
-import { TIP_MAX_LENGTH, type TipCopy, tipSentenceProblems, UI_TIPS } from '../src/tips.ts';
+import { TIP_MAX_LENGTH, type TipCopy, tipSentenceProblems, UI_LABELS, UI_TIPS } from '../src/tips.ts';
 import { loadComponent } from './support/render-component.ts';
 
 type Reducer = (state: TipState, event: TipEvent) => TipState;
@@ -302,6 +302,29 @@ describe('every tip is one plain sentence', () => {
 
   it('lets a tip use jargon only to explain that jargon', () => {
     assert.deepEqual(tipSentenceProblems({ term: 'equity', text: 'Equity is how often you win.' }), []);
+  });
+});
+
+/** A screen reader announces "About" plus the term, so a term that is not the label names another figure. */
+function termNamesLabel(label: string, term: string): boolean {
+  return term.replace(/^the /u, '') === label.toLowerCase();
+}
+
+describe('the tip on a labelled figure is named after its label', () => {
+  const labelled = Object.entries(UI_LABELS) as readonly (readonly [keyof typeof UI_LABELS, string])[];
+
+  it('reads every shared label', () => {
+    assert.ok(labelled.length >= 2, `only ${labelled.length} labels`);
+  });
+
+  for (const [key, label] of labelled) {
+    it(`${key}: "${label}"`, () => {
+      assert.ok(termNamesLabel(label, UI_TIPS[key].term), `the tip is named "About ${UI_TIPS[key].term}"`);
+    });
+  }
+
+  it('NEGATIVE CONTROL: a jargon term beside a plain label is refused', () => {
+    assert.ok(!termNamesLabel('Share a call needs', 'break-even equity'));
   });
 });
 
