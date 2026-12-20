@@ -15,14 +15,12 @@ import {
   parseRaises,
 } from './budget.mjs';
 import { collectUnits } from './collect.mjs';
-import { closeParser } from './extract.mjs';
 import { mergeBaseBudgets } from './history.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const file = join(here, 'budgets.tsv');
 const raisesFile = join(here, 'raises.tsv');
 const units = collectUnits();
-closeParser();
 const entries = parseBudgets(readFileSync(file, 'utf8'));
 const raises = parseRaises(readFileSync(raisesFile, 'utf8'));
 const lower = process.argv.includes('--lower');

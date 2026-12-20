@@ -22,7 +22,7 @@ import {
   wordSlack,
 } from './budget.mjs';
 import { collectUnits, EXCLUDED_FILE_NAMES } from './collect.mjs';
-import { closeParser, extractReaderChunks } from './extract.mjs';
+import { extractReaderChunks } from './extract.mjs';
 import { mergeBaseBudgets } from './history.mjs';
 import { joinReaderChunks, measureText } from './measure.mjs';
 
@@ -31,8 +31,6 @@ const REPO = join(HERE, '..', '..');
 const BUDGETS = join(HERE, 'budgets.tsv');
 const RAISES = join(HERE, 'raises.tsv');
 const HOLE = '$' + '{';
-
-after(closeParser);
 
 function words(count) {
   return Array.from({ length: count }, () => 'alpha').join(' ');
@@ -252,10 +250,10 @@ describe('prose outside JSX text', () => {
   it('leaves no temporary directory and nothing on stderr', () => {
     const before = readdirSync(tmpdir()).filter((name) => name.startsWith('prl-copy-budget-')).length;
     const run = spawnSync(process.execPath, [join(HERE, 'main.mjs')], { cwd: REPO, encoding: 'utf8' });
-    const after = readdirSync(tmpdir()).filter((name) => name.startsWith('prl-copy-budget-')).length;
+    const left = readdirSync(tmpdir()).filter((name) => name.startsWith('prl-copy-budget-')).length;
     assert.equal(run.status, 0, run.stderr);
     assert.equal(run.stderr, '');
-    assert.equal(after, before);
+    assert.equal(left, before);
   });
 });
 

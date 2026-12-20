@@ -234,14 +234,6 @@ function ensureSession() {
   return session;
 }
 
-/** Call before exit: when the library's exit handler kills the child instead, it prints "context canceled". */
-export function closeParser() {
-  if (session === undefined) return;
-  const { api } = session;
-  session = undefined;
-  api.close();
-}
-
 function parseSource(source, fileName) {
   const current = ensureSession();
   const target = /\.[jt]sx$/.test(fileName) ? PROBES.tsx : PROBES.ts;
