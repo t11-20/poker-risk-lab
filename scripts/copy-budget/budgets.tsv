@@ -161,7 +161,7 @@ page/apps/web/src/components/FoldEquityControl.tsx	116	0
 page/apps/web/src/components/GlossaryBrowser.tsx	58	0
 page/apps/web/src/components/GlossaryTerm.tsx	12	0
 page/apps/web/src/components/GuidedTour.tsx	20	0
-page/apps/web/src/components/HandReplay.tsx	552	2
+page/apps/web/src/components/HandReplay.tsx	542	2
 page/apps/web/src/components/HomeSpot.tsx	97	0
 page/apps/web/src/components/LegendCard.tsx	24	0
 page/apps/web/src/components/LegendDifficultyScope.tsx	1	0
@@ -250,7 +250,7 @@ page/packages/ui/src/components/CardPicker.tsx	41	0
 page/packages/ui/src/components/CardRow.tsx	3	0
 page/packages/ui/src/components/CardText.tsx	2	0
 page/packages/ui/src/components/CoachJumpBar.tsx	4	0
-page/packages/ui/src/components/CoachPanel.tsx	1010	5
+page/packages/ui/src/components/CoachPanel.tsx	982	5
 page/packages/ui/src/components/EquityBar.tsx	4	0
 page/packages/ui/src/components/HandGlance.tsx	4	0
 page/packages/ui/src/components/Metric.tsx	2	0
