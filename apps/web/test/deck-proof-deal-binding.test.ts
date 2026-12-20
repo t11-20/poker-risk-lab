@@ -200,7 +200,7 @@ function relabelled(
 }
 
 const SIX = [0, 1, 2, 3, 4, 5];
-/** Button 0 deals 1, 2, 3, 4, 5, 0, so seat s holds positions s - 1 and s + 5. `moved` relabels every seat. */
+/** Button 0 deals 1, 2, 3, 4, 5, 0: seat s holds positions s - 1 and s + 5. `moved` relabels every seat. */
 const sixAt = (seat: number, moved: number): readonly [number, number] => {
   const first = (seat - 1 - moved + 12) % 6;
   return [first, first + 6];
