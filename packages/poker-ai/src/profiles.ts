@@ -545,7 +545,7 @@ const PROFILE_LIST: readonly StrategyProfile[] = [
       barrelPersistence: 0.52,
     }),
     learnFrom: [
-      'How reading habits works: it guesses your hand from how often you play, bet and fold.',
+      'How reading habits works: it guesses your hand from how often you play and fold.',
       'Why playing many hands can work alongside strict use of position.',
       'How small bets keep the pot small while still learning about the other hand.',
     ],
