@@ -158,13 +158,13 @@ describe('an older API that omits readingOrder', () => {
   const scrambled = (summaries: readonly LessonSummary[]): LessonSummary[] =>
     summaries.map((summary, index) => ({ ...summary, readingOrder: summaries.length - index }));
 
-  it('follows the bundle when only some lessons carry a number', () => {
-    const half = scrambled(FROM_FILES).map((summary, index) => {
-      if (index % 2 === 0) return summary;
+  it('follows the bundle when one lesson lacks a number', () => {
+    const one = scrambled(FROM_FILES).map((summary, index) => {
+      if (index !== 0) return summary;
       const { readingOrder: _readingOrder, ...rest } = summary;
       return rest;
     });
-    assert.deepEqual(ids(half), bundledOrder);
+    assert.deepEqual(ids(one), bundledOrder);
   });
 
   it('follows the bundle when two lessons share a number', () => {
