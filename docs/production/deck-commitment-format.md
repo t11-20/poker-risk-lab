@@ -143,7 +143,7 @@ The root and context the proofs are checked against come from the reveal itself,
 different hand passes against its own root. Before verifying, compare `reveal.commitment.root` with
 the published `commitmentRoot`, and `reveal.commitment.context` with the published
 `commitmentContext`. If either one differs, stop. The hand-review page does this in the browser
-(`apps/web/src/lib/deck-proof.ts:122`–`123`).
+(`apps/web/src/lib/deck-proof.ts:184`–`185`).
 
 ## Which positions a hand deals and reveals
 
@@ -192,7 +192,7 @@ hole positions: seat 1 = 0, 3; seat 2 = 1, 4; seat 3 = 2, 5
 
 The hand-review response, `HandReviewResponse` (`packages/contracts/src/api-types.ts:429`), carries
 `commitmentRoot`, `commitmentContext` and `reveal`. `reveal` is a `DeckReveal` (`commitment.ts:61`) or
-`null`, and the contract types it as `unknown` (`reveal`, `packages/contracts/src/api-types.ts:434`).
+`null`, and the contract types it as `unknown` (`reveal`, `packages/contracts/src/api-types.ts:439`).
 The server sends `null` (`checkReveal`, `apps/api/src/review/build-review.ts:369`) when the hand has
 no stored reveal, and when the stored one fails its own checks: the wrong shape, another hand's root
 or context, a complete reveal, or a malformed proof (`revealFromJson`,
