@@ -8,9 +8,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ceilingsToLower, formatBudgets, formatTotals, parseBudgets } from './budget.mjs';
 import { collectUnits } from './collect.mjs';
+import { closeParser } from './extract.mjs';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'budgets.tsv');
 const units = collectUnits();
+closeParser();
 const entries = parseBudgets(readFileSync(file, 'utf8'));
 const lower = process.argv.includes('--lower');
 

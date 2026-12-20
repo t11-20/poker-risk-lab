@@ -19,18 +19,39 @@ When that ref is missing, the test prints a skip that names why.
 A unit is one lesson, one quiz, one glossary entry, one scenario, one strategy profile, one trait,
 one difficulty setting, one profile disclaimer, or one source file of page copy. Scenarios include
 the content files and the six bundled Lab scenarios. Page copy is the TypeScript of
-`apps/web/src/app`, `apps/web/src/components`, `apps/web/src/lib` and `packages/ui/src`. The count is
-every JSX text node, with entities decoded, plus a string a reader can see: a JSX expression, an
-`aria-label`, `title`, `alt` or `placeholder`, and other prose in the file. Adjacent text in one
-element is joined before sentences are split, including across inline tags and `'...' + '...'`.
+`apps/web/src/app`, `apps/web/src/components`, `apps/web/src/lib` and `packages/ui/src`.
 
-The count skips comments, `className`, `class`, `id`, `href`, `src`, `data-*`, `key`, `role`, `type`
-and other attributes assistive technology does not read, import and export specifiers, directives
-such as `'use client'`, arguments of `throw`, `console.*` and `assert*`, type-position string
-literals, SVG path data, object keys, and strings that are identifiers or paths. A file with no
-reader-visible words is not a unit, so the first sentence added there needs a new line. Legal pages
-are not measured (`app/terms`, `app/privacy`, `app/responsible-use`, and `lib/legal-config.ts`).
-Generated Coach views and `packages/poker-ai/src/commentary.ts` are not measured either.
+In a page file the count reads:
+
+- every JSX text node, with every entity decoded. Text in one element is joined across inline tags,
+  and a `<br />`, an icon or a block element separates the words on either side;
+- the value of `aria-label`, `aria-valuetext`, `aria-description`, `aria-roledescription`,
+  `aria-placeholder`, `title`, `alt` and `placeholder`, and what a JSX child expression shows. These
+  count single words too, read through a same-file binding, `+`, `&&`, `||`, `?:` and a property with
+  a literal name;
+- every other string, template literal and static part of a template that reads as prose, wherever it
+  sits: a component prop, a template hole, a handler, a constant. Prose is two or more tokens
+  separated by whitespace, one of them with a letter, that are not a CSS selector, a CSS value such as
+  `px 0px`, or SVG path data.
+
+Each string counts once, however many places show it. A single word that reaches the screen any other
+way, such as `{ fold: 'Fold' }` read with a computed key, is not counted: it cannot be told apart from
+an identifier. A string with no space, such as an identifier, a path or a URL, is never prose. An
+entity that JSX does not define stops the count with an error.
+
+The count skips comments; import and export specifiers and `import()`; directives such as
+`'use client'`; the value of `className`, `class`, `id`, `href`, `src`, `key`, `role`, `type`, `name`,
+`htmlFor`, `rel`, `target`, `method`, `style`, `content`, `data-*`, `aria-controls`, `aria-labelledby`,
+`aria-describedby` and the rest of `NON_READER_ATTRIBUTES` in `scripts/copy-budget/extract.mjs`,
+followed through a same-file binding; the argument of `throw`; the arguments of `console.*`,
+`assert*` and the calls in `NON_READER_CALLS` (selectors, events, `fetch`, `matchMedia`, and the
+name given to `setAttribute`); strings in type positions; object keys and `obj['key']`; and a string
+compared with `===`, `!==`, `==`, `!=` or `in`, or used as a `case`.
+
+A file with no reader-visible words is not a unit, so the first sentence added there needs a new line.
+Legal pages are not measured (`app/terms`, `app/privacy`, `app/responsible-use`, and
+`lib/legal-config.ts`). Generated Coach views and `packages/poker-ai/src/commentary.ts` are not
+measured either.
 
 ## Before you push
 

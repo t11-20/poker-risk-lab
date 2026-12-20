@@ -4,10 +4,11 @@
  */
 
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   budgetProblems,
@@ -19,12 +20,15 @@ import {
   wordSlack,
 } from './budget.mjs';
 import { collectUnits, EXCLUDED_FILE_NAMES } from './collect.mjs';
-import { extractReaderChunks } from './extract.mjs';
+import { closeParser, extractReaderChunks } from './extract.mjs';
 import { joinReaderChunks, measureText } from './measure.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const BUDGETS = join(HERE, 'budgets.tsv');
+const HOLE = '$' + '{';
+
+after(closeParser);
 
 function words(count) {
   return Array.from({ length: count }, () => 'alpha').join(' ');
@@ -131,6 +135,126 @@ describe('reader-visible page prose', () => {
   });
 });
 
+describe('prose outside JSX text', () => {
+  const sentence = 'Seven plain words a reader will meet';
+  const shapes = [
+    ['a prop on a component', `<Notice note="${sentence}." />`],
+    ['a template hole', `<p>{\`${HOLE}won ? '${sentence}.' : 'x'}\`}</p>`],
+    ['a handler', `<button onClick={() => setError('${sentence}.')}>Go</button>`],
+    ['aria-valuetext', `<input aria-valuetext="${sentence}." />`],
+    ['a placeholder', `<input placeholder="${sentence}." />`],
+    ['an alt', `<img alt="${sentence}." src="/a.png" />`],
+  ];
+  for (const [name, jsx] of shapes) {
+    it(`NEGATIVE CONTROL — counts ${name}`, () => {
+      const chunks = prose(view(jsx));
+      console.log(`NEGATIVE CONTROL ${name}: ${JSON.stringify(chunks)}`);
+      assert.ok(chunks.includes(`${sentence}.`), chunks.join(' | '));
+    });
+  }
+
+  it('NEGATIVE CONTROL — counts a one-word placeholder and alt, which the prose rule would not', () => {
+    const chunks = prose(view('<p><input placeholder="search" /><img alt="logo" src="/a.png" /></p>'));
+    console.log(`NEGATIVE CONTROL one-word attributes: ${JSON.stringify(chunks)}`);
+    assert.deepEqual(chunks, ['search', 'logo']);
+  });
+
+  it('NEGATIVE CONTROL — counts a constant referenced by a prop, and once', () => {
+    const source = `const COPY = { a: '${sentence}.', b: 'Fold' };\n${view('<X tone={COPY.a} />')}`;
+    const chunks = prose(source);
+    console.log(`NEGATIVE CONTROL constant prop: ${JSON.stringify(chunks)}`);
+    assert.deepEqual(chunks, [`${sentence}.`]);
+  });
+
+  it('counts a single word only where it reaches JSX or a reader attribute', () => {
+    const source = `const LABEL = 'Fold';\n${view('<button aria-label="close">{LABEL}</button>')}`;
+    assert.deepEqual(prose(source), ['Fold', 'close']);
+    assert.deepEqual(prose("const LABELS = { fold: 'Fold' };"), []);
+  });
+
+  it('decodes every entity and refuses an unknown one', () => {
+    assert.deepEqual(prose(view('<p>A&middot;B &hearts; &#8217; &#x2019; &sigmaf; &Omega;</p>')), [
+      'A·B ♥ ’ ’ ς Ω',
+    ]);
+    assert.equal(proseWords(view('<p>Fold &middot; now</p>')), 2);
+    assert.throws(() => prose(view('<p>Fold &bogus; now</p>')), /unknown entity &bogus;/);
+  });
+
+  it('NEGATIVE CONTROL — a <br /> separates two words', () => {
+    const chunks = prose(view('<p>Fold now<br />wait</p>'));
+    console.log(`NEGATIVE CONTROL br: ${JSON.stringify(chunks)}`);
+    assert.equal(measureText(joinReaderChunks(chunks)).words, 3);
+  });
+
+  const excluded = [
+    ['an import specifier', "import x from 'some module path';"],
+    ['an export specifier', "export { x } from 'some module path';"],
+    ['a directive', "'use client';\n'use strict';"],
+    ['a className', view('<p className="prl-a prl-b">x</p>')],
+    ['a className held in a constant', `const CLS = 'prl-a prl-b';\n${view('<p className={CLS}>x</p>')}`],
+    ['an id', view('<p id="two words">x</p>')],
+    ['an href', view('<a href="/learn two">x</a>')],
+    ['a style', view("<p style={{ fontFamily: 'Inter, sans serif' }}>x</p>")],
+    ['a data attribute', view('<p data-state="two words">x</p>')],
+    ['aria-controls', view('<p aria-controls="one two">x</p>')],
+    ['aria-describedby', view('<p aria-describedby="one two">x</p>')],
+    ['a meta content', view('<meta name="viewport" content="width=device-width, initial-scale=1" />')],
+    ['a thrown Error', "throw new Error('The deal failed for good');"],
+    ['a console call', "console.warn('The deal failed for good');"],
+    ['an assert call', "assert.ok(x, 'The deal failed for good');"],
+    ['a type position', "type Mode = 'play money table' | 'watch the table';"],
+    ['an object key', "const map = { 'two words': 1 };"],
+    ['an element-access key', "const v = map['two words'];"],
+    ['a comparison', "if (mode === 'two words') go();"],
+    ['a case clause', "switch (mode) { case 'two words': go(); }"],
+    ['a querySelector argument', "document.querySelector('main button');"],
+    ['a matchMedia argument', "matchMedia('(hover: hover)');"],
+    ['an import() argument', "const m = await import('some module path');"],
+    ['a fetch argument', "fetch('two words');"],
+    ['an addEventListener argument', "window.addEventListener('two words', go);"],
+    ['a setAttribute name', "el.setAttribute('two words', value);"],
+    ['an in operand', "if ('two words' in map) go();"],
+    ['a CSS selector', "const sel = '.prl-sizer button';"],
+    ['a CSS selector with a pseudo-class', "const sel = '.prl-bar__actions button:not(:disabled)';"],
+    ['a CSS value', `const inset = \`${HOLE}a}px 0px ${HOLE}b}px 0px\`;`],
+    ['a URL', "const url = 'https://example.org/a?b=c';"],
+    ['a path', "const path = '/lab/spots/edit?id=';"],
+    ['SVG path data', "const d = 'M0 0 L10 10 Z';"],
+  ];
+  for (const [name, source] of excluded) {
+    it(`does not count ${name}`, () => {
+      const chunks = prose(source).filter((chunk) => chunk !== 'x');
+      assert.deepEqual(chunks, [], `${name}: ${chunks.join(' | ')}`);
+    });
+  }
+
+  it('counts the value given to setAttribute', () => {
+    assert.deepEqual(prose("el.setAttribute('aria-label', 'Fold this hand now');"), ['Fold this hand now']);
+  });
+
+  it('NEGATIVE CONTROL — the selector, path and value rules leave prose alone', () => {
+    const kept = [
+      'report.street is not a string',
+      'pnpm run test:exhaustive',
+      'Fold now.',
+      'Call 25 to win 75',
+    ];
+    for (const text of kept) {
+      assert.deepEqual(prose(`const t = '${text}';`), [text], text);
+    }
+    console.log(`NEGATIVE CONTROL kept prose: ${JSON.stringify(kept)}`);
+  });
+
+  it('leaves no temporary directory and nothing on stderr', () => {
+    const before = readdirSync(tmpdir()).filter((name) => name.startsWith('prl-copy-budget-')).length;
+    const run = spawnSync(process.execPath, [join(HERE, 'main.mjs')], { cwd: REPO, encoding: 'utf8' });
+    const after = readdirSync(tmpdir()).filter((name) => name.startsWith('prl-copy-budget-')).length;
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stderr, '');
+    assert.equal(after, before);
+  });
+});
+
 describe('copy budgets', () => {
   const units = collectUnits();
   const entries = parseBudgets(readFileSync(BUDGETS, 'utf8'));
@@ -146,7 +270,7 @@ describe('copy budgets', () => {
     assert.ok(count('trait/') >= 16, `traits ${count('trait/')}`);
     assert.ok(count('setting/') >= 3, `settings ${count('setting/')}`);
     assert.ok(count('disclaimer/') >= 3, `disclaimers ${count('disclaimer/')}`);
-    assert.ok(count('page/') >= 150, `pages ${count('page/')}`);
+    assert.ok(count('page/') >= 149, `pages ${count('page/')}`);
     assert.ok(EXCLUDED_FILE_NAMES.size >= 3);
     for (const name of ['commentary.ts', 'coach-views.json', 'legal-config.ts', '/terms/', '/privacy/']) {
       assert.equal(
@@ -158,6 +282,43 @@ describe('copy budgets', () => {
     const problems = budgetProblems(units, entries);
     assert.deepEqual(problems, [], problems.join('\n'));
     console.log(formatTotals(units));
+  });
+
+  it('pins prose that only a prop carries', () => {
+    const pins = [
+      ['page/apps/web/src/components/LiveCalculation.tsx', /listed rather than summarised/],
+      ['page/apps/web/src/components/SpotEditor.tsx', /Hands like QQ\+/],
+    ];
+    for (const [id, pattern] of pins) {
+      const unit = units.find((item) => item.id === id);
+      assert.ok(unit, id);
+      assert.match(unit.text, pattern, id);
+    }
+  });
+
+  const growth = [
+    ['a prop', (text) => `<Notice note="${text}" />`],
+    ['a template hole', (text) => `<p>{\`${HOLE}won ? '${text}' : ''}\`}</p>`],
+    ['a handler', (text) => `<button onClick={() => setError('${text}')} />`],
+    ['aria-valuetext', (text) => `<input aria-valuetext="${text}" />`],
+  ];
+  for (const [name, shape] of growth) {
+    it(`NEGATIVE CONTROL — 30 words in ${name} on the lab page exceed the ceiling`, () => {
+      const id = 'page/apps/web/src/app/lab/[scenarioId]/page.tsx';
+      assertPageGrowth(
+        units,
+        entries,
+        id,
+        30,
+        (text) => `export function BudgetProbe(){ return ${shape(text)}; }`,
+      );
+    });
+  }
+
+  it('NEGATIVE CONTROL — 30 words in a constant read by a prop exceed the LiveCalculation ceiling', () => {
+    const id = 'page/apps/web/src/components/LiveCalculation.tsx';
+    const probe = 'export function BudgetProbe(){ return <X note={PROBE.note} />; }';
+    assertPageGrowth(units, entries, id, 30, (text) => `const PROBE = { note: '${text}' };\n${probe}`);
   });
 
   it('NEGATIVE CONTROL — a scenario seat label is part of the measured text', () => {
@@ -307,14 +468,20 @@ function budget(words, longSentences) {
   return [{ id: 'page/probe', words, longSentences }];
 }
 
-function assertPageGrowth(units, entries, id, extra) {
+function assertPageGrowth(
+  units,
+  entries,
+  id,
+  extra,
+  shape = (text) => `export function BudgetProbe(){ return <p>${text}</p>; }`,
+) {
   const file = join(REPO, id.slice('page/'.length));
   const source = readFileSync(file, 'utf8');
   const before = measureText(joinReaderChunks(extractReaderChunks(source, 'page.tsx'))).words;
   const unit = units.find((item) => item.id === id);
   assert.ok(unit, id);
   assert.equal(before, unit.words, `${id} collected words`);
-  const afterSource = `${source}\nexport function BudgetProbe(){ return <p>${words(extra)}.</p>; }\n`;
+  const afterSource = `${source}\n${shape(`${words(extra)}.`)}\n`;
   const after = measureText(joinReaderChunks(extractReaderChunks(afterSource, 'page.tsx'))).words;
   assert.equal(after - before, extra, `${id} growth`);
   const problems = budgetProblems(
