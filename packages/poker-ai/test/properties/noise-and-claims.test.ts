@@ -673,6 +673,18 @@ test(`what a decision says is what it did: the named action, its printed share, 
       `${label}: says ${action}, did ${JSON.stringify(decision.action)}`,
     );
     assert.equal(said[4], (chosen.probability * 100).toFixed(1), `${label}: printed a share it did not give`);
+    // Preflop the figure is the hand's rank inside its declared playing range, not a share of the opponent's.
+    const standing = `${(decision.strength.relativeStrength * 100).toFixed(1)}% of the hands it`;
+    const standingSentence =
+      decision.strength.method !== 'preflop-table'
+        ? `It beats ${standing} assumes the opponent holds.`
+        : decision.strength.relativeStrength > 0
+          ? `This hand ranks above ${standing} usually plays.`
+          : 'This hand is outside the range of hands it usually plays.';
+    assert.ok(
+      decision.modelPreference.includes(standingSentence),
+      `${label}: the headline misstates what its strength figure measures: ${decision.modelPreference}`,
+    );
     reached.named += 1;
 
     assert.ok(decision.drivingTraits.length >= 1 && decision.drivingTraits.length <= 3, label);
