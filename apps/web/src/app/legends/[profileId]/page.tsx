@@ -386,9 +386,9 @@ export default async function ProfilePage({
       </section>
 
       <section className="prl-legend-section">
-        <h2>All sixteen settings</h2>
+        <h2>All sixteen traits</h2>
         <p className="prl-prose">
-          Every setting runs from 0 to 1. There is no ranking and no total. A high value is a different
+          Every trait runs from 0 to 1. There is no ranking and no total. A high value is a different
           opponent, not a better one.
         </p>
         <TraitBars axes={profile.axes} signature={profile.signatureTraits} />
@@ -455,7 +455,7 @@ export default async function ProfilePage({
               note={`Measured by playing this model, not your own play: ${pluralise(stats.stats.simulationHands, 'hand')} heads-up against the ${stats.stats.referenceName} at the ${stats.stats.simulationDifficulty} setting.`}
             />
             <p className="prl-prose">
-              The card above gives each trait as a setting from 0 to 1, so a row here need not match the
+              The card above gives each trait as a value from 0 to 1, so a row here need not match the
               same-named trait. The check below compares the two.
             </p>
             <Callout
@@ -488,13 +488,13 @@ export default async function ProfilePage({
                   {`The run starts from seed ${stats.stats.simulationSeed}. It is deterministic, so it gives the same figures every time and anyone can repeat it.`}
                 </p>
                 <p>
-                  The check compares seven of those settings with what the run measured. It reads four of them
+                  The check compares seven of those traits with what the run measured. It reads four of them
                   through a different quantity from the row that shares their name. Each has a tolerance of
                   its own.
                 </p>
                 <p>
                   Re-raises preflop is compared as the share of opening raises it re-raises rather than calls,
-                  worked out from two settings.
+                  worked out from two traits.
                 </p>
               </div>
             </details>
@@ -548,7 +548,7 @@ export default async function ProfilePage({
       <section className="prl-legend-section">
         <h2>Most different styles</h2>
         <p className="prl-prose">
-          The three styles least like this one, and the settings with the biggest gaps. A plus sign means this
+          The three styles least like this one, and the traits with the biggest gaps. A plus sign means this
           style sits higher, not that it is better. Play two very different styles back to back to feel the
           gap.
         </p>

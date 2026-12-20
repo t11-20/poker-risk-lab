@@ -76,7 +76,7 @@ export default async function LegendsPage({
         </p>
         <h1 className="prl-legend-head__title prl-display-2">AI Legends: opponent profiles</h1>
         <p className="prl-legend-head__standfirst">
-          Pick an opponent style to play or study. Each one is sixteen settings, such as how many hands it
+          Pick an opponent style to play or study. Each one has sixteen traits, such as how many hands it
           plays and how hard it bets.
         </p>
         <div className="prl-legend-head__meta">
@@ -135,8 +135,8 @@ export default async function LegendsPage({
         <section className="prl-legend-section">
           <h2>The profiles</h2>
           <p className="prl-prose">
-            Each card shows the three settings that define the style. The chart shows all sixteen. A high
-            number is a different opponent, not a better one.
+            Each card shows the three traits that define the style. The chart shows all sixteen. A high number
+            is a different opponent, not a better one.
           </p>
           <div className="prl-legend-grid">
             {profiles.data.profiles.map((profile) => (

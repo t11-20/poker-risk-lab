@@ -92,7 +92,7 @@ describe('the simulated table on a profile page', () => {
     const text = plain(section);
     const table = text.indexOf('What it counts');
     const said = text.indexOf(
-      'The card above gives each trait as a setting from 0 to 1, so a row here need not match',
+      'The card above gives each trait as a value from 0 to 1, so a row here need not match',
     );
     const check = text.indexOf('The card and the play agree');
     assert.ok(table !== -1 && check !== -1, 'the table or the check is missing');
@@ -123,7 +123,7 @@ describe('the simulated table on a profile page', () => {
       const field = fields.get(axis.observedFrom(stats as never));
       return field === undefined || !tableKeys.has(field);
     });
-    assert.equal(word(/compares (\w+) of those settings/u), OBSERVABLE_AXES.length);
+    assert.equal(word(/compares (\w+) of those traits/u), OBSERVABLE_AXES.length);
     assert.equal(word(/(\w+) of them through a different quantity/u), different.length);
 
     const profile = LEGEND_PROFILES_FIXTURE.profiles[0];
@@ -148,7 +148,7 @@ describe('the simulated table on a profile page', () => {
     const [only] = derived;
     const label = card.axes.find((trait) => trait.key === only?.axis.key)?.label;
     assert.ok(label !== undefined, 'the derived axis has no card label');
-    const said = new RegExp(`${label} is compared as [^.]*, worked out from (\\w+) settings`, 'u');
+    const said = new RegExp(`${label} is compared as [^.]*, worked out from (\\w+) traits`, 'u');
     assert.equal(word(said), only?.read);
   });
 

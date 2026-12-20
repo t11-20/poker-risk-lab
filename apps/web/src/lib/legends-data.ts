@@ -59,7 +59,7 @@ function sampled<T>(data: T, text: string, cause: string): LegendData<T> {
 
 const PROFILES_FALLBACK =
   'The live profiles could not be loaded, so these are the sample copies that ship with the app. ' +
-  'The settings and disclaimers are real, but treat no figure here as live.';
+  'The traits and disclaimers are real, but treat no figure here as live.';
 
 export async function loadLegendProfiles(): Promise<LegendData<LegendProfilesResponse>> {
   const result = await safeFetch<LegendProfilesResponse>(() =>

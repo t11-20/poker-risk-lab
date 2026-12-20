@@ -454,7 +454,7 @@ function ComparisonBody({
                 </div>
 
                 <div className="prl-stack prl-stack--tight">
-                  <span className="prl-label">The settings behind it</span>
+                  <span className="prl-label">The traits behind it</span>
                   <dl className="prl-legend-contrast__list">
                     {entry.reasoning.drivingTraits.map((trait) => (
                       <Fragment key={trait.key}>
