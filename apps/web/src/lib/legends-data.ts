@@ -185,8 +185,8 @@ export async function loadProfileComparison(input: {
 }
 
 const STATS_FALLBACK =
-  'The measurement service could not be reached, so there is nothing to show here. This section ' +
-  'shows a run of the model, and a stored copy would be a number nobody measured.';
+  'The measurement service could not be reached. This section shows a measured run of the model, and ' +
+  'without the service there is no figure to show.';
 
 /**
  * Not a `LegendData<T>`, because a measurement has no honest bundled stand-in, unlike the authored
@@ -229,7 +229,7 @@ const NOT_COMPARABLE_REASONS: Readonly<Record<ComparisonRefusal, string>> = {
     'This hand was interrupted before it finished, so it never reached a result and nobody won the ' +
     'pot. A review needs a hand played to the end.',
   'no-legend-in-hand':
-    'No seat in this hand was played by an AI Legends style, so there is nothing to compare against. ' +
+    'No seat in this hand was played by one of the modelled styles, so there is nothing to compare against. ' +
     'Start a table from an AI Legends profile to get a hand to review.',
   'not-reproducible':
     'The saved record of this hand cannot be replayed step by step, so no figure here could be ' +

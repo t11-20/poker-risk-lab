@@ -25,7 +25,7 @@ describe('the profile page', () => {
   });
 
   it('sets the measured table intro as body prose, like the sections either side', () => {
-    assert.match(PAGE, /<p className="prl-prose">\s*\{`\$\{note\} Every/u);
+    assert.match(PAGE, /<p className="prl-prose">\s*\{`\$\{note\} The interval shown/u);
     assert.doesNotMatch(PAGE + CSS, /prl-legend-observed__note/u);
   });
 
@@ -35,7 +35,7 @@ describe('the profile page', () => {
     assert.match(branch, /<details className="prl-disclose">/u);
     assert.match(branch, /<summary className="prl-disclose__summary">Why this is empty<\/summary>/u);
     // The same three missing things as before, still counted from the table's own rows.
-    assert.match(branch, /which of the twelve styles/u);
+    assert.match(branch, /No count of your hands is kept per style/u);
     assert.match(branch, /\{FREQUENCY_COUNT_WORD\}/u);
     assert.match(branch, /whether raising was\s+legal/u);
   });
