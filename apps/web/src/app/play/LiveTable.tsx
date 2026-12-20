@@ -957,6 +957,17 @@ export function LiveTable({
     decisionPending: table.pending !== null,
   });
 
+  const bandNotice = (
+    <>
+      <UnitsReset key={episode.serial} table={{ outOfUnits: showBust }} />
+      <TableOverNotice
+        over={live.tableOver}
+        inLegendMatch={legendMatch !== undefined}
+        onStartFresh={live.startFreshTable}
+      />
+    </>
+  );
+
   const decisionRef = useRef<HTMLDivElement | null>(null);
   const follow = useFollowTheTable(live, decisionRef);
   const act = (action: TableAction): void => {
@@ -980,16 +991,7 @@ export function LiveTable({
         onAct={act}
         autoActed={table.autoActed}
         decisionRef={decisionRef}
-        decisionNotice={
-          <>
-            <UnitsReset key={episode.serial} table={{ outOfUnits: showBust }} />
-            <TableOverNotice
-              over={live.tableOver}
-              inLegendMatch={legendMatch !== undefined}
-              onStartFresh={live.startFreshTable}
-            />
-          </>
-        }
+        decisionNotice={bandNotice}
         {...(dealNextOf(live) ? { dealNext: { onDeal: live.deal } } : {})}
         idleAction={status === 'complete' ? takeSeatOffer(live) : undefined}
         idleMessage={
