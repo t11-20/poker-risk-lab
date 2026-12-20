@@ -113,3 +113,49 @@ test('pooled shards keep one sampling note, and so does a pooled result pooled a
     ['Estimated by sampling 4,000 random run-outs across 2 independent shards.'],
   );
 });
+
+test('seats labelled by their range name are counted, so no range line repeats the name', () => {
+  const heroCards = parseCards('Ah Kd');
+  const board = parseCards('7c 8d 2s');
+  const jam = parseRange('TT+,AQs+', [...heroCards, ...board]);
+  const call = parseRange('22+,ATs+,ATo+', [...heroCards, ...board]);
+  const lines = (opponents: readonly (readonly [string, typeof jam])[]): string[] =>
+    buildCoachReport({
+      heroCards,
+      board,
+      street: 'flop',
+      opponents: opponents.map(([label, range]) => ({ label, range, rangeName: label })),
+      pot: 300,
+      contestablePot: 300,
+      toCall: 0,
+      heroCommittedThisStreet: 0,
+      heroStack: 1_000,
+      opponentStacks: opponents.map(() => ({ behind: 0, committedThisStreet: 0 })),
+      bigBlind: 10,
+      samples: 500,
+      seed: 1,
+    }).assumptions.filter((line) => /\bholds?\b/u.test(line) && !line.startsWith('You hold'));
+  const twoJams = lines([
+    ['a jamming range', jam],
+    ['a jamming range', jam],
+  ]);
+  assert.deepEqual(
+    twoJams.map((line) => line.split(' one of')[0]),
+    ['2 opponents each hold'],
+  );
+  const twoNames = lines([
+    ['a jamming range', jam],
+    ['a calling range', call],
+  ]);
+  assert.deepEqual(
+    twoNames.map((line) => line.split(' one of')[0]),
+    ['One opponent holds', 'One opponent holds'],
+  );
+  assert.ok(twoNames[1]?.includes('from a calling range'), twoNames.join(' | '));
+  assert.deepEqual(
+    lines([['a jamming range', jam]]).map((line) => line.split(' one of')[0]),
+    ['The opponent holds'],
+  );
+  for (const line of [...twoJams, ...twoNames])
+    assert.equal(line.split('jamming range').length <= 2, true, line);
+});

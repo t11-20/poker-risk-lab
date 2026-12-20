@@ -2263,6 +2263,7 @@ function rangeAssumptions(input: CoachInput): string[] {
       groups.set(key, { labels: [opponent.label], range: opponent.range, name: opponent.rangeName });
     } else group.labels.push(opponent.label);
   }
+  const alone = groups.size === 1;
   return [...groups.values()].map(({ labels, range, name }) => {
     const who = namesList(labels);
     const several = labels.length > 1;
@@ -2270,8 +2271,14 @@ function rangeAssumptions(input: CoachInput): string[] {
       return `${who} ${several ? 'each hold' : 'holds'} exactly ${range.notation}.`;
     // Combinations, not hands: AK is 16 of them, the difference the lessons teach.
     const combos = `one of ${range.combos.length} two-card combinations`;
-    if (name !== undefined && !several && labels[0] === name) {
-      return `The opponent holds ${combos} from ${name}, each equally likely: ${range.notation}.`;
+    // A seat labelled by its range's name is counted, not named, so the name is not said twice.
+    if (name !== undefined && labels.every((label) => label === name)) {
+      const subject = several
+        ? `${labels.length} opponents each hold`
+        : alone
+          ? 'The opponent holds'
+          : 'One opponent holds';
+      return `${subject} ${combos} from ${name}, each equally likely: ${range.notation}.`;
     }
     const hold = `${who} ${several ? 'each hold' : 'holds'} ${combos}`;
     return name === undefined
