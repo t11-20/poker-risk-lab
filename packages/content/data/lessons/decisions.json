@@ -846,7 +846,7 @@
       },
       {
         "kind": "prose",
-        "text": "Now the second question. Say your edge is real, you never change stakes, and you play until the bankroll is gone or grows without limit. A standard model says how often it is gone first: that is the risk of ruin, the chance of losing your whole bankroll."
+        "text": "Now the second question. Say your edge is real, you always play the same blinds, and you play until the bankroll is gone or grows without limit. A standard model says how often it is gone first: that is the risk of ruin, the chance of losing your whole bankroll."
       },
       {
         "kind": "formula",
@@ -893,7 +893,7 @@
         "items": [
           "A fixed win rate. Yours moves with the games you choose, your focus, and what you have learned.",
           "Independent results with a normal, bell-shaped spread. Poker has fat tails, rare huge swings, because the biggest pots are far bigger than average. Fat tails make this model optimistic.",
-          "No change of stakes, ever. Moving down when the bankroll shrinks lowers the real risk. Moving up when it grows raises it again, so neither is free.",
+          "No change of blinds, ever. Moving down to smaller blinds when the bankroll shrinks lowers the real risk. Moving up when it grows raises it again, so neither is free.",
           "A player who never tilts. The formula has no term for the decisions you make after a bad hour, and those are usually the costly ones.",
           "Playing for ever. Nobody's actual goal is 'ruin or endless growth', so do not quote the output as a plan."
         ]
@@ -920,7 +920,7 @@
     "keyTakeaways": [
       "Uncertainty about a win rate shrinks with the square root of the hands, so halving it takes four times as many.",
       "Risk of ruin falls exponentially with bankroll and with edge, and rises with the standard deviation, which enters the exponent squared and makes it dominant.",
-      "The model assumes a fixed edge, normal results, unchanged stakes, no tilt and infinite play, and those assumptions do not all point the same way. Fat tails and tilt make the real risk higher than the number shown. Moving down when the bankroll shrinks, and playing a finite stretch rather than for ever, both make it lower."
+      "The model assumes a fixed edge, normal results, unchanged blinds, no tilt and infinite play, and those assumptions do not all point the same way. Fat tails and tilt make the real risk higher than the number shown. Moving down when the bankroll shrinks, and playing a finite stretch rather than for ever, both make it lower."
     ],
     "quizId": "quiz-sample-size-and-risk-of-ruin",
     "glossaryTerms": ["sample-size", "risk-of-ruin", "bankroll", "standard-deviation", "variance"]

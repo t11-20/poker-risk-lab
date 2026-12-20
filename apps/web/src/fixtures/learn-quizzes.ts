@@ -722,7 +722,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'numeric',
         id: 'ror-q2',
         prompt:
-          "Use the lesson's risk-of-ruin model, and its calculator if the maths is awkward. The win rate is 3 big blinds per 100 hands and the standard deviation is 90 big blinds per 100 hands. The bankroll is 1000 big blinds, and you never change stakes. What is the chance of losing it all?",
+          "Use the lesson's risk-of-ruin model, and its calculator if the maths is awkward. The win rate is 3 big blinds per 100 hands and the standard deviation is 90 big blinds per 100 hands. The bankroll is 1000 big blinds, and you never change the blinds you play. What is the chance of losing it all?",
         calculation: {
           kind: 'riskOfRuin',
           bankrollBb: 1000,
@@ -733,7 +733,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'percent',
         tolerance: 5,
         explanation:
-          'The model puts twice the win rate times the bankroll, over the squared standard deviation, into a negative exponent. Guess first whether this bankroll sounds safe, then see what the model says. Fat tails and tilt make the real risk higher than the figure, while moving down in stakes and playing a finite stretch make it lower.',
+          'The model puts twice the win rate times the bankroll, over the squared standard deviation, into a negative exponent. Guess first whether this bankroll sounds safe, then see what the model says. Fat tails and tilt make the real risk higher than the figure, while moving down to smaller blinds and playing a finite stretch make it lower.',
       },
       {
         kind: 'numeric',
@@ -773,7 +773,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         id: 'ror-q5',
         prompt: 'Which statement about the risk-of-ruin model is honest?',
         options: [
-          'It gives the probability that you will go broke',
+          'It gives the probability that you will lose your whole bankroll',
           'It applies only to tournaments',
           'It proves that bankroll management is unnecessary with a big enough edge',
           'It gives a probability under strong assumptions, which do not all push the real risk the same way',
