@@ -133,7 +133,7 @@ export default async function LearnPage(): Promise<ReactElement> {
           // Said once in the lead, rather than hedged on seventeen cards.
           <p className="prl-learn-page__lead">
             This page is the same for everyone, so it does not know which lessons you have already finished.
-            Mark a lesson as read at its end, and <Link href="/record">your record</Link> counts it.
+            With a guest session, lessons you mark as read count on <Link href="/record">your record</Link>.
           </p>
         )}
         <div className="prl-metric-row prl-learn-page__figures">
