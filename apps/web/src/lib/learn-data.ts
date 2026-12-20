@@ -1,8 +1,8 @@
 /**
  * Where the Learn screens get their content. Every loader tries the API and falls back to a typed
  * fixture, returning which source it used, so a screen showing sample data must say so.
- * Only "there is no API" (`isApiUnavailable`) selects the fixture. Any other failure throws, and a
- * 404 on one lesson id is `null`, a not-found page. No figure is fetched (ADR 0006), because
+ * "There is no API" (`isApiUnavailable`) or "wait" (a 429) selects the fixture. Any other failure
+ * throws, and a 404 on one lesson id is `null`, a not-found page. No figure is fetched (ADR 0006), because
  * `learn-calculations.ts` computes them all.
  */
 
@@ -20,6 +20,7 @@ import {
   isApiUnavailable,
   isContentRouteId,
   isMissingResource,
+  isRateLimited,
   safeFetch,
 } from './api.ts';
 import type { FallbackReason } from './fallback.ts';
@@ -60,14 +61,33 @@ const LESSON_FALLBACK =
 const GLOSSARY_FALLBACK =
   'The content service is not reachable, so these definitions are the bundled copy of the ' + 'glossary.';
 
+const LESSONS_BUSY =
+  'The content service is busy, so this index lists the bundled copy of the curriculum. Reload in ' +
+  'about a minute. The read/unread marks are not yours.';
+
+const LESSON_BUSY =
+  'The content service is busy, so this lesson is the bundled copy. Every figure in it is still ' +
+  'computed here, from the maths package. Reload in about a minute.';
+
+const GLOSSARY_BUSY =
+  'The content service is busy, so these definitions are the bundled copy of the glossary. Reload in ' +
+  'about a minute.';
+
+/** The bundled copy's notice for this failure, or null when the failure is not one it stands in for. */
+function sampleText(error: ApiRequestError, offline: string, busy: string): string | null {
+  if (isRateLimited(error)) return busy;
+  return isApiUnavailable(error) ? offline : null;
+}
+
 export async function loadLessonList(): Promise<LearnData<LessonListResponse>> {
   const options = await readerCallOptions();
   const result = await safeFetch<LessonListResponse>(() =>
     apiGet<LessonListResponse>(API_PATHS.lessons(), options),
   );
   if (result.ok) return live(result.data);
-  if (!isApiUnavailable(result.error)) throw result.error;
-  return sampled(LEARN_LESSON_LIST_FIXTURE, LESSONS_FALLBACK, result.error.message);
+  const text = sampleText(result.error, LESSONS_FALLBACK, LESSONS_BUSY);
+  if (text === null) throw result.error;
+  return sampled(LEARN_LESSON_LIST_FIXTURE, text, result.error.message);
 }
 
 /**
@@ -92,17 +112,21 @@ export async function loadLesson(lessonId: ContentId): Promise<LearnData<LessonR
   if (result.ok) return live(result.data);
   // The reader supplied this id, so "there is no such lesson" is an answer rather than a fault.
   if (isMissingResource(result.error)) return null;
-  if (!isApiUnavailable(result.error)) throw result.error;
+  const text = sampleText(result.error, LESSON_FALLBACK, LESSON_BUSY);
+  if (text === null) throw result.error;
   const fixture = lessonResponseFixture(lessonId);
+  // A busy service may have the lesson, so it is not a not-found.
+  if (fixture === null && isRateLimited(result.error)) throw result.error;
   if (fixture === null) return null;
-  return sampled(fixture, LESSON_FALLBACK, result.error.message);
+  return sampled(fixture, text, result.error.message);
 }
 
 export async function loadGlossary(): Promise<LearnData<GlossaryResponse>> {
   const result = await safeFetch<GlossaryResponse>(() => apiGet<GlossaryResponse>(API_PATHS.glossary()));
   if (result.ok) return live(result.data);
-  if (!isApiUnavailable(result.error)) throw result.error;
-  return sampled(LEARN_GLOSSARY_FIXTURE, GLOSSARY_FALLBACK, result.error.message);
+  const text = sampleText(result.error, GLOSSARY_FALLBACK, GLOSSARY_BUSY);
+  if (text === null) throw result.error;
+  return sampled(LEARN_GLOSSARY_FIXTURE, text, result.error.message);
 }
 
 /** Derived from the fixture, so a new bundled body updates the index with no second edit. */

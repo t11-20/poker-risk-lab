@@ -61,13 +61,24 @@ const PROFILES_FALLBACK =
   'The live profiles could not be loaded, so these are the sample copies that ship with the app. ' +
   'The traits and disclaimers are real, but treat no figure here as live.';
 
+const PROFILES_BUSY =
+  'The profile service is busy, so these are the sample copies that ship with the app. Reload in ' +
+  'about a minute. The traits and disclaimers are real, but treat no figure here as live.';
+
+/** The bundled copy's notice for this failure, or null when the failure is not one it stands in for. */
+function sampleText(error: ApiRequestError, offline: string, busy: string): string | null {
+  if (isRateLimited(error)) return busy;
+  return isApiUnavailable(error) ? offline : null;
+}
+
 export async function loadLegendProfiles(): Promise<LegendData<LegendProfilesResponse>> {
   const result = await safeFetch<LegendProfilesResponse>(() =>
     apiGet<LegendProfilesResponse>(API_PATHS.legendProfiles()),
   );
   if (result.ok) return live(result.data);
-  if (!isApiUnavailable(result.error)) throw result.error;
-  return sampled(LEGEND_PROFILES_FIXTURE, PROFILES_FALLBACK, result.error.message);
+  const text = sampleText(result.error, PROFILES_FALLBACK, PROFILES_BUSY);
+  if (text === null) throw result.error;
+  return sampled(LEGEND_PROFILES_FIXTURE, text, result.error.message);
 }
 
 /** Null turns into a 404. */
@@ -82,6 +93,10 @@ const LEARN_FALLBACK =
   'The profile service could not be reached, so the sections below use sample data that ships with ' +
   'the app, not your own play.';
 
+const LEARN_BUSY =
+  'The profile service is busy, so the sections below use sample data that ships with the app, not ' +
+  'your own play. Reload in about a minute.';
+
 /** Null only when the profile is missing from the fixture too, which the page turns into a 404. */
 export async function loadLearnFromProfile(
   profileId: string,
@@ -95,10 +110,13 @@ export async function loadLearnFromProfile(
   if (result.ok) return live(result.data);
   // The reader typed this id, so "no such profile" is data, not a fault.
   if (isMissingResource(result.error)) return null;
-  if (!isApiUnavailable(result.error)) throw result.error;
+  const text = sampleText(result.error, LEARN_FALLBACK, LEARN_BUSY);
+  if (text === null) throw result.error;
   const fixture = learnFromFixture(profileId);
+  // A busy service may have the profile, so it is not a not-found.
+  if (fixture === null && isRateLimited(result.error)) throw result.error;
   if (fixture === null) return null;
-  return sampled(fixture, LEARN_FALLBACK, result.error.message);
+  return sampled(fixture, text, result.error.message);
 }
 
 const COMPARE_FALLBACK =
@@ -188,6 +206,10 @@ const STATS_FALLBACK =
   'The measurement service could not be reached. This section shows a measured run of the model, and ' +
   'without the service there is no figure to show.';
 
+const STATS_BUSY =
+  'The measurement service is busy. This section shows a measured run of the model, so there is no ' +
+  'figure to show until it answers. Reload in about a minute.';
+
 /**
  * Not a `LegendData<T>`, because a measurement has no honest bundled stand-in, unlike the authored
  * material the other loaders fall back to. The shape has room for an absence and none for an invention.
@@ -202,8 +224,11 @@ export async function loadProfileStats(profileId: string): Promise<ProfileStatsD
   );
   if (result.ok) return { stats: result.data, unavailableReason: null };
   // A 404 has already become the page's not-found screen. Anything else that is not an outage is a fault.
-  if (!isMissingResource(result.error) && !isApiUnavailable(result.error)) throw result.error;
-  return { stats: null, unavailableReason: { text: STATS_FALLBACK, cause: result.error.message } };
+  const text = isMissingResource(result.error)
+    ? STATS_FALLBACK
+    : sampleText(result.error, STATS_FALLBACK, STATS_BUSY);
+  if (text === null) throw result.error;
+  return { stats: null, unavailableReason: { text, cause: result.error.message } };
 }
 
 /**

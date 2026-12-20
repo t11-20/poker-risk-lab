@@ -27,7 +27,14 @@ import {
   REVIEW_HAND_SHOWDOWN,
   REVIEW_HAND_SUMMARIES,
 } from '../../fixtures/review.ts';
-import { API_PATHS, apiGet, isApiUnavailable, isRejectedCursor, isSignedOut } from '../../lib/api.ts';
+import {
+  API_PATHS,
+  apiGet,
+  isApiUnavailable,
+  isRateLimited,
+  isRejectedCursor,
+  isSignedOut,
+} from '../../lib/api.ts';
 import { endingChipFor } from '../../lib/hand-ending.ts';
 import { historyCaption } from '../../lib/hand-history-caption.ts';
 import { formatTimestamp } from '../../lib/lab-labels.ts';
@@ -145,7 +152,7 @@ async function loadHistory(sort: Sort, cursor: string | null, forceEmpty: boolea
       const response = { hands: [], nextCursor: null };
       return { response, source: 'signedOut', cursorRejected: false };
     }
-    if (!isApiUnavailable(error)) throw error;
+    if (!isApiUnavailable(error) && !isRateLimited(error)) throw error;
     if (forceEmpty) {
       return {
         response: emptyHandListFixture(),
