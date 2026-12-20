@@ -237,10 +237,11 @@ export interface ScenarioSeat {
    * only under this reading. `validate.ts` enforces it against `facingAction`.
    */
   readonly stack: number;
-  /** Only hero's cards are known to the learner. */
+  /** The reader's seat. */
   readonly isHero?: boolean;
   /** Out of the hand. Its chips stay in the pot, but it can no longer call, so it is not an opponent. */
   readonly folded?: boolean;
+  /** Hero's always. An opponent's only for an exact known hand, which the Lab draws face up. */
   readonly holeCards?: string;
   readonly profile?: OpponentProfile;
 }
