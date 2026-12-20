@@ -22,6 +22,10 @@ const FILES: readonly string[] = [
   'lib/record-data.ts',
   'lib/quiz-attempts.ts',
   'lib/lesson-reads.ts',
+  'app/learn/page.tsx',
+  'app/learn/[lessonId]/page.tsx',
+  'app/learn/glossary/page.tsx',
+  'components/LessonBlockRenderer.tsx',
   'components/LessonRead.tsx',
   'components/QuizRunner.tsx',
   'components/ScenarioStage.tsx',
@@ -54,6 +58,10 @@ const DEVELOPER_LANGUAGE: readonly RegExp[] = [
   /src\/fixtures\//u,
   /\bAPI is not reachable\b/u,
   /\bcontent bug\b/iu,
+  /\bcomputed (?:while|live|at runtime)\b/iu,
+  /\bthe control\b/iu,
+  /\bcallouts\b/u,
+  /\bcross-references?\b/iu,
 ];
 
 /**
