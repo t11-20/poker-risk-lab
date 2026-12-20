@@ -333,6 +333,15 @@ describe('demo-release.sh', { concurrency: availableParallelism() }, () => {
         `next: run: git diff --name-only ${built} HEAD to see why, repair this checkout, then run ` +
           'demo-release.sh again',
       );
+      // --older-release ships an older app on purpose, not past a checkout git cannot read.
+      const older = await runRelease(
+        fixture.work,
+        standIn,
+        { PATH: `${failing}${path.delimiter}${standIn.mac}${path.delimiter}${process.env.PATH}` },
+        ['--older-release'],
+      );
+      assert.notEqual(older.status, 0);
+      assert.deepEqual(stopLines(older.stderr), stopLines(broken.stderr));
       assert.equal(readFileSync(standIn.sshLog, 'utf8'), '');
       assert.deepEqual(releases(standIn), []);
     } finally {

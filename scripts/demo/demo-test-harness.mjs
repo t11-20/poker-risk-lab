@@ -394,7 +394,8 @@ case "$cmd" in
     # one only when DOCKER_LOST_CONNECTOR says the home lost its link. It runs until a docker stop
     # that DOCKER_STOP_IGNORED does not swallow.
     no_connector=\${DOCKER_NO_CONNECTOR:-}
-    if [ -z "\${DOCKER_LOST_CONNECTOR:-}" ] && [ ! -e "\${PRL_DEMO_HOME:-$HOME/prl-demo}/current" ]; then
+    if [ -z "\${DOCKER_LOST_CONNECTOR:-}" ] && [ ! -e "\${PRL_DEMO_HOME:-$HOME/prl-demo}/current" ] &&
+      [ ! -L "\${PRL_DEMO_HOME:-$HOME/prl-demo}/current" ]; then
       no_connector=1
     fi
     connector=running

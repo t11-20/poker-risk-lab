@@ -200,7 +200,7 @@ NODE
 }
 
 # Signing a release is followed by a commit of its record, so HEAD may be past the release by those.
-# A diff that fails must refuse: read through <(...) it looked like no change, and passed.
+# A process substitution loses git's exit status, so the diff is read into a variable first.
 only_records_since() {
   local path names
   git merge-base --is-ancestor "$1" HEAD || return 1
