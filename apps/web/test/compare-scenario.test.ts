@@ -474,7 +474,7 @@ describe('what the compare page draws', () => {
     const { html } = await renderCompare({}, () => live(COMPARE_SITUATION));
     const bars = html.match(/Share of 40 sampled actions/gu) ?? [];
     assert.ok(bars.length >= 2, `${String(bars.length)} column(s) labelled; a sweep of nothing passes`);
-    assert.equal((html.match(/Why this model prefers that, by model weight/gu) ?? []).length, bars.length);
+    assert.equal((html.match(/Why this style leans that way, by model weight/gu) ?? []).length, bars.length);
     assert.ok(!html.includes('Action mix over'), 'a bar still reads as a weight');
     // 46% is under half, so a style at 46% raises a little less often than not.
     assert.ok(html.includes('a column showing 46% on a raise'), 'the worked example was dropped');

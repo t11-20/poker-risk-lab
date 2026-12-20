@@ -76,8 +76,8 @@ const SCENARIO_NOT_FOUND = 'Scenario not found';
 const compareMetadata: Metadata = {
   title: 'One spot, several styles',
   description:
-    'The same decision handed to several opponent profiles, with one shared analysis and a column ' +
-    'per style showing the weights it would have sampled its action from.',
+    'The same decision handed to several opponent styles, with one shared analysis and a column ' +
+    'per style showing how often it chose each action.',
 };
 
 const loadProfilesOnce = cache(loadLegendProfiles);
@@ -228,7 +228,7 @@ export default async function ComparePage({ searchParams }: ComparePageProps): P
           The same cards, the same pot and the same price, handed to each style in turn.
           {shown.comparison === null
             ? null
-            : ' The analysis below is computed once and is identical for every column, so everything that differs between the columns is the style rather than the situation.'}
+            : ' The analysis below is the same for every column, so any difference is the style.'}
         </p>
         <div className="prl-legend-head__meta">
           {shown.comparison === null ? null : (
@@ -324,9 +324,7 @@ export default async function ComparePage({ searchParams }: ComparePageProps): P
               Compare these styles
             </Button>
             <p className="prl-legend-difficulty__note" id={PICKER_NOTE_ID}>
-              Pick two to five: one column has nothing to disagree with, and more than five is more than one
-              request can price. The choice stays in the address bar, so a spot can be shared exactly as it
-              was read.
+              Pick two to five styles. Your choice is saved in the page address, so you can share it.
             </p>
           </div>
         </form>
@@ -367,7 +365,7 @@ function ComparisonBody({
             <p>
               {'This is the Lab scenario '}
               <Link href={`/lab/${encodeURIComponent(scenario.id)}`}>{scenario.title}</Link>
-              {', as the comparison priced it.'}
+              {'.'}
             </p>
             {scenarioCaveats(scenario).map((caveat) => (
               <p key={caveat}>{caveat}</p>
@@ -397,15 +395,21 @@ function ComparisonBody({
           What each style does with it
         </h2>
         <p className="prl-prose">
-          Each column is how often one style chose each legal action when sampled from its weights. They are
-          tendencies rather than rules, so a column showing 46% on a raise is not a style that raises here —
-          it is a style that raises here a little less often than not.
+          {`Each column shows how often one style chose each action in ${formatChips(trials)} tries. These are tendencies, not rules: a column showing 46% on a raise is a style that raises here a little less often than not.`}
         </p>
-        <Formula
-          eyebrow="Sampling interval"
-          expression={`half-width = ${Z_95} x sqrt(p(1 - p) / ${formatChips(trials)}) <= ${formatSpread(halfWidth)}`}
-          explanation={`Every share below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a share near 50% — the 95% interval is ${formatSpread(halfWidth)} either side. Two shares closer together than that are not two different answers.`}
-        />
+        <p className="prl-prose">
+          {`Each share can be off by chance, usually by less than ±${formatSpread(halfWidth)}. Treat shares closer than that as the same.`}
+        </p>
+        <details className="prl-disclose">
+          <summary className="prl-disclose__summary">How the margin is worked out</summary>
+          <div className="prl-disclose__body">
+            <Formula
+              eyebrow="Sampling interval"
+              expression={`half-width = ${Z_95} x sqrt(p(1 - p) / ${formatChips(trials)}) <= ${formatSpread(halfWidth)}`}
+              explanation={`Every share below is measured over ${formatChips(trials)} trials, so it carries sampling error. At its widest — a share near 50% — the 95% interval is ${formatSpread(halfWidth)} either side. Two shares closer together than that are not two different answers.`}
+            />
+          </div>
+        </details>
         {/* `data-count` picks the container width at which every column fits one row (legends.css). */}
         <div className="prl-legend-compare" data-count={entries.length}>
           <CompareSummary
@@ -445,12 +449,12 @@ function ComparisonBody({
                 />
 
                 <div className="prl-stack prl-stack--tight">
-                  <span className="prl-label">Why this model prefers that, by model weight</span>
+                  <span className="prl-label">Why this style leans that way, by model weight</span>
                   <p>{entry.reasoning.modelPreference}</p>
                 </div>
 
                 <div className="prl-stack prl-stack--tight">
-                  <span className="prl-label">The axes driving it</span>
+                  <span className="prl-label">The settings behind it</span>
                   <dl className="prl-legend-contrast__list">
                     {entry.reasoning.drivingTraits.map((trait) => (
                       <Fragment key={trait.key}>

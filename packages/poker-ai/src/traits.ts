@@ -109,37 +109,37 @@ export const TRAIT_LABELS: Readonly<Record<TraitKey, string>> = {
 
 /** Learner copy. Each says what a high value costs, so no trait reads as "better". */
 export const TRAIT_DESCRIPTIONS: Readonly<Record<TraitKey, string>> = {
-  vpip: 'How many hands it plays. Playing more hands wins more small pots and loses more big ones.',
+  vpip: 'How many hands it plays. More hands win more small pots and lose more big ones.',
   pfrShareOfVpip:
-    'When it plays a hand, how often it raises rather than calls. Raising takes the initiative but commits more chips.',
+    'When it plays a hand, how often it raises rather than calls. Raising takes the lead but costs more chips.',
   aggressionFrequency:
-    'How often it bets and raises on a hand it reads as neither strong nor hopeless. With nothing it bets less often than this, and with a real hand more, so its overall bet-and-raise rate sits below this number. Aggression wins pots nobody contests, and loses more when it runs into a real hand.',
+    'How often it bets or raises with a middling hand. It bets less with nothing and more with a strong hand, so its overall rate is lower than this. Aggression wins pots nobody fights for, and loses more against a strong hand.',
   bluffFrequency:
-    'How often it bets with a hand that cannot win at showdown. Bluffing too little is readable; too much is expensive.',
+    'How often it bets a hand that rarely wins at showdown. Too few bluffs is readable; too many is expensive.',
   positionSensitivity:
-    'How much it cares about acting last. Acting last is a genuine edge, and ignoring it is one of the most common leaks.',
+    'How much it cares about acting last. Acting last is a real edge, and ignoring it is a common, costly habit.',
   threeBetTendency:
-    'How much of the range it would have called an opening raise with it re-raises instead. It only applies to the hands it plays at all, so a tight profile still re-raises rarely however high this reads. Re-raising isolates and takes control, at the cost of a bigger pot with less information.',
+    'How readily it re-raises a raise, instead of calling, with a hand it plays. A tight style still re-raises rarely, however high this reads. Re-raising takes control but builds a bigger pot with less information.',
   betSizingPreference:
-    'How big it likes to bet. Bigger bets charge draws more but risk more to win the same pot.',
+    'How big it bets, from a quarter pot to 1.5 pots. Big bets charge draws but risk more.',
   sizingVariance:
-    'Whether it uses one size for everything or changes it. One size is simple and readable; varying it hides information.',
+    'Whether it uses one bet size or many. One size is simple but easy to read; changing it hides information.',
   valueBluffBalance:
-    'Whether its bets are mostly strong hands or mostly bluffs. Knowing which tells you whether to call or fold more.',
+    'Whether it bets strong hands or bluffs. Higher means more strong hands, so fold more to its bets.',
   pressureTendency:
-    'How willing it is to make you decide for a lot of chips. Pressure creates mistakes, including its own.',
+    'How willing it is to make you decide for a lot of chips. Pressure causes mistakes, including its own.',
   stackDepthAdjustment:
-    'How much it changes when stacks get short. Short stacks make implied odds vanish, and a profile that ignores that is beatable.',
+    'How much it changes when stacks get short. Short stacks leave little to win later; a style that ignores that is beatable.',
   tournamentOrientation:
-    'How much it values survival over chips. In a tournament, busting costs more than the chips say — but over-folding gives the edge away.',
+    'How much it values survival over chips. In a tournament, being knocked out costs more than the chips say; over-folding wastes edges.',
   riskTolerance:
-    'Whether it takes thin edges. Taking every small edge is correct for chips and brutal for the swings.',
+    'Whether it takes small edges. Taking every one wins chips over time, and the swings are brutal.',
   exploitativeAdaptation:
-    'How much it targets what it has seen you do. Adapting wins more against a predictable opponent and can be turned against it.',
+    'How much it targets what it has seen you do. Adapting punishes a predictable opponent, and can be turned against it.',
   foldToPressure:
-    'How easily it gives up a made hand. Folding too little pays off every bluff; folding too much invites them.',
+    'How easily it folds a made hand under pressure. Folding too little pays off strong hands; too much invites bluffs.',
   barrelPersistence:
-    'Whether it keeps betting on later streets after taking the lead. Following through wins more pots and costs more when called.',
+    'Whether it keeps betting on later cards after taking the lead. Following through wins more pots and costs more when called.',
 };
 
 const DEFAULT_TRAITS: Traits = {

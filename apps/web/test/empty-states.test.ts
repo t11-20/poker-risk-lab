@@ -44,12 +44,10 @@ const CASES = [
     title: 'Choose a hand to review',
     links: ['href={REVIEW_PATH}', 'href={HAND_REVIEW_DEMO_PATH}'],
     sentences: [
-      'This page reviews one of your own finished hands, so it needs to know which. Open a hand from your ' +
-        'hand history and it will arrive here with the hand id in the address.',
-      'Hands played against an AI Legends profile are the ones this page has most to say about, because it ' +
-        'can name the style you were up against at every decision.',
-      "If you have not played one yet, there is a worked example — somebody else's hand, clearly labelled " +
-        'as such.',
+      'Open one of your finished hands from your hand history.',
+      'Hands played against an AI Legends style show the most here, because the page can name the style ' +
+        'at every decision.',
+      "No hand yet? See a worked example. It is somebody else's hand, and it is labelled as such.",
     ],
   },
 ] as const;

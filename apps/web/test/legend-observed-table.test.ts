@@ -1,5 +1,5 @@
 /**
- * The profile page's "declares, against what it actually does" table. On a phone its four columns were
+ * The profile page's "card against its play" table. On a phone its four columns were
  * 416px in a 358px scroller, and it showed no declared figure while the card above printed values on a
  * different scale under the same names.
  */
@@ -87,7 +87,7 @@ const plain = (html: string): string =>
 describe('the simulated table on a profile page', () => {
   it('says a row need not match its like-named trait, between the table and the check', async () => {
     const html = await renderProfile();
-    const section = /against what it actually does<\/h2>([\s\S]*?)<\/section>\s*<section/u.exec(html)?.[1];
+    const section = /Its card against its play<\/h2>([\s\S]*?)<\/section>\s*<section/u.exec(html)?.[1];
     assert.ok(section !== undefined, 'the simulated section was not found');
     const text = plain(section);
     const table = text.indexOf('What it counts');

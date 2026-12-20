@@ -169,7 +169,7 @@ describe('a profile id the profile route would refuse is missing, with no fetch'
       assert.ok(loaded !== null);
       assert.equal(loaded.source, 'fixture');
       assert.equal(loaded.data.profileId, 'calling-station');
-      assert.match(loaded.fallbackReason?.text ?? '', /not reachable/u);
+      assert.match(loaded.fallbackReason?.text ?? '', /could not be reached/u);
     });
     assert.equal(unavailable, 1);
   });
