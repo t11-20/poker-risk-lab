@@ -1,0 +1,4 @@
+# Deliberate raises: id, word ceiling, long-sentence ceiling, reason (20 characters or more).
+# A line must equal its unit's ceiling in budgets.tsv. `--lower` removes it once that ceiling falls.
+page/apps/web/src/lib/learn-calculations.ts	838	6	A clean card wins at least 9 in 10, not every time
+page/packages/ui/src/components/CoachPanel.tsx	980	5	A clean card wins at least 9 in 10, not every time

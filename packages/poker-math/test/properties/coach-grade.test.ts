@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ActionCandidate, CoachReport } from '@prl/contracts';
-import { contestablePotFor, parseCards } from '@prl/poker-engine';
+import { contestablePotFor, evaluate, parseCards } from '@prl/poker-engine';
 import {
   buildCoachReport,
   type CoachAction,
@@ -17,7 +17,7 @@ import {
   deriveLegalActions,
 } from '../../src/coach.ts';
 import { judgeConsistency, suggestedCandidate } from '../../src/consistency.ts';
-import { exactRange, type ParsedRange, parseRange } from '../../src/ranges.ts';
+import { exactRange, type ParsedRange } from '../../src/ranges.ts';
 import {
   bundledScenarios,
   DRAW_BOARD,
@@ -49,10 +49,8 @@ import {
   toCallOf,
   winnablePotOf,
 } from './coach-grade-oracle.ts';
+import { scenarioInput } from './scenario-input.ts';
 
-/** `SCENARIO_ANALYSIS_SAMPLES` and `_SEED` in `@prl/content`, which `routes/content.ts` serves. */
-const SCENARIO_SAMPLES = 40_000;
-const SCENARIO_SEED = 20_260_817;
 /** The bundled set when this was written; fewer means the directory read went wrong, not a smaller domain. */
 const SCENARIO_FLOOR = 36;
 
@@ -72,51 +70,6 @@ const NOISE = 1e-6;
 function near(actual: number, expected: number, context: string): void {
   const tolerance = 1e-6 * Math.max(1, Math.abs(expected));
   assert.ok(Math.abs(actual - expected) <= tolerance, `${context}: expected ${expected}, got ${actual}`);
-}
-
-function rangeOf(scenario: ScenarioData, blockers: ReturnType<typeof parseCards>): ParsedRange {
-  const spec = scenario.opponentRange;
-  if (spec.kind === 'exact') return exactRange(parseCards(spec.cards));
-  if (spec.kind === 'notation') return parseRange(spec.notation, blockers);
-  throw new Error(
-    `${scenario.id}: a ${spec.kind} range is not handled here; add it before trusting the sweep`,
-  );
-}
-
-/** The request `coachTaskFor` in `apps/api/src/routes/content.ts` sends for a scenario. */
-function scenarioInput(scenario: ScenarioData): CoachInput {
-  const hero = scenario.seats.find((seat) => seat.isHero === true);
-  if (hero?.holeCards === undefined) throw new Error(`${scenario.id} has no hero cards`);
-  const street = scenario.committedThisStreet ?? {};
-  const heroCards = parseCards(hero.holeCards);
-  const board = parseCards(scenario.board);
-  const range = rangeOf(scenario, [...heroCards, ...board]);
-  const opponentStacks = scenario.seats
-    .filter((seat) => seat.isHero !== true && seat.folded !== true)
-    .map((seat) => ({ behind: seat.stack, committedThisStreet: street[String(seat.seat)] ?? 0 }));
-  const spot = {
-    toCall: scenario.toCall,
-    heroCommittedThisStreet: street[String(hero.seat)] ?? 0,
-    heroStack: hero.stack,
-    opponentStacks,
-  };
-  const pot = scenario.potBeforeStreet + Object.values(street).reduce((sum, chips) => sum + chips, 0);
-  const anyAllIn = opponentStacks.some((opponent) => opponent.behind === 0);
-  return {
-    ...spot,
-    heroCards,
-    board,
-    street: scenario.street,
-    opponents: (anyAllIn ? opponentStacks : [0]).map(() => ({ label: 'opponent', range })),
-    pot,
-    contestablePot: deriveContestablePot({ ...spot, pot }),
-    bigBlind: scenario.bigBlind,
-    legalActions: deriveLegalActions(spot),
-    ...(scenario.wholeRangeContinues === true ? { wholeRangeContinues: true } : {}),
-    ...(scenario.assumedFoldEquity === undefined ? {} : { assumedFoldEquity: scenario.assumedFoldEquity }),
-    samples: SCENARIO_SAMPLES,
-    seed: SCENARIO_SEED,
-  };
 }
 
 /** What an all-in seat can win before hero acts: earlier streets, plus each seat's chips up to its own. */
@@ -180,6 +133,11 @@ interface Priced {
   readonly setAside: readonly string[];
   /** Always-called value of a bet or raise row, worked out without the Coach. */
   readonly calledValue: (row: Row) => number | null;
+  /**
+   * Where that value is the row called by only the hands that continue, the reading against those same
+   * hands less the row. Null where the value is against every hand, so the plain gap is like for like.
+   */
+  readonly sameHandsGap?: (reading: Row, row: Row) => number | null;
   /** Equity is enumerated, so confidence is read from the margin alone. */
   readonly exact: boolean;
   /** Part of a complete enumeration, so no case may be skipped. */
@@ -207,6 +165,7 @@ const SCENARIO_REPORTS: readonly (Priced & { readonly scenario: ScenarioData })[
       ledger,
       setAside: scenario.actionsSetAside ?? [],
       calledValue,
+      sameHandsGap: (reading: Row, row: Row) => sameHandsGapOf(ledger, equity, reading, row),
       exact: report.equity.method === 'exact-enumeration',
       enumerated: true,
     };
@@ -279,6 +238,22 @@ const SPOT_LABEL = `seeds ${SPOT_SEED}..${SPOT_SEED + FACING_CASES - 1} and ${SP
   SPOT_SEED + 100_000 + CHECKED_CASES - 1
 }`;
 
+/** Heads-up, one pot: a check or call against the share the callers leave, less the row they call. */
+function sameHandsGapOf(ledger: Ledger, equity: number, reading: Row, row: Row): number | null {
+  const share = row.potShareIfCalled;
+  if (share === undefined) return null;
+  const final = ledger.winnablePot + ledger.toCall + 2 * (row.cost - ledger.toCall);
+  const byCallers = share * final - row.cost;
+  if (byCallers > equity * final - row.cost) return null;
+  const readingThere =
+    reading.action === 'fold'
+      ? 0
+      : reading.action === 'check'
+        ? share * ledger.winnablePot
+        : share * (ledger.winnablePot + reading.cost) - reading.cost;
+  return readingThere - byCallers;
+}
+
 function rangedCase(spot: RangedSpot, label: string): Priced {
   const ledger: Ledger = {
     heroCommitted: 0,
@@ -315,7 +290,8 @@ function rangedCase(spot: RangedSpot, label: string): Priced {
     const final = ledger.winnablePot + spot.level + 2 * (row.cost - spot.level);
     return Math.min(whole * final - row.cost, (row.potShareIfCalled ?? whole) * final - row.cost);
   };
-  return { label, report, ledger, setAside: [], calledValue, exact: true, enumerated: false };
+  const sameHandsGap = (reading: Row, row: Row) => sameHandsGapOf(ledger, whole, reading, row);
+  return { label, report, ledger, setAside: [], calledValue, sameHandsGap, exact: true, enumerated: false };
 }
 
 const RANGED: readonly Priced[] = Array.from({ length: RANGED_CASES }, (_, n) => {
@@ -794,6 +770,7 @@ test(`P09: the size range is the unbroken run of eligible sizes within a big bli
 test(`P09: confidence is the gap to the next action, not the next row — proved (exhaustive over the bundled scenarios whose equity is enumerated); property-tested (${GENERATED_LABEL})`, (t) => {
   let nextRowMisleads = 0;
   let checked = 0;
+  let likeForLike = 0;
   for (const priced of ALL_PRICED) {
     if (!priced.exact) continue;
     const gates = gatesOf(priced);
@@ -801,13 +778,21 @@ test(`P09: confidence is the gap to the next action, not the next row — proved
     const { reading, eligible } = gates;
     const rivalValue = (row: Row) =>
       eligible.includes(row) || !aggressive(row) ? row.ev : (priced.calledValue(row) ?? Number.NaN);
-    const others = priced.report.candidates.filter((row) => row.action !== reading.action).map(rivalValue);
-    if (others.length === 0) continue;
+    const rows = priced.report.candidates.filter((row) => row.action !== reading.action);
+    if (rows.length === 0) continue;
     const bucket = (gap: number) => {
       const inBigBlinds = gap / priced.ledger.bigBlind;
       return inBigBlinds < 0.25 ? 'low' : inBigBlinds < 1 ? 'moderate' : 'reasonable';
     };
-    const want = bucket(reading.ev - Math.max(...others));
+    // The closest other line, each gap taken like for like: against the same hands where a row is priced so.
+    const gapTo = (row: Row) => {
+      const same =
+        eligible.includes(row) || !aggressive(row) ? null : (priced.sameHandsGap?.(reading, row) ?? null);
+      return { gap: same ?? reading.ev - rivalValue(row), same: same !== null };
+    };
+    const closest = rows.map(gapTo).reduce((top, next) => (next.gap < top.gap ? next : top));
+    if (closest.same) likeForLike += 1;
+    const want = bucket(closest.gap);
     assert.equal(priced.report.suggestion.confidence, want, `${priced.label}: confidence`);
     checked += 1;
     const nextRow = [...priced.report.candidates]
@@ -816,9 +801,10 @@ test(`P09: confidence is the gap to the next action, not the next row — proved
     if (nextRow?.action === reading.action && bucket(reading.ev - nextRow.ev) !== want) nextRowMisleads += 1;
   }
   t.diagnostic(
-    `confidences checked: ${checked}; where the next row would have said otherwise: ${nextRowMisleads}`,
+    `confidences checked: ${checked}; where the next row would have said otherwise: ${nextRowMisleads}; ` +
+      `measured against the same calling hands: ${likeForLike}`,
   );
-  assert.ok(checked >= 1_000 && nextRowMisleads >= 420, `${checked}, ${nextRowMisleads}`);
+  assert.ok(checked >= 1_000 && nextRowMisleads >= 420 && likeForLike >= 1, `${checked}, ${nextRowMisleads}`);
 });
 
 test(`P06: every row is worth what the chips it can win pay out, against hero folding — property-tested (${SPOTS.length} spots, ${SPOT_LABEL})`, (t) => {
@@ -1030,4 +1016,151 @@ test(`P09: no row is an action the engine did not offer — property-tested (${L
   }
   t.diagnostic(`spots where the engine withheld a bet or raise the stacks allow: ${dropped}`);
   assert.ok(dropped >= 50, `only ${dropped}`);
+});
+
+const close1 = (said: string, value: number) => Math.abs(Number(said) - value) < 0.051;
+
+test(`P09: every margin and figure a reason states is like for like, and every "only because" is true — proved (exhaustive over the bundled scenarios); property-tested (${RANGED_LABEL})`, () => {
+  const reach = { sameHands: 0, behindSameHands: 0, shows: 0, onlyBecause: 0 };
+  for (const priced of [...SCENARIO_REPORTS, ...RANGED]) {
+    if (priced.ledger.opponents.length !== 1) continue;
+    const { report, ledger, label } = priced;
+    const { reason } = report.suggestion;
+    const reading = report.candidates.find((row) => row.action === report.suggestion.action);
+    if (reading === undefined || aggressive(reading)) continue;
+    const rowTo = (to: string) => report.candidates.find((row) => aggressive(row) && row.to === Number(to));
+    const equity = report.equity.heroEquity;
+    assert.doesNotMatch(
+      reason,
+      /Called only by the strongest [\d.]+%, it is/u,
+      `${label}: a mixed-footing figure`,
+    );
+    for (const m of reason.matchAll(
+      /is ahead (?:by ([\d.]+) units over|of) (?:raising to|betting) (\d+) \(both against the hands that call it\)(?: by only ([\d.]+) units)?/gu,
+    )) {
+      const row = rowTo(m[2] ?? '');
+      assert.ok(row !== undefined, `${label}: ${m[0]}`);
+      const gap = sameHandsGapOf(ledger, equity, reading, row);
+      assert.ok(gap !== null && close1(m[1] ?? m[3] ?? '', gap), `${label}: "${m[0]}" against ${gap}`);
+      reach.sameHands += 1;
+    }
+    for (const m of reason.matchAll(
+      /Against the strongest [\d.]+%, the hands that call it, (?:raising to|betting) (\d+) is ahead by (under 0\.05|[\d.]+) units over/gu,
+    )) {
+      const row = rowTo(m[1] ?? '');
+      const gap = row === undefined ? null : sameHandsGapOf(ledger, equity, reading, row);
+      assert.ok(gap !== null && gap < 0, `${label}: "${m[0]}" but the gap is ${gap}`);
+      if (m[2] === 'under 0.05') assert.ok(-gap < 0.05, label);
+      else assert.ok(close1(m[2] ?? '', -gap), `${label}: "${m[0]}" against ${-gap}`);
+      reach.behindSameHands += 1;
+    }
+    for (const m of reason.matchAll(
+      /(?:Raising to|Betting) (\d+) shows more in the table, (-?[\d.]+) against (-?[\d.]+),/gu,
+    )) {
+      const row = rowTo(m[1] ?? '');
+      assert.ok(row !== undefined && row.ev > reading.ev, `${label}: ${m[0]}`);
+      assert.equal(m[2], row.ev.toFixed(1), `${label}: the table's own figure`);
+      assert.equal(m[3], reading.ev.toFixed(1), `${label}: the reading's own figure`);
+      reach.shows += 1;
+    }
+    for (const m of reason.matchAll(
+      /(?:Raising to|Betting) (\d+) looks (?:better|closer in the table) only because it assumes/gu,
+    )) {
+      const row = rowTo(m[1] ?? '');
+      assert.ok(row !== undefined, `${label}: ${m[0]}`);
+      // Called by every hand, it has to fall behind too, or the folds are not the only reason.
+      const final = ledger.winnablePot + ledger.toCall + 2 * (row.cost - ledger.toCall);
+      assert.ok(equity * final - row.cost <= reading.ev + 1e-9, `${label}: "${m[0]}" is false`);
+      reach.onlyBecause += 1;
+    }
+  }
+  for (const [key, count] of Object.entries(reach)) assert.ok(count >= 1, `${key} reached ${count}`);
+});
+
+/** Hero's made hand against each combination on the board as it stands, worked apart from `outs.ts`. */
+function standingOnBoard(input: CoachInput): { beaten: number; tied: number; combos: number } {
+  const mine = evaluate([...input.heroCards, ...input.board]);
+  const combos = input.opponents[0]?.range.combos ?? [];
+  let beaten = 0;
+  let tied = 0;
+  for (const [a, b] of combos) {
+    const theirs = evaluate([a, b, ...input.board]);
+    if (mine > theirs) beaten += 1;
+    else if (mine === theirs) tied += 1;
+  }
+  return { beaten, tied, combos: combos.length };
+}
+
+test('C1: "already ahead", "level", "tied" and "behind but the favourite" follow the hands on the board, not 50% — proved (exhaustive over the bundled scenarios with an outs count)', () => {
+  const reach = { behindFavourite: 0, behindUnderdog: 0, ahead: 0, level: 0 };
+  for (const scenario of SCENARIOS) {
+    const input = scenarioInput(scenario);
+    const report = buildCoachReport(input);
+    if (report.outs === null) continue;
+    const said = [
+      report.outs.explanation,
+      ...report.teachingNotes,
+      ...report.uncertainty.limitations,
+      ...report.suggestion.whatWouldChangeIt,
+    ].join(' ');
+    const { beaten, tied, combos } = standingOnBoard(input);
+    const lost = combos - beaten - tied;
+    const standing = beaten > lost ? 'ahead' : lost > beaten ? 'behind' : 'level';
+    const where = `${scenario.id} (${beaten} beaten, ${tied} tied, ${lost} lost of ${combos})`;
+    assert.equal(report.outs.standing, standing, where);
+    assert.equal(
+      /outs in total/u.test(report.outs.explanation),
+      standing !== 'ahead',
+      `${where}: an outs count`,
+    );
+    if (standing === 'ahead') {
+      assert.match(said, /already ahead/u, where);
+      assert.doesNotMatch(said, /behind now|level with their range|tied now/u, where);
+      reach.ahead += 1;
+      continue;
+    }
+    assert.doesNotMatch(said, /already ahead|not behind|already in front|keep you in front/u, where);
+    const phrase =
+      standing === 'behind' ? 'behind now' : tied === combos ? 'tied now' : 'level with their range now';
+    if (standing === 'level') assert.ok(said.includes(`you are ${phrase}`), `${where}: says ${phrase}`);
+    const favourite = report.equity.heroEquity > 0.5;
+    assert.equal(said.includes(`ou are ${phrase}, but the favourite`), favourite, `${where}: the favourite`);
+    if (standing === 'level') reach.level += 1;
+    else reach[favourite ? 'behindFavourite' : 'behindUnderdog'] += 1;
+  }
+  assert.ok(
+    reach.behindFavourite >= 2 && reach.behindUnderdog >= 10 && reach.ahead >= 5,
+    JSON.stringify(reach),
+  );
+});
+
+test('the fixed claims hold in every scenario report: combinations, sizes, limitations and articles — proved (exhaustive over the bundled scenarios)', () => {
+  let checked = 0;
+  for (const scenario of SCENARIOS) {
+    const input = scenarioInput(scenario);
+    const report = buildCoachReport(input);
+    const where = scenario.id;
+    const all = JSON.stringify(report);
+    assert.doesNotMatch(all, /starting hands/u, `${where}: combinations, not hands`);
+    assert.doesNotMatch(all, /whole range calls any size/u, `${where}: a flat fold rate is in the figure`);
+    assert.doesNotMatch(all, /well under a big blind/u, where);
+    assert.doesNotMatch(all, /\ba (?:8|11|18|8\d)(?:\.\d)?%/u, `${where}: "an" before a vowel sound`);
+    const callAllIn = report.candidates.some((row) => row.action === 'call' && row.allIn === true);
+    const later = report.uncertainty.limitations.some((line) => line.startsWith('Betting on later rounds'));
+    const canFollow = scenario.street !== 'river' && !callAllIn && report.stackContext.effectiveStack > 0;
+    assert.equal(later, canFollow, `${where}: later betting is not counted only where it can happen`);
+    const exact = input.opponents.every((opponent) => opponent.range.combos.length === 1);
+    const howTheyPlay = report.uncertainty.limitations.some((line) =>
+      line.startsWith('How opponents really play'),
+    );
+    assert.equal(howTheyPlay, !exact, `${where}: no "every hand counts the same" against one known hand`);
+    assert.ok(report.uncertainty.limitations.length > 0, `${where}: "Not counted:" is never empty`);
+    if (scenario.street === 'river') assert.doesNotMatch(all, /keep improving/u, where);
+    for (const m of all.matchAll(/The ½-pot (?:raise to|bet of) (\d+)/gu)) {
+      const row = report.candidates.find((c) => c.to === Number(m[1]));
+      assert.notEqual(row?.allIn, true, `${where}: a capped all-in named as half the pot`);
+    }
+    checked += 1;
+  }
+  assert.ok(checked >= 30, `a sweep of nothing is not a pass: ${checked}`);
 });

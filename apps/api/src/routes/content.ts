@@ -179,10 +179,11 @@ function wireRangeFor(scenario: Scenario): WireRange {
   if (spec.kind === 'exact') {
     return { kind: 'exact', label: 'the opponent', cards: cardsOf(spec.cards) };
   }
+  // The label describes the range, so it is also its name in the assumptions.
   if (spec.kind === 'notation') {
-    return { kind: 'notation', label: spec.label, notation: spec.notation };
+    return { kind: 'notation', label: spec.label, notation: spec.notation, rangeName: spec.label };
   }
-  return { kind: 'topPercent', label: spec.label, percent: spec.percent };
+  return { kind: 'topPercent', label: spec.label, percent: spec.percent, rangeName: spec.label };
 }
 
 /** Content is validated at load, so a parse failure is our bug and answers `internal_error`. */
@@ -695,6 +696,7 @@ function lessonSummary(lesson: Lesson, completed: ReadonlySet<string>): LessonSu
     topic: lesson.topic,
     difficulty: lesson.difficulty,
     estimatedMinutes: lesson.estimatedMinutes,
+    readingOrder: lesson.readingOrder,
     prerequisites: lesson.prerequisites,
     ...(lesson.quizId === undefined ? {} : { quizId: lesson.quizId }),
     completed: completed.has(lesson.id),

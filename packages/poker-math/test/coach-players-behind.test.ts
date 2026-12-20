@@ -66,10 +66,12 @@ test('a fold that only the missing chips of the seat behind decide is low confid
   );
   assert.ok(
     report.uncertainty.limitations.some((line) =>
-      /the price leaves out what the player yet to match the bet would put in/.test(line),
+      /^A raise from the player yet to match the bet, which could cost the whole call\./.test(line),
     ),
     report.uncertainty.limitations.join('\n'),
   );
+  // What the price leaves out is said with the price, where the reader meets it.
+  assert.match(report.potOdds.summary ?? '', /1 player after you still has to match the bet/);
 });
 
 test('a call with a seat still to act names the raise it does not model, and keeps its confidence', () => {
@@ -104,7 +106,11 @@ test('control: the same figures with B already in for the bet keep the reading a
   assert.ok(Math.abs(callEv(report) - 20) < 1e-9);
   assert.equal(report.suggestion.action, 'call');
   assert.doesNotMatch(report.potOdds.explanation, /yet to match the bet/);
-  assert.ok(report.uncertainty.limitations.some((line) => /all of them see the river/.test(line)));
+  assert.ok(
+    report.uncertainty.limitations.some((line) =>
+      /^Folds before the showdown, since your share assumes every opponent stays to the end\.$/.test(line),
+    ),
+  );
 });
 
 test('control: a fold that stays a fold when the seat behind calls keeps its confidence', () => {

@@ -10,7 +10,7 @@ import { parseCards } from '@prl/poker-engine';
 import { buildCoachReport } from '../src/coach.ts';
 import { parseRange } from '../src/ranges.ts';
 
-test('a fold names calling as its runner-up when a fold-rate raise reads closer on the table', () => {
+test('a fold names calling as its runner-up when a fold-rate raise looks closer in the table', () => {
   // K♣Q♥ loses to every AA, 99 and 55, so e = 0. Facing 44 into 84, calling is -44. The minimum raise
   // to 88 shows 0.35 x 84 + 0.65 x (-88) = -27.8, but always called it is -88, so calling is the line
   // the fold is measured against.
@@ -36,12 +36,12 @@ test('a fold names calling as its runner-up when a fold-rate raise reads closer 
   assert.equal(report.suggestion.action, 'fold');
   assert.equal(
     report.suggestion.reason,
-    'Fold has the highest expected value against the stated range, by 44.0 units over calling. ' +
-      'Raising to 88 reads closer on the table only because it assumes they fold 35% of the time.',
+    'Folding is ahead by 44.0 units over calling. ' +
+      'Raising to 88 looks closer in the table only because it assumes they fold 35% of the time.',
   );
 });
 
-test('a call measured against a raise set aside on the fold rate says the raise is counted as always called', () => {
+test('a call measured against a raise set aside on the fold rate says the raise is counted as if always called', () => {
   // The flush draw of `coach-fold-reliance.test.ts`: without folds the raise to 50 is the runner-up,
   // 25 - 50e = 11.6 behind the call, while the table shows it ahead.
   const report = buildCoachReport({
@@ -63,6 +63,6 @@ test('a call measured against a raise set aside on the fold rate says the raise 
   assert.equal(report.suggestion.action, 'call');
   assert.match(
     report.suggestion.reason,
-    /^Call has the highest expected value of the lines that do not rely on an assumed fold rate, by 11\.6 units over raising to 50 \(counted as always called\)\. Raising to 50 shows a higher figure/u,
+    /^Calling is ahead by 11\.6 units over raising to 50 \(if always called\)\. Raising to 50 looks better only because/u,
   );
 });

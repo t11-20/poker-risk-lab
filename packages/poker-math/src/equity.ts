@@ -350,6 +350,13 @@ function holdsClause(label: string): string {
   return `${label.charAt(0).toUpperCase()}${label.slice(1)} holds`;
 }
 
+/** Every sampling note opens with this, a shard's and a pooled result's alike, so pooling drops each. */
+const SAMPLING_NOTE = 'Estimated by sampling ';
+
+export function samplingAssumption(samples: number): string {
+  return `${SAMPLING_NOTE}${samples.toLocaleString('en-US')} random run-outs, not by exhaustive enumeration.`;
+}
+
 function assumptionsFor(spec: EquitySpec, method: EquityResult['method'], samples: number): string[] {
   const notes: string[] = [];
   notes.push(
@@ -371,9 +378,7 @@ function assumptionsFor(spec: EquitySpec, method: EquityResult['method'], sample
     );
   }
   if (method === 'monte-carlo') {
-    notes.push(
-      `Estimated by sampling ${samples.toLocaleString('en-US')} random run-outs, not by exhaustive enumeration.`,
-    );
+    notes.push(samplingAssumption(samples));
   } else {
     notes.push('Computed by enumerating every showdown the ranges allow — there is no sampling error.');
   }
@@ -730,8 +735,8 @@ export function combineMonteCarlo(shards: readonly EquityResult[]): EquityResult
     elapsedMs: shards.reduce((max, shard) => Math.max(max, shard.elapsedMs), 0),
     ...(contestShares === undefined ? {} : { contestShares }),
     assumptions: [
-      ...first.assumptions.filter((note) => !note.startsWith('Estimated by sampling')),
-      `Estimated by sampling ${totalTrials.toLocaleString('en-US')} random run-outs across ${shards.length} independent shards.`,
+      ...first.assumptions.filter((note) => !note.startsWith(SAMPLING_NOTE)),
+      `${SAMPLING_NOTE}${totalTrials.toLocaleString('en-US')} random run-outs across ${shards.length} independent shards.`,
     ],
   };
 }

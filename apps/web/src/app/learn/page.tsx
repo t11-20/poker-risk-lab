@@ -4,6 +4,7 @@
  * bar, no "3 of 17", no streak. The top figures describe the curriculum, never the reader.
  */
 
+import { lessonsInReadingOrder } from '@prl/content';
 import { Callout, Chip, formatIndex, Metric, Panel, pluralise } from '@prl/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -109,6 +110,7 @@ export default async function LearnPage(): Promise<ReactElement> {
   const curriculum = buildCurriculum(lessons.data.lessons, {
     // Fixture coverage, so only for a fixture list. With a live list it flagged nine working lessons.
     ...(lessons.source === 'fixture' ? { readableIds: READABLE_LESSON_IDS } : {}),
+    bundledOrder: lessonsInReadingOrder().map((lesson) => lesson.id),
     completionKnown: readerCompletionKnown(lessons.source, reader.cookie),
   });
   const start = curriculum.startHere;

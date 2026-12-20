@@ -26,6 +26,7 @@ import { sprBandFor } from '../../src/spr-band.ts';
 import { stackToPotRatio } from '../../src/stacks.ts';
 import {
   aggressionValue,
+  aheadOnBoard,
   callValue,
   hitChance,
   seeded,
@@ -269,7 +270,11 @@ function expectOutsByShowdown(spec: EquitySpec, context: string) {
   }
   assert.equal(outs.totalOuts, tally.wins, context);
   near(outs.equityNow, trialShare / 44, `${context}, equity before the river`);
-  assert.equal(outs.refusal === null, trialShare / 44 < 0.5, `${context}, already ahead`);
+  assert.equal(
+    outs.refusal !== null,
+    aheadOnBoard(spec.board, hero.range.combos[0], [villain.range.combos[0] ?? []]),
+    `${context}, already ahead`,
+  );
   return { outs, tally };
 }
 
@@ -895,7 +900,7 @@ test('P08 / 15: a folding live seat leaves the all-in match and its pot at showd
         ),
         `${context}: ${raise.derivation}`,
       );
-      const note = report.assumptions.find((line) => line.startsWith(`The ½-pot raise to ${risk}`));
+      const note = report.teachingNotes.find((line) => line.startsWith(`The ½-pot raise to ${risk}`));
       assert.ok(note, context);
       assert.equal(/cannot break even at any fold frequency/.test(note), called < 0, `${context}: ${note}`);
       reach.bothLose += Number(called < 0);

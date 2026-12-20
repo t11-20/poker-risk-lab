@@ -133,7 +133,7 @@ const NOT_ACTIONS = [
   'Take seat 3',
   'Stand up',
   'Show the analysis',
-  'Start a private table to invite somebody',
+  'Start a private table',
   'Join that table',
   'Menu',
   'Close menu',

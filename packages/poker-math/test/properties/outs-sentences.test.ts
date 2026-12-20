@@ -10,7 +10,7 @@ import { type Card, cardsToString } from '@prl/poker-engine';
 import { buildCoachReport } from '../../src/coach.ts';
 import { computeOuts } from '../../src/outs.ts';
 import { type Combo, exactRange, type ParsedRange } from '../../src/ranges.ts';
-import { shares, showdownScores, shuffledDeck, stub } from './showdown-oracle.ts';
+import { nextCardTruth, shuffledDeck } from './showdown-oracle.ts';
 
 interface Truth {
   readonly considered: number;
@@ -19,67 +19,12 @@ interface Truth {
   readonly ahead: boolean;
 }
 
-function heroShare(board: readonly Card[], hero: readonly Card[], villain: readonly Card[]): number {
-  return shares(showdownScores(board, [hero, villain]), [0, 1])[0] as number;
-}
-
-/**
- * Hero's share after each next card, averaged over the river when two are to come and over the villain
- * hands that card leaves possible; 0.9 and 0.5 bars. Only the cards of a single known hand are dead.
- */
 function truthOf(
   board: readonly Card[],
   hero: readonly Card[],
   villains: readonly (readonly Card[])[],
 ): Truth {
-  const single = villains.length === 1 ? (villains[0] as readonly Card[]) : null;
-  const unseen = stub([...board, ...hero, ...(single ?? [])]);
-  // A turn and river in either order make the same board, so each pair is played once.
-  const played = new Map<number, number>();
-  const runout = (villain: readonly Card[], a: Card, b: Card): number => {
-    const key = Math.min(a, b) * 64 + Math.max(a, b);
-    let share = played.get(key);
-    if (share === undefined) {
-      share = heroShare([...board, a, b], hero, villain);
-      played.set(key, share);
-    }
-    return share;
-  };
-  let clean = 0;
-  let dirty = 0;
-  for (const next of unseen) {
-    let equity: number;
-    if (board.length === 4) {
-      const possible = villains.filter((villain) => !villain.includes(next));
-      equity = possible.reduce((sum, villain) => sum + heroShare([...board, next], hero, villain), 0);
-      equity /= possible.length;
-    } else {
-      assert.ok(single, 'two cards to come are played against one known hand only');
-      const rivers = unseen.filter((card) => card !== next);
-      equity = rivers.reduce((sum, river) => sum + runout(single, next, river), 0) / rivers.length;
-    }
-    if (equity >= 0.9) clean += 1;
-    else if (equity > 0.5) dirty += 1;
-  }
-  // Equity now: each villain hand equally likely, then every run-out it leaves.
-  let now = 0;
-  for (const villain of villains) {
-    const left = stub([...board, ...hero, ...villain]);
-    if (board.length === 4) {
-      now += left.reduce((sum, river) => sum + heroShare([...board, river], hero, villain), 0) / left.length;
-    } else {
-      let pairs = 0;
-      let sum = 0;
-      for (let i = 0; i < left.length; i += 1) {
-        for (let j = i + 1; j < left.length; j += 1) {
-          sum += runout(villain, left[i] as Card, left[j] as Card);
-          pairs += 1;
-        }
-      }
-      now += sum / pairs;
-    }
-  }
-  return { considered: unseen.length, clean, dirty, ahead: now / villains.length >= 0.5 };
+  return nextCardTruth(board, hero, villains);
 }
 
 const COUNT_SENTENCE =

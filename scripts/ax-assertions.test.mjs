@@ -1031,12 +1031,8 @@ const HEALTHY_HAND = () => ({
   mutations: [],
   regionsBeforeDeal: [CONNECTION, NARRATION, TURN],
   log: [
-    wrote(CONNECTION, 'Preparing: reading your session, then finding or creating your private room.', 502),
-    wrote(
-      CONNECTION,
-      'Live. Everything on this screen is the server’s own view of the table, redacted for you.',
-      687,
-    ),
+    wrote(CONNECTION, 'Setting up your table…', 502),
+    wrote(CONNECTION, 'Live. Connected to the table.', 687),
     wrote(NARRATION, 'A new hand was dealt. smallBlind 5 from seat 3, bigBlind 10 from seat 4', 2368),
     wrote(NARRATION, 'folds', 3049),
     wrote(
@@ -1449,7 +1445,7 @@ describe('NEGATIVE CONTROL — 3.20, an outage the status line talks over', () =
   const OUTAGE = () => ({
     opened: 'Deal me in',
     log: [
-      wrote(CONNECTION, 'Preparing: reading your session, then finding or creating your private room.', 500),
+      wrote(CONNECTION, 'Setting up your table…', 500),
       wrote(CONNECTION, 'The table could not be prepared. The reason is below.', 620),
       {
         text: '▲ Error — table unavailablecould not reach the API',
@@ -1473,9 +1469,7 @@ describe('NEGATIVE CONTROL — 3.20, an outage the status line talks over', () =
 
   it('fires when the polite status line still says the table is live', () => {
     const evidence = OUTAGE();
-    evidence.log.push(
-      wrote(CONNECTION, 'Live. Everything on this screen is the server’s own view of the table.', 900),
-    );
+    evidence.log.push(wrote(CONNECTION, 'Live. Connected to the table.', 900));
     assert.ok(refuses(check, evidence));
   });
 });
@@ -1779,8 +1773,8 @@ describe('NEGATIVE CONTROL — 6.7, a failing deck proof nobody is interrupted f
       note: {
         title: '9 positions proved against the published root',
         spoken:
-          'Your browser first checked that the reveal names the same Merkle root and the same hand ' +
-          'context as the ones published above, and refused to go any further unless they matched.',
+          'Your browser checked 9 revealed cards against the Merkle root above. Each one sat in the ' +
+          'deck position claimed for it, so these cards were set before anybody acted.',
       },
       noteAx: { role: 'note', ignored: false },
       facts: [

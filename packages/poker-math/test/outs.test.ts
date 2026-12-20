@@ -48,6 +48,15 @@ function assertInvariants(result: OutsResult): void {
 
   // A result says "N outs in total" or carries a refusal, never both and never neither.
   const refused = result.refusal !== null;
+  assert.equal(refused, result.standing === 'ahead', 'refused exactly when ahead now');
+  if (!refused) {
+    for (const outcome of [...result.clean, ...result.dirty]) {
+      assert.ok(
+        outcome.equityAfter > result.equityNow,
+        `${outcome.label} is counted but does not raise equity`,
+      );
+    }
+  }
   assert.equal(
     /outs in total/.test(result.explanation),
     !refused,
@@ -58,10 +67,9 @@ function assertInvariants(result: OutsResult): void {
   if (result.refusal !== null) {
     assert.equal(result.refusal.kind, 'already-ahead');
     assert.equal(result.refusal.equityNow, result.equityNow, 'the refusal quotes the equity it refused on');
-    assert.ok(
-      result.equityNow >= result.refusal.threshold,
-      'a refusal has to be justified by the threshold it names',
-    );
+    const lost = result.refusal.combos - result.refusal.beaten - result.refusal.tied;
+    assert.ok(result.refusal.beaten > lost, 'a refusal has to be justified by beating more hands than lose');
+
     assert.match(
       result.explanation,
       /no outs count here/,
@@ -246,9 +254,9 @@ test('a hand that is already ahead is reported as such, not as a 43-out draw', (
   assert.deepEqual(labelSet(result.neutral), ['7s'], 'the only card that beats hero');
   closeTo(outcomeFor(result, '7s').equityAfter, 0, '7s after');
 
-  assert.match(result.explanation, /not a drawing spot/);
+  assert.match(result.explanation, /you are already ahead and not drawing/);
   assert.ok(
-    result.assumptions.some((note) => note.includes('not a drawing spot')),
+    result.assumptions.some((note) => note.includes('you are already ahead and not drawing')),
     'the assumptions must carry the same warning as the explanation',
   );
 
@@ -282,12 +290,12 @@ test('two pair on the flop reports no outs count at all, and still reports the c
   assert.notEqual(result.refusal, null, 'a made hand must not carry an outs count');
   assert.ok(!result.explanation.includes('47 outs'), `"47 outs" is back: ${result.explanation}`);
   assert.match(result.explanation, /none of them is an out/);
-  assert.match(result.explanation, /rescues a hand that is behind/);
+  assert.match(result.explanation, /an out is a card that puts a hand in front, and yours is already ahead/);
 
   // The explanation still says what the counts are.
-  assert.match(result.explanation, /already in front/);
+  assert.match(result.explanation, /already ahead/);
   assert.ok(
-    result.assumptions.some((note) => note.includes('cards that keep you ahead')),
+    result.assumptions.some((note) => note.includes('cards after which you are the favourite')),
     'the assumptions still say what the counts are',
   );
 
@@ -316,9 +324,8 @@ test('a hand that is genuinely behind still gets its textbook count', () => {
   assert.match(result.explanation, /which is 15 outs in total/);
 });
 
-test('the refusal moves with the threshold it is defined against', () => {
-  // Hero 9c 8d against 9h 8s on 7s 6h 2c 3d chops every river, so equityNow is exactly 0.5, on the
-  // inclusive default bar, so this is refused.
+test('the standing follows the hands on the board, not the equity bar', () => {
+  // Hero 9c 8d against 9h 8s on 7s 6h 2c 3d ties now and chops every river, so equityNow is exactly 0.5.
   const spot = {
     heroCards: parseCards('9c 8d'),
     board: parseCards('7s 6h 2c 3d'),
@@ -327,15 +334,42 @@ test('the refusal moves with the threshold it is defined against', () => {
   const atTheBar = computeOuts(spot);
   assertInvariants(atTheBar);
   closeTo(atTheBar.equityNow, 0.5, 'equityNow');
-  assert.notEqual(atTheBar.refusal, null, 'a hero at an exact chop is not behind, so it is not drawing');
-  assert.equal(atTheBar.refusal?.threshold, 0.5);
+  assert.equal(atTheBar.standing, 'level', 'a tie is neither ahead nor behind');
+  assert.equal(atTheBar.refusal, null, 'so it keeps an outs count');
+  assert.equal(atTheBar.totalOuts, 0, 'which is zero, since no card beats a chop');
+  assert.match(atTheBar.explanation, /You are tied now\./);
 
-  // Above a chop the same 44 cards are a countable, empty set of outs. A hard-coded 0.5 fails here.
+  // Moving the bar a card must clear moves no hand, so the standing stays. An equity test fails here.
   const raised = computeOuts({ ...spot, aheadThreshold: 0.51 });
   assertInvariants(raised);
-  assert.equal(raised.refusal, null, 'hero is behind the raised bar, so outs are countable again');
+  assert.equal(raised.standing, 'level', 'still tied now, whatever bar a card is judged by');
   assert.equal(raised.totalOuts, 0);
-  assert.match(raised.explanation, /which is 0 outs in total/);
+});
+
+test('a hand behind now is drawing even as the favourite, and one ahead now is not even as the underdog', () => {
+  // JhTh on 9h 8c 3h against AdAc: jack high against aces, 56.3% with the flush and straight draws.
+  const favourite = computeOuts({
+    heroCards: parseCards('Jh Th'),
+    board: parseCards('9h 8c 3h'),
+    opponent: exactRange(parseCards('Ad Ac')),
+  });
+  assertInvariants(favourite);
+  assert.ok(favourite.equityNow > 0.5, `the favourite at ${favourite.equityNow}`);
+  assert.equal(favourite.refusal, null, 'behind now, so the count is outs');
+  assert.match(favourite.explanation, /outs in total/);
+  assert.match(favourite.explanation, /You are behind now, but the favourite/);
+  assert.doesNotMatch(favourite.explanation, /already ahead|level with|tied now/);
+
+  // A pair of deuces ahead of queen high now, but under 50% against its straight-flush draw.
+  const underdog = computeOuts({
+    heroCards: parseCards('2c 2d'),
+    board: parseCards('Jh Th 3c'),
+    opponent: exactRange(parseCards('Qh 9h')),
+  });
+  assertInvariants(underdog);
+  assert.ok(underdog.equityNow < 0.5, `the underdog at ${underdog.equityNow}`);
+  assert.notEqual(underdog.refusal, null, 'ahead now, so no card rescues it');
+  assert.match(underdog.explanation, /Your hand beats theirs now, so you are already ahead and not drawing/);
 });
 
 test('two overcards to a pair are 6 outs, clean on the turn and dirty if the bar is raised', () => {
@@ -416,7 +450,7 @@ test('a counterfeit card is not an out: the board pairing higher hands the pot o
     assert.match(outcome.note, /two pair, nines and deuces/);
     assert.match(outcome.note, /flipped it/);
   }
-  assert.match(result.explanation, /already in front/);
+  assert.match(result.explanation, /Your hand beats theirs now, so you are already ahead/);
 });
 
 test('outs are a property of the range, not of the cards: the same heart is clean or dead', () => {
@@ -529,13 +563,17 @@ test('a card that only chops is not an out, because a split does not put you in 
   assert.match(outcomeFor(result, 'Kd').note, /chops/);
   assert.match(result.explanation, /a card that only splits the pot is not an out/);
 
-  // Below a chop the same cards clear the bar, so the explanation must not claim a split is excluded.
+  // Below a chop the cards clear the bar but do not raise the 50% hero has now, so none is an out.
   const lowered = computeOuts({ ...spot, aheadThreshold: 0.4 });
-  assert.equal(lowered.dirtyCount, 44);
+  assert.equal(lowered.dirtyCount, 0);
   assert.doesNotMatch(lowered.explanation, /only splits the pot/);
+  assert.match(
+    lowered.explanation,
+    /A card counts only if it also raises your equity above the 50% it is now/,
+  );
 });
 
-test('the audit spot: AsKs against AcKc chops on 35 rivers and loses on 9, so it has no outs', () => {
+test('the audit spot: AsKs against AcKc ties now, chops on 35 rivers and loses on 9, so it has 0 outs', () => {
   // Qc 7c 2h 9d. Both hold ace-king, so any river that is not a club plays the same five cards for both:
   // no spade flush (hero has three), no straight (A-K-Q needs J and T). 13 clubs less Ac Kc Qc 7c = 9
   // give the opponent a flush. 44 - 9 = 35 chops, no win, so equityNow = 35/88.
@@ -547,12 +585,15 @@ test('the audit spot: AsKs against AcKc chops on 35 rivers and loses on 9, so it
   assertInvariants(result);
 
   closeTo(result.equityNow, 35 / 88, 'equityNow');
-  assert.equal(result.refusal, null, 'hero is behind, so this is a drawing spot');
+  // Tied now, so level: under 50% because of their flush draw, and no card does better than a chop.
+  assert.equal(result.standing, 'level');
+  assert.equal(result.refusal, null, 'a hand that ties now is not ahead');
   assert.equal(result.cleanCount, 0);
   assert.equal(result.dirtyCount, 0, 'a river that only splits the pot was being called a dirty out');
   assert.equal(result.totalOuts, 0);
   assert.equal(result.neutral.filter((outcome) => outcome.equityAfter === 0.5).length, 35);
-  assert.match(result.explanation, /which is 0 outs in total/);
+  assert.match(result.explanation, /which is 0 outs in total.* You are tied now\.$/);
+  assert.doesNotMatch(result.explanation, /already ahead|favourite/, 'a tie at 40% is not ahead');
 });
 
 test('a card that turns a loss into a split and nothing else is not an out', () => {
@@ -656,9 +697,12 @@ test('a wide range still comes back exact, and says so', () => {
     result.assumptions.some((note) => note.includes('enumerating every remaining board exactly')),
     'the exactness claim must be stated, not implied',
   );
-  // Ace-king with the nut flush draw is already in front of a random hand.
+  // Ace high beats 640 of the 1,081 random hands on this flop, so it is already ahead.
   assert.ok(result.equityNow > 0.5);
-  assert.match(result.explanation, /already in front/);
+  assert.match(
+    result.explanation,
+    /Your hand beats 640 of the 1081 combinations now and loses to \d+, so you are already ahead/,
+  );
 });
 
 test('bad input is rejected with a message that says what was expected', () => {

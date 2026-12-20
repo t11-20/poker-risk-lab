@@ -670,7 +670,7 @@ units left; out of units, the band shows "Reset my units to the starting amount"
 
 | # | Checked by | Step (keys) | Assertion | Result |
 |---|---|---|---|---|
-| 3.1 | auto | Activate "Deal me in" | The connection status is announced politely as it changes — "Preparing: reading your session…", then "Live. Everything on this screen is the server's own view of the table, redacted for you." | |
+| 3.1 | auto | Activate "Deal me in" | The connection status is announced politely as it changes — "Setting up your table…", then "Live. Connected to the table." | |
 | 3.2 | auto | After "Deal me in", and after the seat and the deal it sends | The control that was activated has disappeared. The reading cursor is **not** dumped at the top of the document: the reader is placed on the status line and hears it. Silence plus a cursor at `<body>` is a FAIL. | |
 | 3.3 | auto | Wait for the first hand "Deal me in" deals | **"A new hand was dealt."** is announced politely, once, at the front of the forced bets that arrive with it — "A new hand was dealt. Nit bot posts the small blind, 5. Ada posts the big blind, 10." Hearing the deal on its own and then again in front of the blinds is a FAIL; so is hearing only the blinds. | |
 | 3.4 | auto | Wait for the blinds and the bots | Each table event is announced politely and **in order**: the forced bets, then each seat's action in the server's own words ("The balanced bot bet 35 units on the flop"). Nothing interrupts. | |
@@ -685,7 +685,7 @@ units left; out of units, the band shows "Reset my units to the starting amount"
 | 3.13 | auto | Tab to the bet sizer | The slider announces a name, its minimum, its maximum and its current value. The number field beside it announces its own label. | |
 | 3.14 | auto | Tab to the action buttons | Each announces the action **and its cost** as a sentence — "fold, costs 0 units and gives up the hand"; "call 35 units"; "raise to 70 units". A button that announces a run-together string of the word and a number is a FAIL. | |
 | 3.15 | auto | Activate **Fold** | **"You chose to fold."** is announced politely, once. | |
-| 3.16 | auto | Immediately after 3.15 | The reading cursor is **not** dumped to the document. It lands on the acknowledgement ("Decision sent — Sent. The server is the only authority on a hand, so the controls stay disabled until it answers.") and that sentence is announced. | |
+| 3.16 | auto | Immediately after 3.15 | The reading cursor is **not** dumped to the document. It lands on the acknowledgement ("Decision sent — Sent. Waiting for the table.") and that sentence is announced. | |
 | 3.17 | auto | After the server answers | The next table event is announced **without** "You chose to fold." repeated in front of it. Hearing the echo stapled to every subsequent announcement is a FAIL. | |
 | 3.18 | auto | Let the hand finish | **"The hand is complete."** followed by the result sentences, announced politely. | |
 | 3.19 | auto | **Provoke a refusal**: act twice quickly, or act after the clock has run out | The refusal **interrupts** — "The server refused it", followed by the server's own wording — and it is the only thing on this screen that interrupts. A refusal that is announced politely, or not at all, is a FAIL. | |
@@ -1001,7 +1001,7 @@ which are now pinned by a gate. Change one and `pnpm run verify` fails with the 
 | `Poker Risk Lab — a decision laboratory for poker` and `Learn — Poker Risk Lab` | G1, 1.1 |
 | `Scenario Lab — Poker Risk Lab` | 4.1 |
 | `The analysis for <scenario> is now shown below your decision.` | 4.4 |
-| `Preparing: reading your session…` and `Live. Everything on this screen is…` | 3.1 |
+| `Setting up your table…` and `Live. Connected to the table.` | 3.1 |
 | `Your turn <street>. <price>. Pot N units, your stack N units. You can …` — its shape, not its words | 3.5 |
 | `The analysis of this decision is ready in the Coach panel…` | 3.11 |
 | `A new hand was dealt.` — and that the forced bets are in the same write | 3.3 |

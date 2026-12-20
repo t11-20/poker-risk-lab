@@ -382,6 +382,7 @@ export const FLOP_DECISION_REPORT: CoachReport = {
   toCall: 35,
 
   outs: {
+    standing: 'behind',
     clean: 9,
     dirty: 6,
     total: 15,
@@ -413,6 +414,8 @@ export const FLOP_DECISION_REPORT: CoachReport = {
     breakEvenEquity: 0.259259,
     oddsRatio: 2.857,
     equitySurplus: 0.281741,
+    summary:
+      'Calling costs 35 to win the 100 in the pot. You break even with an average share of 25.9% of the pot after your call. Yours is 54.1%, 28.2 points more.',
     explanation:
       'Calling 35 into 100 needs 25.9% to break even and the hand is estimated at 54.1%, so the price is far better than the hand requires. That is a statement about this call in isolation: it says nothing about whether a raise is worth more, which the expected values below address.',
   },

@@ -32,7 +32,7 @@ describe('the verdict says what it judged', () => {
     assert.ok(JUDGED.length >= 15, `only ${JUDGED.length} judged; a sweep of nothing is not a pass`);
   });
 
-  it('is one sentence naming folding as the benchmark, and the allowance, for every priced action', () => {
+  it('names folding as the benchmark, and the allowance, in short sentences for every priced action', () => {
     for (const { id, action, judgement } of JUDGED) {
       const sentence = verdictRuleSentence(judgement, action);
       assert.ok(sentence !== null, `${id}: a priced action has no sentence`);
@@ -41,7 +41,10 @@ describe('the verdict says what it judged', () => {
         sentence.includes(formatUnits(judgement.toleranceUnits)),
         `${id}: no allowance in "${sentence}"`,
       );
-      assert.equal(sentence.match(/\. /gu), null, `${id}: more than one sentence: "${sentence}"`);
+      for (const part of sentence.split(/(?<=[.?]) /u)) {
+        const words = part.split(/\s+/u).length;
+        assert.ok(words <= 20, `${id}: a sentence of ${words} words: "${part}"`);
+      }
       if (action === 'fold') assert.match(sentence, /other way round/u, `${id}: ${sentence}`);
     }
   });
@@ -60,13 +63,13 @@ describe('the verdict says what it judged', () => {
     // The allowance is for falling short, so "ahead" beside "within the allowance" needs the rule said.
     assert.match(
       sentence,
-      /does at least as well as folding, which is worth 0, allowing it to fall up to/u,
+      /is \w+ worth at least as much as folding\? Folding is worth 0\. \w+ counts as consistent if it falls up to/u,
       sentence,
     );
     // The reading is not the bar.
     assert.match(
       sentence,
-      /the Coach's reading, .+, is there for comparison and does not have to be matched\.$/u,
+      /The Coach's reading, .+, is there for comparison and does not have to be matched\.$/u,
       sentence,
     );
   });

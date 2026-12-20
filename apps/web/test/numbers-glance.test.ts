@@ -98,7 +98,7 @@ function panelMethod(report: CoachReport): Method {
       html,
     );
   assert.ok(chip !== null, 'the panel has no method chip');
-  const after = html.slice(html.indexOf('>Your share of the pot</span>'));
+  const after = html.slice(html.indexOf('>Your average share of the pot</span>'));
   const figure =
     /<span class="prl-metric__figure">(?:<span class="prl-metric__(?:value|unit|interval)[^>]*>[^<]*<\/span>)*/u.exec(
       after,
@@ -126,8 +126,8 @@ describe('the glance as rendered', () => {
   ] as const) {
     it(`shows the panel's own equity and break-even while ${kind}`, () => {
       assert.deepEqual(glance(state).figures, [
-        ['Equity', panelFigure(PRICED, 'Your share of the pot')],
-        ['Break-even', panelFigure(PRICED, 'Break-even equity')],
+        ['Equity', panelFigure(PRICED, 'Your average share of the pot')],
+        ['Break-even', panelFigure(PRICED, 'Share a call needs')],
       ]);
     });
   }
@@ -135,7 +135,7 @@ describe('the glance as rendered', () => {
   it('words a free call as the panel does, and prices nothing', () => {
     const free = glance({ kind: 'ready', report: FREE, ms: 1 });
     assert.deepEqual(free.figures, [
-      ['Equity', panelFigure(FREE, 'Your share of the pot')],
+      ['Equity', panelFigure(FREE, 'Your average share of the pot')],
       ['Nothing to call', null],
     ]);
     assert.match(markup(createElement(CoachPanel, { report: FREE, title: 'x' })), /Nothing to call/u);

@@ -151,7 +151,7 @@ export {
 } from './motion/index.ts';
 export { type NetBySeat, netWord } from './net-words.ts';
 // The render-boundary guards are exported so `apps/web` never keeps a second, drifting copy.
-export { ALREADY_AHEAD_EQUITY, countsAsOuts } from './outs-count.ts';
+export { countsAsOuts, type OutsStanding, outsStandingOf } from './outs-count.ts';
 export {
   formatProbability,
   isProbabilityDifference,
@@ -198,7 +198,14 @@ export {
   type TipPlacementInput,
   type TipState,
 } from './tip-state.ts';
-export { TIP_MAX_LENGTH, type TipCopy, tipSentenceProblems, UI_TIPS } from './tips.ts';
+export {
+  SPLIT_POTS,
+  TIP_MAX_LENGTH,
+  type TipCopy,
+  tipSentenceProblems,
+  UI_LABELS,
+  UI_TIPS,
+} from './tips.ts';
 export type {
   LegalAction,
   PlayerView,

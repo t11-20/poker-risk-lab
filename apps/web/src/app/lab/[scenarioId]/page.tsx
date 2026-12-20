@@ -88,13 +88,10 @@ function ScenarioUnavailable({
         <h1 className="prl-display-2 prl-page-head__title">{title}</h1>
         <p className="prl-page-head__standfirst">
           {cause === 'busy'
-            ? 'The service answered, and asked for a moment before the next request, so this ' +
-              'scenario’s analysis was not loaded. The scenario exists: its title above comes from the ' +
-              'copy that ships with the app. The page can be reloaded in about a minute.'
-            : 'This scenario could not be loaded, and it is not one of the six that ship with the app ' +
-              'with an analysis already worked out — so there is no analysis here to show. The scenario ' +
-              'exists: its title above comes from the copy that ships with the app. What is missing is ' +
-              'the analysis, which this page could not load. Try again in a moment.'}
+            ? 'This scenario exists, but the service asked for a moment before the next request. ' +
+              'Its analysis was not loaded. Reload the page in about a minute.'
+            : 'This scenario exists, but its analysis could not be loaded. ' +
+              'It is not one of the six that ship with the app. Try again in a moment.'}
         </p>
       </header>
 
@@ -115,9 +112,7 @@ function ScenarioUnavailable({
         </div>
       </dl>
       <p className="prl-note">
-        Nothing is shown in place of the analysis. Every figure in a scenario is computed from the situation
-        when you open it, so an approximation drawn from somewhere else would be a different spot wearing this
-        one&rsquo;s title.
+        Nothing is shown in place of the analysis, because a figure from a different spot would mislead you.
       </p>
 
       <nav className="prl-page-nav" aria-label="Scenario Lab">
@@ -178,11 +173,9 @@ export default async function ScenarioPage({
       {choice.presentation === 'sampled' ? (
         <p className="prl-source-note prl-note">
           <span className="prl-label prl-label--accent">Bundled copy</span> This scenario could not be loaded
-          live, so this is the copy that ships with the app. Its analysis was worked out by the same maths,
-          ahead of time rather than for you just now, so the figures are the same ones the live Lab shows.
+          live, so this is the copy that ships with the app. Its figures are the same ones the live Lab shows.
           {choice.cause === 'busy'
-            ? ' The service asked for a moment before the next request, so the live page can be ' +
-              'reloaded in about a minute.'
+            ? ' The service asked for a moment. Reload the live page in about a minute.'
             : null}
         </p>
       ) : null}

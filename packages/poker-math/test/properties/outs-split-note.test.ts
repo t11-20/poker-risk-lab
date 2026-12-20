@@ -10,7 +10,7 @@ import type { Card } from '@prl/poker-engine';
 import { buildCoachReport } from '../../src/coach.ts';
 import { computeOuts } from '../../src/outs.ts';
 import { type Combo, exactRange, type ParsedRange } from '../../src/ranges.ts';
-import { shares, showdownScores, shuffledDeck, stub } from './showdown-oracle.ts';
+import { nextCardTruth, shuffledDeck } from './showdown-oracle.ts';
 
 interface Spot {
   readonly board: readonly Card[];
@@ -18,30 +18,8 @@ interface Spot {
   readonly villains: readonly (readonly Card[])[];
 }
 
-function heroShare(board: readonly Card[], hero: readonly Card[], villain: readonly Card[]): number {
-  return shares(showdownScores(board, [hero, villain]), [0, 1])[0] as number;
-}
-
-/** Each river averaged over the villain hands it leaves possible; only one known hand's cards are dead. */
 function truthOf(spot: Spot): { clean: number; dirty: number; ahead: boolean } {
-  const { board, hero, villains } = spot;
-  const single = villains.length === 1 ? (villains[0] as readonly Card[]) : [];
-  let clean = 0;
-  let dirty = 0;
-  for (const river of stub([...board, ...hero, ...single])) {
-    const possible = villains.filter((villain) => !villain.includes(river));
-    const equity =
-      possible.reduce((sum, villain) => sum + heroShare([...board, river], hero, villain), 0) /
-      possible.length;
-    if (equity >= 0.9) clean += 1;
-    else if (equity > 0.5) dirty += 1;
-  }
-  let now = 0;
-  for (const villain of villains) {
-    const left = stub([...board, ...hero, ...villain]);
-    now += left.reduce((sum, river) => sum + heroShare([...board, river], hero, villain), 0) / left.length;
-  }
-  return { clean, dirty, ahead: now / villains.length >= 0.5 };
+  return nextCardTruth(spot.board, spot.hero, spot.villains);
 }
 
 function opponentOf(spot: Spot): ParsedRange {
@@ -134,10 +112,12 @@ test(`P12: the clean/dirty note agrees with the cards, never splits a count with
         notes,
       );
     const aheadAllDirty =
-      /Notice that (?:all (\d+) cards|both cards) that keep you in front are dirty — and notice that the count is not a number of outs\./u.exec(
+      /Notice that (?:all (\d+) cards|both cards) after which you are the favourite are dirty — and notice that the count is not a number of outs\./u.exec(
         notes,
       );
-    const aheadOneDirty = notes.includes('Notice that the one card that keeps you in front is dirty');
+    const aheadOneDirty = notes.includes(
+      'Notice that the one card after which you are the favourite is dirty',
+    );
     const said = [split, allDirty, oneDirty || null, aheadSplit, aheadAllDirty, aheadOneDirty || null].filter(
       (form) => form !== null,
     ).length;

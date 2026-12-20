@@ -136,6 +136,6 @@ it('offers no review while the hand is still running', () => {
 it('leaves the result card its sentence, without a second link to the same review', () => {
   const html = finished({ reviewHref: REVIEW, dealNext: { onDeal: () => undefined } });
   const result = card(html);
-  assert.match(result, /is where the useful feedback is\./u);
+  assert.match(result, /The hand’s review checks each decision\./u);
   assert.ok(!result.includes(`href="${REVIEW}"`), result);
 });
