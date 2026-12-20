@@ -145,9 +145,9 @@ const OBSERVED_ROWS: readonly (Omit<ObservedRow, 'value'> & { readonly key: Obse
   {
     label: 'Folded to a bet',
     key: 'foldToBetFrequency',
-    // Not the card's fold-under-pressure trait, which counts only made hands. Pairing them makes
-    // calling-station look fifteen intervals off its own card (`stats.ts`).
-    note: 'How often it folded facing a bet, on any street. Not the "Folds under pressure" trait, which is about giving up a made hand.',
+    // The trait is a weight on folding, not this rate. Pairing them makes calling-station look fifteen
+    // intervals off its own card (`stats.ts`).
+    note: 'How often it folded facing a bet, on any street. Not the "Folds under pressure" trait, which is a weight on folding.',
     kind: 'frequency',
   },
   {
@@ -168,28 +168,40 @@ const FREQUENCY_COUNT_WORD =
   ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][FREQUENCY_COUNT] ??
   String(FREQUENCY_COUNT);
 
+/** Most rows count fewer trials than hands. `quoted-figures.test.ts` in poker-ai recomputes the 4.46. */
+const STORED_RUN_WIDEST_NOTE =
+  'Most rows count fewer, so their real margin is wider: up to ±4.46 points across the twelve styles. ' +
+  'Treat smaller gaps between styles as chance.';
+
+const YOUR_PLAY_WIDEST_NOTE = 'Rows that count rarer events, such as showdowns, are less certain than that.';
+
 function observedFigure(row: ObservedRow): string {
   if (row.kind === 'frequency') return formatProbability(row.value) ?? NOT_A_PROBABILITY;
   // `formatChips` still refuses a non-finite value.
   return `${formatChips(row.value, { decimals: 2 })} × pot`;
 }
 
-/** `caption` and `note` are props, so the provenance comes from the caller that knows it. */
+/**
+ * `caption`, `note` and `widestNote` are props, so the provenance comes from the caller that knows it.
+ * The response carries one half-width, worked out as if every hand counted on every row.
+ */
 function ObservedTable({
   observed,
   caption,
   note,
+  widestNote,
 }: {
   readonly observed: ProfileObservedStats;
   readonly caption: string;
   readonly note: string;
+  readonly widestNote: string;
 }): ReactElement {
   // The same binomial interval /legends/compare prints for its weights, so at the same two decimals.
   const halfWidth = formatSpread(observed.confidenceHalfWidth * 100);
   return (
     <div className="prl-stack">
       <p className="prl-prose">
-        {`${note} Every frequency below carries the same sampling interval of ${halfWidth}. Some gaps between profiles are smaller than that, so they may be chance. The average bet size is not a frequency, so it has no interval.`}
+        {`${note} The interval shown, ±${halfWidth}, would hold if every hand counted on every row. ${widestNote} The average bet size is not a frequency, so it has no interval.`}
       </p>
       <ScrollRegion className="prl-legend-table-wrap" label={caption}>
         <table className="prl-legend-table prl-legend-table--stack">
@@ -453,10 +465,11 @@ export default async function ProfilePage({
               observed={stats.stats.simulated}
               caption={`Frequencies measured over ${pluralise(stats.stats.simulationHands, 'simulated hand')}, with their sampling interval`}
               note={`Measured by playing this model, not your own play: ${pluralise(stats.stats.simulationHands, 'hand')} heads-up against the ${stats.stats.referenceName} at the ${stats.stats.simulationDifficulty} setting.`}
+              widestNote={STORED_RUN_WIDEST_NOTE}
             />
             <p className="prl-prose">
-              The card above gives each trait as a value from 0 to 1, so a row here need not match the
-              same-named trait. The check below compares the two.
+              A trait is a dial from 0 to 1, not a rate, so a row here can differ from the trait of the same
+              name. The check below compares the two.
             </p>
             <Callout
               tone={stats.stats.divergences.length === 0 ? 'note' : 'warning'}
@@ -468,9 +481,9 @@ export default async function ProfilePage({
             >
               {stats.stats.divergences.length === 0 ? (
                 <p>
-                  Seven of the sixteen traits are frequencies a run can count. All seven came out inside their
-                  tolerance. The other nine change decisions but are not frequencies, so no rate is claimed
-                  for them.
+                  A run can check seven of the sixteen traits. All seven came out inside their tolerance,
+                  though the check on “Folds under pressure” is loose. The other nine change decisions, with
+                  no single rate to check.
                 </p>
               ) : (
                 <ul className="prl-prose">
@@ -521,7 +534,7 @@ export default async function ProfilePage({
                   {' It cannot be measured yet, for three reasons:'}
                 </p>
                 <ul>
-                  <li>Saved hands do not record which of the twelve styles sat in a seat.</li>
+                  <li>No count of your hands is kept per style yet.</li>
                   <li>
                     One of the {FREQUENCY_COUNT_WORD} frequencies needs to know what a bet was made with.
                   </li>
@@ -536,6 +549,7 @@ export default async function ProfilePage({
             observed={learn.data.observed}
             caption="Observed frequencies from your session, with their sampling interval"
             note={`Measured over ${pluralise(learn.data.observedBasis.handsObserved, 'hand')} of your own play against this style, not declared by the profile.`}
+            widestNote={YOUR_PLAY_WIDEST_NOTE}
           />
         )}
         {learn.fallbackReason === null ? null : (

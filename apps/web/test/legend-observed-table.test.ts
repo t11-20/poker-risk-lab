@@ -92,7 +92,7 @@ describe('the simulated table on a profile page', () => {
     const text = plain(section);
     const table = text.indexOf('What it counts');
     const said = text.indexOf(
-      'The card above gives each trait as a value from 0 to 1, so a row here need not match',
+      'A trait is a dial from 0 to 1, not a rate, so a row here can differ from the trait',
     );
     const check = text.indexOf('The card and the play agree');
     assert.ok(table !== -1 && check !== -1, 'the table or the check is missing');
@@ -154,7 +154,7 @@ describe('the simulated table on a profile page', () => {
 
   it('writes "frequency" in normal case mid-sentence', async () => {
     const text = plain(await renderProfile());
-    assert.match(text, /Every frequency below carries the same sampling interval/u);
+    assert.match(text, /The average bet size is not a frequency/u);
     assert.doesNotMatch(text, /\bFREQUENCY\b/u);
   });
 

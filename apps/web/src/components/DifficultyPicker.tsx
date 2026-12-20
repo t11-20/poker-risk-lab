@@ -95,7 +95,7 @@ export function DifficultyPicker(props: DifficultyPickerProps): ReactElement {
         <p className="prl-legend-difficulty__note">
           {/* The children are the no-script sentence, and the only true one outside `/legends`. */}
           <ScopedDifficultyNote following="Every Play button and link on this page starts a match at the option you tick. Applying it also saves it in the page address, so you can share it.">
-            The setting takes effect when you press Apply. It is saved in the page address, so you can share
+            Nothing changes until you press Apply setting. It is saved in the page address, so you can share
             it.
           </ScopedDifficultyNote>
         </p>

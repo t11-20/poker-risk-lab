@@ -152,8 +152,8 @@ function DecisionMaths({
       {priced ? (
         <Formula
           eyebrow="Price of the call"
-          // Break-even equity is a probability, so it goes through the domain formatter.
-          expression={`break-even equity = ${formatChips(report.toCall)} / (${formatChips(report.potOdds.pot)} + ${formatChips(report.toCall)}) = ${formatProbability(report.potOdds.breakEvenEquity) ?? NOT_A_PROBABILITY}`}
+          // The share a call needs is a probability, so it goes through the domain formatter.
+          expression={`share a call needs = ${formatChips(report.toCall)} / (${formatChips(report.potOdds.pot)} + ${formatChips(report.toCall)}) = ${formatProbability(report.potOdds.breakEvenEquity) ?? NOT_A_PROBABILITY}`}
           explanation={report.potOdds.explanation}
         />
       ) : null}
@@ -365,7 +365,7 @@ export interface PostHandComparisonProps {
 }
 
 function bandScaleNote(bigBlind: number | undefined): string {
-  const measured = 'Worked out at each decision, before the result was known.';
+  const measured = 'Worked out at each decision, without using the result.';
   if (bigBlind === undefined || !Number.isFinite(bigBlind) || bigBlind <= 0) {
     return `${measured} This hand did not come with its blind level, so the bands' scale is not stated.`;
   }
@@ -469,8 +469,8 @@ export function PostHandComparison(props: PostHandComparisonProps): ReactElement
       <section className="prl-legend-section">
         <h2>Decision by decision</h2>
         <p className="prl-prose">
-          Every decision in the hand, in order. Yours are marked "you" and have a coloured edge. The model's
-          action chances show only when the record has them: the demo hand does, a hand from play does not.
+          Every decision in the hand, in order. Yours are marked "you" and have a coloured edge. The sample
+          hand also shows how likely each of the model's actions was. Your own hands do not record that.
         </p>
         <ol className="prl-legend-decisions">
           {comparison.decisions.map((decision) => (

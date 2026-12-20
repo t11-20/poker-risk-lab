@@ -77,7 +77,7 @@ const compareMetadata: Metadata = {
   title: 'One spot, several styles',
   description:
     'The same decision handed to several opponent styles, with one shared analysis and a column ' +
-    'per style showing how often it chose each action.',
+    'per modelled style showing how often it chose each action.',
 };
 
 const loadProfilesOnce = cache(loadLegendProfiles);
@@ -395,7 +395,7 @@ function ComparisonBody({
           What each style does with it
         </h2>
         <p className="prl-prose">
-          {`Each column shows how often one style chose each action in ${formatChips(trials)} tries. These are tendencies, not rules: a column showing 46% on a raise is a style that raises here a little less often than not.`}
+          {`Each column shows how often one style chose each action in ${formatChips(trials)} tries. These are tendencies, not rules: a column showing 46% on a raise is a style that raises here about half the time.`}
         </p>
         <p className="prl-prose">
           {`Each share can be off by chance, usually by less than ±${formatSpread(halfWidth)}. Treat shares closer than that as the same.`}
@@ -449,7 +449,7 @@ function ComparisonBody({
                 />
 
                 <div className="prl-stack prl-stack--tight">
-                  <span className="prl-label">Why this style leans that way, by model weight</span>
+                  <span className="prl-label">Why this style leans that way</span>
                   <p>{entry.reasoning.modelPreference}</p>
                 </div>
 
