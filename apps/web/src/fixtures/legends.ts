@@ -670,7 +670,7 @@ export const LEGEND_PROFILE_FIXTURES: readonly LegendProfileCardDto[] = [
     ],
     styleNotes: [
       'Tight and aware of position.',
-      'Uses one bet size for almost everything, set by the pot rather than by its hand.',
+      'Bets one size almost always, but a slightly bigger bet usually means a stronger hand.',
       'Barely adapts to you: 0.30 on that trait, and not at all at the Educational setting.',
     ],
     counterStrategy: [

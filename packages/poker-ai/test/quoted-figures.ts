@@ -517,9 +517,12 @@ export const QUOTED_FIGURES: readonly QuotedFigure[] = [
   },
   {
     scope: 'fundamentals-coach',
-    pattern: /Uses one bet size for almost everything, set by the pot rather than by its hand\./,
+    pattern: /Bets one size almost always, but a slightly bigger bet usually means a stronger hand\./,
     kind: 'measured',
-    check: (run) => oneSize(run, 'fundamentals-coach'),
+    check: (run) => {
+      oneSize(run, 'fundamentals-coach');
+      biggerUsuallyStronger(run, 'fundamentals-coach');
+    },
   },
   {
     scope: 'calling-station',
