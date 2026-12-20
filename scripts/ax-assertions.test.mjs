@@ -1659,20 +1659,18 @@ describe('NEGATIVE CONTROL — 8.2, a fallback notice a reader cannot hear', () 
   const BUNDLED_COPY = () => ({
     notice: {
       text:
-        '▲Watch outThis index is not liveThe content service is not reachable, so this index is ' +
-        'listing the bundled copy of the curriculum. The lessons and their prerequisites are real; ' +
-        'the read/unread marks are not yours. (fetch failed)',
+        '▲Watch outThis index is not liveThe content service is not reachable, so this is the bundled ' +
+        'copy. The read marks are not yours. (fetch failed)',
       spoken:
-        'Watch outThis index is not liveThe content service is not reachable, so this index is ' +
-        'listing the bundled copy of the curriculum. The lessons and their prerequisites are real; ' +
-        'the read/unread marks are not yours. (fetch failed)',
+        'Watch outThis index is not liveThe content service is not reachable, so this is the bundled ' +
+        'copy. The read marks are not yours. (fetch failed)',
       inMain: true,
       insideDetails: false,
       ariaHidden: false,
       rendered: true,
     },
     noticeAx: { role: 'note', name: '', ignored: false },
-    spokenInTree: ['The content service is not reachable, so this index is listing the bundled copy'],
+    spokenInTree: ['The content service is not reachable, so this is the bundled copy'],
     headings: [
       { level: 1, name: 'The curriculum' },
       { level: 2, name: 'Foundations' },
