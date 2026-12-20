@@ -140,7 +140,7 @@ const CHECKS = {
 };
 // On the turn the card counted is the river; on the flop the river is still to come.
 const LATER_CARD =
-  /river a way|catch up on the river|redraw|take the pot back|card still to come|a way to beat you|later card/u;
+  /river a way|catch up on the river|redraw|take the pot back|card still to come|a way to beat you|later card|beat or tie you by the river/u;
 const NO_LATER_CARD = /the next card is the river|whatever the river is|beats or ties you/u;
 
 const FLOP_SEEDS = { first: 36001, count: 120 };

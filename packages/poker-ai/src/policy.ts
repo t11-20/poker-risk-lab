@@ -1155,7 +1155,7 @@ function positionCounterfactual(context: ScoreContext): string {
     // With nothing owed only a raise enters, so the cut-off is not the share of hands that put chips in.
     const lead = entry.raiseOnlyEnters
       ? `Position: with nothing to call, it bets or raises with part of the top ${here} of hands from this ` +
-        'seat and checks the rest.'
+        'seat and mostly checks the rest.'
       : `Position: from this seat, at this price, it plays the top ${here} of hands.`;
     return (
       `${lead} Acting first after the flop that would be the top ${pct(Math.min(0.98, base * worst))}, ` +

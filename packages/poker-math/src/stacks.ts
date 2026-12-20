@@ -67,8 +67,9 @@ export function effectiveStack(
       : heroStack <= deepest
         ? `Yours is the shorter stack: you have ${chips(heroStack)} and the deepest opponent has ${chips(deepest)}, so at most ${chips(effective)} can change hands${withOne}.`
         : `The deepest opponent has only ${chips(deepest)}, so at most ${chips(deepest)} can change hands${withOne} even though you have ${chips(heroStack)}. The ${chips(heroStack - deepest)} above that is not in play this hand.`;
+  // With every opponent all in nothing more can be lost beyond the call, so the per-opponent cap says nothing.
   const multiway =
-    opponentStacks.length > 1
+    opponentStacks.length > 1 && deepest > 0
       ? ` Each of the ${opponentStacks.length} opponents has its own effective stack, the smaller of yours and theirs. ${chips(effective)} is the largest of them, and the most you can lose.`
       : '';
 

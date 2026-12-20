@@ -712,16 +712,20 @@ function headSentence(input: {
   readonly toCall: number;
   readonly action: Action;
   readonly isUser: boolean;
+  readonly splitAcrossPots: boolean;
 }): string {
   const street = input.street === '' ? 'this street' : input.street;
   const opener = `${street.charAt(0).toUpperCase()}${street.slice(1)}`;
   const winnable =
     input.contestablePot < input.potBefore ? ` to win ${formatChips(input.contestablePot)} of it` : '';
+  // Separate pots have no single price, which the card's Coach says beside this headline.
   const price =
-    input.toCall > 0
-      ? `${formatChips(input.toCall)} to call${winnable}, ` +
-        `${formatPercent(breakEvenEquity(input.contestablePot, input.toCall))} needed to break even`
-      : 'nothing to call';
+    input.toCall <= 0
+      ? 'nothing to call'
+      : input.splitAcrossPots
+        ? `${formatChips(input.toCall)} to call${winnable}, with no single share to break even`
+        : `${formatChips(input.toCall)} to call${winnable}, ` +
+          `${formatPercent(breakEvenEquity(input.contestablePot, input.toCall))} needed to break even`;
   const actor = input.isUser ? 'you' : 'this model';
   return `${opener}, pot ${formatChips(input.potBefore)}, ${price}: ${actor} ${describeActionTaken(input.action)}.`;
 }
@@ -817,6 +821,7 @@ export function commentOnDecision(input: {
       toCall: input.toCall,
       action: input.action,
       isUser: input.isUser,
+      splitAcrossPots: input.analysis?.potOdds.splitAcrossPots === true,
     }),
   ];
   if (input.analysis !== null) parts.push(analysisSentence(input.analysis, input.action, input.isUser));

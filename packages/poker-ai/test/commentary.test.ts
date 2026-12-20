@@ -703,6 +703,31 @@ test('commentOnDecision says when the analysis did not price the action taken', 
   assert.match(text, /unscored/);
 });
 
+test('separate pots give the headline no single break-even, as the card beside it says', () => {
+  const report = coachReport({
+    candidates: [candidate('fold', 0), candidate('call', 2.4, 290)],
+    toCall: 290,
+  });
+  const input = {
+    street: 'flop',
+    potBefore: 700,
+    contestablePot: 410,
+    toCall: 290,
+    actorLabel: 'you',
+    action: { type: 'call' },
+    isUser: true,
+    decision: null,
+  } as const;
+  const split = commentOnDecision({
+    ...input,
+    analysis: { ...report, potOdds: { ...report.potOdds, splitAcrossPots: true } },
+  });
+  assert.match(split, /290 to call to win 410 of it, with no single share to break even/, split);
+  assert.doesNotMatch(split, /needed to break even/, split);
+  const single = commentOnDecision({ ...input, analysis: report });
+  assert.match(single, /290 to call to win 410 of it, 41\.4% needed to break even/, single);
+});
+
 test('a call that is all in for less is priced against the pot it can win, not the whole middle', () => {
   // 300 behind against a raise to 820: the call is 280, and only 320 of the 840 in the middle is winnable.
   const view = situation({

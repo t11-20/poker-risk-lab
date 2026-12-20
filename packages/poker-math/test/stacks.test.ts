@@ -112,6 +112,10 @@ test('multiway, the cap on what can change hands is per opponent, since hero can
     const { explanation } = effectiveStack(hero, [opponent]);
     assert.doesNotMatch(explanation, /any one opponent/, 'heads-up there is only one');
   }
+  // Every opponent all in leaves only the call to lose, so "0 is the largest" would be false.
+  const allIn = effectiveStack(1990, [0, 0]).explanation;
+  assert.match(allIn, /^Every opponent is already all in/u, allIn);
+  assert.doesNotMatch(allIn, /most you can lose|is the largest of them/u, allIn);
 });
 
 test('the effective stack never exceeds either side, over a wide sweep', () => {
