@@ -997,7 +997,7 @@
           "effectiveStack": 98,
           "pot": 6
         },
-        "caption": "In big blinds: a 100 big blind stack raised to 2 and both blinds called: 98 left, 6 in the middle. Several streets of decisions are still ahead."
+        "caption": "In big blinds, a 100 big blind stack raised to 2 and both blinds called: 98 left, 6 in the middle. Several streets of decisions are still ahead."
       },
       {
         "kind": "liveCalculation",
@@ -1038,7 +1038,7 @@
       },
       {
         "kind": "prose",
-        "text": "The gap between chips and prize value matters most where the payouts jump: just before the first paid place, the bubble, and near the end. There, being knocked out costs the most compared with the chips you could win. So most players rightly avoid risking elimination, and anyone with chips to spare can pressure them."
+        "text": "The gap between chips and prize value matters most where the payouts jump: just before the first paid place (the bubble) and near the end. There, being knocked out costs the most compared with the chips you could win. So most players rightly avoid risking elimination, and anyone with chips to spare can pressure them."
       },
       {
         "kind": "callout",
