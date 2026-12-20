@@ -28,7 +28,7 @@
       "The board has three suits and no cards close in rank. No flush draw is possible.",
       "The figures are your share of the pot if nobody bets again. At this depth that is close to what actually happens, because about one pot is left to bet."
     ],
-    "reasoning": "Start with the stack-to-pot ratio, the chips left to bet divided by the pot, not with your hand. Here each player has a little more than one pot left.\n\nOne more bet from either player puts all the money in. No later street is left where a fold could save you chips.\n\nAt this depth, top pair with the best kicker, the side card that breaks ties, is near the top of your possible hands. Playing your whole stack with it is the plan, not an accident.\n\nAgainst this range, the hands it could hold, you are behind aces. Kings are close to impossible: one king is on the board and you hold another. Ace-king splits the pot with you, and you are well ahead of queens and jacks.\n\nSo your share of the pot is comfortably larger than this price asks for. Calling is clearly better than folding.\n\nCalling or raising all in depends on the opponent, not the cards. Say they never fold queens or jacks, and put more in only with a better hand. Then a raise gains nothing from hands you beat, and loses more to hands that beat you.\n\nNotice what does the work here: the short stack, not the strength of ace-king. The next scenario keeps the hand and the board, while the money behind them changes.\n\nTwo other things change with it. That spot has one raise before the flop, not two, so the range you face is wider. It holds 88 and 33, which are sets on this board: three of a kind using a pocket pair.\n\nIt also holds semi-bluffs, bets with hands that are behind but can improve. This range has none of those.",
+    "reasoning": "Start with the stack-to-pot ratio, the chips left to bet divided by the pot, not with your hand. When the flop came, each player had a little more than one pot left. After this bet it is less than one.\n\nOne more bet from either player puts all the money in. No later street is left where a fold could save you chips.\n\nAt this depth, top pair with the best kicker, the side card that breaks ties, is near the top of your possible hands.\n\nAgainst this range, the hands it could hold, you are behind aces. Kings are unlikely: you hold one king and the board shows another. Ace-king splits the pot with you, and you are well ahead of queens and jacks.\n\nSo your share of the pot is comfortably larger than this price asks for.\n\nCalling or raising all in depends on the opponent, not the cards. Say they fold queens and jacks to a raise, and call with the rest. Then a raise gains nothing from hands you beat, and loses more to hands that beat you. If they never fold queens or jacks, raising wins more.\n\nNotice what does the work here: the short stack, not the strength of ace-king. The next scenario keeps the hand and the board, while the money behind them changes.\n\nTwo other things change with it. That spot has one raise before the flop, not two, so the range you face is wider. It holds 88 and 33, which are sets on this board: three of a kind using a pocket pair.\n\nIt also holds semi-bluffs, bets with hands that are behind but can improve. This range has none of those.",
     "expectedInsight": [{ "kind": "equityExceedsBreakEven" }, { "kind": "callEvSign", "expect": "positive" }],
     "commonMistakes": [
       "You treat top pair as a hand to protect, not one to commit with. At this depth you decide now, because no later street can save chips.",
@@ -244,7 +244,7 @@
     "street": "river",
     "potBeforeStreet": 480,
     "committedThisStreet": { "5": 480 },
-    "facingAction": "You bet the flop and the turn, and were called both times. This is the river, the last card. You check, and the big blind bets 480 into a pot of 480.",
+    "facingAction": "You bet the flop and the turn, and were called both times. On the river, the last card, the big blind bets first: 480 into a pot of 480.",
     "toCall": 480,
     "opponentRange": {
       "kind": "notation",
@@ -256,7 +256,7 @@
       "The range, the hands they could hold, is written as hand types, so only the heart combination of each suited type is a flush. That arithmetic is what this scenario is about.",
       "Three hearts are on the board, so any two hearts make a flush. A jack with a nine makes a straight. The board itself has no pair."
     ],
-    "reasoning": "Three hearts on the board and a pot-sized bet make this feel like a flush every time. That feeling is doing most of the work.\n\nStart with combinations, the separate two-card ways to hold a hand. A type such as queen-jack suited is four combinations, and one of them is hearts. So a list of suited hands holds far fewer flushes than it seems to.\n\nThen remove the flushes that cannot exist. You hold the ace of hearts, so the best flush is not in their range at all. The queen and five of hearts are on the board, which takes out more.\n\nCheck the board for the other danger too. A jack with a nine makes a straight here. That hand goes in the count with the flushes and the three sets, three of a kind using a pocket pair.\n\nCount what really remains, not what the board suggests. Your pair of queens with an ace kicker, your side card, is ahead of a clear majority of this range. So calling a pot-sized bet is better than folding.\n\nThe assumption carrying all of this is that this opponent bets missed draws as well as made hands. If they only ever bet a flush, there is nothing to count, and folding is right.\n\nCounting like this is not optimism. It refuses to let a scary board stand in for arithmetic you can do.",
+    "reasoning": "Three hearts on the board and a pot-sized bet make this feel like a flush every time. That feeling is doing most of the work.\n\nStart with combinations, the separate two-card ways to hold a hand. A type such as queen-jack suited is four combinations, and one of them is hearts. So a list of suited hands holds far fewer flushes than it seems to.\n\nThen remove the flushes that cannot exist. You hold the ace of hearts, so the best flush is not in their range at all. The queen, ten and five of hearts are on the board, which takes out more.\n\nCheck the board for the other danger too. A jack with a nine makes a straight here. That hand goes in the count with the flushes and the three sets, three of a kind using a pocket pair.\n\nCount what really remains, not what the board suggests. Your pair of queens with an ace kicker, your side card, is ahead of a clear majority of this range. So calling a pot-sized bet is better than folding.\n\nThe assumption carrying all of this is that this opponent bets missed draws as well as made hands. If they only ever bet a flush, there is nothing to count, and folding is right.\n\nCounting like this is not optimism. It refuses to let a scary board stand in for arithmetic you can do.",
     "expectedInsight": [{ "kind": "equityExceedsBreakEven" }, { "kind": "callEvSign", "expect": "positive" }],
     "commonMistakes": [
       "You see three hearts and treat a flush as likely. You never count how many heart combinations the range can hold.",
@@ -441,7 +441,7 @@
     "street": "river",
     "potBeforeStreet": 500,
     "committedThisStreet": { "5": 400 },
-    "facingAction": "You bet the flop and the turn, and were called both times. This is the river, the last card. You check, and the big blind bets 400 into a pot of 500.",
+    "facingAction": "You bet the flop and the turn, and were called both times. On the river, the last card, the big blind bets first: 400 into a pot of 500.",
     "toCall": 400,
     "opponentRange": {
       "kind": "notation",
@@ -449,7 +449,7 @@
       "label": "full houses, aces up, and a few ace-high hands turned into a bluff"
     },
     "assumptions": [
-      "This quiet opponent called two bets, then bet big on the river. They do that only with a full house, a better two pair, or the few ace-high hands listed.",
+      "This quiet opponent called two bets, then bet big on the river. They do that only with a full house or better, a better two pair, or the few ace-high hands listed.",
       "That bluffing rate is the assumption everything rests on. If you really think they bluff far more, widen their range, the hands they could hold, out loud and let the arithmetic answer again.",
       "The board has a pair of eights. Only two diamonds show, and no three board cards fit inside one straight, so no flush or straight is possible. You hold two pair, kings and eights."
     ],
