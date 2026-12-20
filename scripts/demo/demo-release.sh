@@ -315,19 +315,22 @@ NEXT="read the lines above and run demo-release.sh again; release $id was not in
 incoming_made=1
 remote_bash prepare "$id"
 into="$REMOTE_HOME cd \"\$d/releases/.incoming-$id\" &&"
+# tar may stop at the end-of-archive blocks (bsdtar does); the rest of git archive's record must still be
+# read, or a late write of it dies of SIGPIPE and pipefail stops the transfer with 141.
+untar="tar -xf - && cat >/dev/null"
 git archive "$sha" \
   docker-compose.staging.yml \
   deploy/staging/nginx.conf \
   apps/api/scripts/migrate.mjs \
   apps/api/src/migration-files.ts \
   db/roles \
-  db/migrations | ssh "$vps_alias" "$into tar -xf -"
+  db/migrations | ssh "$vps_alias" "$into $untar"
 tools=$(git rev-parse HEAD)
 git archive "$tools" \
   deploy/demo/demo.yaml \
   scripts/demo/make-demo-nginx.mjs \
   scripts/demo/scram-roles.mjs \
-  scripts/demo/prl-demo.sh | ssh "$vps_alias" "$into tar -xf -"
+  scripts/demo/prl-demo.sh | ssh "$vps_alias" "$into $untar"
 ssh "$vps_alias" "$into cat > release-signatures.json" < "$record_path"
 
 status=0
