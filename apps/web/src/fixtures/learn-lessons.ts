@@ -51,7 +51,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'insight',
         title: 'Two private cards, five shared cards',
-        text: 'Your hand is the best five of your two cards and the five shared ones. Each stage with its betting round is a street. Some games also take an ante: an amount every player must put in before the deal.',
+        text: 'Your hand is the best five of your two cards and the five shared ones. Each stage with its betting round is a street.',
       },
       {
         kind: 'heading',
@@ -60,7 +60,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       {
         kind: 'list',
         items: [
-          'Everyone able to act has had a turn and matched the largest bet, or nobody bet. Nobody waits for a player who is all-in, with no units left.',
+          'Everyone able to act has had a turn and matched the largest bet, or nobody bet. Nobody waits for a player who has no units left.',
           'Everyone else folded, giving up the hand. The last player wins at once and need not show their cards.',
           'At most one player still in has units left. The rest of the cards are dealt with no more betting.',
         ],
@@ -71,7 +71,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Most pots end before a showdown, because everyone else folds. So winning a pot and holding the best hand are different things. That gap is where fold equity comes from: what a bet gains because opponents may fold.',
+        text: 'Most pots end before a showdown, because everyone else folds. So winning a pot and holding the best hand are different things. A bet can win the pot without the best hand, if everyone else folds.',
       },
       {
         kind: 'heading',
@@ -191,8 +191,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           board: 'Qh7h2h',
           opponentCards: 'AhKc',
         },
-        caption:
-          'Ask the app to sort these outs into clean and dirty against that exact hand. The cards you would count first cannot win.',
+        caption: 'Ask the app to sort these outs into clean and dirty against that exact hand.',
       },
       {
         kind: 'heading',
@@ -242,7 +241,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           opponentCards: 'QsJd',
         },
         caption:
-          'Four to a flush again, plus two cards higher than any on the board. This time you hold the ace of hearts, so no opponent can make a better flush. Ask the app for the split: every out here is clean, and you already win more than half the time.',
+          'Four to a flush again, plus two cards higher than any on the board. This time you hold the ace of hearts, so no opponent can make a better flush. Ask the app for the split: every card that helps you here is clean, and you already win more than half the time.',
       },
       {
         kind: 'callout',
@@ -319,7 +318,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough for the table. Learn what it estimates, and which way it is wrong.',
+        text: 'The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough for the table.',
       },
       {
         kind: 'heading',
@@ -362,7 +361,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           cardsToCome: 2,
         },
         caption:
-          'The same draw with two cards to come. Now the shortcut sits a little above the exact figure, where with one card it sat a little below.',
+          'The same draw with two cards to come. Now the shortcut sits a little above the exact chance of hitting, where with one card it sat a little below.',
       },
       {
         kind: 'heading',
@@ -407,7 +406,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           opponents: ['KsQd'],
         },
         caption:
-          "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and set it beside the rule of 4. The exact figure is a little higher, partly because the turn and river can pair both your cards.",
+          "A flush draw against top pair, a pair made with the board's highest card. Ask the app for the exact equity and set it beside the rule of 4. Your exact chance of winning is a little higher, partly because the turn and river can pair both your cards.",
       },
       {
         kind: 'prose',
@@ -472,7 +471,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'formula',
-        expression: 'pot odds as a ratio = (units in the pot, including their bet) : (units you must call)',
+        expression: 'pot odds as a ratio = (chips in the pot, including their bet) : (chips you must call)',
         explanation:
           "Say it as 'the pot is laying me X to one'. Your cards are not in it: it is about chips only.",
       },
@@ -600,7 +599,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'formula',
-        expression: 'EV = sum over outcomes of (how often that outcome happens x units won or lost in it)',
+        expression: 'EV = sum over outcomes of (how often that outcome happens x chips won or lost in it)',
         explanation:
           'Weight each outcome by how often it happens, then add them up. The sum is easy; knowing how often each outcome happens is the hard part.',
       },
@@ -712,7 +711,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'formula',
         expression: 'EV of betting = f x pot + (1 - f) x [e x (pot + bet) - (1 - e) x bet]',
         explanation:
-          'Here f is how often they fold, and e is your equity when they call. The first part is the pot you take when they fold. The second is the showdown you play when they call, and the formula ignores later streets.',
+          'Here f is how often they fold, and e is your equity when they call. The first part is the pot you take when they fold; the second is the showdown when they call. It ignores later streets, and it measures a bet against giving up the pot, not against checking.',
       },
       {
         kind: 'heading',
@@ -729,7 +728,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'insight',
         title: 'The same hand, two different questions',
-        text: 'Calling asks: is my equity above the price? Betting asks: do the folds plus the showdowns I win add up to more than I risk? A flush draw facing a big bet can fail the first test and pass the second.',
+        text: 'Calling asks: is my equity above the price? Betting asks: do the folds plus the showdowns I win add up to more than I risk? The same flush draw can be a bad call against a big bet and a good bet or raise of its own.',
       },
       {
         kind: 'formula',
@@ -771,17 +770,17 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'The pot is a fact, and your bet size is your choice. Your equity when called is an estimate, but it is arithmetic about cards. How often they fold is a guess about how one person reacts, and you cannot look it up.',
+        text: 'The pot is a fact, and your bet size is your choice. Your equity when called is an estimate, but it is arithmetic about cards. How often they fold is a guess about how one person reacts.',
       },
       {
         kind: 'prose',
-        text: 'So work the decision out twice: once with a low fold guess and once with a high one. If both say bet, you have a bet. If they disagree, your play rests on a read, a guess about this player, so say so.',
+        text: 'So work the decision out twice: once with a low fold guess and once with a high one. If both beat checking, you have a bet. If they disagree, your play rests on a read, a guess about this player, so say so.',
       },
       {
         kind: 'callout',
         tone: 'misconception',
         title: "'Bluffing is about nerve'",
-        text: 'Chips cannot tell whether you were brave. Bluffing by mood leads to two errors: bluffing the player who never folds, and never bluffing the one who folds to everything.',
+        text: 'Bluffing by mood leads to two errors: bluffing the player who never folds, and never bluffing the one who folds to everything.',
       },
       {
         kind: 'heading',
@@ -804,11 +803,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'warning',
         title: 'Fold equity is not a licence either',
-        text: 'The formula trusts whatever fold rate you give it. If every bet you consider looks profitable, your fold guess is doing the work, so check it.',
+        text: 'The formula trusts whatever fold rate you give it. If every bet you consider looks profitable, your fold guess is doing the work.',
       },
     ],
     keyTakeaways: [
-      'A bet wins through folds now and showdowns later; a call wins only at showdown.',
+      'A bet wins through folds now and showdowns later; a call cannot make anyone fold.',
       'A pure bluff breaks even at a fold rate of bet divided by pot plus bet.',
       'The fold rate is a guess about a person, so test a low and a high guess.',
     ],
@@ -819,7 +818,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     id: 'stack-to-pot-ratio',
     title: 'Stack-to-pot ratio: why depth changes the hand',
     summary:
-      'The same cards play differently depending on how much is behind compared with the pot. Your bets before the flop choose that.',
+      'The same cards play differently depending on how much is left to bet compared with the pot. Your bets before the flop choose that.',
     topic: 'bet-sizing-and-spr',
     difficulty: 'core',
     readingOrder: 13,
@@ -844,7 +843,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           pot: 20,
         },
         caption:
-          'A raised and re-raised pot left 20 in the middle and only 20 behind. Count how many bets fit in what is left.',
+          'A raised and re-raised pot: 20 in the middle and only 20 left. Count how many bets fit in what is left.',
       },
       {
         kind: 'liveCalculation',
@@ -853,8 +852,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           effectiveStack: 260,
           pot: 20,
         },
-        caption:
-          'A quietly played pot: the same 20 in the middle, but the shorter stack still has 260 behind.',
+        caption: 'A quietly played pot: the same 20 in the middle, but the shorter stack still has 260 left.',
       },
       {
         kind: 'heading',
@@ -866,11 +864,11 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. It beats no more hands than usual. With so little left behind, losing to a better hand costs you only about one more bet.',
+        text: 'So top pair, a pair made with the highest card on the board, is enough to continue far more often than with deep stacks. It beats no more hands than usual. With so little left, losing to a better hand costs you only about one more bet.',
       },
       {
         kind: 'prose',
-        text: 'Draws suffer at a low ratio for the mirror reason. A draw pays now for a payoff later, and the payoff is capped by what is behind. With almost nothing behind, implied odds have nowhere to come from, so the draw has only its pot odds now.',
+        text: 'Draws suffer at a low ratio for the mirror reason. A draw pays now for a payoff later, and the payoff is capped by what is left. With almost nothing left, implied odds have nowhere to come from, so the draw has only its pot odds now.',
       },
       {
         kind: 'heading',
@@ -878,13 +876,13 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'At a ratio of 13, three pot-sized bets still fit, one for each street, and top pair must survive them all. Hands that sometimes make something huge gain as the ratio rises. So does position, which raises your equity realisation: how much of your winning chance you actually collect.',
+        text: 'Each called pot-sized bet triples the pot, so three of them cost 1, 3 and 9 pots: 1 + 3 + 9 = 13. At a ratio of 13, three pot-sized bets still fit, one for each street, and top pair must survive them all. Hands that sometimes make something huge gain as the ratio rises, and so does position.',
       },
       {
         kind: 'callout',
         tone: 'insight',
         title: 'The same hand, two different jobs',
-        text: 'At a low ratio, top pair is a hand you are happy to put all your chips in with. At a high ratio, you would like to win a medium pot with it and avoid a huge one. Both statements are about how much is behind, not about the cards.',
+        text: 'At a low ratio, top pair is a hand you are happy to put all your chips in with. At a high ratio, you would like to win a medium pot with it and avoid a huge one. Both statements are about how much is left, not about the cards.',
       },
       {
         kind: 'heading',
@@ -902,9 +900,8 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'list',
         items: [
           'The effective stack is the smaller stack, so against a short stack the ratio is low however deep you are.',
-          'A low ratio rewards hands that make a strong pair and punishes hands that need a lot behind to get paid.',
-          'A high ratio rewards implied odds, position, and being willing to fold a strong-looking hand when the story stops making sense.',
-          'Every extra caller before the flop lowers the ratio, because the pot grows while the stacks do not.',
+          'A low ratio rewards hands that make a strong pair and punishes hands that need a lot left to get paid.',
+          'A high ratio rewards implied odds, position, and being willing to fold a strong-looking hand when their bets stop fitting a hand you beat.',
           'Antes and bigger blinds grow the pot before the flop too, so the same chip count gives a lower ratio when the blinds are higher.',
         ],
       },
@@ -912,7 +909,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'misconception',
         title: "'Top pair is a strong hand'",
-        text: 'It is strong at some depths and only fair at others, with the same two cards. Ranking hands without asking what is behind ranks them for a game that does not exist.',
+        text: 'It is strong at some depths and only fair at others, with the same two cards. Ranking hands without asking what is left ranks them for a game that does not exist.',
       },
     ],
     keyTakeaways: [
@@ -984,7 +981,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'misconception',
         title: "'I have twenty thousand hands, so I know my win rate'",
-        text: "You know an interval, and at that length the interval is usually wide enough to hold both a decent winner and a loser. Quoting the midpoint as fact throws away the honest part. The true sentence is longer: 'my results fit anything between these two numbers'.",
+        text: "You know an interval, the range your true win rate probably lies in, and it usually holds both a decent winner and a loser. Quoting the midpoint as fact throws away the honest part. The true sentence is longer: 'my results fit anything between these two numbers'.",
       },
       {
         kind: 'heading',
@@ -992,14 +989,14 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Now the second question. Say your edge is real, you never change stakes, and you play until the bankroll is gone or grows without limit. A standard model says how often it is gone first: that is the risk of ruin, the chance of losing your whole bankroll.',
+        text: 'Now the second question. Say your edge is real, you always play the same blinds, and you play until the bankroll is gone or grows without limit. A standard model says how often it is gone first: that is the risk of ruin, the chance of losing your whole bankroll.',
       },
       {
         kind: 'formula',
         expression:
           'risk of ruin is approximately e^(-2 x win rate x bankroll / standard deviation^2), with the bankroll in big blinds and both rates per 100 hands',
         explanation:
-          'Risk falls exponentially as the bankroll grows, and it falls exponentially as the edge grows. It rises with the standard deviation, which enters the exponent squared. So the standard deviation has the most leverage, though the risk does not grow as its square: it is a probability.',
+          'The exponent is the part in brackets, the power e is raised to. Risk falls exponentially as the bankroll grows, and with the edge: each extra slice cuts it by the same fraction. It rises with the standard deviation, which enters the exponent squared, so swings move the exponent most.',
       },
       {
         kind: 'liveCalculation',
@@ -1010,7 +1007,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           standardDeviationBbPer100: 90,
         },
         caption:
-          'A bankroll of 1000 big blinds, a win rate of 3 big blinds per 100 hands and a standard deviation of 90. The answer surprises most people the first time.',
+          'A bankroll of 1000 big blinds, a win rate of 3 big blinds per 100 hands and a standard deviation of 90. The answer surprises most people.',
       },
       {
         kind: 'liveCalculation',
@@ -1035,7 +1032,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'That last pair is the most useful thing on this page. Tripling your edge and tripling your bankroll cut the risk by the same amount, and the second is open to everyone. Because the standard deviation is squared, halving your swings does more than doubling your bankroll or your edge.',
+        text: 'Tripling your edge and tripling your bankroll cut the risk by the same amount, and the second is open to everyone. Because the standard deviation is squared, halving your swings does more than doubling your bankroll or your edge.',
       },
       {
         kind: 'heading',
@@ -1046,7 +1043,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         items: [
           'A fixed win rate. Yours moves with the games you choose, your focus, and what you have learned.',
           'Independent results with a normal, bell-shaped spread. Poker has fat tails, rare huge swings, because the biggest pots are far bigger than average. Fat tails make this model optimistic.',
-          'No change of stakes, ever. Moving down when behind and up when ahead changes the problem, and doing it by rule is a free improvement.',
+          'No change of blinds, ever. Moving down to smaller blinds when the bankroll shrinks lowers the real risk. Moving up when it grows raises it again, so neither is free.',
           'A player who never tilts. The formula has no term for the decisions you make after a bad hour, and those are usually the costly ones.',
           "Playing for ever. Nobody's actual goal is 'ruin or endless growth', so do not quote the output as a plan.",
         ],
@@ -1073,7 +1070,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     keyTakeaways: [
       'Uncertainty about a win rate shrinks with the square root of the hands, so halving it takes four times as many.',
       'Risk of ruin falls exponentially with bankroll and with edge, and rises with the standard deviation, which enters the exponent squared and makes it dominant.',
-      'The model assumes a fixed edge, normal results, unchanged stakes, no tilt and infinite play, and those assumptions do not all point the same way. Fat tails and tilt make the real risk higher than the number shown. Moving down when the bankroll shrinks, and playing a finite stretch rather than for ever, both make it lower.',
+      'The model assumes a fixed edge, normal results, unchanged blinds, no tilt and infinite play, and those assumptions do not all point the same way. Fat tails and tilt make the real risk higher than the number shown. Moving down when the bankroll shrinks, and playing a finite stretch rather than for ever, both make it lower.',
     ],
     quizId: 'quiz-sample-size-and-risk-of-ruin',
     glossaryTerms: ['sample-size', 'risk-of-ruin', 'bankroll', 'standard-deviation', 'variance'],
@@ -1091,7 +1088,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: "Until now a chip has been a chip: winning one is worth as much as losing one. A tournament's prize ladder breaks that, and several earlier conclusions change.",
+        text: "Until now a chip has been a chip: winning one is worth as much as losing one. A tournament's payout schedule, its prizes by finishing place, breaks that, and several earlier conclusions change.",
       },
       {
         kind: 'callout',
@@ -1105,22 +1102,22 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Outside a tournament, each chip is worth the same. In a tournament your stack turns into a share of a fixed prize pool, and each extra chip adds less as the stack grows. Doubling a tiny stack helps a lot; doubling a big one helps less, since first place pays the same however many chips you hold.',
+        text: 'In a tournament your stack turns into a share of a fixed prize pool, and each extra chip adds less as the stack grows. Doubling a tiny stack helps a lot; doubling a big one helps less, since first place pays the same however many chips you hold.',
       },
       {
         kind: 'formula',
         expression:
           'expected prize = sum over finishing places of (chance of finishing there x prize for that place)',
         explanation:
-          'The independent chip model, or ICM, estimates those chances from the stacks alone. Your chance of finishing first is your share of the chips in play, and later places follow by the same rule among the players left. It is a rough bridge from chips to prizes, and a useful one.',
+          'The independent chip model, or ICM, estimates those chances from the stacks alone. Your chance of finishing first is your share of the chips in play, and later places follow by the same rule among the players left.',
       },
       {
         kind: 'list',
         items: [
-          'Read the payout ladder as the prizes still to be won, one for each player left. When the payout ladder pays second place more than last place, a coin flip for all your chips is a loss in prize terms. On such a ladder each chip you can win is worth less than each chip you can lose.',
-          'Heads-up it is different: with two players the model is exactly linear in stack size, so a chip-neutral flip is prize-neutral too. Linear means every chip is worth the same. A winner-take-all prize is the other linear case, and so is any ladder that pays every place below first the same.',
+          'The payout schedule is the list of prizes still to be won, one for each player left. When the payout schedule pays second place more than last place, a coin flip for all your chips is a loss in prize terms. On such a schedule each chip you can win is worth less than each chip you can lose.',
+          'Heads-up it is different: with two players the model is exactly linear in stack size, so a chip-neutral flip is prize-neutral too. Linear means every chip is worth the same. A winner-take-all prize is the other linear case, and so is any schedule that pays every place below first the same.',
           'Survival has value of its own, which it never has outside a tournament. So folding is sometimes right where the chip count alone says call.',
-          'A big stack can pressure a medium one, because busting costs the medium stack far more than the big stack risks.',
+          'A big stack can pressure a medium one, because being knocked out costs the medium stack far more than the big stack risks.',
           'The break-even equity from the chip arithmetic understates what you need when calling risks elimination. How much it understates depends on the payout schedule and on the other stacks, so it is not a fixed markup you can memorise. And heads-up, where the model is linear, it understates by nothing at all.',
         ],
       },
@@ -1138,7 +1135,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           payouts: [70, 30],
         },
         caption:
-          'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the short stack is worth more than its chips, because busting the leader is how second place becomes first.',
+          'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the short stack is worth more than its chips, as second place gets 30 regardless; only 40 follows the chips.',
       },
       {
         kind: 'heading',
@@ -1156,7 +1153,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           pot: 6,
         },
         caption:
-          'In big blinds: a 100 big blind stack raised to 2 and both blinds called, leaving 98 behind with 6 in the middle. Several streets of decisions are still ahead.',
+          'In big blinds, a 100 big blind stack raised to 2 and both blinds called: 98 left, 6 in the middle. Several streets of decisions are still ahead.',
       },
       {
         kind: 'liveCalculation',
@@ -1166,7 +1163,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           pot: 6,
         },
         caption:
-          'The same preflop action from a 12 big blind stack: 10 behind, 6 in the middle. Barely more than one pot-sized bet is left, so the flop is close to the last decision.',
+          'The same preflop action from a 12 big blind stack: 10 left, 6 in the middle. Barely more than one pot-sized bet is left, so the flop is close to the last decision.',
       },
       {
         kind: 'prose',
@@ -1198,7 +1195,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'It matters most where the payouts jump: just before the first paid place, called the bubble, and at each step near the end. There, being knocked out costs the most compared with the chips you could win. So most players rightly avoid risking elimination, and anyone with chips to spare can pressure them.',
+        text: 'The gap between chips and prize value matters most where the payouts jump: just before the first paid place (the bubble) and near the end. There, being knocked out costs the most compared with the chips you could win. So most players rightly avoid risking elimination, and anyone with chips to spare can pressure them.',
       },
       {
         kind: 'callout',
@@ -1208,7 +1205,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
     ],
     keyTakeaways: [
-      'A prize ladder turns chips into prize value along a curve that bends down, so chips won are usually worth less each than chips risked.',
+      'A payout schedule turns chips into prize value along a curve that bends down, so chips won are usually worth less each than chips risked.',
       'ICM estimates finishing chances from the stacks alone: trust its direction, not its decimals.',
       'The chip break-even figure is a floor: when calling risks elimination, you need at least that, and usually more.',
     ],

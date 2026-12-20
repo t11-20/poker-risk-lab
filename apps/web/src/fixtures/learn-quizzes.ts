@@ -107,7 +107,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         options: ['Nine', 'Eleven', 'Thirteen', 'Four'],
         correctIndex: 0,
         explanation:
-          'There are thirteen cards of each suit. You can see four of them: two in your hand and two on the board. Every heart left makes your flush, and that subtraction is the whole method.',
+          'There are thirteen cards of each suit. You can see four of them: two in your hand and two on the board. Every heart left makes your flush.',
         optionNotes: [
           'Correct: thirteen in the suit, minus the four you can see.',
           'Eleven takes away only two of the four hearts you can see.',
@@ -128,7 +128,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 1,
         explanation:
-          'Outs are cards, not hands. One card is one out, however many ways it helps you. Counting overlapping outs twice is one of the commonest ways to count too high.',
+          'Outs are cards, not hands. Counting overlapping outs twice is one of the commonest ways to count too high.',
         optionNotes: [
           'Only one of that card is left, so it can arrive only once.',
           'Correct: one card is one out, however many draws it completes.',
@@ -178,10 +178,10 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'decision',
         id: 'counting-outs-q5',
         prompt:
-          "You hold two cards of one suit, and two more of that suit are on the board: it looks like an ordinary flush draw. But your opponent's cards are face up, and they hold two higher cards of the same suit. Decide whether to call or fold, then ask where your winning chances really come from.",
+          "You hold two cards of one suit, and two more of that suit are on the board: it looks like an ordinary flush draw. But your opponent's cards are face up, and they hold two higher cards of the same suit. Guess whether to call or fold, since a later lesson teaches the price, then ask where your winning chances come from.",
         scenarioId: 'eq-dominated-flush-draw-turn',
         explanation:
-          'The cards that complete your flush give your opponent a better one, so they are not outs. Your winning chances come from elsewhere, and the app counts them for you. Always count outs against what your opponent can hold.',
+          'The cards that complete your flush give your opponent a better one, so they are not outs. Your winning chances come from elsewhere, and the app counts them for you. At the table you would have to guess how often they hold two of your suit.',
       },
     ],
     reviewAdvice:
@@ -205,7 +205,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 0,
         explanation:
-          'After the flop about fifty cards are unseen, so any one card is close to one in fifty: about two percent. Multiply by the number of cards that help you and you have a quick estimate.',
+          'After the flop about fifty cards are unseen, so any one card is close to one in fifty: about two percent. Multiply by your outs for a quick estimate.',
         optionNotes: [
           'Correct: one unseen card in roughly fifty is about two percent, so outs times two is a chance.',
           'Nothing doubles between streets. The rule doubles because two cards are to come, not because chances grow.',
@@ -257,7 +257,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 0,
         explanation:
-          'With many outs, times four runs high. It also assumes you see both cards, which holds only if someone is all-in or the betting stops. Facing a bet on the turn, you are paying now for one card.',
+          'With many outs, times four runs high. It also assumes you see both cards, which holds only if someone is all-in or the betting stops. If another bet is coming on the turn, your flop call pays for one card, not two.',
         optionNotes: [
           'Correct: big out counts make it run high, and the second card is not free if more betting comes.',
           'With few outs the estimate is close; that is where the rule works best.',
@@ -269,7 +269,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'numeric',
         id: 'rule24-q5',
         prompt:
-          'You hold Th 9h, the flop is Ah 7h 2c, and your opponent shows you As Ks. Estimate your equity with the rule of 4 first, then work it out exactly: what share of the pot is your hand worth?',
+          'You hold Th 9h, the flop is Ah 7h 2c, and your opponent shows you As Ks. Estimate your equity, the share of the pot your hand is worth, with the rule of 4 first. Then work it out exactly: what is it?',
         calculation: {
           kind: 'equity',
           heroCards: 'Th9h',
@@ -607,7 +607,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'multipleChoice',
         id: 'spr-q1',
         prompt:
-          'You have 500 behind and your opponent has 120 behind. Which figure belongs in the stack-to-pot ratio?',
+          'You have 500 left and your opponent has 120 left. Which figure belongs in the stack-to-pot ratio?',
         options: ['500', '620', '120', 'The average of the two'],
         correctIndex: 2,
         explanation:
@@ -623,7 +623,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'numeric',
         id: 'spr-q2',
         prompt:
-          'You reach the flop with a pot of 20, and the shorter of the two stacks has 60 behind. What is the stack-to-pot ratio?',
+          'You reach the flop with a pot of 20, and the shorter of the two stacks has 60 left. What is the stack-to-pot ratio?',
         calculation: {
           kind: 'spr',
           effectiveStack: 60,
@@ -633,13 +633,13 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'ratio',
         tolerance: 0.2,
         explanation:
-          'Divide what is left behind by what is in the pot. Then turn it into pot-sized bets: how many fit in what is left? That tells you how many real decisions remain.',
+          'Divide what is left by what is in the pot. Then turn it into pot-sized bets: how many fit in what is left? That tells you how many real decisions remain.',
       },
       {
         kind: 'numeric',
         id: 'spr-q3',
         prompt:
-          'Same flop and the same pot of 20, but this time the shorter stack has 260 behind. What is the stack-to-pot ratio now?',
+          'Same flop and the same pot of 20, but this time the shorter stack has 260 left. What is the stack-to-pot ratio now?',
         calculation: {
           kind: 'spr',
           effectiveStack: 260,
@@ -649,7 +649,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'ratio',
         tolerance: 0.5,
         explanation:
-          'Compare with the last answer, then ask what changes for a hand like top pair. The cards and the board are the same; what differs is how many streets of betting it must survive. That is why stack depth belongs in any claim about hand strength.',
+          'Compare with the last answer, then ask what changes for a hand like top pair. The cards and the board are the same; what differs is how many streets of betting it must survive. That is why the stacks belong in any claim about hand strength.',
       },
       {
         kind: 'multipleChoice',
@@ -669,7 +669,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
           'It gets worse as depth rises: it must survive more streets against better versions of itself.',
           'Being best on the flop is worth most when the hand is nearly over, which is a low ratio.',
           'High cards that do not connect often make second-best hands, which deep stacks punish.',
-          'Correct: a big payoff needs chips behind to be paid from.',
+          'Correct: a big payoff needs chips left to be paid from.',
         ],
       },
       {
@@ -687,9 +687,9 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
           'The ratio is arithmetic on the preflop pot and the stacks left, so preflop raise sizes and the number of callers decide it. Raise more and you choose a simpler, more committed game after the flop. Keep the pot small and you keep more decisions for later.',
         optionNotes: [
           'Correct: the preflop pot against the stacks, which you influence directly.',
-          'Texture changes what your hand is worth on the flop, not how many chips are behind.',
+          'Texture changes what your hand is worth on the flop, not how many chips are left.',
           'Position changes how you use the ratio, not what it is.',
-          'Whether anyone has a pair or better has nothing to do with chips behind versus chips in the pot.',
+          'Whether anyone has a pair or better has nothing to do with chips left versus chips in the pot.',
         ],
       },
     ],
@@ -722,7 +722,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         kind: 'numeric',
         id: 'ror-q2',
         prompt:
-          "Use the lesson's risk-of-ruin model, and its calculator if the maths is awkward. The win rate is 3 big blinds per 100 hands and the standard deviation is 90 big blinds per 100 hands. The bankroll is 1000 big blinds, and you never change stakes. What is the chance of losing it all?",
+          "Use the lesson's risk-of-ruin model, and its calculator if the maths is awkward. The win rate is 3 big blinds per 100 hands and the standard deviation is 90 big blinds per 100 hands. The bankroll is 1000 big blinds, and you never change the blinds you play. What is the chance of losing it all?",
         calculation: {
           kind: 'riskOfRuin',
           bankrollBb: 1000,
@@ -733,7 +733,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'percent',
         tolerance: 5,
         explanation:
-          'The model puts twice the win rate times the bankroll, over the squared standard deviation, into a negative exponent. Guess first whether this bankroll sounds safe, then see what the model says. Fat tails and tilt make the real risk higher than the figure, while moving down in stakes and playing a finite stretch make it lower.',
+          'The model puts twice the win rate times the bankroll, over the squared standard deviation, into a negative exponent. Guess first whether this bankroll sounds safe, then see what the model says. Fat tails and tilt make the real risk higher than the figure, while moving down and playing a finite stretch make it lower.',
       },
       {
         kind: 'numeric',
@@ -750,19 +750,19 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'percent',
         tolerance: 3,
         explanation:
-          'Bankroll sits in the exponent, so tripling it does not divide the risk by three - it does something considerably more dramatic. Compare with your previous answer. Tripling the win rate instead would have produced exactly the same figure, because bankroll and win rate enter the exponent in precisely the same way.',
+          'Bankroll sits in the exponent, so tripling it does not divide the risk by three - it does something considerably more dramatic. Tripling the win rate instead would have produced exactly the same figure, because bankroll and win rate enter the exponent in precisely the same way.',
       },
       {
         kind: 'multipleChoice',
         id: 'ror-q4',
         prompt:
-          'In the risk-of-ruin formula, doubling which quantity has the largest effect on the answer, with the other two held fixed?',
+          'In the risk-of-ruin formula, doubling which quantity changes the exponent by the largest factor, with the other two held fixed?',
         options: ['The bankroll', 'The win rate', 'The standard deviation', 'All three have equal effect'],
         correctIndex: 2,
         explanation:
-          'Bankroll and win rate both appear linearly in the exponent, so doubling either has the same effect and both reduce risk. The standard deviation appears squared, so doubling it changes the exponent by a factor of four - and in the harmful direction. So a game with smaller swings can do more for survival than a better edge.',
+          'Bankroll and win rate both multiply the exponent directly, so doubling either has the same effect and both reduce risk. The standard deviation appears squared, so doubling it changes the exponent by a factor of four - and in the harmful direction. So a game with smaller swings can do more for survival than a better edge.',
         optionNotes: [
-          "Doubling the bankroll doubles the exponent's magnitude in the helpful direction, which is powerful but not the largest effect here.",
+          "Doubling the bankroll doubles the exponent's magnitude in the helpful direction, which is powerful but not the largest factor here.",
           'Doubling the win rate does exactly what doubling the bankroll does, no more.',
           'Correct: the standard deviation is squared, so it moves the exponent by a factor of four.',
           'They are not equal, and that is the most useful fact in the formula.',
@@ -773,7 +773,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         id: 'ror-q5',
         prompt: 'Which statement about the risk-of-ruin model is honest?',
         options: [
-          'It gives the probability that you will go broke',
+          'It gives the probability that you will lose your whole bankroll',
           'It applies only to tournaments',
           'It proves that bankroll management is unnecessary with a big enough edge',
           'It gives a probability under strong assumptions, which do not all push the real risk the same way',

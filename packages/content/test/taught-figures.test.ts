@@ -360,7 +360,8 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
   {
     where: 'lesson tournament-chips-and-icm — 300/100 chips against a 70/30 ladder',
     quote:
-      'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40',
+      'Two players, stacks 300 and 100, prizes 70 and 30. Chip share is 75 / 25. Prize equity is 60 / 40: the ' +
+      'short stack is worth more than its chips, as second place gets 30 regardless; only 40 follows the chips.',
     source: () => lessonText('tournament-chips-and-icm'),
     expect: () => {
       const stacks = [300, 100] as const;
@@ -370,7 +371,15 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
       const [leader, short] = result.equities;
       assert.ok(leader !== undefined && short !== undefined);
       assert.equal(leader + short, result.totalPrizePool, 'the ladder is fully distributed');
+      const floor = payouts[1];
+      const rest = result.totalPrizePool - 2 * floor;
+      assert.ok(
+        Math.abs(leader - (floor + (rest * stacks[0]) / chips)) < 1e-9,
+        'only the rest follows chips',
+      );
       return [
+        `gets ${floor} regardless`,
+        `only ${rest} follows the chips`,
         String(stacks[0]),
         String(stacks[1]),
         String(payouts[0]),
@@ -386,8 +395,9 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
     where: 'quiz quiz-tournament-chips-and-icm — the working behind the 15-point gap',
     quote:
       "Chip share is 75%. Prize equity is 60%. The short stack's chance of finishing first is 100/400 = 25%, " +
-      'so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The leader holds the rest of a ' +
-      '100-unit pool. The 15-point gap between chip share and prize share is the curve the lesson is about.',
+      'so they take 25% of first plus 75% of second: 0.25×70 + 0.75×30 = 40. The 15-point ' +
+      'gap between chip share and prize share comes from the 30 that second place ' +
+      'is paid whatever happens.',
     source: () => quizText('quiz-tournament-chips-and-icm'),
     expect: () => {
       const stacks = [300, 100];
@@ -413,6 +423,24 @@ const TAUGHT_FIGURES: readonly TaughtFigure[] = [
         String(byHand),
         String(result.totalPrizePool),
         String(chipShare - leaderShare),
+        `${Math.min(...payouts)} that second place is paid whatever happens`,
+      ];
+    },
+  },
+  {
+    where: 'lesson variance — what twenty-five times the hands does to the chance of a loss',
+    quote:
+      'The expected win grew twenty-five times, so the chance of a loss fell from about 31% to under 1%.',
+    source: () => lessonText('variance'),
+    expect: () => {
+      const run = (hands: number) =>
+        projectResults({ hands, winRateBbPer100: 5, standardDeviationBbPer100: 100 });
+      const short = run(10_000);
+      const long = run(250_000);
+      assert.ok(long.probabilityOfLoss < 0.01, `the long sample loses ${long.probabilityOfLoss}`);
+      return [
+        `grew ${long.expectedBb / short.expectedBb === 25 ? 'twenty-five' : long.expectedBb / short.expectedBb} times`,
+        `${Math.round(short.probabilityOfLoss * 100)}%`,
       ];
     },
   },
@@ -956,7 +984,7 @@ const PROSE_OMISSIONS: readonly ProseOmission[] = [
   },
   {
     where: 'lesson variance',
-    phrase: 'Compare the width of this interval with the previous one',
+    phrase: 'Compare the width of this range with the previous one',
     omits: ['winRateBbPer100', 'standardDeviationBbPer100', 'hands'],
     why: 'the second of a pair; the sentence is about how the interval narrows, not about the inputs',
   },
