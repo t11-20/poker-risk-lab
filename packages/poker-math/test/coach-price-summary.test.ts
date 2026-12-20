@@ -208,7 +208,11 @@ test('splitAcrossPots is set exactly where the summary prices pot by pot', () =>
 });
 
 test('nothing else in a pot-by-pot report states one share for the call', () => {
-  const said = [POT_BY_POT.potOdds.explanation, ...POT_BY_POT.teachingNotes, summariseCoachReport(POT_BY_POT)];
+  const said = [
+    POT_BY_POT.potOdds.explanation,
+    ...POT_BY_POT.teachingNotes,
+    summariseCoachReport(POT_BY_POT),
+  ];
   for (const text of said) assert.doesNotMatch(text, /break(?:s)? even|needs \d|price is lower/u, text);
   assert.match(summariseCoachReport(SEAT_BEHIND), /, needs \d+\.\d%/u, 'an ordinary spot keeps its price');
 });
