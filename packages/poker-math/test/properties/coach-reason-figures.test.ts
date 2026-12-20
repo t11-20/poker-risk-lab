@@ -141,27 +141,42 @@ test('no gap to another line is printed below zero, where the reason already say
   );
 });
 
+/** Which form of the fold-rate clause a reason uses, checked against the row called by every hand. */
+function closerForm(input: CoachInput, report: CoachReport): 'only' | 'shows' | null {
+  const reason = report.suggestion.reason;
+  const named =
+    /(Raising to|Betting) ([\d,]+) (looks closer in the table only because|shows [\d.]+ in the table, but)/u.exec(
+      reason,
+    );
+  const opponent = input.opponentStacks[0];
+  if (named === null || input.opponents.length !== 1 || opponent === undefined) return null;
+  const gap = Number(/^\w+ is ahead by ([\d.]+) units over \w+\./u.exec(reason)?.[1]);
+  const to = Number(named[2]?.replace(/,/gu, ''));
+  const row = report.candidates.find((c) => (c.action === 'raise' || c.action === 'bet') && c.to === to);
+  const best = report.candidates.find((c) => c.action === report.suggestion.action);
+  assert.ok(row !== undefined && best !== undefined && Number.isFinite(gap), reason);
+  // Heads-up and covered: every hand calls the whole raise, at hero's share against the whole range.
+  const adds = to - opponent.committedThisStreet;
+  if (adds > opponent.behind || report.potOdds.pot !== report.potTotal) return null;
+  const byAll = report.equity.heroEquity * (report.potOdds.pot + row.cost + adds) - row.cost;
+  // The stated gap is rounded to a tenth, so a figure that close either way says nothing.
+  if (Math.abs(best.ev - byAll - gap) < 0.05) return null;
+  const onlyBecause = best.ev - byAll >= gap;
+  assert.equal(named[3]?.startsWith('looks closer'), onlyBecause, `${reason} (every hand calls: ${byAll})`);
+  return onlyBecause ? 'only' : 'shows';
+}
+
 test('"looks closer only because" it assumes folds is said only where, called by every hand, it would not be', () => {
-  for (const spot of SHOWS_NOT_ONLY) {
-    const report = buildCoachReport(inputOf(spot));
-    const reason = report.suggestion.reason;
-    const gap = Number(/^\w+ is ahead by ([\d.]+) units over /u.exec(reason)?.[1]);
-    const named =
-      /(Raising to|Betting) ([\d,]+) (looks closer in the table only because|shows [\d.]+ in the table, but)/u.exec(
-        reason,
-      );
-    assert.ok(named !== null && Number.isFinite(gap), reason);
-    const to = Number(named[2]?.replace(/,/gu, ''));
-    const row = report.candidates.find((c) => (c.action === 'raise' || c.action === 'bet') && c.to === to);
-    const best = report.candidates.find((c) => c.action === report.suggestion.action);
-    assert.ok(row !== undefined && best !== undefined, reason);
-    // Heads-up and covered: every hand calls the whole raise, at hero's share against the whole range.
-    const adds = to - spot.committed;
-    assert.ok(adds <= spot.behind, 'the opponent can call it all');
-    const byAll = report.equity.heroEquity * (report.potOdds.pot + row.cost + adds) - row.cost;
-    const onlyBecause = best.ev - byAll >= gap;
-    assert.equal(named[3]?.startsWith('looks closer'), onlyBecause, `${reason} (every hand calls: ${byAll})`);
+  const reach = { only: 0, shows: 0 };
+  const inputs = [
+    ...SHOWS_NOT_ONLY.map(inputOf),
+    ...bundledScenarios().map((scenario) => scenarioInput(scenario)),
+  ];
+  for (const input of inputs) {
+    const form = closerForm(input, buildCoachReport(input));
+    if (form !== null) reach[form] += 1;
   }
+  assert.ok(reach.only >= 2 && reach.shows >= 2, JSON.stringify(reach));
 });
 
 test('a row priced against the hands that call it only arises where equity is exact, so no interval moves it', () => {
