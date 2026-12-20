@@ -174,7 +174,7 @@ page/apps/web/src/components/MetricsBand.tsx	62	0
 page/apps/web/src/components/MobileNav.tsx	8	0
 page/apps/web/src/components/NumbersGlance.tsx	2	0
 page/apps/web/src/components/Onboarding.tsx	225	1
-page/apps/web/src/components/PostHandComparison.tsx	381	0
+page/apps/web/src/components/PostHandComparison.tsx	388	0
 page/apps/web/src/components/ProcessSpine.tsx	30	0
 page/apps/web/src/components/ProfileDisclaimers.tsx	92	2
 page/apps/web/src/components/QuizRunner.tsx	254	0
@@ -252,7 +252,7 @@ page/packages/ui/src/components/CardPicker.tsx	41	0
 page/packages/ui/src/components/CardRow.tsx	3	0
 page/packages/ui/src/components/CardText.tsx	2	0
 page/packages/ui/src/components/CoachJumpBar.tsx	4	0
-page/packages/ui/src/components/CoachPanel.tsx	980	5
+page/packages/ui/src/components/CoachPanel.tsx	976	5
 page/packages/ui/src/components/EquityBar.tsx	4	0
 page/packages/ui/src/components/HandGlance.tsx	4	0
 page/packages/ui/src/components/Metric.tsx	2	0

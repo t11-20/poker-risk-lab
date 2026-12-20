@@ -60,7 +60,7 @@ test('multiway, a raise is capped by what a seat can add above the bet, not by i
   assertChips(report.equity.heroEquity, 17 / 21, 'hero equity');
   assertChips(shove.ev, 411.42857143, 'EV of the all-in raise');
   assert.equal(shove.cost, 500, 'the call plus the 400 the draw can match');
-  assert.match(shove.derivation, /only 400 of the 900 raise can be called/);
+  assert.match(shove.derivation, /Only 400 of the 900 raise can be called/);
   assert.doesNotMatch(shove.derivation, /more than 400 behind/, 'the sevens have 450 behind');
 });
 
@@ -152,7 +152,7 @@ test('multiway, a seat still to match hero’s own bet can put less against hero
   assert.equal(report.stackContext.effectiveStack, 500);
   assert.match(
     report.stackContext.explanation,
-    /^The deepest opponent has 600 behind but must put 100 of it in just to match you, so 500 can still come against you\. /,
+    /^The deepest opponent has 600 behind but must put 100 of it in to match you, so 500 can still come against you\. /,
   );
 });
 

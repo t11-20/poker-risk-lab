@@ -183,6 +183,11 @@ const COMPARISON_PROBE = {
         potTotal: PROBE.pot,
         amountToCall: PROBE.toCall,
         legalActions: [{ type: 'call' }, { type: 'fold' }],
+        // The comparison prices the call against the pot this seat can win, read from the seats.
+        seats: [
+          { seat: 0, status: 'active', stack: PROBE.heroStack, committedThisStreet: 0, isSelf: true },
+          { seat: 1, status: 'active', stack: 300, committedThisStreet: PROBE.toCall, isSelf: false },
+        ],
       },
     },
   ],

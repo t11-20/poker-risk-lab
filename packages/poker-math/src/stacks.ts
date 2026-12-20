@@ -56,18 +56,21 @@ export function effectiveStack(
     if (stack > deepest) deepest = stack;
   }
   const effective = Math.min(heroStack, deepest);
+  // Multiway, hero can win that much from each opponent, so the cap is per opponent.
+  const withOne = opponentStacks.length > 1 ? ' with any one opponent' : '';
 
   // With every opponent all in, `deepest` is 0. The general sentence would call hero's chips "not in
   // play" while the Coach prices a call from them, so the betting being over gets its own sentence.
   const core =
     deepest === 0
-      ? `Every opponent is already all in, so there is no more betting: the only chips that can still move are the ones in front of you now. Your remaining ${chips(heroStack)} is not a betting stack this hand, it is what you would call from.`
+      ? `Every opponent is already all in, so there is no more betting. Your ${chips(heroStack)} is only what you would call from.`
       : heroStack <= deepest
-        ? `Yours is the shorter stack: you have ${chips(heroStack)} and the deepest opponent has ${chips(deepest)}, so at most ${chips(effective)} can change hands. You can neither win nor lose more than you brought to the hand.`
-        : `The deepest opponent has only ${chips(deepest)}, so at most ${chips(deepest)} can change hands even though you have ${chips(heroStack)}. The ${chips(heroStack - deepest)} above that is not in play this hand — nobody can pay you for it and nobody can take it.`;
+        ? `Yours is the shorter stack: you have ${chips(heroStack)} and the deepest opponent has ${chips(deepest)}, so at most ${chips(effective)} can change hands${withOne}.`
+        : `The deepest opponent has only ${chips(deepest)}, so at most ${chips(deepest)} can change hands${withOne} even though you have ${chips(heroStack)}. The ${chips(heroStack - deepest)} above that is not in play this hand.`;
+  // With every opponent all in nothing more can be lost beyond the call, so the per-opponent cap says nothing.
   const multiway =
-    opponentStacks.length > 1
-      ? ` With ${opponentStacks.length} opponents each one has its own effective stack, the smaller of yours and theirs. ${chips(effective)} is the largest of them, so it is the most that can move against any single player and not the most you can lose across all of them.`
+    opponentStacks.length > 1 && deepest > 0
+      ? ` Each of the ${opponentStacks.length} opponents has its own effective stack, the smaller of yours and theirs. ${chips(effective)} is the largest of them, and the most you can lose.`
       : '';
 
   return { effective, explanation: `${core}${multiway}` };
@@ -85,19 +88,19 @@ export interface SprResult {
 /** What the depth does to the decision. A test asserts these strings name no action. */
 const BAND_IMPLICATIONS: Record<SprBand, string> = {
   'very-low':
-    'The pot is already larger than what is behind, so a single bet gets the rest of the stack in. There is no later street to hold chips back for: at this depth the decision is effectively made now.',
+    'The pot is already larger than what is behind, so a single bet gets the rest of the stack in. At this depth the decision is effectively made now.',
   low:
-    'One or two called bets put the stacks in when each bet is pot-sized or an all-in for less. ' +
-    'The live question on this street is whether you are committing, not what happens on the next one.',
+    'One or two called bets put the stacks in, each pot-sized or an all-in for less. ' +
+    'The question on this street is whether you are committing.',
   medium:
-    'A bet and a raise, or two streets of betting, gets the stacks in. There is room for about one more decision after this one and not much more.',
-  high: 'Several streets of betting fit before the stacks are in, so this decision mostly sets up the next one rather than settling the hand.',
+    'A bet and a raise, or two streets of betting, gets the stacks in. That leaves room for about one more decision after this one.',
+  high: 'Several streets of betting fit before the stacks are in. This decision mostly sets up the next one.',
   'very-high':
-    'Almost all of the money is still behind. The pot in front of you is small compared with what can still go in, so the cost of a later error dwarfs what is at stake right now.',
+    'Almost all of the money is still behind. A later mistake can cost far more than what is in the pot now.',
 };
 
 const SPR_CAVEAT =
-  ' SPR describes the shape of the decision, not the answer to it: your hand, their range and position all still apply.';
+  ' SPR shapes the decision but does not settle it: your hand, their range and position still matter.';
 
 export function stackToPotRatio(effectiveStackSize: number, pot: number): SprResult {
   requireChips('effectiveStack', effectiveStackSize);

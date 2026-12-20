@@ -173,12 +173,9 @@ test('a hero all-in for less is priced against the pot they can win, not the who
 
   // Heads-up the 270 is the part of the shove hero cannot match, which the quiz calls an uncalled bet.
   const prose = [report.potOdds.explanation, ...report.teachingNotes].join(' ');
-  assert.match(prose, /1\.67 to 1/);
+  assert.match(prose, /1\.7 to 1/);
   assert.match(prose, /37\.5%/);
-  assert.match(
-    prose,
-    /270 of it is the part of the bet you cannot match, which goes back to the bettor uncalled/,
-  );
+  assert.match(prose, /Your 30 does not reach 270 of it\. That part of the bet goes back to the bettor\./);
   assert.doesNotMatch(prose, /side pot/, 'one opponent cannot contest a pot against nobody');
   assert.match(prose, /320/);
   assert.equal(report.outOfReach, 'uncalled');
@@ -249,7 +246,10 @@ test('multiway, every opponent beyond reach is subtracted, not just the largest'
   assert.equal(report.potOdds.pot, 90);
   assert.equal(report.potOdds.oddsRatio, 3);
   assert.equal(report.potOdds.breakEvenEquity, 0.25);
-  assert.match([report.potOdds.explanation, ...report.teachingNotes].join(' '), /320 of it is a side pot/);
+  assert.match(
+    [report.potOdds.explanation, ...report.teachingNotes].join(' '),
+    /does not reach 320 of it\. That is a side pot you are not in/,
+  );
   assert.equal(report.outOfReach, 'side-pot');
 
   const asItWas = buildCoachReport(inputFor(spot, spot.view.potTotal));
@@ -278,16 +278,13 @@ test('three-way, the excess is a side pot only while two opponents can still con
   };
   const covered = prose([300, 1_000, 40]);
   assert.match(covered, /^side-pot /);
-  assert.match(covered, /520 of it is a side pot you are not in/);
-  assert.doesNotMatch(covered, /uncalled/);
+  assert.match(covered, /does not reach 520 of it\. That is a side pot you are not in/);
+  assert.doesNotMatch(covered, /goes back to the bettor/);
 
   // Three seats in the hand, one of them able to reach past hero, so a count of opponents is wrong.
   const short = prose([300, 20, 40]);
   assert.match(short, /^uncalled /);
-  assert.match(
-    short,
-    /260 of it is the part of the bet you cannot match, which goes back to the bettor uncalled/,
-  );
+  assert.match(short, /does not reach 260 of it\. That part of the bet goes back to the bettor\./);
   assert.doesNotMatch(short, /side pot/);
 });
 

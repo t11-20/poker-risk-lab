@@ -359,7 +359,7 @@ test('scoreDecisionQuality matches a size to the nearest one the analysis priced
     bigBlind: BIG_BLIND,
   });
   assert.equal(quality.chosenEv, 4, 'a raise to 70 is nearest the priced 60');
-  assert.match(quality.note, /nearest to the 70 taken was 60/);
+  assert.match(quality.note, /the figure for 60, the nearest to the 70 taken, stands in for it/);
 
   const exact = scoreDecisionQuality({
     analysis,
@@ -382,9 +382,9 @@ test('scoreDecisionQuality scores the top of the reading range against that row'
   assert.equal(quality.evGivenUp, 0);
   assert.match(
     quality.note,
-    /^Raising to 60 was the row the Coach’s reading stands on, giving up nothing against it,/u,
+    /^Raising to 60 was the Coach’s reading, so it gave up nothing, on that report’s assumptions\./u,
   );
-  assert.match(quality.note, /the two are not distinguishable here\.$/u);
+  assert.match(quality.note, /too small for the analysis to tell the two apart\.$/u);
 });
 
 test('scoreDecisionQuality gives zero shortfall to a row that beats the reading', () => {
@@ -399,17 +399,15 @@ test('scoreDecisionQuality gives zero shortfall to a row that beats the reading'
   assert.equal(quality.band, 'consistent-with-analysis');
   assert.match(
     quality.note,
-    /^Raising to 400 was priced 73\.5 units ahead of raising to 60, the row the Coach’s reading stands on/u,
+    /^Raising to 400 was priced 73\.5 units \(36\.75 big blinds\) ahead of raising to 60, the Coach’s/u,
   );
-  assert.match(quality.note, /36\.75 big blinds/u);
   assert.ok(
     quality.note.endsWith(
-      'That is more than 0.5 big blinds, the analysis’s own resolution, so the two are distinguishable: ' +
-        'this action is priced higher than the reading. A decision is scored only on what it gives up ' +
-        'against the reading, so a higher price counts as nothing given up and lands in this band.',
+      'That gain is more than the 0.5 big blinds the analysis can tell apart, but only what a decision ' +
+        'gives up is scored.',
     ),
   );
-  assert.doesNotMatch(quality.note, /not distinguishable|best/u);
+  assert.doesNotMatch(quality.note, /too small for the analysis|best/u);
 });
 
 test('scoreDecisionQuality keeps a gain inside the resolution indistinguishable from the reading', () => {
@@ -426,9 +424,9 @@ test('scoreDecisionQuality keeps a gain inside the resolution indistinguishable 
   assert.equal(quality.evGivenUp, 0);
   assert.match(
     quality.note,
-    /^Raising to 400 was priced 0\.6 units ahead of raising to 60, the row the Coach’s reading stands on/u,
+    /^Raising to 400 was priced 0\.6 units \(0\.30 big blinds\) ahead of raising to 60, the Coach’s reading/u,
   );
-  assert.match(quality.note, /the two are not distinguishable here\.$/u);
+  assert.match(quality.note, /too small for the analysis to tell the two apart\.$/u);
 });
 
 for (const [gainBigBlinds, distinguishable] of [
@@ -449,12 +447,9 @@ for (const [gainBigBlinds, distinguishable] of [
     });
     assert.equal(quality.band, 'consistent-with-analysis');
     if (distinguishable) {
-      assert.match(
-        quality.note,
-        /so the two are distinguishable: this action is priced higher than the reading\./u,
-      );
+      assert.match(quality.note, /That gain is more than the 0\.5 big blinds the analysis can tell apart,/u);
     } else {
-      assert.match(quality.note, /the two are not distinguishable here\.$/u);
+      assert.match(quality.note, /too small for the analysis to tell the two apart\.$/u);
     }
   });
 }
@@ -472,8 +467,7 @@ test('scoreDecisionQuality names a different row priced level with the reading a
   });
   assert.ok(
     quality.note.startsWith(
-      'Raising to 400 was priced level with raising to 60, the row the Coach’s reading stands on, ' +
-        'giving up nothing against it,',
+      'Raising to 400 was priced level with raising to 60, the Coach’s reading, so it gave up nothing,',
     ),
   );
 });
@@ -485,11 +479,8 @@ test('scoreDecisionQuality does not call an unpriced size matched to the reading
     bigBlind: BIG_BLIND,
   });
   assert.equal(quality.evGivenUp, 0);
-  assert.match(
-    quality.note,
-    /^Raising to 55 was priced level with raising to 60, the row the Coach’s reading/u,
-  );
-  assert.match(quality.note, /nearest to the 55 taken was 60/u);
+  assert.match(quality.note, /^Raising to 55 was priced level with raising to 60, the Coach’s reading/u);
+  assert.match(quality.note, /the figure for 60, the nearest to the 55 taken, stands in for it/u);
 });
 
 test('scoreDecisionQuality still scores a smaller size behind the reading range', () => {
@@ -503,10 +494,7 @@ test('scoreDecisionQuality still scores a smaller size behind the reading range'
   assert.equal(quality.chosenEv, 19);
   assert.equal(quality.evGivenUp, -11);
   assert.equal(quality.band, 'materially-off');
-  assert.match(
-    quality.note,
-    /behind raising to 60, the row the Coach’s reading stands on — 5\.50 big blinds/u,
-  );
+  assert.match(quality.note, /\(5\.50 big blinds\) behind raising to 60, the Coach’s reading/u);
   assert.doesNotMatch(quality.note, /best/u);
 });
 
@@ -738,11 +726,11 @@ test('the outcome-versus-quality note appears on a scored hand where the two dis
   assert.equal(wellPlayedLoss.decisionQuality.band, 'consistent-with-analysis');
   assert.ok(Object.is(wellPlayedLoss.decisionQuality.evGivenUp, 0), 'the scored hand must produce +0');
   assert.ok(wellPlayedLoss.outcomeVersusQualityNote !== null);
-  assert.match(wellPlayedLoss.outcomeVersusQualityNote, /Both of those are true at the same time/);
+  assert.match(wellPlayedLoss.outcomeVersusQualityNote, /the loss is not evidence against them/);
   assert.ok(
     wellPlayedLoss.outcomeVersusQualityNote.startsWith(
-      'This hand lost 180 units, and the analysis supported the line taken: every scored decision landed ' +
-        'no more than 0.0 units behind the Coach’s reading, on its stated assumptions.',
+      'This hand lost 180 units, though no scored decision landed more than 0.0 units behind the ' +
+        'Coach’s reading, on its stated assumptions.',
     ),
   );
   assert.match(wellPlayedLoss.decisionQuality.note, /gave up 0\.0 units against the Coach’s reading/u);
@@ -750,12 +738,12 @@ test('the outcome-versus-quality note appears on a scored hand where the two dis
   const badlyPlayedWin = buildHandComparison({ ...base, chipResult: 180, analyse: analyseWithGap(4) });
   assert.equal(badlyPlayedWin.decisionQuality.band, 'materially-off');
   assert.ok(badlyPlayedWin.outcomeVersusQualityNote !== null);
-  assert.match(badlyPlayedWin.outcomeVersusQualityNote, /does not settle that/);
+  assert.match(badlyPlayedWin.outcomeVersusQualityNote, /the win is not evidence for these decisions/);
   const shortfall = Math.abs(badlyPlayedWin.decisionQuality.evGivenUp).toFixed(1);
   assert.ok(
     badlyPlayedWin.outcomeVersusQualityNote.startsWith(
-      'This hand won 180 units, and the analysis did not support the line taken: the scored decisions gave ' +
-        `up about ${shortfall} units of expected value against the Coach’s reading, on its stated assumptions.`,
+      'This hand won 180 units, but the analysis did not support the line taken. The scored decisions gave ' +
+        `up about ${shortfall} units against the Coach’s reading, on its stated assumptions.`,
     ),
   );
   for (const note of [wellPlayedLoss, badlyPlayedWin].flatMap((hand) => [

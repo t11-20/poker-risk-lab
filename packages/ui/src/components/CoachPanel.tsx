@@ -162,7 +162,8 @@ function bucketMeaning(kind: 'clean' | 'dirty', standing: OutsStanding, street: 
   if (kind === 'clean') return 'After these you are far ahead of the range assumed below.';
   return street === 'turn'
     ? 'After these you are the favourite but not safe — on each, a hand in the range assumed below beats or ties you.'
-    : 'After these you are the favourite but not safe — the card still to come can take the pot back.';
+    : 'After these you are the favourite but not safe. A hand in the range assumed below can still beat ' +
+        'or tie you by the river.';
 }
 
 /** Rule 4. The card faces are in the collapsible breakdown. The count is what a decision needs. */
@@ -257,8 +258,8 @@ function OutsSection({ outs, equity, street, opponents }: OutsSectionProps): Rea
       <Disclose summary={standing === 'ahead' ? 'Why there is no outs count' : 'Which cards, and why'}>
         {standing === 'ahead' ? (
           <p className="prl-coach__prose">
-            An out is a card that puts a hand in front. Yours is already ahead, so there are no outs to count.
-            The two numbers above are the cards after which you are the favourite.
+            Your hand is already ahead, so there are no outs to count. The two numbers above are the cards
+            after which you are the favourite.
           </p>
         ) : null}
         <p className="prl-coach__prose">{outs.explanation}</p>

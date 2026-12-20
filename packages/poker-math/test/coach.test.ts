@@ -337,8 +337,8 @@ test('the rule of 2/4 is published as a fraction, from clean outs, with its real
   );
   assert.ok(thumb.note.length > 0);
   // The note must quote the same denominator as the outs paragraph.
-  assert.match(thumb.note, /45 cards unseen/, 'the derivation must quote the same 45 the outs came from');
-  assert.doesNotMatch(thumb.note, /47 cards unseen/);
+  assert.match(thumb.note, /\/45\)/, 'the derivation must quote the same 45 the outs came from');
+  assert.doesNotMatch(thumb.note, /\/47\)/);
 });
 
 /**
@@ -397,8 +397,8 @@ test('errorPoints is measured against the cards the outs were counted from, sign
   );
   assert.match(knownThumb.note, /understates/, 'and the prose has to agree with the sign');
   assert.doesNotMatch(knownThumb.note, /overstates/);
-  assert.match(knownThumb.note, /45 cards unseen/, 'one denominator in the whole report, not two');
-  assert.doesNotMatch(knownThumb.note, /47 cards unseen/);
+  assert.match(knownThumb.note, /\/45\)/, 'one denominator in the whole report, not two');
+  assert.doesNotMatch(knownThumb.note, /\/47\)/);
 
   // Case 2. A notation range, where 47 is correct and must stay. This guards against "correcting"
   // the denominator into a different wrong constant.
@@ -428,7 +428,7 @@ test('errorPoints is measured against the cards the outs were counted from, sign
     `errorPoints should be +0.5476, got ${rangedThumb.errorPoints}`,
   );
   assert.ok(rangedThumb.errorPoints > 0, 'and here the x4 form really does overstate');
-  assert.match(rangedThumb.note, /47 cards unseen/);
+  assert.match(rangedThumb.note, /\/47\)/);
 
   // Same 8 outs, same 32%, and the error changes sign with the card set.
   assert.ok(
@@ -1071,7 +1071,7 @@ test('a raise states the defence frequency for a RAISE, not for a bet of the sam
 
   for (const entry of raises) {
     const sizing = /Raising by ([\d,]+)/.exec(entry.derivation);
-    const defence = /continue with ([\d.]+)%/.exec(entry.derivation);
+    const defence = /keep playing at least ([\d.]+)%/.exec(entry.derivation);
     const price = /needs ([\d.]+)% equity/.exec(entry.derivation);
     assert.ok(sizing?.[1] !== undefined, entry.derivation);
     assert.ok(defence?.[1] !== undefined, entry.derivation);
@@ -1125,10 +1125,10 @@ test('the price sentence is chosen, not appended — a hero who misses the price
     'the fixture must actually be a losing price for this to test anything',
   );
   assert.ok(
-    !missed.explanation.includes('You clear that'),
+    !missed.explanation.includes('clears it'),
     `a hero who misses the price was told they clear it: "${missed.explanation}"`,
   );
-  assert.match(missed.explanation, /do not clear that/u);
+  assert.match(missed.explanation, /points short of it/u);
   assert.ok(
     !/-\d/u.test(missed.explanation),
     `the shortfall is stated as a negative number: "${missed.explanation}"`,
@@ -1136,8 +1136,8 @@ test('the price sentence is chosen, not appended — a hero who misses the price
 
   const cleared = buildCoachReport(clearing).potOdds;
   assert.ok(cleared.equitySurplus > 0, 'the fixture must actually clear the price');
-  assert.match(cleared.explanation, /You clear that/u);
-  assert.match(cleared.explanation, /surplus/u);
+  assert.match(cleared.explanation, /clears it by/u);
+  assert.match(cleared.explanation, /73\.3 points/u);
 });
 
 test('"loses more often than it wins" is keyed to hero equity, not to the price (REGRESSION)', () => {

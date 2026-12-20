@@ -26,7 +26,7 @@ const RANGES = [
   'AKo,AQo',
   '22-66,T9s,98s',
 ];
-const AHEAD = /already ahead|ahead on this board|you are ahead/u;
+const AHEAD = /already ahead|ahead on this board|you are ahead|it is ahead/u;
 
 interface Spot {
   readonly where: string;
@@ -135,7 +135,15 @@ function check(spot: Spot, outs: OutsResult, said: string, reach: Reach, ruleNot
 
   const counted = [...outs.clean, ...outs.dirty];
   if (count.standing === 'ahead') {
-    assert.match(outs.explanation, /no outs count here, deliberately: .* yours is already ahead/u, where);
+    assert.match(outs.explanation, /None of them is an out, because your hand is already ahead/u, where);
+    // Ahead by the board and the underdog by the cards to come are both said, and each only when true.
+    const odds =
+      outs.equityNow > 0.5
+        ? 'so it is ahead. '
+        : outs.equityNow === 0.5
+          ? 'so it is ahead, at an even chance. '
+          : 'so it is ahead, but the underdog with cards to come. ';
+    assert.ok(outs.explanation.includes(odds), `${where}: ${outs.equityNow} but ${outs.explanation}`);
     assert.doesNotMatch(said, /behind now|level with their range|tied now/u, where);
     if (outs.equityNow <= 0.5) {
       assert.doesNotMatch(said, /leaves? you the favourite|change nothing/u, `${where}: not the favourite`);
@@ -166,7 +174,7 @@ function check(spot: Spot, outs: OutsResult, said: string, reach: Reach, ruleNot
   }
 
   assert.doesNotMatch(said, AHEAD, `${where}: says ahead while ${count.standing}`);
-  assert.doesNotMatch(said, /not drawing|not behind/u, where);
+  assert.doesNotMatch(said, /not drawing|not behind|, not outs\b/u, where);
   const phrase = phraseOf(count, combos);
   const favourite = outs.equityNow > 0.5;
   if (count.standing === 'level')
@@ -263,7 +271,7 @@ test('P13: the review spots read their true standing and count no card that lowe
     assert.equal(outs.standing, expected.standing, spot.where);
     assert.equal(outs.totalOuts, expected.total, spot.where);
     assert.equal(outs.equityNow > 0.5, expected.favourite, spot.where);
-    assert.match(outs.explanation, new RegExp(`which is ${expected.total} outs? in total`, 'u'), spot.where);
+    assert.match(outs.explanation, new RegExp(`: ${expected.total} outs? in total`, 'u'), spot.where);
   }
   const [kingsSpot] = PINNED[3] ?? [];
   assert.ok(kingsSpot !== undefined);
