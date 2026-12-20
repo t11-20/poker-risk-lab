@@ -387,7 +387,7 @@ describe('prl-demo.sh', { concurrency: availableParallelism() }, () => {
       ]);
       assert.equal(
         nextLine(fresh.stderr),
-        `next: ${RUN} discard-database, which removes it once you type its name, then run setup again`,
+        `next: ${RUN} discard-database, which removes it once you type its name, then run setup --replace`,
       );
       assert.doesNotMatch(fresh.stderr, /step 7/);
       assert.equal(existsSync(path.join(made.home, 'demo.env')), false);

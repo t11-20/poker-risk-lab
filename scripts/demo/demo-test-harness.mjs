@@ -424,6 +424,11 @@ case "$cmd" in
       printf '%s\\n' "$DOCKER_VOLUMES"
     fi
     ;;
+  network)
+    if [ "\${1:-}" = ls ] && [ -n "\${DOCKER_NETWORKS:-}" ]; then
+      printf '%s\\n' "$DOCKER_NETWORKS"
+    fi
+    ;;
   inspect) handle_inspect "$@" ;;
   run) handle_run "$@" ;;
   compose) handle_compose "$@" ;;

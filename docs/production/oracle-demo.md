@@ -201,8 +201,9 @@ something these scripts do. To change the tunnel token later, edit the `TUNNEL_T
 `tunnel.env` and leave `demo.env` alone.
 
 If the first install stopped and `demo.env` was then lost, there is no saved copy yet, because
-step 7 comes after the install. `setup` then prints this line, which removes that unfinished
-database once you type the volume name it shows. It refuses once any install has finished.
+step 7 comes after the install. `setup --replace` then refuses and prints this line, which
+removes that unfinished database, its containers and its networks once you type the volume name
+it shows. It refuses once any install has finished. Then run `setup --replace` again.
 
 ```bash
 bash ~/prl-demo/prl-demo.sh discard-database

@@ -426,9 +426,13 @@ check_env_file() {
   env_fix=''
   if [ ! -e "$file" ]; then
     env_problem="$name is missing"
-  elif [ ! -r "$file" ] || [ ! -f "$file" ]; then
-    env_problem="$name cannot be read by $(id -un)"
-    env_fix="run: ls -l $(quoted "$file"); it must be a file you own, then run the same command again"
+  elif [ ! -f "$file" ]; then
+    env_problem="$name is not a file"
+    env_fix="$(restore_env_next "$name")"
+    return 0
+  elif [ ! -O "$file" ]; then
+    env_problem="$name belongs to another user, not $(id -un)"
+    env_fix="run: sudo chown $(id -un) $(quoted "$file"), then run the same command again"
     return 0
   else
     mode=$(file_mode "$file")
@@ -882,7 +886,7 @@ refuse_live_database() {
       "$(restore_env_next demo.env)"
   fi
   stop "setup refused: volume ${volumes%%$'\n'*} holds a database from an install that never finished" \
-    "$RUN discard-database, which removes it once you type its name, then run setup again"
+    "$RUN discard-database, which removes it once you type its name, then run setup --replace"
 }
 
 project_volumes() {
@@ -891,7 +895,7 @@ project_volumes() {
 
 # Only before any install has finished: after that the volume holds the demo's guests.
 cmd_discard_database() {
-  local volumes count containers
+  local volumes count containers networks
   STEP=discard-database
   NEXT='Docker did not answer; nothing was removed unless a line above says so; run the same line again'
   need_demo
@@ -924,7 +928,12 @@ cmd_discard_database() {
     printf 'removed the containers of project %s\n' "$project"
   fi
   docker volume rm "$volumes" </dev/null >/dev/null
-  done_line "removed volume $volumes; run setup next"
+  networks=$(docker network ls -q --filter "label=com.docker.compose.project=$project" </dev/null)
+  if [ -n "$networks" ]; then
+    # shellcheck disable=SC2086
+    docker network rm $networks </dev/null >/dev/null
+  fi
+  done_line "removed volume $volumes; next, $RUN setup --replace"
 }
 
 cmd_setup() {
@@ -1570,15 +1579,19 @@ cmd_restore_env() {
   local name=$restore_name dest problem
   STEP=restore-env
   NEXT="read the line above; $name was not changed"
-  need_demo
+  if [ ! -d "$demo_home" ]; then
+    stop 'no demo directory' "$RUN setup"
+  fi
   if [ -t 0 ]; then
     stop "restore-env reads $name from a pipe, not from the keyboard" \
       "on the Mac, copy the $name note you saved at step 7 of the guide, then run: $(restore_line "$name")"
   fi
   dest=$demo_home/$name
+  # Read before the lock, so a pipe that never closes cannot hold up pause.
   restore_tmp=$(mktemp "$demo_home/.restore.XXXXXX")
   tr -d '\r' > "$restore_tmp"
   chmod 600 "$restore_tmp"
+  need_demo
   if [ "$name" = demo.env ]; then
     problem=$(env_file_problem "$restore_tmp" "${DEMO_ENV_KEYS[@]}")
   else
