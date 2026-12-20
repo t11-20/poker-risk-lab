@@ -50,6 +50,7 @@ export {
   coachSpotForView,
   expandAssumedRange,
   LIVE_COACH_POLICY,
+  rangeNameOf,
   type SeatNamer,
 } from './coach-view.ts';
 export {

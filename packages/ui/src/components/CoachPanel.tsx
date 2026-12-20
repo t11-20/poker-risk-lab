@@ -156,7 +156,7 @@ function bucketMeaning(kind: 'clean' | 'dirty', standing: OutsStanding, street: 
   if (standing === 'unknown') return null;
   if (standing !== 'ahead') {
     return kind === 'clean'
-      ? 'These win the pot against the range assumed below if they arrive.'
+      ? 'After these you are at least a 9-in-10 favourite against the range assumed below.'
       : 'These improve your hand but can still lose — the same card can complete a better hand for an opponent.';
   }
   if (kind === 'clean') return 'After these you are far ahead of the range assumed below.';

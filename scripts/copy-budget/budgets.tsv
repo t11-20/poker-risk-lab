@@ -206,7 +206,7 @@ page/apps/web/src/lib/hole-card-entitlement.ts	49	1
 page/apps/web/src/lib/home-spot.ts	7	0
 page/apps/web/src/lib/lab-labels.ts	1	0
 page/apps/web/src/lib/lab-scenario-titles.ts	3	0
-page/apps/web/src/lib/learn-calculations.ts	837	6
+page/apps/web/src/lib/learn-calculations.ts	838	6
 page/apps/web/src/lib/learn-curriculum.ts	124	0
 page/apps/web/src/lib/learn-data.ts	80	0
 page/apps/web/src/lib/legend-links.ts	93	0
@@ -250,7 +250,7 @@ page/packages/ui/src/components/CardPicker.tsx	41	0
 page/packages/ui/src/components/CardRow.tsx	3	0
 page/packages/ui/src/components/CardText.tsx	2	0
 page/packages/ui/src/components/CoachJumpBar.tsx	4	0
-page/packages/ui/src/components/CoachPanel.tsx	978	5
+page/packages/ui/src/components/CoachPanel.tsx	980	5
 page/packages/ui/src/components/EquityBar.tsx	4	0
 page/packages/ui/src/components/HandGlance.tsx	4	0
 page/packages/ui/src/components/Metric.tsx	2	0

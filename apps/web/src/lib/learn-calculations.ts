@@ -650,7 +650,7 @@ function resolveOuts(calculation: Extract<LiveCalculation, { kind: 'outs' }>): C
         scale: 'count',
         unit: 'cards',
         emphasis: 'lead',
-        note: 'Cards that win the pot against this holding if they arrive.',
+        note: 'Cards that make you at least a 9-in-10 favourite against this holding.',
       },
       {
         key: 'dirtyCount',
