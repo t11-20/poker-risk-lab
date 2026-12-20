@@ -327,6 +327,19 @@ describe('readingOrder validation', () => {
     assert.match(line ?? '', /is intro at 2, after advanced/);
   });
 
+  it('NEGATIVE CONTROL — difficulty that falls at the last lesson is refused too', () => {
+    const raw = structuredClone(readRawContent());
+    const lessons = raw.lessons as { id: string; readingOrder: number; difficulty: string }[];
+    const lastOrder = Math.max(...lessons.map((lesson) => lesson.readingOrder));
+    const last = lessons.find((lesson) => lesson.readingOrder === lastOrder);
+    assert.ok(last !== undefined && last.difficulty !== 'intro' && lastOrder > 2);
+    last.difficulty = 'intro';
+    const problems = collectContentProblems(raw);
+    const line = problems.find((problem) => problem.includes(`"${last.id}".difficulty`));
+    console.log(`NEGATIVE CONTROL difficulty falls last: ${line ?? problems.join(' | ')}`);
+    assert.match(line ?? '', new RegExp(`is intro at ${lastOrder}, after`, 'u'));
+  });
+
   it('NEGATIVE CONTROL — a lesson without readingOrder is refused', () => {
     const raw = structuredClone(readRawContent());
     const lessons = raw.lessons as { id: string; readingOrder?: number }[];
