@@ -337,7 +337,10 @@ describe('what the table, the footer and the verifier say matches the code', () 
 
   it('the verifier lead describes the check and where the root came from, true on any outcome', () => {
     const verifier = read('components', 'CommitmentVerifier.tsx');
-    assert.match(verifier, /Your browser checks each revealed card against the Merkle root below/u);
+    // "Can", because a proof for another hand or an unreadable one is never checked.
+    assert.match(verifier, /Your browser can check each revealed card against the Merkle root below/u);
+    assert.match(verifier, /check\.state === 'not-this-hand' \? 'not checked/u);
+    assert.doesNotMatch(verifier, /Your browser checks each/u);
     assert.match(
       verifier,
       /The server sends that root to the table when a hand begins, before anyone acts\./u,
