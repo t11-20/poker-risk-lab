@@ -411,11 +411,11 @@
         "prompt": "You hold Ah Kh and the flop is Qh 7h 2c. What do you have right now? A draw is four cards toward a flush or straight, needing one more.",
         "options": ["A pair of aces", "A flush", "Ace high, with a flush draw", "A straight draw"],
         "correctIndex": 2,
-        "explanation": "None of your cards pairs the board, so you have ace high. Two hearts in your hand and two on the board make four hearts: a flush draw, which needs one more, not a flush.",
+        "explanation": "None of your cards pairs the board, so you have ace high. Two hearts in your hand and two on the board make four hearts: a flush draw, not a flush.",
         "optionNotes": [
           "A single ace is not a pair until another ace comes.",
           "A flush needs five cards of one suit. You have four, which is a draw.",
-          "Correct: ace high, four hearts toward a flush, and two cards higher than the queen.",
+          "Correct: ace high, with four hearts toward a flush.",
           "A straight draw needs four of the five cards of a straight. Ace, king and queen are only three."
         ]
       },
@@ -430,7 +430,7 @@
           "One nine, for three of a kind"
         ],
         "correctIndex": 0,
-        "explanation": "With a pair of nines on the board, a player holding the other two nines has four of a kind. A nine with a four makes a full house, which is second best. Find the best possible hand before you judge your own.",
+        "explanation": "With a pair of nines on the board, a player holding the other two nines has four of a kind. Find the best possible hand before you judge your own.",
         "optionNotes": [
           "Correct: the other two nines make four of a kind, the best hand possible here.",
           "A full house loses to four of a kind, which is possible here.",
@@ -449,7 +449,7 @@
           "Only three of a kind is a threat, because the board is low"
         ],
         "correctIndex": 2,
-        "explanation": "With three cards in a row, several two-card hands already make a straight, and many more are one card away. Two clubs mean a flush draw is possible too. Your aces are strong on their own, and this board is one of the worst for them.",
+        "explanation": "With three cards in a row, several two-card hands already make a straight, and many more are one card away. Your aces are strong on their own, and this board is one of the worst for them.",
         "optionNotes": [
           "Aces are not the best hand: straights are already possible on this board.",
           "The flush draw is only one threat, and not the most urgent one.",
@@ -477,7 +477,7 @@
         "id": "reading-board-q5",
         "prompt": "Read this river board first: which hands does it allow, and which of them need two specific cards? Then count how many hands your opponent could be betting got there, and call or fold. Later lessons teach the method, so guess now, then read the answer.",
         "scenarioId": "rk-counting-the-combos-that-beat-you",
-        "explanation": "First read what the board allows, then count the hands in their range, all the hands they could be betting, that beat you. A suited hand, two cards of one suit, makes a flush only when its suit is the suit on the board. The answer also rests on the stated assumption that they bet some hands that missed."
+        "explanation": "Count the hands in their range, all the hands they could be betting, that beat you. A suited hand, two cards of one suit, makes a flush only when its suit is the suit on the board. The answer also rests on the stated assumption that they bet some hands that missed."
       }
     ],
     "reviewAdvice": "Ask two questions in order: what do I have, and what is the best hand this board allows? Most board-reading mistakes come from asking only the first."
@@ -494,7 +494,7 @@
         "prompt": "You hold two hearts and exactly two hearts are on the flop. How many unseen cards complete your flush?",
         "options": ["Nine", "Eleven", "Thirteen", "Four"],
         "correctIndex": 0,
-        "explanation": "There are thirteen cards of each suit. You can see four of them: two in your hand and two on the board. Every heart left makes your flush, and that subtraction is the whole method.",
+        "explanation": "There are thirteen cards of each suit. You can see four of them: two in your hand and two on the board. Every heart left makes your flush.",
         "optionNotes": [
           "Correct: thirteen in the suit, minus the four you can see.",
           "Eleven takes away only two of the four hearts you can see.",
@@ -513,7 +513,7 @@
           "It should not be counted at all"
         ],
         "correctIndex": 1,
-        "explanation": "Outs are cards, not hands. One card is one out, however many ways it helps you. Counting overlapping outs twice is one of the commonest ways to count too high.",
+        "explanation": "Outs are cards, not hands. Counting overlapping outs twice is one of the commonest ways to count too high.",
         "optionNotes": [
           "Only one of that card is left, so it can arrive only once.",
           "Correct: one card is one out, however many draws it completes.",
@@ -582,7 +582,7 @@
           "Because two cards are dealt on every street"
         ],
         "correctIndex": 0,
-        "explanation": "After the flop about fifty cards are unseen, so any one card is close to one in fifty: about two percent. Multiply by the number of cards that help you and you have a quick estimate.",
+        "explanation": "After the flop about fifty cards are unseen, so any one card is close to one in fifty: about two percent. Multiply by your outs for a quick estimate.",
         "optionNotes": [
           "Correct: one unseen card in roughly fifty is about two percent, so outs times two is a chance.",
           "Nothing doubles between streets. The rule doubles because two cards are to come, not because chances grow.",
@@ -1163,7 +1163,7 @@
         "field": "heroEquity",
         "unit": "percent",
         "tolerance": 5,
-        "explanation": "Count what could beat you and how many cards give it to them, with two cards still to come. This assumes one exact hand; against a range the answer would differ. Treat a one-hand equity as a reference point, not the answer to the decision."
+        "explanation": "Count what could beat you and how many cards give it to them. This assumes one exact hand; against a range the answer would differ. Treat a one-hand equity as a reference point, not the answer to the decision."
       }
     ],
     "reviewAdvice": "Redo the counting questions until six, four, twelve and sixteen are automatic. Every answer here is exact against one hand and only an estimate against a range."
@@ -1253,7 +1253,7 @@
           "Nothing: good results need no explanation"
         ],
         "correctIndex": 2,
-        "explanation": "An upswing is as uninformative as a downswing of the same length. Reviewing after good results is rarer and worth more, because nothing prompts you to do it. It is when a real leak, a weakness in your play, is most easily mistaken for a strength.",
+        "explanation": "An upswing is as uninformative as a downswing of the same length. It is when a real leak, a weakness in your play, is most easily mistaken for a strength.",
         "optionNotes": [
           "A week is far too short to credit to an adjustment, however good the story.",
           "Reading a short run as proof of an edge is the same error as reading a bad run as a leak, and it costs more.",
@@ -1297,7 +1297,7 @@
         "field": "probability",
         "unit": "percent",
         "tolerance": 5,
-        "explanation": "The model puts twice the win rate times the bankroll, over the squared standard deviation, into a negative exponent. Guess first whether this bankroll sounds safe, then see what the model says. Fat tails and tilt make the real risk higher than the figure, while moving down to smaller blinds and playing a finite stretch make it lower."
+        "explanation": "The model puts twice the win rate times the bankroll, over the squared standard deviation, into a negative exponent. Guess first whether this bankroll sounds safe, then see what the model says. Fat tails and tilt make the real risk higher than the figure, while moving down and playing a finite stretch make it lower."
       },
       {
         "kind": "numeric",
@@ -1312,7 +1312,7 @@
         "field": "probability",
         "unit": "percent",
         "tolerance": 3,
-        "explanation": "Bankroll sits in the exponent, so tripling it does not divide the risk by three - it does something considerably more dramatic. Compare with your previous answer. Tripling the win rate instead would have produced exactly the same figure, because bankroll and win rate enter the exponent in precisely the same way."
+        "explanation": "Bankroll sits in the exponent, so tripling it does not divide the risk by three - it does something considerably more dramatic. Tripling the win rate instead would have produced exactly the same figure, because bankroll and win rate enter the exponent in precisely the same way."
       },
       {
         "kind": "multipleChoice",
@@ -1415,7 +1415,7 @@
           "Because all-in is always the highest-equity play"
         ],
         "correctIndex": 1,
-        "explanation": "It comes from stack depth, not style. Raise a quarter of your stack and fold to a re-raise, and you waste chips you need. Raise and then call the rest, and you are all-in anyway, with less fold equity.",
+        "explanation": "It comes from stack depth, not style. Raise and then call the rest, and you are all-in anyway, with less fold equity.",
         "optionNotes": [
           "Aggression describes the resulting strategy; it is not the reason for it.",
           "Correct: the stack is too small for later choices, so two options remain.",
@@ -1444,7 +1444,7 @@
           "The stack sizes"
         ],
         "correctIndex": 2,
-        "explanation": "ICM uses only the stacks and the payout schedule. It knows nothing about how the chips will be fought over: position, the size of the blinds, or skill. So trust its direction further than its decimals.",
+        "explanation": "ICM uses only the stacks and the payout schedule. It knows nothing about how the chips will be fought over: position, the size of the blinds, or skill.",
         "optionNotes": [
           "The prize pool is a direct input; the model cannot function without it.",
           "The number of players left is part of the calculation.",

@@ -107,7 +107,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         options: ['Nine', 'Eleven', 'Thirteen', 'Four'],
         correctIndex: 0,
         explanation:
-          'There are thirteen cards of each suit. You can see four of them: two in your hand and two on the board. Every heart left makes your flush, and that subtraction is the whole method.',
+          'There are thirteen cards of each suit. You can see four of them: two in your hand and two on the board. Every heart left makes your flush.',
         optionNotes: [
           'Correct: thirteen in the suit, minus the four you can see.',
           'Eleven takes away only two of the four hearts you can see.',
@@ -128,7 +128,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 1,
         explanation:
-          'Outs are cards, not hands. One card is one out, however many ways it helps you. Counting overlapping outs twice is one of the commonest ways to count too high.',
+          'Outs are cards, not hands. Counting overlapping outs twice is one of the commonest ways to count too high.',
         optionNotes: [
           'Only one of that card is left, so it can arrive only once.',
           'Correct: one card is one out, however many draws it completes.',
@@ -205,7 +205,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         ],
         correctIndex: 0,
         explanation:
-          'After the flop about fifty cards are unseen, so any one card is close to one in fifty: about two percent. Multiply by the number of cards that help you and you have a quick estimate.',
+          'After the flop about fifty cards are unseen, so any one card is close to one in fifty: about two percent. Multiply by your outs for a quick estimate.',
         optionNotes: [
           'Correct: one unseen card in roughly fifty is about two percent, so outs times two is a chance.',
           'Nothing doubles between streets. The rule doubles because two cards are to come, not because chances grow.',
@@ -733,7 +733,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'percent',
         tolerance: 5,
         explanation:
-          'The model puts twice the win rate times the bankroll, over the squared standard deviation, into a negative exponent. Guess first whether this bankroll sounds safe, then see what the model says. Fat tails and tilt make the real risk higher than the figure, while moving down to smaller blinds and playing a finite stretch make it lower.',
+          'The model puts twice the win rate times the bankroll, over the squared standard deviation, into a negative exponent. Guess first whether this bankroll sounds safe, then see what the model says. Fat tails and tilt make the real risk higher than the figure, while moving down and playing a finite stretch make it lower.',
       },
       {
         kind: 'numeric',
@@ -750,7 +750,7 @@ export const LEARN_QUIZZES: readonly Quiz[] = [
         unit: 'percent',
         tolerance: 3,
         explanation:
-          'Bankroll sits in the exponent, so tripling it does not divide the risk by three - it does something considerably more dramatic. Compare with your previous answer. Tripling the win rate instead would have produced exactly the same figure, because bankroll and win rate enter the exponent in precisely the same way.',
+          'Bankroll sits in the exponent, so tripling it does not divide the risk by three - it does something considerably more dramatic. Tripling the win rate instead would have produced exactly the same figure, because bankroll and win rate enter the exponent in precisely the same way.',
       },
       {
         kind: 'multipleChoice',

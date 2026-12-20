@@ -191,8 +191,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           board: 'Qh7h2h',
           opponentCards: 'AhKc',
         },
-        caption:
-          'Ask the app to sort these outs into clean and dirty against that exact hand. The cards you would count first cannot win.',
+        caption: 'Ask the app to sort these outs into clean and dirty against that exact hand.',
       },
       {
         kind: 'heading',
@@ -319,7 +318,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
     blocks: [
       {
         kind: 'prose',
-        text: 'The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough for the table. Learn what it estimates, and which way it is wrong.',
+        text: 'The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough for the table.',
       },
       {
         kind: 'heading',
@@ -771,7 +770,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'The pot is a fact, and your bet size is your choice. Your equity when called is an estimate, but it is arithmetic about cards. How often they fold is a guess about how one person reacts, and you cannot look it up.',
+        text: 'The pot is a fact, and your bet size is your choice. Your equity when called is an estimate, but it is arithmetic about cards. How often they fold is a guess about how one person reacts.',
       },
       {
         kind: 'prose',
@@ -781,7 +780,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'misconception',
         title: "'Bluffing is about nerve'",
-        text: 'Chips cannot tell whether you were brave. Bluffing by mood leads to two errors: bluffing the player who never folds, and never bluffing the one who folds to everything.',
+        text: 'Bluffing by mood leads to two errors: bluffing the player who never folds, and never bluffing the one who folds to everything.',
       },
       {
         kind: 'heading',
@@ -804,7 +803,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
         kind: 'callout',
         tone: 'warning',
         title: 'Fold equity is not a licence either',
-        text: 'The formula trusts whatever fold rate you give it. If every bet you consider looks profitable, your fold guess is doing the work, so check it.',
+        text: 'The formula trusts whatever fold rate you give it. If every bet you consider looks profitable, your fold guess is doing the work.',
       },
     ],
     keyTakeaways: [
@@ -903,7 +902,6 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           'The effective stack is the smaller stack, so against a short stack the ratio is low however deep you are.',
           'A low ratio rewards hands that make a strong pair and punishes hands that need a lot left to get paid.',
           'A high ratio rewards implied odds, position, and being willing to fold a strong-looking hand when their bets stop fitting a hand you beat.',
-          'Every extra caller before the flop lowers the ratio, because the pot grows while the stacks do not.',
           'Antes and bigger blinds grow the pot before the flop too, so the same chip count gives a lower ratio when the blinds are higher.',
         ],
       },
@@ -1009,7 +1007,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           standardDeviationBbPer100: 90,
         },
         caption:
-          'A bankroll of 1000 big blinds, a win rate of 3 big blinds per 100 hands and a standard deviation of 90. The answer surprises most people the first time.',
+          'A bankroll of 1000 big blinds, a win rate of 3 big blinds per 100 hands and a standard deviation of 90. The answer surprises most people.',
       },
       {
         kind: 'liveCalculation',
@@ -1034,7 +1032,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'That last pair is the most useful thing on this page. Tripling your edge and tripling your bankroll cut the risk by the same amount, and the second is open to everyone. Because the standard deviation is squared, halving your swings does more than doubling your bankroll or your edge.',
+        text: 'Tripling your edge and tripling your bankroll cut the risk by the same amount, and the second is open to everyone. Because the standard deviation is squared, halving your swings does more than doubling your bankroll or your edge.',
       },
       {
         kind: 'heading',
@@ -1104,14 +1102,14 @@ export const LEARN_LESSONS: readonly Lesson[] = [
       },
       {
         kind: 'prose',
-        text: 'Outside a tournament, each chip is worth the same. In a tournament your stack turns into a share of a fixed prize pool, and each extra chip adds less as the stack grows. Doubling a tiny stack helps a lot; doubling a big one helps less, since first place pays the same however many chips you hold.',
+        text: 'In a tournament your stack turns into a share of a fixed prize pool, and each extra chip adds less as the stack grows. Doubling a tiny stack helps a lot; doubling a big one helps less, since first place pays the same however many chips you hold.',
       },
       {
         kind: 'formula',
         expression:
           'expected prize = sum over finishing places of (chance of finishing there x prize for that place)',
         explanation:
-          'The independent chip model, or ICM, estimates those chances from the stacks alone. Your chance of finishing first is your share of the chips in play, and later places follow by the same rule among the players left. It is a rough bridge from chips to prizes, and a useful one.',
+          'The independent chip model, or ICM, estimates those chances from the stacks alone. Your chance of finishing first is your share of the chips in play, and later places follow by the same rule among the players left.',
       },
       {
         kind: 'list',
@@ -1155,7 +1153,7 @@ export const LEARN_LESSONS: readonly Lesson[] = [
           pot: 6,
         },
         caption:
-          'In big blinds: a 100 big blind stack raised to 2 and both blinds called, leaving 98 left to bet with 6 in the middle. Several streets of decisions are still ahead.',
+          'In big blinds: a 100 big blind stack raised to 2 and both blinds called: 98 left, 6 in the middle. Several streets of decisions are still ahead.',
       },
       {
         kind: 'liveCalculation',

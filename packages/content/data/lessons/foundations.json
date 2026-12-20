@@ -138,7 +138,7 @@
           "Bet. Put in the first units on a street. Everyone after you must call, raise or fold.",
           "Call. Match the bet level: the most anyone has put in on this street. You pay only the difference from what you already put in.",
           "Raise. Increase the bet level, so everyone who stays in must match the new total.",
-          "All-in. Bet, raise or call with your last units. You can then win from each opponent only as much as you risked."
+          "All-in. You can win from each opponent only as much as you risked."
         ]
       },
       {
@@ -167,11 +167,11 @@
       },
       {
         "kind": "prose",
-        "text": "A raise must add at least as much to the bet level as the largest complete bet or raise on this street. Complete means a full bet or raise, not an all-in short of one. It must never add less than one big blind."
+        "text": "A raise must add at least as much to the bet level as the largest complete bet or raise on this street. An all-in short of a full bet is not complete. It must never add less than one big blind."
       },
       {
         "kind": "prose",
-        "text": "Before the flop the big blind counts as the first bet, so the first raise must at least double it. That first raise before the flop is called an open."
+        "text": "Before the flop the big blind counts as the first bet, so the first raise must at least double it. That first raise is called an open."
       },
       {
         "kind": "formula",
@@ -207,7 +207,7 @@
       },
       {
         "kind": "prose",
-        "text": "Units already in the pot are gone whatever you do, even if you fold. Ask only whether the next units are worth their price."
+        "text": "Units already in the pot are gone whatever you do. Ask only whether the next units are worth their price."
       }
     ],
     "keyTakeaways": [
@@ -416,7 +416,7 @@
       },
       {
         "kind": "prose",
-        "text": "Out of position means you act before your opponent, so you choose before you know anything. Check, and you may face a bet you did not want. Bet, and you pay before you learn."
+        "text": "Out of position means you act before your opponent. Check, and you may face a bet you did not want. Bet, and you pay before you learn."
       },
       {
         "kind": "prose",
@@ -524,7 +524,7 @@
       },
       {
         "kind": "prose",
-        "text": "Because a blind is a live bet, the big blind pays only the difference to call a raise. A player with no blind in pays the full raise. So the big blind gets the better price, though it usually acts before the raiser after the flop."
+        "text": "Because a blind is a live bet, the big blind pays only the difference to call a raise. So the big blind gets the better price, though it usually acts before the raiser after the flop."
       },
       {
         "kind": "liveCalculation",
@@ -649,7 +649,7 @@
       },
       {
         "kind": "prose",
-        "text": "Read every board in this order, leaving your own cards for last."
+        "text": "Read every board in this order."
       },
       {
         "kind": "list",
@@ -816,7 +816,7 @@
           "board": "Qh7h2h",
           "opponentCards": "AhKc"
         },
-        "caption": "Ask the app to sort these outs into clean and dirty against that exact hand. The cards you would count first cannot win."
+        "caption": "Ask the app to sort these outs into clean and dirty against that exact hand."
       },
       {
         "kind": "heading",
@@ -936,7 +936,7 @@
     "blocks": [
       {
         "kind": "prose",
-        "text": "The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough for the table. Learn what it estimates, and which way it is wrong."
+        "text": "The rule of 2 and 4 turns a count of outs into a rough chance of hitting, fast enough for the table."
       },
       {
         "kind": "heading",
