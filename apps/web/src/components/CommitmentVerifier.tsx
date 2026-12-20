@@ -71,7 +71,7 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
   const proved = check.state === 'checked' ? check.result.verifiedIndices.length : 0;
   // A review with no button had its hands checked against every rotation, so it claims no positions.
   const where = pinnedToButton(publicDealOf(shown))
-    ? ', each where the deal put it from the button shown'
+    ? 'Each sits where the deal from the button shown put it.'
     : '';
 
   return (
@@ -129,7 +129,7 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
 
       {outcome === 'proved' ? (
         <Callout tone="note" title={`${pluralise(proved, 'position')} proved against the published root`}>
-          {`Your browser checked ${pluralise(proved, 'revealed card')} against the Merkle root above. They are the board and every hand turned face up here${where}. The other ${DECK_POSITIONS - proved} cards stay sealed.`}
+          {`Your browser checked ${pluralise(proved, 'revealed card')} against the Merkle root above. They are the board and every hand turned face up here. ${where} The other ${DECK_POSITIONS - proved} cards stay sealed.`}
         </Callout>
       ) : null}
 
@@ -170,9 +170,8 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
               : 'The recomputed hashes did not match the published root.'}
           </p>
           <p>
-            This is the one result on this screen that should not happen. The cards shown cannot be proved to
-            be the ones dealt from the committed deck. This page cannot tell you why. An operator can use the
-            root and the table and hand above to look into it.
+            This should never happen. The cards shown cannot be proved to be the ones dealt from the committed
+            deck. An operator can use the root and the table and hand above to look into it.
           </p>
         </div>
       ) : null}
@@ -181,8 +180,7 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         <Callout tone="warning" title="There was no reveal for your browser to check">
           {check.state === 'unreadable' ? check.why : ''}
           {'. '}
-          This is not a failed proof, and it is not an empty one. There was nothing to check, so your browser
-          makes no claim either way.
+          This is not a failed proof. There was nothing to check.
         </Callout>
       ) : null}
 
@@ -212,8 +210,8 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
         <div className="prl-disclose__body">
           <p className="prl-note">
             <strong>It proves</strong> that the board and every hand turned face up here came from the
-            committed deck{where}. Your own cards are in the proof only if you showed them. The deck order was
-            fixed when the root was made, so moving a card later would break the proof.
+            committed deck. {where} Your own cards are in the proof only if you showed them. The deck order
+            was fixed when the root was made, so moving a card later would break the proof.
           </p>
           <p className="prl-note">
             <strong>It does not prove</strong> that the deck was <em>chosen</em> fairly. The server picks the
@@ -222,11 +220,11 @@ export function CommitmentVerifier(props: CommitmentVerifierProps): ReactElement
             the button was, because the button is not in the root.
           </p>
           <p className="prl-note">
-            <strong>How the check works.</strong> Your browser first checks that the reveal names the same
-            Merkle root and the same table and hand shown above. It stops if they differ. Then, for each card,
-            it hashes the card, its salt and its deck position. It combines that with six sibling hashes up
-            the tree and must arrive at the same root. Last, it checks that the proved cards are the board and
-            the hands turned face up.
+            <strong>How the check works.</strong> Your browser first checks that the reveal names the root and
+            the table and hand shown above, and stops if not. Then, for each card, it hashes the card, its
+            salt and its deck position. It combines that with six sibling hashes up the tree and must arrive
+            at the same root. Last, it checks that the proved cards are the board and the hands turned face
+            up.
           </p>
           <p className="prl-note">
             It uses the same check the server used, against the root printed above. So you need not take the

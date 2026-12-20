@@ -47,10 +47,10 @@ function cardsOf(notation: readonly string[]): readonly Card[] | null {
 /** A string when the page's own cards cannot be read, so the reveal is never bound to a guess. */
 export function publicDealOf(source: PublicDealSource): PublicDeal | string {
   const board = cardsOf(source.hand.board);
-  if (board === null) return 'the board on this page could not be read';
+  if (board === null) return 'the board here cannot be read';
   const button = source.buttonSeat;
   if (button !== undefined && !(Number.isInteger(button) && button >= 0)) {
-    return 'the button on this page could not be read';
+    return 'the button here cannot be read';
   }
   const shown: { seat: number; cards: readonly Card[] }[] = [];
   for (const seat of source.seats) {
@@ -109,11 +109,11 @@ function readCommitment(
   const root: unknown = Reflect.get(value, 'root');
   const context: unknown = Reflect.get(value, 'context');
   if (algorithm !== 'sha256') return { why: 'the reveal uses a hash this build cannot verify' };
-  if (typeof version !== 'string' || version === '') return { why: 'the reveal has no scheme version' };
+  if (typeof version !== 'string' || version === '') return { why: 'the reveal has no version' };
   if (typeof root !== 'string' || !HEX_32_BYTES.test(root)) {
-    return { why: 'the published root is not a 32-byte hex hash' };
+    return { why: 'the root is not a 32-byte hex hash' };
   }
-  if (typeof context !== 'string' || context === '') return { why: 'the reveal names no table and hand' };
+  if (typeof context !== 'string' || context === '') return { why: 'the reveal names no hand' };
   // `verifyDeckReveal` refuses an unknown `version`. Deciding the scheme is not this module's job.
   return {
     commitment: {
@@ -128,7 +128,7 @@ function readCommitment(
 function readProof(
   value: unknown,
 ): { readonly card: DeckReveal['cards'][number] } | { readonly why: string } {
-  if (value === null || typeof value !== 'object') return { why: 'one of the proofs is not an object' };
+  if (value === null || typeof value !== 'object') return { why: 'a proof is not an object' };
   const index: unknown = Reflect.get(value, 'index');
   const card: unknown = Reflect.get(value, 'card');
   const saltHex: unknown = Reflect.get(value, 'saltHex');
@@ -136,7 +136,7 @@ function readProof(
   if (typeof index !== 'number' || !Number.isInteger(index)) return { why: 'a proof has no position' };
   if (typeof card !== 'number' || !Number.isInteger(card)) return { why: 'a proof has no card' };
   if (typeof saltHex !== 'string') return { why: 'a proof has no salt' };
-  if (!Array.isArray(proof)) return { why: 'a proof has no sibling hashes' };
+  if (!Array.isArray(proof)) return { why: 'a proof has no hashes' };
   const hashes: string[] = [];
   for (const hash of proof) {
     if (typeof hash !== 'string') return { why: 'a sibling hash is not a string' };
@@ -147,7 +147,7 @@ function readProof(
 
 export function readReveal(value: unknown): { readonly reveal: DeckReveal } | { readonly why: string } {
   if (value === null || value === undefined) {
-    return { why: 'this hand has not published a reveal, so there is nothing for the browser to check' };
+    return { why: 'this hand published no reveal' };
   }
   if (typeof value !== 'object') return { why: 'the reveal is not an object' };
 
@@ -155,7 +155,7 @@ export function readReveal(value: unknown): { readonly reveal: DeckReveal } | { 
   if ('why' in commitment) return commitment;
 
   const rawCards: unknown = Reflect.get(value, 'cards');
-  if (!Array.isArray(rawCards)) return { why: 'the reveal has no list of proved positions' };
+  if (!Array.isArray(rawCards)) return { why: 'the reveal lists no positions' };
 
   const cards: DeckReveal['cards'][number][] = [];
   for (const entry of rawCards) {
@@ -179,18 +179,15 @@ export function readReveal(value: unknown): { readonly reveal: DeckReveal } | { 
  */
 function bindingFailure(reveal: DeckReveal, publishedRoot: string, publishedContext: string): string | null {
   if (publishedRoot === '') {
-    return (
-      'this page has no published Merkle root for the hand, so there is nothing here for the proof ' +
-      'to be checked against'
-    );
+    return 'this page has no published Merkle root to check against';
   }
   const rootDiffers = reveal.commitment.root !== publishedRoot;
   const contextDiffers = reveal.commitment.context !== publishedContext;
   if (rootDiffers && contextDiffers) {
-    return 'the reveal names a different Merkle root AND a different table and hand';
+    return 'the reveal names another root, table and hand';
   }
-  if (rootDiffers) return 'the reveal names a different Merkle root from the one published for this hand';
-  if (contextDiffers) return 'the reveal is bound to a different table and hand from the ones shown above';
+  if (rootDiffers) return 'the reveal names another Merkle root';
+  if (contextDiffers) return 'the reveal names another table and hand';
   return null;
 }
 
@@ -236,7 +233,7 @@ function dealFailure(reveal: DeckReveal, deal: PublicDeal): string | null {
     expected.add(position);
     const got = proved.get(position);
     if (got === undefined) {
-      return `the reveal does not prove board card ${cardToString(card)} at position ${position}`;
+      return `board card ${cardToString(card)} at position ${position} is not proved`;
     }
     if (got !== card) {
       return `position ${position} proves ${cardToString(got)}, but the board shows ${cardToString(card)}`;
@@ -244,11 +241,11 @@ function dealFailure(reveal: DeckReveal, deal: PublicDeal): string | null {
   }
   if (deal.shown.length > 0) {
     const positions = shownPositions(deal, proved);
-    if (positions === null) return 'a hand shown here is not proved where the deal put it';
+    if (positions === null) return 'a shown hand is not proved where the deal put it';
     for (const position of positions) expected.add(position);
   }
   for (const position of proved.keys()) {
-    if (!expected.has(position)) return `position ${position} proves a card not shown here`;
+    if (!expected.has(position)) return `position ${position} proves a card not shown`;
   }
   return null;
 }

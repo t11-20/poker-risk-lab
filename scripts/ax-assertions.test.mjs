@@ -1774,8 +1774,8 @@ describe('NEGATIVE CONTROL — 6.7, a failing deck proof nobody is interrupted f
         title: '9 positions proved against the published root',
         spoken:
           'Your browser checked 9 revealed cards against the Merkle root above. They are the board and ' +
-          'every hand turned face up here, each where the deal put it from the button shown. The other 43 ' +
-          'cards stay sealed.',
+          'every hand turned face up here. Each sits where the deal from the button shown put it. The ' +
+          'other 43 cards stay sealed.',
       },
       noteAx: { role: 'note', ignored: false },
       facts: [
@@ -1790,7 +1790,7 @@ describe('NEGATIVE CONTROL — 6.7, a failing deck proof nobody is interrupted f
       alert: {
         spoken:
           'Error — the proof did not check outposition 1 does not prove against the published ' +
-          'rootThis is the one result on this screen that should not happen.',
+          'rootThis should never happen.',
         markup: null,
       },
       alertAx: { role: 'alert', live: 'assertive', ignored: false },

@@ -162,8 +162,8 @@ export function reservedHint(live: HintInput): string | null {
 /** Why no deal is offered when nobody else at the table has units. */
 function tableOverSentence(over: TableOver): string {
   return over.kind === 'won'
-    ? 'Every opponent here is out of units.'
-    : 'A hand needs a second seated player with units.';
+    ? 'Every opponent is out of units.'
+    : 'A hand needs another seated player with units.';
 }
 
 /** Empty in the lobby, where the status line above already says how to start. */
@@ -511,9 +511,9 @@ function InviteCode({ code }: { readonly code: string }): ReactElement {
         </span>
       </p>
       <p className="prl-note">
-        Anybody with this code can join this table. Only a hash of it is kept, so it cannot be shown again and
-        it is not written down anywhere in this browser — if you lose it, start a fresh table and share the
-        new one. Nothing is at stake either way: the units are free and worth nothing.
+        Anybody with this code can join this table. Only a hash of it is kept, and this browser does not store
+        it, so it cannot be shown again. If you lose it, start a fresh table and share the new one. Nothing is
+        at stake either way: the units are free and worth nothing.
       </p>
     </div>
   );

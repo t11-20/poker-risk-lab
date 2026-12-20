@@ -244,7 +244,7 @@ describe('a hand shown at another seat is not this deal', () => {
     const source = readFileSync(new URL('../src/components/CommitmentVerifier.tsx', import.meta.url), 'utf8');
     assert.match(
       source,
-      /pinnedToButton\(publicDealOf\(shown\)\)\s*\?\s*', each where the deal put it from/u,
+      /pinnedToButton\(publicDealOf\(shown\)\)\s*\?\s*'Each sits where the deal from the button shown/u,
     );
   });
 });

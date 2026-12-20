@@ -504,17 +504,14 @@ describe('the connection hint and controls wait for the first snapshot', () => {
     assert.ok(hintSentence && undealtMessage);
     const won = { kind: 'won', opponents: ['Ada'] } as const;
     const alone = { kind: 'alone' } as const;
-    assert.equal(
-      hintSentence(hintInput({ seat: 0, tableOver: won })),
-      'Every opponent here is out of units.',
-    );
+    assert.equal(hintSentence(hintInput({ seat: 0, tableOver: won })), 'Every opponent is out of units.');
     assert.equal(
       hintSentence(hintInput({ seat: 0, tableOver: alone })),
-      'A hand needs a second seated player with units.',
+      'A hand needs another seated player with units.',
     );
     assert.equal(
       undealtMessage(undealtInput({ seat: 0, tableOver: alone })),
-      'A hand needs a second seated player with units.',
+      'A hand needs another seated player with units.',
     );
   });
 

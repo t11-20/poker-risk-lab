@@ -58,12 +58,11 @@ function sampled<T>(data: T, text: string, cause: string): LegendData<T> {
 }
 
 const PROFILES_FALLBACK =
-  'The live profiles could not be loaded, so these are the sample copies that ship with the app. ' +
-  'The traits and disclaimers are real, but treat no figure here as live.';
+  'The live profiles could not be loaded, so these are bundled samples. No figure here is live.';
 
 const PROFILES_BUSY =
-  'The profile service is busy, so these are the sample copies that ship with the app. Reload in ' +
-  'about a minute. The traits and disclaimers are real, but treat no figure here as live.';
+  'The profile service is busy, so these are bundled samples. No figure here is live. Reload in about ' +
+  'a minute.';
 
 /** The bundled copy's notice for this failure, or null when the failure is not one it stands in for. */
 function sampleText(error: ApiRequestError, offline: string, busy: string): string | null {
@@ -90,12 +89,12 @@ export function findProfile(
 }
 
 const LEARN_FALLBACK =
-  'The profile service could not be reached, so the sections below use sample data that ships with ' +
-  'the app, not your own play.';
+  'The profile service could not be reached, so the sections below use bundled sample data, not your ' +
+  'own play.';
 
 const LEARN_BUSY =
-  'The profile service is busy, so the sections below use sample data that ships with the app, not ' +
-  'your own play. Reload in about a minute.';
+  'The profile service is busy, so the sections below use bundled sample data, not your own play. ' +
+  'Reload in about a minute.';
 
 /** Null only when the profile is missing from the fixture too, which the page turns into a 404. */
 export async function loadLearnFromProfile(
@@ -120,12 +119,12 @@ export async function loadLearnFromProfile(
 }
 
 const COMPARE_FALLBACK =
-  'The comparison service could not be reached, so this is a sample spot that ships with the app. ' +
-  'Its maths adds up, but it was not worked out for the styles you picked.';
+  'The comparison service could not be reached, so this is a bundled sample spot, not one for the ' +
+  'styles you picked.';
 
 const COMPARE_BUSY =
-  'The comparison service is busy, so this is a sample spot that ships with the app. Reload in about ' +
-  'a minute. The sample’s maths adds up, but it was not worked out for the styles you picked.';
+  'The comparison service is busy, so this is a bundled sample spot, not one for the styles you ' +
+  'picked. Reload in about a minute.';
 
 export type CompareSituation = NonNullable<CompareProfilesRequest['situation']>;
 
@@ -203,12 +202,10 @@ export async function loadProfileComparison(input: {
 }
 
 const STATS_FALLBACK =
-  'The measurement service could not be reached. This section shows a measured run of the model, and ' +
-  'without the service there is no figure to show.';
+  'The measurement service could not be reached, so there is no measured figure to show.';
 
 const STATS_BUSY =
-  'The measurement service is busy. This section shows a measured run of the model, so there is no ' +
-  'figure to show until it answers. Reload in about a minute.';
+  'The measurement service is busy, so there is no measured figure to show. Reload in about a minute.';
 
 /**
  * Not a `LegendData<T>`, because a measurement has no honest bundled stand-in, unlike the authored

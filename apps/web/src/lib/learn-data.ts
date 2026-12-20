@@ -51,27 +51,21 @@ function sampled<T>(data: T, text: string, cause: string): LearnData<T> {
 }
 
 const LESSONS_FALLBACK =
-  'The content service is not reachable, so this index is listing the bundled copy of the ' +
-  'curriculum. The lessons and their prerequisites are real; the read/unread marks are not yours.';
+  'The content service is not reachable, so this is the bundled copy. The read marks are not yours.';
 
-const LESSON_FALLBACK =
-  'The content service is not reachable, so this lesson is the bundled copy. Every figure in it ' +
-  'is still computed here, from the maths package, exactly as it would be with the API up.';
+const LESSON_FALLBACK = 'The content service is not reachable, so this lesson is the bundled copy.';
 
-const GLOSSARY_FALLBACK =
-  'The content service is not reachable, so these definitions are the bundled copy of the ' + 'glossary.';
+const GLOSSARY_FALLBACK = 'The content service is not reachable, so these definitions are the bundled copy.';
 
 const LESSONS_BUSY =
-  'The content service is busy, so this index lists the bundled copy of the curriculum. Reload in ' +
-  'about a minute. The read/unread marks are not yours.';
+  'The content service is busy, so this is the bundled copy. The read marks are not yours. Reload in ' +
+  'about a minute.';
 
 const LESSON_BUSY =
-  'The content service is busy, so this lesson is the bundled copy. Every figure in it is still ' +
-  'computed here, from the maths package. Reload in about a minute.';
+  'The content service is busy, so this lesson is the bundled copy. Reload in about a minute.';
 
 const GLOSSARY_BUSY =
-  'The content service is busy, so these definitions are the bundled copy of the glossary. Reload in ' +
-  'about a minute.';
+  'The content service is busy, so these definitions are the bundled copy. Reload in about a minute.';
 
 /** The bundled copy's notice for this failure, or null when the failure is not one it stands in for. */
 function sampleText(error: ApiRequestError, offline: string, busy: string): string | null {
