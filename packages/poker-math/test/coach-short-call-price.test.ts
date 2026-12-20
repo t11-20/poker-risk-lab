@@ -30,7 +30,7 @@ test('a call all in for less is priced as the chips it puts in, as the call row 
   assert.equal(report.potOdds.breakEvenEquity, 0.5);
   assert.equal(report.potOdds.oddsRatio, 1);
   assert.match(report.potOdds.explanation, /= 50\.0% equity/);
-  assert.match(report.potOdds.explanation, /because your 1 does not reach that far/);
+  assert.match(report.potOdds.explanation, /Your 1 does not reach 1 of it/);
   assert.ok(report.teachingNotes.some((note) => note.includes('you need 50.0% to break even on a call')));
 });
 

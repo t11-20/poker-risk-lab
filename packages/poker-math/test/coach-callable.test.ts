@@ -55,7 +55,7 @@ test('a shove bigger than the opponent can call is priced on the 370 they can ca
   assertChips(report.equity.heroEquity, 37 / 44, 'hero equity');
   assertChips(row.ev, 214.18636364, 'EV of the all-in bet');
   assert.equal(row.cost, 370, 'only what can be called is at risk');
-  assert.match(row.derivation, /only 370 of the 2589 bet can be called/);
+  assert.match(row.derivation, /Only 370 of the 2589 bet can be called/);
   // A size the opponent can cover is unchanged: 19.6 + 0.65 x [ (37/44) x 168 - 56 ] = 75.0272727.
   assertChips(rowAt(setVersusDraw(), 56).row.ev, 75.02727273, 'EV of the pot-sized bet');
   assert.equal(repriceAtFoldEquity(report, 0.5).kind, 'available', 'the Lab can still re-price it');
@@ -119,7 +119,7 @@ test('the half-pot break-even line prices the raise the ½-pot button offers', (
   assert.equal(
     line,
     'The ½-pot raise to 28 risks 28 to win 26. To break even it would need to win uncontested 39% of the ' +
-      'time, counting the 15.9% equity you have when called. With no equity when called it would need ' +
+      'time, counting your 15.9% equity when called. With no equity when called, it would need ' +
       '28 / (26 + 28) = 52%.',
   );
 });
@@ -160,7 +160,7 @@ test('a hand with no outs at all is not told that none of its 0 outs is clean', 
   );
   const said = JSON.stringify(report);
   assert.doesNotMatch(said, /none of your 0 cards/u);
-  assert.match(said, /No rule-of-2-and-4 figure here: no card that can come puts you in front/u);
+  assert.match(said, /No rule-of-2-and-4 figure here: no card that can come is an out/u);
   assert.match(said, /You are tied now\./u);
   assert.doesNotMatch(said, /already ahead/u, 'a hand that only ties is not ahead');
 });
@@ -206,6 +206,6 @@ test('one dirty out and no clean one is not offered as a split of "1 outs"', () 
   );
   const said = report.teachingNotes.join('\n');
   assert.doesNotMatch(said, /Notice the split|1 outs/u);
-  assert.match(said, /Notice that your one out is dirty\./u);
-  assert.match(said, /That out is not clean, which is worth sitting with/u);
+  assert.match(said, /Your one out is dirty\./u);
+  assert.match(said, /That out is not clean, so you can hit and still lose or split\./u);
 });

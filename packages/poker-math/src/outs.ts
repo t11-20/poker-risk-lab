@@ -112,6 +112,8 @@ export interface OutsInput {
   readonly board: readonly Card[];
   /** A single known hand or a whole range. The counts depend on which. */
   readonly opponent: ParsedRange;
+  /** A short name for the range, said in place of its notation where a caller already lists that. */
+  readonly opponentName?: string;
   readonly deadCards?: readonly Card[];
   /** Equity at or above this makes a card clean. Default 0.90. */
   readonly cleanThreshold?: number;
@@ -281,31 +283,31 @@ function heroHandClause(before: Standing, after: Standing, heroPhrase: string): 
 function soleOpponentClause(after: Standing, sole: NonNullable<Standing['soleOpponent']>): string {
   const phrase = handPhrase(sole.score, [after.heroScore]);
   if (after.behind > 0) return `but ${sole.label} has ${phrase}, which is better`;
-  if (after.tied > 0) return `and ${sole.label} has the same hand, so the pot chops`;
+  if (after.tied > 0) return `and ${sole.label} has the same hand, so you split the pot`;
   return `and beats ${sole.label}, which has ${phrase}`;
 }
 
 function rangeClause(after: Standing): string {
   if (after.behind === after.combos) {
-    return `but every one of the ${after.combos} combinations the range can still hold beats it (${describeBeaters(after.beaters)})`;
+    return `but all ${after.combos} combinations left in their range beat it (${describeBeaters(after.beaters)})`;
   }
   if (after.behind > 0) {
     return (
-      `but ${after.behind} of the ${after.combos} combinations the range can still hold ` +
+      `but ${after.behind} of the ${after.combos} combinations left in their range ` +
       `${after.behind === 1 ? 'beats' : 'beat'} it (${describeBeaters(after.beaters)})`
     );
   }
   if (after.tied > 0) {
-    return `and beats ${after.ahead} of ${after.combos} combinations, chopping with the other ${after.tied}`;
+    return `and beats ${after.ahead} of the ${after.combos} combinations, splitting with the other ${after.tied}`;
   }
-  return `and beats all ${pluralCombos(after.combos)} the range can still hold`;
+  return `and beats all ${pluralCombos(after.combos)} left in their range`;
 }
 
 function riskSentence(after: Standing, equityAfter: number, boardComplete: boolean): string | null {
   if (boardComplete) return null;
   if (equityAfter >= 1) return 'No river card can change that';
   if (after.behind > 0) return null;
-  return `With the river still to come, ${whatStillBeats(after.heroCategory)} can still get there`;
+  return `With the river to come, ${whatStillBeats(after.heroCategory)} can still beat you`;
 }
 
 /** Stated only when the card raised the share of the range that beats hero, the counterfeit case. */
@@ -314,11 +316,11 @@ function rangeHelpSentence(before: Standing, after: Standing): string | null {
   const shareAfter = after.combos === 0 ? 0 : after.behind / after.combos;
   if (shareAfter <= shareBefore + SHARE_EPSILON) return null;
   if (after.combos === 1 && before.combos === 1) {
-    return 'They were behind before this card, so this card is what flipped it';
+    return 'They were behind before this card, so this card flipped it';
   }
   return (
-    'This card helps the opponent too: it takes the part of the range that beats you from ' +
-    `${before.behind} of ${before.combos} combinations to ${after.behind} of ${after.combos}`
+    'This card helps them too: the combinations that beat you go from ' +
+    `${before.behind} of ${before.combos} to ${after.behind} of ${after.combos}`
   );
 }
 
@@ -546,10 +548,10 @@ function byStrengthThenCard(left: CardOutcome, right: CardOutcome): number {
   return left.card - right.card;
 }
 
-function describeOpponent(opponent: ParsedRange, legal: readonly Combo[]): string {
+function describeOpponent(opponent: ParsedRange, legal: readonly Combo[], name?: string): string {
   const sole = legal.length === 1 ? legal[0] : undefined;
   if (sole !== undefined) return `exactly ${comboToString(sole)}`;
-  return `"${opponent.notation}" (${pluralCombos(legal.length)} still possible)`;
+  return `${name ?? `"${opponent.notation}"`} (${pluralCombos(legal.length)} still possible)`;
 }
 
 /** "theirs" against one hand, else "6 of the 12 combinations". */
@@ -579,12 +581,20 @@ function standingNote(args: {
   const phrase = standingPhrase(outsStanding, standing.tied, standing.combos);
   const beats = ofTheirs(standing.ahead, standing.combos);
   if (outsStanding === 'ahead') {
-    const loses = standing.combos === 1 ? '' : ` and loses to ${standing.behind}`;
+    const loses =
+      standing.combos === 1 ? '' : ` and loses to ${standing.behind === 0 ? 'none' : standing.behind}`;
+    // Ahead is by the board as it stands, so a hand can be ahead and still the underdog.
+    const odds =
+      equityNow > 0.5
+        ? ''
+        : equityNow === 0.5
+          ? ', at an even chance'
+          : ', but the underdog with cards to come';
     const counted = aheadThreshold >= 0.5 ? 'after which you are the favourite' : 'that clear the bars above';
-    return `Your hand beats ${beats} now${loses}, so you are ${phrase} and not drawing: the counts are cards ${counted}, not cards that rescue the hand`;
+    return `Your hand beats ${beats} now${loses}, so it is ahead${odds}. The counts are cards ${counted}, not outs`;
   }
   // Strictly over a half, since "favourite" is false at an even chance.
-  const favourite = equityNow > 0.5 ? ', but the favourite with the cards still to come' : '';
+  const favourite = equityNow > 0.5 ? ', but the favourite with cards to come' : '';
   if (outsStanding === 'behind') return favourite === '' ? null : `You are ${phrase}${favourite}`;
   if (standing.tied === standing.combos) return `You are ${phrase}${favourite}`;
   return `Your hand beats ${beats} now and loses to as many, so you are ${phrase}${favourite}`;
@@ -596,6 +606,7 @@ function countSentence(args: {
   readonly dirtyCount: number;
   readonly cardsConsidered: number;
   readonly refusal: OutsCountRefusal | null;
+  readonly aheadThreshold: number;
 }): string {
   // Verbs and nouns agree with their counts. "1 are clean ... 1 outs" reached 9 of 36 Lab scenarios.
   const total = args.cleanCount + args.dirtyCount;
@@ -603,13 +614,12 @@ function countSentence(args: {
     `Of the ${args.cardsConsidered} cards that can come next, ${args.cleanCount} ` +
     `${args.cleanCount === 1 ? 'is' : 'are'} clean and ${args.dirtyCount} ` +
     `${args.dirtyCount === 1 ? 'is' : 'are'} dirty`;
-  if (args.refusal === null) {
-    return `${preamble}, which is ${total} ${total === 1 ? 'out' : 'outs'} in total`;
-  }
-  return (
-    `${preamble} — but none of them is an out and there is no outs count here, deliberately: an out is ` +
-    'a card that puts a hand in front, and yours is already ahead'
-  );
+  if (args.refusal === null) return `${preamble}: ${total} ${total === 1 ? 'out' : 'outs'} in total`;
+  const meaning =
+    args.aheadThreshold === DEFAULT_AHEAD_THRESHOLD
+      ? '. An out is a card that makes a hand not yet ahead the favourite, or more of one'
+      : '';
+  return `${preamble}. None of them is an out, because your hand is already ahead${meaning}`;
 }
 
 function buildExplanation(args: {
@@ -628,16 +638,17 @@ function buildExplanation(args: {
   readonly refusal: OutsCountRefusal | null;
 }): string {
   const sentences = [
-    `On ${cardsToString(args.board)} you hold ${cardsToString(args.heroCards)} — ` +
-      `${args.standingNow.heroPhrase} — for ${formatPercent(args.equityNow)} equity against ${args.opponentText}`,
+    `On ${cardsToString(args.board)} you hold ${cardsToString(args.heroCards)}: ${args.standingNow.heroPhrase}`,
+    `That is ${formatPercent(args.equityNow)} equity against ${args.opponentText}`,
     countSentence({
       cleanCount: args.cleanCount,
       dirtyCount: args.dirtyCount,
       cardsConsidered: args.cardsConsidered,
       refusal: args.refusal,
+      aheadThreshold: args.aheadThreshold,
     }),
-    `Clean means your equity after that card is at least ${formatPercent(args.cleanThreshold)}; dirty ` +
-      `means above ${formatPercent(args.aheadThreshold)} but below ${formatPercent(args.cleanThreshold)}` +
+    `Clean means at least ${formatPercent(args.cleanThreshold)} equity after the card. Dirty means ` +
+      `above ${formatPercent(args.aheadThreshold)} but below ${formatPercent(args.cleanThreshold)}` +
       (args.aheadThreshold >= 0.5 ? ', so a card that only splits the pot is not an out' : ''),
   ];
   if (args.raises !== null) sentences.push(args.raises);
@@ -665,39 +676,39 @@ function buildAssumptions(args: {
   const notes: string[] = [];
   notes.push(
     args.legalNow.length === 1
-      ? `The opponent is taken to hold exactly ${soleComboLabel(args.legalNow)} — a known hand, not a range.`
-      : `Every one of the ${args.legalNow.length} combinations in "${args.opponent.notation}" is treated as equally likely; a real opponent does not play every hand in a range the same way, so this is the range assumption rather than a prediction.`,
+      ? `The opponent is taken to hold exactly ${soleComboLabel(args.legalNow)}, a known hand rather than a range.`
+      : `Each of the ${args.legalNow.length} combinations in "${args.opponent.notation}" counts as equally likely. A real opponent does not play every hand the same way, so this is an assumption, not a prediction.`,
   );
   notes.push(
-    `"Clean" means your equity is at least ${formatPercent(args.cleanThreshold)} after the card and "dirty" above ${formatPercent(args.aheadThreshold)} but below that. Both thresholds are a modelling choice, not a rule of poker — move them and the counts move with them.`,
+    `"Clean" means at least ${formatPercent(args.cleanThreshold)} equity after the card, and "dirty" above ${formatPercent(args.aheadThreshold)} but below that. Both bars are a choice, not a rule of poker: move them and the counts move too.`,
   );
   if (args.raises !== null) notes.push(`${args.raises}.`);
   notes.push(
-    'Equity after each card is computed by enumerating every remaining board exactly, so there is no sampling error in these figures.',
+    'Equity after each card counts every remaining board exactly, so these figures have no sampling error.',
   );
   notes.push(
-    'The hand is assumed to run to the river with no further betting: these are card facts, not the value of the spot, and they say nothing about how much either player would bet.',
+    'The hand is assumed to run to the river with no more betting. These are facts about cards, not the value of the spot.',
   );
   notes.push(
-    'Only the next single card counts as an out. A draw that needs both the turn and the river is not counted here, though the equity figures do account for the river.',
+    'Only the next card counts as an out. A draw that needs both the turn and the river is not counted, though the equity figures include the river.',
   );
   // Counted from the notation's classes, because `parseRange` may already have removed blockers.
   const declared = comboCountOf(args.opponent);
   const blocked = declared - args.legalNow.length;
   if (args.legalNow.length > 1 && blocked > 0) {
     notes.push(
-      `The opponent cannot hold a card you can see, so ${blocked} of the ${declared} combinations in "${args.opponent.notation}" are removed as blocked, leaving ${args.legalNow.length}.`,
+      `The opponent cannot hold a card you can see, so ${blocked} of the ${declared} combinations in "${args.opponent.notation}" are removed, leaving ${args.legalNow.length}.`,
     );
   }
   if (args.opponentHeld.length > 0) {
     notes.push(
-      `The two cards the opponent is assumed to hold cannot come off the deck either, which is why ${args.cardsConsidered} cards are considered rather than ${args.cardsConsidered + 2}.`,
+      `The opponent's two known cards cannot come off the deck either, so ${args.cardsConsidered} cards are counted, not ${args.cardsConsidered + 2}.`,
     );
   }
   if (args.skipped.length > 0) {
     const cards = args.skipped.length === 1 ? 'card' : 'cards';
     notes.push(
-      `${args.skipped.length} ${cards} (${args.skipped.join(', ')}) ${args.skipped.length === 1 ? 'is' : 'are'} left out of the count because the opponent's range cannot exist behind ${args.skipped.length === 1 ? 'it' : 'them'}: every combination the range has left uses that card.`,
+      `${args.skipped.length} ${cards} (${args.skipped.join(', ')}) ${args.skipped.length === 1 ? 'is' : 'are'} left out of the count: every combination left in the range uses ${args.skipped.length === 1 ? 'it' : 'each of them'}.`,
     );
   }
   if (args.note !== null) notes.push(`${args.note}.`);
@@ -782,7 +793,7 @@ export function computeOuts(input: OutsInput): OutsResult {
   const explanation = buildExplanation({
     heroCards,
     board,
-    opponentText: describeOpponent(opponent, legalNow),
+    opponentText: describeOpponent(opponent, legalNow, input.opponentName),
     standingNow,
     note,
     raises,

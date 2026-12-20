@@ -182,7 +182,7 @@ test('no SPR implication tells the reader what to do', () => {
       assert.ok(!lower.includes(phrase), `band ${band} prescribes: "${phrase}" in "${implication}"`);
     }
     assert.ok(
-      lower.includes('spr describes the shape of the decision'),
+      lower.includes('spr shapes the decision but does not settle it'),
       `band ${band}: the "this is not the answer" caveat must travel with every band`,
     );
   }
@@ -620,8 +620,7 @@ test('an all-in opponent does not make the Coach say nothing can change hands (R
 });
 
 test('the low SPR implication agrees with the number of called bets that put the stacks in', () => {
-  const upToTwo =
-    'One or two called bets put the stacks in when each bet is pot-sized or an all-in for less.';
+  const upToTwo = 'One or two called bets put the stacks in, each pot-sized or an all-in for less.';
   const observed = new Set<number>();
   for (const pot of [100, 20, 257]) {
     const stacks = [2 * pot, 3 * pot - 0.001, ...Array.from({ length: 2 * pot }, (_, i) => pot + i)];

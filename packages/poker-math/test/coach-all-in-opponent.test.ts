@@ -126,8 +126,8 @@ test('a side pot already in the middle is priced against the players in it', () 
   const call = facing.candidates.find((entry) => entry.action === 'call');
   assert.equal(call?.potShareIfCalled, undefined, 'no single share describes two pots');
   // 0% against the whole table is 18.2 points short of the price, beside a +300 call.
-  assert.doesNotMatch(facing.potOdds.explanation, /You do not clear that/);
-  assert.match(facing.potOdds.explanation, /does not price this call/);
+  assert.doesNotMatch(facing.potOdds.explanation, /points short of it/);
+  assert.match(facing.potOdds.explanation, /no single share prices this call/);
 });
 
 test('the whole-field model stands when nobody is all in, three-way, one seat yet to act', () => {
@@ -239,7 +239,7 @@ test('a raise that loses called and loses more when B folds cannot break even at
   const report = facingAJam();
   near(evAt(report, 'raise', 400), -61, 'raise to 400');
   const half = report.teachingNotes.find((line) => line.startsWith('The ½-pot raise to 400'));
-  assert.match(half ?? '', /cannot break even at any fold frequency/);
+  assert.match(half ?? '', /cannot break even however often they fold/);
   assert.doesNotMatch(half ?? '', /already break-even/);
 });
 
@@ -247,7 +247,7 @@ test('the fold branch of a raise names the chips hero puts in to match the all-i
   const raise = facingAJam().candidates.find((row) => row.action === 'raise' && row.to === 400);
   assert.match(
     raise?.derivation ?? '',
-    /a fold still leaves the 600 main pot at 0%, less your 100: worth -100/,
+    /you still play for the 600 main pot at 0%, less your 100: worth -100/,
   );
 });
 
@@ -265,7 +265,7 @@ test('a raise that wins called and loses when B folds breaks even only below a f
   });
   near(evAt(report, 'raise', 700), -22, 'raise to 700');
   const half = report.teachingNotes.find((line) => line.startsWith('The ½-pot raise to 700'));
-  assert.match(half ?? '', /fold more than 17% of the time/);
+  assert.match(half ?? '', /does so more than 17% of the time/);
   assert.doesNotMatch(half ?? '', /does not need anyone to fold/);
 });
 

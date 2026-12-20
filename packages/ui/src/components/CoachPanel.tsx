@@ -257,8 +257,8 @@ function OutsSection({ outs, equity, street, opponents }: OutsSectionProps): Rea
       <Disclose summary={standing === 'ahead' ? 'Why there is no outs count' : 'Which cards, and why'}>
         {standing === 'ahead' ? (
           <p className="prl-coach__prose">
-            An out is a card that puts a hand in front. Yours is already ahead, so there are no outs to count.
-            The two numbers above are the cards after which you are the favourite.
+            Your hand is already ahead, so there are no outs to count. The two numbers above are the cards
+            after which you are the favourite.
           </p>
         ) : null}
         <p className="prl-coach__prose">{outs.explanation}</p>
