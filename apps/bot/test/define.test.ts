@@ -134,7 +134,8 @@ describe('/define', () => {
       const rest = entry.definition.trim().slice(first.length).trim().toLowerCase();
       if (rest !== '') assert.ok(text.includes(rest), `${entry.id} keeps the rest of its definition`);
       const short = entry.short.trim().replace(/\.$/u, '').toLowerCase();
-      if (first.replace(/[.!?]$/u, '').toLowerCase() !== short) continue;
+      // Any opening clause, so a definition that goes on after a semicolon is held to it too.
+      if (!entry.definition.trim().toLowerCase().startsWith(short)) continue;
       repeats += 1;
       assert.equal(text.split(short).length - 1, 1, `${entry.id} prints "${entry.short}" once`);
     }

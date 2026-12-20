@@ -180,7 +180,8 @@ describe('the rendered glossary', () => {
       const rest = item.definition.trim().slice(first.length).trim().toLowerCase();
       if (rest !== '') assert.ok(text.includes(rest), `${item.id} keeps the rest of its definition`);
       const short = item.short.trim().replace(/\.$/u, '').toLowerCase();
-      if (first.replace(/[.!?]$/u, '').toLowerCase() !== short) continue;
+      // Any opening clause, so a definition that goes on after a semicolon is held to it too.
+      if (!item.definition.trim().toLowerCase().startsWith(short)) continue;
       repeats += 1;
       assert.equal(text.split(short).length - 1, 1, `${item.id} prints its first sentence once`);
     }

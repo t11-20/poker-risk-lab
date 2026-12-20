@@ -13,6 +13,17 @@ it('drops an opening sentence that is the short meaning, ignoring case and a ful
   }
 });
 
+it('drops an opening clause that ends in a semicolon, and starts the rest as a sentence', () => {
+  const short = 'going all-in, usually as a raise';
+  assert.deepEqual(
+    glossaryParts({ short, definition: 'Going all-in, usually as a raise; also a jam. Every unit.' }),
+    {
+      lead: short,
+      rest: 'Also a jam. Every unit.',
+    },
+  );
+});
+
 it('keeps the whole definition when it does not open with the short meaning as a sentence', () => {
   const short = 'the opening bet on a street';
   assert.deepEqual(glossaryParts({ short, definition }), { lead: short, rest: definition });

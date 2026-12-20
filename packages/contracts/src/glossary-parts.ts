@@ -1,6 +1,6 @@
 /**
  * How a glossary entry reads: the short meaning in bold, then what the definition adds. Most
- * definitions open with the short meaning as a sentence, so that sentence is not printed twice.
+ * definitions open with the short meaning as a sentence or a clause, so it is not printed twice.
  */
 
 export interface GlossaryParts {
@@ -23,13 +23,13 @@ export function glossaryParts(entry: {
   if (short === '') return { lead: null, rest: definition };
   const lead = comparable(short);
   if (comparable(definition) === lead) return { lead: short, rest: null };
-  // Only a whole first sentence is dropped, so a definition that carries on after the words keeps them.
+  // Only a whole first sentence or clause is dropped, so a definition that carries on after a comma keeps it.
   const opening = definition.slice(0, lead.length).toLowerCase();
   const after = definition.slice(lead.length);
-  const sentenceEnd = /^[.!?](?:\s+|$)/u.exec(after);
+  const sentenceEnd = /^[.!?;](?:\s+|$)/u.exec(after);
   if (opening === lead && sentenceEnd !== null) {
     const rest = after.slice(sentenceEnd[0].length).trim();
-    return { lead: short, rest: rest === '' ? null : rest };
+    return { lead: short, rest: rest === '' ? null : `${rest.charAt(0).toUpperCase()}${rest.slice(1)}` };
   }
   return { lead: short, rest: definition };
 }
