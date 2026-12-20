@@ -1,7 +1,7 @@
 {
   "$comment": [
     "Exceptions to the container image CVE gate (scripts/supply-chain/container-scan.mjs).",
-    "Empty by design. Every entry MUST carry a reason, an approver and an expiry date;",
+    "Empty by default. Every entry MUST carry a reason, an approver and an expiry date;",
     "the gate fails on an entry missing any of them, fails on an entry whose `expires` is",
     "not a valid ISO date, and fails again once that date passes — so an exception cannot",
     "quietly become permanent. It is the same shape and the same rules as",
@@ -20,7 +20,23 @@
     "does. Use this for a finding that IS fixable and that you are deliberately shipping",
     "anyway, for a stated reason, until a stated date.",
     "",
-    "Schema: { id, package?, image?, reason, expires (ISO date), approvedBy }"
+    "Schema: { id, package?, image?, reason, expires (ISO date), approvedBy }",
+    "",
+    "`image` matches the scanned reference exactly, which is a per-build digest, so it cannot",
+    "name an architecture: the busybox entries are unscoped and warn as stale on an amd64 scan."
   ],
-  "allow": []
+  "allow": [
+    {
+      "id": "CVE-2026-124747",
+      "reason": "Alpine v3.24 has not published busybox 1.37.0-r35 for aarch64; the arm64 image keeps r32 until it does.",
+      "expires": "2027-01-10",
+      "approvedBy": "t11-20 (owner), by standing delegation to advisor review, 2026-12-20"
+    },
+    {
+      "id": "CVE-2026-38754",
+      "reason": "Alpine v3.24 has not published busybox 1.37.0-r35 for aarch64; the arm64 image keeps r32 until it does.",
+      "expires": "2027-01-10",
+      "approvedBy": "t11-20 (owner), by standing delegation to advisor review, 2026-12-20"
+    }
+  ]
 }

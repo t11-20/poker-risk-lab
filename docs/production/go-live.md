@@ -50,7 +50,7 @@ unrelated lists and equal by coincidence; read each off its own.
 | Step | Command | Pass looks like |
 | --- | --- | --- |
 | 2.1 | `pnpm run release:artifacts` | manifest records `dirty: false` and this commit's SHA |
-| 2.2 | `pnpm run security:containers` | `0 blocking, 0 unfixable, 0 allowed` |
+| 2.2 | `pnpm run security:containers` | `0 blocking, 0 unfixable`. Until 2027-01-10 an arm64 image lists CVE-2026-124747 and CVE-2026-38754 as allowed, and an amd64 run warns that those two entries matched nothing |
 | 2.3 | `pnpm run release:sign` | both images signed and SBOM-attested by digest |
 | 2.4 | `pnpm run security:image-provenance` | exit 0, and it names the posture (`KEY` or `KEYLESS`) |
 
